@@ -142,6 +142,7 @@ function test_ws_customer_history_build_one_list_newest_first()
 	pg_assert_same(array(
 		'kind' => 'task', 'id' => 300, 'at' => 1300, 'title' => 'Call back', 'detail' => lang('Task'),
 		'status_label' => 'Open', 'amount' => null, 'amount_text' => '', 'url' => '/p/workspace_tasks.php?task=300',
+		'labels' => array(),
 	), $by_kind['task'], 'a task that tags the customer');
 }
 

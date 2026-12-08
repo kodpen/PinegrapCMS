@@ -445,6 +445,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-183.md: What does Cloudflare Tools keep, drop and gain? (owner, 2026-12-06, agent channel poll 68, message 931)
 - decisions-made-product-184.md: Where are the rules and the earlier parts?
 - decisions-made-product-184.md: When another look is chosen, where do a template's fonts and button corners come from? (owner, 2026-12-08, agent channel poll 72, message 1055)
+- decisions-made-product-185.md: Where are the rules and the earlier parts?
+- decisions-made-product-185.md: How do the lists and the Details panel look? (owner, 2026-12-08, agent channel poll 74, message 1063)
+- decisions-made-product-185.md: Where does a row's SEO analysis show? (owner, 2026-12-08, the same polls)
 - decisions-made-product-19.md: Where are the rules and the earlier parts?
 - decisions-made-product-19.md: Appointment booking: no account needed (2026-11-02, #5032)
 - decisions-made-product-19.md: Content importers: imported authors become disabled panel users (2026-11-02, #5034)
@@ -1954,6 +1957,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/launch-journey-setup-card.md: Dashboard card "Set up your site" (cards/launch.php): the launch_journey config_text row, the facts reader, "Do it", "Not for this site", "Hide set-up", the purpose dialog, General's purpose field
 - ui/launch-journey.md: The site set-up journey as a whole: "Set up your site" card by purpose, go-live check, First week, Start here, hint lines, agency summary, GET /launch; its decisions and which file holds each part
 - ui/list-and-table-screens.md: Panel list and table rules: lists on the list table driver, which lists must stay plain tables, no form inside a table row, card-prefixed variables in long screen files, unclosed divs.
+- ui/list-modern-drawing.md: Drawing of the lists and the Details panel on the real screens (2026-12-08): 14 px rows, the name leading, quiet row buttons, the panel's actions under the name, SEO its last section
 - ui/list-seo-details.md: A click on the SEO score of the Pages and Products lists loads the analysis into the Details panel under the SEO line (no drawer); the run buttons and failure lines there
 - ui/list-table-layout.md: How a list on the table driver looks from 768 px (backend.src.css): the frame, one-line rows, sticky name and actions columns, the selection bar, the details panel's layout rule, the SEO score column
 - ui/list-table-overview.md: The panel list table driver as a whole: the decision behind it, its parts by label, which file holds what, the recipe for a new list, its filter, where a new screen is registered
@@ -2213,7 +2217,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/agent-card-facts.md: An agent's card, state dot and usage mark in a channel (agent_card.php, PF2): state order, request counts, the 90% mark, the reported context, the ws_agent_card action, the API row fields
 - workspace/agent-card-look.md: The agent card's look in a channel (PF3, owner 2026-11-15): the barred layout, the agent's picture (never a game face), the facts he chose, who sees the card; the person card shares its frame
 - workspace/agent-channel-decisions.md: An agent channel's Decisions tab (This channel / All agent channels) and its agents' brief read the decisions of every agent channel the reader may read (owner poll 151, GM4)
-- workspace/agent-channel-flag.md: Agent channel switch (ws_channels.agent_channel, #8440): command, Channel settings, New channel form; decisions kept apart from general screens and API lists; tasks: agent-channel-readers
+- workspace/agent-channel-flag.md: Agent channel switch (ws_channels.agent_channel, #8440): command, Channel settings, New channel form, API; decisions kept apart from general screens and API lists
 - workspace/agent-channel-readers.md: Which general readers leave agent channels' tasks and talk out (My Tasks, Planning Board, Work Calendar, dashboard and scheduled counts) and which stay whole, and why
 - workspace/agent-checklist-questions.md: Checklist questions over a poll; reading ticks (checks) and an application ticking a line (POST …/checks, app_id), a roll call, the wake on a tick, the closing decision; who a question rings
 - workspace/agent-commands.md: An agent's command (CC11, PR #10586): an application with an app agent on its queue has its / commands posted as the writer's line and asked of the agent, only where the agent is allowed

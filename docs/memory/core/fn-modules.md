@@ -412,7 +412,7 @@ description: Generated from the module field of the memory files: each includes/
 - `person_status`: [[person-status]], [[person-status-agents]], [[person-status-command]], [[person-status-rule]], [[person-status-screens-ui]]
 - `pick_pack`: [[bug-hunt-areas-pick-pack]], [[pick-pack-rules]]
 - `pick_waves`: [[pick-pack-waves]]
-- `picker`: [[office-docx-picture-bar]], [[picker-all-list-dialog]], [[picker-designer-bridge]], [[picker-dialog]], [[picker-editor-bridge]], [[picker-field]], [[picker-folder-zero-and-name-case]], [[picker-overview]], [[picker-page-fields-screens]], [[picker-pages]], [[picker-registry]], [[picker-remaining-screens]], [[picker-site-lists]], [[picker-upload]], [[picker-user-folders]], [[settings-picker-field]]
+- `picker`: [[bug-hunt-areas-picker]], [[office-docx-picture-bar]], [[picker-all-list-dialog]], [[picker-designer-bridge]], [[picker-dialog]], [[picker-editor-bridge]], [[picker-field]], [[picker-folder-zero-and-name-case]], [[picker-overview]], [[picker-page-fields-screens]], [[picker-pages]], [[picker-registry]], [[picker-remaining-screens]], [[picker-site-lists]], [[picker-upload]], [[picker-user-folders]], [[settings-picker-field]]
 - `picker_all`: [[picker-all-list-server]]
 - `picture_file_actions`: [[picture-tiles-file-actions]]
 - `picture_server_draw`: [[picture-text-auto-draw]], [[picture-text-auto-server]], [[picture-text-fit-correct]], [[picture-text-fit-room]], [[picture-text-fit-wrap]]

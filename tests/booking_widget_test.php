@@ -365,3 +365,18 @@ function test_booking_widget_done_text()
 	pg_assert_same('See you soon.', pg_booking_widget_done_text('confirmed', array('done' => 'See you soon.')), 'the site\'s own words');
 	pg_assert_true(pg_booking_widget_done_text('confirmed', array()) !== pg_booking_widget_done_text('requested', array()), 'a request waits, a booking is made');
 }
+
+// Opening the page draws the first step without taking the focus: the
+// heading took it on load, so the page scrolled down to the widget and a
+// keyboard user skipped the header. A step reached by a press still gets
+// the focus on its heading.
+function test_booking_widget_start_keeps_focus()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
+	$start = strpos($js, 'Widget.prototype.start = function');
+	$body = ($start === false) ? '' : substr($js, $start, strpos($js, "\n    };\n", $start) - $start);
+
+	pg_assert_contains("this.show('step_service', false);", $body, 'start() draws the first step without focus');
+	pg_assert_contains('Widget.prototype.show = function (step, focus)', $js, 'show() takes the focus flag');
+	pg_assert_contains('if (heading && focus !== false)', $js, 'the heading is focused unless told not to');
+}

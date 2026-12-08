@@ -240,6 +240,13 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* A template's pair card too narrow for both names on one line (two a row
+   on a phone, the drawer): the look's name goes under the palette's
+   instead of both being cut. */
+.pgtp-grid-tpl .pgtp-name {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
 .pgtp-card-sm .pgtp-name {
   flex-direction: column;
   gap: 0;

@@ -303,7 +303,21 @@
                     // A roadmap's kind is short and stays whole; its title gives way.
                     var roadmap = entry.kind === 'plan';
 
-                    row.appendChild(named(h, 'text-truncate' + (roadmap ? ' flex-grow-1' : ''), entry.title, entry.url));
+                    var title = named(h, 'text-truncate' + (roadmap ? ' flex-grow-1' : ''), entry.title, entry.url);
+                    // A task's labels under its title, as a task row shows
+                    // them: beside it they would leave the narrow card no
+                    // room for the title.
+                    var labelChips = (entry.labels && window.PGWsTaskLabels) ? window.PGWsTaskLabels.chips(entry.labels, 3) : null;
+
+                    if (labelChips) {
+                        var titled = h.el('div', 'd-flex flex-column gap-1 overflow-hidden');
+
+                        titled.appendChild(title);
+                        titled.appendChild(labelChips);
+                        title = titled;
+                    }
+
+                    row.appendChild(title);
                     row.appendChild(h.el('span', 'fg-secondary ' + (roadmap ? 'text-nowrap flex-shrink-0' : 'text-truncate flex-grow-1'), [entry.status_label, entry.detail].filter(Boolean).join(' · ')));
 
                     if (entry.amount_text) {

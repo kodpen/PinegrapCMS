@@ -346,6 +346,7 @@
 - design-template-photo.md: Photography Studio template (pinegrap-photo): galleries collection, shoot booking requests, private proofing folders and selections, deposits and vouchers, pph- look, tests.
 - design-template-planetarium-refresh.md: Planetarium template 1.1.0 (TR40): Sky Calendar and event page, ticket and year-long membership products, product reviews with stars, Google reviews on the home, features
 - design-template-planetarium.md: Planetarium template (pinegrap-planetarium): dome shows and telescope nights as dated collections, school visit requests, tickets and memberships, planetarium- blocks, ppm- look, tests.
+- design-template-playground.md: Playground 1.2.0: ink outlines that follow dark mode, the ribbon, polaroids and counters its pages place, its motion, what keeps a fixed colour, the tests
 - design-template-podcast-pages.md: Podcast Network 2.0.0: home, sponsorship, listening and hosts pages on the Podcast blocks and Stats, Steps, Team blocks; builders, limits, phone and dark fixes, test
 - design-template-podcast-subscription-ratings.md: Podcast Network 2.1.0 (TR41): the Friend tier renewed monthly as a subscription on the support page, My Subscriptions in My Account, the footer link, star ratings on episode comments, its features
 - design-template-podcast.md: Podcast Network template (pinegrap-podcast): podcasts and episodes as collections, bound player, sponsorship and pitch requests, supporters' membership folder, ppd- look, tests.
@@ -401,7 +402,7 @@
 - design-template-wedding-pages.md: Wedding template 2.0.0: home, timeline, packages and venue on the Wedding blocks: the builders, each page's composition, motion, what left, the test
 - design-template-wedding-reviews.md: Wedding template 2.1.0 (TR45): reviews with stars under every deposit and gift card, the footer's shop link with the shop on, its features
 - design-template-wedding.md: Wedding template (pinegrap-wedding): packages, spaces, Real Weddings collection, enquiries from the account, venue visits by the booking widget, deposits and gift cards, pwd- look, tests.
-- design-template-zoo-refresh.md: Zoo template 1.1.0 (TR46): Zoo Calendar and event page, tickets from reservations, memberships renewing the site membership, gifts, product reviews, Google reviews
+- design-template-zoo-refresh.md: Zoo template 1.1.0 (TR46) and 1.1.1: Zoo Calendar and event page, tickets from reservations, memberships renewing the site membership, gifts, product reviews, Google reviews
 - design-template-zoo.md: Zoo and Aquarium template (pinegrap-zoo): a home that opens on the day, zoo- blocks, animals and events as collections, visit requests, tickets/memberships/adoptions/gifts shop, pzo- look, tests.
 - design-templates-catalog-and-look.md: A design template's own data and looks: catalog and contact groups made on opening, their placeholders, suggested look and palette, highlights, gallery drawing, dark sections, ratio classes.
 - design-templates-file-format.md: Writing a design template file (includes/design_templates/<id>.php): version, keys, placeholders, requires, starter widgets, shared parts, folders, and what opening a template writes before Publish.

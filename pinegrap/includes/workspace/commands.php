@@ -1297,7 +1297,9 @@ function ws_parse_status_word($word)
  * @return array title, assignees, department_id, refs, priority, estimate_minutes,
  *               start_date, due_date, due_time (H:i), typed_people (the names
  *               written after an @ that is no tag, kept in the title until
- *               ws_command_typed_assignees() reads them)
+ *               ws_command_typed_assignees() reads them), typed_labels (the
+ *               names written after a #, kept in the title until
+ *               ws_command_typed_labels() reads them)
  */
 function ws_command_parse_task($text, $today = null)
 {
@@ -1312,6 +1314,7 @@ function ws_command_parse_task($text, $today = null)
         'due_date'         => null,
         'due_time'         => null,
         'typed_people'     => array(),
+        'typed_labels'     => array(),
     );
 
     foreach (ws_tokens($text) as $token) {
@@ -1342,6 +1345,15 @@ function ws_command_parse_task($text, $today = null)
 
         if (preg_match('/^@([\p{L}\p{N}_.\-]{1,40})[,;:!?]*$/u', $word, $match)) {
             $out['typed_people'][] = rtrim($match[1], '.-');
+            $title[] = $word;
+            continue;
+        }
+
+        // "#design": a label when one has that name; "#42" stays a number.
+        $label = ws_command_label_word($word);
+
+        if ($label !== '') {
+            $out['typed_labels'][] = $label;
             $title[] = $word;
             continue;
         }
@@ -1478,6 +1490,145 @@ function ws_command_typed_assignees($parsed, $team)
     $parsed['title'] = trim(preg_replace('/\s+/u', ' ', $title), " \t-–—:,");
 
     return $parsed;
+}
+
+/**
+ * The label name a word written as "#name" gives, without its # and the
+ * punctuation after it; '' for any other word, "#42" (a number) among them.
+ * Pure.
+ *
+ * @param string $word
+ * @return string
+ */
+function ws_command_label_word($word)
+{
+    if (!preg_match('/^#([\p{L}\p{N}_.\-]{1,40}?)[.,;:!?]*$/u', (string) $word, $match) || preg_match('/^[0-9]+$/', $match[1])) {
+        return '';
+    }
+
+    return $match[1];
+}
+
+/**
+ * The fold a label name is matched by when typed after a #: case, the
+ * Turkish letters, spaces, dashes, dots and underscores do not count, so
+ * "#customer-request" names "Customer request". Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function ws_command_label_fold($name)
+{
+    return preg_replace('/[\s_.\-]+/u', '', ws_command_fold(trim((string) $name)));
+}
+
+/**
+ * Gives a parsed task the labels typed after a #: a name that is exactly one
+ * offered label's (ws_command_label_fold()) puts that label on and leaves
+ * the title; a name no label has, or several share, stays in the title as
+ * written. Ten labels at most, as a task carries. Pure.
+ *
+ * @param array   $parsed ws_command_parse_task()
+ * @param array[] $labels the labels offered on the channel's tasks (ws_labels_offered()): id, name
+ * @return array $parsed with title changed and label_ids (ints, in the order typed)
+ */
+function ws_command_typed_labels($parsed, $labels)
+{
+    $parsed['label_ids'] = array();
+    $names = array();
+
+    foreach ((array) $labels as $label) {
+        if (is_array($label) && ((int) ($label['id'] ?? 0) > 0)) {
+            $names[ws_command_label_fold($label['name'] ?? '')][] = (int) $label['id'];
+        }
+    }
+
+    $title = (string) ($parsed['title'] ?? '');
+    $limit = defined('WS_TASK_LABELS_MAX') ? (int) WS_TASK_LABELS_MAX : 10;
+
+    foreach (array_unique((array) ($parsed['typed_labels'] ?? array())) as $name) {
+        $ids = $names[ws_command_label_fold($name)] ?? array();
+
+        if ((count($ids) !== 1) || (count($parsed['label_ids']) >= $limit)) {
+            continue;
+        }
+
+        if (!in_array($ids[0], $parsed['label_ids'], true)) {
+            $parsed['label_ids'][] = $ids[0];
+        }
+
+        $title = preg_replace('/(^|\s)#' . preg_quote($name, '/') . '[.,;:!?]*(?=\s|$)/u', '$1', $title);
+    }
+
+    $parsed['title'] = trim(preg_replace('/\s+/u', ' ', $title), " \t-–—:,");
+
+    return $parsed;
+}
+
+/**
+ * /task's labels: the "#name" words that name a label offered on the
+ * channel's tasks put it on (ws_command_typed_labels()).
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @param array $parsed ws_command_parse_task()
+ * @return array $parsed with label_ids and labels (the label rows, in order)
+ */
+function ws_command_task_labels($viewer, $channel, $parsed)
+{
+    $offered = (!empty($parsed['typed_labels']) && function_exists('ws_labels_ready') && ws_labels_ready()) ? ws_labels_offered($viewer, (int) ($channel['id'] ?? 0)) : array();
+    $parsed = ws_command_typed_labels($parsed, $offered);
+    $parsed['labels'] = array();
+    $by_id = array();
+
+    foreach ($offered as $label) {
+        $by_id[(int) $label['id']] = $label;
+    }
+
+    foreach ($parsed['label_ids'] as $id) {
+        $parsed['labels'][] = ws_label_present($by_id[$id]);
+    }
+
+    return $parsed;
+}
+
+/**
+ * The label chips of /task's preview card; '' when no label is typed.
+ *
+ * @param array $parsed ws_command_task_labels()
+ * @return string
+ */
+function ws_command_task_labels_html($parsed)
+{
+    return empty($parsed['labels']) ? '' : ws_task_label_chips_html($parsed['labels']);
+}
+
+/**
+ * Puts the labels typed after a # on a task just made of them, through the
+ * check every label change goes through.
+ *
+ * @param array $viewer
+ * @param int   $task_id
+ * @param array $parsed ws_command_task_labels()
+ * @return void
+ */
+function ws_command_task_labels_write($viewer, $task_id, $parsed)
+{
+    if (empty($parsed['label_ids']) || ($task_id <= 0)) {
+        return;
+    }
+
+    $task = ws_task($task_id);
+
+    if (!is_array($task)) {
+        return;
+    }
+
+    $check = ws_task_labels_check($viewer, $task, $parsed['label_ids']);
+
+    if ($check['ok']) {
+        ws_task_labels_write($task, $check['ids']);
+    }
 }
 
 /**
@@ -2179,7 +2330,7 @@ function ws_command_help_one($viewer, $channel, $word)
  */
 function ws_command_task($viewer, $channel, $text, $options)
 {
-    $parsed = ws_command_typed_assignees(ws_command_parse_task($text), ws_team_members());
+    $parsed = ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($text), ws_team_members()));
     $description = null;
 
     // Typed as a reply without a text: the task is made of the answered
@@ -2243,6 +2394,7 @@ function ws_command_task($viewer, $channel, $text, $options)
                 'estimate'   => ($parsed['estimate_minutes'] > 0) ? ws_minutes_label($parsed['estimate_minutes']) : lang(array('string' => 'not estimated (counted as {var:1})', 'vars' => ws_minutes_label(WS_DEFAULT_TASK_MINUTES))),
                 'priority'   => ws_task_priorities()[$parsed['priority']],
                 'refs_html'  => $chips,
+                'labels_html' => ws_command_task_labels_html($parsed),
             ),
             'check'         => $check,
             'may_override'  => $may_override,
@@ -2281,6 +2433,9 @@ function ws_command_task($viewer, $channel, $text, $options)
     if (!$result['ok']) {
         return array('type' => 'error', 'error' => $result['error']);
     }
+
+    // Before the card is posted, so that it shows the labels.
+    ws_command_task_labels_write($viewer, (int) $result['task_id'], $parsed);
 
     $sent = ws_message_send($viewer, $channel, '', array('kind' => 'task', 'task_id' => $result['task_id']));
 
@@ -2334,7 +2489,7 @@ function ws_command_task_suggest($viewer, $channel, $rest)
         return $out;
     }
 
-    $parsed = ws_command_typed_assignees(ws_command_parse_task($rest), ws_team_members());
+    $parsed = ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($rest), ws_team_members()));
 
     foreach ($parsed['typed_unknown'] as $name) {
         $out['warnings'][] = lang(array('string' => 'Nobody in the team has the username {var:1}, so nobody is assigned by it: pick the person from the @ list.', 'vars' => '@' . $name));
@@ -2379,6 +2534,10 @@ function ws_command_task_suggest($viewer, $channel, $rest)
 
     if ($parsed['priority'] !== 'normal') {
         $parts[] = ws_task_priorities()[$parsed['priority']];
+    }
+
+    foreach ($parsed['labels'] as $label) {
+        $parts[] = '#' . $label['name'];
     }
 
     $out['line'] = lang(array('string' => 'Will create: {var:1}', 'vars' => implode(' · ', array_filter($parts, 'strlen'))));

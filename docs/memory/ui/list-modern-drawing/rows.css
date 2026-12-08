@@ -1,0 +1,23 @@
+/* The whole list reads at the look's text size: rows, the phone card, the
+   details panel and the bar's count. The driver sets none today, so they
+   take the page's 16 px. A part with a size of its own keeps it (heading
+   12 px, foot and buttons 13 px). */
+.pg-list-table {
+  font-size: var(--pg-text-base);
+}
+/* The record's name carries the row title's weight. */
+.pg-list-table-grid > tbody > tr > td a[data-pg-open] {
+  font-weight: var(--pg-weight-strong);
+}
+/* A row's buttons stand 2 px apart at the row's right end. */
+.pg-list-table-grid > tbody > tr > td[data-pg-col="actions"] .pg-icon-button + .pg-icon-button {
+  margin-inline-start: 2px;
+}
+/* The bar's bulk buttons, as the look's sheet draws them: ghost buttons in
+   the text colour, a deleting one in the rose text tone. */
+.pg-list-table-actions .pg-button-ghost {
+  color: var(--pg-fg-body);
+}
+.pg-list-table-actions .pg-button-ghost.is-deleting {
+  color: var(--pg-tone-rose-text);
+}

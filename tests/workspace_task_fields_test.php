@@ -306,3 +306,73 @@ function test_workspace_task_fields_routes_and_write_path()
 	pg_assert_true(strpos($tasks, '$fields = ws_task_fields_check($target, $data[\'fields\']);') !== false, 'values are checked on the task\'s own update check');
 	pg_assert_true(strpos($tasks, 'ws_task_fields_write(ws_task($task[\'id\']), $clean[\'fields\']);') !== false, 'and written by ws_task_update()');
 }
+
+// A status choice dropped from the window's "Choices" while tasks still hold
+// its key: a choice added later gets a fresh key, so those tasks never read
+// as the new choice (the workflow tables' held keys, passed along).
+function test_workspace_task_fields_choices_keep_held_keys()
+{
+	$field = array('id' => 6, 'channel_id' => 5, 'name' => 'Stage', 'type' => 'status', 'options' => array('choices' => array(
+		array('key' => 's1', 'label' => 'Open', 'color' => ''),
+		array('key' => 's2', 'label' => 'Won', 'color' => ''),
+	)), 'position' => 6);
+	$data = ws_task_field_request_data(array('options' => '1', 'choices' => "Open\nWon\nLost"), $field, array('s3'));
+	$keys = array_column($data['options']['choices'], 'key');
+
+	pg_assert_same(array('s1', 's2'), array_slice($keys, 0, 2), 'the kept choices keep their keys');
+	pg_assert_true(!in_array('s3', $keys, true), 'a key tasks still hold is not given to the new choice');
+	pg_assert_same(array('s3', 'x'), ws_task_field_held_keys(array('{"6":"s3"}', '{"6":"s3","2":4}', '{"6":"x"}', '{"6":true}', '{"7":"s9"}', 'nope'), 6), 'the held keys, each once');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/task_fields.php');
+	pg_assert_true(strpos($source, 'ws_task_field_request_data($request, $field, ws_task_field_held_values($field))') !== false, 'the window passes the keys the channel\'s tasks hold');
+}
+
+// Esc in the window's "Rename" gives the name up: the window draws its rows
+// again, and the browser's blur of the removed name field must not save it.
+function test_workspace_task_fields_rename_escape_gives_up()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$rename = substr($source, strpos($source, 'function rename(field, row)'), 1600);
+
+	pg_assert_true(strpos($rename, 'state.renameStop = function () {') !== false, 'Rename leaves a way to give it up');
+	pg_assert_true(preg_match('/if \(state\.renameStop\) \{\s*state\.renameStop\(\);/', $source) === 1, 'Esc gives the name up before the rows are drawn again');
+}
+
+// A long value (a status choice holds 60 characters) stays on its line: the
+// drawer's pill and the card's value end in an ellipsis with the whole text
+// as their title, instead of running past the drawer at phone width or
+// wrapping into a narrow box on the card.
+function test_workspace_task_fields_long_value_stays_on_its_line()
+{
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$rule = function ($selector) use ($css) {
+		return preg_match('/(?:^|\n)' . preg_quote($selector, '/') . ' \{([^}]*)\}/', $css, $m) ? $m[1] : '';
+	};
+
+	pg_assert_true(strpos($js, "h.el('span', 'pg-pill ws-tf-pill')") !== false, 'the drawer\'s status pill has its own class');
+	pg_assert_true(strpos($js, "h.el('span', 'ws-tf-ellipsis', row.text)") !== false, 'the pill\'s words are cut with an ellipsis');
+	pg_assert_true(strpos($js, "k.el('span', 'ws-tf-ellipsis', part.text)") !== false, 'the card\'s value is cut with an ellipsis');
+	pg_assert_true(strpos($js, "k.el('span', 'ws-tf-part-name ws-tf-ellipsis', part.name)") !== false, 'a long field name is cut on the card too');
+	pg_assert_true(strpos($rule('.ws-tf-ellipsis'), 'text-overflow: ellipsis') !== false, 'the ellipsis rule');
+	pg_assert_true(strpos($rule('.ws-tf-pill'), 'max-width: 100%') !== false, 'the pill never runs past its row');
+	pg_assert_true(strpos($rule('.ws-tf-part'), 'max-width: 100%') !== false, 'a card part never runs past the card');
+	pg_assert_true(strpos($rule('.ws-tf-part-value'), 'min-width: 0') !== false, 'the card\'s value may shrink');
+}
+
+// A date field's picker in the drawer: the calendar drawn open under the
+// typed box closes when the box loses focus, so a press on "Save" moved the
+// button away before the click and saved nothing; Enter was heard on the
+// hidden native field, which never has focus. The foot keeps the focus in
+// the box, the typed text is written to the field before it is read, and
+// Enter is heard on the picker.
+function test_workspace_task_fields_date_picker_saves()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$pick = substr($source, strpos($source, 'function pickDate('), 2600);
+
+	pg_assert_true(strpos($pick, "foot.addEventListener('mousedown', function (event) {") !== false, 'a press on the foot keeps the focus in the date box');
+	pg_assert_true(strpos($pick, 'function typed()') !== false, 'the typed text is written to the field before it is read');
+	pg_assert_true(strpos($pick, "box.addEventListener('keydown', function (event) {") !== false, 'Enter is heard on the picker, not on the hidden field');
+	pg_assert_true(strpos($pick, "field.addEventListener('keydown'") === false, 'no key listener on the hidden field');
+}

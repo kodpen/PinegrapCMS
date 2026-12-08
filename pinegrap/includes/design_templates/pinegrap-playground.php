@@ -4,7 +4,7 @@
  *
  * Design template "Playground": a cheerful personal site for one person. A
  * big hello with stickers and a round photo, what they are up to right now,
- * the things they make (each opening a detail window), a photo carousel, a
+ * the things they make (each opening a detail window), instant photos, a
  * blog whose posts take comments from any visitor, a guest book with a wall
  * of the latest hellos, a "now" page, an about page with fun facts, very
  * serious skills and a timeline, a page to say hi whose messages become
@@ -151,7 +151,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
         return $link($text, '#', 'btn btn-sm btn-outline-secondary rounded-pill border-2 fw-bold', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
-    return $el('aside', 'bg-body border border-2 border-dark rounded-4 shadow-sm p-3 mb-4', lang('AI Summary'), array(
+    return $el('aside', 'bg-body border border-2 pl-ink rounded-4 shadow-sm p-3 mb-4', lang('AI Summary'), array(
         $el('div', 'd-flex flex-wrap align-items-center gap-2', lang('AI Buttons'), array(
             $icon('bi-stars', 'fs-5 text-primary'),
             $span(lang('Summarize this post with AI'), 'fw-bold me-1', lang('Label')),
@@ -159,7 +159,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-warning rounded-pill border border-2 border-dark fw-bold', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-warning rounded-pill border border-2 pl-ink fw-bold', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'mt-3', lang('Summary Box'), array(), array_merge(
@@ -195,18 +195,18 @@ $header = function () use ($el, $link, $image, $span, $icon, $attr, $avatar, $la
             $link($text, '{{page:' . $key . '}}', 'nav-link px-md-1 px-lg-2 text-nowrap'),
         ));
     };
-    return $el('header', 'bg-body border-bottom border-3 border-dark', lang('Site Header'), array(
+    return $el('header', 'bg-body border-bottom border-3 pl-ink', lang('Site Header'), array(
         $el('nav', 'navbar navbar-expand-md py-3', lang('Navbar'), array(
             $el('div', 'container', lang('Navbar Container'), array(
                 $el('a', 'navbar-brand d-flex align-items-center gap-2 me-2', lang('Brand'), array(
-                    $image($avatar, lang('Jane Cooper'), 'rounded-circle border border-3 border-dark flex-shrink-0',
+                    $image($avatar, lang('Jane Cooper'), 'rounded-circle border border-3 pl-ink flex-shrink-0',
                         array('width' => '44', 'height' => '44')),
                     $el('span', 'd-flex flex-column align-items-start lh-sm', lang('Text'), array(
                         $span(lang('Jane Cooper'), 'fw-bolder', lang('Name')),
-                        $span(lang('open to projects'), 'badge rounded-pill text-bg-success border border-2 border-dark', lang('Sticker')),
+                        $span(lang('open to projects'), 'badge rounded-pill text-bg-success border border-2 pl-ink', lang('Sticker')),
                     )),
                 ), array('href' => '{{page:home}}')),
-                $el('button', 'navbar-toggler border-2 border-dark rounded-pill', lang('Toggler'), array(
+                $el('button', 'navbar-toggler border-2 pl-ink rounded-pill', lang('Toggler'), array(
                     $el('span', 'navbar-toggler-icon', lang('Toggler Icon')),
                 ), array('_attrs' => array(
                     $attr('type', 'button'),
@@ -252,7 +252,7 @@ $cta = function () use ($el, $container, $row, $col, $heading, $para, $link, $ic
                     $para(lang('Comics, websites, a logo for your band: tell me about it and I will tell you what I would draw first.'), 'lead mb-0'),
                 ), '', '8'),
                 $col(array(
-                    $el('a', 'btn btn-secondary btn-lg rounded-pill border border-3 border-dark fw-bold px-4', lang('Button'), array(
+                    $el('a', 'btn btn-secondary btn-lg rounded-pill border border-3 pl-ink fw-bold px-4', lang('Button'), array(
                         $icon('bi-balloon-heart', 'ms-2'),
                     ), array('href' => '{{page:say_hi}}', 'text' => lang('Say hi'))),
                 ), '', '4', '', '12', 'text-lg-end'),
@@ -265,7 +265,7 @@ $cta = function () use ($el, $container, $row, $col, $heading, $para, $link, $ic
 // thick line in the palette's colour.
 $footer = function () use ($el, $para, $icon, $span, $attr, $container, $row, $col) {
     $social = function ($name, $label) use ($el, $icon, $attr) {
-        return $el('a', 'd-inline-flex align-items-center justify-content-center rounded-circle bg-body border border-2 border-dark link-body-emphasis p-2 lh-1', $label, array(
+        return $el('a', 'd-inline-flex align-items-center justify-content-center rounded-circle bg-body border border-2 pl-ink link-body-emphasis p-2 lh-1', $label, array(
             $icon($name, 'fs-5'),
         ), array('href' => '#', '_attrs' => array($attr('aria-label', $label))));
     };
@@ -309,9 +309,9 @@ $staff_bar = function () use ($el, $link, $span) {
     $item = function ($key, $text) use ($link) {
         return $link($text, '{{page:' . $key . '}}', 'nav-link link-body-emphasis px-0 fw-semibold');
     };
-    return $el('div', 'bg-warning-subtle border-bottom border-3 border-dark', lang('Staff Bar'), array(
+    return $el('div', 'bg-warning-subtle border-bottom border-3 pl-ink', lang('Staff Bar'), array(
         $el('div', 'container d-flex flex-wrap align-items-center gap-4 py-2', lang('Staff Bar Container'), array(
-            $span(lang('Staff'), 'badge rounded-pill text-bg-secondary border border-2 border-dark', lang('Sticker')),
+            $span(lang('Staff'), 'badge rounded-pill text-bg-secondary border border-2 pl-ink', lang('Sticker')),
             $el('nav', 'nav nav-underline gap-4', lang('Staff Links'), array(
                 $item('staff', lang('Staff Area')),
                 $item('blog_new', lang('New Blog Post')),
@@ -337,7 +337,7 @@ $staff_page = function ($main) use ($root, $shared, $el) {
 $page_header = function ($sticker, $title, $lead, $tone, $icon_name) use ($el, $heading, $para, $span, $icon, $container, $row, $col) {
     return $el('header', 'pt-4 pt-lg-5', lang('Page Header'), array(
         $container(array(
-            $el('div', 'p-4 p-lg-5 rounded-5 border border-4 border-dark shadow bg-' . $tone . '-subtle', lang('Header Card'), array(
+            $el('div', 'p-4 p-lg-5 rounded-5 border border-4 pl-ink shadow bg-' . $tone . '-subtle', lang('Header Card'), array(
                 $row(array(
                     $col(array(
                         $span($sticker, 'badge rounded-pill text-bg-secondary fs-6 mb-3', lang('Sticker')),
@@ -359,7 +359,7 @@ $section_title = function ($icon_name, $title, $sub = '') use ($el, $heading, $p
     $text = array($heading('h2', $title, 'h1 fw-bolder mb-0'));
     if ($sub !== '') $text[] = $para($sub, 'text-body-secondary mb-0 mt-1');
     return $el('div', 'd-flex align-items-center gap-3 mb-4', lang('Section Header'), array(
-        $el('span', 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle text-bg-primary border border-3 border-dark p-3 lh-1', lang('Icon Sticker'), array(
+        $el('span', 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle text-bg-primary border border-3 pl-ink p-3 lh-1', lang('Icon Sticker'), array(
             $icon($icon_name, 'fs-3'),
         )),
         $el('div', '', lang('Text'), $text),
@@ -368,7 +368,7 @@ $section_title = function ($icon_name, $title, $sub = '') use ($el, $heading, $p
 
 // ── Form fields ─────────────────────────────────────────────────────────
 // The blocks the Form palette draws. A control's name is the field it fills.
-$control_class = 'form-control form-control-lg rounded-4 border-2 border-dark';
+$control_class = 'form-control form-control-lg rounded-4 border-2 pl-ink';
 $field = function ($id, $label, $control, $class = 'mb-3') use ($el, $attr) {
     return $el('div', $class, lang('Field'), array(
         $el('label', 'form-label fw-semibold', lang('Label'), array(), array('text' => $label, '_attrs' => array($attr('for', $id)))),
@@ -396,7 +396,7 @@ $file = function ($id, $name, $folder) use ($el, $attr, $control_class) {
     ), '_cf' => array('upload_folder_id' => '{{folder:' . $folder . '}}', 'kind' => 'image')));
 };
 $submit = function ($text, $icon_name) use ($el, $attr, $icon) {
-    return $el('button', 'btn btn-primary btn-lg rounded-pill border border-3 border-dark fw-bold px-4', lang('Send'), array(
+    return $el('button', 'btn btn-primary btn-lg rounded-pill border border-3 pl-ink fw-bold px-4', lang('Send'), array(
         $icon($icon_name, 'ms-2'),
     ), array('text' => $text, '_attrs' => array($attr('type', 'submit'))));
 };
@@ -456,7 +456,7 @@ $projects = array(
 // A sticker with a word on it. The light one is the page's own surface, so
 // it stays readable in a dark design.
 $sticker = function ($text, $tone, $icon_name = '') use ($el, $icon, $span) {
-    $class = 'badge rounded-pill fs-6 border border-2 border-dark ' . ($tone === 'light' ? 'bg-body text-body-emphasis' : 'text-bg-' . $tone);
+    $class = 'badge rounded-pill fs-6 border border-2 pl-ink ' . ($tone === 'light' ? 'bg-body text-body-emphasis' : 'text-bg-' . $tone);
     if ($icon_name === '') return $span($text, $class, lang('Sticker'));
     return $el('span', $class, lang('Sticker'), array($icon($icon_name, 'me-1'), $span($text, '', lang('Text'))));
 };
@@ -465,10 +465,10 @@ $sticker = function ($text, $tone, $icon_name = '') use ($el, $icon, $span) {
 // a link to the projects page.
 $project_teaser = function ($p) use ($el, $heading, $para, $span, $icon, $col, $sticker) {
     return $col(array(
-        $el('div', 'card h-100 rounded-5 border border-3 border-dark shadow-sm bg-' . $p['tone'] . '-subtle', lang('Project Card'), array(
+        $el('div', 'card h-100 rounded-5 border border-3 pl-ink shadow-sm bg-' . $p['tone'] . '-subtle', lang('Project Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-4', lang('Card Top'), array(
-                    $el('span', 'd-inline-flex align-items-center justify-content-center rounded-circle bg-body border border-3 border-dark p-3 lh-1', lang('Icon Sticker'), array(
+                    $el('span', 'd-inline-flex align-items-center justify-content-center rounded-circle bg-body border border-3 pl-ink p-3 lh-1', lang('Icon Sticker'), array(
                         $icon($p['icon'], 'display-6 text-primary'),
                     )),
                     $sticker($p['tag'], 'light'),
@@ -489,8 +489,8 @@ $project_teaser = function ($p) use ($el, $heading, $para, $span, $icon, $col, $
 // card's lift under the pointer does not carry them along.
 $project_card = function ($n, $p) use ($el, $heading, $para, $span, $image, $icon, $col, $attr, $photo, $sticker) {
     return $col(array(
-        $el('div', 'card h-100 rounded-5 border border-3 border-dark shadow-sm overflow-hidden bg-' . $p['tone'] . '-subtle', lang('Project Card'), array(
-            $el('div', 'ratio ratio-4x3 border-bottom border-3 border-dark', lang('Picture Frame'), array(
+        $el('div', 'card h-100 rounded-5 border border-3 pl-ink shadow-sm overflow-hidden bg-' . $p['tone'] . '-subtle', lang('Project Card'), array(
+            $el('div', 'ratio ratio-4x3 border-bottom border-3 pl-ink', lang('Picture Frame'), array(
                 $image($photo($p['seed'], 800, 600), $p['title'], 'object-fit-cover',
                     array('_attrs' => array($attr('loading', 'lazy')))),
             )),
@@ -516,8 +516,8 @@ $project_modal = function ($n, $p) use ($el, $heading, $para, $image, $link, $at
     foreach ($p['tools'] as $t) $tools[] = $sticker($t, $p['tone']);
     return $el('div', 'modal fade', lang('Modal'), array(
         $el('div', 'modal-dialog modal-dialog-centered modal-lg', lang('Modal Dialog'), array(
-            $el('div', 'modal-content rounded-5 border border-4 border-dark', lang('Modal Content'), array(
-                $el('div', 'modal-header border-bottom border-3 border-dark', lang('Modal Header'), array(
+            $el('div', 'modal-content rounded-5 border border-4 pl-ink', lang('Modal Content'), array(
+                $el('div', 'modal-header border-bottom border-3 pl-ink', lang('Modal Header'), array(
                     $heading('h2', $p['title'], 'modal-title h4 fw-bolder', array('id' => $id . '-title')),
                     $el('button', 'btn-close', lang('Close'), array(), array('_attrs' => array(
                         $attr('type', 'button'),
@@ -526,7 +526,7 @@ $project_modal = function ($n, $p) use ($el, $heading, $para, $image, $link, $at
                     ))),
                 )),
                 $el('div', 'modal-body p-4', lang('Modal Body'), array(
-                    $el('div', 'ratio ratio-16x9 rounded-4 overflow-hidden border border-3 border-dark mb-4', lang('Picture Frame'), array(
+                    $el('div', 'ratio ratio-16x9 rounded-4 overflow-hidden border border-3 pl-ink mb-4', lang('Picture Frame'), array(
                         $image($photo($p['seed'], 1200, 675), $p['title'], 'object-fit-cover',
                             array('_attrs' => array($attr('loading', 'lazy')))),
                     )),
@@ -539,7 +539,7 @@ $project_modal = function ($n, $p) use ($el, $heading, $para, $image, $link, $at
                         $attr('type', 'button'),
                         $attr('data-bs-dismiss', 'modal'),
                     ))),
-                    $link(lang('Ask me about it'), '{{page:say_hi}}', 'btn btn-primary rounded-pill border border-2 border-dark fw-bold'),
+                    $link(lang('Ask me about it'), '{{page:say_hi}}', 'btn btn-primary rounded-pill border border-2 pl-ink fw-bold'),
                 )),
             )),
         )),
@@ -554,12 +554,12 @@ $project_modal = function ($n, $p) use ($el, $heading, $para, $image, $link, $at
 // with the date, the title, two sentences. The whole card is the link.
 $post_card = function ($title_tag, $md = '6') use ($el, $para, $span, $link, $icon, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 rounded-5 border border-3 border-dark shadow-sm overflow-hidden', lang('Post Card'), array(
-            $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 border-bottom border-3 border-dark',
+        $el('article', 'card h-100 rounded-5 border border-3 pl-ink shadow-sm overflow-hidden', lang('Post Card'), array(
+            $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 border-bottom border-3 pl-ink',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('p', 'mb-3', lang('Stickers'), array(
-                    $span(lang('Date'), 'badge rounded-pill text-bg-warning border border-2 border-dark', lang('Date'), $bind('submitted_date_and_time')),
+                    $span(lang('Date'), 'badge rounded-pill text-bg-warning border border-2 pl-ink', lang('Date'), $bind('submitted_date_and_time')),
                 )),
                 $el($title_tag, 'h4 fw-bolder card-title', lang('Post Title'), array(
                     $link(lang('Why I draw my cat every single day'), '#',
@@ -579,7 +579,7 @@ $post_card = function ($title_tag, $md = '6') use ($el, $para, $span, $link, $ic
 // A "currently" card: an icon, what kind of thing, what it is.
 $currently = function ($icon_name, $title, $value, $tone) use ($el, $heading, $para, $icon, $col) {
     return $col(array(
-        $el('div', 'h-100 p-3 p-lg-4 rounded-5 border border-3 border-dark shadow-sm bg-' . $tone . '-subtle', lang('Currently Card'), array(
+        $el('div', 'h-100 p-3 p-lg-4 rounded-5 border border-3 pl-ink shadow-sm bg-' . $tone . '-subtle', lang('Currently Card'), array(
             $icon($icon_name, 'display-6 text-primary'),
             $heading('h3', $title, 'h6 text-uppercase fw-bold mt-3 mb-1'),
             $para($value, 'fw-semibold mb-0'),
@@ -587,16 +587,87 @@ $currently = function ($icon_name, $title, $value, $tone) use ($el, $heading, $p
     ), '', '', '', 'col');
 };
 
-// A photo of the home page's carousel.
-$slide = function ($seed, $alt, $caption, $active = false) use ($el, $image, $span, $photo) {
-    return $el('div', 'carousel-item' . ($active ? ' active' : ''), lang('Slide'), array(
-        $el('div', 'ratio ratio-21x9', lang('Picture Frame'), array(
-            $image($photo($seed, 1400, 600), $alt, 'd-block w-100 object-fit-cover'),
-        )),
-        $el('div', 'carousel-caption pb-4', lang('Caption'), array(
-            $span($caption, 'badge rounded-pill bg-body text-body-emphasis border border-2 border-dark fs-6 text-wrap', lang('Sticker')),
+// Motion from the interactions on nodes (props._fx; the platform script
+// honours reduced motion). The playground bounces a little: the hello
+// rises on load, cards and photos come up one after another as they
+// scroll into view, the figures count up.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $trigger = 'view', $stagger = 100) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => $trigger, 'stagger' => $stagger));
+};
+$fade_in = function ($node, $trigger = 'view') use ($fx) {
+    return $fx($node, array('effect' => 'fade', 'trigger' => $trigger, 'duration' => 700));
+};
+// A widget's list moves on a plain wrapper: a widget's own tree is the
+// widget's.
+$list_in = function ($widget_node, $name) use ($el, $fade_in) {
+    return $fade_in($el('div', '', $name, array($widget_node)));
+};
+
+// What Jane does, sliding sideways as a ribbon under the hello (the
+// ready-made Marquee: Big Words block's structure and rules, pg-marquee).
+// The second group repeats the first so the loop has no seam: hidden from
+// screen readers. It pauses on hover, on focus and with its button, and
+// stands still and scrolls sideways when the visitor asks for less motion.
+$ribbon = function ($words) use ($el, $span, $icon, $attr) {
+    $group = function ($copy) use ($el, $span, $icon, $attr, $words) {
+        $kids = array();
+        foreach ($words as $w) {
+            $kids[] = $span($w, 'display-6 fw-bolder text-nowrap', lang('Word'));
+            $kids[] = $icon('bi-star-fill', 'fs-3');
+        }
+        return $el('div', 'pg-marquee-group gap-4 pe-4' . ($copy ? ' pg-marquee-copy' : ''), $copy ? lang('Marquee Copy') : lang('Marquee Group'), $kids,
+            $copy ? array('_attrs' => array($attr('aria-hidden', 'true'))) : array());
+    };
+    return $el('section', 'pg-marquee pl-ribbon py-4 text-bg-primary border-top border-bottom border-3 pl-ink d-print-none', lang('Marquee (Big Words)'), array(
+        $el('div', 'pg-marquee-viewport', lang('Marquee Viewport'), array(
+            $el('div', 'pg-marquee-track', lang('Marquee Track'), array($group(false), $group(true))),
+        ), array('_attrs' => array(
+            $attr('role', 'region'),
+            $attr('aria-label', lang('What I do')),
+            $attr('tabindex', '0'),
+        ))),
+        $el('div', 'pg-marquee-toggle container mt-2 text-end', lang('Marquee Controls'), array(
+            $el('input', 'btn-check pg-marquee-pause', lang('Pause Checkbox'), array(), array('id' => 'pl-ribbon-pause', '_attrs' => array(
+                $attr('type', 'checkbox'),
+                $attr('autocomplete', 'off'),
+            ))),
+            $el('label', 'btn btn-sm text-reset', lang('Pause Button'), array(
+                $icon('bi-pause-fill', ''),
+                $icon('bi-play-fill', ''),
+                $span(lang('Pause the animation'), 'visually-hidden', lang('Text')),
+            ), array('_attrs' => array($attr('for', 'pl-ribbon-pause')))),
         )),
     ));
+};
+
+// A photo as an instant print (the ready-made Gallery: Polaroid block's
+// card and its pg-tilt rule): from 768 px it leans to one side and
+// straightens on hover.
+$polaroid = function ($seed, $alt, $caption, $where, $tilt) use ($el, $image, $span, $photo, $col) {
+    return $col(array(
+        $el('figure', 'mb-0 p-3 pb-4 bg-body shadow border border-3 pl-ink pg-tilt pg-tilt-' . $tilt, lang('Polaroid'), array(
+            $image($photo($seed, 600, 600), $alt, 'd-block w-100 object-fit-cover pg-ratio-1x1',
+                array('_attrs' => array(array('name' => 'loading', 'value' => 'lazy')))),
+            $el('figcaption', 'mt-3 text-center', lang('Caption'), array(
+                $span($caption, 'd-block fw-bold', lang('Caption')),
+                $span($where, 'd-block small fw-semibold text-body-secondary', lang('Place')),
+            )),
+        )),
+    ), '', '3', '', '6');
+};
+
+// A figure that counts up as it scrolls into view (the ready-made Stats:
+// Counter block's figure and label).
+$counter = function ($number, $label) use ($el, $para, $col, $fx) {
+    return $col(array(
+        $fx(array('type' => 'content', 'props' => array('contentType' => 'heading', 'tag' => 'div', 'text' => $number,
+            'cssClass' => 'display-4 fw-bolder text-primary mb-2'), 'children' => array()), array('effect' => 'count', 'duration' => 1600)),
+        $para($label, 'fw-semibold mb-0'),
+    ), '3', '', '', '6');
 };
 
 // A Messages node: the notices and errors of the form it sits in.
@@ -632,7 +703,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     if ($w['reply']) {
         $badges[] = $span(lang('Featured'), 'badge rounded-pill text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
     }
-    $card = $el('div', 'card border border-2 border-dark rounded-4 flex-grow-1', lang('Comment Card'), array(
+    $card = $el('div', 'card border border-2 pl-ink rounded-4 flex-grow-1', lang('Comment Card'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
             $el('p', 'small fw-semibold text-danger-emphasis mb-2 pg-hide-if-empty', lang('Comment Status'), array(),
                 array('text' => lang('Awaiting approval'), '_bindings' => array('text' => '__comment_status', 'eo_visible_if' => 'comment_is_pending'))),
@@ -678,15 +749,15 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     ), $show_when('rating_on'));
     $fields[] = $el('div', 'mb-3', lang('Message'), array(
         $label('comment_message', $w['label']),
-        $control('textarea', 'form-control rounded-4 border-2 border-dark', 'comment_message', 'comment_message', array($attr('rows', '5'))),
+        $control('textarea', 'form-control rounded-4 border-2 pl-ink', 'comment_message', 'comment_message', array($attr('rows', '5'))),
     ));
     $fields[] = $el('div', 'mb-3', lang('Your Name'), array(
         $label('comment_name', lang('Your Name')),
-        $control('input', 'form-control rounded-4 border-2 border-dark', 'comment_name', 'comment_name', array($attr('type', 'text'))),
+        $control('input', 'form-control rounded-4 border-2 pl-ink', 'comment_name', 'comment_name', array($attr('type', 'text'))),
     ), $show_when('name_is_typed'));
     $fields[] = $el('div', 'mb-3', lang('Your Name'), array(
         $label('comment_name_type', lang('Your Name')),
-        $control('select', 'form-select rounded-4 border-2 border-dark', 'comment_name_type', 'comment_name_type'),
+        $control('select', 'form-select rounded-4 border-2 pl-ink', 'comment_name_type', 'comment_name_type'),
     ), $show_when('name_is_chosen'));
     $fields[] = $el('p', 'mb-3 small', lang('Posting as'), array(
         $span(lang('Posting as'), 'me-1', lang('Label')),
@@ -694,7 +765,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     ), $show_when('name_is_fixed'));
     $fields[] = $el('div', 'mb-3', lang('Attach a File'), array(
         $label('comment_file', lang('Attach a File')),
-        $control('input', 'form-control rounded-4 border-2 border-dark', 'comment_file', 'comment_file', array($attr('type', 'file'))),
+        $control('input', 'form-control rounded-4 border-2 pl-ink', 'comment_file', 'comment_file', array($attr('type', 'file'))),
     ), $show_when('files_on'));
     $fields[] = $el('div', 'mb-3 small', lang('Publish'), array(), array('_bindings' => array('section' => 'comment_publish')));
     if ($w['watch']) {
@@ -705,7 +776,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     }
     $fields[] = $el('div', 'mb-3', lang('CAPTCHA'), array(), array('_bindings' => array('section' => 'comment_captcha')));
     $fields[] = $el('div', '', lang('Send Button'), array(
-        $el('button', 'btn btn-primary rounded-pill border border-2 border-dark fw-bold px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
+        $el('button', 'btn btn-primary rounded-pill border border-2 pl-ink fw-bold px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
@@ -730,7 +801,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
                 $span($w['sign_in'], '', lang('Text')),
                 $link(lang('Sign in'), '#', 'alert-link', array(), array('rel' => 'nofollow', '_bindings' => array('href' => '__login_url'))),
             ), $show_when('must_sign_in')),
-            $el('form', 'card card-body border border-2 border-dark rounded-4 p-4', lang('Comment Form'), $fields, array('_bindings' => array('action' => 'comment_form', 'eo_visible_if' => 'can_comment'))),
+            $el('form', 'card card-body border border-2 pl-ink rounded-4 p-4', lang('Comment Form'), $fields, array('_bindings' => array('action' => 'comment_form', 'eo_visible_if' => 'can_comment'))),
         )),
     );
     if ($w['watch']) {
@@ -758,6 +829,20 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
 
 // ── Pages ───────────────────────────────────────────────────────────────
 
+// The template's own rules, after the blocks' rules in its User Styles.
+$playground_css = implode("\n", array(
+    // The thick ink outlines of the stickers, cards and frames: the page's
+    // emphasis colour, so they are near black on a light page and near
+    // white on a dark one (Bootstrap's dark border stayed black there).
+    '.pl-ink{border-color:var(--bs-emphasis-color)!important}',
+    // The ribbon's strip scrolls with the keyboard: its focus shows inside
+    // the band, in the on-primary colour.
+    '.pl-ribbon .pg-marquee-viewport:focus-visible{outline:2px solid currentColor;outline-offset:-2px}',
+    // Each group at least as wide as the screen, so the jump at half the
+    // track never shows on a wide screen.
+    '@media (prefers-reduced-motion:no-preference){.pl-ribbon .pg-marquee-group{min-width:100vw;justify-content:space-around}}',
+));
+
 $pages = array();
 
 // Home: the hello, what Jane is up to, three things she made, a few photos,
@@ -766,7 +851,7 @@ $teasers = array();
 foreach (array_slice($projects, 0, 3) as $p) $teasers[] = $project_teaser($p);
 
 $hero_badge = function ($pos, $tone, $icon_name) use ($el, $icon) {
-    return $el('span', 'position-absolute d-inline-flex align-items-center justify-content-center rounded-circle border border-3 border-dark shadow p-3 lh-1 ' . $pos . ' text-bg-' . $tone, lang('Icon Sticker'), array(
+    return $el('span', 'position-absolute d-inline-flex align-items-center justify-content-center rounded-circle border border-3 pl-ink shadow p-3 lh-1 ' . $pos . ' text-bg-' . $tone, lang('Icon Sticker'), array(
         $icon($icon_name, 'fs-3'),
     ));
 };
@@ -783,7 +868,7 @@ $pages[] = array(
         $el('section', 'py-5 overflow-hidden', lang('Hero'), array(
             $container(array(
                 $row(array(
-                    $col(array(
+                    $col(array($rise($el('div', '', lang('Hello'), array(
                         $heading('h1', lang('Hi, I\'m Jane.'), 'display-1 fw-bolder mb-3'),
                         $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Stickers'), array(
                             $sticker(lang('I draw'), 'warning', 'bi-palette'),
@@ -792,36 +877,39 @@ $pages[] = array(
                         )),
                         $para(lang('I\'m a designer, developer and illustrator who makes friendly things for the web, and the occasional comic about my cat.'), 'lead mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $el('a', 'btn btn-primary btn-lg rounded-pill border border-3 border-dark fw-bold px-4', lang('Button'), array(
+                            $el('a', 'btn btn-primary btn-lg rounded-pill border border-3 pl-ink fw-bold px-4', lang('Button'), array(
                                 $icon('bi-rocket-takeoff', 'ms-2'),
                             ), array('href' => '{{page:projects}}', 'text' => lang('See what I make'))),
                             $link(lang('Say hi'), '{{page:say_hi}}', 'btn btn-outline-secondary btn-lg rounded-pill border-3 fw-bold px-4'),
                         )),
-                    ), '7'),
+                    )), 'load', 120)), '7'),
                     $col(array(
-                        $el('div', 'position-relative w-75 mx-auto', lang('Photo Frame'), array(
-                            $el('div', 'ratio ratio-1x1 rounded-circle overflow-hidden border border-4 border-dark shadow-lg', lang('Picture Frame'), array(
+                        $fx($el('div', 'position-relative w-75 mx-auto', lang('Photo Frame'), array(
+                            $el('div', 'ratio ratio-1x1 rounded-circle overflow-hidden border border-4 pl-ink shadow-lg', lang('Picture Frame'), array(
                                 $image($photo('jane', 800, 800), lang('Jane Cooper at her desk, laughing'), 'object-fit-cover'),
                             )),
                             $hero_badge('top-0 end-0', 'warning', 'bi-stars'),
                             $hero_badge('top-50 start-0 translate-middle', 'info', 'bi-music-note-beamed'),
                             $hero_badge('bottom-0 end-0', 'success', 'bi-emoji-sunglasses'),
-                        )),
+                        )), array('effect' => 'scale', 'trigger' => 'load', 'delay' => 200)),
                     ), '5'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             ), 'py-lg-4'),
         )),
 
+        // What Jane does, as a ribbon sliding by.
+        $ribbon(array(lang('Drawing'), lang('Comics'), lang('Browser toys'), lang('Fonts'), lang('Little games'), lang('Coffee'))),
+
         // What Jane is up to right now.
-        $el('section', 'py-5 bg-body-tertiary border-top border-bottom border-3 border-dark', lang('Currently'), array(
+        $el('section', 'py-5 bg-body-tertiary border-top border-bottom border-3 pl-ink', lang('Currently'), array(
             $container(array(
                 $section_title('bi-lightning-charge', lang('Currently'), lang('A quick look at what is on my desk this week.')),
-                $row(array(
+                $rise($row(array(
                     $currently('bi-music-note-beamed', lang('Listening'), lang('Lo-fi beats and old ABBA records'), 'warning'),
                     $currently('bi-book', lang('Reading'), lang('A very long book about typefaces'), 'info'),
                     $currently('bi-rocket-takeoff', lang('Building'), lang('A tiny synth for the browser'), 'success'),
                     $currently('bi-cup-hot', lang('Drinking'), lang('Oat flat white, my third today'), 'danger'),
-                ), '3', '', 'row-cols-2 row-cols-lg-4 g-lg-4'),
+                ), '3', '', 'row-cols-2 row-cols-lg-4 g-lg-4')),
             )),
         )),
 
@@ -829,62 +917,39 @@ $pages[] = array(
         $el('section', 'py-5', lang('Things I make'), array(
             $container(array(
                 $section_title('bi-palette', lang('Things I make'), lang('Comics, code and other small joys.')),
-                $row($teasers, '4'),
+                $rise($row($teasers, '4'), 'view', 120),
                 $el('div', 'text-center mt-5', lang('Buttons'), array(
                     $link(lang('See everything I make'), '{{page:projects}}', 'btn btn-outline-secondary btn-lg rounded-pill border-3 fw-bold px-4'),
                 )),
             )),
         )),
 
-        // A few photos, sliding by themselves.
+        // A few photos as instant prints, leaning on the table.
         $el('section', 'pb-5', lang('Photos'), array(
             $container(array(
                 $section_title('bi-camera', lang('A few photos'), lang('Things I saw on the way to somewhere else.')),
-                $el('div', 'carousel slide rounded-5 overflow-hidden border border-4 border-dark shadow', lang('Carousel'), array(
-                    $el('div', 'carousel-indicators', lang('Indicators'), array(
-                        $el('button', 'active', lang('Indicator'), array(), array('_attrs' => array(
-                            $attr('type', 'button'), $attr('data-bs-target', '#pl-photos'), $attr('data-bs-slide-to', '0'),
-                            $attr('aria-current', 'true'), $attr('aria-label', lang(array('string' => 'Slide {var:1}', 'vars' => array(1)))),
-                        ))),
-                        $el('button', '', lang('Indicator'), array(), array('_attrs' => array(
-                            $attr('type', 'button'), $attr('data-bs-target', '#pl-photos'), $attr('data-bs-slide-to', '1'),
-                            $attr('aria-label', lang(array('string' => 'Slide {var:1}', 'vars' => array(2)))),
-                        ))),
-                        $el('button', '', lang('Indicator'), array(), array('_attrs' => array(
-                            $attr('type', 'button'), $attr('data-bs-target', '#pl-photos'), $attr('data-bs-slide-to', '2'),
-                            $attr('aria-label', lang(array('string' => 'Slide {var:1}', 'vars' => array(3)))),
-                        ))),
-                    )),
-                    $el('div', 'carousel-inner', lang('Slides'), array(
-                        $slide('desk', lang('A messy desk with pens, sketchbooks and a cup of coffee'), lang('My desk on a Monday'), true),
-                        $slide('ride', lang('A country road seen from a bicycle in the morning light'), lang('The Sunday ride')),
-                        $slide('cat', lang('A sleepy cat curled up on a sketchbook'), lang('Pixel, my harshest critic')),
-                    )),
-                    $el('button', 'carousel-control-prev', lang('Previous'), array(
-                        $el('span', 'carousel-control-prev-icon', lang('Icon'), array(), array('_attrs' => array($attr('aria-hidden', 'true')))),
-                        $span(lang('Previous'), 'visually-hidden', lang('Text')),
-                    ), array('_attrs' => array($attr('type', 'button'), $attr('data-bs-target', '#pl-photos'), $attr('data-bs-slide', 'prev')))),
-                    $el('button', 'carousel-control-next', lang('Next'), array(
-                        $el('span', 'carousel-control-next-icon', lang('Icon'), array(), array('_attrs' => array($attr('aria-hidden', 'true')))),
-                        $span(lang('Next'), 'visually-hidden', lang('Text')),
-                    ), array('_attrs' => array($attr('type', 'button'), $attr('data-bs-target', '#pl-photos'), $attr('data-bs-slide', 'next')))),
-                ), array('id' => 'pl-photos', '_attrs' => array($attr('data-bs-ride', 'carousel')))),
+                $rise($row(array(
+                    $polaroid('desk', lang('A messy desk with pens, sketchbooks and a cup of coffee'), lang('My desk on a Monday'), lang('The studio'), 'left'),
+                    $polaroid('ride', lang('A country road seen from a bicycle in the morning light'), lang('The Sunday ride'), lang('Out of town'), 'right'),
+                    $polaroid('cat', lang('A sleepy cat curled up on a sketchbook'), lang('Pixel, my harshest critic'), lang('On my sketchbook'), 'left'),
+                    $polaroid('market', lang('Colourful fruit piled up at a street market'), lang('Saturday shopping'), lang('The street market'), 'right'),
+                ), '4', '', 'g-lg-5'), 'view', 120),
             )),
         )),
 
         // The newest posts of the blog.
-        $el('section', 'py-5 bg-body-tertiary border-top border-3 border-dark', lang('Latest Posts'), array(
+        $el('section', 'py-5 bg-body-tertiary border-top border-3 pl-ink', lang('Latest Posts'), array(
             $container(array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mb-4', lang('Section Header'), array(
                     $el('div', 'd-flex align-items-center gap-3', lang('Title'), array(
-                        $el('span', 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle text-bg-primary border border-3 border-dark p-3 lh-1', lang('Icon Sticker'), array(
+                        $el('span', 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle text-bg-primary border border-3 pl-ink p-3 lh-1', lang('Icon Sticker'), array(
                             $icon('bi-pencil', 'fs-3'),
                         )),
                         $heading('h2', lang('From the blog'), 'h1 fw-bolder mb-0'),
                     )),
                     $link(lang('All posts'), '{{page:blog}}', 'btn btn-secondary rounded-pill border-2 fw-bold'),
                 )),
-                $widget('home_posts'),
+                $list_in($widget('home_posts'), lang('Posts')),
             )),
         )),
 
@@ -925,7 +990,7 @@ $skill = function ($label, $cols, $tone) use ($el, $span, $attr) {
             $span($label, '', lang('Name')),
             $span($value, 'text-body-secondary', lang('Value')),
         )),
-        $el('div', 'progress rounded-pill border border-2 border-dark', lang('Progress'), array(
+        $el('div', 'progress rounded-pill border border-2 pl-ink', lang('Progress'), array(
             $el('div', 'progress-bar rounded-pill col-' . $cols . ' text-bg-' . $tone, lang('Progress Bar')),
         ), array('_attrs' => array(
             $attr('role', 'progressbar'),
@@ -938,8 +1003,8 @@ $skill = function ($label, $cols, $tone) use ($el, $span, $attr) {
 };
 $milestone = function ($year, $title, $text) use ($el, $heading, $para, $span) {
     return $el('li', 'position-relative ps-4 pb-4', lang('Milestone'), array(
-        $span('', 'position-absolute top-0 start-0 translate-middle rounded-circle text-bg-primary border border-3 border-dark p-2 mt-2', lang('Dot')),
-        $span($year, 'badge rounded-pill text-bg-warning border border-2 border-dark fs-6 mb-2', lang('Year')),
+        $span('', 'position-absolute top-0 start-0 translate-middle rounded-circle text-bg-primary border border-3 pl-ink p-2 mt-2', lang('Dot')),
+        $span($year, 'badge rounded-pill text-bg-warning border border-2 pl-ink fs-6 mb-2', lang('Year')),
         $heading('h3', $title, 'h5 fw-bolder mb-1'),
         $para($text, 'text-body-secondary mb-0'),
     ));
@@ -959,10 +1024,10 @@ $pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'ratio ratio-1x1 rounded-5 overflow-hidden border border-4 border-dark shadow', lang('Picture Frame'), array(
+                        $fx($el('div', 'ratio ratio-1x1 rounded-5 overflow-hidden border border-4 pl-ink shadow', lang('Picture Frame'), array(
                             $image($photo('studio', 800, 800), lang('Jane drawing at a sunny window'), 'object-fit-cover',
                                 array('_attrs' => array($attr('loading', 'lazy')))),
-                        )),
+                        )), array('effect' => 'rotate-in', 'trigger' => 'view')),
                     ), '5', '4'),
                     $col(array(
                         $heading('h2', lang('Hello again!'), 'h1 fw-bolder mb-3'),
@@ -978,13 +1043,26 @@ $pages[] = array(
             )),
         )),
 
+        // A few numbers that count up as they come into view.
+        $el('section', 'pb-5', lang('Numbers'), array(
+            $container(array(
+                $heading('h2', lang('By the numbers'), 'visually-hidden'),
+                $row(array(
+                    $counter('400+', lang('Drawings of my cat')),
+                    $counter('3', lang('Languages I speak')),
+                    $counter('60+', lang('Websites made with kind people')),
+                    $counter('1', lang('Cat who owns the chair')),
+                ), '4', '', 'text-center p-4 mx-0 rounded-5 border border-3 pl-ink shadow-sm bg-body'),
+            )),
+        )),
+
         // Fun facts and the very serious skills, side by side.
-        $el('section', 'py-5 bg-body-tertiary border-top border-bottom border-3 border-dark', lang('Facts and Skills'), array(
+        $el('section', 'py-5 bg-body-tertiary border-top border-bottom border-3 pl-ink', lang('Facts and Skills'), array(
             $container(array(
                 $row(array(
                     $col(array(
                         $section_title('bi-balloon-heart', lang('Fun facts')),
-                        $el('div', 'accordion rounded-5 overflow-hidden border border-3 border-dark shadow-sm', lang('Accordion'), array(
+                        $el('div', 'accordion rounded-5 overflow-hidden border border-3 pl-ink shadow-sm', lang('Accordion'), array(
                             $fact(1, lang('I have drawn my cat more than 400 times.'), lang('Pixel has never once said thank you. He is, however, very photogenic.'), true),
                             $fact(2, lang('My first website had a visitor counter.'), lang('And a dancing GIF, and a guest book. Some traditions are worth keeping, so go and sign mine.')),
                             $fact(3, lang('I can solve a Rubik\'s cube in two minutes.'), lang('Three minutes if anybody is watching. Five if they are giving advice.')),
@@ -994,7 +1072,7 @@ $pages[] = array(
                     ), '', '6'),
                     $col(array(
                         $section_title('bi-lightning-charge', lang('Very serious skills')),
-                        $el('div', 'p-4 rounded-5 border border-3 border-dark shadow-sm bg-body', lang('Skills Card'), array(
+                        $rise($el('div', 'p-4 rounded-5 border border-3 pl-ink shadow-sm bg-body', lang('Skills Card'), array(
                             $el('ul', 'list-unstyled mb-0', lang('Skills'), array(
                                 $skill(lang('Drawing cats'), 12, 'primary'),
                                 $skill(lang('Making coffee'), 11, 'warning'),
@@ -1003,7 +1081,7 @@ $pages[] = array(
                                 $skill(lang('Naming things'), 5, 'danger'),
                                 $skill(lang('Remembering where my keys are'), 3, 'secondary'),
                             )),
-                        )),
+                        )), 'view', 0),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
             )),
@@ -1017,12 +1095,12 @@ $pages[] = array(
                         $section_title('bi-rocket-takeoff', lang('How I got here'), lang('Four moments, give or take a few hundred coffees.')),
                     ), '', '5'),
                     $col(array(
-                        $el('ul', 'list-unstyled border-start border-3 border-dark ms-3 mb-0', lang('Timeline'), array(
+                        $rise($el('ul', 'list-unstyled border-start border-3 pl-ink ms-3 mb-0', lang('Timeline'), array(
                             $milestone('2014', lang('Drew my first comic'), lang('Photocopied thirty of them and handed them out at school.')),
                             $milestone('2017', lang('Wrote my first line of CSS'), lang('Then spent three days trying to center a box.')),
                             $milestone('2020', lang('Went freelance'), lang('Design, code and drawings for small studios and kind people.')),
                             $milestone(lang('Today'), lang('Making fun things'), lang('For clients, for friends and for the joy of it.')),
-                        )),
+                        )), 'view', 150),
                     ), '', '7'),
                 ), '4', '', 'g-lg-5'),
             )),
@@ -1049,7 +1127,7 @@ $pages[] = array(
         $page_header(lang('Fresh from the desk'), lang('Things I make'), lang('Some for clients, some for friends, most for no reason at all. Open one to see the details.'), 'warning', 'bi-palette'),
         $el('section', 'py-5', lang('Projects'), array(
             $container(array(
-                $row($cards, '4'),
+                $rise($row($cards, '4'), 'view', 100),
                 $el('div', '', lang('Project Windows'), $modals),
             )),
         )),
@@ -1091,7 +1169,7 @@ $pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 p-lg-5 rounded-5 border border-3 border-dark bg-body-tertiary', lang('Comments Card'), array(
+                        $el('div', 'p-4 p-lg-5 rounded-5 border border-3 pl-ink bg-body-tertiary', lang('Comments Card'), array(
                             $el('div', 'd-flex align-items-center gap-2 mb-3', lang('Section Header'), array(
                                 $icon('bi-chat-heart', 'fs-3 text-primary'),
                                 $heading('h2', lang('Say something nice'), 'h3 fw-bolder mb-0'),
@@ -1125,7 +1203,7 @@ $pages[] = array(
                     // The form comes first: it shows its own thank-you
                     // message before the wall is drawn.
                     $col(array(
-                        $el('div', 'p-4 rounded-5 border border-4 border-dark shadow bg-warning-subtle', lang('Form Card'), array(
+                        $el('div', 'p-4 rounded-5 border border-4 pl-ink shadow bg-warning-subtle', lang('Form Card'), array(
                             $heading('h2', lang('Leave a hello'), 'h3 fw-bolder mb-3'),
                             $widget('guestbook_form'),
                         )),
@@ -1168,14 +1246,14 @@ $pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 p-lg-5 rounded-5 border border-4 border-dark shadow bg-body', lang('Form Card'), array(
+                        $el('div', 'p-4 p-lg-5 rounded-5 border border-4 pl-ink shadow bg-body', lang('Form Card'), array(
                             $widget('say_hi_form'),
                         )),
                     ), '', '7'),
                     $col(array(
-                        $el('div', 'p-4 rounded-5 border border-3 border-dark shadow-sm bg-info-subtle mb-4', lang('Contact Details'), array(
+                        $el('div', 'p-4 rounded-5 border border-3 pl-ink shadow-sm bg-info-subtle mb-4', lang('Contact Details'), array(
                             $heading('h2', lang('Other ways to reach me'), 'h4 fw-bolder mb-3'),
-                            $el('ul', 'list-group rounded-4 border border-2 border-dark', lang('List'), array(
+                            $el('ul', 'list-group rounded-4 border border-2 pl-ink', lang('List'), array(
                                 $el('li', 'list-group-item d-flex align-items-center gap-3 py-3', lang('List Item'), array(
                                     $icon('bi-envelope-heart', 'fs-4 text-primary'),
                                     $link('jane@example.com', 'mailto:jane@example.com', 'link-body-emphasis fw-semibold text-break'),
@@ -1190,14 +1268,14 @@ $pages[] = array(
                                 )),
                             )),
                         )),
-                        $el('div', 'p-4 rounded-5 border border-3 border-dark shadow-sm bg-success-subtle', lang('Note'), array(
+                        $el('div', 'p-4 rounded-5 border border-3 pl-ink shadow-sm bg-success-subtle', lang('Note'), array(
                             $el('p', 'd-flex align-items-center gap-2 fw-bold mb-2', lang('Title'), array(
                                 $icon('bi-cup-hot', 'fs-4 text-primary'),
                                 $span(lang('How fast do I answer?'), '', lang('Text')),
                             )),
                             $para(lang('Usually within two coffees. On a busy week, within two days. Never longer than it takes Pixel to knock a pen off the desk.'), 'mb-3'),
                             $para(lang('Your message becomes a conversation: the page that opens after you send it, and your inbox, show my answers, and you can write back there. If you have no account yet, one is opened for you.'), 'small mb-3'),
-                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-secondary rounded-pill border border-2 border-dark fw-bold'),
+                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-secondary rounded-pill border border-2 pl-ink fw-bold'),
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
@@ -1209,7 +1287,7 @@ $pages[] = array(
 // Now: what Jane is focused on at the moment, a short list with dates.
 $now_item = function ($date, $icon_name, $title, $text) use ($el, $heading, $para, $span, $icon) {
     return $el('li', 'list-group-item d-flex gap-3 p-4', lang('List Item'), array(
-        $el('span', 'd-inline-flex align-items-center justify-content-center flex-shrink-0 align-self-start rounded-circle bg-primary-subtle border border-2 border-dark p-3 lh-1', lang('Icon Sticker'), array(
+        $el('span', 'd-inline-flex align-items-center justify-content-center flex-shrink-0 align-self-start rounded-circle bg-primary-subtle border border-2 pl-ink p-3 lh-1', lang('Icon Sticker'), array(
             $icon($icon_name, 'fs-4 text-primary'),
         )),
         $el('div', 'flex-grow-1', lang('Text'), array(
@@ -1231,7 +1309,7 @@ $pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('ul', 'list-group rounded-5 border border-3 border-dark shadow-sm', lang('List'), array(
+                        $el('ul', 'list-group rounded-5 border border-3 pl-ink shadow-sm', lang('List'), array(
                             $now_item(lang('October 2026'), 'bi-rocket-takeoff', lang('Building a pocket synth'), lang('Three new sounds this week, one of them sounds like a duck. Keeping it.')),
                             $now_item(lang('October 2026'), 'bi-palette', lang('Drawing a comic zine'), lang('Twenty pages about Pixel\'s summer. Printing in November if the cat cooperates.')),
                             $now_item(lang('September 2026'), 'bi-bicycle', lang('Riding to the sea and back'), lang('Eighty kilometres every other Sunday. The sea is still there, I checked.')),
@@ -1240,7 +1318,7 @@ $pages[] = array(
                         )),
                     ), '', '8'),
                     $col(array(
-                        $el('div', 'p-4 rounded-5 border border-3 border-dark shadow-sm bg-danger-subtle mb-4', lang('Not Now'), array(
+                        $el('div', 'p-4 rounded-5 border border-3 pl-ink shadow-sm bg-danger-subtle mb-4', lang('Not Now'), array(
                             $heading('h2', lang('Not doing right now'), 'h4 fw-bolder mb-3'),
                             $el('ul', 'list-unstyled mb-0', lang('List'), array(
                                 $el('li', 'd-flex align-items-center gap-2 mb-2', lang('List Item'), array($icon('bi-x-circle', 'text-danger'), $span(lang('Starting a podcast'), 'text-decoration-line-through', lang('Text')))),
@@ -1248,7 +1326,7 @@ $pages[] = array(
                                 $el('li', 'd-flex align-items-center gap-2 mb-0', lang('List Item'), array($icon('bi-x-circle', 'text-danger'), $span(lang('Answering e-mails at midnight'), 'text-decoration-line-through', lang('Text')))),
                             )),
                         )),
-                        $el('div', 'p-4 rounded-5 border border-3 border-dark shadow-sm bg-body-tertiary', lang('Note'), array(
+                        $el('div', 'p-4 rounded-5 border border-3 pl-ink shadow-sm bg-body-tertiary', lang('Note'), array(
                             $para(lang('This is a "now" page: a snapshot of what I am focused on, updated whenever my life changes a little.'), 'small mb-0'),
                         )),
                     ), '', '4'),
@@ -1294,7 +1372,7 @@ $comments_card = function ($name, $icon_name, $title, $widget_key) use ($el, $he
         $container(array(
             $row(array(
                 $col(array(
-                    $el('div', 'p-4 p-lg-5 rounded-5 border border-3 border-dark bg-body-tertiary', lang('Comments Card'), array(
+                    $el('div', 'p-4 p-lg-5 rounded-5 border border-3 pl-ink bg-body-tertiary', lang('Comments Card'), array(
                         $el('div', 'd-flex align-items-center gap-2 mb-3', lang('Section Header'), array(
                             $icon($icon_name, 'fs-3 text-primary'),
                             $heading('h2', $title, 'h3 fw-bolder mb-0'),
@@ -1323,13 +1401,13 @@ $pages[] = array(
                 $row(array(
                     $col(array($widget('inbox_list')), '', '8'),
                     $col(array(
-                        $el('div', 'p-4 rounded-5 border border-3 border-dark shadow-sm bg-warning-subtle', lang('Note'), array(
+                        $el('div', 'p-4 rounded-5 border border-3 pl-ink shadow-sm bg-warning-subtle', lang('Note'), array(
                             $el('p', 'd-flex align-items-center gap-2 fw-bold mb-2', lang('Title'), array(
                                 $icon('bi-chat-heart', 'fs-4 text-primary'),
                                 $span(lang('Got another idea?'), '', lang('Text')),
                             )),
                             $para(lang('Say hi again from the say-hi page; your message and my answers stay here, in one conversation.'), 'mb-3'),
-                            $link(lang('New message'), '{{page:say_hi}}', 'btn btn-primary rounded-pill border border-2 border-dark fw-bold'),
+                            $link(lang('New message'), '{{page:say_hi}}', 'btn btn-primary rounded-pill border border-2 pl-ink fw-bold'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -1371,8 +1449,8 @@ $pages[] = array(
 // The staff area, behind the private folder.
 $staff_shortcut = function ($icon_name, $title, $text, $href, $tone) use ($el, $heading, $para, $icon, $col) {
     return $col(array(
-        $el('a', 'd-block h-100 p-4 rounded-5 border border-3 border-dark shadow-sm text-decoration-none link-body-emphasis bg-' . $tone . '-subtle', $title, array(
-            $el('span', 'd-inline-flex align-items-center justify-content-center rounded-circle text-bg-primary border border-3 border-dark p-3 lh-1 mb-3', lang('Icon Sticker'), array(
+        $el('a', 'd-block h-100 p-4 rounded-5 border border-3 pl-ink shadow-sm text-decoration-none link-body-emphasis bg-' . $tone . '-subtle', $title, array(
+            $el('span', 'd-inline-flex align-items-center justify-content-center rounded-circle text-bg-primary border border-3 pl-ink p-3 lh-1 mb-3', lang('Icon Sticker'), array(
                 $icon($icon_name, 'fs-3'),
             )),
             $heading('h3', $title, 'h4 fw-bolder mb-2'),
@@ -1397,12 +1475,12 @@ $pages[] = array(
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory members see.'), '{{page:staff_entry}}', 'success'),
                     $staff_shortcut('bi-chat-heart', lang('All Conversations'), lang('Every message from the say-hi page. Answer below each one.'), '{{page:inbox}}', 'info'),
                 ), '4'),
-                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-4 p-4 rounded-5 border border-3 border-dark bg-body-tertiary', lang('Panel Note'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-4 p-4 rounded-5 border border-3 pl-ink bg-body-tertiary', lang('Panel Note'), array(
                     $el('p', 'd-flex gap-2 mb-0', lang('Access Note'), array(
                         $icon('bi-info-circle', 'mt-1 text-primary'),
                         $span(lang('Only the site staff and the users given access to the private folder see these pages. To let someone in, open their account under Users and tick the folder in Private Content Access.'), '', lang('Text')),
                     )),
-                    $link(lang('Open the control panel'), $panel_url, 'btn btn-secondary rounded-pill border border-2 border-dark fw-bold px-4'),
+                    $link(lang('Open the control panel'), $panel_url, 'btn btn-secondary rounded-pill border border-2 pl-ink fw-bold px-4'),
                 )),
             )),
         )),
@@ -1476,7 +1554,7 @@ $staff_form_page = function ($key, $name, $title, $lead, $icon_name, $widget_key
                 $container(array(
                     $row(array(
                         $col(array(
-                            $el('div', 'p-4 p-lg-5 rounded-5 border border-4 border-dark shadow bg-body', lang('Form Card'), array(
+                            $el('div', 'p-4 p-lg-5 rounded-5 border border-4 pl-ink shadow bg-body', lang('Form Card'), array(
                                 $widget($widget_key),
                             )),
                         ), '', '8'),
@@ -1531,14 +1609,14 @@ $pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 p-lg-5 rounded-5 border border-4 border-dark shadow bg-body', lang('Search Card'), array(
+                        $el('div', 'p-4 p-lg-5 rounded-5 border border-4 pl-ink shadow bg-body', lang('Search Card'), array(
                             $widget('site_search'),
                         )),
                     ), '', '8'),
                     $col(array(
-                        $el('div', 'p-4 rounded-5 border border-3 border-dark shadow-sm bg-info-subtle mb-4', lang('Popular Topics'), array(
+                        $el('div', 'p-4 rounded-5 border border-3 pl-ink shadow-sm bg-info-subtle mb-4', lang('Popular Topics'), array(
                             $heading('h2', lang('Popular topics'), 'h4 fw-bolder mb-3'),
-                            $el('div', 'list-group rounded-4 border border-2 border-dark', lang('Topics'), array(
+                            $el('div', 'list-group rounded-4 border border-2 pl-ink', lang('Topics'), array(
                                 $help_topic('bi-palette', lang('Things I make'), '{{page:projects}}'),
                                 $help_topic('bi-journal-text', lang('Blog'), '{{page:blog}}'),
                                 $help_topic('bi-cup-hot', lang('Now'), '{{page:now}}'),
@@ -1552,7 +1630,7 @@ $pages[] = array(
         $el('section', 'pb-5', lang('Frequently Asked Questions'), array(
             $container(array(
                 $section_title('bi-question-circle', lang('Things people ask me'), lang('If yours is not here, say hi.')),
-                $el('div', 'accordion rounded-5 border border-3 border-dark overflow-hidden', lang('FAQ'), array(
+                $el('div', 'accordion rounded-5 border border-3 pl-ink overflow-hidden', lang('FAQ'), array(
                     $fact(11, lang('Do you take commissions?'), lang('Yes, a few each season: comics, logos and small websites. Say hi with what you have in mind and when you need it.'), false, lang('commission, hire, freelance, work together, project'), 'pl-help-faq'),
                     $fact(12, lang('Can I use your drawings?'), lang('For a personal blog or a school project, sure, with a link back to this site. For anything else, ask me first.'), false, lang('license, copyright, permission, use, credit'), 'pl-help-faq'),
                     $fact(13, lang('How do I sign the guest book?'), lang('Open the guest book page, pick a mood and write a line. It shows up on the wall right away.'), false, lang('guest book, sign, hello, wall'), 'pl-help-faq'),
@@ -1585,7 +1663,7 @@ $mail_style = function ($css) use ($attr) {
 $mail_page = function ($children) use ($el, $shared, $mail_style, $attr) {
     return array('type' => 'root', 'props' => array('cssClass' => ''), 'children' => array(
         $el('div', 'bg-body-tertiary py-4 px-3', lang('E-mail Frame'), array(
-            $el('div', 'mx-auto bg-body border border-3 border-dark rounded-5 overflow-hidden', lang('E-mail Card'), array(
+            $el('div', 'mx-auto bg-body border border-3 pl-ink rounded-5 overflow-hidden', lang('E-mail Card'), array(
                 $shared('email_header'),
                 $el('div', 'p-4', lang('E-mail Body'), $children, $mail_style('padding:24px')),
                 $shared('email_footer'),
@@ -1762,8 +1840,8 @@ $account_card = function ($icon_name, $title, $text, $href, $tone, $href_token =
     if ($href_token !== '') $extra['_bindings'] = array('href' => $href_token);
     if ($flag !== '') $extra['_bindings']['eo_visible_if'] = $flag;
     return $el('a', 'col-12 col-md-6 col-lg-4 text-decoration-none link-body-emphasis', $title, array(
-        $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-5 border border-3 border-dark shadow-sm bg-' . $tone . '-subtle', lang('Card'), array(
-            $el('span', 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle text-bg-primary border border-2 border-dark p-2 lh-1', lang('Icon Sticker'), array(
+        $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-5 border border-3 pl-ink shadow-sm bg-' . $tone . '-subtle', lang('Card'), array(
+            $el('span', 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle text-bg-primary border border-2 pl-ink p-2 lh-1', lang('Icon Sticker'), array(
                 $icon($icon_name, 'fs-4'),
             )),
             $el('div', '', lang('Text'), array(
@@ -1803,11 +1881,11 @@ $widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-2', lang('Signed Out'), array(
                 $link(lang('Log In'), '#', 'btn btn-sm btn-outline-secondary rounded-pill border-2 fw-bold text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Sign Up'), '#', 'btn btn-sm btn-primary rounded-pill border border-2 border-dark fw-bold text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-primary rounded-pill border border-2 pl-ink fw-bold text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none dropdown-toggle fw-bold', lang('Account Button'), array(
-                    $image($avatar_url(64), lang('Jane Cooper'), 'rounded-circle border border-2 border-dark object-fit-cover',
+                    $image($avatar_url(64), lang('Jane Cooper'), 'rounded-circle border border-2 pl-ink object-fit-cover',
                         array('width' => '32', 'height' => '32', '_bindings' => array('src' => '__user_avatar_url', 'alt' => '__user_name'))),
                     $span(lang('Jane'), '', lang('First Name'), $bind('__user_first_name')),
                 ), array('_attrs' => array(
@@ -1815,7 +1893,7 @@ $widgets = array(
                     $attr('data-bs-toggle', 'dropdown'),
                     $attr('aria-expanded', 'false'),
                 ))),
-                $el('ul', 'dropdown-menu dropdown-menu-end rounded-4 border border-2 border-dark shadow', lang('Account Menu'), array(
+                $el('ul', 'dropdown-menu dropdown-menu-end rounded-4 border border-2 pl-ink shadow', lang('Account Menu'), array(
                     $el('li', 'px-3 py-2', lang('Account Summary'), array(
                         $span(lang('Jane Cooper'), 'd-block fw-bolder', lang('Full Name'), $bind('__user_name')),
                         $span(lang('jane.cooper@example.com'), 'd-block small text-body-secondary', lang('Email'), $bind('__user_email')),
@@ -1846,13 +1924,13 @@ $widgets = array(
         ),
         'tree'   => $widget_root(array(
             $container(array(
-                $el('div', 'd-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 p-4 p-lg-5 mb-4 rounded-5 border border-4 border-dark shadow bg-primary-subtle', lang('Account Header'), array(
+                $el('div', 'd-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 p-4 p-lg-5 mb-4 rounded-5 border border-4 pl-ink shadow bg-primary-subtle', lang('Account Header'), array(
                     $el('div', '', lang('Greeting'), array(
                         $span(lang('Welcome back'), 'badge rounded-pill text-bg-secondary fs-6 mb-3', lang('Sticker')),
                         $heading('h1', lang('Jane Cooper'), 'display-6 fw-bolder mb-1', $bind('__display_name')),
                         $para(lang('jane.cooper@example.com'), 'mb-0', $bind('email_address')),
                     )),
-                    $link(lang('Log out'), '#', 'btn btn-secondary rounded-pill border border-3 border-dark fw-bold px-4', array(), array('_bindings' => array('href' => '__logout_url'))),
+                    $link(lang('Log out'), '#', 'btn btn-secondary rounded-pill border border-3 pl-ink fw-bold px-4', array(), array('_bindings' => array('href' => '__logout_url'))),
                 )),
                 $el('div', 'row g-3 mb-5', lang('Link Cards'), $account_cards),
                 $heading('h2', lang('My Orders'), 'h3 fw-bolder mb-3', $show_when('has_orders')),
@@ -2003,10 +2081,10 @@ $widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex flex-column gap-3', lang('Conversation List'), array(
                 $loop(array(
-                    $el('a', 'd-block p-3 p-lg-4 rounded-5 border border-3 border-dark shadow-sm bg-body text-decoration-none link-body-emphasis', lang('Conversation'), array(
+                    $el('a', 'd-block p-3 p-lg-4 rounded-5 border border-3 pl-ink shadow-sm bg-body text-decoration-none link-body-emphasis', lang('Conversation'), array(
                         $el('div', 'd-flex w-100 justify-content-between gap-3', lang('Top Line'), array(
                             $span(lang('A logo for a bakery'), 'fw-bolder text-truncate', lang('Subject'), $bind('subject')),
-                            $span(lang('Date'), 'badge rounded-pill text-bg-warning border border-2 border-dark text-nowrap', lang('Date'), $bind('submitted_date_and_time')),
+                            $span(lang('Date'), 'badge rounded-pill text-bg-warning border border-2 pl-ink text-nowrap', lang('Date'), $bind('submitted_date_and_time')),
                         )),
                         $el('div', 'd-flex align-items-center gap-2 small text-body-secondary mt-2', lang('Replies'), array(
                             $icon('bi-chat-dots', ''),
@@ -2037,14 +2115,14 @@ $widgets = array(
                             $icon('bi-emoji-dizzy', 'display-3 text-primary'),
                             $heading('h2', lang('Conversation not found'), 'h3 fw-bolder mt-3'),
                             $para(lang('This conversation could not be found, or it is not yours to read.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary rounded-pill border border-2 border-dark fw-bold'),
+                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary rounded-pill border border-2 pl-ink fw-bold'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Conversation'), array(
-                            $el('div', 'alert alert-success d-flex gap-2 rounded-4 border-2 border-dark', lang('Sent Notice'), array(
+                            $el('div', 'alert alert-success d-flex gap-2 rounded-4 border-2 pl-ink', lang('Sent Notice'), array(
                                 $icon('bi-check-circle', 'mt-1'),
                                 $span(lang('Thank you, your message has reached us. Our answers appear on this page and in your inbox, and you can write back below.'), '', lang('Text')),
                             ), array_merge(array('_attrs' => array($attr('role', 'status'))), $show_when('submitted_this_session'))),
-                            $el('div', 'alert alert-info rounded-4 border-2 border-dark', lang('New Account'), array(
+                            $el('div', 'alert alert-info rounded-4 border-2 pl-ink', lang('New Account'), array(
                                 $el('p', 'fw-bold mb-2', lang('Title'), array(), array('text' => lang('We opened an account for you'))),
                                 $el('p', 'mb-1', lang('Sign-in Email'), array(
                                     $span(lang('Email') . ': ', '', lang('Label')),
@@ -2052,7 +2130,7 @@ $widgets = array(
                                 )),
                                 // The single-use set password link, for the person who sent the form
                                 // while it is live; the sentence below covers a used or expired link.
-                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary rounded-pill border border-2 border-dark fw-bold', array(),
+                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary rounded-pill border border-2 pl-ink fw-bold', array(),
                                     array('_bindings' => array('href' => '__new_account_set_password_url', 'eo_visible_if' => 'has_set_password_link'))),
                                 $para(lang('You can set a password with "Forgot password" on the sign-in page.'), 'small mt-2 mb-0'),
                             ), $show_when('has_new_account')),
@@ -2065,11 +2143,11 @@ $widgets = array(
                                     array('_bindings' => array('href' => '__edit_url', 'eo_visible_if' => 'can_edit'))),
                             )),
                             $el('p', 'd-flex flex-wrap align-items-center gap-2 mb-3', lang('Conversation Details'), array(
-                                $span(lang('Date'), 'badge rounded-pill text-bg-warning border border-2 border-dark fs-6', lang('Date'), $bind('submitted_date_and_time')),
-                                $span('ABC123', 'badge rounded-pill bg-body text-body-emphasis border border-2 border-dark fs-6', lang('Reference Code'), $bind('reference_code')),
+                                $span(lang('Date'), 'badge rounded-pill text-bg-warning border border-2 pl-ink fs-6', lang('Date'), $bind('submitted_date_and_time')),
+                                $span('ABC123', 'badge rounded-pill bg-body text-body-emphasis border border-2 pl-ink fs-6', lang('Reference Code'), $bind('reference_code')),
                             )),
                             $heading('h1', lang('A logo for a bakery'), 'display-6 fw-bolder mb-4', $bind('subject')),
-                            $el('div', 'p-4 rounded-5 border border-3 border-dark shadow-sm bg-info-subtle', lang('First Message'), array(
+                            $el('div', 'p-4 rounded-5 border border-3 pl-ink shadow-sm bg-info-subtle', lang('First Message'), array(
                                 $el('p', 'd-flex align-items-center gap-2 fw-bold mb-2', lang('Sender'), array(
                                     $icon('bi-person-circle', 'fs-4 text-primary'),
                                     $span(lang('Jane Cooper'), '', lang('Name'), $bind('name')),
@@ -2156,12 +2234,12 @@ $widgets = array(
         'tree'   => $widget_root(array(
             $row(array($loop(array(
                 $col(array(
-                    $el('div', 'h-100 p-4 rounded-5 border border-3 border-dark shadow-sm bg-body text-center', lang('Person Card'), array(
-                        $optional_image('photo', 'full_name', 'rounded-circle border border-3 border-dark object-fit-cover', 'mx-auto mb-3',
+                    $el('div', 'h-100 p-4 rounded-5 border border-3 pl-ink shadow-sm bg-body text-center', lang('Person Card'), array(
+                        $optional_image('photo', 'full_name', 'rounded-circle border border-3 pl-ink object-fit-cover', 'mx-auto mb-3',
                             'https://picsum.photos/seed/pl-person/128/128', lang('Photo')),
                         $heading('h2', lang('Jane Cooper'), 'h4 fw-bolder mb-1', $bind('full_name')),
                         $el('p', 'mb-3', lang('Stickers'), array(
-                            $span(lang('Customer Support'), 'badge rounded-pill text-bg-warning border border-2 border-dark', lang('Job Title'), $bind('job_title')),
+                            $span(lang('Customer Support'), 'badge rounded-pill text-bg-warning border border-2 pl-ink', lang('Job Title'), $bind('job_title')),
                         )),
                         $el('p', 'pg-hide-if-empty small mb-1', lang('Department'), array(
                             $icon('bi-diagram-3', 'text-primary me-1'),
@@ -2243,7 +2321,7 @@ $widgets = array(
                             $icon('bi-emoji-dizzy', 'display-3 text-primary'),
                             $heading('h2', lang('Post not found'), 'h3 fw-bolder mt-3'),
                             $para(lang('This post could not be found. It may have been removed.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the blog'), '{{page:blog}}', 'btn btn-primary rounded-pill border border-2 border-dark fw-bold'),
+                            $link(lang('Back to the blog'), '{{page:blog}}', 'btn btn-primary rounded-pill border border-2 pl-ink fw-bold'),
                         ), $show_when('record_not_found')),
                         $el('article', '', lang('Post'), array(
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
@@ -2255,13 +2333,13 @@ $widgets = array(
                                     array('_bindings' => array('href' => '__edit_url', 'eo_visible_if' => 'can_edit'))),
                             )),
                             $el('p', 'd-flex flex-wrap align-items-center gap-2 mb-3', lang('Post Details'), array(
-                                $span(lang('Date'), 'badge rounded-pill text-bg-warning border border-2 border-dark fs-6', lang('Date'), $bind('submitted_date_and_time')),
+                                $span(lang('Date'), 'badge rounded-pill text-bg-warning border border-2 pl-ink fs-6', lang('Date'), $bind('submitted_date_and_time')),
                                 // The author badge leaves when the record has no contact name.
-                                $span(lang('Jane Cooper'), 'pg-hide-if-empty badge rounded-pill bg-body text-body-emphasis border border-2 border-dark fs-6', lang('Author'), $bind('submitter_name')),
+                                $span(lang('Jane Cooper'), 'pg-hide-if-empty badge rounded-pill bg-body text-body-emphasis border border-2 pl-ink fs-6', lang('Author'), $bind('submitter_name')),
                             )),
                             $heading('h1', lang('Why I draw my cat every single day'), 'display-5 fw-bolder mb-4', $bind('title')),
                             $ai_summary(),
-                            $optional_image('cover_image', 'title', 'object-fit-cover', 'ratio ratio-16x9 rounded-5 overflow-hidden border border-4 border-dark shadow mb-4',
+                            $optional_image('cover_image', 'title', 'object-fit-cover', 'ratio ratio-16x9 rounded-5 overflow-hidden border border-4 pl-ink shadow mb-4',
                                 $photo('post', 1200, 675), lang('Cover Image')),
                             $para(lang('A short summary of the post. Two friendly sentences are enough to make someone curious.'), 'lead fw-semibold mb-4', $bind('summary')),
                             $el('div', 'fs-5 lh-lg', lang('Post Content'), array(), array_merge(
@@ -2363,9 +2441,9 @@ $widgets = array(
         'tree'   => $widget_root(array(
             $row(array($loop(array(
                 $col(array(
-                    $el('div', 'h-100 p-3 rounded-5 border border-3 border-dark shadow-sm bg-body', lang('Hello Card'), array(
+                    $el('div', 'h-100 p-3 rounded-5 border border-3 pl-ink shadow-sm bg-body', lang('Hello Card'), array(
                         $el('div', 'd-flex align-items-center gap-3 mb-2', lang('Card Top'), array(
-                            $span('👋', 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle bg-warning-subtle border border-2 border-dark fs-3 lh-1 p-2', lang('Mood'), $bind('mood')),
+                            $span('👋', 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle bg-warning-subtle border border-2 pl-ink fs-3 lh-1 p-2', lang('Mood'), $bind('mood')),
                             $el('div', 'min-w-0', lang('Details'), array(
                                 $heading('h3', lang('Jane Cooper'), 'h6 fw-bolder text-truncate mb-0', $bind('name')),
                                 $para(lang('Date'), 'small text-body-secondary mb-0', array('_bindings' => array('text' => 'submitted_date_and_time'), '_bindFormats' => array('text' => 'relative'))),
@@ -2388,7 +2466,7 @@ $widgets = array(
                 $col(array($field('pl-hi-name', lang('Your Name'), $input('pl-hi-name', 'text', 'name', 'name'))), '6'),
                 $col(array($field('pl-hi-email', lang('Email'), $input('pl-hi-email', 'email', 'email', 'email', true, array(), array('contact_field' => 'email_address')))), '6'),
             ), '3'),
-            $field('pl-hi-found', lang('How did you find me?'), $el('select', 'form-select form-select-lg rounded-4 border-2 border-dark', lang('Select'), array(
+            $field('pl-hi-found', lang('How did you find me?'), $el('select', 'form-select form-select-lg rounded-4 border-2 pl-ink', lang('Select'), array(
                 $el('option', '', lang('Option'), array(), array('text' => lang('Pick one…'), '_attrs' => array($attr('value', '')))),
                 $el('option', '', lang('Option'), array(), array('text' => lang('A friend told me'), '_attrs' => array($attr('value', lang('A friend told me'))))),
                 $el('option', '', lang('Option'), array(), array('text' => lang('A search engine'), '_attrs' => array($attr('value', lang('A search engine'))))),
@@ -2418,11 +2496,11 @@ $widgets = array(
         ),
         'tree'   => $widget_root(array(
             $el('form', 'd-flex flex-column flex-sm-row gap-2 mb-4', lang('Search Form'), array(
-                $el('input', 'form-control form-control-lg rounded-pill border-2 border-dark', lang('Input'), array(), array(
+                $el('input', 'form-control form-control-lg rounded-pill border-2 pl-ink', lang('Input'), array(), array(
                     '_attrs'    => array($attr('type', 'search'), $attr('placeholder', lang('Search the site…')), $attr('aria-label', lang('Search the site'))),
                     '_bindings' => array('value' => 'search_query'),
                 )),
-                $el('button', 'btn btn-primary btn-lg rounded-pill border border-3 border-dark fw-bold px-4', lang('Send'), array(
+                $el('button', 'btn btn-primary btn-lg rounded-pill border border-3 pl-ink fw-bold px-4', lang('Send'), array(
                     $icon('bi-search', 'ms-2'),
                 ), array(
                     'text'      => lang('Search'),
@@ -2433,13 +2511,13 @@ $widgets = array(
             $para(lang('Results heading'), 'fw-bold mb-3', $bind('__results_heading')),
             $el('div', 'd-flex flex-column gap-3', lang('Results'), array(
                 $loop(array(
-                    $el('article', 'position-relative p-3 p-lg-4 rounded-5 border border-3 border-dark shadow-sm bg-body-tertiary', lang('Result Row'), array(
+                    $el('article', 'position-relative p-3 p-lg-4 rounded-5 border border-3 pl-ink shadow-sm bg-body-tertiary', lang('Result Row'), array(
                         $el('h2', 'h4 fw-bolder mb-2', lang('Result Title'), array(
                             $link(lang('Title'), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                                 array('_bindings' => array('href' => '__result_url', 'text' => '__result_title'))),
                         )),
                         $el('p', 'mb-2', lang('Stickers'), array(
-                            $span(lang('Shipping and returns'), 'badge rounded-pill text-bg-warning border border-2 border-dark', lang('Result Section'), $bind('__result_section')),
+                            $span(lang('Shipping and returns'), 'badge rounded-pill text-bg-warning border border-2 pl-ink', lang('Result Section'), $bind('__result_section')),
                         )),
                         $para(lang('Excerpt'), 'mb-0', $bind('__result_excerpt')),
                     )),
@@ -2606,7 +2684,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Playground'),
-    'version'     => '1.1.4',
+    'version'     => '1.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 15,
     'icon'        => 'bi-emoji-smile',
@@ -2627,7 +2705,7 @@ return array(
     'highlights'  => array(
         lang('A guest book whose newest hellos appear on a wall for every visitor.'),
         lang('Blog posts that any visitor can comment on, no account needed.'),
-        lang('Six project cards that open a window of details, and a carousel of photos.'),
+        lang('Six project cards that open a window of details, and a table of instant photos.'),
         lang('Sign-in and account pages, an inbox for every hello and a staff area come ready.'),
     ),
 
@@ -2641,6 +2719,12 @@ return array(
 
     'pages'       => $pages,
 
+    // The template's own look: the blocks' rules its pages use and its pl-
+    // rules in one User Styles entry.
+    'assets'      => array(
+        'css' => pg_design_template_user_styles(array('pg-marquee', 'pg-tilt', 'pg-ratio-1x1'), $playground_css),
+    ),
+
     'widgets'     => $widgets,
 
     'shared'      => array(
@@ -2649,7 +2733,7 @@ return array(
         'cta'          => array('name' => lang('Say Hi Call to Action'), 'tree' => $cta()),
         'staff_bar'    => array('name' => lang('Playground Staff Bar'), 'tree' => $staff_bar()),
         'email_header' => array('name' => lang('Playground E-mail Header'), 'tree' =>
-            $el('div', 'px-4 py-3 border-bottom border-3 border-dark bg-primary-subtle', lang('E-mail Header'), array(
+            $el('div', 'px-4 py-3 border-bottom border-3 pl-ink bg-primary-subtle', lang('E-mail Header'), array(
                 $link('{{site_name}}', '{{page:home}}', 'fs-5 fw-bolder text-decoration-none link-body-emphasis',
                     array($attr('style', 'font-size:18px;font-weight:800;color:#111827;text-decoration:none'))),
             ), $mail_style('padding:16px 24px;border-bottom:3px solid #111827;background:#fae8ff'))),

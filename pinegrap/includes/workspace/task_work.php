@@ -598,7 +598,9 @@ function ws_checklist_item_tasks_map($rows)
  * @param array $viewer
  * @param array $message
  * @param int   $item
- * @return array ok, error, channel, data (the fields ws_task_create() takes)
+ * @return array ok, error, channel, data (the fields ws_task_create() takes),
+ *               parsed (ws_command_task_labels(): the labels its "#name"
+ *               words put on once the task is made)
  */
 function ws_checklist_item_task_check($viewer, $message, $item)
 {
@@ -631,7 +633,8 @@ function ws_checklist_item_task_check($viewer, $message, $item)
         return $fail(lang('A task was already made of that item.'));
     }
 
-    $parsed = ws_checklist_item_task_fields($items[$item]['text'], $viewer['id'], ws_team_members());
+    // "#name" words put on the labels they name, as in /task.
+    $parsed = ws_command_task_labels($viewer, $channel, ws_checklist_item_task_fields($items[$item]['text'], $viewer['id'], ws_team_members()));
 
     if ($parsed['title'] === '') {
         return $fail(lang('The item gives the task no title.'));
@@ -671,7 +674,7 @@ function ws_checklist_item_task_check($viewer, $message, $item)
         return $fail($checked['error']);
     }
 
-    return array('ok' => true, 'error' => '', 'channel' => $channel, 'data' => $data);
+    return array('ok' => true, 'error' => '', 'channel' => $channel, 'data' => $data, 'parsed' => $parsed);
 }
 
 /**
@@ -698,6 +701,7 @@ function ws_checklist_item_task($viewer, $message, $item)
         return array('ok' => false, 'error' => $result['error'], 'task_id' => 0);
     }
 
+    ws_command_task_labels_write($viewer, (int) $result['task_id'], $check['parsed']);
     ws_message_touch($message['id']);
 
     return array('ok' => true, 'error' => '', 'task_id' => (int) $result['task_id']);

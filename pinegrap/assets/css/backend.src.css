@@ -22809,6 +22809,13 @@ a.ws-tr-file-name:hover {
 .ws-lb-tone-rose { --ws-lb-tone: var(--pg-tone-rose); }
 .ws-lb-tone-violet { --ws-lb-tone: var(--pg-tone-violet); }
 /* One row, two lines at most. */
+/* A task's labels as tone dots where a chip has no room
+   (workspace_task_labels.js, dots()). */
+.ws-lb-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .ws-lb-chips {
   display: flex;
   flex-wrap: wrap;
@@ -22909,6 +22916,16 @@ a.ws-tr-file-name:hover {
   border-radius: var(--pg-radius-chip);
   background: color-mix(in srgb, var(--pg-tone-gray) 14%, transparent);
 }
+.ws-tf-pill {
+  max-width: 100%;
+  min-width: 0;
+}
+.ws-tf-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ws-tr-v .ws-tf-figure {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
@@ -22953,6 +22970,9 @@ a.ws-tr-file-name:hover {
 }
 .ws-tf-window .dialog-body {
   padding-top: 0;
+}
+.ws-tf-empty {
+  margin: 12px 0 0;
 }
 .ws-tf-head {
   padding: 0 44px 6px 0;
@@ -23048,6 +23068,14 @@ a.ws-tr-file-name:hover {
   align-items: center;
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
+}
+.ws-tf-sep {
+  flex: none;
+}
+.ws-tf-part > .ws-tf-part-name {
+  flex-shrink: 0;
+  max-width: 60%;
 }
 .ws-tf-part-name,
 .ws-tf-sep {
@@ -23056,6 +23084,7 @@ a.ws-tr-file-name:hover {
 .ws-tf-part-value {
   display: inline-flex;
   align-items: center;
+  min-width: 0;
   color: var(--pg-fg-body);
   font-weight: var(--pg-weight-medium);
 }
@@ -27291,7 +27320,9 @@ button.ws-cal-more {
   .ws-cal-channel {
     font-size: .62rem;
   }
-  .ws-cal-task .ws-avatars {
+  /* A phone's day cell has no room for the faces or the label dots. */
+  .ws-cal-task .ws-avatars,
+  .ws-cal-task .ws-lb-dots {
     display: none;
   }
   /* One thin line on a phone: the buttons keep their icons. */

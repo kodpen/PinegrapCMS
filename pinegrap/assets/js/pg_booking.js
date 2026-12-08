@@ -83,7 +83,9 @@
         }
     };
 
-    Widget.prototype.show = function (step) {
+    // focus false draws the step without moving the focus: the first step
+    // on page load, so the page does not scroll to the widget.
+    Widget.prototype.show = function (step, focus) {
         var self = this;
         STEPS.forEach(function (name) {
             var el = self.part(name);
@@ -93,7 +95,7 @@
         });
         var shown = this.part(step);
         var heading = shown && shown.querySelector('h1, h2, h3, h4, h5, h6');
-        if (heading) {
+        if (heading && focus !== false) {
             if (!heading.hasAttribute('tabindex')) {
                 heading.setAttribute('tabindex', '-1');
             }
@@ -511,7 +513,7 @@
             status.setAttribute('role', 'status');
             status.setAttribute('aria-live', 'polite');
         }
-        this.show('step_service');
+        this.show('step_service', false);
         if (window.location.hash === '#pg-booking-payment' && !document.querySelector('[data-pg-booking-resumed]')) {
             this.root.setAttribute('data-pg-booking-resumed', '');
             this.resume();

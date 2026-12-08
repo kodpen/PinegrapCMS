@@ -115,7 +115,7 @@ function test_designer_theme_drawer_opens_the_builders()
 	pg_assert_contains("el.addEventListener('pg-theme-picker-new', function (e) {", $js);
 	pg_assert_contains("_sdThemeAction(d.kind === 'look' ? 'look-new' : 'pal-new');", $js);
 	// In place of the lists, under a back arrow that cancels it.
-	$builder = pg_theme_drawer_js_fn($js, '_sdThemeBuilderRender', 1600);
+	$builder = pg_theme_drawer_js_fn($js, '_sdThemeBuilderRender', 2600);
 	pg_assert_contains('lists.hidden = !!kind;', $builder);
 	pg_assert_contains('bi-arrow-left', $builder);
 	pg_assert_contains("_sdT('Back to the themes')", $builder);
@@ -128,4 +128,25 @@ function test_designer_theme_drawer_opens_the_builders()
 	$drop = pg_theme_drawer_js_fn($js, '_sdThemeBuilderClose', 500);
 	pg_assert_contains("_sdThemeTry.look = '';", $drop);
 	pg_assert_contains("_sdThemeTry.palette = '';", $drop);
+}
+
+// Closing a builder ("Back to the themes", "Cancel", a save) puts the focus
+// back on the lists, on the worn card of its kind or its dashed tile: the
+// builder's button the focus was on is gone, and it fell to the page.
+function test_designer_theme_drawer_builder_close_keeps_focus()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$builder = pg_theme_drawer_js_fn($js, '_sdThemeBuilderRender', 2600);
+	pg_assert_contains("var had = !act || act === document.body || box.contains(act);", $builder);
+	pg_assert_contains("box.setAttribute('data-sd-kind', kind);", $builder);
+	pg_assert_contains("lists.querySelector('.pgtp-grid-' + (was === 'look' ? 'looks' : 'pals') + ' [aria-checked=\"true\"]') || lists.querySelector('[data-pgtp-new=\"' + was + '\"]')", $builder);
+}
+
+// "Change" in Settings or the Themes tab with the drawer already open keeps
+// the pair "Undo" goes back to: the one worn when the drawer was opened.
+function test_designer_theme_drawer_open_again_keeps_undo()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$open = pg_theme_drawer_js_fn($js, '_sdThemeDrawerOpen', 600);
+	pg_assert_contains("if (el.hidden) {\n            _sdThemeDrawer.start = { look: _sdThemeValue('look'), palette: _sdThemeValue('palette') };", $open);
 }

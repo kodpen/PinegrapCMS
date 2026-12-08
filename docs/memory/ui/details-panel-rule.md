@@ -8,6 +8,7 @@ module: list_table
 - Owner (2026-11-04): the details panel of the new lists looked scattered. The File Manager's panel was only ever a stopgap that other screens copied. Every details panel now follows this one rule.
 
 ## What is the rule?
+- Owner (2026-12-08, `workflow/decisions-made-product-185.md`): the panel is to take the sections of `ui/list-modern-drawing.md` (actions under the name with their names, no hairlines, SEO last). Not built yet: `plans/list-modern.md`, step LM1, rewrites this rule. The lines below say what the code does until then.
 - Sections, always in this order:
   1. a header strip: the word "Detaylar" (`lang('Details')`) and the close button;
   2. the record's name as the heading (the list's first column);
