@@ -383,13 +383,80 @@ function ws_api_office_node_text($node)
         return "\t";
     }
 
+    // A table inside a table cell: its rows as lines, its cells parted by a tab.
+    if ($tag === 'table') {
+        $lines = array();
+
+        foreach (ws_api_office_table_rows($node) as $row) {
+            $lines[] = rtrim(implode("\t", ws_api_office_row_cells($row)));
+        }
+
+        return implode("\n", $lines) . "\n";
+    }
+
     $text = '';
 
     foreach ($node->childNodes as $child) {
         $text .= ws_api_office_node_text($child);
     }
 
+    // A block ends its line: the paragraphs of a table cell stay apart.
+    if (($tag === 'p') || ($tag === 'li') || preg_match('/^h[1-6]$/', $tag)) {
+        $text .= "\n";
+    }
+
     return $text;
+}
+
+/**
+ * The rows of a table of the document reader's HTML, its own only: a table
+ * inside one of its cells keeps its rows to that cell. Pure.
+ *
+ * @param DOMElement $table
+ * @return DOMElement[]
+ */
+function ws_api_office_table_rows($table)
+{
+    $rows = array();
+
+    foreach ($table->childNodes as $child) {
+        if ($child->nodeType !== XML_ELEMENT_NODE) {
+            continue;
+        }
+
+        $tag = strtolower($child->nodeName);
+
+        if ($tag === 'tr') {
+            $rows[] = $child;
+        } elseif (in_array($tag, array('thead', 'tbody', 'tfoot'), true)) {
+            foreach ($child->childNodes as $row) {
+                if (($row->nodeType === XML_ELEMENT_NODE) && (strtolower($row->nodeName) === 'tr')) {
+                    $rows[] = $row;
+                }
+            }
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The plain text of each cell of a table row. Pure.
+ *
+ * @param DOMElement $row
+ * @return string[]
+ */
+function ws_api_office_row_cells($row)
+{
+    $cells = array();
+
+    foreach ($row->childNodes as $cell) {
+        if (($cell->nodeType === XML_ELEMENT_NODE) && in_array(strtolower($cell->nodeName), array('td', 'th'), true)) {
+            $cells[] = trim(ws_api_office_node_text($cell));
+        }
+    }
+
+    return $cells;
 }
 
 /**
@@ -441,6 +508,7 @@ function ws_api_office_paragraph_walk($node, $list, &$out)
         $p = $child->hasAttribute('data-p') ? (int) $child->getAttribute('data-p') : -1;
 
         if (preg_match('/^h([1-6])$/', $tag, $match)) {
+            ws_api_office_paragraph_pictures($child, $out);
             $out[] = ws_api_office_paragraph($p, 'heading', (int) $match[1], '', ws_api_office_node_text($child));
         } elseif ($tag === 'p') {
             ws_api_office_paragraph_pictures($child, $out);
@@ -449,17 +517,11 @@ function ws_api_office_paragraph_walk($node, $list, &$out)
             ws_api_office_paragraph_walk($child, ($tag === 'ol') ? 'numbered' : 'bullet', $out);
         } elseif ($tag === 'li') {
             $level = preg_match('/office-lvl-(\d)/', $child->getAttribute('class'), $match) ? (int) $match[1] : 0;
+            ws_api_office_paragraph_pictures($child, $out);
             $out[] = ws_api_office_paragraph($p, 'list_item', $level, $list, ws_api_office_node_text($child));
         } elseif ($tag === 'table') {
-            foreach ($child->getElementsByTagName('tr') as $row) {
-                $cells = array();
-
-                foreach ($row->childNodes as $cell) {
-                    if (($cell->nodeType === XML_ELEMENT_NODE) && in_array(strtolower($cell->nodeName), array('td', 'th'), true)) {
-                        $cells[] = trim(ws_api_office_node_text($cell));
-                    }
-                }
-
+            foreach (ws_api_office_table_rows($child) as $row) {
+                $cells = ws_api_office_row_cells($row);
                 $entry = ws_api_office_paragraph(-1, 'table_row', 0, '', rtrim(implode("\t", $cells)));
                 $entry['cells'] = $cells;
                 $out[] = $entry;
@@ -472,7 +534,8 @@ function ws_api_office_paragraph_walk($node, $list, &$out)
     }
 }
 
-// A picture inside a paragraph is listed before the paragraph's text, by its description.
+// A picture inside a paragraph, a heading or a list item is listed before
+// its text, by its description.
 function ws_api_office_paragraph_pictures($node, &$out)
 {
     foreach ($node->getElementsByTagName('img') as $picture) {
@@ -626,12 +689,25 @@ function ws_api_office_cell_changes($cells, $sheets)
             return array('ok' => false, 'error' => lang('The file has no sheet of that name.'), 'at' => $at);
         }
 
+        // The saver refuses a cell it cannot place with its general "could
+        // not be saved", which the edit would answer as a server error.
+        $reference = strtoupper(str_replace(array('$', ' '), '', $cell['cell']));
+        $position = pg_office_xlsx_cell($reference);
+
+        if ($position === null) {
+            return array('ok' => false, 'error' => lang('Each cell change names a cell such as B2 and its value.'), 'at' => $at);
+        }
+
+        if ($position[1] >= PG_OFFICE_MAX_COLUMNS) {
+            return array('ok' => false, 'error' => lang(array('string' => 'Cells are written up to column {var:1}.', 'vars' => ws_api_office_column(PG_OFFICE_MAX_COLUMNS - 1))), 'at' => $at);
+        }
+
         $value = $cell['value'] ?? '';
 
         $changes[] = array(
             'sheet' => $index,
             'name'  => (string) $sheets[$index]['name'],
-            'cell'  => strtoupper(str_replace(array('$', ' '), '', $cell['cell'])),
+            'cell'  => $reference,
             'value' => is_bool($value) ? ($value ? 'TRUE' : 'FALSE') : $value,
         );
     }
@@ -657,6 +733,22 @@ function ws_api_office_paragraph_changes($paragraphs)
         $place = isset($change['p']) ? $change['p'] : ($change['after'] ?? null);
 
         if ((count($change) !== (is_array($paragraph) ? count($paragraph) : -1)) || !is_int($place) || ($place < 0) || (isset($change['p']) && isset($change['after']))) {
+            return array('ok' => false, 'error' => lang('Each paragraph change names one paragraph by p or after, with text, delete, kind or align.'), 'at' => $at);
+        }
+
+        // What the saver would misread: any delete that is not false
+        // deletes, a delete beside after adds an empty paragraph, a change
+        // of p with nothing else empties it; a kind or an alignment it does
+        // not know is refused as a failed save, a server error here.
+        $delete = $change['delete'] ?? false;
+
+        if (!is_bool($delete) || (isset($change['text']) && !is_string($change['text']))
+            || (isset($change['kind']) && (pg_office_docx_kind_request($change['kind']) === null))
+            || (isset($change['align']) && (pg_office_docx_align_request($change['align']) === null))) {
+            return array('ok' => false, 'error' => lang('A paragraph change takes text as text, delete as true or false, kind as normal, heading1 to heading3, bullet or number, and align as start, center, end or justify.'), 'at' => $at);
+        }
+
+        if (($delete && isset($change['after'])) || (isset($change['p']) && !$delete && !isset($change['text']) && !isset($change['kind']) && !isset($change['align']))) {
             return array('ok' => false, 'error' => lang('Each paragraph change names one paragraph by p or after, with text, delete, kind or align.'), 'at' => $at);
         }
 

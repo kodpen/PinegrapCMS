@@ -92,6 +92,22 @@ function test_ws_office_file_write_api_cell_changes()
 	}
 }
 
+// A cell no editor writes (not A1 notation, past its columns) is refused
+// by its place in the list: the saver's own refusal of it reads as a
+// server error.
+function test_ws_office_file_write_api_cell_out_of_reach()
+{
+	$sheets = array(array('name' => 'Liste', 'hidden' => false));
+
+	foreach (array('ZZZZ1', 'A0', '', 'A1:B2', 'B', '7', 'HA1', 'XFD1') as $bad) {
+		$refused = ws_api_office_cell_changes(array(array('cell' => 'A1', 'value' => 'ok'), array('cell' => $bad, 'value' => 'x')), $sheets);
+		pg_assert_same(array(false, 1), array($refused['ok'], $refused['at']), 'refused at its place: ' . $bad);
+	}
+
+	$last = ws_api_office_column(PG_OFFICE_MAX_COLUMNS - 1) . '1048576';
+	pg_assert_true(ws_api_office_cell_changes(array(array('cell' => $last, 'value' => 'x')), $sheets)['ok'], 'the last column and row the editor writes: ' . $last);
+}
+
 function test_ws_office_file_write_api_paragraph_changes()
 {
 	$mapped = ws_api_office_paragraph_changes(array(
@@ -115,6 +131,43 @@ function test_ws_office_file_write_api_paragraph_changes()
 	) as $bad) {
 		$refused = ws_api_office_paragraph_changes(array(array('p' => 1, 'text' => 'ok'), $bad));
 		pg_assert_same(array(false, 1), array($refused['ok'], $refused['at']), 'refused at its place: ' . json_encode($bad));
+	}
+}
+
+// A paragraph change the saver would misread or refuse as a server error
+// is refused by its place in the list: a change naming p with nothing to
+// do (the saver empties the paragraph), a delete that is not true or false
+// (a string "false" deleted it), a delete beside after (an empty paragraph
+// was added), a kind or an alignment the editor does not offer, text that
+// is not text.
+function test_ws_office_file_write_api_paragraph_change_meaning()
+{
+	foreach (array(
+		array('p' => 0),
+		array('p' => 0, 'delete' => false),
+		array('p' => 0, 'delete' => 'false'),
+		array('p' => 0, 'delete' => 1),
+		array('after' => 0, 'delete' => true),
+		array('p' => 0, 'kind' => 'heading9'),
+		array('p' => 0, 'kind' => array('bullet')),
+		array('p' => 0, 'align' => 'middle'),
+		array('p' => 0, 'text' => 5),
+		array('p' => 0, 'text' => array('x')),
+	) as $bad) {
+		$refused = ws_api_office_paragraph_changes(array(array('p' => 1, 'text' => 'ok'), $bad));
+		pg_assert_same(array(false, 1), array($refused['ok'], $refused['at']), 'refused at its place: ' . json_encode($bad));
+	}
+
+	foreach (array(
+		array('p' => 0, 'text' => ''),
+		array('p' => 0, 'delete' => true),
+		array('p' => 0, 'kind' => 'bullet'),
+		array('p' => 0, 'align' => 'justify'),
+		array('p' => 0, 'text' => 'x', 'delete' => false),
+		array('after' => 0),
+		array('after' => 0, 'kind' => 'number'),
+	) as $good) {
+		pg_assert_true(ws_api_office_paragraph_changes(array($good))['ok'], 'taken: ' . json_encode($good));
 	}
 }
 
