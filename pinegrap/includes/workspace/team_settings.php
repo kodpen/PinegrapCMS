@@ -30,7 +30,7 @@ function ws_settings_candidates()
     $candidates = array();
 
     foreach ((array) db_items(ws_people_select() . "
-        WHERE (u.user_role < 3 OR u.manage_workspace = 1)
+        WHERE " . ws_settings_candidates_condition() . "
         ORDER BY c.first_name, c.last_name, u.user_username
         LIMIT 1000") as $row) {
         $brief = ws_person_brief($row);
@@ -271,7 +271,14 @@ function ws_settings_department_save($viewer, $checked, $input, $team_ids)
     $primary = array_map('intval', (array) ($input['primary'] ?? array()));
     $members = array_values(array_unique(array_intersect(array_merge(array_map('intval', (array) ($input['members'] ?? array())), $leads, $primary), $team_ids)));
 
-    db("DELETE FROM ws_department_members WHERE department_id = '" . $department_id . "'");
+    // Only the rows of the people in the team are replaced: the drawer lists
+    // no one else, and somebody taken out of the team keeps their departments
+    // for the day they are brought back.
+    $replaced = ws_settings_department_replaced_where($department_id, $team_ids);
+
+    if ($replaced !== '') {
+        db("DELETE FROM ws_department_members WHERE " . $replaced);
+    }
 
     foreach ($members as $member_id) {
         $is_primary = in_array($member_id, $primary, true);
@@ -321,6 +328,44 @@ function ws_settings_department_save($viewer, $checked, $input, $team_ids)
     log_activity(lang(array('string' => 'workspace department ({var:1}) was saved', 'vars' => $name)), (string) ($_SESSION['sessionusername'] ?? ''));
 
     return array('department_id' => $department_id, 'warning' => $warning);
+}
+
+/**
+ * The rows of a department a save replaces: those of the people in the team.
+ * '' when nobody is in it, so nothing is replaced. Pure.
+ *
+ * @param int   $department_id
+ * @param int[] $team_ids
+ * @return string an SQL condition on ws_department_members, or ''
+ */
+function ws_settings_department_replaced_where($department_id, $team_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $team_ids))));
+
+    if (empty($ids)) {
+        return '';
+    }
+
+    return "department_id = '" . (int) $department_id . "' AND user_id IN (" . implode(',', $ids) . ")";
+}
+
+/**
+ * A department's members and leads who are in the team, the ones its drawer
+ * ticks; somebody taken out of the team keeps the row but is not counted or
+ * named. Pure.
+ *
+ * @param array $department members, leads (ws_departments(true))
+ * @param int[] $team_ids
+ * @return array members, leads (int[])
+ */
+function ws_settings_department_in_team($department, $team_ids)
+{
+    $team = array_map('intval', (array) $team_ids);
+    $in = function ($ids) use ($team) {
+        return array_values(array_intersect(array_map('intval', (array) $ids), $team));
+    };
+
+    return array('members' => $in($department['members'] ?? array()), 'leads' => $in($department['leads'] ?? array()));
 }
 
 /**
@@ -440,10 +485,12 @@ function ws_settings_department_fields($department, $primary_ids, $channel, $nam
  */
 function ws_settings_department_row_html($department, $people_by_id, $channel, $actions)
 {
+    // Counted and named as its drawer ticks them: the people in the team.
+    $in_team = ws_settings_department_in_team($department, array_keys((array) $people_by_id));
     $lead_names = array();
 
-    foreach ($department['leads'] as $member_id) {
-        $lead_names[] = $people_by_id[$member_id]['name'] ?? ws_person_name($member_id);
+    foreach ($in_team['leads'] as $member_id) {
+        $lead_names[] = (string) ($people_by_id[$member_id]['name'] ?? '');
     }
 
     return '
@@ -453,7 +500,7 @@ function ws_settings_department_row_html($department, $people_by_id, $channel, $
                 <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($department['name']) . '</span>'
                     . ($department['archived'] ? '<span class="pg-pill pg-tone-gray">' . h(lang('In the archive')) . '</span>' : '') . '</div>
                 <div class="pg-list-row-text">'
-                    . h(ws_team_fold_department_people(count($department['members'])))
+                    . h(ws_team_fold_department_people(count($in_team['members'])))
                     . (!empty($lead_names) ? ' · ' . h(lang(array('string' => 'Lead: {var:1}', 'vars' => implode(', ', $lead_names)))) : '')
                     . ($channel ? ' · <a href="workspace.php?channel=' . (int) $channel['id'] . '">#' . h($channel['name']) . '</a>' : '') . '
                 </div>
