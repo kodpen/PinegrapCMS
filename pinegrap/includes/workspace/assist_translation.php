@@ -438,12 +438,48 @@ function ws_assist_tr_check($record, $values)
             $check = pg_tr_result_check($source['text'], pg_tr_sanitize_incoming($text, $source['format']), $source['format'], pg_tr_keep_terms($code));
 
             if (empty($check['ok'])) {
-                return lang(array('string' => 'The translation of "{var:1}" was refused: {var:2}', 'vars' => array(mb_substr($source['text'], 0, 80), (string) $check['error'])));
+                return ws_assist_tr_refused_text($source['text'], (string) $check['error']);
             }
         }
     }
 
     return '';
+}
+
+/**
+ * Why a text's translation was refused, in words: the store's check names
+ * its reason by a code (pg_tr_result_check()), read here as the CSV import
+ * reads it. Pure but for lang().
+ *
+ * @param string $source the source text
+ * @param string $error  placeholders | markup | empty
+ * @return string
+ */
+function ws_assist_tr_refused_text($source, $error)
+{
+    if (!function_exists('pg_tr_csv_import_reason')) {
+        pg_tr_load();
+    }
+
+    return lang(array('string' => 'The translation of "{var:1}" was refused: {var:2}', 'vars' => array(mb_substr((string) $source, 0, 80), pg_tr_csv_import_reason($error))));
+}
+
+/**
+ * Why propose_change may not write a translation kind, '' when it may: the
+ * texts go through write_translation, which leaves empty texts out, so a
+ * job never takes a translation away. The tool's own call passes. Pure.
+ *
+ * @param string $type     the change kind
+ * @param bool   $via_tool called by write_translation
+ * @return string what the model is told
+ */
+function ws_assist_tr_propose_refusal($type, $via_tool)
+{
+    if ($via_tool || !isset(ws_assist_tr_kinds()[(string) $type])) {
+        return '';
+    }
+
+    return 'Translations are written with write_translation (type page or form, the language and its texts by id), not with propose_change.';
 }
 
 /**

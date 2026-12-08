@@ -265,3 +265,25 @@ function test_workspace_flow_assist_translation_drawer_and_card()
 	pg_assert_same('Winter care · EN, DE', ws_assist_tr_card_title('Winter care', $change));
 	pg_assert_same('Winter care', ws_assist_tr_card_title('Winter care', array('fields' => '')));
 }
+
+function test_workspace_flow_assist_translation_propose_change_refused()
+{
+	// propose_change of a translation kind would skip write_translation's
+	// guard, and an empty text in it takes a machine translation away.
+	pg_assert_contains('write_translation', ws_assist_tr_propose_refusal('translation', false), 'a page\'s texts');
+	pg_assert_contains('write_translation', ws_assist_tr_propose_refusal('record_translation', false), 'a record\'s texts');
+	pg_assert_same('', ws_assist_tr_propose_refusal('translation', true), 'the tool\'s own call goes on');
+	pg_assert_same('', ws_assist_tr_propose_refusal('page', false), 'any other kind goes on');
+}
+
+function test_workspace_flow_assist_translation_refused_in_words()
+{
+	// The store's check names its reason by a code; the person reads it.
+	$placeholders = ws_assist_tr_refused_text('Hello {name}', 'placeholders');
+
+	pg_assert_contains('Hello {name}', $placeholders);
+	pg_assert_contains('placeholder of the text', $placeholders);
+	pg_assert_false(strpos($placeholders, ': placeholders') !== false, 'no bare code');
+	pg_assert_contains('does not keep the tags', ws_assist_tr_refused_text('Hi <b>you</b>', 'markup'));
+	pg_assert_contains('is empty', ws_assist_tr_refused_text('Hi', 'empty'));
+}
