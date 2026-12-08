@@ -107,6 +107,40 @@ function test_workspace_flow_agent_box_settlement()
 	}
 }
 
+// A prompt filled close to the message limit still goes out: the typed
+// mentions become their longer tags before the message is cut (before, a
+// 4,000-character message grew past the limit when "@handle" became
+// "<@app:N>", and the box failed with "Could not write"), and a tag cut in
+// half is dropped, not written as broken text.
+function test_workspace_flow_agent_box_message_fits()
+{
+	pg_assert_same('@bot hi', ws_step_agent_fit('@bot hi', 100));
+	pg_assert_same('<@app:12> abc', ws_step_agent_fit('<@app:12> abcdef', 13));
+	pg_assert_same('<@app:12> abc', ws_step_agent_fit('<@app:12> abc <@user:345>', 20), 'a tag cut in half goes');
+	pg_assert_same('<@app:12> abc', ws_step_agent_fit('<@app:12> abc <#task:9>', 16));
+	pg_assert_same('a < b', ws_step_agent_fit('a < b and more', 5), 'a plain < stays');
+	pg_assert_true(mb_strlen(ws_step_agent_fit('<@app:12> ' . str_repeat('x', 5000), WS_MESSAGE_MAX)) <= WS_MESSAGE_MAX);
+
+	$ask = workspace_flow_agent_box_test_source('ws_step_agent_ask');
+
+	pg_assert_contains('ws_step_agent_fit(ws_mentions_typed_channel(ws_tokens_normalise(', $ask, 'cut after the tags are typed');
+}
+
+// An agent paused or deleted while the box waited is not named "@The agent".
+function test_workspace_flow_agent_box_settlement_without_handle()
+{
+	foreach (array(
+		ws_step_agent_settlement(array('status' => 'answered'), 'Yes', 9, false, ''),
+		ws_step_agent_settlement(array('status' => 'answered'), null, 0, false, ''),
+		ws_step_agent_settlement(array('status' => 'failed', 'error' => 'x'), null, 0, false, ''),
+	) as $end) {
+		pg_assert_false(strpos($end['said'], '@') !== false, $end['said']);
+		pg_assert_contains('The agent', $end['said']);
+	}
+
+	pg_assert_contains('ws_step_agent_handle(', workspace_flow_agent_box_test_source('ws_step_agent_settle'), 'the handle of a paused agent is still read');
+}
+
 // The box writes in the owner's name, waits on the request its message
 // made, and is settled where requests close and on its hourly look.
 function test_workspace_flow_agent_box_wiring()
