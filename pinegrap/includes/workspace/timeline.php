@@ -325,10 +325,12 @@ function ws_timeline_claude_changes($message_ids)
     $types = ws_change_types();
     $out = array();
 
-    // Which assistant proposed it (ai.php), when the requests say.
+    // Which assistant proposed it (ai.php), when the requests say, and the
+    // MCP server whose agent did (mcp.php).
     $agent = (function_exists('ws_ai_schema_ready') && ws_ai_schema_ready());
+    $server = $agent && function_exists('ws_mcp_ready') && ws_mcp_ready();
 
-    foreach ((array) db_items("SELECT c.decision_message_id, c.record_type, c.action, c.record_id" . ($agent ? ", r.agent" : '') . " FROM ws_ai_changes c
+    foreach ((array) db_items("SELECT c.decision_message_id, c.record_type, c.action, c.record_id" . ($agent ? ", r.agent" : '') . ($server ? ", r.mcp_server_id" : '') . " FROM ws_ai_changes c
         " . ($agent ? "LEFT JOIN ws_ai_requests r ON r.id = c.request_id" : '') . "
         WHERE c.decision_message_id IN (" . implode(',', $message_ids) . ") AND c.status = 'applied'") as $row) {
 
@@ -340,12 +342,58 @@ function ws_timeline_claude_changes($message_ids)
             'agent'      => ((string) ($row['agent'] ?? '') === 'ai') ? 'ai' : 'claude',
             'agent_key'  => function_exists('ws_change_agent_key') ? ws_change_agent_key((string) ($row['agent'] ?? '')) : 'claude',
             // An application's proposal (proposals.php) is named by the
-            // application.
-            'proposer'   => function_exists('ws_proposal_name') ? ws_proposal_name((string) ($row['agent'] ?? '')) : '',
+            // application, an MCP server's agent by its alias.
+            'proposer'   => ws_timeline_proposer_name(ws_timeline_proposer_key((string) ($row['agent'] ?? ''), (int) ($row['mcp_server_id'] ?? 0))),
         );
     }
 
     return $out;
+}
+
+/**
+ * The key of the agent a decision's change is named by, '' for Claude and
+ * Pinegrap AI, whose own words the screen has: an MCP server's agent by its
+ * server (mcp:<id>, or mcp when the request kept none), an application or an
+ * OAuth client by its own key. Pure.
+ *
+ * @param string $agent         ws_ai_requests.agent
+ * @param int    $mcp_server_id ws_ai_requests.mcp_server_id
+ * @return string
+ */
+function ws_timeline_proposer_key($agent, $mcp_server_id)
+{
+    $agent = (string) $agent;
+
+    if ($agent === 'mcp') {
+        return ((int) $mcp_server_id > 0) ? 'mcp:' . (int) $mcp_server_id : 'mcp';
+    }
+
+    return in_array($agent, array('', 'claude', 'ai'), true) ? '' : $agent;
+}
+
+/**
+ * The name a proposer key is shown with on the timeline, '' for none.
+ *
+ * @param string $key ws_timeline_proposer_key()
+ * @return string
+ */
+function ws_timeline_proposer_name($key)
+{
+    $key = (string) $key;
+
+    if ($key === '') {
+        return '';
+    }
+
+    if ($key === 'mcp') {
+        return lang('MCP server');
+    }
+
+    if (function_exists('ws_assistant_name')) {
+        return (string) ws_assistant_name($key);
+    }
+
+    return function_exists('ws_proposal_name') ? (string) ws_proposal_name($key) : '';
 }
 
 /**
