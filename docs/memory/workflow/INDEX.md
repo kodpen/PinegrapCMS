@@ -560,6 +560,7 @@
 - bug-hunt-areas-referral-rewards.md: Bug hunt of the referral rewards (2026-12-05): the signed code, pg_referral_check(), the reward at completion, its take-back and restore; one fault fixed (#13786), what read clean
 - bug-hunt-areas-registration-entrance.md: Bug hunt of the Registration Entrance (2026-12-06, #14095): send_to as a list, passwords printed back, a login field refusing usernames, the KVKK box of a custom layout
 - bug-hunt-areas-release-bundle.md: Bug hunt of publishing and taking back a release bundle (agent channel message 10241, area a, #10614): five faults fixed, what was read clean [decision: here]
+- bug-hunt-areas-request-scheme.md: Bug hunt of HTTPS behind a proxy (includes/fn/request_scheme.php, 2026-12-08): what read clean, issue #14520 for the IIS X-Rewrite-URL address, what was left and why
 - bug-hunt-areas-rich-text-editor.md: Bug hunt of the panel's rich text editor after its update to CKEditor 4.22.1 (2026-12-01): three faults fixed, what was read and opened on a sandbox and found clean, what was not reached
 - bug-hunt-areas-rights-new-screens.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
 - bug-hunt-areas-roadmap-templates.md: Bug hunt of the team's roadmap templates (2026-12-08): Save as team template, the chooser, Team templates under New roadmap, delete, the draft; four fixes, what read clean, what is left
