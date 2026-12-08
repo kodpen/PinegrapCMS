@@ -1,6 +1,6 @@
 ---
 name: agent-canvas-ready-content
-description: An agent's canvas from a design file (.pptx, design and pages), Tabler icons (tabler:<name>), text styles (preset), GET workspace/canvas/styles: site colours, font pairs (GO9, #PRNUM)
+description: An agent's canvas from a design file (.pptx, design and pages), Tabler icons (tabler:<name>), text styles (preset), GET workspace/canvas/styles: site colours, font pairs (GO9, #14576)
 ---
 
 ## How does an agent open a design file as a canvas?
