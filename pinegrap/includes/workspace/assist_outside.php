@@ -210,6 +210,37 @@ function ws_assist_outside_address_match($url, $list)
 }
 
 /**
+ * A text without the start of a UTF-8 letter its last bytes leave
+ * unfinished (one to three bytes); the text as it is when it ends whole.
+ * Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_assist_outside_utf8_whole($text)
+{
+    $text = (string) $text;
+    $length = strlen($text);
+
+    for ($back = 1; ($back <= 3) && ($back <= $length); $back++) {
+        $byte = ord($text[$length - $back]);
+
+        if ($byte < 0x80) {
+            return $text;
+        }
+
+        // The first byte of a letter of two, three or four bytes.
+        if ($byte >= 0xC0) {
+            $needs = ($byte >= 0xF0) ? 4 : (($byte >= 0xE0) ? 3 : 2);
+
+            return ($back < $needs) ? substr($text, 0, $length - $back) : $text;
+        }
+    }
+
+    return $text;
+}
+
+/**
  * A page's text: scripts, styles and the like left out, a line for each
  * block, entities read, runs of white space made one. A body that is not
  * UTF-8 is read in the charset its type names (else Latin-1). Pure.
@@ -221,6 +252,16 @@ function ws_assist_outside_address_match($url, $list)
 function ws_assist_outside_page_text($body, $type)
 {
     $body = (string) $body;
+
+    // A read cut at its limit may end inside a letter: the broken tail is
+    // left out, so the page is not taken for one in another charset.
+    if (!mb_check_encoding($body, 'UTF-8')) {
+        $whole = ws_assist_outside_utf8_whole($body);
+
+        if (mb_check_encoding($whole, 'UTF-8')) {
+            $body = $whole;
+        }
+    }
 
     if (!mb_check_encoding($body, 'UTF-8')) {
         $charset = preg_match('/charset=["\']?([a-z0-9_-]+)/i', (string) $type, $match) ? $match[1] : 'ISO-8859-1';

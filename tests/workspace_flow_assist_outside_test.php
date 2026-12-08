@@ -247,3 +247,13 @@ function test_workspace_flow_assist_outside_record_line()
 	pg_assert_same('Source read', $sentence['text']);
 	pg_assert_same('bi-link-45deg', ws_assist_record_tile('source_read', array())['icon']);
 }
+
+function test_workspace_flow_assist_outside_page_text_cut_inside_a_letter()
+{
+	// A UTF-8 page cut at the read limit inside a letter keeps its letters.
+	$body = '<p>Ağaç budaması ' . substr('şş', 0, 3);
+
+	pg_assert_same('Ağaç budaması ş', ws_assist_outside_page_text($body, 'text/html'));
+	pg_assert_same('Ağaç budaması ş', ws_assist_outside_page_text($body, 'text/html; charset=utf-8'));
+	pg_assert_same('Şişli', ws_assist_outside_page_text(mb_convert_encoding('Şişli', 'Windows-1254', 'UTF-8'), 'text/plain; charset=windows-1254'), 'a page in another charset is still read in it');
+}
