@@ -11,9 +11,9 @@
  * pg_cloudflare_connection(). A hosted or demonstration site has none: its
  * hosting platform runs the CDN.
  *
- * The pure parts (a typed token's form, the zones of an answer, the zone
- * chosen for the site's host, the row's state) are tested in
- * tests/cloudflare_connection_test.php.
+ * The pure parts (a typed token's form, the zones of an answer, what a
+ * tokens/verify answer says, the zone chosen for the site's host, the row's
+ * state) are tested in tests/cloudflare_connection_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -310,8 +310,70 @@ function pg_cloudflare_api_get($token, $path)
 }
 
 /**
+ * What a tokens/verify answer says of the token: 'active', 'inactive' (known
+ * but disabled or expired), 'unknown' (refused as a token Cloudflare does
+ * not know: HTTP 401 or a token-unknown code) or 'failed' (any other
+ * refusal, a missing permission or no answer, whose reason is shown). Pure.
+ *
+ * user/tokens/verify knows user tokens only: it refuses an account-owned
+ * token as unknown (code 1000, HTTP 401), which is then verified at
+ * accounts/{account_id}/tokens/verify.
+ *
+ * @param array $answer as pg_cloudflare_api_get()
+ * @return string
+ */
+function pg_cloudflare_token_verdict($answer)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cloudflare_tools.php');
+
+    if (pg_cloudflare_answer_failed($answer)) {
+        return pg_cloudflare_token_rejected($answer) ? 'unknown' : 'failed';
+    }
+
+    if (isset($answer['json']['result']['status']) && ($answer['json']['result']['status'] !== 'active')) {
+        return 'inactive';
+    }
+
+    return 'active';
+}
+
+/**
+ * The account whose tokens/verify is asked for a token the user endpoint
+ * does not know: the one account all its zones belong to, '' when no zone
+ * names one or they name two (an account-owned token reads one account's
+ * zones). Pure.
+ *
+ * @param array $zones as pg_cloudflare_zones_from_answer()
+ * @return string
+ */
+function pg_cloudflare_token_account($zones)
+{
+    $account = '';
+
+    foreach ((array) $zones as $zone) {
+
+        $id = isset($zone['account_id']) ? (string) $zone['account_id'] : '';
+
+        if ($id === '') {
+            continue;
+        }
+
+        if (($account !== '') && ($account !== $id)) {
+            return '';
+        }
+
+        $account = $id;
+
+    }
+
+    return $account;
+}
+
+/**
  * Asks Cloudflare about a token before anything is saved: is it one it knows
- * and active (user/tokens/verify), then which zones it reads.
+ * and active, then which zones it reads. A user token is verified at
+ * user/tokens/verify; one that endpoint does not know may be account-owned:
+ * its zones are read with it and their account's tokens/verify is asked.
  *
  * @param string $token a token pg_cloudflare_token_clean() accepted
  * @return array ok (bool), reason (string, not escaped), zones (as
@@ -323,19 +385,25 @@ function pg_cloudflare_check_token($token)
 
     $result = array('ok' => false, 'reason' => '', 'zones' => array());
 
-    $verify = pg_cloudflare_api_get($token, 'user/tokens/verify');
-
     // A token Cloudflare does not know is said so here, where it was typed;
     // the general sentence sends the reader to this very page.
-    if (pg_cloudflare_answer_failed($verify)) {
-        $result['reason'] = pg_cloudflare_token_rejected($verify) ? lang('Cloudflare does not know this token.') : pg_cloudflare_answer_reason($verify);
+    $unknown = lang('Cloudflare does not know this token.');
+    $inactive = lang('Cloudflare knows this token, but it is not active.');
+
+    $verify = pg_cloudflare_api_get($token, 'user/tokens/verify');
+    $verdict = pg_cloudflare_token_verdict($verify);
+
+    if ($verdict === 'failed') {
+        $result['reason'] = pg_cloudflare_answer_reason($verify);
         return $result;
     }
 
-    if (isset($verify['json']['result']['status']) && ($verify['json']['result']['status'] !== 'active')) {
-        $result['reason'] = lang('Cloudflare knows this token, but it is not active.');
+    if ($verdict === 'inactive') {
+        $result['reason'] = $inactive;
         return $result;
     }
+
+    $account_owned = ($verdict === 'unknown');
 
     // Up to 250 zones, five pages of 50: more than a site's token reads.
     for ($page = 1; $page <= 5; $page++) {
@@ -343,7 +411,7 @@ function pg_cloudflare_check_token($token)
         $answer = pg_cloudflare_api_get($token, 'zones?per_page=50&page=' . $page);
 
         if (pg_cloudflare_answer_failed($answer)) {
-            $result['reason'] = pg_cloudflare_answer_reason($answer);
+            $result['reason'] = ($account_owned && pg_cloudflare_token_rejected($answer)) ? $unknown : pg_cloudflare_answer_reason($answer);
             return $result;
         }
 
@@ -360,6 +428,25 @@ function pg_cloudflare_check_token($token)
     if (!$result['zones']) {
         $result['reason'] = lang('Cloudflare knows this token, but it reads no zone. Give it Zone › Zone › Read on the site\'s zone.');
         return $result;
+    }
+
+    if ($account_owned) {
+
+        $account = pg_cloudflare_token_account($result['zones']);
+
+        if ($account === '') {
+            $result['reason'] = $unknown;
+            return $result;
+        }
+
+        $verify = pg_cloudflare_api_get($token, 'accounts/' . rawurlencode($account) . '/tokens/verify');
+        $verdict = pg_cloudflare_token_verdict($verify);
+
+        if ($verdict !== 'active') {
+            $result['reason'] = ($verdict === 'unknown') ? $unknown : (($verdict === 'inactive') ? $inactive : pg_cloudflare_answer_reason($verify));
+            return $result;
+        }
+
     }
 
     $result['ok'] = true;

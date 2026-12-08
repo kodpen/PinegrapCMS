@@ -14,7 +14,7 @@ module: cloudflare_connection
 
 ## How is it typed?
 - Connections › "Cloudflare", group "Protection and delivery", listed for role 0 only, connected or not (`connections.php`). Boards C to F of `cloudflare-keys-drawing.md`.
-- Step 1: the password box "API token" (help: the six permissions) and "Check the token": `user/tokens/verify`, then `zones` (up to five pages of 50). A refused token gets its reason under the box: "Cloudflare does not know this token." for one it does not know, else `pg_cloudflare_answer_reason()`; nothing is stored.
+- Step 1: the password box "API token" (help: the six permissions) and "Check the token": `user/tokens/verify`, then `zones` (up to five pages of 50). A refused token gets its reason under the box: "Cloudflare does not know this token." for one it does not know, else `pg_cloudflare_answer_reason()`; nothing is stored. An account-owned token (refused as unknown by `user/tokens/verify`) is verified at its account: `cloudflare-account-token.md` (#14239).
 - Step 2: the result line "Cloudflare knows this token.", the select "Zone" with the zone matching `HOSTNAME_SETTING` chosen (`pg_cloudflare_zone_for_host()`: the host or a name under it, the longest zone first), "Save". The checked token rides in a hidden field sealed with the site key for 30 minutes (`pg_cloudflare_check_seal()`); leaving the page drops it. Save reads `zones/{id}` with it again, so only a zone the token reads is kept, with its name and account.
 - Connected: "Status" shows "<zone> · token saved on <date>" and the rose "Disconnect"; the token box is empty, "Leave empty to keep the saved token"; Save with a new token runs the two steps again. "Where it is used" has "Open Cloudflare Tools".
 - Save and Disconnect write a Site Log line ("changed the Cloudflare connection (<zone>)", "removed the Cloudflare connection"), never the token.
@@ -24,4 +24,4 @@ module: cloudflare_connection
 
 Tests: `tests/cloudflare_connection_test.php`.
 
-Related: docs/memory/platform/cloudflare-keys-drawing.md, docs/memory/platform/cloudflare-tools-token-refused.md, docs/memory/api/connections-registry-rows.md
+Related: docs/memory/platform/cloudflare-account-token.md, docs/memory/platform/cloudflare-keys-drawing.md, docs/memory/platform/cloudflare-tools-token-refused.md, docs/memory/api/connections-registry-rows.md

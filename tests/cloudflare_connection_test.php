@@ -139,3 +139,49 @@ function test_cloudflare_purge_with_pinegrap_wired()
 	$runner = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/runner.php');
 	pg_assert_contains('pg_cloudflare_purge_with_pinegrap()', $runner, 'the end of an upgrade asks Cloudflare');
 }
+
+function test_cloudflare_token_verdict()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/cloudflare_tools.php');
+
+	$answer = function ($status, $code, $message) {
+		return array('status' => $status, 'json' => array('success' => false, 'errors' => array(array('code' => $code, 'message' => $message))));
+	};
+	$verified = function ($state) {
+		return array('status' => 200, 'json' => array('success' => true, 'result' => array('id' => 'ab', 'status' => $state)));
+	};
+
+	pg_assert_same('active', pg_cloudflare_token_verdict($verified('active')), 'a user token it knows');
+	pg_assert_same('inactive', pg_cloudflare_token_verdict($verified('disabled')), 'a disabled token');
+	pg_assert_same('inactive', pg_cloudflare_token_verdict($verified('expired')), 'an expired token');
+	pg_assert_same('active', pg_cloudflare_token_verdict(array('status' => 200, 'json' => array('success' => true, 'result' => array()))), 'no state given');
+
+	// user/tokens/verify refuses an account-owned token this way: the
+	// account's own verify endpoint is asked before "unknown" is said.
+	pg_assert_same('unknown', pg_cloudflare_token_verdict($answer(401, 1000, 'Invalid API Token')), 'code 1000, HTTP 401');
+	pg_assert_same('unknown', pg_cloudflare_token_verdict($answer(400, 6003, 'Invalid request headers')), 'a malformed token');
+
+	pg_assert_same('failed', pg_cloudflare_token_verdict($answer(403, 9109, 'Unauthorized to access requested resource')), 'a missing permission is shown as Cloudflare says it');
+	pg_assert_same('failed', pg_cloudflare_token_verdict($answer(429, 10000, 'Rate limited')), 'rate limit');
+	pg_assert_same('failed', pg_cloudflare_token_verdict(array('status' => 0, 'json' => null)), 'no answer');
+}
+
+function test_cloudflare_token_account()
+{
+	$a = '023e105f4ecef8ad9ca31a8372d0c353';
+	$b = '9a7806061c88ada191ed06f989cc3dac';
+
+	pg_assert_same($a, pg_cloudflare_token_account(array(
+		array('id' => $b, 'name' => 'example.com', 'account_id' => $a),
+		array('id' => $a, 'name' => 'example.org', 'account_id' => $a),
+	)), 'the account of its zones');
+	pg_assert_same($a, pg_cloudflare_token_account(array(
+		array('id' => $b, 'name' => 'example.com', 'account_id' => ''),
+		array('id' => $a, 'name' => 'example.org', 'account_id' => $a),
+	)), 'a zone without its account is passed over');
+	pg_assert_same('', pg_cloudflare_token_account(array(
+		array('id' => $b, 'name' => 'example.com', 'account_id' => $a),
+		array('id' => $a, 'name' => 'example.org', 'account_id' => $b),
+	)), 'zones of two accounts: not one account\'s token');
+	pg_assert_same('', pg_cloudflare_token_account(array()), 'no zone');
+}
