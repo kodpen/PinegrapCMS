@@ -754,7 +754,7 @@ var mm = { addEventListener: function (t, f) { mmChange = f; } };
 Object.defineProperty(mm, 'matches', { get: function () { return reducedNow; } });
 var window = {
 	pgFxEditing: true, innerHeight: 800, pageYOffset: 0,
-	matchMedia: function () { return mm; },
+	matchMedia: function (q) { return /reduced-motion/.test(q) ? mm : { matches: false, addEventListener: function () {} }; },
 	getComputedStyle: function (el) { return { display: 'block', position: el.style.position || 'static' }; },
 	IntersectionObserver: function () { this.observe = function (e) { observed.push(e); }; this.unobserve = function (e) { unobserved.push(e); }; },
 	requestAnimationFrame: function (f) { f(); },
@@ -1220,7 +1220,7 @@ var mm = { addEventListener: function (t, f) { mmChange = f; } };
 Object.defineProperty(mm, 'matches', { get: function () { return reducedNow; } });
 var window = {
 	innerHeight: 800, pageYOffset: 0,
-	matchMedia: function () { return mm; },
+	matchMedia: function (q) { return /reduced-motion/.test(q) ? mm : { matches: false, addEventListener: function () {} }; },
 	getComputedStyle: function () { return { position: 'static' }; },
 	requestAnimationFrame: function (f) { f(); },
 	addEventListener: function () {}
@@ -1281,6 +1281,8 @@ dark.bg = 'rgb(17, 17, 17)'; dark.fg = 'rgb(250, 250, 250)';
 var plain = box({ 'data-pg-fx': 'chapter' }, 1600, 600);
 plain.fg = 'rgb(200, 0, 0)';
 nodes.push(dark, plain);
+var themeChange = null;
+window.MutationObserver = function (f) { this.observe = function (el, how) { themeChange = function () { f([]); }; themeChange.how = how; }; };
 
 JS;
 	$steps = <<<'JS'
@@ -1289,6 +1291,12 @@ function scrollTo(y) { [dark, plain].forEach(function (n) { n.rect.top += window
 out.start = [s.backgroundColor, s.color, s.transition];
 scrollTo(700);
 out.dark = [s.backgroundColor, s.color, s.transition];
+dark.bg = 'rgb(240, 240, 240)'; dark.fg = 'rgb(33, 37, 41)';
+if (themeChange) themeChange();
+out.theme = [s.backgroundColor, s.color, s.transition, themeChange ? themeChange.how.attributeFilter : null];
+dark.bg = 'rgb(17, 17, 17)'; dark.fg = 'rgb(250, 250, 250)';
+if (themeChange) themeChange();
+out.themeBack = [s.backgroundColor, s.color];
 scrollTo(1300);
 out.plain = [s.backgroundColor, s.color, s.transition];
 scrollTo(0);
@@ -1316,6 +1324,8 @@ JS;
 
 	pg_assert_same(array('', 'rgb(1, 2, 3)', 'opacity 1s'), $got['start'], 'below the window: the page\'s own colours');
 	pg_assert_same(array('rgb(17, 17, 17)', 'rgb(250, 250, 250)', 'background-color 900ms ease,color 900ms ease'), $got['dark'], 'the dark chapter holds the middle');
+	pg_assert_same(array('rgb(240, 240, 240)', 'rgb(1, 2, 3)', 'none', array('data-bs-theme')), $got['theme'], 'light and dark switched while it holds: its colours read again, at once, a text colour like the page\'s left to the page');
+	pg_assert_same(array('rgb(17, 17, 17)', 'rgb(250, 250, 250)'), $got['themeBack'], 'and back');
 	pg_assert_same(array('', 'rgb(200, 0, 0)', 'background-color 600ms ease,color 600ms ease'), $got['plain'], 'no background of its own: the page\'s, with its text colour');
 	pg_assert_same(array('', 'rgb(1, 2, 3)', 'background-color 600ms ease,color 600ms ease'), $got['own'], 'no chapter at the middle: the page\'s own, over the leaving one\'s duration');
 	pg_assert_same(array('rgb(17, 17, 17)', 'none'), $got['reduced'], 'reduced motion: a cut');
