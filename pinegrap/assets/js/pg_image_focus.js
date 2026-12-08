@@ -115,11 +115,11 @@ window.PGImageFocus = function (F) {
     }
 
     // The shape of each frame as width / height. A fixed ratio (an Aspect
-    // Ratio: '16x9', '16 / 9' or one number) holds on every screen; else the
+    // Ratio: '16x9', '16 / 9', one number, '.75') holds on every screen; else the
     // screen shown takes the shape measured on the canvas and the others a
     // typical one.
     function shapes(ratio, screen, measured) {
-        var m = /^(\d+(?:\.\d+)?)(?:\s*[x\/]\s*(\d+(?:\.\d+)?))?$/.exec(String(ratio || '').trim());
+        var m = /^(\d+(?:\.\d+)?|\.\d+)(?:\s*[x\/]\s*(\d+(?:\.\d+)?|\.\d+))?$/.exec(String(ratio || '').trim());
         var fixed = m && +(m[2] || 1) > 0 ? +m[1] / +(m[2] || 1) : 0;
         var out = { phone: 0.8, tablet: 4 / 3, desktop: 2.4 };
         SCREENS.forEach(function (s) {

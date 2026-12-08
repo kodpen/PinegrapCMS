@@ -316,3 +316,14 @@ function test_image_focus_control_every_frame_follows_the_drag()
 	pg_assert_true($from !== false, 'the control has show()');
 	pg_assert_contains("var xy = w.frames[s === 'every' ? w.screen : s].xy;", substr($part, $from, 1200), 'the one frame takes the shown screen\'s point');
 }
+
+// The Aspect Ratio takes a number without its leading zero ('.75',
+// _sdRatioCss()): it holds on every frame like any other ratio.
+function test_image_focus_control_ratio_without_leading_zero()
+{
+	$res = image_focus_control_test_node('out = [M.shapes(".75", "desktop", 3).desktop, M.shapes("4 / .5", "phone", 0.6).phone];');
+	if ($res === null) {
+		return;
+	}
+	pg_assert_same(array(0.75, 8), $res);
+}
