@@ -7,10 +7,11 @@ module: email_design_copies
 ## Which pages are offered?
 - `pg_email_design_copy_list()` (`includes/fn/email_design_copies.php`), at most twenty of each kind, on the Templates tab's E-mail designs card for role <= 1 (`ui/messages-area-templates-tab.md`). The card shows the newest five of each kind (`pg_messages_template_copies_shown()`), the rest behind "Show all (n)", a `<details>` in the same list (architect, channel 3386).
 - The template's: for each design with `style.style_template` (the ten newest), the template's e-mail pages (`pg_design_template_email_pages()`) found among the design's pages by the name the template gives, or that name numbered when it was taken (`pg_email_design_template_matches()`, pure). The name is the template's in the current language: a site installed in another language finds none.
-- The campaigns': the pages of manual campaigns (`email_campaigns.page_id > 0`), the latest used first, each once under its latest campaign's subject.
+- The campaigns': the pages of manual campaigns (`email_campaigns.page_id > 0`), the latest used first, each once under its latest campaign's subject, picked in SQL (`pg_email_design_copy_campaigns_sql()`, #14575) so a page sent many times does not hide older ones.
 
 ## Which are left out?
-- `pg_email_design_copy_source()` refuses a page in the e-mail designs folder or an e-mail design already (those are "Your e-mail designs"), and a page that places a system widget (a shared component with `system_region_config`): the order, form or comment it draws is given by the mail that sends it, and a campaign has none. Most template e-mail pages are such pages; the newsletter welcome is not.
+- `pg_email_design_copy_source()` refuses a page in the Recycle Bin (#14575), a page in the e-mail designs folder or an e-mail design already (those are "Your e-mail designs"), and a page that places a system widget (a shared component with `system_region_config`): the order, form or comment it draws is given by the mail that sends it, and a campaign has none. Most template e-mail pages are such pages; the newsletter welcome is not.
+- A widget inside another component the page places counts too (`pg_email_design_copy_places_widget()`, #14575).
 
 ## What does a copy keep?
 - "Make a copy" opens `add_system_style.php?start=email&copy=<page_id>`: a new e-mail design whose tab starts with the page's tree, `props.pgEmail` set on its root (`pg_email_design_copy_tree()`, pure). The source page is never changed.
