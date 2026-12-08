@@ -149,3 +149,26 @@ function test_workspace_flow_assist_record_new_kinds()
 	pg_assert_same('mark_checks', ws_assist_rn_tool(array('form' => array('update')), 'checks')['function']['name']);
 	pg_assert_same(null, ws_assist_rn_tool(array(), 'checks'), 'a job that only reads marks nothing');
 }
+
+function test_workspace_flow_assist_record_new_product_drawer_values()
+{
+	$data = array(
+		'hidden' => false, 'reason' => '', 'notes' => array(), 'looked' => array(), 'rule' => '', 'warning' => '', 'approvals' => '',
+		'may_apply' => true, 'may_dismiss' => true, 'may_correct' => false, 'title' => '', 'url' => '', 'open' => 'Open',
+	);
+	$change = array('record_type' => 'product_new', 'record_id' => 0, 'status' => 'pending', 'fields' => json_encode(array(
+		array('name' => 'name', 'from' => null, 'to' => 'TSHIRT-RED'),
+		array('name' => 'price', 'from' => null, 'to' => 1999),
+		array('name' => 'taxable', 'from' => null, 'to' => false),
+		array('name' => 'shippable', 'from' => null, 'to' => true),
+	)));
+	$html = ws_assist_rn_diff_html($data, $change, array('name' => 'Name', 'price' => 'Price', 'taxable' => 'Taxable', 'shippable' => 'Shippable'), '');
+
+	// A price is kept in minor units: the person reads the amount, not 1999.
+	pg_assert_true(strpos($html['body'], '<td>Price</td><td>' . ws_money_out(1999) . '</td>') !== false);
+
+	// A switch reads as Yes or No; one turned off is still shown.
+	pg_assert_true(strpos($html['body'], '<td>Shippable</td><td>Yes</td>') !== false);
+	pg_assert_true(strpos($html['body'], '<td>Taxable</td><td>No</td>') !== false);
+	pg_assert_true(strpos($html['head'], 'TSHIRT-RED') !== false);
+}
