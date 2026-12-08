@@ -29,7 +29,7 @@ description: The assistant box's second assistants (fallback, second): keys, che
 - Both may name the same assistant (the save is not refused); with no hand-over the second reviews as usual.
 - Once the job passed to it (`config.passed.to` = the raw `second` = the job's assistant, not refused), `ws_assist_second_did_job()`: no review, `ws_assist_apply_at_once()` and `ws_assist_second_may_apply()` refuse, so neither at once nor "When the time ends: Apply". Not "Kept aside": one by one and Approve all apply them.
 - The card's line adds "<name> is also the second pair of eyes and did the job itself; a person decides…"
-- Why: the job's settings, normalised against the new assistant, dropped `second`, so its proposals were applied unreviewed (#14442, PR #PRNUM). A different fallback is unchanged: the second still reviews.
+- Why: the job's settings, normalised against the new assistant, dropped `second`, so its proposals were applied unreviewed (#14442, PR #14507). A different fallback is unchanged: the second still reviews.
 
 ## What could not be tried?
 - No live Claude routine or MCP agent did a review (stub assistants only).
