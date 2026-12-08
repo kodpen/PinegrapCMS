@@ -103,6 +103,26 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
             'vars'   => array($translation_code))));
     }
 
+    // A prefix changed to the name of a page, file or short link would hide
+    // it behind the language's directory: refused as a language being added
+    // is. Only a changed prefix is checked, so a site whose prefix already
+    // shadows a name can still save its other settings.
+    foreach (pg_tr_prefixes_changed($translation_prefix_of, $translation_prefix_stored) as $translation_code => $translation_prefix_new) {
+        $translation_conflicts = pg_tr_name_conflicts(array($translation_prefix_new));
+
+        if ($translation_conflicts) {
+            $translation_conflict_names = array();
+
+            foreach ($translation_conflicts as $translation_conflict) {
+                $translation_conflict_names[] = $translation_conflict[1] . ' (' . $translation_conflict[0] . ')';
+            }
+
+            $liveform->mark_error('languages[' . $translation_code . '][prefix]', lang(array(
+                'string' => 'The address prefix "{var:1}" of {var:2} was not saved: a page, file or short link carries that name and the language directory would shadow it. Choose another prefix or rename these first: {var:3}',
+                'vars'   => array($translation_prefix_new, $translation_code, implode(', ', $translation_conflict_names)))));
+        }
+    }
+
     // ── og:locale, refused rather than blanked ──
     // Blanking an invalid value also threw away the valid one stored before.
     foreach ($translation_prefix_wanted as $translation_code => $translation_unused) {

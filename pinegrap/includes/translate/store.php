@@ -598,6 +598,35 @@ function pg_tr_prefixes_settle($wanted, $stored = array())
 }
 
 /**
+ * The prefixes a save changes: each settled prefix that differs from the one
+ * the language is saved with ('' standing for its code, lower-cased). A
+ * language being added is not listed; its code is checked when it is added.
+ * Pure.
+ *
+ * @param array $settled code => prefix (pg_tr_prefixes_settle())
+ * @param array $stored  code => the prefix saved now
+ * @return array code => the new prefix
+ */
+function pg_tr_prefixes_changed($settled, $stored)
+{
+    $changed = array();
+
+    foreach ((array) $settled as $code => $prefix) {
+        if (!array_key_exists($code, (array) $stored)) {
+            continue;
+        }
+
+        $saved = strtolower(trim((string) $stored[$code]));
+
+        if ((string) $prefix !== (($saved !== '') ? $saved : strtolower((string) $code))) {
+            $changed[(string) $code] = (string) $prefix;
+        }
+    }
+
+    return $changed;
+}
+
+/**
  * Removes a target language with everything that belongs to it: its
  * translations, its jobs and their items, the glossary terms written for it
  * alone, its drawn bodies and its row. Glossary terms for every language

@@ -14,6 +14,10 @@ The router matches the address in lower case only, and the screen's field has `p
 - When another language already holds that as its prefix, the save stops with "The address prefix of {var:1} is used by another language. Give it a prefix of its own." on that row (`languages[<code>][prefix]`); a language being added gets the same check against its lower-cased code. A removed language reserves nothing.
 - Order: first the languages that keep the prefix they were saved with, then the others in the screen's order (PR #14343). Before it only the screen's order counted: French asking for "de" took it, and the save refused German, whose prefix nobody touched, and opened German's drawer.
 
+## Can a prefix take the name of a page, file or short link?
+- No. A language being added is refused when its lower-cased code is such a name (`pg_tr_name_conflicts()`); a prefix the save changes (`pg_tr_prefixes_changed()`) is refused the same way on its row, listing the names (PR #14343). An unchanged prefix is not checked, so a site that already has such a clash can still save.
+- Before it the changed prefix was saved: French moved to /news/ and the page "news" answered with the French home page.
+
 ## What about a site that already stored "pt-BR"?
 It heals without a migration: `router_translation_prefixes()` and `pg_tr_prefix_map()` lower-case the prefix keys, `pg_tr_prefix()` and `pg_tr_prefixes_rewrite()` lower-case what they hand out, and the screen shows the stored prefix lower-cased so the next save writes it that way.
 
