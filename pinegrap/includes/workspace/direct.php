@@ -153,7 +153,9 @@ function ws_directs_for($viewer)
     $rows = (array) db_items("SELECT c.id, c.last_message_id, c.last_message_at, c.archived_at, o.user_id AS other_id,
             (SELECT COUNT(*) FROM ws_messages msg
                 WHERE msg.channel_id = c.id AND msg.id > m.last_read_id AND msg.deleted_at = 0
-                AND msg.sender_kind <> 'system' AND NOT (msg.sender_kind = 'user' AND msg.sender_id = '" . $me . "')) AS unread
+                AND msg.sender_kind <> 'system' AND NOT (msg.sender_kind = 'user' AND msg.sender_id = '" . $me . "')"
+                // A group of files counts once, by its head, as in a channel.
+                . ws_file_group_counted_sql('msg') . ") AS unread
         FROM ws_channel_members m
         INNER JOIN ws_channels c ON c.id = m.channel_id AND c.kind = 'direct' AND c.last_message_id > 0
         INNER JOIN ws_channel_members o ON o.channel_id = c.id AND o.user_id <> '" . $me . "'
