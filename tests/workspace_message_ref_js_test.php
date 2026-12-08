@@ -157,6 +157,41 @@ function test_workspace_message_ref_js_card()
 	pg_assert_same(lang('Go to the message'), $strings['mr_go']);
 }
 
+// The card's meta line names the place as the server words it: a
+// direct message as "Direct message", a mailbox by its name, never a lone
+// "#" or "#" before a mailbox.
+function test_workspace_message_ref_js_card_place()
+{
+	$head = workspace_agent_card_js_test_function('messageRefHead');
+
+	pg_assert_true($head !== '', 'messageRefHead() is in workspace.js');
+	pg_assert_false(strpos($head, "'#' + ref.message.channel") !== false, 'no sign added in the browser');
+
+	$result = workspace_agent_card_js_test_node('
+function el(tag, cls, text) { return { cls: cls || "", text: text || "", kids: [], appendChild: function (kid) { this.kids.push(kid); } }; }
+function avatar() { return el("span", "avatar"); }
+function icon() { return el("i", "icon"); }
+' . $head . '
+function meta(place, channel) {
+	var ref = { label: "Message #42", message: { id: 42, channel: channel, place: place } };
+	var head = messageRefHead({ textContent: "" }, ref, { sender: { name: "Ada" }, time: "10:00" });
+	return head.kids[1].kids[1].text;
+}
+console.log(JSON.stringify({
+	channel: meta("#sales", "sales"),
+	direct: meta("Direct message", ""),
+	mailbox: meta("Support", "Support")
+}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('Message #42 · #sales · 10:00', $result['channel'], 'a channel with its sign');
+	pg_assert_same('Message #42 · Direct message · 10:00', $result['direct'], 'a direct message in words');
+	pg_assert_same('Message #42 · Support · 10:00', $result['mailbox'], 'a mailbox by its name alone');
+}
+
 // One "function name(" of workspace_editor.js up to its closing brace.
 function workspace_message_ref_js_test_editor_function($name)
 {

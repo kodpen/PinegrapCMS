@@ -5696,7 +5696,9 @@
     }
 
     // The head of the card: the sender's face, name, and the message's
-    // number, channel and time; the chip's own words until the answer.
+    // number, place and time; the chip's own words until the answer. The
+    // place is the server's words (ws_message_ref_place()): a direct
+    // message's channel has no name and a mailbox carries no sign.
     function messageRefHead(chip, ref, message) {
         var head = el('div', 'ws-msgref-head');
         var who = el('div', 'ws-msgref-who');
@@ -5713,7 +5715,7 @@
         who.appendChild(el('div', 'ws-msgref-name', (message && message.sender && message.sender.name) || (ref ? ref.label : chip.textContent.trim())));
 
         if (message && ref && ref.message) {
-            who.appendChild(el('div', 'pg-text-meta ws-msgref-meta', [ref.label, '#' + ref.message.channel, message.time].filter(Boolean).join(' · ')));
+            who.appendChild(el('div', 'pg-text-meta ws-msgref-meta', [ref.label, ref.message.place, message.time].filter(Boolean).join(' · ')));
         }
 
         head.appendChild(who);
@@ -27015,6 +27017,15 @@
             }).then(function (data) {
                 self.syncing = false;
 
+                // Another channel was opened, or the discussion panel closed,
+                // while the look was out: its answer is about a channel no
+                // longer on the screen and is left unused. The open channel's
+                // own look follows (open() asked for it meanwhile).
+                if (!self.channel || (self.channel.id !== syncedId)) {
+                    self.afterSync();
+                    return;
+                }
+
                 if (data.gone) {
                     toast(t('channel_gone'), 'warning');
 
@@ -27114,9 +27125,8 @@
 
                 // Applications' answers to the reader's own commands: drawn
                 // while the conversation is in front of them, else kept for
-                // the next look; never in a channel opened since the look
-                // was asked, whose own answers answerAfter would then pass.
-                if (self.tab === 'messages' && (data.answers || []).length && self.channel && (self.channel.id === syncedId)) {
+                // the next look.
+                if (self.tab === 'messages' && (data.answers || []).length) {
                     self.appAnswers(data.answers);
                     grew = true;
                 }
