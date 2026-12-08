@@ -242,6 +242,9 @@ StyleDesigner.definePart('states', function (K) {
         var sel = '[data-sd-id="' + id + '"]';
         var css = '';
         var decl = Object.keys(map).map(function (p) { return p + ': ' + map[p] + ' !important;'; }).join(' ');
+        // A line's width and colour fallbacks first, as on the site, so
+        // the state's own Width and Color win over them.
+        if (cls && S.lineIn(map)) css += S.fillCss([sel + ' > .' + cls, '.' + cls + sel]);
         if (cls && decl) css += sel + ' > .' + cls + ', .' + cls + sel + ' { ' + decl + ' }\n';
         css += sel + '.sd-selected > .sd-tb::before { content: "' + String(host.name(host.state)).replace(/["\\\n]/g, '') + '";' +
             ' display: flex; align-items: center; padding: 0 6px; height: 18px; font-size: 9px; font-weight: 700;' +

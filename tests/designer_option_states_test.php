@@ -85,9 +85,9 @@ function test_designer_option_states_decls()
 	pg_assert_same(array(array('background-color', 'transparent')), $r['bg-transparent']);
 	pg_assert_same(array(array('background-image', 'var(--bs-gradient)')), $r['bg-gradient']);
 	pg_assert_same(array(array('opacity', '0.5')), $r['opacity-50']);
-	pg_assert_same(array(array('border', 'var(--bs-border-width) var(--bs-border-style) var(--bs-border-color)')), $r['border']);
+	pg_assert_same(array(array('border-style', 'var(--bs-border-style)')), $r['border'], 'a line is its style only, never the shorthand');
 	pg_assert_same(array(array('border', '0')), $r['border-0']);
-	pg_assert_same('border-inline-start', $r['border-start'][0][0], 'Start is the logical side');
+	pg_assert_same(array(array('border-inline-start-style', 'var(--bs-border-style)')), $r['border-start'], 'Start is the logical side');
 	pg_assert_same(array(array('border-width', '3px')), $r['border-3']);
 	pg_assert_same(array(array('border-color', 'var(--bs-warning)')), $r['border-warning']);
 	pg_assert_same(array(array('border-color', 'var(--bs-danger-border-subtle)')), $r['border-danger-subtle']);
@@ -129,6 +129,9 @@ function test_designer_option_states_write_read()
 		. 'o.bad = S.write(base, "abc", "hover", bg, "bg-primary") === base;'
 		. 'o.badState = S.write(base, cls, "visited", bg, "bg-primary") === base;'
 		. 'o.sections = S.sections(o.three + o.focus.slice(base.length), cls);'
+		. 'o.threeClear = S.clear(o.three, cls, "hover");'
+		. 'o.again = S.write(o.three, cls, "hover", side, "border") === o.three;'
+		. 'o.toNone = S.write(o.three, cls, "hover", side, "border-0");'
 		. 'console.log(JSON.stringify(o));'
 	);
 
@@ -137,8 +140,15 @@ function test_designer_option_states_write_read()
 	}
 
 	pg_assert_same(".pgs-abc123 {\n  color: red;\n}\n\n.pgs-abc123:hover {\n  background-color: var(--bs-success) !important;\n}\n", $r['one'], 'a new state rule after the base rule');
-	pg_assert_same(".pgs-abc123 {\n  color: red;\n}\n\n.pgs-abc123:hover {\n  background-color: var(--bs-success) !important;\n  border: var(--bs-border-width) var(--bs-border-style) var(--bs-border-color) !important;\n  border-color: var(--bs-warning) !important;\n}\n", $r['three'], 'the shorthand goes before border-color');
-	pg_assert_same(array('background-color' => 'var(--bs-success)', 'border' => 'var(--bs-border-width) var(--bs-border-style) var(--bs-border-color)', 'border-color' => 'var(--bs-warning)'), $r['read'], 'read without !important');
+	$fills = ".pgs-abc123:hover:where(:not(.border-1, .border-2, .border-3, .border-4, .border-5)) {\n  border-width: var(--bs-border-width) !important;\n}\n\n"
+		. ".pgs-abc123:hover:where(:not(.border-primary, .border-secondary, .border-success, .border-danger, .border-warning, .border-info, .border-light, .border-dark, .border-white, .border-black,"
+		. " .border-primary-subtle, .border-secondary-subtle, .border-success-subtle, .border-danger-subtle, .border-warning-subtle, .border-info-subtle, .border-light-subtle, .border-dark-subtle)) {\n  border-color: var(--bs-border-color) !important;\n}\n\n";
+	pg_assert_same(".pgs-abc123 {\n  color: red;\n}\n\n" . $fills . ".pgs-abc123:hover {\n  background-color: var(--bs-success) !important;\n  border-style: var(--bs-border-style) !important;\n  border-color: var(--bs-warning) !important;\n}\n", $r['three'], 'the line as its style, the fallbacks before the state\'s rule');
+	pg_assert_same(array('background-color' => 'var(--bs-success)', 'border-style' => 'var(--bs-border-style)', 'border-color' => 'var(--bs-warning)'), $r['read'], 'read without !important');
+	pg_assert_true($r['again'], 'written again: the fallbacks are not added twice');
+	pg_assert_same(".pgs-abc123 {\n  color: red;\n}\n", rtrim($r['threeClear']) . "\n", 'Reset this state removes the fallbacks too');
+	pg_assert_true(strpos($r['toNone'], ':where(') === false, 'None needs no fallbacks');
+	pg_assert_true(strpos($r['toNone'], 'border: 0 !important;') !== false);
 	pg_assert_same('bg-success', $r['matchBg']);
 	pg_assert_same('border', $r['matchSide']);
 	pg_assert_same('', $r['matchNone'], 'a state with nothing set matches nothing');
@@ -539,4 +549,172 @@ function test_designer_option_states_new_rule_place()
 	pg_assert_same(array('color' => 'var(--bs-primary)'), $r['bRead'], 'read back');
 	pg_assert_true($r['bAgain'], 'written again in place, not added twice');
 	pg_assert_same(".pgs-abc123 {\n  scale: 2;\n}\n\n" . $media, $r['t'], 'a new Normal rule from a transform row too');
+}
+
+// A rule saved before #14359 holds the line as the shorthand: it reads back
+// as the row's class, stays while another row is written, and takes the
+// side-style form the next time the Border row is written.
+function test_designer_option_states_border_old_form()
+{
+	$r = designer_option_states_run(
+		'var cls = "pgs-abc123", side = ["border", "border-0", "border-top", "border-start"], o = {};'
+		. 'var old = ".pgs-abc123:hover {\n  border: var(--bs-border-width) var(--bs-border-style) var(--bs-border-color) !important;\n}\n";'
+		. 'var oldTop = ".pgs-abc123:focus-visible {\n  border-top: var(--bs-border-width) var(--bs-border-style) var(--bs-border-color) !important;\n}\n";'
+		. 'o.match = S.match(S.read(old, cls, "hover"), side);'
+		. 'o.matchTop = S.match(S.read(oldTop, cls, "focus"), side);'
+		. 'o.holds = S.holds(S.read(oldTop, cls, "focus"), side);'
+		. 'o.count = S.count(S.read(old, cls, "hover"));'
+		. 'o.other = S.write(old, cls, "hover", ["bg-primary"], "bg-primary");'
+		. 'o.moved = S.write(old, cls, "hover", side, "border-start");'
+		. 'o.movedRead = S.read(o.moved, cls, "hover");'
+		. 'o.reset = S.write(oldTop, cls, "focus", side, "");'
+		. 'console.log(JSON.stringify(o));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same('border', $r['match'], 'the old shorthand reads back as All');
+	pg_assert_same('border-top', $r['matchTop']);
+	pg_assert_true($r['holds']);
+	pg_assert_same(1, $r['count']);
+	pg_assert_true(strpos($r['other'], 'border: var(--bs-border-width) var(--bs-border-style) var(--bs-border-color) !important;') !== false, 'another row leaves the old line as it is');
+	pg_assert_true(strpos($r['other'], ':where(') === false, 'and adds no fallbacks to it');
+	pg_assert_same(array('border-inline-start-style' => 'var(--bs-border-style)'), $r['movedRead'], 'the row written: the old shorthand goes, the side style comes');
+	pg_assert_true(strpos($r['moved'], '.pgs-abc123:hover:where(') !== false, 'with its fallbacks');
+	pg_assert_same('', trim($r['reset']), 'Reset to Normal takes the old shorthand out');
+}
+
+// A state's Border row only says which sides have a line: the width and
+// colour come from the state's own Color and Width rows, else Normal's,
+// else Bootstrap's (1 px, --bs-border-color). Checked by resolving the
+// cascade of Bootstrap 5.3.8's own rules and the written User Styles for
+// an element with Normal's classes (#14359).
+function test_designer_option_states_border_keeps_normal()
+{
+	$css = PG_FUNCTIONS_DIR . '/assets/lib/bootstrap-5.3.8/css/bootstrap.min.css';
+	$script = 'var BS = require("fs").readFileSync(' . json_encode($css) . ', "utf8");' . <<<'JS'
+var P = window.PgUserStyles;
+var SIDES = ['top', 'right', 'bottom', 'left'];
+var LOGICAL = { 'inline-start': 'left', 'inline-end': 'right' };
+function splitTop(s, ch) {
+  var out = [], depth = 0, cur = '';
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charAt(i);
+    if (c === '(') depth++;
+    if (c === ')') depth--;
+    if (c === ch && depth === 0) { out.push(cur.trim()); cur = ''; } else cur += c;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+// A compound selector of classes, a state's pseudo-class and
+// :where(:not(...)): whether it matches, and its weight.
+function test(sel, el) {
+  var w = 0, s = sel, m;
+  while ((m = /:where\(:not\(([^()]*)\)\)/.exec(s))) {
+    if (splitTop(m[1], ',').some(function (c) { return el.cls.indexOf(c.replace(/^\./, '')) !== -1; })) return -1;
+    s = s.replace(m[0], '');
+  }
+  if (!/^((\.[\w-]+)|(:hover|:focus-visible|:active))+$/.test(s)) return -1;
+  var parts = s.match(/\.[\w-]+|:[\w-]+/g);
+  for (var i = 0; i < parts.length; i++) {
+    if (parts[i].charAt(0) === '.' && el.cls.indexOf(parts[i].slice(1)) === -1) return -1;
+    if (parts[i].charAt(0) === ':' && parts[i] !== el.pseudo) return -1;
+    w++;
+  }
+  return w;
+}
+function expand(name, value) {
+  var out = [], v = value.trim();
+  var line = function (sides) {
+    var t = v === '0' ? ['0', 'none', 'currentcolor'] : splitTop(v, ' ');
+    sides.forEach(function (sd) {
+      out.push([sd + '-width', t[0]], [sd + '-style', t[1]], [sd + '-color', t[2]]);
+    });
+  };
+  var m;
+  if (name === 'border') line(SIDES);
+  else if ((m = /^border-(top|right|bottom|left|inline-start|inline-end)$/.exec(name))) line([LOGICAL[m[1]] || m[1]]);
+  else if ((m = /^border-(width|style|color)$/.exec(name))) SIDES.forEach(function (sd) { out.push([sd + '-' + m[1], v]); });
+  else if ((m = /^border-(top|right|bottom|left|inline-start|inline-end)-(width|style|color)$/.exec(name))) out.push([(LOGICAL[m[1]] || m[1]) + '-' + m[2], v]);
+  return out;
+}
+// The four sides as drawn: width and colour, or 'none'.
+function sides(user, cls, pseudo) {
+  var el = { cls: cls, pseudo: pseudo }, won = {}, order = 0;
+  [BS, user].forEach(function (text) {
+    P.parse(text).forEach(function (r) {
+      if (r.media) return;
+      splitTop(r.selector, ',').forEach(function (sel) {
+        var w = test(sel, el);
+        order++;
+        if (w < 0) return;
+        r.decls.forEach(function (d) {
+          var imp = /!\s*important\s*$/i.test(d.value);
+          var val = d.value.replace(/\s*!\s*important\s*$/i, '');
+          expand(d.name.toLowerCase(), val).forEach(function (x) {
+            var k = [imp ? 1 : 0, w, order], cur = won[x[0]];
+            if (!cur || k[0] > cur.k[0] || (k[0] === cur.k[0] && (k[1] > cur.k[1] || (k[1] === cur.k[1] && k[2] >= cur.k[2])))) won[x[0]] = { k: k, v: x[1] };
+          });
+        });
+      });
+    });
+  });
+  var get = function (p, d) { return won[p] ? won[p].v.replace(/\s+/g, '') : d; };
+  var out = {};
+  SIDES.forEach(function (sd) {
+    var st = get(sd + '-style', 'none');
+    out[sd] = st === 'none' ? 'none' : get(sd + '-width', 'medium') + ' ' + get(sd + '-color', 'currentcolor');
+  });
+  return out;
+}
+var cls = 'pgs-abc123', side = ['border', 'border-0', 'border-top', 'border-bottom', 'border-start', 'border-end'];
+var col = ['border-primary', 'border-danger'], wid = ['border-1', 'border-3', 'border-5'];
+var o = {};
+var all = S.write('', cls, 'hover', side, 'border');
+o.topPrimary3 = sides(all, [cls, 'border-top', 'border-primary', 'border-3'], ':hover');
+o.rest = sides(all, [cls, 'border-top', 'border-primary', 'border-3'], '');
+o.noBorder = sides(all, [cls], ':hover');
+o.none = sides(all, [cls, 'border-0'], ':hover');
+o.noneRest = sides(all, [cls, 'border-0'], '');
+var own = S.write(S.write(all, cls, 'hover', col, 'border-danger'), cls, 'hover', wid, 'border-5');
+o.own = sides(own, [cls, 'border-top', 'border-primary', 'border-3'], ':hover');
+o.ownOnNone = sides(own, [cls, 'border-0'], ':hover');
+var ownColor = S.write(all, cls, 'hover', col, 'border-danger');
+o.ownColor = sides(ownColor, [cls, 'border-top', 'border-primary', 'border-3'], ':hover');
+o.topOnly = sides(S.write('', cls, 'hover', side, 'border-top'), [cls, 'border-primary'], ':hover');
+o.focus = sides(S.write('', cls, 'focus', side, 'border'), [cls, 'border-top', 'border-primary', 'border-3'], ':focus-visible');
+o.focusNone = sides(S.write('', cls, 'focus', side, 'border'), [cls, 'border-0'], ':focus-visible');
+o.pressed = sides(S.write('', cls, 'pressed', side, 'border'), [cls, 'border-top', 'border-primary', 'border-3'], ':active');
+o.pressedNone = sides(S.write('', cls, 'pressed', side, 'border'), [cls], ':active');
+o.hoverNone = sides(S.write('', cls, 'hover', side, 'border-0'), [cls, 'border', 'border-primary'], ':hover');
+console.log(JSON.stringify(o));
+JS;
+	$r = designer_option_states_run($script);
+
+	if ($r === null) {
+		return;
+	}
+
+	$p3 = '3px rgba(var(--bs-primary-rgb),var(--bs-border-opacity))';
+	$def = 'var(--bs-border-width) var(--bs-border-color)';
+	$four = function ($v) {
+		return array('top' => $v, 'right' => $v, 'bottom' => $v, 'left' => $v);
+	};
+	pg_assert_same($four($p3), $r['topPrimary3'], 'Normal Top + Primary + 3, Hover All: four sides Primary and 3 px');
+	pg_assert_same(array('top' => $p3, 'right' => 'none', 'bottom' => 'none', 'left' => 'none'), $r['rest'], 'at rest only Normal\'s Top');
+	pg_assert_same($four($def), $r['noBorder'], 'Normal no border, Hover All: 1 px in the default colour');
+	pg_assert_same($four($def), $r['none'], 'Normal None, Hover All: 1 px in the default colour');
+	pg_assert_same($four('none'), $r['noneRest'], 'Normal None at rest draws nothing');
+	pg_assert_same($four('5px var(--bs-danger)'), $r['own'], 'the state\'s own Color and Width win over Normal\'s');
+	pg_assert_same($four('5px var(--bs-danger)'), $r['ownOnNone'], 'and over the fallbacks');
+	pg_assert_same($four('3px var(--bs-danger)'), $r['ownColor'], 'own Color with Normal\'s Width');
+	pg_assert_same(array('top' => 'var(--bs-border-width) rgba(var(--bs-primary-rgb),var(--bs-border-opacity))', 'right' => 'none', 'bottom' => 'none', 'left' => 'none'), $r['topOnly'], 'Hover Top: one side, in Normal\'s colour');
+	pg_assert_same($four($p3), $r['focus'], 'Focus keeps Normal\'s colour and width');
+	pg_assert_same($four($def), $r['focusNone'], 'Focus on Normal None');
+	pg_assert_same($four($p3), $r['pressed'], 'Pressed keeps Normal\'s colour and width');
+	pg_assert_same($four($def), $r['pressedNone'], 'Pressed on no border');
+	pg_assert_same($four('none'), $r['hoverNone'], 'Hover None still takes Normal\'s line away');
 }
