@@ -192,3 +192,14 @@ function test_workspace_note_head_my_notes_rename_keeps_the_title_limit()
 	pg_assert_contains('title.maxLength = 200;', $draw, 'the title on the sheet stops at 200');
 	pg_assert_contains('nameMax: title.maxLength,', $draw, 'the head\'s name field takes the title\'s limit');
 }
+
+// Pin in the head's "⋯" pinned the note, but the head's menu was built once
+// and still said "Pin": pressed again, it took the pin off. The head is drawn
+// again once the pin has changed, so its row says "Unpin".
+function test_workspace_note_head_pin_redraws_the_head()
+{
+	$pin = workspace_note_head_test_function(workspace_note_head_test_source('assets/js/workspace.js'), 'function pin(note) {');
+
+	pg_assert_contains('current.pinned = !note.pinned;', $pin);
+	pg_assert_contains('drawHead();', $pin, 'the head\'s menu follows the pin');
+}

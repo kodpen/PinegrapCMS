@@ -35904,6 +35904,10 @@
                     if (data && data.note) {
                         current.revision = Math.max(current.revision || 0, data.note.revision || 0);
                     }
+
+                    // The head's "⋯" was built with the row's old words
+                    // ("Pin" on a pinned note, which then unpinned it).
+                    drawHead();
                 }
 
                 loadList();
