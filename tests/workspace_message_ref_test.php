@@ -218,3 +218,11 @@ function test_workspace_message_ref_numbers_for_kept_texts()
 	pg_assert_contains('ws_message_refs_as_numbers((string) $message[\'body\'])', pg_test_function_source('ws_thread_start'), 'a discussion\'s title');
 	pg_assert_contains('ws_message_refs_as_numbers((string) $message[\'body\'])', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php'), 'a task made of a reply');
 }
+
+function test_workspace_message_ref_numbers_for_announced_texts()
+{
+	// A webhook receiver is not a member of anything: a message tag in an
+	// announced text reads as its number, never as the referenced words.
+	pg_assert_contains('ws_plain_text($viewer, ws_message_refs_as_numbers($body))', pg_test_function_source('ws_message_send'), 'workspace.message.created');
+	pg_assert_contains('ws_plain_text($viewer, ws_message_refs_as_numbers($clean[\'body\']))', pg_test_function_source('ws_task_note_add'), 'workspace.task.note_added');
+}
