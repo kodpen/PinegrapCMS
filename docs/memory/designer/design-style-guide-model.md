@@ -17,10 +17,10 @@ module: design_style_guide
 - Components: `id` and `name`, sorted by name without case; a system widget (`system_region_config` set) and a row without id or name are left out. Drawing only the first screen at once is SG2's.
 
 ## How is the stylesheet read?
-- Top-level rules only: comments and every at-rule block (`@media`, `@supports`, `@font-face`) are left out, a later rule wins.
+- Top-level rules only: comments and every at-rule block (`@media`, `@supports`, `@font-face`) are left out, a later rule wins. A brace inside a quoted string is text, and a string left open ends at its line (#14382).
 - A lone `h1`-`h6`, `body`/`p`, `small` (any case) or `.h1`-`.h6`, `.display-1`-`6`, `.lead`, `.small` (lower case only: `.Lead` is not Bootstrap's) changes that built-in. Any other lone class with a `font-size` in one of its rules is an own style `.class`, case as written, at most `PG_STYLE_GUIDE_OWN_STYLES_MAX` (12); its rules merge, the later winning. Compound selectors are not styles.
 - `em` counts on the text's size as the stylesheet leaves it (`body { font-size: 18px }`: Small 15.75 px); the text's own `em` on the 16 px root (#12458).
-- Only plain values are taken: font-size `n`rem/em/px (a `calc()` keeps the default), font-family through the variables' font check, weight 100-900 or bold/normal, a bare line-height number.
+- Only plain values are taken: font-size `n`rem/em/px, `.875rem` too (a `calc()` keeps the default), font-family through the variables' font check, weight 100-900 or bold/normal, a bare line-height number.
 
 ## Which contrast pairs are measured?
 - Light then dark: every colour but the surface as text on the surface (own colours included, marked `custom`), and the surface as a button label on brand and accent.
