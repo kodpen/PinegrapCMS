@@ -113,7 +113,19 @@ function test_ad_conversions_ga4_refund()
 	$sql = pg_ad_conversion_ga4_refunds_sql();
 	pg_assert_contains("e.service = 'ga4_mp'", $sql, 'only GA4\'s purchases');
 	pg_assert_contains('e.status = 2', $sql, 'only purchases GA4 received');
-	pg_assert_contains('INTERVAL 72 HOUR', $sql, 'refunds GA4 still takes');
+	pg_assert_contains('INTERVAL ' . PG_AD_CONVERSION_GA4_MAX_AGE . ' SECOND', $sql, 'only refunds the sender still takes, so none is queued to be refused at once');
+}
+
+// The refund pass reads only refunds that have no row yet: with the window's
+// first 100 refunds already queued, the limit would otherwise keep returning
+// them and never reach a newer refund.
+function test_ad_conversions_ga4_refunds_sql_skips_queued()
+{
+	$sql = pg_ad_conversion_ga4_refunds_sql();
+
+	pg_assert_contains("LEFT JOIN ad_conversion_events q ON q.service = 'ga4_mp' AND q.event_id = CONCAT(LEFT(e.event_id, 40), '-refund-', r.id)", $sql, 'the refund\'s own row is looked up by its event id');
+	pg_assert_contains('q.id IS NULL', $sql, 'a refund already queued is not read again');
+	pg_assert_same('R7K2Q9AB12-refund-77', pg_ad_conversion_ga4_refund_event_id('R7K2Q9AB12', 77), 'the id the statement builds is the one the rows get');
 }
 
 // The address and the two bodies of Google's answers.
