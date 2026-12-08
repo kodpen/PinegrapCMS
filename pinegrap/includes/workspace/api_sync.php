@@ -471,7 +471,7 @@ function ws_api_sync($params)
         'channels'     => null,
         'threads'      => null,
         'directs'      => null,
-        'inbox_unread' => ws_inbox_unread_count($viewer['id']),
+        'inbox_unread' => ws_api_inbox_unread($viewer['id']),
         'inbox_changed_at' => ws_api_inbox_changed_at($viewer['id']),
         'notifications_unread' => ws_api_sync_bell(api_current_app()['owner'], api_current_scopes()),
         'tool_notices' => null,
