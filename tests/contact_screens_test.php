@@ -141,7 +141,7 @@ function test_contact_screens_group_list_headings_match_cells()
 	// heading over the count is Members and the badge's is Membership.
 	pg_assert_true((bool) preg_match("/'kind' => array\\('heading' => lang\\('Membership'\\)[^\\n]*\\n\\s*'members' => array\\('heading' => lang\\('Members'\\)/", $source), 'headings: Membership, then Members');
 	pg_assert_contains("'kind' => pg_list_cell(\$output_kind)", $source, 'Membership column holds the kind badge');
-	pg_assert_contains("'members' => pg_list_cell(pg_format_number(\$members, 0)", $source, 'Members column holds the count');
+	pg_assert_contains("'members' => pg_list_cell_export(pg_list_cell(pg_format_number(\$members, 0)", $source, 'Members column holds the count');
 	pg_assert_false(strpos($source, "lang('Contacts')") !== false, 'no Contacts heading over the count');
 }
 

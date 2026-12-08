@@ -455,7 +455,7 @@ function test_auto_dialog_list_keeps_hidden_columns()
 		pg_assert_contains($column, $list, 'defined and hidden at first: ' . $column);
 	}
 
-	foreach (array("'created' => pg_list_table_when_cell(", "'closed' => pg_list_cell(", "'taken' => pg_list_cell(") as $cell) {
+	foreach (array("'created' => pg_list_table_when_cell(", "'closed' => pg_list_cell_export(pg_list_cell(", "'taken' => pg_list_cell_export(pg_list_cell(") as $cell) {
 		pg_assert_contains($cell, $list, 'each row fills it: ' . $cell);
 	}
 
