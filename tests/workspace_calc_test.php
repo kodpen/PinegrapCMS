@@ -432,3 +432,25 @@ function test_workspace_calc_lone_cell_in_a_list_function_reads_as_a_range()
 	pg_assert_same('ref', $grid[8][1]['error'], 'a lone cell past the table limit');
 	pg_assert_same(10.0, $grid[9][1]['value'], 'a function of single numbers reads the cell');
 }
+
+// A name is the same name in either case, also with the Turkish dotted and
+// dotless I: "İndirim" written "indirim" or "İNDİRİM", "Iğdır" written
+// "ığdır" was #REF!, as PCRE's caseless match keeps İ/i and I/ı apart.
+function test_workspace_calc_names_match_turkish_i_in_either_case()
+{
+	$values = ws_calc_test_values(array(
+		'İndirim = 5',
+		'Fiyat = 100',
+		'A = FİYAT - indirim',
+		'B = İNDİRİM * 2',
+		'Iğdır = 3',
+		'C = ığdır + IĞDIR',
+		'indirim = 7',
+		'D = İndirim',
+	));
+
+	pg_assert_same(95.0, $values['A'], 'lower and upper case of i');
+	pg_assert_same(10.0, $values['B'], 'İ for i');
+	pg_assert_same(6.0, $values['C'], 'ı and I');
+	pg_assert_same(7.0, $values['D'], 'a later line of the same name in the other case takes its place');
+}

@@ -1208,6 +1208,18 @@ function ws_calc_call($name, $args)
 }
 
 /**
+ * A name as one key whatever its case, the Turkish I's four letters (I, ı,
+ * İ, i) being one: "İndirim", "indirim" and "İNDİRİM" are one name.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_calc_name_key($text)
+{
+    return mb_strtolower(strtr((string) $text, array('İ' => 'i', 'I' => 'i', 'ı' => 'i')));
+}
+
+/**
  * Where the names a formula may use are written in it: each place a name
  * stands, longest names first so that "Net total" is not read as "Net". A
  * name followed by a bracket is a function, not the name. A place taken is
@@ -1236,11 +1248,14 @@ function ws_calc_bind_spans($expression, $known)
     $masked = $expression;
 
     foreach ($names as $name) {
-        if (($name['text'] === '') || (mb_stripos($masked, $name['text']) === false)) {
+        if (($name['text'] === '') || (mb_strpos(ws_calc_name_key($masked), ws_calc_name_key($name['text'])) === false)) {
             continue;
         }
 
-        $pattern = '/(?<![\p{L}\p{N}_@])' . preg_quote($name['text'], '/') . '(?![\p{L}\p{N}_])(?!\s*\()/iu';
+        // Caseless, with the Turkish I's four letters as one: PCRE's
+        // caseless match keeps İ from i and ı from I.
+        $text = preg_replace('/[iIİı]/u', '[iIİı]', preg_quote($name['text'], '/'));
+        $pattern = '/(?<![\p{L}\p{N}_@])' . $text . '(?![\p{L}\p{N}_])(?!\s*\()/iu';
 
         if (!preg_match_all($pattern, $masked, $matches, PREG_OFFSET_CAPTURE)) {
             continue;
@@ -1647,10 +1662,10 @@ function ws_calc_block($lines, $seed = array(), $options = array(), &$scope = nu
             return;
         }
 
-        $known[mb_strtolower($label)] = array('text' => $label, 'slot' => $slot);
+        $known[ws_calc_name_key($label)] = array('text' => $label, 'slot' => $slot);
 
         if ($hidden) {
-            $known[mb_strtolower('_' . $label)] = array('text' => '_' . $label, 'slot' => $slot);
+            $known[ws_calc_name_key('_' . $label)] = array('text' => '_' . $label, 'slot' => $slot);
         }
     };
 
