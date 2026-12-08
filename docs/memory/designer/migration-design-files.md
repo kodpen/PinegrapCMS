@@ -1,0 +1,14 @@
+---
+name: migration-design-files
+description: Migration screen Designs switch: which managed design files travel, where the target writes them, refused and taken names, inline assets renamed before the install
+module: site_migration
+---
+
+## Which design files travel with a carried design?
+- Managed entries (`_file`, `designer_file/create`) of the CSS/JS lists travel with their content (`pg_migration_design_files()`): design files only (`files.design = 1`, not a theme file), not withheld, up to 2 MB. The target writes the ones whose name is free (file, page or folder) into the top folder as design files; a taken name keeps this site's file and is listed in the notice.
+- The install writes every `css`/`js`/`json` entry of the template's asset lists under its own name into the files directory (`pg_designer_sync_asset_files()`; it skips a name with a folder itself), so `pg_migration_design_entry()` drops from the received lists an entry whose `.css`/`.js`/`.json` name has a folder, a leading dot or a refused extension (`pg_migration_design_asset_list()`): a source answering `../../…/backend.min.js` wrote outside the files directory (#7155).
+- A received managed file whose name the upload rule refuses (`shell.php.js`) is dropped by the entry check; the files are written only after the design installed, so a failed design leaves none.
+- An inline CSS/JS asset whose name this site already uses (a file, a page, a folder, a file on disk, or one of the design's managed files) is renamed `<base>-<n>.<ext>` before the install (`pg_migration_design_asset_free_names()`): the install writes every inline asset under its name and overwrote the target's file. The page prints inline assets from the list, so only the file name changes.
+- Pictures and other uploads a tree links to (`/files/…` addresses) are not carried; the links point at names the target may not have.
+
+Related: docs/memory/designer/migration-carries-designs.md
