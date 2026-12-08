@@ -1,6 +1,6 @@
 ---
 name: after-launch-roadmap
-description: Roadmap: the work the owner put after the launch (aimed at 1 January 2027), not given out before it: the addons table with AH4 to AH8, GitHub acting from a channel, the own rich text editor, the designer core split
+description: Roadmap: the work the owner put after the launch (aimed at 1 January 2027), not given out before it: the addons table with AH4 to AH8, GitHub acting from a channel, the own editor
 ---
 
 ## What is this list?
