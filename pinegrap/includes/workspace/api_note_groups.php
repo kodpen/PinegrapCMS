@@ -64,7 +64,7 @@ function ws_note_group_api_routes()
             'handler'     => 'ws_api_note_groups_get',
             'returns'     => 'WorkspaceNoteGroup',
             'summary'     => 'One note group',
-            'description' => 'A group of the owner of the application or one shared with them, with note_ids: the notes in it, in the group\'s order, that the owner may read (GET /workspace/notes/{id} reads each). Any other group is 404.',
+            'description' => 'A group of the owner of the application or one shared with them, with note_ids: the notes in it, in the group\'s order, that the owner may read (GET /workspace/notes/{id} reads each); a member counts only those notes in note_count. The owner\'s locked group, once they set a PIN, lists no notes and counts none: the API never holds the notes lock open. Any other group is 404.',
             'params'      => array($id),
         ),
 
@@ -121,7 +121,7 @@ function ws_note_group_api_routes()
             'mcp'         => false,
             'returns'     => array('id' => 'integer', 'deleted' => 'boolean'),
             'summary'     => 'Delete a note group',
-            'description' => 'Deletes a group of the owner of the application, as the group menu does: its notes go back to no group and none is deleted, and its shares are taken back, so the notes it brought to colleagues and channels leave them. Only the owner deletes a group; any other is 404. It cannot be undone, so it is not offered to assistants as a tool. POST /workspace/note-groups/{id}/delete does the same for servers that refuse DELETE.',
+            'description' => 'Deletes a group of the owner of the application, as the group menu does: its notes go back to no group and none is deleted, and its shares are taken back, so the notes it brought to colleagues and channels leave them. Only the owner deletes a group; any other is 404. A locked group, once the owner set a PIN, is 423 note_locked: deleting it lets its notes out from behind the lock, which only the PIN does on the notes screen. It cannot be undone, so it is not offered to assistants as a tool. POST /workspace/note-groups/{id}/delete does the same for servers that refuse DELETE.',
             'params'      => array($id),
         ),
 
@@ -149,6 +149,7 @@ function ws_note_group_api_routes()
             'returns'     => 'WorkspaceNote',
             'summary'     => 'Keep a note in a group',
             'description' => 'Keeps a note the owner of the application wrote or has shared with them by name in one of their groups, at a place in its order, or in no group (group_id 0), as Move to group on the notes screen does; a note is in one group of a person at a time. Into a group shared with them to change, or one of theirs they share, only their own notes go (403 forbidden), and the owner of a group moves any note in it. A note they cannot read is 404; a group they do not reach is 422 (field group_id). The answer is the note with its new group_id.',
+            'details'     => 'A shared note of their own going into their locked group is 403 forbidden (field group_id): the notes screen asks first and takes its shares back.',
             'params'      => array(
                 $id,
                 array('name' => 'group_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'The group, 0 for none.'),
@@ -328,6 +329,7 @@ function ws_api_note_groups_reached($viewer, $ids)
     }
 
     $channels = ws_api_readable_channel_ids($viewer);
+    $readable = ws_api_note_groups_readable_counts($viewer, $ids, $channels);
     $out = array();
 
     foreach ((array) db_items("SELECT g.*, (SELECT COUNT(*) FROM ws_note_places p WHERE p.group_id = g.id) AS notes
@@ -335,12 +337,84 @@ function ws_api_note_groups_reached($viewer, $ids)
         $own = $shares[(int) $group['id']] ?? array();
         $access = ws_note_group_reach_of((int) $viewer['id'], $group, $own, $channels);
 
-        if ($access !== '') {
-            $out[(int) $group['id']] = array('group' => $group, 'access' => $access, 'shared' => !empty($own));
+        if ($access === '') {
+            continue;
         }
+
+        // A member counts only the notes the group brought them and their
+        // own, as Shared with me does: a note kept back from the group's
+        // shares (locked, or shared with its owner only) is not told of.
+        if ($access !== 'owner') {
+            $group['notes'] = $readable[(int) $group['id']] ?? 0;
+        }
+
+        // The owner's locked group behind their closed lock says nothing of
+        // its notes, not even how many (ws_note_lock_groups_redact()).
+        if (ws_api_note_group_lock_closed($viewer, $group)) {
+            $group['notes'] = 0;
+        }
+
+        $out[(int) $group['id']] = array('group' => $group, 'access' => $access, 'shared' => !empty($own));
     }
 
     return $out;
+}
+
+/**
+ * How many notes of each group the person reads in it: their own notes put
+ * in and the notes the group shares with them by name or in a channel the
+ * application reads.
+ *
+ * @param array $viewer
+ * @param int[] $ids      group ids
+ * @param int[] $channels ws_api_readable_channel_ids()
+ * @return int[] group id => count
+ */
+function ws_api_note_groups_readable_counts($viewer, $ids, $channels)
+{
+    $ids = array_values(array_filter(array_map('intval', (array) $ids)));
+
+    if (!$ids) {
+        return array();
+    }
+
+    $me = (int) $viewer['id'];
+    $to = "s.user_id = '" . $me . "'";
+
+    if ($channels) {
+        $to = '(' . $to . ' OR s.channel_id IN (' . implode(',', array_map('intval', $channels)) . '))';
+    }
+
+    $counts = array();
+
+    foreach ((array) db_items("SELECT p.group_id, COUNT(*) AS notes FROM ws_note_places p
+        INNER JOIN ws_notes n ON n.id = p.note_id
+        WHERE p.group_id IN (" . implode(',', $ids) . ")
+            AND (n.user_id = '" . $me . "' OR EXISTS (SELECT 1 FROM ws_note_shares s
+                WHERE s.note_id = p.note_id AND s.via_group = p.group_id AND " . $to . "))
+        GROUP BY p.group_id") as $row) {
+        $counts[(int) $row['group_id']] = (int) $row['notes'];
+    }
+
+    return $counts;
+}
+
+/**
+ * Whether a group is the person's own locked group behind their closed
+ * notes lock. The API never holds the lock open (note_lock.php), so for an
+ * API client such a group is always closed once the person set a PIN.
+ *
+ * @param array $viewer
+ * @param array $group the row (user_id, locked)
+ * @return bool
+ */
+function ws_api_note_group_lock_closed($viewer, $group)
+{
+    $me = (int) $viewer['id'];
+
+    return !empty($group['locked']) && ((int) ($group['user_id'] ?? 0) === $me)
+        && function_exists('ws_note_lock_ready') && ws_note_lock_ready()
+        && ws_note_lock_has($me) && !ws_note_lock_is_open($me);
 }
 
 /**
@@ -398,8 +472,11 @@ function ws_api_note_group_or_404($viewer, $group_id)
     }
 
     $note_ids = array();
+    // Behind the closed lock the group lists none of its notes.
+    $places = ws_api_note_group_lock_closed($viewer, $entry['group']) ? array()
+        : (array) db_items("SELECT note_id FROM ws_note_places WHERE group_id = '" . (int) $group_id . "' ORDER BY sort, created_at, note_id");
 
-    foreach ((array) db_items("SELECT note_id FROM ws_note_places WHERE group_id = '" . (int) $group_id . "' ORDER BY sort, created_at, note_id") as $row) {
+    foreach ($places as $row) {
         $note = ws_note_for($viewer, (int) $row['note_id'], 'view');
 
         if ($note && ws_api_note_reachable($viewer, $note)) {
@@ -550,6 +627,12 @@ function ws_api_note_groups_delete($params)
     $viewer = ws_api_viewer();
     $group = ws_api_note_group_owned_or_404($viewer, $params['id']);
 
+    // Deleting a locked group lets its notes out from behind the lock, which
+    // only the PIN does on the notes screen; the API never holds it open.
+    if (ws_api_note_group_lock_closed($viewer, $group)) {
+        api_fail(423, 'note_locked', lang('This group is locked. Delete it on the notes screen with your PIN.'));
+    }
+
     api_dry_run_stop('deleted', 'workspace_note_group', array('id' => (int) $group['id']));
 
     $result = ws_note_group_delete($viewer, $group);
@@ -584,12 +667,26 @@ function ws_api_notes_place($params)
         ws_api_note_group_fail(ws_api_note_place_refusal($checked), $checked['error']);
     }
 
+    // An own shared note going into the owner's locked group loses its
+    // shares there; the notes screen asks before it takes them back, so the
+    // API leaves that move to the screen.
+    $lock = function_exists('ws_note_lock_place_check') ? ws_note_lock_place_check($viewer, $note, $group_id, false) : null;
+
+    if ($lock) {
+        api_fail(403, 'forbidden', lang('This note is shared. Put it in the locked group on the notes screen, which takes its shares back.'), 'group_id');
+    }
+
     api_dry_run_stop('placed', 'workspace_note', array('id' => (int) $note['id'], 'group_id' => $group_id, 'position' => $position));
 
     $result = ws_note_place($viewer, $note, $group_id, $position);
 
     if (!$result['ok']) {
         ws_api_note_group_fail(ws_api_note_place_refusal($result), $result['error']);
+    }
+
+    // As the panel's move: a note behind the lock keeps no share of its own.
+    if (function_exists('ws_note_lock_place_after')) {
+        ws_note_lock_place_after($viewer, ws_note($note['id']), (int) $result['group_id']);
     }
 
     api_ok(ws_api_note_present($viewer, ws_note_present($viewer, ws_note_for($viewer, $note['id'], 'view'))));
