@@ -341,8 +341,9 @@ function ws_proposal_app_id($agent)
         return 0;
     }
 
+    // A deleted key writes in no name: the person who applies the note does.
     if ($parsed['kind'] === 'app') {
-        return $parsed['id'];
+        return (int) db_value("SELECT id FROM api_apps WHERE id = '" . $parsed['id'] . "'");
     }
 
     return (int) db_value("SELECT id FROM api_apps WHERE kind = 'oauth' AND status = 'active' ORDER BY id ASC LIMIT 1");

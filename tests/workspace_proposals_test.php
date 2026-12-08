@@ -140,6 +140,17 @@ function test_ws_change_proposal_agent_reads_the_message()
 	pg_assert_contains('ws_proposal_row_is(', $code, 'and the row tested as a proposal');
 }
 
+// A note proposed by an application key is written in its name only while
+// the application is still there; a deleted key leaves it to the person
+// who applies it (ws_change_write_task_note()), not to a dangling id.
+function test_ws_proposal_app_id_needs_the_application()
+{
+	$code = pg_test_ws_proposals_code('ws_proposal_app_id');
+	$app = pg_test_ws_proposals_between($code, "'app'", "kind = 'oauth'");
+
+	pg_assert_contains('FROM api_apps', $app, 'the key\'s application is looked up');
+}
+
 // The API lists a change under Pinegrap AI, an MCP agent, the application
 // that proposed it, or Claude: never under Claude for an application's.
 function test_ws_change_agent_key()
