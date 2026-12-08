@@ -113,7 +113,7 @@ function test_privacy_erase_tables_are_pinned()
 				'billing_phone_number' => '', 'billing_fax_number' => '', 'billing_email_address' => '{token}',
 				'cardholder' => '', 'card_number' => '', 'expiration_month' => '', 'expiration_year' => '',
 				'card_verification_number' => '', 'custom_field_1' => '', 'custom_field_2' => '',
-				'http_referer' => '', 'ip_address' => 0, 'user_id' => 0, 'contact_id' => 0,
+				'http_referer' => '', 'ip_address' => 0, 'legal_acceptance' => null, 'user_id' => 0, 'contact_id' => 0,
 			),
 			'ship_tos' => array(
 				'ship_to_name' => '', 'salutation' => '', 'first_name' => '{name}', 'last_name' => '',
