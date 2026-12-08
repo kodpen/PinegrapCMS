@@ -275,12 +275,12 @@ function ws_mail_block_input($input)
  * @param bool       $can_answer
  * @param bool       $settings  the Workspace settings right
  * @param array      $input     ws_mail_block_input()
- * @return array ok, error, box_id, kind, value
+ * @return array ok, error, status (403 rights, 422 the mail), box_id, kind, value
  */
 function ws_mail_block_decide($item, $box, $can_answer, $settings, $input)
 {
-    $refuse = function ($error) {
-        return array('ok' => false, 'error' => $error, 'box_id' => 0, 'kind' => '', 'value' => '');
+    $refuse = function ($error, $status = 422) {
+        return array('ok' => false, 'error' => $error, 'status' => $status, 'box_id' => 0, 'kind' => '', 'value' => '');
     };
 
     if (!is_array($item) || !is_array($box) || ((string) $item['direction'] !== 'in') || ws_mail_box_is_phone($box)
@@ -289,11 +289,11 @@ function ws_mail_block_decide($item, $box, $can_answer, $settings, $input)
     }
 
     if (!$can_answer) {
-        return $refuse(lang('Only someone who may answer in this mailbox can block a sender.'));
+        return $refuse(lang('Only someone who may answer in this mailbox can block a sender.'), 403);
     }
 
     if (($input['scope'] === 'all') && !$settings) {
-        return $refuse(lang('Blocking a sender for every mailbox needs the Workspace settings right.'));
+        return $refuse(lang('Blocking a sender for every mailbox needs the Workspace settings right.'), 403);
     }
 
     $value = ws_mail_block_value((string) $item['from_email'], $input['kind']);
@@ -305,6 +305,7 @@ function ws_mail_block_decide($item, $box, $can_answer, $settings, $input)
     return array(
         'ok'     => true,
         'error'  => '',
+        'status' => 200,
         'box_id' => ($input['scope'] === 'all') ? 0 : (int) $box['id'],
         'kind'   => $input['kind'],
         'value'  => $value,
@@ -336,18 +337,24 @@ function ws_mail_block_log_line($added, $kind, $value, $box_name)
 }
 
 /**
- * Block sender, from a mail of the E-mails screen's pane.
+ * Whether a person may block a mail's sender, and what would be stored:
+ * the checks of ws_mail_block_add(), made on their own so the API's dry
+ * run meets the same refusals. A mail outside the channels the person
+ * reads is a 404.
  *
  * @param array $viewer
  * @param int   $item_id
  * @param array $input  kind, scope
- * @param string $username for the Site Log line
- * @return array ok, error, text (what happened, for the screen)
+ * @return array ok, error, status, decided (ws_mail_block_decide()), box, exists (the block's id when it is there already)
  */
-function ws_mail_block_add($viewer, $item_id, $input, $username)
+function ws_mail_block_add_check($viewer, $item_id, $input)
 {
+    $refuse = function ($error, $status) {
+        return array('ok' => false, 'error' => $error, 'status' => $status, 'decided' => null, 'box' => null, 'exists' => 0);
+    };
+
     if (!ws_mail_blocks_ready()) {
-        return array('ok' => false, 'error' => lang('The database has not been upgraded yet.'), 'text' => '');
+        return $refuse(lang('The database has not been upgraded yet.'), 503);
     }
 
     $item = db_item("SELECT * FROM ws_mail_items WHERE id = '" . (int) $item_id . "'");
@@ -356,24 +363,55 @@ function ws_mail_block_add($viewer, $item_id, $input, $username)
     $channel = $conversation ? ws_channel((int) $conversation['channel_id']) : null;
     $box = $item ? ws_mail_box((int) $item['box_id']) : null;
     // Team accounts only: a guest of the channel blocks nothing.
-    $can_answer = !empty($viewer['member']) && $channel && ws_can_read_channel($viewer, $channel) && ws_mail_can_answer($viewer, $channel);
-    $decided = ws_mail_block_decide($item, $box, $can_answer, !empty($viewer['settings']), ws_mail_block_input($input));
+    $reads = !empty($viewer['member']) && $channel && ws_can_read_channel($viewer, $channel);
+
+    // The pane's words as before the check was split out; the API answers
+    // a 404 either way.
+    if (!$reads) {
+        return $refuse($item ? lang('Only someone who may answer in this mailbox can block a sender.') : lang('This sender cannot be blocked.'), 404);
+    }
+
+    $decided = ws_mail_block_decide($item, $box, ws_mail_can_answer($viewer, $channel), !empty($viewer['settings']), ws_mail_block_input($input));
 
     if (!$decided['ok']) {
-        return array('ok' => false, 'error' => $decided['error'], 'text' => '');
+        return $refuse($decided['error'], (int) $decided['status']);
     }
 
     $exists = (int) db_value("SELECT id FROM ws_mail_blocks WHERE box_id = '" . $decided['box_id'] . "' AND kind = '" . e($decided['kind']) . "'
         AND value = '" . e($decided['value']) . "'");
 
-    if ($exists === 0) {
-        db_q("INSERT INTO ws_mail_blocks (box_id, kind, value, created_by, created_at) VALUES (?, ?, ?, ?, ?)",
-            array($decided['box_id'], $decided['kind'], $decided['value'], (int) $viewer['id'], time()));
+    return array('ok' => true, 'error' => '', 'status' => 200, 'decided' => $decided, 'box' => $box, 'exists' => $exists);
+}
 
-        log_activity(ws_mail_block_log_line(true, $decided['kind'], $decided['value'], ($decided['box_id'] > 0) ? (string) $box['name'] : ''), $username);
+/**
+ * Block sender, from a mail of the E-mails screen's pane.
+ *
+ * @param array $viewer
+ * @param int   $item_id
+ * @param array $input  kind, scope
+ * @param string $username for the Site Log line
+ * @return array ok, error, text (what happened, for the screen), block_id
+ */
+function ws_mail_block_add($viewer, $item_id, $input, $username)
+{
+    $checked = ws_mail_block_add_check($viewer, $item_id, $input);
+
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => $checked['error'], 'text' => '', 'block_id' => 0);
     }
 
-    return array('ok' => true, 'error' => '', 'text' => lang('The sender is blocked. Their next e-mails open no conversation and tell nobody.'));
+    $decided = $checked['decided'];
+    $block_id = $checked['exists'];
+
+    if ($block_id === 0) {
+        db_q("INSERT INTO ws_mail_blocks (box_id, kind, value, created_by, created_at) VALUES (?, ?, ?, ?, ?)",
+            array($decided['box_id'], $decided['kind'], $decided['value'], (int) $viewer['id'], time()));
+        $block_id = (int) mysqli_insert_id(db::$con);
+
+        log_activity(ws_mail_block_log_line(true, $decided['kind'], $decided['value'], ($decided['box_id'] > 0) ? (string) $checked['box']['name'] : ''), $username);
+    }
+
+    return array('ok' => true, 'error' => '', 'text' => lang('The sender is blocked. Their next e-mails open no conversation and tell nobody.'), 'block_id' => $block_id);
 }
 
 /**

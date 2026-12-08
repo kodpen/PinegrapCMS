@@ -110,6 +110,7 @@
     "A VKN is ten digits and a TCKN is eleven.": "VKN on hane, TCKN on bir hanedir.",
     "A View or Collab seat in Figma reads only a few files a month; more imports need a Dev or Full seat.": "Figma'da View veya Collab koltuğu ayda yalnızca birkaç dosya okur; daha fazla içe aktarma için Dev veya Full koltuk gerekir.",
     "A WhatsApp answer is plain text, without HTML or files.": "WhatsApp yanıtı HTML ve dosya içermeyen düz metindir.",
+    "A WhatsApp answer is sent at once.": "WhatsApp yanıtı hemen gönderilir.",
     "A WhatsApp message arrived": "Bir WhatsApp mesajı geldi",
     "A WhatsApp message carries one file.": "Bir WhatsApp mesajı tek dosya taşır.",
     "A WhatsApp message from {var:1} came into {var:2}: {var:3}": "{var:1} kişisinden {var:2} kanalına bir WhatsApp mesajı geldi: {var:3}",

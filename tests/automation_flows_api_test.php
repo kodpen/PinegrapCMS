@@ -39,7 +39,7 @@ function test_automation_flows_api_module_switch()
 	pg_assert_true(file_exists($modules['flows']['file']), 'its file is there');
 }
 
-// The 36 flow routes, unchanged, and nothing else of the Workspace.
+// The 38 flow routes, unchanged, and nothing else of the Workspace.
 function test_automation_flows_api_routes()
 {
 	$all = ws_api_routes();
@@ -54,8 +54,8 @@ function test_automation_flows_api_routes()
 		pg_assert_true(function_exists($route['handler']), $route['id'] . ' has its handler');
 	}
 
-	pg_assert_same(36, count($picked), 'the 36 flow routes');
-	pg_assert_same(array('workspace:read' => 15, 'workspace:write' => 21), array('workspace:read' => $scopes['workspace:read'], 'workspace:write' => $scopes['workspace:write']), 'their scopes');
+	pg_assert_same(38, count($picked), 'the 38 flow routes');
+	pg_assert_same(array('workspace:read' => 16, 'workspace:write' => 22), array('workspace:read' => $scopes['workspace:read'], 'workspace:write' => $scopes['workspace:write']), 'their scopes');
 	pg_assert_same(2, count($scopes), 'no other scope');
 
 	foreach ($all as $route) {

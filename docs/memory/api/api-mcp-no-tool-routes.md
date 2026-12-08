@@ -10,7 +10,9 @@ description: Which API routes carry 'mcp' => false and are no MCP tools: the pol
 - `POST /batch`: several reads in one request; an MCP client calls each tool itself (`api-batch-reads.md`).
 - Prototype share links (`design.prototype_links.*`): no AI app mints a public link to unpublished pages (`designer/designer-prototype-share-links.md`).
 - The person's decisions on a card: `workspace.approvals.decide`, `workspace.changes.apply`, `workspace.changes.dismiss` (owner decision 2026-10-24: made on the card).
-- The person's actions on a flow and an assistant's job: `workspace.flow_runs.now` (Run now), `workspace.assist_jobs.stop`, `.answer`, `.undo`, `workspace.changes.undo`; team devices session only, as publishing a flow (`workspace/workspace-api-flow-templates-person-actions.md`). REST: a device session or an OAuth connection (a key: 403); an application's proposal only the team devices session (`ws_api_proposal_decision_gate()`, `workspace/workspace-api-callers.md`).
+- The person's actions on a flow and an assistant's job: `workspace.flow_runs.now` (Run now), `workspace.assist_jobs.stop`, `.answer`, `.undo`, `workspace.changes.undo`; team devices session only, as publishing a flow (`workspace/workspace-api-flow-templates-person-actions.md`).
+- A flow's web start address read and renewed (`workspace.flows.web_address`, `.web_address_renew`): it starts runs in the owner's name (`workspace/workspace-api-flow-web-address.md`).
+- The person's own e-mail signature set (`workspace.mail_signature.set`), as the away text: it stands under their later mails (`workspace/mail-api-later-blocks-signature.md`). REST: a device session or an OAuth connection (a key: 403); an application's proposal only the team devices session (`ws_api_proposal_decision_gate()`, `workspace/workspace-api-callers.md`).
 
 ## Which routes are tools for one caller only?
 - An application agent's own routes carry `'mcp' => 'agent'`: tools only for an active app agent's own key, never for an OAuth connection or a device session (`mcp-agent-own-tools.md`). The agent's feedback read stays `'mcp' => false`.

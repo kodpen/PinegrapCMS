@@ -68,6 +68,11 @@ function test_ws_api_mail_routes()
 		'workspace.mail_conversations.remind_cancel_post' => array('POST', '/workspace/mail/conversations/{id}/remind/delete', 'workspace:write'),
 		'workspace.mail_away.get'             => array('GET', '/workspace/mail/away', 'workspace:read'),
 		'workspace.mail_away.set'             => array('POST', '/workspace/mail/away', 'workspace:write'),
+		'workspace.mail_items.cancel_send'    => array('POST', '/workspace/mail/items/{id}/cancel-send', 'workspace:write'),
+		'workspace.mail_blocks.list'          => array('GET', '/workspace/mail/blocks', 'workspace:read'),
+		'workspace.mail_blocks.create'        => array('POST', '/workspace/mail/items/{id}/block', 'workspace:write'),
+		'workspace.mail_signature.get'        => array('GET', '/workspace/mail/signature', 'workspace:read'),
+		'workspace.mail_signature.set'        => array('POST', '/workspace/mail/signature', 'workspace:write'),
 	);
 
 	pg_assert_same(array_keys($expected), array_keys($routes), 'the routes, in order');
@@ -89,7 +94,7 @@ function test_ws_api_mail_routes()
 		$send[$param['name']] = $param;
 	}
 
-	pg_assert_same(array('box_id', 'channel_id', 'to', 'cc', 'bcc', 'subject', 'text', 'html', 'file_ids', 'send_anyway', 'remind_days'), array_keys($send), 'the New e-mail form\'s fields, HTML, files by Files id and Send anyway');
+	pg_assert_same(array('box_id', 'channel_id', 'to', 'cc', 'bcc', 'subject', 'text', 'html', 'file_ids', 'send_anyway', 'remind_days', 'send_at'), array_keys($send), 'the New e-mail form\'s fields, HTML, files by Files id, Send anyway and Send later');
 	pg_assert_same(WS_MAIL_REPLY_MAX, $send['text']['max_length'], 'the panel\'s limit');
 	pg_assert_true(!empty($send['box_id']['required']) && !empty($send['to']['required']) && empty($send['channel_id']['required']), 'a box and To; the channel may be left out');
 
@@ -113,11 +118,12 @@ function test_ws_api_mail_mcp_tools()
 {
 	$routes = ws_api_mail_test_routes();
 
-	// The delete twin, and the away text sent later in the person's name.
-	$no_tools = array('workspace.mail_conversations.remind_cancel_post', 'workspace.mail_away.set');
+	// The delete twin, and the away text and the own signature sent later
+	// in the person's name.
+	$no_tools = array('workspace.mail_conversations.remind_cancel_post', 'workspace.mail_away.set', 'workspace.mail_signature.set');
 
 	foreach ($routes as $id => $route) {
-		pg_assert_same(!in_array($id, $no_tools, true), pg_mcp_route_is_offered($route), $id . ' is a tool, but for the delete twin and the person\'s own away text');
+		pg_assert_same(!in_array($id, $no_tools, true), pg_mcp_route_is_offered($route), $id . ' is a tool, but for the delete twin and the person\'s own away text and signature');
 		$sends = in_array($id, array('workspace.mail_conversations.reply', 'workspace.mail_messages.send'), true);
 		pg_assert_same($sends, $route['scope'] === 'workspace:mail_send', $id . ': only a send carries the mail scope');
 	}
@@ -443,7 +449,9 @@ function test_ws_api_mail_files_group()
 // conversation is; a delivery failure through the answer it returns.
 function test_ws_api_mail_item_reach()
 {
-	$source = ws_api_mail_test_source('ws_api_mail_items_get');
+	// The reach is shared with the mail's other routes (cancel, block).
+	pg_assert_contains('ws_api_mail_item_or_404(', ws_api_mail_test_source('ws_api_mail_items_get'), 'one reach');
+	$source = ws_api_mail_test_source('ws_api_mail_item_or_404') . ws_api_mail_test_source('ws_api_mail_items_get');
 	pg_assert_contains('ws_api_mail_channel_reached($viewer, ws_channel((int) $conversation[\'channel_id\']))', $source, 'the channel decides');
 	pg_assert_true(strpos($source, 'api_fail_not_found(') < strpos($source, 'api_ok('), '404 before anything is handed out');
 	pg_assert_contains('ws_mail_html_ready()', $source, 'no HTML column before the update');
