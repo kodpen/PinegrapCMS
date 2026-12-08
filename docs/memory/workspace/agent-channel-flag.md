@@ -1,6 +1,6 @@
 ---
 name: agent-channel-flag
-description: Agent channel switch (ws_channels.agent_channel, #8440): command, Channel settings, New channel form; decisions kept apart from general screens and API lists; tasks: agent-channel-readers
+description: Agent channel switch (ws_channels.agent_channel, #8440): command, Channel settings, New channel form, API; decisions kept apart from general screens and API lists
 ---
 
 ## What is an agent channel?
@@ -12,7 +12,7 @@ description: Agent channel switch (ws_channels.agent_channel, #8440): command, C
 - `/agent-channel on|off` (also `/ajan-kanalı`, `/ajan-kanali`; on/aç/açık, off/kapat/kapalı) in the channel; bare, it tells the person the state.
 - The Agent channel switch on the General tab of Channel settings and in the New channel form (owner poll 152, GM4 #10471): `agentChannelSwitchShown()` draws it for a manager (`can_manage`), never on a discussion or the note-to-channel form; `agent_channel` rides `ws_channel_update` / `ws_channel_create`.
 - All three go through `ws_agent_channel_set()`: a channel manager only (`ws_can_manage_channel()`), a discussion (kind `thread`) refused, a system line naming who switched it.
-- The API shows it read only: `agent_channel` on the channel shape (`ws_channel_brief()`, `ws_api_channel_present()`); no route sets it.
+- The API shows `agent_channel` on the channel shape (`ws_channel_brief()`, `ws_api_channel_present()`) and sets it with `agent_channel` on `workspace.channels.create` and `workspace.channels.update`, through `ws_agent_channel_set()` after the dry run; a discussion is refused with 422 and a missing column with 503 before it. An MCP tool field like the others of those routes.
 
 ## Where are its decisions kept apart?
 - One pure helper, `ws_agent_channel_filter($channels, $mode, $named)` (`tests/workspace_agent_channel_test.php`): mode '' leaves agent channels out, `include` takes them too, `only` takes them alone; the channel the request names is kept whatever it is.

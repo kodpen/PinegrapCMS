@@ -535,8 +535,14 @@ function ws_api_channels_create($params)
     $color = ws_palette_place_of($params['color'] ?? '');
     $icon = ws_channel_icon_clean($params['icon'] ?? '');
     $customer = ws_api_channel_customer_write($viewer, $params);
+    $agent = !empty($params['agent_channel']);
+
+    if ($agent && !ws_agent_channel_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
 
     api_dry_run_stop('created', 'workspace_channel', array(
+        'agent_channel' => $agent,
         'name'          => $name,
         'kind'          => $kind,
         'members'       => count($members),
@@ -560,6 +566,12 @@ function ws_api_channels_create($params)
 
     if (!$result['ok']) {
         ws_api_channel_refused($result);
+    }
+
+    // The maker manages the new channel, so the switch is the same as
+    // /agent-channel on; a failure leaves the channel as it was made.
+    if ($agent) {
+        ws_agent_channel_set($viewer, ws_channel($result['channel_id']), true);
     }
 
     api_ok(ws_api_channel_present(ws_api_channel_brief($viewer, ws_channel($result['channel_id']))), 201);
@@ -628,10 +640,28 @@ function ws_api_channels_update($params)
         $data['watch'] = !empty($params['watch']);
     }
 
+    $agent = array_key_exists('agent_channel', $params) ? !empty($params['agent_channel']) : null;
+
+    // The switch's own refusals past the manager's, made before a
+    // dry run too.
+    if ($agent !== null) {
+        if (!ws_agent_channel_ready()) {
+            api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+        }
+
+        if ((string) $channel['kind'] === 'thread') {
+            api_fail_validation(lang('A discussion follows its channel; switch the channel itself.'), 'agent_channel');
+        }
+    }
+
     $changes = array_keys($data);
 
     if (($archive !== null) && ($archive !== $archived)) {
         $changes[] = 'archived';
+    }
+
+    if (($agent !== null) && ($agent !== ws_agent_channel_is($channel))) {
+        $changes[] = 'agent_channel';
     }
 
     api_dry_run_stop('updated', 'workspace_channel', array('id' => (int) $channel['id'], 'fields' => $changes));
@@ -651,6 +681,15 @@ function ws_api_channels_update($params)
 
         if (!$result['ok']) {
             ws_api_channel_refused($result);
+        }
+    }
+
+    // A system line names who switched it, so only on a real change.
+    if (($agent !== null) && ($agent !== ws_agent_channel_is($channel))) {
+        $switched = ws_agent_channel_set($viewer, ws_channel($channel['id']), $agent);
+
+        if (!$switched['ok']) {
+            api_fail_validation($switched['error'], 'agent_channel');
         }
     }
 
