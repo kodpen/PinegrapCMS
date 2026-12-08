@@ -223,14 +223,78 @@
         return off;
     }
 
+    // A Bootstrap 6 dialog or drawer between its 'show' and 'shown' events.
+    // Bootstrap's hide() returns at once while a transition runs and its
+    // promise still resolves, so a hide asked during the show animation
+    // (a name window answered at once) was dropped: the window stayed open
+    // under the next one while the caller went on as if it had closed.
+    var opening = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+    function markOpening(event) {
+        if (opening && event && event.target && !event.defaultPrevented) {
+            opening.add(event.target);
+        }
+    }
+
+    function clearOpening(event) {
+        if (opening && event && event.target) {
+            opening['delete'](event.target);
+        }
+    }
+
+    ['dialog', 'drawer'].forEach(function (kind) {
+        document.addEventListener('show.bs.' + kind, markOpening);
+        document.addEventListener('shown.bs.' + kind, clearOpening);
+        document.addEventListener('hidden.bs.' + kind, clearOpening);
+    });
+
+    // 'opening' or 'hiding' while a v6 <dialog> is on its way, else ''.
+    function moving(el) {
+        if (!el || el.tagName !== 'DIALOG' || !el.open) {
+            return '';
+        }
+        if (el.classList && el.classList.contains('hiding')) {
+            return 'hiding';
+        }
+        return (opening && opening.has(el)) ? 'opening' : '';
+    }
+
+    // Settles on the first of the events named, or after SETTLE_AFTER.
+    function settleOn(el, kind, events) {
+        return new Promise(function (resolve) {
+            var offs = [], timer;
+            function done() {
+                window.clearTimeout(timer);
+                offs.forEach(function (off) { off(); });
+                resolve();
+            }
+            events.forEach(function (name) {
+                offs.push(on(el, kind, name, done, { once: true }));
+            });
+            timer = window.setTimeout(done, SETTLE_AFTER);
+        });
+    }
+
     // Calls show/hide/toggle and returns a promise settled when the change is
     // done: Bootstrap 6 returns one; under 5 the shown/hidden event settles it.
+    // Under 6 a hide (or a toggle that hides) asked while the dialog is still
+    // showing waits for 'shown' and hides then; one asked while it is hiding
+    // settles on 'hidden'.
     function run(kind, target, method, opts) {
-        var instance = get(kind, target, opts), el = node(target), result, wanted;
+        var instance = get(kind, target, opts), el = node(target), result, wanted, state;
         if (!instance || typeof instance[method] !== 'function') {
             return Promise.resolve(null);
         }
         if (version() === 6) {
+            state = (method === 'show') ? '' : moving(el);
+            if (state === 'opening') {
+                return settleOn(el, kind, ['shown', 'hidden']).then(function () {
+                    return instance.hide();
+                }).then(function () { return instance; });
+            }
+            if (state === 'hiding' && method === 'hide') {
+                return settleOn(el, kind, ['hidden']).then(function () { return instance; });
+            }
             result = instance[method]();
             return (result && typeof result.then === 'function') ? result.then(function () { return instance; }) : Promise.resolve(instance);
         }
