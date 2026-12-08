@@ -300,3 +300,48 @@ function test_workspace_board_timeline_moving_wired()
 		pg_assert_true(isset($strings[$key]), 'the board has the word ' . $key);
 	}
 }
+
+// A small DOM for the drawing parts: elements with classes, styles,
+// attributes, children and listeners; fire() calls a listener.
+function workspace_board_timeline_fake_dom()
+{
+	return "function El(tag, cls, text) { this.tag = tag; this.className = cls || ''; this.textContent = text || ''; this.style = {}; this.attrs = {}; this.children = []; this.on = {}; var self = this;\n"
+		. "  this.classList = { add: function (c) { if (!self.classList.contains(c)) { self.className = (self.className + ' ' + c).trim(); } }, remove: function (c) { self.className = self.className.split(' ').filter(function (x) { return x !== c; }).join(' '); }, contains: function (c) { return self.className.split(' ').indexOf(c) !== -1; }, toggle: function () {} }; }\n"
+		. "El.prototype.appendChild = function (c) { this.children.push(c); c.parent = this; return c; };\n"
+		. "El.prototype.insertBefore = function (c) { this.children.unshift(c); c.parent = this; return c; };\n"
+		. "El.prototype.remove = function () { if (this.parent) { var i = this.parent.children.indexOf(this); if (i >= 0) { this.parent.children.splice(i, 1); } } };\n"
+		. "El.prototype.setAttribute = function (k, v) { this.attrs[k] = String(v); };\n"
+		. "El.prototype.getAttribute = function (k) { return this.attrs.hasOwnProperty(k) ? this.attrs[k] : null; };\n"
+		. "El.prototype.hasAttribute = function (k) { return this.attrs.hasOwnProperty(k); };\n"
+		. "El.prototype.removeAttribute = function (k) { delete this.attrs[k]; };\n"
+		. "El.prototype.addEventListener = function (n, f) { (this.on[n] = this.on[n] || []).push(f); };\n"
+		. "El.prototype.fire = function (n, e) { e = e || {}; e.preventDefault = function () {}; e.target = e.target || this; (this.on[n] || []).forEach(function (f) { f(e); }); };\n"
+		. "El.prototype.setPointerCapture = function () {};\n"
+		. "El.prototype.focus = function () { document.activeElement = this; };\n"
+		. "El.prototype.find = function (cls) { var out = []; (function walk(n) { n.children.forEach(function (c) { if (c.classList && c.classList.contains(cls)) { out.push(c); } if (c.children) { walk(c); } }); }(this)); return out; };\n"
+		. "var document = { activeElement: null, addEventListener: function () {}, removeEventListener: function () {}, createTextNode: function (t) { return { text: t, children: [] }; } };\n"
+		. "window.setTimeout = function () { return 0; }; window.clearTimeout = function () {};\n"
+		. "var k = { el: function (tag, cls, text) { return new El(tag, cls, text); }, icon: function (name) { return new El('i', 'bi ' + name); } };\n"
+		. "var fmt = { format: function (d) { return d.toISOString().slice(0, 10); } };\n"
+		. "var ctx = { k: k, t: function (key, a) { return key + (a === undefined ? '' : ':' + a); }, fmt: { short: fmt }, byId: {}, state: T.freshState(), live: new El('div'), open: function () {} };";
+}
+
+function test_workspace_board_timeline_move_waits_for_its_save()
+{
+	$code = workspace_board_timeline_fake_dom() . "\n"
+		. "var item = { id: 5, kind: 'task', can_edit: true, start_date: '2026-12-14', due_date: '2026-12-15', title: 'x' };\n"
+		. "var row = { item: item, span: T.span(item), column: { title: 'To do' } };\n"
+		. "var sent = []; ctx.move = function (request) { sent.push(request.data.date); };\n"
+		. "var bar = new El('span', 'ws-btl-bar'), lane = new El('div'), root = new El('div');\n"
+		. "lane.appendChild(bar); bar.focus();\n"
+		. "T.steer(ctx, root, lane, { row: row, bar: bar, box: { left: 0, width: 56 } }, row.span.start - 10, 30);\n"
+		. "['ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter', 'ArrowRight', 'Enter'].forEach(function (key) { bar.fire('keydown', { key: key }); });\n"
+		. "out = sent;";
+	$out = workspace_board_timeline_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('2026-12-18'), $out, 'a key pressed while the move is being saved sends no second move from the old dates');
+}

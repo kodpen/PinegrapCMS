@@ -778,6 +778,10 @@
         var ghost = null;
         var pill = null;
 
+        // A move is being saved: the dates it was drawn from are old until
+        // the board is read again, so another move waits.
+        var busy = false;
+
         if (!mayMove(item)) {
             bar.addEventListener('keydown', function (event) {
                 if ((event.key === 'Enter') || (event.key === ' ')) {
@@ -849,7 +853,9 @@
             }
 
             // Nothing saved (refused, called off, failed): it goes back.
+            busy = true;
             ctx.move(request, function () {
+                busy = false;
                 ctx.state.focusId = 0;
                 putBack();
             });
@@ -888,7 +894,7 @@
         bar.addEventListener('pointerdown', function (event) {
             var grip = event.target.closest('.ws-btl-grip');
 
-            if ((event.button !== 0) || keyed) {
+            if ((event.button !== 0) || keyed || busy) {
                 return;
             }
 
@@ -918,6 +924,11 @@
 
             if (step) {
                 event.preventDefault();
+
+                if (busy) {
+                    return;
+                }
+
                 step.mode = row.span.one ? 'bar' : step.mode;
 
                 // Another end chosen mid-way: the keys start again from there.
@@ -1235,6 +1246,7 @@
         mayMove: mayMove,
         dayDate: dayDate,
         moveRequest: moveRequest,
+        steer: steer,
         freshState: freshState,
         draw: draw
     };
