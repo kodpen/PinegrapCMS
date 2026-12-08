@@ -44,7 +44,9 @@ function test_settings_languages_fold_names()
 	pg_assert_same('English', pg_languages_fold_names(array('English', '')), 'one name, an empty one dropped');
 	pg_assert_same(lang(array('string' => '{var:1} and {var:2}', 'vars' => array('English', 'German'))), pg_languages_fold_names(array('English', 'German')), 'two names');
 	pg_assert_same(lang(array('string' => '{var:1} and {var:2}', 'vars' => array('English, German', 'French'))), pg_languages_fold_names(array('English', 'German', 'French')), 'three names');
-	pg_assert_same(lang(array('string' => '{var:1} and {var:2} more', 'vars' => array('English, German, French', 2))), pg_languages_fold_names(array('English', 'German', 'French', 'Arabic', 'Greek')), 'three names, then how many more');
+	pg_assert_same(lang(array('string' => '{var:1} and {var:2}', 'vars' => array('English, German, French', 'Arabic'))), pg_languages_fold_names(array('English', 'German', 'French', 'Arabic')), 'four names, none counted');
+	pg_assert_same('English, German, French and 2 more languages', pg_languages_fold_names(array('English', 'German', 'French', 'Arabic', 'Greek')), 'three names, then how many more languages');
+	pg_assert_same('Browser, Claude, Google and 2 more engines', pg_languages_fold_names(array('Browser', 'Claude', 'Google', 'Pinegrap AI', 'Gemini'), 'engines'), 'engines are counted as engines');
 }
 
 function test_settings_languages_fold_languages()

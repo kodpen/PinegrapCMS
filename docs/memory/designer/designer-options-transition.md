@@ -11,7 +11,7 @@ description: "Transition" in Shadow and effect as built (DO11): the three rows, 
 
 ## Where is it written?
 - In User Styles, on the element's custom style class, inside `@media (prefers-reduced-motion: no-preference) { .pgs-xxxxxx { transition-property; transition-duration; transition-timing-function } }` (`PGOptionStates.transWrite()`, one undo step through `_sdStateWrite()`). The class is added the first time.
-- Colours is `color, background-color, border-color`; Shadow `box-shadow`; Size and place `transform, translate, rotate, scale, width, height, inset` (the transform rows write `translate`, `rotate`, `scale`; the old `transform, width, height, inset` still reads as Size and place); All `all`. A property list or curve no row offers is read back and kept (shown as its own entry).
+- Colours is `color, background-color, border-color`; Shadow `box-shadow`; Size and place `transform, translate, rotate, scale, width, height, inset` (the transform rows write `translate`, `rotate`, `scale`; the old `transform, width, height, inset` still reads as Size and place); All `all`. A property list or curve no row offers is read back and kept (shown as its own entry). A duration the Duration row did not change (past 1,000 ms, a list) stays as written when Transition or Easing changes.
 - None (or the dot's reset on Transition) takes the rule out, and the block with it when nothing else stands in it. A declaration no row writes stays in the rule.
 - The slider writes when let go, never during the drag.
 

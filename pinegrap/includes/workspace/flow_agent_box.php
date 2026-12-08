@@ -109,6 +109,28 @@ function ws_step_agent_message($handle, $prompt, $max)
 }
 
 /**
+ * The message cut to the longest a message may be, once its typed mentions
+ * are tags (ws_mentions_typed_channel() makes "@handle" the longer
+ * "<@app:N>", so a message cut before that can grow past the limit). A tag
+ * the cut leaves half written is dropped. Pure.
+ *
+ * @param string $body tags normalised and typed
+ * @param int    $max
+ * @return string
+ */
+function ws_step_agent_fit($body, $max)
+{
+    $body = (string) $body;
+    $max = max(1, (int) $max);
+
+    if (mb_strlen($body) <= $max) {
+        return $body;
+    }
+
+    return rtrim((string) preg_replace('/<[@#][a-z_]*(?::[0-9]*)?$/', '', mb_substr($body, 0, $max)));
+}
+
+/**
  * The answer the box gives: the agent's message without the mention of the
  * person it answered, which the answer route puts first. Pure.
  *
@@ -172,20 +194,25 @@ function ws_step_agent_deadline($config, $since)
  * @param string|null $answer        the answer's words, null for no message
  * @param int         $reply_id      the answer's message
  * @param bool        $failed_routed an arrow leaves the box on failed
- * @param string      $handle
+ * @param string      $handle '' when the agent is gone
  * @return array|null status, outcome, said, data
  */
 function ws_step_agent_settlement($request, $answer, $reply_id, $failed_routed, $handle)
 {
     $status = (string) ($request['status'] ?? '');
+    $handle = (string) $handle;
 
     if ($status === 'answered') {
+        if ($answer === null) {
+            $said = ($handle === '') ? lang('The agent saw nothing to answer.') : lang(array('string' => '@{var:1} saw nothing to answer.', 'vars' => $handle));
+        } else {
+            $said = ($handle === '') ? lang('The agent answered.') : lang(array('string' => '@{var:1} answered.', 'vars' => $handle));
+        }
+
         return array(
             'status'  => 'done',
             'outcome' => 'done',
-            'said'    => ($answer === null)
-                ? lang(array('string' => '@{var:1} saw nothing to answer.', 'vars' => $handle))
-                : lang(array('string' => '@{var:1} answered.', 'vars' => $handle)),
+            'said'    => $said,
             'data'    => array('answer' => (string) $answer, 'message_id' => ((int) $reply_id > 0) ? (int) $reply_id : null),
         );
     }
@@ -196,7 +223,7 @@ function ws_step_agent_settlement($request, $answer, $reply_id, $failed_routed, 
         return array(
             'status'  => $failed_routed ? 'done' : 'failed',
             'outcome' => 'failed',
-            'said'    => trim(lang(array('string' => '@{var:1} could not answer.', 'vars' => $handle)) . ' ' . $error),
+            'said'    => trim((($handle === '') ? lang('The agent could not answer.') : lang(array('string' => '@{var:1} could not answer.', 'vars' => $handle))) . ' ' . $error),
             'data'    => array('answer' => null, 'message_id' => null),
         );
     }
@@ -220,6 +247,22 @@ function ws_step_agent_row($agent_id)
     $row = db_item("SELECT * FROM ws_agents WHERE id = '" . (int) $agent_id . "' AND status = 'active' AND kind IN ('app', 'model')");
 
     return is_array($row) ? $row : null;
+}
+
+/**
+ * An agent's handle, whatever its status: the box names the agent it asked
+ * although it was paused while the box waited. '' once it is deleted.
+ *
+ * @param int $agent_id
+ * @return string
+ */
+function ws_step_agent_handle($agent_id)
+{
+    if (((int) $agent_id <= 0) || !function_exists('ws_agents_ready') || !ws_agents_ready()) {
+        return '';
+    }
+
+    return (string) db_value("SELECT handle FROM ws_agents WHERE id = '" . (int) $agent_id . "'");
 }
 
 /**
@@ -328,7 +371,9 @@ function ws_step_agent_ask($step, $owner, $action, $routed)
         return;
     }
 
-    $body = ws_step_agent_message($agent['handle'], (string) $action['prompt'], WS_MESSAGE_MAX);
+    // Cut once the typed mentions are tags, as ws_message_send() keeps them.
+    $body = ws_step_agent_fit(ws_mentions_typed_channel(ws_tokens_normalise(
+        ws_step_agent_message($agent['handle'], (string) $action['prompt'], PHP_INT_MAX)), $channel), WS_MESSAGE_MAX);
     $sent = ws_message_send($owner, $channel, $body, array('app_id' => 0));
 
     if (!$sent['ok']) {
@@ -421,8 +466,7 @@ function ws_step_agent_settle($step)
 
     $graph = ws_flow_run_graph($run);
     $node = ws_flow_graph_node($graph, $step['node_id']);
-    $agent = ws_step_agent_row((int) ($node['config']['agent_id'] ?? 0));
-    $handle = $agent ? (string) $agent['handle'] : lang('The agent');
+    $handle = ws_step_agent_handle((int) ($node['config']['agent_id'] ?? 0));
     $reply_id = (int) ($request['reply_message_id'] ?? 0);
     $reply = ($reply_id > 0) ? ws_message($reply_id) : null;
     $answer = $reply ? ws_step_agent_answer_text((string) $reply['body'], (int) $request['requested_by']) : null;

@@ -157,6 +157,19 @@ function test_application_ranking_per_category_with_the_cut()
 	pg_assert_same(array(), pg_application_ranking($entries, 'raw', '', 0)['Music']['shortlist'], 'no cut, no shortlist');
 }
 
+function test_application_ranking_cut_is_stale_only_where_applying_it_again_changes_the_flag()
+{
+	pg_assert_false(pg_application_cut_stale(1, true, 0));
+	pg_assert_false(pg_application_cut_stale(0, false, 0));
+	pg_assert_true(pg_application_cut_stale(0, true, 0), 'now in the cut');
+	pg_assert_true(pg_application_cut_stale(1, false, 0), 'fell out of the cut');
+	pg_assert_true(pg_application_cut_stale(0, true, 1), 'a decided entry in the cut is shortlisted again');
+	// Applying the cut never takes a decided entry off the shortlist, so it
+	// does not keep the notice up.
+	pg_assert_false(pg_application_cut_stale(1, false, 1));
+	pg_assert_false(pg_application_cut_stale('1', false, '3'));
+}
+
 function test_application_ranking_next_round_needs_a_next_round_and_a_shortlist()
 {
 	$program = array('status' => 2, 'round' => 1, 'rounds' => array(array('criteria' => array()), array('criteria' => array())));

@@ -16,7 +16,8 @@ description: Pinegrap AI's one suggestion on a new e-mail conversation (G8, PR #
 - Answer JSON: summary, status (open | waiting | closed), member_id (members only, else 0), draft. `ws_mail_triage_parse()` checks it.
 
 ## What is posted?
-- One message from the AI application under the card (`ws_mail_triage_body()`): "Pinegrap AI suggestion · Nothing was sent or changed.", the summary, Status, "Give it to" (a name, no mention), and the draft in a closing fenced block. Tags lose their brackets and ``` becomes ''' (`ws_mail_triage_plain()`).
+- One message from the AI application under the card (`ws_mail_triage_body()`): "Pinegrap AI suggestion · Nothing was sent or changed.", the summary, Status, "Give it to" (a name, no mention), and the draft in a closing fenced block.
+- Tags lose their brackets, ``` becomes ''' and a word's `@` gets an invisible word joiner U+2060 (`ws_mail_triage_plain()`): until #14351 an @everyone or @herkes in the model's words (the draft's block too) rang the whole channel, and a typed @username or agent handle became a mention. `ws_mail_triage_draft_of()` takes the joiner out of the draft.
 - Payload `mail_draft` (`ws_mail_triage_draft_offer()`: AI app message, parent is a conversation card, reader may post) shows "Open the reply draft" (`workspace_mail.js`), which fills the Reply by e-mail drawer. Only the member's Send sends it.
 
 ## What does it never do?

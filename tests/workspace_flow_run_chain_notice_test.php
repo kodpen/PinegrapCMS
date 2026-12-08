@@ -200,3 +200,30 @@ function test_workspace_flow_run_chain_notice_wiring()
 	pg_assert_contains('ws_flow_chain_root(', ws_flow_run_chain_notice_test_source('ws_flow_chain_start'));
 	pg_assert_contains('ws_flow_run_tell_chain(', ws_flow_run_chain_notice_test_source('ws_flow_run_tell_owner'));
 }
+
+// The root failing after a run it started wrote the line: the line opens
+// the root, whose status is already failed as it is told, yet it had not
+// failed when the line was written. The turn to failure still pushes.
+function test_workspace_flow_run_chain_notice_root_failing_last_pushes()
+{
+	pg_assert_false(ws_flow_chain_line_failed(array('failed' => true, 'action_id' => 10), 10), 'the run ending now opened by the line');
+	pg_assert_true(ws_flow_chain_line_failed(array('failed' => true, 'action_id' => 14), 10), 'an earlier failed run');
+	pg_assert_false(ws_flow_chain_line_failed(array('failed' => false, 'action_id' => 14), 10), 'a line not failed');
+	pg_assert_false(ws_flow_chain_line_failed(null, 10), 'no line');
+
+	$line = array('failed' => true, 'action_id' => 10);
+	$plan = ws_flow_chain_notice_plan(array('failed' => ws_flow_chain_line_failed($line, 10)), 'failed');
+	pg_assert_same(array('write' => 'update', 'push' => true, 'point' => 'this'), $plan);
+	pg_assert_contains('ws_flow_chain_line_failed($line, $run_id)', ws_flow_run_chain_notice_test_source('ws_flow_run_tell_chain'));
+}
+
+// A new line begins when its first run ended, not a moment later: the run's
+// end is counted by its finished_at on every later update.
+function test_workspace_flow_run_chain_notice_line_begins_at_the_run_end()
+{
+	pg_assert_same(100, ws_flow_chain_line_since(100, 101), 'the second turned while the run was told');
+	pg_assert_same(100, ws_flow_chain_line_since(100, 100));
+	pg_assert_same(101, ws_flow_chain_line_since(0, 101), 'no end read');
+	pg_assert_same(101, ws_flow_chain_line_since(105, 101), 'never after now');
+	pg_assert_contains('ws_flow_chain_line_since(', ws_flow_run_chain_notice_test_source('ws_flow_run_tell_chain'));
+}

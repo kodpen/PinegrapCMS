@@ -363,13 +363,14 @@ function pg_waiting_place_input($post, $place, $today)
 /**
  * What keeps a place from opening, in the order Set-up shows it: services
  * (none), hours (none in the week), ways (no way to take a number), desks
- * (none). Pure.
+ * (no desk serves one of the place's present services: desks left serving
+ * only removed services call nobody). Pure.
  *
- * @param array $place      services, hours, settings as cleaned
- * @param int   $desk_count
+ * @param array $place services, hours, settings as cleaned
+ * @param array $desks the place's desks, each with its service keys
  * @return string[]
  */
-function pg_waiting_place_missing($place, $desk_count)
+function pg_waiting_place_missing($place, $desks)
 {
     $missing = array();
     $settings = pg_waiting_place_settings($place['settings'] ?? null);
@@ -386,11 +387,36 @@ function pg_waiting_place_missing($place, $desk_count)
         $missing[] = 'ways';
     }
 
-    if ((int) $desk_count <= 0) {
+    $services = pg_waiting_services_clean($place['services'] ?? array());
+
+    if (!$desks || ($services && (count(pg_waiting_services_uncovered($services, $desks)) === count($services)))) {
         $missing[] = 'desks';
     }
 
     return $missing;
+}
+
+/**
+ * The place's services no desk serves: their numbers are taken but never
+ * called, as with a service added after the desks. Pure.
+ *
+ * @param array $services the place's services
+ * @param array $desks    the place's desks, each with its service keys
+ * @return array the services, in the place's order
+ */
+function pg_waiting_services_uncovered($services, $desks)
+{
+    $served = array();
+
+    foreach ((array) $desks as $desk) {
+        foreach ((array) ($desk['services'] ?? array()) as $key) {
+            $served[(string) $key] = true;
+        }
+    }
+
+    return array_values(array_filter((array) $services, function ($service) use ($served) {
+        return !isset($served[(string) ($service['key'] ?? '')]);
+    }));
 }
 
 /**
@@ -683,6 +709,23 @@ function pg_waiting_desk_add($place_id, $name, $services)
 
     return db_q("INSERT INTO waiting_desks (place_id, name, services, state, created_at, updated_at) VALUES (?, ?, ?, 'closed', ?, ?)",
         array((int) $place_id, $name, json_encode(array_values($services)), $now, $now)) !== false;
+}
+
+/**
+ * A desk's name and services changed, in any state: a number already called
+ * to it stays its own; Call next and its Waiting list follow the new
+ * services from the next request.
+ *
+ * @param int      $place_id
+ * @param int      $desk_id
+ * @param string   $name
+ * @param string[] $services the service keys it serves
+ * @return bool
+ */
+function pg_waiting_desk_save($place_id, $desk_id, $name, $services)
+{
+    return db_q("UPDATE waiting_desks SET name = ?, services = ?, updated_at = ? WHERE id = ? AND place_id = ?",
+        array($name, json_encode(array_values($services)), time(), (int) $desk_id, (int) $place_id)) !== false;
 }
 
 /**

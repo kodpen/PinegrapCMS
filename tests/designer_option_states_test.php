@@ -303,6 +303,33 @@ function test_designer_option_states_transition()
 	pg_assert_same(array(true, false), $r['maybe']);
 }
 
+// A change of Transition or Easing keeps a duration the Duration row did
+// not change: one past 1,000 ms or one the row cannot read (a list) is not
+// cut to 1,000 ms or put back to the look's.
+function test_designer_option_states_transition_keeps_duration()
+{
+	$r = designer_option_states_run(
+		'var c = "pgs-abc123";'
+		. 'var h = "@media (prefers-reduced-motion: no-preference) {\n  .pgs-abc123 {\n    transition-property: all;\n    transition-duration: 1.5s;\n    transition-timing-function: ease;\n  }\n}\n";'
+		. 'var list = h.replace("1.5s", "200ms, 400ms");'
+		. 'var set = function (text, key, v) { var t = S.transRead(text, c); t[key] = v; return S.transWrite(text, c, t); };'
+		. 'console.log(JSON.stringify({ ease: set(h, "ease", "linear"), what: set(h, "what", "colors"),'
+		. ' listEase: set(list, "ease", "linear"), typed: S.transRead(set(h, "ms", "1800"), c).ms,'
+		. ' cleared: set(h, "ms", "") }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_contains('transition-duration: 1.5s;', $r['ease'], 'a new easing keeps 1.5 s');
+	pg_assert_contains('transition-timing-function: linear;', $r['ease']);
+	pg_assert_contains('transition-duration: 1.5s;', $r['what'], 'a new Transition keeps 1.5 s');
+	pg_assert_contains('transition-duration: 200ms, 400ms;', $r['listEase'], 'a list of durations stays');
+	pg_assert_same(1000, $r['typed'], 'a typed duration still runs to 1,000 ms');
+	pg_assert_contains('transition-duration: var(--pg-duration, 0.15s);', $r['cleared'], 'an emptied Duration follows the look');
+}
+
 // The element's Transform: Move, Scale, Rotate, Skew and Origin written on
 // the custom style class or a state's rule, read back, a state's pair
 // following Normal on the axis it took from it, values no row reads kept.

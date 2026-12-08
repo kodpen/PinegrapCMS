@@ -74,6 +74,10 @@ function test_person_status_command_reads_a_time()
 	$read = ws_person_status_command_read("dışarıda 9.30'a kadar Bankadayım");
 	pg_assert_same(array('at', '09:30', 'Bankadayım'), array($read['end'], $read['clock'], $read['note']), 'a Turkish time with its suffix and kadar');
 
+	// A phone's keyboard types the typographic apostrophe.
+	$read = ws_person_status_command_read('dışarıda 18:00’e kadar Dişçideyim');
+	pg_assert_same(array('at', '18:00', 'Dişçideyim'), array($read['end'], $read['clock'], $read['note']), 'a time with a typographic apostrophe');
+
 	$read = ws_person_status_command_read('busy until 14:00');
 	pg_assert_same(array('at', '14:00', ''), array($read['end'], $read['clock'], $read['note']), 'until before the time');
 

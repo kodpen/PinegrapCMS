@@ -350,3 +350,33 @@ function test_style_guide_em_follows_the_stylesheets_text_size()
 	$styles = pg_style_guide_text_styles('body { font-size: 1.125em; }', $v);
 	pg_assert_same(18, style_guide_test_row($styles, 'key', 'body')['px'], 'the text\'s em is on the 16 px root');
 }
+
+// A number written without its leading zero (".875rem", as a minifier
+// writes it) is the same size: the class is listed, the built-in changed.
+function test_style_guide_reads_a_size_without_its_leading_zero()
+{
+	$d = pg_design_variables_defaults('', '');
+	$styles = pg_style_guide_text_styles(".fine { font-size: .875rem; }\nsmall { font-size: .8em; }\nh2 { line-height: .95; }", $d);
+	$fine = style_guide_test_row($styles, 'key', 'fine');
+	pg_assert_true($fine !== null, 'a class sized ".875rem" is a text style');
+	pg_assert_same('0.875rem', $fine === null ? null : $fine['size'], 'its size with the zero');
+	pg_assert_same(14, $fine === null ? null : $fine['px'], 'its px');
+	pg_assert_same('0.8em', style_guide_test_row($styles, 'key', 'small')['size'], 'small takes ".8em"');
+	pg_assert_same('0.95', style_guide_test_row($styles, 'key', 'h2')['line_height'], 'a line height of ".95"');
+}
+
+// A brace inside a quoted string (a "content" text, an SVG written into a
+// url()) is text, not the rule's end: the rules after it still count.
+function test_style_guide_a_brace_in_a_string_does_not_end_the_rule()
+{
+	$d = pg_design_variables_defaults('', '');
+	$css = ".quote::before { content: \"{\"; }\n"
+		. ".icon { background: url('data:image/svg+xml,<svg><style>.a{fill:red}</style></svg>'); }\n"
+		. "h3 { font-size: 3rem; }\n.big { font-size: 2rem; content: \"{\"; }";
+	$styles = pg_style_guide_text_styles($css, $d);
+	pg_assert_same('3rem', style_guide_test_row($styles, 'key', 'h3')['size'], 'the rule after the strings is read');
+	$big = style_guide_test_row($styles, 'key', 'big');
+	pg_assert_same('2rem', $big === null ? null : $big['size'], 'a rule with a brace in its own string is read');
+	$styles = pg_style_guide_text_styles("body {\n  font-family: 'Open Sans;\n}\nh4 { font-size: 2rem; }", $d);
+	pg_assert_same('2rem', style_guide_test_row($styles, 'key', 'h4')['size'], 'a quote left open ends at its line');
+}

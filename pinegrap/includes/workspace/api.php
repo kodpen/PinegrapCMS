@@ -10,7 +10,7 @@
  * on. Nothing under includes/api/ is edited to add a workspace endpoint.
  * With the Workspace off, api_flows_alone.php loads this file and merges only
  * its flow routes, objects and run events (workspace.flows., workspace.flow_,
- * WorkspaceFlow*, workspace.flow.run.*), so a flow route keeps its id prefix.
+ * WorkspaceFlow*, workspace.flow.*), so a flow route keeps its id prefix.
  *
  * An application acts with its owner's reach: it sees the channels the owner
  * may read and may hand tasks only where the owner may. What it writes into a
@@ -191,7 +191,10 @@ function ws_webhook_events()
         'workspace.flow.run.finished'   => 'A run of a workspace flow ended done: the run (as GET /workspace/flow-runs/{id} gives it, without its boxes, access or can_cancel) and result, the box that finished last (an end box passed over). Names, sentences and values only for a run of a public channel; a cancelled run is announced as workspace.flow.run.cancelled',
         'workspace.flow.run.failed'     => 'A run of a workspace flow failed: the run and result, the box that failed first with its sentence (names, sentences and values only for a run of a public channel). A run reopened by trying a box again is announced again when it ends',
         'workspace.flow.run.cancelled'  => 'Somebody cancelled a run of a workspace flow: the run, as the other run events carry it, and cancelled_by, who did it. The runs of a deleted flow, which end with it, are not announced',
-        'workspace.flow.run.waiting'    => 'A box of a workspace flow\'s run started to wait: waiting says which box and for what (for: task, approval, delay or retry, with task_id, approval_id or until); run.status says whether the rest of the run waits too. Once per wait: a box that goes on waiting, or waits again after it stopped half way, is not announced again',
+        'workspace.flow.run.waiting'    => 'A box of a workspace flow\'s run started to wait: waiting says which box and for what (for: task, approval, delay, retry, hours, assistant, agent or ai, with task_id, approval_id, until, job_id for an assistant\'s job as GET /workspace/assist-jobs/{id} reads it, or request_id for an agent\'s request); run.status says whether the rest of the run waits too. Once per wait: a box that goes on waiting, or waits again after it stopped half way, is not announced again',
+        'workspace.flow.run.started'    => 'A run of a workspace flow started - by hand, its start box on its own, its web address, or another run\'s start-a-flow box (source_run_id): the run, as the other run events carry it, and start, its start box (node_id, kind). Told before anything the run does next; the same start sent twice is told once',
+        'workspace.flow.run.left'       => 'A leave rule took a run of a workspace flow out of it, neither done nor failed: the run, as the other run events carry it, and left_on, the event the rule names',
+        'workspace.flow.changed'        => 'A workspace flow was made, published, paused, resumed or deleted (change): its id, home channel, status and live version after the move, owner_id and by. name only for a flow published once with a public home channel. A draft saved again is not announced, nor the flows the site makes of old scheduled actions',
         'workspace.wtable.row.created'  => 'A row was added to a workflow table shared in a public workspace channel: table (id, name), row (as GET /workspace/tables/{id}/rows/{row_id} gives it), by (who added it), channel_ids (the public channels the table is shared in) and channel_id (the first of them, which a subscription narrowed to a channel group is matched by). One event however many channels show the table; a table shared only with people or in private channels is never announced, nor are rows brought in by a file import',
         'workspace.wtable.row.updated'  => 'A row of a workflow table shared in a public workspace channel was changed: as workspace.wtable.row.created, with changed (the column ids written). A move is not announced',
         'workspace.wtable.row.deleted'  => 'A row of a workflow table shared in a public workspace channel was deleted, into the table\'s bin: as workspace.wtable.row.created, row carrying only id and position',
@@ -242,6 +245,9 @@ function ws_webhook_event_scopes()
         'workspace.flow.run.failed'              => 'workspace:read',
         'workspace.flow.run.cancelled'           => 'workspace:read',
         'workspace.flow.run.waiting'             => 'workspace:read',
+        'workspace.flow.run.started'             => 'workspace:read',
+        'workspace.flow.run.left'                => 'workspace:read',
+        'workspace.flow.changed'                 => 'workspace:read',
         'workspace.wtable.row.created'           => 'workspace:read',
         'workspace.wtable.row.updated'           => 'workspace:read',
         'workspace.wtable.row.deleted'           => 'workspace:read',
@@ -362,6 +368,8 @@ function ws_openapi_objects()
         'WorkspaceShareLink'           => 'ws_api_share_link_schema',
         'WorkspaceShareLinkMade'       => 'ws_api_share_link_made_schema',
         'WorkspaceTaskTime'       => 'ws_api_task_time_schema',
+        'WorkspaceTaskTimer'      => 'ws_api_task_timer_schema',
+        'WorkspaceTaskApproval'   => 'ws_api_task_approval_schema',
         'WorkspaceTimeEntry'      => 'ws_api_task_time_range_schema',
         'WorkspaceTimeTask'       => 'ws_api_task_time_task_schema',
         'WorkspaceApproval'       => 'ws_api_approval_schema',
@@ -496,14 +504,14 @@ function ws_api_routes()
     // leave on: reference text for the OpenAPI details of the two routes
     // that take $flow_fields, kept out of the parameter descriptions an MCP
     // client is sent.
-    $flow_details = 'channel_id: a public or private channel. nodes, the config of each kind:manual, the box that starts the flow by hand (config {subject}: empty, or the kind of record a run is about, such as order or contact); task, which opens a task and waits for it (config {title, up to 200 characters; description; assignees, up to 20 user ids, or assign: creator, whoever starts the run, event_person, the team member the event that started the run names (its user_id), with fallback, up to 20 user ids, required, who get it when the event names nobody on the team, department_lead, department:ID, user:ID or none; due_in, days from when the box is reached, 0-3650, or empty for none; priority: low, normal, high or urgent}); post, which writes a message in a channel as the owner (config {channel_id; body}); email, which sends an e-mail from the site (config {to, addresses separated by commas; subject; body; or page_id, a page sent instead; recipient: typed, or record_person for the person of the record the run is about, to then left empty; purpose: info, or marketing, sent only with that person\'s consent and an unsubscribe link}); notify, a line in the inbox of team members (config {user_ids, up to 50; text}); task_open, a task opened without waiting for it (config {title; description; assignees, up to 20 user ids; channel_id, 0 for none; due_in; priority}); webhook, a POST to an https address with an Idempotency-Key per run and box (config {url; format: generic, text or discord; text}); web_check, a look at an https address (config {url; mode: status or ssl; redirect; contains; max_ms; days, the days a certificate must have left for ssl}); task_digest, each person their tasks by e-mail (config {mode: mine or channel; channel_id; user_ids; only: open, week, overdue or stale; subject; intro; missed; ai}); report, a summary of counts (config {title; metrics, up to 20 of {key, param}; channel_id; to}); checkin, a check-in asked in a channel (config {channel_id; question}); start_action, a scheduled action started (config {target_id; delay, 0-10080 minutes}); row_get, which reads one row of a workflow table the owner reads (config {table_id; by: id (the default), position, last or match, the first row that meets conditions; row, for id the row\'s id and for position its number as the table lists it, 1 for the first row, either typed or one value alone such as {{trigger.row_id}}; empty for last and match; match and where, for match, as rows_get takes them}) and gives row_id, found (1, or 0 for a row that is not there, its cells then empty) and cell_COLUMN_ID for each column of the table (a list column\'s a JSON list a For each box goes through); rows_get, which reads the rows of a workflow table the owner reads that meet its conditions (config {table_id; match: all (the default) or any; where, a JSON list of up to 10 conditions, each {column, op, value}: column a column id, op eq, neq, lt, gt, lte, gte, contains, not_contains (a list column\'s item), starts, empty or not_empty, value typed (money in minor units, a date as YYYY-MM-DD, a status by its key, a checkbox 1 or 0) or one value alone such as {{trigger.cell_3}}; none for every row; sort, a column id, 0 for the table\'s order; dir: asc or desc; limit, 1-50, the rows of its list}) and gives count (every row that met the conditions), sum_COLUMN_ID, avg_COLUMN_ID, min_COLUMN_ID and max_COLUMN_ID for each number, money and formula column, and rows, a JSON list of at most limit rows, each with row_id, position and cell_COLUMN_ID, that a For each box goes through; record_get, which reads one record the owner reaches (config {record: order, product, contact, booking, task or form; id, the record\'s id or one value alone such as {{trigger.record_id}}}) and gives record_id, found (1, or 0 for a record that is not there or out of reach, its fields then empty) and the fields of its kind, listed by GET /workspace/flow-kinds; ai, which asks Pinegrap AI on the site\'s quota and waits for its answer, sending only its prompt and text with their values (config {mode: write, summarize, extract or classify; prompt, what to write or find; text, the text it reads, sent as data; classes, up to 8 outcome names for classify; closes_in, the hours it waits, 1-720}) and gives answer (extract also number and found); or end. The url of webhook and web_check is answered whole only to whoever may change the flow; others read https://host/…. nodes, the texts of these steps: {{node.ID.FIELD}} is the text, outcome or status of an earlier box of the run, or a value it kept (message_id of a post, task_id of a task_open), empty when the run has none; {{node.ID.FIELD|TEXT}} writes TEXT instead when the value is empty (a box that may be skipped), with \\, {, } and | in TEXT written as \\\\, \\{, \\} and \\|, on one line, at most 100 characters (not in a condition\'s value, a loop\'s list or an End box\'s gathered value). edges, the outcome on: next for a start box, done or cancelled for a task, done or failed for a step (post, email, notify, task_open, webhook, web_check, task_digest, report, checkin, start_action, row_get, rows_get, record_get; a failure no arrow leaves on fails the run), done or failed for an ai box, whose classify mode leaves instead on class_1, class_2… for its classes in order and on other when none fits. leave, rules for leaving the flow: each an event that names a person or a record (one an event start offers); a run about a contact or record (started by such an event, or by hand about a customer) ends when the event arrives for the same contact or record, its open boxes skipped and its status left. A run keeps the rules of its version.';
+    $flow_details = 'channel_id: a public or private channel. nodes, the config of each kind:manual, the box that starts the flow by hand (config {subject}: empty, or the kind of record a run is about, such as order or contact); task, which opens a task and waits for it (config {title, up to 200 characters; description; assignees, up to 20 user ids, or assign: creator, whoever starts the run, event_person, the team member the event that started the run names (its user_id), with fallback, up to 20 user ids, required, who get it when the event names nobody on the team, department_lead, department:ID, user:ID or none; due_in, days from when the box is reached, 0-3650, or empty for none; priority: low, normal, high or urgent}); post, which writes a message in a channel as the owner (config {channel_id; body}); email, which sends an e-mail from the site (config {to, addresses separated by commas; subject; body; or page_id, a page sent instead; recipient: typed, or record_person for the person of the record the run is about, to then left empty; purpose: info, or marketing, sent only with that person\'s consent and an unsubscribe link}); notify, a line in the inbox of team members (config {user_ids, up to 50; text}); task_open, a task opened without waiting for it (config {title; description; assignees, up to 20 user ids; channel_id, 0 for none; due_in; priority}); webhook, a POST to an https address with an Idempotency-Key per run and box (config {url; format: generic, text or discord; text}); web_check, a look at an https address (config {url; mode: status or ssl; redirect; contains; max_ms; days, the days a certificate must have left for ssl}); task_digest, each person their tasks by e-mail (config {mode: mine or channel; channel_id; user_ids; only: open, week, overdue or stale; subject; intro; missed; ai}); report, a summary of counts (config {title; metrics, up to 20 of {key, param}; channel_id; to}); checkin, a check-in asked in a channel (config {channel_id; question}); start_action, a scheduled action started (config {target_id; delay, 0-10080 minutes}); row_get, which reads one row of a workflow table the owner reads (config {table_id; by: id (the default), position, last or match, the first row that meets conditions; row, for id the row\'s id and for position its number as the table lists it, 1 for the first row, either typed or one value alone such as {{trigger.row_id}}; empty for last and match; match and where, for match, as rows_get takes them}) and gives row_id, found (1, or 0 for a row that is not there, its cells then empty) and cell_COLUMN_ID for each column of the table (a list column\'s a JSON list a For each box goes through); rows_get, which reads the rows of a workflow table the owner reads that meet its conditions (config {table_id; match: all (the default) or any; where, a JSON list of up to 10 conditions, each {column, op, value}: column a column id, op eq, neq, lt, gt, lte, gte, contains, not_contains (a list column\'s item), starts, empty or not_empty, value typed (money in minor units, a date as YYYY-MM-DD, a status by its key, a checkbox 1 or 0) or one value alone such as {{trigger.cell_3}}; none for every row; sort, a column id, 0 for the table\'s order; dir: asc or desc; limit, 1-50, the rows of its list}) and gives count (every row that met the conditions), sum_COLUMN_ID, avg_COLUMN_ID, min_COLUMN_ID and max_COLUMN_ID for each number, money and formula column, and rows, a JSON list of at most limit rows, each with row_id, position and cell_COLUMN_ID, that a For each box goes through; record_get, which reads one record the owner reaches (config {record: order, product, contact, booking, task or form; id, the record\'s id or one value alone such as {{trigger.record_id}}}) and gives record_id, found (1, or 0 for a record that is not there or out of reach, its fields then empty) and the fields of its kind, listed by GET /workspace/flow-kinds; ai, which asks Pinegrap AI on the site\'s quota and waits for its answer, sending only its prompt and text with their values (config {mode: write, summarize, extract or classify; prompt, what to write or find; text, the text it reads, sent as data; classes, up to 8 outcome names for classify; closes_in, the hours it waits, 1-720}) and gives answer (extract also number and found); or end. The url of webhook and web_check is answered whole only to whoever may change the flow; others read https://host/…. nodes, the texts of these steps: {{node.ID.FIELD}} is the text, outcome or status of an earlier box of the run, or a value it kept (message_id of a post, task_id of a task_open), empty when the run has none; {{node.ID.FIELD|TEXT}} writes TEXT instead when the value is empty (a box that may be skipped), with \\, {, } and | in TEXT written as \\\\, \\{, \\} and \\|, on one line, at most 100 characters (not in a condition\'s value, a loop\'s list or an End box\'s gathered value). edges, the outcome on: next for a start box, done or cancelled for a task, done or failed for a step (post, email, notify, task_open, webhook, web_check, task_digest, report, checkin, start_action, row_get, rows_get, record_get; a failure no arrow leaves on fails the run), done or failed for an ai box, whose classify mode leaves instead on class_1, class_2… for its classes in order and on other when none fits. leave, rules for leaving the flow: each an event that names a person or a record (one an event start offers); a run about a contact or record (started by such an event, or by hand about a customer) ends when the event arrives for the same contact or record, its open boxes skipped and its status left. A run keeps the rules of its version. x and y of nodes: boxes sent with none, or all with the same, are laid out in columns from the start, as Tidy up on the canvas does; one sent without among boxes with places goes after the box it follows.';
 
     // The parts of a flow's draft (includes/workspace/flows.php); a change
     // replaces each part sent as a whole.
     $flow_fields = array(
         array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 160, 'description' => 'What the flow is called. Runs of spaces are made one.'),
         array('name' => 'channel_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'Its home: a channel the owner of the application reads, whose readers may run the live flow and where its runs open their tasks; 0 for none, a flow only its owner sees. Not part of the draft, it changes at once; on a flow published once, only from a team devices session.'),
-        array('name' => 'nodes', 'in' => 'body', 'type' => 'list', 'of' => array('id' => 'string', 'kind' => 'string', 'label' => 'string', 'x' => 'integer', 'y' => 'integer', 'config' => 'object'), 'max_items' => 1000, 'description' => 'The boxes, as objects of {id, kind, label, x, y, config}. id: ^[a-z][a-z0-9_]{0,31}$, once in the flow. kind: manual, task, post, email, notify, task_open, webhook, web_check, task_digest, report, checkin, start_action, row_get, rows_get, record_get, ai or end; GET /workspace/flow-kinds lists each kind\'s config keys. A step\'s texts may read an earlier box\'s value as {{node.ID.FIELD}}, or {{node.ID.FIELD|TEXT}} to write TEXT when it is empty. x, y: its place. Replaces every box; left out, kept.'),
+        array('name' => 'nodes', 'in' => 'body', 'type' => 'list', 'of' => array('id' => 'string', 'kind' => 'string', 'label' => 'string', 'x' => 'integer', 'y' => 'integer', 'config' => 'object'), 'max_items' => 1000, 'description' => 'The boxes, as objects of {id, kind, label, x, y, config}. id: ^[a-z][a-z0-9_]{0,31}$, once in the flow. kind: manual, task, post, email, notify, task_open, webhook, web_check, task_digest, report, checkin, start_action, row_get, rows_get, record_get, ai or end; GET /workspace/flow-kinds lists each kind\'s config keys. A step\'s texts may read an earlier box\'s value as {{node.ID.FIELD}}, or {{node.ID.FIELD|TEXT}} to write TEXT when it is empty. x, y: its place; left out, laid out. Replaces every box; left out, kept.'),
         array('name' => 'edges', 'in' => 'body', 'type' => 'list', 'of' => array('from' => 'string', 'to' => 'string', 'on' => 'string'), 'max_items' => 5000, 'description' => 'The arrows, as objects of {from, to, on}: from the box with the id from to the box with the id to, taken when from ends on the outcome on (GET /workspace/flow-kinds lists them; an ai box in classify mode: class_1, class_2… or other); left out, the box\'s first. A failure no arrow leaves on fails the run; a box with several arrows in waits for all. Replaces every arrow; left out, kept.'),
         array('name' => 'notes', 'in' => 'body', 'type' => 'list', 'of' => array('id' => 'string', 'text' => 'string', 'x' => 'integer', 'y' => 'integer', 'w' => 'integer', 'h' => 'integer', 'by' => 'string', 'day' => 'string'), 'max_items' => 1000, 'description' => 'Notes, {id, text, x, y, w, h, by, day}: text up to 2,000 characters, by a first name, day YYYY-MM-DD; never checked. Replaces every note; left out, kept.'),
         array('name' => 'frames', 'in' => 'body', 'type' => 'list', 'of' => array('id' => 'string', 'name' => 'string', 'x' => 'integer', 'y' => 'integer', 'w' => 'integer', 'h' => 'integer', 'folded' => 'boolean'), 'max_items' => 1000, 'description' => 'Frames behind boxes, {id, name, x, y, w, h, folded}, at most 30; never checked. Replaces every frame; left out, kept.'),
@@ -1858,10 +1866,11 @@ function ws_api_routes()
             'returns'     => array('list' => 'WorkspaceApproval'),
             'summary'     => 'List the approval requests of a channel',
             'description' => 'The approval requests of a channel the owner of the application may read, newest first: the people asked and each one\'s answer, the rule, the deadline and, once settled, the outcome and the decision it wrote. answer says what an approval must bring while the request is open: none, or text or number when a flow\'s approval box asks for one, which POST /workspace/approvals/{id}/decide takes in note; answer_label is the box\'s question, or null. A closed request\'s answer is none.',
-            'details'     => 'When answer_label is null the box set no question, so a client shows a field of its own wording. A closed request asks for nothing.',
+            'details'     => 'When answer_label is null the box set no question, so a client shows a field of its own wording. A closed request asks for nothing. task_id is the task a request is about (record of type task), null otherwise; GET /workspace/tasks/{id} names the newest one still waiting in waiting_approval.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'state', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'closed', 'all'), 'default' => 'all'),
+                array('name' => 'task_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the requests about this task (task_id on each request), as the task\'s drawer lists them.'),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 100, 'default' => 50),
             ),
         ),
@@ -2185,7 +2194,7 @@ function ws_api_routes()
             'returns'     => 'WorkspaceTaskDetail',
             'summary'     => 'One task',
             'description' => 'created_by_app is the application that created the task (id and name; name is null once it is deleted), null when a person did. delegate is the assistant the task was handed to (ai or claude; the people on it stay responsible), assistant_working the one on a run on it now, and waiting_changes how many changes the assistants proposed on it wait to be applied or set aside. links draws the tasks it waits for (blocked_by) and those waiting for it (blocks) with their number, status and open mark.',
-            'details'     => 'In links, title is empty for a task the owner cannot see, status for one that no longer exists. links is null on a site whose links table is not there yet. parent is the task whose checklist item it was made of, children the ids of the sub-tasks made of its own items. items is its own checklist item by item (text, checked, by and at for who ticked or cleared it last, task_id for the sub-task made of it; POST /workspace/tasks/{id}/check ticks one, POST /workspace/tasks/{id}/items adds one); checklist_message_id the channel message whose list it carries too, null when none or the owner cannot read it. stage is the column of its channel\'s board it stands in (id, name, status, tone; see GET /workspace/channels/{id}/columns), null when the channel made no column of its own; POST /workspace/tasks/{id}/column moves it. files are the files it tags in tag order, a deleted one left out (id, name, kind, size, picture, cover; message_id the channel message carrying it and api_url its address for the same token, both null when the owner reads no such message); cover is the picture its Board card shows (POST /workspace/tasks/{id}/cover chooses it). POST /workspace/tasks/{id}/duplicate makes a copy.',
+            'details'     => 'In links, title is empty for a task the owner cannot see, status for one that no longer exists. links is null on a site whose links table is not there yet. parent is the task whose checklist item it was made of, children the ids of the sub-tasks made of its own items. items is its own checklist item by item (text, checked, by and at for who ticked or cleared it last, task_id for the sub-task made of it; POST /workspace/tasks/{id}/check ticks one, POST /workspace/tasks/{id}/items adds one); checklist_message_id the channel message whose list it carries too, null when none or the owner cannot read it. stage is the column of its channel\'s board it stands in (id, name, status, tone; see GET /workspace/channels/{id}/columns), null when the channel made no column of its own; POST /workspace/tasks/{id}/column moves it. files are the files it tags in tag order, a deleted one left out (id, name, kind, size, picture, cover; message_id the channel message carrying it and api_url its address for the same token, both null when the owner reads no such message); cover is the picture its Board card shows (POST /workspace/tasks/{id}/cover chooses it). POST /workspace/tasks/{id}/duplicate makes a copy. waiting_approval is the newest approval request about it that still waits for an answer, in a channel the owner may read (id, channel_id, message_id, title, closes_at), null when none; GET /workspace/channels/{id}/approvals?task_id= lists them all.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -2263,6 +2272,7 @@ function ws_api_routes()
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ), $task_fields, array(
                 array('name' => 'fields', 'in' => 'body', 'type' => 'object', 'description' => 'Values of the channel\'s own task fields by field id (GET /workspace/channels/{id}/task-fields), laid over the task\'s: money in minor units, a date YYYY-MM-DD, a person a team member\'s user id, a status its key, a checkbox true or false; null or empty clears one. Checked against the channel the task stands in after the change; a refused value answers 422 on fields. A change is announced as workspace.task.fields_changed.'),
+                array('name' => 'series', 'in' => 'body', 'type' => 'enum', 'values' => array('this', 'following'), 'default' => 'this', 'description' => 'A copy of a repeating task given another due or start date: this moves only the copy, which keeps standing for its day of the rule; following moves the copies after it too, when it is the newest copy of a running series (an earlier copy only ever moves itself). As dragging a copy on the board asks.'),
             )),
         ),
 
@@ -2348,6 +2358,59 @@ function ws_api_routes()
         ),
 
         array(
+            'id'           => 'workspace.tasks.notes.update',
+            'method'       => 'POST',
+            'also_accepts' => array('PATCH'),
+            'path'         => '/workspace/tasks/{id}/notes/{note_id}',
+            'scope'        => 'tasks:write',
+            'handler'      => 'ws_api_task_notes_update',
+            'dry_run'      => true,
+            'mcp'          => false,
+            'returns'      => 'WorkspaceTaskNote',
+            'summary'      => 'Change a note of a task',
+            'description'  => 'The person\'s own note, from their team devices session (POST /auth/login) only: an application key or an OAuth connection gets 403, and so does a note somebody else or an application wrote. Only the people the new text newly mentions are told; edited turns true. Not announced as an event. PATCH is accepted beside POST.',
+            'params'       => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 4000, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id'           => 'workspace.tasks.notes.delete',
+            'method'       => 'DELETE',
+            'path'         => '/workspace/tasks/{id}/notes/{note_id}',
+            'scope'        => 'tasks:write',
+            'handler'      => 'ws_api_task_notes_delete',
+            'dry_run'      => true,
+            'mcp'          => false,
+            'returns'      => 'WorkspaceTaskNote',
+            'summary'      => 'Delete a note of a task',
+            'description'  => 'From the person\'s team devices session (POST /auth/login) only: their own note, or any note for staff (roles 0-2), an application\'s among them; 403 otherwise. Answers with the note as it was. A client that cannot send DELETE, or talks to an IIS server, uses POST /workspace/tasks/{id}/notes/{note_id}/delete.',
+            'params'       => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id'           => 'workspace.tasks.notes.delete_post',
+            'method'       => 'POST',
+            'path'         => '/workspace/tasks/{id}/notes/{note_id}/delete',
+            'scope'        => 'tasks:write',
+            'handler'      => 'ws_api_task_notes_delete',
+            'dry_run'      => true,
+            'mcp'          => false,
+            'returns'      => 'WorkspaceTaskNote',
+            'summary'      => 'Delete a note of a task, addressed as a POST',
+            'description'  => 'The same as DELETE /workspace/tasks/{id}/notes/{note_id}, for clients and servers that cannot send DELETE.',
+            'params'       => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.tasks.time.list',
             'method'      => 'GET',
             'path'        => '/workspace/tasks/{id}/time',
@@ -2355,7 +2418,7 @@ function ws_api_routes()
             'handler'     => 'ws_api_task_time_list',
             'returns'     => array('list' => 'WorkspaceTaskTime'),
             'summary'     => 'The time spent on a task',
-            'description' => 'Every entry of time written on the task, newest day first: a stopped timer or minutes written by hand. A timer still running is listed with running true and minutes 0. invoice_id is the ERP invoice draft the entry went on.',
+            'description' => 'Every entry of time written on the task, newest day first: a stopped timer or minutes written by hand. A timer still running is listed with running true and minutes 0 (POST /workspace/tasks/{id}/timer/start and /stop). invoice_id is the ERP invoice draft the entry went on.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -2431,6 +2494,36 @@ function ws_api_routes()
                 array('name' => 'worked_on', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD, today or earlier.'),
                 array('name' => 'note', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'nullable' => true, 'description' => 'null or an empty text clears it.'),
                 array('name' => 'billable', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether the time may go on an invoice of the channel\'s customer.'),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.tasks.timer.start',
+            'method'      => 'POST',
+            'path'        => '/workspace/tasks/{id}/timer/start',
+            'scope'       => 'tasks:write',
+            'handler'     => 'ws_api_task_timer_start',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceTaskTimer',
+            'summary'     => 'Start the timer on a task',
+            'description' => 'Starts the owner\'s timer on the task, as Start in the task\'s drawer: the owner must be on the task, have created it, or be staff. A person has one running timer: one running on another task is stopped and kept first (stopped, announced as workspace.task.time_logged); one already running here keeps running. running is the entry counting now (running true, minutes 0).',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.tasks.timer.stop',
+            'method'      => 'POST',
+            'path'        => '/workspace/tasks/{id}/timer/stop',
+            'scope'       => 'tasks:write',
+            'handler'     => 'ws_api_task_timer_stop',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceTaskTimer',
+            'summary'     => 'Stop the timer on a task',
+            'description' => 'Stops the owner\'s timer while it runs on this task and keeps what it counted, at least a minute (stopped; announced as workspace.task.time_logged). 409 timer_not_running when no timer of the owner runs, 409 timer_elsewhere when it runs on another task: GET /workspace/time shows where.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
         ),
 
@@ -2879,6 +2972,27 @@ function ws_api_routes()
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'draft_rev', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'The draft_rev the flow was read at.'),
             ), $flow_fields),
+        ),
+
+        // A few boxes and arrows changed without sending the whole graph
+        // again: the patch Pinegrap AI's drafts are made with
+        // (ws_flow_patch_apply()). A draft never runs, so it is a tool.
+        array(
+            'id'          => 'workspace.flows.patch',
+            'method'      => 'POST',
+            'path'        => '/workspace/flows/{id}/patch',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_flows_patch',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceFlow',
+            'summary'     => 'Change some boxes of a flow\'s draft',
+            'description' => 'Changes boxes and arrows of a flow\'s draft (access edit) without sending the graph again; notes, frames and leave rules are kept. changes, in order: {op: add, id, kind, label, settings}, placed after the box it follows; {op: connect, from, to, on}; {op: remove, id} a box and its arrows, or {op: remove, from, to, on}; {op: set, id, settings, label}, written over the box\'s. One that does not fit refuses the call with 422 naming changes[i].',
+            'details'     => 'settings are the config keys GET /workspace/flow-kinds lists for the kind; a key the kind does not take is refused. A new box\'s id is ^[a-z][a-z0-9_]{0,31}$ and no box of the flow has it yet. on left out takes the box\'s first outcome; remove without on removes every arrow between the two boxes. draft_rev sent, a draft saved since is refused with 409 changed_meanwhile; left out, the changes are made on the draft as it is now, and a save that comes between is still refused with 409. Problems that stop publishing are not refused: the answer lists them. A dry run answers the draft as it would be kept, how many changes were read and touched, the ids of the boxes added or changed. At most ' . WS_FLOW_PATCH_MAX . ' changes.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'changes', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'id' => 'string', 'kind' => 'string', 'label' => 'string', 'settings' => 'object', 'from' => 'string', 'to' => 'string', 'on' => 'string'), 'max_items' => WS_FLOW_PATCH_MAX, 'required' => true, 'description' => 'What to change, in order: objects of op (add, connect, remove or set) and its fields.'),
+                array('name' => 'draft_rev', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'The draft_rev the flow was read at; left out, the draft as it is now.'),
+            ),
         ),
 
         // Published, a flow later opens tasks in the person's own name, so it

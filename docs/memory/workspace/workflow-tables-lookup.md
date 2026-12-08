@@ -9,7 +9,8 @@ description: Lookup columns of workflow tables (type lookup, wtable_lookup.php, 
 
 ## What does the store check?
 - `ws_wtable_lookup_column_refusal()`, on create and on an options change: the link is a row link column of the table (`lookup_link_invalid`), the person reads the linked table (`lookup_table_unread`), the column is one of its columns a lookup may show (`lookup_column_invalid`). The options are not fixed: changing them changes no cell.
-- A lookup shows any type but `row` and `lookup` (`ws_wtable_lookup_shows()`). Reason: one step reads one linked row; a chain would read a table per step.
+- A lookup shows any type but `row`, `lookup` and `rollup` (`ws_wtable_lookup_shows()`). Reason: one step reads one linked row; a chain would read a table per step.
+- No rollup: the linked rows are read with their formulas only, so a lookup of one was always empty (`workflow/bug-hunt-areas-wtable-rollup-lookup.md`). One made before reads empty; an options change on it is refused `lookup_column_invalid`.
 
 ## How is the value worked out?
 - `ws_wtable_lookup_fill($viewer, $columns, $rows)`: one read of each linked table per page (`ws_wtable_link_rows()` of the ids the rows link to), checked with `ws_wtable_link_readable()`; `ws_wtable_lookup_values()` (pure) lays the values in.

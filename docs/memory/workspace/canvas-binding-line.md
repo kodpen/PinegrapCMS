@@ -16,7 +16,8 @@ description: An application's binding of a table to a canvas shows in the channe
 - `workspace.js` `canvasBindingUndo()` draws Undo after the time, or "Undone by <name>".
 
 ## Who may undo, and what does it do?
-- Panel action `ws_canvas_binding_undo` {message_id: the line}. Only while the binding still stands as the application set it (same access, same application, `ws_canvas_binding_line_current()`, pure); else "The binding changed since, so it is not undone."
+- Panel action `ws_canvas_binding_undo` {message_id: the line}. Only while the binding still stands as the application set it (same access, same application, `ws_canvas_binding_line_current()`, pure) and the line is the newest binding line of that canvas and table (`ws_canvas_binding_line_latest()`, pure); else "The binding changed since, so it is not undone."
+- Why the newest only: app binds (line A), a person changes the access, the app sets it back (line B). Both matched the binding, and Undo on A took the table off instead of putting the person's access back (`workflow/bug-hunt-areas-canvas-layouts-binding.md`).
 - A new binding is taken off (`ws_canvas_table_unbind_check()` decides who); a changed one is bound again with its earlier access in the person's name (`ws_canvas_table_bind_check()`). Then the canvas and the line are touched so open conversations redraw both.
 
 ## Tests?

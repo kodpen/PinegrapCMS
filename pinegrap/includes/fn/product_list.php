@@ -1080,6 +1080,30 @@ function pg_product_list_row($product, $view, $context)
         }
     }
 
+    // What "Export this view to Excel" writes: the record's own figures and
+    // moments, never the shown text read back. A cell with no figure (stock
+    // not tracked, unlimited payments, no impact measured) keeps its text.
+    $figures = array(
+        'price' => array('money', (int) $product['price']),
+        'compare_at_price' => array('money', pg_compare_at_price_value($product['compare_at_price'] ?? null)),
+        'extra_ship' => array('money', $product['extra_shipping_cost'] ?? null),
+        'inventory_quantity' => array('number', ((string) $product['inventory'] === '1') ? (int) $product['inventory_quantity'] : false),
+        'default_quantity' => array('number', $product['default_quantity'] ?? null),
+        'pwp' => array('number', $product['primary_weight_points'] ?? null),
+        'swp' => array('number', $product['secondary_weight_points'] ?? null),
+        'prep' => array('number', $product['preparation_time'] ?? null),
+        'number_of_payments' => array('number', ((string) ($product['number_of_payments'] ?? '0') !== '0') ? $product['number_of_payments'] : false),
+        'impact' => array('number', (isset($product['seo_impact']) && ($product['seo_impact'] !== null)) ? (int) $product['seo_impact'] : false),
+        'last_modified' => array('datetime', (int) ($product['timestamp'] ?? 0) ?: null),
+        'out_of_stock_date' => array('datetime', (int) ($product['out_of_stock_timestamp'] ?? 0) ?: null),
+    );
+
+    foreach ($figures as $code => $figure) {
+        if (isset($cells[$code]) && ($figure[1] !== false)) {
+            $cells[$code] = pg_list_cell_export($cells[$code], $figure[0], $figure[1]);
+        }
+    }
+
     // Every other value the product screen changes opens as a field in
     // quick edit (pg_pb_quick_edit_fields()), where the product screen
     // would show it (pg_pb_quick_cell_editable()).

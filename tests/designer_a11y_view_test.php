@@ -416,3 +416,48 @@ function test_designer_a11y_view_outline_keeps_its_place()
 
 	pg_assert_same(array(240, true), $res, 'the outline\'s scroll and the focused row survive a redraw');
 }
+
+// Tab in the "See as" menu closes it and gives the focus back to its
+// button first, so the key goes on from there, not past the view to the
+// editor's panels.
+function test_designer_a11y_view_tab_in_the_see_menu_goes_on_from_its_button()
+{
+	$res = designer_a11y_view_run('style_designer_accessview.js', array('onMenuKey'),
+		'var document = { activeElement: null }; var closed = [];' . "\n"
+		. 'function closeMenu(back) { closed.push(back); V.menu = null; }' . "\n"
+		. 'var V = { menu: { querySelectorAll: function () { return []; } } };' . "\n"
+		. 'var prevented = false; onMenuKey({ key: "Tab", preventDefault: function () { prevented = true; } });' . "\n"
+		. 'console.log(JSON.stringify([closed, prevented]));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(true), false), $res, 'Tab closes the menu with the focus back on its button and keeps its own move');
+}
+
+// The pill's "Turn off" goes away with the filter: the focus moves to the
+// card's "See as" (the button, or the select of the narrow bar) instead of
+// falling to the editor's page.
+function test_designer_a11y_view_pill_turn_off_keeps_the_focus()
+{
+	$res = designer_a11y_view_run('style_designer_accessview.js', array('placePill', 'focusSeeButton'),
+		'var handler = null, focused = [];' . "\n"
+		. 'var document = { createElement: function () { return { setAttribute: function () {}, style: {}, addEventListener: function (t, f) { handler = f; } }; } };' . "\n"
+		. 'function px(n) { return n + "px"; } function narrow() { return isNarrow; } function _avSeePill() { return "x"; } function esc(s) { return s; } function _sdT(s) { return s; }' . "\n"
+		. 'function setSee(s) { V.see = s; }' . "\n"
+		. 'var isNarrow = false;' . "\n"
+		. 'var host = { appendChild: function () {} };' . "\n"
+		. 'var V = { see: "red", pill: null, card: { querySelector: function (sel) { var want = isNarrow ? "see" : "see-menu";' . "\n"
+		. '  return sel.split(",").some(function (s) { return s.trim() === \'[data-av="\' + want + \'"]\'; }) ? { focus: function () { focused.push(want); } } : null; } } };' . "\n"
+		. 'var target = { closest: function () { return {}; } };' . "\n"
+		. 'placePill({ host: host, left: 0, width: 100, areaBottom: 0 }); handler({ target: target });' . "\n"
+		. 'isNarrow = true; V.see = "blur"; handler({ target: target });' . "\n"
+		. 'console.log(JSON.stringify([V.see, focused]));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('', array('see-menu', 'see')), $res, 'Turn off clears the filter and gives the focus to See as');
+}

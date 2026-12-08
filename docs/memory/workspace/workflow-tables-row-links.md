@@ -17,12 +17,12 @@ description: Row links of workflow tables (type row, "Row link", wtable_links.ph
 - Owner (2026-11-09, `workflow/decisions-made-product-40.md`): a reader who does not read the linked table sees "A row of a table you do not read" (`ws_wtable_link_unread_text()`), never the row's text.
 - The texts ride in the people list under `WS_WTABLE_LINKS_KEY` (`ws_wtable_people_with_links()`): the list, board cards, Excel download and bin summary show them.
 - Row form: a searchable select of the linked table's rows, "text · #N" (`ws_wtable_link_choices()`). A person who does not read the linked table sees a disabled field; it is not posted and the row keeps the link. Query bar: the same list; conditions compare the row id (eq, neq, empty, not_empty).
-- Columns card: "Row link · <table name>". New column form: "Linked table", the tables the person reaches, "(this table)" marked.
+- Columns card: "Row link · <table name>". New column form: "Linked table", "(this table)" marked.
 
 ## What happens when a linked row is deleted?
 - Owner (2026-11-09): the links clear and the delete confirmation counts them. `ws_wtable_row_delete()` calls `ws_wtable_links_clear()`: each linking row loses the cell, written on its revision (three tries), its ws_refs tags rewritten; `links_cleared` in the answer. No row event is sent for those rows. A restore of the deleted row does not bring the links back, and the confirmation says so.
-- The count: `ws_wtable_link_counts()`, read only when a row column points at the table.
-- A deleted table keeps the links to its rows; they read as empty.
+- The count: `ws_wtable_link_counts()`, only when a row column points here.
+- A deleted table keeps the links to its rows; they read as empty (`ws_wtable_link_unread_texts()`).
 
 ## How are the linking rows found?
 - `ws_wtable_row_ref_tokens()` gives a link the tag `wtable_row:<row id>`, written to ws_refs with source `wtable_row` (`workspace-ref-sources.md`); `ws_wtable_linking_rows()` reads `idx_ref`. Before ws_refs takes the source nothing is found, and a deleted row's links read as empty instead of being cleared.

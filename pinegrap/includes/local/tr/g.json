@@ -1129,6 +1129,7 @@
     "group ride, club ride, cafe ride, pace, no-drop": "grup sürüşü, kulüp sürüşü, kafe sürüşü, tempo, kimse geride kalmaz",
     "group ride, pace, no-drop, left behind": "grup sürüşü, tempo, kimse geride kalmaz, geride kalmak",
     "group size, how many people, small group": "grup büyüklüğü, kaç kişi, küçük grup",
+    "group takes members, two layers or more of the open scene named by their id or name, not all in one group already; ungroup takes group, the id of a group of the open scene (grp in the read).": "group, açık sahnenin kimliği veya adıyla anılan, hepsi zaten tek bir grupta olmayan iki ya da daha çok katmanını members olarak alır; ungroup, açık sahnedeki bir grubun kimliğini group olarak alır (okumadaki grp).",
     "group, school trip, club": "grup, okul gezisi, kulüp",
     "group, school trip, club, company, offer": "grup, okul gezisi, kulüp, şirket, teklif",
     "group, school trip, rally, party": "grup, okul gezisi, buluşma, parti",

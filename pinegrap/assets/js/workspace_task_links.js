@@ -9,6 +9,8 @@
  *   PGWsTaskLinks.rowTag(container, task, helpers) the lock on a task row
  *   PGWsTaskLinks.confirmStart(blockedBy, helpers) asks before a blocked task
  *                                                  is started; resolves true to go on
+ *   PGWsTaskLinks.openBlockers(links)              the open tasks in front, as the
+ *                                                  task's blocked_by lists them
  *
  * The server keeps the links and refuses one that would make tasks wait for
  * each other (includes/workspace/task_links.php). A blocked task is never
@@ -30,6 +32,17 @@
         return (blockedBy || []).map(function (item) { return item.number; }).join(', ');
     }
 
+    // The open tasks in front of a task, from the drawer's links, in the
+    // shape the task's own blocked_by has (ws_task_links_open_map()): what
+    // starting it asks about. A task the reader cannot see still counts.
+    function openBlockers(links) {
+        return ((links && links.blocked_by) || []).filter(function (other) {
+            return other.open;
+        }).map(function (other) {
+            return { id: other.id, number: other.number };
+        });
+    }
+
     // ── The drawer ─────────────────────────────────────────────────────
 
     function drawer(task, h, onChange) {
@@ -37,6 +50,9 @@
 
         function changed(links) {
             task.links = links;
+            // The status menu asks before In progress from this list: it
+            // follows the link just added or taken off.
+            task.blocked_by = openBlockers(links);
             draw();
 
             if (onChange) {
@@ -209,6 +225,7 @@
     window.PGWsTaskLinks = {
         drawer: drawer,
         rowTag: rowTag,
-        confirmStart: confirmStart
+        confirmStart: confirmStart,
+        openBlockers: openBlockers
     };
 })();

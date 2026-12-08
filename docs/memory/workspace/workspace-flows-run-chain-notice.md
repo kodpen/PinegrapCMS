@@ -16,7 +16,9 @@ description: One flow_finished inbox line per chain of runs (#3526 step 1, PR #3
 
 ## How is the line found and updated?
 - `ws_flow_chain_notice_line()`: the owner's latest 50 unread flow lines; the one whose notice run (`ws_scheduled_notices.action_id`) is the root or resolves to it. The notice's `created_at` is the moment the line began (kept on update); `ws_flow_chain_notice_count()` counts chained runs ended since then, by `context LIKE '%"chain_root":R}'` (or `,`), plus the run ending now.
+- A new line begins at the end of the run writing it (`ws_flow_chain_line_since()`: its `finished_at`, never after now), so that run is still counted on later updates; before PR #14387 it began at `time()` and a run whose end fell in the previous second dropped out of the count.
 - Update: `ws_inbox_send_again()` (notify.php) moves `created_at` only `WHERE read_at = 0` (sent again: `changed_since` reports it, see `workspace-api-sync-inbox.md`), then rewrites the notice, the bell row's title and time. A line read meanwhile is left; a new line is written (as `note_updated`).
+- The line counts as failed (`ws_flow_chain_line_failed()`) only when the run it opens is not the run ending now: the root failing after a run it started wrote the line is a turn to failure and pushes (before PR #14387 it read its own new status and pushed nothing).
 - `ws_flow_chain_notice_plan()`: no unread line → new line, push, opens the root (or the run, if it failed). Unread, run failed, line not yet failed → update + push, the line now opens the failed run (title "A run of your flow failed", `bi-exclamation-octagon`, by `ws_inbox_flow_run_line()`). Otherwise update without push, the line keeps what it opens (first failure stays).
 - Sentence: `ws_flow_chain_notice_text()`; failure: "… and N flows it started: run R of “Y” failed at the box B: text" (`ws_flow_run_failure()`).
 

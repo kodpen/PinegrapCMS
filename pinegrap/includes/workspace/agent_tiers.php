@@ -126,6 +126,20 @@ function ws_agent_tier_allows($allowed, $needed)
 }
 
 /**
+ * A channel-agent row's tier as the code reads it: 1 to 3; no row (0 or
+ * NULL from MAX()) or a value out of range reads as 1. Pure.
+ *
+ * @param mixed $tier
+ * @return int
+ */
+function ws_agent_tier_clean($tier)
+{
+    $tier = (int) $tier;
+
+    return (($tier >= WS_TIER_READ) && ($tier <= WS_TIER_IRREVERSIBLE)) ? $tier : WS_TIER_READ;
+}
+
+/**
  * How long an agent's applied change may be undone.
  */
 define('WS_AGENT_UNDO_SECONDS', 7 * 86400);
@@ -280,7 +294,7 @@ function ws_agent_undo_ready()
 
 /**
  * The tier an application's agent is allowed in a channel: the highest of its
- * allowed channel-agent rows, 1 with none. An OAuth connection and the
+ * allowed channel-agent rows while the agent is active, 1 with none. An OAuth connection and the
  * assistants have no agent row: their changes stay proposals.
  *
  * @param int    $channel_id
@@ -295,12 +309,25 @@ function ws_channel_agent_tier_of($channel_id, $agent_key)
         return WS_TIER_READ;
     }
 
-    $tier = (int) db_value("SELECT MAX(ca.tier) FROM ws_channel_agents ca
+    return ws_agent_tier_clean(db_value(ws_channel_agent_tier_sql((int) $channel_id, (int) $parsed['id'])));
+}
+
+/**
+ * The query of ws_channel_agent_tier_of(): the highest tier of an
+ * application's allowed rows in a channel, counting only an active agent.
+ * A paused or switched-off agent keeps its key for the API, but whatever it
+ * proposes stays a card a person decides. Pure.
+ *
+ * @param int $channel_id
+ * @param int $app_id
+ * @return string
+ */
+function ws_channel_agent_tier_sql($channel_id, $app_id)
+{
+    return "SELECT MAX(ca.tier) FROM ws_channel_agents ca
         JOIN ws_agents a ON a.id = ca.agent_id
         WHERE ca.channel_id = '" . (int) $channel_id . "' AND ca.allowed = 1
-            AND a.kind = 'app' AND a.app_id = '" . (int) $parsed['id'] . "'");
-
-    return ws_agent_tier_allows($tier, $tier) ? $tier : WS_TIER_READ;
+            AND a.kind = 'app' AND a.status = 'active' AND a.app_id = '" . (int) $app_id . "'";
 }
 
 /**

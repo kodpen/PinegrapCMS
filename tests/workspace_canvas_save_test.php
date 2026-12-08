@@ -68,7 +68,7 @@ function test_workspace_canvas_save_is_a_reversible_file_create()
 
 	pg_assert_true(in_array('create', $file['actions'], true), 'the file kind creates');
 	pg_assert_same(array('canvas', 'name', 'format'), array_keys($file['create']), 'its create-only fields');
-	pg_assert_same(array('jpeg', 'png', 'webp', 'avif'), $file['create']['format'][1], 'the export formats');
+	pg_assert_same(array('jpeg', 'png', 'webp', 'avif', 'pptx'), $file['create']['format'][1], 'the export formats and a presentation');
 	pg_assert_same(WS_TIER_REVERSIBLE, ws_changes_tier(array(ws_canvas_save_change(1, 2, 'A.png', 'png')), $types), 'a save is tier 2');
 
 	$plain = $types;

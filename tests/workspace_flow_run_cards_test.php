@@ -43,6 +43,24 @@ function test_workspace_flow_run_cards_runnable_here()
 	pg_assert_false(ws_flow_runnable_here($row, 'manual', false), 'an owner who may not write in the channel');
 }
 
+// Whose flow the composer lists: a staff owner's, and a role-3 member's own
+// flow to its owner alone, as the start (ws_flow_run_start_check()) allows.
+function test_workspace_flow_run_cards_owner_may_start()
+{
+	pg_assert_true(ws_flow_runnable_owner_ok('staff', 3, 5), 'a staff owner');
+	pg_assert_true(ws_flow_runnable_owner_ok('staff', 5, 5), 'one\'s own flow on the staff');
+	pg_assert_true(ws_flow_runnable_owner_ok('member', 5, 5), 'a role-3 member\'s own flow');
+	pg_assert_false(ws_flow_runnable_owner_ok('member', 3, 5), 'another role-3 member\'s flow');
+	pg_assert_false(ws_flow_runnable_owner_ok('', 3, 5), 'an owner off the team');
+
+	$function = new ReflectionFunction('ws_flows_runnable_in');
+	$lines = file($function->getFileName());
+	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+
+	pg_assert_contains('ws_flow_runnable_owner_ok(', $source, 'the list asks it');
+	pg_assert_contains('ws_flow_builder($owner)', $source, 'flows may run');
+}
+
 // Add › Start a flow is offered only where it has a flow to start: the
 // channel's opening says so (flows_here) and hands the same list to the "/"
 // list and /flow (flows), never in a direct message, a channel of no kind or

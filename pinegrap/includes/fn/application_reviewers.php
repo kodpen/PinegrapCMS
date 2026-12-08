@@ -58,23 +58,27 @@ function pg_application_reviewer_in_pool($categories, $category, $has_categories
  * reviewers from that category's pool (pg_application_assign()), a reviewer
  * in several pools carrying their load from one to the next. Started and
  * sent reviews are always kept; an unstarted one is kept while its reviewer
- * is still in the entry's pool; a conflict is never given again.
+ * is still in the entry's pool; a conflict is never given again, in this
+ * round or a later one (the reviewer knows the applicant).
  *
  * @param array $entries        list of array('id', 'category'), the round's
  *                              eligible entries
  * @param array $reviewers      list of array('id', 'categories' => decoded,
  *                              'revoked_at')
- * @param array $reviews        list of the round's application_reviews rows
- *                              (id, entry_id, reviewer_id, status)
+ * @param array $reviews        list of application_reviews rows (id,
+ *                              entry_id, reviewer_id, status, round)
  * @param int   $n              reviewers per entry
  * @param bool  $has_categories the programme groups its entries
  * @param bool  $random         break load ties at random
+ * @param int   $round          the round given out; a row of another round
+ *                              counts only as a conflict. 0: every row is
+ *                              of the round
  * @return array array('inserts' => list of array(entry id, reviewer id),
  *               'deletes' => list of review ids, 'short' => entry id =>
  *               reviewers it lacks, 'entries' => entries getting someone new,
  *               'reviewers' => reviewers in a pool)
  */
-function pg_application_assignment_plan(array $entries, array $reviewers, array $reviews, $n, $has_categories, $random = true)
+function pg_application_assignment_plan(array $entries, array $reviewers, array $reviews, $n, $has_categories, $random = true, $round = 0)
 {
     $active = array();
 
@@ -104,6 +108,14 @@ function pg_application_assignment_plan(array $entries, array $reviewers, array 
         $status = (int) $review['status'];
 
         if (!isset($category_of[$entry])) {
+            continue;
+        }
+
+        if (((int) $round > 0) && ((int) ($review['round'] ?? $round) !== (int) $round)) {
+            if ($status === 3) {
+                $conflicts[$entry][] = $reviewer;
+            }
+
             continue;
         }
 
@@ -324,9 +336,11 @@ function pg_application_assignment_read(array $program, $random = true)
         $reviewers[] = $row;
     }
 
-    $reviews = _pg_application_rows("SELECT id, entry_id, reviewer_id, status FROM application_reviews WHERE program_id = ? AND round = ?", array((int) $program['id'], $round));
+    // A conflict declared in an earlier round still holds for an entry the
+    // shortlist moved on.
+    $reviews = _pg_application_rows("SELECT id, entry_id, reviewer_id, status, round FROM application_reviews WHERE program_id = ? AND (round = ? OR status = 3)", array((int) $program['id'], $round));
 
-    return pg_application_assignment_plan($entries, $reviewers, $reviews, max(1, $n), (int) $program['category_field_id'] > 0, $random);
+    return pg_application_assignment_plan($entries, $reviewers, $reviews, max(1, $n), (int) $program['category_field_id'] > 0, $random, $round);
 }
 
 /**

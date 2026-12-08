@@ -281,3 +281,16 @@ function test_doc_head_menu_closes_when_tab_leaves_it()
 
 	pg_assert_contains('if (!menuNode.contains(window.document.activeElement)) {', $script, 'Tab that leaves the menu closes it');
 }
+
+// Escape with the menu open and the focus on "⋯" itself (a phone's menu of
+// Undo and Redo with nothing to undo yet: no row takes the focus) went past
+// the menu to the window: a channel note's Edit asked to discard while the
+// menu stayed open. The keys are heard on "⋯" and its menu together.
+function test_doc_head_menu_escape_from_the_more_button()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
+
+	pg_assert_contains("moreWrap.addEventListener('keydown', onKey);", $script, 'the keys are heard on the button and the menu');
+	pg_assert_contains("moreWrap.removeEventListener('keydown', onKey);", $script, 'and let go once closed');
+	pg_assert_false(strpos($script, "menuNode.addEventListener('keydown', onKey);") !== false, 'not on the menu alone');
+}

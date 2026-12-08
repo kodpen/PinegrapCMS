@@ -78,6 +78,40 @@ function ws_poll_withdrawn($poll)
 }
 
 /**
+ * Does the poll still take votes? Not closed, not taken back and not past
+ * its closing moment: a poll whose time ran out is closed though nothing
+ * has written closed_at yet (ws_polls_autoclose() does on the next read).
+ * Pure.
+ *
+ * @param array    $poll ws_polls row
+ * @param int|null $now
+ * @return bool
+ */
+function ws_poll_open_now($poll, $now = null)
+{
+    $now = ($now === null) ? time() : (int) $now;
+
+    return !ws_poll_withdrawn($poll) && ((int) $poll['closed_at'] === 0)
+        && (((int) $poll['closes_at'] === 0) || ((int) $poll['closes_at'] > $now));
+}
+
+/**
+ * Is the poll past its closing moment with its result not yet written?
+ * Pure.
+ *
+ * @param array    $poll ws_polls row
+ * @param int|null $now
+ * @return bool
+ */
+function ws_poll_expired($poll, $now = null)
+{
+    $now = ($now === null) ? time() : (int) $now;
+
+    return !ws_poll_withdrawn($poll) && ((int) $poll['closed_at'] === 0)
+        && ((int) $poll['closes_at'] > 0) && ((int) $poll['closes_at'] <= $now);
+}
+
+/**
  * The checks a take-back and an ask-again share: the columns, the poll's
  * message, an earlier version of the conversation, the asker, the channel.
  *
@@ -138,7 +172,8 @@ function ws_poll_withdraw_check($viewer, $poll, $as_app = 0)
         return array('ok' => false, 'error' => lang('The poll was taken back.'), 'field' => 'withdrawn_at');
     }
 
-    if ((int) $poll['closed_at'] > 0) {
+    // Past its closing moment the poll is closed and owes its result.
+    if (!ws_poll_open_now($poll)) {
         return array('ok' => false, 'error' => lang('The poll is closed.'), 'field' => 'closes_at');
     }
 
@@ -155,8 +190,10 @@ function ws_poll_withdraw_check($viewer, $poll, $as_app = 0)
  */
 function ws_poll_withdraw_write($poll, $by)
 {
-    db("UPDATE ws_polls SET withdrawn_at = '" . time() . "', withdrawn_by = '" . (int) $by . "'
-        WHERE id = '" . (int) $poll['id'] . "' AND withdrawn_at = 0 AND closed_at = 0");
+    $now = time();
+
+    db("UPDATE ws_polls SET withdrawn_at = '" . $now . "', withdrawn_by = '" . (int) $by . "'
+        WHERE id = '" . (int) $poll['id'] . "' AND withdrawn_at = 0 AND closed_at = 0 AND (closes_at = 0 OR closes_at > '" . $now . "')");
 
     $done = (mysqli_affected_rows(db::$con) > 0);
 
@@ -236,10 +273,14 @@ function ws_poll_again_check($viewer, $poll, $sent, $as_app = 0)
         return $checked + array('data' => null, 'channel' => null);
     }
 
+    $carried = array_values(ws_poll_parts_stored((int) $poll['id']));
+
     $data = ws_poll_again_data(array(
         'question'  => (string) $checked['message']['body'],
         'picture'   => ws_poll_picture_of_message($checked['message']),
-        'options'   => array_values(ws_poll_parts_stored((int) $poll['id'])),
+        // An option's picture whose message was deleted no longer shows: it
+        // is left out rather than refusing the whole ask-again.
+        'options'   => ws_poll_parts_keep_pictures($carried, ws_poll_parts_posted_pictures((int) $poll['channel_id'], $carried)),
         'multiple'  => ((int) $poll['multiple'] === 1),
         'anonymous' => ((int) $poll['anonymous'] === 1),
     ), (array) $sent);
@@ -294,7 +335,12 @@ function ws_poll_ask_again($viewer, $poll, $sent, $as_app = 0)
 
     db("UPDATE ws_polls SET again_of = '" . (int) $poll['id'] . "' WHERE id = '" . (int) $made['poll_id'] . "'");
 
-    if (!ws_poll_withdrawn($poll) && ((int) $poll['closed_at'] === 0)) {
+    // An open old poll is taken back; one past its time is closed with its
+    // result, as the next read of the channel would close it.
+    if (ws_poll_expired($poll)) {
+        ws_poll_close(null, $poll);
+        ws_message_touch($poll['message_id']);
+    } elseif (ws_poll_open_now($poll)) {
         ws_poll_withdraw_write($poll, (int) $viewer['id']);
     } else {
         ws_message_touch($poll['message_id']);

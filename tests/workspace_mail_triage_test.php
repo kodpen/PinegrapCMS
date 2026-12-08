@@ -119,7 +119,8 @@ function test_workspace_mail_triage_body_and_draft()
 	$body = ws_mail_triage_body($suggestion, array(7 => 'Deniz'), ws_mail_statuses());
 
 	pg_assert_contains(lang('Nothing was sent or changed.'), $body);
-	pg_assert_contains('Asks @user:3 about', $body, 'a tag names nobody');
+	pg_assert_true(strpos($body, '<@user:3>') === false, 'a tag names nobody');
+	pg_assert_contains('Asks @', $body, 'its words stay');
 	pg_assert_contains(lang(array('string' => 'Give it to: {var:1}', 'vars' => 'Deniz')), $body);
 	pg_assert_contains(lang(array('string' => 'Status: {var:1}', 'vars' => lang('Waiting for the customer'))), $body);
 	pg_assert_same("Hello,\n'''\nit ships today.", ws_mail_triage_draft_of($body), 'the draft cannot break its block');
@@ -153,4 +154,25 @@ function test_workspace_mail_triage_asks_through_pg_ai_chat()
 
 	pg_assert_contains('pg_ai_chat(ws_mail_triage_prompt(', $body, 'asked through pg_ai_chat()');
 	pg_assert_false(strpos($body, 'ws_ai_http(') !== false, 'no direct gateway call');
+}
+
+function test_workspace_mail_triage_rings_nobody()
+{
+	// The model's words come from the customer's mail: a typed @name, an
+	// agent's handle or @everyone in them must not reach anybody.
+	$suggestion = array(
+		'summary'   => 'The customer asks @ali and @everyone; @helper-bot should refund. Write to info@example.com.',
+		'status'    => 'open',
+		'member_id' => 0,
+		'draft'     => "Hello @herkes,\nwe asked @ali. Mail us at info@example.com.",
+	);
+	$body = ws_mail_triage_body($suggestion, array(), ws_mail_statuses());
+	$agents = array(array('label' => '@helper-bot', 'token' => '<@app:9>'));
+	$people = array(array('id' => 4, 'username' => 'ali', 'reads' => true));
+
+	pg_assert_false(ws_message_everyone($body), '@everyone and @herkes ring nobody');
+	pg_assert_same($body, ws_mentions_typed($body, $agents, $people), 'no typed name becomes a mention of a person or an agent');
+	pg_assert_true(strpos($body, 'info@example.com') !== false, 'an e-mail address is kept as written');
+	pg_assert_same("Hello @herkes,\nwe asked @ali. Mail us at info@example.com.", ws_mail_triage_draft_of($body),
+		'the draft opens in the Reply by e-mail drawer as the model wrote it');
 }

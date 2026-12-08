@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_board.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_groups.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_chart.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_data_write.php');
 
@@ -32,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_data_write.php');
  */
 function ws_canvas_edit_ops()
 {
-    return array('add', 'replace', 'remove', 'text', 'box', 'svg', 'style', 'order', 'name', 'lock', 'size', 'background', 'scene', 'chart', 'data');
+    return array('add', 'replace', 'remove', 'text', 'box', 'svg', 'style', 'order', 'name', 'lock', 'size', 'background', 'scene', 'chart', 'data', 'group', 'ungroup');
 }
 
 /**
@@ -402,6 +403,17 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
             continue;
         }
 
+        if (in_array($kind, array('group', 'ungroup'), true)) {
+            $changed = ws_canvas_group_op($doc, $op);
+
+            if (!is_array($changed)) {
+                return $fail($changed, $i);
+            }
+
+            $doc = $changed;
+            continue;
+        }
+
         if (($kind === 'add') && array_key_exists('type', $op) && ($op['type'] !== 'svg')) {
             if (!in_array($op['type'], array_merge(ws_canvas_write_types(), array('data')), true)) {
                 return $fail('type', $i);
@@ -525,6 +537,9 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
                 return $fail($ordered, $i);
             }
 
+            // A group's members stay next to each other, as the editor
+            // keeps them (M.groupTidy()).
+            $ordered['layers'] = ws_canvas_group_tidy($ordered['layers']);
             $doc = $ordered;
             continue;
         }
@@ -543,6 +558,8 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
 
         if ($kind === 'remove') {
             array_splice($doc['layers'], $at, 1);
+            // A group left with one layer ends, as after a delete in the editor.
+            $doc['layers'] = ws_canvas_group_tidy($doc['layers']);
             continue;
         }
 
@@ -695,7 +712,7 @@ function ws_canvas_edit_error_text($error)
         case 'too_many':
             return lang(array('string' => 'At most {var:1} operations at once.', 'vars' => ws_canvas_edit_max_ops()));
         case 'op':
-            return lang('An operation is one of add, replace, remove, text, box, svg, style, order, name, lock, size, background, scene, chart or data.');
+            return lang('An operation is one of add, replace, remove, text, box, svg, style, order, name, lock, size, background, scene, chart, data, group or ungroup.');
         case 'layer':
             return lang('That layer is not on the canvas.');
         case 'locked':
@@ -733,7 +750,9 @@ function ws_canvas_edit_error_text($error)
         case 'background':
             return lang('A background is #rrggbb or transparent.');
         case 'scene':
-            return lang('A scene operation is add, choose, remove, transition or duration, its scene named by its id or its name; a canvas of one scene has none to choose or remove.');
+            return lang('A scene operation is add, choose, remove, transition, duration, rename or move, its scene named by its id or its name; a name is up to 80 letters no other scene has, a position counts from 1; a canvas of one scene has none to choose, remove, rename or move.');
+        case 'group':
+            return lang('group takes members, two layers or more of the open scene named by their id or name, not all in one group already; ungroup takes group, the id of a group of the open scene (grp in the read).');
         case 'scenes':
             return lang(array('string' => 'A canvas holds at most {var:1} scenes.', 'vars' => ws_canvas_board_scene_max()));
         case 'chart_kind':

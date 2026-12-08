@@ -175,6 +175,12 @@ function ws_assist_up_record($type, $row)
         $replies = ws_assist_up_replies($row);
         $row['__reply'] = isset($replies[0]) ? trim(str_replace("\r\n", "\n", (string) $replies[0]['message'])) : '';
         $row['__reply_before'] = isset($replies[1]) ? trim(str_replace("\r\n", "\n", (string) $replies[1]['message'])) : '';
+        // The page's comment mails live on page, not on comments: read here so
+        // publishing mails the watchers and the submitter as the Comments
+        // screen does.
+        $page = db_item("SELECT comments_watcher_email_page_id, comments_submitter_email_page_id FROM page WHERE page_id = '" . (int) ($row['page_id'] ?? 0) . "'");
+        $row['__watcher_page'] = is_array($page) ? (int) $page['comments_watcher_email_page_id'] : 0;
+        $row['__submitter_page'] = is_array($page) ? (int) $page['comments_submitter_email_page_id'] : 0;
     }
 
     if ($type === 'redirect') {
@@ -286,6 +292,13 @@ function ws_assist_up_check($type, $record, $values)
         $answers = pg_not_found_log_answers(array((string) $record['path']));
         $state = (string) ($answers[(string) $record['path']]['state'] ?? '');
         $refusal = ($state === 'reserved') ? lang('A language directory cannot be redirected.') : ((pg_short_link_name_problem((string) $record['path']) !== '') ? pg_short_link_name_problem((string) $record['path']) : '');
+
+        // A page, a file or another short link made with this name since it
+        // was logged would clash with the new link, as the Short Links
+        // screen refuses; the link this redirect already has is its own.
+        if (($refusal === '') && !check_name_availability(array('name' => (string) $record['path'], 'ignore_item_id' => (int) ($record['__link'] ?? 0), 'ignore_item_type' => 'short_link'))) {
+            $refusal = lang('A page, a file or a short link has this address now.');
+        }
     }
 
     return $refusal;
@@ -313,8 +326,18 @@ function ws_change_write_comment($viewer, $action, $record, $values)
             pg_review_comment_changed((string) $record['item_type'], (int) $record['item_id']);
         }
 
-        if ($publishing && ((int) ($record['comments_watcher_email_page_id'] ?? 0) > 0) && function_exists('send_comment_email_to_watchers')) {
-            send_comment_email_to_watchers($id);
+        if ($publishing) {
+            $record_id = pg_comment_record_id((string) $record['item_type'], (int) $record['item_id']);
+            $submitter = ($record_id > 0) ? (int) db_value("SELECT user_id FROM forms WHERE id = '" . $record_id . "'") : 0;
+            $mails = ws_assist_up_publish_mails($record, $submitter);
+
+            if ($mails['submitter'] && function_exists('send_comment_email_to_custom_form_submitter')) {
+                send_comment_email_to_custom_form_submitter($id);
+            }
+
+            if ($mails['watchers'] && function_exists('send_comment_email_to_watchers')) {
+                send_comment_email_to_watchers($id);
+            }
         }
     }
 
@@ -327,6 +350,24 @@ function ws_change_write_comment($viewer, $action, $record, $values)
     }
 
     return array('ok' => true, 'error' => '', 'id' => $id);
+}
+
+/**
+ * The mails publishing a comment sends, as api_comments_update() sends
+ * them: the page's watchers, and a form record's submitter when someone
+ * else wrote the comment. Pure but for pg_comment_submitter_mail_due().
+ *
+ * @param array $record            ws_assist_up_record() of the comment
+ * @param int   $submitter_user_id the user who submitted the record, 0 for none
+ * @return array watchers, submitter (bool)
+ */
+function ws_assist_up_publish_mails($record, $submitter_user_id)
+{
+    return array(
+        'watchers'  => ((int) ($record['__watcher_page'] ?? 0) > 0),
+        'submitter' => pg_comment_submitter_mail_due((string) ($record['item_type'] ?? ''), (int) ($record['item_id'] ?? 0), (int) ($record['__submitter_page'] ?? 0),
+            (int) ($record['created_user_id'] ?? 0), (int) $submitter_user_id),
+    );
 }
 
 /**
@@ -403,6 +444,24 @@ function ws_assist_up_reply_write($record, $text, $author)
 }
 
 /**
+ * What writing page $page does to a logged address's short link $link (0
+ * for none): 0 takes the link away, another page moves the link it has, or
+ * makes one. Pure.
+ *
+ * @param int $page
+ * @param int $link
+ * @return string none | delete | update | insert
+ */
+function ws_assist_up_redirect_step($page, $link)
+{
+    if ((int) $page <= 0) {
+        return ((int) $link > 0) ? 'delete' : 'none';
+    }
+
+    return ((int) $link > 0) ? 'update' : 'insert';
+}
+
+/**
  * Sends a logged address on to a page by a 301 short link of its name, or,
  * for page 0, takes the link that does so away.
  */
@@ -411,12 +470,23 @@ function ws_change_write_redirect($viewer, $action, $record, $values)
     ws_assist_up_load();
     $page = (int) ($values['page'] ?? 0);
     $name = (string) $record['path'];
+    $link = (int) ($record['__link'] ?? 0);
+    $step = ws_assist_up_redirect_step($page, $link);
 
-    if ($page === 0) {
-        if ((int) $record['__link'] > 0) {
-            db("DELETE FROM short_links WHERE id = '" . (int) $record['__link'] . "'");
+    if ($step === 'delete') {
+        db("DELETE FROM short_links WHERE id = '" . $link . "'");
+    }
+
+    if ($step === 'update') {
+        $done = db_q("UPDATE short_links SET page_id = ?, last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
+            array($page, (int) $viewer['id'], $link));
+
+        if ($done === false) {
+            return array('ok' => false, 'error' => lang('The redirect could not be saved.'), 'id' => (int) $record['id']);
         }
+    }
 
+    if ($step !== 'insert') {
         return array('ok' => true, 'error' => '', 'id' => (int) $record['id']);
     }
 
@@ -562,7 +632,9 @@ function ws_assist_up_times($times)
  */
 function ws_assist_up_comment_title($message)
 {
-    $text = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $message)));
+    // A comment is plain text: only what reads as a tag is dropped, so "I <3
+    // this" keeps its words (strip_tags() would cut them at the "<").
+    $text = trim((string) preg_replace('/\s+/u', ' ', (string) preg_replace('~</?[a-z][^<>]*>~i', '', (string) $message)));
 
     return '"' . ((mb_strlen($text) > WS_ASSIST_UP_TITLE_CHARS) ? rtrim(mb_substr($text, 0, WS_ASSIST_UP_TITLE_CHARS - 1)) . '…' : $text) . '"';
 }
@@ -591,7 +663,7 @@ function ws_assist_up_thread_name($row)
 function ws_assist_up_sources($actor, $folders)
 {
     ws_assist_up_load();
-    $in = empty($folders) ? '0 = 1' : "page_folder IN ('" . implode("', '", array_map('intval', $folders)) . "')";
+    $in = ws_assist_up_folders_sql('page_folder', $folders);
     $group = lang('Site upkeep');
     $out = array();
 
@@ -630,7 +702,7 @@ function ws_assist_up_sources($actor, $folders)
             'review'  => '',
             'table'   => 'page',
             'id'      => 'page.page_id',
-            'where'   => 'page.' . $in . " AND (page.seo_flags & " . WS_ASSIST_UP_SEO_FLAGS . ") <> 0",
+            'where'   => ws_assist_up_folders_sql('page.page_folder', $folders) . " AND (page.seo_flags & " . WS_ASSIST_UP_SEO_FLAGS . ") <> 0",
             'changed' => 'page.page_timestamp',
         ));
         $fields = $seo['fields'];
@@ -682,6 +754,19 @@ function ws_assist_up_sources($actor, $folders)
     }
 
     return $out;
+}
+
+/**
+ * The condition "in these folders" on a folder column; none matches no
+ * row. Pure.
+ *
+ * @param string $column the qualified page_folder column
+ * @param int[]  $folders
+ * @return string
+ */
+function ws_assist_up_folders_sql($column, $folders)
+{
+    return empty($folders) ? '0 = 1' : $column . " IN ('" . implode("', '", array_map('intval', (array) $folders)) . "')";
 }
 
 /**

@@ -596,7 +596,7 @@ function mp_repricing_product_list_row($account, $listing)
         . h(rawurlencode(($listing['code'] !== '') ? $listing['code'] : $listing['title'])) . '">' . h($listing['title']) . '</a>'
         . ' <span class="pg-text-meta">' . h($listing['code']) . '</span>';
 
-    return array('id' => (string) (int) $listing['product_id'], 'class' => 'unselectable', 'cells' => array(
+    $cells = array(
         'product' => pg_list_cell($product, ''),
         'price' => pg_list_cell(mp_repricing_money($listing['price']) . ' <span class="pg-text-meta">' . h($by[$listing['by']]) . '</span>', 'text-end'),
         'buybox' => pg_list_cell(mp_repricing_money($listing['buybox_price']), 'text-end'),
@@ -607,7 +607,20 @@ function mp_repricing_product_list_row($account, $listing)
             : '<span class="pg-text-meta">' . h(lang('No cost')) . '</span>', 'text-end'),
         'change' => pg_list_cell(($listing['change'] !== null) ? mp_repricing_change_html($listing['change'])
             : '<span class="pg-text-meta">' . h(lang('No change yet')) . '</span>', ''),
-    ));
+    );
+
+    // What "Export this view to Excel" writes: the amounts in the site's
+    // currency and the rank, where there is one (a dash otherwise stays).
+    // The last change stays text: it holds both prices and the reason
+    // beside its moment.
+    foreach (array('price' => array('money', $listing['price']), 'buybox' => array('money', $listing['buybox_price']),
+        'floor' => array('money', $listing['floor']), 'rank' => array('number', $state['rank'])) as $code => $figure) {
+        if ((int) $figure[1] > 0) {
+            $cells[$code] = pg_list_cell_export($cells[$code], $figure[0], (int) $figure[1]);
+        }
+    }
+
+    return array('id' => (string) (int) $listing['product_id'], 'class' => 'unselectable', 'cells' => $cells);
 }
 
 /**
@@ -694,11 +707,19 @@ function mp_repricing_log_list_row($entry)
     $name = ($entry['name'] !== null) ? mp_remote_products_shop_name($entry)
         : lang(array('string' => 'Product {var:1}', 'vars' => array((int) $entry['product_id'])));
 
+    // The moment and the two amounts carry their values for "Export this
+    // view to Excel"; an amount shown as a dash stays one.
+    $amount = function ($minor) {
+        $cell = pg_list_cell(mp_repricing_money($minor), 'text-end');
+
+        return ((int) $minor > 0) ? pg_list_cell_export($cell, 'money', (int) $minor) : $cell;
+    };
+
     return array('id' => (string) (int) $entry['id'], 'class' => 'unselectable', 'cells' => array(
-        'time' => pg_list_cell(get_relative_time(array('timestamp' => (int) $entry['at'])), 'text-nowrap', array('data-pg-sort-value' => (int) $entry['at'])),
+        'time' => pg_list_cell_export(pg_list_cell(get_relative_time(array('timestamp' => (int) $entry['at'])), 'text-nowrap', array('data-pg-sort-value' => (int) $entry['at'])), 'datetime', (int) $entry['at'] ?: null),
         'product' => pg_list_cell(h($name), ''),
-        'old' => pg_list_cell(mp_repricing_money($entry['old_price']), 'text-end'),
-        'new' => pg_list_cell(mp_repricing_money($entry['new_price']), 'text-end'),
+        'old' => $amount($entry['old_price']),
+        'new' => $amount($entry['new_price']),
         'reason' => pg_list_cell('<span class="pg-pill pg-tone-' . mp_repricing_reason_tone($entry['reason']) . '">' . h(mp_repricing_reason_label($entry['reason'])) . '</span>', ''),
         'sent' => pg_list_cell(((int) $entry['sent'] === 1)
             ? '<span class="pg-pill pg-tone-teal">' . h(lang('Sent')) . '</span>'

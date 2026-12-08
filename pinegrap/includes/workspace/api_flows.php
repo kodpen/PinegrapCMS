@@ -544,6 +544,7 @@ function ws_api_flow_version_numbers($runs)
  * The fields of a flow write, in the shape ws_flow_save() reads; only those
  * sent. nodes, edges, notes, frames and leave are the parts of the draft: a part not
  * sent is kept from the draft as it is ($current), or empty on a new flow.
+ * Boxes sent without a place are laid out (ws_flow_draft_place()).
  *
  * @param array      $params
  * @param array|null $current ws_flows row for a change
@@ -568,7 +569,9 @@ function ws_api_flow_input($params, $current = null)
             $graph[$part] = (array) $params[$part];
         }
 
-        $data['graph'] = $graph;
+        // Boxes sent without a place, as an assistant writes them, are laid
+        // out rather than piled up at the canvas's corner.
+        $data['graph'] = in_array('nodes', $sent, true) ? ws_flow_draft_place($graph) : $graph;
     }
 
     return $data;
@@ -736,6 +739,61 @@ function ws_api_flows_update($params)
     }
 
     api_dry_run_stop('updated', 'workspace_flow', array('id' => (int) $flow['id']) + ws_api_flow_draft_detail($checked));
+
+    $result = ws_api_as_owner(function () use ($viewer, $data, $flow) {
+        return ws_flow_save($viewer, $data, $flow);
+    });
+
+    if (!$result['ok']) {
+        ws_api_flow_refused($result);
+    }
+
+    api_ok(ws_api_flow_answer($viewer, $flow['id']));
+}
+
+/**
+ * The changes of a patch made on a flow's draft as it is now (pure but for
+ * the catalogue): ws_flow_patch_apply(), the one Pinegrap AI's drafts and a
+ * proposed change to a flow are made with. Notes, frames and leave rules are
+ * kept; boxes added are placed after the box they follow.
+ *
+ * @param array $flow    ws_flows row
+ * @param mixed $changes the changes, as sent
+ * @return array ok, error, graph, ops, touched
+ */
+function ws_api_flow_patch_made($flow, $changes)
+{
+    return ws_flow_patch_apply(ws_flow_graph_of($flow), $changes, ws_flow_ai_setting_keys(ws_flow_kind_catalogue()));
+}
+
+// A patch changes the draft as POST /workspace/flows/{id} does, with the same
+// checks; only the boxes and arrows named are touched. Sent without
+// draft_rev, it is still written only onto the draft it was made on.
+function ws_api_flows_patch($params)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_flows_ready();
+
+    $flow = ws_api_flow_editable($viewer, $params['id']);
+    $made = ws_api_flow_patch_made($flow, $params['changes'] ?? null);
+
+    if (!$made['ok']) {
+        api_fail_validation($made['error'], 'changes');
+    }
+
+    $data = array(
+        'graph'     => $made['graph'],
+        'draft_rev' => array_key_exists('draft_rev', $params) ? (int) $params['draft_rev'] : (int) $flow['draft_rev'],
+    );
+
+    $checked = ws_flow_save_check($viewer, $data, $flow);
+
+    if (!$checked['ok']) {
+        ws_api_flow_refused($checked);
+    }
+
+    api_dry_run_stop('updated', 'workspace_flow', array('id' => (int) $flow['id'], 'changes' => count($made['ops']), 'touched' => $made['touched']) + ws_api_flow_draft_detail($checked));
 
     $result = ws_api_as_owner(function () use ($viewer, $data, $flow) {
         return ws_flow_save($viewer, $data, $flow);

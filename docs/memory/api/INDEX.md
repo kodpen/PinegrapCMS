@@ -242,6 +242,7 @@
 - workspace-task-checklist-api.md: GB2 (#14228) a task's own checklist item by item in the API and MCP (api_task_checklist.php): items on GET /workspace/tasks/{id}, POST …/check ticks, POST …/items adds
 - workspace-task-files-cover-duplicate-api.md: GB5 task files as objects, POST /workspace/tasks/{id}/cover and POST /workspace/tasks/{id}/duplicate in the API/MCP (api_task_files.php): shapes, checks, what a copy keeps
 - workspace-task-list-create-api.md: GB4 (#14314) task list and create in the API/MCP: GET /workspace/tasks Board filters and cursor=first paging; POST /workspace/tasks with column, labels, fields
+- workspace-task-timer-notes-approvals-api.md: GB6 API/MCP: task timer start and stop, a task note changed or deleted (own words), task_id on approvals, waiting_approval on a task, series on the update (ws_recurrence_moved)
 - workspace-thread-approval-api.md: The API routes (#9794) that conclude or rename a discussion and take back or close an approval request: the panel function each runs, the check it shares for the dry run, who may and the refusals
 - xero-connection.md: Xero connected (#12069): the site's own app, provider and purpose, the organisation read from /connections, the three accounts, the sealed service entry, when Xero is called, Disconnect
 - xero-service-facts.md: What Xero asks of the accounting sync (2026-11): sign-in, tokens, scopes, app tiers, Custom Connections closing, limits, sale records, Idempotency-Key

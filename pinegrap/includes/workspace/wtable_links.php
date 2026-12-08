@@ -112,6 +112,29 @@ function ws_wtable_link_unread_text()
 }
 
 /**
+ * The texts of links into a table the reader may not read: "a row of a
+ * table you do not read" while the table is there, none (an empty cell)
+ * once it was deleted, as a link to a deleted table reads. Pure but for
+ * lang().
+ *
+ * @param int[] $ids  the linked row ids
+ * @param bool  $live whether the linked table is there (not deleted)
+ * @return array row id => text
+ */
+function ws_wtable_link_unread_texts($ids, $live)
+{
+    $texts = array();
+
+    if ($live) {
+        foreach ((array) $ids as $id) {
+            $texts[(int) $id] = ws_wtable_link_unread_text();
+        }
+    }
+
+    return $texts;
+}
+
+/**
  * A people list (ws_people()) that carries the texts of linked rows too,
  * for ws_wtable_screen_cell_text(). Pure.
  *
@@ -199,7 +222,7 @@ function ws_wtable_link_rows($table_id, $ids = null)
 /**
  * The texts the row links of rows show to a reader: row id => the linked
  * row's key or first text, or "a row of a table you do not read". A row
- * that is not there has no text.
+ * that is not there, or is in a deleted table, has no text.
  *
  * @param array   $viewer
  * @param array   $columns column id => column
@@ -212,9 +235,7 @@ function ws_wtable_link_texts($viewer, $columns, $rows)
 
     foreach (ws_wtable_link_ids($columns, $rows) as $table_id => $ids) {
         if (!ws_wtable_link_readable($viewer, $table_id)) {
-            foreach (array_keys($ids) as $id) {
-                $texts[(int) $id] = ws_wtable_link_unread_text();
-            }
+            $texts = ws_wtable_link_unread_texts(array_keys($ids), is_array(ws_wtable((int) $table_id))) + $texts;
 
             continue;
         }

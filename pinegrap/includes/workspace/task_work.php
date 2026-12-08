@@ -1143,6 +1143,25 @@ function ws_task_note_add($viewer, $task, $body, $app_id = 0, $ask = true)
 }
 
 /**
+ * Whether the person may change this note to this text: the checks of
+ * ws_task_note_edit(), made on their own so that the API's dry run meets the
+ * same refusals. Only one's own note, written as oneself, not deleted.
+ *
+ * @param array  $viewer
+ * @param array  $note
+ * @param string $body
+ * @return array ok, error, mine (false: the note is not the person's), body
+ */
+function ws_task_note_edit_check($viewer, $note, $body)
+{
+    if (($note['sender_kind'] !== 'user') || ((int) $note['sender_id'] !== (int) $viewer['id']) || ((int) $note['deleted_at'] > 0)) {
+        return array('ok' => false, 'error' => lang('You can only change your own notes.'), 'mine' => false, 'body' => '');
+    }
+
+    return ws_task_note_clean($body) + array('mine' => true);
+}
+
+/**
  * Changes the text of one's own note. Only the people the edit newly mentions
  * are told.
  *
@@ -1154,14 +1173,10 @@ function ws_task_note_add($viewer, $task, $body, $app_id = 0, $ask = true)
  */
 function ws_task_note_edit($viewer, $task, $note, $body)
 {
-    if (($note['sender_kind'] !== 'user') || ((int) $note['sender_id'] !== (int) $viewer['id']) || ((int) $note['deleted_at'] > 0)) {
-        return array('ok' => false, 'error' => lang('You can only change your own notes.'));
-    }
-
-    $clean = ws_task_note_clean($body);
+    $clean = ws_task_note_edit_check($viewer, $note, $body);
 
     if (!$clean['ok']) {
-        return $clean;
+        return array('ok' => false, 'error' => $clean['error']);
     }
 
     $before = array();
@@ -1186,6 +1201,25 @@ function ws_task_note_edit($viewer, $task, $note, $body)
 }
 
 /**
+ * Whether the person may delete this note: its writer may, and so may a
+ * manager (roles 0-2), an application's note among them. Pure.
+ *
+ * @param array $viewer
+ * @param array $note
+ * @return array ok, error
+ */
+function ws_task_note_delete_check($viewer, $note)
+{
+    $mine = ($note['sender_kind'] === 'user') && ((int) $note['sender_id'] === (int) $viewer['id']);
+
+    if (!$mine && ((int) $viewer['role'] >= 3)) {
+        return array('ok' => false, 'error' => lang('You can only change your own notes.'));
+    }
+
+    return array('ok' => true, 'error' => '');
+}
+
+/**
  * Deletes a note: its writer may, and so may a manager.
  *
  * @param array $viewer
@@ -1195,10 +1229,10 @@ function ws_task_note_edit($viewer, $task, $note, $body)
  */
 function ws_task_note_delete($viewer, $task, $note)
 {
-    $mine = ($note['sender_kind'] === 'user') && ((int) $note['sender_id'] === (int) $viewer['id']);
+    $checked = ws_task_note_delete_check($viewer, $note);
 
-    if (!$mine && ((int) $viewer['role'] >= 3)) {
-        return array('ok' => false, 'error' => lang('You can only change your own notes.'));
+    if (!$checked['ok']) {
+        return $checked;
     }
 
     db("UPDATE ws_task_notes SET deleted_at = '" . time() . "' WHERE id = '" . (int) $note['id'] . "' AND deleted_at = 0");

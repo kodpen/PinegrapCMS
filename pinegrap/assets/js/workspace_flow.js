@@ -10089,7 +10089,22 @@
         var pick = K.select(choices, config.template || '');
 
         pick.addEventListener('change', function () {
+            var next = templates.filter(function (template) {
+                return template.key === pick.value;
+            })[0];
+
             config.template = pick.value;
+
+            // The variables the new template has no row for are emptied:
+            // a hidden value would still be read when the flow is checked,
+            // and a box it names that is gone would stop publishing with no
+            // field to fix.
+            if (next || !pick.value) {
+                for (var n = (next ? next.vars.length : 0) + 1; n <= 20; n++) {
+                    config['v' + n] = '';
+                }
+            }
+
             refreshNode(node);
             drawSettings();
         });
@@ -13248,7 +13263,17 @@
         var chipText = function (filter) {
             var known = filterOf(filter.kind);
 
-            return (filter.kind === 'not_looked') ? t('fl_assist_filter_days', filter.days || lists.days) : (known ? known.label : filter.kind);
+            // A filter with a number of its own draws it, as the server's
+            // words do; the list's label holds only the default number.
+            if (filter.kind === 'not_looked') {
+                return t('fl_assist_filter_days', filter.days || lists.days);
+            }
+
+            if ((filter.kind === 'asked') && filter.times) {
+                return t('fl_assist_filter_times', filter.times);
+            }
+
+            return known ? known.label : filter.kind;
         };
         // "Translation missing": the languages it looks at, as toggle chips
         // under the filters (none chosen: every language).

@@ -728,7 +728,7 @@ if ($ap_view === 'entries') {
     foreach (array_merge($ap_group['ranked'], $ap_rest) as $ap_i => $ap_eid) {
         $ap_entry = $ap_ranked_entries[$ap_eid];
         $ap_ranked = $ap_i < count($ap_group['ranked']);
-        $ap_stale = $ap_stale || ($ap_settings['cut_mode'] !== '' && ($ap_entry['shortlisted'] === 1) !== in_array($ap_eid, $ap_group['shortlist'], true));
+        $ap_stale = $ap_stale || ($ap_settings['cut_mode'] !== '' && pg_application_cut_stale($ap_entry['shortlisted'], in_array($ap_eid, $ap_group['shortlist'], true), $ap_entry['decision'] ?? 0));
         $ap_ref = ((string) $ap_entry['reference_code'] !== '') ? (string) $ap_entry['reference_code'] : '#' . (int) $ap_entry['form_id'];
         $ap_pills = (($ap_entry['eligible'] === 2) ? '<span class="pg-pill pg-tone-amber">' . h(lang('Not eligible')) . '</span>' : '')
             . (($ap_entry['consensus'] === 1) ? '<span class="pg-pill pg-tone-amber">' . h(lang('Needs consensus')) . '</span>' : '')

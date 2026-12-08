@@ -322,12 +322,16 @@ function pg_style_guide_component_pages($rows, $usage)
 function _pg_style_guide_css_rules($css)
 {
     $css = preg_replace('~/\*.*?\*/~s', '', (string)$css);
+    // Braces are looked for in a copy whose quoted strings are blanked, so
+    // a brace in a "content" text or an SVG url() neither opens nor ends a
+    // block; the bodies are taken from the stylesheet as written.
+    $scan = _pg_style_guide_blank_strings($css);
     $rules = array();
     $len = strlen($css);
     $start = 0;
     $i = 0;
     while ($i < $len) {
-        $open = strpos($css, '{', $i);
+        $open = strpos($scan, '{', $i);
         if ($open === false) break;
         $prelude = trim(substr($css, $start, $open - $start));
         // An at-rule ending in ";" before the block (@import, @charset).
@@ -335,12 +339,12 @@ function _pg_style_guide_css_rules($css)
         $depth = 1;
         $j = $open + 1;
         while ($j < $len && $depth > 0) {
-            if ($css[$j] === '{') $depth++;
-            elseif ($css[$j] === '}') $depth--;
+            if ($scan[$j] === '{') $depth++;
+            elseif ($scan[$j] === '}') $depth--;
             $j++;
         }
         $body = substr($css, $open + 1, max(0, $j - $open - 2));
-        if ($prelude !== '' && $prelude[0] !== '@' && strpos($body, '{') === false) {
+        if ($prelude !== '' && $prelude[0] !== '@' && strpos(substr($scan, $open + 1, max(0, $j - $open - 2)), '{') === false) {
             $sels = array();
             foreach (explode(',', $prelude) as $s) {
                 $s = preg_replace('/\s+/', ' ', trim($s));
@@ -351,6 +355,31 @@ function _pg_style_guide_css_rules($css)
         $start = $i = $j;
     }
     return $rules;
+}
+
+// The stylesheet with every character inside a quoted string (a backslash
+// escape included) turned into a space, the quotes and line ends kept: the same length,
+// so a place in it is the same place in the stylesheet.
+function _pg_style_guide_blank_strings($css)
+{
+    $out = $css;
+    $len = strlen($css);
+    $quote = '';
+    for ($i = 0; $i < $len; $i++) {
+        $c = $css[$i];
+        if ($quote === '') {
+            if ($c === '"' || $c === "'") $quote = $c;
+            continue;
+        }
+        // A string left open ends at its line's end, as in the browser.
+        if ($c === $quote || $c === "\n") {
+            $quote = '';
+            continue;
+        }
+        $out[$i] = ' ';
+        if ($c === '\\' && $i + 1 < $len) $out[++$i] = ' ';
+    }
+    return $out;
 }
 
 // A text style row with a rule's declarations laid over it: a size of its
@@ -394,7 +423,8 @@ function _pg_style_guide_text_declarations($body)
         $value = trim(preg_replace('/\s*!important\s*$/i', '', trim(substr($decl, $at + 1))));
         switch ($name) {
             case 'font-size':
-                if (preg_match('/^(\d{1,3}(?:\.\d{1,4})?)(rem|em|px)$/i', $value, $m) && (float)$m[1] > 0) {
+                // ".875rem" is 0.875rem: a minified stylesheet drops the zero.
+                if (preg_match('/^(\d{1,3}(?:\.\d{1,4})?|\.\d{1,4})(rem|em|px)$/i', $value, $m) && (float)$m[1] > 0) {
                     $out['size'] = _pg_design_variable_num($m[1]) . strtolower($m[2]);
                 }
                 break;
@@ -409,7 +439,7 @@ function _pg_style_guide_text_declarations($body)
                 if (preg_match('/^[1-9]00$/', $w)) $out['weight'] = $w;
                 break;
             case 'line-height':
-                if (preg_match('/^\d(?:\.\d{1,3})?$/', $value)) $out['line_height'] = _pg_design_variable_num($value);
+                if (preg_match('/^(?:\d(?:\.\d{1,3})?|\.\d{1,3})$/', $value)) $out['line_height'] = _pg_design_variable_num($value);
                 break;
         }
     }

@@ -51,6 +51,11 @@ function _site_brief_cases()
 		'no colour'   => array($with(array('colour' => '  ')), array()),
 		'odd kind'    => array($with(array('kind' => 'castle', 'tone' => 'loud')), array()),
 		'proto page'  => array($with(array('pages' => array('home', '__proto__', '__PROTO__', 'constructor'))), array()),
+		// The browser's trim() takes these spaces off; a colour pasted with
+		// one is the same colour on both sides.
+		'colour nbsp' => array($with(array('colour' => "\u{00A0}#2563EB\u{FEFF}")), array()),
+		'colour line' => array($with(array('colour' => "#2563eb\u{2028}")), array()),
+		'colour nul'  => array($with(array('colour' => "#2563eb\0")), array('colour' => 'colour')),
 	);
 }
 
@@ -88,6 +93,8 @@ function test_site_brief_colour()
 	pg_assert_same('#2563eb', pg_site_brief_colour(' 2563eb '), 'the # may be left out');
 	pg_assert_same('', pg_site_brief_colour('#fff'), 'three digits are not taken');
 	pg_assert_same('', pg_site_brief_colour(array('#2563eb')), 'not text');
+	pg_assert_same('#2563eb', pg_site_brief_colour("\u{00A0}2563eb\u{3000}"), 'the spaces the browser trims');
+	pg_assert_same('', pg_site_brief_colour("#2563eb\0"), 'a NUL is not a space');
 }
 
 // Every kind starts with Home and Contact-like pages from the chips' list.
@@ -216,4 +223,60 @@ function test_site_brief_page_names_read_as_pages()
 	foreach ($keys as $key => $english) {
 		pg_assert_true(isset($tr[$english]) && $tr[$english] !== '', $key . ': translated');
 	}
+}
+
+// The foot's line is the window's, shared by every start: a plan answer
+// that arrives while another start is shown leaves it alone, and the words
+// come back when "Describe it" is shown again. The over-the-drafts colour
+// sits on the words, so a start that writes the line next does not wear it.
+function test_site_brief_line_only_while_shown()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return;
+	}
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_describe.js');
+	$script = "var window = {};\n"
+		. "function El(tag) { this.tag = tag; this.kids = []; this.hidden = false; this.className = ''; this.attrs = {}; this.text = ''; }\n"
+		. "Object.defineProperty(El.prototype, 'textContent', { get: function () { return this.kids.length ? this.kids.map(function (k) { return k.textContent; }).join('') : this.text; }, set: function (v) { this.kids = []; this.text = String(v); } });\n"
+		. "El.prototype.appendChild = function (k) { if (!this.kids.length && this.text) { var t = new El('#text'); t.text = this.text; this.kids.push(t); this.text = ''; } this.kids.push(k); return k; };\n"
+		. "El.prototype.getAttribute = function (n) { return this.attrs[n] == null ? null : this.attrs[n]; };\n"
+		. "El.prototype.setAttribute = function (n, v) { this.attrs[n] = String(v); };\n"
+		. "El.prototype.classList = null;\n"
+		. "var document = { createElement: function (t) { return new El(t); }, createTextNode: function (v) { var e = new El('#text'); e.text = String(v); return e; } };\n"
+		. $js . "\nvar d = window.sdStartParts.describe;\n"
+		. "var line = new El('p'); line.hidden = true;\n"
+		. "line.classList = { set: {}, toggle: function (c, on) { if (on) { this.set[c] = 1; } else { delete this.set[c]; } }, remove: function (c) { delete this.set[c]; }, contains: function (c) { return !!this.set[c]; } };\n"
+		. "var foot = new El('div'); foot.setAttribute('data-part', 'describe');\n"
+		. "var s = { win: { querySelector: function (q) { return q === '.sd-ns-count' ? line : (q === '.sd-ns-part-foot' ? foot : null); } } };\n"
+		. "var r = {};\n"
+		. "d.say(s, 'Planning your pages');\n"
+		. "r.shown = [line.textContent, line.hidden];\n"
+		. "foot.setAttribute('data-part', ''); line.hidden = true; line.textContent = '';\n"
+		. "d.say(s, 'Takes 9 of 150');\n"
+		. "r.blank = [line.textContent, line.hidden];\n"
+		. "foot.setAttribute('data-part', 'figma'); line.hidden = false; line.textContent = '3 frames';\n"
+		. "d.say(s, 'Takes 9 of 150');\n"
+		. "r.figma = [line.textContent, line.hidden];\n"
+		. "foot.setAttribute('data-part', 'describe');\n"
+		. "d.sayAgain(s);\n"
+		. "r.back = [line.textContent, line.hidden];\n"
+		. "d.say(s, 'Takes 300 of 150', '', true);\n"
+		. "r.over = [line.textContent, line.classList.contains('sd-sp-over'), line.kids.length === 1 && line.kids[0].className === 'sd-sp-over'];\n"
+		. "console.log(JSON.stringify(r));\n";
+	$file = tempnam(sys_get_temp_dir(), 'pgsb') . '.js';
+	file_put_contents($file, $script);
+	$lines = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+	pg_assert_same(0, $code, 'node ran: ' . implode("\n", $lines));
+	$r = json_decode(implode("\n", $lines), true);
+
+	pg_assert_same(array('Planning your pages', false), $r['shown'], 'written while Describe it is shown');
+	pg_assert_same(array('', true), $r['blank'], 'a late answer stays off the Blank start');
+	pg_assert_same(array('3 frames', false), $r['figma'], 'and off the Figma start\'s count');
+	pg_assert_same(array('Takes 9 of 150', false), $r['back'], 'back on Describe it, the words come back');
+	pg_assert_same(array('Takes 300 of 150', false, true), $r['over'], 'the colour on the words, not on the shared line');
 }

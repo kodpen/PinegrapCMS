@@ -715,3 +715,59 @@ function test_office_pptx_design_colour_map_override()
 	pg_assert_same(array('#ffffff', '#000000'), $colours($keep, $dark), 'a slide keeping the map above it follows its dark layout');
 	pg_assert_same(array('#ffffff', '#000000'), $colours($dark, ''), 'a slide\'s own swapped map');
 }
+
+// A list's markers: each paragraph's bullet or number from the nearest that
+// writes one (its own pPr, the body's list style, the layout's and master's
+// placeholder, the master's body style); numbers counted per level; a title
+// and a box that is no placeholder take none from the master or the
+// presentation. They were not read, and a list lost its bullets.
+function test_office_pptx_design_list_markers()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$master = str_replace(
+		'</p:sldMaster>',
+		'<p:txStyles><p:titleStyle><a:lvl1pPr><a:buChar char="*"/><a:defRPr sz="4400"/></a:lvl1pPr></p:titleStyle>'
+		. '<p:bodyStyle><a:lvl1pPr marL="228600" indent="-228600"><a:buFont typeface="Arial"/><a:buChar char="&#8226;"/><a:defRPr sz="2800"/></a:lvl1pPr>'
+		. '<a:lvl2pPr><a:buFont typeface="Arial"/><a:buChar char="&#8211;"/></a:lvl2pPr>'
+		. '<a:lvl3pPr><a:buFont typeface="Wingdings" pitchFamily="2" charset="2"/><a:buChar char="&#167;"/></a:lvl3pPr></p:bodyStyle>'
+		. '<p:otherStyle><a:lvl1pPr><a:buNone/></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>',
+		office_pptx_design_test_slide('', '', 'p:sldMaster')
+	);
+	$layout = office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr/><a:lstStyle><a:lvl2pPr><a:buChar char="&#9702;"/></a:lvl2pPr></a:lstStyle><a:p><a:r><a:t>Text</a:t></a:r></a:p>', 'Content', '<p:ph idx="1"/>')
+		. office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr/><a:lstStyle><a:lvl1pPr><a:buAutoNum type="arabicPeriod"/></a:lvl1pPr><a:lvl2pPr><a:buAutoNum type="alphaLcParenR"/></a:lvl2pPr></a:lstStyle><a:p><a:r><a:t>Text</a:t></a:r></a:p>', 'Numbers', '<p:ph idx="2"/>');
+	$p = function ($text, $properties = '') {
+		return '<a:p>' . $properties . (($text !== '') ? '<a:r><a:t>' . $text . '</a:t></a:r>' : '') . '</a:p>';
+	};
+	$slide = office_pptx_design_test_sp('', '<a:bodyPr/>' . $p('Hello'), 'Title 1', '<p:ph type="title"/>')
+		. office_pptx_design_test_sp('', '<a:bodyPr/>' . $p('Point') . $p('Sub', '<a:pPr lvl="1"/>') . $p('Deep', '<a:pPr lvl="2"/>') . $p('') . $p('Plain', '<a:pPr><a:buNone/></a:pPr>'), 'Content 2', '<p:ph idx="1"/>')
+		. office_pptx_design_test_sp('', '<a:bodyPr/>' . $p('One') . $p('Two') . $p('') . $p('Three') . $p('a', '<a:pPr lvl="1"/>') . $p('b', '<a:pPr lvl="1"/>') . $p('Four') . $p('c', '<a:pPr lvl="1"/>'), 'Numbers 3', '<p:ph idx="2"/>')
+		. office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr/><a:lstStyle><a:lvl1pPr><a:buAutoNum type="romanUcPeriod" startAt="3"/></a:lvl1pPr></a:lstStyle>'
+			. $p('x') . $p('y') . $p('z', '<a:pPr><a:buBlip><a:blip r:embed="rId9"/></a:buBlip></a:pPr>'), 'TextBox 4')
+		. office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr/>'
+			. $p('Note') . $p('Odd', '<a:pPr><a:buAutoNum type="circleNumWdBlackPlain"/></a:pPr>') . $p('Sym', '<a:pPr><a:buFont typeface="Symbol"/><a:buChar char="&#183;"/></a:pPr>') . $p('Private', '<a:pPr><a:buChar char="&#61623;"/></a:pPr>'), 'TextBox 5');
+	$path = office_pptx_design_test_file(
+		array('ppt/slides/slide1.xml' => office_pptx_design_test_slide($slide)),
+		array('ppt/slides/slide1.xml' => array('rId1' => array('slideLayout', '../slideLayouts/slideLayout1.xml'))),
+		array(
+			'ppt/slideLayouts/slideLayout1.xml'            => office_pptx_design_test_slide($layout, '', 'p:sldLayout'),
+			'ppt/slideLayouts/_rels/slideLayout1.xml.rels' => office_pptx_design_test_rels(array('rId1' => array('slideMaster', '../slideMasters/slideMaster1.xml'))),
+			'ppt/slideMasters/slideMaster1.xml'            => $master,
+		),
+		'<p:sldSz cx="18288000" cy="10287000"/><p:defaultTextStyle><a:lvl1pPr><a:buChar char="&#8226;"/></a:lvl1pPr></p:defaultTextStyle>'
+	);
+	$read = pg_pptx_design_read($path);
+	@unlink($path);
+	pg_assert_true($read['ok'], 'read: ' . $read['error']);
+	list($title, $content, $numbers, $roman, $note) = $read['slides'][0]['elements'];
+
+	pg_assert_same(array(''), array_column($title['paragraphs'], 'marker'), 'a title never has a marker, whatever its style writes');
+	pg_assert_same(array("\u{2022}", "\u{25E6}", "\u{2022}", '', ''), array_column($content['paragraphs'], 'marker'), 'the master\'s bullet; the layout\'s second level over the master\'s; a symbol font\'s character as a bullet; none on an empty paragraph; buNone ends the search');
+	pg_assert_same(array('1.', '2.', '', '3.', 'a)', 'b)', '4.', 'a)'), array_column($numbers['paragraphs'], 'marker'), 'numbers counted per level, an empty paragraph not counted, a level counted again after a shallower one');
+	pg_assert_same(array('III.', 'IV.', "\u{2022}"), array_column($roman['paragraphs'], 'marker'), 'a text box\'s own list style from its start; a picture bullet as a bullet');
+	pg_assert_same(array('', '1.', "\u{2022}", "\u{2022}"), array_column($note['paragraphs'], 'marker'), 'a text box takes no marker from the presentation\'s default style; an unknown number type as 1.; Symbol and private-use characters as bullets');
+	pg_assert_same(array('Point', 'Sub'), array_slice(array_column($content['paragraphs'], 'text'), 0, 2), 'the text itself has no marker');
+}

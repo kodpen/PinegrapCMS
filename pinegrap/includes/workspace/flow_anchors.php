@@ -1184,6 +1184,7 @@ function ws_flow_anchor_start($viewer, $row, $fill)
         VALUES ('" . $run_id . "', '" . e((string) $trigger['id']) . "', 0, 'done', 'next', 1, '" . $now . "', '" . $now . "', '" . $now . "',
             '" . e(ws_flow_result_pack(ws_flow_anchor_start_said($trigger['kind'], $fill))) . "')");
 
+    ws_flow_run_announce_started($run_id, (string) $trigger['id']);
     ws_flow_run_refresh($run_id);
 
     return array('ok' => true, 'text' => lang(array('string' => 'flow “{var:1}” started, run {var:2}', 'vars' => array($flow['name'], $run_id))), 'message_id' => 0, 'run_id' => $run_id);

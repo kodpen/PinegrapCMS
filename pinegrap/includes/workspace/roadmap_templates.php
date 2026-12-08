@@ -92,8 +92,11 @@ function ws_roadmap_template_from_plan($plan, $steps)
         $length = (max(0, $last - $first) + 1) * 1440;
         $minute = 0;
     } else {
-        $length = (int) max(0, round(($ends - $starts) / 60));
+        // Calendar days and the end's time of day, so a template used across
+        // a clock change still ends at the clock time the plan ended at.
         $minute = (int) date('G', $starts) * 60 + (int) date('i', $starts);
+        $days = (int) ws_roadmap_template_day_number(date('Y-m-d', $ends)) - (int) ws_roadmap_template_day_number(date('Y-m-d', $starts));
+        $length = max(0, $days * 1440 + (int) date('G', $ends) * 60 + (int) date('i', $ends) - $minute);
     }
 
     $kept = array();
@@ -158,7 +161,9 @@ function ws_roadmap_template_shift($template, $steps, $start)
     } else {
         $minute = min(1439, max(0, (int) $template['start_minute']));
         $starts = (int) strtotime(sprintf('%s %02d:%02d:00', $start, intdiv($minute, 60), $minute % 60));
-        $ends = $starts + $length * 60;
+        // The end by calendar days and its time of day, as the length counts.
+        $end_minute = $minute + $length;
+        $ends = (int) strtotime(sprintf('%s %02d:%02d:00 +%d days', $start, intdiv($end_minute % 1440, 60), $end_minute % 60, intdiv($end_minute, 1440)));
     }
 
     $out = array();

@@ -2,7 +2,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The walk-in queue's places list and a place's screen (view_queue_places.php,
- * edit_queue_place.php): opens the Add place and Add desk drawers, adds and
+ * edit_queue_place.php): opens the Add place and Add desk drawers, fills the
+ * desk drawer from a desk row's Edit (and empties it again for Add desk), adds and
  * removes the Set-up rows (services, days off, priority groups) from their
  * <template>s, gives a new service the first free letter and switches the
  * notice texts' tabs. Nothing is saved here: the forms post it all.
@@ -44,10 +45,41 @@
         return '';
     }
 
+    // The desk drawer serves Add desk and a row's Edit: the title, the
+    // button and its name follow, and the fields take the desk's values
+    // (desk null: empty name, every service ticked).
+    function fillDeskDrawer(drawer, desk) {
+        var editing = desk !== null;
+        var submit = drawer.querySelector('[data-pg-queue-desk-submit]');
+        drawer.querySelector('[data-pg-queue-desk-title]').textContent = drawer.getAttribute(editing ? 'data-edit-title' : 'data-add-title');
+        submit.textContent = drawer.getAttribute(editing ? 'data-edit-button' : 'data-add-button');
+        submit.name = editing ? 'submit_desk_save' : 'submit_desk_add';
+        submit.value = editing ? String(desk.id) : '1';
+        drawer.querySelector('[name="desk_name"]').value = editing ? desk.name : '';
+        drawer.querySelectorAll('[name="desk_services[]"]').forEach(function (box) {
+            box.checked = !editing || desk.services.indexOf(box.value) !== -1;
+        });
+    }
+
     document.addEventListener('click', function (event) {
         var opener = event.target.closest('[data-pg-queue-drawer]');
         if (opener) {
-            openDrawer(document.getElementById(opener.getAttribute('data-pg-queue-drawer')));
+            var target = document.getElementById(opener.getAttribute('data-pg-queue-drawer'));
+            if (target && target.hasAttribute('data-pg-queue-desk-drawer')) {
+                fillDeskDrawer(target, null);
+            }
+            openDrawer(target);
+            return;
+        }
+
+        // Without this script the link reloads the screen with the drawer
+        // filled by the server.
+        var edit = event.target.closest('[data-pg-queue-desk-edit]');
+        var deskDrawer = document.querySelector('[data-pg-queue-desk-drawer]');
+        if (edit && deskDrawer && window.pgUI) {
+            event.preventDefault();
+            fillDeskDrawer(deskDrawer, JSON.parse(edit.getAttribute('data-pg-queue-desk-edit')));
+            openDrawer(deskDrawer);
             return;
         }
 

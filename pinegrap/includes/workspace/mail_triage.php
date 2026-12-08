@@ -247,10 +247,17 @@ function ws_mail_triage_parse($content, $member_ids)
     );
 }
 
+/** Put after a word's "@" in the model's words so that it names nobody. */
+define('WS_MAIL_TRIAGE_AT_MARK', "\u{2060}");
+
 /**
  * The model's words made inert: a tag loses its brackets (it names and tells
- * nobody) and a code fence its backticks, so the draft's block stays whole.
- * Pure.
+ * nobody), a code fence its backticks, so the draft's block stays whole, and
+ * a word's "@" is followed by an invisible word joiner. The words come from
+ * the customer's mail, and ws_message_send() would otherwise ring the whole
+ * channel for @everyone or @herkes (also inside the draft's block) and turn
+ * a typed @username or an agent's handle into a mention. An e-mail
+ * address's "@" follows a letter and is left alone. Pure.
  *
  * @param string $text
  * @return string
@@ -258,6 +265,7 @@ function ws_mail_triage_parse($content, $member_ids)
 function ws_mail_triage_plain($text)
 {
     $text = preg_replace('/<([@#][a-z_]+:[0-9]+)>/i', '$1', (string) $text);
+    $text = preg_replace('/(?<![\w@.-])@(?=[\p{L}\p{N}_])/u', '@' . WS_MAIL_TRIAGE_AT_MARK, (string) $text);
 
     return str_replace('```', "'''", (string) $text);
 }
@@ -301,14 +309,17 @@ function ws_mail_triage_body($suggestion, $members, $statuses)
 }
 
 /**
- * The reply draft a suggestion's message holds: its fenced block. Pure.
+ * The reply draft a suggestion's message holds: its fenced block, as the
+ * model wrote it. Pure.
  *
  * @param string $body
  * @return string '' when it holds none
  */
 function ws_mail_triage_draft_of($body)
 {
-    return preg_match('/\n```\n(.*)\n```$/s', (string) $body, $match) ? trim($match[1]) : '';
+    // The draft goes to the customer without the marks that kept its "@"
+    // words from ringing anybody in the channel.
+    return preg_match('/\n```\n(.*)\n```$/s', (string) $body, $match) ? trim(str_replace('@' . WS_MAIL_TRIAGE_AT_MARK, '@', $match[1])) : '';
 }
 
 /**

@@ -56,7 +56,7 @@ function ws_canvas_board_scene_max()
  */
 function ws_canvas_board_scene_actions()
 {
-    return array('add', 'choose', 'remove', 'transition', 'duration');
+    return array('add', 'choose', 'remove', 'transition', 'duration', 'rename', 'move');
 }
 
 /**
@@ -471,10 +471,36 @@ function ws_canvas_board_scene_delete($doc, $at)
 }
 
 /**
+ * May the scene at place $at be called $name: '' (no name), or a name no
+ * scene has as its id and no other scene as its name, so a name always
+ * reaches its scene. Pure.
+ *
+ * @param array  $doc
+ * @param int    $at
+ * @param string $name
+ * @return bool
+ */
+function ws_canvas_board_scene_name_free($doc, $at, $name)
+{
+    if ($name === '') {
+        return true;
+    }
+
+    foreach (array_values((array) ($doc['scenes'] ?? array())) as $i => $scene) {
+        if ((($scene['id'] ?? null) === $name) || (($i !== $at) && (($scene['name'] ?? null) === $name))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * The document with a scene operation applied: action add (copy, name,
  * duration optional), choose (scene), remove (scene), transition (scene
- * optional, the open one; kind; ms 100 to 2000) or duration (scene
- * optional; duration 1000 to 60000 ms). A scene is named by its id or by
+ * optional, the open one; kind; ms 100 to 2000), duration (scene
+ * optional; duration 1000 to 60000 ms), rename (scene optional; name, ''
+ * for none) or move (scene optional; position from 1 in playing order). A scene is named by its id or by
  * a name one scene alone has. Pure.
  *
  * @param array $doc
@@ -518,12 +544,9 @@ function ws_canvas_board_scene($doc, $op)
         $at = ws_canvas_board_scene_index($doc, null);
 
         // Checked once the scenes are made: a canvas of one scene has
-        // become s1 and the new scene has its own id, and no name may be
-        // any scene's id or another scene's name.
-        foreach ($doc['scenes'] as $i => $scene) {
-            if (($name !== '') && ((($scene['id'] ?? null) === $name) || (($i !== $at) && (($scene['name'] ?? null) === $name)))) {
-                return 'scene';
-            }
+        // become s1 and the new scene has its own id.
+        if (!ws_canvas_board_scene_name_free($doc, $at, $name)) {
+            return 'scene';
         }
         $doc['scenes'][$at]['name'] = $name;
 
@@ -553,6 +576,34 @@ function ws_canvas_board_scene($doc, $op)
 
     if ($action === 'remove') {
         return ws_canvas_board_scene_delete($doc, $at);
+    }
+
+    if ($action === 'rename') {
+        $name = (array_key_exists('name', $op) && is_string($op['name'])) ? trim($op['name']) : null;
+
+        if (($name === null) || (mb_strlen($name) > 80) || !ws_canvas_board_scene_name_free($doc, $at, $name)) {
+            return 'scene';
+        }
+
+        $doc['scenes'][$at]['name'] = $name;
+
+        return $doc;
+    }
+
+    if ($action === 'move') {
+        $count = count($doc['scenes']);
+        $position = array_key_exists('position', $op) ? ws_canvas_board_whole($op['position'], 1, $count) : null;
+
+        if ($position === null) {
+            return 'scene';
+        }
+
+        // M.sceneMove(): taken out and put back at its new place.
+        $doc['scenes'] = array_values($doc['scenes']);
+        $moved = array_splice($doc['scenes'], $at, 1);
+        array_splice($doc['scenes'], $position - 1, 0, $moved);
+
+        return $doc;
     }
 
     if ($action === 'duration') {

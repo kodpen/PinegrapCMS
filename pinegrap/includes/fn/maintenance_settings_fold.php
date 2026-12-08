@@ -63,15 +63,20 @@ function pg_maintenance_fold_face($key)
 }
 
 /**
- * A time as a row says it: the clock alone today, the day too otherwise.
+ * A time as a row says it: the clock alone today, the day too otherwise, in
+ * the site's date order and clock.
  *
- * @param int $at
- * @param int $now
+ * @param int    $at
+ * @param int    $now
+ * @param string $time_code the site's clock as a date() code (pg_time_format_code())
+ * @param string $date_code the site's day and month (get_date_format_code())
  * @return string
  */
-function pg_maintenance_fold_time($at, $now)
+function pg_maintenance_fold_time($at, $now, $time_code = 'H:i', $date_code = 'j/n')
 {
-    return (date('Y-m-d', (int) $at) === date('Y-m-d', (int) $now)) ? date('H:i', (int) $at) : date('d.m.Y H:i', (int) $at);
+    return (date('Y-m-d', (int) $at) === date('Y-m-d', (int) $now))
+        ? date((string) $time_code, (int) $at)
+        : date((string) $date_code . '/Y ' . (string) $time_code, (int) $at);
 }
 
 /**
@@ -109,13 +114,15 @@ function pg_maintenance_fold_channel($channel, $backup_ready, $backup)
  * The Maintenance mode row: Off, or On (until its end time) with an amber
  * pill. A switch left on past its end time no longer holds the site.
  *
- * @param bool $ready the maintenance columns exist
- * @param bool $on    the switch
- * @param int  $until the end time, 0 for none
- * @param int  $now
+ * @param bool   $ready     the maintenance columns exist
+ * @param bool   $on        the switch
+ * @param int    $until     the end time, 0 for none
+ * @param int    $now
+ * @param string $time_code pg_maintenance_fold_time()
+ * @param string $date_code pg_maintenance_fold_time()
  * @return array line, pill, attention
  */
-function pg_maintenance_fold_mode($ready, $on, $until, $now)
+function pg_maintenance_fold_mode($ready, $on, $until, $now, $time_code = 'H:i', $date_code = 'j/n')
 {
     if (!$ready) {
         return pg_maintenance_fold_not_ready();
@@ -130,14 +137,14 @@ function pg_maintenance_fold_mode($ready, $on, $until, $now)
     // As pg_maintenance_holds(): no end time, or one still ahead.
     if (($until > 0) && ((int) $now >= $until)) {
         return array(
-            'line'      => lang(array('string' => 'Ended at {var:1}: visitors see the site', 'vars' => pg_maintenance_fold_time($until, $now))),
+            'line'      => lang(array('string' => 'Ended at {var:1}: visitors see the site', 'vars' => pg_maintenance_fold_time($until, $now, $time_code, $date_code))),
             'pill'      => null,
             'attention' => false,
         );
     }
 
     return array(
-        'line'      => ($until > 0) ? lang(array('string' => 'On until {var:1}', 'vars' => pg_maintenance_fold_time($until, $now))) : lang('On'),
+        'line'      => ($until > 0) ? lang(array('string' => 'On until {var:1}', 'vars' => pg_maintenance_fold_time($until, $now, $time_code, $date_code))) : lang('On'),
         'pill'      => array(lang('On'), 'pg-tone-amber'),
         'attention' => false,
     );
@@ -195,10 +202,12 @@ function pg_maintenance_fold_cron_count($selection, $jobs, $inactive = array())
  * @param int  $now
  * @param int  $stale_after seconds after which it counts as stopped
  * @param bool $master      Run the jobs with the general job
- * @param int  $count       pg_maintenance_fold_cron_count()
+ * @param int    $count       pg_maintenance_fold_cron_count()
+ * @param string $time_code   pg_maintenance_fold_time()
+ * @param string $date_code   pg_maintenance_fold_time()
  * @return array line, pill, attention
  */
-function pg_maintenance_fold_cron($ran_at, $now, $stale_after, $master, $count)
+function pg_maintenance_fold_cron($ran_at, $now, $stale_after, $master, $count, $time_code = 'H:i', $date_code = 'j/n')
 {
     $ran_at = (int) $ran_at;
 
@@ -212,7 +221,7 @@ function pg_maintenance_fold_cron($ran_at, $now, $stale_after, $master, $count)
 
     if (((int) $now - $ran_at) > (int) $stale_after) {
         return array(
-            'line'      => lang(array('string' => 'Stopped: the general job last ran {var:1}', 'vars' => pg_maintenance_fold_time($ran_at, $now))),
+            'line'      => lang(array('string' => 'Stopped: the general job last ran {var:1}', 'vars' => pg_maintenance_fold_time($ran_at, $now, $time_code, $date_code))),
             'pill'      => array(lang('Stopped'), 'pg-tone-rose'),
             'attention' => true,
         );
@@ -256,9 +265,11 @@ function pg_maintenance_fold_backup_place($type)
  * @param string $error  the last remote copy's error, '' for none
  * @param int    $newest the newest backup's time, 0 for none (pg_backup_newest())
  * @param int    $now
+ * @param string $time_code pg_maintenance_fold_time()
+ * @param string $date_code pg_maintenance_fold_time()
  * @return array line, pill, attention
  */
-function pg_maintenance_fold_backup($type, $error, $newest, $now)
+function pg_maintenance_fold_backup($type, $error, $newest, $now, $time_code = 'H:i', $date_code = 'j/n')
 {
     $place = pg_maintenance_fold_backup_place((string) $type);
 
@@ -270,7 +281,7 @@ function pg_maintenance_fold_backup($type, $error, $newest, $now)
         );
     }
 
-    $line = $place . ' · ' . lang(array('string' => 'last backup {var:1}', 'vars' => pg_maintenance_fold_time($newest, $now)));
+    $line = $place . ' · ' . lang(array('string' => 'last backup {var:1}', 'vars' => pg_maintenance_fold_time($newest, $now, $time_code, $date_code)));
 
     if (((string) $type !== '') && ((string) $error !== '')) {
         return array('line' => $line, 'pill' => array(lang('Copy failed'), 'pg-tone-rose'), 'attention' => true);
@@ -395,12 +406,13 @@ function pg_maintenance_fold_sales_pause_day($settings, $now)
  * The Sales watch row: off with Operations alerts, paused, or watching at
  * its sensitivity with how many channels are paused.
  *
- * @param bool  $alerts   Operations alerts
- * @param array $settings pg_sales_watch_settings_normalize()
- * @param int   $now
+ * @param bool   $alerts    Operations alerts
+ * @param array  $settings  pg_sales_watch_settings_normalize()
+ * @param int    $now
+ * @param string $date_code the site's day and month (get_date_format_code())
  * @return array line, pill, attention
  */
-function pg_maintenance_fold_sales($alerts, $settings, $now)
+function pg_maintenance_fold_sales($alerts, $settings, $now, $date_code = 'j/n')
 {
     if (!$alerts) {
         return array('line' => lang('Off with Operations alerts'), 'pill' => array(lang('Off'), 'pg-tone-gray'), 'attention' => false);
@@ -420,7 +432,7 @@ function pg_maintenance_fold_sales($alerts, $settings, $now)
 
     if ($day > 0) {
         return array(
-            'line'      => lang(array('string' => 'Paused until {var:1}', 'vars' => date('d.m.Y', $day))),
+            'line'      => lang(array('string' => 'Paused until {var:1}', 'vars' => date((string) $date_code . '/Y', $day))),
             'pill'      => array(lang('Paused'), 'pg-tone-amber'),
             'attention' => false,
         );
@@ -499,5 +511,5 @@ function pg_maintenance_fold_problem_report($report)
         return array('line' => lang('No PHP error in the last day · nothing sent'), 'pill' => null, 'attention' => false);
     }
 
-    return array('line' => lang(array('string' => '{var:1} PHP errors in the last day · nothing sent', 'vars' => array($lines))), 'pill' => null, 'attention' => false);
+    return array('line' => lang(array('string' => '{var:1} PHP error{suffix:1} in the last day · nothing sent', 'vars' => array($lines), 'suffix' => array(($lines === 1) ? '' : 's'))), 'pill' => null, 'attention' => false);
 }

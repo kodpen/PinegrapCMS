@@ -327,7 +327,9 @@ function ws_assist_notes_with($entries, $job, $actor)
 function ws_assist_notes_rule_text($text)
 {
     $lines = preg_split('/\n/u', trim((string) $text));
-    $rule = trim((string) ($lines[0] ?? ''), " \t\"'“”«»");
+    // Quotes are taken off as characters: trim()'s list works on bytes and
+    // would cut a last letter that shares a byte with a curly quote.
+    $rule = (string) preg_replace('/^[\s"\'“”«»]+|[\s"\'“”«»]+$/u', '', (string) ($lines[0] ?? ''));
 
     if (($rule === '') || (strtoupper(rtrim($rule, '.')) === 'NONE')) {
         return '';

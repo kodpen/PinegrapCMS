@@ -304,13 +304,18 @@ function pg_whatsapp_message_slots_all($components, $offer = '')
 }
 
 /**
- * What each body variable stands for, as the template designer named it
- * (the samples column: {"body": [{"label": …}, …]} in {{1}}, {{2}} order).
+ * What each body variable stands for, as the template designer named it.
+ * The samples column ({"body": [{"label": …}, …]}) holds the names in the
+ * order the variables first stand in the body text, not by number, so the
+ * n-th name belongs to the n-th variable of that text ("Order {{2}} is ready
+ * for {{1}}": the first name is {{2}}'s). Without components the names are
+ * taken as {{1}}, {{2}} … in turn.
  *
- * @param string $samples the samples column
- * @return array 'body:<n>' => label; empty for a template made at Meta
+ * @param string $samples    the samples column
+ * @param array  $components the template's components as Meta reads them
+ * @return array 'body:<variable>' => label; empty for a template made at Meta
  */
-function pg_whatsapp_message_slot_names($samples)
+function pg_whatsapp_message_slot_names($samples, $components = array())
 {
     $decoded = json_decode((string) $samples, true);
     $names = array();
@@ -319,9 +324,27 @@ function pg_whatsapp_message_slot_names($samples)
         return $names;
     }
 
+    $variables = null;
+
+    foreach ((is_array($components) ? $components : array()) as $component) {
+        if (is_array($component) && isset($component['type']) && is_string($component['type']) && (strtoupper($component['type']) === 'BODY')) {
+            preg_match_all('/\{\{\s*([a-z0-9_]+)\s*\}\}/', isset($component['text']) ? (string) $component['text'] : '', $matches);
+            $variables = array_values(array_unique($matches[1]));
+            break;
+        }
+    }
+
     foreach (array_values($decoded['body']) as $index => $item) {
+        if ($variables === null) {
+            $variable = (string) ($index + 1);
+        } elseif (isset($variables[$index])) {
+            $variable = (string) $variables[$index];
+        } else {
+            break;
+        }
+
         if (is_array($item) && isset($item['label']) && is_scalar($item['label']) && (trim((string) $item['label']) !== '')) {
-            $names['body:' . ($index + 1)] = trim((string) $item['label']);
+            $names['body:' . $variable] = trim((string) $item['label']);
         }
     }
 
@@ -495,7 +518,7 @@ function pg_whatsapp_message_offered($rows)
             'language' => (string) $row['language'],
             'category' => strtoupper((string) $row['category']),
             'slots'    => $read['slots'],
-            'labels'   => pg_whatsapp_message_slot_names(isset($row['samples']) ? $row['samples'] : ''),
+            'labels'   => pg_whatsapp_message_slot_names(isset($row['samples']) ? $row['samples'] : '', $components),
         );
     }
 

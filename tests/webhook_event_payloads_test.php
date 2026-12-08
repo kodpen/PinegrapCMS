@@ -34,7 +34,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_payloads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
-foreach (array('tasks', 'flow_run_events', 'messages', 'app_commands', 'groups', 'wtable_shares', 'mail_status') as $webhook_payloads_test_file) {
+foreach (array('tasks', 'flow_run_events', 'flow_change_events', 'messages', 'app_commands', 'groups', 'wtable_shares', 'mail_status') as $webhook_payloads_test_file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $webhook_payloads_test_file . '.php');
 }
 
@@ -157,6 +157,9 @@ function webhook_payloads_test_builders()
 		},
 		'ws_flow_run_event_body' => function () {
 			return ws_flow_run_event_body(array('id' => 1, 'channel_id' => 2, 'flow_id' => 3), array('flow_name' => 'F'), true, array());
+		},
+		'ws_flow_changed_body' => function () {
+			return ws_flow_changed_body(array('id' => 1, 'channel_id' => 2, 'name' => 'F', 'status' => 'live', 'owner_id' => 3), 4, 'published', 3, true);
 		},
 		'ws_app_mention_payload' => function () {
 			return ws_app_mention_payload(array('id' => 1, 'sender_kind' => 'user', 'sender_id' => 2, 'parent_id' => 0, 'kind' => 'text', 'body' => 'b', 'task_id' => 0), array('id' => 3, 'name' => 'c', 'kind' => 'public'), null, 4, 't');

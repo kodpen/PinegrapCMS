@@ -1050,7 +1050,8 @@ function ws_api_agent_feedback_schema()
 
 /**
  * The calling agent's marks and their counts. The list leaves out a channel
- * the key no longer reads; the counts are numbers about its own answers.
+ * the key no longer reads, in the query, so the newest marks it may see fill
+ * the list; the counts are numbers about its own answers.
  */
 function ws_api_agent_feedback_get($params)
 {
@@ -1058,28 +1059,27 @@ function ws_api_agent_feedback_get($params)
     $viewer = ws_api_viewer();
     $value = ws_agent_request_value($agent);
     $now = time();
-    $channels = array();
+    $readable = array();
+
+    foreach (ws_agent_feedback_channel_ids($value) as $id) {
+        $channel = ws_channel($id);
+
+        if ($channel && ws_can_read_channel($viewer, $channel)) {
+            $readable[] = (int) $id;
+        }
+    }
 
     $marks = array();
 
-    foreach (ws_agent_feedback_rows($value) as $row) {
-        $id = (int) $row['channel_id'];
-
-        if (!isset($channels[$id])) {
-            $channel = ws_channel($id);
-            $channels[$id] = $channel ? ws_can_read_channel($viewer, $channel) : false;
-        }
-
-        if ($channels[$id]) {
-            $marks[] = array(
-                'message_id' => (int) $row['message_id'],
-                'request_id' => (int) $row['request_id'],
-                'channel_id' => $id,
-                'verdict'    => (string) $row['verdict'],
-                'reason'     => (string) $row['reason'],
-                'marked_at'  => api_time($row['marked_at']),
-            );
-        }
+    foreach (ws_agent_feedback_rows($value, 0, WS_AGENT_FEEDBACK_LIST_MAX, $readable) as $row) {
+        $marks[] = array(
+            'message_id' => (int) $row['message_id'],
+            'request_id' => (int) $row['request_id'],
+            'channel_id' => (int) $row['channel_id'],
+            'verdict'    => (string) $row['verdict'],
+            'reason'     => (string) $row['reason'],
+            'marked_at'  => api_time($row['marked_at']),
+        );
     }
 
     api_ok(array(

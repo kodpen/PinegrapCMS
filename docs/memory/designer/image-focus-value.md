@@ -18,7 +18,7 @@ module: image_focus
 
 ## What markup does it give?
 - `pg_focus_decls(values, prop)`: with no tablet or phone value, `object-position:<value>` exactly as before (no focus set: nothing). Byte for byte the old output.
-- With one: `object-position:var(--pg-focus,D);--pg-focus-d:D;--pg-focus-t:T;--pg-focus-p:P`, each filled from the larger screen (so a nested element never inherits another's), plus the class `pg-focus`. Without the rule the desktop value shows.
+- With one: `object-position:var(--pg-focus,D);--pg-focus-d:D;--pg-focus-t:T;--pg-focus-p:P`, each filled from the larger screen (so a nested element never inherits another's; an empty desktop is `0% 0%` for a background, `50% 50%` otherwise), plus the class `pg-focus`. Without the rule the desktop value shows.
 - The rule is the block rule `pg-focus` in `_SD_BLOCK_CSS`: it sets `--pg-focus` per media query (991.98 px, 767.98 px). Whatever writes a per screen value adds it to User Styles: `_sdEnsureBlockStyles(['pg-focus'])` in the editor, `pg_designer_block_css(['pg-focus'], $existing)` on the server.
 - An unreadable tablet or phone value is left out, so only percentages and words reach the custom properties.
 

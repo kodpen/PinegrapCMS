@@ -425,9 +425,19 @@
         }
         var ms = msClean(t.ms);
         var ease = (EASES.indexOf(t.ease) !== -1 || CURVE.test(t.ease || '') || (t.ease && t.ease === was.ease)) ? t.ease : '';
+        // A duration the Duration row did not change stays as written: one
+        // past the row's 1,000 ms or one it cannot read (a list) is not
+        // rewritten by a change of Transition or Easing.
+        var dur = ms === '' ? TRANS_LOOK_MS : ms + 'ms';
+        var tms = t.ms === undefined || t.ms === null ? '' : String(t.ms).trim();
+        if (rule && tms === String(was.ms)) {
+            rule.decls.forEach(function (d) {
+                if (d.name.toLowerCase() === 'transition-duration' && d.value.trim()) dur = d.value.trim();
+            });
+        }
         keep = [
             ['transition-property', prop],
-            ['transition-duration', ms === '' ? TRANS_LOOK_MS : ms + 'ms'],
+            ['transition-duration', dur],
             ['transition-timing-function', ease || TRANS_LOOK_EASE]
         ].concat(keep);
         if (rule) return text.slice(0, rule.bodyFrom) + transBody(keep) + text.slice(rule.bodyTo);

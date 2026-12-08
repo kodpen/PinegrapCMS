@@ -182,7 +182,7 @@ function test_ws_followup_task_open_goes_through_the_task_checks()
 // Finding an open follow-up again reads the statuses a task is open in.
 function test_ws_followup_task_find_reads_open_tasks()
 {
-	$source = workspace_followup_test_source('ws_followup_task_find');
+	$source = workspace_followup_test_source('ws_followup_task_find_where');
 
 	pg_assert_true((bool) preg_match("~t\\.status IN \\(([^)]*)\\)~", $source, $match), 'by status');
 
@@ -290,4 +290,45 @@ function test_ws_contact_followup()
 
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_hot_contacts.js');
 	pg_assert_contains("action: 'ws_contact_followup'", $script, 'the dialog asks the action');
+}
+
+// A record tag without an id is never kept (ws_refs_store() skips it): the
+// task would carry no record, and a job asking for one open follow-up would
+// never find it again and open another each run.
+function test_ws_followup_task_data_record_needs_an_id()
+{
+	$zero = ws_followup_task_data(7, workspace_followup_test_input(array('refs' => array(array('type' => 'contact', 'id' => 0)))), workspace_followup_test_now());
+
+	pg_assert_false($zero['ok'], 'a record without an id');
+	pg_assert_same('refs', $zero['field'], 'the record is the field');
+
+	$text = ws_followup_task_data(7, workspace_followup_test_input(array('refs' => array('<#contact:0>', '<#erp_quote:5>'))), workspace_followup_test_now());
+
+	pg_assert_true($text['ok'], 'one record with an id is enough');
+	pg_assert_same(array('<#erp_quote:5>'), $text['data']['refs'], 'the tag without an id left out');
+}
+
+// A job that runs again asks for one open follow-up per record: the open one
+// is found in the channel asked for, and also wherever one of the same people
+// is on it, since the job picks the most recently active channel each run
+// and may drop a channel the person can no longer write in.
+function test_ws_followup_task_find_where()
+{
+	pg_assert_same('', ws_followup_task_find_where('', 40, array(7)), 'no record');
+	pg_assert_same('', ws_followup_task_find_where('<#erp_quote:5>', 0, array(0, -2)), 'nowhere to look');
+
+	$channel = ws_followup_task_find_where('<#erp_quote:5>', 40, array(7, '7', 9));
+
+	pg_assert_contains("r.source_type = 'task' AND r.ref_type = 'erp_quote' AND r.ref_id = '5'", $channel, 'the record\'s tag on a task');
+	pg_assert_contains("t.status IN ('todo', 'doing', 'waiting')", $channel, 'open tasks only');
+	pg_assert_contains("(t.channel_id = '40' OR t.id IN (SELECT task_id FROM ws_task_assignees WHERE user_id IN (7,9)))", $channel, 'in the channel, or with one of the people on it');
+
+	$own = ws_followup_task_find_where('<#contact:12>', 0, array(7));
+
+	pg_assert_contains("(t.id IN (SELECT task_id FROM ws_task_assignees WHERE user_id IN (7)))", $own, 'without a channel: with one of the people on it, wherever it is');
+	pg_assert_false(strpos($own, 't.channel_id') !== false, 'not only a task on no channel');
+
+	$nobody = ws_followup_task_find_where('<#contact:12>', 40, array());
+
+	pg_assert_contains("(t.channel_id = '40')", $nobody, 'on a channel with nobody named: the channel');
 }

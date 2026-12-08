@@ -159,3 +159,46 @@ function test_workspace_page_bridge_card_script()
 	$strings = ws_page_bridge_js_strings();
 	pg_assert_true(isset($strings['page_stopped'], $strings['page_open_again']));
 }
+
+function test_workspace_page_bridge_rows_args_take_only_words()
+{
+	// A page's join, dir or sort of another JSON kind is no word: it falls
+	// back as an unknown word does, and puts no warning in the site's log.
+	$warned = array();
+	set_error_handler(function ($no, $text) use (&$warned) {
+		$warned[] = $text;
+
+		return true;
+	});
+	$read = ws_page_bridge_rows_args(array('table' => 7, 'join' => array('any'), 'dir' => array('desc'), 'sort' => true));
+	restore_error_handler();
+
+	pg_assert_same(array(), $warned, 'no PHP warning for a list where a word belongs');
+	pg_assert_true($read['ok']);
+	pg_assert_same('all', $read['query']['join']);
+	pg_assert_same('asc', $read['query']['dir']);
+	pg_assert_same(0, $read['query']['sort'], 'true names no column');
+	pg_assert_same(4, ws_page_bridge_rows_args(array('table' => 7, 'sort' => '4'))['query']['sort'], 'digits as text name a column');
+}
+
+function test_workspace_page_bridge_reader_access()
+{
+	// What a page may do to a bound table for the person looking: a write
+	// binding writes only for a reader who may write the table.
+	pg_assert_same('write', ws_canvas_reader_access('write', 'edit'));
+	pg_assert_same('write', ws_canvas_reader_access('write', 'owner'));
+	pg_assert_same('read', ws_canvas_reader_access('write', 'view'), 'a reader who only views the table');
+	pg_assert_same('read', ws_canvas_reader_access('read', 'owner'), 'a read binding reads for its owner too');
+	pg_assert_same('read', ws_canvas_reader_access('write', ''));
+
+	$present = ws_page_bridge_table_present(array('id' => 3, 'name' => 'Orders', 'access' => 'view'), array(), 'write');
+	pg_assert_same('read', $present['access'], 'the tables call does not offer writes the reader cannot make');
+}
+
+function test_workspace_page_bridge_row_gone_meanwhile()
+{
+	$gone = ws_page_bridge_write_refusal(array('error' => 'not_found', 'revision' => 0), true);
+	pg_assert_same('invalid', $gone['error']['code'], 'a row deleted while the change was made is no missing right');
+	pg_assert_same(lang('That row could not be found: it may have been deleted.'), $gone['error']['text']);
+	pg_assert_same('forbidden', ws_page_bridge_write_refusal(array('error' => 'not_found'), false)['error']['code']);
+}

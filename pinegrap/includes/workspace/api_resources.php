@@ -4986,7 +4986,7 @@ function ws_api_polls_again($params)
     api_dry_run_stop('created', 'workspace_poll', array(
         'channel_id' => (int) $poll['channel_id'],
         'again_of'   => (int) $poll['id'],
-        'withdraws'  => !ws_poll_withdrawn($poll) && ((int) $poll['closed_at'] === 0),
+        'withdraws'  => ws_poll_open_now($poll),
         'file'       => ($carried === null) ? null : array(
             'name' => isset($carried['file_id']) ? $carried['file_name'] : mb_substr((string) $carried['name'], 0, 200),
             'kind' => 'image',
@@ -5309,6 +5309,8 @@ function ws_api_approval_present($viewer, $row, $asked = null)
         'answer'            => $asks['answer'],
         'answer_label'      => ($asks['label'] !== '') ? $asks['label'] : null,
         'record'            => ((string) $row['record_type'] !== '') ? array('type' => (string) $row['record_type'], 'id' => (int) $row['record_id']) : null,
+        // The task it is about, as record names it, for a filter by task.
+        'task_id'           => ws_api_approval_task_id($row),
         'people'            => $people,
         'guests'            => $guests,
         'agents'            => $agents,
@@ -5438,6 +5440,7 @@ function ws_api_approval_schema()
         'answer'            => 'string',
         'answer_label'      => 'string?',
         'record'            => 'WorkspaceApprovalRecord?',
+        'task_id'           => 'integer?',
         'people'            => array(array('user_id' => 'integer', 'name' => 'string', 'decision' => 'string', 'note' => 'string?', 'decided_at' => 'datetime?')),
         'guests'            => array(array('id' => 'integer', 'name' => 'string', 'email' => 'string?', 'decision' => 'string', 'note' => 'string?', 'decided_at' => 'datetime?', 'link_expires_at' => 'datetime?')),
         'agents'            => array(array('agent' => 'string', 'handle' => 'string?', 'name' => 'string', 'decision' => 'string', 'note' => 'string?', 'decided_at' => 'datetime?')),
@@ -5449,6 +5452,17 @@ function ws_api_approval_schema()
         'closed_at'         => 'datetime?',
         'created_at'        => 'datetime',
     );
+}
+
+/**
+ * The task an approval request is about, or null. Pure.
+ *
+ * @param array $row ws_approvals row
+ * @return int|null
+ */
+function ws_api_approval_task_id($row)
+{
+    return (((string) ($row['record_type'] ?? '') === 'task') && ((int) ($row['record_id'] ?? 0) > 0)) ? (int) $row['record_id'] : null;
 }
 
 // The record a request is about; null when it is about none.
@@ -5497,6 +5511,12 @@ function ws_api_approvals_list($params)
         $where[] = "a.closed_at = 0";
     } elseif ($state === 'closed') {
         $where[] = "a.closed_at > 0";
+    }
+
+    // The requests about one task, as the task's drawer lists them.
+    if ((int) ($params['task_id'] ?? 0) > 0) {
+        $where[] = "a.record_type = 'task'";
+        $where[] = "a.record_id = '" . (int) $params['task_id'] . "'";
     }
 
     $rows = db_items("SELECT a.* FROM ws_approvals a
@@ -6020,6 +6040,8 @@ function ws_api_tasks_get($params)
     $checklist = ws_api_task_checklist($viewer, $task);
     $out['items'] = $checklist['items'];
     $out['checklist_message_id'] = $checklist['checklist_message_id'];
+    // The newest approval request about it still waiting for an answer.
+    $out['waiting_approval'] = ws_api_task_waiting_approval($viewer, $task);
 
     // The person read it: what their inbox said about it is read, as when
     // the panel opens it; an assistant reading it reads nothing.
@@ -6033,7 +6055,59 @@ function ws_api_tasks_get($params)
 // What GET /workspace/tasks/{id} returns: the task and its links.
 function ws_api_task_detail_schema()
 {
-    return ws_api_task_schema() + array('links' => 'WorkspaceTaskLinks?', 'children' => array('integer'), 'items' => array('WorkspaceTaskChecklistItem'), 'checklist_message_id' => 'integer?');
+    return ws_api_task_schema() + array('links' => 'WorkspaceTaskLinks?', 'children' => array('integer'), 'items' => array('WorkspaceTaskChecklistItem'), 'checklist_message_id' => 'integer?', 'waiting_approval' => 'WorkspaceTaskApproval?');
+}
+
+/**
+ * The newest approval request about a task that still waits for an answer,
+ * in a channel the owner may read; null when none. One whose deadline has
+ * passed is not waiting any more, though the hourly look has not closed it.
+ *
+ * @param array $viewer
+ * @param array $task
+ * @return array|null id, channel_id, message_id, title, closes_at
+ */
+function ws_api_task_waiting_approval($viewer, $task)
+{
+    if (!function_exists('ws_approvals_ready') || !ws_approvals_ready()) {
+        return null;
+    }
+
+    $rows = (array) db_items("SELECT a.id, a.message_id, a.channel_id, a.title, a.closes_at FROM ws_approvals a
+        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
+        WHERE a.record_type = 'task' AND a.record_id = '" . (int) $task['id'] . "'
+            AND a.closed_at = 0 AND (a.closes_at = 0 OR a.closes_at > '" . time() . "')
+        ORDER BY a.id DESC LIMIT 10");
+
+    foreach ($rows as $row) {
+        $channel = ws_channel($row['channel_id']);
+
+        if (!$channel || !ws_can_read_channel($viewer, $channel) || (ws_api_is_claude() && !ws_claude_channel_allowed($channel))) {
+            continue;
+        }
+
+        return array(
+            'id'         => (int) $row['id'],
+            'channel_id' => (int) $row['channel_id'],
+            'message_id' => (int) $row['message_id'],
+            'title'      => (string) $row['title'],
+            'closes_at'  => api_time($row['closes_at']),
+        );
+    }
+
+    return null;
+}
+
+// What ws_api_task_waiting_approval() returns.
+function ws_api_task_approval_schema()
+{
+    return array(
+        'id'         => 'integer',
+        'channel_id' => 'integer',
+        'message_id' => 'integer',
+        'title'      => 'string',
+        'closes_at'  => 'datetime?',
+    );
 }
 
 // The links of GET /workspace/tasks/{id}, as ws_task_links_detail() answers
@@ -6427,6 +6501,13 @@ function ws_api_tasks_update($params)
         ws_api_task_refused($result);
     }
 
+    // A copy of a repeating task moved to another day: it keeps standing for
+    // its day of the rule, or the newest copy takes the ones after it along
+    // (series following), as a move on the board asks.
+    if (function_exists('ws_recurrence_moved')) {
+        ws_recurrence_moved($viewer, $task, ws_task($task['id']), ((string) ($params['series'] ?? '') === 'following'));
+    }
+
     if ($blocked_by !== null) {
         $linked = ws_task_links_set($viewer, ws_task($task['id']), $blocked_by);
 
@@ -6542,6 +6623,90 @@ function ws_api_task_notes_create($params)
     }
 
     api_ok(ws_api_task_note_present($viewer, ws_task_note($result['note_id'])), 201);
+}
+
+/**
+ * A note of the task, not deleted, or a 404.
+ *
+ * @param array $task
+ * @param int   $note_id
+ * @return array ws_task_notes row
+ */
+function ws_api_task_note_or_404($task, $note_id)
+{
+    $note = ws_task_work_ready() ? ws_task_note((int) $note_id) : null;
+
+    if (!$note || ((int) $note['task_id'] !== (int) $task['id']) || ((int) $note['deleted_at'] > 0)) {
+        api_fail_not_found(lang('Note'));
+    }
+
+    return $note;
+}
+
+/**
+ * Changing or deleting a note is the person's own word: from their team
+ * devices session only (ws_api_own_words_only()), so the routes are no MCP
+ * tools.
+ */
+function ws_api_task_note_own_words()
+{
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can change or delete their notes; an application key or an OAuth connection cannot do it for them.'));
+}
+
+function ws_api_task_notes_update($params)
+{
+    $viewer = ws_api_viewer();
+    $task = ws_api_task_or_404($viewer, $params['id']);
+    $note = ws_api_task_note_or_404($task, $params['note_id']);
+
+    ws_api_task_note_own_words();
+
+    // The checks ws_task_note_edit() makes, made first so that a dry run
+    // meets the same refusals.
+    $checked = ws_task_note_edit_check($viewer, $note, (string) $params['text']);
+
+    if (!$checked['mine']) {
+        api_fail(403, 'forbidden', $checked['error']);
+    }
+
+    if (!$checked['ok']) {
+        api_fail_validation($checked['error'], 'text');
+    }
+
+    api_dry_run_stop('updated', 'workspace_task_note', array('id' => (int) $note['id'], 'task_id' => (int) $task['id']));
+
+    $result = ws_task_note_edit($viewer, $task, $note, (string) $params['text']);
+
+    if (!$result['ok']) {
+        api_fail_validation($result['error'], 'text');
+    }
+
+    api_ok(ws_api_task_note_present($viewer, ws_task_note($note['id'])));
+}
+
+function ws_api_task_notes_delete($params)
+{
+    $viewer = ws_api_viewer();
+    $task = ws_api_task_or_404($viewer, $params['id']);
+    $note = ws_api_task_note_or_404($task, $params['note_id']);
+
+    ws_api_task_note_own_words();
+
+    $checked = ws_task_note_delete_check($viewer, $note);
+
+    if (!$checked['ok']) {
+        api_fail(403, 'forbidden', $checked['error']);
+    }
+
+    api_dry_run_stop('deleted', 'workspace_task_note', array('id' => (int) $note['id'], 'task_id' => (int) $task['id']));
+
+    $result = ws_task_note_delete($viewer, $task, $note);
+
+    if (!$result['ok']) {
+        api_fail(403, 'forbidden', $result['error']);
+    }
+
+    api_ok(ws_api_task_note_present($viewer, $note));
 }
 
 /* ---------------------------------------------------------------------------
@@ -8972,4 +9137,97 @@ function ws_api_task_time_delete($params)
     }
 
     api_ok(ws_api_task_time_present($entry));
+}
+
+/**
+ * The owner's timer after a start or a stop: the entry running now and the
+ * one that was stopped, each null when there is none.
+ *
+ * @param array|null $running ws_task_time row
+ * @param array|null $stopped ws_task_time row
+ * @return array
+ */
+function ws_api_task_timer_present($running, $stopped)
+{
+    return array(
+        'running' => is_array($running) ? ws_api_task_time_present($running) : null,
+        'stopped' => is_array($stopped) ? ws_api_task_time_present($stopped) : null,
+    );
+}
+
+// What ws_api_task_timer_present() returns.
+function ws_api_task_timer_schema()
+{
+    return array(
+        'running' => 'WorkspaceTaskTime?',
+        'stopped' => 'WorkspaceTaskTime?',
+    );
+}
+
+/**
+ * Where a start finds the owner's timer. Pure.
+ *
+ * @param array|null $running ws_task_time_running()
+ * @param int        $task_id the task the timer is started on
+ * @return array here (it already runs on this task), elsewhere (the row
+ *               running on another task, which the start stops, or null)
+ */
+function ws_api_task_timer_start_finds($running, $task_id)
+{
+    $here = is_array($running) && ((int) $running['task_id'] === (int) $task_id);
+
+    return array(
+        'here'      => $here,
+        'elsewhere' => (is_array($running) && !$here) ? $running : null,
+    );
+}
+
+function ws_api_task_timer_start($params)
+{
+    list($viewer, $task) = ws_api_task_time_task($params);
+
+    if (!ws_task_time_may_log($viewer, $task, ws_task_assignee_ids($task['id']))) {
+        api_fail(403, 'forbidden', lang('Only the people on a task, the one who created it and staff can write time on it.'));
+    }
+
+    $finds = ws_api_task_timer_start_finds(ws_task_time_running($viewer['id']), $task['id']);
+
+    api_dry_run_stop('started', 'workspace_task_timer', array(
+        'task_id'       => (int) $task['id'],
+        'already'       => $finds['here'],
+        'stops_task_id' => $finds['elsewhere'] ? (int) $finds['elsewhere']['task_id'] : null,
+    ));
+
+    $result = ws_task_time_start($viewer, $task);
+
+    if (!$result['ok']) {
+        api_fail_validation($result['error']);
+    }
+
+    api_ok(ws_api_task_timer_present(ws_task_time_entry($result['id']), $finds['elsewhere'] ? ws_task_time_entry($finds['elsewhere']['id']) : null));
+}
+
+function ws_api_task_timer_stop($params)
+{
+    list($viewer, $task) = ws_api_task_time_task($params);
+    $running = ws_task_time_running($viewer['id']);
+
+    // The checks ws_task_time_stop() makes for a Stop on this task.
+    if (!$running) {
+        api_fail(409, 'timer_not_running', lang('No timer of yours is running.'));
+    }
+
+    if (!ws_task_time_stops_here($running, $task['id'])) {
+        api_fail(409, 'timer_elsewhere', lang('Your timer runs on another task now.'));
+    }
+
+    api_dry_run_stop('stopped', 'workspace_task_timer', array('id' => (int) $running['id'], 'task_id' => (int) $task['id']));
+
+    $result = ws_task_time_stop($viewer, $task['id']);
+
+    if (!$result['ok']) {
+        api_fail(409, ($result['task_id'] > 0) ? 'timer_elsewhere' : 'timer_not_running', $result['error']);
+    }
+
+    api_ok(ws_api_task_timer_present(null, ws_task_time_entry($running['id'])));
 }

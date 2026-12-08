@@ -219,6 +219,14 @@ function test_whatsapp_message_slot_chips()
 	pg_assert_same(array('body:1' => 'Customer\'s name'), $names, 'the designer\'s names; an empty one left out');
 	pg_assert_same(array(), pg_whatsapp_message_slot_names(''), 'a template made at Meta');
 
+	$swapped = array(array('type' => 'BODY', 'text' => 'Order {{2}} is ready for {{1}}'));
+	pg_assert_same(array('body:2' => 'Order number', 'body:1' => 'Customer\'s name'), pg_whatsapp_message_slot_names('{"body":[{"label":"Order number","value":"1042"},{"label":"Customer\'s name","value":"Ayşe"}]}', $swapped), 'the n-th name goes to the n-th variable as the message holds them');
+	$named = array(array('type' => 'HEADER', 'format' => 'TEXT', 'text' => 'Hi {{shop}}'), array('type' => 'BODY', 'text' => 'Code {{code}} for {{first_name}}'));
+	pg_assert_same(array('body:code' => 'Offer code', 'body:first_name' => 'First name'), pg_whatsapp_message_slot_names('{"body":[{"label":"Offer code"},{"label":"First name"},{"label":"Extra"}]}', $named), 'named variables of the body only; a name past them left out');
+
+	$offered = pg_whatsapp_message_offered(array(array('name' => 'ready', 'language' => 'en', 'category' => 'UTILITY', 'status' => 'APPROVED', 'components' => json_encode($swapped), 'samples' => '{"body":[{"label":"Order number"},{"label":"Customer\'s name"}]}')));
+	pg_assert_same(array('body:2' => 'Order number', 'body:1' => 'Customer\'s name'), $offered['ready|en']['labels'], 'the offered list names each slot by its variable');
+
 	$html = pg_whatsapp_message_slot_chip(array('key' => 'body:1', 'part' => 'body', 'name' => '1', 'index' => 0), $names);
 	pg_assert_contains('data-pg-var-label="Customer&#039;s name"', $html, 'a chip with its name');
 	pg_assert_contains('in the message', $html, 'where it sits');
