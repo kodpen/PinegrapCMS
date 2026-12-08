@@ -897,6 +897,7 @@
     "{var:1} an hour from one visitor address": "bir ziyaretçi adresinden saatte {var:1}",
     "{var:1} and {var:2}": "{var:1} ve {var:2}",
     "{var:1} and {var:2} more": "{var:1} ve {var:2} kişi daha",
+    "{var:1} and {var:2} more countries": "{var:1} ve {var:2} ülke daha",
     "{var:1} and {var:2} stop leaving through it": "{var:1} ve {var:2} bu hesaptan gönderilmez",
     "{var:1} and {var:2} would be sent with the same variant values. Give each product its own option, named as the category names it or with a value from its list.": "{var:1} ve {var:2} aynı varyant değerleriyle gönderilecekti. Her ürüne kendi seçeneğini verin; adı kategorideki gibi olsun ya da değeri kategorinin listesinden seçilsin.",
     "{var:1} answered": "{var:1} yanıtladı",
