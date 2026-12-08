@@ -239,6 +239,7 @@
 - bug-hunt-areas-designer-accessibility-style-guide.md: Bug hunt of the designer's Accessibility view part and the Style guide model (2026-12-08, #14382): four faults fixed, one issue opened, what read clean, what is left
 - bug-hunt-areas-designer-activity.md: Bug hunt of the designer's History "Activity" tab and its audit lines (2026-11-26, PR #11762): three faults fixed, what was read clean [decision: here]
 - bug-hunt-areas-designer-compare-live.md: Bug hunt of Compare with the live page in the visual designer (2026-12-04, #13148): the change reader, the Look tab's rules and the window; five faults fixed, what read clean, what is left
+- bug-hunt-areas-designer-fx.md: The bug hunt in the visual editor's Interactions (designer_fx.php, pg_fx.src.js, 2026-12-08): what it fixed, what read clean, what was left
 - bug-hunt-areas-designer-home.md: Bug hunt of the Page Design Studio home and the New design window (2026-11-27): the four faults fixed, the one written as an issue, what was read clean
 - bug-hunt-areas-designer-image-focus.md: Second bug hunt of the designer's image focus (2026-12-08, PR #14372): five fixes in the Focus control, "Set focus" and the focus writers, and what read clean
 - bug-hunt-areas-designer-import.md: The bug hunt of the designer's HTML, ZIP and paste importers on the server (hunt 55, 2026-11-24, #11501): the seven faults fixed, what was read clean, what was not run
@@ -289,6 +290,7 @@
 - bug-hunt-areas-erp-invoice-recurring-late-fee.md: The bug hunt of ERP repeating invoices and the late payment fee (2026-12-04, PR #13162): two faults fixed, what was read clean and what was left
 - bug-hunt-areas-erp-manual-invoice.md: The bug hunt of the ERP invoice typed in by hand (2026-12-05, PR #13671): four faults fixed in invoice_manual.php, what was read clean and what was left
 - bug-hunt-areas-erp-period-lock.md: The bug hunt of the ERP period lock and the accountant pack (architect, 2026-11-26, request 3141): what it fixed, what was read clean, what was left [decision: here]
+- bug-hunt-areas-erp-profit.md: The bug hunt of the ERP Profit and loss screen (2026-12-08): what it fixed, what it read clean, what was left
 - bug-hunt-areas-erp-quotes-purchase-orders.md: The bug hunt in ERP sales quotes and purchase orders (k2, 2026-11-26): the guest link, a quote invoiced twice, an order received twice, rights; two faults fixed, what was read clean, what is left [decision: here]
 - bug-hunt-areas-erp-receipts-tills-transfers.md: The bug hunt of ERP receipts, payments, tills and transfers (2026-12-04): the four faults fixed, what was read clean and what was left
 - bug-hunt-areas-erp-share-links-signatures.md: The bug hunt in ERP links sent to counterparties and the signed quote (2026-12-04): invoice public link, quote guest link, quote signature; three faults fixed, what was read clean, what is left
@@ -520,6 +522,7 @@
 - bug-hunt-areas-price-history.md: The bug hunt of price history (2026-12-01, PR #12710): product_price_history rows from every price writer and the reference price the shop shows; what it fixed, what was read clean
 - bug-hunt-areas-price-rounding.md: The bug hunt of price rounding (area 17, 2026-11-24): money in checkout, cart, offers, tax, shipping, refunds, the payment request and the ERP; four faults fixed, what was read clean
 - bug-hunt-areas-privacy-export.md: Bug hunt of 2026-12-05 in the personal data export (privacy_export.php, privacy_download.php, includes/fn/privacy_export.php): three faults fixed, what read clean
+- bug-hunt-areas-privacy-inventory.md: Bug hunt of the personal data inventory (privacy_inventory.php): wrong Retention periods of seven tables fixed, the forms rule's SEO rows, what was read clean and left
 - bug-hunt-areas-privacy-new-tables.md: Bug hunt of erasure, export, inventory, merge and keep periods over the 2026.11.0 tables (area 11, #11381): three faults fixed, what was read clean
 - bug-hunt-areas-privacy-requests.md: Bug hunt of the Privacy centre's request side (#11779: proof link, public form, 30 days, Send, download link, API): four faults fixed, two asked, what was read clean
 - bug-hunt-areas-private-content-access.md: The bug hunt in private content access (area 26, #11408): pages, folders and files for members or groups; the faults fixed and what was read clean

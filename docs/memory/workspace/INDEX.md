@@ -571,6 +571,7 @@
 - workspace-flows-assist-limits.md: Limits and approval tab of the assistant box: who decides, decision time, the limits and their stops, token budget, hours (gate line eight), Report with live and quiet card
 - workspace-flows-assist-list.md: Jobs of the flow box "Complete with an assistant" over a list: the source registry, the three filters, the cursor, skip by hash, one request a record, limits, Preview
 - workspace-flows-assist-notes.md: Working notes of the assistant job box: the report channel's entry, note_for_next_time and its cap, how jobs read it, a dismissal offered as a rule, "Add to memory"
+- workspace-flows-assist-outside-record.md: The job record's line of an outside read: "Source read", "Outside its permission" only for a read the job may not make, "Source not read" with its reason for the rest (#14512)
 - workspace-flows-assist-outside.md: Outside sources of the assistant job box: web addresses of a list, reading tools of chosen MCP servers, web search; the tool read_outside_source, its refusals, the line "Source read"
 - workspace-flows-assist-overview.md: Start file of the flow box "Complete with an assistant" (kind assist): what it is, the decisions that bind it, its parts by their labels, which memory file holds what, how a part is added [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-page-new.md: New page area of the assistant box (AB26, #13993): kinds page_new and page_publish, tool propose_page, the template page, always a draft, "May publish" and gate line seven, the drawer
