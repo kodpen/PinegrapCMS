@@ -1963,7 +1963,12 @@ function pg_page_cache_announce_dirties($event)
 /**
  * Whether a Workspace proposal the Workspace applied (ws_change_write())
  * changed what pages show: a page, a file, a product, a product group or a
- * variant set, an offer (prices), a form record or a calendar event. The
+ * variant set, an offer (prices), a form record, a calendar event, and the
+ * assistants' writes: a comment published, hidden or answered, a form's
+ * page (taken back to the bin), a draft published, a page's text, a
+ * translation. A new page or record (a draft), a new product (not on sale),
+ * a review date and a redirect over an address that answered 404 are on
+ * no stored page. The
  * workspace scripts are left out of pg_page_cache_request_dirties(), and
  * several of these writes announce nothing the cache hears (a page or file
  * put in the bin, a file edit, an offer, a record, an event). Stock waits
@@ -1980,7 +1985,8 @@ function pg_page_cache_ws_change_dirties($type, $done)
         return false;
     }
 
-    return in_array((string) $type, array('page', 'file', 'product', 'product_group', 'variant_set', 'offer', 'form', 'calendar_event'), true);
+    return in_array((string) $type, array('page', 'file', 'product', 'product_group', 'variant_set', 'offer', 'form', 'calendar_event',
+        'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation'), true);
 }
 
 /**
