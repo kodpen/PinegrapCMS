@@ -121,18 +121,40 @@ function test_walk_in_queue_places_set_up_form_refuses_letters_hours_and_no_name
 
 function test_walk_in_queue_places_missing_lists_what_keeps_a_place_closed()
 {
-	pg_assert_same(array('services', 'hours', 'desks'), pg_waiting_place_missing(array('services' => array(), 'hours' => array(), 'settings' => null), 0));
+	pg_assert_same(array('services', 'hours', 'desks'), pg_waiting_place_missing(array('services' => array(), 'hours' => array(), 'settings' => null), array()));
 
 	$ready = array(
-		'services' => array(array('key' => 's1', 'name' => 'Teller', 'letter' => 'A', 'minutes' => 5)),
+		'services' => array(array('key' => 's1', 'name' => 'Teller', 'letter' => 'A', 'minutes' => 5), array('key' => 's2', 'name' => 'Loans', 'letter' => 'B', 'minutes' => 5)),
 		'hours'    => array(1 => array(array('09:00', '17:00'))),
 		'settings' => array('ways' => array('qr' => 0, 'site' => 0, 'kiosk' => 0)),
 	);
+	$desks = array(array('services' => array('s1')), array('services' => array('s1')));
 
-	pg_assert_same(array('ways'), pg_waiting_place_missing($ready, 2));
+	pg_assert_same(array('ways'), pg_waiting_place_missing($ready, $desks));
 
+	// One desk serving one present service is enough; a service left
+	// uncovered is told on the Desks tab, not refused.
 	$ready['settings'] = null;
-	pg_assert_same(array(), pg_waiting_place_missing($ready, 1));
+	pg_assert_same(array(), pg_waiting_place_missing($ready, array(array('services' => array('s2')))));
+
+	// Desks that serve only removed services serve nothing: the place had
+	// passed "Open the queue" with desks that never call anyone.
+	pg_assert_same(array('desks'), pg_waiting_place_missing($ready, array(array('services' => array('s7')), array('services' => array()))));
+}
+
+function test_walk_in_queue_places_uncovered_services_are_those_no_desk_serves()
+{
+	$services = array(
+		array('key' => 's1', 'name' => 'Teller', 'letter' => 'A', 'minutes' => 5),
+		array('key' => 's2', 'name' => 'Loans', 'letter' => 'B', 'minutes' => 5),
+		array('key' => 's3', 'name' => 'Cards', 'letter' => 'C', 'minutes' => 5),
+	);
+
+	// A service added after the desks: no desk calls its numbers.
+	pg_assert_same(array($services[1], $services[2]), pg_waiting_services_uncovered($services, array(array('services' => array('s1')), array('services' => array('s1', 's9')))));
+	pg_assert_same(array(), pg_waiting_services_uncovered($services, array(array('services' => array('s1', 's3')), array('services' => array('s2')))));
+	pg_assert_same($services, pg_waiting_services_uncovered($services, array()));
+	pg_assert_same(array(), pg_waiting_services_uncovered(array(), array(array('services' => array('s1')))));
 }
 
 function test_walk_in_queue_places_desk_needs_a_name_and_a_known_service()
@@ -142,6 +164,17 @@ function test_walk_in_queue_places_desk_needs_a_name_and_a_known_service()
 	pg_assert_same(array('name' => 'Desk 1', 'services' => array('s2'), 'error' => ''), pg_waiting_desk_input(array('desk_name' => 'Desk 1', 'desk_services' => array('s2', 's9')), $services));
 	pg_assert_true(pg_waiting_desk_input(array('desk_name' => 'Desk 1', 'desk_services' => array('s9')), $services)['error'] !== '');
 	pg_assert_true(pg_waiting_desk_input(array('desk_name' => ' ', 'desk_services' => array('s1')), $services)['error'] !== '');
+}
+
+function test_walk_in_queue_places_a_desk_is_edited_in_any_state()
+{
+	// A service added while the place is open was never called: a desk's
+	// services could not be changed (#14342). Edit saves in any state.
+	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_places.php');
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_queue_place.php');
+	pg_assert_contains("UPDATE waiting_desks SET name = ?, services = ?, updated_at = ? WHERE id = ? AND place_id = ?\"", $module, 'the save names no state');
+	pg_assert_contains("pg_waiting_desk_save(\$qp_id, \$qp_desk_id", $screen, 'the drawer saves through the module');
+	pg_assert_contains("pg_waiting_place_missing(\$qp_place, \$qp_desks)", $screen, 'Open the queue reads the desks\' services');
 }
 
 function test_walk_in_queue_places_only_a_closed_desk_is_removed()
