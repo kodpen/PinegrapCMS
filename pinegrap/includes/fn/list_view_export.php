@@ -45,7 +45,7 @@ function pg_list_view_export_skipped_kinds()
  * The keys the browser sent are kept when the list has such a column, in
  * their order, once each; a column of kind actions or image is dropped. The
  * first column (the record's name) is always in: put in front when it was
- * not sent. With no usable key, the list's columns that are not hidden, in
+ * not sent, unless it is of a skipped kind (a contact's picture). With no usable key, the list's columns that are not hidden, in
  * the list's order.
  *
  * @param array        $columns pg_list_table_columns()
@@ -87,7 +87,9 @@ function pg_list_view_export_columns(array $columns, $asked)
 
     $first = key($columns);
 
-    if (($first !== null) && !isset($kept[$first])) {
+    // A first column of a skipped kind (a contact's picture) is not the
+    // record's name: it is neither written nor put in front.
+    if (($first !== null) && !isset($kept[$first]) && !in_array($columns[$first]['kind'], $skipped, true)) {
         $kept = array($first => $columns[$first]) + $kept;
     }
 
@@ -97,8 +99,9 @@ function pg_list_view_export_columns(array $columns, $asked)
 /**
  * A cell's HTML as the text of a workbook cell: scripts and styles dropped,
  * an element the screen does not show dropped (the hidden attribute or
- * d-none, e.g. a code's digits kept for the search), a break or the end of
- * a block read as a space, tags stripped, entities
+ * d-none, e.g. a code's digits kept for the search), a break, the end of
+ * a block or of an element followed straight by another (badges side by
+ * side) read as a space, tags stripped, entities
  * decoded, white space collapsed. With no text left, the first aria-label
  * or title in the HTML (an icon that says Yes).
  *
@@ -115,6 +118,9 @@ function pg_list_view_export_text($html)
     $text = preg_replace_callback('#<(span|i)\b([^>]*\bclass\s*=\s*["\'][^"\']*\bmaterial-(?:icons|symbols)[^"\']*["\'][^>]*)>.*?</\1\s*>#is', function ($match) {
         return preg_match('#\saria-label\s*=\s*(?:"([^"]*)"|\'([^\']*)\')#i', $match[2], $label) ? ' ' . (isset($label[2]) ? $label[2] : $label[1]) . ' ' : '';
     }, $html);
+    // An element ending straight before the next one (badges and chips side
+    // by side) is a word of its own; a raised or lowered figure is not.
+    $text = preg_replace('#(</(?!su[bp]\b)[a-z][a-z0-9]*\s*>)(?=<(?!/|su[bp]\b)[a-z])#i', '$1 ', $text);
     $text = preg_replace('#<br\b[^>]*>|</?(?:p|div|li|ul|ol|tr|td|th|table|h[1-6]|dt|dd|dl|pre|blockquote|section|article|header|footer)\b[^>]*>#i', ' ', $text);
     $text = pg_list_view_export_plain(strip_tags($text));
 
