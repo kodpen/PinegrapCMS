@@ -46,7 +46,7 @@ function test_api_settings_status_column_reads_the_counts()
 	$status = substr($status, 0, (int) strpos($status, '</main>'));
 
 	pg_assert_contains("lang('Summary')", $status, 'the summary card has its title');
-	foreach (array('count($apps)', "\$summary_counts['on']", "\$summary_counts['off']", "\$summary_counts['expired']", "\$summary_counts['unused']", '$summary_requests', '$summary_failures', 'count($webhook_all)') as $count) {
+	foreach (array('count($apps)', "\$summary_counts['on']", "\$summary_counts['off']", "\$summary_counts['expired']", "\$summary_counts['unused']", "\$summary_counts['owner']", '$summary_requests', '$summary_failures', 'count($webhook_all)') as $count) {
 		pg_assert_contains($count, $status, $count . ' is shown');
 	}
 	pg_assert_contains('The secret cannot be read back anywhere.', $status, 'the key note sits in the status column');
@@ -58,8 +58,9 @@ function test_api_settings_summary_counts_every_row_once()
 	$loop = substr($source, (int) strpos($source, 'foreach ($apps as $app) {'));
 	$loop = substr($loop, 0, (int) strpos($loop, '$app_rows .= \''));
 
-	pg_assert_contains("\$summary_counts[(\$status_label === lang('Not in use')) ? 'unused' : 'expired']++;", $loop, 'a warning row counts as expired or not in use');
-	pg_assert_contains('$summary_counts[$status_class]++;', $loop, 'an active or disabled row counts by its class');
+	pg_assert_contains('$state = api_app_state($app, time(), $oauth_served_id);', $loop, 'one state a row (api_app_state())');
+	pg_assert_same(1, substr_count($loop, '$summary_counts['), 'a row is counted once');
+	pg_assert_contains('$summary_counts[$state]++;', $loop, 'a row counts under its state');
 	pg_assert_contains("\$summary_requests += \$stats['requests'];", $loop);
 	pg_assert_contains("\$summary_failures += \$stats['failures'];", $loop);
 }

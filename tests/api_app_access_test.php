@@ -200,3 +200,32 @@ function test_api_app_access_rate_limit_in()
 	pg_assert_true(strpos($screen, 'api_app_rate_limit_in(') < strpos($screen, 'db("UPDATE api_apps SET'), 'checked before the row is written');
 	pg_assert_same(false, strpos($screen, 'if ($rate < 1) { $rate = 1; }'), 'no silent clamp to 1');
 }
+
+// The state a row shows. A key whose owner is disabled or deleted is
+// refused on every call (401, 403 owner_unavailable), so it is not listed
+// as Active; a device or OAuth application calls as the person who signs
+// in, so its owner does not matter.
+function test_api_app_access_state()
+{
+	$now = 1800000000;
+
+	$key = array('id' => 3, 'kind' => 'server', 'status' => 'active', 'expires_at' => 0, 'owner_username' => 'ayse', 'owner_disabled_at' => 0);
+
+	pg_assert_same('on', api_app_state($key, $now, 0), 'an active key');
+	pg_assert_same('off', api_app_state(array_merge($key, array('status' => 'disabled')), $now, 0), 'a switched-off key');
+	pg_assert_same('expired', api_app_state(array_merge($key, array('expires_at' => $now - 1)), $now, 0), 'an expired key');
+	pg_assert_same('on', api_app_state(array_merge($key, array('expires_at' => $now + 60)), $now, 0), 'not yet expired');
+
+	pg_assert_same('owner', api_app_state(array_merge($key, array('owner_disabled_at' => $now - 5)), $now, 0), 'the owner is disabled');
+	pg_assert_same('owner', api_app_state(array_merge($key, array('owner_username' => null)), $now, 0), 'the owner was deleted');
+	pg_assert_same('on', api_app_state(array('id' => 3, 'kind' => 'server', 'status' => 'active', 'expires_at' => 0, 'owner_username' => 'ayse'), $now, 0), 'no disabled column yet');
+	pg_assert_same('off', api_app_state(array_merge($key, array('status' => 'disabled', 'owner_username' => null)), $now, 0), 'switched off says so first');
+	pg_assert_same('expired', api_app_state(array_merge($key, array('expires_at' => $now - 1, 'owner_disabled_at' => 1)), $now, 0), 'expired says so first');
+
+	$device = array_merge($key, array('kind' => 'device', 'owner_disabled_at' => 1));
+	pg_assert_same('on', api_app_state($device, $now, 0), 'a device application calls as who signs in');
+
+	$oauth = array_merge($key, array('id' => 9, 'kind' => 'oauth', 'owner_username' => null));
+	pg_assert_same('on', api_app_state($oauth, $now, 9), 'the served OAuth application');
+	pg_assert_same('unused', api_app_state($oauth, $now, 4), 'an OAuth application not served');
+}
