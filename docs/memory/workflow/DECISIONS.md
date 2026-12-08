@@ -1976,6 +1976,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/list-table-phone-block-value.md: A list card below 768 px: a block value (a table, a list, a pre box, an open fold) takes the card's full width under its label; the Audit trail's Changes table wraps in its cells
 - ui/list-table-quick-edit-values.md: Which values of each driver list change in quick edit, which stay text and why, how such an edit is checked, written and drawn (includes/fn/list_table_edit.php)
 - ui/list-table-rollout.md: How the panel lists moved from DataTables to the list table driver (TD1-TD14, done with #8253): the driver, the rules that still hold, where each batch is noted, what the removal took out
+- ui/list-view-excel-export.md: "Export this view to Excel" on every panel list as a whole: what the file holds, limits and refusals, typed cells, what checks a new list, where each part is written up
 - ui/look-design-examples.md: The Design examples screen (design_examples.php, DL2 #8907): every look A recipe live in a light and a dark pane, the classes under each, what is not a recipe yet; where a step copies markup from
 - ui/look-field-widths.md: Field widths of the add and edit screens in look A (DL5c, #9658): the 16 px field grid, the span per field kind from md up, pg-field-span-N for a field alone in its row, who sets which screen's spans
 - ui/look-group-heading-rank.md: Look A: a group heading inside a card is .pg-group-label and never outranks the card's title (architect, 2026-11-17, looks of S3 #10314 and S4 #10316)

@@ -49,6 +49,7 @@
 - bug-hunt-areas-account-profile.md: Bug hunt of the My Account profile screen (2026-12-06, #13982): the three faults fixed, what read clean, what was left
 - bug-hunt-areas-accounting-settings-rows.md: Bug hunt of Site Settings › Accounting folded rows (2026-12-06, #13898): the four faults fixed and what read clean
 - bug-hunt-areas-accounting-sync.md: Bug hunt of the accounting sync (2026-11-29): the queue, the Events card, Xero's and QuickBooks' drivers and providers; the two faults fixed, what read clean
+- bug-hunt-areas-acks-everyone-hint.md: Bug hunt of read receipts and the @herkes hint of a discussion (2026-12-08): a take back reads its reminders; the hint leaves out agents woken by name
 - bug-hunt-areas-ad-conversions-ga4-log.md: The bug hunt in the GA4 Measurement Protocol sender and the ad conversions event log (2026-12-08): the refund pass that stopped at 100 refunds, what was read clean, what is left
 - bug-hunt-areas-ad-conversions.md: The bug hunt in the ad conversions (agent channel request 3045, 2026-11-26): what was fixed, what was read clean against the consent rule, what is left
 - bug-hunt-areas-add-email-campaign.md: Bug hunt of New campaign › E-mail (add_email_campaign.php, 2026-12-06, PR #14104): an unparsable send time and an empty plain text body refused, #14108 opened for Edit Campaign, what read clean
@@ -75,6 +76,7 @@
 - bug-hunt-areas-ai-visibility-crawlers.md: Bug hunt of AI visibility and AI crawlers (2026-12-05): AI fetch figures, unfetched pages, the AI section of robots.txt, llms.txt; what was fixed and what read clean
 - bug-hunt-areas-ai-writing.md: The bug hunt of "Write with AI" (product descriptions, browser title and description), 2026-12-01: the area, what it fixed, what read clean [decision: here]
 - bug-hunt-areas-amazon-connector.md: Bug hunt of the Amazon marketplace connector (2026-12-01, PR #12695): what was read, the three faults fixed, the two issues opened, what read clean
+- bug-hunt-areas-api-board-imports.md: Bug hunt of the Trello import's API routes (POST /workspace/board-imports, /{id}/run in api_board_imports.php), 2026-12-08: four faults fixed, what read clean, what was left
 - bug-hunt-areas-api-calendars.md: Bug hunt of the external API calendars and events (includes/api/resources/calendars.php, 2026-12-05, PR #13609): the three faults fixed and what read clean
 - bug-hunt-areas-api-canvases.md: The bug hunt of the Workspace canvases in the external API and MCP (includes/workspace/api_canvases.php, #13656): what it fixed and what read clean
 - bug-hunt-areas-api-contact-groups.md: Bug hunt of the external API contact groups resource (includes/api/resources/contact_groups.php, #13643): the delete of a group filled by rules fixed, what read clean
@@ -142,6 +144,7 @@
 - bug-hunt-areas-canvas-chart.md: Bug hunt of the Workspace canvas chart operation (canvas_chart.php, #13672): the eight faults fixed, the issue opened, what read clean
 - bug-hunt-areas-canvas-data-layers.md: The bug hunt of the canvas data layers drawn by the server (image_draw_data.php, 2026-12-05): three port faults fixed, the label sort issue, what read clean
 - bug-hunt-areas-canvas-data-views.md: The bug hunt of the Artifact Canvas data views (DV1-DV6, #11353, 2026-11-24): the four faults fixed, what was read clean, what was not run [decision: here]
+- bug-hunt-areas-canvas-groups.md: Bug hunt canvas-groups (2026-12-08): an agent's Group and Ungroup on a canvas; the PHP twins fuzzed against the editor's model, a locked layer brought in by its group refused
 - bug-hunt-areas-canvas-guides.md: Bug hunt of the designer's spacing handles, bands and canvas guides (2026-11-26, PR #12003): six faults fixed, one bug issue, what was read clean
 - bug-hunt-areas-canvas-layer-write.md: Bug hunt of an agent's canvas layer writes (canvas_layer_write.php, canvas_edit.php): five faults fixed, what was read clean, what was left
 - bug-hunt-areas-canvas-layouts-binding.md: Bug hunt of the canvas's ready layouts and the binding line with Undo (2026-12-08): two fixes (decimals on a layout's chart, Undo only on the newest line), what read clean

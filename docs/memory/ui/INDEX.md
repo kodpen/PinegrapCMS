@@ -562,11 +562,13 @@
 - list-table-settings-lists.md: Countries, states, zones, tax zones, currencies, referral sources, contact groups, calendars, event locations and auto dialogs on the list table driver (TD11): printed whole in browser mode
 - list-table-shipping-lists.md: Arrival dates, ship date adjustments, verified shipping addresses, order reports and duplicate products on the list table driver (TD10b); the shipping report as a plain report table
 - list-table-variant-sets.md: The Variant Sets list (product_builder.php's pg_pb_variant_sets_screen()) on the list table driver, printed whole: columns, cells, bulk buttons, sort key, filters
+- list-view-excel-export.md: "Export this view to Excel" on every panel list as a whole: what the file holds, limits and refusals, typed cells, what checks a new list, where each part is written up [decision: decisions-made-product-186.md]
 - list-view-export-action.md: Export this view to Excel on a server list (list_table_export): the button, the hidden form into a frame, the selection, the 1,000-row walk, the 100,000-row limit, refusals, log line
 - list-view-export-core.md: Pure core of "Export this view to Excel" (list_view_export.php): the file's columns, cell text, typed export values, file name, the one-sheet write with a bold frozen heading
 - list-view-export-erp-values.md: Typed cells of the ERP lists in the view export (VX5): which columns are numbers, money and dates, the one-currency rule, the signed account balance
 - list-view-export-printed.md: Export this view to Excel on a list printed whole: the session ticket, the second GET heard in pg_list_table_printed(), the 20,000-id limit, refusals, the screens test
 - list-view-export-values-commerce.md: Typed number, money and date cells of the commerce lists in Excel view exports (VX4): the one-currency rule of orders and subscriptions, the cells that stay text
+- list-view-export-values-rest.md: Typed number, money and date cells of the lists outside commerce and ERP in the Excel view export (VX6, #14448): server lists, the when cell, the lists printed whole, the cells that stay text
 - live-filter-status.md: Live filters that say what they found (API applications, Workspace MCP tools, marketplace picker and category search): hidden status region, empty line, Enter in the MCP tool filter
 - liveform-alert-markup.md: The alert around liveform's errors, warnings and notices: Bootstrap 6 alert component in the panel (PG_PANEL_OUTPUT), Bootstrap 5 markup on sites, the v5 fallback rule
 - liveform-field-names.md: Liveform field names and pagers: aria-label, file id, required import pickers, new-password on outside secret boxes, the Set Password username field, ERP fields

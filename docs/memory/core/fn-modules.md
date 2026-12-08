@@ -308,7 +308,7 @@ description: Generated from the module field of the memory files: each includes/
 - `list_period`: [[list-period-navigator-and-clock]], [[list-period-order]], [[list-period-week]]
 - `list_table`: [[bug-hunt-areas-list-table-quick-edit]], [[details-panel-rule]], [[list-seo-details]], [[list-table-branches]], [[list-table-driver]], [[list-table-driver-lists]], [[list-table-frame-height]], [[list-table-layout]], [[list-table-modern-look]], [[list-table-module-loaded]], [[list-table-overview]], [[list-table-phone]], [[list-table-phone-block-value]], [[list-table-phone-card-values]], [[list-table-printed]], [[server-list-search-negation]]
 - `list_table_edit`: [[bug-hunt-areas-list-table-quick-edit]], [[list-table-quick-edit-pages]], [[list-table-quick-edit-values]]
-- `list_view_export`: [[list-view-export-action]], [[list-view-export-core]], [[list-view-export-printed]], [[list-view-export-values-commerce]]
+- `list_view_export`: [[list-view-excel-export]], [[list-view-export-action]], [[list-view-export-core]], [[list-view-export-printed]], [[list-view-export-values-commerce]], [[list-view-export-values-rest]]
 - `listen`: [[listen-script]]
 - `local_order`: [[erp-counter-sale-completion]]
 - `look_examples`: [[look-design-examples]], [[look-design-examples-patterns]], [[look-mail-patterns]], [[look-rounder-tokens]]
