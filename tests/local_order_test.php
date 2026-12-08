@@ -102,6 +102,13 @@ function test_local_order_check_line_errors()
 
 	pg_assert_false($res['ok'], 'refused');
 	pg_assert_same(array(4), array_keys($res['line_errors']), 'per line');
+	// A product switched off (or deleted) is named as such, not as stock
+	// the shelf lacks.
+	pg_assert_same('This product has been switched off; remove it from the cart.', $res['message'], 'the reason of the line');
+
+	$both = pg_local_order_check(array('id' => 1, 'role' => 0), 9, array(local_order_test_line(4, 10, 1, array('enabled' => 0)), local_order_test_line(5, 11, 2, array('inventory' => 1, 'inventory_quantity' => 1))), array('pay_method' => 'card'));
+	pg_assert_same(array(4, 5), array_keys($both['line_errors']), 'both lines');
+	pg_assert_same('Some lines no longer fit the stock. Correct them and complete the sale again.', $both['message'], 'stock named with a stock line');
 }
 
 function test_local_order_check_passes()
