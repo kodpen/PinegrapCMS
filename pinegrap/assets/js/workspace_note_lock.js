@@ -374,6 +374,24 @@
         }).catch(kit.fail);
     }
 
+    // An action an answer refused with code note_locked, sent again with
+    // the PIN typed in a dialog (send(pin) answers a promise); a wrong PIN
+    // opens the dialog again with the reason. Answers the action's data, or
+    // null when the dialog was closed.
+    function withPin(ctx, title, okLabel, send, danger) {
+        var pin = pinField(ctx.kit, ctx.kit.t('nlock_pin'), 'ws-nb-lock-action-pin');
+
+        return form(ctx, title, okLabel, [pin], function () {
+            return send(pin.input.value);
+        }, danger).then(function (answer) {
+            if (answer) {
+                used();
+            }
+
+            return answer;
+        });
+    }
+
     function noteItems(ctx, note) {
         var kit = ctx.kit;
 
@@ -601,6 +619,7 @@
         button: toolbarButton,
         noteItems: noteItems,
         groupItems: groupItems,
+        withPin: withPin,
         mark: mark,
         pane: pane,
         watch: watch,

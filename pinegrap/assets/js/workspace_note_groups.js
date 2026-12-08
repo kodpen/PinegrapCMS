@@ -412,10 +412,25 @@
                 return;
             }
 
-            kit.api('ws_note_group_delete', { group_id: group.id }).then(function () {
+            function deleted() {
                 setClosed(group.id, false);
 
                 return reloadThenFocus(ctx, '.ws-nb-group-add');
+            }
+
+            kit.api('ws_note_group_delete', { group_id: group.id }).then(deleted, function (error) {
+                // A locked group behind the closed notes lock: its notes
+                // would come out, so the PIN is asked and the delete sent
+                // again with it.
+                if (error && error.code === 'note_locked' && window.PGWsNoteLock && window.PGWsNoteLock.withPin) {
+                    return window.PGWsNoteLock.withPin(ctx, kit.t('nlock_delete_ask', group.name), kit.t('delete'), function (pin) {
+                        return kit.api('ws_note_group_delete', { group_id: group.id, pin: pin });
+                    }, true).then(function (answer) {
+                        return answer ? deleted() : null;
+                    });
+                }
+
+                throw error;
             }).catch(kit.fail);
         });
     }

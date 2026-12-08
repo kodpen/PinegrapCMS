@@ -50,6 +50,7 @@ function ws_note_lock_js_strings()
         'nlock_unlocked_done' => ws_js_template('“{var:1}” is unlocked.', 1),
         'nlock_shares_ask'    => ws_js_template('“{var:1}” is shared ({var:2}). Locking it takes these shares back.', 2),
         'nlock_unlock_ask'    => ws_js_template('Type your PIN to unlock “{var:1}”.', 1),
+        'nlock_delete_ask'    => ws_js_template('Type your PIN to delete “{var:1}”.', 1),
         'nlock_mark_closed'   => lang('Locked'),
         'nlock_mark_open'     => lang('Locked, open for now'),
         'nlock_locked_note'   => lang('Locked note'),
