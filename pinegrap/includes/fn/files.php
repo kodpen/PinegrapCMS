@@ -1054,6 +1054,26 @@ function pg_design_file_name_unsafe($name)
 }
 
 /**
+ * Whether a design file's text can be shown in a code editor and saved back.
+ * h() turns text that is not UTF-8 (a file saved as Windows-1254) into an
+ * empty string, so the editor opened empty and Save emptied the file. A file
+ * missing from the disk is editable: Save writes it again.
+ *
+ * @param string $path the file's path on the disk
+ * @return bool
+ */
+function pg_design_file_text_editable($path)
+{
+    if (!is_file((string) $path)) {
+        return true;
+    }
+
+    $content = @file_get_contents((string) $path);
+
+    return is_string($content) && mb_check_encoding($content, 'UTF-8');
+}
+
+/**
  * Whether a single-file box arrived without a file chosen. Read before
  * prepare_file_name(), which turns an empty name into "file".
  *

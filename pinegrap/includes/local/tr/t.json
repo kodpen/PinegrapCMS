@@ -8974,6 +8974,7 @@
     "The text of the guide appears here.": "Rehberin metni burada görünür.",
     "The text of the post appears here.": "Yazının metni burada görünür.",
     "The text of the topic appears here.": "Konunun metni burada görünür.",
+    "The text of this file is not saved as UTF-8, so it is not shown here and cannot be saved from this screen.": "Bu dosyanın metni UTF-8 olarak kaydedilmemiş; bu yüzden burada gösterilmiyor ve bu ekrandan kaydedilemez.",
     "The text of this file is not saved as UTF-8, so it is not shown here and saving leaves it as it is. Its name, folder and description can still be changed.": "Bu dosyanın metni UTF-8 olarak kaydedilmemiş; bu yüzden burada gösterilmez ve kaydetmek metne dokunmaz. Adı, klasörü ve açıklaması yine de değiştirilebilir.",
     "The text the visitor typed": "Ziyaretçinin girdiği metin",
     "The text to format is not in paragraph {var:1} any more. Open the file again.": "Biçimlendirilecek metin artık {var:1}. paragrafta değil. Dosyayı yeniden açın.",
