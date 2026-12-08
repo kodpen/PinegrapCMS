@@ -9,7 +9,7 @@ description: Writing-box menus and a message's long-press menu opened with the k
 - Every other menu (a message's row, a header) still closes on a resize or a scroll of its list. Test: `tests/workspace_composer_menu_test.php`.
 
 ## Why does a message's long-press menu stay open when the keyboard goes down?
-- A long press on a message (`onContext()`) while a text field has the focus (`typingField()`) calls `ctxFollow(row, true)`: the press takes the focus, the keyboard goes down, and the menu flashed and closed (#14543, fixed in PR #PRNUM).
+- A long press on a message (`onContext()`) while a text field has the focus (`typingField()`) calls `ctxFollow(row, true)`: the press takes the focus, the keyboard goes down, and the menu flashed and closed (#14543, fixed in #14554).
 - Such a menu is placed again on a resize that keeps the width or a visual viewport change, like a menu of the box; a new width closes it. A scroll follows the row only while the keyboard settles (350 ms after opening, 500 ms after the window's last change), then closes the menu (`ctxAfterScroll()`).
 - Opened without the keyboard up, a message's menu behaves as before.
 
