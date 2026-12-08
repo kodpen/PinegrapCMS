@@ -4,7 +4,7 @@ description: A channel's e-mail, poll, approval and task cards since WC1: the sh
 ---
 
 ## What do the four cards share?
-- Owner (2026-12-08): built as the third drawing (`workflow/decisions-made-workspace-65.md`, `workspace-channel-cards-drawing.md`). Only where a control stands and how it looks changed; no action, status or right.
+- Owner (2026-12-08): built in WC1 (#14339) as the third drawing (`workflow/decisions-made-workspace-65.md`, `workspace-channel-cards-drawing.md`). Only where a control stands and how it looks changed; no action, status or right.
 - `.ws-card` (backend.src.css): `--pg-surface-1`, inset hairline plus `--pg-shadow-card`, `--pg-radius-card`, `.875rem` padding, no border or side bar. Each card sets only `--ws-card-tone` (e-mail blue, poll violet, approval amber, task teal) and its width (mail 50 rem, poll and approval 34 rem, task 36 rem).
 - `.ws-card-head`: `.ws-card-tile` (1.75 rem round, tone at `--pg-tint-from`), `.ws-card-heading` with `.ws-card-title` and `.ws-card-sub` lines whose parts are parted by a middle dot. Not `--pg-tone`, so pills inside keep theirs.
 - `.ws-card-foot`: one line edge to edge under `--pg-list-table-line`, never wrapping; `.ws-card-push` sends a part to the end, `.ws-card-count` is the poll's sentence, `.ws-card-foot-even` shares the line evenly. A short word on a button keeps the full name in `aria-label` and `title`.
