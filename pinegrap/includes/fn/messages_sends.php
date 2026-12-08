@@ -826,7 +826,7 @@ function pg_messages_sends_row(array $record, $now)
         'source' => pg_list_cell(h(isset($sources[$source]) ? $sources[$source] : $source), 'align-middle'),
         'state' => pg_list_cell(pg_messages_sends_pill($state[0], $state[1]), 'align-middle text-nowrap'),
         'result' => pg_list_cell($result, 'align-middle', pg_messages_sends_cell_cap('result', (string) $record['error'])),
-        'at' => pg_list_cell(((int) $record['at'] > 0) ? pg_mail_queue_list_time($record['at']) : '', 'align-middle text-nowrap'),
+        'at' => pg_list_cell_export(pg_list_cell(((int) $record['at'] > 0) ? pg_mail_queue_list_time($record['at']) : '', 'align-middle text-nowrap'), 'datetime', pg_list_export_time($record['at'])),
         'actions' => pg_list_cell($buttons, 'align-middle text-nowrap'),
     ));
 }

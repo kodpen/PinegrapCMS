@@ -274,11 +274,16 @@ function pg_mail_queue_list_row(array $row, $now)
         $row['last_error'] = (string) $row['bounce'];
     }
 
-    // When it went, or when it goes next.
+    // When it went, or when it goes next; the file writes the moment, and
+    // "On the next run" stays its words.
+    $when_at = null;
+
     if ($row['status'] === 'sent') {
         $when = pg_mail_queue_list_time($row['sent_at']);
+        $when_at = pg_list_export_time($row['sent_at']);
     } elseif ($row['status'] === 'queued') {
         $when = ((int) $row['send_after'] > (int) $now) ? pg_mail_queue_list_time($row['send_after']) : h(lang('On the next run'));
+        $when_at = ((int) $row['send_after'] > (int) $now) ? (int) $row['send_after'] : false;
     } else {
         $when = '';
     }
@@ -300,7 +305,7 @@ function pg_mail_queue_list_row(array $row, $now)
 
     $buttons .= '<button type="submit" name="mail_action" value="delete:' . $id . '" class="no-submit btn btn-sm btn-outline theme-warning" title="' . h(lang('Delete')) . '" data-confirm-content="' . h(pg_mail_queue_list_delete_question($row['status'])) . '"><i class="bi bi-trash" aria-hidden="true"></i></button>';
 
-    return array('id' => $id, 'class' => '', 'cells' => array(
+    return array('id' => $id, 'class' => '', 'cells' => pg_list_cells_export(array(
         'recipient' => pg_list_cell(h($row['recipient']), 'align-middle'),
         'subject' => pg_list_cell(pg_mail_queue_list_wrap(h($row['subject'])), 'align-middle'),
         'status' => pg_list_cell('<span class="badge ' . h($status[1]) . '">' . h($status[0]) . '</span>' . $permanent, 'align-middle text-nowrap'),
@@ -311,7 +316,26 @@ function pg_mail_queue_list_row(array $row, $now)
         'when' => pg_list_cell($when, 'align-middle text-nowrap'),
         'number' => pg_list_cell((string) $id, 'align-middle text-end'),
         'actions' => pg_list_cell($buttons, 'align-middle text-nowrap'),
-    ));
+    ), pg_mail_queue_list_export_figures($row, $when_at)));
+}
+
+/**
+ * What "Export this view to Excel" writes for a queue row's figures, from
+ * the record; both queues share it. Pure.
+ *
+ * @param array          $row     a mail_outbox or sms_outbox row
+ * @param int|null|false $when_at the moment "Next attempt or sent" shows,
+ *                                null for none, false for words
+ * @return array key => array(type, value), for pg_list_cells_export()
+ */
+function pg_mail_queue_list_export_figures(array $row, $when_at)
+{
+    return array(
+        'attempts' => array('number', (int) $row['attempts']),
+        'created' => array('datetime', pg_list_export_time($row['created_at'])),
+        'when' => array('datetime', $when_at),
+        'number' => array('number', (int) $row['id']),
+    );
 }
 
 /**
@@ -566,16 +590,21 @@ function pg_sms_queue_list_row(array $row, $now)
     $expired = ((int) $row['expires_at'] > 0) && ((int) $row['expires_at'] <= (int) $now);
 
     // When it went, or when it goes next.
+    $when_at = null;
+
     if ($row['status'] === 'sent') {
         $when = pg_mail_queue_list_time($row['sent_at']);
+        $when_at = pg_list_export_time($row['sent_at']);
     } elseif ($row['status'] === 'queued') {
 
         // A row past its expiry is never sent: the next run marks it failed
         // without an attempt, so it does not claim that run.
         if ($expired) {
             $when = h(lang('Expired'));
+            $when_at = false;
         } else {
             $when = ((int) $row['send_after'] > (int) $now) ? pg_mail_queue_list_time($row['send_after']) : h(lang('On the next run'));
+            $when_at = ((int) $row['send_after'] > (int) $now) ? (int) $row['send_after'] : false;
         }
     } else {
         $when = '';
@@ -614,7 +643,7 @@ function pg_sms_queue_list_row(array $row, $now)
 
     $buttons .= '<button type="submit" name="sms_action" value="delete:' . $id . '" class="no-submit btn btn-sm btn-outline theme-warning" title="' . h(lang('Delete')) . '" data-confirm-content="' . h(pg_mail_queue_list_delete_question($row['status'])) . '"><i class="bi bi-trash" aria-hidden="true"></i></button>';
 
-    return array('id' => $id, 'class' => '', 'cells' => array(
+    return array('id' => $id, 'class' => '', 'cells' => pg_list_cells_export(array(
         'recipient' => pg_list_cell('+' . h($row['recipient']), 'align-middle text-nowrap'),
         'message' => pg_list_cell(pg_mail_queue_list_wrap(h($row['body']) . (($reference !== '') ? '<div class="small fg-secondary">' . h($reference) . '</div>' : '')), 'align-middle'),
         'status' => pg_list_cell('<span class="badge ' . h($status[1]) . '">' . h($status[0]) . '</span>', 'align-middle'),
@@ -626,7 +655,7 @@ function pg_sms_queue_list_row(array $row, $now)
         'when' => pg_list_cell($when, 'align-middle text-nowrap'),
         'number' => pg_list_cell((string) $id, 'align-middle text-end'),
         'actions' => pg_list_cell($buttons, 'align-middle text-nowrap'),
-    ));
+    ), pg_mail_queue_list_export_figures($row, $when_at)));
 }
 
 /**

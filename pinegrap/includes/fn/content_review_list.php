@@ -584,7 +584,16 @@ function pg_content_review_list_row(array $record, array $facts, array $context)
 
     $views = (($kind === 'page') && ($record['views'] !== null)) ? '<span class="pg-tabular">' . h(pg_format_number((int) $record['views'], 0)) . '</span>' : $dash;
 
-    return array('id' => (string) $id, 'class' => '', 'cells' => array(
+    // What "Export this view to Excel" writes: the review day (its state
+    // pill is not in the file; with no day the state stays its words), the
+    // moment of the last publication or change, the views. A dash stays text.
+    $figures = array(
+        'review' => array('date', ($review_on !== null) ? $review_on : false),
+        'last' => array('datetime', ($last['label'] === 'none') ? false : pg_list_export_time($last['at'])),
+        'views' => array('number', (($kind === 'page') && ($record['views'] !== null)) ? (int) $record['views'] : false),
+    );
+
+    return array('id' => (string) $id, 'class' => '', 'cells' => pg_list_cells_export(array(
         'name' => pg_list_cell('<a class="pg-link-body-emphasis text-decoration-none" data-pg-open href="' . h($edit_url) . '" title="' . h($name) . '">' . h($name) . '</a>', 'align-middle'),
         'kind' => pg_list_cell($kind_html, 'align-middle'),
         'person' => pg_list_cell($person, 'align-middle'),
@@ -599,7 +608,7 @@ function pg_content_review_list_row(array $record, array $facts, array $context)
             'review_on' => (string) $review_on,
             'interval_months' => $months,
         ), pg_content_review_task_offered(!empty($facts['members']), $person_id, !empty($facts['members'][$person_id]))), 'align-middle text-nowrap'),
-    ));
+    ), $figures));
 }
 
 /**
