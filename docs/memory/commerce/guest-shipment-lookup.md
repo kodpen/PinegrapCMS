@@ -22,5 +22,5 @@ module: shipment_lookup
 - The page answers `Cache-Control: private, no-store`; its POST does not mark the page cache dirty (`pg_page_cache_request_dirties()` list).
 
 ## How do operators place it?
-- Nothing links to it by itself. Step 11.0.45 (no schema change) leaves an `install_note()` naming the address and suggesting a menu item, the footer or the shipping e-mail. No designer token or palette entry was added (that would need `style_designer.js`).
+- The Store, Boutique, Bookshop and Hello (with the shop) templates link it in their footers ([[design-template-shop-reference-track]]); nothing else links to it by itself. Step 11.0.45 (no schema change) leaves an `install_note()` naming the address and suggesting a menu item, the footer or the shipping e-mail. No designer token or palette entry was added (that would need `style_designer.js`).
 - The Turkish starter's "Kargo Yola Çıktı" campaign profile is left as it is.

@@ -321,7 +321,7 @@ function test_design_template_cafe_places_map()
 	$styles = json_decode($tpl['assets']['css'], true);
 	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
 	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
-	pg_assert_same(array('forms', 'maps'), $tpl['features']);
+	pg_assert_same(array('forms', 'maps', 'calendars'), $tpl['features']);
 }
 
 // The booking page is linked from the footer and the reservation page;
@@ -489,4 +489,33 @@ function test_design_template_cafe_pages_on_the_cafe_blocks()
 	$h1 = strpos($json, '"tag":"h1"');
 	$h2 = strpos($json, '"text":"' . lang('Today at the counter') . '"');
 	pg_assert_true($h1 !== false && $h2 !== false && $h1 < $h2, 'the h1 before the board\'s heading');
+}
+
+// The calendar: a page of the month with the calendar widget (every
+// calendar of the site), its event page out of the sitemap, links from the
+// events page and the footer, and sample events Publish makes in a calendar
+// of their own.
+function test_design_template_cafe_calendar()
+{
+	$tpl = _test_tpl_cafe_load('pinegrap-cafe');
+	pg_assert_true(version_compare($tpl['version'], '1.5.0', '>='), 'the version moved');
+
+	$cal = $tpl['widgets']['calendar'];
+	pg_assert_same('calendar', $cal['page']);
+	pg_assert_same('calendar_view', $cal['config']['regionType']);
+	pg_assert_false(isset($cal['config']['calendar_ids']), 'every calendar of the site');
+	pg_assert_same('{{tab:calendar_event}}', $cal['config']['event_page_id']);
+	pg_assert_same('calendar_event_view', $tpl['widgets']['calendar_event']['config']['regionType']);
+
+	pg_assert_contains('"templateWidget":"calendar"', json_encode(_test_tpl_cafe_page($tpl, 'calendar')['tree']), 'the page places the month');
+	$event = _test_tpl_cafe_page($tpl, 'calendar_event');
+	pg_assert_contains('"templateWidget":"calendar_event"', json_encode($event['tree']), 'the event page places the event');
+	pg_assert_false($event['sitemap'], 'the event page stays out of the sitemap');
+
+	pg_assert_contains('"href":"{{page:calendar}}"', json_encode(_test_tpl_cafe_page($tpl, 'events')['tree']), 'the events page links the month');
+	pg_assert_contains('"href":"{{page:calendar}}"', json_encode($tpl['shared']['footer']['tree']), 'the footer links the month');
+
+	$events = pg_design_template_events($tpl);
+	pg_assert_same(lang('Café Events'), $events['calendar']);
+	pg_assert_same(4, count($events['items']));
 }

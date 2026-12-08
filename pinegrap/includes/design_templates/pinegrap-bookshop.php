@@ -401,7 +401,11 @@ $hours = function ($class = 'row small mb-0') use ($el) {
 
 // The footer, on a dark band: the opening hours, the links, how to reach
 // the shop; under them the payment marks and the copyright.
-$footer = function () use ($el, $para, $link, $icon, $span, $heading, $hours, $categories, $category_url, $attr) {
+// The guest parcel lookup (track_shipment.php in the software folder):
+// the order number and the billing e-mail show an order's parcels without
+// signing in.
+$track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
+$footer = function () use ($el, $para, $link, $icon, $span, $heading, $hours, $categories, $category_url, $attr, $track_url) {
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -440,6 +444,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $hours, $c
                             $link(lang('My Account'), '{{page:my_account}}', $plain),
                             $link(lang('Favourites'), '{{page:favourites}}', $plain),
                             $link(lang('Inbox'), '{{page:inbox}}', $plain),
+                            $link(lang('Track Your Shipment'), $track_url, $plain),
                             $link(lang('Support Center'), '{{page:search}}', $plain),
                         )))),
                     )),
@@ -588,8 +593,18 @@ $product_picture = function ($frame) use ($el, $image, $sample_product, $attr) {
         )),
     ));
 };
-$price = function ($class) use ($span, $bind) {
-    return $span(lang('$24.00'), $class, lang('Price'), $bind('__price_formatted'));
+// The price, and under it the reference price the shop's rule names (the
+// lowest price of the last days while an offer lowers the price, or the
+// regular price): its label and amount are empty for a product without
+// one, and Hide when empty then leaves the line out.
+$price = function ($class) use ($el, $span, $bind) {
+    return $el('div', $class, lang('Price'), array(
+        $span(lang('$24.00'), '', lang('Price'), $bind('__price_formatted')),
+        $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+            $span(lang('$24.00'), '', lang('Price'), $bind('__reference_price')),
+        )),
+    ));
 };
 
 // Bestseller: a horizontal card, the cover on the left, the name, the price
@@ -3651,7 +3666,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.5.0',
+    'version'     => '1.6.0',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',

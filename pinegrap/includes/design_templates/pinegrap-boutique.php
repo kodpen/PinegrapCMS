@@ -350,7 +350,11 @@ $header = function () use ($el, $link, $icon, $span, $container, $row, $col, $at
 
 // The footer, on a light ground: the name and the social links centred,
 // four columns of links, the ways to pay and the copyright line.
-$footer = function () use ($el, $para, $link, $icon, $span, $heading, $container, $row, $col, $categories, $category_url, $attr) {
+// The guest parcel lookup (track_shipment.php in the software folder):
+// the order number and the billing e-mail show an order's parcels without
+// signing in.
+$track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
+$footer = function () use ($el, $para, $link, $icon, $span, $heading, $container, $row, $col, $categories, $category_url, $attr, $track_url) {
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($title, $links) use ($el, $heading, $col) {
         $items = array();
@@ -394,6 +398,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $container
                     $list(lang('Customer Care'), array(
                         $link(lang('Support Center'), '{{page:search}}', $plain),
                         $link(lang('Care guide'), '{{page:about}}#bq-care', $plain),
+                        $link(lang('Track Your Shipment'), $track_url, $plain),
                         $link(lang('Contact us'), '{{page:contact}}', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                         $link('hello@example.com', 'mailto:hello@example.com', $plain . ' text-break'),
@@ -541,8 +546,18 @@ $product_picture = function ($frame) use ($el, $image, $sample_product, $attr) {
         )),
     ));
 };
-$price = function ($class) use ($span, $bind) {
-    return $span(lang('$145.00'), $class, lang('Price'), $bind('__price_formatted'));
+// The price, and under it the reference price the shop's rule names (the
+// lowest price of the last days while an offer lowers the price, or the
+// regular price): its label and amount are empty for a product without
+// one, and Hide when empty then leaves the line out.
+$price = function ($class) use ($el, $span, $bind) {
+    return $el('div', $class, lang('Price'), array(
+        $span(lang('$145.00'), '', lang('Price'), $bind('__price_formatted')),
+        $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+            $span(lang('$145.00'), '', lang('Price'), $bind('__reference_price')),
+        )),
+    ));
 };
 
 // New in: a tall card in a sideways strip, the "New" mark on the picture.
@@ -3494,7 +3509,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.4.0',
+    'version'     => '1.5.0',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',
