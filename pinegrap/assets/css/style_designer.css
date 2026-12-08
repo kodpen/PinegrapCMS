@@ -2082,7 +2082,9 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 /* The See as label keeps one line; the filter button gives way instead and cuts its name with an
    ellipsis (the full name stays in its aria-label, the menu and the canvas pill). The button is a
    block box because a bare text node in a flex box cannot take an ellipsis; the chevron sits in its
-   right padding. */
+   right padding. The row takes min-width: 0, or the grid's one column grows to the button's
+   unwrapped text and the card cuts the button off instead. */
+.sd-av-see .sd-av-row { min-width: 0; }
 .sd-av-see .sd-av-name { flex: none; white-space: nowrap; }
 .sd-av-seeb {
     position: relative; flex: 0 1 auto; min-width: 0; margin-left: auto; display: block; height: 24px; padding: 0 23px 0 8px;
