@@ -380,6 +380,7 @@
 - bug-hunt-areas-key-code-list-edit.md: Bug hunt of the All Key Codes list and its quick edit (2026-12-06): the two faults fixed, what was read clean and what was left
 - bug-hunt-areas-key-reseal.md: Bug hunt of Reset Encryption Key's reseal (includes/fn/reseal.php, 2026-12-06): the three faults it fixed and what read clean
 - bug-hunt-areas-keyboard.md: Bug hunt of the panel by keyboard (2026-12-02): shortcuts, menus, dialogs, list rows, focus rings on a sandbox at 1440 and 390 px; four faults fixed, what read clean, what was left [decision: decisions-made-product-149.md]
+- bug-hunt-areas-lang-files.md: Bug hunt of the language file shards and their compiled cache (2026-12-08): shard of a key, exact text, three-way merge, shard checks, data/temp/lang_<code>.php; read clean, nothing fixed, no issue
 - bug-hunt-areas-large-files-split.md: Bug hunt of the large-file seams LF3-LF5 (#12675, #12717, #12761, 2026-12-03): one fault fixed (a configured backend.src.css address), what was compared and read clean
 - bug-hunt-areas-launch-journey.md: The bug hunt of the site set-up journey (SJ1a to SJ5, 2026.11.0): the facts reader, the set-up card, "Go live", First week and Start here, the agency summary [decision: here]
 - bug-hunt-areas-layout-convert.md: The bug hunt in the layout converters (2026-11-29, #12482): a switch losing the rest of a layout, echo statements dropped, a one-option check box drawn inside its old label; what was read clean
