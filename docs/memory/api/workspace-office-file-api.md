@@ -5,7 +5,8 @@ description: GET /workspace/messages/{id}/file/office (PR #14287): an Office fil
 
 ## What does the route answer?
 - `GET /workspace/messages/{id}/file/office` (`workspace.messages.file.office`, `workspace:read`, an MCP tool): the file a message carries, read for an agent instead of the 1 MB of base64 bytes `GET …/file/content` gives. Access is that of `…/file/content` (`ws_api_message_file_or_404()`, direct messages through `ws_api_direct_reads_open()`).
-- `kind` says which list is filled: `spreadsheet` (.xlsx, .xls, .ods, .csv, .tsv) fills `sheets`, `sheet`, `range`, `cells`; `document` (.docx) fills `paragraphs`, `paragraphs_total`; `presentation` (.pptx) fills `slides`. The others are empty, never missing. `format` is `pg_office_preview_kind()`; `version` the sha1 of the bytes read (documents only, the edit read's), which a later save hands back.
+- `kind` says which list is filled: `spreadsheet` (.xlsx, .xls, .ods, .csv, .tsv) fills `sheets`, `sheet`, `range`, `cells`; `document` (.docx) fills `paragraphs`, `paragraphs_total`; `presentation` (.pptx) fills `slides`. The others are empty, never missing.
+- `format` is `pg_office_preview_kind()`; `version` the sha1 of the bytes (`pg_office_version()`) for the kinds an edit takes (`pg_office_kind()`: .xlsx, .docx and their variants), empty for the others; an edit hands it back (`workspace-office-file-writes-api.md`).
 
 ## Which reader does it use?
 - The channel preview's: `pg_office_read()` as `ws_file_office` calls it, a document with `edit` true so each paragraph carries its position. A presentation goes to `pg_office_pptx_read()` alone: `pg_office_read()` adds the Slides tab's design read, which no list here uses. No second parser: the module only shapes the reader's answer.
