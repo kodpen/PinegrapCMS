@@ -10,9 +10,9 @@ module: volunteer_documents
 - Shown only when the programme's roles need a document kind (`pg_volunteer_programme_kinds()`); the kind is chosen from those, never typed.
 
 ## What is checked?
-- `pg_volunteer_doc_input_check()`: a listed kind, a real `YYYY-MM-DD` from today on and at most 50 years ahead, the number cut to 100 characters.
+- `pg_volunteer_doc_input_check()`: a listed kind (white space squeezed on both sides, the programme's own kind stored, so a kind set up with two spaces or a space left by the 60-character cut is taken; refused as unknown before the volunteer-documents hunt), a real `YYYY-MM-DD` from today on and at most 50 years ahead, the number cut to 100 characters.
 - `pg_volunteer_doc_file_check()`: PDF, JPG, JPEG, PNG or WebP by extension, the upload blocklist, at most `PG_VOLUNTEER_DOC_MAX_BYTES` (10 MB) and never above the server's file limit; `pg_volunteer_doc_sniff()` then matches the first bytes to the extension, so a page renamed `.pdf` is refused.
-- At most `PG_VOLUNTEER_DOC_MAX_COUNT` (20) documents per volunteer; a body over `post_max_size` gets the 413 "request was too large" page.
+- At most `PG_VOLUNTEER_DOC_MAX_COUNT` (20) documents per volunteer, counted by `pg_volunteer_doc_counted()`: valid, without a date, or expired less than a year ago. Nothing removes a document, so counting every one locked out a volunteer renewing yearly once they reached 20. A body over `post_max_size` gets the 413 "request was too large" page.
 - Each refusal has its own sentence in `pg_volunteer_answer_text()` (`doc_kind`, `doc_date`, `doc_missing`, `doc_file`, `doc_size`, `doc_full`, `doc_failed`).
 
 ## What is stored?
