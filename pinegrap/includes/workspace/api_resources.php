@@ -5909,6 +5909,10 @@ function ws_api_tasks_get($params)
     $out['links'] = ws_task_links_detail($viewer, $task, ws_can_edit_task($viewer, $task, $out['assignees']));
     // The tasks made of its checklist's items (subtasks.php).
     $out['children'] = ws_subtask_ids($task['id']);
+    // Its checklist item by item (api_task_checklist.php).
+    $checklist = ws_api_task_checklist($viewer, $task);
+    $out['items'] = $checklist['items'];
+    $out['checklist_message_id'] = $checklist['checklist_message_id'];
 
     // The person read it: what their inbox said about it is read, as when
     // the panel opens it; an assistant reading it reads nothing.
@@ -5922,7 +5926,7 @@ function ws_api_tasks_get($params)
 // What GET /workspace/tasks/{id} returns: the task and its links.
 function ws_api_task_detail_schema()
 {
-    return ws_api_task_schema() + array('links' => 'WorkspaceTaskLinks?', 'children' => array('integer'));
+    return ws_api_task_schema() + array('links' => 'WorkspaceTaskLinks?', 'children' => array('integer'), 'items' => array('WorkspaceTaskChecklistItem'), 'checklist_message_id' => 'integer?');
 }
 
 // The links of GET /workspace/tasks/{id}, as ws_task_links_detail() answers

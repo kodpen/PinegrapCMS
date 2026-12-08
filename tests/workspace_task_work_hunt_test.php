@@ -70,6 +70,7 @@ function db_items($sql)
 }
 function ws_task($id) { return $GLOBALS['task']; }
 function ws_task_update($viewer, $task, $data) { $GLOBALS['updated'] = $data; return array('ok' => true, 'error' => ''); }
+function ws_task_update_check($viewer, $task, $data) { return array('ok' => true, 'error' => '', 'field' => ''); }
 function ws_can_edit_task($viewer, $task) { return true; }
 function ws_can_see_task($viewer, $task) { return true; }
 function ws_message($id) { return $GLOBALS['message']; }
