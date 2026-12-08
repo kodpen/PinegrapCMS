@@ -313,3 +313,40 @@ function test_workspace_mail_room_address_of_the_channels_screen()
 
 	pg_assert_contains('!ws_channel_is_mailbox($room) || !ws_can_read_channel($viewer, $room)', $source, 'only a room, and only for who reads it');
 }
+
+function test_workspace_mail_room_address_finds_a_box_that_moved()
+{
+	$source = pg_test_function_source('ws_mail_room_redirect');
+
+	pg_assert_contains('ws_mail_room_box_id($channel_id)', $source, 'the box of a room it no longer writes into');
+
+	$box = pg_test_function_source('ws_mail_room_box_id');
+
+	pg_assert_contains("SELECT id FROM ws_mail_boxes WHERE channel_id = '", $box, 'the box that writes into it');
+	pg_assert_contains("SELECT box_id FROM ws_mail_conversations WHERE channel_id = '", $box, 'else the box of its conversations');
+}
+
+function test_workspace_mail_room_team_after_the_team_card()
+{
+	$candidates = array(
+		3 => array('excluded' => false),
+		5 => array('excluded' => true),
+		7 => array('excluded' => false),
+	);
+
+	pg_assert_same(array('team' => array(3, 7), 'changed' => false), ws_mail_room_team_after($candidates, array()), 'nothing written');
+	pg_assert_same(array('team' => array(3, 7), 'changed' => false), ws_mail_room_team_after($candidates, array(3 => array('excluded' => false), 5 => array('excluded' => true))), 'hours changed, nobody came or left');
+	pg_assert_same(array('team' => array(3, 5, 7), 'changed' => true), ws_mail_room_team_after($candidates, array(5 => array('excluded' => false))), 'brought back');
+	pg_assert_same(array('team' => array(7), 'changed' => true), ws_mail_room_team_after($candidates, array(3 => array('excluded' => true))), 'taken out');
+	pg_assert_same(array('team' => array(3, 7), 'changed' => false), ws_mail_room_team_after($candidates, array(9 => array('excluded' => false))), 'nobody the card knows');
+}
+
+function test_workspace_mail_room_team_card_puts_rooms_in_step()
+{
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/workspace_team.save.php');
+
+	pg_assert_contains('$ws_team_after = ws_mail_room_team_after($ws_candidates, $ws_people[\'writes\']);', $save);
+	pg_assert_contains('ws_mail_rooms_follow_team($ws_team_after[\'team\']);', $save);
+	pg_assert_true(strpos($save, 'ws_mail_rooms_follow_team(') > strpos($save, 'ws_settings_people_write('), 'after the rows are written');
+	pg_assert_contains('ws_mail_room_wanted($settings, $team_ids)', pg_test_function_source('ws_mail_rooms_follow'), 'the team as it is now, not as the request read it first');
+}

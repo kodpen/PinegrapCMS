@@ -35,7 +35,8 @@ $ws_viewer = ws_viewer($user);
 
 // Team members: only the rows posted are written, so a request without the
 // table changes nobody.
-$ws_people = ws_settings_people_check($ws_viewer, ws_settings_candidates(), post_value('ws_people'));
+$ws_candidates = ws_settings_candidates();
+$ws_people = ws_settings_people_check($ws_viewer, $ws_candidates, post_value('ws_people'));
 
 foreach ($ws_people['refused'] as $ws_person_id => $ws_sentence) {
     $liveform->mark_error('ws_people[' . (int) $ws_person_id . '][day_hours]', $ws_sentence);
@@ -116,6 +117,15 @@ if (isset($_POST['ws_day_hours'], $_POST['ws_default_task_hours'])) {
 
 if ($ws_people['writes']) {
     ws_settings_people_write($ws_people['writes']);
+
+    // Somebody taken out of the team or brought back: the rooms of the
+    // mailboxes kept in no channel follow (mail_room.php), so a person whose
+    // box or department names them reads its mail again on their return.
+    $ws_team_after = ws_mail_room_team_after($ws_candidates, $ws_people['writes']);
+
+    if ($ws_team_after['changed']) {
+        ws_mail_rooms_follow_team($ws_team_after['team']);
+    }
 }
 
 if ($ws_department !== null) {

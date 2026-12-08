@@ -220,10 +220,12 @@ function ws_mail_room_departments($box)
  * The people a box's settings put in its room now: the ones named and the
  * people of the departments named, archived ones included.
  *
- * @param array $settings ws_mail_box_settings()
+ * @param array      $settings ws_mail_box_settings()
+ * @param int[]|null $team_ids the team, when the caller knows it better than
+ *                             ws_team_ids() (cached for the request)
  * @return int[]
  */
-function ws_mail_room_wanted($settings)
+function ws_mail_room_wanted($settings, $team_ids = null)
 {
     $departments = ws_departments(true, true);
     $members = array();
@@ -234,7 +236,7 @@ function ws_mail_room_wanted($settings)
         }
     }
 
-    return ws_mail_room_members((array) ($settings['room_people'] ?? array()), $members, ws_team_ids());
+    return ws_mail_room_members((array) ($settings['room_people'] ?? array()), $members, ($team_ids === null) ? ws_team_ids() : $team_ids);
 }
 
 /**
@@ -350,6 +352,31 @@ function ws_mail_room_save($viewer, $values, $settings)
  */
 function ws_mail_rooms_follow_department($department_id)
 {
+    return ws_mail_rooms_follow((int) $department_id, null);
+}
+
+/**
+ * Somebody left the team or came back into it: every room follows, so
+ * whoever a box or a department names reads its mail again on their return.
+ *
+ * @param int[] $team_ids the team after the change
+ * @return int rooms looked at
+ */
+function ws_mail_rooms_follow_team($team_ids)
+{
+    return ws_mail_rooms_follow(0, array_map('intval', (array) $team_ids));
+}
+
+/**
+ * Puts the rooms of the mailboxes in step with their choice: the ones that
+ * name a department, or all of them for 0.
+ *
+ * @param int        $department_id 0 for every room
+ * @param int[]|null $team_ids      null for ws_team_ids()
+ * @return int rooms looked at
+ */
+function ws_mail_rooms_follow($department_id, $team_ids)
+{
     if (!ws_mail_room_ready()) {
         return 0;
     }
@@ -359,19 +386,50 @@ function ws_mail_rooms_follow_department($department_id)
     foreach ((array) db_items("SELECT id, settings FROM ws_mail_boxes ORDER BY id") as $box) {
         $settings = ws_mail_box_settings($box);
 
-        if (!in_array((int) $department_id, array_map('intval', (array) ($settings['room_departments'] ?? array())), true)) {
+        if (((int) $department_id > 0) && !in_array((int) $department_id, array_map('intval', (array) ($settings['room_departments'] ?? array())), true)) {
             continue;
         }
 
         $room = ((int) ($settings['room_id'] ?? 0) > 0) ? ws_channel((int) $settings['room_id']) : null;
 
         if (ws_channel_is_mailbox($room)) {
-            ws_mail_room_sync($room, ws_mail_room_wanted($settings));
+            ws_mail_room_sync($room, ws_mail_room_wanted($settings, $team_ids));
             $rooms++;
         }
     }
 
     return $rooms;
+}
+
+/**
+ * The team once the Team members rows are written, and whether anybody left
+ * it or came back. The candidates are everybody who could be in the team
+ * (ws_settings_candidates()), each with whether they were taken out before
+ * the save. Pure.
+ *
+ * @param array $candidates person id => ['excluded' => bool]
+ * @param array $writes     person id => ['excluded' => bool]
+ *                          (ws_settings_people_check())
+ * @return array team (int[], sorted), changed (bool)
+ */
+function ws_mail_room_team_after($candidates, $writes)
+{
+    $team = array();
+    $changed = false;
+
+    foreach ((array) $candidates as $id => $candidate) {
+        $before = !empty($candidate['excluded']);
+        $after = isset($writes[$id]['excluded']) ? !empty($writes[$id]['excluded']) : $before;
+        $changed = $changed || ($before !== $after);
+
+        if (!$after) {
+            $team[] = (int) $id;
+        }
+    }
+
+    sort($team);
+
+    return array('team' => $team, 'changed' => $changed);
 }
 
 /**
@@ -451,8 +509,25 @@ function ws_mail_room_redirect($viewer, $query, $base)
 
     $message_id = (is_scalar($query['message'] ?? null) && ctype_digit((string) $query['message'])) ? (int) $query['message'] : 0;
 
-    return ws_mail_room_url($base, ws_mail_room_conversation_id($channel_id, $message_id),
-        (int) db_value("SELECT id FROM ws_mail_boxes WHERE channel_id = '" . $channel_id . "' ORDER BY id LIMIT 1"));
+    return ws_mail_room_url($base, ws_mail_room_conversation_id($channel_id, $message_id), ws_mail_room_box_id($channel_id));
+}
+
+/**
+ * The mailbox a room belongs to: the box that writes into it, else, for a
+ * box that moved to a channel since, the box of the conversations kept in it.
+ *
+ * @param int $room_id
+ * @return int 0 when none
+ */
+function ws_mail_room_box_id($room_id)
+{
+    $box_id = (int) db_value("SELECT id FROM ws_mail_boxes WHERE channel_id = '" . (int) $room_id . "' ORDER BY id LIMIT 1");
+
+    if ($box_id > 0) {
+        return $box_id;
+    }
+
+    return (int) db_value("SELECT box_id FROM ws_mail_conversations WHERE channel_id = '" . (int) $room_id . "' ORDER BY id DESC LIMIT 1");
 }
 
 /**
