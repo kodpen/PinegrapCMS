@@ -62,30 +62,64 @@
         view.sync(true);
     }
 
-    // The card under a request message.
+    // Which parts a request card's foot holds: Approve and Reject for the
+    // people asked, the result once decided, and "⋯" with Take back (the
+    // asker) or Close (staff).
+    function footKeys(approval) {
+        var keys = [];
+
+        if (approval.can_decide) {
+            keys.push('approve', 'reject');
+        }
+
+        if (approval.result_id) {
+            keys.push('result');
+        }
+
+        if (approval.can_withdraw || approval.can_close) {
+            keys.push('more');
+        }
+
+        return keys;
+    }
+
+    // The card under a request message: the channel cards' shell, its head
+    // a tile (the outcome's sign once decided), "Approval request", who
+    // asked and the rule, then the count and the closing time.
     function card(message, view, h) {
         var approval = message.approval;
         var t = h.t;
         var el = h.el;
-        var box = el('div', 'ws-approval ws-approval-' + (approval.open ? 'open' : approval.outcome));
-        var head = el('div', 'ws-approval-head');
+        var box = el('div', 'ws-approval ws-card ws-approval-' + (approval.open ? 'open' : approval.outcome));
+        var head = el('div', 'ws-card-head');
+        var tile = el('span', 'ws-card-tile');
+        var heading = el('div', 'ws-card-heading');
+        var asked = el('div', 'ws-card-sub');
+        var counted = el('div', 'ws-card-sub');
 
-        head.appendChild(h.icon(approval.open ? 'bi-patch-question' : (OUTCOMES[approval.outcome] || OUTCOMES.withdrawn)[0]));
-        head.appendChild(el('span', 'fw-semibold', t('apv_card')));
-        head.appendChild(el('span', 'ws-approval-tag', approval.rule_label));
+        tile.appendChild(h.icon(approval.open ? 'bi-patch-question' : (OUTCOMES[approval.outcome] || OUTCOMES.withdrawn)[0], ''));
+        head.appendChild(tile);
+        heading.appendChild(el('div', 'ws-card-title', t('apv_card')));
 
         if (approval.asker) {
-            head.appendChild(el('span', 'ws-approval-asker', t('apv_asked_by', approval.asker.name)));
+            asked.appendChild(el('span', 'ws-approval-asker', t('apv_asked_by', approval.asker.name)));
         }
+
+        asked.appendChild(el('span', 'ws-approval-tag', approval.rule_label));
+        heading.appendChild(asked);
 
         var when = approval.open
             ? (approval.closes ? t('apv_closes_on', approval.closes) : '')
             : t((OUTCOMES[approval.outcome] || OUTCOMES.withdrawn)[1]) + ' · ' + t('apv_closed_on', approval.closed_on);
 
+        counted.appendChild(el('span', '', t('apv_count', approval.counts.approved, (approval.people || []).length)));
+
         if (when) {
-            head.appendChild(el('span', 'ws-approval-when', when));
+            counted.appendChild(el('span', 'ws-approval-when', when));
         }
 
+        heading.appendChild(counted);
+        head.appendChild(heading);
         box.appendChild(head);
 
         // The record it is about: its chip opens where else it came up; a
@@ -172,11 +206,19 @@
 
         box.appendChild(list);
 
-        var foot = el('div', 'ws-approval-foot');
-        foot.appendChild(el('span', 'ws-grow', t('apv_count', approval.counts.approved, (approval.people || []).length)));
+        var keys = footKeys(approval);
+
+        if (!keys.length) {
+            return box;
+        }
+
+        // Approve is the one filled button of the channel's cards: the card
+        // waits for it. The two share the line evenly.
+        var foot = el('div', 'ws-card-foot' + (approval.can_decide ? ' ws-card-foot-even' : ''));
+        var menu = [];
 
         if (approval.can_decide) {
-            var approve = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', t('apv_approve'), 'bi-check2');
+            var approve = lookButton(h, 'pg-button pg-button-fill pg-button-sm', t('apv_approve'), 'bi-check2');
             var reject = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', t('apv_reject'), 'bi-x-lg');
 
             var decide = function (note) {
@@ -241,16 +283,15 @@
         }
 
         if (approval.result_id) {
-            var result = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', t('apv_result'), 'bi-patch-check');
+            var result = lookButton(h, 'pg-button pg-button-ghost pg-button-sm', t('apv_result'), 'bi-patch-check');
             result.addEventListener('click', function () { view.jumpTo(approval.result_id, true); });
             foot.appendChild(result);
         }
 
         if (approval.can_withdraw || approval.can_close) {
             var label = approval.can_withdraw ? t('apv_withdraw') : t('apv_close');
-            var shut = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', label, 'bi-slash-circle');
 
-            shut.addEventListener('click', function () {
+            menu.push({ icon: 'bi-slash-circle', label: label, danger: true, action: function () {
                 h.ask(approval.can_withdraw ? t('apv_withdraw_confirm') : t('apv_close_confirm'), label, true).then(function (yes) {
                     if (!yes) {
                         return;
@@ -260,8 +301,17 @@
                         refreshed(view, data);
                     }).catch(h.fail);
                 });
+            } });
+
+            var more = h.menuButton(h.button('pg-icon-button pg-icon-button-sm ws-card-push', '', 'bi-three-dots', t('tr_more_actions')));
+
+            more.addEventListener('click', function (event) {
+                var place = more.getBoundingClientRect();
+
+                event.stopPropagation();
+                h.menu(Math.max(8, place.right - 220), place.bottom + 4, menu);
             });
-            foot.appendChild(shut);
+            foot.appendChild(more);
         }
 
         box.appendChild(foot);
@@ -601,6 +651,7 @@
 
     window.PGWsApprovals = {
         card: card,
+        footKeys: footKeys,
         form: form,
         homeRows: homeRows
     };

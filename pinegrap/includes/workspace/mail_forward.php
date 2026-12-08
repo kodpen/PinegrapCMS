@@ -469,7 +469,7 @@ function ws_mail_forward_line_html($item)
 
     // The sentence first: a failed send's badge carries the server's words,
     // which would run into it.
-    return '<div class="ws-mail-card ws-mail-forward-line"><div class="small">' . h(lang(array('string' => 'Forwarded this e-mail to {var:1}', 'vars' => (string) $item['to_list']))) . '</div>'
+    return '<div class="ws-mail-card ws-card ws-mail-forward-line"><div class="small">' . h(lang(array('string' => 'Forwarded this e-mail to {var:1}', 'vars' => (string) $item['to_list']))) . '</div>'
         . '<div class="small fg-secondary mt-1">' . ws_mail_send_badge_html($item) . '</div>'
         . '<a class="small" href="' . h($url) . '"><i class="bi bi-envelope-arrow-up me-1" aria-hidden="true"></i>' . h(lang('Open the e-mail')) . '</a></div>';
 }

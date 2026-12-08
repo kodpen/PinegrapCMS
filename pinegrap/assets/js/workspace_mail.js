@@ -1099,52 +1099,27 @@
         };
     }
 
-    // Under a conversation's card: Reply, Forward, Send again, the status
-    // and holder. Under an answer that could not leave: Send again only. A
-    // WhatsApp conversation's card: Reply by WhatsApp while the customer's
-    // 24 hours are open, the status and holder.
-    //
-    // Given the card itself, the controls are its foot in the rounder look:
-    // the status and holder as two pill selects, then the actions as pill
-    // buttons, the card's Open e-mail link first. A narrow card (a phone)
-    // puts them on two lines, Open and Reply of equal width, Forward in the
-    // "⋯" menu; a wide card holds all on one line, Forward among the
-    // buttons (the stylesheet's ws-mail-card container).
+    // Under a mail that is not a conversation's card: Reply, Forward, Send
+    // again, the status and holder as select boxes. Given the conversation's
+    // card itself, the controls are its foot (cardFoot()).
     function node(message, view, h, card) {
-        var row = h.el('div', card ? 'ws-mail-foot-actions' : 'ws-mail-reply mt-1');
-        var open = card ? card.querySelector('.ws-mail-card-open') : null;
-        var link = open ? open.querySelector('a') : null;
-
-        if (link) {
-            row.appendChild(link);
-            open.parentNode.removeChild(open);
+        if (card) {
+            return cardFoot(message, view, h, card);
         }
 
-        // After the 24 hours the drawer offers the approved templates.
-        if (message.whatsapp_reply) {
-            var answer = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('wa_reply'), 'bi-whatsapp');
+        var row = h.el('div', 'ws-mail-reply mt-1');
 
-            answer.addEventListener('click', function (event) {
-                event.stopPropagation();
-                whatsappForm(message, view, h);
-            });
-            row.appendChild(answer);
+        if (message.whatsapp_reply) {
+            row.appendChild(whatsappButton(message, view, h));
 
             if (!(message.whatsapp_window > 0)) {
                 row.appendChild(h.el('span', 'small fg-secondary ms-2', h.t('wa_reply_closed')));
             }
         }
 
-        // An SMS goes only within 7 days of the number's last SMS.
         if (message.sms_reply) {
             if (message.sms_window > 0) {
-                var sms = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('sms_reply'), 'bi-chat-dots');
-
-                sms.addEventListener('click', function (event) {
-                    event.stopPropagation();
-                    whatsappForm(message, view, h, true);
-                });
-                row.appendChild(sms);
+                row.appendChild(smsButton(message, view, h));
             } else {
                 row.appendChild(h.el('span', 'small fg-secondary', h.t('sms_reply_closed')));
             }
@@ -1157,58 +1132,192 @@
             }));
         }
 
-        // Forward as e-mail: the New e-mail form filled with this mail.
-        if (message.mail_reply && message.mail_forward && h.cfg.mail_forward) {
-            var sendOn = function (event) {
-                if (event) {
-                    event.stopPropagation();
-                }
+        if (footKeys(message, false, h.cfg.mail_forward).indexOf('more') !== -1) {
+            var pass = lookButton(h, 'pg-button pg-button-quiet pg-button-sm ms-2', h.t('mail_fwd'), 'bi-envelope-arrow-up');
 
-                forward(h, { kind: 'mail', ids: [message.mail_forward] }, { sent: function () { view.sync(); } });
-            };
-            var pass = lookButton(h, 'pg-button pg-button-quiet pg-button-sm ' + (card ? 'ws-mail-foot-wide' : 'ms-2'), h.t('mail_fwd'), 'bi-envelope-arrow-up');
-
-            pass.addEventListener('click', sendOn);
+            pass.addEventListener('click', function (event) {
+                event.stopPropagation();
+                forwardMail(message, view, h);
+            });
             row.appendChild(pass);
-
-            if (card) {
-                row.appendChild(moreMenu(h, [{ icon: 'bi-envelope-arrow-up', label: h.t('mail_fwd'), action: function () { sendOn(null); } }]));
-            }
         }
 
         if (message.mail_resend) {
             row.appendChild(resend(message, view, h));
         }
 
-        if (!card) {
-            if (message.mail_state) {
-                state(row, message, view, h);
-            }
-
-            return row;
+        if (message.mail_state) {
+            state(row, message, view, h);
         }
 
-        var foot = h.el('div', 'ws-mail-foot pg-round');
+        return row;
+    }
 
-        shortWords(link, h.t('mail_open_short'));
-        shortWords(row.querySelector('.pg-button:not(a)'), message.mail_reply ? h.t('mail_reply_short') : '');
+    // Which parts a conversation card's foot holds, in their order: the
+    // phone answers, Reply, Open (hasLink: the card printed its link), Send
+    // again, the status pill and the "⋯" menu holding Forward (canForward:
+    // forwarding is on for the site).
+    function footKeys(message, hasLink, canForward) {
+        var keys = [];
+
+        if (message.whatsapp_reply) {
+            keys.push('whatsapp');
+        }
+
+        // An SMS goes only within 7 days of the number's last SMS.
+        if (message.sms_reply && message.sms_window > 0) {
+            keys.push('sms');
+        }
+
+        if (message.mail_reply) {
+            keys.push('reply');
+        }
+
+        if (hasLink) {
+            keys.push('open');
+        }
+
+        if (message.mail_resend) {
+            keys.push('resend');
+        }
 
         if (message.mail_state) {
-            var states = h.el('div', 'ws-mail-foot-state');
-
-            state(states, message, view, h, false, true);
-            foot.appendChild(states);
+            keys.push('state');
         }
 
-        if (row.firstChild) {
-            foot.appendChild(row);
+        if (message.mail_reply && message.mail_forward && canForward) {
+            keys.push('more');
         }
+
+        return keys;
+    }
+
+    // The status pill's word and its name for a screen reader: the status,
+    // then who holds the conversation (nobody, the reader, a member of the
+    // channel, or somebody outside it).
+    function pillLabel(current, members, t) {
+        var status = ['open', 'waiting', 'closed'].indexOf(current.status) !== -1 ? current.status : 'open';
+        var holder = t('mail_nobody');
+        var text = t('mail_status_' + status);
+
+        if (current.assignee) {
+            if (String(current.assignee) === String(current.me)) {
+                holder = t('mail_me');
+            } else {
+                holder = t('mail_other');
+
+                (members || []).forEach(function (member) {
+                    if (String(member.id) === String(current.assignee)) {
+                        holder = member.name;
+                    }
+                });
+            }
+        }
+
+        return { text: text, aria: t('mail_status') + ': ' + text + ' · ' + t('mail_holder') + ': ' + holder };
+    }
+
+    // The conversation card's foot, one line under a hairline: Reply, Open
+    // e-mail (the card's link) in short words, the status pill that opens
+    // the status and holder menu, and "⋯" with Forward. Why a phone answer
+    // cannot go stands on a line of its own above it.
+    function cardFoot(message, view, h, card) {
+        var foot = h.el('div', 'ws-card-foot ws-mail-foot');
+        var open = card.querySelector('.ws-mail-card-open');
+        var link = open ? open.querySelector('a') : null;
+        var keys = footKeys(message, !!link, h.cfg.mail_forward);
+        var note = '';
+
+        if (message.whatsapp_reply && !(message.whatsapp_window > 0)) {
+            note = h.t('wa_reply_closed');
+        } else if (message.sms_reply && !(message.sms_window > 0)) {
+            note = h.t('sms_reply_closed');
+        }
+
+        if (note) {
+            card.appendChild(h.el('div', 'ws-mail-card-note', note));
+        }
+
+        if (open) {
+            open.parentNode.removeChild(open);
+        }
+
+        keys.forEach(function (key) {
+            if (key === 'whatsapp') {
+                foot.appendChild(whatsappButton(message, view, h));
+            } else if (key === 'sms') {
+                foot.appendChild(smsButton(message, view, h));
+            } else if (key === 'reply') {
+                var reply = replyButton(h, 'pg-button pg-button-quiet pg-button-sm', message.mail_reply_off, function (event) {
+                    event.stopPropagation();
+                    replyForm(message, view, h);
+                });
+
+                // Why Reply cannot send stands above the foot, not in its line.
+                if (reply.nodeType === 11) {
+                    var off = reply.lastChild;
+
+                    off.className = 'ws-mail-card-note';
+                    card.appendChild(off);
+                    reply = reply.firstChild;
+                }
+
+                shortWords(reply, h.t('mail_reply_short'));
+                foot.appendChild(reply);
+            } else if (key === 'open') {
+                shortWords(link, h.t('mail_open_short'));
+                foot.appendChild(link);
+            } else if (key === 'resend') {
+                foot.appendChild(resend(message, view, h));
+            } else if (key === 'state') {
+                // The pill shows status and holder, so the quiet line's
+                // copy of them goes.
+                var said = card.querySelector('.ws-mail-card-state');
+
+                if (said) {
+                    said.parentNode.removeChild(said);
+                }
+
+                foot.appendChild(statePill(message, view, h));
+            } else if (key === 'more') {
+                foot.appendChild(moreMenu(h, [{ icon: 'bi-envelope-arrow-up', label: h.t('mail_fwd'), action: function () { forwardMail(message, view, h); } }]));
+            }
+        });
 
         return foot;
     }
 
-    // A narrow card shows a button's short words ("Open it", "Reply") so
-    // two stand whole side by side at 375 px; its full label stays its name.
+    // Reply by WhatsApp while the customer's 24 hours are open; after them
+    // the drawer offers the approved templates.
+    function whatsappButton(message, view, h) {
+        var answer = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('wa_reply'), 'bi-whatsapp');
+
+        answer.addEventListener('click', function (event) {
+            event.stopPropagation();
+            whatsappForm(message, view, h);
+        });
+
+        return answer;
+    }
+
+    function smsButton(message, view, h) {
+        var sms = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('sms_reply'), 'bi-chat-dots');
+
+        sms.addEventListener('click', function (event) {
+            event.stopPropagation();
+            whatsappForm(message, view, h, true);
+        });
+
+        return sms;
+    }
+
+    // Forward as e-mail: the New e-mail form filled with this mail.
+    function forwardMail(message, view, h) {
+        forward(h, { kind: 'mail', ids: [message.mail_forward] }, { sent: function () { view.sync(); } });
+    }
+
+    // A foot button shows its short word ("Open it", "Reply"); its full
+    // label stays its name and tooltip.
     function shortWords(button, words) {
         var label = button ? button.lastChild : null;
 
@@ -1216,23 +1325,14 @@
             return;
         }
 
-        var long = document.createElement('span');
-        var short = document.createElement('span');
-
-        long.className = 'ws-mail-foot-long';
-        long.textContent = label.nodeValue;
-        short.className = 'ws-mail-foot-short';
-        short.textContent = words;
-        short.setAttribute('aria-hidden', 'true');
         button.setAttribute('aria-label', label.nodeValue);
         button.title = label.nodeValue;
-        button.replaceChild(long, label);
-        button.appendChild(short);
+        label.nodeValue = words;
     }
 
-    // The card foot's "⋯": what a narrow card leaves off its line.
+    // The card foot's "⋯".
     function moreMenu(h, items) {
-        var more = h.menuButton(h.button('pg-icon-button pg-icon-button-sm ws-mail-foot-more', '', 'bi-three-dots', h.t('tr_more_actions')));
+        var more = h.menuButton(h.button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots', h.t('tr_more_actions')));
 
         more.addEventListener('click', function (event) {
             var place = more.getBoundingClientRect();
@@ -1242,6 +1342,94 @@
         });
 
         return more;
+    }
+
+    // Who may hold the conversation: nobody, the reader, the channel's
+    // members, and a holder who is not among them.
+    function holders(current, view, t) {
+        var people = [['', t('mail_nobody')], [String(current.me), t('mail_me')]];
+        var seen = {};
+
+        seen[people[1][0]] = true;
+        ((view.channel && view.channel.members) || []).forEach(function (member) {
+            var id = String(member.id);
+
+            if (!seen[id]) {
+                seen[id] = true;
+                people.push([id, member.name]);
+            }
+        });
+
+        if (current.assignee && !seen[String(current.assignee)]) {
+            people.push([String(current.assignee), t('mail_other')]);
+        }
+
+        return people;
+    }
+
+    // Keeps a change of status or holder; the E-mails screen says it was
+    // kept and asks its list again, a channel's card is only drawn again.
+    function changeState(message, view, h, data, control) {
+        data.conversation_id = message.mail_reply || message.whatsapp_reply || message.sms_reply;
+        control.disabled = true;
+
+        h.api('ws_mail_conversation', data).then(function () {
+            if (view.changed) {
+                view.changed(data.status ? 'state_saved' : (data.priority ? 'priority_saved' : 'holder_saved'));
+            }
+
+            view.sync();
+        }).catch(function (error) {
+            control.disabled = false;
+            h.fail(error);
+        });
+    }
+
+    // The card's status pill: pressed (Enter and Space too), the menu lists
+    // the statuses, then "Held by" and the people; the menu's own keys move
+    // in it and Escape gives the focus back to the pill.
+    function statePill(message, view, h) {
+        var t = h.t;
+        var current = message.mail_state;
+        var said = pillLabel(current, (view.channel && view.channel.members) || [], t);
+        var pill = h.menuButton(h.el('button', 'pg-pill pg-tone-blue ws-card-push'));
+
+        pill.type = 'button';
+        pill.appendChild(document.createTextNode(said.text));
+        pill.appendChild(h.icon('bi-chevron-down', ''));
+        pill.title = said.aria;
+        pill.setAttribute('aria-label', said.aria);
+
+        pill.addEventListener('click', function (event) {
+            var place = pill.getBoundingClientRect();
+            var items = [{ header: t('mail_status') }];
+            var holder = current.assignee ? String(current.assignee) : '';
+
+            event.stopPropagation();
+
+            ['open', 'waiting', 'closed'].forEach(function (key) {
+                items.push({ label: t('mail_status_' + key), checked: current.status === key, action: function () {
+                    if (current.status !== key) {
+                        changeState(message, view, h, { status: key }, pill);
+                    }
+                } });
+            });
+
+            items.push('-');
+            items.push({ header: t('mail_holder') });
+
+            holders(current, view, t).forEach(function (person) {
+                items.push({ label: person[1], checked: person[0] === holder, action: function () {
+                    if (person[0] !== holder) {
+                        changeState(message, view, h, { assign: person[0] === '' ? 'none' : person[0] }, pill);
+                    }
+                } });
+            });
+
+            h.menu(Math.max(8, place.right - 240), place.bottom + 4, items);
+        });
+
+        return pill;
     }
 
     // Send again, under a mail that could not leave: pressed once, the
@@ -1265,35 +1453,16 @@
         return again;
     }
 
-    // The conversation's status and holder, changed at once. A channel's
-    // card draws them low (py-0); the E-mails screen's pane (roomy) keeps
-    // the full height of its buttons, or on a phone they were 23 px high.
-    // A card's foot (bare) lays the selects out by its own rules.
-    function state(row, message, view, h, roomy, bare) {
+    // The conversation's status and holder as select boxes, changed at
+    // once. Under a mail they are drawn low (py-0); the E-mails screen's
+    // pane (roomy) keeps the full height of its buttons, or on a phone they
+    // were 23 px high.
+    function state(row, message, view, h, roomy) {
         var t = h.t;
         var tight = roomy ? ['d-inline-block', 'w-auto', 'ms-2'] : ['d-inline-block', 'w-auto', 'ms-2', 'py-0'];
-
-        if (bare) {
-            tight = ['ws-mail-foot-select'];
-        }
-
         var current = message.mail_state;
         var change = function (data, control) {
-            data.conversation_id = message.mail_reply || message.whatsapp_reply || message.sms_reply;
-            control.disabled = true;
-
-            h.api('ws_mail_conversation', data).then(function () {
-                // The E-mails screen says the change was kept and asks its
-                // list again; a channel's card is only drawn again.
-                if (view.changed) {
-                    view.changed(data.status ? 'state_saved' : (data.priority ? 'priority_saved' : 'holder_saved'));
-                }
-
-                view.sync();
-            }).catch(function (error) {
-                control.disabled = false;
-                h.fail(error);
-            });
+            changeState(message, view, h, data, control);
         };
 
         var status = h.select(['open', 'waiting', 'closed'].map(function (key) {
@@ -1306,26 +1475,7 @@
             change({ status: status.value }, status);
         });
 
-        // Who holds it: nobody, the viewer, or a member of the channel.
-        var people = [['', t('mail_nobody')], [String(current.me), t('mail_me')]];
-        var seen = {};
-
-        seen[people[1][0]] = true;
-        ((view.channel && view.channel.members) || []).forEach(function (member) {
-            var id = String(member.id);
-
-            if (!seen[id]) {
-                seen[id] = true;
-                people.push([id, member.name]);
-            }
-        });
-
-        // A holder who is not among the members; the card names them.
-        if (current.assignee && !seen[String(current.assignee)]) {
-            people.push([String(current.assignee), t('mail_other')]);
-        }
-
-        var hold = h.select(people, current.assignee ? String(current.assignee) : '');
+        var hold = h.select(holders(current, view, t), current.assignee ? String(current.assignee) : '');
 
         hold.classList.add.apply(hold.classList, tight);
         hold.setAttribute('aria-label', t('mail_holder'));
@@ -3268,6 +3418,8 @@
         picturesKey: picturesKey,
         picturesSenders: picturesSenders,
         picturesAdd: picturesAdd,
-        frameHeight: frameHeight
+        frameHeight: frameHeight,
+        footKeys: footKeys,
+        pillLabel: pillLabel
     };
 })();
