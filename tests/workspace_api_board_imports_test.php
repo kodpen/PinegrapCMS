@@ -168,7 +168,7 @@ function test_ws_api_board_import_handlers_order()
 	$run = ws_api_board_imports_test_body($file, 'ws_api_board_imports_run');
 	$dry = strpos($run, 'api_dry_run_stop(');
 
-	pg_assert_true(($dry !== false) && ($dry < strpos($run, 'flock(')), 'a dry run takes no lock');
+	pg_assert_true(($dry !== false) && ($dry < strpos($run, 'ws_api_board_import_lock(')), 'a dry run takes no lock');
 
 	foreach (array('ws_board_import_begin(', 'ws_board_import_batch(', 'ws_board_import_finish(') as $step) {
 		pg_assert_true(strpos($run, $step) > $dry, $step . ' is the panel\'s own step');
@@ -194,3 +194,31 @@ function test_ws_api_board_import_run_checks_the_name_before_the_dry_run()
 
 	pg_assert_true(($taken !== false) && ($taken < strpos($run, 'api_dry_run_stop(')), 'the name is checked before the dry run');
 }
+
+// The run's lock: held on a stage that is still there, busy while another
+// call holds it, gone once the stage was removed (the call that wrote the
+// last card ended it); a removed stage was begun again or answered 409.
+function test_ws_api_board_import_lock_states()
+{
+	$token = bin2hex(random_bytes(16));
+	$dir = ws_board_import_stage_dir($token);
+
+	pg_assert_true($dir !== '' && @mkdir($dir, 0755, true), 'a stage folder');
+	file_put_contents($dir . '/stage.json', '{}');
+
+	$held = ws_api_board_import_lock($dir);
+	pg_assert_same('held', $held['state']);
+
+	$busy = ws_api_board_import_lock($dir);
+	pg_assert_same('busy', $busy['state'], 'a second call while the first holds it');
+	ws_api_board_import_unlock($held);
+
+	@unlink($dir . '/stage.json');
+	$gone = ws_api_board_import_lock($dir);
+	pg_assert_same('gone', $gone['state'], 'the folder is left but the stage was removed');
+
+	ws_board_import_remove($dir);
+	$none = ws_api_board_import_lock($dir);
+	pg_assert_same('gone', $none['state'], 'the folder was removed');
+}
+

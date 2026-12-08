@@ -412,6 +412,56 @@ function ws_api_board_import_channel_name($stage)
 }
 
 /**
+ * Takes the run lock of a stage without waiting: one call of an import at a
+ * time, as two would each make the channel or write the same card. The
+ * stage is looked for again under the lock: the call that wrote the last
+ * card, or a newer create of the application, may have removed it since it
+ * was read, and its missing progress must not read as an import not begun.
+ *
+ * @param string $dir the stage's folder
+ * @return array state (held, busy, gone), handle (while held)
+ */
+function ws_api_board_import_lock($dir)
+{
+    if (((string) $dir === '') || !is_dir($dir)) {
+        return array('state' => 'gone', 'handle' => null);
+    }
+
+    $lock = @fopen($dir . '/run.lock', 'c');
+
+    if (!$lock) {
+        return array('state' => is_dir($dir) ? 'busy' : 'gone', 'handle' => null);
+    }
+
+    if (!flock($lock, LOCK_EX | LOCK_NB)) {
+        fclose($lock);
+
+        return array('state' => 'busy', 'handle' => null);
+    }
+
+    if (!is_file($dir . '/stage.json')) {
+        ws_api_board_import_unlock(array('handle' => $lock));
+
+        return array('state' => 'gone', 'handle' => null);
+    }
+
+    return array('state' => 'held', 'handle' => $lock);
+}
+
+/**
+ * Lets go of a lock ws_api_board_import_lock() took.
+ *
+ * @param array $lock
+ */
+function ws_api_board_import_unlock($lock)
+{
+    if (is_resource($lock['handle'] ?? null)) {
+        flock($lock['handle'], LOCK_UN);
+        fclose($lock['handle']);
+    }
+}
+
+/**
  * How far an import is, as the run answers it. Pure.
  *
  * @param string     $id
@@ -457,11 +507,13 @@ function ws_api_board_imports_run($params)
         'total'  => ($progress === null) ? count(ws_board_import_card_order($stage['board'], !empty($stage['request']['archived']))) : count((array) $progress['order']),
     ));
 
-    // One call of an import at a time: two would each make the channel, or
-    // write the same card.
-    $lock = @fopen($stage['dir'] . '/run.lock', 'c');
+    $lock = ws_api_board_import_lock($stage['dir']);
 
-    if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
+    if ($lock['state'] === 'gone') {
+        api_fail_not_found(lang('Board import'));
+    }
+
+    if ($lock['state'] !== 'held') {
         api_fail(409, 'import_running', lang('This import is being written by another call. Try again in a moment.'));
     }
 
@@ -489,8 +541,7 @@ function ws_api_board_imports_run($params)
         return array('refused' => null, 'batch' => $batch, 'finished' => $finished);
     });
 
-    flock($lock, LOCK_UN);
-    fclose($lock);
+    ws_api_board_import_unlock($lock);
 
     if ($result['refused'] !== null) {
         ws_api_channel_refused($result['refused']);
