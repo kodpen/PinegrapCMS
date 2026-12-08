@@ -86,3 +86,13 @@ function test_ws_customer_tie_readable()
 	pg_assert_contains('ws_customer_tie_readable($type)', $source, 'the channel\'s contact is written only when it can be read');
 }
 
+// A lead's channel is named by what is left once # and spaces are taken off
+// the front: a first name of "#" gives way to the company, not to an empty
+// name that ws_channel_create() refuses.
+function test_ws_lead_channel_name_skips_what_is_only_hashes()
+{
+	pg_assert_same('Acme', ws_lead_channel_name(array('first_name' => '#', 'company' => 'Acme'), 9), 'the company after a name of #');
+	pg_assert_same('a@example.com', ws_lead_channel_name(array('first_name' => '# #', 'company' => '##', 'email_address' => 'a@example.com'), 9), 'the address after them');
+	pg_assert_same('Contact #9', ws_lead_channel_name(array('company' => '#'), 9), 'the contact\'s number when nothing is left');
+	pg_assert_same('1 Store', ws_lead_channel_name(array('company' => '#1 Store'), 9), 'a leading # is still taken off');
+}

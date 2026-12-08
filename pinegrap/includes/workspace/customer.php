@@ -1607,9 +1607,13 @@ function ws_lead_channel_name($contact, $contact_id)
     };
     $name = $clean($clean($contact['first_name'] ?? '') . ' ' . $clean($contact['last_name'] ?? ''));
 
+    // A candidate that is only # and spaces leaves nothing once they are
+    // taken off the front: the next one is tried.
     foreach (array($name, $clean($contact['company'] ?? ''), $clean($contact['email_address'] ?? '')) as $candidate) {
+        $candidate = mb_substr(ltrim($candidate, '# '), 0, 80);
+
         if ($candidate !== '') {
-            return mb_substr(ltrim($candidate, '# '), 0, 80);
+            return $candidate;
         }
     }
 
