@@ -25242,6 +25242,15 @@ button.ws-file-name {
 .office-status:empty {
   display: none;
 }
+/* The line under the grid or the page grows with what it says (a refused
+   formula lists the functions allowed): once the grid or the page is down to
+   its least height it shrinks and scrolls, instead of running past the
+   editor's box where its end was cut. */
+.office-status {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
 .office-tab-edited::after {
   content: "";
   display: inline-block;

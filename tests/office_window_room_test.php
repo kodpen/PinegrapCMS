@@ -51,3 +51,15 @@ function test_office_window_room_file_window()
 	pg_assert_contains("pg_sub_fold(lang('File details'), '', ob_get_clean(), 'file_edit_details', true)", $php, 'the file fields sit in a fold');
 	pg_assert_contains("document.getElementById('file_edit_details').open = !document.getElementById('file_edit_office');", $php, 'folded while a workbook or a document is open');
 }
+
+// A formula refused on a phone wrote the allowed functions under the hint,
+// the status line grew past the box, and its end was cut where nobody
+// could scroll to it: the line now shrinks and scrolls inside the editor.
+function test_office_window_room_status_line_scrolls()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$rule = office_window_room_rule($css, '.office-status');
+	pg_assert_contains('flex: 0 1 auto;', $rule, 'the status line gives up room before it is cut');
+	pg_assert_contains('min-height: 0;', $rule, 'the status line may shrink below its text');
+	pg_assert_contains('overflow-y: auto;', $rule, 'a long status line scrolls');
+}
