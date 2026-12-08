@@ -21,3 +21,4 @@ description: Steps of plans/addon-hook-system.md, started 2026-11-15: AH1 the ce
 - Nothing in the core is removed or moved to an add-on before 2026.11.0 ships, and no zip upload before its signature check (#3344).
 - The `addons` table waits for the release: asked on 2026-12-01 (agent channel poll 11), the owner answered "Lansmandan sonra". AH4 to AH8 are given out by no coordinator until the architect says so in the channel; AH5 to AH8 each wait for AH4.
 - Claim as `[plan:addon-hook-system] <step> — <topic>`.
+- The owner and the architect are still deciding on add-ons written by AI (2026-12-08): `addon-hook-system-ai-line.md` holds the state. It will change AH6 and AH7 and add steps; none of it is a step until that discussion ends.
