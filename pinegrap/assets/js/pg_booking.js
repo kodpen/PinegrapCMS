@@ -47,6 +47,17 @@
         return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
     }
 
+    // The day the month starts on, as the page's date fields have it: the
+    // picker options the site loader printed (get_date_picker_format(), the
+    // language's own first day); without them Monday in Turkish only.
+    function firstWeekday(lang) {
+        var o = window.datetimepicker_options;
+        if (o && o.firstDay !== undefined) {
+            return +o.firstDay || 0;
+        }
+        return lang === 'tr' ? 1 : 0;
+    }
+
     function readSettings(root) {
         try {
             return JSON.parse(root.getAttribute('data-pg-booking')) || null;
@@ -197,7 +208,7 @@
                 month: month,
                 days: [],
                 locale: self.lang,
-                firstWeekday: self.lang === 'tr' ? 1 : 0,
+                firstWeekday: firstWeekday(self.lang),
                 dateMin: today,
                 onPick: function (iso) {
                     self.pickDay(iso);

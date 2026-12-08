@@ -186,3 +186,40 @@ function test_site_datetime_first_day_of_other_languages()
 	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
 	pg_assert_same(2, substr_count($core, "\$output_first_day = \$first_day ? 'firstDay: ' . (int) \$first_day . ',' : '';"), 'both picker option printers write the day');
 }
+
+// The booking widget's month started on Monday in Turkish only: a German
+// page (Monday) or an Arabic one (Saturday) showed a Sunday week. It now
+// takes the page's picker options (get_date_picker_format()), as the date
+// fields do.
+function test_site_datetime_booking_week_start()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
+	$fn = function_exists('booking_widget_test_js_fn') ? booking_widget_test_js_fn($js, 'firstWeekday') : '';
+
+	if (!pg_assert_true($fn !== '', 'pg_booking.js has firstWeekday()')) {
+		return;
+	}
+
+	pg_assert_contains('firstWeekday: firstWeekday(self.lang),', $js, 'the month asks for it');
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgbookweek');
+	file_put_contents($file, 'var window = {};' . "\n" . $fn . "\n"
+		. 'var r = [firstWeekday("en"), firstWeekday("tr")];' . "\n"
+		. 'window.datetimepicker_options = { dateFormat: "d/m/yy", firstDay: 1 }; r.push(firstWeekday("de"));' . "\n"
+		. 'window.datetimepicker_options = { dateFormat: "d/m/yy", firstDay: 6 }; r.push(firstWeekday("ar"));' . "\n"
+		. 'window.datetimepicker_options = { dateFormat: "d/m/yy" }; r.push(firstWeekday("en"));' . "\n"
+		. 'console.log(JSON.stringify(r));' . "\n");
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	pg_assert_same(array(0, 1, 1, 6, 0), json_decode(implode("\n", $out), true), 'the picker options\' day; without options Turkish alone is Monday');
+}
