@@ -1600,10 +1600,15 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array('groups' => ws_note_groups($viewer)));
 
         case 'ws_note_group_delete':
-            $result = ws_note_group_delete($viewer, ws_note_group_for($viewer, (int) ($request['group_id'] ?? 0)));
+            // A locked group behind the closed lock asks for the PIN (code
+            // note_locked), sent again as pin: its notes would come out.
+            $result = ws_note_group_delete($viewer, ws_note_group_for($viewer, (int) ($request['group_id'] ?? 0)), is_string($request['pin'] ?? null) ? $request['pin'] : '');
 
             if (!$result['ok']) {
-                return ws_action_error($result['error']);
+                return ws_action_error($result['error'], (string) ($result['field'] ?? '')) + array(
+                    'code' => (string) ($result['code'] ?? ''),
+                    'wait' => (int) ($result['wait'] ?? 0),
+                );
             }
 
             return ws_action_ok(array('groups' => ws_note_groups($viewer)));

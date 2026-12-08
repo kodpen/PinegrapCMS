@@ -13449,6 +13449,8 @@
     "Type up to three whole numbers from 1 to 168, separated by commas.": "1 ile 168 arasında en çok üç tam sayı yazın, virgülle ayırın.",
     "Type words of the category, e.g. car bulb": "Kategorinin kelimelerini yazın, ör. oto ampul",
     "Type words to find the notes that contain all of them. Add operators to narrow the search; you can combine as many as you like.": "Hepsini içeren notları bulmak için kelimeleri yazın. Aramayı daraltmak için işleç ekleyin; istediğiniz kadarını birleştirebilirsiniz.",
+    "Type your PIN to delete this locked group.": "Bu kilitli grubu silmek için PIN'inizi yazın.",
+    "Type your PIN to delete “{var:1}”.": "“{var:1}” grubunu silmek için PIN'inizi yazın.",
     "Type your PIN to see the notes in your locked groups.": "Kilitli gruplarınızdaki notları görmek için PIN'inizi yazın.",
     "Type your PIN to unlock it.": "Kilidi kaldırmak için PIN'inizi yazın.",
     "Type your PIN to unlock “{var:1}”.": "“{var:1}” kilidini kaldırmak için PIN'inizi yazın.",

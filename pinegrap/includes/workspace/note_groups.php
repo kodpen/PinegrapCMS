@@ -288,20 +288,51 @@ function ws_note_groups_order($viewer, $group_ids)
 }
 
 /**
- * Deletes one of the person's groups. Its notes go back to no group; no
- * note is deleted.
+ * Does deleting the group need the person's PIN? A locked group's notes
+ * come out from behind the lock with the group gone, so while the person
+ * has a PIN and the lock is closed for the list, only the PIN lets it go,
+ * as unlocking the group does (ws_note_lock_group()).
  *
- * @param array $viewer
- * @param array $group
- * @return array ok, error
+ * @param array $group     the group row
+ * @param bool  $has_pin   the person set a notes PIN (ws_note_lock_has())
+ * @param bool  $list_open the lock is open for the list (ws_note_lock_is_open())
+ * @return bool
  */
-function ws_note_group_delete($viewer, $group)
+function ws_note_group_delete_needs_pin($group, $has_pin, $list_open)
+{
+    return is_array($group) && !empty($group['locked']) && $has_pin && !$list_open;
+}
+
+/**
+ * Deletes one of the person's groups. Its notes go back to no group; no
+ * note is deleted. A locked group behind the closed lock is refused with
+ * code note_locked unless $pin is the person's PIN.
+ *
+ * @param array  $viewer
+ * @param array  $group
+ * @param string $pin
+ * @return array ok, error, code ('' or a ws_note_lock_refusal() code), field, wait
+ */
+function ws_note_group_delete($viewer, $group, $pin = '')
 {
     if (!is_array($group) || ((int) $group['user_id'] !== (int) $viewer['id'])) {
-        return array('ok' => false, 'error' => lang('That group could not be found.'));
+        return array('ok' => false, 'error' => lang('That group could not be found.'), 'code' => '', 'field' => '', 'wait' => 0);
     }
 
     $id = (int) $group['id'];
+    $me = (int) $viewer['id'];
+
+    if (function_exists('ws_note_lock_has') && ws_note_group_delete_needs_pin($group, ws_note_lock_has($me), ws_note_lock_is_open($me))) {
+        if (!is_string($pin) || ($pin === '')) {
+            return ws_note_lock_refusal('note_locked', lang('Type your PIN to delete this locked group.'), 'pin');
+        }
+
+        $verified = ws_note_lock_verify($me, $pin);
+
+        if (!$verified['ok']) {
+            return $verified;
+        }
+    }
 
     // The notes a locked group kept behind the person's lock come out from
     // behind it with the group gone (note_lock.php).
@@ -322,7 +353,7 @@ function ws_note_group_delete($viewer, $group)
         ws_note_lock_moved($freed);
     }
 
-    return array('ok' => true, 'error' => '');
+    return array('ok' => true, 'error' => '', 'code' => '', 'field' => '', 'wait' => 0);
 }
 
 /**
