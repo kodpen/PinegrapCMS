@@ -151,6 +151,42 @@ function test_site_migration_design_entry_asset_names()
 	pg_assert_same('', $odd['template']['assets']['js']);
 }
 
+// Installing a design writes each inline css/js/json asset to the files
+// directory under its own name (pg_designer_sync_asset_files()): an asset
+// named like a file this site already has ("custom.css" of another design)
+// overwrote it. A taken name is renamed in the list first; the page prints
+// an inline asset from the list, so only the file's name changes.
+function test_site_migration_design_asset_free_names()
+{
+	$css = json_encode(array(
+		array('id' => 'a', 'type' => 'css', 'name' => 'custom.css', 'content' => 'a{}'),
+		array('id' => 'b', 'type' => 'css', 'name' => 'User Styles', 'content' => 'b{}'),
+		array('id' => 'c', 'type' => 'external-css', '_file' => true, 'name' => 'site.css', 'content' => '/site.css'),
+		array('id' => 'd', 'type' => 'css', 'name' => 'free.css', 'content' => 'd{}'),
+	));
+	$taken = array('custom.css' => true, 'custom-2.css' => true, 'site.css' => true);
+	$is_taken = function ($name) use ($taken) {
+		return isset($taken[strtolower($name)]);
+	};
+	$out = json_decode(pg_migration_design_asset_free_names($css, $is_taken), true);
+	pg_assert_same('custom-3.css', $out[0]['name'], 'a taken inline asset gets the next free name');
+	pg_assert_same('User Styles', $out[1]['name'], 'an entry without a file name is not a file');
+	pg_assert_same('site.css', $out[2]['name'], 'a managed file is written by its own rule');
+	pg_assert_same('free.css', $out[3]['name']);
+
+	// Two assets of one design with one name do not share a file either.
+	$twice = json_encode(array(
+		array('type' => 'js', 'name' => 'app.js', 'content' => 'a()'),
+		array('type' => 'js', 'name' => 'APP.js', 'content' => 'b()'),
+	));
+	$none = function ($name) { return false; };
+	$out = json_decode(pg_migration_design_asset_free_names($twice, $none), true);
+	pg_assert_same(array('app.js', 'APP-2.js'), array($out[0]['name'], $out[1]['name']));
+
+	pg_assert_same('', pg_migration_design_asset_free_names('', $none), 'no list');
+	pg_assert_same($css, pg_migration_design_asset_free_names($css, $none), 'nothing taken: the list is kept byte for byte');
+}
+
 function test_site_migration_rows_carried_by_design()
 {
 	pg_assert_true(pg_migration_page_carried_by_design(array('visual_design' => 1)), 'a design page never comes as an empty classic page');

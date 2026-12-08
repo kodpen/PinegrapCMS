@@ -171,6 +171,55 @@ function pg_migration_design_asset_list($json)
 }
 
 /**
+ * A received CSS or JS asset list with each inline file asset (type css, js
+ * or json, a file name, content) under a name this site does not use yet.
+ * Installing the design writes every such asset into the files directory
+ * under its name (pg_designer_sync_asset_files()), which would overwrite a
+ * file of this site with the same name. A taken name becomes "<base>-<n>"
+ * with its extension; the page prints an inline asset from the list, so the
+ * name is only the file's. Two assets of the list never share a name
+ * either. $is_taken(name) says whether this site uses a name. The list is
+ * returned as it came when no name changes.
+ *
+ * @param mixed    $json
+ * @param callable $is_taken
+ * @return mixed
+ */
+function pg_migration_design_asset_free_names($json, $is_taken)
+{
+    if (!is_string($json) || $json === '') return $json;
+    $list = json_decode($json, true);
+    if (!is_array($list)) return $json;
+    $used = array();
+    $changed = false;
+    foreach ($list as $i => $asset) {
+        if (!is_array($asset) || !empty($asset['_file']) || !isset($asset['type'], $asset['name'], $asset['content'])
+            || !in_array($asset['type'], array('css', 'js', 'json'), true)
+            || !pg_migration_design_file_name_valid($asset['name'])) {
+            continue;
+        }
+        $name = (string)$asset['name'];
+        $dot = strrpos($name, '.');
+        $base = substr($name, 0, $dot);
+        $ext = substr($name, $dot);
+        $candidate = $name;
+        for ($n = 2; isset($used[strtolower($candidate)]) || call_user_func($is_taken, $candidate); $n++) {
+            $candidate = $base . '-' . $n . $ext;
+            if ($n > 999) {
+                $candidate = $base . '-' . substr(md5(uniqid('', true)), 0, 8) . $ext;
+                break;
+            }
+        }
+        $used[strtolower($candidate)] = true;
+        if ($candidate !== $name) {
+            $list[$i]['name'] = $candidate;
+            $changed = true;
+        }
+    }
+    return $changed ? json_encode($list, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : $json;
+}
+
+/**
  * Whether the classic copy leaves a page of the source out: a page of a
  * visual design (the source marks it with 'visual_design'). Its classic
  * columns hold no content, so it travels only with its design.
@@ -380,6 +429,19 @@ function pg_migration_write_design_files($files, $user_id)
 function pg_migration_import_design($entry, $user)
 {
     $files = pg_migration_write_design_files($entry['files'], (int)$user['id']);
+    // The install writes the inline assets into the files directory under
+    // their names: one this site already uses gets a free name instead.
+    $tpl = $entry['template'];
+    if (isset($tpl['assets']) && is_array($tpl['assets'])) {
+        $is_taken = function ($name) {
+            return (get_unique_name(array('name' => $name, 'type' => 'file')) !== $name)
+                || (defined('FILE_DIRECTORY_PATH') && file_exists(FILE_DIRECTORY_PATH . '/' . $name));
+        };
+        foreach (array('css', 'js') as $k) {
+            if (isset($tpl['assets'][$k])) $tpl['assets'][$k] = pg_migration_design_asset_free_names($tpl['assets'][$k], $is_taken);
+        }
+        $entry['template'] = $tpl;
+    }
     $saved = pg_design_template_custom_save(array('template' => $entry['template'], 'source_style_id' => 0), $user);
     if (empty($saved['ok'])) return $saved;
 
