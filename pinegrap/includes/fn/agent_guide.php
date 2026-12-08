@@ -10,8 +10,9 @@
  *
  * A topic's lines name tools as {tool:route.id}; the engine writes each as
  * the tool's name, and tests/agent_guide_test.php fails on a route id that is
- * no offered route. The guide is English, as tool descriptions are: its
- * reader is a model.
+ * no offered route. A caller's text names as callable only the tools its
+ * routes hold (pg_agent_guide_line_for()). The guide is English, as tool
+ * descriptions are: its reader is a model.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -285,6 +286,49 @@ function pg_agent_guide_line($text) {
 
 }
 
+// A line as a caller holding $route_ids reads it, or null when it is left
+// out. Each tool the caller holds is written as its name; one it does not
+// hold is followed by " (not on this connection)", and a line naming only
+// such tools is left out. A line naming no tool is unchanged. $route_ids
+// null (the panel's page) writes every tool as pg_agent_guide_line() does.
+function pg_agent_guide_line_for($text, $route_ids) {
+
+	if ($route_ids === null) {
+
+		return pg_agent_guide_line($text);
+
+	}
+
+	$held = array_flip(array_map('strval', (array)$route_ids));
+
+	$counts = array('held' => 0, 'other' => 0);
+
+	$line = (string)preg_replace_callback('/\{tool:([a-z0-9_.]+)\}/', function ($found) use ($held, &$counts) {
+
+		if (isset($held[$found[1]])) {
+
+			$counts['held']++;
+
+			return pg_agent_guide_tool_name($found[1]);
+
+		}
+
+		$counts['other']++;
+
+		return pg_agent_guide_tool_name($found[1]) . ' (not on this connection)';
+
+	}, (string)$text);
+
+	if (($counts['other'] > 0) && ($counts['held'] === 0)) {
+
+		return null;
+
+	}
+
+	return $line;
+
+}
+
 // The route ids the lines of $sections name, each once.
 function pg_agent_guide_named_routes($sections) {
 
@@ -315,10 +359,12 @@ function pg_agent_guide_named_routes($sections) {
 }
 
 // One section as Markdown: its heading with its id, then a line each. A
-// line kept for a module that is off is left out.
-function pg_agent_guide_section_text($section, $modules) {
+// line kept for a module that is off is left out, and so is one naming only
+// tools a caller holding $route_ids may not call (null: every tool, as the
+// panel's page reads it). A section left with no line is '', heading and all.
+function pg_agent_guide_section_text($section, $modules, $route_ids = null) {
 
-	$text = '## ' . $section['heading'] . ' (#' . $section['id'] . ")\n";
+	$lines = '';
 
 	foreach ($section['lines'] as $line) {
 
@@ -334,17 +380,30 @@ function pg_agent_guide_section_text($section, $modules) {
 
 		}
 
-		$text .= '- ' . pg_agent_guide_line($line) . "\n";
+		$line = pg_agent_guide_line_for($line, $route_ids);
+
+		if ($line !== null) {
+
+			$lines .= '- ' . $line . "\n";
+
+		}
 
 	}
 
-	return $text;
+	if ($lines === '') {
+
+		return '';
+
+	}
+
+	return '## ' . $section['heading'] . ' (#' . $section['id'] . ")\n" . $lines;
 
 }
 
 // A topic's whole text, or one section of it ($section_id), or null when the
-// topic has no sections or the section is not one of them.
-function pg_agent_guide_topic_text($registry, $id, $modules, $section_id = '') {
+// topic has no sections or the section is not one of them, as a caller
+// holding $route_ids reads it (null: every tool).
+function pg_agent_guide_topic_text($registry, $id, $modules, $section_id = '', $route_ids = null) {
 
 	$sections = pg_agent_guide_sections($registry, $id);
 
@@ -360,7 +419,13 @@ function pg_agent_guide_topic_text($registry, $id, $modules, $section_id = '') {
 
 		if (($section_id === '') || ($section['id'] === $section_id)) {
 
-			$parts[] = pg_agent_guide_section_text($section, $modules);
+			$part = pg_agent_guide_section_text($section, $modules, $route_ids);
+
+			if ($part !== '') {
+
+				$parts[] = $part;
+
+			}
 
 		}
 
@@ -405,8 +470,9 @@ function pg_agent_guide_digest($text) {
 // What a door answers: the list without $topic, a topic, or one section.
 // array('status' => 200, 'body' => ...) or array('status' => 404, 'what' =>
 // 'topic' or 'section') for a topic that is not listed or a section it does
-// not have.
-function pg_agent_guide_answer($registry, $listed, $modules, $topic = '', $section = '') {
+// not have. A topic's text is the one a caller holding $route_ids reads
+// (null: every tool, as the panel's page gives it).
+function pg_agent_guide_answer($registry, $listed, $modules, $topic = '', $section = '', $route_ids = null) {
 
 	if ($topic === '') {
 
@@ -414,7 +480,7 @@ function pg_agent_guide_answer($registry, $listed, $modules, $topic = '', $secti
 
 	} else {
 
-		$text = in_array($topic, $listed, true) ? pg_agent_guide_topic_text($registry, $topic, $modules, $section) : null;
+		$text = in_array($topic, $listed, true) ? pg_agent_guide_topic_text($registry, $topic, $modules, $section, $route_ids) : null;
 
 		if ($text === null) {
 
