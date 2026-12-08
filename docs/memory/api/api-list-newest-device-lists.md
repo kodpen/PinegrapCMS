@@ -16,4 +16,4 @@ description: Which cursor-paged lists a team device reads take sort=newest (M8a)
 ## Which cannot take it?
 - `GET /reports/customer-rhythm`: ranked by expected value, not by a time or an id, so newest has no meaning there.
 - `GET /workspace/sync`: its cursor is a set of positions in several feeds, read forward only.
-- `GET /workspace/tasks`: no cursor paging at all; its order is the task list's own. Still open, as `api-list-newest-first.md` says.
+- `GET /workspace/tasks`: its order is the task list's own (due date, priority), so newest has no meaning there; it pages with `cursor=first` (`workspace-task-list-create-api.md`).
