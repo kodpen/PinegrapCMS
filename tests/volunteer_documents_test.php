@@ -39,6 +39,22 @@ function test_volunteer_doc_input_check_takes_a_listed_kind_and_a_coming_date()
 	pg_assert_same(100, mb_strlen(pg_volunteer_doc_input_check(array('kind' => 'Criminal record', 'number' => str_repeat('ş', 150), 'valid_until' => '2027-01-01'), $kinds, '2026-11-24')['number']), 'the number cut to 100');
 }
 
+function test_volunteer_doc_input_check_takes_a_kind_set_up_with_extra_spaces()
+{
+	// The Set-up keeps a kind as typed, trimmed and cut to 60 characters: two
+	// spaces inside, or a space left at the end by the cut, stay in it.
+	$cut = str_repeat('a', 59) . ' ';
+	$kinds = array('Driving  licence', $cut);
+	$double = pg_volunteer_doc_input_check(array('kind' => 'Driving  licence', 'valid_until' => '2027-01-01'), $kinds, '2026-11-24');
+	$ended = pg_volunteer_doc_input_check(array('kind' => $cut, 'valid_until' => '2027-01-01'), $kinds, '2026-11-24');
+
+	pg_assert_same('', $double['answer'], 'a kind with two spaces inside is taken');
+	pg_assert_same('Driving  licence', $double['kind'], 'the programme\'s own kind is stored, so the fit rule matches it');
+	pg_assert_same('', $ended['answer'], 'a kind ending in a space is taken');
+	pg_assert_same(rtrim($cut), $ended['kind'], 'the programme\'s own kind is stored trimmed, as the fit rule reads it');
+	pg_assert_same('doc_kind', pg_volunteer_doc_input_check(array('kind' => "\xC3", 'valid_until' => '2027-01-01'), $kinds, '2026-11-24')['answer'], 'broken UTF-8 is no kind');
+}
+
 function test_volunteer_doc_file_check_takes_a_pdf_or_a_picture_within_the_cap()
 {
 	$file = function ($name, $size = 1000, $error = UPLOAD_ERR_OK) {

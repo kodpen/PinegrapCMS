@@ -96,15 +96,31 @@ function pg_volunteer_doc_sniff($head, $extension)
  */
 function pg_volunteer_doc_input_check(array $input, array $kinds, $today)
 {
-    $text = function ($key) use ($input) {
-        return is_scalar($input[$key] ?? null) ? trim(preg_replace('/\s+/u', ' ', (string) $input[$key])) : '';
+    // Runs of white space as one; broken UTF-8 (preg_replace() null) as ''.
+    $squeeze = function ($value) {
+        return trim((string) preg_replace('/\s+/u', ' ', (string) $value));
     };
-    $kind = $text('kind');
+    $text = function ($key) use ($input, $squeeze) {
+        return is_scalar($input[$key] ?? null) ? $squeeze($input[$key]) : '';
+    };
+    $posted = $text('kind');
+    $kind = '';
+
+    // The kind stored is the programme's own, as the roles' set-up keeps
+    // it (two spaces inside, or a space the 60-character cut left at the
+    // end), so the fit rule's exact match finds it.
+    foreach ($kinds as $listed) {
+        if (($posted !== '') && is_scalar($listed) && ($squeeze($listed) === $posted)) {
+            $kind = trim((string) $listed);
+            break;
+        }
+    }
+
     $number = mb_substr($text('number'), 0, 100);
     $until = $text('valid_until');
-    $out = array('answer' => '', 'kind' => $kind, 'number' => $number, 'valid_until' => $until);
+    $out = array('answer' => '', 'kind' => ($kind !== '') ? $kind : $posted, 'number' => $number, 'valid_until' => $until);
 
-    if (($kind === '') || !in_array($kind, array_map('strval', $kinds), true)) {
+    if ($kind === '') {
         $out['answer'] = 'doc_kind';
     } elseif (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $until, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])
         || ($until < (string) $today) || ((int) $m[1] > (int) substr((string) $today, 0, 4) + 50)) {
