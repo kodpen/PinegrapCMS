@@ -74,6 +74,21 @@
         return Math.max(1, Math.ceil(Number(seconds || 0) / 60));
     }
 
+    // Whether a refused Unlock is asked again with the PIN: the server
+    // answers note_locked while the lock is closed
+    // (ws_note_lock_unlock_proof()) and pin for a wrong one.
+    function asksPin(code) {
+        return code === 'note_locked' || code === 'pin';
+    }
+
+    // Whether a note is opened with a new PIN once it is set: a new PIN
+    // opens the lock for the list (note 0), and under "every time" that
+    // holds for nothing else, so the note asked for would ask again.
+    function openAfterNewPin(minutes, noteId) {
+        return Number(noteId) > 0 && minutes !== undefined && minutes !== null && minutes !== ''
+            && Number(minutes) === EVERY_TIME;
+    }
+
     // ── state ──
 
     function load(ctx) {
@@ -92,6 +107,12 @@
 
     function used() {
         lastUse = Date.now();
+    }
+
+    // What a refusal says: a pause of wrong PINs with the minutes left (the
+    // server's text names the whole pause), else the server's reason.
+    function reason(kit, error) {
+        return (error && error.code === 'wait') ? kit.t('nlock_wait', String(waitMinutes(error.wait))) : (error && error.message);
     }
 
     // ── fields ──
@@ -186,7 +207,7 @@
                 }, function (error) {
                     remember(error);
 
-                    return round(error.message);
+                    return round(reason(kit, error));
                 });
             });
         }
@@ -339,7 +360,7 @@
                     });
                 }
 
-                if (error.code === 'pin' && !(extra && extra.pin)) {
+                if (asksPin(error.code) && !(extra && extra.pin)) {
                     var pin = pinField(kit, kit.t('nlock_pin'), 'ws-nb-lock-unlock-pin');
 
                     return form(ctx, kit.t('nlock_unlock_ask', name), kit.t('nlock_unlock'), [pin], function () {
@@ -478,7 +499,7 @@
 
         function refused(error) {
             remember(error);
-            say(error.code === 'wait' ? kit.t('nlock_wait', String(waitMinutes(error.wait))) : error.message);
+            say(reason(kit, error));
         }
 
         // PIN, Open, Forgot your PIN?
@@ -571,8 +592,18 @@
                 event.preventDefault();
                 busy(save, true);
                 kit.api('ws_note_lock_change', { code: code.value.trim(), pin: pin.input.value, pin2: pin2.input.value }).then(function (data) {
+                    remember(data);
                     kit.toast(kit.t('nlock_pin_changed'));
-                    opened(data);
+
+                    // Under "every time" the note is opened with the new
+                    // PIN, or it would ask for it right away.
+                    if (!openAfterNewPin(state && state.minutes, noteId)) {
+                        return opened(data);
+                    }
+
+                    return kit.api('ws_note_lock_open', { pin: pin.input.value, note_id: noteId }).then(opened, function () {
+                        drawPin();
+                    });
                 }, refused).then(function () {
                     busy(save, false);
                 });
@@ -629,6 +660,8 @@
             pinOk: pinOk,
             expired: expired,
             waitMinutes: waitMinutes,
+            asksPin: asksPin,
+            openAfterNewPin: openAfterNewPin,
             EVERY_TIME: EVERY_TIME,
             UNTIL_SIGN_OUT: UNTIL_SIGN_OUT
         }
