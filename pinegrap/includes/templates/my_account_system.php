@@ -276,7 +276,7 @@ if (!defined('PG_INIT_LOADED')) {
 	</div>
 </div>
 <?php endif ?>
-<?php if ($complete_orders or $incomplete_orders): ?>
+<?php if ($complete_orders or $canceled_orders or $incomplete_orders): ?>
 <div class="order_history">
 	<div class="heading" style="border: none; padding-bottom: .5em"><?=h(lang('Order History'))?></div>
 	<div class="data" style="margin-bottom: 2em">
@@ -310,6 +310,40 @@ if (!defined('PG_INIT_LOADED')) {
 							<a href="<?=h($order['reorder_url'])?>" class="software_button_small_secondary" style="margin: 0 .5em .5em 0">
 							<?=h(lang('Reorder'))?>
 							</a>
+						</td>
+					</tr>
+					<?php endforeach ?>
+				</table>
+			</div>
+		</div>
+		<?php endif ?>
+		<?php if ($canceled_orders): ?>
+		<div class="canceled_orders">
+			<div class="heading" style="margin-bottom: 7px"><?=h(lang('Cancelled Orders'))?></div>
+			<div class="data" style="padding-left: 20px; margin-bottom: 15px">
+				<table style="width: 100%">
+					<tr>
+						<th style="text-align: left"><?=h(lang('Order Number'))?></th>
+						<th style="text-align: left"><?=h(lang('Date & Time'))?></th>
+						<th style="text-align: right"><?=h(lang('Total'))?></th>
+						<th style="text-align: left">&nbsp;</th>
+					</tr>
+					<?php foreach($canceled_orders as $key => $order): ?>
+					<tr class="row_<?=($key + 1) % 2?>">
+						<td style="vertical-align: top"><?=h($order['order_number'])?></td>
+						<td style="vertical-align: top">
+							<?=get_relative_time(array(
+								'timestamp' => $order['order_date']))?>
+						</td>
+						<td style="text-align: right; vertical-align: top">
+							<?=$order['total_info']?>
+						</td>
+						<td style="text-align: center; vertical-align: top">
+							<?php if ($order['view_url']): ?>
+							<a href="<?=h($order['view_url'])?>" class="software_button_small_secondary" style="margin: 0 .5em .5em 0">
+							<?=h(lang('View'))?>
+							</a>
+							<?php endif ?>
 						</td>
 					</tr>
 					<?php endforeach ?>
