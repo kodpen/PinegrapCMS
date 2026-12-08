@@ -1527,8 +1527,13 @@ function ws_polls_autoclose($channel_id)
         return;
     }
 
+    // A poll of an earlier version of a cleared conversation is kept as it
+    // was (eras.php): closing it would write its result into the
+    // conversation of now, and the person closing it by hand is refused too.
+    $floor = function_exists('ws_channel_floor') ? (int) ws_channel_floor($channel_id) : 0;
+
     foreach ((array) db_items("SELECT * FROM ws_polls
-        WHERE channel_id = '" . (int) $channel_id . "' AND closed_at = 0 AND closes_at > 0 AND closes_at <= '" . time() . "'"
+        WHERE channel_id = '" . (int) $channel_id . "' AND message_id > '" . $floor . "' AND closed_at = 0 AND closes_at > 0 AND closes_at <= '" . time() . "'"
         . (ws_poll_again_ready() ? ' AND withdrawn_at = 0' : '') . "
         LIMIT 10") as $poll) {
         ws_poll_close(null, $poll);

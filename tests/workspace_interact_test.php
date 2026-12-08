@@ -5,7 +5,8 @@
  * Tests for what people do to a message (interact.php): a poll's result
  * counted with the room's guests, ticks that follow their items through an
  * edit with who gave them, a deleted poll that takes no vote and writes no
- * result, and a tick refused in an earlier version of the conversation.
+ * result, a tick refused in an earlier version of the conversation, and a
+ * poll of an earlier version that its time does not close.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -109,4 +110,14 @@ function test_ws_poll_deleted_message_refused()
 function test_ws_check_check_refuses_past()
 {
 	pg_assert_contains('ws_message_in_past', ws_interact_test_source('ws_check_check'), 'the earlier version is kept as it was');
+}
+
+// A poll of an earlier version of a cleared conversation is kept as it was:
+// its time running out writes no result into the conversation of now.
+function test_ws_polls_autoclose_skips_past()
+{
+	$source = ws_interact_test_source('ws_polls_autoclose');
+
+	pg_assert_contains('ws_channel_floor', $source, 'the polls at or below the floor are left alone');
+	pg_assert_contains('message_id >', $source, 'only the polls of the conversation of now close by time');
 }
