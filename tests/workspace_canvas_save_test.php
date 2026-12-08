@@ -35,6 +35,9 @@ function test_workspace_canvas_save_name()
 	pg_assert_same('Canvas.avif', ws_canvas_save_name(null, '', 'avif'), 'Canvas when neither has one');
 	pg_assert_same('a b.png', ws_canvas_save_name('a/b', 'x.png', 'png'), 'no folder part');
 	pg_assert_same('.env.png', ws_canvas_save_name('.env', 'x.png', 'png'), 'a leading dot is no extension');
+	pg_assert_same('Sales 2026.12 summary.png', ws_canvas_save_name('Sales 2026.12 summary', 'x.png', 'png'), 'a dot inside the name is no extension');
+	pg_assert_same('Report v1.2.pptx', ws_canvas_save_name('Report v1.2', 'x.png', 'pptx'), 'a version number is kept');
+	pg_assert_same('Poster.pptx', ws_canvas_save_name('Poster.JPEG', 'x.png', 'pptx'), 'a picture extension in any case goes');
 	pg_assert_same(120, mb_strlen(ws_canvas_save_name(str_repeat('é', 300), 'x.png', 'webp')), 'at most 120 letters with the extension');
 }
 

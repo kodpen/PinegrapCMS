@@ -39,7 +39,8 @@ function ws_canvas_save_formats()
 /**
  * The file name a save asks for: the given one, else the canvas's own, with
  * no folder part, at most 120 letters, its extension the format's (jpg for
- * jpeg). Made unique when written. Pure.
+ * jpeg) in place of a picture's or a .pptx's one. Made unique when written.
+ * Pure.
  *
  * @param mixed  $name   as sent
  * @param string $canvas the canvas file's name
@@ -51,8 +52,9 @@ function ws_canvas_save_name($name, $canvas, $format)
     $name = is_string($name) ? trim(preg_replace('/[\\\\\/\x00-\x1f]+/', ' ', $name)) : '';
     $name = ($name !== '') ? $name : trim((string) $canvas);
     $name = ($name !== '') ? $name : 'Canvas';
-    $dot = strrpos($name, '.');
-    $base = (($dot === false) || ($dot === 0)) ? $name : substr($name, 0, $dot);
+    // Only a picture's or a presentation's extension goes: a dot inside the
+    // name ("Sales 2026.12", "Report v1.2") is part of it.
+    $base = preg_replace('/(?<=.)\.(png|jpe?g|webp|avif|gif|svg|bmp|tiff?|pptx)$/i', '', $name);
     $extension = ($format === 'jpeg') ? 'jpg' : (string) $format;
 
     return rtrim(mb_substr($base, 0, 120 - strlen($extension) - 1)) . '.' . $extension;
