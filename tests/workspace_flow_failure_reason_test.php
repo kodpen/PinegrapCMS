@@ -113,3 +113,32 @@ function test_workspace_flow_failure_reason_stored()
 	pg_assert_same(array(), ws_flow_empty_present('failed', $plain));
 	pg_assert_same(array(), ws_flow_empty_present('failed', 'not json'));
 }
+
+// What a failed box keeps: its empty values named, nothing when none came
+// empty; a change box whose record a value names reads its id as a text.
+function test_workspace_flow_failure_reason_data()
+{
+	$nodes = array(
+		array('id' => 'start', 'kind' => 'manual', 'label' => 'Start', 'config' => array()),
+		array('id' => 'row', 'kind' => 'row_get', 'label' => 'Read a row', 'config' => array()),
+	);
+	$data = ws_flow_failure_data('change', array('id' => '{{node.row.cell_7}}', 'table' => 'orders'), ws_flow_reason_test_values(), $nodes);
+
+	pg_assert_same(array('empty_values'), array_keys($data));
+	pg_assert_same(array('row', '{{node.row.cell_7}}', 'Read a row'), array($data['empty_values'][0]['node_id'], $data['empty_values'][0]['token'], $data['empty_values'][0]['box']));
+	pg_assert_same(array(), ws_flow_failure_data('change', array('id' => '{{trigger.name}}'), ws_flow_reason_test_values(), $nodes), 'a value given names nothing');
+	pg_assert_same(array(), ws_flow_failure_data('post', array('body' => 'Hello'), ws_flow_reason_test_values(), $nodes), 'no value read');
+}
+
+// A change box whose record a value names fails before its check when the
+// value gave no number: that failure keeps its empty values too, as the
+// failure after the box ran does.
+function test_workspace_flow_failure_reason_change_id()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/steps.php');
+	$at = strpos($source, 'ws_step_change_id_refusal(),');
+
+	pg_assert_true($at !== false, 'the change id refusal settles the box');
+	pg_assert_true(strpos(substr($source, $at, 300), "ws_flow_failure_data('change', \$node['config']") !== false, 'with the empty values of the id as written');
+	pg_assert_same(2, substr_count($source, 'ws_flow_failure_data('), 'both failures of a step box name their empty values');
+}

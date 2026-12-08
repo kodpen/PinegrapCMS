@@ -126,6 +126,32 @@ function ws_flow_empty_entries($empty, $nodes, $values, $label)
 }
 
 /**
+ * What a failed box keeps beside its result for its empty values:
+ * empty_values (ws_flow_empty_entries()) when the box's texts read a value
+ * the run filled empty, else nothing. A value is named as the value picker
+ * names it (ws_flow_condition_field_label()) where that is loaded.
+ *
+ * @param string $kind   the box's kind
+ * @param array  $action its texts as written (ws_step_check() action, or
+ *                       the box's settings when it failed before its check)
+ * @param array  $values ws_step_node_values() the box read
+ * @param array  $nodes  boxes of the run's graph
+ * @return array empty_values, or empty
+ */
+function ws_flow_failure_data($kind, $action, $values, $nodes)
+{
+    $empty = ws_flow_empty_values(ws_flow_step_texts($kind, (array) $action), $values);
+
+    if (empty($empty)) {
+        return array();
+    }
+
+    return array('empty_values' => ws_flow_empty_entries($empty, (array) $nodes, $values, function ($giver, $field) {
+        return function_exists('ws_flow_condition_field_label') ? ws_flow_condition_field_label($giver, $field, ws_flow_kinds()) : '';
+    }));
+}
+
+/**
  * The sentences a failure adds for its empty values: "The value “Name”
  * from the box “Box” was empty.", each followed by a row read's own
  * sentence for whoever may change the flow (it names the table, which

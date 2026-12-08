@@ -2237,11 +2237,15 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // A change box's record named by a value of the run is read now; the
     // change is then checked on that record as on one named by its number.
     if (($kind === 'change') && is_string($config['id'] ?? null)) {
-        $config['id'] = ws_step_change_id($config['id'], ws_step_run_values($run, $graph, $owner, ws_flow_run_context($run), $step));
+        $id_values = ws_step_run_values($run, $graph, $owner, ws_flow_run_context($run), $step);
+        $config['id'] = ws_step_change_id($config['id'], $id_values);
 
+        // A value that came empty is named with its box, as for any other
+        // box that failed on one (flow_failure_reason.php).
         if ($config['id'] <= 0) {
             $end = ws_step_settlement(false, $routed);
-            ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], ws_step_change_id_refusal());
+            ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], ws_step_change_id_refusal(),
+                ws_flow_failure_data('change', $node['config'], $id_values, (array) ($graph['nodes'] ?? array())));
 
             return;
         }
@@ -2420,13 +2424,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // A failure keeps the values its texts read empty, so the run names the
     // box each came from (flow_failure_reason.php).
     if (empty($done['ok'])) {
-        $empty = ws_flow_empty_values(ws_flow_step_texts($kind, $check['action']), $values);
-
-        if (!empty($empty)) {
-            $data['empty_values'] = ws_flow_empty_entries($empty, (array) ($graph['nodes'] ?? array()), $values, function ($giver, $field) {
-                return function_exists('ws_flow_condition_field_label') ? ws_flow_condition_field_label($giver, $field, ws_flow_kinds()) : '';
-            });
-        }
+        $data = ws_flow_failure_data($kind, $check['action'], $values, (array) ($graph['nodes'] ?? array())) + $data;
     }
 
     // A failure tries again first where the box is set to (its owner's

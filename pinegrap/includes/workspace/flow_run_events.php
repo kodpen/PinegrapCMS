@@ -133,6 +133,23 @@ function ws_flow_run_event_outputs($kind, $stored)
 }
 
 /**
+ * A box's sentence as an event carries it: as a reader who may not change
+ * the flow reads it (ws_step_result_shown()), and for a box that failed on
+ * a value that came empty, with the sentence that names the value and its
+ * box (ws_flow_text_with_reason()), as the API's run answer gives it.
+ *
+ * @param string $kind the box's kind
+ * @param array  $step ws_flow_run_steps row
+ * @return string
+ */
+function ws_flow_run_event_text($kind, $step)
+{
+    $text = ws_step_result_shown($kind, (string) $step['outcome'], ws_flow_result_text($step['result']), false);
+
+    return function_exists('ws_flow_text_with_reason') ? ws_flow_text_with_reason($text, (string) $step['status'], (string) $step['result'], false) : $text;
+}
+
+/**
  * One box of the run as an event carries it, in the field names of the
  * API's box (WorkspaceFlowRunStep): its name, sentence and values only with
  * the run's words.
@@ -158,7 +175,7 @@ function ws_flow_run_event_box($step, $graph, $words)
         'attempt'     => (int) $step['attempt'],
         'finished_at' => ws_flow_time($step['finished_at']),
         'outputs'     => $words ? (object) ws_flow_run_event_outputs($kind, $step['result']) : null,
-        'result'      => $words ? mb_substr(ws_step_result_shown($kind, (string) $step['outcome'], ws_flow_result_text($step['result']), false), 0, WS_FLOW_EVENT_TEXT_CHARS) : null,
+        'result'      => $words ? mb_substr(ws_flow_run_event_text($kind, $step), 0, WS_FLOW_EVENT_TEXT_CHARS) : null,
     );
 }
 
