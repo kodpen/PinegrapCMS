@@ -234,6 +234,7 @@
 - mail-send-outcome.md: How the queue's outcome reaches a Workspace mail (ws_mail_send_outcome(), #8646): sent is final, the current attempt, an off box or unreadable file, Send again, a deleted queue row
 - mail-send-scope.md: Sending Workspace e-mail in a person's name over the API and MCP: the workspace:mail_send scope, who holds it, the gate for a key allowed in Application Access, the send tools, the log line [decision: decisions-made-product-130.md]
 - mail-send.md: Sending Workspace mail through the mail queue (mail_send.php, WM3 #8646): functions, the flow, send states and the card, Send again, limits, mail_unsent, the outcome handler's rules [decision: decisions-made-workspace-13.md]
+- mail-sender-tags.md: A tag a customer types in an incoming e-mail (<<@user:5>>) names nobody in the channel message or AI triage: ws_mail_untag() unwraps it until none is left
 - mail-sent-and-bounces.md: After a Workspace e-mail answer leaves (G3c): the copy APPENDed to the box's sent folder, email()'s keep_mime, and a delivery failure (DSN) drawn as a "Not delivered" line under the conversation
 - mail-sent-folder.md: A mailbox's Sent folder read by the mail job (IB7, #9492, step 11.0.200): the switch, a position from the present, which mails join, send_state external read as sent
 - mail-sms-reply.md: Reply by SMS from a Workspace conversation (WA17, #9450): 7 days after the number's last SMS, the kind reply in sms_outbox, the drawer's length and parts counter, only with a provider that receives [decision: decisions-made-workspace-23.md]
