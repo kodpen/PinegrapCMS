@@ -1,10 +1,10 @@
 ---
 name: workspace-hash-list
-description: Plan (owner 2026-12-09): the # list of Workspace writing boxes in a new make-up, a Message kind found by number, Ctrl+F in an empty message box searching the channel; HP1 to HP3
+description: Plan (owner 2026-12-09): the # list of Workspace writing boxes in a new make-up, a Message kind found by number, Ctrl+F searching the channel, find and replace as a bar; HP1 to HP3
 ---
 
 ## What is asked?
-- Owner (2026-12-09, `workflow/decisions-made-workspace-66.md`): the `#` list gets a Message kind where a message is found by its number; the list is made modern and better; Ctrl+F finds text.
+- Owner (2026-12-09, `workflow/decisions-made-workspace-66.md`): the `#` list gets a Message kind where a message is found by its number; the list is made modern and better; for Ctrl+F the better way is the architect's to choose, and the find box's place and look are remade.
 - Today `drawPicker()` draws the 22 kinds as chips in one sideways-scrolling row with a scrollbar and, until something is typed, only "Type to search every kind of record, or pick one." (`workspace/workspace-mention-picker.md`).
 - A message is referenced only by Copy as reference or a paste (`workspace/message-reference-tag.md`); a person told "message 1208" has no way to reach it.
 - Ctrl+F in a message box opens the box's find and replace, which reads only the text being written (`workspace/workspace-editor-find-replace.md`): pressed to find a word in the channel, it answers "No matches".
@@ -22,10 +22,11 @@ description: Plan (owner 2026-12-09): the # list of Workspace writing boxes in a
 - Tests, red first (`tests/workspace_message_ref_test.php`): a number in a channel the reader reads, in one they do not, a deleted one, a prefix, words, nothing typed.
 - The step corrects "no # picker" in `workspace/message-reference-tag.md`.
 
-## HP3 (S): Ctrl+F in an empty message box
-- A channel's or discussion's message box with nothing in it: Ctrl/Cmd+F opens the search palette narrowed to the channel ("Only in #channel", `workspace/workspace-channel-search-scope.md`).
-- With text in the box, and on every other Editor surface: find and replace as today; its "No matches" line gains a button "Search in #channel" that opens the palette with the query.
-- The shortcut sheet (Ctrl+/) names both. `tests/workspace_editor_find_test.php` holds the wiring.
+## HP3 (M): Ctrl+F searches the channel; find and replace as a bar
+- A channel's or discussion's message box: Ctrl/Cmd+F opens the search palette narrowed to that channel ("Only in #channel", `workspace/workspace-channel-search-scope.md`), whatever the box holds; a one-line selection goes in as its words.
+- Find and replace in a message box moves to Ctrl+H (Cmd+Shift+H on a Mac, where Cmd+H is the system's). Notes, the expanded box and the drawers' boxes keep it on Ctrl+F and take Ctrl+H too.
+- The floating tip becomes the bar of `workspace-hash-list-screen.md`; in a message box its "No matches" gains "Search in #channel".
+- The shortcut sheet (Ctrl+/) names both; `tests/workspace_editor_find_test.php` holds the wiring; the step corrects `workspace/workspace-editor-find-replace.md`.
 
 ## What do the steps keep?
 - One after the other, each a screen step with its sandbox check at 360 px and wide, dark and light.

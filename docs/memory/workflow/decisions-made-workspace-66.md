@@ -1,6 +1,6 @@
 ---
 name: decisions-made-workspace-66
-description: Decisions made, workspace part 66 (2026-12-09): a deleted message leaves a line only when somebody else wrote after it; the # list's Message kind and new make-up; Ctrl+F finds text
+description: Decisions made, workspace part 66 (2026-12-09): a deleted message leaves a line only when somebody else wrote after it; the # list's Message kind and new make-up; Ctrl+F searches the channel
 ---
 
 ## Where are the rules and the earlier parts?
@@ -17,8 +17,9 @@ description: Decisions made, workspace part 66 (2026-12-09): a deleted message l
 ## What changes in the # list and for Ctrl+F? (owner, 2026-12-09, his direct word)
 - What he met: told of "message 1208" he could not reach it by its number, and Ctrl+F pressed in the agent channel to find a word opened the writing box's find and replace: "bu arama kutusu aşağıya yapışık ve mimar defalarca geçmiş olsa bile bulamıyor mesajlarda".
 - His words: "ctrl + f metin bulsun. # menüsü altında mesaj sekmesi olsun mesajı numarası ile oradan bulabilielinm yeterli." And of the list in his picture: "görsel deki # menüsün de modernize edelim ve geliştirelim."
-- Decided: the `#` list gets a Message kind in which a message is found by its number; the list gets a new make-up; Ctrl+F finds text.
+- Then, told that Ctrl+F reads only the writing box: "crtrl + f in mesaj yazma alanında arama yaptığını anlamamıştım. daha iyi bir seçenek varsa o daha iyi olabilir şimdi anladım ctrl +f i ama konum ve tasarım yine kötü".
+- Decided: the `#` list gets a Message kind in which a message is found by its number; the list gets a new make-up; the better way for Ctrl+F is the architect's to choose; the find box's place and look are remade.
 - Not chosen: a number typed into the search palette, the architect's first proposal.
-- The architect's reading of "ctrl + f metin bulsun", his to correct: in an empty message box Ctrl+F searches the channel's messages, with text in the box it stays find and replace.
+- The architect's choice for Ctrl+F: in a message box it searches the channel's messages, as chat applications do; find and replace moves to Ctrl+H there and stays on Ctrl+F in notes and the long boxes; its floating tip becomes a bar inside the box.
 - The architect's part: the list's make-up (`plans/workspace-hash-list-screen.md`), words as well as numbers in the Message kind, "Go to the message" on its rows.
 - Plan: `plans/workspace-hash-list.md`.

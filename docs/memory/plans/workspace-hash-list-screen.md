@@ -1,6 +1,6 @@
 ---
 name: workspace-hash-list-screen
-description: How the new # list of Workspace writing boxes is put together (plan workspace-hash-list): kinds as rows, Recent, a picked kind as a chip, grouped results, the row, the Message rows, the key line
+description: How the new # list of Workspace writing boxes is put together (plan workspace-hash-list): kinds as rows, Recent, grouped results, the row, the key line; the find and replace bar
 ---
 
 ## What stays, and what goes?
@@ -30,6 +30,13 @@ description: How the new # list of Workspace writing boxes is put together (plan
 ## What is at the foot?
 - One line of keys in small muted text, not on a touch screen: "↑↓ to move · Enter to pick · Tab to narrow · Esc to close"; on a Message row "Shift+Enter to go to the message" is added.
 - The `@`, `:`, `;` and `/` lists get the same row height and their own key line.
+
+## How is find and replace drawn?
+- No tip floating over the messages: a bar inside the writing box, along its top edge and as wide as the box, a hairline under it. In a note and the expanded box it lies along the top of the text and stays in view while the text scrolls.
+- One row: the Find field with the count inside its right end ("3 of 12", "No matches"), previous, next, a toggle "Aa" for Match case (`aria-pressed`), a chevron that unfolds Replace, Close. Quiet icon buttons with tooltips, 32 px high, 40 px on a touch screen.
+- The Replace row stays folded until the chevron or Ctrl+H opens it: the field "Replace with", Replace, Replace all.
+- A phone: the same bar, full width above the box's tools.
+- Keys, the painted matches, undo and where the focus goes on Escape: as today.
 
 ## What does a screen reader get?
 - The list keeps the roles it has; a group label names its group (`role="group"`, `aria-labelledby`); the picked kind's chip is a button "Remove the kind <name>"; the count of matches is said in a live line.
