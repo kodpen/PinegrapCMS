@@ -184,3 +184,33 @@ function test_workspace_flow_assist_page_new_address_without_letters()
 	pg_assert_same('page', ws_assist_fn_address('—', 'page'));
 	pg_assert_same('form', ws_assist_fn_address('—'));
 }
+
+/** The drawer of a new page made as page 41, in the state given. */
+function ws_test_pn_drawer($status)
+{
+	$data = array(
+		'hidden' => false, 'reason' => '', 'notes' => array(), 'looked' => array(), 'rule' => '', 'warning' => '', 'approvals' => '',
+		'may_apply' => false, 'may_dismiss' => false, 'may_edit' => false, 'may_correct' => false, 'title' => '', 'url' => '', 'open' => 'Open the page',
+	);
+	$change = array('record_id' => 41, 'status' => $status, 'fields' => json_encode(array(
+		array('name' => 'title', 'from' => null, 'to' => 'Spring workshop'),
+	)));
+
+	return ws_assist_pn_diff_html($data, $change, array('template' => 'Template', 'form' => '', 'address' => 'spring-workshop'), 'edit_system_style.php?id=2&page=41');
+}
+
+function test_workspace_flow_assist_page_new_drawer_undone()
+{
+	// Undone, the page is in the Recycle Bin: the drawer says so and
+	// offers no link to it.
+	$html = ws_test_pn_drawer('undone');
+
+	pg_assert_true(strpos($html['head'], 'New page · /spring-workshop · Undone') !== false);
+	pg_assert_true(strpos($html['head'], 'made as a draft') === false);
+	pg_assert_true(strpos($html['foot'], 'data-ws-diff="open"') === false);
+
+	$html = ws_test_pn_drawer('applied');
+
+	pg_assert_true(strpos($html['head'], 'New page · /spring-workshop · made as a draft') !== false);
+	pg_assert_true(strpos($html['foot'], 'data-ws-diff="open"') !== false);
+}

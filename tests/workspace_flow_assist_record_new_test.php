@@ -172,3 +172,32 @@ function test_workspace_flow_assist_record_new_product_drawer_values()
 	pg_assert_true(strpos($html['body'], '<td>Taxable</td><td>No</td>') !== false);
 	pg_assert_true(strpos($html['head'], 'TSHIRT-RED') !== false);
 }
+
+/** The drawer of a new record made as record 7, in the state given. */
+function ws_test_rn_drawer($status)
+{
+	$data = array(
+		'hidden' => false, 'reason' => '', 'notes' => array(), 'looked' => array(), 'rule' => '', 'warning' => '', 'approvals' => '',
+		'may_apply' => false, 'may_dismiss' => false, 'may_correct' => false, 'title' => '', 'url' => 'forms.php?id=7', 'open' => 'Open',
+	);
+	$change = array('record_type' => 'record_new', 'record_id' => 7, 'status' => $status, 'fields' => json_encode(array(
+		array('name' => 'answers', 'from' => null, 'to' => array('title' => 'Spring workshop')),
+	)));
+
+	return ws_assist_rn_diff_html($data, $change, array('title' => 'Title'), 'Events');
+}
+
+function test_workspace_flow_assist_record_new_drawer_undone()
+{
+	// Undone, the record is deleted: the drawer says so and offers no link.
+	$html = ws_test_rn_drawer('undone');
+
+	pg_assert_true(strpos($html['head'], 'New record · Events · Undone') !== false);
+	pg_assert_true(strpos($html['head'], 'made, not published') === false);
+	pg_assert_true(strpos($html['foot'], 'data-ws-diff="open"') === false);
+
+	$html = ws_test_rn_drawer('applied');
+
+	pg_assert_true(strpos($html['head'], 'New record · Events · made, not published') !== false);
+	pg_assert_true(strpos($html['foot'], 'data-ws-diff="open"') !== false);
+}

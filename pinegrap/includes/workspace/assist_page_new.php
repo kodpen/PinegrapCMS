@@ -894,7 +894,7 @@ function ws_assist_pn_tool_run($row, &$state, $args)
  * information" (template, title, description, "In search: off (draft)");
  * "Publishing:", why, where it looked and the rule; the foot "Approve and
  * open the draft", "Edit" (the title and the description), "Dismiss" and,
- * once made, the draft's link. Pure but for the words.
+ * while made (not undone), the draft's link. Pure but for the words.
  *
  * @param array  $data   ws_assist_diff_data()
  * @param array  $change ws_ai_changes (record_id, status, fields)
@@ -913,7 +913,8 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
     $title = trim((string) ($values['title'] ?? ''));
     $description = trim((string) ($values['description'] ?? ''));
     $address = '/' . (((string) ($names['address'] ?? '') !== '') ? (string) $names['address'] : ws_assist_fn_address(((string) ($values['name'] ?? '') !== '') ? (string) $values['name'] : $title, 'page'));
-    $made = ((int) $change['record_id'] > 0) && in_array((string) $change['status'], array('applied', 'undone'), true);
+    // Undone, the page is in the Recycle Bin: no draft to open.
+    $made = ((int) $change['record_id'] > 0) && ((string) $change['status'] === 'applied');
     $state = $made ? lang('made as a draft') : (((string) $change['status'] === 'pending') ? lang('opens as a draft') : ws_assist_diff_status_text((string) $change['status']));
     $edit = !empty($data['may_edit']);
     $box = function ($label, $value, $long) use ($edit) {

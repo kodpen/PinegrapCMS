@@ -24,7 +24,8 @@ description: New page area of the assistant box (AB26, #13993): kinds page_new a
 - `page_new` undo bins the draft (`pg_recycle_page()`); a page already on the site is refused. `page_publish` undo takes the page back to the drafts.
 
 ## What does the drawer show?
-- `ws_assist_pn_diff()` after the new record's in `ws_assist_diff()`: title, "New page · /<address> · opens as a draft", pill "New"; "The page's content" (texts, the first bold, "and N more texts", "Form · <name>") beside "Page information" (Template, Title, Meta description: N characters, "In search: off (draft)"); "Publishing:", why, where it looked, the rule; foot "Approve and open the draft", "Edit" (title, meta description), "Dismiss", once made the `open` link.
+- `ws_assist_pn_diff()` after the new record's in `ws_assist_diff()`: title, "New page · /<address> · opens as a draft", pill "New"; "The page's content" (texts, the first bold, "and N more texts", "Form · <name>") beside "Page information" (Template, Title, Meta description: N characters, "In search: off (draft)"); "Publishing:", why, where it looked, the rule; foot "Approve and open the draft", "Edit" (title, meta description), "Dismiss", once applied "made as a draft" and the `open` link.
+- Undone: meta "Undone", no link; the page is in the Recycle Bin (#14514; it read "made as a draft" with the link).
 
 ## What else came with it?
 - The ninth ready flow `assist_event_page`: `workspace-flows-assist-ready.md`. A box saved before gets `page_new` at propose, so it still reads as "Content editor".
