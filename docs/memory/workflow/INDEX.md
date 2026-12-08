@@ -297,6 +297,7 @@
 - bug-hunt-areas-flow-records.md: Bug hunt of 2026-12-08 on the flow boxes that read site records (list_records, record_get): what was read, the live-date fault fixed, what read clean
 - bug-hunt-areas-flow-run-chain.md: Bug hunt of the flow run chain's inbox line and Add › Start a flow (flow_run_chain_notice.php, flow_run_cards.php), 2026-12-08, PR #14387: three fixed, read clean, left
 - bug-hunt-areas-flow-sms-counts.md: Bug hunt of the flow box Send an SMS and the counts on the Flows canvas's boxes (2026-12-08): what was read, the word joiner fixed in the SMS text, what was left and why
+- bug-hunt-areas-flow-split-leave-quick.md: Bug hunt of the flow's Split box, leaving a flow and the quick setup (2026-12-08): what was read, the fault fixed (a left run kept its assistant job open), what was left and why
 - bug-hunt-areas-flow-values.md: Bug hunt of the flow value boxes (constants and derived value box, flow_values.php and the canvas): what was read, the two number-reading faults fixed, what was left and why [decision: decisions-made-product-32.md]
 - bug-hunt-areas-flow-waits.md: The bug hunt in Workspace flows that wait, the run side (architect 2026-11-26, request 3068): one fault fixed (the claim time a waiting box counts from), what was read clean, what was left [decision: here]
 - bug-hunt-areas-flow-whatsapp-box.md: Bug hunt of the flow Send a WhatsApp message box (flow_whatsapp_box.php and its canvas fields): the chip names and hidden variables fixed, the issue opened, what was read clean and what was left
@@ -386,6 +387,7 @@
 - bug-hunt-areas-mcp-job-product.md: Job hunt mcp-job-product (2026-11-29, #12556): a product with variants walked through the MCP tools; two faults fixed, the price in a second market is the gap
 - bug-hunt-areas-mcp-servers-api.md: Bug hunt of the MCP servers routes of the external API (api_mcp.php, 2026-12-08): approve that turned a tool on unasked, an OAuth add that hid a failed sign-in setup; what read clean
 - bug-hunt-areas-meeting-link.md: The bug hunt of the Workspace screen My meeting link (workspace_meeting_link.php, booking_link_screen.php), 2026-12-06, #13981: three faults fixed, what read clean
+- bug-hunt-areas-meetings-ical.md: The bug hunt of meetings on the plan (Meeting link, Meeting note, Bring to a channel) and the zone an iCalendar TZID names (ical_zone.php), 2026-12-08: four faults fixed, what read clean
 - bug-hunt-areas-member-accounts.md: Bug hunt area 21, member accounts (2026-11-24): sign-up, sign-in, reset, e-mail change, blocked and deleted members; the four faults fixed, what read clean, what was left
 - bug-hunt-areas-membership-job.md: Bug hunt of the membership expiry job (membership_job.php, #14003): the three faults fixed, what read clean, what was left as a question
 - bug-hunt-areas-menu-list-edit.md: Bug hunt of the All Menus list and its quick edit (2026-12-06, #14151): the three faults fixed, what was read clean, what was left
@@ -410,6 +412,7 @@
 - bug-hunt-areas-not-found-log.md: Second bug hunt of the 404 log (includes/fn/not_found_log.php), 2026-12-05: two faults fixed (live page with a / in its name, slash variant of a file), what read clean, what was left and why
 - bug-hunt-areas-note-group-shares.md: Bug hunt of Workspace note group shares (includes/workspace/note_group_shares.php, PR #13625): the four faults it fixed, the issue it opened, what read clean
 - bug-hunt-areas-note-groups-api.md: Bug hunt of note groups in the external API and MCP (api_note_groups.php, 2026-12-08): lock gaps on place, get and delete, member counts fixed; what read clean and what was left
+- bug-hunt-areas-note-lock-media.md: Bug hunt of the notes lock on My Notes and files drawn in a note (2026-12-08, PR #14431): Unlock with no PIN dialog, no Lock in a group menu, new PIN under every time; fixed
 - bug-hunt-areas-note-word-file.md: Bug hunt of a Workspace note as a Word file (2026-12-05): the .docx builder, Download as Word, Insert's Document and Send as Word: what was fixed, what read clean
 - bug-hunt-areas-notes-export.md: Bug hunt in the Workspace notes export (2026-12-01, PR #12613): zip file names, the print page's last editor, time for a large vault, shared_by in a single download; fixed
 - bug-hunt-areas-notes-import.md: The bug hunt of the notes import (zip, Evernote, Keep, web page, Notion, OneNote), 2026-11-29, PR #12495: three faults fixed (tags made by a file, OneNote page size, YAML escapes); what read clean
@@ -618,7 +621,9 @@
 - bug-hunt-areas-svg-sanitize.md: The bug hunt of the SVG allowlist sanitizer (pg_svg_sanitize, its callers, the editor's SVG part), 2026-12-06, #13860: what it fixed, the issue it opened, what read clean
 - bug-hunt-areas-table-shares.md: Bug hunt of Workspace table shares (wtable_shares.php, 2026-12-05): what was fixed, what read clean, what was left
 - bug-hunt-areas-table-where.md: Bug hunt of the conditions over a workflow table's rows (wtable_where.php, 2026-12-05, PR #13682): what was fixed, what read clean, what was left
+- bug-hunt-areas-table-window.md: Bug hunt of the "Add a table" window of Insert › Table (workspace_table_window.js), 2026-12-08, #14444: three faults fixed, what read clean
 - bug-hunt-areas-tag-cloud-widget.md: Bug hunt of the Tag Cloud system widget (2026-12-06): keyword carets cutting the row, a search page in Drafts or the Recycle Bin still linked; what read clean, issue #14127
+- bug-hunt-areas-task-api-events.md: Bug hunt of a task's checklist, files, cover and Duplicate in the API/MCP and of workspace.task.updated / workspace.board.changed (2026-12-08): two faults fixed, what was read clean
 - bug-hunt-areas-task-delegation.md: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR #12500): includes/workspace/delegation.php and its API doors; what it fixed, what read clean
 - bug-hunt-areas-task-links.md: Hunt of Workspace task links (#14354, 2026-12-08): stale "Start anyway?" after a drawer link change, a half-written blocked_by over the limit, the self-link text; what was left
 - bug-hunt-areas-task-read.md: The task-read bug hunt (2026-11-29, #12491): workspace_task_read.js and workspace_my_tasks_board.js; what it fixed, opened and read clean
@@ -710,6 +715,7 @@
 - bug-hunt-areas-workspace-voice.md: The bug hunt of Workspace voice messages (V3-V5, VA1-VA6), 2026-11-26, #11809: five faults fixed in the transcript job, the voice ask and the speech answer; what read clean and what was left [decision: here]
 - bug-hunt-areas-ws-api-day.md: Bug hunt of the Workspace API's plan items, search and owner's day (includes/workspace/api_day.php, #13599): three faults fixed, what read clean
 - bug-hunt-areas-ws-highlights.md: Bug hunt of Workspace message highlights, 2026-12-05, #13581: five faults fixed (scope change, card note, My highlights counts and chips, selection bar), what read clean, what was left
+- bug-hunt-areas-ws-settings-folds.md: Bug hunt of the folded rows of Site Settings › Team and working hours, Assistants and agents and Channels (2026-12-08): the MCP row's fault fixed, what was read clean, what was left
 - bug-hunt-areas-wtable-channel-flow.md: Bug hunt of channel workflow tables (wtable_channel.php) and Run from a workflow table (wtable_flow.php), 2026-12-08: one fault fixed (after column read the place, not the # number), what read clean
 - bug-hunt-areas-wtable-import.md: Bug hunt of a file or note table brought into a workflow table (wtable_import.php, the API's workspace.tables.import, 2026-12-08): what was fixed, what read clean, what was left
 - bug-hunt-areas-wtable-rollup-lookup.md: Bug hunt of workflow table rollup, lookup and row link columns (2026-12-08): the lookup of a rollup and the deleted linked table fixed, what read clean, what was left
