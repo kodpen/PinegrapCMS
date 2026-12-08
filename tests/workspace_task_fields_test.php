@@ -337,3 +337,24 @@ function test_workspace_task_fields_rename_escape_gives_up()
 	pg_assert_true(strpos($rename, 'state.renameStop = function () {') !== false, 'Rename leaves a way to give it up');
 	pg_assert_true(preg_match('/if \(state\.renameStop\) \{\s*state\.renameStop\(\);/', $source) === 1, 'Esc gives the name up before the rows are drawn again');
 }
+
+// A long value (a status choice holds 60 characters) stays on its line: the
+// drawer's pill and the card's value end in an ellipsis with the whole text
+// as their title, instead of running past the drawer at phone width or
+// wrapping into a narrow box on the card.
+function test_workspace_task_fields_long_value_stays_on_its_line()
+{
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$rule = function ($selector) use ($css) {
+		return preg_match('/(?:^|\n)' . preg_quote($selector, '/') . ' \{([^}]*)\}/', $css, $m) ? $m[1] : '';
+	};
+
+	pg_assert_true(strpos($js, "h.el('span', 'pg-pill ws-tf-pill')") !== false, 'the drawer\'s status pill has its own class');
+	pg_assert_true(strpos($js, "h.el('span', 'ws-tf-ellipsis', row.text)") !== false, 'the pill\'s words are cut with an ellipsis');
+	pg_assert_true(strpos($js, "k.el('span', 'ws-tf-ellipsis', part.text)") !== false, 'the card\'s value is cut with an ellipsis');
+	pg_assert_true(strpos($rule('.ws-tf-ellipsis'), 'text-overflow: ellipsis') !== false, 'the ellipsis rule');
+	pg_assert_true(strpos($rule('.ws-tf-pill'), 'max-width: 100%') !== false, 'the pill never runs past its row');
+	pg_assert_true(strpos($rule('.ws-tf-part'), 'max-width: 100%') !== false, 'a card part never runs past the card');
+	pg_assert_true(strpos($rule('.ws-tf-part-value'), 'min-width: 0') !== false, 'the card\'s value may shrink');
+}
