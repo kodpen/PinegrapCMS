@@ -210,6 +210,36 @@ function test_workspace_flow_records_live_field()
 	pg_assert_same(100, ws_flow_records_date(100, 'soon'), 'not a date');
 }
 
+// A list compares its "date field at most now" filter as stored text
+// (prepare_sql_operation()): against "current date" ('Y-m-d') a date and
+// time value, or any value with "is less than", is shown only from the
+// next midnight. The record's date is that moment, or it falls before the
+// run that first lists it and no run reads it.
+function test_workspace_flow_records_live_shown()
+{
+	$rule = function ($operator, $dynamic) {
+		return array('field' => 'publish_date', 'operator' => $operator, 'value' => '', 'dynamic_value' => $dynamic);
+	};
+	$filters = array($rule('is less than or equal to', 'current date'), array('field' => 'status', 'operator' => 'is equal to', 'value' => 'Live', 'dynamic_value' => ''));
+	$rules = ws_flow_records_live_rules($filters, 'publish_date');
+
+	pg_assert_same(array(array('is less than or equal to', 'current date')), $rules, 'the live field\'s own rules');
+	pg_assert_same(array(), ws_flow_records_live_rules($filters, ''), 'no live field');
+
+	$noon = strtotime('2026-11-10 12:00:00');
+	$day = strtotime('2026-11-10 00:00:00');
+	$next = strtotime('2026-11-11 00:00:00');
+
+	pg_assert_same($day, ws_flow_records_date(100, '2026-11-10', $rules), 'a date at most today: from its midnight');
+	pg_assert_same($next, ws_flow_records_date(100, '2026-11-10 12:00:00', $rules), 'a date and time at most today: from the next midnight');
+	pg_assert_same($next, ws_flow_records_date(100, '2026-11-10', array(array('is less than', 'current date'))), 'before today: the next day');
+	pg_assert_same($noon, ws_flow_records_date(100, '2026-11-10 12:00:00', array(array('is less than or equal to', 'current date and time'))), 'at most now: its moment');
+	pg_assert_same($day, ws_flow_records_date(100, '2026-11-10', array(array('is less than or equal to', 'current date and time'))), 'a date at most now: its midnight');
+	pg_assert_same($next, ws_flow_records_date(100, '2026-11-10 12:00:00', array(array('is less than or equal to', 'current date and time'), array('is less than', 'current date'))), 'two rules: the later moment');
+	pg_assert_same($next + 3600, ws_flow_records_date($next + 3600, '2026-11-10 12:00:00', $rules), 'made after it is shown');
+	pg_assert_same(100, ws_flow_records_date(100, 'soon', $rules), 'not a date');
+}
+
 // A step kind of its own: a page and the option, nothing filled from the
 // run, the count, the left-out count and the list for a For each box;
 // classed as a read; the option asks for a flow that starts at a time.
