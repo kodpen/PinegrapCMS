@@ -180,6 +180,23 @@ function test_workspace_flow_assist_review_date_change_and_undo()
 	pg_assert_same('', ws_agent_undo_reverse($none, $types)['fields'][0]['to'], 'a record that had no date loses it again');
 }
 
+function test_workspace_flow_assist_review_refusals()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_review.php');
+
+	pg_assert_same('', ws_assist_rd_problem(true, 0, true, '2027-01-10'), 'nobody\'s item, a real date');
+	pg_assert_same('', ws_assist_rd_problem(true, 5, true, ''), 'its person may edit it; the date cleared');
+	pg_assert_contains('Recycle Bin', ws_assist_rd_problem(false, 0, true, '2027-01-10'), 'an item Content review does not count');
+	pg_assert_same(lang('That is not a date.'), ws_assist_rd_problem(true, 0, true, '2027-02-30'));
+
+	// The person Content review keeps would make pg_content_review_save()
+	// refuse the write: the check names it, so no proposal waits for an
+	// approval that can only fail.
+	$person = ws_assist_rd_problem(true, 5, false, '2027-01-10');
+	pg_assert_contains('Content review', $person, 'a person who may no longer edit the item is named');
+	pg_assert_true($person !== ws_assist_rd_problem(false, 0, true, '2027-01-10'), 'not the sentence of an item that does not count');
+}
+
 function test_workspace_flow_assist_review_line()
 {
 	$line = ws_assist_rd_line(array(array('name' => 'review_on', 'from' => '2026-12-04', 'to' => '2027-06-04')));

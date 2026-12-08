@@ -103,24 +103,50 @@ function ws_assist_rd_record($type, $row)
 
 /**
  * Why a review date cannot be set, '' when it can: the item must count for
- * Content review (a page outside the Recycle Bin, a collection's record).
+ * Content review (a page outside the Recycle Bin, a collection's record),
+ * and the person it keeps must still be allowed to edit it, as
+ * pg_content_review_save() refuses the write otherwise.
  *
  * @param string $type
- * @param array  $record
+ * @param array  $record ws_change_record() (__review read by ws_assist_rd_record())
  * @param array  $values review_on => Y-m-d or ''
  * @return string
  */
 function ws_assist_rd_check($type, $record, $values)
 {
     $kind = ws_assist_rd_kind_of($type);
+    $facts = pg_content_review_item_facts($kind, (int) $record['id']);
+    $review = (isset($record['__review']) && is_array($record['__review'])) ? $record['__review'] : array();
+    $person = (int) ($review['user_id'] ?? 0);
 
-    if (!pg_content_review_item_counts($kind, pg_content_review_item_facts($kind, (int) $record['id']))) {
-        return lang('This item has no review date: a page in the Recycle Bin, or a record of a form that is not a collection.');
+    return ws_assist_rd_problem(pg_content_review_item_counts($kind, $facts), $person,
+        ($person > 0) ? pg_content_review_user_may_edit($person, $kind, $facts) : true, (string) ($values['review_on'] ?? ''));
+}
+
+/**
+ * The sentence for the checks of pg_content_review_write_problem(), '' when
+ * the date may be written. Pure but for lang().
+ *
+ * @param bool   $counts    pg_content_review_item_counts()
+ * @param int    $person    the item's person, 0 for nobody
+ * @param bool   $person_ok whether that person may edit the item
+ * @param string $date      Y-m-d or ''
+ * @return string
+ */
+function ws_assist_rd_problem($counts, $person, $person_ok, $date)
+{
+    switch (pg_content_review_write_problem((bool) $counts, (int) $person, (bool) $person_ok, ((string) $date === '') ? null : (string) $date)) {
+        case 'item':
+            return lang('This item has no review date: a page in the Recycle Bin, or a record of a form that is not a collection.');
+
+        case 'person':
+            return lang('The person of this item on the Content review screen may no longer edit it. Choose another person there first.');
+
+        case 'date':
+            return lang('That is not a date.');
     }
 
-    $date = (string) ($values['review_on'] ?? '');
-
-    return (($date !== '') && (pg_content_review_parse_date($date) === null)) ? lang('That is not a date.') : '';
+    return '';
 }
 
 /**
