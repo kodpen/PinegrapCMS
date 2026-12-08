@@ -4947,6 +4947,7 @@
     "Ad caption (HTML)": "Reklam alt yazısı (HTML)",
     "Ad content (HTML)": "Reklam içeriği (HTML)",
     "Ad conversion access tokens": "Reklam dönüşümü erişim anahtarları",
+    "Ad conversion events: 30 days": "Reklam dönüşüm olayları: 30 gün",
     "Ad label": "Reklam etiketi",
     "Ad name": "Reklam adı",
     "Ad region ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "Reklam alanı ({var:1}) API üzerinden {var:2} uygulaması (anahtar {var:3}) tarafından değiştirildi.",

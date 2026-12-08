@@ -13,6 +13,8 @@ module: privacy_inventory
 - A new personal table goes into both lists in the same PR.
 - Tables no erasure reaches are listed too when they hold an IP address: `visitors` (retention `visitor_records` and `visitor_ips`), `waf_log` (`firewall_log`), `api_request_log` (`api_log`); IP and cookie, visitors, legitimate interest, no `person` column, so counted but never erased by a person's erasure (#10998, `test_privacy_inventory_names_the_logs_holding_ip_addresses`).
 - A retention key names the setting that sets it (`pg_privacy_inventory_retentions()`); every period also shows in Site Settings › Visitors and privacy › How long we keep data (`ui/settings-privacy-retention.md`).
+- A table a rule reaches names its key (`pg_privacy_inventory_rule_retentions()`), and only such a table; `test_privacy_inventory_retention_follows_the_rules`. Exceptions: `files` covers form files only, `customer_rhythm` follows the orders rule through its nightly rebuild.
+- Own periods: `ad_conversion_events` `ad_conversions` (PG_AD_CONVERSION_KEEP_DAYS, 30), `consent_log` `consent_history` (3 years, answer in force always), `order_documents` `until_erased` (no rule reaches it).
 
 ## How are the counts read?
 - `pg_privacy_inventory_counts()`: `COUNT(*) AS records` and, with a person column, `COUNT(DISTINCT NULLIF(col, 0 or ''))` as people; an `int` column counts only rows linked to somebody (`col > 0`). `files` counts only files of form submissions (`where`).
