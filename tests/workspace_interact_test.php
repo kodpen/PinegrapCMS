@@ -148,3 +148,13 @@ function test_ws_poll_vote_choice()
 	pg_assert_same(false, ws_poll_vote_choice(array(4, 9), $valid, true)['ok'], 'one of the options no longer listed');
 	pg_assert_contains('ws_poll_vote_choice', ws_interact_test_source('ws_poll_vote'), 'the vote asks it');
 }
+
+// The cap counts different emoji: one already on the message takes more
+// people at the cap, a new one does not.
+function test_ws_reaction_over_cap()
+{
+	pg_assert_same(false, ws_reaction_over_cap(19, false), 'a twentieth emoji');
+	pg_assert_same(true, ws_reaction_over_cap(20, false), 'a twenty-first emoji');
+	pg_assert_same(false, ws_reaction_over_cap(20, true), 'one more person on an emoji already there');
+	pg_assert_contains('ws_reaction_over_cap', ws_interact_test_source('ws_reaction_check'), 'the reaction asks it');
+}

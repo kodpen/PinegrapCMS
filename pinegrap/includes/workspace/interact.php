@@ -137,13 +137,28 @@ function ws_reaction_check($viewer, $message, $emoji, $app_id = 0, $on = null)
         $on = !$has;
     }
 
-    // A message is not a place for a hundred different emoji.
-    if ($on && !$has && ((int) db_value("SELECT COUNT(DISTINCT emoji) FROM ws_reactions WHERE message_id = '" . (int) $message['id'] . "'") >= 20)) {
+    // A message is not a place for a hundred different emoji; an emoji
+    // somebody already left there takes one more person at the cap.
+    if ($on && !$has && ws_reaction_over_cap((int) db_value("SELECT COUNT(DISTINCT emoji) FROM ws_reactions WHERE message_id = '" . (int) $message['id'] . "'"),
+        (int) db_value("SELECT COUNT(*) FROM ws_reactions WHERE message_id = '" . (int) $message['id'] . "' AND emoji = '" . e($emoji) . "'") > 0)) {
         return array('ok' => false, 'error' => lang('This message already carries as many different reactions as it can.'));
     }
 
     return array('ok' => true, 'error' => '', 'emoji' => $emoji, 'on' => (bool) $on, 'changes' => ((bool) $on !== $has),
         'kind' => $kind, 'sender' => $sender, 'where' => $where);
+}
+
+/**
+ * Would this emoji go past the cap of different emoji on one message? Only a
+ * new one does: an emoji already there adds a person, not an emoji. Pure.
+ *
+ * @param int  $distinct the different emoji on the message now
+ * @param bool $present  this emoji is one of them
+ * @return bool
+ */
+function ws_reaction_over_cap($distinct, $present)
+{
+    return !$present && ((int) $distinct >= 20);
 }
 
 /**
