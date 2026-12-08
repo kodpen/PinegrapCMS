@@ -475,3 +475,25 @@ function test_workspace_calc_inline_leaves_out_brackets_of_words()
 		pg_assert_same($expected, $inline['value'] ?? null, $line);
 	}
 }
+
+// A figure written inside a word is part of the word: "Q4 sales 100 + 200 ="
+// read "4 100 + 200" and showed #ERROR!.
+function test_workspace_calc_inline_leaves_out_figures_inside_words()
+{
+	ws_calc_decimal_comma(false);
+	ws_calc_turkish(false);
+
+	$cases = array(
+		'Q4 sales 100 + 200 =' => 300.0,
+		'v2 price 100 + 50 =' => 150.0,
+		'Room B12: 40 * 3 =' => 120.0,
+		'3x450 =' => 1350.0,
+		'3 x450 =' => 1350.0,
+		'5kg x 3 =' => 15.0,
+	);
+
+	foreach ($cases as $line => $expected) {
+		$inline = ws_calc_inline($line);
+		pg_assert_same($expected, $inline['value'] ?? null, $line);
+	}
+}

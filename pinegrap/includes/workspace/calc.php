@@ -2230,7 +2230,8 @@ function ws_calc_inline($line)
         $text = substr($text, $at + 1);
     }
 
-    if (!preg_match_all('/%?[0-9][0-9.,]*%?|(?<=[0-9\s)])[xX:](?=\s*[0-9(])|[+\-*\/^()×÷−–]|\p{L}+|\S/u', $text, $match)) {
+    // A word takes the figures written inside it (Q4, v2, B12).
+    if (!preg_match_all('/%?[0-9][0-9.,]*%?|(?<=[0-9\s)])[xX:](?=\s*[0-9(])|[+\-*\/^()×÷−–]|[\p{L}_][\p{L}\p{N}_]*|\S/u', $text, $match, PREG_OFFSET_CAPTURE)) {
         return null;
     }
 
@@ -2238,8 +2239,21 @@ function ws_calc_inline($line)
     $figures = 0;
     $operators = 0;
     $unread = false;
+    $word_end = -1;
 
-    foreach ($match[0] as $piece) {
+    foreach ($match[0] as $found) {
+        list($piece, $offset) = $found;
+
+        if (preg_match('/^[\p{L}_]/u', $piece) && !in_array($piece, array('x', 'X'), true)) {
+            $word_end = $offset + strlen($piece);
+            continue;
+        }
+
+        // A colon right after such a word is the word's ("Room B12:").
+        if (($piece === ':') && ($offset === $word_end)) {
+            continue;
+        }
+
         if (preg_match('/^%?[0-9]/', $piece)) {
             $value = ws_calc_number($piece);
             $figures++;
