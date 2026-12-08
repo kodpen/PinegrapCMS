@@ -210,3 +210,22 @@ function test_workspace_mail_remind_local()
 	pg_assert_same(array(true, $at - 45), array($time['ok'], $time['at']), 'the same moment back, to the minute');
 	pg_assert_same('past', ws_mail_remind_time('at', ws_mail_remind_local($now + 60, 'Europe/Istanbul'), 'Europe/Istanbul', $now)['error'], 'under 5 minutes ahead');
 }
+
+// The inbox line of a reminder names the conversation: by its subject, and
+// a WhatsApp or SMS conversation (no subject) by the customer or the number,
+// never "(no subject)" with nothing under it.
+function test_workspace_mail_remind_line()
+{
+	$mail = array('subject' => 'Order 1045', 'customer_name' => 'Ayşe Kaya', 'customer_email' => 'ayse@example.com', 'customer_phone' => '');
+
+	pg_assert_same(array('subject' => 'Order 1045', 'body' => 'Ayşe Kaya'), ws_mail_remind_line($mail), 'an e-mail: its subject, the customer under it');
+	pg_assert_same(array('subject' => 'Order 1045', 'body' => 'ayse@example.com'), ws_mail_remind_line(array('customer_name' => ' ') + $mail), 'no name: the address');
+	pg_assert_same(array('subject' => lang('(no subject)'), 'body' => 'Ayşe Kaya'), ws_mail_remind_line(array('subject' => '') + $mail), 'an e-mail without a subject');
+
+	$phone = array('subject' => '', 'customer_name' => 'Ali Veli', 'customer_email' => '', 'customer_phone' => '905551112233');
+
+	pg_assert_same(array('subject' => 'Ali Veli', 'body' => '+905551112233'), ws_mail_remind_line($phone), 'a WhatsApp or SMS conversation: the customer, the number under it');
+	pg_assert_same(array('subject' => '+905551112233', 'body' => ''), ws_mail_remind_line(array('customer_name' => '') + $phone), 'no name: the number');
+	pg_assert_same(array('subject' => lang('(no subject)'), 'body' => ''), ws_mail_remind_line(null), 'the conversation gone');
+	pg_assert_same(array('subject' => lang('(no subject)'), 'body' => ''), ws_mail_remind_line(array('subject' => '', 'customer_name' => '', 'customer_email' => '')), 'before the phone column');
+}
