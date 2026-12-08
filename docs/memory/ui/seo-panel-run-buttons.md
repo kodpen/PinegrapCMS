@@ -9,6 +9,9 @@ description: SEO detail panel and SEO card: Refresh score / Analyze HTML run the
 ## Which screens print the buttons' click handler?
 - `pg_seo_render_checklist()` draws the buttons only; the handler is `pg_seo_render_run_script()` (printed once per page). The Pages and Products lists print it for the analysis in their Details panel (the SEO drawer is gone, #9367); Edit Page, `edit_product_group.php` and `product_builder.php` print it beside the checklist. The product screens did not, and the buttons did nothing (#5846).
 
+## How are the buttons drawn, and do they recalculate?
+- `pg_seo_render_run_buttons()` draws them as `pg-button pg-button-quiet pg-button-sm pg-seo-run` with their icon and name (look A, #14286). Both ask with an `action`, so they always recalculate, even where the panel showed the stored analysis (`read=stored`, `list-seo-details.md`).
+
 ## How does a refresh update the other scores on the screen?
 - With `fragment=checklist`, `get_seo_analysis.php` also sends `pg_seo_render_fresh_indicators()`: two inert `<template data-pg-seo-fresh="badge|bar" data-pg-seo-key="type:id">` holding the new badge and list bar.
 - The handler copies each into every element whose `data-pg-seo-badge` / `data-pg-seo-bar` equals the key: the card heading badge on the three edit screens, the bar and badge links of the Pages list and the bar of the Products list (#5849).

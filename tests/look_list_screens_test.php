@@ -94,7 +94,7 @@ function test_list_rows_take_the_modern_look()
 	$js = look_list_screens_test_source('assets/js/pg_list_table.js');
 
 	pg_assert_contains('font-size: var(--pg-text-base);', $block, 'the list reads at 14 px');
-	pg_assert_contains("td a[data-pg-open] {\n  color: var(--pg-fg-body);\n  font-weight: var(--pg-weight-strong);", $block, 'the name leads');
+	pg_assert_contains(".pg-list-table-details-title a[data-pg-open] {\n  color: var(--pg-fg-body);\n  font-weight: var(--pg-weight-strong);", $block, 'the name leads');
 	pg_assert_contains('box-shadow: inset 3px 0 0 var(--pg-accent);', $block, 'the shown row carries the accent');
 	pg_assert_contains(".pg-list-table-actions .pg-button-ghost.is-deleting {\n  color: var(--pg-tone-rose-text);", $block, 'a deleting bulk button reads rose');
 	pg_assert_contains('padding-block: 0.3125rem;', $block, 'the panel lines without hairlines');

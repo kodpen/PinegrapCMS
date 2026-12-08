@@ -1487,11 +1487,10 @@ function pg_list_table_seo_column($sort)
 }
 
 /**
- * The SEO column's cell: the score bar with its number. The cell names the
- * record's stored analysis (data-pg-details-load, read=stored), which the
- * Details panel shows as its last section with the row, whichever cell was
- * clicked (pg_list_table.js); a fresh analysis redraws the bar
- * (data-pg-seo-bar). Needs seo.php.
+ * The SEO column's cell: the score bar with its number. A click selects the
+ * row and loads the record's analysis into the Details panel under this
+ * column's line (data-pg-details-load, pg_list_table.js); a fresh analysis
+ * redraws the bar (data-pg-seo-bar). Needs seo.php.
  *
  * @param string $type 'page' or 'product'
  * @param int    $id
@@ -1502,7 +1501,7 @@ function pg_list_table_seo_column($sort)
 function pg_list_table_seo_cell($type, $id, array $row)
 {
     $key = $type . ':' . (int) $id;
-    $url = 'get_seo_analysis.php?type=' . rawurlencode($type) . '&amp;id=' . (int) $id . get_token_query_string_field() . '&amp;fragment=checklist&amp;read=stored';
+    $url = 'get_seo_analysis.php?type=' . rawurlencode($type) . '&amp;id=' . (int) $id . get_token_query_string_field() . '&amp;fragment=checklist';
 
     return pg_list_cell('<a href="javascript:void(0)" class="pg-list-table-seo text-decoration-none" data-pg-seo-bar="' . h($key) . '"'
         . ' aria-label="' . h(pg_seo_link_name($row)) . '" title="' . h(lang('SEO Detail')) . '" data-pg-details-load="' . $url . '">'

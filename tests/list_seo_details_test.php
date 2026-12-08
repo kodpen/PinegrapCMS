@@ -4,8 +4,8 @@
  *
  * The SEO analysis of the Pages and Products lists shows in the list's
  * Details panel as its last section, with the row whichever cell was
- * clicked, not in a drawer of its own: the cell names the stored analysis
- * (data-pg-details-load, read=stored), the driver loads it with the row
+ * clicked, not in a drawer of its own: the cell names the analysis
+ * (data-pg-details-load), the driver asks for the stored one with the row
  * (Driver.detailsLoad()), checking the answer like the other SEO fetches,
  * and showing a row never recalculates the score.
  *
@@ -45,7 +45,7 @@ function test_list_seo_details_no_drawer()
 	$cell = substr($cell, $start, strpos($cell, "\n}", $start) - $start);
 
 	pg_assert_contains('data-pg-details-load="', $cell, 'the score names the fragment for the Details panel');
-	pg_assert_contains("&amp;fragment=checklist&amp;read=stored'", $cell, 'the stored checklist alone: the panel already shows the name and the buttons');
+	pg_assert_contains("&amp;fragment=checklist'", $cell, 'the checklist alone: the panel already shows the name and the buttons');
 	pg_assert_false(strpos($cell, 'pg-seo-open') !== false, 'no drawer trigger');
 }
 
@@ -94,7 +94,7 @@ JS
 		return;
 	}
 
-	pg_assert_same(array('pick 7', 'open true', 'fetch get_seo_analysis.php?x'), $result['ok']['calls'], 'the row is selected and the panel opened, then the fragment asked for');
+	pg_assert_same(array('pick 7', 'open true', 'fetch get_seo_analysis.php?x&read=stored'), $result['ok']['calls'], 'the row is selected and the panel opened, then the stored fragment asked for');
 	pg_assert_same(array('7', 'seo', 'pg-list-table-details-more'), array($result['ok']['id'], $result['ok']['key'], $result['ok']['cls']), 'under the SEO line of that row');
 	pg_assert_same('<div class="pg_seo_panel_wrap">A</div>', $result['ok']['html'], 'the analysis is put in');
 	pg_assert_same(null, $result['ok']['busy']);
@@ -120,6 +120,15 @@ function test_list_seo_details_show_does_not_recalculate()
 	$buttons = substr($seo, $start, strpos($seo, "\n}", $start) - $start);
 
 	pg_assert_false(strpos($buttons, 'read=stored') !== false, 'Refresh score and Analyze HTML still recalculate');
+
+	$result = list_table_js_test_node(<<<'JS'
+console.log(JSON.stringify([T.storedUrl('a.php?x=1'), T.storedUrl('a.php'), T.storedUrl('a.php?read=stored&x=1')]));
+JS
+	);
+
+	if ($result !== null) {
+		pg_assert_same(array('a.php?x=1&read=stored', 'a.php?read=stored', 'a.php?read=stored&x=1'), $result, 'the panel asks for the stored answer');
+	}
 }
 
 // The panel asks for a row's analysis once while the row is shown, and

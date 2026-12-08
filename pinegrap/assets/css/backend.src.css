@@ -35586,7 +35586,8 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
 .pg-list-table-grid > tbody > tr > td.text-end {
   color: var(--pg-fg-body);
 }
-.pg-list-table-grid > tbody > tr > td a[data-pg-open] {
+.pg-list-table-grid > tbody > tr > td a[data-pg-open],
+.pg-list-table-details-title a[data-pg-open] {
   color: var(--pg-fg-body);
   font-weight: var(--pg-weight-strong);
   text-decoration: none;

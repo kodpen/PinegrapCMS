@@ -547,6 +547,18 @@
         return /^[-\u2013\u2014]$/.test((cell.textContent || '').trim()) && !cell.querySelector('img, svg, i, input, select, textarea, button, a[href]');
     }
 
+    /**
+     * The address of a fragment a row's cell names, asked for the stored
+     * answer (read=stored): the panel asks with every row it shows, and
+     * the SEO analysis would otherwise be recalculated for each row a walk
+     * down the list passes. The fragment's own buttons ask afresh.
+     */
+    function storedUrl(url) {
+        url = String(url || '');
+
+        return /[?&]read=stored(&|$)/.test(url) ? url : url + ((url.indexOf('?') === -1) ? '?' : '&') + 'read=stored';
+    }
+
     /** The classes that draw a Bootstrap button, replaced by the look's. */
     var BUTTON_DRAW = /^(btn|btn-(sm|lg|solid|outline|ghost|text|link|subtle)|theme-[a-z-]+|pg-button(-[a-z]+)?|pg-icon-button(-[a-z]+)?|is-deleting|m[setbxy]?-([0-9]|auto))$/;
 
@@ -1325,7 +1337,7 @@
             heading.className = 'pg-group-label';
             heading.textContent = headings[sections.load];
             section.appendChild(heading);
-            section.appendChild(this.detailsLoad(row, sections.load, trigger.getAttribute('data-pg-details-load')));
+            section.appendChild(this.detailsLoad(row, sections.load, storedUrl(trigger.getAttribute('data-pg-details-load'))));
             body.appendChild(section);
         }
     };
@@ -1409,7 +1421,7 @@
             this.setDetails(true);
         }
 
-        var box = this.detailsLoad(row, cell.getAttribute('data-pg-col'), trigger.getAttribute('data-pg-details-load'));
+        var box = this.detailsLoad(row, cell.getAttribute('data-pg-col'), storedUrl(trigger.getAttribute('data-pg-details-load')));
 
         if (typeof box.scrollIntoView === 'function') {
             box.scrollIntoView({ block: 'nearest' });
@@ -2609,6 +2621,7 @@
         detailsSections: detailsSections,
         cellDash: cellDash,
         buttonLook: buttonLook,
+        storedUrl: storedUrl,
         detailsOpen: detailsOpen,
         cellEmpty: cellEmpty,
         CARD_COLUMNS: CARD_COLUMNS,
