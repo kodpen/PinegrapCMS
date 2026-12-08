@@ -83,6 +83,29 @@ function test_workspace_personal_plan_step_follows_its_task()
 	pg_assert_same(array('total' => 0, 'done' => 0, 'percent' => 0), ws_personal_plan_progress(array()), 'no steps');
 }
 
+// The done mark a save writes: a step following a task that still exists
+// keeps the one it has (null, the column is left); a step whose task was
+// deleted is ticked or cleared from the drawer again, as the drawer offers.
+function test_workspace_personal_plan_step_save_writes_the_mark_the_drawer_shows()
+{
+	$now = 1800000000;
+	$own = array('id' => 1, 'done_at' => 0, 'task_id' => 0);
+	$own_done = array('id' => 2, 'done_at' => 1700000000, 'task_id' => 0);
+	$tied = array('id' => 3, 'done_at' => 0, 'task_id' => 30);
+	$orphan = array('id' => 4, 'done_at' => 0, 'task_id' => 32);
+	$orphan_done = array('id' => 5, 'done_at' => 1700000000, 'task_id' => 32);
+	$live = array(30);
+
+	pg_assert_same($now, ws_personal_plan_step_done_at(null, true, $now, $live), 'a new step ticked now');
+	pg_assert_same(0, ws_personal_plan_step_done_at(null, false, $now, $live), 'a new open step');
+	pg_assert_same($now, ws_personal_plan_step_done_at($own, true, $now, $live), 'an own step ticked now');
+	pg_assert_same(1700000000, ws_personal_plan_step_done_at($own_done, true, $now, $live), 'a step done before keeps its moment');
+	pg_assert_same(0, ws_personal_plan_step_done_at($own_done, false, $now, $live), 'an own step cleared');
+	pg_assert_same(null, ws_personal_plan_step_done_at($tied, true, $now, $live), 'a step following its task keeps its column');
+	pg_assert_same($now, ws_personal_plan_step_done_at($orphan, true, $now, $live), 'a step whose task was deleted is ticked from the drawer');
+	pg_assert_same(0, ws_personal_plan_step_done_at($orphan_done, false, $now, $live), 'and cleared from it');
+}
+
 // Every read of the steps starts from a plan the gate let through, and only
 // the owner changes them.
 function test_workspace_personal_plan_steps_are_read_through_the_gate()

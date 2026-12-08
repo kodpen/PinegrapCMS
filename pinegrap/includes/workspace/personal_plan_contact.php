@@ -74,6 +74,36 @@ function ws_personal_plan_contact($viewer, $plan_id)
 }
 
 /**
+ * The WHERE of the plans naming a contact that a reader may see: the gate's
+ * rule (ws_personal_plan_can_see()) in the query, so no hidden plan takes one
+ * of the rows a limit reads. Pure.
+ *
+ * @param int   $user_id    the reader
+ * @param int   $contact_id
+ * @param int[] $team       ws_team_ids()
+ * @param int   $before     only plans starting before this moment; 0 for any
+ * @return string '' when the reader sees none
+ */
+function ws_personal_plans_of_contact_where($user_id, $contact_id, $team, $before)
+{
+    $user_id = (int) $user_id;
+    $contact_id = (int) $contact_id;
+    $team = array_values(array_unique(array_filter(array_map('intval', (array) $team))));
+
+    if (($contact_id <= 0) || ($user_id <= 0) || !in_array($user_id, $team, true)) {
+        return '';
+    }
+
+    // The reader's own, those opened to the team and those naming the
+    // reader, of owners still in the team.
+    return "contact_id = '" . $contact_id . "'
+        AND user_id IN (" . implode(',', $team) . ")
+        AND (user_id = '" . $user_id . "' OR visibility = 'team'
+            OR (visibility = 'people' AND id IN (SELECT plan_id FROM ws_personal_plan_people WHERE user_id = '" . $user_id . "')))"
+        . (((int) $before > 0) ? " AND starts_at < '" . (int) $before . "'" : '');
+}
+
+/**
  * The plans naming a contact that the reader may see, latest start first.
  *
  * @param array $viewer
@@ -85,22 +115,22 @@ function ws_personal_plan_contact($viewer, $plan_id)
 function ws_personal_plans_of_contact($viewer, $contact_id, $before, $limit)
 {
     $user_id = (int) $viewer['id'];
-    $contact_id = (int) $contact_id;
 
-    if (($contact_id <= 0) || ($user_id <= 0) || empty($viewer['member']) || !ws_personal_plans_ready()) {
+    if (empty($viewer['member']) || !ws_personal_plans_ready()) {
         return array();
     }
 
     $team = ws_team_ids();
+    $where = ws_personal_plans_of_contact_where($user_id, $contact_id, $team, $before);
+
+    if ($where === '') {
+        return array();
+    }
+
     $plans = array();
 
-    // The reader's own, those opened to the team and those naming the reader;
-    // the gate then decides each one.
-    foreach ((array) db_items("SELECT * FROM ws_personal_plans
-        WHERE contact_id = '" . $contact_id . "'
-            AND (user_id = '" . $user_id . "' OR visibility = 'team'
-                OR (visibility = 'people' AND id IN (SELECT plan_id FROM ws_personal_plan_people WHERE user_id = '" . $user_id . "')))"
-            . (($before > 0) ? " AND starts_at < '" . (int) $before . "'" : '') . "
+    // The gate still decides each one.
+    foreach ((array) db_items("SELECT * FROM ws_personal_plans WHERE " . $where . "
         ORDER BY starts_at DESC, id DESC
         LIMIT " . max(1, (int) $limit)) as $plan) {
         if (ws_personal_plan_can_see($user_id, $plan, $team)) {

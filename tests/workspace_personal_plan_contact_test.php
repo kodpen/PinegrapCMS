@@ -79,6 +79,24 @@ function test_workspace_personal_plan_history_entry()
 // A plan reaches the card and the history only through the plans' gate, a
 // customer is named only by the plan's owner and only when they may open the
 // contact, and an application never reads a plan in the customer's history.
+// The plans of a contact are read with the gate's rule in the query: a plan
+// of somebody who left the team, kept from the reader by the gate, must not
+// take one of the rows the limit reads, or the card shows fewer roadmaps and
+// the history's page skips the visible ones behind it.
+function test_workspace_personal_plans_of_contact_read_what_the_gate_lets_through()
+{
+	$where = ws_personal_plans_of_contact_where(5, 9, array(3, 5), 0);
+
+	pg_assert_contains("contact_id = '9'", $where);
+	pg_assert_contains('user_id IN (3,5)', $where, 'only plans of team members');
+	pg_assert_contains("user_id = '5' OR visibility = 'team'", $where, 'the reader\'s own and the whole team\'s');
+	pg_assert_contains("ws_personal_plan_people WHERE user_id = '5'", $where, 'and those naming the reader');
+	pg_assert_false(strpos($where, 'starts_at <') !== false, 'no moment: any start');
+	pg_assert_contains("starts_at < '1800000000'", ws_personal_plans_of_contact_where(5, 9, array(3, 5), 1800000000), 'a history page reads before its moment');
+	pg_assert_same('', ws_personal_plans_of_contact_where(7, 9, array(3, 5), 0), 'a reader outside the team sees none');
+	pg_assert_same('', ws_personal_plans_of_contact_where(5, 0, array(3, 5), 0), 'no contact');
+}
+
 function test_workspace_personal_plan_contact_guards()
 {
 	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');

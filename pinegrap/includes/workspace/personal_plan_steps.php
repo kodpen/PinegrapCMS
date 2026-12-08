@@ -133,6 +133,33 @@ function ws_personal_plan_progress($steps)
 }
 
 /**
+ * The done mark a save writes for one step. Pure. A step following a task
+ * that still exists keeps the mark it has (its done state is the task's); a
+ * step whose task was deleted takes the drawer's tick again, as the drawer
+ * offers it (ws_personal_plan_steps_state()).
+ *
+ * @param array|null $old       the step's row, null for a new step
+ * @param bool       $done      the drawer's tick
+ * @param int        $now
+ * @param int[]      $live_task_ids the tasks that still exist
+ * @return int|null done_at to write; null leaves the column as it is
+ */
+function ws_personal_plan_step_done_at($old, $done, $now, $live_task_ids)
+{
+    $task_id = $old ? (int) $old['task_id'] : 0;
+
+    if (($task_id > 0) && in_array($task_id, array_map('intval', (array) $live_task_ids), true)) {
+        return null;
+    }
+
+    if (!$done) {
+        return 0;
+    }
+
+    return ($old && ((int) $old['done_at'] > 0)) ? (int) $old['done_at'] : (int) $now;
+}
+
+/**
  * The step rows of plans the gate already let through, by plan.
  *
  * @param int[] $plan_ids
@@ -248,16 +275,20 @@ function ws_personal_plan_steps_save($viewer, $plan_id, $steps)
         $existing[(int) $row['id']] = $row;
     }
 
+    // The tied tasks that still exist: a step whose task was deleted is
+    // ticked in the drawer again and its mark is saved.
+    $tied = array_values(array_unique(array_filter(array_map('intval', array_column($existing, 'task_id')))));
+    $live = empty($tied) ? array() : array_map('intval', array_column((array) db_items("SELECT id FROM ws_tasks WHERE id IN (" . implode(',', $tied) . ")"), 'id'));
     $kept = array();
 
     foreach ($clean['steps'] as $position => $step) {
         $old = $existing[$step['id']] ?? null;
-        $done_at = $step['done'] ? (($old && ((int) $old['done_at'] > 0)) ? (int) $old['done_at'] : $now) : 0;
+        $done_at = ws_personal_plan_step_done_at($old, $step['done'], $now, $live);
         $values = "position = '" . (int) $position . "', title = '" . e($step['title']) . "',
             day = '" . (($step['day'] === '') ? '0000-00-00' : e($step['day'])) . "'";
 
         // A step that follows its task keeps the mark it had.
-        if (!$old || ((int) $old['task_id'] === 0)) {
+        if ($done_at !== null) {
             $values .= ", done_at = '" . $done_at . "'";
         }
 
