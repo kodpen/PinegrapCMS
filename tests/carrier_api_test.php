@@ -205,6 +205,18 @@ function test_ups_rate_request_without_dimensions()
 	pg_assert_false(isset($shipment['ShipTo']['Address']['StateProvinceCode']), 'no state');
 }
 
+// UPS takes at most nine characters for the shipper's postal code, so a
+// store ZIP+4 ("30301-1234", ten characters) is sent as its five digits.
+function test_ups_rate_request_shipper_zip_plus_four_is_cut_to_five_digits()
+{
+	$shipper = carrier_api_test_shipper();
+	$shipper['zip_code'] = ' 30301-1234 ';
+
+	$request = pg_ups_rate_request($shipper, array('state' => 'NY', 'zip_code' => '10001'), array('length' => 10, 'width' => 8, 'height' => 4, 'weight' => 2), '');
+
+	pg_assert_same('30301', $request['RateRequest']['Shipment']['Shipper']['Address']['PostalCode']);
+}
+
 function test_ups_rate_parse_reads_services_in_cents()
 {
 	$data = array('RateResponse' => array('RatedShipment' => array(
