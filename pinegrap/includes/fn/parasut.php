@@ -1706,9 +1706,11 @@ function parasut_page_fields_html()
 				</div>';
     };
 
-    return '
-				<details class="pg-parasut-steps"' . ($open ? ' open' : '') . '>
-					<summary class="pg-field-label mb-3">' . h(lang('A client from before the Developer Portal')) . '</summary>
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+
+    // Both folds are the panel's folded sub-row: a bare details with a block
+    // label for summary loses its marker and reads as a heading over nothing.
+    return pg_sub_fold(lang('A client from before the Developer Portal'), '', '
 					<div class="d-flex flex-column gap-5">
 						<p class="pg-text-meta mb-0">' . h(lang('For a client Paraşüt support issued by e-mail before the Developer Portal. A client from the portal is connected above.')) . '</p>
 						<p class="pg-text-meta mb-0">' . h(lang('1. Enter the client id and secret of the API application; Paraşüt support issues them for your account.')) . '</p>'
@@ -1730,15 +1732,12 @@ function parasut_page_fields_html()
 						<p class="pg-text-meta mb-0">' . h(lang('The older way: the Paraşüt account\'s e-mail and password are stored encrypted and used whenever the token has to be renewed. Not needed once Pinegrap is authorized with a code.')) . '</p>'
         . $box('parasut_username', lang('Username') . ' (' . lang('Email') . ')', (string) ($config['parasut_username'] ?? ''), 'text', '')
         . $box('parasut_password', lang('Password'), '', 'password', $boxes['password']['help'], $boxes['password']['placeholder']) . '
-					</div>
-				</details>
-				<details>
-					<summary class="pg-field-label mb-3">' . h(lang('Advanced')) . '</summary>
+					</div>', '', $open)
+        . pg_sub_fold(lang('Advanced'), '', '
 					<div class="d-flex flex-column gap-5">'
         . $box('parasut_company_id', lang('Company ID') . ' (' . lang(array('string' => 'Parasut field: {var:1}', 'vars' => array('Firma No'))) . ')', (string) ($config['parasut_company_id'] ?? ''), 'text',
             lang('Filled in by Connect. Write it only when the Paraşüt user works in more than one company; an empty box keeps the saved number.')) . '
-					</div>
-				</details>
+					</div>') . '
 				<div class="d-flex flex-wrap align-items-center gap-3">
 					<button type="submit" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>
 				</div>';
