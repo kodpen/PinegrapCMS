@@ -805,7 +805,7 @@ if ($_POST) {
 			} elseif (!pg_cloudflare_connection_save($cloudflare_checked, $cloudflare_zone['zone'], (int) $user['id'])) {
 				$liveform->add_error(h(lang('The token could not be saved.')));
 			} else {
-				$liveform->add_notice(lang(array('string' => 'The {var:1} token was saved.', 'vars' => 'Cloudflare')));
+				$liveform->add_notice(lang('The Cloudflare API token was saved.'));
 				log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => 'Cloudflare')) . ' (' . $cloudflare_zone['zone']['name'] . ')', $_SESSION['sessionusername']);
 			}
 
