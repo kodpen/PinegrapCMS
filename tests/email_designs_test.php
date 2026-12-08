@@ -241,6 +241,48 @@ function test_email_designs_copy_tree()
 	pg_assert_same(array(9 => 'Welcome E-mail', 10 => 'Welcome E-mail'), pg_email_design_template_matches(array('email-welcome' => 'Welcome E-mail'), $pages), 'a template page by its name, a taken name numbered');
 }
 
+function test_email_designs_copy_widget_inside_a_component()
+{
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'shared_ref', 'props' => array('sharedId' => 4), 'children' => array()),
+	));
+	$wrapper = json_encode(array('type' => 'semantic', 'props' => array(), 'children' => array(
+		array('type' => 'shared_ref', 'props' => array('sharedId' => 7), 'children' => array()),
+	)));
+	$rows = array(
+		4 => array('widget' => false, 'tree_json' => $wrapper),
+		7 => array('widget' => true, 'tree_json' => '{}'),
+	);
+	$rows_of = function ($ids) use (&$rows) {
+		return array_intersect_key($rows, array_flip($ids));
+	};
+	pg_assert_true(pg_email_design_copy_places_widget($tree, $rows_of), 'a widget inside a placed component is found');
+
+	$rows[7]['widget'] = false;
+	pg_assert_false(pg_email_design_copy_places_widget($tree, $rows_of), 'no widget anywhere');
+
+	$rows[7]['tree_json'] = json_encode(array('type' => 'semantic', 'children' => array(array('type' => 'shared_ref', 'props' => array('sharedId' => 4)))));
+	pg_assert_false(pg_email_design_copy_places_widget($tree, $rows_of), 'a stored loop ends');
+	pg_assert_false(pg_email_design_copy_places_widget(null, $rows_of), 'no tree');
+}
+
+function test_email_designs_copy_folder_offered()
+{
+	pg_assert_true(pg_email_design_copy_folder_offered(3, 9, array(20, 21)), 'a page on the site');
+	pg_assert_false(pg_email_design_copy_folder_offered(9, 9, array(20, 21)), 'an e-mail design already');
+	pg_assert_false(pg_email_design_copy_folder_offered('21', 9, array(20, 21)), 'a page in the Recycle Bin');
+	pg_assert_true(pg_email_design_copy_folder_offered(3, 0, array()), 'no designs folder, no bin');
+}
+
+function test_email_designs_copy_campaigns_sql()
+{
+	$sql = pg_email_design_copy_campaigns_sql(9, array(20, 21), 100);
+	pg_assert_contains('GROUP BY page_id', $sql, 'each page once, at its latest campaign');
+	pg_assert_contains('page.page_folder NOT IN (20,21,9)', $sql, 'the bin and the designs folder left out');
+	pg_assert_contains('LIMIT 100', $sql, 'the limit');
+	pg_assert_false(strpos(pg_email_design_copy_campaigns_sql(0, array(), 5), 'NOT IN') !== false, 'nothing to leave out');
+}
+
 // Collects the _id of every node of a tree.
 function _email_designs_test_ids($node, &$ids)
 {
