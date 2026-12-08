@@ -17,17 +17,19 @@ description: What was tried with the Pinegrap plugin bundle (2026-12-08): plugin
 
 ## What did plugin validate and loading say?
 - `claude plugin validate` (Claude Code 2.1.330) passes, also `--strict`; with the icon and listing addresses in, no directory warning is left, only advice to add a marketplace install line.
-- `claude -p --plugin-dir <folder>` loads `pinegrap@inline` 1.0.0 with 8 skills and 2 commands; the server is not started in `-p`, which cannot ask for `userConfig`.
+- `claude -p --plugin-dir <folder>` loads `pinegrap@inline` 1.0.0 with 8 skills and 2 commands. Tried on the version with the server reference (`site-connection`): the server is not started in `-p`, which cannot ask for `userConfig`.
 
 ## What could not be tried?
-- The OAuth connect from Claude Code (a browser sign-in by a person), and chat or Cowork (a signed-in person adding a custom connector).
+- In the sandbox run: the OAuth connect from Claude Code and from chat or Cowork, which need a signed-in person.
+- Since then a custom connector was connected from Claude to the owner's test site; a tool call from a chat is still untried (`claude-plugin-test-site.md`).
 
 ## What was found in the product?
 - `guide_read` lists only topics the caller's scopes cover, but lines inside a topic still name tools the plugin scope set cannot call: start (`launch_read`, `design_proposals_create`), content (`design_pages_create`), forms (`forms_submission_reply`), store (`orders_update`, `orders_ship`, `orders_create`, `orders_labels_create`, `orders_returns_create`), workspace (`workspace_tasks_*`). Filed as a bug from the CB3 PR; the skills tell Claude to name a missing tool and point to the panel.
-- `PRIVACY.md` against the bundle: the bundle does not enforce https (Claude Code takes the address the person types), and a person ends a connection on their account's Connected applications, Application Access being the administrator's. Both sentences corrected in the policy and the README by `c2e35d9`, Owner (2026-12-08).
+- `PRIVACY.md` claimed that https is enforced and named Application Access for ending a connection. Corrected, Owner (2026-12-08): Claude Code takes the address the person types, and a person ends a connection on Connected applications.
 
 ## What are the policy 3F facts?
 - Software Directory Policy (2026-10-27), 3F: the developer must verify they own or control any API endpoint the server or plugin connects to; plugins are an exception and may connect to any connector approved in the directory.
-- The bundle's server is each customer's own site, not one Kodpen controls and not an approved connector; the publish page asks for the remote server to be submitted as a connector too, and no page speaks of a per-customer address. Open: asked in the CB3 PR's Decision question.
+- A bundle's server would be each customer's own site, not one Kodpen controls and not an approved connector; the publish page asks for the remote server to be submitted as a connector too, and no page speaks of a per-customer address.
+- Owner (2026-12-08, `workflow/decisions-made-product-189.md`): the first submission declares no server; 3F is taken up with the second.
 
 Related: docs/memory/api/claude-plugin-folder.md, docs/memory/api/claude-plugin-tool-check.md, docs/memory/api/api-mcp-server.md
