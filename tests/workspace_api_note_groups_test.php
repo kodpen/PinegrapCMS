@@ -183,3 +183,51 @@ function test_ws_api_note_groups_schema_registered()
 	pg_assert_same('ws_api_note_group_schema', $schemas['WorkspaceNoteGroup'] ?? null);
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_note_groups.php');", file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api.php'));
 }
+
+// An own shared note goes into the owner's locked group only on the notes
+// screen, which takes its shares back; after a move the lock's clean-up runs
+// as for the panel's.
+function test_ws_api_notes_place_keeps_the_lock()
+{
+	$source = ws_api_note_groups_test_source('ws_api_notes_place');
+	$check = strpos($source, 'ws_note_lock_place_check(');
+	$stop = strpos($source, 'api_dry_run_stop(');
+	$write = strpos($source, 'ws_note_place($viewer');
+	$after = strpos($source, 'ws_note_lock_place_after(');
+
+	pg_assert_true(($check !== false) && ($check < $stop), 'the lock is asked before the rehearsal');
+	pg_assert_true(($after !== false) && ($write < $after), 'the lock clean-up follows the move');
+}
+
+// A locked group behind the closed lock is neither listed with its notes nor
+// deleted through the API, which never holds the lock open.
+function test_ws_api_note_groups_keep_a_locked_group_closed()
+{
+	pg_assert_true(function_exists('ws_api_note_group_lock_closed'), 'the lock is asked of a group');
+
+	if (!function_exists('ws_api_note_group_lock_closed')) {
+		return;
+	}
+
+	$delete = ws_api_note_groups_test_source('ws_api_note_groups_delete');
+	$gate = strpos($delete, 'ws_api_note_group_lock_closed(');
+
+	pg_assert_true(($gate !== false) && ($gate < strpos($delete, 'api_dry_run_stop(')), 'a delete asks the lock before the rehearsal');
+	pg_assert_contains('ws_api_note_group_lock_closed(', ws_api_note_groups_test_source('ws_api_note_group_or_404'), 'one group lists no notes behind the lock');
+	pg_assert_contains('ws_api_note_group_lock_closed(', ws_api_note_groups_test_source('ws_api_note_groups_reached'), 'and counts none');
+
+	pg_assert_false(ws_api_note_group_lock_closed(array('id' => 2), array('user_id' => 2, 'locked' => 0)), 'an open group');
+	pg_assert_false(ws_api_note_group_lock_closed(array('id' => 2), array('user_id' => 5, 'locked' => 1)), 'somebody else\'s group');
+}
+
+// A member's count is the notes they read in the group, as Shared with me.
+function test_ws_api_note_groups_member_count()
+{
+	pg_assert_contains('ws_api_note_groups_readable_counts(', ws_api_note_groups_test_source('ws_api_note_groups_reached'));
+	pg_assert_true(function_exists('ws_api_note_groups_readable_counts'), 'the member count has its reader');
+
+	if (function_exists('ws_api_note_groups_readable_counts')) {
+		pg_assert_contains('s.via_group = p.group_id', ws_api_note_groups_test_source('ws_api_note_groups_readable_counts'));
+		pg_assert_same(array(), ws_api_note_groups_readable_counts(array('id' => 2), array(), array()), 'no groups, no read');
+	}
+}
