@@ -627,17 +627,7 @@ function ws_holiday_feed_sync($feed_id)
         return $fail($answer['error'] !== '' ? $answer['error'] : lang(array('string' => 'The address answered {var:1}.', 'vars' => (int) $answer['status'])));
     }
 
-    // Some servers send the file compressed whatever was asked for (Apple's
-    // public holiday calendars do).
-    $body = (string) $answer['body'];
-
-    if ((substr($body, 0, 2) === "\x1f\x8b") && function_exists('gzdecode')) {
-        $decoded = @gzdecode($body);
-
-        if (is_string($decoded)) {
-            $body = $decoded;
-        }
-    }
+    $body = ws_holiday_feed_unpack($answer['body']);
 
     if (strpos($body, 'BEGIN:VCALENDAR') === false) {
         return $fail(lang('That address did not answer with a calendar.'));
@@ -689,6 +679,28 @@ function ws_holiday_feed_sync($feed_id)
         WHERE id = '" . (int) $feed['id'] . "'");
 
     return array('ok' => true, 'error' => '', 'events' => count($events));
+}
+
+/**
+ * A calendar address's answer as text. Some servers send the file compressed
+ * whatever was asked for (Apple's public holiday calendars do); it unpacks to
+ * at most 8 MB, as a small file that unpacks to gigabytes would stop the
+ * scheduled run, and one that does not unpack is no calendar ('').
+ *
+ * @param string $body
+ * @return string
+ */
+function ws_holiday_feed_unpack($body)
+{
+    $body = (string) $body;
+
+    if ((substr($body, 0, 2) !== "\x1f\x8b") || !function_exists('gzdecode')) {
+        return $body;
+    }
+
+    $decoded = @gzdecode($body, 8 * 1024 * 1024);
+
+    return is_string($decoded) ? $decoded : '';
 }
 
 /**
