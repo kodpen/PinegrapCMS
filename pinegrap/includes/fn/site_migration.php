@@ -220,6 +220,38 @@ function pg_migration_design_asset_free_names($json, $is_taken)
 }
 
 /**
+ * A source page's page type properties as the classic copy writes them on
+ * this site: only the columns this site's table has ($columns; never 'id'),
+ * scalar values only, 'page_id' the copied page ($new_page_id). An id names
+ * a row of the source: a page id ('…page_id') becomes the copied page's id
+ * ($page_ids, source id => new id) or 0 when that page did not come, any
+ * other id ('…_id': a contact group, a form field, a product group) 0.
+ *
+ * @param mixed $props
+ * @param array $columns
+ * @param int   $new_page_id
+ * @param array $page_ids
+ * @return array
+ */
+function pg_migration_page_type_properties($props, $columns, $new_page_id, $page_ids)
+{
+    $out = array();
+    $columns = array_flip(array_map('strval', (array)$columns));
+    foreach (is_array($props) ? $props : array() as $key => $value) {
+        $key = (string)$key;
+        if ($key === 'id' || $key === 'page_id' || !isset($columns[$key])) continue;
+        if ($value !== null && !is_scalar($value)) continue;
+        if (substr($key, -7) === 'page_id') {
+            $value = isset($page_ids[(string)$value]) ? (int)$page_ids[(string)$value] : 0;
+        } elseif (substr($key, -3) === '_id') {
+            $value = 0;
+        }
+        $out[$key] = $value;
+    }
+    return array('page_id' => (int)$new_page_id) + $out;
+}
+
+/**
  * Whether the classic copy leaves a page of the source out: a page of a
  * visual design (the source marks it with 'visual_design'). Its classic
  * columns hold no content, so it travels only with its design.

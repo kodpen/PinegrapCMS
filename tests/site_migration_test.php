@@ -203,6 +203,41 @@ function test_site_migration_design_files_written_after_install()
 	pg_assert_true($write > $failed, 'the files are written after a successful install');
 }
 
+// The classic copy writes each page's page type properties as the source
+// sent them: every key became a column of the INSERT (a newer source's
+// extra column stopped the run with "Query failed." after the pages were
+// written; a key is never escaped), and the ids in them named the source's
+// rows. Only this site's columns go in; a page id is the copied page's or 0,
+// any other id 0.
+function test_site_migration_page_type_properties()
+{
+	$props = array(
+		'id' => '7',
+		'page_id' => '15',
+		'next_page_id' => '16',
+		'form_item_view_page_id' => '99',
+		'contact_group_id' => '3',
+		'order_by_1_form_field_id' => '12',
+		'collection' => 'b',
+		'label' => 'Send',
+		'new_column' => 'x',
+		'label = 1, page_id' => '1',
+		'list' => array('a'),
+	);
+	$columns = array('id', 'page_id', 'next_page_id', 'form_item_view_page_id', 'contact_group_id', 'order_by_1_form_field_id', 'collection', 'label', 'list');
+	$out = pg_migration_page_type_properties($props, $columns, 40, array('15' => 40, '16' => 41));
+	pg_assert_same(array(
+		'page_id' => 40,
+		'next_page_id' => 41,
+		'form_item_view_page_id' => 0,
+		'contact_group_id' => 0,
+		'order_by_1_form_field_id' => 0,
+		'collection' => 'b',
+		'label' => 'Send',
+	), $out);
+	pg_assert_same(array('page_id' => 40), pg_migration_page_type_properties('x', $columns, 40, array()), 'no properties');
+}
+
 function test_site_migration_rows_carried_by_design()
 {
 	pg_assert_true(pg_migration_page_carried_by_design(array('visual_design' => 1)), 'a design page never comes as an empty classic page');

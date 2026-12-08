@@ -811,9 +811,9 @@ if (!$_POST) {
         }
 
         // Loop through the pages again in order to add page type properties to database.
-        // We do this in a separate loop so that we have a chance to add all of the pages first
-        // and know their new ids so we can update the various page ids for page type property fields.
-        // We have not actually added support for that yet but plan to in the future.
+        // This runs once every page is added, so that a page id in the properties
+        // can be given the copied page's new id (pg_migration_page_type_properties()).
+        $page_type_columns = array();
         foreach ($pages as $page) {
             // If this page's type has page type properties, then add them to database.
             if (
@@ -821,15 +821,18 @@ if (!$_POST) {
                 && isset($page['page_type_properties'])
                 && is_array($page['page_type_properties'])
             ) {
-                $page_type_properties = $page['page_type_properties'];
+                // Only this site's columns: a key the source sends goes into the
+                // query as a column name.
+                $page_type_table = str_replace(' ', '_', $page['type']) . '_pages';
+                if (!isset($page_type_columns[$page_type_table])) {
+                    $page_type_columns[$page_type_table] = db_values("SHOW COLUMNS FROM `" . $page_type_table . "`");
+                }
 
-                // Remove id because we don't want to use that when we create the database record.
-                unset($page_type_properties['id']);
-
-                // Update the page id for the properties to be the new page id.
-                $page_type_properties['page_id'] = $page_ids[$page['id']];
-
-                create_or_update_page_type_record($page['type'], $page_type_properties);
+                create_or_update_page_type_record($page['type'], pg_migration_page_type_properties(
+                    $page['page_type_properties'],
+                    $page_type_columns[$page_type_table],
+                    $page_ids[$page['id']],
+                    $page_ids));
             }
         }
 
