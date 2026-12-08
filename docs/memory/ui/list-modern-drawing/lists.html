@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Lists and the Details panel: rows, row buttons, the shown row, the bulk bar, the panel's sections and SEO in the panel</title>
+<link rel="stylesheet" href="../look-sheet/sheet.css">
+<link rel="stylesheet" href="../look-sheet/boards.css">
+<style>
+body { width: 1560px; padding: 30px 40px 40px; box-sizing: border-box; }
+.stage { width: auto; }
+.boards { display: block; }
+.board + .board { margin-top: 46px; }
+.cap { max-width: 1280px; }
+.lbl { margin: 14px 0 6px; font-size: 11.5px; color: var(--fg3); }
+/* a picture of the real screen, whole: 1440 x 900 */
+.shot { position: relative; width: 1440px; height: 900px; border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.shot .im { position: absolute; inset: 0; background-repeat: no-repeat; }
+.shot .im.dk { display: none; }
+[data-theme="dark"] .shot .im.dk { display: block; }
+[data-theme="dark"] .shot .im.lt { display: none; }
+.pin { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 11px; background: var(--rose); color: #fff; font: 700 12px/22px Inter, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--surf1); }
+.pin.st { position: static; display: inline-block; margin: 0 8px 0 0; box-shadow: none; vertical-align: 1px; }
+.says { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 34px; width: 1440px; margin-top: 16px; }
+.say { margin: 0; font-size: 12.5px; color: var(--fg2); }
+.say b { color: var(--fg); font-weight: 600; font-size: 13px; margin-right: 6px; }
+.rules { border-collapse: collapse; width: 1440px; font-size: 12.5px; color: var(--fg2); }
+.rules th { text-align: left; font-weight: 600; color: var(--fg3); padding: 0 14px 8px 0; }
+.rules td { padding: 8px 14px 8px 0; vertical-align: top; border-top: 1px solid var(--line); }
+.rules td b { color: var(--fg); font-weight: 600; }
+.rules code { font-size: 11.5px; color: var(--fg3); }
+</style>
+</head>
+<body>
+<h1 class="sheet-title">Lists and the Details panel: rows, row buttons, the shown row, the bulk bar, the panel's sections and SEO in the panel</h1>
+<p class="cap">Every picture is a real list screen of the product at 1440 px (All My Pages, All Orders, All Products), with only <code>rows.css</code>, <code>modern.css</code> and <code>overlay.js</code> of this folder laid over it. Each rule reads a token or a class of the look; nothing here is a colour or a shape the panel does not already have. The SEO analysis in the panel is the product's own checklist fragment.</p>
+<div class="boards">
+
+<div class="board"><p class="cap"><b><i>1</i>Today, for the difference</b>All My Pages on development, one row shown in the Details panel.</p>
+<div class="shot"><i class="im dk" style="background-image:url(pages-seo-today-dark.png)"></i><i class="im lt" style="background-image:url(pages-seo-today-light.png)"></i>
+<span class="pin" style="left:240px;top:241px">1</span><span class="pin" style="left:383px;top:320px">2</span><span class="pin" style="left:1010px;top:241px">3</span><span class="pin" style="left:200px;top:152px">4</span><span class="pin" style="left:1230px;top:293px">5</span><span class="pin" style="left:1110px;top:380px">6</span><span class="pin" style="left:1200px;top:594px">7</span><span class="pin" style="left:1290px;top:506px">8</span></div>
+<div class="says">
+<p class="say"><span class="pin st">1</span><b>One size, one colour</b>Every cell is 16 px (the page's size; the driver sets none) in the text colour, so the record's name does not lead its row.</p>
+<p class="say"><span class="pin st">2</span><b>Standing lines</b>A vertical line stands at the right of the name column and at the left of the actions column on every row, also when nothing is scrolled under them.</p>
+<p class="say"><span class="pin st">3</span><b>Framed, coloured buttons</b>A row's buttons are squares with a 2 px coloured frame; a list of thirty rows is two columns of frames.</p>
+<p class="say"><span class="pin st">4</span><b>Filled bulk buttons</b>Edit Selected and Delete Selected are filled, heavier than the screen's own primary button above them.</p>
+<p class="say"><span class="pin st">5</span><b>SEO is one line</b>The panel shows the score only. The analysis comes only after a click on the score cell; a click anywhere else on the row never shows it.</p>
+<p class="say"><span class="pin st">6</span><b>A hairline per line</b>Each label and value pair is closed by a line; five lines read as a ruled form.</p>
+<p class="say"><span class="pin st">7</span><b>Buttons last, without names</b>The record's actions stand under every line, as the row's own framed icons.</p>
+<p class="say"><span class="pin st">8</span><b>A dash as a value</b>A cell whose text is only a dash is drawn as a line of the panel.</p>
+</div></div>
+
+<div class="board"><p class="cap"><b><i>2</i>The new list and Details panel</b>The same screen, the same row shown. A click on any cell of the row brings the SEO section.</p>
+<div class="shot"><i class="im dk" style="background-image:url(pages-seo-new-dark.png)"></i><i class="im lt" style="background-image:url(pages-seo-new-light.png)"></i>
+<span class="pin" style="left:240px;top:241px">1</span><span class="pin" style="left:960px;top:294px">2</span><span class="pin" style="left:358px;top:320px">3</span><span class="pin" style="left:1020px;top:293px">4</span><span class="pin" style="left:86px;top:398px">5</span><span class="pin" style="left:200px;top:152px">6</span><span class="pin" style="left:1330px;top:287px">7</span><span class="pin" style="left:1110px;top:460px">8</span><span class="pin" style="left:1160px;top:578px">9</span><span class="pin" style="left:1290px;top:493px">10</span></div>
+<div class="says">
+<p class="say"><span class="pin st">1</span><b>The name leads</b>The whole list reads at <code>--pg-text-base</code> (14 px). The record's name: <code>--pg-fg-body</code>, <code>--pg-weight-strong</code>, the link's look <code>pg-link-body-emphasis</code> without an underline.</p>
+<p class="say"><span class="pin st">2</span><b>Quiet cells</b>Every other cell reads <code>--pg-fg-2</code>. A cell of figures (<code>td.text-end</code>: totals, counts) keeps <code>--pg-fg-body</code>. Chips, scores and icons keep their own colours.</p>
+<p class="say"><span class="pin st">3</span><b>No standing lines</b>The sticky name and actions cells carry no shadow line at rest; the line shows only while the columns between slide under them. The head's bottom line stays. The last row has no line of its own.</p>
+<p class="say"><span class="pin st">4</span><b>Row buttons</b><code>pg-icon-button pg-icon-button-sm</code>, 2 px apart: <code>--pg-fg-3</code> at rest, <code>--pg-fg-body</code> while the row is pointed at, holds the focus or is the shown row. The overlay takes a badge off a row button for the picture; a step keeps a badge that says something (a count).</p>
+<p class="say"><span class="pin st">5</span><b>The shown row</b>Keeps its tint and takes an inset line of 3 px in <code>--pg-accent</code> at the left edge of its first cell (from 768 px).</p>
+<p class="say"><span class="pin st">6</span><b>The bulk bar</b>Its buttons are <code>pg-button pg-button-ghost pg-button-sm</code> in <code>--pg-fg-body</code>; a deleting one reads <code>--pg-tone-rose-text</code>.</p>
+<p class="say"><span class="pin st">7</span><b>Actions under the name</b>The record's buttons stand right under the heading as <code>pg-button pg-button-sm</code> with their names (<code>pg-btn-label</code>), closed by one line in <code>--pg-list-table-line</code>, 0.75rem under them.</p>
+<p class="say"><span class="pin st">8</span><b>Lines without hairlines</b>Label and value keep the 8rem label column; <code>padding-block: 0.3125rem</code>, no line between them, none under the list.</p>
+<p class="say"><span class="pin st">9</span><b>SEO, the last section</b>A <code>pg-group-label</code> "SEO" over the score line and the checklist, opened by one line in <code>--pg-list-table-line</code>. It replaces the SEO line among the columns. It comes for whichever cell was clicked, and from the keyboard.</p>
+<p class="say"><span class="pin st">10</span><b>Fault met, fixed with it</b>A value that is only a dash is an empty value: its line is left out, as the panel's rule already says of an empty cell. The picture still shows it.</p>
+</div></div>
+
+<div class="board"><p class="cap"><b><i>3</i>All Orders</b>The same rules on a list of figures, chips and several row buttons; nothing is told here that board 2 does not tell.</p>
+<p class="lbl">Today</p>
+<div class="shot"><i class="im dk" style="background-image:url(orders-today-dark.png)"></i><i class="im lt" style="background-image:url(orders-today-light.png)"></i></div>
+<p class="lbl">New</p>
+<div class="shot"><i class="im dk" style="background-image:url(orders-new-dark.png)"></i><i class="im lt" style="background-image:url(orders-new-light.png)"></i></div>
+</div>
+
+<div class="board"><p class="cap"><b><i>4</i>All Products</b>The second list with an SEO column: the section is the same part. Light theme only.</p>
+<p class="lbl">Today</p>
+<div class="shot"><i class="im" style="background-image:url(products-seo-today-light.png)"></i></div>
+<p class="lbl">New</p>
+<div class="shot"><i class="im" style="background-image:url(products-seo-new-light.png)"></i></div>
+</div>
+
+<div class="board"><p class="cap"><b><i>5</i>Each part and its rule</b>The table a step builds from.</p>
+<table class="rules"><tr><th>Part</th><th>Today</th><th>New</th></tr>
+<tr><td><b>.pg-list-table</b></td><td>no size of its own: 16 px</td><td>font-size <code>--pg-text-base</code>; a part with a size of its own keeps it (head 12 px, foot and buttons 13 px)</td></tr>
+<tr><td><b>Name cell (first column)</b></td><td>text colour, regular weight, the link in the link colour on some lists</td><td><code>--pg-fg-body</code>, <code>--pg-weight-strong</code> on <code>a[data-pg-open]</code>, <code>pg-link-body-emphasis</code>, no underline</td></tr>
+<tr><td><b>Other cells</b></td><td>text colour</td><td><code>--pg-fg-2</code>; <code>td.text-end</code> keeps <code>--pg-fg-body</code></td></tr>
+<tr><td><b>Sticky cells' edge</b></td><td>a shadow line on every row</td><td>none at rest on body rows; the head keeps <code>inset 0 -1px 0 var(--pg-list-table-line)</code>; the line while columns are scrolled under stays as the driver draws it</td></tr>
+<tr><td><b>Last row</b></td><td>a bottom line against the frame</td><td>bottom line transparent</td></tr>
+<tr><td><b>Row buttons</b></td><td><code>.btn</code> with a theme colour and a 2 px frame, a count badge on some</td><td>the look of <code>pg-icon-button pg-icon-button-sm</code>, 2 px apart; <code>--pg-fg-3</code>, and <code>--pg-fg-body</code> on <code>tr:hover</code>, <code>tr:focus-within</code> and the shown row; the button's name stays its <code>aria-label</code> and tooltip</td></tr>
+<tr><td><b>Shown row</b></td><td>the tint</td><td>the tint and <code>inset 3px 0 0 var(--pg-accent)</code> on its first cell, from 768 px</td></tr>
+<tr><td><b>Bulk bar buttons</b></td><td>filled <code>.btn</code> in theme colours</td><td><code>pg-button pg-button-ghost pg-button-sm</code>, <code>--pg-fg-body</code>; deleting: <code>--pg-tone-rose-text</code></td></tr>
+<tr><td><b>Details: order of sections</b></td><td>head strip, name, pictures, lines, actions</td><td>head strip, name, actions, pictures, lines, SEO (only on a list with an SEO column)</td></tr>
+<tr><td><b>Details: actions</b></td><td>the row's icon buttons, last</td><td><code>pg-button pg-button-sm</code> with icon and name, under the name; <code>padding-bottom: 0.75rem</code> and a bottom line in <code>--pg-list-table-line</code></td></tr>
+<tr><td><b>Details: lines</b></td><td>0.5rem above and below, a hairline between lines and under the list</td><td><code>padding-block: 0.3125rem</code>, no hairline; a value that is only a dash is left out</td></tr>
+<tr><td><b>Details: SEO</b></td><td>a line among the columns with the score; the checklist under it only after a click on the score cell, which recalculates</td><td><code>.pg-list-table-details-seo</code> last: <code>pg-group-label</code> "SEO", the score line, the checklist; <code>padding-top: 0.75rem</code>, a top line in <code>--pg-list-table-line</code>. Shown with the row, whichever cell was clicked; it reads the stored analysis and recalculates only by Refresh score</td></tr>
+<tr><td><b>Below 768 px</b></td><td>cards</td><td>cards as today, at <code>--pg-text-base</code>; the Details sheet takes the same sections</td></tr>
+</table></div>
+</div>
+<script>
+var q = new URLSearchParams(location.search);
+if (q.get('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+</script>
+</body>
+</html>
