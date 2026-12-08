@@ -68,6 +68,11 @@
 - integrations-census.md: Start file of the integrations census (2026-11-17, the owner's request in the agent channel): what was asked, the parts, the decisions that bind, the summary, what is still to decide
 - launch-summary-files.md: Plan: the agency summary's customer page shows the steps still open, and a "What we need from you" line can ask for one file or several instead of text; LS1, LS2
 - list-modern.md: Plan (2026-12-08): every list on the table driver and its Details panel take the drawn modern look, and the SEO analysis shows in the panel with the row; one step LM1, then the close-out
+- list-view-excel-export-file.md: Plan list-view-excel-export, the file's contract: which columns and rows a view export holds, how a cell becomes text or a typed value, the row limits and the refusals
+- list-view-excel-export-printed.md: Plan list-view-excel-export, step VX3: the export of a list printed whole, by a session ticket and a second GET of its screen; the hook in the driver, the test over the screens, the lists to try
+- list-view-excel-export-steps-2.md: Plan list-view-excel-export, steps VX4 to VX6: the typed cells (number, money, date) of the commerce, ERP and remaining lists, what every step checks, the close-out
+- list-view-excel-export-steps.md: Plan list-view-excel-export, steps VX1 and VX2: the pure core and the export of server lists; files, functions, tests and the lists to try
+- list-view-excel-export.md: Plan (owner 2026-12-08): every panel list exports its view to Excel from the list driver: shown columns, current filter, search and sort, selected rows or the whole list; steps VX1 to VX6
 - market-table-stakes.md: Plan (owner 2026-11-17): what the Turkish market's lists expect and the product lacks: a Google XML product feed now (TS1); the price sites, Craftgate and the integrators after 2026.11.0
 - marketplace-trendyol-hepsiburada.md: Plan (approved 2026-10-19): Trendyol (V2) and Hepsiburada on the n11 layer
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list

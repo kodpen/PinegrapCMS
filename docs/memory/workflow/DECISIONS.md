@@ -448,6 +448,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-185.md: Where are the rules and the earlier parts?
 - decisions-made-product-185.md: How do the lists and the Details panel look? (owner, 2026-12-08, agent channel poll 74, message 1063)
 - decisions-made-product-185.md: Where does a row's SEO analysis show? (owner, 2026-12-08, the same polls)
+- decisions-made-product-186.md: Where are the rules and the earlier parts?
+- decisions-made-product-186.md: Is a list's view exported to Excel, and is it imported back? (owner, 2026-12-08, agent channel poll 78, message 1093)
 - decisions-made-product-19.md: Where are the rules and the earlier parts?
 - decisions-made-product-19.md: Appointment booking: no account needed (2026-11-02, #5032)
 - decisions-made-product-19.md: Content importers: imported authors become disabled panel users (2026-11-02, #5034)

@@ -783,6 +783,7 @@
 - decisions-made-product-183.md: Decisions made, product part 183 (2026-12-06): Unsplash and Cloudflare are connected on Connections as drawn; Cloudflare Tools is narrowed and keeps DNS Records as a card that folds
 - decisions-made-product-184.md: Decisions made, product part 184 (2026-12-08): in a shipped design template the chosen look gives the fonts and the button corner; a template's own fonts show only under its own first look
 - decisions-made-product-185.md: Decisions made, product part 185 (2026-12-08): lists and the Details panel take the drawn modern look; a row's SEO analysis shows in the panel whichever cell is clicked
+- decisions-made-product-186.md: Decisions made, product part 186 (2026-12-08): every panel list exports its view to Excel (shown columns, filter, sort, selection); the export is built first, the import is its own plan after it
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers
 - decisions-made-product-20.md: Decisions list, product part 20 (2026-11-02 on): voice to assistants, transactional campaigns and opt-in, converted regions, event copies, till dates, country names, bank statements, untracked scans
