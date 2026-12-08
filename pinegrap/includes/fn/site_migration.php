@@ -428,13 +428,16 @@ function pg_migration_write_design_files($files, $user_id)
  */
 function pg_migration_import_design($entry, $user)
 {
-    $files = pg_migration_write_design_files($entry['files'], (int)$user['id']);
     // The install writes the inline assets into the files directory under
-    // their names: one this site already uses gets a free name instead.
+    // their names: one this site already uses, or one of the design's own
+    // managed files written below, gets a free name instead.
     $tpl = $entry['template'];
     if (isset($tpl['assets']) && is_array($tpl['assets'])) {
-        $is_taken = function ($name) {
-            return (get_unique_name(array('name' => $name, 'type' => 'file')) !== $name)
+        $managed = array();
+        foreach ((array)$entry['files'] as $f) $managed[strtolower((string)$f['name'])] = true;
+        $is_taken = function ($name) use ($managed) {
+            return isset($managed[strtolower($name)])
+                || (get_unique_name(array('name' => $name, 'type' => 'file')) !== $name)
                 || (defined('FILE_DIRECTORY_PATH') && file_exists(FILE_DIRECTORY_PATH . '/' . $name));
         };
         foreach (array('css', 'js') as $k) {
@@ -454,6 +457,8 @@ function pg_migration_import_design($entry, $user)
     if (empty($installed['ok'])) {
         return array('ok' => false, 'error' => isset($installed['error']) ? (string)$installed['error'] : lang('An error occurred'));
     }
+    // Written once the install has worked: a failed design leaves nothing.
+    $files = pg_migration_write_design_files($entry['files'], (int)$user['id']);
     return array(
         'ok'         => true,
         'style_name' => (string)$installed['style_name'],

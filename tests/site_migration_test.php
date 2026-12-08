@@ -187,6 +187,22 @@ function test_site_migration_design_asset_free_names()
 	pg_assert_same($css, pg_migration_design_asset_free_names($css, $none), 'nothing taken: the list is kept byte for byte');
 }
 
+// A design whose install fails takes back what it wrote; its managed files
+// were written before the install and stayed in the file manager. They are
+// written once the install has worked.
+function test_site_migration_design_files_written_after_install()
+{
+	$mig = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_migration.php');
+	$start = strpos($mig, 'function pg_migration_import_design(');
+	pg_assert_true($start !== false);
+	$body = substr($mig, $start);
+	$install = strpos($body, 'pg_design_template_install(');
+	$failed = strpos($body, "if (empty(\$installed['ok']))");
+	$write = strpos($body, 'pg_migration_write_design_files(');
+	pg_assert_true($install !== false && $failed !== false && $write !== false);
+	pg_assert_true($write > $failed, 'the files are written after a successful install');
+}
+
 function test_site_migration_rows_carried_by_design()
 {
 	pg_assert_true(pg_migration_page_carried_by_design(array('visual_design' => 1)), 'a design page never comes as an empty classic page');
