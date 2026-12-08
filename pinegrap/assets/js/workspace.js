@@ -33547,6 +33547,9 @@
                     }
                 },
                 kind: { icon: 'bi-journal-text', tone: 'amber' },
+                // The title's limit: a longer name set here was cut to it
+                // by the server only once saved.
+                nameMax: title.maxLength,
                 name: title.value.trim() || t('notes_untitled')
             };
 

@@ -180,3 +180,15 @@ function test_workspace_note_head_script_on_the_screens()
 	pg_assert_true($head < strpos($assets, "pg_js_bundle_tags('assets/js/workspace.min.js');"), 'before the bundle');
 	pg_assert_true($record !== false && $record < $head, 'after a record screen has returned');
 }
+
+// My Notes' head renamed a note past the title's 200 characters: the head
+// and the title on the sheet showed the whole name, the server kept 200 and
+// the rest was gone after the next visit. The head's field stops where the
+// title's does.
+function test_workspace_note_head_my_notes_rename_keeps_the_title_limit()
+{
+	$draw = workspace_note_head_test_function(workspace_note_head_test_source('assets/js/workspace.js'), 'function drawHead() {');
+
+	pg_assert_contains('title.maxLength = 200;', $draw, 'the title on the sheet stops at 200');
+	pg_assert_contains('nameMax: title.maxLength,', $draw, 'the head\'s name field takes the title\'s limit');
+}
