@@ -755,6 +755,20 @@ function ws_assist_api_changes_propose($params)
     $request['assist_job_id'] = (int) $job['id'];
     $last = (int) db_value("SELECT MAX(id) FROM ws_ai_changes");
 
+    // A trial writes nothing: its changes are kept as the trial's own
+    // proposals (assist_trial.php), with no card, never applied.
+    if (!empty($job['trial'])) {
+        ws_assist_api_trial_keep($request, $job, $checked['rows']);
+
+        $out = array();
+
+        foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND id > '" . $last . "' ORDER BY id") as $change) {
+            $out[] = ws_assist_api_change_present($change);
+        }
+
+        api_ok(array('job_id' => (int) $job['id'], 'changes' => $out), 201);
+    }
+
     ws_changes_store($request, (int) $job['message_id'], $checked['rows']);
 
     $out = array();
@@ -776,4 +790,27 @@ function ws_assist_api_changes_propose($params)
     ws_message_touch((int) $job['message_id']);
 
     api_ok(array('job_id' => (int) $job['id'], 'changes' => $out), 201);
+}
+
+/**
+ * A trial job's changes from its route, kept as the trial guard keeps a
+ * proposal (ws_assist_trial_keep()): status stale, no card, so no apply
+ * path, card or decision ever takes them up.
+ *
+ * @param array   $request the job's open request (id 0 for none)
+ * @param array   $job     ws_assist_jobs, a trial
+ * @param array[] $rows    ws_changes_input() rows
+ */
+function ws_assist_api_trial_keep($request, $job, $rows)
+{
+    $now = time();
+
+    foreach ((array) $rows as $row) {
+        $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
+
+        db_q("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, requested_by, record_type, action, record_id, fields, reason, snapshot, status, created_at, assist_job_id)
+            VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, 'stale', ?, ?)",
+            array((int) $request['id'], (int) $request['channel_id'], (int) $request['requested_by'], (string) $row['type'], (string) $row['action'], (int) $row['record_id'],
+                (string) json_encode($row['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (string) $row['reason'], $snapshot, $now, (int) $job['id']));
+    }
 }

@@ -121,3 +121,20 @@ function test_workspace_assist_api_seams()
 	pg_assert_true(strpos($mcp, 'X-Pinegrap-Job') !== false, 'MCP sets the header');
 	pg_assert_true(strpos($mcp, 'api_job_scope(') < strpos($mcp, "call_user_func(\$route['handler'], \$values)"));
 }
+
+// a trial job's changes written through the job's route are kept as trial
+// proposals, never stored pending or applied
+function test_workspace_assist_api_trial_writes_nothing()
+{
+	$propose = pg_test_function_source('ws_assist_api_changes_propose');
+	$keep = pg_test_function_source('ws_assist_api_trial_keep');
+	$trial = strpos($propose, "!empty(\$job['trial'])");
+
+	pg_assert_true($trial !== false, 'the route asks whether the job is a trial');
+	pg_assert_true($trial > strpos($propose, 'api_dry_run_stop('), 'after the dry run stops');
+	pg_assert_true($trial < strpos($propose, 'ws_changes_store('), 'before anything is stored pending');
+	pg_assert_true(strpos($propose, 'ws_assist_api_trial_keep(') !== false, 'a trial keeps its changes apart');
+	pg_assert_true(strpos($keep, "'stale'") !== false, 'kept stale, as the trial guard keeps them');
+	pg_assert_true(strpos($keep, 'ws_assist_apply_at_once') === false, 'nothing is applied');
+	pg_assert_true(strpos($keep, 'ws_changes_store') === false, 'nothing is stored pending');
+}
