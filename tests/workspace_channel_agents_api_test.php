@@ -93,6 +93,9 @@ function test_workspace_channel_agents_api_card_present()
 		'state_words'  => 'Ready',
 		'waiting'      => 0,
 		'usage_high'   => true,
+		'duty'         => "Reviews the plans.\nAnswers the architecture questions.",
+		'context'      => array('used' => 412000, 'size' => 1000000, 'percent' => 41, 'words' => 'Context 412k of 1M tokens (41%)'),
+		'feedback'     => array('7 days: 3 right · 1 wrong', '30 days: 9 right · 2 wrong'),
 	);
 	$out = ws_api_agent_card_present(25, $card);
 
@@ -100,6 +103,9 @@ function test_workspace_channel_agents_api_card_present()
 	pg_assert_same(api_time($now + 3600), $out['windows'][0]['resets_at'], 'a reset time as an API time');
 	pg_assert_same(92, $out['windows'][0]['percent']);
 	pg_assert_same(array('id' => 90, 'when' => '2 min ago'), $out['last_message']);
+	pg_assert_same($card['duty'], $out['duty'], 'the duty the card shows under the name');
+	pg_assert_same($card['context'], $out['context'], 'the reported context');
+	pg_assert_same($card['feedback'], $out['feedback'], 'the Right or Wrong lines');
 	pg_assert_same(array_keys(ws_api_agent_card_schema()), array_keys(array_intersect_key(ws_api_agent_card_schema(), $out)), 'every declared field is given');
 
 	foreach (array_keys($out) as $field) {
@@ -110,11 +116,17 @@ function test_workspace_channel_agents_api_card_present()
 
 	$card['last_message'] = null;
 	$card['windows'] = array();
+	$card['duty'] = '';
+	$card['context'] = null;
+	$card['feedback'] = array();
 
 	$plain = ws_api_agent_card_present(25, $card);
 
 	pg_assert_same(null, $plain['last_message']);
 	pg_assert_same(array(), $plain['windows']);
+	pg_assert_same('', $plain['duty']);
+	pg_assert_same(null, $plain['context'], 'no context reported');
+	pg_assert_same(array(), $plain['feedback'], 'nothing marked in 30 days');
 }
 
 function workspace_channel_agents_api_test_source($function)
