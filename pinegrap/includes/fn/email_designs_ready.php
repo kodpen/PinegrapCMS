@@ -99,17 +99,22 @@ function pg_mail_part_picture($seed, $alt)
 }
 
 /**
- * The header part: the logo, one line and a divider.
+ * The header part: the logo, one line and a divider. The site's logo when
+ * it has one, else a sample picture to replace.
  *
- * @param string $line
+ * @param string     $line
+ * @param array|null $logo pg_email_site_logo(): url, alt
  * @return array
  */
-function pg_mail_part_header($line)
+function pg_mail_part_header($line, $logo = null)
 {
+    $url = (is_array($logo) && isset($logo['url']) && is_string($logo['url'])) ? trim($logo['url']) : '';
+    $alt = ($url !== '' && isset($logo['alt']) && is_string($logo['alt'])) ? trim($logo['alt']) : '';
+
     return pg_mail_block_node('div', 'header', lang('E-mail header'), array(
         pg_mail_block_node('img', 'logo', lang('Logo'), array(), array(
-            'src' => 'https://picsum.photos/seed/pglogo/320/96',
-            'alt' => lang('Your logo'),
+            'src' => ($url !== '') ? $url : 'https://picsum.photos/seed/pglogo/320/96',
+            'alt' => ($alt !== '') ? $alt : lang('Your logo'),
             '_attrs' => array(array('name' => 'width', 'value' => '160')),
         )),
         pg_mail_part_text($line),
@@ -193,13 +198,69 @@ function pg_mail_part_footer()
 }
 
 /**
+ * Whether an address can be a logo in a mail: absolute http(s), a PNG,
+ * JPEG or GIF file (Outlook on the desktop shows no WebP, AVIF or SVG).
+ *
+ * @param mixed $url
+ * @return bool
+ */
+function pg_email_logo_url_ok($url)
+{
+    if (!is_string($url) || !preg_match('#^https?://[^\s"\'<>]+$#i', $url)) {
+        return false;
+    }
+
+    $path = (string) parse_url($url, PHP_URL_PATH);
+
+    return in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), array('png', 'jpg', 'jpeg', 'gif'), true);
+}
+
+/**
+ * The site's logo for a design's header: the Organization Logo of the
+ * settings as an absolute address, named by the organization. null when
+ * the site has none, or not one a mail can show (pg_email_logo_url_ok()).
+ *
+ * @return array|null url, alt
+ */
+function pg_email_site_logo()
+{
+    if (!defined('ORGANIZATION_LOGO') || !function_exists('pg_resolve_config_image')) {
+        return null;
+    }
+
+    $image = pg_resolve_config_image(ORGANIZATION_LOGO);
+
+    if (!is_array($image) || !isset($image['url']) || !pg_email_logo_url_ok($image['url'])) {
+        return null;
+    }
+
+    return array(
+        'url' => (string) $image['url'],
+        'alt' => defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '',
+    );
+}
+
+/**
+ * The greeting by first name, with a plain greeting for a recipient who has
+ * none (replace_variables() takes the part after || when the field is
+ * empty), so no mail reads "Hello ,".
+ *
+ * @return string
+ */
+function pg_mail_part_greeting_text()
+{
+    return '[[' . lang('Hello ^^first_name^^,') . '||' . lang('Hello,') . ']]';
+}
+
+/**
  * The tree of a ready design: a root carrying props.pgEmail and the frame
  * with the design's blocks, the footer last. null for an unknown key.
  *
- * @param string $key
+ * @param string     $key
+ * @param array|null $logo pg_email_site_logo(); none: a sample picture
  * @return array|null
  */
-function pg_email_ready_design_tree($key)
+function pg_email_ready_design_tree($key, $logo = null)
 {
     if (!pg_email_ready_design_valid($key)) {
         return null;
@@ -208,7 +269,7 @@ function pg_email_ready_design_tree($key)
     switch ($key) {
         case 'newsletter':
             $blocks = array(
-                pg_mail_part_header(lang('News from our shop')),
+                pg_mail_part_header(lang('News from our shop'), $logo),
                 pg_mail_part_heading(lang('What is new this month')),
                 pg_mail_part_text(lang('A short opening that tells your readers what this issue holds.')),
                 pg_mail_part_picture('pgnews', lang('Describe the picture')),
@@ -220,7 +281,7 @@ function pg_email_ready_design_tree($key)
 
         case 'sale':
             $blocks = array(
-                pg_mail_part_header(lang('News from our shop')),
+                pg_mail_part_header(lang('News from our shop'), $logo),
                 pg_mail_part_heading(lang('Up to 30% off this week')),
                 pg_mail_part_text(lang('Say what is on sale, until when, and for whom.')),
                 pg_mail_part_columns(
@@ -233,7 +294,7 @@ function pg_email_ready_design_tree($key)
 
         case 'announcement':
             $blocks = array(
-                pg_mail_part_header(lang('News from our shop')),
+                pg_mail_part_header(lang('News from our shop'), $logo),
                 pg_mail_part_heading(lang('We have news')),
                 pg_mail_part_text(lang('Tell the news in the first sentence; the details can follow.')),
                 pg_mail_part_text(lang('A second paragraph for what your readers should do or know.')),
@@ -243,8 +304,8 @@ function pg_email_ready_design_tree($key)
 
         case 'welcome':
             $blocks = array(
-                pg_mail_part_header(lang('News from our shop')),
-                pg_mail_part_text(lang('Hello ^^first_name^^,')),
+                pg_mail_part_header(lang('News from our shop'), $logo),
+                pg_mail_part_text(pg_mail_part_greeting_text()),
                 pg_mail_part_heading(lang('Welcome aboard')),
                 pg_mail_part_text(lang('Thank you for joining us. Here is what you can look forward to.')),
                 pg_mail_part_button(lang('Visit our site')),
@@ -253,8 +314,8 @@ function pg_email_ready_design_tree($key)
 
         default:
             $blocks = array(
-                pg_mail_part_header(lang('News from our shop')),
-                pg_mail_part_text(lang('Hello ^^first_name^^,')),
+                pg_mail_part_header(lang('News from our shop'), $logo),
+                pg_mail_part_text(pg_mail_part_greeting_text()),
                 pg_mail_part_heading(lang('Thank you for your order')),
                 pg_mail_part_text(lang('We hope you enjoy it. Here is something that goes well with it.')),
                 pg_mail_part_product('pgorder', lang('Product name'), lang('Price')),
@@ -276,13 +337,14 @@ function pg_email_ready_design_tree($key)
  * and passed through the mail pass, in the given palette's colours (a new
  * design starts in the site's palette). For the Templates tab's previews.
  *
- * @param string $key
- * @param array  $vars pg_email_palette_vars(); none: Bootstrap's colours
+ * @param string     $key
+ * @param array      $vars pg_email_palette_vars(); none: Bootstrap's colours
+ * @param array|null $logo pg_email_site_logo(); none: a sample picture
  * @return string '' for an unknown key
  */
-function pg_email_ready_design_html($key, $vars = array())
+function pg_email_ready_design_html($key, $vars = array(), $logo = null)
 {
-    $tree = pg_email_ready_design_tree($key);
+    $tree = pg_email_ready_design_tree($key, $logo);
 
     if ($tree === null) {
         return '';
@@ -296,7 +358,9 @@ function pg_email_ready_design_html($key, $vars = array())
 /**
  * Merge fields written as a sample recipient's values, for a preview: a
  * reader sees a name where the sent mail will have one. The stored design
- * keeps the fields. A field with no sample is left out.
+ * keeps the fields. A field with no sample is left out. A fallback
+ * ([[… ^^field^^ …||…]]) shows its first part when the field has a sample,
+ * else its second, as replace_variables() chooses at send.
  *
  * @param string $html
  * @return string
@@ -311,9 +375,13 @@ function pg_mail_preview_samples($html)
         'email_address' => 'jane@example.com',
     );
 
+    $html = (string) preg_replace_callback('/\[\[(.*?\^\^(.*?)\^\^.*?)(\|\|(.*?))?\]\]/si', function ($m) use ($samples) {
+        return isset($samples[strtolower($m[2])]) ? $m[1] : (isset($m[4]) ? $m[4] : '');
+    }, (string) $html);
+
     return (string) preg_replace_callback('/\^\^([a-z_]+)\^\^/i', function ($m) use ($samples) {
         $key = strtolower($m[1]);
 
         return isset($samples[$key]) ? h($samples[$key]) : '';
-    }, (string) $html);
+    }, $html);
 }
