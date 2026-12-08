@@ -633,3 +633,29 @@ function test_widget_fill_style_designer_parses()
 	exec('node --check ' . escapeshellarg(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js') . ' 2>&1', $out, $code);
 	pg_assert_same(0, $code, implode("\n", $out));
 }
+
+// yesno reads the word for No of each language the site ships (en, tr,
+// de) as No, in any case: a Turkish radio answered Hayır showed Evet.
+function test_widget_fill_yesno_reads_each_language()
+{
+	$yesno = array(array('yesno', null));
+	foreach (array('Hayır', 'HAYIR', 'hayir', 'Nein', 'NEIN', h(lang('No'))) as $no) {
+		pg_assert_same(h(lang('No')), pg_sw_fill_apply($no, $yesno, 'tr'), var_export($no, true) . ' is No');
+	}
+	foreach (array('Evet', 'Ja', 'Hayırlı olsun') as $yes) {
+		pg_assert_same(h(lang('Yes')), pg_sw_fill_apply($yes, $yesno, 'tr'), var_export($yes, true) . ' is Yes');
+	}
+}
+
+// A suffix written in the rich-text editor may carry any entity, a
+// no-break space between two words included: the chain is still read,
+// and a date format gets the character, never the entity's letters.
+function test_widget_fill_suffix_with_entities()
+{
+	_widget_fill_constants();
+
+	pg_assert_same('XY…', pg_sw_fill_typed('^^a^^%%truncate:2&nbsp;upper%%', array('a' => 'xyz')), 'a no-break space entity separates two filters');
+	pg_assert_same('XY…', pg_sw_fill_typed("^^a^^%%truncate:2\xC2\xA0 upper%%", array('a' => 'xyz')), 'a no-break space character too');
+	pg_assert_same("03\xC2\xA011", pg_sw_fill_typed('^^d^^%%d&nbsp;m%%', array('d' => 'x'), array('d' => array('type' => 'date', 'data' => '2026-11-03'))),
+		'a date format reads the space, not the letters n, b, s, p');
+}
