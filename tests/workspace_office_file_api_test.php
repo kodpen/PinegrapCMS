@@ -184,6 +184,22 @@ function test_ws_office_file_api_table_cells_from_reader()
 	pg_assert_same(array('C', 'D'), $paragraphs[1]['cells'], 'the second row');
 }
 
+// A picture in a heading or a list item is listed by its description before
+// it, as one in a paragraph is: it was left out of the answer.
+function test_ws_office_file_api_pictures_in_headings_and_lists()
+{
+	$picture = function ($alt) {
+		return '<img class="office-img" src="data:image/png;base64,AAAA" alt="' . $alt . '">';
+	};
+	$paragraphs = ws_api_office_paragraphs('<h2 data-p="0">Logo' . $picture('Kurum logosu') . '</h2>'
+		. '<ul class="office-list"><li class="office-lvl-0" data-p="1">' . $picture('Ok') . ' Madde</li></ul>'
+		. '<p data-p="2">' . $picture('Grafik') . 'Metin</p>');
+
+	pg_assert_same(array('picture', 'heading', 'picture', 'list_item', 'picture', 'paragraph'), array_column($paragraphs, 'kind'), 'each picture before its block');
+	pg_assert_same(array('Kurum logosu', 'Logo', 'Ok', 'Madde', 'Grafik', 'Metin'), array_column($paragraphs, 'text'), 'by its description, the block\'s text without it');
+	pg_assert_same(array('bullet', 0), array($paragraphs[3]['list'], $paragraphs[3]['level']), 'the list item keeps its list');
+}
+
 function test_ws_office_file_api_slides()
 {
 	$slides = ws_api_office_slides(array(

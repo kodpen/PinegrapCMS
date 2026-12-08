@@ -508,6 +508,7 @@ function ws_api_office_paragraph_walk($node, $list, &$out)
         $p = $child->hasAttribute('data-p') ? (int) $child->getAttribute('data-p') : -1;
 
         if (preg_match('/^h([1-6])$/', $tag, $match)) {
+            ws_api_office_paragraph_pictures($child, $out);
             $out[] = ws_api_office_paragraph($p, 'heading', (int) $match[1], '', ws_api_office_node_text($child));
         } elseif ($tag === 'p') {
             ws_api_office_paragraph_pictures($child, $out);
@@ -516,6 +517,7 @@ function ws_api_office_paragraph_walk($node, $list, &$out)
             ws_api_office_paragraph_walk($child, ($tag === 'ol') ? 'numbered' : 'bullet', $out);
         } elseif ($tag === 'li') {
             $level = preg_match('/office-lvl-(\d)/', $child->getAttribute('class'), $match) ? (int) $match[1] : 0;
+            ws_api_office_paragraph_pictures($child, $out);
             $out[] = ws_api_office_paragraph($p, 'list_item', $level, $list, ws_api_office_node_text($child));
         } elseif ($tag === 'table') {
             foreach (ws_api_office_table_rows($child) as $row) {
@@ -532,7 +534,8 @@ function ws_api_office_paragraph_walk($node, $list, &$out)
     }
 }
 
-// A picture inside a paragraph is listed before the paragraph's text, by its description.
+// A picture inside a paragraph, a heading or a list item is listed before
+// its text, by its description.
 function ws_api_office_paragraph_pictures($node, &$out)
 {
     foreach ($node->getElementsByTagName('img') as $picture) {
