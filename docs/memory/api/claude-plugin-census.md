@@ -5,7 +5,7 @@ description: Claude plugin bundle as Anthropic's pages state it (re-read 2026-12
 
 ## What is a plugin bundle?
 - A folder holding `.claude-plugin/plugin.json` (only `name` required: kebab-case, at most 64 characters; not `claude`, `anthropic`, `official`, `plugin`, `mcp` or `test` as the whole name, nor starting `claude-`, `anthropic-`, `anthropics-`, `cc-plugin-`), beside it `skills/<name>/SKILL.md`, `commands/*.md`, `agents/`, `hooks/hooks.json` and `.mcp.json`.
-- Listing fields in `plugin.json`: `icon` (a square PNG or JPEG in the folder, 512-2048 px, under 2 MB; SVG and WebP refused; taken only at the first save or submission), `documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl` (all `https://`).
+- Listing fields in `plugin.json`: `icon` (a path such as `./icon.png`; the validator asks a square PNG or JPEG, 512-2048 px, under 2 MB, the pages give no size; taken only at the first save or submission), `documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl` (all `https://`).
 - The directory needs a `README.md` of at least 40 words (code blocks do not count) saying what it does, how to use it and what data it sends, and a `LICENSE` file or `license`.
 
 ## How is it published?
