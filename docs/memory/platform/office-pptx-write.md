@@ -14,6 +14,9 @@ module: office_pptx_write
 - `pg_pptx_write_boxes_xml()`: a text is a text box with no insets, `wrap="none"`, no autofit, one paragraph a line, the run's `latin`/`ea`/`cs` typeface the family name only (system stacks: Arial, Georgia, Comic Sans MS, Impact, Consolas; nothing embedded), size px × 0.75 pt, bold when weight ≥ 600, italic, colour with the layer's opacity as alpha, `spcPct` = line height / 1.2, `spc` = letter spacing × size.
 - A picture is a `p:pic` stretched to its box, opacity as `alphaModFix`. A rect (roundRect with the radius as `adj`) or ellipse has a solid fill (a soft fill at 0.28) and a round-joined outline in its colour. The slide's background is a `p:bg` colour.
 
+## Who else writes with it?
+- An agent's canvas save with format `pptx` (`ws_canvas_save_pptx()`, `workspace/agent-canvas-save.md`): a picture slide per scene, no boxes.
+
 ## How big is a slide?
 - `pg_pptx_write_size()`: a pixel is 9525 EMU (1920 x 1080 is 20 x 11.25 inches), scaled as a whole when a side would leave PowerPoint's 1 to 56 inches, so the slide keeps the artboard's shape.
 

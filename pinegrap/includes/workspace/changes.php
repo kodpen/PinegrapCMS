@@ -451,7 +451,7 @@ function ws_change_types()
             'create'   => array(
                 'canvas' => array('int', array(1, 2147483647), lang('Canvas'), ''),
                 'name'   => array('text', 120, lang('Name'), ''),
-                'format' => array('enum', array('jpeg', 'png', 'webp', 'avif'), lang('Format'), ''),
+                'format' => array('enum', array('jpeg', 'png', 'webp', 'avif', 'pptx'), lang('Format'), ''),
             ),
             'create_reversible' => true,
         ),

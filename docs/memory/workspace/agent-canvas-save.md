@@ -1,11 +1,12 @@
 ---
 name: agent-canvas-save
-description: An agent saves a canvas's picture into Files (POST messages/{id}/canvas/save, canvas_save.php): a file create of the change catalogue, tier 2 at once, tier 1 a card, the formats, the pending refusal
+description: An agent saves a canvas into Files (POST messages/{id}/canvas/save) as a picture or a .pptx of its scenes: a file create of the change catalogue, tier 2 at once, tier 1 a card, refusals
 ---
 
 ## What does a save do?
 - `POST /workspace/messages/{id}/canvas/save` (`workspace.messages.canvas.save`, `api_canvas.php`): folder_id, name, format, description, text. The canvas's drawn picture becomes a new `files` row in the folder, in the name of the person the key acts for. Built in CV7.
-- Formats: the Artifact Canvas's export formats on this server (`pg_image_editor_export_formats()`: jpeg and png, webp and avif where a library writes them); png when left out. A PNG is copied as drawn; another format goes through the engine at the save's quality (`pg_image_editor_canvas_export()` in `includes/fn/image_editor.php`).
+- Formats: the Artifact Canvas's export formats on this server (`pg_image_editor_export_formats()`: jpeg and png, webp and avif where a library writes them), and `pptx` where ZipArchive is; png when left out. A PNG is copied as drawn; another picture format goes through the engine at the save's quality (`pg_image_editor_canvas_export()`); both write the row through `pg_image_editor_canvas_file_add()`.
+- `pptx` (GO5): a slide per scene in playing order (`ws_canvas_save_slides()`, named by the scene, else "Scene n"), each one JPEG on white (`ws_canvas_save_jpeg()`, GD else Imagick) written by the editor's own `pg_pptx_write_slides()` (`ws_canvas_save_pptx()`). The open scene is the drawn picture; the others are drawn by the server (`pg_image_draw_document()`). The document is kept as the new file's version, so the Artifact Canvas opens the .pptx as the canvas.
 - Name: the given one, else the canvas file's, with the format's extension (`ws_canvas_save_name()`), made unique by `get_unique_name()`; a blocked upload name is refused.
 
 ## How does it follow the risk tiers?
@@ -17,8 +18,9 @@ description: An agent saves a canvas's picture into Files (POST messages/{id}/ca
 
 ## What is refused?
 - A canvas whose newest version is still pending (`ws_canvas_message_state()`): 409 `conflict` on the route; the check again on apply (`ws_canvas_save_check()`), so a card applied before the picture is drawn fails.
+- A .pptx of several scenes where the server draws nothing (`ws_canvas_save_draws()`): 422 on `changes`; a scene the server cannot draw fails the write with its number and name.
 - On `changes` (422): a message that is no canvas or out of the person's reach, no folder, a folder in the recycle bin, a folder the person may not edit (`pg_folder_edit_access()`), a format the server does not write, `content` on a create.
 - Who: an application's agent of the channel (`ws_api_canvas_agent()`, then `ws_api_proposal_agent(true)`); Claude's key gets 403, Claude proposes in its answer. Scope workspace:write and files:read (`ws_api_proposal_scopes()`). The hourly proposal limit applies.
 
 ## Tests?
-- `tests/workspace_canvas_save_test.php`: name, change, refusals, tier, route row. The write (engine encode, files row, decision) needs a database and was not run in a unit test.
+- `tests/workspace_canvas_save_test.php`: name, change, refusals, tier, route row; `tests/workspace_agent_canvas_groups_test.php`: the slides, the JPEG, the writer read back. The write (engine encode, files row, decision) needs a database and was not run in a unit test.

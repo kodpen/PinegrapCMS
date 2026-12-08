@@ -4207,6 +4207,27 @@ function pg_image_editor_canvas_export($source, $name, $folder_id, $format, $use
         }
     }
 
+    return pg_image_editor_canvas_file_add($data, $name, $folder_id, $format, $user_id);
+}
+
+/**
+ * Writes the bytes of a file saved from a canvas as a new file of a folder:
+ * the name takes the format's extension and is made unique. The caller has
+ * checked the folder and writes the audit line.
+ *
+ * @param string $data
+ * @param string $name    the wanted name
+ * @param int    $folder_id
+ * @param string $format  a picture format, or pptx
+ * @param int    $user_id
+ * @return array ok, error, id, name
+ */
+function pg_image_editor_canvas_file_add($data, $name, $folder_id, $format, $user_id)
+{
+    $fail = function ($error) {
+        return array('ok' => false, 'error' => $error, 'id' => 0, 'name' => '');
+    };
+
     if (!is_string($data) || ($data === '')) {
         return $fail(lang('Sorry, the file could not be saved.'));
     }
@@ -4223,7 +4244,7 @@ function pg_image_editor_canvas_export($source, $name, $folder_id, $format, $use
         return $fail(lang('Sorry, the file could not be saved.'));
     }
 
-    $written = @getimagesize($path);
+    $written = ($format === 'pptx') ? false : @getimagesize($path);
     $type = strtolower(pathinfo($name, PATHINFO_EXTENSION));
     $saved = pg_schema_has('files', 'image_width')
         ? db_q("INSERT INTO files (name, folder, type, size, image_width, image_height, user, design, optimized, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, UNIX_TIMESTAMP())", array($name, (int) $folder_id, $type, strlen($data), $written ? (int) $written[0] : 0, $written ? (int) $written[1] : 0, (int) $user_id))
