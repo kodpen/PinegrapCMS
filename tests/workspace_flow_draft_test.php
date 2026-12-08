@@ -60,6 +60,47 @@ function test_ws_flow_draft_input_boxes()
 	pg_assert_false(array_key_exists('template', $bare['data']), 'no template');
 }
 
+// Frames and leave events are parts of the flow as POST /workspace/flows
+// takes them: a proposal keeps them, and a template beside them is refused.
+function test_ws_flow_draft_input_frames_and_leave()
+{
+	$nodes = array(array('id' => 'start', 'kind' => 'manual', 'x' => 96, 'y' => 96));
+	$frames = array(array('id' => 'f1', 'name' => 'Intake', 'x' => 80, 'y' => 80, 'w' => 320, 'h' => 160));
+	$leave = array(array('event' => 'workspace.task.done'));
+	$input = ws_flow_draft_proposal_input(workspace_flow_draft_change(array('name' => 'Report', 'nodes' => $nodes, 'frames' => $frames, 'leave' => $leave)));
+
+	pg_assert_true($input['ok'], 'taken');
+	pg_assert_same($frames, $input['data']['graph']['frames'], 'frames kept');
+	pg_assert_same($leave, $input['data']['graph']['leave'], 'leave events kept');
+
+	foreach (array('frames' => $frames, 'leave' => $leave) as $part => $value) {
+		$refused = ws_flow_draft_proposal_input(workspace_flow_draft_change(array('template' => 'daily_sales', $part => $value)));
+		pg_assert_false($refused['ok'], 'template beside ' . $part);
+
+		$shape = ws_flow_draft_proposal_input(workspace_flow_draft_change(array($part => 'x')));
+		pg_assert_false($shape['ok'], $part . ' is a list');
+	}
+}
+
+// channel_id is a channel's id: a list or an object is refused, never read
+// as channel 1; a number written as text is taken.
+function test_ws_flow_draft_input_channel_id()
+{
+	foreach (array(array(5), array('id' => 5), 5.5, 'five', true) as $sent) {
+		$input = ws_flow_draft_proposal_input(workspace_flow_draft_change(array('name' => 'X', 'channel_id' => $sent)));
+		pg_assert_false($input['ok'], 'channel_id ' . json_encode($sent) . ' refused');
+		pg_assert_same(0, $input['home'], 'no home from ' . json_encode($sent));
+	}
+
+	$text = ws_flow_draft_proposal_input(workspace_flow_draft_change(array('name' => 'X', 'channel_id' => '12')));
+	pg_assert_true($text['ok'], 'a number as text');
+	pg_assert_same(12, $text['home'], 'its channel');
+
+	$none = ws_flow_draft_proposal_input(workspace_flow_draft_change(array('name' => 'X', 'channel_id' => null)));
+	pg_assert_true($none['ok'], 'null is none');
+	pg_assert_same(0, $none['home'], 'no home');
+}
+
 // A template with its answers is passed on for the person's fill; no graph
 // is made here.
 function test_ws_flow_draft_input_template()

@@ -5384,6 +5384,7 @@
     "changes, updates, notice": "değişiklikler, güncellemeler, duyuru",
     "channel must be web, pos or marketplace:<code>.": "channel web, pos ya da marketplace:<code> olmalı.",
     "channel_id is a discussion: send it as thread_id.": "channel_id bir tartışma: thread_id olarak gönderin.",
+    "channel_id is the id of the channel the flow lives in.": "channel_id, akışın bulunduğu kanalın kimliğidir.",
     "channels opened": "açılan kanal",
     "chart_values is a list of {var:1} numbers, from 0 up, one a bar from the left.": "chart_values, 0 ve üzeri {var:1} sayıdan oluşan bir listedir; soldan başlayarak her çubuğa bir sayı.",
     "charter enquiry, event entry, regatta, status": "kiralama talebi, katılım başvurusu, regata, durum",

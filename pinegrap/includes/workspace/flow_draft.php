@@ -74,13 +74,23 @@ function ws_flow_draft_proposal_input($change)
         return $fail(lang('data is the flow: an object of name, nodes, edges, notes (or template and answers) and channel_id.'));
     }
 
+    // channel_id is one channel's id: a list, an object or a word would
+    // otherwise be read as channel 1 or none.
+    $home = $sent['channel_id'] ?? null;
+
+    if (($home !== null) && !is_int($home) && !(is_string($home) && preg_match('/^\d+$/', $home))) {
+        return $fail(lang('channel_id is the id of the channel the flow lives in.'));
+    }
+
     $data = array();
 
     if (array_key_exists('name', $sent)) {
         $data['name'] = is_scalar($sent['name']) ? (string) $sent['name'] : '';
     }
 
-    $parts = array_values(array_intersect(array('nodes', 'edges', 'notes'), array_keys($sent)));
+    // The parts of a flow's graph as POST /workspace/flows takes them
+    // (ws_api_flow_input()): frames and leave events too, never dropped.
+    $parts = array_values(array_intersect(array('nodes', 'edges', 'notes', 'frames', 'leave'), array_keys($sent)));
 
     foreach ($parts as $part) {
         if (!(is_array($sent[$part]) && (empty($sent[$part]) || $is_list($sent[$part])))) {
@@ -129,7 +139,7 @@ function ws_flow_draft_proposal_input($change)
         'ok'    => true,
         'error' => '',
         'data'  => $data,
-        'home'  => max(0, (int) ($sent['channel_id'] ?? 0)),
+        'home'  => max(0, (int) $home),
         'notes' => ($reason !== '') ? array($reason) : array(),
     );
 }
