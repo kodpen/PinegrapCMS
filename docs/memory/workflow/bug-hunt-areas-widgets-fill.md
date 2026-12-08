@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-widgets-fill
-description: Bug hunt of the typed fill and attribute bindings of system widget tokens (widgets_fill.php, widgets_attrs.php), 2026-12-08: three faults fixed, what read clean, what was left
+description: Bug hunt of the typed fill and attribute bindings of system widget tokens (widgets_fill.php, widgets_attrs.php), 2026-12-08, #14580: three faults fixed, what read clean, what was left
 module: widgets_fill, widgets_attrs
 ---
 
@@ -8,7 +8,7 @@ module: widgets_fill, widgets_attrs
 - `includes/fn/widgets_fill.php` whole: the suffix parse, each filter, an unknown word, chains, upper/lower/capitalize in `en`, `tr`, `tr_TR`, `az` with i, İ, ı, I, numbers and amounts, truncation, yes/no, line breaks, the decode/escape round, typed dates, the three fills (`pg_sw_fill_typed()`, `_longest()`, `_token_map()`).
 - `includes/fn/widgets_attrs.php` whole: refused names, refused tokens, quotes and angle brackets in a value, a token inside a longer value, the mark/take queue in `_render_tree_node()`, bracket pairing in `pg_sw_attr_resolve()`, the empty switch drop. Tests: `tests/widget_fill_test.php`, `tests/widget_attr_bindings_test.php`.
 
-## What was fixed?
+## What was fixed in #14580?
 - SVG animation attributes took a record value: `<set attributeName="href" to="{{title}}">` in a widget set a link's address to a visitor's text (`javascript:`). `attributename`, `to`, `values`, `from`, `by` are now in `pg_sw_attr_denied_names()` and its twin `SW_ATTR_DENY_NAMES`.
 - `yesno` read only English words: a Turkish answer Hayır (or German Nein) showed Yes / Evet. `pg_sw_fill_no_words()` adds the No of each shipped language and of the page, folded as conditions fold.
 - A suffix with an entity other than the five `htmlspecialchars` ones was not read: `truncate:2&nbsp;upper` (the rich-text editor's second space) became a date format and the filters were lost; `d&nbsp;m` printed the letters n, b, s, p as date parts. The typed fill decodes every entity and the parse splits on a no-break space too.
