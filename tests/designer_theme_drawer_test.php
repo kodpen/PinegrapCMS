@@ -142,3 +142,11 @@ function test_designer_theme_drawer_builder_close_keeps_focus()
 	pg_assert_contains("lists.querySelector('.pgtp-grid-' + (was === 'look' ? 'looks' : 'pals') + ' [aria-checked=\"true\"]') || lists.querySelector('[data-pgtp-new=\"' + was + '\"]')", $builder);
 }
 
+// "Change" in Settings or the Themes tab with the drawer already open keeps
+// the pair "Undo" goes back to: the one worn when the drawer was opened.
+function test_designer_theme_drawer_open_again_keeps_undo()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$open = pg_theme_drawer_js_fn($js, '_sdThemeDrawerOpen', 600);
+	pg_assert_contains("if (el.hidden) {\n            _sdThemeDrawer.start = { look: _sdThemeValue('look'), palette: _sdThemeValue('palette') };", $open);
+}

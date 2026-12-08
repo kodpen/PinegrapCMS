@@ -81964,8 +81964,12 @@ const StyleDesigner = (function () {
     function _sdThemeDrawerOpen() {
         var el = _sdThemeDrawerEl();
         if (!el || !_sdThemes() || !_sdUsesBootstrap()) return;
-        _sdThemeDrawer.start = { look: _sdThemeValue('look'), palette: _sdThemeValue('palette') };
-        if (el.hidden) _sdThemeDrawer.mode = _sdColorModeDark() ? 'dark' : 'light';
+        // Opened again while open ("Change" in Settings or the Themes tab):
+        // "Undo" still goes back to the pair worn at the first opening.
+        if (el.hidden) {
+            _sdThemeDrawer.start = { look: _sdThemeValue('look'), palette: _sdThemeValue('palette') };
+            _sdThemeDrawer.mode = _sdColorModeDark() ? 'dark' : 'light';
+        }
         el.hidden = false;
         var btn = document.getElementById('sd-theme-btn');
         if (btn) btn.setAttribute('aria-expanded', 'true');
