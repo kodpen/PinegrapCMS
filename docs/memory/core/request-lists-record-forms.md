@@ -1,6 +1,6 @@
 ---
 name: request-lists-record-forms
-description: pg_request_refuse_lists(): nine record forms (ad, ad region, auto dialog, contact group, container, key code, login region, menu, product attribute) refuse a field posted as a list
+description: pg_request_refuse_lists(): ten record forms (ad, ad region, auto dialog, contact group, container, key code, login region, menu, menu item, product attribute) refuse a field posted as a list
 ---
 
 ## What does pg_request_refuse_lists() do?
@@ -9,9 +9,9 @@ description: pg_request_refuse_lists(): nine record forms (ad, ad region, auto d
 - `$lists` names the fields the form draws as lists, with their levels of keys, as for `pg_request_unexpected_lists()`.
 
 ## Which screens call it?
-- `add_` and `edit_` of `ad`, `ad_region`, `auto_dialog`, `contact_group`, `container`, `key_code`, `login_region`, `menu` and `product_attribute`; their shared forms are `includes/forms/<record>_form.php`.
+- `add_` and `edit_` of `ad`, `ad_region`, `auto_dialog`, `contact_group`, `container`, `key_code`, `login_region`, `menu`, `menu_item` and `product_attribute`; their shared forms are `includes/forms/<record>_form.php`.
 - None of these forms draws a list, so the screens pass no `$lists`. The product attribute options travel as JSON in the hidden `options` field.
-- The edit screens go back to `?id=` with the id the screen checked (`$id`). Edit Ad and Edit Ad Region keep `send_to`; Edit Menu keeps `from` and `send_to`.
+- The edit screens go back to `?id=` with the id the screen checked (`$id`). Edit Ad and Edit Ad Region keep `send_to`; Edit Menu keeps `from` and `send_to`; Create and Edit Menu Item keep them too (the create screen goes back to `?menu_id=`).
 
 ## Why refuse?
 - Why (PR #11095): a field posted as a list (`name[]=x`) logged "Array to string conversion" and saved "Array" as the name of a contact group, login region or menu. Posting every create and edit form with each field as a list found it.
