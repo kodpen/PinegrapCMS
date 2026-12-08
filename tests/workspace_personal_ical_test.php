@@ -527,6 +527,7 @@ function test_workspace_personal_ical_zone_prefixed_names()
 	pg_assert_same('Europe/Berlin', ws_ical_zone('/mozilla.org/20050126_1/Europe/Berlin')->getName(), 'older Thunderbird');
 	pg_assert_same('America/Argentina/Buenos_Aires', ws_ical_zone('/citadel.org/20190914_1/America/Argentina/Buenos_Aires')->getName(), 'a three-part name after a path');
 	pg_assert_same(null, ws_ical_zone('/example.org/Nowhere/Land'), 'a path ending in no zone stays unknown');
+	pg_assert_same('Europe/London', ws_ical_zone('/Europe/London')->getName(), 'a bare path is its IANA name');
 	pg_assert_same('+01:00', ws_ical_zone('(GMT+01.00) Amsterdam / Berlin / Bern / Rome / Stockholm / Vienna')->getName(), 'an older Outlook label with a dot');
 	pg_assert_same('-05:00', ws_ical_zone('(GMT-05:00) Eastern Time (US & Canada)')->getName(), 'an older Outlook label with a colon');
 	pg_assert_same('UTC', ws_ical_zone('(GMT) Greenwich Mean Time : Dublin, Edinburgh, Lisbon, London')->getName(), 'an older Outlook label without an offset');
