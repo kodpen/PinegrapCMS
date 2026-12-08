@@ -13,7 +13,7 @@ module: seo_settings_fold
 - Search engines: "Closed to every search engine" (pill Closed to search, attention) when the Additional robots.txt Content's catch-all group says `Disallow: /` (`pg_robots_catch_all_closed()`); else "No web browser title yet" (pill Title missing, attention); else "Title and description written" or "Title written, no description yet", then "IndexNow connected" when a key is set.
 - Site icon: "No site icon yet", or "Site icon chosen" then "no application icon" / "application icon chosen" where the Application Icon field is drawn.
 - Social sharing: "Share card on" / "off", then "default share image chosen"; without the share card switch (no `config_text`), whether the default share image is chosen.
-- Structured data: "Off", or "On" then "shipping and returns told to Google Merchant" when both the shipping rate and the return window are filled (`pg_seo_fold_merchant_filled()`).
+- Structured data: "Off", or "On" then "shipping and returns told to Google Merchant" when the Merchant Country, the shipping rate and the return window are all filled (`pg_seo_fold_merchant_filled()`). Without a country the site prints neither block (`pg_product_merchant_jsonld_parts()`); until #14334 the row said it did.
 - AI crawlers: "Training allowed" / "not allowed", "assistants let in" / "kept out" where the firewall's AI switches are drawn, "llms.txt published" when on.
 - The pane arrives with the first row asking for attention open (a closed site or a missing title), else Search engines.
 

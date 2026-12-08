@@ -136,15 +136,18 @@ function pg_seo_fold_social($card, $image, $drawn = true)
 
 /**
  * Whether the Google Merchant shipping and return facts are filled: a
- * shipping rate and a return window (-1 stands for a blank field).
+ * country, a shipping rate and a return window (-1 stands for a blank
+ * field). Without a country the site prints neither block
+ * (pg_product_merchant_jsonld_parts()), whatever the rate and the window.
  *
- * @param int $shipping_rate minor units, -1 for none
- * @param int $return_days   -1 for none
+ * @param string $country       the Merchant Country, '' for none
+ * @param int    $shipping_rate minor units, -1 for none
+ * @param int    $return_days   -1 for none
  * @return bool
  */
-function pg_seo_fold_merchant_filled($shipping_rate, $return_days)
+function pg_seo_fold_merchant_filled($country, $shipping_rate, $return_days)
 {
-    return ((int) $shipping_rate >= 0) && ((int) $return_days >= 0);
+    return (trim((string) $country) !== '') && ((int) $shipping_rate >= 0) && ((int) $return_days >= 0);
 }
 
 /**
