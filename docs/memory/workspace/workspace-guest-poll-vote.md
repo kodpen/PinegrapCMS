@@ -9,5 +9,5 @@ description: A guest's vote on the guest page (ws_guest_vote()): chosen through 
 - The other checks stay: the poll's message in reach (`workspace-guest-cleared-room.md`), never an agent's poll or an agent question, taken back, closed; the "Other" row needs the guest's words (`poll-option-parts.md`).
 
 ## What did it fix?
-- Staff opened Edit on a poll and left out an option while the guest page still showed it; a guest who clicked it got ok, and the guest's earlier vote was gone. `ws_guest_vote()` kept only the ids still in the poll (`array_intersect`), so nothing was left, and the empty choice deleted the earlier vote. Issue #14246, PR #PRNUM. Test: `tests/workspace_guest_vote_test.php`.
+- Staff opened Edit on a poll and left out an option while the guest page still showed it; a guest who clicked it got ok, and the guest's earlier vote was gone. `ws_guest_vote()` kept only the ids still in the poll (`array_intersect`), so nothing was left, and the empty choice deleted the earlier vote. Issue #14246, PR #14256. Test: `tests/workspace_guest_vote_test.php`.
 - It needs `ws_poll_vote_choice()`, added to `interact.php` by #14248 with the same fix for a person's vote.
