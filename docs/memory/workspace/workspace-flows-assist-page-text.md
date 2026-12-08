@@ -19,11 +19,11 @@ description: Page text and review date areas of the assistant box: kinds page_te
 ## What does the assistant call?
 - `propose_page_text` {page, words [{find, replace}], reason, rule}, at most `WS_ASSIST_PT_PAIRS_MAX` 20 pairs. `ws_assist_pt_tool_args()` lays the pairs on the page in order with replace_text's search (`pg_design_ai_find_pattern()`, letters as written, a space finds any white space) and hands propose_change the texts.
 - Refused to the assistant, naming `words[N]`: not found, found more than once ("found N times. Give more of the words around it"), find equal to replace, empty, over 1,000 characters, pairs that change nothing in the end.
-- A pair leaving a text with no words is refused ("this would take away a whole text of the page"), as the change would lose it (PR #14439).
+- A pair leaving a text with no words is refused ("this would take away a whole text of the page"), as the change would lose it (#14439).
 
 ## How are review dates a change?
-- Kinds `review_date` (page) and `record_review_date` (collection record, right `forms`), field `review_on` (`date`, record column `__review_on` from `content_review`, '' for none). Offered only with the table (`ws_assist_rd_types_offered()`); records are covered, since the site keeps their dates.
-- Written with `pg_content_review_save()`, the item's person and interval kept; '' clears the date. Refused for an item Content review does not count. Who: roles 0-2, as on the Content review screen. Undo puts the old date back.
+- Kinds `review_date` (page) and `record_review_date` (collection record, right `forms`), field `review_on` (`date`, record column `__review_on` from `content_review`, '' for none). Offered only with the table (`ws_assist_rd_types_offered()`).
+- Written with `pg_content_review_save()`, the item's person and interval kept; '' clears the date. Refused for an item Content review does not count, or whose kept person may no longer edit it (`ws_assist_rd_problem()`). Who: roles 0-2, as on Content review. Undo puts the old date back.
 - The list filter is the existing `review_due` ("Review date has come", `workspace-flows-assist-list.md`).
 
 ## What do the card and the drawer show?
