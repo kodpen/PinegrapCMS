@@ -221,6 +221,48 @@ function test_workspace_mail_sent_folder_customer_among_recipients()
 	pg_assert_true(!ws_mail_sent_to_customer('', $parsed), 'a conversation without an address');
 }
 
+function test_workspace_mail_sent_folder_bcc_header_is_read()
+{
+	$raw = "From: Team <team@example.com>\r\nTo: other@example.com\r\nBcc: \"Ali\" <Ali@Example.com>, c@example.com\r\n"
+		. "Subject: Re: Order [#T7]\r\nMessage-ID: <x1@example.com>\r\n\r\nHello\r\n";
+	$parsed = pg_mail_parse($raw, array('with_content' => true));
+
+	pg_assert_same(array('ali@example.com', 'c@example.com'), array_map(function ($address) {
+		return strtolower($address['email']);
+	}, ws_mail_sent_bcc($parsed)), 'the Bcc a mail program keeps in its sent copy');
+	pg_assert_true(ws_mail_sent_to_customer('ali@example.com', $parsed), 'a customer in Bcc of a real sent copy');
+	pg_assert_same(array(array('email' => 'b@example.com', 'name' => '')), ws_mail_sent_bcc(array('bcc' => array(array('email' => 'b@example.com', 'name' => '')))), 'a given list stays');
+	pg_assert_same(array(), ws_mail_sent_bcc(array('headers' => array())), 'no Bcc');
+}
+
+function test_workspace_mail_sent_folder_answer_written_before_the_fetch()
+{
+	// The customer's mail is dated 900 and was fetched at 1000; the answer
+	// was written in a mail program at 950, before the fetch.
+	$conversation = array('status' => 'open', 'first_in_at' => 1000, 'last_in_at' => 1000, 'last_out_at' => 0, 'first_reply_at' => 0);
+	$set = ws_mail_sent_conversation_changes($conversation, 950, 1000, true, 900);
+
+	pg_assert_same('waiting', $set['status'] ?? 'open', 'it answers the newest mail: waiting');
+	pg_assert_true($set['last_out_at'] > $conversation['last_in_at'], 'the card reads Answered (last_out_at past last_in_at)');
+	pg_assert_true($set['first_reply_at'] >= $conversation['first_in_at'], 'the first answer is never before the conversation came in');
+
+	$older = ws_mail_sent_conversation_changes($conversation, 850, 1000, true, 900);
+	pg_assert_true(!isset($older['status']), 'an answer older than the customer\'s newest mail leaves it open');
+	pg_assert_same(850, $older['last_out_at'], 'its own time');
+	pg_assert_same(1000, $older['first_reply_at'], 'the first answer is not before the conversation came in');
+}
+
+function test_workspace_mail_sent_folder_mail_to_others_is_no_answer()
+{
+	$conversation = array('status' => 'open', 'first_in_at' => 1000, 'last_in_at' => 1000, 'last_out_at' => 0, 'first_reply_at' => 0);
+
+	pg_assert_same(array('updated_at' => 2000), ws_mail_sent_conversation_changes($conversation, 1500, 2000, false, 900),
+		'a forward to a colleague in the thread: not answered, not waiting');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_sent_folder.php');
+	pg_assert_true(strpos($source, "ws_mail_sent_to_customer((string) \$conversation['customer_email'], \$parsed)") !== false, 'the store asks whether the customer got it');
+}
+
 function test_workspace_mail_sent_folder_position_resets_on_save()
 {
 	pg_assert_true(ws_mail_sent_position_resets(array('read_sent' => 1), array('read_sent' => 0)), 'switched off');
