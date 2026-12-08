@@ -82,6 +82,7 @@
 - bug-hunt-areas-api-board-imports.md: Bug hunt of the Trello import's API routes (POST /workspace/board-imports, /{id}/run in api_board_imports.php), 2026-12-08: four faults fixed, what read clean, what was left
 - bug-hunt-areas-api-calendars.md: Bug hunt of the external API calendars and events (includes/api/resources/calendars.php, 2026-12-05, PR #13609): the three faults fixed and what read clean
 - bug-hunt-areas-api-canvases.md: The bug hunt of the Workspace canvases in the external API and MCP (includes/workspace/api_canvases.php, #13656): what it fixed and what read clean
+- bug-hunt-areas-api-console-guides.md: Bug hunt of API Documentation (includes/api/console_view.php) and the Application Access connection guides (app_guides.php): what it fixed, what read clean, what was left
 - bug-hunt-areas-api-contact-groups.md: Bug hunt of the external API contact groups resource (includes/api/resources/contact_groups.php, #13643): the delete of a group filled by rules fixed, what read clean
 - bug-hunt-areas-api-customers.md: Bug hunt of the external API customers resource, 2026-12-05, #13610: zip limit, search by every word with Turkish folding, opt-in for the whole address; what read clean, what was left [decision: here]
 - bug-hunt-areas-api-device-switch-store-credit.md: Bug hunt of the API's Team devices switch and a customer's store credit over the API (2026-12-08): what was read, nothing found to fix, what is left and why
@@ -696,6 +697,7 @@
 - bug-hunt-areas-visitor-retention.md: The bug hunt of visitor row retention (2026-12-05): the retention boundary, the daily summary's day, the pruning run and the rows it keeps; three faults fixed, one left for a bug issue
 - bug-hunt-areas-visitor-statistics.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
 - bug-hunt-areas-visitors-table-retention.md: The bug hunt of the visitors table retention (2026-12-08, #14301): which rows and tables visitor_retention.php removes and which never; one fault fixed, what read clean
+- bug-hunt-areas-volunteer-documents-events.md: Bug hunt of a volunteer's document upload and the volunteer events (2026-12-08): two faults fixed in volunteer_documents.php, what read clean in volunteer_events.php
 - bug-hunt-areas-volunteer-hours.md: Bug hunt of volunteer check-in and hours (2026-12-06, PR #13879): what it fixed in volunteer_hours.php, the issues it opened, what read clean [decision: decisions-made-product-172.md]
 - bug-hunt-areas-volunteer-shifts-tab.md: Bug hunt of a volunteer programme's Shifts tab (2026-12-06, PR #14146): the board, the place filter, Add shift, a shift's drawer; four faults fixed, what read clean
 - bug-hunt-areas-volunteer-shifts.md: The bug hunt of volunteer shifts (VS1 to VS8, 2026-11-24): sign-up, waitlist, swaps, calls and reminders, organiser screens, erasure and export, the signed page; what it fixed and what read clean
