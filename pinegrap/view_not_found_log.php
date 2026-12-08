@@ -35,7 +35,7 @@ $who_options = array(
 );
 
 $who = (isset($_GET['who']) && is_string($_GET['who']) && isset($who_options[$_GET['who']])) ? $_GET['who'] : '';
-$search = (isset($_GET['q']) && is_string($_GET['q'])) ? mb_substr(trim($_GET['q']), 0, PG_NOT_FOUND_LOG_PATH_MAX, 'UTF-8') : '';
+$search = pg_not_found_log_search_input($_GET['q'] ?? null);
 
 $kept = array_filter(array('who' => $who, 'q' => $search), 'strlen');
 
@@ -200,11 +200,13 @@ foreach ($rows as $row) {
     $list_rows[] = array(
         'id' => (int) $row['id'],
         'cells' => array(
-            'path' => pg_list_cell('<div class="pg-404-cell-wrap"><span class="font-monospace text-break">' . $address . '</span>' . $output_state . '</div>', 'align-middle', array('data-pg-sort-value' => $path)),
+            // The file writes the address alone, not the state note beside it,
+            // and the whole referrer the cell cuts.
+            'path' => pg_list_cell_export(pg_list_cell('<div class="pg-404-cell-wrap"><span class="font-monospace text-break">' . $address . '</span>' . $output_state . '</div>', 'align-middle', array('data-pg-sort-value' => $path)), 'text', PATH . $path),
             'hits' => pg_list_cell_export(pg_list_cell(pg_format_number($hits, 0), 'align-middle', array('data-pg-sort-value' => $hits)), 'number', (int) $hits),
             // The file writes 0 where the screen shows a dash: a count sums.
             'crawlers' => pg_list_cell_export(pg_list_cell(($crawler_hits > 0) ? pg_format_number($crawler_hits, 0) : '<span class="fg-secondary">-</span>', 'align-middle', array('data-pg-sort-value' => $crawler_hits)), 'number', (int) $crawler_hits),
-            'referrer' => pg_list_cell(($referrer !== '') ? '<div class="text-break pg-404-cell-wrap">' . h(mb_substr($referrer, 0, 90, 'UTF-8')) . ((mb_strlen($referrer, 'UTF-8') > 90) ? '…' : '') . '</div>' : '<span class="fg-secondary">-</span>', 'align-middle small'),
+            'referrer' => pg_list_cell_export(pg_list_cell(($referrer !== '') ? '<div class="text-break pg-404-cell-wrap">' . h(mb_substr($referrer, 0, 90, 'UTF-8')) . ((mb_strlen($referrer, 'UTF-8') > 90) ? '…' : '') . '</div>' : '<span class="fg-secondary">-</span>', 'align-middle small'), 'text', $referrer),
             'first_seen' => pg_list_table_when_cell((int) $row['first_seen']),
             'last_seen' => pg_list_table_when_cell((int) $row['last_seen']),
             'actions' => pg_list_cell($output_create
@@ -255,7 +257,7 @@ echo pg_page_shell($shell) . '
                 ' . (($who !== '') ? '<input type="hidden" name="who" value="' . h($who) . '">' : '') . '
                 <label class="form-control form-control-sm form-adorn rounded-pill">
                     <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                    <input type="search" class="form-ghost" id="pg_404_search" name="q" value="' . h($search) . '" maxlength="' . (int) PG_NOT_FOUND_LOG_PATH_MAX . '" placeholder="' . h(lang('Search addresses')) . '" aria-label="' . h(lang('Search')) . '">
+                    <input type="search" class="form-ghost" id="pg_404_search" name="q" value="' . h($search) . '" maxlength="' . (int) PG_NOT_FOUND_LOG_SEARCH_INPUT_MAX . '" placeholder="' . h(lang('Search addresses')) . '" aria-label="' . h(lang('Search')) . '">
                 </label>
             </form>',
             pg_filter_select('who', $who_options, $who, array('keep' => array('q'), 'label' => lang('Who asked'), 'icon' => 'person', 'action' => 'view_not_found_log.php')),
