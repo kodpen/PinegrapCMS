@@ -39,6 +39,7 @@
 - clean-up-tool-file-list.md: The Cleanup tool's list (pg_clean_up_file_list()) and data/temp sweep: never list a live file name, how to verify before adding, and $temp_keep for non-regenerable temp files. [decision: decisions-made.md]
 - cloud-file-picker-onedrive.md: OneDrive in Upload File's cloud picker (#3261): the v8 picker with OneDrive/SharePoint tokens per resource, the Graph download through its pre-authenticated address, the Entra setup
 - cloud-file-picker.md: Upload File's cloud picker (#3238, #3261): Google, OneDrive and Dropbox pickers hand back only an id or link; the server downloads within the upload limit and stores through pg_file_store_upload() [decision: decisions-made-product-5.md]
+- cloudflare-account-token.md: Connections › Cloudflare "Check the token" accepts an account-owned API token: user/tokens/verify refuses it as unknown, so its zones' account verifies it (#14239, PR #14268)
 - cloudflare-connection.md: The Cloudflare connection: token sealed in connect_apps row "cloudflare", zone in its options, checked and saved on Connections, read by pg_cloudflare_connection()
 - cloudflare-dns-dialog.md: Cloudflare Tools DNS records (#3628): hidden dialog groups disabled, MX priority into Edit, Content required where shown, Edit keeps comment/tags/settings, every page of records listed
 - cloudflare-image-vary-rule-plan.md: How Cloudflare Tools writes the WebP Cache Rule: create, add, update, none or failed from the entrypoint read; a rule added by hand and one set to Bypass cache

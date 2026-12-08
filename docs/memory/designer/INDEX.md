@@ -255,6 +255,7 @@
 - design-template-dealership.md: Car Dealership template (pinegrap-dealership): vehicles as a collection with filters, test drive, trade-in and finance requests followed from the account, pdl- look, tests.
 - design-template-drivingschool-pages.md: Driving School home and sector pages on its block family since 1.1.0: the block behind each section, entrances, what was dropped
 - design-template-drivingschool.md: Driving School template (pinegrap-drivingschool): licence classes, courses and pass stories as collections, enrolment and lesson requests, online lessons, no shop, pdr- look, tests.
+- design-template-events-key.md: A template's `events` key (TF1): a sample calendar and events dated from the day of publishing, made by Publish only while the site has no upcoming calendar event
 - design-template-events-pages.md: Events template 2.0.0: home and programme on the Conference blocks: the builders, each page's composition, motion, what left, the test
 - design-template-events-refresh.md: Events template 2.1.0 (TR29): the Events Calendar and its event page, passes that give tickets with a code, the footer link, its features
 - design-template-events-words.md: Events template wording: "Events" is Etkinlikler (1.0.3, #4810), bilet, oturum dizisi, own keys for registration pages (1.0.1, #4825), ticket breadcrumb Biletler (1.0.4), heading order (1.0.2, #4824).
@@ -287,7 +288,8 @@
 - design-template-gym-home.md: Gym template's home, classes and timetable pages on the Gym blocks (1.1.0, #8655): sections, motion, the parallax picture layer, pgy-anchor and pgy-depth, what the editor cannot do yet, tests
 - design-template-gym-renewal-reviews.md: Gym template 1.2.0 (TR19): Unlimited renewed monthly (a recurring catalog product), member reviews with stars, Buy a Membership in the footer, subscriptions, features
 - design-template-gym.md: Gym template (pinegrap-gym): classes and a timetable, trainers, plans, class booking and join requests, memberships in the shop with a members' area, pgy- look, tests.
-- design-template-hello.md: Hello template 2.6.0: threads and the reply e-mail card on the Comments widget, product reviews, the Favourites page and its shop-only links, Google Reviews beside the testimonials [decision: decisions-made-product-16.md]
+- design-template-hello-motion.md: Hello 2.7.0 polish: home feature tiles on the Bento: Features structure, quiet motion on home, about and services, colours fixed for dark mode
+- design-template-hello.md: Hello template 2.7.0: Comments widget threads, product reviews, Favourites page with shop-only links, Google Reviews beside the testimonials [decision: decisions-made-product-16.md]
 - design-template-homeservices-booking.md: Home Services 2.1.0 (TR31): a visit booked at a free time on book_online beside the visit request, features, sample visits and hours
 - design-template-homeservices-fit.md: Home Services 2.0.0 browser fixes: the header opens out at 1200 px, the price tables' scroll boxes are positioned, dark tertiary bands mix their text colour lighter; why and the numbers
 - design-template-homeservices-pages.md: Home Services 2.0.0: home on the Home Services blocks and Arrival Windows, service areas on the Zones block, motion elsewhere; builders, data, limits, test

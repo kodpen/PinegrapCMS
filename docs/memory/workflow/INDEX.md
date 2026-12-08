@@ -348,6 +348,7 @@
 - bug-hunt-areas-menus-navigation.md: The bug hunt of site menus and navigation (2026-11-24, hunt 36): the faults fixed, what was left for a decision, what was read clean
 - bug-hunt-areas-merchant-center-push.md: Bug hunt of the Merchant Center push (2026-12-04): what was read, the three faults fixed (market currency, an ended offer kept, the update source left after stopping), what read clean
 - bug-hunt-areas-message-link-preview-translate.md: The bug hunt in a Workspace message's link preview and Translate (2026-11-28): what was fixed, what was read clean, what is left
+- bug-hunt-areas-message-reactions-polls.md: Bug hunt of a message's reactions, checklist ticks and polls (interact.php, 2026-12-08, PR #14248): four faults fixed, one guest-page twin as an issue, what read clean
 - bug-hunt-areas-messages-area.md: The bug hunt of the Communication area's tabs and gates (2026-12-05): the Incoming e-mail tab left out while its screen would refuse, what was read clean
 - bug-hunt-areas-messages-sends.md: The bug hunt of Communication › Sends, its list and its figures (2026-12-05): four faults fixed, the Run now question left as #13748, what was read clean
 - bug-hunt-areas-migration-steps-11.md: Bug hunt of the 2026.11.0 migration steps (area 13, #11376): no fault; run twice, cut off at 57 points, paused, upgraded from a real 2026.4.10 install, tables of schema-46 to -49 matched
@@ -478,6 +479,7 @@
 - bug-hunt-areas-screen-my-library.md: Screen hunt of the designer's My library (2026-11-29): its group in Blocks, the save window, "Manage library", the file's toasts; opened, fixed, read clean, gaps left in the core
 - bug-hunt-areas-screen-order-shipment.md: The screen hunt of View Order's shipment card and the "Mark Shipped Selected" confirmation (2026-11-29, bug-hunt-areas-11): what was opened, the issue opened, what was read clean
 - bug-hunt-areas-screen-product-stock.md: The screen hunt of "All Out of Stock Products", "Running low" and the quick edit the dashboard's "Add stock" opens (2026-11-29, bug-hunt-areas-11): what was opened, found and read clean
+- bug-hunt-areas-screen-settings-general-email.md: Screen hunt of Site Settings › General, Communication and E-mail (E-mail sending, Mailboxes) on a sandbox (2026-12-08): five faults fixed, what read clean, what was left
 - bug-hunt-areas-screen-workspace-tasks.md: Hunt of the screen area screen-workspace-tasks (bug-hunt-areas-11, 2026-11-29, PR #12430): My Tasks on a sandbox at 1,440 and 390 px, light and dark; what it fixed, what read clean, issue #12436
 - bug-hunt-areas-search-console.md: Bug hunt of the Google Search Console connection (2026-12-02): what was fixed, what read clean, the issue it opened
 - bug-hunt-areas-security-scan.md: The bug hunt in the Security Scan (built in #11425 to #11672, SC1 to SC9), PR #11777: the faults fixed, what was read clean and what was seen and left [decision: here]
