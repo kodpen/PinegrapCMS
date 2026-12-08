@@ -26,17 +26,21 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * The handles of the application agents a discussion reaches through its
  * channel, asked there by name only. A model agent is never woken by
- * @herkes, so it is not named. Pure.
+ * @herkes, so it is not named; nor is one the same message already woke by
+ * its name ("@herkes @coder"), which answers anyway. Pure.
  *
- * @param array[] $rows ws_agent_reach_rows(): kind, handle, reach_from
+ * @param array[]  $rows  ws_agent_reach_rows(): id, kind, handle, reach_from
+ * @param string[] $woken agent values ws_agent_after_send() made requests for
  * @return string[]
  */
-function ws_everyone_hint_by_name($rows)
+function ws_everyone_hint_by_name($rows, $woken = array())
 {
     $handles = array();
+    $woken = (array) $woken;
 
     foreach ((array) $rows as $row) {
-        if (((string) ($row['kind'] ?? '') === 'app') && ((int) ($row['reach_from'] ?? 0) > 0) && ((string) ($row['handle'] ?? '') !== '')) {
+        if (((string) ($row['kind'] ?? '') === 'app') && ((int) ($row['reach_from'] ?? 0) > 0) && ((string) ($row['handle'] ?? '') !== '')
+            && !in_array(ws_agent_request_value($row), $woken, true)) {
             $handles[] = (string) $row['handle'];
         }
     }
@@ -121,7 +125,7 @@ function ws_everyone_hint_after($channel, $by_person, $body, $woken)
     }
 
     $rows = ws_agent_reach_rows($channel);
-    $by_name = ws_everyone_hint_by_name($rows);
+    $by_name = ws_everyone_hint_by_name($rows, $woken);
 
     if (!ws_everyone_hint_due(true, true, $body, ws_everyone_hint_tag_woke($rows, $woken), $by_name)) {
         return 0;
