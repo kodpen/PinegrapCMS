@@ -350,3 +350,17 @@ function test_style_guide_em_follows_the_stylesheets_text_size()
 	$styles = pg_style_guide_text_styles('body { font-size: 1.125em; }', $v);
 	pg_assert_same(18, style_guide_test_row($styles, 'key', 'body')['px'], 'the text\'s em is on the 16 px root');
 }
+
+// A number written without its leading zero (".875rem", as a minifier
+// writes it) is the same size: the class is listed, the built-in changed.
+function test_style_guide_reads_a_size_without_its_leading_zero()
+{
+	$d = pg_design_variables_defaults('', '');
+	$styles = pg_style_guide_text_styles(".fine { font-size: .875rem; }\nsmall { font-size: .8em; }\nh2 { line-height: .95; }", $d);
+	$fine = style_guide_test_row($styles, 'key', 'fine');
+	pg_assert_true($fine !== null, 'a class sized ".875rem" is a text style');
+	pg_assert_same('0.875rem', $fine === null ? null : $fine['size'], 'its size with the zero');
+	pg_assert_same(14, $fine === null ? null : $fine['px'], 'its px');
+	pg_assert_same('0.8em', style_guide_test_row($styles, 'key', 'small')['size'], 'small takes ".8em"');
+	pg_assert_same('0.95', style_guide_test_row($styles, 'key', 'h2')['line_height'], 'a line height of ".95"');
+}

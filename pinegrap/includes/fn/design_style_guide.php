@@ -394,7 +394,8 @@ function _pg_style_guide_text_declarations($body)
         $value = trim(preg_replace('/\s*!important\s*$/i', '', trim(substr($decl, $at + 1))));
         switch ($name) {
             case 'font-size':
-                if (preg_match('/^(\d{1,3}(?:\.\d{1,4})?)(rem|em|px)$/i', $value, $m) && (float)$m[1] > 0) {
+                // ".875rem" is 0.875rem: a minified stylesheet drops the zero.
+                if (preg_match('/^(\d{1,3}(?:\.\d{1,4})?|\.\d{1,4})(rem|em|px)$/i', $value, $m) && (float)$m[1] > 0) {
                     $out['size'] = _pg_design_variable_num($m[1]) . strtolower($m[2]);
                 }
                 break;
@@ -409,7 +410,7 @@ function _pg_style_guide_text_declarations($body)
                 if (preg_match('/^[1-9]00$/', $w)) $out['weight'] = $w;
                 break;
             case 'line-height':
-                if (preg_match('/^\d(?:\.\d{1,3})?$/', $value)) $out['line_height'] = _pg_design_variable_num($value);
+                if (preg_match('/^(?:\d(?:\.\d{1,3})?|\.\d{1,3})$/', $value)) $out['line_height'] = _pg_design_variable_num($value);
                 break;
         }
     }
