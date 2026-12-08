@@ -23811,6 +23811,10 @@
                 row(t('about_records'), preview.refs_html, true);
             }
 
+            if (preview.labels_html) {
+                row(t('lb_labels'), preview.labels_html, true);
+            }
+
             card.appendChild(list);
 
             if (command.check && command.check.items.length) {
@@ -29569,6 +29573,16 @@
                         var item = button('ws-board-item' + (task.due ? ' ws-item-due' : '') + (task.priority === 'urgent' ? ' ws-item-urgent' : ''), task.title);
                         item.title = task.title + ' · ' + t('minutes_short', task.minutes) + (task.estimated ? '' : ' · ' + t('not_estimated'));
 
+                        // The labels' tone dots before the title, which the
+                        // cell cuts with three dots.
+                        var boardDots = window.PGWsTaskLabels ? window.PGWsTaskLabels.dots(task.labels) : null;
+
+                        if (boardDots) {
+                            boardDots.classList.add('me-1');
+                            item.insertBefore(boardDots, item.firstChild);
+                            item.title += ' · ' + boardDots.title;
+                        }
+
                         // "Made by <application>" under the title.
                         if (task.made_by) {
                             var madeBy = el('span', 'ws-task-made-by ws-board-made-by');
@@ -30004,6 +30018,12 @@
             } else {
                 chip.appendChild(task.upcoming ? icon('bi-arrow-repeat') : el('span', 'ws-status-dot ws-s-' + task.status));
                 chip.appendChild(el('span', 'ws-cal-task-title', task.title));
+
+                var calDots = window.PGWsTaskLabels ? window.PGWsTaskLabels.dots(task.labels) : null;
+
+                if (calDots) {
+                    chip.appendChild(calDots);
+                }
 
                 chip.appendChild(avatarStack('ws-avatars-sm', (task.people || []).map(person).filter(Boolean), 3));
             }

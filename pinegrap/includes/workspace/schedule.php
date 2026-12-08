@@ -1348,6 +1348,27 @@ function ws_board($viewer, $from, $days = 7, $department_id = 0, $only_me = fals
         );
     }
 
+    // The tone dots of the tasks' labels, read once for the whole board.
+    $task_ids = array();
+
+    foreach ($rows as $row) {
+        foreach ($row['cells'] as $cell) {
+            foreach ($cell['tasks'] as $item) {
+                $task_ids[(int) $item['id']] = (int) $item['id'];
+            }
+        }
+    }
+
+    $dots = function_exists('ws_task_label_dots_map') ? ws_task_label_dots_map(array_values($task_ids)) : array();
+
+    foreach ($rows as $r => $row) {
+        foreach ($row['cells'] as $c => $cell) {
+            foreach ($cell['tasks'] as $t => $item) {
+                $rows[$r]['cells'][$c]['tasks'][$t]['labels'] = $dots[(int) $item['id']] ?? array();
+            }
+        }
+    }
+
     $out = array(
         'from'  => $from,
         'to'    => $to,
