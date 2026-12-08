@@ -277,3 +277,11 @@ function test_settings_maintenance_fold_sales_watch_listed_only_with_the_shop()
 	$source = settings_maintenance_fold_test_source('includes/settings/registry.php');
 	pg_assert_true(preg_match("/if \(!defined\('ECOMMERCE'\) \|\| \(ECOMMERCE !== true\)\) \{\s+unset\(\\\$categories\['maintenance'\]\['sections'\]\['pgset-sales-watch'\], \\\$categories\['maintenance'\]\['keywords'\]\['pgset-sales-watch'\]\);/", $source) === 1, 'left out of the list with the shop off');
 }
+
+// One PHP error is said in the singular.
+function test_settings_maintenance_fold_problem_report_counts()
+{
+	pg_assert_same('No PHP error in the last day · nothing sent', pg_maintenance_fold_problem_report(array())['line'], 'none');
+	pg_assert_same('1 PHP error in the last day · nothing sent', pg_maintenance_fold_problem_report(array('php_errors' => array('lines' => 1)))['line'], 'one, singular');
+	pg_assert_same('3 PHP errors in the last day · nothing sent', pg_maintenance_fold_problem_report(array('php_errors' => array('lines' => 3)))['line'], 'several');
+}

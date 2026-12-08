@@ -511,5 +511,5 @@ function pg_maintenance_fold_problem_report($report)
         return array('line' => lang('No PHP error in the last day · nothing sent'), 'pill' => null, 'attention' => false);
     }
 
-    return array('line' => lang(array('string' => '{var:1} PHP errors in the last day · nothing sent', 'vars' => array($lines))), 'pill' => null, 'attention' => false);
+    return array('line' => lang(array('string' => '{var:1} PHP error{suffix:1} in the last day · nothing sent', 'vars' => array($lines), 'suffix' => array(($lines === 1) ? '' : 's'))), 'pill' => null, 'attention' => false);
 }
