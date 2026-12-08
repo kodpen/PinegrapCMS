@@ -53,7 +53,9 @@ function ws_followup_task_data($viewer_id, $input, $now)
     $refs = array();
 
     foreach (ws_task_ref_tokens($input['refs'] ?? array()) as $token) {
-        if (in_array($token['type'], ws_record_type_keys(), true)) {
+        // A tag without an id is never kept (ws_refs_store()): the task
+        // would carry no record and could not be found again.
+        if (in_array($token['type'], ws_record_type_keys(), true) && ((int) $token['id'] > 0)) {
             $key = '<#' . $token['type'] . ':' . (int) $token['id'] . '>';
             $refs[$key] = $key;
         }
@@ -122,8 +124,56 @@ function ws_followup_task_data($viewer_id, $input, $now)
 }
 
 /**
- * An open task already following a record up in the same place: in the
- * channel, or, with no channel, one with one of these people on it.
+ * Where an open follow-up of a record is looked for: a task carrying the
+ * record's tag that is still open, in the channel, or with one of these
+ * people on it wherever it is. A job that runs again picks the most recently
+ * active channel about the customer each run, and drops a channel the person
+ * can no longer write in, so the open one may sit in another place than the
+ * one asked for now. Pure.
+ *
+ * @param string $ref        the record's tag, '<#type:id>'
+ * @param int    $channel_id 0 for none
+ * @param int[]  $user_ids
+ * @return string the WHERE of ws_followup_task_find(), '' when there is
+ *                nothing to look for
+ */
+function ws_followup_task_find_where($ref, $channel_id, $user_ids)
+{
+    $tokens = ws_tokens($ref);
+
+    if (empty($tokens) || ((int) $tokens[0]['id'] <= 0)) {
+        return '';
+    }
+
+    $places = array();
+
+    if ((int) $channel_id > 0) {
+        $places[] = "t.channel_id = '" . (int) $channel_id . "'";
+    }
+
+    $ids = array();
+
+    foreach ((array) $user_ids as $user_id) {
+        if ((int) $user_id > 0) {
+            $ids[(int) $user_id] = (int) $user_id;
+        }
+    }
+
+    if (!empty($ids)) {
+        $places[] = "t.id IN (SELECT task_id FROM ws_task_assignees WHERE user_id IN (" . implode(',', $ids) . "))";
+    }
+
+    if (empty($places)) {
+        return '';
+    }
+
+    return "r.source_type = 'task' AND r.ref_type = '" . e($tokens[0]['type']) . "' AND r.ref_id = '" . (int) $tokens[0]['id'] . "'
+        AND t.status IN ('todo', 'doing', 'waiting') AND (" . implode(' OR ', $places) . ")";
+}
+
+/**
+ * An open task already following a record up: in the channel, or with one
+ * of these people on it (ws_followup_task_find_where()).
  *
  * @param string $ref        the record's tag, '<#type:id>'
  * @param int    $channel_id
@@ -132,31 +182,10 @@ function ws_followup_task_data($viewer_id, $input, $now)
  */
 function ws_followup_task_find($ref, $channel_id, $user_ids)
 {
-    $tokens = ws_tokens($ref);
+    $where = ws_followup_task_find_where($ref, $channel_id, $user_ids);
 
-    if (empty($tokens)) {
+    if ($where === '') {
         return 0;
-    }
-
-    $where = "r.source_type = 'task' AND r.ref_type = '" . e($tokens[0]['type']) . "' AND r.ref_id = '" . (int) $tokens[0]['id'] . "'
-        AND t.status IN ('todo', 'doing', 'waiting')";
-
-    if ((int) $channel_id > 0) {
-        $where .= " AND t.channel_id = '" . (int) $channel_id . "'";
-    } else {
-        $ids = array();
-
-        foreach ((array) $user_ids as $user_id) {
-            if ((int) $user_id > 0) {
-                $ids[(int) $user_id] = (int) $user_id;
-            }
-        }
-
-        if (empty($ids)) {
-            return 0;
-        }
-
-        $where .= " AND t.channel_id = 0 AND t.id IN (SELECT task_id FROM ws_task_assignees WHERE user_id IN (" . implode(',', $ids) . "))";
     }
 
     return (int) db_value("SELECT t.id FROM ws_refs AS r INNER JOIN ws_tasks AS t ON t.id = r.source_id
@@ -172,9 +201,10 @@ function ws_followup_task_find($ref, $channel_id, $user_ids)
  *
  * @param array $viewer ws_viewer() of the person it is opened as
  * @param array $input  see ws_followup_task_data()
- * @param bool  $once   hand back an open follow-up of the first record in the
- *                      same place (ws_followup_task_find()) rather than open a
- *                      second one: for jobs that run again
+ * @param bool  $once   hand back an open follow-up of the first record, in the
+ *                      channel or with one of the same people on it
+ *                      (ws_followup_task_find()), rather than open a second
+ *                      one: for jobs that run again
  * @param bool  $dry    make every check of ws_task_create() and open nothing
  *                      (the API's dry run): task_id is then 0
  * @return array ok, error, field, task_id, existing (an open one handed back)
@@ -196,6 +226,7 @@ function ws_followup_task_open($viewer, $input, $once = false, $dry = false)
     }
 
     $data = $check['data'];
+    $asked_channel_id = (int) $data['channel_id'];
 
     if (($data['channel_id'] > 0) && !ws_can_post_channel($viewer, ws_channel($data['channel_id']))) {
         $data['channel_id'] = 0;
@@ -206,7 +237,9 @@ function ws_followup_task_open($viewer, $input, $once = false, $dry = false)
     }
 
     if ($once) {
-        $found = ws_followup_task_find($data['refs'][0], $data['channel_id'], $data['assignees']);
+        // The channel asked for even when it was left out above: an open
+        // follow-up there is still the record's one.
+        $found = ws_followup_task_find($data['refs'][0], $asked_channel_id, $data['assignees']);
 
         if ($found > 0) {
             return array('ok' => true, 'error' => '', 'field' => '', 'task_id' => $found, 'existing' => true);
