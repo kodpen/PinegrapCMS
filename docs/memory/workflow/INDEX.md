@@ -91,6 +91,7 @@
 - bug-hunt-areas-api-offers.md: Bug hunt of the External API offer read and update (2026-12-05): what was fixed, what read clean, what became an issue
 - bug-hunt-areas-api-office-files.md: Bug hunt of the Workspace API's Office file routes (includes/workspace/api_office_files.php, PR #14450): the four faults fixed, what read clean, what was left
 - bug-hunt-areas-api-shared-layer.md: The bug hunt of the external API's shared layer (fault, manners, response, router, preconditions, idempotency; channel message 10241, area c, PR #10615): three faults fixed, what was read clean
+- bug-hunt-areas-api-small-routes-activity.md: The bug hunt in the API's Mark all as read, Remove preview and GET /workspace/agent-instructions, and the Activity tab's repository part (2026-12-08): read clean, nothing fixed
 - bug-hunt-areas-api-store.md: Bug hunt of the external API store reference data (includes/api/resources/store.php, PR #13613): four faults fixed, what read clean
 - bug-hunt-areas-api-templates-thread-close.md: Bug hunt of channel templates and of concluding/renaming a discussion and closing an approval request in the external API (2026-12-08, PR #14469): the one fault fixed and what read clean
 - bug-hunt-areas-api-threads.md: Bug hunt of the external API's Workspace discussions, scheduled messages and note versions (includes/workspace/api_threads.php, PR #13657): the two faults fixed and what read clean
