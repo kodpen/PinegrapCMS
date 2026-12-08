@@ -337,6 +337,7 @@ $mail_parts['domain'] = array('html' => '
 // The address it goes to, the button (it saves first) and the last test's
 // result, kept in config_text by pg_mail_settings_send_test().
 $mail_test = pg_mail_sending_fold_test(pg_mail_test_result_decode(pg_config_text('mail_test_last')), time());
+$mail_test_to = pg_mail_test_recipient(EMAIL_ADDRESS);
 
 $mail_parts['test'] = array('html' => '
                         <div id="pgset-mail-test" class="pg-set-card">
@@ -345,7 +346,7 @@ $mail_parts['test'] = array('html' => '
                                     ' . lang('Send a test') . '
                                 </div>
                                 <div class="card-body">
-                                    <p class="pg-field-help mt-0">' . h(lang(array('string' => 'The test goes to {var:1}.', 'vars' => array(EMAIL_ADDRESS)))) . '</p>'
+                                    <p class="pg-field-help mt-0">' . $mail_test_to['html'] . '</p>'
     . (($mail_test['result'] !== '') ? '
                                     <p class="pg-field-help d-flex flex-wrap align-items-center gap-2" role="status"><span class="pg-pill ' . h($mail_test['pill'][1]) . '">' . h($mail_test['pill'][0]) . '</span>' . h($mail_test['result']) . '</p>' : '') . '
                                     <div class="d-flex flex-wrap gap-2 mt-4">

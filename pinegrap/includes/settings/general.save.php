@@ -21,10 +21,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
 
     
-    // Remove a leading http:// or https:// from the hostname; the scheme is
-    // kept in url_scheme and a pasted URL must not end up in the column.
-    $hostname = trim((string) post_value('hostname'));
-    $hostname = preg_replace('#^https?://#i', '', $hostname);
+    // The host and its port alone: the scheme is kept in url_scheme, and a
+    // pasted URL's path must not end up in the column.
+    $hostname = pg_general_hostname_posted(post_value('hostname'));
 
     // The Support E-mail Address is the From of system mail: a broken one
     // refuses the whole save before anything is written. Blank is allowed.
@@ -123,7 +122,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             erp_seller_vkn = '" . escape($erp_seller_vkn_value) . "',
             erp_seller_tax_office = '" . escape(trim(post_value('erp_seller_tax_office'))) . "',
             hostname = '" . escape($hostname) . "',
-            email_address = '" . escape(post_value('email_address')) . "',
+            email_address = '" . escape(trim((string) post_value('email_address'))) . "',
             proxy_address = '" . escape(post_value('proxy_address')) . "',
             debug = '" . escape(post_value('debug')) . "',
             subscription_key = '" . escape($subscription_key) . "',
