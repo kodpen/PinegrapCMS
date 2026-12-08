@@ -23,6 +23,7 @@ if (!validate_erp_access($user)) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/drawer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_waybills');
 
@@ -119,7 +120,7 @@ foreach ($waybills as $waybill) {
     $list_rows[] = array(
         'id' => $id,
         'class' => $is_cancelled ? 'fg-secondary' : '',
-        'cells' => array(
+        'cells' => erp_list_export_waybill(array(
             'number' => pg_list_cell('<a href="' . h('edit_erp_waybill.php?id=' . $id . '&send_to=' . urlencode(REQUEST_URL)) . '" class="pg-link-body-emphasis" data-pg-open>' . h($waybill['full_number']) . '</a>', 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $waybill['full_number'])),
             'date' => pg_list_cell(h(prepare_form_data_for_output($waybill['issue_date'], 'date')), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $waybill['issue_date'])),
             'ship_date' => pg_list_cell(h(prepare_form_data_for_output($waybill['ship_date'], 'date')), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $waybill['ship_date'])),
@@ -131,7 +132,7 @@ foreach ($waybills as $waybill) {
             'invoice' => pg_list_cell($output_invoice),
             'status' => pg_list_cell($output_state),
             'actions' => pg_list_cell(erp_drawer_button($id)),
-        ),
+        ), $waybill),
     );
 }
 

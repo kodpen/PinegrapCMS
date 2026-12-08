@@ -25,6 +25,7 @@ if (!validate_erp_access($user)) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/drawer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_accounts');
 $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
@@ -183,7 +184,7 @@ foreach ($accounts as $account) {
 
     $list_rows[] = array(
         'id' => $id,
-        'cells' => array(
+        'cells' => erp_list_export_account(array(
             'name' => pg_list_cell('<a href="' . h('edit_erp_account.php?id=' . $id . '&send_to=' . urlencode(REQUEST_URL)) . '" class="' . trim('pg-link-body-emphasis' . $status_class) . '" data-pg-open>' . h($account['title']) . '</a>' . $output_edoc_flag, 'align-middle text-wrap text-break', array('data-pg-sort-value' => (string) $account['title'])),
             'kind' => pg_list_cell(h($kind_labels[$account['kind']] ?? $account['kind'])),
             'contact' => pg_list_cell($output_contact, 'align-middle', array('data-pg-sort-value' => ($contact_id > 0) ? 1 : 0)),
@@ -192,7 +193,7 @@ foreach ($accounts as $account) {
             'balance' => pg_list_cell(h(erp_money_out(abs($balance))) . $output_balance_fc, 'align-middle ' . $balance_class, array('data-pg-sort-value' => $balance)),
             'direction' => pg_list_cell(h($balance_side) . $output_credit_flag),
             'actions' => pg_list_cell(erp_drawer_button($id)),
-        ),
+        ), $account),
     );
 }
 

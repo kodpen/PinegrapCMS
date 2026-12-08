@@ -1,0 +1,169 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * ERP - the typed cells of the ERP lists for "Export this view to Excel".
+ *
+ * The lists print amounts and dates as formatted text ("1.250,00 ₺",
+ * "08.12.2026"). A spreadsheet can neither add up nor sort that text, so each
+ * list's row gives the driver the value behind the cell as well, through
+ * pg_list_cell_export(). The value is read from the record the row was built
+ * from, never parsed back from the shown text; the cell's HTML stays as it is.
+ *
+ * Money is typed only while every row of the list is in the home currency:
+ * a column that mixes currencies has no sum, so it keeps the shown text.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_ERP_ENTRY')) {
+    exit;
+}
+
+/**
+ * Whether every currency code of a list is the home currency. An empty code
+ * is a record written before currencies were kept: the home currency.
+ *
+ * @param array  $codes One currency code per row.
+ * @param string $base  The home currency code (erp_base_currency()).
+ *
+ * @return bool
+ */
+function erp_list_one_currency(array $codes, $base)
+{
+    $base = strtoupper(trim((string) $base));
+
+    foreach ($codes as $code) {
+        $code = strtoupper(trim((string) $code));
+
+        if (($code !== '') && ($code !== $base)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Sets a cell's export value when the row has that cell.
+ *
+ * @param array  $cells The row's cells, keyed by column.
+ * @param string $key   The column key.
+ * @param string $type  number, money, date or datetime.
+ * @param mixed  $value The record's value.
+ *
+ * @return array The cells.
+ */
+function erp_list_export_set(array $cells, $key, $type, $value)
+{
+    if (isset($cells[$key]) && is_array($cells[$key])) {
+        $cells[$key] = pg_list_cell_export($cells[$key], $type, $value);
+    }
+
+    return $cells;
+}
+
+/**
+ * Accounts (erp_accounts.php): the balance in the home currency, signed as it
+ * is stored: positive is owed to the shop, negative is owed by the shop. The
+ * screen shows the amount without its sign and says the side in Direction;
+ * the file keeps the sign, so a sum over the column is the net position.
+ *
+ * @param array $cells   The row's cells.
+ * @param array $account The erp_accounts row.
+ *
+ * @return array
+ */
+function erp_list_export_account(array $cells, array $account)
+{
+    return erp_list_export_set($cells, 'balance', 'money', (int) ($account['balance'] ?? 0));
+}
+
+/**
+ * Invoices (erp_invoices.php): the issue date, the due date where the screen
+ * shows one (a numbered invoice, not a draft or a return), and the tax, the
+ * total and the outstanding amount in the document's own currency.
+ *
+ * @param array $cells       The row's cells.
+ * @param array $invoice     The erp_invoices row with its effective_due.
+ * @param int   $open        The outstanding amount the row shows.
+ * @param bool  $money_typed Whether every document of the list is in the home currency.
+ *
+ * @return array
+ */
+function erp_list_export_invoice(array $cells, array $invoice, $open, $money_typed)
+{
+    $cells = erp_list_export_set($cells, 'date', 'date', (string) ($invoice['issue_date'] ?? ''));
+
+    $due_shown = ((string) ($invoice['status'] ?? '') !== 'draft') && ((string) ($invoice['doc_type'] ?? '') === 'invoice');
+    $cells = erp_list_export_set($cells, 'due', 'date', $due_shown ? (string) ($invoice['effective_due'] ?? '') : '');
+
+    if ($money_typed) {
+        $cells = erp_list_export_set($cells, 'tax', 'money', (int) ($invoice['tax_total'] ?? 0));
+        $cells = erp_list_export_set($cells, 'total', 'money', (int) ($invoice['grand_total'] ?? 0));
+        $cells = erp_list_export_set($cells, 'outstanding', 'money', (int) $open);
+    }
+
+    return $cells;
+}
+
+/**
+ * Delivery notes (erp_waybills.php): the issue date, the shipment date and
+ * the count of lines.
+ *
+ * @param array $cells   The row's cells.
+ * @param array $waybill The erp_waybills row with its line_count.
+ *
+ * @return array
+ */
+function erp_list_export_waybill(array $cells, array $waybill)
+{
+    $cells = erp_list_export_set($cells, 'date', 'date', (string) ($waybill['issue_date'] ?? ''));
+    $cells = erp_list_export_set($cells, 'ship_date', 'date', (string) ($waybill['ship_date'] ?? ''));
+
+    return erp_list_export_set($cells, 'lines', 'number', (int) ($waybill['line_count'] ?? 0));
+}
+
+/**
+ * Tills (erp_cash.php): the count of movements and the balance, signed.
+ *
+ * @param array $cells       The row's cells.
+ * @param array $till        The erp_cash_accounts row.
+ * @param int   $movements   The count of movements the row shows.
+ * @param bool  $money_typed Whether every till of the list is shown in the home currency.
+ *
+ * @return array
+ */
+function erp_list_export_till(array $cells, array $till, $movements, $money_typed)
+{
+    $cells = erp_list_export_set($cells, 'movements', 'number', (int) $movements);
+
+    if ($money_typed) {
+        $cells = erp_list_export_set($cells, 'balance', 'money', (int) ($till['balance'] ?? 0));
+    }
+
+    return $cells;
+}
+
+/**
+ * Incoming e-invoices (erp_inbox.php): the document's date and its total.
+ *
+ * @param array $cells       The row's cells.
+ * @param array $row         The erp_edoc_inbox row.
+ * @param bool  $money_typed Whether every document of the list is in the home currency.
+ *
+ * @return array
+ */
+function erp_list_export_inbox(array $cells, array $row, $money_typed)
+{
+    $cells = erp_list_export_set($cells, 'date', 'date', (string) ($row['issue_date'] ?? ''));
+
+    if ($money_typed) {
+        $cells = erp_list_export_set($cells, 'total', 'money', (int) ($row['total'] ?? 0));
+    }
+
+    return $cells;
+}

@@ -24,6 +24,7 @@ if (!validate_erp_access($user)) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/drawer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_invoices');
 
@@ -297,6 +298,10 @@ $direction_labels = array(
 // them in the browser (browser mode) and keeps a heading's sort.
 $list_rows = array();
 
+// The file adds up the amount columns only while every document is in the
+// home currency; a list holding a foreign one keeps their shown text.
+$money_typed = erp_list_one_currency(array_column($invoices, 'currency'), erp_base_currency());
+
 foreach ($invoices as $invoice) {
     $id = (int) $invoice['id'];
     $status = (string) $invoice['status'];
@@ -370,7 +375,7 @@ foreach ($invoices as $invoice) {
 
     $list_rows[] = array(
         'id' => $id,
-        'cells' => array(
+        'cells' => erp_list_export_invoice(array(
             // A draft has no number: it sorts after the numbered documents.
             'number' => pg_list_cell($output_number, 'align-middle text-nowrap', array('data-pg-sort-value' => $is_draft ? ('~' . $id) : (string) $invoice['full_number'])),
             'date' => pg_list_cell(h(prepare_form_data_for_output($invoice['issue_date'], 'date')), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $invoice['issue_date'])),
@@ -386,7 +391,7 @@ foreach ($invoices as $invoice) {
                 'align-middle fw-bold', array('data-pg-sort-value' => (int) $invoice['grand_total_base'])),
             'outstanding' => pg_list_cell(h(erp_money_out_currency($open, $currency)), 'align-middle ' . (($open > 0) ? 'fg-danger' : 'fg-secondary'), array('data-pg-sort-value' => $open)),
             'actions' => pg_list_cell(erp_drawer_button($id)),
-        ),
+        ), $invoice, $open, $money_typed),
     );
 }
 
