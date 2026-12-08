@@ -47,15 +47,17 @@ function ws_wtable_lookup_parts($column)
 }
 
 /**
- * Whether a lookup may show a column of this type: any but a row link and
- * another lookup, so a lookup reads one linked row and stops there. Pure.
+ * Whether a lookup may show a column of this type: any but a row link,
+ * another lookup and a rollup, so a lookup reads one linked row and stops
+ * there. A rollup of the linked table is worked out only when that table
+ * is read itself, never for the linked rows read here. Pure.
  *
  * @param string $type
  * @return bool
  */
 function ws_wtable_lookup_shows($type)
 {
-    return isset(ws_wtable_column_types()[(string) $type]) && !in_array((string) $type, array('row', 'lookup'), true);
+    return isset(ws_wtable_column_types()[(string) $type]) && !in_array((string) $type, array('row', 'lookup', 'rollup'), true);
 }
 
 /**
