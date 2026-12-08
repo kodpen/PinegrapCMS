@@ -8564,6 +8564,7 @@
     "The street box of checkout, the address book and the panel's address forms lists matching addresses; a pick fills the other boxes. The site asks the provider itself, so no key or provider script reaches the visitor, and what the visitor typed is never replaced unless they pick.": "Ödeme sayfasının, adres defterinin ve panelin adres formlarının sokak kutusu eşleşen adresleri listeler; bir seçim diğer kutuları doldurur. Sağlayıcıya site kendisi sorar; ziyaretçiye ne anahtar ne de sağlayıcı betiği ulaşır. Ziyaretçinin yazdığı, bir öneri seçmedikçe değiştirilmez.",
     "The street light in front of number 12 has been out for a week, and the pavement under it is broken. The corner is very dark in the evening.": "12 numaranın önündeki sokak lambası bir haftadır yanmıyor, altındaki kaldırım da kırık. Köşe akşamları çok karanlık.",
     "The street lights and the safety barriers put up.": "Sokak lambaları ve güvenlik bariyerleri kurulur.",
+    "The street market": "Semt pazarı",
     "The streets within three kilometres of us.": "Bize üç kilometre mesafedeki sokaklar.",
     "The structured data of {var:1} is not valid JSON.": "{var:1} sayfasının yapılandırılmış verisi geçerli JSON değil.",
     "The structured data of {var:1} is too long; it can be at most 64 KB.": "{var:1} sayfasının yapılandırılmış verisi çok uzun; en çok 64 KB olabilir.",
