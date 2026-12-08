@@ -202,6 +202,7 @@
 - bug-hunt-areas-comment-list-edit.md: Bug hunt of the Comments list and its quick edit (2026-12-06, PR #14139): two faults fixed (sort values after a save, stars on product questions), what read clean, what was left
 - bug-hunt-areas-comments-recent.md: Bug hunt of the Comments widget's recent mode, kind comments_recent (2026-12-05): no fault found; the gates, statements, merge, links and renderer that read clean
 - bug-hunt-areas-comments-reviews.md: Bug hunt 23, page comments and product reviews (2026-11-24): links in a comment's text, a deleted page's comment notifications, the deleted product finding, what read clean
+- bug-hunt-areas-commerce-list-columns.md: Bug hunt of the orders, gift cards, key codes and shipping methods list columns in the browser list (2026-12-08): what was fixed, what read clean, what was left
 - bug-hunt-areas-common-dynamic-regions.md: Bug hunt of the common and dynamic regions (2026-12-06, PR #13918): the inline region save's refusals, status codes and repeated page region saves fixed; one issue (#13924); what read clean [decision: decisions-made-product-175.md]
 - bug-hunt-areas-connections-merges.md: The bug hunt in Connections after the CX11 merges (area connections-merges): Claude's, the chat services' and the MCP connectors' pages; the faults fixed and what was read clean
 - bug-hunt-areas-connections-unsplash-cloudflare.md: The bug hunt of the Unsplash key and the Cloudflare token and zone on Connections (CK1, CK2), 2026-12-08, PR #14231: one text fault fixed, issue #14239, what read clean
@@ -721,6 +722,7 @@
 - bug-hunt-areas-visitor-report.md: Visitor report screen hunt (#13966): what was read, the four faults fixed (detail page, empty shares, Currency with commerce off, export links), what was left
 - bug-hunt-areas-visitor-retention.md: The bug hunt of visitor row retention (2026-12-05): the retention boundary, the daily summary's day, the pruning run and the rows it keeps; three faults fixed, one left for a bug issue
 - bug-hunt-areas-visitor-statistics.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
+- bug-hunt-areas-visitor-texts.md: Hunt of the visit's referring address and browser kept once in visitor_texts: what was read (writer, race, prune, readers, escaping), the referrer link fixed on Visit Details, what was read clean
 - bug-hunt-areas-visitors-table-retention.md: The bug hunt of the visitors table retention (2026-12-08, #14301): which rows and tables visitor_retention.php removes and which never; one fault fixed, what read clean
 - bug-hunt-areas-volunteer-documents-events.md: Bug hunt of a volunteer's document upload and the volunteer events (2026-12-08): two faults fixed in volunteer_documents.php, what read clean in volunteer_events.php
 - bug-hunt-areas-volunteer-hours.md: Bug hunt of volunteer check-in and hours (2026-12-06, PR #13879): what it fixed in volunteer_hours.php, the issues it opened, what read clean [decision: decisions-made-product-172.md]
