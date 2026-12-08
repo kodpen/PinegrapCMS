@@ -559,17 +559,36 @@
         }
     }
 
-    // The footer's line; `more` (the plan request's hint) goes under it.
-    function say(s, words, more) {
+    // The footer's line; `more` (the plan request's hint) goes under it,
+    // `over` paints the words as past the day's drafts. The line and the
+    // foot are the window's, shared by every start: while another start is
+    // shown (a plan answer arriving late) the words are only kept, and
+    // show() puts them back with sayAgain().
+    function say(s, words, more, over) {
+        s.said = { words: words || '', more: more || '', over: !!over };
+        sayAgain(s);
+    }
+
+    function sayAgain(s) {
         var line = s.win.querySelector('.sd-ns-count');
-        if (line) {
-            line.textContent = words;
-            if (words && more) {
-                line.appendChild(document.createElement('br'));
-                line.appendChild(document.createTextNode(more));
-            }
-            line.hidden = !words;
+        var foot = s.win.querySelector('.sd-ns-part-foot');
+        var said = s.said || { words: '', more: '', over: false };
+
+        if (!line || !foot || foot.getAttribute('data-part') !== 'describe') {
+            return;
         }
+        line.textContent = '';
+        // The colour sits on the words, not on the shared line, so the
+        // start that writes the line next does not wear it.
+        var words = document.createElement('span');
+        words.className = said.over ? 'sd-sp-over' : '';
+        words.textContent = said.words;
+        line.appendChild(words);
+        if (said.words && said.more) {
+            line.appendChild(document.createElement('br'));
+            line.appendChild(document.createTextNode(said.more));
+        }
+        line.hidden = !said.words;
     }
 
     function plan(s) {
@@ -813,12 +832,8 @@
         var run = cost(s.plan.pages, s.PL.guess);
         var left = parseInt(s.plan.drafts.left, 10) || 0;
         var fits = run <= left;
-        var line = s.win.querySelector('.sd-ns-count');
 
-        say(s, fill(fits ? s.P.drafts : s.P.tooMany, [run, left]));
-        if (line) {
-            line.classList.toggle('sd-sp-over', !fits);
-        }
+        say(s, fill(fits ? s.P.drafts : s.P.tooMany, [run, left]), '', !fits);
         return fits;
     }
 
@@ -850,10 +865,6 @@
         s.view = 'brief';
         s.sp.hidden = true;
         s.form.hidden = false;
-        var line = s.win.querySelector('.sd-ns-count');
-        if (line) {
-            line.classList.remove('sd-sp-over');
-        }
         drawFoot(s);
         say(s, '');
         var what = s.form.querySelector('#sd-sb-what');
@@ -953,12 +964,15 @@
             }
             if (state) {
                 drawFoot(state);
+                sayAgain(state);
             }
         },
         // The pure parts, for tests/site_brief_test.php and
         // tests/site_plan_screen_test.php.
         check: check,
         firstMarked: firstMarked,
+        say: say,
+        sayAgain: sayAgain,
         text: text,
         colour: colour,
         address: address,

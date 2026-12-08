@@ -18,7 +18,7 @@ module: site_brief
 - Chips: 14 keys (`pg_site_brief_page_keys()`), named as pages: Home and Contact use the keys "Home page" and "Contact us", since the shared "Home" and "Contact" read "Ev" and "Kişi" in Turkish (bug hunt 2026-11-29); a kind presses its set (`pg_site_brief_pages_for()`), changed with the kind until the person presses a chip. The language is a line: the pages are written in the site's language (`pg_ai_write_site_language()`).
 
 ## Which checks apply?
-- `pg_site_brief_check()`: name 1-80, what 20-2,000, customers up to 300, 1-12 pages of up to 40 each (duplicates in any case and empty ones dropped), colour `#rrggbb` or empty; unknown kind is Other, unknown tone Friendly. Too long is refused, never cut. Lengths in `pg_site_brief_limits()`.
+- `pg_site_brief_check()`: name 1-80, what 20-2,000, customers up to 300, 1-12 pages of up to 40 each (duplicates in any case and empty ones dropped), colour `#rrggbb` or empty, its ends trimmed as the browser's `trim()` does (`pg_site_brief_trim()`: Unicode spaces, not a NUL); unknown kind is Other, unknown tone Friendly. Too long is refused, never cut. Lengths in `pg_site_brief_limits()`.
 - It returns the clean brief, a code a field (`codes`) and the words. The browser twin `sdStartParts.describe.check()` gives the same brief and codes; `tests/site_brief_test.php` runs both on the same briefs.
 
 ## Where is the brief kept, and what does "Plan my site" do?

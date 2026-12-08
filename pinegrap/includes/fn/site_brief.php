@@ -89,6 +89,26 @@ function pg_site_brief_pages_for($purpose)
 }
 
 /**
+ * Text with the spaces at its ends taken off as the browser's trim() takes
+ * them: every Unicode space and line break (a no-break space pasted with a
+ * colour), but not a NUL, which PHP's trim() would take. '' for anything
+ * but text. Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_site_brief_trim($value)
+{
+    if (!is_string($value)) {
+        return '';
+    }
+
+    $space = '[\t\n\x0B\f\r\x{FEFF}\x{2028}\x{2029}\p{Zs}]';
+
+    return (string) preg_replace('/^' . $space . '+|' . $space . '+$/u', '', $value);
+}
+
+/**
  * A brand colour as #rrggbb in lower case, '' for none or for anything
  * that is not six hex digits (the # may be left out). Pure.
  *
@@ -97,13 +117,13 @@ function pg_site_brief_pages_for($purpose)
  */
 function pg_site_brief_colour($value)
 {
-    $value = is_string($value) ? trim($value) : '';
+    $value = pg_site_brief_trim($value);
 
     if ($value !== '' && $value[0] !== '#') {
         $value = '#' . $value;
     }
 
-    return preg_match('/^#[0-9a-f]{6}$/i', $value) ? strtolower($value) : '';
+    return preg_match('/^#[0-9a-f]{6}\z/i', $value) ? strtolower($value) : '';
 }
 
 /**
@@ -229,7 +249,7 @@ function pg_site_brief_check($in)
 
     $colour = $get('colour');
 
-    if (is_string($colour) && trim($colour) !== '' && $brief['colour'] === '') {
+    if (is_string($colour) && pg_site_brief_trim($colour) !== '' && $brief['colour'] === '') {
         $codes['colour'] = 'colour';
     }
 
