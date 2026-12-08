@@ -71,6 +71,36 @@ function pg_subscription_renewal_is_due($row, $now)
 }
 
 /**
+ * Whether a legacy PayPal Payments Pro recurring profile has ended, read
+ * from a GetRecurringPaymentsProfileDetails answer (parse_str() of the NVP
+ * body). recurring_payment_job.php then turns the order line's profile off
+ * and runs the product's "profile disabled" actions. An unknown profile ID
+ * (error 11552) or a cancelled, suspended or expired status ends it; any
+ * other error, or no answer at all, leaves it for the next run. PayPal sends
+ * L_ERRORCODE0 only on a failure and STATUS only on a success, so a missing
+ * key reads as empty.
+ *
+ * @param array|null $response
+ * @return bool
+ */
+function pg_paypal_recurring_profile_ended($response)
+{
+    if (!is_array($response) || !$response) {
+        return false;
+    }
+
+    if ((string) ($response['L_ERRORCODE0'] ?? '') === '11552') {
+        return true;
+    }
+
+    return in_array((string) ($response['STATUS'] ?? ''), array(
+        'CancelledProfile', 'Cancelled',
+        'SuspendedProfile', 'Suspended',
+        'ExpiredProfile', 'Expired',
+    ), true);
+}
+
+/**
  * What a charge_renewal() answer (pg_payment_answer()) means for the row.
  *
  * @param array $answer
