@@ -859,7 +859,7 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
  * (assist_form_new.php): the title, "New record · <collection> · not made
  * yet" (a product: "New product · not on sale · ..."), the pill "New"; the
  * values to make, a row each; "Why:", the notes, where it looked and the
- * rule; the foot "Approve and make", "Dismiss" and, once made, its "Open"
+ * rule; the foot "Approve and make", "Dismiss" and, while made, its "Open"
  * link. Pure but for the words.
  *
  * @param array  $data   ws_assist_diff_data()
@@ -879,7 +879,8 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         $title = ($title === '') ? trim(strip_tags((string) $value)) : $title;
     }
 
-    $made = ((int) $change['record_id'] > 0) && in_array((string) $change['status'], array('applied', 'undone'), true);
+    // Undone, the record is deleted: nothing to open.
+    $made = ((int) $change['record_id'] > 0) && ((string) $change['status'] === 'applied');
     $state = $made ? lang('made, not published') : (((string) $change['status'] === 'pending') ? lang('not made yet') : ws_assist_diff_status_text((string) $change['status']));
     $kind = $product ? lang('New product') : lang('New record');
     $meta = array($kind, $product ? lang('not on sale') : $where, $state);
