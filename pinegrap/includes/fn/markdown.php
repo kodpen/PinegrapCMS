@@ -505,8 +505,22 @@ function pg_markdown_blocks($lines, $depth)
         if (preg_match('/^ {0,3}>/', $line)) {
             $quoted = array();
 
-            while (($i < $n) && preg_match('/^ {0,3}>/', $lines[$i])) {
-                $quoted[] = preg_replace('/^ {0,3}> ?/', '', $lines[$i]);
+            while ($i < $n) {
+                if (preg_match('/^ {0,3}>/', $lines[$i])) {
+                    $quoted[] = preg_replace('/^ {0,3}> ?/', '', $lines[$i]);
+                    $i++;
+                    continue;
+                }
+
+                // A line without the mark goes on with a quoted paragraph.
+                $last = count($quoted) - 1;
+
+                if (pg_markdown_blank($lines[$i]) || pg_markdown_block_start($lines, $i) || pg_markdown_blank($quoted[$last])
+                    || pg_markdown_block_start($quoted, $last) || pg_markdown_fence_open($quoted)) {
+                    break;
+                }
+
+                $quoted[] = $lines[$i];
                 $i++;
             }
 

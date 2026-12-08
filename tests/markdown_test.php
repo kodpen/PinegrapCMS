@@ -69,6 +69,7 @@ function markdown_test_samples()
 		"kullanıcı_adı_şifre and şu_an_ and _italik_ and Çok__güzel__ş",
 		"- # Title\n- > quote\n- ```js\n  a\n\n  b\n  ```\n- - nested\n- \n- text",
 		"Some **bold\ntext**, *it\nalic*, __strong\nwords__, _em\nhere_ and ~~gone\nnow~~.",
+		"> A quote\nwritten on\ntwo lines\n\nAfter.\n\n> # Head\nnot lazy\n\n> ```\n> code\nout\n\n> a\n- b",
 	);
 }
 
@@ -178,6 +179,11 @@ function test_markdown_second_reading()
 		pg_markdown_html(markdown_test_samples()[32]), 'a list item may open with a heading, a quote, code or a list');
 	pg_assert_same("<p>Some <strong>bold\ntext</strong>, <em>it\nalic</em>, <strong>strong\nwords</strong>, <em>em\nhere</em> and <del>gone\nnow</del>.</p>",
 		pg_markdown_html(markdown_test_samples()[33]), 'a mark spans the lines of its paragraph');
+	pg_assert_same("<blockquote class=\"blockquote\">\n<p>A quote\nwritten on\ntwo lines</p>\n</blockquote>\n<p>After.</p>\n"
+		. "<blockquote class=\"blockquote\">\n<h1>Head</h1>\n</blockquote>\n<p>not lazy</p>\n"
+		. "<blockquote class=\"blockquote\">\n<pre><code>code</code></pre>\n</blockquote>\n<p>out</p>\n"
+		. "<blockquote class=\"blockquote\">\n<p>a</p>\n</blockquote>\n<ul>\n<li>b</li>\n</ul>",
+		pg_markdown_html(markdown_test_samples()[34]), 'a line after a quoted paragraph goes on with the quote');
 }
 
 // The browser twin answers the same markup for every sample.

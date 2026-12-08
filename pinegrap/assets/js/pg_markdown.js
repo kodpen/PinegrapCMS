@@ -232,7 +232,15 @@
 
             if (/^ {0,3}>/.test(line)) {
                 var quoted = [];
-                while (i < n && /^ {0,3}>/.test(lines[i])) { quoted.push(lines[i].replace(/^ {0,3}> ?/, '')); i++; }
+                while (i < n) {
+                    if (/^ {0,3}>/.test(lines[i])) { quoted.push(lines[i].replace(/^ {0,3}> ?/, '')); i++; continue; }
+                    // A line without the mark goes on with a quoted paragraph.
+                    var lastQ = quoted.length - 1;
+                    if (blank(lines[i]) || blockStart(lines, i) || blank(quoted[lastQ]) ||
+                        blockStart(quoted, lastQ) || fenceOpen(quoted)) break;
+                    quoted.push(lines[i]);
+                    i++;
+                }
                 out.push('<blockquote class="blockquote">\n' + blocks(quoted, depth + 1).join('\n') + '\n</blockquote>');
                 continue;
             }
