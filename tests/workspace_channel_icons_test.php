@@ -144,6 +144,21 @@ function test_ws_channel_icon_badge_keeps_the_kind()
 	pg_assert_same('', ws_channel_icon_badge(ws_channel_icons_test_row(array('kind' => 'private', 'icon' => 'bi-not-an-icon'))));
 }
 
+// A channel chip (# picker, a message's channel ref) draws what every list
+// draws: a guest's room keeps its door and a customer's channel its kind's
+// icon when none was chosen, not a plain hash.
+function test_ws_channel_ref_icon_follows_the_kind()
+{
+	pg_assert_same(array('icon' => 'bi-door-open', 'badge' => ''), ws_channel_ref_icon(ws_channel_icons_test_row(array('kind' => 'guest'))));
+	pg_assert_same(array('icon' => 'bi-person-vcard', 'badge' => ''), ws_channel_ref_icon(ws_channel_icons_test_row(array('contact_id' => 9))));
+	pg_assert_same(array('icon' => 'bi-person-badge', 'badge' => ''), ws_channel_ref_icon(ws_channel_icons_test_row(array('customer_type' => 'user_account', 'customer_id' => 2))));
+	pg_assert_same(array('icon' => 'bi-building', 'badge' => ''), ws_channel_ref_icon(ws_channel_icons_test_row(array('customer_type' => 'erp_account', 'customer_id' => 3))));
+	pg_assert_same(array('icon' => 'bi-lock', 'badge' => ''), ws_channel_ref_icon(ws_channel_icons_test_row(array('kind' => 'private'))));
+	pg_assert_same(array('icon' => 'bi-hash', 'badge' => ''), ws_channel_ref_icon(ws_channel_icons_test_row()));
+	pg_assert_same(array('icon' => 'bi-cart', 'badge' => 'bi-door-open'), ws_channel_ref_icon(ws_channel_icons_test_row(array('kind' => 'guest', 'icon' => 'bi-cart'))));
+	pg_assert_same(array('icon' => 'bi-door-open', 'badge' => ''), ws_channel_ref_icon(ws_channel_icons_test_row(array('kind' => 'guest', 'icon' => 'bi-retired'))), 'an unknown stored icon is ignored');
+}
+
 // The sidebar's brief carries the outcome; reading it again gives the same
 // answer, also for a derived icon that happens to be one of the choices.
 function test_ws_channel_icon_brief_reads_back_the_same()

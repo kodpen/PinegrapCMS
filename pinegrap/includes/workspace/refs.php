@@ -1745,13 +1745,12 @@ function ws_refs_resolve($viewer, $tokens)
         foreach ((array) db_items("SELECT * FROM ws_channels WHERE id IN (" . $in('channel') . ")") as $row) {
             if (ws_can_read_channel($viewer, $row)) {
                 // The icon the channel was given, with the mark of its kind in
-                // the corner (channel_icons.php); else a lock or a hash.
-                $chosen = ws_channel_icon_chosen($row);
+                // the corner, else the icon its kind gives (channel_icons.php).
+                $look = ws_channel_ref_icon($row);
 
-                $put('channel', $row['id'], '#' . $row['name'], $base . 'workspace.php?channel=' . (int) $row['id'], $row['topic'], '', true,
-                    ($chosen !== '') ? $chosen : (($row['kind'] === 'private') ? 'bi-lock' : 'bi-hash'));
+                $put('channel', $row['id'], '#' . $row['name'], $base . 'workspace.php?channel=' . (int) $row['id'], $row['topic'], '', true, $look['icon']);
 
-                $out['channel:' . (int) $row['id']]['badge'] = ws_channel_icon_badge($row);
+                $out['channel:' . (int) $row['id']]['badge'] = $look['badge'];
             } else {
                 $put('channel', $row['id'], lang('Private channel'), '', '', '', false, 'bi-lock');
             }
