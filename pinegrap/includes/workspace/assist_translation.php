@@ -260,17 +260,34 @@ function ws_assist_tr_value($field, $value)
 /**
  * The texts given laid over the ones the record holds, so a change keeps
  * the whole set as it will be; ids the record does not use are named.
- * Pure.
+ * With the record's sources each text given is cleaned as the store cleans
+ * it on write (pg_tr_sanitize_incoming()), so the set kept is the one the
+ * record holds once applied: the stale check of an Undo compares the two.
+ * A text the cleaning would empty is kept as given, for the check to
+ * refuse rather than to take a translation away. Pure.
  *
- * @param array $from id => text, the record's
- * @param array $to   id => text, given
+ * @param array $from    id => text, the record's
+ * @param array $to      id => text, given
+ * @param array $sources id => [text, format], the record's __tr_sources
  * @return array to (the set), unknown (ids)
  */
-function ws_assist_tr_merge($from, $to)
+function ws_assist_tr_merge($from, $to, $sources = array())
 {
     $from = ws_assist_tr_map($from);
     $to = ws_assist_tr_map($to);
     $unknown = array_values(array_diff(array_keys($to), array_keys($from)));
+
+    if (!empty($sources) && function_exists('pg_tr_load')) {
+        pg_tr_load();
+    }
+
+    foreach ($to as $id => $text) {
+        if (($text !== '') && isset($sources[$id]) && function_exists('pg_tr_sanitize_incoming')) {
+            $clean = pg_tr_sanitize_incoming($text, (string) ($sources[$id]['format'] ?? 'text'));
+            $to[$id] = ($clean !== '') ? $clean : $text;
+        }
+    }
+
     $set = array_replace($from, array_intersect_key($to, $from));
     ksort($set);
 

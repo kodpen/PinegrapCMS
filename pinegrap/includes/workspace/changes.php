@@ -2937,7 +2937,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 // Translations by string id: only texts the record has,
                 // laid over the ones it holds.
                 if ($field[0] === 'texts') {
-                    $merged = ws_assist_tr_merge($from, $to);
+                    $merged = ws_assist_tr_merge($from, $to, (array) ($record['__tr_sources'] ?? array()));
 
                     if (!empty($merged['unknown'])) {
                         return $refuse(lang(array('string' => 'The record has no text with the id {var:1}. Read it again for its texts.', 'vars' => implode(', ', $merged['unknown']))));

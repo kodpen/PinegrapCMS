@@ -185,6 +185,25 @@ function test_workspace_flow_assist_translation_tool()
 	pg_assert_false(in_array('propose_change', $names, true), 'a translation is never proposed with propose_change');
 }
 
+function test_workspace_flow_assist_translation_texts_kept_as_stored()
+{
+	// The texts a change keeps are the ones the store will hold, so the
+	// applied change reads as written and its Undo finds no change since.
+	$sources = array(
+		1 => array('text' => 'Tom & Jerry', 'format' => 'text'),
+		2 => array('text' => 'Hello world', 'format' => 'text'),
+		3 => array('text' => 'Bye', 'format' => 'text'),
+		4 => array('text' => 'Hi <b>you</b>', 'format' => 'inline'),
+	);
+	$merged = ws_assist_tr_merge(array(1 => '', 2 => '', 3 => 'Ciao', 4 => ''), array(1 => 'Tom &amp; Jerry', 2 => "Hallo  Welt \n mit", 3 => '<b></b>', 4 => "Hallo\n<b>du</b>"), $sources);
+
+	pg_assert_same('Tom & Jerry', $merged['to'][1], 'entities resolved as the store resolves them');
+	pg_assert_same("Hallo Welt\nmit", $merged['to'][2], 'spaces folded as the store folds them');
+	pg_assert_same('<b></b>', $merged['to'][3], 'a text the store would empty is left for the check to refuse, never a removal');
+	pg_assert_same('Hallo <b>du</b>', $merged['to'][4], 'inline markup on one line');
+	pg_assert_same(array(1 => 'A  b'), ws_assist_tr_merge(array(1 => ''), array(1 => 'A  b'))['to'], 'no sources: kept as given');
+}
+
 function test_workspace_flow_assist_translation_drawer_and_card()
 {
 	$types = ws_assist_tr_types(array('en' => 'English'));
