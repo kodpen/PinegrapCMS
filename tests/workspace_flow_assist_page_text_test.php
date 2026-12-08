@@ -194,3 +194,21 @@ function test_workspace_flow_assist_page_text_show()
 	pg_assert_same('Since 2017 · Our six & more', ws_assist_pt_show(array('b:text' => 'Our <a href="/t">six</a> &amp; more', 'a:text' => 'Since  2017')), 'the words as read, markup dropped');
 	pg_assert_same('Since…', ws_assist_pt_show(array('a:text' => 'Since 2017'), 6), 'cut at the limit');
 }
+
+function test_workspace_flow_assist_page_text_whole_text_emptied()
+{
+	// A pair that takes away a text whole is named, never lost beside the
+	// other pairs.
+	$tree = workspace_flow_assist_page_text_test_tree();
+
+	$alone = ws_assist_pt_replace($tree, array(array('find' => 'Serving businesses since 2017', 'replace' => '')));
+	pg_assert_contains('words[0]', $alone['error']);
+	pg_assert_contains('whole text', $alone['error']);
+
+	$beside = ws_assist_pt_replace($tree, array(array('find' => 'six', 'replace' => 'eight'), array('find' => 'Serving businesses since 2017', 'replace' => ' ')));
+	pg_assert_contains('words[1]', $beside['error'], 'a text left blank is refused too');
+
+	$part = ws_assist_pt_replace($tree, array(array('find' => ' since 2017', 'replace' => '')));
+	pg_assert_same('', $part['error'], 'words taken out of a text still change it');
+	pg_assert_same(array('sd_2:text' => 'Serving businesses'), $part['to']);
+}
