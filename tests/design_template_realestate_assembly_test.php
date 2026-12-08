@@ -351,7 +351,7 @@ function _test_re_asm_labelled($tree, $label)
 function test_realestate_assembly_pages_on_the_realestate_blocks()
 {
 	$tpl = _test_re_asm_tpl();
-	pg_assert_same('1.2.0', $tpl['version'], 'the version moved');
+	pg_assert_same('1.2.1', $tpl['version'], 'the version moved');
 	$home = _test_re_asm_page('home');
 	$json = json_encode($home['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 

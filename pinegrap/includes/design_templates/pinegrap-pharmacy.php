@@ -213,7 +213,7 @@ $pharmacy_css = implode("\n", array(
 
 return array(
     'name'        => lang('Pharmacy'),
-    'version'     => '2.1.0',
+    'version'     => '2.1.1',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the pharmacists, the places and the contact page are, the
     // map of the getting here page, and the shop the health products and

@@ -208,10 +208,10 @@ $switch_notes = array();
 foreach (array('tally', 'stride', 'wayfarer') as $n => $key) {
     $i = $n + 1;
     $id = 'pma-app-pick-' . $i;
-    $input_attrs = array($attr('type', 'radio'), $attr('name', 'pma-app-pick'), $attr('id', $id), $attr('autocomplete', 'off'));
+    $input_attrs = array($attr('type', 'radio'), $attr('name', 'pma-app-pick'), $attr('autocomplete', 'off'));
     if ($i === 1) $input_attrs[] = $attr('checked', 'checked');
     $switch_tabs[] = $el('div', 'pg-appstudio-tab', lang('App Choice'), array(
-        $el('input', 'btn-check pg-appstudio-pick-' . $i, lang('Choice'), array(), array('_attrs' => $input_attrs)),
+        $el('input', 'btn-check pg-appstudio-pick-' . $i, lang('Choice'), array(), array('id' => $id, '_attrs' => $input_attrs)),
         $el('label', 'btn btn-outline-primary rounded-pill px-4', lang('Choice Label'), array($span($apps[$key]['name'], '', lang('Text'))),
             array('_attrs' => array($attr('for', $id)))),
     ));

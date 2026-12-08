@@ -2245,8 +2245,8 @@ $map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $a
         $el('div', 'mb-4', lang('Search'), array(
             $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
                 array('_attrs' => array($attr('for', 'cf-map-q')))),
-            $el('input', 'form-control', lang('Search Box'), array(), array('_attrs' => array(
-                $attr('type', 'search'), $attr('id', 'cf-map-q'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            $el('input', 'form-control', lang('Search Box'), array(), array('id' => 'cf-map-q', '_attrs' => array(
+                $attr('type', 'search'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
             ))),
         )),
         $row(array(
@@ -4895,7 +4895,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.4.0',
+    'version'     => '1.4.1',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, and the contact page's map.
     'features'    => array('forms', 'maps'),
