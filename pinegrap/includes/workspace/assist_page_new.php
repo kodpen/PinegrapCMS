@@ -531,7 +531,17 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     $check = _validate_and_clean_tree_json(pg_designer_tree_encode($tree));
     $clean = empty($check['ok']) ? null : json_decode($check['cleaned_json'], true);
 
+    // The form's block made above is the new page's alone: a page that is
+    // not saved takes it back, so no unused block is left in the list.
+    $unblock = function () use (&$block) {
+        if (is_array($block) && ((int) $block['id'] > 0)) {
+            db("DELETE FROM shared_components WHERE id = '" . (int) $block['id'] . "' LIMIT 1");
+        }
+    };
+
     if (!is_array($clean)) {
+        $unblock();
+
         return $fail(lang('The page could not be read.'));
     }
 
@@ -562,7 +572,9 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     }
 
     if (empty($saved['ok']) || ((int) $saved['page_id'] <= 0)) {
-        return $fail(implode(' ', (array) ($saved['errors'] ?? array())));
+        $unblock();
+
+        return $fail(trim(implode(' ', (array) ($saved['errors'] ?? array()))) ?: lang('The operation failed.'));
     }
 
     $page_id = (int) $saved['page_id'];

@@ -616,7 +616,7 @@ function ws_change_write_form_new($viewer, $action, $record, $values)
 
         db("DELETE FROM shared_components WHERE id = '$sid' LIMIT 1");
 
-        return $fail(implode(' ', (array) ($saved['errors'] ?? array())));
+        return $fail(trim(implode(' ', (array) ($saved['errors'] ?? array()))) ?: lang('The operation failed.'));
     }
 
     $page_id = (int) $saved['page_id'];
