@@ -44,3 +44,13 @@ function test_settings_general_hostname_posted()
 	$save = settings_general_email_hunt_test_source('includes/settings/general.save.php');
 	pg_assert_true(strpos($save, "pg_general_hostname_posted(post_value('hostname'))") !== false, 'the save writes the cleaned Hostname');
 }
+
+// The Support E-mail Address is checked trimmed; the save writes it trimmed,
+// or a pasted blank is stored and every From header carries it.
+function test_settings_general_email_address_saved_trimmed()
+{
+	$save = settings_general_email_hunt_test_source('includes/settings/general.save.php');
+
+	pg_assert_true(strpos($save, "email_address = '\" . escape(trim((string) post_value('email_address'))) . \"'") !== false, 'the address is written trimmed');
+	pg_assert_true(strpos($save, "email_address = '\" . escape(post_value('email_address')) . \"'") === false, 'never as typed');
+}

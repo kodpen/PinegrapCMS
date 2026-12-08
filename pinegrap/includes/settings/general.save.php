@@ -122,7 +122,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             erp_seller_vkn = '" . escape($erp_seller_vkn_value) . "',
             erp_seller_tax_office = '" . escape(trim(post_value('erp_seller_tax_office'))) . "',
             hostname = '" . escape($hostname) . "',
-            email_address = '" . escape(post_value('email_address')) . "',
+            email_address = '" . escape(trim((string) post_value('email_address'))) . "',
             proxy_address = '" . escape(post_value('proxy_address')) . "',
             debug = '" . escape(post_value('debug')) . "',
             subscription_key = '" . escape($subscription_key) . "',
