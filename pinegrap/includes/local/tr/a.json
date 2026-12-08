@@ -1760,6 +1760,7 @@
     "A list of your medicines": "İlaçlarınızın listesi",
     "A list of your other medicines": "Kullandığınız diğer ilaçların listesi",
     "A list or a programme": "Liste ya da program",
+    "A list takes one of these statuses: {var:1}": "Bir liste şu durumlardan birini alır: {var:1}",
     "A list takes only list items": "Liste yalnız liste öğesi alır",
     "A list with bullet points.": "Madde işaretli liste.",
     "A list with no record, an empty cart, a search with no result": "Kaydı olmayan bir liste, boş bir sepet, sonuçsuz bir arama",
