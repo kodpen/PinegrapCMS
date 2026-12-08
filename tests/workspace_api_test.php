@@ -170,7 +170,8 @@ function test_ws_api_own_words_routes_are_no_tools()
 
 	foreach (array('workspace.messages.update', 'workspace.messages.delete', 'workspace.messages.hide', 'workspace.messages.pin',
 		'workspace.messages.pin_close', 'workspace.polls.update', 'workspace.scheduled_messages.create',
-		'workspace.flows.publish', 'workspace.flow_shares.set', 'workspace.flow_shares.delete', 'workspace.flow_shares.delete_post') as $id) {
+		'workspace.flows.publish', 'workspace.flow_shares.set', 'workspace.flow_shares.delete', 'workspace.flow_shares.delete_post',
+		'workspace.notes.channel_edit') as $id) {
 		pg_assert_contains($id, $gated);
 	}
 }

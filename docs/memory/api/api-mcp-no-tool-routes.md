@@ -4,7 +4,7 @@ description: Which API routes carry 'mcp' => false and are no MCP tools: the pol
 ---
 
 ## Which routes carry `'mcp' => false`, and why?
-- `GET /workspace/sync` that an app polls, file downloads (a tool result cannot carry the bytes), and own-words routes an OAuth client could never call (`workspace/workspace-api-callers.md`).
+- `GET /workspace/sync` that an app polls, file downloads (a tool result cannot carry the bytes), and own-words routes an OAuth client could never call (`workspace/workspace-api-callers.md`). A note's "posters may edit" switch (`workspace.notes.channel_edit`) is one (`workspace-api-channel-note-card-lines.md`).
 - Posting a file into a channel is a tool, for a small file only: `workspace-mcp-small-file.md`.
 - Claude's queues: every route whose handler calls `ws_api_claude_guard()` (`workspace.claude.requests.list`/`claim`/`answer`/`fail`, `workspace.claude.change_types`, `workspace.claude.record`) or `translate_api_claude_guard()` (the five `translations.jobs.*`). They answer only the key of Claude's application, never an OAuth connection, and the routine calls them over REST, so as tools they would refuse every client. Keyed on the guard, not on `ws_claude_api_routes()`: `workspace.channels.context` has none and stays a tool (`test_ws_api_claude_only_routes_are_no_tools`).
 - `POST /batch`: several reads in one request; an MCP client calls each tool itself (`api-batch-reads.md`).
