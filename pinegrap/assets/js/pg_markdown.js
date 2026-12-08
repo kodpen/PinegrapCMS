@@ -35,9 +35,12 @@
     // Twin of pg_markdown_safe_url().
     function safeUrl(url, picture) {
         url = String(url).replace(/[\x00-\x20\x7F]+/g, '');
+        // An address may be written in angle brackets: [words](<address>).
+        var m = /^<([^<>]*)>$/.exec(url);
+        if (m) url = m[1];
         if (url === '') return false;
         var allowed = picture ? ['http', 'https'] : ['http', 'https', 'mailto', 'tel'];
-        var m = /^([A-Za-z][A-Za-z0-9+.\-]*):/.exec(url);
+        m = /^([A-Za-z][A-Za-z0-9+.\-]*):/.exec(url);
         if (m) return allowed.indexOf(m[1].toLowerCase()) !== -1 ? url : false;
         return url.split(/[\/?#]/)[0].indexOf(':') === -1 ? url : false;
     }

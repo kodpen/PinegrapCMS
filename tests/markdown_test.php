@@ -71,6 +71,7 @@ function markdown_test_samples()
 		"Some **bold\ntext**, *it\nalic*, __strong\nwords__, _em\nhere_ and ~~gone\nnow~~.",
 		"> A quote\nwritten on\ntwo lines\n\nAfter.\n\n> # Head\nnot lazy\n\n> ```\n> code\nout\n\n> a\n- b",
 		"- a\n- b\n\n* * *\n\n- c\n- - -\n1. d\n\n- - -",
+		"[a](<https://x.com/a>) ![p](</img/p.png> \"P\") [b](<javascript:alert(1)>) [c](<>)",
 	);
 }
 
@@ -187,6 +188,8 @@ function test_markdown_second_reading()
 		pg_markdown_html(markdown_test_samples()[34]), 'a line after a quoted paragraph goes on with the quote');
 	pg_assert_same("<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n<hr>\n<ul>\n<li>c</li>\n</ul>\n<hr>\n<ol>\n<li>d</li>\n</ol>\n<hr>",
 		pg_markdown_html(markdown_test_samples()[35]), 'a rule after a list is a rule, not an item');
+	pg_assert_same('<p><a href="https://x.com/a">a</a> <img src="/img/p.png" alt="p" title="P" class="img-fluid" loading="lazy"> b c</p>',
+		pg_markdown_html(markdown_test_samples()[36]), 'an address in angle brackets keeps the link');
 }
 
 // The browser twin answers the same markup for every sample.

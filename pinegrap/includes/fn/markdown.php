@@ -47,7 +47,8 @@ function pg_markdown_esc($text)
  * The address a link or a picture may keep, or false.
  *
  * Browsers drop spaces and control characters inside an address
- * ("java\tscript:"), so they go before the scheme is read. A scheme must be
+ * ("java\tscript:"), so they go before the scheme is read; angle brackets
+ * around it go too. A scheme must be
  * one of the safe ones; an address with a colon before its first slash,
  * question mark or hash that names no scheme is refused too.
  *
@@ -58,6 +59,11 @@ function pg_markdown_esc($text)
 function pg_markdown_safe_url($url, $picture)
 {
     $url = preg_replace('/[\x00-\x20\x7F]+/', '', (string) $url);
+
+    // An address may be written in angle brackets: [words](<address>).
+    if (preg_match('/^<([^<>]*)>$/', $url, $m)) {
+        $url = $m[1];
+    }
 
     if ($url === '' || $url === null) {
         return false;
