@@ -163,9 +163,24 @@ function ws_person_card_departments($user_id, $order, $departments, $names)
  */
 function ws_person_card_clock($timezone, $site, $now)
 {
-    $known = DateTimeZone::listIdentifiers();
-    $site = in_array((string) $site, $known, true) ? (string) $site : 'UTC';
-    $zone = in_array((string) $timezone, $known, true) ? (string) $timezone : $site;
+    // Any name DateTimeZone accepts, as sign-in and the pick list do:
+    // listIdentifiers() leaves out names such as Etc/Greenwich (the pick
+    // list's Dublin), Etc/UTC and old names PHP still knows.
+    $known = function ($name) {
+        if ($name === '') {
+            return false;
+        }
+
+        try {
+            new DateTimeZone($name);
+
+            return true;
+        } catch (Throwable $exception) {
+            return false;
+        }
+    };
+    $site = $known((string) $site) ? (string) $site : 'UTC';
+    $zone = $known((string) $timezone) ? (string) $timezone : $site;
     $date = new DateTime('@' . (int) $now);
     $date->setTimezone(new DateTimeZone($zone));
 

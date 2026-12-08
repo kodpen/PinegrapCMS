@@ -61,6 +61,7 @@ function test_workspace_person_card_away()
 	pg_assert_same(array(), ws_person_card_away($events, 9, array(), '2026-11-15', null), 'nobody else\'s leave');
 	pg_assert_same(1, count(ws_person_card_away($events, 7, array(3), '2026-11-15', $mail, 1)), 'at most as many as asked');
 	pg_assert_same(array(), ws_person_card_away(array(), 7, array(), '2026-12-04', $mail), 'a mail range that has ended');
+
 }
 
 function test_workspace_person_card_departments()
@@ -87,6 +88,13 @@ function test_workspace_person_card_clock()
 	pg_assert_same(array('zone' => 'Europe/Istanbul', 'time' => '10:00', 'other' => true), ws_person_card_clock('Europe/Istanbul', 'UTC', $now), 'the person\'s zone');
 	pg_assert_same(array('zone' => 'UTC', 'time' => '07:00', 'other' => false), ws_person_card_clock('', 'UTC', $now), 'no zone of their own: the site\'s');
 	pg_assert_same(array('zone' => 'UTC', 'time' => '07:00', 'other' => false), ws_person_card_clock('Mars/Base', 'UTC', $now), 'an unknown zone: the site\'s');
+
+	// Names PHP knows that DateTimeZone::listIdentifiers() leaves out: the
+	// pick list's "Greenwich Mean Time : Dublin" (Etc/Greenwich) and a
+	// server's Etc/UTC.
+	pg_assert_same(array('zone' => 'Etc/Greenwich', 'time' => '07:00', 'other' => true), ws_person_card_clock('Etc/Greenwich', 'Europe/Istanbul', $now), 'a pick-list zone outside listIdentifiers()');
+	pg_assert_same(array('zone' => 'Europe/Istanbul', 'time' => '10:00', 'other' => false), ws_person_card_clock('', 'Europe/Istanbul', $now), 'no zone of their own: the site\'s, not UTC');
+	pg_assert_same(array('zone' => 'Etc/UTC', 'time' => '07:00', 'other' => false), ws_person_card_clock('', 'Etc/UTC', $now), 'a site zone outside listIdentifiers() is kept');
 }
 
 function test_workspace_person_card_action_listed()
