@@ -21,24 +21,31 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/canvas_templates.php');
 
 /**
- * The list after a save of the card: a template shown on the card stays
- * only while its box is ticked; one not shown (its file gone or changed
+ * The list after a save of the card: a template the card drew stays only
+ * while its box is ticked; one not shown now (its file gone or changed
  * outside the editor) goes too, as nothing can make it a template again but
- * the editor. Pure.
+ * the editor. One marked in the editor after the card was drawn has no box
+ * on it and stays while it is shown now. Pure.
  *
  * @param int[]  $stored  the list as kept
- * @param int[]  $shown   the ids the card drew
+ * @param int[]  $shown   the ids the card shows now
  * @param mixed  $checked the ids whose boxes came ticked
+ * @param mixed  $drawn   the ids the posted card drew; not a list (a card
+ *                        drawn before they were posted) counts as $shown
  * @return int[]
  */
-function ws_canvas_templates_settings_keep($stored, $shown, $checked)
+function ws_canvas_templates_settings_keep($stored, $shown, $checked, $drawn = null)
 {
+    $shown = array_map('intval', (array) $shown);
     $ticked = array_map('intval', is_array($checked) ? array_values($checked) : array());
+    $drawn = is_array($drawn) ? array_map('intval', array_values($drawn)) : $shown;
     $kept = array();
 
     foreach ((array) $stored as $id) {
-        if (in_array((int) $id, array_map('intval', (array) $shown), true) && in_array((int) $id, $ticked, true)) {
-            $kept[] = (int) $id;
+        $id = (int) $id;
+
+        if (in_array($id, $shown, true) && (in_array($id, $ticked, true) || !in_array($id, $drawn, true))) {
+            $kept[] = $id;
         }
     }
 
@@ -110,6 +117,13 @@ function ws_canvas_templates_settings_card($viewer, $form = null, &$all = null)
         $copies .= ws_canvas_templates_settings_row_html($row, $admin, true, $form);
     }
 
+    // The ids drawn, so a save keeps a template marked since (it has no box).
+    $drawn = '';
+
+    foreach ($rows as $row) {
+        $drawn .= '<input type="hidden" name="ws_canvas_templates_drawn[]" value="' . (int) $row['id'] . '">';
+    }
+
     $cut = (count($shown) < count($rows));
     $all = $cut ? $copies : '';
 
@@ -124,7 +138,7 @@ function ws_canvas_templates_settings_card($viewer, $form = null, &$all = null)
                 ' . h(lang('Canvas templates')) . '
             </div>
             <div class="card-body">
-                ' . (($admin && $rows) ? '<input type="hidden" name="ws_canvas_templates_card" value="1">' : '') . $body . '
+                ' . (($admin && $rows) ? '<input type="hidden" name="ws_canvas_templates_card" value="1">' . $drawn : '') . $body . '
                     ' . (($admin || !$rows) ? '' : '<div class="pg-field-help">' . h(lang('Only an administrator can change this.')) . '</div>') . '
             </div>
         </div>
@@ -166,25 +180,32 @@ function ws_canvas_templates_settings_script()
 
 /**
  * Writes the card's save: the templates whose boxes were unticked are taken
- * off the list.
+ * off the list. Read and written as one claim, as marking in the editor is
+ * (pg_canvas_template_mark()), so a template marked at the same moment is
+ * not dropped.
  *
  * @param mixed    $checked the ticked ids
  * @param liveform $liveform
+ * @param mixed    $drawn   the ids the posted card drew
  */
-function ws_canvas_templates_settings_save($checked, $liveform)
+function ws_canvas_templates_settings_save($checked, $liveform, $drawn = null)
 {
-    $stored = pg_canvas_templates_ids();
     $shown = array_column(pg_canvas_templates_rows(), 'id');
-    $kept = ws_canvas_templates_settings_keep($stored, $shown, $checked);
 
-    if ($kept === $stored) {
-        return;
+    for ($try = 0; $try < 3; $try++) {
+        $read = pg_schema_has('config_text') ? (string) db_value("SELECT value FROM config_text WHERE name = '" . e(PG_CANVAS_TEMPLATES_KEY) . "'") : '';
+        $stored = pg_canvas_templates_parse($read);
+        $kept = ws_canvas_templates_settings_keep($stored, $shown, $checked, $drawn);
+
+        if ($kept === $stored) {
+            return;
+        }
+
+        if (pg_config_text_claim(PG_CANVAS_TEMPLATES_KEY, $read, json_encode($kept))) {
+            log_activity(lang(array('string' => '{var:1} canvas template(s) were taken off the list', 'vars' => count($stored) - count($kept))), (string) ($_SESSION['sessionusername'] ?? ''));
+            return;
+        }
     }
 
-    if (!pg_canvas_templates_save($kept)) {
-        $liveform->add_warning(lang('Sorry, the file could not be saved.'));
-        return;
-    }
-
-    log_activity(lang(array('string' => '{var:1} canvas template(s) were taken off the list', 'vars' => count($stored) - count($kept))), (string) ($_SESSION['sessionusername'] ?? ''));
+    $liveform->add_warning(lang('Sorry, the file could not be saved.'));
 }

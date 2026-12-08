@@ -99,9 +99,11 @@ function ws_canvas_template_fill($doc, $fill, $resolve = null)
             return $fail('picture', $name);
         }
 
+        // The old picture's name, its Unsplash or Openverse credit and its
+        // alt text describe that picture, not the one laid in.
         $doc['layers'][$at]['src'] = (string) $found['url'];
         $doc['layers'][$at]['fileId'] = (int) $found['id'];
-        unset($doc['layers'][$at]['fileName']);
+        unset($doc['layers'][$at]['fileName'], $doc['layers'][$at]['credit'], $doc['layers'][$at]['alt']);
     }
 
     return array('error' => '', 'name' => '', 'names' => $names, 'doc' => $doc);
