@@ -1161,6 +1161,9 @@ echo pg_page_shell(array(
     /* The head: the language menu lists each language with its share. */
     .pg-tr-language-menu { min-width: 18rem; }
     .pg-tr-share { min-width: 2.5rem; text-align: end; }
+    /* A right-to-left name keeps its letters right to left but starts where
+       the other names of the menu do. */
+    .pg-tr-language-menu .menu-item > [dir="rtl"] { direction: inherit; unicode-bidi: isolate; }
     /* The automation line, and the progress card that takes its place while
        an update runs: one line of 46 px, radius 14. */
     .pg-tr-automation, .pg-tr-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 46px; margin-bottom: 1rem; padding: 8px 9px 8px 14px; border-radius: 14px; }

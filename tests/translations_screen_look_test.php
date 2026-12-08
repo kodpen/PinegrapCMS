@@ -117,3 +117,11 @@ function test_translations_rtl_box_placeholder_reads_in_the_panel_direction()
 {
 	pg_assert_contains('.pg-tr-target[dir="rtl"]:placeholder-shown { direction: inherit; }', translations_look_test_screen(), 'the placeholder in the panel direction');
 }
+
+// The language menu lists each name in its own language: a right-to-left
+// name (dir="rtl") aligned to its own start, the right, and stood apart from
+// the other names beside its code. It now starts where the menu does.
+function test_translations_language_menu_names_line_up()
+{
+	pg_assert_contains('.pg-tr-language-menu .menu-item > [dir="rtl"] { direction: inherit; unicode-bidi: isolate; }', translations_look_test_screen(), 'aligned as the menu');
+}
