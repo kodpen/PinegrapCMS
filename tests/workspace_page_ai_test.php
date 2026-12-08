@@ -126,3 +126,16 @@ function test_workspace_page_ai_tool_names()
 		}
 	}
 }
+
+// A find that stands twice, the two overlapping, is ambiguous too: counted
+// without overlap it read as once and the first was changed.
+function test_workspace_page_ai_apply_overlapping_find()
+{
+	$html = "<div><div><p>a</p></div>\n</div>\n</div>";
+	$done = ws_page_ai_apply($html, array(array('find' => "</div>\n</div>", 'replace' => '</div>')));
+	pg_assert_same('ambiguous', $done['error'], 'overlapping twice');
+	pg_assert_same('', $done['html'], 'nothing changed');
+	pg_assert_same('ambiguous', ws_page_ai_apply('---', array(array('find' => '--', 'replace' => '-')))['error'], 'dashes');
+	pg_assert_same('', ws_page_ai_apply('--', array(array('find' => '--', 'replace' => '-')))['error'], 'once');
+}
+

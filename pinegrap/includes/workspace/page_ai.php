@@ -131,13 +131,14 @@ function ws_page_ai_replacements($value)
 function ws_page_ai_apply($html, $replacements)
 {
     foreach ($replacements as $i => $item) {
-        $count = substr_count($html, $item['find']);
+        $at = strpos($html, $item['find']);
 
-        if ($count !== 1) {
-            return array('html' => '', 'error' => ($count === 0) ? 'missing' : 'ambiguous', 'index' => $i);
+        // A second place found from the character after the first, so two
+        // overlapping ones count as two (substr_count() counts them as one).
+        if (($at === false) || (strpos($html, $item['find'], $at + 1) !== false)) {
+            return array('html' => '', 'error' => ($at === false) ? 'missing' : 'ambiguous', 'index' => $i);
         }
 
-        $at = strpos($html, $item['find']);
         $html = substr($html, 0, $at) . $item['replace'] . substr($html, $at + strlen($item['find']));
     }
 
