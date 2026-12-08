@@ -2538,6 +2538,12 @@
     var ctxAt = null;
     var ctxWidth = 0;
     var ctxPlaceTimer = 0;
+    // A message's menu opened while the keyboard was up follows its row only
+    // until the keyboard has settled (ctxAfterScroll()); the time of the
+    // window's last change tells when that is.
+    var ctxNextUntilSettled = false;
+    var ctxUntilSettled = false;
+    var ctxChangedAt = 0;
 
     // Focus inside the menu (or already lost to the page) goes back to what
     // opened it: removing a focused node drops focus to the body.
@@ -2566,9 +2572,11 @@
     // The next menu or floating box opened stands by this button of the
     // writing box. On a phone the menu takes the focus from the field, the
     // keyboard goes down and the window grows: the box, and the button with
-    // it, moves down while the menu has to stay open.
-    function ctxFollow(node) {
+    // it, moves down while the menu has to stay open. untilSettled: the
+    // node is a message's row, followed only while the keyboard settles.
+    function ctxFollow(node, untilSettled) {
         ctxNextAnchor = node || null;
+        ctxNextUntilSettled = !!(node && untilSettled);
     }
 
     // What a change of the window does to an open menu: one standing by a
@@ -2579,6 +2587,23 @@
         return (follows && oldWidth === newWidth) ? 'place' : 'close';
     }
 
+    // What a scroll does to an open menu: one of the writing box moves with
+    // its button. One of a message's row opened while the keyboard was up
+    // moves with the row while the keyboard settles (opened, or the window
+    // changed, a moment ago: bindFit() scrolls the list to its end), then
+    // closes like any other menu. Times are in milliseconds.
+    function ctxAfterScroll(follows, untilSettled, sinceOpen, sinceChange) {
+        if (follows && !untilSettled) {
+            return 'place';
+        }
+
+        if ((sinceOpen <= 350) || (follows && (sinceChange <= 500))) {
+            return follows ? 'place' : 'keep';
+        }
+
+        return 'close';
+    }
+
     // Called once the menu or box is in the page at its first place: the
     // point it was asked for, kept as an offset from its button, and whether
     // it stands over that point.
@@ -2586,7 +2611,9 @@
         var box = null;
 
         ctxAnchor = ctxNextAnchor;
+        ctxUntilSettled = ctxNextUntilSettled;
         ctxNextAnchor = null;
+        ctxNextUntilSettled = false;
         ctxWidth = window.innerWidth;
 
         if (ctxAnchor) {
@@ -2704,7 +2731,7 @@
         });
 
         if (!list.length) {
-            ctxNextAnchor = null;
+            ctxFollow(null);
             return;
         }
 
@@ -3000,6 +3027,8 @@
             return;
         }
 
+        ctxChangedAt = Date.now();
+
         if (ctxAfterChange(ctxWidth, window.innerWidth, !!ctxAnchor) === 'close') {
             closeCtx();
         } else {
@@ -3013,6 +3042,7 @@
         ['resize', 'scroll'].forEach(function (name) {
             window.visualViewport.addEventListener(name, function () {
                 if (ctxNode && ctxAnchor) {
+                    ctxChangedAt = Date.now();
                     ctxPlaceSoon();
                 }
             });
@@ -3021,15 +3051,19 @@
 
     // A scroll closes a menu opened from a message's row; one of the writing
     // box moves with its button instead (bindFit() scrolls the conversation
-    // to its end when the keyboard goes down).
+    // to its end when the keyboard goes down), and so does a row's menu
+    // opened with the keyboard up while it settles (ctxAfterScroll()).
     document.addEventListener('scroll', function (event) {
         if (!ctxNode || ctxNode.contains(event.target)) {
             return;
         }
 
-        if (ctxAnchor) {
+        var now = Date.now();
+        var after = ctxAfterScroll(!!ctxAnchor, ctxUntilSettled, now - ctxOpenedAt, now - ctxChangedAt);
+
+        if (after === 'place') {
             ctxPlaceSoon();
-        } else if (Date.now() - ctxOpenedAt > 350) {
+        } else if (after === 'close') {
             closeCtx();
         }
     }, true);
@@ -4062,12 +4096,26 @@
         }
     }
 
+    // Whether the focused node is a field the phone's keyboard is up for.
+    function typingField(node) {
+        if (!node) {
+            return false;
+        }
+
+        if (node.tagName === 'INPUT') {
+            return !/^(checkbox|radio|button|submit|reset|file|range|color|image|hidden)$/.test(node.type || '');
+        }
+
+        return (node.tagName === 'TEXTAREA') || !!node.isContentEditable;
+    }
+
     // Gives a node its menu: right click, and a long press on a phone. A part
     // inside it with a menu of its own (a tag, a reaction) answers for itself.
     function onContext(node, build) {
         var timer = null;
         var startX = 0;
         var startY = 0;
+        var typing = false;
 
         node.setAttribute('data-ws-menu', '');
 
@@ -4112,10 +4160,19 @@
 
             startX = event.touches[0].clientX;
             startY = event.touches[0].clientY;
+            typing = typingField(document.activeElement);
 
             timer = setTimeout(function () {
                 timer = null;
                 node.wsLongPress = Date.now();
+
+                // With the keyboard up the press takes the focus from the
+                // field, the keyboard goes down and the window grows: the
+                // menu moves with the row instead of closing.
+                if (typing) {
+                    ctxFollow(node, true);
+                }
+
                 ctxMenu(startX, startY, build(event));
             }, 550);
         }, { passive: true });
