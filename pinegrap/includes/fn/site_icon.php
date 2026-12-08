@@ -397,7 +397,7 @@ function pg_site_icon_draw($source, $directory, $stamp)
     @set_time_limit(120);
 
     foreach (pg_site_icon_sizes() as $size) {
-        $temporary = $directory . '/icon-' . $size . '.draw.png';
+        $temporary = pg_site_icon_draw_temp($directory, $size);
 
         if (!@copy($source, $temporary)) {
             return array('ok' => false, 'reason' => 'folder');
@@ -428,6 +428,24 @@ function pg_site_icon_draw($source, $directory, $stamp)
     @unlink($directory . '/failed.txt');
 
     return array('ok' => true, 'reason' => '');
+}
+
+/**
+ * The half-drawn copy of one size (pg_site_icon_draw()): a name of its own
+ * for each call, because two requests may draw the same replaced picture at
+ * once, and a shared name let one move or overwrite the other's copy.
+ *
+ * @param string $directory
+ * @param int    $size
+ * @return string
+ */
+function pg_site_icon_draw_temp($directory, $size)
+{
+    static $count = 0;
+    $count++;
+
+    return $directory . '/icon-' . (int) $size . '.' . getmypid() . '-' . $count . '-'
+        . bin2hex(random_bytes(4)) . '.draw.png';
 }
 
 /**
@@ -600,4 +618,30 @@ function pg_app_manifest_icons($chosen, $version, $maskable_shipped)
     }
 
     return $icons;
+}
+
+/**
+ * The GD reader of a picture type (manifest_icon.php), '' for a type GD
+ * cannot read. AVIF is asked where PHP has it (8.1): the Application Icon
+ * picker offers AVIF, and without its reader the installed panel wore the
+ * shipped icon.
+ *
+ * @param int $type  An IMAGETYPE_* of getimagesize()
+ * @return string
+ */
+function pg_app_icon_gd_loader($type)
+{
+    $loaders = array(
+        IMAGETYPE_JPEG => 'imagecreatefromjpeg',
+        IMAGETYPE_PNG  => 'imagecreatefrompng',
+        IMAGETYPE_GIF  => 'imagecreatefromgif',
+        IMAGETYPE_WEBP => 'imagecreatefromwebp',
+        IMAGETYPE_BMP  => 'imagecreatefrombmp',
+    );
+
+    if (defined('IMAGETYPE_AVIF')) {
+        $loaders[constant('IMAGETYPE_AVIF')] = 'imagecreatefromavif';
+    }
+
+    return $loaders[(int) $type] ?? '';
 }

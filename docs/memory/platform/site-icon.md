@@ -9,7 +9,7 @@ module: site_icon
 - The save (`includes/settings/seo.save.php`) refuses a name that is not a public PNG/SVG row of `files` (no attachment, no ERP document: [[settings-public-image-pickers]]), draws the sizes at once and says when they cannot be drawn (`pg_site_icon_error_text()`). The file's "where used" list names it.
 
 ## How are the sizes drawn?
-- A PNG source: 48, 180, 192 and 512 px (`pg_site_icon_sizes()`) through `pg_process_image_file()` only (`pg_site_icon_draw()`: copy, resize to the long edge, move over the old one, `stamp.txt` last) into `data/site_icon/`. The engine never enlarges: a smaller source is kept as is. The setting asks for a square picture; a wide one stays wide.
+- A PNG source: 48, 180, 192 and 512 px (`pg_site_icon_sizes()`) through `pg_process_image_file()` only (`pg_site_icon_draw()`: a copy named per draw, `pg_site_icon_draw_temp()`, resized to the long edge, moved over the old one, `stamp.txt` last) into `data/site_icon/`. The engine never enlarges. The setting asks for a square picture; a wide one stays wide.
 - Each size is drawn with the engine's `'exact_size' => true`: a resize is written even when it is heavier than the source (`pg_image_engine_no_gain()`; exempt like a format conversion and a rotation). Symptom fixed: a flat-colour palette PNG gave 48 px only, the larger scaled copies were refused as `no_gain`, no icon was linked (#4037, PR #4176).
 
 ## What happens to a source that cannot be drawn?
