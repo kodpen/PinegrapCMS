@@ -59,9 +59,10 @@ function test_office_window_room_status_line_scrolls()
 {
 	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$rule = office_window_room_rule($css, '.office-status');
-	pg_assert_contains('flex: 0 1 auto;', $rule, 'the status line gives up room before it is cut');
+	pg_assert_contains('flex: 0 .001 auto;', $rule, 'the status line gives up room after the grid, before it is cut');
 	pg_assert_contains('min-height: 0;', $rule, 'the status line may shrink below its text');
 	pg_assert_contains('overflow-y: auto;', $rule, 'a long status line scrolls');
+	pg_assert_contains('max-height: 8em;', $rule, 'the help stops at about four lines');
 }
 
 // The sheet editor's menus (a row's or column's head, a sheet tab, sort and

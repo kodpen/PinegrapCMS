@@ -25253,12 +25253,16 @@ button.ws-file-name {
   display: none;
 }
 /* The line under the grid or the page grows with what it says (a refused
-   formula lists the functions allowed): once the grid or the page is down to
-   its least height it shrinks and scrolls, instead of running past the
-   editor's box where its end was cut. */
+   formula lists the functions allowed): it shrinks and scrolls instead of
+   running past the editor's box, where its end was cut, and stops at about
+   four lines, so on a phone the grid keeps rows rather than the help. Its
+   tiny shrink factor lets the grid or the page give up its room first (a
+   flex item shrinks by its factor times its size, and the grid is the
+   larger), the line only once they stand at their least height. */
 .office-status {
-  flex: 0 1 auto;
+  flex: 0 .001 auto;
   min-height: 0;
+  max-height: 8em;
   overflow-y: auto;
 }
 .office-tab-edited::after {
