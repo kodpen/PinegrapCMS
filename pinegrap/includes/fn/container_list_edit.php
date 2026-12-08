@@ -232,7 +232,7 @@ function pg_container_list_cells(array $container, array $quick_edit, $metric = 
         'width' => $measure('width'),
         'height' => $measure('height'),
         'weight' => $measure('weight'),
-        'cost' => pg_list_cell(($cost > 0) ? pg_format_money($cost, BASE_CURRENCY_SYMBOL) : '', 'align-middle', $attributes('cost', array('data-pg-sort-value' => (float) $cost))),
+        'cost' => pg_list_cell_export(pg_list_cell(($cost > 0) ? pg_format_money($cost, BASE_CURRENCY_SYMBOL) : '', 'align-middle', $attributes('cost', array('data-pg-sort-value' => (float) $cost))), 'money', ($cost > 0) ? (int) $container['cost'] : null),
         'created' => pg_list_table_when_cell($container['created_timestamp'], $container['created_username'] ?? ''),
         'last_modified' => pg_list_table_when_cell($container['last_modified_timestamp'], $container['last_modified_username'] ?? ''),
     );

@@ -76,9 +76,9 @@ foreach (pg_course_list() as $course) {
         'cells' => array(
             'name' => pg_list_cell('<a href="edit_course.php?id=' . $id . '" data-pg-open>' . h($course['name']) . '</a>' . $problem_lines),
             'folder' => pg_list_cell(($course['folder_name'] !== null) ? '<i class="bi bi-folder me-2" aria-hidden="true"></i>' . h($course['folder_name']) : ''),
-            'lessons' => pg_list_cell(h(pg_format_number($course['lessons'], 0)), 'align-middle', array('data-pg-sort-value' => $course['lessons'])),
-            'learners' => pg_list_cell('<a href="edit_course.php?id=' . $id . '&amp;view=learners">' . h(pg_format_number($course['learners'], 0)) . '</a>', 'align-middle', array('data-pg-sort-value' => $course['learners'])),
-            'completions' => pg_list_cell(h(pg_format_number($course['completions'], 0)), 'align-middle', array('data-pg-sort-value' => $course['completions'])),
+            'lessons' => pg_list_cell_export(pg_list_cell(h(pg_format_number($course['lessons'], 0)), 'align-middle', array('data-pg-sort-value' => $course['lessons'])), 'number', (int) $course['lessons']),
+            'learners' => pg_list_cell_export(pg_list_cell('<a href="edit_course.php?id=' . $id . '&amp;view=learners">' . h(pg_format_number($course['learners'], 0)) . '</a>', 'align-middle', array('data-pg-sort-value' => $course['learners'])), 'number', (int) $course['learners']),
+            'completions' => pg_list_cell_export(pg_list_cell(h(pg_format_number($course['completions'], 0)), 'align-middle', array('data-pg-sort-value' => $course['completions'])), 'number', (int) $course['completions']),
             'state' => pg_list_cell($state, 'align-middle', array('data-pg-sort-value' => $blocked ? 0 : ($problems ? 1 : 2))),
         ),
     );

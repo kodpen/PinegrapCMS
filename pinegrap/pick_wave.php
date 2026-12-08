@@ -147,7 +147,7 @@ foreach ($pw_addresses as $row) {
         'cells' => array(
             'order' => pg_list_cell($order),
             'ship_by' => pg_list_cell($day, 'align-middle', array('data-pg-sort-value' => (int) $row['ship_by'])),
-            'units' => pg_list_cell(h(pg_format_number($row['units'], 0)), 'align-middle', array('data-pg-sort-value' => (int) $row['units'])),
+            'units' => pg_list_cell_export(pg_list_cell(h(pg_format_number($row['units'], 0)), 'align-middle', array('data-pg-sort-value' => (int) $row['units'])), 'number', (int) $row['units']),
             // A short pack names its missing lines and opens the Pack
             // screen on it ("Finish the pack").
             'pack' => pg_list_cell($gone

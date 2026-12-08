@@ -59,7 +59,7 @@ foreach ($feeds as $feed) {
                 . (($state['note'] !== '') ? '<div class="pg-text-meta">' . h($state['note']) . '</div>' : '')
                 . (($last > 0) ? '<div class="pg-text-meta">' . h(get_relative_time(array('timestamp' => $last, 'format' => 'plain_text'))) . '</div>' : ''),
                 'align-middle', array('data-pg-sort-value' => $last)),
-            'matched' => pg_list_cell(h(pg_format_number((int) $feed['matched'], 0)), 'align-middle', array('data-pg-sort-value' => (int) $feed['matched'])),
+            'matched' => pg_list_cell_export(pg_list_cell(h(pg_format_number((int) $feed['matched'], 0)), 'align-middle', array('data-pg-sort-value' => (int) $feed['matched'])), 'number', (int) $feed['matched']),
             'actions' => pg_list_cell('<a class="pg-button pg-button-quiet pg-button-sm" href="edit_supplier_feed.php?id=' . $id . '">' . h(lang('Edit')) . '</a>'
                 . ' ' . pg_supplier_feed_pull_button($feed, $mapping, 'pg-button pg-button-quiet pg-button-sm')
                 . ($mapping['confirmed'] ? ' <button type="submit" name="test_pull" value="' . $id . '" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Test pull')) . '</button>' : '')

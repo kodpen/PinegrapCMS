@@ -540,6 +540,39 @@ function pg_list_cell_export(array $cell, $type, $value)
 }
 
 /**
+ * Gives several cells of a row their export values at once
+ * (pg_list_cell_export()). A key the row has no cell for is skipped; a
+ * value of false leaves its cell as its shown text (a dash or a word with
+ * no figure behind it). Pure.
+ *
+ * @param array $cells   key => pg_list_cell()
+ * @param array $figures key => array(type, value)
+ * @return array the cells
+ */
+function pg_list_cells_export(array $cells, array $figures)
+{
+    foreach ($figures as $key => $figure) {
+        if (isset($cells[$key]) && is_array($cells[$key]) && is_array($figure) && isset($figure[0]) && array_key_exists(1, $figure) && ($figure[1] !== false)) {
+            $cells[$key] = pg_list_cell_export($cells[$key], $figure[0], $figure[1]);
+        }
+    }
+
+    return $cells;
+}
+
+/**
+ * A Unix time as an export value: the time, or null (an empty cell) when
+ * it is not known (0, empty, NULL from a join), never 1970. Pure.
+ *
+ * @param mixed $timestamp
+ * @return int|null
+ */
+function pg_list_export_time($timestamp)
+{
+    return (is_numeric($timestamp) && ((int) $timestamp > 0)) ? (int) $timestamp : null;
+}
+
+/**
  * When a record was last changed and, when known, by whom ("15 days ago by
  * ali"); an unknown user leaves the time alone instead of a dangling "by".
  * A time that is not known (0, empty, NULL from a join) is an empty cell,

@@ -144,7 +144,7 @@ foreach ($contact_groups as $contact_group) {
         'cells' => array(
             'name' => pg_list_cell('<a href="edit_contact_group.php?id=' . (int) $contact_group['id'] . '" data-pg-open>' . h($contact_group['name']) . '</a>'),
             'kind' => pg_list_cell($output_kind),
-            'members' => pg_list_cell(pg_format_number($members, 0), 'align-middle', array('data-pg-sort-value' => $members)),
+            'members' => pg_list_cell_export(pg_list_cell(pg_format_number($members, 0), 'align-middle', array('data-pg-sort-value' => $members)), 'number', (int) $members),
             'subscription' => pg_list_table_check_cell(!empty($contact_group['email_subscription'])),
             'type' => pg_list_cell($email_subscription_type),
             'description' => pg_list_cell(h($description)),

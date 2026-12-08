@@ -27,4 +27,4 @@ module: list_view_export
 - None may send output before the list is built: `tests/list_view_export_screens_test.php` finds every screen that calls `pg_list_table_printed()` itself or through a module's function, and fails on an `echo`, `print`, closing PHP tag or HTML before that call.
 - Not counted: an echo in a function, in a block that ends with `exit`/`die` after it (a CSV export, a JSON answer), or in an if-chain branch beside the one building the list (All Orders' exports). At VX3 no screen needed a change; the test's exception list is empty.
 
-Related: docs/memory/ui/list-view-export-action.md, docs/memory/ui/list-view-export-core.md, docs/memory/ui/list-table-printed.md, docs/memory/plans/list-view-excel-export-printed.md
+Related: docs/memory/ui/list-view-export-action.md, docs/memory/ui/list-view-export-core.md, docs/memory/ui/list-table-printed.md, docs/memory/ui/list-view-excel-export.md

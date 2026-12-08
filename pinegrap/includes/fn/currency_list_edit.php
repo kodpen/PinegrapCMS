@@ -278,7 +278,7 @@ function pg_currency_list_cells($currency, array $quick_edit, $base_code)
         'code' => pg_list_cell(h((string) ($currency['code'] ?? '')), 'align-middle', $attributes('code')),
         // The symbol is stored as HTML (an entity like &#36;).
         'symbol' => pg_list_cell((string) ($currency['symbol'] ?? ''), 'align-middle', $attributes('symbol')),
-        'exchange_rate' => pg_list_cell(pg_format_number($rate, 5) . $output_inverse_rate, 'align-middle', $attributes('exchange_rate', array('data-pg-sort-value' => $rate))),
+        'exchange_rate' => pg_list_cell_export(pg_list_cell(pg_format_number($rate, 5) . $output_inverse_rate, 'align-middle', $attributes('exchange_rate', array('data-pg-sort-value' => $rate))), 'number', $rate),
         'created' => pg_list_table_when_cell($currency['created_timestamp'] ?? 0, (string) ($currency['created_username'] ?? '')),
         'last_modified' => pg_list_table_when_cell($currency['last_modified_timestamp'] ?? 0, (string) ($currency['last_modified_username'] ?? '')),
     );

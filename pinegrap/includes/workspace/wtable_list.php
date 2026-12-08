@@ -440,8 +440,8 @@ function ws_wtable_list_cells(array $table, array $facts)
 
     return array(
         'name'    => pg_list_cell(ws_wtable_list_name_html($table, $url, $meta), 'align-middle', array('data-pg-sort-value' => (string) $table['name'])),
-        'rows'    => pg_list_cell((string) $rows, 'align-middle pg-tabular', array('data-pg-sort-value' => $rows)),
-        'columns' => pg_list_cell((string) $columns, 'align-middle pg-tabular', array('data-pg-sort-value' => $columns)),
+        'rows'    => pg_list_cell_export(pg_list_cell((string) $rows, 'align-middle pg-tabular', array('data-pg-sort-value' => $rows)), 'number', (int) $rows),
+        'columns' => pg_list_cell_export(pg_list_cell((string) $columns, 'align-middle pg-tabular', array('data-pg-sort-value' => $columns)), 'number', (int) $columns),
         // The canvases whose live page uses the table (canvas_tables.php),
         // sorted by how many.
         'canvases' => pg_list_cell(ws_canvas_uses_html((array) ($facts['canvases'] ?? array())), 'align-middle',
@@ -516,9 +516,9 @@ function ws_wtable_list_deleted_cells(array $table)
 
     return array(
         'name'    => pg_list_cell(ws_wtable_list_name_html($table, ''), 'align-middle', array('data-pg-sort-value' => (string) $table['name'])),
-        'rows'    => pg_list_cell((string) $rows, 'align-middle pg-tabular', array('data-pg-sort-value' => $rows)),
+        'rows'    => pg_list_cell_export(pg_list_cell((string) $rows, 'align-middle pg-tabular', array('data-pg-sort-value' => $rows)), 'number', (int) $rows),
         'deleted' => pg_list_table_when_cell((int) $table['deleted_at']),
-        'expires' => pg_list_cell(h(date('d.m.Y', $expires)), 'align-middle pg-tabular', array('data-pg-sort-value' => $expires)),
+        'expires' => pg_list_cell_export(pg_list_cell(h(date('d.m.Y', $expires)), 'align-middle pg-tabular', array('data-pg-sort-value' => $expires)), 'date', pg_list_export_time($expires)),
         'actions' => pg_list_cell($restore),
     );
 }

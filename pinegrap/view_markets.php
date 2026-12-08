@@ -110,7 +110,7 @@ foreach ($markets as $market) {
     $markets_rows[] = array(
         'id' => $id,
         'cells' => array(
-            'place' => pg_list_cell(h(pg_format_number($markets_place, 0)), 'align-middle', array('data-pg-sort-value' => $markets_place)),
+            'place' => pg_list_cell_export(pg_list_cell(h(pg_format_number($markets_place, 0)), 'align-middle', array('data-pg-sort-value' => $markets_place)), 'number', (int) $markets_place),
             'name' => pg_list_cell('<a href="' . h($url) . '" data-pg-open>' . h($market['name']) . '</a>'),
             'countries' => pg_list_cell(h(pg_market_country_summary($market['countries'], $markets_countries)), 'align-middle', array('data-pg-sort-value' => count($market['countries']))),
             'currency' => pg_list_cell(h($markets_currencies[$market['currency_code']] ?? $market['currency_code']), 'align-middle'),

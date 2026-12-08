@@ -112,9 +112,9 @@ foreach ($auto_dialogs as $auto_dialog) {
             'page' => pg_list_cell(h($auto_dialog['page'])),
             'created' => pg_list_table_when_cell($auto_dialog['created_timestamp'], (string) $auto_dialog['created_username']),
             'last_modified' => pg_list_table_when_cell($auto_dialog['last_modified_timestamp'], (string) $auto_dialog['last_modified_username']),
-            'shown' => pg_list_cell(h(pg_format_number($counts['shown'], 0)), 'align-middle', array('data-pg-sort-value' => $counts['shown'])),
-            'closed' => pg_list_cell(h(pg_format_number($counts['closed'], 0)), 'align-middle', array('data-pg-sort-value' => $counts['closed'])),
-            'taken' => pg_list_cell(h(pg_format_number($counts['taken'], 0)), 'align-middle', array('data-pg-sort-value' => $counts['taken'])),
+            'shown' => pg_list_cell_export(pg_list_cell(h(pg_format_number($counts['shown'], 0)), 'align-middle', array('data-pg-sort-value' => $counts['shown'])), 'number', (int) $counts['shown']),
+            'closed' => pg_list_cell_export(pg_list_cell(h(pg_format_number($counts['closed'], 0)), 'align-middle', array('data-pg-sort-value' => $counts['closed'])), 'number', (int) $counts['closed']),
+            'taken' => pg_list_cell_export(pg_list_cell(h(pg_format_number($counts['taken'], 0)), 'align-middle', array('data-pg-sort-value' => $counts['taken'])), 'number', (int) $counts['taken']),
             'preview' => pg_list_cell('<a class="btn-data-control btn btn-outline theme-secondary border-2" href="' . h(PATH . encode_url_path($home_page_name) . '?preview_auto_dialog=' . $id) . '" target="_blank" title="' . h(lang('Preview')) . '" aria-label="' . h(lang('Preview')) . '"><i class="bi bi-link" aria-hidden="true"></i></a>', 'align-middle text-end'),
         ),
     );

@@ -315,7 +315,7 @@ function pg_comment_list_cells(array $comment, array $quick_edit, array $bin_fol
         'name' => pg_list_cell('<a href="edit_comment.php?id=' . $id . '" data-pg-open>' . $name . '</a>', 'align-middle', $attributes('name')),
         'published' => $check('published'),
         'featured' => $check('featured'),
-        'scheduled' => pg_list_cell(($scheduled === '') ? '' : '<span class="badge theme-primary fw-light">' . h($scheduled) . '</span>', 'align-middle', $attributes('scheduled', array('data-pg-sort-value' => ($scheduled === '') ? '' : (string) $comment['publish_date_and_time']))),
+        'scheduled' => pg_list_cell_export(pg_list_cell(($scheduled === '') ? '' : '<span class="badge theme-primary fw-light">' . h($scheduled) . '</span>', 'align-middle', $attributes('scheduled', array('data-pg-sort-value' => ($scheduled === '') ? '' : (string) $comment['publish_date_and_time']))), 'datetime', ($scheduled === '') ? null : (string) $comment['publish_date_and_time']),
         'publish_cancel' => $check('publish_cancel'),
         'rating' => pg_list_cell($output_rating, 'align-middle text-nowrap', $attributes('rating', array('data-pg-sort-value' => $rating))),
         'message' => pg_list_cell($photo . '<p class="mb-0">' . h(truncate($comment['message'], 84, '...')) . '</p>', 'align-middle', $attributes('message')),
