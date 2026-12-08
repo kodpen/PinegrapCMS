@@ -15,10 +15,11 @@ description: Limits and approval tab of the assistant box: who decides, decision
 
 ## What stops a job?
 - Between records `ws_assist_advance_verdict()` decides, in this order: time, changes, budget. `ws_assist_job_stop()` logs `stopped` with why time/changes/budget; the outcome is `partial` "Left unfinished" and the card names the limit ("The job reached its token budget.").
-- Most changes is held to what the site's day has left: `ws_assist_changes_cap()` counts every job's change since midnight against the site's `changes_day` (`ws_assist_changes_cap_of()` pure), in `ws_assist_start()` and in the advance.
+- Most changes is held to what the site's day has left: `ws_assist_changes_cap()` counts every change since midnight of a job that is not a trial against the site's `changes_day` (`ws_assist_changes_cap_of()` pure), in `ws_assist_start()` and in the advance.
+- A trial uses none of the day: `ws_assist_changes_day_sql()` (pure) joins `ws_assist_jobs`, counts `COALESCE(j.trial, 0) = 0`. Its stale rows made jobs hit "This job has reached its limit of N changes" early (#14443, PR #14475).
 - Pinegrap AI's day: a job of Pinegrap AI also stops between records (why `tokens`) once the flows used the site's `ai_share` (`workspace-flows-assist-site-card.md`).
 - Token budget: `ws_step_assist_tokens_budget()` fixed into the job's `config.token_budget` when written; compared with the job's tokens between records, so one job of one request is held only by the counters.
-- Longest time is the job's `config.time`, read by the advance and the hourly look; turns by `ws_assist_turns()`.
+- Longest time: the job's `config.time` (advance, hourly look); turns: `ws_assist_turns()`.
 
 ## Skip this time or Queue this run?
 - `overlap`: `workspace-flows-assist-queue.md`.
