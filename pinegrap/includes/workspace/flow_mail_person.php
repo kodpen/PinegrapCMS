@@ -218,7 +218,7 @@ function ws_flow_mail_unsubscribe_footer($body, $format, $url, $organization = '
         $footer = '<p style="font-size:12px;color:#666">' . (($organization !== '') ? h($organization) . (((string) $url !== '') ? '<br>' : '') : '')
             . (((string) $url !== '') ? h($label) . ': <a href="' . h($url) . '">' . h($url) . '</a>' : '') . '</p>';
 
-        return (stripos((string) $body, '</body>') !== false) ? (string) preg_replace('~</body>~i', $footer . '</body>', (string) $body, 1) : $body . $footer;
+        return ws_flow_mail_before_body_end($body, $footer);
     }
 
     return rtrim((string) $body) . (($organization !== '') ? "\n\n" . $organization : '') . (((string) $url !== '') ? "\n\n" . $label . ":\n" . $url : '');

@@ -307,7 +307,24 @@ function ws_flow_mail_page_html($body, $marketing, $site, $code, $hostname, $org
     $footer = '<div class="software_email_footer" style="font-family: arial; font-size: 11px; color: #666666; text-align: center; background-color: #ffffff; padding: 5px; margin-top: 15px">'
         . pg_mail_commercial_content_html($organization, $preferences) . '</div>';
 
-    return (stripos($body, '</body>') !== false) ? (string) preg_replace('~</body>~i', $footer . '</body>', $body, 1) : $body . $footer;
+    return ws_flow_mail_before_body_end($body, $footer);
+}
+
+/**
+ * HTML put before a mail's last </body>, or at its end when it has none.
+ * Put in as written: a "$1" or "\0" in an organization's name or address is
+ * text, which a preg_replace() replacement would read as a reference. Pure.
+ *
+ * @param string $body
+ * @param string $html
+ * @return string
+ */
+function ws_flow_mail_before_body_end($body, $html)
+{
+    $body = (string) $body;
+    $at = strripos($body, '</body>');
+
+    return ($at !== false) ? substr($body, 0, $at) . (string) $html . substr($body, $at) : $body . (string) $html;
 }
 
 /**
