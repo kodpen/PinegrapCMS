@@ -48,6 +48,13 @@ COMPOSE=(docker compose -f "$ROOT/docker/docker-compose.yml" -p pinegrap-check)
 # has to leave it out of the image.
 LEAK_MARKER="$ROOT/pinegrap/data/files/check-docker-not-in-image.txt"
 
+# Files .gitignore keeps out of the repository because they belong to one
+# machine (real configuration, environment files, server settings, logs,
+# development leftovers): next to the software, not only under data/, a
+# checkout can hold them, and the build context has to leave them out too.
+LEAK_FOLDER="$ROOT/pinegrap/check-docker-not-in-image"
+LEAK_PROBE="$ROOT/pinegrap/_probe_check_docker.php"
+
 say() { printf '\n== %s\n' "$1"; }
 
 # On GitHub Actions the text read from stdin also becomes an error
@@ -76,7 +83,8 @@ cleanup() {
 	fi
 
 	"${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
-	rm -f "$LEAK_MARKER"
+	rm -f "$LEAK_MARKER" "$LEAK_PROBE"
+	rm -rf "$LEAK_FOLDER"
 	rm -rf "$WORK"
 }
 
@@ -139,6 +147,11 @@ run_install() {
 
 say "Building the images and starting the containers"
 echo "installation data" > "$LEAK_MARKER"
+mkdir -p "$LEAK_FOLDER"
+for name in .env config.local.php php.ini error.log; do
+	echo "machine data" > "$LEAK_FOLDER/$name"
+done
+echo "<?php echo 'machine data';" > "$LEAK_PROBE"
 
 if ! "${COMPOSE[@]}" up -d --build > "$WORK/up.log" 2>&1; then
 	tail -60 "$WORK/up.log" | annotate "docker compose up --build"
@@ -163,6 +176,28 @@ say "What the image took from pinegrap/data/"
 	test "$(stat -c %U .)" = "www-data"
 ' || fail "the data volume should hold the empty config.php and the starter sites, owned by www-data, and no file of the build machine's installation"
 echo "OK: only the tracked files of pinegrap/data/, owned by www-data."
+
+for service in app web; do
+	"${COMPOSE[@]}" exec -T "$service" sh -c '
+		set -e
+		cd /var/www/html/pinegrap
+		test ! -e _probe_check_docker.php
+		for name in .env config.local.php php.ini error.log; do
+			test ! -e "check-docker-not-in-image/$name"
+		done
+	' || fail "the $service image holds a file .gitignore keeps on the build machine (.env, config.local.php, *.ini, *.log, _probe_*.php)"
+done
+echo "OK: no environment, local configuration, server settings, log or probe file of the build machine."
+
+say "Container logs"
+# app and web write a line for every request (php-fpm's and nginx's access
+# logs): without a size limit Docker's json-file log grows until the disk
+# is full.
+for service in app web cron; do
+	LIMIT="$(docker inspect -f '{{index .HostConfig.LogConfig.Config "max-size"}}' "$("${COMPOSE[@]}" ps -q "$service")")"
+	[ -n "$LIMIT" ] || fail "the $service container's log has no size limit"
+done
+echo "OK: the logs of app, web and cron are rotated."
 
 say "PHP extensions and settings"
 MODULES="$("${COMPOSE[@]}" exec -T app php -m)"
@@ -238,6 +273,16 @@ case "$TYPE" in
 	*) fail "the uploaded file /$FILE answered '$TYPE'" ;;
 esac
 echo "OK: home page, control panel and /$FILE answer."
+
+# The external API carries the resource after the script name (PATH_INFO):
+# the answer is the API's JSON (over plain HTTP its https_required error),
+# never the site's 404 page.
+TYPE="$(curl -s -o /dev/null -w '%{content_type}' "$BASE_URL/pinegrap/integration.php/products")"
+case "$TYPE" in
+	application/json*) ;;
+	*) fail "integration.php/products answered '$TYPE' instead of the API's JSON" ;;
+esac
+echo "OK: integration.php/products reaches the external API."
 
 say "Recreating the app container"
 "${COMPOSE[@]}" up -d --force-recreate --no-deps app

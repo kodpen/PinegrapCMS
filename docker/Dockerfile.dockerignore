@@ -28,5 +28,18 @@ pinegrap/data/*
 !pinegrap/data/backups/english_default
 !pinegrap/data/backups/turkish_default
 
+# What .gitignore keeps out of the repository because it belongs to one
+# machine can sit next to the software too: real configuration, environment
+# files, server settings, logs and development leftovers. In an image they
+# would be served or run by its web server.
+**/.env
+**/config.local.php
+**/*.ini
+**/*.log
+**/*.skill
+pinegrap/_seed_*.php
+pinegrap/_probe_*.php
+pinegrap/_dev_*.php
+
 **/.DS_Store
 **/Thumbs.db
