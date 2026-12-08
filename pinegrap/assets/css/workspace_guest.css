@@ -1702,6 +1702,13 @@ div.pg-guest-poll-option {
   color: var(--pg-fg-body);
 }
 
+/* The scrollbar gutter Bootstrap keeps on html paints the body's colour:
+   the body takes the page's own, or a desktop browser draws a grey band at
+   the right edge of a board that does not scroll. */
+body.pg-guest:has(> .pg-sb) {
+  background: var(--pg-bg-body);
+}
+
 .pg-sb-head {
   display: flex;
   align-items: center;
