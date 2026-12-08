@@ -7,6 +7,7 @@ description: The Workspace list's rows (#11079, board L3): 30 px rows, the notic
 - `channelLink()` in `assets/js/workspace_side.js`: 30 px high (a little less in the compact density, through `--ws-row-y`), the tile, the name, then `.ws-side-marks` at the end. The CSS sits on the box's class `.ws-menu-side` (not the id), so the Design examples pattern "Workspace list row" draws the same rules.
 - The tile is `channelIcon()`: the look's `.pg-icon-tile` at 18 px (`.ws-side-ch-tile`) with `--pg-tone: var(--ws-ch)`, holding `#`, the lock or the channel's own icon and its corner mark. Its icon keeps the ink pulled 75% toward the text colour, 3:1 on every palette colour in both themes (`tests/panel_contrast_test.php`).
 - The open row: `--pg-quiet` fill and a 2 px `--pg-accent` line at its left. Pointing: `--pg-hover`.
+- The API counts the same `notices` (`workspace-api-own-marks.md`).
 
 ## Which marks stand at a row's end?
 - Unread: the name at weight 650 and the count in the quiet pill (`--pg-quiet`, `--pg-fg-2`). Notifications: the row's `notices` (`notice_places.php`) in `--pg-accent` with `--pg-on-accent-fill` (4.5:1 in both themes), read out as "N notification(s)" (`side_notices`). The notices when there are any, else the unread count. `mentions` stays in the data; the list no longer reads it.

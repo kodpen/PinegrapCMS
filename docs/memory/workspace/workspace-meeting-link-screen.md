@@ -26,6 +26,6 @@ module: booking_link_screen
 
 ## Which API route reads it?
 - `GET /workspace/meeting-link` (`workspace.meeting_link.get`, `includes/workspace/api_meeting_link.php`, #10344): `bookable`, `link_url` and `short_url` (null for none), `meeting_url` ('' for none), `services` `{id, name, length_minutes, price, offered, reason}` (price in minor units, reason '' or `deposit`), for a team device client.
-- `workspace:read`, `ws_api_person_only()` (a key 403); no booking staff 404 `not_found`, as the screen. Read only: it does not put an old short link's path right, the screen does. Pure answer: `ws_api_meeting_link_present()`.
+- `workspace:read`, `ws_api_person_only()` (a key 403); no booking staff 404 `not_found`, as the screen. Writes: `workspace-api-own-marks.md`. Pure answer: `ws_api_meeting_link_present()`.
 
 Test: `tests/booking_link_screen_test.php`, `tests/workspace_api_meeting_link_test.php`. Link and code: `docs/memory/commerce/booking-link-code.md`.

@@ -74,9 +74,62 @@ function test_ws_api_meeting_link_refusals()
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
 	pg_assert_true(strpos($body, 'ws_api_person_only(') !== false, 'a key is refused');
-	pg_assert_true(strpos($body, 'pg_booking_link_screen_member(') !== false, 'the screen\'s own member reading');
-	pg_assert_true(strpos($body, 'api_fail_not_found(') !== false, 'no booking staff is a 404');
+	pg_assert_true(strpos($body, 'ws_api_meeting_link_member(') !== false, 'the member is found');
 	pg_assert_true(strpos($body, 'db_q(') === false && strpos($body, 'UPDATE') === false, 'read only');
+
+	$start = strpos($source, 'function ws_api_meeting_link_member(');
+	$member = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_true(strpos($member, 'pg_booking_link_screen_member(') !== false, 'the screen\'s own member reading');
+	pg_assert_true(strpos($member, 'api_fail_not_found(') !== false, 'no booking staff is a 404');
+}
+
+// The screen's three writes: the person's own, no tool, rehearsable, under
+// workspace:write, answering the meeting link.
+function test_ws_api_meeting_link_writes_are_the_persons_own()
+{
+	$found = array();
+
+	foreach (ws_api_routes() as $route) {
+		if (in_array($route['id'], array('workspace.meeting_link.meeting_url.set', 'workspace.meeting_link.short.set', 'workspace.meeting_link.short.delete_post'), true)) {
+			$found[$route['id']] = $route;
+		}
+	}
+
+	pg_assert_same(3, count($found), 'three writes');
+
+	foreach ($found as $id => $route) {
+		pg_assert_same('POST', $route['method'], $id . ' is a POST');
+		pg_assert_same('workspace:write', $route['scope'], $id . ' scope');
+		pg_assert_same(false, $route['mcp'], $id . ' is no tool');
+		pg_assert_true(!empty($route['dry_run']), $id . ' rehearses');
+		pg_assert_same('WorkspaceMeetingLink', $route['returns'], $id . ' answers the link');
+	}
+
+	pg_assert_same('/workspace/meeting-link/short/delete', $found['workspace.meeting_link.short.delete_post']['path'], 'the delete twin');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_meeting_link.php');
+
+	foreach (array('ws_api_meeting_link_meeting_url_set', 'ws_api_meeting_link_short_set', 'ws_api_meeting_link_short_delete') as $handler) {
+		$start = strpos($source, 'function ' . $handler . '(');
+		$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+		pg_assert_true(strpos($body, 'ws_api_meeting_link_write_gate()') !== false, $handler . ' is gated');
+		pg_assert_true(strpos($body, 'api_dry_run_stop(') !== false, $handler . ' stops for a rehearsal');
+		pg_assert_true(strpos($body, 'db_q("INSERT') === false && strpos($body, 'pg_short_link_to_bin(') === false, $handler . ' writes through the screen\'s functions');
+	}
+
+	$start = strpos($source, 'function ws_api_meeting_link_write_gate(');
+	$gate = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_true(strpos($gate, 'ws_api_own_words_only(') !== false, 'a key and a connection are refused');
+
+	// The screen saves through the same functions.
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_meeting_link.php');
+
+	pg_assert_true(strpos($screen, 'pg_booking_link_short_save(') !== false, 'the screen saves the short address through the shared function');
+	pg_assert_true(strpos($screen, 'pg_booking_link_short_remove(') !== false, 'and removes it through the shared function');
+	pg_assert_true(strpos($screen, 'pg_booking_link_meeting_url_save(') !== false, 'and saves the meeting address as the route does');
 }
 
 // The answer carries the declared keys, a link and its short address.

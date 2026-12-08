@@ -221,6 +221,9 @@ function ws_api_channel_present($brief)
         'archived'      => (bool) $brief['archived'],
         'agent_channel' => !empty($brief['agent_channel']),
         'unread'        => (int) $brief['unread'],
+        // The notifications the Workspace list counts on the row
+        // (ws_notice_apply()).
+        'notices'       => (int) ($brief['notices'] ?? 0),
         'last_message_at' => ((int) $brief['last_message_at'] > 0) ? api_time($brief['last_message_at']) : null,
     ) + (isset($brief['api_settings']) ? $brief['api_settings'] : ws_api_channel_settings_present(null));
 }
@@ -307,6 +310,7 @@ function ws_api_channel_schema()
         'archived'        => 'boolean',
         'agent_channel'   => 'boolean',
         'unread'          => 'integer',
+        'notices'         => 'integer',
         'last_message_at' => 'datetime?',
         'watch'              => 'boolean?',
         'claude_allowed'     => 'boolean?',
@@ -322,7 +326,7 @@ function ws_api_channels_list($params)
     $viewer = ws_api_viewer();
     $out = array();
 
-    foreach (ws_channels_for($viewer, !empty($params['archived'])) as $brief) {
+    foreach (ws_api_channels_noticed($viewer, ws_channels_for($viewer, !empty($params['archived']))) as $brief) {
         if (isset($params['contact_id']) && ((int) $brief['contact_id'] !== (int) $params['contact_id'])) {
             continue;
         }
@@ -342,6 +346,24 @@ function ws_api_channels_list($params)
 }
 
 /**
+ * The channel rows with the notifications the Workspace list counts on each
+ * ('notices'), placed beside the reader's discussions as the list places
+ * them (ws_notice_apply()).
+ *
+ * @param array   $viewer
+ * @param array[] $channels ws_channels_for()
+ * @return array[]
+ */
+function ws_api_channels_noticed($viewer, $channels)
+{
+    if (!function_exists('ws_notice_apply')) {
+        return $channels;
+    }
+
+    return ws_notice_apply($viewer, $channels, ws_threads_for($viewer), array())['channels'];
+}
+
+/**
  * A channel as the owner's sidebar lists it, unread count included. A channel
  * the owner no longer lists - a private one they just left - is built from
  * its row, with nothing unread.
@@ -355,7 +377,7 @@ function ws_api_channel_brief($viewer, $channel)
     // One channel's answer carries its settings and summary; a list does not.
     $settings = array('api_settings' => ws_api_channel_settings_present(ws_api_channel_settings_states($viewer, $channel)));
 
-    foreach (ws_channels_for($viewer, ((int) $channel['archived_at'] > 0)) as $brief) {
+    foreach (ws_api_channels_noticed($viewer, ws_channels_for($viewer, ((int) $channel['archived_at'] > 0))) as $brief) {
         if ((int) $brief['id'] === (int) $channel['id']) {
             return $brief + $settings;
         }
@@ -1327,7 +1349,7 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         // The OAuth client a person's message was written through.
         'via'            => ws_api_message_via($row, ws_message_via_names(array($row))),
         // The card of its first web address (link_preview.php).
-        'link_preview'   => ws_api_message_link_preview($row, $link_previews),
+        'link_preview'   => ws_api_message_link_preview($row, $link_previews, $viewer),
         // Right or Wrong on an agent's reply (POST
         // /workspace/messages/{id}/agent-feedback): verdict '' while
         // unmarked, null for anybody but the asker and the managers.
@@ -1475,9 +1497,10 @@ function ws_api_message_schema()
  *
  * @param array      $row           ws_messages row
  * @param array|null $link_previews ws_link_preview_card_rows_map() of the page
- * @return array|null url, title, description, site_name
+ * @param array|null $viewer        the reader, for can_remove
+ * @return array|null url, title, description, site_name, can_remove
  */
-function ws_api_message_link_preview($row, $link_previews)
+function ws_api_message_link_preview($row, $link_previews, $viewer = null)
 {
     if (((int) $row['deleted_at'] > 0) || !function_exists('ws_link_preview_card_rows_map')) {
         return null;
@@ -1487,13 +1510,22 @@ function ws_api_message_link_preview($row, $link_previews)
         $link_previews = ws_link_preview_card_rows_map(array((int) $row['id']));
     }
 
-    return $link_previews[(int) $row['id']] ?? null;
+    $card = $link_previews[(int) $row['id']] ?? null;
+
+    if (!is_array($card)) {
+        return null;
+    }
+
+    // Whether "Remove preview" is offered to the reader: the writer alone.
+    $card['can_remove'] = is_array($viewer) && ws_link_preview_can_remove($viewer, $row, true);
+
+    return $card;
 }
 
 // What ws_api_message_link_preview() returns: plain texts, never HTML.
 function ws_api_message_link_preview_schema()
 {
-    return array('url' => 'string', 'title' => 'string', 'description' => 'string', 'site_name' => 'string');
+    return array('url' => 'string', 'title' => 'string', 'description' => 'string', 'site_name' => 'string', 'can_remove' => 'boolean');
 }
 
 // A message of sender_kind mail: the mail it carries (GET
