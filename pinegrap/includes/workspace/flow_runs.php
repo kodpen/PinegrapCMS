@@ -3202,6 +3202,8 @@ function ws_flow_step_task($run, $flow, $step, $node, $owner)
         if (!empty($stage)) {
             ws_task_stage_place($task_id, $stage);
         }
+
+        ws_flow_task_labels_put($owner, $task_id, $config['labels'] ?? array());
     }
 
     // Counted from the claim this request made a moment ago, which the
@@ -3236,6 +3238,63 @@ function ws_flow_step_task($run, $flow, $step, $node, $owner)
     // it would hide it from that search.
     db("UPDATE ws_flow_run_steps SET effect = 'task:" . $task_id . "'
         WHERE id = '" . (int) $step['id'] . "' AND effect = '' AND status IN ('skipped', 'failed')");
+}
+
+/**
+ * The labels of a task or task_open box that may still go on its task: the
+ * ones offered there now, in the box's order, at most WS_TASK_LABELS_MAX.
+ * A label deleted, archived, of another channel or of a channel the owner
+ * no longer reads is left out. Pure.
+ *
+ * @param int[] $asked   the box's labels (ws_flow_task_labels_normalize())
+ * @param int[] $offered the label ids ws_labels_offered() gives for the task
+ * @return int[]
+ */
+function ws_flow_task_labels_kept($asked, $offered)
+{
+    $offered = array_map('intval', (array) $offered);
+    $kept = array_values(array_filter(ws_flow_task_labels_normalize($asked), function ($id) use ($offered) {
+        return in_array($id, $offered, true);
+    }));
+
+    return array_slice($kept, 0, defined('WS_TASK_LABELS_MAX') ? WS_TASK_LABELS_MAX : 10);
+}
+
+/**
+ * Puts a box's labels on the task it opened, with the flow owner's rights
+ * (ws_task_labels_check(), ws_task_labels_write()). What may no longer go
+ * on it is left out; the box never fails over a label.
+ *
+ * @param array $owner
+ * @param int   $task_id
+ * @param int[] $labels
+ */
+function ws_flow_task_labels_put($owner, $task_id, $labels)
+{
+    if (empty($labels) || !function_exists('ws_labels_ready') || !ws_labels_ready()) {
+        return;
+    }
+
+    $task = ws_task((int) $task_id);
+
+    if (!$task) {
+        return;
+    }
+
+    $offered = array_map(function ($row) {
+        return (int) $row['id'];
+    }, ws_labels_offered($owner, (int) $task['channel_id']));
+    $kept = ws_flow_task_labels_kept($labels, $offered);
+
+    if (empty($kept)) {
+        return;
+    }
+
+    $check = ws_task_labels_check($owner, $task, $kept);
+
+    if ($check['ok']) {
+        ws_task_labels_write($task, $check['ids']);
+    }
 }
 
 /**
