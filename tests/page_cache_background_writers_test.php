@@ -83,3 +83,15 @@ function test_page_cache_legacy_to_designer_marks_dirty()
 
 	pg_assert_contains('pg_page_cache_mark_dirty()', $body, 'marks the cache');
 }
+
+// A comment scheduled for later went live in the general job and showed on
+// its stored page only once the lifetime ran out.
+function test_page_cache_scheduled_comments_mark_dirty()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	$start = (int) strpos($source, '$comments_published = 0;');
+	$block = substr($source, $start, (int) strpos($source, 'pg_review_refresh_products($reviewed_products);', $start) - $start);
+
+	pg_assert_true($start > 0, 'the scheduled comments block');
+	pg_assert_contains('pg_page_cache_mark_dirty()', $block, 'marks the cache');
+}

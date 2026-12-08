@@ -105,8 +105,13 @@ foreach ($comments as $comment) {
     send_comment_email_to_watchers($comment['id']);
 }
 
-// If at least one comment was published, then log activity.
+// If at least one comment was published, then log activity, and the pages
+// the page cache keeps are drawn anew with it (includes/fn/page_cache.php).
 if ($comments_published) {
+
+    if (function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
+    }
 
     log_activity(lang(array('string' => 'general job published {var:1} scheduled comment(s)', 'vars' => array(pg_format_number($comments_published, 0)))), 'UNKNOWN');
 
