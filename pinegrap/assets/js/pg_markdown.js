@@ -35,9 +35,12 @@
     // Twin of pg_markdown_safe_url().
     function safeUrl(url, picture) {
         url = String(url).replace(/[\x00-\x20\x7F]+/g, '');
+        // An address may be written in angle brackets: [words](<address>).
+        var m = /^<([^<>]*)>$/.exec(url);
+        if (m) url = m[1];
         if (url === '') return false;
         var allowed = picture ? ['http', 'https'] : ['http', 'https', 'mailto', 'tel'];
-        var m = /^([A-Za-z][A-Za-z0-9+.\-]*):/.exec(url);
+        m = /^([A-Za-z][A-Za-z0-9+.\-]*):/.exec(url);
         if (m) return allowed.indexOf(m[1].toLowerCase()) !== -1 ? url : false;
         return url.split(/[\/?#]/)[0].indexOf(':') === -1 ? url : false;
     }
@@ -120,12 +123,14 @@
     var RX_IMAGE = new RegExp('!\\[([^\\]\\n]*)\\]\\(' + URL + '\\)', 'g');
     var RX_LINK = new RegExp('\\[([^\\]\\n]+)\\]\\(' + URL + '\\)', 'g');
 
+    // A mark may span the lines of its paragraph.
     function marks(s) {
-        s = s.replace(/\*\*([^ \t\n*](?:[^\n]*?[^ \t\n*])?)\*\*/g, '<strong>$1</strong>');
-        s = s.replace(/(^|[^A-Za-z0-9_])__([^ \t\n_](?:[^\n]*?[^ \t\n_])?)__(?![A-Za-z0-9_])/g, '$1<strong>$2</strong>');
-        s = s.replace(/~~([^ \t\n~](?:[^\n]*?[^ \t\n~])?)~~/g, '<del>$1</del>');
-        s = s.replace(/\*([^ \t\n*](?:[^\n]*?[^ \t\n*])?)\*/g, '<em>$1</em>');
-        return s.replace(/(^|[^A-Za-z0-9_])_([^ \t\n_](?:[^\n]*?[^ \t\n_])?)_(?![A-Za-z0-9_])/g, '$1<em>$2</em>');
+        s = s.replace(/\*\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])?)\*\*/g, '<strong>$1</strong>');
+        // An underscore between letters or digits of any language stays.
+        s = s.replace(/(^|[^\p{L}\p{N}_])__([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)__(?![\p{L}\p{N}_])/gu, '$1<strong>$2</strong>');
+        s = s.replace(/~~([^ \t\n~](?:[\s\S]*?[^ \t\n~])?)~~/g, '<del>$1</del>');
+        s = s.replace(/\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])?)\*/g, '<em>$1</em>');
+        return s.replace(/(^|[^\p{L}\p{N}_])_([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)_(?![\p{L}\p{N}_])/gu, '$1<em>$2</em>');
     }
 
     // Twin of pg_markdown_inline().
@@ -230,7 +235,15 @@
 
             if (/^ {0,3}>/.test(line)) {
                 var quoted = [];
-                while (i < n && /^ {0,3}>/.test(lines[i])) { quoted.push(lines[i].replace(/^ {0,3}> ?/, '')); i++; }
+                while (i < n) {
+                    if (/^ {0,3}>/.test(lines[i])) { quoted.push(lines[i].replace(/^ {0,3}> ?/, '')); i++; continue; }
+                    // A line without the mark goes on with a quoted paragraph.
+                    var lastQ = quoted.length - 1;
+                    if (blank(lines[i]) || blockStart(lines, i) || blank(quoted[lastQ]) ||
+                        blockStart(quoted, lastQ) || fenceOpen(quoted)) break;
+                    quoted.push(lines[i]);
+                    i++;
+                }
                 out.push('<blockquote class="blockquote">\n' + blocks(quoted, depth + 1).join('\n') + '\n</blockquote>');
                 continue;
             }
@@ -243,18 +256,19 @@
                     if (blank(current)) {
                         var j = i + 1;
                         while (j < n && blank(lines[j])) j++;
-                        var next = j < n ? itemOf(lines[j]) : null;
+                        // A rule ends the list: "* * *" is no item.
+                        var next = (j < n && !rule(lines[j])) ? itemOf(lines[j]) : null;
                         if (j < n && (indentOf(lines[j]) > base + 1 || (next !== null && next.ordered === first.ordered))) {
                             // Inside an item's code block the blank lines are the code's own.
                             var open = items[items.length - 1];
-                            if (fenceOpen(open.rest)) for (var k = i; k < j; k++) open.rest.push('');
+                            if (fenceOpen([open.text].concat(open.rest))) for (var k = i; k < j; k++) open.rest.push('');
                             i = j;
                             continue;
                         }
                         break;
                     }
                     var item = itemOf(current);
-                    if (item !== null && item.indent <= base + 1) {
+                    if (item !== null && item.indent <= base + 1 && !rule(current)) {
                         if (item.ordered !== first.ordered) break;
                         items.push({ text: item.text, column: item.column, rest: [] });
                         i++;
@@ -271,10 +285,12 @@
                     i++;
                 }
                 var li = items.map(function (it) {
-                    var para = [it.text], rest = it.rest.slice();
+                    // The item's first line may open a block of its own.
+                    var para = [], rest = [it.text].concat(it.rest);
                     while (rest.length && !blank(rest[0]) && !blockStart(rest, 0)) para.push(rest.shift());
                     var inner = blocks(rest, depth + 1);
-                    return '<li>' + paragraph(para) + (inner.length ? '\n' + inner.join('\n') : '') + '</li>';
+                    return '<li>' + (para.length ? paragraph(para) : '') +
+                        (inner.length ? (para.length ? '\n' : '') + inner.join('\n') : '') + '</li>';
                 });
                 var tag = first.ordered ? 'ol' : 'ul';
                 out.push('<' + tag + ((first.ordered && first.start !== 1) ? ' start="' + first.start + '"' : '') + '>\n' + li.join('\n') + '\n</' + tag + '>');

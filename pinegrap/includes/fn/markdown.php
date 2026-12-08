@@ -47,7 +47,8 @@ function pg_markdown_esc($text)
  * The address a link or a picture may keep, or false.
  *
  * Browsers drop spaces and control characters inside an address
- * ("java\tscript:"), so they go before the scheme is read. A scheme must be
+ * ("java\tscript:"), so they go before the scheme is read; angle brackets
+ * around it go too. A scheme must be
  * one of the safe ones; an address with a colon before its first slash,
  * question mark or hash that names no scheme is refused too.
  *
@@ -58,6 +59,11 @@ function pg_markdown_esc($text)
 function pg_markdown_safe_url($url, $picture)
 {
     $url = preg_replace('/[\x00-\x20\x7F]+/', '', (string) $url);
+
+    // An address may be written in angle brackets: [words](<address>).
+    if (preg_match('/^<([^<>]*)>$/', $url, $m)) {
+        $url = $m[1];
+    }
 
     if ($url === '' || $url === null) {
         return false;
@@ -315,13 +321,15 @@ function pg_markdown_inline($text)
             return $html[(int) $m[1]];
         }, $s);
     };
+    // A mark may span the lines of its paragraph.
     $marks = function ($s) {
-        $s = preg_replace('/\*\*([^ \t\n*](?:[^\n]*?[^ \t\n*])?)\*\*/u', '<strong>$1</strong>', $s);
-        $s = preg_replace('/(^|[^A-Za-z0-9_])__([^ \t\n_](?:[^\n]*?[^ \t\n_])?)__(?![A-Za-z0-9_])/u', '$1<strong>$2</strong>', $s);
-        $s = preg_replace('/~~([^ \t\n~](?:[^\n]*?[^ \t\n~])?)~~/u', '<del>$1</del>', $s);
-        $s = preg_replace('/\*([^ \t\n*](?:[^\n]*?[^ \t\n*])?)\*/u', '<em>$1</em>', $s);
+        $s = preg_replace('/\*\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])?)\*\*/u', '<strong>$1</strong>', $s);
+        // An underscore between letters or digits of any language stays.
+        $s = preg_replace('/(^|[^\p{L}\p{N}_])__([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)__(?![\p{L}\p{N}_])/u', '$1<strong>$2</strong>', $s);
+        $s = preg_replace('/~~([^ \t\n~](?:[\s\S]*?[^ \t\n~])?)~~/u', '<del>$1</del>', $s);
+        $s = preg_replace('/\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])?)\*/u', '<em>$1</em>', $s);
 
-        return preg_replace('/(^|[^A-Za-z0-9_])_([^ \t\n_](?:[^\n]*?[^ \t\n_])?)_(?![A-Za-z0-9_])/u', '$1<em>$2</em>', $s);
+        return preg_replace('/(^|[^\p{L}\p{N}_])_([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)_(?![\p{L}\p{N}_])/u', '$1<em>$2</em>', $s);
     };
     // \x01 and \x02 are allowed in an address: an escape put aside there
     // ("foo\_bar", "\(") is part of it.
@@ -503,8 +511,22 @@ function pg_markdown_blocks($lines, $depth)
         if (preg_match('/^ {0,3}>/', $line)) {
             $quoted = array();
 
-            while (($i < $n) && preg_match('/^ {0,3}>/', $lines[$i])) {
-                $quoted[] = preg_replace('/^ {0,3}> ?/', '', $lines[$i]);
+            while ($i < $n) {
+                if (preg_match('/^ {0,3}>/', $lines[$i])) {
+                    $quoted[] = preg_replace('/^ {0,3}> ?/', '', $lines[$i]);
+                    $i++;
+                    continue;
+                }
+
+                // A line without the mark goes on with a quoted paragraph.
+                $last = count($quoted) - 1;
+
+                if (pg_markdown_blank($lines[$i]) || pg_markdown_block_start($lines, $i) || pg_markdown_blank($quoted[$last])
+                    || pg_markdown_block_start($quoted, $last) || pg_markdown_fence_open($quoted)) {
+                    break;
+                }
+
+                $quoted[] = $lines[$i];
                 $i++;
             }
 
@@ -528,7 +550,8 @@ function pg_markdown_blocks($lines, $depth)
                         $j++;
                     }
 
-                    $next = ($j < $n) ? pg_markdown_item($lines[$j]) : null;
+                    // A rule ends the list: "* * *" is no item.
+                    $next = (($j < $n) && !pg_markdown_rule($lines[$j])) ? pg_markdown_item($lines[$j]) : null;
 
                     if (($j < $n) && ((pg_markdown_indent($lines[$j]) > $base + 1)
                         || (($next !== null) && ($next['ordered'] === $first['ordered'])))) {
@@ -536,7 +559,7 @@ function pg_markdown_blocks($lines, $depth)
 
                         // Inside an item's code block the blank lines are
                         // the code's own.
-                        if (pg_markdown_fence_open($items[$last]['rest'])) {
+                        if (pg_markdown_fence_open(array_merge(array($items[$last]['text']), $items[$last]['rest']))) {
                             for ($k = $i; $k < $j; $k++) {
                                 $items[$last]['rest'][] = '';
                             }
@@ -551,7 +574,7 @@ function pg_markdown_blocks($lines, $depth)
 
                 $item = pg_markdown_item($current);
 
-                if (($item !== null) && ($item['indent'] <= $base + 1)) {
+                if (($item !== null) && ($item['indent'] <= $base + 1) && !pg_markdown_rule($current)) {
                     if ($item['ordered'] !== $first['ordered']) {
                         break;
                     }
@@ -580,15 +603,18 @@ function pg_markdown_blocks($lines, $depth)
             $li = array();
 
             foreach ($items as $item) {
-                $para = array($item['text']);
-                $rest = $item['rest'];
+                // The item's first line may open a block of its own: a
+                // heading, a quote, code or a list.
+                $para = array();
+                $rest = array_merge(array($item['text']), $item['rest']);
 
                 while ($rest && !pg_markdown_blank($rest[0]) && !pg_markdown_block_start($rest, 0)) {
                     $para[] = array_shift($rest);
                 }
 
                 $inner = pg_markdown_blocks($rest, $depth + 1);
-                $li[] = '<li>' . pg_markdown_paragraph($para) . ($inner ? "\n" . implode("\n", $inner) : '') . '</li>';
+                $li[] = '<li>' . ($para ? pg_markdown_paragraph($para) : '')
+                    . ($inner ? ($para ? "\n" : '') . implode("\n", $inner) : '') . '</li>';
             }
 
             $tag = $first['ordered'] ? 'ol' : 'ul';
