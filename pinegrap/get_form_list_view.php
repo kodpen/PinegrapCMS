@@ -114,9 +114,10 @@ function get_form_list_view($properties) {
     if ($email == TRUE) {
         $send_to = PATH . encode_url_path($current_page_name);
         
-    // else the form list view is not being prepared for an e-mail, so use current request for send to
+    // else use the current request without its own send_to, so item links
+    // name one level back and repeated hops do not build ever longer addresses
     } else {
-        $send_to = REQUEST_URL;
+        $send_to = pg_form_list_back_url(REQUEST_URL);
     }
     
     // add send to value to link to form item view, if one exists, so that we can output a back button on the form item view page

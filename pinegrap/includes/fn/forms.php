@@ -3501,6 +3501,54 @@ function pg_form_list_carry_query(array $parameters, callable $skip)
     return implode('&', $pairs);
 }
 
+// The address a form list view's item links name as their send_to (the Back
+// button of the item view): the current address without its own send_to.
+// A list drawn on a page opened with send_to (a related-items list on an item
+// view) otherwise wrapped that send_to inside the next one, every hop gave a
+// new, longer address, and crawlers walked that endless URL space. The name
+// is read as PHP reads it ("send.to", "send_to[]" and "send%5Fto" all reach
+// $_GET['send_to']). The rest of the query and any fragment are kept as they
+// were; a query left empty drops its "?".
+function pg_form_list_back_url($url)
+{
+    $url = (string) $url;
+    $fragment = '';
+    $hash = strpos($url, '#');
+
+    if ($hash !== false) {
+        $fragment = substr($url, $hash);
+        $url = substr($url, 0, $hash);
+    }
+
+    $question = strpos($url, '?');
+
+    if ($question === false) {
+        return $url . $fragment;
+    }
+
+    $kept = array();
+
+    foreach (explode('&', substr($url, $question + 1)) as $pair) {
+        $equals = strpos($pair, '=');
+        $name = urldecode($equals === false ? $pair : substr($pair, 0, $equals));
+        $bracket = strpos($name, '[');
+
+        if ($bracket !== false) {
+            $name = substr($name, 0, $bracket);
+        }
+
+        if ($pair === '' || strtr(ltrim($name, ' '), ' .', '__') === 'send_to') {
+            continue;
+        }
+
+        $kept[] = $pair;
+    }
+
+    $path = substr($url, 0, $question);
+
+    return ($kept ? $path . '?' . implode('&', $kept) : $path) . $fragment;
+}
+
 // The properties of one field tag in a form list's advanced search layout,
 // the text between the outer braces of {{...}}. The field tags the panel lists
 // are written in JavaScript object form ({name: 'subject', dynamic: true}),
