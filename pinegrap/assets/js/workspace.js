@@ -13416,6 +13416,7 @@
 
                 self.lastId = data.last_id;
                 self.answerAfter = 0;
+                self.answersShown = [];
                 self.sinceTs = data.now;
                 self.hasMore = data.has_more;
                 self.tab = (self.pendingTab && !messageId) ? self.pendingTab : 'messages';
@@ -15529,6 +15530,7 @@
             });
 
             self.foldAppLines();
+            self.drawAppAnswers();
         },
 
         // ── Application lines (a run of an application's one-line messages) ──
@@ -23754,38 +23756,63 @@
 
         // An application's answer to the reader's own / command, seen by
         // nobody else: a box under the conversation with the application's
-        // name. Its close hides it in this window only.
+        // name. Its close hides it in this window only. The answers taken
+        // for the open channel are kept (answersShown), so a redraw of the
+        // conversation (Older messages, back from another tab) draws them
+        // again: answerAfter has passed them and the server gives them once.
         appAnswers: function (answers) {
             var self = this;
 
-            self.answersClosed = self.answersClosed || {};
+            self.answersShown = self.answersShown || [];
 
             answers.forEach(function (answer) {
                 self.answerAfter = Math.max(self.answerAfter || 0, answer.id);
 
-                if (self.answersClosed[answer.id] || self.pane.querySelector('[data-ws-answer="' + answer.id + '"]')) {
-                    return;
+                if (!self.answersShown.some(function (shown) { return shown.id === answer.id; })) {
+                    self.answersShown.push(answer);
                 }
 
-                var box = el('div', 'ws-ephemeral');
-                var body = el('div', 'ws-body');
-                var close = el('button', 'pg-button pg-button-ghost pg-button-sm float-end');
-
-                close.type = 'button';
-                close.setAttribute('aria-label', t('close'));
-                close.title = t('close');
-                close.appendChild(icon('bi-x-lg', ''));
-                box.setAttribute('data-ws-answer', answer.id);
-                close.addEventListener('click', function () {
-                    self.answersClosed[answer.id] = true;
-                    box.remove();
-                });
-                box.appendChild(close);
-                box.appendChild(el('div', 'ws-ephemeral-title', (answer.app || '') + ' · ' + answer.command + ' · ' + t('answer_only_you')));
-                setHtml(body, answer.html);
-                box.appendChild(body);
-                self.pane.appendChild(box);
+                self.drawAppAnswer(answer);
             });
+        },
+
+        // The answers kept for the open channel, drawn again after the
+        // conversation was drawn from scratch.
+        drawAppAnswers: function () {
+            var self = this;
+
+            (self.answersShown || []).forEach(function (answer) {
+                self.drawAppAnswer(answer);
+            });
+        },
+
+        drawAppAnswer: function (answer) {
+            var self = this;
+
+            self.answersClosed = self.answersClosed || {};
+
+            if (self.answersClosed[answer.id] || self.pane.querySelector('[data-ws-answer="' + answer.id + '"]')) {
+                return;
+            }
+
+            var box = el('div', 'ws-ephemeral');
+            var body = el('div', 'ws-body');
+            var close = el('button', 'pg-button pg-button-ghost pg-button-sm float-end');
+
+            close.type = 'button';
+            close.setAttribute('aria-label', t('close'));
+            close.title = t('close');
+            close.appendChild(icon('bi-x-lg', ''));
+            box.setAttribute('data-ws-answer', answer.id);
+            close.addEventListener('click', function () {
+                self.answersClosed[answer.id] = true;
+                box.remove();
+            });
+            box.appendChild(close);
+            box.appendChild(el('div', 'ws-ephemeral-title', (answer.app || '') + ' · ' + answer.command + ' · ' + t('answer_only_you')));
+            setHtml(body, answer.html);
+            box.appendChild(body);
+            self.pane.appendChild(box);
         },
 
         drawPreview: function (command) {
@@ -26920,8 +26947,12 @@
                 self.countsAt = asked;
             }
 
+            // The channel this look is for: another may be open by the time
+            // it is back.
+            var syncedId = self.channel.id;
+
             api('ws_sync', {
-                channel_id: self.channel.id,
+                channel_id: syncedId,
                 since_id: self.lastId,
                 since_ts: self.sinceTs,
                 era_id: self.era ? self.era.id : 0,
@@ -27036,8 +27067,9 @@
 
                 // Applications' answers to the reader's own commands: drawn
                 // while the conversation is in front of them, else kept for
-                // the next look.
-                if (self.tab === 'messages' && (data.answers || []).length) {
+                // the next look; never in a channel opened since the look
+                // was asked, whose own answers answerAfter would then pass.
+                if (self.tab === 'messages' && (data.answers || []).length && self.channel && (self.channel.id === syncedId)) {
                     self.appAnswers(data.answers);
                     grew = true;
                 }
@@ -27424,6 +27456,7 @@
                 self.messages = data.messages;
                 self.lastId = data.last_id;
                 self.answerAfter = 0;
+                self.answersShown = [];
                 self.sinceTs = data.now;
                 self.hasMore = data.has_more;
                 main.root.classList.add('ws-thread-open');
