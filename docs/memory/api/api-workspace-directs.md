@@ -1,6 +1,6 @@
 ---
 name: api-workspace-directs
-description: Direct messages over the API for their two people (GD1, GD2): the /workspace/directs routes, the channel and message routes opened per route (ws_direct_api_reach()), sync's directs, inbox lines, 404 and 403 for others, no MCP tool
+description: Direct messages over the API for their two people (GD1, GD2): /workspace/directs, the routes opened per route (ws_direct_api_reach()), sync directs, inbox lines, no MCP tool
 ---
 
 ## Which routes are there? (`includes/workspace/api_direct.php`)
