@@ -560,6 +560,7 @@ function ws_assist_trial_records($owner, $config, $flow_id, $node, $after)
         'node_id' => (string) $node['id'],
         'now'     => time(),
         'today'   => function_exists('pg_content_review_today') ? pg_content_review_today() : date('Y-m-d'),
+        'scope'   => (array) ($config['scope'] ?? array()),
     ));
 
     return array('ok' => true, 'error' => '', 'source' => $source, 'pick' => ws_assist_trial_pick($source, $conditions, $after));

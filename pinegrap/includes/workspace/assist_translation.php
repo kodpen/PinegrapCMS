@@ -589,6 +589,31 @@ function ws_assist_tr_codes_open($languages, $scope)
 }
 
 /**
+ * The codes the filter "Translation missing" looks at: the target languages
+ * the box's narrowing keeps (ws_assist_tr_codes_open()), of those the ones
+ * chosen on the filter when any are. A record that lacks only a language
+ * the job may not write is no work for it. Pure.
+ *
+ * @param array    $languages code => label
+ * @param string[] $chosen    the filter's codes, lower case
+ * @param array    $scope     ws_assist_scope_normalize()
+ * @return string[] codes as the store keeps them
+ */
+function ws_assist_tr_filter_codes($languages, $chosen, $scope)
+{
+    $chosen = (array) $chosen;
+    $out = array();
+
+    foreach (ws_assist_tr_codes_open($languages, $scope) as $code) {
+        if (empty($chosen) || in_array(strtolower($code), $chosen, true)) {
+            $out[] = $code;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The tool's arguments as propose_change takes them: the translation kind
  * of the record, the language's field and its texts; an error for a
  * record or language it cannot write. Pure.

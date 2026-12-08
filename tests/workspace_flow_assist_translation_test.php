@@ -104,6 +104,19 @@ function test_workspace_flow_assist_translation_filter()
 	pg_assert_same("u.owner_type IN ('page', 'page_seo') AND u.owner_id = '9'", ws_assist_tr_owner_where('translation', 9));
 }
 
+function test_workspace_flow_assist_translation_filter_narrowed()
+{
+	// "Translation missing" looks only at the languages the box may write:
+	// a record lacking only another language is no work for the job.
+	$languages = array('de' => 'Deutsch', 'fr' => 'Français', 'pt-BR' => 'Português');
+	$fr = array('translations' => array('languages' => array('fr')));
+
+	pg_assert_same(array('de', 'fr', 'pt-BR'), ws_assist_tr_filter_codes($languages, array(), array()), 'no narrowing, no choice: every target language');
+	pg_assert_same(array('fr'), ws_assist_tr_filter_codes($languages, array(), $fr), 'no choice: the languages the box is narrowed to');
+	pg_assert_same(array('pt-BR'), ws_assist_tr_filter_codes($languages, array('pt-br'), array()), 'the chosen ones, by their own code');
+	pg_assert_same(array(), ws_assist_tr_filter_codes($languages, array('de'), $fr), 'a chosen language outside the narrowing: none');
+}
+
 function test_workspace_flow_assist_translation_gate_language_outside()
 {
 	$scope = ws_assist_scope_normalize(array('translations' => array('languages' => array('EN', 'de'))));

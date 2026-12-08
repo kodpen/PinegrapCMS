@@ -47,7 +47,7 @@ function ws_assist_look_states()
  * The filters a list may hold, each by its kind: its label, whether it takes
  * a number of days, which sources it fits (fits($source)) and its SQL
  * condition on the source's id (sql($source, $filter, $context), context:
- * flow_id, node_id, now, today). Pure but for the labels.
+ * flow_id, node_id, now, today, scope). Pure but for the labels.
  *
  * @return array kind => label, days, fits, sql
  */
@@ -97,7 +97,8 @@ function ws_assist_filters()
             },
         ),
         // Some text of the record has no translation in one of the chosen
-        // languages (every target language when none is chosen).
+        // languages (every target language when none is chosen), of those
+        // the box's narrowing lets the job write.
         'translation_missing' => array(
             'label'     => lang('Translation missing'),
             'days'      => false,
@@ -106,13 +107,7 @@ function ws_assist_filters()
                 return (string) ($source['translation'] ?? '') !== '';
             },
             'sql'       => function ($source, $filter, $context) {
-                $codes = array();
-
-                foreach (array_keys(ws_assist_tr_languages()) as $code) {
-                    if (empty($filter['languages']) || in_array(strtolower((string) $code), $filter['languages'], true)) {
-                        $codes[] = (string) $code;
-                    }
-                }
+                $codes = ws_assist_tr_filter_codes(ws_assist_tr_languages(), (array) ($filter['languages'] ?? array()), (array) ($context['scope'] ?? array()));
 
                 return ws_assist_tr_missing_sql($source, $codes);
             },
@@ -411,7 +406,7 @@ function ws_assist_list_refusal($config, $sources)
  *
  * @param array   $source
  * @param array[] $filters ws_assist_filters_normalize()
- * @param array   $context flow_id, node_id, now, today
+ * @param array   $context flow_id, node_id, now, today, scope
  * @return string[]
  */
 function ws_assist_filter_conditions($source, $filters, $context)
@@ -673,6 +668,8 @@ function ws_assist_list_take($actor, $config, $flow_id, $node_id, $job_id, $limi
         'node_id' => (string) $node_id,
         'now'     => time(),
         'today'   => function_exists('pg_content_review_today') ? pg_content_review_today() : date('Y-m-d'),
+        // The narrowing of the box's areas (translations: its languages).
+        'scope'   => (array) ($config['scope'] ?? array()),
     );
     $after = ws_assist_list_after($config['resume'], ws_assist_list_last_job($flow_id, $node_id, ($job_id > 0) ? $job_id : PHP_INT_MAX));
     $conditions = ws_assist_filter_conditions($source, $config['filters'], $context);
