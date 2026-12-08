@@ -15092,6 +15092,21 @@ const StyleDesigner = (function () {
         return wrapper;
     }
 
+    // Twin of pg_sw_feature_off() (includes/fn/widgets_catalog.php): the
+    // badge text when the widget kind needs a site feature that is switched
+    // off (Site Settings › Features), '' when it draws.
+    var _SD_WIDGET_FEATURE = { calendar_view: 'calendars', calendar_event_view: 'calendars',
+                               catalog_listing: 'ecommerce', wishlist: 'ecommerce' };
+    function _sdWidgetFeatureOff(cfg) {
+        var feature = cfg ? _SD_WIDGET_FEATURE[cfg.regionType] : '';
+        if (!feature) return '';
+        var flags = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteFlags) ? sdDesign.siteFlags : null;
+        if (!flags || flags[feature] !== false) return '';
+        return feature === 'calendars'
+            ? _sdT('Off — turn Calendars on in Features')
+            : _sdT('Off — turn the shop on in Features');
+    }
+
     // Mirror of functions.php `_pg_catalog_binding_disabled()`. Keep the two in
     // sync: this decides what the designer sees greyed out, that one decides
     // what the visitor actually gets. Only meaningful inside a catalog_listing
@@ -16749,6 +16764,17 @@ const StyleDesigner = (function () {
         } else if (node.props && node.props._editable) {
             wrapper.classList.add('sd-editable-area', 'sd-editable-area-design');
             wrapper.setAttribute('data-sd-editable-label', _sdT('EDITABLE AREA'));
+        }
+
+        // A widget whose site feature is off (Calendars, the shop) draws
+        // nothing on the site: its root fades with the reason.
+        if (_sysWidgetRenderCfg && node === _sysWidgetRenderTreeRoot) {
+            var _featureOff = _sdWidgetFeatureOff(_sysWidgetRenderCfg);
+            if (_featureOff) {
+                wrapper.classList.add('sd-binding-off');
+                wrapper.setAttribute('data-sd-binding-off', '1');
+                wrapper.setAttribute('data-sd-off-reason', _featureOff);
+            }
         }
 
         // ── Catalog search / filter elements switched off in the options panel ──
