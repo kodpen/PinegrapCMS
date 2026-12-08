@@ -45,44 +45,24 @@ if (
     output_error(lang('Record not found.'), 404);
 }
 
-// get the module id
-$module_id = ($_GET['module_id'] ?? '');
+// The module id names the area, the object (row and column, ad region or
+// menu region) and the module. An id with a character no module id has
+// (region names take letters, numbers, dashes and underscores) is not found:
+// the object is printed into element ids and onclick handlers.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/theme_designer_module.php');
 
-// get the area name from the module id
-$area_name = '';
-if (preg_match('/site_wide|site_border|site_top|site_header|area_border|area_header|page_border|page_wrapper|page_header|page_content_left|page_content_right|page_content|sidebar|page_footer|area_footer|site_footer_border|site_footer|ad_region|menu_region/i', $module_id, $matches) > 0) {
-    $area_name = $matches[0];
+$parsed = pg_theme_designer_module_parse($_GET['module_id'] ?? '');
+
+if ($parsed === null) {
+    output_error(lang('Record not found.'), 404);
 }
 
 // set the module id as the last opened module in the session
-$_SESSION['software']['theme_designer'][$file_id]['last_opened_module'] = $module_id;
+$_SESSION['software']['theme_designer'][$file_id]['last_opened_module'] = (string) ($_GET['module_id'] ?? '');
 
-// if this is a ad region, then get the ad region name and module id so that we can get the modules below
-//
-// The region name is captured lazily and the module suffix is anchored to the
-// end of the id, so a region name that itself contains underscores is kept
-// whole instead of being cut at its first underscore.
-if (($area_name == 'ad_region') && ((preg_match('/^ad_region_(.*?)_(?:ad_region_layout|ad_region_background_borders_and_spacing|ad_region_menu|ad_region_menu_item|ad_region_menu_item_hover|ad_region_previous_and_next_buttons|background_borders_and_spacing|text|headings_general|heading_[1-6]|paragraph|links|links_hover|image_primary|image_secondary)$/i', $module_id, $matches) > 0))) {
-    $object_id = $matches[1];
-    $module_id = preg_replace('/ad_region_' . preg_quote($object_id, '/') . '/i', '', $module_id);
-
-// else if this is a menu region, then get the menu name and module id so that we can get the modules below
-} elseif (($area_name == 'menu_region') && ((preg_match('/^menu_region_(.*?)_(?:menu_region_layout|menu_region_background_borders_and_spacing|menu_region_menu_item|menu_region_menu_item_hover|menu_region_submenu_background_borders_and_spacing|menu_region_submenu_menu_item|menu_region_submenu_menu_item_hover)$/i', $module_id, $matches) > 0))) {
-    $object_id = $matches[1];
-    $module_id = preg_replace('/menu_region_' . preg_quote($object_id, '/') . '/i', '', $module_id);
-    
-// else if there is an row and column object, then get the object and module id so that we can get the modules below
-} elseif (preg_match('/.*?_(r\d*c\d*)_*?/i', $module_id, $matches) > 0) {
-    $object_id = $matches[1];
-    $module_id = preg_replace('/' . $area_name . '_' . $object_id . '/i', '', $module_id);
-
-// else just remove the area name from the module id
-} else {
-    // if the area name is not site wide, then remove it from the module id
-    if ($area_name != 'site_wide') {
-        $module_id = preg_replace('/' . $area_name . '/i', '', $module_id);
-    }
-}
+$area_name = $parsed['area'];
+$object_id = $parsed['object'];
+$module_id = $parsed['module'];
 
 // output the module that was passed via the GET method
 switch($module_id) {
@@ -267,18 +247,19 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
     $object_row = '';
     $object_column = '';
     
-    // if the object is the base object, then set the object's row and column to 0
-    if ($object == 'base_object') {
+    // if the object is the base object or a region, then set the object's row and column to 0
+    // (a region's rules are found by its name)
+    if (($object == 'base_object') || ($area == 'ad_region') || ($area == 'menu_region')) {
         $object_row = 0;
         $object_column = 0;
     
     // else break the object's row and column out of the object name
     } else {
         preg_match('/r(\d*).*?/i', $object, $matches);
-        $object_row = $matches[1];
+        $object_row = $matches[1] ?? '';
         
         preg_match('/c(\d*).*?/i', $object, $matches);
-        $object_column = $matches[1];
+        $object_column = $matches[1] ?? '';
     }
     
     $module_for_sql = '';
@@ -312,9 +293,10 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
                 WHERE 
                     (file_id = ?) 
                     AND (region_type = 'ad') 
-                    AND (region_name = ?)";
+                    AND (region_name = ?)
+                    AND (module = ?)";
 
-            $query_values = array((string) $file_id, (string) $object);
+            $query_values = array((string) $file_id, (string) $object, (string) $module_for_sql);
             
         // else if this is a menu region, then get the menu region properties
         } elseif ($area == 'menu_region') {
@@ -326,9 +308,10 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
                 WHERE 
                     (file_id = ?) 
                     AND (region_type = 'menu') 
-                    AND (region_name = ?)";
+                    AND (region_name = ?)
+                    AND (module = ?)";
 
-            $query_values = array((string) $file_id, (string) $object);
+            $query_values = array((string) $file_id, (string) $object, (string) $module_for_sql);
         
         // else get the properties normally
         } else {
@@ -360,6 +343,9 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
         }
     }
     
+    // only properties with a value are stored: every field reads a blank one
+    $properties = pg_theme_designer_module_properties($properties);
+
     $output = '';
     
     // loop through the css rules array, and output any css rules that need to be outputted
@@ -559,10 +545,10 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
 
                     // if the font size is not blank, then get it's value
                     if ($properties['font_size'] != '') {
-                        $font_size = preg_replace('/(.*?)\%|px|em/i', '$1', $properties['font_size']);
+                        list($font_size, $font_size_unit) = pg_theme_designer_split_length($properties['font_size']);
                         
                         $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][font_size][amount]', $font_size);
-                        $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][font_size][unit]', preg_replace('/' . $font_size . '(.*?)/i', '$1', $properties['font_size']));
+                        $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][font_size][unit]', $font_size_unit);
                     
                     // else default the field to blank
                     } else {
@@ -783,13 +769,13 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
             case 'height':
                 // if the height is not blank, then get it's value
                 if ($properties['height'] != '') {
-                    $amount = preg_replace('/(.*?)\%|px|em/i', '$1', $properties['height']);
+                    list($amount, $amount_unit) = pg_theme_designer_split_length($properties['height']);
                     
                     $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][height][amount]', $amount);
                     
                     // if this is not an ad region, the get set the unit of measure value
                     if ($region_type != 'ad') {
-                        $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][height][unit]', preg_replace('/' . $amount . '(.*?)/i', '$1', $properties['height']));
+                        $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][height][unit]', $amount_unit);
                     }
                 
                 // else default the field to blank
@@ -834,10 +820,10 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
             case 'line_height':
                 // if the line height is not blank, then get it's value
                 if ($properties['line_height'] != '') {
-                    $amount = preg_replace('/(.*?)\%|px|em/i', '$1', $properties['line_height']);
+                    list($amount, $amount_unit) = pg_theme_designer_split_length($properties['line_height']);
                     
                     $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][line_height][amount]', $amount);
-                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][line_height][unit]', preg_replace('/' . $amount . '(.*?)/i', '$1', $properties['line_height']));
+                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][line_height][unit]', $amount_unit);
                 
                 // else default the field to blank
                 } else {
@@ -855,10 +841,10 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
             case 'margin':
                 // if the margin top is not blank, then get it's value
                 if ($properties['margin_top'] != '') {
-                    $amount = preg_replace('/(.*?)\%|px|em/i', '$1', $properties['margin_top']);
+                    list($amount, $amount_unit) = pg_theme_designer_split_length($properties['margin_top']);
                     
                     $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][margin_top][amount]', $amount);
-                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][margin_top][unit]', preg_replace('/' . $amount . '(.*?)/i', '$1', $properties['margin_top']));
+                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][margin_top][unit]', $amount_unit);
                 
                 // else default the field to blank
                 } else {
@@ -868,10 +854,10 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
                 
                 // if the margin right is not blank, then get it's value
                 if ($properties['margin_right'] != '') {
-                    $amount = preg_replace('/(.*?)\%|px|em/i', '$1', $properties['margin_right']);
+                    list($amount, $amount_unit) = pg_theme_designer_split_length($properties['margin_right']);
                     
                     $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][margin_right][amount]', $amount);
-                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][margin_right][unit]', preg_replace('/' . $amount . '(.*?)/i', '$1', $properties['margin_right']));
+                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][margin_right][unit]', $amount_unit);
                 
                 // else default the field to blank
                 } else {
@@ -881,10 +867,10 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
                 
                 // if the margin bottom is not blank, then get it's value
                 if ($properties['margin_bottom'] != '') {
-                    $amount = preg_replace('/(.*?)\%|px|em/i', '$1', $properties['margin_bottom']);
+                    list($amount, $amount_unit) = pg_theme_designer_split_length($properties['margin_bottom']);
                     
                     $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][margin_bottom][amount]', $amount);
-                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][margin_bottom][unit]', preg_replace('/' . $amount . '(.*?)/i', '$1', $properties['margin_bottom']));
+                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][margin_bottom][unit]', $amount_unit);
                 
                 // else default the field to blank
                 } else {
@@ -894,10 +880,10 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
                 
                 // if the margin left is not blank, then get it's value
                 if ($properties['margin_left'] != '') {
-                    $amount = preg_replace('/(.*?)\%|px|em/i', '$1', $properties['margin_left']);
+                    list($amount, $amount_unit) = pg_theme_designer_split_length($properties['margin_left']);
                     
                     $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][margin_left][amount]', $amount);
-                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][margin_left][unit]', preg_replace('/' . $amount . '(.*?)/i', '$1', $properties['margin_left']));
+                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][margin_left][unit]', $amount_unit);
                 
                 // else default the field to blank
                 } else {
@@ -931,10 +917,10 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
             case 'padding':
                 // if the padding top is not blank, then get it's value
                 if ($properties['padding_top'] != '') {
-                    $amount = preg_replace('/(.*?)\%|px|em/i', '$1', $properties['padding_top']);
+                    list($amount, $amount_unit) = pg_theme_designer_split_length($properties['padding_top']);
                     
                     $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][padding_top][amount]', $amount);
-                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][padding_top][unit]', preg_replace('/' . $amount . '(.*?)/i', '$1', $properties['padding_top']));
+                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][padding_top][unit]', $amount_unit);
                 
                 // else default the field to blank
                 } else {
@@ -944,10 +930,10 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
                 
                 // if the padding right is not blank, then get it's value
                 if ($properties['padding_right'] != '') {
-                    $amount = preg_replace('/(.*?)\%|px|em/i', '$1', $properties['padding_right']);
+                    list($amount, $amount_unit) = pg_theme_designer_split_length($properties['padding_right']);
                     
                     $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][padding_right][amount]', $amount);
-                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][padding_right][unit]', preg_replace('/' . $amount . '(.*?)/i', '$1', $properties['padding_right']));
+                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][padding_right][unit]', $amount_unit);
                 
                 // else default the field to blank
                 } else {
@@ -957,10 +943,10 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
                 
                 // if the padding bottom is not blank, then get it's value
                 if ($properties['padding_bottom'] != '') {
-                    $amount = preg_replace('/(.*?)\%|px|em/i', '$1', $properties['padding_bottom']);
+                    list($amount, $amount_unit) = pg_theme_designer_split_length($properties['padding_bottom']);
                     
                     $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][padding_bottom][amount]', $amount);
-                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][padding_bottom][unit]', preg_replace('/' . $amount . '(.*?)/i', '$1', $properties['padding_bottom']));
+                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][padding_bottom][unit]', $amount_unit);
                 
                 // else default the field to blank
                 } else {
@@ -970,10 +956,10 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
                 
                 // if the padding left is not blank, then get it's value
                 if ($properties['padding_left'] != '') {
-                    $amount = preg_replace('/(.*?)\%|px|em/i', '$1', $properties['padding_left']);
+                    list($amount, $amount_unit) = pg_theme_designer_split_length($properties['padding_left']);
                     
                     $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][padding_left][amount]', $amount);
-                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][padding_left][unit]', preg_replace('/' . $amount . '(.*?)/i', '$1', $properties['padding_left']));
+                    $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][padding_left][unit]', $amount_unit);
                 
                 // else default the field to blank
                 } else {
@@ -1148,13 +1134,13 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
             case 'width':
                 // if the width is not blank, then get it's value
                 if ($properties['width'] != '') {
-                    $amount = preg_replace('/(.*?)\%|px|em/i', '$1', $properties['width']);
+                    list($amount, $amount_unit) = pg_theme_designer_split_length($properties['width']);
                     
                     $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][width][amount]', $amount);
                     
                     // if this is not an ad region, the get set the unit of measure value
                     if ($region_type != 'ad') {
-                        $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][width][unit]', preg_replace('/' . $amount . '(.*?)/i', '$1', $properties['width']));
+                        $liveform->assign_field_value($area . '[' . $object . '][' . $module . '][width][unit]', $amount_unit);
                     }
                 
                 // else default the field to blank
