@@ -199,6 +199,17 @@ function ws_assist_pt_replace($tree, $pairs)
             return $fail($name . ': "' . pg_design_ai_cut($find) . '" was found ' . $total . ' times. Give more of the words around it, so it is found once.');
         }
 
+        // A text left with no words would drop out of the page's words, so
+        // the change would lose it; taking a text away is a design change.
+        $now = ws_assist_pt_words($work);
+        $then = ws_assist_pt_words($next);
+
+        foreach ($now as $key => $text) {
+            if ((ws_assist_pt_show(array($text)) !== '') && (ws_assist_pt_show(array($then[$key] ?? '')) === '')) {
+                return $fail($name . ': this would take away a whole text of the page. Only words change here: keep some words of it.');
+            }
+        }
+
         $work = $next;
     }
 
