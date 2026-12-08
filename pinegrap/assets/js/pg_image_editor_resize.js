@@ -52,11 +52,17 @@
         return (s.length > 24) ? s.slice(0, 23) + '…' : s;
     }
 
-    // The text a small entry ({ id, scene }, '' the open scene) names, from
-    // its own scene's layers: a duplicated scene keeps its layers' ids, so
-    // an id alone can name another scene's words. null when it is gone.
+    // Whether a small entry ({ id, scene }) is on the scene open now: its
+    // scene is the open one, or '' (a canvas without scenes).
+    Editor.prototype.resizeOnOpen = function (s) {
+        return !s.scene || (s.scene === this.doc.scene);
+    };
+
+    // The text a small entry names, from its own scene's layers: a
+    // duplicated scene keeps its layers' ids, so an id alone can name
+    // another scene's words. null when it is gone.
     Editor.prototype.resizeTextOf = function (s) {
-        var list = !s.scene ? this.doc.layers : ((this.doc.scenes || []).filter(function (x) { return x && (x.id === s.scene) && (x.id !== this.doc.scene); }, this)[0] || {}).layers;
+        var list = this.resizeOnOpen(s) ? this.doc.layers : ((this.doc.scenes || []).filter(function (x) { return x && (x.id === s.scene); })[0] || {}).layers;
 
         return (list || []).filter(function (l) { return l && (l.type === 'text') && (l.id === s.id); })[0] || null;
     };
@@ -80,7 +86,7 @@
                 names.push(name);
             }
 
-            if (!s.scene && (self.doc.layers || []).some(function (x) { return x.id === s.id; }) && (show.indexOf(s.id) < 0)) {
+            if (self.resizeOnOpen(s) && (self.doc.layers || []).some(function (x) { return x.id === s.id; }) && (show.indexOf(s.id) < 0)) {
                 show.push(s.id);
             }
         });
@@ -221,6 +227,9 @@
                 }
 
                 var r = M.resizeDoc(self.doc, size[1], size[2]), copy = M.canvasOpenDoc(r.doc) || r.doc, name = M.resizeName(base, size[1], size[2]);
+                // The open scene by its id ('' without scenes), so the line
+                // still finds its texts once another scene is opened.
+                var open = self.doc.scene || '';
 
                 self.showMessage(t('resizeMaking').replace('{done}', made.length).replace('{n}', sizes.length));
 
@@ -249,7 +258,7 @@
                     }
 
                     made.push({ id: a.id, name: a.name || name, url: a.url || '' });
-                    r.small.forEach(function (x) { small.push(x); });
+                    r.small.forEach(function (x) { small.push({ id: x.id, scene: x.scene || open }); });
                 });
             });
         }, Promise.resolve()).then(function () { done(null); }, done);
