@@ -77,7 +77,7 @@ description: Generated from the module field of the memory files: each includes/
 - `booking_agenda`: [[booking-agenda]], [[bug-hunt-areas-booking-agenda]], [[workspace-booking-record]], [[workspace-bookings]]
 - `booking_deposit_pay`: [[booking-deposit-gateway-return]], [[booking-deposit-payment]]
 - `booking_deposits`: [[booking-deposit-late-payment]], [[booking-deposits]]
-- `booking_link_screen`: [[workspace-meeting-link-screen]]
+- `booking_link_screen`: [[workspace-api-own-marks]], [[workspace-meeting-link-screen]]
 - `booking_links`: [[booking-link-code]], [[booking-link-page]], [[booking-meeting-link]]
 - `booking_manage`: [[booking-manage]]
 - `booking_messages`: [[booking-messages]]

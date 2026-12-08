@@ -102,7 +102,9 @@
 - bug-hunt-areas-assist-diff.md: Bug hunt of the difference drawer of an assistant's proposal ("See the difference", assist-diff, PR #14326): five faults fixed, what read clean, what was left
 - bug-hunt-areas-assist-new.md: Bug hunt of the assistant job's New page, new record and new form areas (assist_page_new, assist_record_new, assist_form_new): what was read, fixed in #14327 and left
 - bug-hunt-areas-assist-notes-answers.md: Bug hunt of the assistant box's working notes and of the answers on its work card (2026-12-08): the rule offered in a non-Latin script was lost; what read clean, what is left
+- bug-hunt-areas-assist-outside-page-text.md: Bug hunt in the assistant box's outside sources and Page text (2026-12-08, PR #14439): six read and match faults, a whole text taken away, what read clean
 - bug-hunt-areas-assist-translation.md: The bug hunt of the assistant box's Translations area (assist_translation.php, 2026-12-08): what was checked, fixed and left
+- bug-hunt-areas-assist-trial-second.md: Bug hunt of the assistant box trial and second assistants (2026-12-08, #14440): three fixes, what read clean, issues #14442 and #14443
 - bug-hunt-areas-assist-upkeep.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
 - bug-hunt-areas-assistant-bulk-changes.md: Bug hunt of assistant bulk changes (assistant-bulk-changes, bug-hunt-areas-15, PR #12739): the five faults fixed, what was read clean, the card's screen check
 - bug-hunt-areas-audiences.md: Bug hunt of contact groups filled by rules (#6158 to #6418), named by the architect (2026-11-26, request 3055): what was read, the four faults fixed in #11789, what was found clean and what was asked [decision: here]
@@ -143,6 +145,7 @@
 - bug-hunt-areas-canvas-layer-write.md: Bug hunt of an agent's canvas layer writes (canvas_layer_write.php, canvas_edit.php): five faults fixed, what was read clean, what was left
 - bug-hunt-areas-canvas-layouts-binding.md: Bug hunt of the canvas's ready layouts and the binding line with Undo (2026-12-08): two fixes (decimals on a layout's chart, Undo only on the newest line), what read clean
 - bug-hunt-areas-canvas-presentations.md: Bug hunt of Artifact Canvas presentations (2026-12-03, #13108): scene strip, Present's bar and options, Slides outside the editor; five faults fixed, what read clean, the screens
+- bug-hunt-areas-canvas-save-templates.md: Bug hunt of a canvas saved into Files, the Canvas templates card and a canvas made from a template (2026-12-08, #14447): three faults fixed, what read clean, what was left
 - bug-hunt-areas-canvas-split.md: Bug hunt of the Workspace canvas SVG break apart (canvas_split.php, PR #13638, 2026-12-05): the six faults it fixed, the issue it opened, what read clean
 - bug-hunt-areas-canvas-starts-frames.md: Bug hunt of the Artifact Canvas's Start from a design, photo frames, text styles, Elements and Resize to other sizes (2026-12-08, PR #14324): three faults fixed, what read clean
 - bug-hunt-areas-canvas-video.md: Bug hunt of the Artifact Canvas's video, clips, sound, timeline and export (area 76, 2026-12-04, #13341): the six faults fixed, the issue opened, what read clean, what was not tried
