@@ -791,7 +791,8 @@ function ws_assist_fn_diff_html($data, $change, $url)
 
     $fields = array_filter((array) ($values['fields'] ?? array()), 'is_array');
     $name = trim((string) ($values['name'] ?? ''));
-    $made = ((int) $change['record_id'] > 0) && in_array((string) $change['status'], array('applied', 'undone'), true);
+    // Undone, the page is in the Recycle Bin: no draft to open.
+    $made = ((int) $change['record_id'] > 0) && ((string) $change['status'] === 'applied');
     $count = (count($fields) === 1) ? lang('1 field') : lang(array('string' => '{var:1} fields', 'vars' => count($fields)));
     $state = $made ? lang('made as a draft') : (((string) $change['status'] === 'pending') ? lang('not made yet') : ws_assist_diff_status_text((string) $change['status']));
     $edit = !empty($data['may_edit']);

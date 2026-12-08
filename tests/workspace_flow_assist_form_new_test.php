@@ -316,3 +316,18 @@ function test_workspace_flow_assist_form_new_show_one_field()
 	pg_assert_same('1 field: Name', ws_assist_fn_show(array(array('label' => 'Name'))));
 	pg_assert_same('2 fields: Name, Day', ws_assist_fn_show(array(array('label' => 'Name'), array('label' => 'Day'))));
 }
+
+function test_workspace_flow_assist_form_new_drawer_undone()
+{
+	// Undone, the page is in the Recycle Bin: the drawer says so and
+	// offers no link to it.
+	$change = array('record_id' => 41, 'status' => 'undone', 'fields' => json_encode(array(
+		array('name' => 'name', 'from' => null, 'to' => 'Spring workshop'),
+		array('name' => 'fields', 'from' => null, 'to' => array_slice(workspace_flow_assist_form_new_test_fields(), 0, 1)),
+	)));
+	$html = ws_assist_fn_diff_html(workspace_flow_assist_form_new_test_data(array('may_apply' => false, 'may_dismiss' => false, 'may_edit' => false, 'status' => 'undone')), $change, 'edit_system_style.php?id=2&page=41');
+
+	pg_assert_true(strpos($html['head'], 'New form · 1 field · Undone') !== false);
+	pg_assert_true(strpos($html['head'], 'made as a draft') === false);
+	pg_assert_true(strpos($html['foot'], 'data-ws-diff="open"') === false);
+}
