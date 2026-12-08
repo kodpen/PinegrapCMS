@@ -102,6 +102,58 @@ function test_ws_bulk_table_rows_refuses_more_than_a_card()
 	pg_assert_false(ws_bulk_table_rows(array(array('Ürün adı', 'Fiyat')))['ok'], 'a header alone');
 }
 
+// Without a header only an amount is a price: a measure such as "350 ml" or
+// "12 adet" is not, while a currency symbol or code around the figure is.
+function test_ws_bulk_table_rows_headerless_price_is_an_amount()
+{
+	$laid = ws_bulk_table_rows(array(
+		array('Mavi kupa', '350 ml', '129,90'),
+		array('Kırmızı kupa', '12 adet', '99 TL'),
+		array('Yeşil kupa', '₺45'),
+		array('Sarı kupa', '10 USD'),
+	));
+
+	pg_assert_true($laid['ok'], 'laid out');
+	pg_assert_same(12990, $laid['rows'][0]['price'], 'a measure is not the price');
+	pg_assert_same(9900, $laid['rows'][1]['price'], 'a count is not the price');
+	pg_assert_same(4500, $laid['rows'][2]['price'], 'a symbol before the figure');
+	pg_assert_same(1000, $laid['rows'][3]['price'], 'a currency code after it');
+}
+
+// An amount the price column cannot hold is refused with its row, in either
+// layout, and named as too large rather than "not a price"; without a header
+// it is no longer dropped in silence for a later cell.
+function test_ws_bulk_table_rows_refuses_a_price_too_large()
+{
+	$bare = ws_bulk_table_rows(array(array('Mavi kupa', '129,90'), array('Kırmızı kupa', '99.999.999,00', '5')));
+	pg_assert_false($bare['ok'], 'no header: refused');
+	pg_assert_contains('Row 2', $bare['error'], 'the row is named');
+	pg_assert_contains('too large', $bare['error'], 'as too large');
+
+	$headed = ws_bulk_table_rows(array(array('Ürün adı', 'Fiyat'), array('Mavi kupa', '99999999')));
+	pg_assert_false($headed['ok'], 'header: refused');
+	pg_assert_contains('Row 2', $headed['error'], 'the row is named');
+	pg_assert_contains('too large', $headed['error'], 'as too large, not as no price');
+}
+
+// Each laid-out row keeps the number the person sees (a header counts, empty
+// rows are skipped), and a name twice is refused with those numbers, not
+// with the card's zero-based places.
+function test_ws_bulk_table_rows_row_numbers_and_twice_named()
+{
+	$laid = ws_bulk_table_rows(array(array('Stok kodu', 'Renk'), array('A-1', 'mavi'), array('', 'kırmızı'), array('A-2', '')));
+	pg_assert_true($laid['ok'], 'laid out');
+	pg_assert_same(array(2, 4), $laid['lines'], 'the person\'s row numbers');
+
+	$twice = ws_bulk_table_rows(array(array('Stok kodu', 'Fiyat'), array('KUPA-1', '5'), array('Kupa-2', '6'), array('  kupa-1 ', '7')));
+	pg_assert_false($twice['ok'], 'a name twice');
+	pg_assert_contains('Row 4', $twice['error'], 'the second row is named');
+	pg_assert_contains('row 2', $twice['error'], 'and the first');
+
+	pg_assert_same('Row 3: Weight is not a number.', ws_bulk_row_error('rows[1]: Weight is not a number.', array(2, 3)), 'a check\'s place is the person\'s row');
+	pg_assert_same('Something else.', ws_bulk_row_error('Something else.', array(2)), 'other errors as they are');
+}
+
 // A CSV file is read with its own separator.
 function test_ws_bulk_file_table_reads_csv()
 {
