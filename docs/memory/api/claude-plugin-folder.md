@@ -10,7 +10,7 @@ description: The Pinegrap plugin bundle for Claude: its repository and commit, i
 ## Which files does it hold?
 - `.claude-plugin/plugin.json`: name `pinegrap`, version 1.0.0, author Kodpen, MIT, `homepage`, `repository`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl` (addresses: claude-plugin-listing-pages.md), `icon` `./icon.png`, `userConfig.site_mcp_url`. No `termsOfServiceUrl`.
 - `icon.png`: a copy of `assets/images/icon-512.png` (the mascot, 512x512 PNG), for the owner to confirm.
-- `.mcp.json` (server `pinegrap`, http, `${user_config.site_mcp_url}`), `README.md`, `LICENSE`, `PRIVACY.md` (the owner's approved text, word for word), eight `skills/<name>/SKILL.md`, `commands/my-day.md`, `commands/connect.md`. Nothing runs on the person's machine: no hooks, scripts, `bin/` or local server.
+- `.mcp.json` (server `pinegrap`, http, `${user_config.site_mcp_url}`), `README.md`, `LICENSE`, `PRIVACY.md` (the owner's approved text; its https and End connection sentences corrected in `c2e35d9`), eight `skills/<name>/SKILL.md`, `commands/my-day.md`, `commands/connect.md`. Nothing runs on the person's machine: no hooks, scripts, `bin/` or local server.
 
 ## What do all skills keep?
 - No fixed server: with no Pinegrap tools, ask for `https://<site>/mcp.php` as a custom connector, then stop. `guide_read` with the area's topic first; no guide text copied.
