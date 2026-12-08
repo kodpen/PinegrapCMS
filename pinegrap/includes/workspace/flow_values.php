@@ -498,6 +498,33 @@ function ws_flow_typed_number($text)
 }
 
 /**
+ * A number a derived value box's input gives, read as a value condition
+ * reads it (ws_flow_condition_value_holds()): an input typed without a value
+ * in it the site's way (ws_flow_typed_number(): in Turkish 1.000 is a
+ * thousand); one filled with the run's values as a machine number when it is
+ * one (1.25 from a constants box), else the site's way (1.250,50). Pure but
+ * for the site's language.
+ *
+ * @param string $text    the input as filled, trimmed
+ * @param string $written the input as written in the box
+ * @return float|null null when it is no number
+ */
+function ws_flow_derived_operand($text, $written)
+{
+    $text = trim((string) $text);
+
+    if ($text === '') {
+        return null;
+    }
+
+    if (preg_match(WS_STEP_VALUE_PATTERN, (string) $written) && is_numeric($text)) {
+        return (float) $text;
+    }
+
+    return ws_flow_typed_number($text);
+}
+
+/**
  * A number read by ws_flow_typed_number() as the site writes it, with every
  * place it has (up to six), so a sentence shows the value that was read.
  *
@@ -596,14 +623,17 @@ function ws_flow_derived_formula_reads($formula)
  * value it reads taken from $values with ws_calc_number() (1.250,50, 18%,
  * 450 ₺) and bound as a name. Empty when a value is empty or no number, or
  * the calculator gives an error; else the result rounded to $places. Pure
- * but for the site's language (decimal comma).
+ * but for the site's language (decimal comma). The value boxes ($machine)
+ * give machine numbers (1.125), so theirs are read as such, never the site's
+ * way, which on a Turkish site would read 1.125 as 1125.
  *
- * @param string $formula with {{node.*}} / {{trigger.*}} references
- * @param array  $values  node id => key => value, the trigger's under WS_STEP_TRIGGER
- * @param int    $places  0-6
+ * @param string   $formula with {{node.*}} / {{trigger.*}} references
+ * @param array    $values  node id => key => value, the trigger's under WS_STEP_TRIGGER
+ * @param int      $places  0-6
+ * @param string[] $machine the ids of the value boxes among $values
  * @return string
  */
-function ws_flow_derived_calculate($formula, $values, $places)
+function ws_flow_derived_calculate($formula, $values, $places, $machine = array())
 {
     list($bound, $slots) = ws_flow_derived_bind($formula);
 
@@ -612,9 +642,13 @@ function ws_flow_derived_calculate($formula, $values, $places)
     }
 
     $numbers = array();
+    $machine = array_flip(array_map('strval', (array) $machine));
 
     foreach ($slots as $slot => $match) {
-        $number = ws_calc_number(mb_substr(ws_step_value_of($match, (array) $values), 0, WS_FLOW_DERIVED_VALUE_LENGTH));
+        $text = mb_substr(ws_step_value_of($match, (array) $values), 0, WS_FLOW_DERIVED_VALUE_LENGTH);
+        $box = ws_step_value_box($match);
+        $own = (string) ($values[$box][(string) $match[2]] ?? '');
+        $number = (isset($machine[$box]) && ($own !== '') && is_numeric($own)) ? (float) $own : ws_calc_number($text);
 
         if ($number === null) {
             return '';
@@ -649,30 +683,35 @@ function ws_flow_derived_calculate($formula, $values, $places)
  * @param string $b      the second input, filled
  * @param array  $values the run's values, for calculate
  * @param string $c      the third input, filled
+ * @param string[] $machine for calculate, the value boxes among $values
  * @return string
  */
-function ws_flow_derived_value($config, $a, $b, $values = array(), $c = '')
+function ws_flow_derived_value($config, $a, $b, $values = array(), $c = '', $machine = array())
 {
     if ($config['rule'] === 'calculate') {
-        return ws_flow_derived_calculate($a, $values, $config['places']);
+        return ws_flow_derived_calculate($a, $values, $config['places'], $machine);
     }
 
     $a = trim(mb_substr((string) $a, 0, WS_FLOW_DERIVED_VALUE_LENGTH));
     $b = trim(mb_substr((string) $b, 0, WS_FLOW_DERIVED_VALUE_LENGTH));
     $c = trim(mb_substr((string) $c, 0, WS_FLOW_DERIVED_VALUE_LENGTH));
-    $numbers = is_numeric($a) && is_numeric($b);
+    // Numbers as a value condition reads them: typed the site's way, the
+    // run's machine numbers as they are.
+    $x = ws_flow_derived_operand($a, $config['a'] ?? '');
+    $y = ws_flow_derived_operand($b, $config['b'] ?? '');
+    $numbers = ($x !== null) && ($y !== null);
 
     switch ($config['rule']) {
         case 'compare':
             $op = (string) $config['op'];
 
-            if (in_array($op, array('gt', 'gte', 'lt', 'lte'), true) && !$numbers) {
-                return '0';
+            if (in_array($op, array('gt', 'gte', 'lt', 'lte'), true)) {
+                return ($numbers && ws_scheduled_compare($x, $op, $y, 'number')) ? '1' : '0';
             }
 
-            // Two numbers are equal by their value (5 is 5.0).
+            // Two numbers are equal by their value (5 is 5.0, 1.000 is 1000).
             if (in_array($op, array('eq', 'neq'), true) && $numbers) {
-                return ((((float) $a) == ((float) $b)) === ($op === 'eq')) ? '1' : '0';
+                return (($x == $y) === ($op === 'eq')) ? '1' : '0';
             }
 
             return ws_scheduled_compare($a, $op, $b, 'text') ? '1' : '0';
@@ -682,10 +721,10 @@ function ws_flow_derived_value($config, $a, $b, $values = array(), $c = '')
 
         case 'add':
         case 'subtract':
-            return $numbers ? ws_flow_derived_number(($config['rule'] === 'add') ? ((float) $a + (float) $b) : ((float) $a - (float) $b)) : '';
+            return $numbers ? ws_flow_derived_number(($config['rule'] === 'add') ? ($x + $y) : ($x - $y)) : '';
 
         case 'round':
-            return is_numeric($a) ? ws_flow_derived_number(round((float) $a, (int) $config['places'])) : '';
+            return ($x !== null) ? ws_flow_derived_number(round($x, (int) $config['places'])) : '';
 
         case 'date_format':
         case 'add_days':
@@ -890,7 +929,7 @@ function ws_flow_pure_values($graph, $values = array(), $now = null)
             $known = $out + (array) $values;
 
             if ($config['rule'] === 'calculate') {
-                $out[$id] = array('value' => ws_flow_derived_value($config, strtr($config['a'], $words), '', $known));
+                $out[$id] = array('value' => ws_flow_derived_value($config, strtr($config['a'], $words), '', $known, '', array_keys($out)));
             } else {
                 $a = ws_flow_derived_fill(strtr($config['a'], $words), $known);
                 $b = ws_flow_derived_fill(strtr($config['b'], $words), $known);

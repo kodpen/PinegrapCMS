@@ -197,3 +197,50 @@ function test_workspace_compare_folds_turkish_letters()
 	pg_assert_true(ws_flow_site_numbers_test_holds('İzmir', 'eq', 'izmir')['holds']);
 	pg_assert_same('1', ws_flow_derived_value(ws_flow_derived_normalize(array('rule' => 'compare', 'a' => 'x', 'b' => 'y', 'op' => 'contains')), 'ISTANBUL Şube', 'istanbul'));
 }
+
+// A derived box's add, subtract, round and compare read numbers as a value
+// condition does: a typed input the site's way, a run's value as a machine
+// number when it is one, else the site's way.
+function test_workspace_flow_derived_reads_site_numbers()
+{
+	$value = function ($rule, $a, $b, $filled_a, $filled_b, $more = array()) {
+		return ws_flow_derived_value(ws_flow_derived_normalize(array('rule' => $rule, 'a' => $a, 'b' => $b) + $more), $filled_a, $filled_b);
+	};
+
+	ws_flow_site_numbers_test_as(true, function () use ($value) {
+		pg_assert_same('2250.5', $value('add', '{{trigger.amount}}', '1.000', '1.250,50', '1.000'), 'a typed thousand and a written amount');
+		pg_assert_same('0.25', $value('subtract', '{{node.c.rate}}', '1', '1.25', '1'), 'a machine number of the run keeps its value');
+		pg_assert_same('1', $value('compare', '{{trigger.amount}}', '1.000', '1.250,50', '1.000', array('op' => 'gt')), 'more than a typed thousand');
+		pg_assert_same('1', $value('compare', '{{trigger.amount}}', '1.000', '1000', '1.000'), 'equal to a typed thousand');
+		pg_assert_same('1251', $value('round', '{{trigger.amount}}', '', '1.250,50', ''), 'round a written amount');
+		pg_assert_same('', $value('add', '{{trigger.amount}}', '1', 'ten', '1'), 'a word is still no number');
+	});
+
+	ws_flow_site_numbers_test_as(false, function () use ($value) {
+		pg_assert_same('1251.5', $value('add', '{{trigger.amount}}', '1', '1,250.50', '1'), 'an English amount with a thousands comma');
+		pg_assert_same('2.25', $value('add', '1.25', '1', '1.25', '1'), 'typed decimals');
+	});
+}
+
+// A calculate box reads the numbers of constants and derived boxes as the
+// machine numbers they are: a Turkish 1,125 typed in a constant is 1.125.
+function test_workspace_flow_calculate_reads_value_boxes_as_machine_numbers()
+{
+	$graph = ws_flow_graph_normalize(array(
+		'nodes' => array(
+			array('id' => 'manual_1', 'kind' => 'manual', 'label' => '', 'x' => 0, 'y' => 0, 'config' => array()),
+			array('id' => 'constants_1', 'kind' => 'constants', 'label' => '', 'x' => 0, 'y' => 0, 'config' => array('rows' => array(array('key' => 'rate', 'type' => 'number', 'value' => '1,125')))),
+			array('id' => 'value_1', 'kind' => 'value', 'label' => '', 'x' => 0, 'y' => 0, 'config' => array('rule' => 'calculate', 'a' => '{{node.constants_1.rate}} * 2', 'places' => 3)),
+			array('id' => 'value_2', 'kind' => 'value', 'label' => '', 'x' => 0, 'y' => 0, 'config' => array('rule' => 'calculate', 'a' => '{{node.value_1.value}} * 2 + {{trigger.price}}', 'places' => 3)),
+		),
+		'edges' => array(),
+	));
+
+	ws_flow_site_numbers_test_as(true, function () use ($graph) {
+		$values = ws_flow_pure_values($graph, array(WS_STEP_TRIGGER => array('price' => '1.000')));
+
+		pg_assert_same('1.125', $values['constants_1']['rate']);
+		pg_assert_same('2.25', $values['value_1']['value'], 'a constant read as the machine number it is');
+		pg_assert_same('1004.5', $values['value_2']['value'], 'a derived value too; a run value still the site\'s way');
+	});
+}
