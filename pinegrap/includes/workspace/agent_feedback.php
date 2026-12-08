@@ -204,25 +204,71 @@ function ws_agent_feedback_tally($rows, $now)
 }
 
 /**
+ * The query of an agent's marks, newest first, on replies that are still
+ * there: '' when a list of channels is given and none is a real one. The
+ * channels narrow the rows before the limit, so marks in channels the reader
+ * cannot see do not take the places of those it can. Pure.
+ *
+ * @param string     $agent_value ws_ai_requests.agent
+ * @param int        $since       0 for any time
+ * @param int        $limit
+ * @param int[]|null $channel_ids null for every channel
+ * @return string
+ */
+function ws_agent_feedback_rows_sql($agent_value, $since = 0, $limit = WS_AGENT_FEEDBACK_LIST_MAX, $channel_ids = null)
+{
+    $channels = '';
+
+    if ($channel_ids !== null) {
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) $channel_ids), function ($id) {
+            return $id > 0;
+        })));
+
+        if (!$ids) {
+            return '';
+        }
+
+        $channels = ' AND f.channel_id IN (' . implode(',', $ids) . ')';
+    }
+
+    return "SELECT f.message_id, f.request_id, f.channel_id, f.verdict, f.reason, f.marked_at
+        FROM ws_agent_feedback f
+        INNER JOIN ws_messages m ON m.id = f.message_id AND m.deleted_at = 0
+        WHERE f.agent = '" . e((string) $agent_value) . "'" . (((int) $since > 0) ? " AND f.marked_at > '" . (int) $since . "'" : '') . $channels . "
+        ORDER BY f.marked_at DESC
+        LIMIT " . max(1, (int) $limit);
+}
+
+/**
  * An agent's marks, newest first, on replies that are still there.
  *
- * @param string $agent_value ws_ai_requests.agent
- * @param int    $since       0 for any time
- * @param int    $limit
+ * @param string     $agent_value ws_ai_requests.agent
+ * @param int        $since       0 for any time
+ * @param int        $limit
+ * @param int[]|null $channel_ids only these channels; null for every channel
  * @return array[]
  */
-function ws_agent_feedback_rows($agent_value, $since = 0, $limit = WS_AGENT_FEEDBACK_LIST_MAX)
+function ws_agent_feedback_rows($agent_value, $since = 0, $limit = WS_AGENT_FEEDBACK_LIST_MAX, $channel_ids = null)
+{
+    $sql = ws_agent_feedback_ready() ? ws_agent_feedback_rows_sql($agent_value, $since, $limit, $channel_ids) : '';
+
+    return ($sql === '') ? array() : (array) db_items($sql);
+}
+
+/**
+ * The channels an agent's replies were marked in.
+ *
+ * @param string $agent_value ws_ai_requests.agent
+ * @return int[]
+ */
+function ws_agent_feedback_channel_ids($agent_value)
 {
     if (!ws_agent_feedback_ready()) {
         return array();
     }
 
-    return (array) db_items("SELECT f.message_id, f.request_id, f.channel_id, f.verdict, f.reason, f.marked_at
-        FROM ws_agent_feedback f
-        INNER JOIN ws_messages m ON m.id = f.message_id AND m.deleted_at = 0
-        WHERE f.agent = '" . e((string) $agent_value) . "'" . (((int) $since > 0) ? " AND f.marked_at > '" . (int) $since . "'" : '') . "
-        ORDER BY f.marked_at DESC
-        LIMIT " . max(1, (int) $limit));
+    return array_map('intval', array_column((array) db_items("SELECT DISTINCT channel_id FROM ws_agent_feedback
+        WHERE agent = '" . e((string) $agent_value) . "'"), 'channel_id'));
 }
 
 /**

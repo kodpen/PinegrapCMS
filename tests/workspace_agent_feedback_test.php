@@ -273,3 +273,26 @@ function test_workspace_agent_feedback_on_the_api_message()
 	pg_assert_contains("'feedback'       => \$deleted ? null : (\$feedback[(int) \$row['id']] ?? null),", $source, 'null on a deleted message and for other readers');
 	pg_assert_contains('$feedback = function_exists(\'ws_agent_feedback_map\') ? ws_agent_feedback_map($viewer, $ids) : array();', $source, 'one read for a page');
 }
+
+// The agent's list is cut at its limit only after the channels its key
+// cannot read are left out, so marks in a channel the owner left do not
+// crowd out the readable ones.
+function test_workspace_agent_feedback_rows_sql_readable_channels()
+{
+	$sql = ws_agent_feedback_rows_sql('agent:3', 0, 100, array(4, '9', 4));
+	pg_assert_contains("f.agent = 'agent:3'", $sql, 'the agent\'s own marks');
+	pg_assert_contains('f.channel_id IN (4,9)', $sql, 'only the readable channels, before the limit');
+	pg_assert_contains('LIMIT 100', $sql, 'the limit after them');
+
+	pg_assert_same('', ws_agent_feedback_rows_sql('agent:3', 0, 100, array()), 'no readable channel lists nothing');
+	pg_assert_same('', ws_agent_feedback_rows_sql('agent:3', 0, 100, array(0, -2)), 'no real channel lists nothing');
+
+	$any = ws_agent_feedback_rows_sql('agent:3', 500, 100000, null);
+	pg_assert_true(strpos($any, 'channel_id IN') === false, 'the counts read every channel');
+	pg_assert_contains("f.marked_at > '500'", $any, 'since the start of the period');
+
+	// The route asks for the readable channels first.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
+	$start = strpos($source, 'function ws_api_agent_feedback_get(');
+	pg_assert_contains('ws_agent_feedback_channel_ids(', substr($source, $start, 1500), 'the list is narrowed to readable channels in the query');
+}
