@@ -211,3 +211,43 @@ function test_sms_iletimerkezi_senders_refused_or_not_asked()
 		pg_assert_false($not_asked['refused'], $answer[1]);
 	}
 }
+
+// A coded 429 is İleti Merkezi turning traffic away for now: nothing was
+// taken, so the send is tried again later, as a bare 429 is.
+function test_sms_iletimerkezi_send_coded_429_retries()
+{
+	foreach (array(429, 200) as $status) {
+		$result = pg_sms_iletimerkezi_send_parse($status, '{"response":{"status":{"code":429,"message":"Çok fazla istek"}}}');
+		pg_assert_false($result['ok'], (string) $status);
+		pg_assert_same('429', $result['code'], (string) $status);
+		pg_assert_true($result['retry'], (string) $status);
+		pg_assert_false($result['uncertain'], (string) $status);
+		pg_assert_contains('Try again later', $result['error'], (string) $status);
+	}
+}
+
+// A coded server error other than 503 may come after the order was taken:
+// uncertain, never sent again, never a clean refusal.
+function test_sms_iletimerkezi_send_coded_server_error_uncertain()
+{
+	foreach (array('500', '502', '504') as $code) {
+		$result = pg_sms_iletimerkezi_send_parse((int) $code, '{"response":{"status":{"code":' . $code . ',"message":"Sunucu hatası"}}}');
+		pg_assert_same($code, $result['code'], $code);
+		pg_assert_false($result['retry'], $code);
+		pg_assert_true($result['uncertain'], $code);
+	}
+}
+
+// The sender check: a limit or a server error says nothing about the key and
+// hash, so the account is saved unchecked rather than refused.
+function test_sms_iletimerkezi_senders_server_error_not_refused()
+{
+	foreach (array('429', '500', '502') as $code) {
+		$result = pg_sms_iletimerkezi_senders_parse((int) $code, '{"response":{"status":{"code":' . $code . '}}}');
+		pg_assert_false($result['ok'], $code);
+		pg_assert_false($result['refused'], $code);
+	}
+
+	$refused = pg_sms_iletimerkezi_senders_parse(200, '{"response":{"status":{"code":402}}}');
+	pg_assert_true($refused['refused']);
+}
