@@ -176,3 +176,12 @@ function test_workspace_mail_triage_rings_nobody()
 	pg_assert_same("Hello @herkes,\nwe asked @ali. Mail us at info@example.com.", ws_mail_triage_draft_of($body),
 		'the draft opens in the Reply by e-mail drawer as the model wrote it');
 }
+
+function test_workspace_mail_triage_plain_takes_nested_tags_apart()
+{
+	$at = WS_MAIL_TRIAGE_AT_MARK;
+
+	pg_assert_same('Hi @' . $at . 'user:1', ws_mail_triage_plain('Hi <<@user:1>>'), 'a double-bracketed tag names nobody');
+	pg_assert_same('See #channel:7', ws_mail_triage_plain('See <<<#channel:7>>>'), 'a triple-bracketed tag names nothing');
+	pg_assert_same(array(), ws_tokens(ws_mail_triage_plain('<<@user:1>> <<<#channel:7>>>')), 'no token left for the renderer');
+}

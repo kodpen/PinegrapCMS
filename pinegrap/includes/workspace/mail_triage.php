@@ -251,8 +251,8 @@ function ws_mail_triage_parse($content, $member_ids)
 define('WS_MAIL_TRIAGE_AT_MARK', "\u{2060}");
 
 /**
- * The model's words made inert: a tag loses its brackets (it names and tells
- * nobody), a code fence its backticks, so the draft's block stays whole, and
+ * The model's words made inert: a tag loses its brackets (ws_mail_untag(),
+ * it names and tells nobody), a code fence its backticks, so the draft's block stays whole, and
  * a word's "@" is followed by an invisible word joiner. The words come from
  * the customer's mail, and ws_message_send() would otherwise ring the whole
  * channel for @everyone or @herkes (also inside the draft's block) and turn
@@ -264,7 +264,7 @@ define('WS_MAIL_TRIAGE_AT_MARK', "\u{2060}");
  */
 function ws_mail_triage_plain($text)
 {
-    $text = preg_replace('/<([@#][a-z_]+:[0-9]+)>/i', '$1', (string) $text);
+    $text = ws_mail_untag($text);
     $text = preg_replace('/(?<![\w@.-])@(?=[\p{L}\p{N}_])/u', '@' . WS_MAIL_TRIAGE_AT_MARK, (string) $text);
 
     return str_replace('```', "'''", (string) $text);
