@@ -13,6 +13,7 @@ module: visitor_retention
 - A day the summary has not written (its totals row, `dimension = ''`, is written last). A failed `db()`/`db_value()` is fatal outside the upgrade runner, so a run cannot go on deleting after a failed summary query; only the chunk `DELETE` goes through `db_q()`, and a `false` there ends the removal for this run (backlog kept, next tick retries).
 - Rows above the hourly rollup backfill cursor (`config.visitor_rollup_cursor`, inclusive) while it is behind; no month is dropped then.
 - A row with an id above `last_id` that started before the boundary (written out of order) waits until the boundary passes a later row.
+- No month is dropped while the move to InnoDB fills its copy (`visitors_innodb`, `pg_visitor_cleanup_copy_table()`); each chunk is removed from the copy too. Before (#14301): rows removed after they were copied came back with the copy at the swap, since the move copies again only visits whose `stop_timestamp` moved.
 
 ## Why does the oldest day skip rows without a start time?
 - `pg_visitor_oldest_day()` reads `MIN(start_timestamp) … WHERE start_timestamp > 0`, like the partition plan, the removal preview and the text pruning. Before (fixed in the visitors-table-retention bug hunt): one row with start 0 read as an empty table, so the summary wrote no day, System Status showed no lag, and the removal went up to the full boundary with nothing summed.

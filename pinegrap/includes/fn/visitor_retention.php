@@ -1219,8 +1219,15 @@ function pg_visitor_cleanup_run($budget_seconds = 15, $chunk = 5000)
     // -- The removal ---------------------------------------------------------
     $delete_done = ($delete_before <= 0);
 
+    // While the move to InnoDB copies the table (pg_visitor_move_run()), a row
+    // removed here after it was copied would come back with the copy at the
+    // swap: the move copies again only the visits that changed. Each chunk is
+    // removed from the copy as well, and the months go a chunk at a time,
+    // since a dropped month cannot be dropped from the copy alike.
+    $copy_table = $delete_done ? '' : pg_visitor_cleanup_copy_table(pg_visitor_move_engines());
+
     // Whole months first, where the table is split into them.
-    if (!$delete_done && ($id_ceiling === null)) {
+    if (!$delete_done && ($id_ceiling === null) && ($copy_table === '')) {
 
         $dropped = pg_visitor_partition_drop_run($delete_before, $deadline);
 
@@ -1268,6 +1275,15 @@ function pg_visitor_cleanup_run($budget_seconds = 15, $chunk = 5000)
             }
 
             $result['deleted'] += (int) mysqli_affected_rows(db::$con);
+
+            // The same window of the copy, so the swap does not bring the
+            // rows back. Should it fail, the next run's windows cover it
+            // again: they run on from id 0 without a gap.
+            if (($copy_table !== '') && !db_q(
+                "DELETE FROM `" . $copy_table . "`
+                WHERE (id > ?) AND (id <= ?) AND (start_timestamp < ?)", array((int) $cursor, (int) $upper, (int) $delete_before))) {
+                break;
+            }
 
             $cursor = $upper;
 
@@ -1323,6 +1339,22 @@ function pg_visitor_cleanup_run($budget_seconds = 15, $chunk = 5000)
     )));
 
     return $result;
+}
+
+/**
+ * The copy the move to InnoDB is filling (pg_visitor_move_run()), from
+ * pg_visitor_move_engines(): the cleanup removes its rows from it too. ''
+ * when there is none, or the table of that name is not one the move made
+ * (the move drops that one itself).
+ *
+ * No database access.
+ *
+ * @param array $engines pg_visitor_move_engines()
+ * @return string
+ */
+function pg_visitor_cleanup_copy_table($engines)
+{
+    return (isset($engines[PG_VISITOR_MOVE_COPY]) && ($engines[PG_VISITOR_MOVE_COPY] === 'innodb')) ? PG_VISITOR_MOVE_COPY : '';
 }
 
 /**
