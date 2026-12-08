@@ -16,21 +16,22 @@ module: design_themes
 ## What does it answer?
 - Events on the host, bubbling: `pg-theme-picker-pick` `{look, palette, kind}` (`theme` for a ready card, `look`, `palette`), `pg-theme-picker-new` `{kind}` for a dashed tile, `pg-theme-picker-mode` `{mode}`.
 - It writes nothing of the host's: the host sets its fields and redraws. The picker moves its own ring at once.
+- With `own`, a look or palette of one's own that `set()` or `update()` newly wears chooses its chip "Yours", the only one showing it (#14240).
 
 ## Which keys work?
 - Each card group is a radio group: arrows (and Home, End) move the focus, Space or Enter wears; one card a group is in the Tab order, the worn one. Chips are a tab list (arrows choose). The fold is a button with `aria-expanded`. Escape in the search clears it.
 
 ## How are the lists ordered?
 - `PGThemePicker.pure`: the template's pairs in their order, unknown keys and repeats left out; the other ready pairs in `pg_design_theme_pairs()` order less the ones the first group shows (Restaurant leaves out elegant + terracotta).
-- Inside a family or tone the catalogue's order; "No theme" last of Plain, "Bootstrap" last of Cool, one's own only under "Yours". The search looks through every tone by name, case, accents and the Turkish i folded.
+- Inside a family or tone the catalogue's order; "No theme" last of Plain, "Bootstrap" last of Cool, one's own only under "Yours". The search reads every tone by name, case, accents and the Turkish i folded.
 
 ## What is a card's small page?
 - `PGThemePicker.page(preview, colors, opts)`: a menu line, "Aa" in the look's type, two text lines, a filled and an outlined button in the look's button corner, a card in the look's corner, line and shadow with an accent square. `opts.aa` is a look card's large grey "Aa"; `opts.button` a label.
-- Sizes are `cqi` of the page (the outer span is the size container), so it keeps its proportions at any card width. Dark cards take the palette's `dark` colours (`designer/theme-picker-catalogue.md`).
-- The editor loads it with `_sdThemePickerLoad()`, which appends `sdDesign.themes.picker` (the stylesheet and script addresses): on the drawer's first opening, and on the Theme pane's first drawing for the pair's name in its "Theme" row ([[theme-picker-settings-row]]).
+- Sizes are `cqi` of the page (the outer span), so it keeps its proportions at any width. Dark cards take the palette's `dark` colours (`designer/theme-picker-catalogue.md`).
+- The editor loads it with `_sdThemePickerLoad()` (`sdDesign.themes.picker`, the two addresses) on the drawer's first opening and the Theme pane's first drawing ([[theme-picker-settings-row]]).
 
 ## How does it take the host's colours?
 - The host sets `--pgtp-surface`, `--pgtp-line`, `--pgtp-text`, `--pgtp-accent` on the picker's box or above it; each falls back to the panel token of its role (`--pg-surface-inset`, `--pg-border-color-translucent`, `--pg-fg-body`, `--pg-accent`), so the panel sets none.
 
 ## Where is it shown?
-- Design examples, pattern "Theme picker" (`pg_look_examples_theme_picker_pattern()`), in both panes at `wide` (fold open), `column` (440 px, fold closed) and `drawer` (380 px, fold open, dashed tiles), with the Restaurant template's pairs; the dark pane draws the cards dark. The shared data is printed once by `pg_look_examples_theme_picker_data()`.
+- Design examples, pattern "Theme picker" (`pg_look_examples_theme_picker_pattern()`), both panes at `wide` (fold open), `column` (440 px) and `drawer` (380 px, dashed tiles), with the Restaurant template's pairs; the dark pane draws the cards dark. The shared data is printed once by `pg_look_examples_theme_picker_data()`.
