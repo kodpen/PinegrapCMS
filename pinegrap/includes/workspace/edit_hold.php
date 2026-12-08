@@ -193,7 +193,16 @@ function ws_edit_hold_release($message_id, $saved)
     $where = "message_id = '" . (int) $message_id . "' AND status IN ('" . implode("', '", ws_edit_hold_statuses()) . "')";
     $rows = (array) db_items("SELECT id, agent, status, held_until FROM ws_ai_requests WHERE " . $where);
 
+    // Only the requests that waited through a hold (running or run out) are
+    // handed on: a door knocked when the request was made is not knocked
+    // again, and closing the box after the hold ended changes nothing.
+    $held = ws_edit_hold_held_rows($rows);
+
     if (empty($rows)) {
+        return;
+    }
+
+    if (!$saved && empty($held)) {
         return;
     }
 
@@ -214,7 +223,21 @@ function ws_edit_hold_release($message_id, $saved)
         ws_message_touch((int) $message_id);
     }
 
-    ws_edit_hold_knock($rows);
+    ws_edit_hold_knock($held);
+}
+
+/**
+ * The requests of a message that a hold reached: held now, or held and run
+ * out but not yet ended. Pure.
+ *
+ * @param array[] $rows ws_ai_requests: held_until
+ * @return array[]
+ */
+function ws_edit_hold_held_rows($rows)
+{
+    return array_values(array_filter((array) $rows, function ($row) {
+        return (int) ($row['held_until'] ?? 0) > 0;
+    }));
 }
 
 /**

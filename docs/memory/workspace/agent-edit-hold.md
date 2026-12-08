@@ -16,7 +16,9 @@ description: An agent waits while its message is edited: the edit box's beat, he
 
 ## How does the hold end?
 - Cancel (the box's ×, Esc, another channel, a reply picked): `ws_edit_hold` with `release`, the words of before. Two minutes with no beat: `ws_edit_hold_expire()` (from `ws_agent_knocks_retry()`, so screens waiting and the hourly job) ends it the same way.
-- Save (`ws_message_edit()`): `ws_edit_hold_release(…, true)`. Each end sets `held_until` 0, touches the message and knocks the push doors of the queued app-agent requests.
+- Save (`ws_message_edit()`): `ws_edit_hold_release(…, true)`. Each end sets `held_until` 0, touches the message and knocks the push doors of the queued app-agent requests that a hold reached (`held_until` > 0, `ws_edit_hold_held_rows()`); a request never held, or whose hold already ended, is not knocked again: a routine's address starts a new run per knock (edit-hold hunt).
+- Cancel with nothing held (the hold ran out and was ended first) changes nothing.
+- Saved with the same words: `ws_message_edit()` writes nothing (no edited mark, `edited_at` kept) and ends the hold as a cancel, so no run starts over and no answer is refused as edited (edit-hold hunt).
 
 ## What does a save do in each status?
 - queued / sent: nothing more; the claim or the brief reads the new words.

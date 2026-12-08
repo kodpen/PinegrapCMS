@@ -111,6 +111,37 @@ function test_workspace_edit_hold_line()
 	pg_assert_same($state, ws_edit_hold_state($state, array('status' => 'answered', 'held_until' => 1100), 1000), 'an answered request keeps its line');
 }
 
+function test_workspace_edit_hold_knocks_only_what_was_held()
+{
+	// A push door was knocked when the request was made; it is knocked
+	// again only for a request that waited through a hold. A second knock
+	// on a routine's address starts a second run.
+	$rows = array(
+		array('id' => 1, 'agent' => 'agent:3', 'status' => 'queued', 'held_until' => 1100),
+		array('id' => 2, 'agent' => 'agent:3', 'status' => 'queued', 'held_until' => 0),
+		array('id' => 3, 'agent' => 'agent:3', 'status' => 'sent', 'held_until' => 900),
+	);
+	$held = ws_edit_hold_held_rows($rows);
+	pg_assert_same(array(1, 3), array_map(function ($row) { return (int) $row['id']; }, $held), 'held, or held and run out, is knocked; never held is not');
+	pg_assert_same(array(), ws_edit_hold_held_rows(array(array('id' => 4, 'status' => 'queued', 'held_until' => 0))), 'a hold already ended (run out, then the box closed) knocks nothing');
+	pg_assert_same(array(), ws_edit_hold_held_rows(array(array('id' => 5, 'status' => 'queued'))), 'a row read before the upgrade');
+
+	$code = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/edit_hold.php');
+	pg_assert_true(strpos($code, 'ws_edit_hold_knock($held);') !== false, 'the release knocks only the held rows');
+	pg_assert_true(strpos($code, 'if (!$saved && empty($held)) {') !== false, 'closing the box with nothing held changes nothing');
+}
+
+function test_workspace_edit_hold_save_unchanged()
+{
+	// Saved with the same words: nothing is written, so no edited mark, no
+	// run started over and no answer refused as edited.
+	$code = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+	$at = strpos($code, 'if ($body === (string) $message[\'body\']) {');
+	pg_assert_true($at !== false, 'an unchanged save is caught');
+	pg_assert_true($at < strpos($code, 'db("UPDATE ws_messages SET body = \'" . e($body) . "\', edited_at'), 'before the text and edited_at are written');
+	pg_assert_true(strpos(substr($code, $at, 600), 'ws_edit_hold_release((int) $message[\'id\'], false)') !== false, 'the agents go on as after a cancel');
+}
+
 function test_workspace_edit_hold_every_picker()
 {
 	$dir = PG_FUNCTIONS_DIR . '/includes/workspace/';

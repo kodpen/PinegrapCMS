@@ -2402,6 +2402,17 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
     $channel = $checked['channel'];
     $before = array();
 
+    // Saved with the same words: nothing is written, so the message gets no
+    // edited mark and the agents that waited go on as after a cancel; a run
+    // already working is neither started over nor refused as edited.
+    if ($body === (string) $message['body']) {
+        if (function_exists('ws_edit_hold_release')) {
+            ws_edit_hold_release((int) $message['id'], false);
+        }
+
+        return array('ok' => true, 'error' => '', 'apps_unread' => array());
+    }
+
     // The old text read as it would be written now: a person it named by a
     // typed username is not told again.
     foreach (ws_tokens(ws_mentions_typed_channel((string) $message['body'], $channel)) as $token) {
