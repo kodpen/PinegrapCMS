@@ -23,7 +23,7 @@ description: Channel info's one agents block over Info and Activity (#11617): wh
 - A changed state is said once in a polite live region ("Mimar: Working").
 
 ## What does the read give it, and when does it run?
-- `ws_channel_member_agent()`: `wake_fact` ("When mentioned", "On every message", "On {prefix}", "On replies to it") and `seen_rest` ("last knock 3 h ago", "not knocked yet", "always ready").
+- `ws_channel_member_agent()`: `wake_fact` ("When mentioned", "On every message", "On {prefix}", …) and `seen_rest` (push "last knock 3 h ago"; poll "last seen 3 h ago", #14363; "always ready").
 - A working agent's `request`: asker, message and note only for this channel's request, else "since" (#12035).
 - `ws_channel_activity_agent_row()` (pure): each read agent also carries `wake_fact`, `seen`, `seen_state`, `seen_rest`, `waiting`, `active` and `reported_ago`.
 - The read runs on either tab while the panel is open in a channel with a registry agent, else only on Activity; today's brakes (15 s on sync, 60 s ticker). A redraw of the panel (`refreshInfo()`) draws from the kept answer; open rows, "n more" and the answer are dropped when the panel closes (`PGWsChannelActivity.forget()` in `closeInfo()`).

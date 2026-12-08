@@ -18,7 +18,7 @@ description: The drawing of Channel info's one agents block for both tabs (built
 
 ## What does a row at rest show?
 - The face with the state dot (`.ws-agent-dot`); line 1 the name and the role; line 2 the state's word, then " · " and the one thing worth knowing.
-- Working: the progress note, else "for <name>, since HH:MM". Waiting: "2 requests in its queue". Not seen: "last knock 3 h ago". Ready: the model, with "reported 7 d ago" in amber when older than a day, "no report yet" before a first one. Paused: nothing more, the row dimmed. An assistant: "Assistant · always ready".
+- Working: the progress note, else "for <name>, since HH:MM". Waiting: "2 requests in its queue". Not seen: "last knock 3 h ago" (poll: "last seen …"). Ready: the model, with "reported 7 d ago" in amber when older than a day, "no report yet" before a first one. Paused: nothing more, the row dimmed. An assistant: "Assistant · always ready".
 - The state's word is blue for working, amber for waiting and not seen, plain for ready and paused.
 - At the row's end a context ring (tip "Context 412k of 1M tokens (41%)"), amber from 90%; a chevron only while the row is pointed at, focused or open.
 
