@@ -120,3 +120,17 @@ function test_workspace_agent_page_card_frame_height()
 	pg_assert_true(strpos($js, "entry.box.setAttribute('popover', 'manual')") !== false && strpos($js, 'entry.box.showPopover()') !== false,
 		'the layer rises into the top layer: .ws-app is a fixed stacking context under the panel\'s top bar');
 }
+
+// Faults of the card's script (bug hunt, 2026-12-08): the Open button's
+// icon, Copy on a site without HTTPS, and an older View source answer
+// arriving last.
+function test_workspace_agent_page_card_script_faults()
+{
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_page_card.js');
+
+	pg_assert_true(strpos($js, "'bi me-1 '") === false, 'the Open button\'s icon takes no margin beside the look button\'s gap');
+	pg_assert_true(strpos($js, 'navigator.clipboard && window.isSecureContext') !== false && strpos($js, "document.execCommand('copy')") !== false,
+		'Copy works on a site without HTTPS: the clipboard API only in a secure context, else a field in the drawer');
+	pg_assert_true(strpos($js, 'if (navigator.clipboard) {') === false, 'Copy never does nothing without the clipboard API');
+	pg_assert_true(strpos($js, 'asked !== sourceAsked') !== false, 'an older View source answer never replaces the version picked last');
+}

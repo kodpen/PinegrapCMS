@@ -19,7 +19,7 @@ description: The card of an agent's live page (#8851): Open, Full screen, View s
 - Why not `box.requestFullscreen()` as before: on a phone the box came out narrower than the screen, and an iPhone has no element full screen, so the button was hidden there. The frame is never moved in the document, so the page keeps its state.
 
 ## View source and versions?
-- Panel action `ws_page_source` {message_id, version (0 newest)}: any reader of the channel; answers the version's HTML as the agent wrote it (without the site's libraries) and the versions (`ws_page_versions_read()`, created_at as Unix time). The drawer shows it as text with a version picker and Copy.
+- Panel action `ws_page_source` {message_id, version (0 newest)}: any reader of the channel; answers the version's HTML as the agent wrote it (without the site's libraries) and the versions (`ws_page_versions_read()`, created_at as Unix time). The drawer shows it as text with a version picker and Copy (without HTTPS through a field in the drawer, `copySource()`).
 
 ## How does Undo work?
 - "Edited by @handle" shows while the newest version is an agent's (source `agent`) after the first (`ws_page_card_state()`, tested in `tests/workspace_agent_page_card_test.php`). Undo is offered to a member who may write in the channel (`$can_post`), unlike a canvas, whose Undo is its author's: a page's message is always an application's.
