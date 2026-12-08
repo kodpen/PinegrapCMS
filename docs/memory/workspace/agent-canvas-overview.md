@@ -21,9 +21,9 @@ description: Start file of the agent-canvas-* cluster: an agent designs on a Wor
 - Edits in place (the operations, 409 when stale, the agent's version, Undo): `agent-canvas-edit.md`.
 - Layers written one by one (text, picture, shape, icon, style, order, name, lock, the fonts route): `agent-canvas-layer-writes.md`; group and ungroup: `agent-canvas-groups.md`.
 - The board's size, background and scenes: `agent-canvas-scenes.md`.
-- Templates a person marks and an agent fills: `agent-canvas-templates.md`.
-- Ready layouts shipped with the software, drawn from the guide and filled the same way: `agent-canvas-layouts.md`.
-- The drawing guide an agent reads before it draws (boards, grid, type, palettes, chart rules): `agent-canvas-guide.md`.
+- Templates a person marks and an agent fills: `agent-canvas-templates.md`; a .pptx, Tabler, styles: `agent-canvas-ready-content.md`.
+- Ready layouts drawn from the guide, filled the same way: `agent-canvas-layouts.md`.
+- The drawing guide read before drawing (boards, grid, type, palettes, charts): `agent-canvas-guide.md`.
 - A chart drawn by the server from data (the chart operation, the channel's colour): `agent-canvas-chart.md`.
 - The picture, drawn by the server where it can, else by a browser: `agent-canvas-picture.md` (the server's drawing: `platform/image-server-draw.md`).
 - Saving into Files (a picture or a .pptx) under the risk tiers: `agent-canvas-save.md`.
@@ -31,7 +31,7 @@ description: Start file of the agent-canvas-* cluster: an agent designs on a Wor
 
 ## What is not part of it?
 - Live pages an agent writes in HTML: `agent-page.md`; their Chart.js charts take the guide's look by the `chart_guide` preset (`agent-page-libraries.md`).
-- Translating the words in pictures in the background on the server's drawing (owner 2026-11-11, #8762): wanted, not planned yet; it would be a plan of its own.
+- Translating the words in pictures in the background on the server's drawing (owner 2026-11-11, #8762): wanted, not planned yet (a plan of its own).
 
 ## How is a new part added?
 - The pure step goes into its own file under `includes/workspace/canvas_*.php`, called from `ws_canvas_edit_apply()` (`canvas_edit.php`) with its refusal code and sentence in `ws_canvas_edit_error_text()`.

@@ -43,7 +43,7 @@ function test_workspace_canvas_ready_tabler_list()
 	pg_assert_same(array('ok' => 'M1 2l3 4'), $checked, 'a name [a-z0-9-] and a path of path commands, starting with a move, as M.tablerIcons()');
 	pg_assert_same(array(), ws_canvas_tabler_checked(array('icons' => array('M1'))), 'a list is no map');
 
-	pg_assert_same(array('a-b', 'a-b', 'a-b', ''), array(ws_canvas_tabler_name('tabler:a-b'), ws_canvas_tabler_name('ti-a-b'), ws_canvas_tabler_name(' A-B ', 'tabler'), ws_canvas_tabler_name('a-b')), 'a Tabler name by its prefix or by set');
+	pg_assert_same(array('a-b', 'a-b', 'a-b', ''), array(ws_canvas_tabler_name('tabler:a-b'), ws_canvas_tabler_name('ti-a-b'), ws_canvas_tabler_name(' Tabler:A-B '), ws_canvas_tabler_name('a-b')), 'a Tabler name by its prefix; a bare name is a Bootstrap icon');
 	pg_assert_same(array(0.5, 3.0, 1.25, 2.0), array(ws_canvas_tabler_width(0.1), ws_canvas_tabler_width(9), ws_canvas_tabler_width(1.3), ws_canvas_tabler_width(2)), 'the stroke width snapped to its step within its range');
 }
 
@@ -61,7 +61,7 @@ function test_workspace_canvas_ready_tabler_add_and_style()
 {
 	$done = ws_canvas_edit_apply(workspace_canvas_ready_doc(), array(
 		array('op' => 'add', 'type' => 'icon', 'icon' => 'tabler:a-b', 'color' => '#336699', 'name' => 'ab'),
-		array('op' => 'add', 'type' => 'icon', 'set' => 'tabler', 'icon' => 'a-b', 'stroke' => 1, 'x' => 0, 'y' => 0),
+		array('op' => 'add', 'type' => 'icon', 'icon' => 'ti-a-b', 'stroke' => 1, 'x' => 0, 'y' => 0),
 		array('op' => 'add', 'type' => 'icon', 'icon' => 'bar-chart'),
 	));
 	pg_assert_same('', $done['error'], 'added');
@@ -81,7 +81,6 @@ function test_workspace_canvas_ready_tabler_add_and_style()
 
 	foreach (array(
 		array(array('op' => 'add', 'type' => 'icon', 'icon' => 'tabler:nowhere-at-all'), 'icon'),
-		array(array('op' => 'add', 'type' => 'icon', 'set' => 'other', 'icon' => 'a-b'), 'icon'),
 		array(array('op' => 'add', 'type' => 'icon', 'icon' => 'tabler:a-b', 'stroke' => 'thick'), 'style'),
 		array(array('op' => 'style', 'layer' => 'ab', 'font' => 'sans'), 'style'),
 		array(array('op' => 'style', 'layer' => 'l0', 'color' => '#000000'), 'style'),
@@ -165,9 +164,7 @@ function test_workspace_canvas_ready_rows()
 	pg_assert_true(isset($create['design'], $create['pages']), 'a canvas made from a design file');
 
 	$of = array_column($routes['workspace.messages.canvas.edit']['params'], null, 'name')['operations']['of'];
-	foreach (array('set', 'preset') as $field) {
-		pg_assert_true(isset($of[$field]), 'an operation takes ' . $field);
-	}
+	pg_assert_true(isset($of['preset']), 'an operation takes preset');
 
 	$returns = ws_api_canvas_returns();
 	pg_assert_true(isset($returns['layers'][0]['tabler']), 'the read names a Tabler icon');

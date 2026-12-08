@@ -394,12 +394,7 @@ function ws_canvas_write_layer($doc, $op, $file, $catalog)
     }
 
     if ($type === 'icon') {
-        $set = $op['set'] ?? 'bi';
-        $tabler = ws_canvas_tabler_name($op['icon'] ?? null, $set);
-
-        if (!in_array($set, array('bi', 'tabler'), true)) {
-            return 'icon';
-        }
+        $tabler = ws_canvas_tabler_name($op['icon'] ?? null);
 
         if ($tabler !== '') {
             $layer = ws_canvas_tabler_layer($tabler, $op, $bw, $bh);

@@ -71,21 +71,16 @@ function ws_canvas_tabler_icons()
 
 /**
  * The Tabler name an operation asks for: icon written tabler:<name> or
- * ti-<name>, or any name with set tabler; '' for a Bootstrap icon. Pure.
+ * ti-<name>; '' for a Bootstrap icon. Pure.
  *
- * @param mixed  $icon
- * @param mixed  $set
+ * @param mixed $icon
  * @return string
  */
-function ws_canvas_tabler_name($icon, $set = null)
+function ws_canvas_tabler_name($icon)
 {
     $icon = is_string($icon) ? strtolower(trim($icon)) : '';
 
-    if (preg_match('/^(tabler:|ti-)(.+)$/', $icon, $m)) {
-        return $m[2];
-    }
-
-    return ($set === 'tabler') ? $icon : '';
+    return preg_match('/^(tabler:|ti-)(.+)$/', $icon, $m) ? $m[2] : '';
 }
 
 /**

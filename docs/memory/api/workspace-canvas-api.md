@@ -9,6 +9,7 @@ description: The canvas as one thing in the API and MCP (CO7, #9231): GET /works
 - `POST /workspace/canvases/{id}/tables` {`table_id`, `access` read|write}: binds a workflow table, or changes a binding's access.
 - `DELETE /workspace/canvases/{id}/tables/{table_id}` with the `…/delete` POST twin (`…unbind_post`, no MCP tool).
 - `POST /workspace/canvases/{id}/page` {`version`, `html`, `libraries`} and `…/drawing` {`version`, `svg`, `background`, `layers`}, PATCH accepted too: a new version of that part. Every write answers the canvas as the GET gives it.
+- The drawing's own routes are in `api_canvas.php`; `GET /workspace/canvas/styles`, a .pptx opened (`design`): `workspace/agent-canvas-ready-content.md`.
 - The tools follow from the rows: `workspace_canvases_get`, `workspace_canvases_tables_bind`, `workspace_canvases_tables_unbind`, `workspace_canvases_page_put`, `workspace_canvases_drawing_put`.
 
 ## What are the parts and the versions?
