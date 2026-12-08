@@ -590,35 +590,72 @@ function test_reseal_every_area_has_a_label()
 }
 
 // AES-CBC has no MAC: a value already sealed with the new key opens with the
-// old key to garbage about once in 256 tries. Such a value is found on
-// purpose here; it is skipped and left as it is, not sealed again as garbage.
+// old key to garbage about once in 256 tries, and that garbage is now and
+// then valid UTF-8 without control characters. Fixed IVs keep the outcome
+// the same on every run.
 function test_reseal_new_key_value_opening_with_old_key_is_skipped()
 {
 	$entry = array('area' => 't', 'table' => 't', 'column' => 'secret', 'key' => 'id', 'kind' => 'iv', 'where' => "secret <> ''");
+	$own_entry = $entry + array('iv_column' => 'secret_iv');
+
+	// 'token-1280' sealed with the new key; the old key opens it to 15 bytes
+	// of text with non-ASCII characters ("}BG.xI(\xCF\x99 VMD\xCD\xB6").
+	$cipher = '1CgrnMlYZmKoVQQDiEFbMA==';
+	$iv = '3uxy2efil9Lu+7Mzp2Qtcg==';
+	pg_assert_true(pg_reseal_is_text((string) pg_ssl_keys_open($cipher, $iv, 'old-key')), 'the old key opens it to text');
+	pg_assert_same('token-1280', pg_ssl_keys_open($cipher, $iv, 'new-key'));
+
+	$result = pg_reseal_value($entry, $cipher . ':' . $iv, '', 'old-key', 'new-key');
+	pg_assert_same('skipped', $result['status']);
+	pg_assert_same($cipher . ':' . $iv, $result['value']);
+	pg_assert_same('skipped', pg_reseal_value($own_entry, $cipher, $iv, 'old-key', 'new-key')['status']);
+
+	// The other way: 'token-9463' sealed with the old key opens with the new
+	// key to non-ASCII text; it is sealed again, to the same plain.
+	$cipher = 'P2eW6vftI0lHIfOz49Dnpg==';
+	$iv = 'I/+mlkpaJVDvpZ1/1pGdWw==';
+	pg_assert_true(pg_reseal_is_text((string) pg_ssl_keys_open($cipher, $iv, 'new-key')), 'the new key opens it to text');
+
+	$result = pg_reseal_value($entry, $cipher . ':' . $iv, '', 'old-key', 'new-key');
+	pg_assert_same('done', $result['status']);
+	$parts = explode(':', $result['value'], 2);
+	pg_assert_same('token-9463', pg_ssl_keys_open($parts[0], $parts[1], 'new-key'));
+
+	// Values sealed with the new key under fixed IVs: every one that opens
+	// with the old key is skipped.
+	$key = substr(hash('sha256', 'new-key', true), 0, 32);
 	$found = 0;
 
-	for ($i = 0; ($i < 20000) && ($found < 3); $i++) {
-		list($cipher, $iv) = encrypt_string_with_iv('token-' . $i, 'new-key');
+	for ($i = 0; $i < 6000; $i++) {
+		$fixed_iv = substr(hash('sha256', 'iv-' . $i, true), 0, 16);
+		$cipher = base64_encode(openssl_encrypt('token-' . $i, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $fixed_iv));
+		$iv = base64_encode($fixed_iv);
 
 		if (pg_ssl_keys_open($cipher, $iv, 'old-key') === null) {
 			continue;
 		}
 
 		$found++;
-		$result = pg_reseal_value($entry, $cipher . ':' . $iv, '', 'old-key', 'new-key');
-		pg_assert_same('skipped', $result['status']);
-		pg_assert_same($cipher . ':' . $iv, $result['value']);
-
-		$own = pg_reseal_value($entry + array('iv_column' => 'secret_iv'), $cipher, $iv, 'old-key', 'new-key');
-		pg_assert_same('skipped', $own['status']);
+		pg_assert_same('skipped', pg_reseal_value($entry, $cipher . ':' . $iv, '', 'old-key', 'new-key')['status']);
+		pg_assert_same('skipped', pg_reseal_value($own_entry, $cipher, $iv, 'old-key', 'new-key')['status']);
 	}
 
-	pg_assert_same(3, $found, 'new-key values that open with the old key were found');
+	pg_assert_true($found > 0, 'new-key values that open with the old key were found');
 
 	// A binary value under the old key is still sealed again: only a value
 	// that opens to text with the new key is taken as sealed with it.
-	list($cipher, $iv) = encrypt_string_with_iv(random_bytes(32), 'old-key');
-	pg_assert_same('done', pg_reseal_value($entry, $cipher . ':' . $iv, '', 'old-key', 'new-key')['status']);
+	$fixed_iv = substr(hash('sha256', 'binary-iv', true), 0, 16);
+	$cipher = base64_encode(openssl_encrypt(hash('sha256', 'binary', true), 'aes-256-cbc', substr(hash('sha256', 'old-key', true), 0, 32), OPENSSL_RAW_DATA, $fixed_iv));
+	pg_assert_same('done', pg_reseal_value($entry, $cipher . ':' . base64_encode($fixed_iv), '', 'old-key', 'new-key')['status']);
+}
+
+function test_reseal_is_ascii_text()
+{
+	pg_assert_true(pg_reseal_is_ascii_text('JBSWY3DPEHPK3PXP'));
+	pg_assert_true(pg_reseal_is_ascii_text("{\"a\":1}\n\t"));
+	pg_assert_true(pg_reseal_is_ascii_text(''));
+	pg_assert_false(pg_reseal_is_ascii_text('Şirket'));
+	pg_assert_false(pg_reseal_is_ascii_text("abc\x7fdef"));
 }
 
 function test_reseal_is_text()

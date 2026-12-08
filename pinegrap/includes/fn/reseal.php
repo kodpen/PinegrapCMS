@@ -357,17 +357,20 @@ function pg_reseal_value(array $entry, $stored, $iv, $old_key, $new_key)
 
             // A value already sealed with the new key (a second run, a row
             // written after the key changed) may open with the old key to
-            // garbage. Every plain value is text, garbage almost never is:
-            // one that is not text with the old key but is with the new key
-            // was sealed with the new key. A binary value under the old key
-            // seldom opens with the new key, never to text, and is sealed
-            // again as before.
-            if (!pg_reseal_is_text($plain)) {
-                $plain_new = pg_ssl_keys_open($parts[0], $parts[1], $new_key);
+            // garbage, and garbage now and then reads as text. Every plain
+            // value is text, so a value that opens to text with the new key
+            // (and decodes, for a JSON entry) was sealed with it. Only when
+            // both keys open it to text is it taken as an old-key value, and
+            // only when its old-key plain is plain ASCII while its new-key
+            // plain is not: tokens and keys are ASCII, garbage text almost
+            // never is. A binary value under the old key seldom opens with
+            // the new key, never to text, and is sealed again as before.
+            $plain_new = pg_ssl_keys_open($parts[0], $parts[1], $new_key);
 
-                if (($plain_new !== null) && pg_reseal_is_text($plain_new)) {
-                    return $skipped;
-                }
+            if (($plain_new !== null) && pg_reseal_is_text($plain_new)
+                && (empty($entry['json']) || is_array(json_decode($plain_new, true)))
+                && !(pg_reseal_is_ascii_text($plain) && !pg_reseal_is_ascii_text($plain_new))) {
+                return $skipped;
             }
 
             $sealed = encrypt_string_with_iv($plain, $new_key);
@@ -398,6 +401,19 @@ function pg_reseal_is_text($plain)
     $plain = (string) $plain;
 
     return (preg_match('//u', $plain) === 1) && (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $plain) !== 1);
+}
+
+/**
+ * Whether an opened value is plain ASCII text: printable characters, tab and
+ * line breaks only. Tells a token or key from garbage that happens to be
+ * valid UTF-8 when both keys open a value to text.
+ *
+ * @param string $plain
+ * @return bool
+ */
+function pg_reseal_is_ascii_text($plain)
+{
+    return preg_match('/^[\x09\x0A\x0D\x20-\x7E]*$/', (string) $plain) === 1;
 }
 
 /**
