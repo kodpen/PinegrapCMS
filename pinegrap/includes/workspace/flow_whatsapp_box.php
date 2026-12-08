@@ -542,7 +542,8 @@ function ws_step_whatsapp_offered()
     $names = array();
 
     foreach ($rows as $row) {
-        $names[ws_step_whatsapp_template_key($row['name'], $row['language'])] = ws_step_whatsapp_sample_labels($row['samples'] ?? '');
+        $components = json_decode((string) ($row['components'] ?? ''), true);
+        $names[ws_step_whatsapp_template_key($row['name'], $row['language'])] = ws_step_whatsapp_sample_labels($row['samples'] ?? '', is_array($components) ? $components : array());
     }
 
     return ws_step_whatsapp_offered_rows(pg_whatsapp_message_offered($rows), $names);
@@ -550,22 +551,40 @@ function ws_step_whatsapp_offered()
 
 /**
  * What the template designer named the message's variables (its samples
- * column, {"body":[{"label","value"}]} in the body's order), by the
- * variable's number; a template read from Meta has none. Pure.
+ * column, {"body":[{"label","value"}]}), by the variable's name. The
+ * designer keeps the names in the order the variables first stand in the
+ * message (pg_whatsapp_design_variables()), not by number: in "Order {{2}}
+ * for {{1}}" the first name is that of {{2}}, so the message's text maps
+ * each name to its variable. Without components the n-th name goes to
+ * variable n. A template read from Meta has none. Pure.
  *
- * @param mixed $samples the column's JSON, or decoded
- * @return array number (string) => label
+ * @param mixed      $samples    the column's JSON, or decoded
+ * @param array|null $components the template's components (decoded)
+ * @return array variable name (string) => label
  */
-function ws_step_whatsapp_sample_labels($samples)
+function ws_step_whatsapp_sample_labels($samples, $components = null)
 {
     $samples = is_string($samples) ? json_decode($samples, true) : $samples;
     $labels = array();
+    $names = null;
+
+    if (is_array($components)) {
+        $names = array();
+
+        foreach ($components as $component) {
+            if (is_array($component) && (strtoupper((string) ($component['type'] ?? '')) === 'BODY')) {
+                preg_match_all('/\{\{\s*([a-z0-9_]{1,64})\s*\}\}/', is_string($component['text'] ?? null) ? $component['text'] : '', $found);
+                $names = array_values(array_unique($found[1]));
+            }
+        }
+    }
 
     foreach ((is_array($samples) && isset($samples['body']) && is_array($samples['body'])) ? array_values($samples['body']) : array() as $i => $sample) {
         $label = (is_array($sample) && isset($sample['label']) && is_scalar($sample['label'])) ? trim((string) $sample['label']) : '';
+        $name = ($names === null) ? (string) ($i + 1) : (string) ($names[$i] ?? '');
 
-        if ($label !== '') {
-            $labels[(string) ($i + 1)] = mb_substr($label, 0, 200, 'UTF-8');
+        if (($label !== '') && ($name !== '')) {
+            $labels[$name] = mb_substr($label, 0, 200, 'UTF-8');
         }
     }
 

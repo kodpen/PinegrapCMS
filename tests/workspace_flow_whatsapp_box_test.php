@@ -175,3 +175,26 @@ function test_workspace_flow_whatsapp_box_chip_names()
 	pg_assert_same(array('Variable 1', 'Customer\'s name', 'Order number', 'Variable 4'), array_column($rows[0]['vars'], 'chip'), 'the header and the button take no designer name');
 	pg_assert_same(array('Variable 1', 'Variable 2', 'Variable 3', 'Variable 4'), array_column(ws_step_whatsapp_offered_rows($offered)[0]['vars'], 'chip'));
 }
+
+// The designer keeps its names in the order the variables stand in the
+// message, so "Order {{2}} for {{1}}" names {{2}} first: each name goes to
+// its own variable, not to the variable of its position.
+function test_workspace_flow_whatsapp_box_chip_names_by_place()
+{
+	$samples = '{"body":[{"label":"Order number","value":"438"},{"label":"Customer\'s name","value":"Ayşe"}]}';
+	$components = array(array('type' => 'BODY', 'text' => 'Order {{2}} is ready for {{1}}, {{2}} again.'));
+
+	pg_assert_same(array('2' => 'Order number', '1' => 'Customer\'s name'), ws_step_whatsapp_sample_labels($samples, $components));
+	pg_assert_same(array('1' => 'Order number', '2' => 'Customer\'s name'), ws_step_whatsapp_sample_labels($samples, array(array('type' => 'BODY', 'text' => 'Order {{1}} for {{2}}'))), 'in order, as before');
+	pg_assert_same(array(), ws_step_whatsapp_sample_labels($samples, array(array('type' => 'HEADER', 'format' => 'TEXT', 'text' => 'Hi {{1}}'))), 'no message, no names');
+}
+
+// A template chosen with fewer variables empties the rows it does not show:
+// a hidden value naming a box that is gone would stop publishing with no
+// field left to fix it.
+function test_workspace_flow_whatsapp_box_template_change_empties_hidden_vars()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+
+	pg_assert_true((bool) preg_match('~function whatsappFields\(.*?pick\.addEventListener\(\'change\', function \(\) \{.*?next \? next\.vars\.length : 0\) \+ 1; n <= 20; n\+\+\) \{\s*config\[\'v\' \+ n\] = \'\';~s', $source), 'the variables past the new template\'s are emptied');
+}
