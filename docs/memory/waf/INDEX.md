@@ -12,6 +12,7 @@
 - security-scan-file-scan.md: Security Scan file scan - the six file rules, what each reads, the release reference, the resumable walk, the server-config baseline, the job and its state row.
 - security-scan-findings.md: Security Scan findings - the security_finding table (11.0.277), the pure finding model, fingerprint, severities, states and which moves a scan or a person may make.
 - security-scan-known-php-files.md: Security Scan - PHP files outside the integrity reference that raise no file_php_unknown, and generated data files checked by content (#13025)
+- security-scan-no-reference.md: Security Scan file pass without the release reference: which findings it still closes (file gone from disk), the run line's note, why Clean Up keeps hash_reference_github.json (#14216)
 - security-scan-overview.md: Security Scan as a whole: rule-based self-scan in Firewall and HTTPS settings and the Firewall card; binding rules, parts, which file holds what, how to add a rule [decision: decisions-made-product-102.md, decisions-made-schema-51.md]
 - security-scan-retired-files.md: Security Scan retired release files - file_php_retired from the Cleanup tool's shared list, the list completed from the release tags, the check_pr.php rule [decision: here]
 - security-scan-section.md: Security Scan row of Site Settings › Firewall and HTTPS: the joined run and its state row, the findings list, Quarantine and Restore (data/quarantine), Ignore with a note, Scan now through api.php

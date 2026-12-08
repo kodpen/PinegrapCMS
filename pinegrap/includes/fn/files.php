@@ -817,6 +817,11 @@ function pg_clean_up_place_listed($place, $list = null)
  * The names under data/temp that the Cleanup tool (clean_up.php) never lists:
  * the directory guard and the records nothing writes again as the same file.
  * hash_reference.json is this installation's own integrity baseline;
+ * hash_reference_github.json is the release tree of this version the
+ * integrity check fetched, which the Security Scan judges unknown and retired
+ * PHP files by: without it the scan right after a clean-up could not close
+ * the findings of the files the clean-up deleted (a copy stamped for another
+ * version is ignored, and the check fetches it anew every 12 hours);
  * erp_packages holds the ZIPs the accountant's link reads; csp_reports.json,
  * js_errors.json, php_errors.log, shield_pending.log, waf_ban_notice.log and
  * ai_write_usage.json are logs, queues and today's AI counter; server_config
@@ -828,7 +833,7 @@ function pg_clean_up_place_listed($place, $list = null)
 function pg_clean_up_temp_keep()
 {
     return array(
-        '.', '..', '.htaccess', 'hash_reference.json',
+        '.', '..', '.htaccess', 'hash_reference.json', 'hash_reference_github.json',
         'erp_packages', 'csp_reports.json', 'js_errors.json', 'php_errors.log',
         'shield_pending.log', 'waf_ban_notice.log', 'ai_write_usage.json',
         'server_config',
