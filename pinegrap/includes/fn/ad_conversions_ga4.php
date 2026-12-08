@@ -392,10 +392,16 @@ function pg_ad_conversion_ga4_refund_detail($purchase_detail, $amount, $time)
 }
 
 /**
- * The statement that finds the refunds to send: order_refunds rows of the
- * last 72 hours whose order's purchase GA4 received (status 2), so a refund
- * of an order GA4 never saw is not sent. Read from the purchase rows, a
- * small table, then order_refunds by its order_id index.
+ * The statement that finds the refunds to send: order_refunds rows young
+ * enough for the sender (PG_AD_CONVERSION_GA4_MAX_AGE) whose order's
+ * purchase GA4 received (status 2), so a refund of an order GA4 never saw is
+ * not sent. Read from the purchase rows, a small table, then order_refunds by
+ * its order_id index.
+ *
+ * A refund that already has its row (any status) is left out through the
+ * (service, event_id) key, built as pg_ad_conversion_ga4_refund_event_id()
+ * builds it: else the limit keeps returning the same queued refunds once a
+ * window holds more of them, and a newer refund is never read.
  *
  * @return string
  */
@@ -404,8 +410,10 @@ function pg_ad_conversion_ga4_refunds_sql()
     return "SELECT r.id AS refund_id, r.order_id, r.amount_cents, UNIX_TIMESTAMP(r.created_at) AS refunded_at, e.event_id, e.detail
         FROM ad_conversion_events e
         INNER JOIN order_refunds r ON r.order_id = e.order_id
+        LEFT JOIN ad_conversion_events q ON q.service = 'ga4_mp' AND q.event_id = CONCAT(LEFT(e.event_id, 40), '-refund-', r.id)
         WHERE e.service = 'ga4_mp' AND e.event = 'purchase' AND e.status = 2
-            AND r.created_at >= DATE_SUB(NOW(), INTERVAL 72 HOUR)
+            AND r.created_at >= DATE_SUB(NOW(), INTERVAL " . (int) PG_AD_CONVERSION_GA4_MAX_AGE . " SECOND)
+            AND q.id IS NULL
         ORDER BY r.id
         LIMIT " . PG_AD_CONVERSION_GA4_REFUND_ROWS;
 }
@@ -451,8 +459,8 @@ function pg_ad_conversion_ga4_refund_rows(array $refunds, $now)
 /**
  * The general job's refund pass: when GA4 is connected with the refund
  * ticked, a due row for each recent refund of an order GA4 received. The
- * unique key (service, event_id) keeps a refund to one row however often the
- * pass reads it. Every writer of order_refunds (a refund on the order page,
+ * statement skips a refund already queued, and the unique key (service,
+ * event_id) keeps a refund to one row when two passes meet. Every writer of order_refunds (a refund on the order page,
  * a return's refund, a refund as store credit) is covered without a call of
  * its own.
  *

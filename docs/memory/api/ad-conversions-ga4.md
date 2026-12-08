@@ -23,7 +23,8 @@ module: ad_conversions_ga4
 - Answers: a 2xx is sent; 429 and 5xx retried; other statuses given up, as Google says not to resend.
 
 ## How do refunds go?
-- `pg_ad_conversion_ga4_queue_refunds()` in `job.php` before the dispatch: with Refund ticked, each `order_refunds` row of the last 72 hours whose order's GA4 purchase was sent (status 2) gets a due row, event id `<reference>-refund-<refund id>`, value its `amount_cents`, no items, never the person. The unique key keeps it one row.
+- `pg_ad_conversion_ga4_queue_refunds()` in `job.php` before the dispatch: with Refund ticked, each `order_refunds` row younger than the sender's limit (72 hours less 10 minutes) whose order's GA4 purchase was sent (status 2) gets a due row, event id `<reference>-refund-<refund id>`, value its `amount_cents`, no items, never the person.
+- The statement reads only refunds without a row yet (a join on that event id), 100 a pass; the unique key keeps it one row when two passes meet. Before the bug hunt's fix it read every refund of the window, so with 100 queued in 72 hours a newer refund was never sent.
 - It covers every writer of `order_refunds` (order page, a return's refund, store credit) without a call in `view_order.php`, `returns.php` or `store_credit_refunds.php`. A refund after the purchase row was swept (30 days) is not sent.
 
 ## The test?
