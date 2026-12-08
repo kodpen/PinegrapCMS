@@ -4,7 +4,7 @@ description: The Pinegrap plugin bundle for Claude: its repository and commit, i
 ---
 
 ## Where is the bundle?
-- Repository `https://github.com/kodpen/pinegrap-claude-plugin` (private until the owner says, branch `main`), opened by the architect (2026-12-08). The bundle stands at commit `8241ccd` on `main` (2026-12-08); the repository turns public on the owner's word.
+- Repository `https://github.com/kodpen/pinegrap-claude-plugin` (private until the owner says, branch `main`), opened by the architect (2026-12-08). The bundle stands at commit `c2e35d9` on `main` (2026-12-08); the repository turns public on the owner's word.
 - Written as if public: no session, process, key, local path or customer data in any file or commit.
 
 ## Which files does it hold?
