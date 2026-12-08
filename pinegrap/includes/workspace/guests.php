@@ -2048,13 +2048,17 @@ function ws_guest_vote($context, $poll_id, $option_ids, $other_text = '')
         return array('ok' => false, 'error' => lang('The poll is closed.'));
     }
 
+    // The same choice as a person's vote (interact.php): an option staff left
+    // out while the page still showed it refuses the vote, rather than
+    // leaving an empty choice that would take the earlier vote back.
     $valid = array_map('intval', (array) db_values("SELECT id FROM ws_poll_options WHERE poll_id = '" . (int) $poll['id'] . "'"));
-    $chosen = array_values(array_unique(array_intersect(array_map('intval', (array) $option_ids), $valid)));
+    $choice = ws_poll_vote_choice($option_ids, $valid, (int) $poll['multiple'] === 1);
 
-    if ((count($chosen) > 1) && ((int) $poll['multiple'] !== 1)) {
-        $chosen = array($chosen[0]);
+    if (!$choice['ok']) {
+        return array('ok' => false, 'error' => lang('That option is no longer in the poll.'));
     }
 
+    $chosen = $choice['chosen'];
     $guest_id = (int) $context['guest']['id'];
     // The "Other" row takes the guest's own words (poll_parts.php).
     $other_id = ws_poll_other_id((int) $poll['id']);
