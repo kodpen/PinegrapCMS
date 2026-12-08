@@ -417,11 +417,19 @@ function ws_assist_up_in_hand($change = null)
 function ws_assist_up_reply_write($record, $text, $author)
 {
     if ((string) ($record['kind'] ?? '') === 'question') {
-        return (pg_product_question_answer_save((int) $record['id'], $text, (int) $author['id'], (string) $author['name']) === '') && (trim($text) !== trim((string) $record['__reply']))
-            ? lang('The answer could not be saved.') : '';
+        $saved = pg_product_question_answer_save((int) $record['id'], $text, (int) $author['id'], (string) $author['name']);
+
+        if (($saved === '') && (trim($text) !== trim((string) $record['__reply']))) {
+            return lang('The answer could not be saved.');
+        }
+
+        ws_assist_up_reply_follow($record, ws_assist_up_reply_effects($record, $saved, (int) $author['id'], 0), 0);
+
+        return '';
     }
 
     $step = ws_assist_up_reply_step($text, (string) $record['__reply'], (string) $record['__reply_before']);
+    $reply_id = 0;
 
     if ($step === 'remove') {
         $newest = (int) db_value("SELECT id FROM comments WHERE parent_id = '" . (int) $record['id'] . "' ORDER BY id DESC LIMIT 1");
@@ -434,13 +442,94 @@ function ws_assist_up_reply_write($record, $text, $author)
         if (!$done) {
             return lang('The reply could not be saved.');
         }
+
+        $reply_id = (int) mysqli_insert_id(db::$con);
     }
 
     if ($step !== 'none') {
         pg_comment_refresh_record_info((int) $record['page_id'], (string) $record['item_type'], (int) $record['item_id']);
     }
 
+    if (($step === 'insert') && ($reply_id > 0)) {
+        $record_id = pg_comment_record_id((string) $record['item_type'], (int) $record['item_id']);
+        $submitter = ($record_id > 0) ? (int) db_value("SELECT user_id FROM forms WHERE id = '" . $record_id . "'") : 0;
+        ws_assist_up_reply_follow($record, ws_assist_up_reply_effects($record, $step, (int) $author['id'], $submitter), $reply_id);
+    }
+
     return '';
+}
+
+/**
+ * What writing a reply sets off besides its row, as the panel does: a
+ * question's first answer mails the asker (edit_comment.php's Answer box,
+ * the API's answer route); a reply is a new published comment, so, as
+ * add_comment.php does, it ends the schedules that wait for a new comment,
+ * mails the form record's submitter and the page's watchers, and goes back
+ * to a Fediverse comment as a Note. An undo sets off nothing. Pure but for
+ * pg_comment_submitter_mail_due().
+ *
+ * @param array  $record            ws_assist_up_record() of the comment answered
+ * @param string $done              a question's pg_product_question_answer_save(),
+ *                                  else ws_assist_up_reply_step()
+ * @param int    $author_id         the reply's writer
+ * @param int    $submitter_user_id the user who submitted the record, 0 for none
+ * @return string[] asker_mail | cancel_scheduled | submitter | watchers | fediverse
+ */
+function ws_assist_up_reply_effects($record, $done, $author_id, $submitter_user_id)
+{
+    if ((string) ($record['kind'] ?? '') === 'question') {
+        return ((string) $done === 'added') ? array('asker_mail') : array();
+    }
+
+    if ((string) $done !== 'insert') {
+        return array();
+    }
+
+    // The reply's writer is the one the submitter rule weighs, not the
+    // comment's.
+    $mails = ws_assist_up_publish_mails(array('created_user_id' => (int) $author_id) + (array) $record, (int) $submitter_user_id);
+    $out = array('cancel_scheduled');
+
+    if ($mails['submitter']) {
+        $out[] = 'submitter';
+    }
+
+    if ($mails['watchers']) {
+        $out[] = 'watchers';
+    }
+
+    $out[] = 'fediverse';
+
+    return $out;
+}
+
+/**
+ * Carries out ws_assist_up_reply_effects().
+ *
+ * @param array    $record   the comment answered
+ * @param string[] $effects
+ * @param int      $reply_id the reply's row, 0 for a question's answer
+ */
+function ws_assist_up_reply_follow($record, $effects, $reply_id)
+{
+    foreach ((array) $effects as $effect) {
+        if ($effect === 'asker_mail') {
+            pg_product_question_answer_mail((int) $record['id']);
+        } elseif ($effect === 'cancel_scheduled') {
+            // A scheduled comment set to be cancelled once a new comment is
+            // added in its thread.
+            db_q("UPDATE comments SET publish_date_and_time = '0000-00-00 00:00:00', publish_cancel = '0'
+                WHERE publish_cancel = '1' AND page_id = ? AND item_id = ? AND item_type = ?",
+                array((int) $record['page_id'], (int) $record['item_id'], (string) $record['item_type']));
+        } elseif (($effect === 'submitter') && function_exists('send_comment_email_to_custom_form_submitter')) {
+            send_comment_email_to_custom_form_submitter($reply_id);
+        } elseif (($effect === 'watchers') && function_exists('send_comment_email_to_watchers')) {
+            send_comment_email_to_watchers($reply_id);
+        } elseif (($effect === 'fediverse') && function_exists('pg_config_text') && (pg_config_text('ap_settings') !== '')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_comments.php');
+            pg_ap_reply_send($reply_id);
+        }
+    }
 }
 
 /**
