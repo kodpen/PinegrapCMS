@@ -217,6 +217,10 @@ if (!$_POST) {
             // given the same id must not inherit it.
             pg_minimum_order_save($id, 0) or output_error('Query failed.');
 
+            // The settings, forms and products that named it are set to no
+            // group, as their screens already show them.
+            pg_contact_group_release_references($id) or output_error('Query failed.');
+
             log_activity(lang(array('string'=>'contact group ({var:1}) was deleted','vars'=>$contact_group_name)), $_SESSION['sessionusername']);
             $liveform->remove_form();
             $liveform_view_contact_groups = new liveform('view_contact_groups');

@@ -150,3 +150,61 @@ function test_contact_group_form_description_line_breaks_and_length()
 		$_SESSION = $saved;
 	}
 }
+
+// A deleted group stayed named by the site settings, custom forms and
+// products: their screens showed no group, sign-ups were linked to an id no
+// group has, and a server that hands the freed id to the next group gave
+// that new group the old group's sign-ups and buyers.
+function test_contact_group_references_cover_the_schema()
+{
+	$sources = array_merge(
+		array(PG_FUNCTIONS_DIR . '/data/backups/english_default/sql.sql'),
+		glob(PG_FUNCTIONS_DIR . '/includes/migrations/*.php'));
+	$in_schema = array();
+
+	foreach ($sources as $file) {
+		$source = (string) file_get_contents($file);
+
+		preg_match_all('/CREATE TABLE (?:IF NOT EXISTS )?`?([a-z0-9_]+)`? \((.*?)\n\s*\)\s*(?:ENGINE|;|")/s', $source, $tables, PREG_SET_ORDER);
+
+		foreach ($tables as $table) {
+			preg_match_all('/^\s*`?([a-z0-9_]*contact_group_id)`?\s+int/mi', $table[2], $columns);
+
+			foreach ($columns[1] as $column) {
+				$in_schema[$table[1] . '.' . $column] = true;
+			}
+		}
+
+		preg_match_all("/install_add_column\(\s*'([a-z0-9_]+)'\s*,\s*'([a-z0-9_]*contact_group_id)'/", $source, $added, PREG_SET_ORDER);
+
+		foreach ($added as $column) {
+			$in_schema[$column[1] . '.' . $column[2]] = true;
+		}
+	}
+
+	pg_assert_true(isset($in_schema['config.registration_contact_group_id']), 'the schema reader finds the settings column');
+
+	// Rows of the group itself go with it on delete, not cleared.
+	$deleted_with_group = array('contacts_contact_groups_xref', 'users_contact_groups_xref', 'opt_in', 'contact_groups_email_campaigns_xref', 'contact_groups_sms_campaigns_xref');
+	$listed = array();
+
+	foreach (pg_contact_group_reference_columns() as $table => $columns) {
+		foreach ($columns as $column) {
+			$listed[] = $table . '.' . $column;
+			pg_assert_true(isset($in_schema[$table . '.' . $column]), $table . '.' . $column . ' is a column of the schema');
+		}
+	}
+
+	foreach (array_keys($in_schema) as $name) {
+		if (in_array(strstr($name, '.', true), $deleted_with_group, true)) {
+			continue;
+		}
+
+		pg_assert_true(in_array($name, $listed, true), $name . ' is cleared when its group is deleted');
+	}
+
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/contact_groups.php');
+	pg_assert_contains('pg_contact_group_release_references($id)', $edit, 'the screen clears them on delete');
+	pg_assert_contains('pg_contact_group_release_references($id)', $api, 'the API clears them on delete');
+}
