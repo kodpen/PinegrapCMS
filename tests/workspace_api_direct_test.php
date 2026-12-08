@@ -200,3 +200,31 @@ function test_workspace_api_direct_row_shape()
 	pg_assert_same(array_keys(ws_api_direct_schema()), array_keys($row), 'the row is its schema');
 	pg_assert_same(array_keys(ws_api_direct_person_schema()), array_keys($row['person']));
 }
+
+// A line the person took away with "Delete for me" is no longer theirs to
+// read: the list's last line names it deleted, without its words or file,
+// as the sync names a line hidden since.
+function test_workspace_api_direct_last_line_hidden_for_me()
+{
+	$row = array('id' => 900, 'sender_kind' => 'user', 'sender_id' => 9, 'body' => 'Secret', 'file_name' => 'a.pdf', 'deleted_at' => 0, 'created_at' => 1765015200);
+	$shown = ws_api_direct_line($row, 7, false, 'Secret');
+
+	pg_assert_same('Secret', $shown['text']);
+	pg_assert_same('a.pdf', $shown['file_name']);
+	pg_assert_false($shown['deleted']);
+	pg_assert_false($shown['mine']);
+
+	$hidden = ws_api_direct_line($row, 7, true, 'Secret');
+
+	pg_assert_same('', $hidden['text'], 'no words of a line deleted for me');
+	pg_assert_same('', $hidden['file_name'], 'no file of a line deleted for me');
+	pg_assert_true($hidden['deleted']);
+
+	$gone = ws_api_direct_line(array('deleted_at' => 5) + $row, 7, false, 'Secret');
+
+	pg_assert_same('', $gone['text']);
+	pg_assert_true($gone['deleted']);
+	pg_assert_true(ws_api_direct_line(array('sender_id' => 7) + $row, 7, false, '')['mine']);
+	pg_assert_same(array_keys(ws_api_direct_line_schema()), array_keys($shown), 'the line is its schema');
+	pg_assert_contains('ws_message_hidden_ids(', pg_test_function_source('ws_api_direct_lines'), 'the person\'s own hides are read');
+}
