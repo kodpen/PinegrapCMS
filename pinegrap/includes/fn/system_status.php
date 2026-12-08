@@ -1035,7 +1035,8 @@ function pg_storage_usage($force = false)
  * was simply how many files the directory held.
  *
  * Compatibility: PHP 7.1 - 8.6
- * Returns: array('cleared' => array of string, 'message' => string)
+ * Returns: array('cleared' => array of string, 'failed' => array of string
+ * (what was asked and refused, not escaped), 'message' => string)
  */
 
 function pg_purge_caches()
@@ -1271,13 +1272,32 @@ function pg_purge_caches()
         $cleared[] = lang(array('string' => 'Schema cache ({var:1})', 'vars' => count($schema_cache_files)));
     }
 
+    // Cloudflare's copy of the site (includes/fn/cloudflare_connection.php),
+    // when the site is connected and the switch "Clear it together with
+    // Pinegrap's cache" of Cloudflare Tools is on. Last, so a Cloudflare that
+    // does not answer delays nothing above; its failure is named in the
+    // result and stops nothing.
+    $failed = array();
+    $cloudflare = function_exists('pg_cloudflare_purge_with_pinegrap') ? pg_cloudflare_purge_with_pinegrap() : null;
+    if (is_array($cloudflare)) {
+        if ($cloudflare['ok']) {
+            $cleared[] = lang('Cloudflare cache');
+        } else {
+            $failed[] = lang(array('string' => 'Cloudflare cache could not be cleared: {var:1}', 'vars' => array($cloudflare['reason'])));
+        }
+    }
+
     $message = implode(', ', $cleared);
     if ($message === '') {
         $message = lang('nothing to clear');
     }
+    if ($failed) {
+        $message .= '. ' . implode('. ', $failed);
+    }
 
     return array(
         'cleared' => $cleared,
+        'failed'  => $failed,
         'message' => $message,
     );
 }

@@ -1930,6 +1930,7 @@
     "When @claude is written in a channel, your routine on claude.ai answers.": "Kanalda @claude yazılınca claude.ai'daki rutininiz yanıt verir.",
     "When I print a note while the app is in the dark theme, the page comes out with light text that is hard to read. Could printing always use the light theme?": "Uygulama koyu temadayken bir notu yazdırdığımda sayfa okunması zor, açık renkli bir yazıyla çıkıyor. Yazdırma hep açık temayı kullanabilir mi?",
     "When Microsoft is chosen": "Microsoft seçildiğinde",
+    "When Purge Cache runs in the panel or an upgrade finishes.": "Panelde Önbelleği Temizle çalıştığında ya da bir yükseltme bittiğinde.",
     "When a booking is cancelled": "Bir randevu iptal edildiğinde",
     "When a booking is cancelled, a line in the channel and a task to offer the guest another time.": "Bir rezervasyon iptal edilince kanala bir satır yazılır ve misafire başka bir zaman önermek için bir görev açılır.",
     "When a booking is confirmed": "Bir randevu onaylandığında",

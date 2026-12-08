@@ -105,3 +105,37 @@ function test_cloudflare_page_cards()
 	pg_assert_same(array('status', 'uses'), pg_connections_screen_page_cards('cloudflare', array('manager' => true)), 'anyone else sees its state');
 	pg_assert_true(pg_connections_screen_page_here('cloudflare', array()), 'its settings are on its page');
 }
+
+function test_cloudflare_purge_together()
+{
+	pg_assert_true(pg_cloudflare_purge_together(array()), 'on when never set');
+	pg_assert_true(pg_cloudflare_purge_together(array('zone_id' => 'x')), 'on for a row saved before the switch');
+	pg_assert_true(pg_cloudflare_purge_together(null), 'on without options');
+	pg_assert_true(pg_cloudflare_purge_together(array('purge_together' => 1)), 'on');
+	pg_assert_same(false, pg_cloudflare_purge_together(array('purge_together' => 0)), 'off');
+	pg_assert_same(false, pg_cloudflare_purge_together(array('purge_together' => false)), 'off as false');
+}
+
+function test_cloudflare_purge_due()
+{
+	$connection = array('token' => 'x', 'zone_id' => '023e105f4ecef8ad9ca31a8372d0c353', 'purge_together' => true);
+
+	pg_assert_true(pg_cloudflare_purge_due($connection), 'connected, switch on: Cloudflare is asked');
+	pg_assert_same(false, pg_cloudflare_purge_due(array_merge($connection, array('purge_together' => false))), 'switch off: not asked');
+	pg_assert_same(false, pg_cloudflare_purge_due(null), 'not connected (or a hosted site): not asked');
+	pg_assert_same(false, pg_cloudflare_purge_due(array_merge($connection, array('token' => ''))), 'no token: not asked');
+	pg_assert_same(false, pg_cloudflare_purge_due(array_merge($connection, array('zone_id' => ''))), 'no zone: not asked');
+	pg_assert_same(false, pg_cloudflare_purge_due(array('token' => 'x', 'zone_id' => 'y')), 'a connection without the key is not asked');
+}
+
+function test_cloudflare_purge_with_pinegrap_wired()
+{
+	// pg_purge_caches() and the end of an upgrade both ask; neither stops on
+	// Cloudflare's refusal.
+	$purge = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/system_status.php');
+	pg_assert_contains('pg_cloudflare_purge_with_pinegrap()', $purge, 'Purge Cache asks Cloudflare');
+	pg_assert_contains("'failed'  => \$failed,", $purge, 'a refusal is named in the result');
+
+	$runner = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/runner.php');
+	pg_assert_contains('pg_cloudflare_purge_with_pinegrap()', $runner, 'the end of an upgrade asks Cloudflare');
+}
