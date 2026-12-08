@@ -151,6 +151,20 @@ function test_workspace_canvas_layouts_fill_and_chart_values()
 	pg_assert_same(array(40000, 10000), array_values(ws_canvas_layout_axis(array(31200))), 'a round top');
 	pg_assert_same('31.200', ws_canvas_layout_number(31200), 'thousands grouped');
 
+	// Values under a few units: the axis and the value keep their decimals
+	// instead of rounding to repeated whole numbers.
+	$small = ws_canvas_layout_fill('figures_chart', 'light', array('chart_values' => array(0.5, 1.2, 0.8, 1.1, 0.9, 1.4)))['doc'];
+	pg_assert_same(array('0', '0,5', '1', '1,5', '2'), array_map(function ($i) use ($small) {
+		return workspace_canvas_layouts_layer($small, 'chart_axis_' . $i)['text'];
+	}, range(0, 4)), 'a fractional axis');
+	pg_assert_same('1,4', workspace_canvas_layouts_layer($small, 'chart_value')['text'], 'a fractional value');
+
+	$zero = ws_canvas_layout_fill('figures_chart', 'light', array('chart_values' => array(0, 0, 0, 0, 0, 0)))['doc'];
+	pg_assert_same(array('0', '0,25', '0,5', '0,75', '1'), array_map(function ($i) use ($zero) {
+		return workspace_canvas_layouts_layer($zero, 'chart_axis_' . $i)['text'];
+	}, range(0, 4)), 'an axis of zeros');
+	pg_assert_same(array('0,3', '31.200,5', '1.000.000'), array(ws_canvas_layout_number(0.1 * 3), ws_canvas_layout_number(31200.5), ws_canvas_layout_number(1e6)), 'decimals only where the number has them');
+
 	foreach (array(array(1, 2), array(1, 2, 3, 4, 5, -6), array(1, 2, 3, 4, 5, 'x'), 'many', array('a' => 1)) as $bad) {
 		$refused = ws_canvas_layout_fill('figures_chart', 'light', array('chart_values' => $bad));
 		pg_assert_same('chart', $refused['error'], 'values refused: ' . json_encode($bad));
