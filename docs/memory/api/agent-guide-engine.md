@@ -11,6 +11,7 @@ module: agent_guide, agent_guide_start
 
 ## How does a line name a tool?
 - As `{tool:route.id}`; the engine writes the tool's name (dots as underscores). `tests/agent_guide_test.php` fails on a named route that is no route or no MCP tool, so a renamed route cannot leave the guide behind. Never type a tool name in a line by hand.
+- For a caller over `GET /guide` or `guide_read`, a tool its scopes do not cover is marked or its line left out: `agent-guide-tools-by-scope.md`.
 
 ## Who sees which topic?
 - `pg_agent_guide_listed()`: the file is there, the module is on, and a topic with tool prefixes is listed only to a caller whose scopes cover a route starting with one. start and panel (no prefixes) are listed to everyone.
