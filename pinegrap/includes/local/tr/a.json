@@ -657,6 +657,7 @@
     "A contact group box ran.": "Bir rehber grubu kutusu çalıştı.",
     "A contact group filled by rules cannot be changed by hand; its rules decide who is in it.": "Kurallarla dolan bir kişi grubu elle değiştirilemez; içinde kimin olacağına kuralları karar verir.",
     "A contact group is written to with a text of its own, not a page.": "Bir kişi grubuna bir sayfayla değil, kendi metniyle yazılır.",
+    "A contact group is written to with a text of its own, not a page: remove the page.": "Bir kişi grubuna sayfa değil, kendi metniyle yazılır: sayfayı kaldırın.",
     "A contact group with the name {var:1} already exists (id {var:2}).": "{var:1} adında bir iletişim grubu zaten var (id {var:2}).",
     "A contact is changed": "Kişi değiştirildi",
     "A contact joins a contact group": "Bir kişi bir kişi grubuna katılıyor",
