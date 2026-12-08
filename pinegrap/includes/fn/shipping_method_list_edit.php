@@ -562,7 +562,8 @@ function pg_shipping_method_list_cells($method, array $zones = array(), array $q
 /**
  * The quick edit answer from a method read again: the edited cell and every
  * other cell of the row (a service turns the real-time rate off, Last
- * Modified follows every change), each with the value its field opens with.
+ * Modified follows every change), each with the value its field opens with
+ * and the value it sorts by.
  *
  * @param array  $cells pg_shipping_method_list_cells()
  * @param string $field the edited cell's column
@@ -575,6 +576,12 @@ function pg_shipping_method_quick_saved(array $cells, $field)
 
         if (isset($cell['attributes']['data-pg-edit-value'])) {
             $out['value'] = (string) $cell['attributes']['data-pg-edit-value'];
+        }
+
+        // The browser sorts the printed rows by data-pg-sort-value: without
+        // the new one a changed amount or date keeps its old place.
+        if (isset($cell['attributes']['data-pg-sort-value'])) {
+            $out['sort'] = (string) $cell['attributes']['data-pg-sort-value'];
         }
 
         return $out;

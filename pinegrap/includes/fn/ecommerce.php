@@ -1744,6 +1744,8 @@ function pg_order_quick_update($order_id, $field, $value)
         'value' => (string) $order['status'],
         'html'  => pg_order_list_status_html($order, array_key_exists('paid_at', $order)),
         'class' => 'align-middle',
+        // The list sorts the status cell by its code (data-pg-sort-value).
+        'sort'  => (string) $order['status'],
     );
 }
 

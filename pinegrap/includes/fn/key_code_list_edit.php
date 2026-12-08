@@ -105,8 +105,9 @@ function pg_key_code_quick_form_values($key_code, $field, $value)
 }
 
 /**
- * The list's query, without its ORDER BY. Two offers can share a code; the
- * list joins them the same way and colours the row by the first.
+ * The list's query, without its ORDER BY. Two offers can share a code: one
+ * of them is joined, a running one first, so each key code is one row and
+ * its colour says whether it works at checkout.
  *
  * @param int $id one key code only, 0 for all
  * @return string
@@ -130,7 +131,11 @@ function pg_key_code_list_sql($id = 0)
             offers.start_date AS offer_start_date,
             offers.end_date AS offer_end_date
         FROM key_codes
-        LEFT JOIN offers ON key_codes.offer_code = offers.code
+        LEFT JOIN offers ON offers.id = (
+            SELECT candidate.id FROM offers AS candidate
+            WHERE candidate.code = key_codes.offer_code
+            ORDER BY (candidate.status = 'enabled' AND candidate.start_date <= CURDATE() AND candidate.end_date >= CURDATE()) DESC, candidate.id
+            LIMIT 1)
         LEFT JOIN user AS last_modified_user ON key_codes.user = last_modified_user.user_id"
         . (((int) $id > 0) ? "
         WHERE key_codes.id = '" . (int) $id . "'

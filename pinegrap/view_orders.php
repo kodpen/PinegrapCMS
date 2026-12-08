@@ -2837,7 +2837,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 'last_name' => pg_list_cell(h($billing_last_name)),
                 'status' => pg_list_cell($output_status, 'align-middle', $output_status_edit + array('data-pg-sort-value' => (string) $status)),
                 'type' => pg_list_cell(h($output_order_type)),
-                'total' => pg_list_cell(pg_order_list_amount_html($status, $row['total'], $cart_totals[(int) $id] ?? null, $row), 'align-middle', array('data-pg-sort-value' => (string) (int) $row['total'])),
+                'total' => pg_list_cell(pg_order_list_amount_html($status, $row['total'], $cart_totals[(int) $id] ?? null, $row), 'align-middle', array('data-pg-sort-value' => (string) pg_order_list_amount_minor($status, $row['total'], $cart_totals[(int) $id] ?? null))),
                 'user' => pg_list_cell(h($username)),
                 'tracking_code' => pg_list_cell(h($tracking_code)),
                 'member_id' => pg_list_cell(h($member_id)),
