@@ -603,11 +603,11 @@ function test_ws_api_flow_reads_follow_where_claude_may_be_asked()
 		pg_assert_true(ws_api_flow_claude_reaches(array($way => true) + $none), $way);
 	}
 
-	foreach (array('ws_api_flow_or_404', 'ws_api_flows_list') as $handler) {
+	foreach (array('ws_api_flow_or_404', 'ws_api_flows_list', 'ws_api_flow_runs_all') as $handler) {
 		pg_assert_true(strpos(ws_api_test_handler_source($handler), 'ws_api_flow_reachable($viewer, ') !== false, $handler . ' asks where Claude may be asked');
 	}
 
-	foreach (array('ws_api_flow_run_or_404', 'ws_api_flow_runs_list') as $handler) {
+	foreach (array('ws_api_flow_run_or_404', 'ws_api_flow_runs_list', 'ws_api_flow_runs_all', 'ws_api_flows_supervision') as $handler) {
 		pg_assert_true(strpos(ws_api_test_handler_source($handler), 'ws_api_flow_run_reachable($viewer, ') !== false, $handler . ' asks where the run was started');
 	}
 
@@ -677,7 +677,7 @@ function test_ws_api_flow_runs_writes_are_no_tools()
 		pg_assert_true(strpos($source, 'if (ws_api_is_assistant())') < strpos($source, 'api_dry_run_stop('), $id . ' refuses it before the rehearsal');
 	}
 
-	foreach (array('workspace.flow_runs.list', 'workspace.flow_runs.get') as $id) {
+	foreach (array('workspace.flow_runs.list', 'workspace.flow_runs.all', 'workspace.flow_runs.get') as $id) {
 		pg_assert_same('GET', $routes[$id]['method']);
 		pg_assert_true(pg_mcp_route_is_offered($routes[$id]), $id . ' is a tool');
 	}

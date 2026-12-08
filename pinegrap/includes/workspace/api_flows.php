@@ -143,6 +143,9 @@ function ws_api_flow_present($flow, $version, $full)
         'warnings'   => ($checks !== null) ? array_map('ws_api_flow_problem_present', $checks['warnings']) : null,
         'start'      => null,
         'start_text' => null,
+        'last_run'   => null,
+        'next_run'   => null,
+        'changed'    => null,
         'created_at' => api_time($flow['created_at']),
         'updated_at' => api_time($flow['updated_at']),
     );
@@ -166,6 +169,9 @@ function ws_api_flow_schema()
         'warnings'   => 'WorkspaceFlowProblem[]?',
         'start'      => 'string?',
         'start_text' => 'string?',
+        'last_run'   => 'WorkspaceFlowRun?',
+        'next_run'   => 'datetime?',
+        'changed'    => 'boolean?',
         'created_at' => 'datetime?',
         'updated_at' => 'datetime?',
     );
@@ -409,7 +415,7 @@ function ws_api_flow_answer($viewer, $id, $full = true)
 {
     $flow = ws_api_flow_or_404($viewer, $id);
     $version = ws_flow_version($flow['version_id']);
-    $out = ws_api_flow_present($flow, $version, $full);
+    $out = array_replace(ws_api_flow_present($flow, $version, $full), ws_api_flows_supervision($viewer, array($flow))[(int) $flow['id']]);
 
     if ($full) {
         $graph = ws_flow_start_graph($flow, $version);
@@ -418,6 +424,117 @@ function ws_api_flow_answer($viewer, $id, $full = true)
         $out['start_text'] = ws_flow_start_text($viewer, $graph, function ($channel_id) use ($viewer) {
             return ws_api_is_claude() ? ws_api_flow_claude_channel($viewer, $channel_id) : ws_flow_channel_readable($viewer, $channel_id);
         });
+    }
+
+    return $out;
+}
+
+/**
+ * What a supervisor reads of each flow given, in a few reads for a whole
+ * list: last_run, its newest run (null when it has none, or when the owner
+ * of the application does not reach the newest one, as the panel's flag
+ * shows no older one: ws_flow_last_runs()); next_run, when a live flow that
+ * starts at a time runs next (ws_flows_next_runs()); changed, whether its
+ * draft holds something its live version does not, for whoever may change
+ * it, null for anybody else.
+ *
+ * @param array   $viewer
+ * @param array[] $rows ws_flows rows with access
+ * @return array flow id => last_run, next_run, changed
+ */
+function ws_api_flows_supervision($viewer, $rows)
+{
+    $by_id = array();
+    $starts = array();
+
+    foreach ((array) $rows as $row) {
+        $by_id[(int) $row['id']] = $row;
+    }
+
+    foreach (ws_flows_start_kinds($rows) as $id => $kind) {
+        $starts[(int) $id] = array('kind' => (string) $kind);
+    }
+
+    $last = array();
+
+    foreach (ws_flow_last_runs($viewer, $rows) as $flow_id => $run) {
+        if (isset($by_id[(int) $flow_id]) && ws_api_flow_run_reachable($viewer, $by_id[(int) $flow_id], $run)) {
+            $last[(int) $flow_id] = $run;
+        }
+    }
+
+    $numbers = ws_api_flow_version_numbers($last);
+    $next = ws_flows_next_runs(ws_flows_next_run_ids($rows, $starts));
+    $changed = ws_api_flows_changed($rows);
+    $out = array();
+
+    foreach ($by_id as $id => $row) {
+        $run = $last[$id] ?? null;
+
+        $out[$id] = array(
+            'last_run' => ($run !== null) ? ws_api_flow_run_present($viewer, $run, $numbers[(int) $run['version_id']] ?? 0, null, null, $run['result']) : null,
+            'next_run' => isset($next[$id]) ? ws_flow_time($next[$id]) : null,
+            'changed'  => ((string) $row['access'] === 'edit') ? !empty($changed[$id]) : null,
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * Whether the draft of each flow given that the person may change differs
+ * from its live version (ws_flow_draft_changed()), in one read.
+ *
+ * @param array[] $rows ws_flows rows with access
+ * @return array flow id => bool, only for the flows they may change
+ */
+function ws_api_flows_changed($rows)
+{
+    $ids = array();
+
+    foreach ((array) $rows as $row) {
+        if ((string) $row['access'] === 'edit') {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    if (empty($ids)) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach ((array) db_items("SELECT f.id, f.draft, v.graph FROM ws_flows f LEFT JOIN ws_flow_versions v ON v.id = f.version_id
+        WHERE f.id IN (" . implode(',', $ids) . ")") as $row) {
+        $live = ($row['graph'] !== null) ? ws_flow_graph_of(array('graph' => $row['graph'])) : null;
+        $out[(int) $row['id']] = ws_flow_draft_changed(ws_flow_graph_of(array('draft' => $row['draft'])), $live);
+    }
+
+    return $out;
+}
+
+/**
+ * The version number each run given follows, in one read.
+ *
+ * @param array[] $runs ws_flow_runs rows
+ * @return array version id => n
+ */
+function ws_api_flow_version_numbers($runs)
+{
+    $ids = array();
+
+    foreach ((array) $runs as $run) {
+        if ((int) $run['version_id'] > 0) {
+            $ids[(int) $run['version_id']] = (int) $run['version_id'];
+        }
+    }
+
+    $out = array();
+
+    if (!empty($ids)) {
+        foreach ((array) db_items("SELECT id, n FROM ws_flow_versions WHERE id IN (" . implode(',', $ids) . ")") as $version) {
+            $out[(int) $version['id']] = (int) $version['n'];
+        }
     }
 
     return $out;
@@ -509,8 +626,10 @@ function ws_api_flows_list($params)
 
     $out = array();
 
+    $supervision = ws_api_flows_supervision($viewer, $rows);
+
     foreach ($rows as $row) {
-        $out[] = ws_api_flow_present($row, $versions[(int) $row['version_id']] ?? null, false);
+        $out[] = array_replace(ws_api_flow_present($row, $versions[(int) $row['version_id']] ?? null, false), $supervision[(int) $row['id']]);
     }
 
     api_ok_list($out, count($out));
@@ -524,9 +643,11 @@ function ws_api_flows_get($params)
 
     $out = ws_api_flow_answer($viewer, $params['id']);
 
-    // The owner read it: what their inbox said of its finished runs is read,
-    // as when the panel opens it; an assistant reading it reads nothing.
-    if (!ws_api_is_assistant()) {
+    // The person read it on their own team devices session: what their inbox
+    // said of its finished runs is read, as when the panel opens it. An
+    // application key or an OAuth connection reading it reads nothing in
+    // their name.
+    if (ws_api_device_writes_as_person(function_exists('api_current_device') ? api_current_device() : null)) {
         ws_notice_flow_read((int) $viewer['id'], (int) $params['id']);
     }
 
@@ -1605,18 +1726,7 @@ function ws_api_flow_runs_list($params)
     ws_api_flows_ready();
 
     $flow = ws_api_flow_or_404($viewer, $params['id']);
-    $before = 0;
-
-    if (isset($params['cursor']) && ($params['cursor'] !== '')) {
-        $cursor = api_cursor_decode($params['cursor']);
-
-        if ($cursor === null) {
-            api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
-        }
-
-        $before = (int) $cursor['i'];
-    }
-
+    $before = ws_api_flow_runs_cursor($params);
     $limit = max(1, min(100, (int) ($params['limit'] ?? 50)));
 
     // Each run with its own access: its flow's owner reads them all, anybody
@@ -1625,28 +1735,73 @@ function ws_api_flow_runs_list($params)
         'node' => (string) ($params['node'] ?? ''), 'state' => (string) ($params['state'] ?? ''), 'days' => $params['days'] ?? null), function ($run) use ($viewer, $flow) {
         return ws_api_flow_run_reachable($viewer, $flow, $run);
     });
-    $version_ids = array();
+    ws_api_flow_runs_page($viewer, $page, $limit);
+}
 
-    foreach ($page['rows'] as $run) {
-        $version_ids[(int) $run['version_id']] = (int) $run['version_id'];
-    }
-
-    $numbers = array();
-
-    if (!empty($version_ids)) {
-        foreach ((array) db_items("SELECT id, n FROM ws_flow_versions WHERE id IN (" . implode(',', $version_ids) . ")") as $version) {
-            $numbers[(int) $version['id']] = (int) $version['n'];
-        }
-    }
-
-    $out = array();
+/**
+ * A page of runs, as the run lists answer it.
+ *
+ * @param array $viewer
+ * @param array $page  ws_flow_runs_list() or ws_flow_runs_across()
+ * @param int   $limit
+ */
+function ws_api_flow_runs_page($viewer, $page, $limit)
+{
+    $numbers = ws_api_flow_version_numbers($page['rows']);
     $results = ws_flow_runs_results($page['rows']);
+    $out = array();
 
     foreach ($page['rows'] as $run) {
         $out[] = ws_api_flow_run_present($viewer, $run, $numbers[(int) $run['version_id']] ?? 0, null, null, $results[(int) $run['id']]);
     }
 
     api_ok_list($out, $limit, ($page['next'] !== null) ? api_cursor_encode($page['next'], $page['next']) : null);
+}
+
+/**
+ * The cursor of a run list, as the id to read on from; 0 for the first page.
+ *
+ * @param array $params
+ * @return int
+ */
+function ws_api_flow_runs_cursor($params)
+{
+    if (!isset($params['cursor']) || ($params['cursor'] === '')) {
+        return 0;
+    }
+
+    $cursor = api_cursor_decode($params['cursor']);
+
+    if ($cursor === null) {
+        api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
+    }
+
+    return (int) $cursor['i'];
+}
+
+// The runs of every flow the owner of the application reaches, newest first:
+// one look over what is going on and what failed, without a call per flow.
+function ws_api_flow_runs_all($params)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_flows_ready();
+
+    $before = ws_api_flow_runs_cursor($params);
+    $limit = max(1, min(100, (int) ($params['limit'] ?? 50)));
+    $flows = array();
+
+    foreach (ws_flows_list($viewer, 'all') as $row) {
+        if (ws_api_flow_reachable($viewer, $row)) {
+            $flows[(int) $row['id']] = $row;
+        }
+    }
+
+    $page = ws_flow_runs_across($viewer, $flows, array('status' => (string) ($params['status'] ?? ''), 'before_id' => $before, 'limit' => $limit), function ($run, $flow) use ($viewer) {
+        return ws_api_flow_run_reachable($viewer, $flow, $run);
+    });
+
+    ws_api_flow_runs_page($viewer, $page, $limit);
 }
 
 // What ws_api_flow_counts() returns.

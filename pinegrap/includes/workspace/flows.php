@@ -3340,6 +3340,19 @@ function ws_flow_draft_readable($access, $version_id)
 }
 
 /**
+ * Does a draft hold something its live version does not? Always for a flow
+ * never published. Pure.
+ *
+ * @param array      $draft ws_flow_graph_normalize() of the draft
+ * @param array|null $live  the same of the live version, null for none
+ * @return bool
+ */
+function ws_flow_draft_changed($draft, $live)
+{
+    return ($live === null) || ($draft !== $live);
+}
+
+/**
  * A flow opened on the screen: whoever may change it gets the draft and what
  * stops it from being published, whoever else reaches it the live graph (the
  * draft of a flow never published, read-only). manage says whether the
@@ -3369,7 +3382,7 @@ function ws_flow_detail($viewer, $flow)
         'problems' => $checks['problems'],
         'warnings' => $checks['warnings'],
         // The draft holds something its live version does not.
-        'changed'  => $edit && ($draft !== null) && (($live === null) || ($draft !== $live)),
+        'changed'  => $edit && ($draft !== null) && ws_flow_draft_changed($draft, $live),
         'manage'   => ws_flow_share_manager($viewer, $flow),
         'owner_id' => (int) $flow['owner_id'],
         // Run now for whoever may change a live flow that starts at a time

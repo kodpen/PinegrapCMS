@@ -10,7 +10,7 @@ description: What reads a Workspace notification so its count on a channel or di
 
 ## What reads a cell's line?
 - The count falls when the record is opened or the line is read in the bell, not when the tool is opened (the owner's poll 272, `workflow/decisions-made-workspace-53.md`).
-- A task: `ws_task_get` and the API's GET of one task (`ws_inbox_mark_task_read()`); every way a task opens goes through `ws_task_get`. A note: `ws_note_get` with `seen`. A flow: `ws_flow_get` and the API's GET of one flow (`ws_notice_flow_read()`, its `flow_finished` lines). The assistant's API reads read nothing.
+- A task: `ws_task_get` and the API's GET of one task (`ws_inbox_mark_task_read()`); every way a task opens goes through `ws_task_get`. A note: `ws_note_get` with `seen`. A flow: `ws_flow_get` and the API's GET of one flow from the person's team devices session only (`ws_notice_flow_read()`, its `flow_finished` lines; `workspace-flows-api-supervising.md`). Other API reads read nothing.
 - A line that names no record the tool lists is read by opening the tool's screen, else its count would never fall (`decisions-made-workspace-53.md`): `ws_notice_tool_read($viewer, $key)`, kinds in `ws_notice_tool_read_kinds()` ('always', and 'gone' for a line whose note or run is gone).
 - Called on the screen's first load only, never a poll or a sync: the flow list (not the composer's runnable list), `ws_notes` with `screen=1`, `ws_calendar`, `ws_my_calendar`, `workspace_wtables.php`. My Tasks' screen reads nothing.
 - Every read goes through `ws_inbox_mark_read()` or `ws_bell_sync_read()`, so the bell row is read with it.
