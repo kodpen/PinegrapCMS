@@ -85,7 +85,7 @@
 
     // The card under a request message: the channel cards' shell, its head
     // a tile (the outcome's sign once decided), "Approval request", who
-    // asked and the rule, then the count and the closing time.
+    // asked and the rule, then the count, then the closing time.
     function card(message, view, h) {
         var approval = message.approval;
         var t = h.t;
@@ -114,11 +114,16 @@
 
         counted.appendChild(el('span', '', t('apv_count', approval.counts.approved, (approval.people || []).length)));
 
-        if (when) {
-            counted.appendChild(el('span', 'ws-approval-when', when));
-        }
-
         heading.appendChild(counted);
+
+        // The closing time, or the outcome and when it closed: a line of its
+        // own, so a wrap never starts a line with the parting dot.
+        if (when) {
+            var closing = el('div', 'ws-card-sub');
+
+            closing.appendChild(el('span', 'ws-approval-when', when));
+            heading.appendChild(closing);
+        }
         head.appendChild(heading);
         box.appendChild(head);
 

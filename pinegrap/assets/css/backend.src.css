@@ -17573,11 +17573,10 @@ button.pg-pill {
 }
 button.pg-pill > .bi {
   font-size: var(--pg-text-count);
-  opacity: .7;
 }
+/* Busy while its change is sent: the pill keeps its contrast. */
 button.pg-pill:disabled {
-  cursor: default;
-  opacity: .6;
+  cursor: progress;
 }
 /* E-mail: reads as a letter, its subject and sender the head, three lines
    of the words on the conversation's card. */
