@@ -659,6 +659,7 @@
 - menu-item-shared-form.md: The menu item create and edit screens share includes/forms/menu_item_form.php
 - menu-items-sort-order.md: The menu screen's Save Order (sort_menu_items): the posted tree is checked against the menu as it is now before any row is written; stale or looping trees are refused
 - menu-list-items-arrow-keys.md: Arrow keys, Home and End in panel menus whose items sit in <li> rows: Bootstrap 6 finds only direct .menu-item children, pgUI widens the lookup (pg_ui.js); the Home/End crash on a toggle
+- menu-panel-head-ring.md: The sticky head of an open main-menu panel (the Workspace list's "← Workspace" bar) and its 6px ring in the menu colour: why the ring stops short of the rail's border hairline on the right [decision: here]
 - menu-shared-form.md: The menu create and edit screens share includes/forms/menu_form.php: what it holds, the underscore name rule, what stays in the screens
 - messages-area-automatic-tab.md: Communication › Automatic sends (MA8): the flows that send a message on the table driver, its gate, runs today, the ready recipes and ?quick= into the quick setup, the profiles note
 - messages-area-campaigns-tab.md: Communication › Campaigns (MA3, #9215): e-mail and SMS campaigns in one list, the channel and state filters, the merged row ids and Delete Selected, New campaign's channel menu

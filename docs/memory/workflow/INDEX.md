@@ -136,6 +136,7 @@
 - bug-hunt-areas-cart-recovery.md: Bug hunt of cart recovery (2026-12-06, #13876): touches, figures, What weakens recovery; counter carts, a message per profile, the operator's mail fixed; what read clean and was left
 - bug-hunt-areas-catalog-manager.md: Bug hunt of the Catalog Manager write paths (2026-12-05, PR #13647): paste and its Undo, membership removal, Publish, restore; six faults fixed, one issue opened, what read clean
 - bug-hunt-areas-channel-board.md: Bug hunt of a channel's Board tab (2026-11-26, PR #11743): who sees and moves a card, the four figures against the lists, moves, the board's rules, the kept view and ?view=board/list
+- bug-hunt-areas-channel-customer.md: Bug hunt of the customer a Workspace channel is about (customer.php, workspace_conversation_timeline.js), 2026-12-08, #14249: five faults fixed, one issue opened (#14244), what read clean
 - bug-hunt-areas-channel-export-customer-history.md: Bug hunt of the Workspace channel export and the channel's customer history (2026-12-05, #13579): the three export faults fixed, what read clean, what was left
 - bug-hunt-areas-channel-file-groups.md: Bug hunt of files sent together in a channel (area 9, 2026-11-29, PR #12370): six faults fixed, one issue opened for the guest page, what read clean
 - bug-hunt-areas-channel-memory.md: Bug hunt of the channel memory (2026-11-26, PR #11790): who reads and writes, Claude's application and the general memory, a Turkish tag, the brief's size bound; what read clean and what is asked [decision: decisions-made-workspace-9.md]
@@ -164,6 +165,7 @@
 - bug-hunt-areas-content-review.md: Bug hunt of Content review (content_review.php, content_review_list.php, 2026-12-05): two faults fixed, what read clean, what was left and why
 - bug-hunt-areas-cookie-consent.md: The bug hunt of the cookie notice (area 46, 2026-11-24): the four faults fixed, what was read clean, what is no fault, the embedded-video question left for the architect
 - bug-hunt-areas-counter-sale-2.md: Second bug hunt of the counter sale (Create Order, add_order.php, local_sale.php, local_order.php), 2026-12-01: four faults fixed in #12722, what was read clean
+- bug-hunt-areas-counter-sale.md: Third bug hunt of the counter sale (Create Order, add_order.php, includes/local_sale.php, includes/fn/local_order.php), 2026-12-08: two faults fixed in #14254, what was read clean
 - bug-hunt-areas-countries-states-list-edit.md: Bug hunt of the All Countries and All States lists and their quick edit (2026-12-06): two label faults fixed, what read clean, what was left
 - bug-hunt-areas-coupons-discounts.md: The bug hunt of coupons and discounts (area 31, 2026-11-24): offer dates, usage limits under two checkouts, a gift of a deleted product; what it fixed, what was read clean
 - bug-hunt-areas-course-certificate.md: Bug hunt of the course gate and certificate (2026-12-06, #13870): the completion owed after the last lesson left is removed; what read clean
@@ -203,6 +205,7 @@
 - bug-hunt-areas-designer-vocab.md: Bug hunt of the designer's Bootstrap vocabulary (2026-12-06): two faults in the JavaScript reader fixed (lost options behind comments, refused data attributes offered); what read clean
 - bug-hunt-areas-development-mode.md: Bug hunt of development mode as a setting (2026-12-08, #14242, plan development-mode-setting DM1): one fault fixed on the switch row, what read clean, the screens on a sandbox
 - bug-hunt-areas-direct-messages.md: Bug hunt of Workspace direct messages (2026-12-02, plan chat-direct-messages CD1-CD6, FU1): five faults fixed, what was read clean, the screens opened on a sandbox with the Workspace on and off
+- bug-hunt-areas-discussions.md: The bug hunt in Workspace discussions after PL2b (2026-12-08): threads.php and its tests; the one fault fixed (a scheduled wake in the followed ask), what read clean
 - bug-hunt-areas-document-family-slides.md: Bug hunt of a .pptx drawn as slides in the preview (DF1 measure, DF2 Slides tab) on 2026-12-04: what it fixed, what read clean, what was left
 - bug-hunt-areas-document-head.md: Hunt of document-head (bug-hunt-areas-10, 2026-11-29, #12485): pg_doc_head.js and what each window passes it; what it fixed, what read clean
 - bug-hunt-areas-document-to-page.md: Bug hunt "Page from a document" (2026-11-26, PR #11769): seven faults fixed (file pick, pictures, words, how much was read), what read clean, the two faults left built in PR #11792
