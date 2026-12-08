@@ -99,6 +99,17 @@
         return (field === 'starter') ? 'starter' : 'name';
     }
 
+    // Where a failure of the create action is told: under its field while
+    // the window is open, else '' for the page's message (the window was
+    // closed while the action ran, or the failure has no words). Pure.
+    function refusalPlace(open, error) {
+        if (!open || !error || !error.message) {
+            return '';
+        }
+
+        return refusalField(error.field);
+    }
+
     // A function that runs on its first call only; a later call does
     // nothing and answers undefined. Pure.
     function firstOnly(fn) {
@@ -383,6 +394,12 @@
             pgUI[win.kind].hide(win.node).then(next);
         });
 
+        // Cancel, Escape or the close button while the create action runs:
+        // its refusal then goes to the page's message.
+        var shown = true;
+
+        pgUI[win.kind].on(win.node, 'hide', function () { shown = false; });
+
         function insertSmall(rows, columns) {
             closeThen(function () { hooks.insertTable(rows, columns); });
         }
@@ -418,8 +435,10 @@
             }).catch(function (error) {
                 busy(main, false);
 
-                if (error && error.message) {
-                    refuse(refusalField(error.field), error.message, controls);
+                var place = refusalPlace(shown, error);
+
+                if (place !== '') {
+                    refuse(place, error.message, controls);
                 } else {
                     kit.fail(error);
                 }
@@ -467,6 +486,7 @@
         samplesShown: samplesShown,
         nameAfterStarter: nameAfterStarter,
         refusalField: refusalField,
-        firstOnly: firstOnly
+        firstOnly: firstOnly,
+        refusalPlace: refusalPlace
     };
 }());

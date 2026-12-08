@@ -199,3 +199,33 @@ console.log(JSON.stringify({ runs: runs, first: first, second: second === undefi
 	$open = workspace_table_window_js_test_function('open');
 	pg_assert_true(strpos($open, 'var closeThen = firstOnly(function (next) {') !== false, 'the window is closed, and its result run, once');
 }
+
+// Cancel while "Create the table" was on its way: a refusal was written
+// under Name in the window already removed, so the person was never told
+// that no table was made.
+function test_workspace_table_window_js_refusal_after_close()
+{
+	$code = workspace_table_window_js_test_function('refusalField') . workspace_table_window_js_test_function('refusalPlace');
+	pg_assert_true(strpos($code, 'function refusalPlace(') !== false, 'refusalPlace() is in the window\'s script');
+
+	$result = workspace_table_window_js_test_node($code . '
+console.log(JSON.stringify({
+	open: refusalPlace(true, { message: "Too long", field: "name" }),
+	starter: refusalPlace(true, { message: "Choose", field: "starter" }),
+	closed: refusalPlace(false, { message: "This channel has 500 tables", field: "channel_id" }),
+	bare: refusalPlace(true, null),
+	noMessage: refusalPlace(true, { field: "name" })
+}));');
+
+	if ($result !== null) {
+		pg_assert_same('name', $result['open'], 'an open window writes the refusal under its field');
+		pg_assert_same('starter', $result['starter'], 'a starter\'s under Start with');
+		pg_assert_same('', $result['closed'], 'a window already closed leaves it to the page\'s message');
+		pg_assert_same('', $result['bare'], 'so does a failure with no words');
+		pg_assert_same('', $result['noMessage'], 'or one with no message');
+	}
+
+	$open = workspace_table_window_js_test_function('open');
+	pg_assert_true(strpos($open, 'var place = refusalPlace(shown, error);') !== false, 'the action\'s failure goes where refusalPlace() says');
+	pg_assert_true(strpos($open, "pgUI[win.kind].on(win.node, 'hide', function () { shown = false; });") !== false, 'the window knows once it is closing');
+}
