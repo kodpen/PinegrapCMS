@@ -98,54 +98,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // no loop with the links already there.
         $name = pg_short_link_form_validate_name($liveform, $short ? (int) $short['id'] : null);
 
-        $answer = array('columns' => array(), 'problem' => null);
-
         if ($liveform->check_form_errors() == false) {
-            $answer = pg_short_link_redirect_columns(
-                array('id' => $short ? (int) $short['id'] : 0, 'name' => $name, 'destination_type' => 'url', 'url' => $target),
-                null,
-                $short ? (int) ($short['redirect_code'] ?? 0) : 0);
+            $saved = pg_booking_link_short_save($short, $target, $name, $user_id);
 
-            if ($answer['problem'] !== null) {
-                $liveform->mark_error('name', h($answer['problem']['message']));
+            if (!$saved['ok']) {
+                $liveform->mark_error('name', h($saved['error']));
             }
         }
 
         if ($liveform->check_form_errors() == false) {
-
-            $set = array_merge(array('name' => $name), $answer['columns']);
-            $columns = array();
-            $values = array();
-
-            foreach ($set as $column => $value) {
-                $columns[] = $column;
-                $values[] = (string) $value;
-            }
-
-            if ($short) {
-
-                db_q("UPDATE short_links SET " . implode(' = ?, ', $columns) . " = ?,
-                    last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP()
-                    WHERE id = ?", array_merge($values, array((string) $user_id, (string) (int) $short['id'])));
-
-                log_activity(lang(array('string' => 'short link ({var:1}) was modified', 'vars' => $name)), $_SESSION['sessionusername']);
-
-            } else {
-
-                if (pg_short_link_modes_ready()) {
-                    $columns[] = 'link_mode';
-                    $values[] = 'permanent';
-                }
-
-                db_q("INSERT INTO short_links (" . implode(', ', $columns) . ", destination_type, url, tracking_code,
-                        created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
-                    VALUES (" . implode(', ', array_fill(0, count($columns), '?')) . ", 'url', ?, '', ?, UNIX_TIMESTAMP(), ?, UNIX_TIMESTAMP())",
-                    array_merge($values, array($target, (string) $user_id, (string) $user_id)));
-
-                log_activity(lang(array('string' => 'short link ({var:1}) was created', 'vars' => $name)), $_SESSION['sessionusername']);
-
-            }
-
             $liveform->remove_form();
             $liveform = new liveform('workspace_meeting_link');
             $liveform->add_notice(lang('Your short address was saved.'));
@@ -159,15 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (($action === 'short_remove') && $short) {
 
-        if (pg_short_link_recycle_ready()) {
-            pg_short_link_to_bin((int) $short['id'], $user);
-
-            log_activity(lang(array('string' => 'The short link, {var:1}, was moved to the Recycle Bin.', 'vars' => $short['name'])), $_SESSION['sessionusername']);
-        } else {
-            db_q("DELETE FROM short_links WHERE id = ?", array((string) (int) $short['id']));
-
-            log_activity(lang(array('string' => 'short link ({var:1}) was deleted', 'vars' => $short['name'])), $_SESSION['sessionusername']);
-        }
+        pg_booking_link_short_remove($short, $user);
 
         $liveform->remove_form();
         $liveform = new liveform('workspace_meeting_link');

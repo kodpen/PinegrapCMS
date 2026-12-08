@@ -411,32 +411,29 @@ function pg_short_link_form_tracking_code_problem($tracking_code)
 }
 
 /**
- * Checks the posted name: required, read as a pasted address, by the name
- * rule and free. The cleaned name goes back into the form.
+ * Checks a short link's name: required, read as a pasted address, by the
+ * name rule and free across pages, files and other short links. The form
+ * below and the API's meeting link route read it the same way.
  *
- * @param liveform $liveform
+ * @param mixed $value      The name as entered
  * @param mixed $ignore_id  The edited link's id, which may keep its name;
  *                          null on create
- * @return string  The cleaned name
+ * @return array name (cleaned), error (plain text, '' when it may be used)
  */
-function pg_short_link_form_validate_name($liveform, $ignore_id)
+function pg_short_link_name_check($value, $ignore_id)
 {
-    $liveform->validate_required_field('name', lang('Name is required.'));
+    if ((string) $value === '') {
+        return array('name' => '', 'error' => lang('Name is required.'));
+    }
 
     // An old address pasted whole keeps only its path; spaces become
     // underscores (pg_short_link_name_from_address()).
-    $name = pg_short_link_name_from_address($liveform->get_field_value('name'));
+    $name = pg_short_link_name_from_address($value);
 
-    // Update name in liveform.
-    $liveform->assign_field_value('name', $name);
+    $name_problem = pg_short_link_name_problem($name);
 
-    // If there is not already an error for the name field and the name breaks the rule, then add error.
-    if ($liveform->check_field_error('name') == FALSE) {
-        $name_problem = pg_short_link_name_problem($name);
-
-        if ($name_problem !== '') {
-            $liveform->mark_error('name', h($name_problem));
-        }
+    if ($name_problem !== '') {
+        return array('name' => $name, 'error' => $name_problem);
     }
 
     $availability = array('name' => $name);
@@ -446,22 +443,40 @@ function pg_short_link_form_validate_name($liveform, $ignore_id)
         $availability['ignore_item_type'] = 'short_link';
     }
 
-    // If there is not already an error for the name field,
-    // and the name is already in use, then add error.
-    if (
-        ($liveform->check_field_error('name') == false)
-        && (check_name_availability($availability) == false)
-    ) {
+    if (check_name_availability($availability) == false) {
         // A short link in the Recycle Bin keeps its name and is not on the
         // list, so a plain "in use" would point nowhere.
         if (pg_short_link_form_name_binned($name, $ignore_id)) {
-            $liveform->mark_error('name', lang('A short link in the Recycle Bin has this name: restore it, or delete it for good, in the File Manager.'));
-        } else {
-            $liveform->mark_error('name', lang('The name that you entered is already in use, so please enter a different name.'));
+            return array('name' => $name, 'error' => lang('A short link in the Recycle Bin has this name: restore it, or delete it for good, in the File Manager.'));
         }
+
+        return array('name' => $name, 'error' => lang('The name that you entered is already in use, so please enter a different name.'));
     }
 
-    return $name;
+    return array('name' => $name, 'error' => '');
+}
+
+/**
+ * Checks the posted name (pg_short_link_name_check()) and marks the field.
+ * The cleaned name goes back into the form.
+ *
+ * @param liveform $liveform
+ * @param mixed $ignore_id  The edited link's id, which may keep its name;
+ *                          null on create
+ * @return string  The cleaned name
+ */
+function pg_short_link_form_validate_name($liveform, $ignore_id)
+{
+    $checked = pg_short_link_name_check($liveform->get_field_value('name'), $ignore_id);
+
+    // Update name in liveform.
+    $liveform->assign_field_value('name', $checked['name']);
+
+    if (($checked['error'] !== '') && ($liveform->check_field_error('name') == false)) {
+        $liveform->mark_error('name', h($checked['error']));
+    }
+
+    return $checked['name'];
 }
 
 /**

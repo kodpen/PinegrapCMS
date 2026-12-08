@@ -174,6 +174,7 @@ function ws_api_sync_thread_present($row)
         'channel_id'      => (int) $row['channel_id'],
         'message_id'      => (int) $row['message_id'],
         'unread'          => (int) $row['unread'],
+        'notices'         => (int) ($row['notices'] ?? 0),
         'last_message_at' => api_time($row['last_message_at']),
     );
 }
@@ -187,6 +188,7 @@ function ws_api_sync_thread_schema()
         'channel_id'      => 'integer',
         'message_id'      => 'integer',
         'unread'          => 'integer',
+        'notices'         => 'integer',
         'last_message_at' => 'datetime?',
     );
 }
@@ -313,6 +315,42 @@ function ws_api_sync_bell($owner, $scopes)
     return api_notifications_unread_count($owner);
 }
 
+/**
+ * The notifications the Workspace list's tools dock counts on each of its
+ * cells, as the panel's sync sends them (tool_notices): null for a cell the
+ * person is not offered. Pure.
+ *
+ * @param array|null $counts ws_notice_apply()['tool_notices'], null for none
+ * @return array|null
+ */
+function ws_api_sync_tool_notices_present($counts)
+{
+    if (!is_array($counts)) {
+        return null;
+    }
+
+    $out = array();
+
+    foreach (array_keys(ws_api_sync_tool_notices_schema()) as $key) {
+        $out[$key] = array_key_exists($key, $counts) ? (int) $counts[$key] : null;
+    }
+
+    return $out;
+}
+
+// What ws_api_sync_tool_notices_present() returns: the dock's cells.
+function ws_api_sync_tool_notices_schema()
+{
+    return array(
+        'tasks'       => 'integer?',
+        'calendar'    => 'integer?',
+        'my_calendar' => 'integer?',
+        'notes'       => 'integer?',
+        'wtables'     => 'integer?',
+        'flows'       => 'integer?',
+    );
+}
+
 function ws_api_sync_present($sync)
 {
     return array(
@@ -323,6 +361,7 @@ function ws_api_sync_present($sync)
         'inbox_unread' => (int) $sync['inbox_unread'],
         'inbox_changed_at' => ((int) $sync['inbox_changed_at'] > 0) ? api_time($sync['inbox_changed_at']) : null,
         'notifications_unread' => ($sync['notifications_unread'] !== null) ? (int) $sync['notifications_unread'] : null,
+        'tool_notices' => ws_api_sync_tool_notices_present($sync['tool_notices'] ?? null),
         'gone'         => (bool) $sync['gone'],
         'messages'     => array_values($sync['messages']),
         'more'         => (bool) $sync['more'],
@@ -343,6 +382,7 @@ function ws_api_sync_schema()
         'inbox_unread' => 'integer',
         'inbox_changed_at' => 'datetime?',
         'notifications_unread' => 'integer?',
+        'tool_notices' => 'WorkspaceSyncToolNotices?',
         'gone'         => 'boolean',
         'messages'     => 'WorkspaceMessage[]',
         'more'         => 'boolean',
@@ -434,6 +474,7 @@ function ws_api_sync($params)
         'inbox_unread' => ws_inbox_unread_count($viewer['id']),
         'inbox_changed_at' => ws_api_inbox_changed_at($viewer['id']),
         'notifications_unread' => ws_api_sync_bell(api_current_app()['owner'], api_current_scopes()),
+        'tool_notices' => null,
         'gone'         => false,
         'messages'     => array(),
         'more'         => false,
@@ -442,10 +483,18 @@ function ws_api_sync($params)
         'channel_state' => null,
     );
 
-    // The sidebar, sent again only when something in it changed.
+    // The sidebar, sent again only when something in it changed, with the
+    // notifications counted on its rows as the Workspace list counts them;
+    // the tools dock's counts go to the person's own app alone.
+    $places = ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer), $person ? null : array());
+
+    if ($person) {
+        $sync['tool_notices'] = $places['tool_notices'];
+    }
+
     $channels = array();
 
-    foreach (ws_channels_for($viewer) as $brief) {
+    foreach ($places['channels'] as $brief) {
         if ($claude && !ws_claude_channel_allowed(ws_channel($brief['id']))) {
             continue;
         }
@@ -455,7 +504,7 @@ function ws_api_sync($params)
 
     $threads = array();
 
-    foreach (ws_threads_for($viewer) as $row) {
+    foreach ($places['threads'] as $row) {
         if ($claude && !ws_claude_channel_allowed(ws_channel($row['channel_id']))) {
             continue;
         }

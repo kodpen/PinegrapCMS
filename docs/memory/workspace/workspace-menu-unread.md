@@ -17,7 +17,7 @@ description: The Workspace list's All / Unread filter (#11141, board L2): which 
 - A ghost `pg-button-sm` at the Channels heading's right, only while Unread is chosen and something is new. `pgConfirm()` asks "Mark N channels as read?", N the rows holding something unread or a notice (Mark as read / Cancel); then the panel action `ws_read_all`, then the list is asked again: on the channel screen through `hooks.reload` (`reloadChannels()`, threads too), elsewhere `ws_side` again with the old rows kept until the answer.
 - After it the focus goes to the Unread segment. The dialog closes a widened rail or the phone's drawer; answered, the list opens again (`menu().openPanel()`) when hidden.
 - `ws_read_all($viewer)` (`includes/workspace/channels.php`): every membership row with a message past its mark, and every channel holding an unread `ws_inbox` line of the reader, joined or not (#12562); archived channels and mailbox rooms left out. Each through `ws_can_read_channel()` and `ws_channel_mark_read()` up to its newest message, so its lines are read as on opening. Muted channels too.
-- No read receipt, nothing else written. The pure part is `ws_read_all_marks()` (`tests/workspace_read_all_test.php`). No API route.
+- No read receipt or other write; pure part `ws_read_all_marks()` (`tests/workspace_read_all_test.php`); API: `workspace-api-own-marks.md`.
 
 ## How do the keys move?
 - One `keydown` listener in workspace_side.js: Alt+Up / Alt+Down the row before / after the open one; with Shift the next holding something new (`sideStep()`, `tests/workspace_side_unread_test.php`). Nothing past the first or last row; with nothing open they start from the top.

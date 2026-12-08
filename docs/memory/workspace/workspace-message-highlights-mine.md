@@ -19,4 +19,6 @@ description: My highlights in My Notes (HL4 #9935): the button beside Import, th
 - A tick on each row, "Select all" and "Remove (n)" with one confirmation that the ones everyone sees disappear for everyone. Select all sends the whole filter (`every`), rows not loaded yet too; otherwise the ticked ids (`mineRemoveRequest()`, `mineRemoveCount()`). One request, `ws_highlights_remove_many()`: each message stamped once; an `all` one he may no longer remove stays and is counted as kept.
 - The button's text is "Remove ({var:1})": "Remove {var:1}" already had a Turkish value for removing a row.
 
+API route: `GET /workspace/highlights/mine` (`workspace-api-own-marks.md`).
+
 Related: docs/memory/workspace/workspace-message-highlights.md

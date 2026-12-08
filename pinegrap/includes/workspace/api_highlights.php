@@ -341,3 +341,115 @@ function ws_api_highlights_delete($params)
 
     api_ok(ws_api_highlight_message_ok($viewer, $found['message']['id']));
 }
+
+/**
+ * The person's own highlights across channels, as My highlights in My Notes
+ * lists them, merged into ws_api_routes().
+ *
+ * @return array[]
+ */
+function ws_highlights_api_routes()
+{
+    return array(
+        array(
+            'id'          => 'workspace.highlights.mine',
+            'method'      => 'GET',
+            'path'        => '/workspace/highlights/mine',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_highlights_mine',
+            'mcp'         => false,
+            'returns'     => 'WorkspaceMyHighlights',
+            'summary'     => 'The person\'s own highlights',
+            'description' => 'Lists the person\'s own highlights of every channel and chat, newest first, 50 at a time, the way My highlights in My Notes does: For everyone and For me ones, never anybody else\'s, only on messages the person can still read. Each row names the message (message_id, channel_id; GET /workspace/channels/{id}/messages with before_id set to message_id + 1 reads up to it), its channel, its writer and when it was written, the highlighted quote, scope and note. counts gives how many each filter holds (every, all, me). When more is true, ask again with after set to next_after. Only a team devices session (a Bearer token from POST /auth/login) may, as For me highlights reach nobody else: an application key and an OAuth connection are refused with 403 forbidden. Before the database is updated the list is empty.',
+            'params'      => array(
+                array('name' => 'scope', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'me'), 'description' => 'all: only For everyone ones; me: only For me ones. Left out, both.'),
+                array('name' => 'after', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'next_after of the page before.'),
+            ),
+        ),
+    );
+}
+
+function ws_api_highlights_mine($params)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can list their highlights; an application key or an OAuth connection cannot read them.'));
+
+    $mine = ws_highlights_mine($viewer, (string) ($params['scope'] ?? ''), (int) ($params['after'] ?? 0));
+
+    api_ok(ws_api_highlights_mine_present($mine));
+}
+
+/**
+ * My highlights as the API gives them. Pure.
+ *
+ * @param array $mine ws_highlights_mine()
+ * @return array highlights, counts, more, next_after
+ */
+function ws_api_highlights_mine_present($mine)
+{
+    $rows = array();
+
+    foreach ((array) ($mine['rows'] ?? array()) as $row) {
+        $rows[] = array(
+            'id'           => (int) $row['id'],
+            'message_id'   => (int) $row['message_id'],
+            'channel_id'   => (int) $row['channel_id'],
+            'channel_name' => (string) $row['channel_name'],
+            'channel_kind' => (string) $row['channel_kind'],
+            'writer'       => (string) $row['writer'],
+            'message_at'   => ((int) $row['message_at'] > 0) ? api_time($row['message_at']) : null,
+            'created_at'   => ((int) $row['created_at'] > 0) ? api_time($row['created_at']) : null,
+            'scope'        => (string) $row['scope'],
+            'quote'        => (string) $row['quote'],
+            'note'         => (string) $row['note'],
+        );
+    }
+
+    $more = !empty($mine['more']) && !empty($rows);
+    $counts = (array) ($mine['counts'] ?? array());
+
+    return array(
+        'highlights' => $rows,
+        'counts'     => array(
+            'every' => (int) ($counts['every'] ?? 0),
+            'all'   => (int) ($counts['all'] ?? 0),
+            'me'    => (int) ($counts['me'] ?? 0),
+        ),
+        'more'       => $more,
+        'next_after' => $more ? (int) $rows[count($rows) - 1]['id'] : null,
+    );
+}
+
+// What ws_api_highlights_mine_present() returns.
+function ws_api_my_highlights_schema()
+{
+    return array(
+        'highlights' => 'WorkspaceMyHighlight[]',
+        'counts'     => 'WorkspaceMyHighlightCounts',
+        'more'       => 'boolean',
+        'next_after' => 'integer?',
+    );
+}
+
+function ws_api_my_highlight_schema()
+{
+    return array(
+        'id'           => 'integer',
+        'message_id'   => 'integer',
+        'channel_id'   => 'integer',
+        'channel_name' => 'string',
+        'channel_kind' => 'string',
+        'writer'       => 'string',
+        'message_at'   => 'datetime?',
+        'created_at'   => 'datetime?',
+        'scope'        => 'string',
+        'quote'        => 'string',
+        'note'         => 'string',
+    );
+}
+
+function ws_api_my_highlight_counts_schema()
+{
+    return array('every' => 'integer', 'all' => 'integer', 'me' => 'integer');
+}
