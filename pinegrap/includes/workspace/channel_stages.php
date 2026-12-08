@@ -608,8 +608,28 @@ function ws_channel_stages_manage_check($viewer, $channel)
 }
 
 /**
+ * The name of the lock a channel's five columns are written under. GET_LOCK
+ * names belong to the whole database server, so the database is part of
+ * the name; hashed, so it stays within the 64 characters a name may have.
+ * Pure.
+ *
+ * @param int    $channel_id
+ * @param string $database the database's name and host
+ * @return string
+ */
+function ws_channel_stages_lock_name($channel_id, $database)
+{
+    return 'pg_ws_stages_' . md5((string) $database . ':' . (int) $channel_id);
+}
+
+/**
  * Writes the five columns of a channel that made none, so the first change
  * has rows to change. Does nothing when the channel has its own.
+ *
+ * The column writes run with the session closed, so two of them at once
+ * (two colours pressed quickly, two managers) could each find no rows and
+ * each write the five: ten columns, two "Cancelled". The rows are read
+ * again and written under one named lock a channel.
  *
  * @param array $viewer
  * @param array $channel
@@ -623,11 +643,24 @@ function ws_channel_stages_ensure($viewer, $channel)
         return $stages;
     }
 
-    $now = time();
+    $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value("SELECT DATABASE()");
+    $lock = ws_channel_stages_lock_name($channel['id'], $database);
+    $locked = ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") === 1);
 
-    foreach (ws_channel_stages_defaults(ws_task_statuses()) as $row) {
-        db_q("INSERT INTO ws_channel_stages (channel_id, name, status, position, tone, work_limit, created_by, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)", array((int) $channel['id'], $row['name'], $row['status'], $row['position'], $row['tone'], (int) $viewer['id'], $now, $now));
+    // Another write may have made them while this one waited.
+    ws_channel_stages_forget($channel['id']);
+
+    if (empty(ws_channel_stages($channel['id']))) {
+        $now = time();
+
+        foreach (ws_channel_stages_defaults(ws_task_statuses()) as $row) {
+            db_q("INSERT INTO ws_channel_stages (channel_id, name, status, position, tone, work_limit, created_by, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)", array((int) $channel['id'], $row['name'], $row['status'], $row['position'], $row['tone'], (int) $viewer['id'], $now, $now));
+        }
+    }
+
+    if ($locked) {
+        db("SELECT RELEASE_LOCK('" . e($lock) . "')");
     }
 
     ws_channel_stages_forget($channel['id']);

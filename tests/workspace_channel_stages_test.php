@@ -394,3 +394,27 @@ function test_workspace_channel_stages_template_rows()
 	pg_assert_same(array(), ws_template_columns_rows(array_slice($columns, 0, 6), ws_stages_test_statuses()), 'columns that do not hold together are not listed');
 	pg_assert_same(array(), ws_template_columns_rows(null, ws_stages_test_statuses()), 'a template with none');
 }
+
+// Two first writes at once on a board that made no column (two colours
+// pressed quickly, two managers) each found no rows and each wrote the five:
+// ten columns, two "Cancelled". ws_channel_stages_ensure() writes them under
+// one named lock a channel; the name carries the database, as GET_LOCK
+// names belong to the whole server, and stays within 64 characters.
+function test_workspace_channel_stages_ensure_lock_name()
+{
+	$name = ws_channel_stages_lock_name(42, 'shop@localhost');
+
+	pg_assert_same(0, strpos($name, 'pg_ws_stages_'), 'the lock is named for the board columns');
+	pg_assert_true(strlen($name) <= 64, 'a lock name fits in 64 characters');
+	pg_assert_true($name !== ws_channel_stages_lock_name(43, 'shop@localhost'), 'one lock a channel');
+	pg_assert_true($name !== ws_channel_stages_lock_name(42, 'other@localhost'), 'one lock a database');
+	pg_assert_same($name, ws_channel_stages_lock_name('42', 'shop@localhost'), 'the same channel, the same lock');
+	pg_assert_true(strlen(ws_channel_stages_lock_name(4294967295, str_repeat('d', 200))) <= 64, 'a long database name keeps it short');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_stages.php');
+	$start = strpos($source, 'function ws_channel_stages_ensure(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_contains('GET_LOCK', $body, 'the five are written under the lock');
+	pg_assert_contains('RELEASE_LOCK', $body, 'the lock is let go');
+}
