@@ -15,6 +15,7 @@ description: A mailbox's block list (IB4, IB4b): Block sender under a mail, who 
 ## Who may block, and where?
 - "Block sender" under an incoming mail of the E-mails reading pane (`ws_mail_block_pane()`, `ws_mail_block_item_html()`, beside Forward): a form opened in place with two segmented choices (the address or "Everyone at <domain>"; This mailbox or Every mailbox). Action `ws_mail_block` (`ws_mail_block_add()`).
 - This mailbox: a team member who may answer in the conversation's place (`ws_mail_can_answer()`); Every mailbox: the Workspace settings right too. A guest blocks nothing; a delivery failure is not offered.
+- API: `mail-api-later-blocks-signature.md`.
 - Each block and each Allow again writes a Site Log line (`ws_mail_block_log_line()`).
 
 ## Where is the list?

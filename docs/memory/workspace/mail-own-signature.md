@@ -9,7 +9,7 @@ description: A person's own e-mail signature (IB3, #9513): My e-mail settings on
 
 ## Where is it set?
 - "My e-mail settings" on the E-mails screen toolbar (`ws_mail_list_my_settings_html()`, `data-ws-mail-my-settings`), drawn for whoever may send from a box. It opens the drawer `#ws-mail-my-settings` (`mySettings()` in `workspace_mail.js`) with a live preview.
-- Actions `ws_mail_my_settings` (signature, writer, limits) and `ws_mail_my_settings_save` (field `signature`), rows of `pg_panel_actions()`; people only. No API route or MCP tool.
+- Actions `ws_mail_my_settings` (signature, writer, limits) and `ws_mail_my_settings_save` (field `signature`), rows of `pg_panel_actions()`; people only. API: `GET`/`POST /workspace/mail/signature`, set from the team devices session only, no tool (`mail-api-later-blocks-signature.md`).
 
 ## Where does it stand in a mail?
 - Under "-- " in place of the writer's name, the box's Signature (or its name) under it: `ws_mail_writer_lines($name, $own)` gives the lines, which go into `ws_mail_send_body()` / `ws_mail_answer_body()` / `ws_mail_answer_html()` as the writer.

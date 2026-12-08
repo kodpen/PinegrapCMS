@@ -439,6 +439,7 @@ function ws_openapi_objects()
         'WorkspaceFlowGraph'        => 'ws_api_flow_graph_schema',
         'WorkspaceFlowProblem'      => 'ws_api_flow_problem_schema',
         'WorkspaceFlowTemplate'     => 'ws_api_flow_template_schema',
+        'WorkspaceFlowWebAddress'   => 'ws_api_flow_web_address_schema',
         'WorkspaceFlowRun'          => 'ws_api_flow_run_schema',
         'WorkspaceFlowRunStep'      => 'ws_api_flow_run_step_schema',
         'WorkspaceFlowShare'        => 'ws_api_flow_share_schema',
@@ -468,6 +469,8 @@ function ws_openapi_objects()
         'WorkspaceOfficeFile'       => 'ws_api_office_file_schema',
         'WorkspaceMailDraft'        => 'ws_api_mail_draft_schema',
         'WorkspaceMailAway'         => 'ws_api_mail_away_schema',
+        'WorkspaceMailBlock'        => 'ws_api_mail_block_schema',
+        'WorkspaceMailSignature'    => 'ws_api_mail_signature_schema',
     );
 }
 
@@ -3481,6 +3484,40 @@ function ws_api_routes()
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'token', 'in' => 'body', 'type' => 'string', 'max_length' => WS_FLOW_TOKEN_MAX, 'description' => 'A token of the client\'s own, 1-' . WS_FLOW_TOKEN_MAX . ' letters, digits and . _ : - characters: one run per token and flow.'),
+            ),
+        ),
+
+        // The address of a flow started by a web call (flow_web_start.php):
+        // whoever calls it starts runs in the owner's name, so it is read and
+        // renewed only from the person's own team devices session.
+        array(
+            'id'          => 'workspace.flows.web_address',
+            'method'      => 'GET',
+            'path'        => '/workspace/flows/{id}/web-address',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_flows_web_address',
+            'mcp'         => false,
+            'returns'     => 'WorkspaceFlowWebAddress',
+            'summary'     => 'Read a flow\'s web start address',
+            'description' => 'The address a system outside the site posts to, to start the flow ("When a web address is called" start box), as Web address in the start box\'s settings on the canvas shows it: url, null while the flow has none (POST /workspace/flows/{id}/web-address/renew makes one). starts_runs says whether a call starts a run now: the flow is live and its live version starts with that box. The address carries its secret and starts runs in the owner\'s name, so only who may change the flow (access edit, else 403) reads it, from their own team devices session (POST /auth/login): an application key or an OAuth connection is refused with 403 forbidden, and no MCP client is offered it as a tool.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.flows.web_address_renew',
+            'method'      => 'POST',
+            'path'        => '/workspace/flows/{id}/web-address/renew',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_flows_web_address_renew',
+            'dry_run'     => true,
+            'mcp'         => false,
+            'returns'     => 'WorkspaceFlowWebAddress',
+            'summary'     => 'Make a flow a new web start address',
+            'description' => 'Gives the flow a new secret, as "Renew the address" ("Make an address" the first time) under Web address in the start box\'s settings does, and answers the new url; the old address stops at once. The first call makes the flow its address. Only who may change the flow (access edit, else 403), from their own team devices session (POST /auth/login): an application key or an OAuth connection is refused with 403 forbidden, and no MCP client is offered it as a tool. A site with no encryption key to seal the secret with is refused with 409 no_encryption_key. The activity log gets a line.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
         ),
 

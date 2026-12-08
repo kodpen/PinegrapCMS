@@ -272,6 +272,37 @@ function ws_flow_web_address($flow)
 }
 
 /**
+ * Whether a call to the flow's address starts a run now: the flow is live
+ * and its live version starts with this box. Pure.
+ *
+ * @param string     $status the flow's status
+ * @param array|null $graph  its live version's graph, null for none
+ * @return bool
+ */
+function ws_flow_web_starts_runs($status, $graph)
+{
+    $trigger = is_array($graph) ? ws_flow_trigger_node($graph) : null;
+
+    return ((string) $status === 'live') && is_array($trigger) && ((string) $trigger['kind'] === 'web');
+}
+
+/**
+ * Whether the flow can be given a new secret: the site has a key to seal
+ * it with. Made before ws_flow_web_renew() writes, so the API's dry run
+ * meets the same refusal.
+ *
+ * @return array ok, error, status, field
+ */
+function ws_flow_web_renew_check()
+{
+    if (!defined('ENCRYPTION_KEY') || ((string) ENCRYPTION_KEY === '') || !function_exists('openssl_encrypt') || !pg_schema_has('config_text')) {
+        return ws_flow_refusal(lang('The site has no encryption key, so a flow cannot have a web address.'), 409);
+    }
+
+    return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '');
+}
+
+/**
  * Makes the flow a new secret, sealed with the site's key; the old address
  * stops at once. The caller has checked the person may edit the flow.
  *
@@ -281,8 +312,10 @@ function ws_flow_web_address($flow)
  */
 function ws_flow_web_renew($viewer, $flow)
 {
-    if (!defined('ENCRYPTION_KEY') || ((string) ENCRYPTION_KEY === '') || !function_exists('openssl_encrypt') || !pg_schema_has('config_text')) {
-        return ws_flow_refusal(lang('The site has no encryption key, so a flow cannot have a web address.')) + array('url' => '');
+    $checked = ws_flow_web_renew_check();
+
+    if (!$checked['ok']) {
+        return $checked + array('url' => '');
     }
 
     $secret = ws_flow_web_secret_new();

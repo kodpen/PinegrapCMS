@@ -2191,6 +2191,91 @@ function ws_api_flow_runs_now($params)
     api_ok(ws_api_flow_run_answer($viewer, $result['run_id']), $result['started'] ? 201 : 200);
 }
 
+/**
+ * A flow's web start address as the API gives it. Pure.
+ *
+ * @param int    $flow_id
+ * @param string $url         '' while it has none
+ * @param bool   $starts_runs ws_flow_web_starts_runs()
+ * @return array flow_id, url, starts_runs
+ */
+function ws_api_flow_web_address_present($flow_id, $url, $starts_runs)
+{
+    return array(
+        'flow_id'     => (int) $flow_id,
+        'url'         => ((string) $url !== '') ? (string) $url : null,
+        'starts_runs' => (bool) $starts_runs,
+    );
+}
+
+// What ws_api_flow_web_address_present() returns.
+function ws_api_flow_web_address_schema()
+{
+    return array(
+        'flow_id'     => 'integer',
+        'url'         => 'string?',
+        'starts_runs' => 'boolean',
+    );
+}
+
+/**
+ * Whether a call to the flow's address starts a run now, read from its live
+ * version.
+ *
+ * @param array $flow
+ * @return bool
+ */
+function ws_api_flow_web_starts_runs($flow)
+{
+    $version = ((int) $flow['version_id'] > 0) ? ws_flow_version($flow['version_id']) : null;
+
+    return ws_flow_web_starts_runs((string) $flow['status'], is_array($version) ? ws_flow_graph_of($version) : null);
+}
+
+// The address starts runs in the owner's name: read only by who may change
+// the flow, from their own team devices session; no MCP tool.
+function ws_api_flows_web_address($params)
+{
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can read a flow\'s web address; an application key or an OAuth connection cannot do it for them.'));
+
+    $viewer = ws_api_viewer();
+
+    ws_api_flows_ready();
+
+    $flow = ws_api_flow_editable($viewer, $params['id']);
+
+    api_ok(ws_api_flow_web_address_present((int) $flow['id'], ws_flow_web_address($flow), ws_api_flow_web_starts_runs($flow)));
+}
+
+// A new secret ends the old address at once; the person's own, as reading it.
+function ws_api_flows_web_address_renew($params)
+{
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can renew a flow\'s web address; an application key or an OAuth connection cannot do it for them.'));
+
+    $viewer = ws_api_viewer();
+
+    ws_api_flows_ready();
+
+    $flow = ws_api_flow_editable($viewer, $params['id']);
+    $checked = ws_flow_web_renew_check();
+
+    if (!$checked['ok']) {
+        api_fail(409, 'no_encryption_key', $checked['error']);
+    }
+
+    api_dry_run_stop('updated', 'workspace_flow', array('id' => (int) $flow['id'], 'fields' => array('web_address')));
+
+    $result = ws_api_as_owner(function () use ($viewer, $flow) {
+        return ws_flow_web_renew($viewer, $flow);
+    });
+
+    if (!$result['ok']) {
+        api_fail(((int) $result['status'] === 409) ? 409 : 500, ((int) $result['status'] === 409) ? 'no_encryption_key' : 'server_error', $result['error']);
+    }
+
+    api_ok(ws_api_flow_web_address_present((int) $flow['id'], (string) $result['url'], ws_api_flow_web_starts_runs($flow)));
+}
+
 // Cancelled, a run stops acting in the owner's name; an AI app is to ask the
 // person first, as for a start, so this is no MCP tool either, nor a call an
 // assistant's application may make.

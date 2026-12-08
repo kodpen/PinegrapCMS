@@ -17,4 +17,4 @@ description: GF7 in the API: a flow's draft saved as a site template, renamed, b
 - The job routes are not picked by the flows module with the Workspace off (their ids start `workspace.assist_jobs.`), as the job read is not.
 
 ## Tests
-- tests/workspace_api_flow_person_actions_test.php; tests/automation_flows_api_test.php counts 36 flow routes.
+- tests/workspace_api_flow_person_actions_test.php; tests/automation_flows_api_test.php counts the flow routes (`automation-flows-api.md`).

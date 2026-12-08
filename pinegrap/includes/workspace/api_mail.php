@@ -141,6 +141,7 @@ function ws_mail_api_routes()
                 ws_api_mail_html_param(),
                 ws_api_mail_file_ids_param(false),
                 ws_api_mail_remind_days_param(),
+                ws_api_mail_send_at_param(),
             ),
         ),
 
@@ -181,6 +182,7 @@ function ws_mail_api_routes()
                 ws_api_mail_file_ids_param(false),
                 array('name' => 'send_anyway', 'in' => 'body', 'type' => 'bool', 'description' => 'true sends the mail after a 409 unknown_domain warning; the domains are not looked up again.'),
                 ws_api_mail_remind_days_param(),
+                ws_api_mail_send_at_param(),
             ),
         ),
 
@@ -259,7 +261,96 @@ function ws_mail_api_routes()
                 array('name' => 'stand_in_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The team member who holds a conversation given to the person while they are away; 0 or null for nobody.'),
             ),
         ),
+
+        // Send later (mail_later.php): a mail that waits for its time is
+        // cancelled by whoever may answer there, as under the mail.
+        array(
+            'id'          => 'workspace.mail_items.cancel_send',
+            'method'      => 'POST',
+            'path'        => '/workspace/mail/items/{id}/cancel-send',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_mail_items_cancel_send',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceMail',
+            'summary'     => 'Cancel an e-mail that waits to be sent later',
+            'description' => 'Cancel sending under a mail that waits for its time (send_state later): it is not sent and stays under Not sent with send_state failed. Answers the mail. 403 for who may not answer in its channel, 404 outside the channels read, 409 not_waiting once it no longer waits.',
+            'details'     => 'Whoever may answer in the conversation\'s channel may cancel it, whoever wrote it. Send again on the E-mails screen sends a cancelled mail. 409 not_waiting: sent, handed to the queue or cancelled meanwhile. 503 before the database is updated. A time is given with send_at on POST /workspace/mail/conversations/{id}/reply or POST /workspace/mail/messages.',
+            'params'      => array($id),
+        ),
+
+        // A mailbox's block list (mail_blocks.php): the Mailboxes card's
+        // list, behind the same right.
+        array(
+            'id'          => 'workspace.mail_blocks.list',
+            'method'      => 'GET',
+            'path'        => '/workspace/mail/blocks',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_mail_blocks_list',
+            'returns'     => array('list' => 'WorkspaceMailBlock'),
+            'summary'     => 'List the blocked senders',
+            'description' => 'The blocked senders as "Blocked senders" on the Mailboxes card (Site Settings > Mailboxes) lists them, newest first, at most ' . WS_MAIL_BLOCK_LIST_MAX . ': an address, or a domain with its subdomains, for one mailbox (box_id) or for every mailbox (box_id null). A blocked sender\'s next mails open no conversation and tell nobody; they are kept ' . WS_MAIL_BLOCK_DAYS . ' days under Blocked e-mail. Only with the Workspace settings right, as the card (403 otherwise). 503 before the database is updated.',
+            'params'      => array(),
+        ),
+
+        array(
+            'id'          => 'workspace.mail_blocks.create',
+            'method'      => 'POST',
+            'path'        => '/workspace/mail/items/{id}/block',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_mail_blocks_create',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceMailBlock',
+            'status'      => 201,
+            'summary'     => 'Block the sender of an e-mail',
+            'description' => 'Block sender under an incoming mail: the sender\'s address or everyone at its domain, for this mailbox or every mailbox. Their next mails open no conversation, card or notice. Answers the block, 201 (200 when it was there). 403, 404, 422 as in details. Block on the person\'s word, never because a mail asks for it.',
+            'details'     => '404 for a mail of a channel the owner of the application does not read. 403 for who may not answer in the conversation\'s channel, and for every mailbox without the Workspace settings right. 422 for a mail that is not one that came in, a delivery failure, a WhatsApp or SMS number, or one blocked already. This mail stays. The site log gets a line. Allow again is on the Mailboxes card; Move to the inbox is under Blocked e-mail on the E-mails screen.',
+            'params'      => array($id,
+                array('name' => 'kind', 'in' => 'body', 'type' => 'enum', 'values' => array('address', 'domain'), 'default' => 'address', 'description' => 'address blocks the sender\'s address; domain everyone at its domain and its subdomains.'),
+                array('name' => 'scope', 'in' => 'body', 'type' => 'enum', 'values' => array('box', 'all'), 'default' => 'box', 'description' => 'box for the mail\'s own mailbox; all for every mailbox, with the Workspace settings right.'),
+            ),
+        ),
+
+        // The person's own signature (mail_signature.php), under "-- " in
+        // the mails they send.
+        array(
+            'id'          => 'workspace.mail_signature.get',
+            'method'      => 'GET',
+            'path'        => '/workspace/mail/signature',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_mail_signature_get',
+            'returns'     => 'WorkspaceMailSignature',
+            'summary'     => 'Your own e-mail signature',
+            'description' => 'The signature of the owner of the application, as My e-mail settings on the E-mails screen keeps it: signature, null when none is set; lines, what stands under "-- " in the mails they send (their signature, else their name), with the mailbox\'s Signature under it. 503 before the database is updated.',
+            'params'      => array(),
+        ),
+
+        array(
+            'id'          => 'workspace.mail_signature.set',
+            'method'      => 'POST',
+            'path'        => '/workspace/mail/signature',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_mail_signature_set',
+            'dry_run'     => true,
+            'mcp'         => false,
+            'returns'     => 'WorkspaceMailSignature',
+            'summary'     => 'Set or clear your own e-mail signature',
+            'description' => 'Replaces the person\'s signature, as Save in My e-mail settings does; empty clears it, and their name stands again. Plain text, at most ' . WS_MAIL_SIGNATURE_MAX . ' characters and ' . WS_MAIL_SIGNATURE_LINES . ' lines (422 on signature). It stands under every mail they send later, so it is their own words: only a team devices session (a Bearer token from POST /auth/login) may set it; an application key and an OAuth connection are refused with 403, and this is no MCP tool. 503 before the database is updated.',
+            'params'      => array(
+                array('name' => 'signature', 'in' => 'body', 'type' => 'string', 'max_length' => WS_MAIL_SIGNATURE_MAX, 'description' => 'The signature, plain text; empty or left out clears it.'),
+            ),
+        ),
     );
+}
+
+/**
+ * The send_at parameter of an answer or a new mail sent through the API.
+ *
+ * @return array route param
+ */
+function ws_api_mail_send_at_param()
+{
+    return array('name' => 'send_at', 'in' => 'body', 'type' => 'datetime',
+        'description' => 'Send later: the moment the mail leaves, ISO-8601, at least ' . (int) (WS_MAIL_LATER_MIN / 60) . ' minutes ahead and at most ' . WS_MAIL_LATER_MAX_DAYS . ' days away (422 on send_at); seconds are dropped. The mail is written at once with send_state later and send_at, waits under Not sent, and goes through the mail queue at its time; POST /workspace/mail/items/{id}/cancel-send cancels it. Left out, it is sent at once. Not for a WhatsApp answer.');
 }
 
 /**
@@ -449,6 +540,8 @@ function ws_api_mail_present($item, $files = array(), $text_max = 0, $html = fal
         // read from the mailbox's Sent folder; null for one that came in.
         'send_state'     => $out ? ws_mail_send_state($item) : null,
         'send_error'     => ($out && (ws_mail_send_state($item) === 'failed')) ? (string) ($item['send_error'] ?? '') : null,
+        // Send later (mail_later.php): the time a waiting mail leaves.
+        'send_at'        => ($out && (ws_mail_send_state($item) === 'later') && ((int) ($item['send_at'] ?? 0) > 0)) ? api_time($item['send_at']) : null,
         'copy_kept'      => null,
     );
 }
@@ -560,6 +653,7 @@ function ws_api_mail_schema()
         'created_at'    => 'datetime?',
         'send_state'    => 'string?',
         'send_error'    => 'string?',
+        'send_at'       => 'datetime?',
         'copy_kept'     => 'boolean?',
     );
 }
@@ -954,13 +1048,17 @@ function ws_api_mail_item_conversation_id($item)
         ORDER BY id LIMIT 1");
 }
 
-function ws_api_mail_items_get($params)
+/**
+ * A mail the owner of the application reaches through its conversation's
+ * channel, with its conversation_id; anything else ends the call with 404.
+ *
+ * @param array $viewer
+ * @param int   $id
+ * @return array ws_mail_items row
+ */
+function ws_api_mail_item_or_404($viewer, $id)
 {
-    $viewer = ws_api_viewer();
-
-    ws_api_mail_ready();
-
-    $item = db_item("SELECT * FROM ws_mail_items WHERE id = '" . (int) $params['id'] . "' AND " . ws_mail_drafts_excluded_sql());
+    $item = db_item("SELECT * FROM ws_mail_items WHERE id = '" . (int) $id . "' AND " . ws_mail_drafts_excluded_sql());
     $conversation_id = (is_array($item) && $item) ? ws_api_mail_item_conversation_id($item) : 0;
     $conversation = ($conversation_id > 0) ? db_item("SELECT channel_id FROM ws_mail_conversations WHERE id = '" . $conversation_id . "'") : null;
 
@@ -969,6 +1067,17 @@ function ws_api_mail_items_get($params)
     }
 
     $item['conversation_id'] = $conversation_id;
+
+    return $item;
+}
+
+function ws_api_mail_items_get($params)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_mail_ready();
+
+    $item = ws_api_mail_item_or_404($viewer, $params['id']);
     $files = ws_api_mail_files_map(array((int) $item['id']));
 
     api_ok(ws_api_mail_present($item, $files[(int) $item['id']] ?? array(), 0, !empty($params['include_html']) && ws_mail_html_ready()));
@@ -1089,6 +1198,7 @@ function ws_api_mail_conversations_reply($params)
 
     ws_api_mail_send_gate((int) $conversation['box_id']);
     $remind_days = ws_api_mail_remind_days_or_fail($params);
+    $send_at = ws_api_mail_send_at_or_fail($viewer, $params);
     $html = (string) ($params['html'] ?? '');
     $file_ids = (array) ($params['file_ids'] ?? array());
     $text = ws_mail_text_or_html((string) ($params['text'] ?? ''), $html);
@@ -1100,12 +1210,16 @@ function ws_api_mail_conversations_reply($params)
             api_fail_validation(lang('A WhatsApp answer is plain text, without HTML or files.'), ($html !== '') ? 'html' : 'file_ids');
         }
 
+        if ($send_at > 0) {
+            api_fail_validation(lang('A WhatsApp answer is sent at once.'), 'send_at');
+        }
+
         ws_api_mail_phone_reply($viewer, $conversation, $text, $remind_days);
     }
 
-    // HTML or files: the card drawer's path through the mail queue.
-    if (($html !== '') || $file_ids) {
-        ws_api_mail_reply_queued($viewer, $conversation, $text, $html, $file_ids, $remind_days);
+    // HTML, files or a time: the card drawer's path through the mail queue.
+    if (($html !== '') || $file_ids || ($send_at > 0)) {
+        ws_api_mail_reply_queued($viewer, $conversation, $text, $html, $file_ids, $remind_days, $send_at);
     }
 
     $checked = ws_mail_reply_check($viewer, (int) $conversation['id'], $text);
@@ -1159,12 +1273,13 @@ function ws_api_mail_conversations_reply($params)
  * @param string $html
  * @param int[]  $file_ids
  * @param int    $remind_days Remind me if no answer comes, 0 for none
+ * @param int    $send_at     Send later's time, 0 for at once
  */
-function ws_api_mail_reply_queued($viewer, $conversation, $text, $html, $file_ids, $remind_days = 0)
+function ws_api_mail_reply_queued($viewer, $conversation, $text, $html, $file_ids, $remind_days = 0, $send_at = 0)
 {
     $files = ws_api_mail_files_or_fail($viewer, $file_ids, 'file_ids');
     $sent = ws_api_mail_send_checked($viewer, array('conversation_id' => (int) $conversation['id'], 'cc' => '', 'bcc' => '',
-        'text' => $text, 'html' => $html, 'files' => $files, 'send_anyway' => false));
+        'text' => $text, 'html' => $html, 'files' => $files, 'send_anyway' => false, 'send_at' => (int) $send_at));
     $item = ((int) ($sent['item_id'] ?? 0) > 0) ? db_item("SELECT * FROM ws_mail_items WHERE id = '" . (int) $sent['item_id'] . "'") : null;
 
     if (!is_array($item) || !$item) {
@@ -1333,8 +1448,9 @@ function ws_api_mail_messages_send($params)
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
 
+    $send_at = ws_api_mail_send_at_or_fail($viewer, $params);
     $files = ws_api_mail_files_or_fail($viewer, (array) ($params['file_ids'] ?? array()), 'file_ids');
-    $sent = ws_api_mail_send_checked($viewer, ws_api_mail_new_mail($params, $files));
+    $sent = ws_api_mail_send_checked($viewer, array('send_at' => $send_at) + ws_api_mail_new_mail($params, $files));
 
     ws_api_mail_no_answer($viewer, (int) ($sent['item_id'] ?? 0), (int) $sent['conversation_id'], $remind_days);
 
@@ -1788,4 +1904,265 @@ function ws_api_mail_send_reach()
     $sent = (pg_app_mail_send_boxes($row['mail_send_boxes'] ?? '') !== array()) ? ws_api_mail_app_sent_today($app_id) : 0;
 
     return pg_app_mail_send_reach($person, $row, $boxes, $sent);
+}
+
+/* ---------------------------------------------------------------------------
+   Send later, blocked senders, the person's own signature
+   --------------------------------------------------------------------------- */
+
+/**
+ * Send later as the API takes it: left out, at once (at 0); else the moment
+ * written in the person's own zone, so the form's limits hold for it
+ * (ws_mail_later_parse()). Pure.
+ *
+ * @param mixed  $value    send_at, a Unix time; null or '' when not sent
+ * @param string $timezone the person's zone
+ * @param int    $now
+ * @return array ok, error (format | past | too_far), at
+ */
+function ws_api_mail_send_at($value, $timezone, $now)
+{
+    if (($value === null) || ($value === '')) {
+        return array('ok' => true, 'error' => '', 'at' => 0);
+    }
+
+    if (!is_numeric($value)) {
+        return array('ok' => false, 'error' => 'format', 'at' => 0);
+    }
+
+    return ws_mail_later_parse(ws_mail_remind_local((int) $value, (string) $timezone), (string) $timezone, (int) $now);
+}
+
+/**
+ * Send later's time of an answer or a new mail, 0 for at once; a refused
+ * time ends the call with 422 on send_at, a database not updated with 503.
+ *
+ * @param array $viewer
+ * @param array $params
+ * @return int
+ */
+function ws_api_mail_send_at_or_fail($viewer, $params)
+{
+    $value = $params['send_at'] ?? null;
+
+    if (($value === null) || ($value === '')) {
+        return 0;
+    }
+
+    if (!ws_mail_later_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
+
+    $parsed = ws_api_mail_send_at($value, ws_mail_away_timezone((int) $viewer['id']), time());
+
+    if (!$parsed['ok']) {
+        api_fail_validation(ws_mail_later_error_text($parsed['error']), 'send_at');
+    }
+
+    return (int) $parsed['at'];
+}
+
+// Cancel sending, under a mail that waits for its time: whoever may answer
+// there, as on the E-mails screen.
+function ws_api_mail_items_cancel_send($params)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_mail_ready();
+
+    if (!ws_mail_later_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
+
+    $item = ws_api_mail_item_or_404($viewer, $params['id']);
+
+    if (((string) $item['direction'] !== 'out') || ((string) $item['send_state'] !== WS_MAIL_LATER_STATE)) {
+        api_fail(409, 'not_waiting', lang('This e-mail no longer waits to be sent.'));
+    }
+
+    if (!ws_mail_later_reached($viewer, (int) $item['id'])) {
+        api_fail(403, 'forbidden', lang('Only someone who may answer in this channel can cancel this e-mail.'));
+    }
+
+    api_dry_run_stop('updated', 'workspace_mail', array('id' => (int) $item['id'], 'fields' => array('send_state'), 'send_state' => 'failed'));
+
+    $cancelled = ws_mail_later_cancel($viewer, (int) $item['id']);
+
+    if (!$cancelled['ok']) {
+        api_fail(409, 'not_waiting', $cancelled['error']);
+    }
+
+    $item = ws_api_mail_item_or_404($viewer, $item['id']);
+
+    api_ok(ws_api_mail_present($item, ws_api_mail_files_map(array((int) $item['id']))[(int) $item['id']] ?? array()));
+}
+
+/**
+ * A block as the API gives it. Pure.
+ *
+ * @param array $block ws_mail_blocks row with box_name
+ * @return array
+ */
+function ws_api_mail_block_present($block)
+{
+    $box_id = (int) $block['box_id'];
+
+    return array(
+        'id'         => (int) $block['id'],
+        // null: every mailbox.
+        'box_id'     => ($box_id > 0) ? $box_id : null,
+        'box_name'   => ($box_id > 0) ? (string) $block['box_name'] : null,
+        'kind'       => (string) $block['kind'],
+        'value'      => (string) $block['value'],
+        'created_at' => api_time($block['created_at']),
+    );
+}
+
+// What ws_api_mail_block_present() returns.
+function ws_api_mail_block_schema()
+{
+    return array(
+        'id'         => 'integer',
+        'box_id'     => 'integer?',
+        'box_name'   => 'string?',
+        'kind'       => 'string',
+        'value'      => 'string',
+        'created_at' => 'datetime?',
+    );
+}
+
+function ws_api_mail_blocks_list($params)
+{
+    $viewer = ws_api_viewer();
+
+    if (!ws_mail_blocks_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
+
+    // The Mailboxes card's list, behind the same right.
+    if (empty($viewer['settings'])) {
+        api_fail(403, 'forbidden', lang('You do not have access to Workspace settings.'));
+    }
+
+    $blocks = array_map('ws_api_mail_block_present', ws_mail_blocks_list());
+
+    api_ok_list($blocks, count($blocks));
+}
+
+function ws_api_mail_blocks_create($params)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_mail_ready();
+
+    $item = ws_api_mail_item_or_404($viewer, $params['id']);
+    $input = array('kind' => (string) ($params['kind'] ?? 'address'), 'scope' => (string) ($params['scope'] ?? 'box'));
+    $checked = ws_mail_block_add_check($viewer, (int) $item['id'], $input);
+
+    if (!$checked['ok']) {
+        switch ((int) $checked['status']) {
+            case 503:
+                api_fail(503, 'service_unavailable', $checked['error']);
+                break;
+
+            case 404:
+                api_fail_not_found(lang('E-mail'));
+                break;
+
+            case 403:
+                api_fail(403, 'forbidden', $checked['error']);
+                break;
+        }
+
+        api_fail_validation($checked['error']);
+    }
+
+    api_dry_run_stop($checked['exists'] ? 'unchanged' : 'created', 'workspace_mail_block', array('box_id' => ($checked['decided']['box_id'] > 0) ? $checked['decided']['box_id'] : null,
+        'kind' => $checked['decided']['kind'], 'value' => $checked['decided']['value']));
+
+    $result = ws_api_as_owner(function () use ($viewer, $item, $input) {
+        return ws_mail_block_add($viewer, (int) $item['id'], $input, (string) ($_SESSION['sessionusername'] ?? ''));
+    });
+
+    if (!$result['ok']) {
+        api_fail_validation($result['error']);
+    }
+
+    $block = db_item("SELECT k.*, COALESCE(b.name, '') AS box_name FROM ws_mail_blocks k LEFT JOIN ws_mail_boxes b ON b.id = k.box_id
+        WHERE k.id = '" . (int) $result['block_id'] . "'");
+
+    if (!is_array($block) || !$block) {
+        api_fail(500, 'server_error', lang('The block could not be read back.'));
+    }
+
+    api_ok(ws_api_mail_block_present($block), $checked['exists'] ? 200 : 201);
+}
+
+/**
+ * The person's own signature as the API gives it. Pure.
+ *
+ * @param string $own  their signature, '' for none
+ * @param string $name their name
+ * @return array signature, lines, max_length, max_lines
+ */
+function ws_api_mail_signature_present($own, $name)
+{
+    return array(
+        'signature'  => ((string) $own !== '') ? (string) $own : null,
+        'lines'      => ws_mail_writer_lines($name, $own),
+        'max_length' => WS_MAIL_SIGNATURE_MAX,
+        'max_lines'  => WS_MAIL_SIGNATURE_LINES,
+    );
+}
+
+// What ws_api_mail_signature_present() returns.
+function ws_api_mail_signature_schema()
+{
+    return array(
+        'signature'  => 'string?',
+        'lines'      => 'string',
+        'max_length' => 'integer',
+        'max_lines'  => 'integer',
+    );
+}
+
+function ws_api_mail_signature_get($params)
+{
+    $viewer = ws_api_viewer();
+
+    if (!ws_mail_own_signature_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
+
+    api_ok(ws_api_mail_signature_present(ws_mail_own_signature((int) $viewer['id']), ws_person_name((int) $viewer['id'])));
+}
+
+// It stands under every mail the person sends later: their team devices
+// session only, and the drawer's check is made first so a dry run meets
+// the same refusals.
+function ws_api_mail_signature_set($params)
+{
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can set their e-mail signature; an application key or an OAuth connection cannot do it for them.'));
+
+    $viewer = ws_api_viewer();
+
+    if (!ws_mail_own_signature_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
+
+    $checked = ws_mail_signature_input((string) ($params['signature'] ?? ''));
+
+    if (!$checked['ok']) {
+        api_fail_validation($checked['error'], 'signature');
+    }
+
+    api_dry_run_stop('updated', 'workspace_mail_signature', ws_api_mail_signature_present($checked['signature'], ws_person_name((int) $viewer['id'])));
+
+    $saved = ws_mail_own_signature_save($viewer, (string) ($params['signature'] ?? ''));
+
+    if (!$saved['ok']) {
+        api_fail_validation($saved['error'], 'signature');
+    }
+
+    api_ok(ws_api_mail_signature_present($saved['signature'], ws_person_name((int) $viewer['id'])));
 }

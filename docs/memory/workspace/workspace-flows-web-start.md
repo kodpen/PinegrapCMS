@@ -10,7 +10,7 @@ description: The web address start box (kind web, B7): flow_start.php?flow=&key=
 ## Where is the secret?
 - 32 random bytes as 64 hex characters, sealed with the site's key (`encrypt_string_with_iv()`, "cipher:iv") in `config_text` row `ws_flow_web_<flow id>`: no schema change, never in the graph, so versions, templates, copies and API reads never carry it. In `pg_reseal_registry()` (kind iv, key name). No encryption key: no address.
 - Compared with `hash_equals()` after a shape check (`ws_flow_web_secret_matches()`).
-- Shown and renewed only through the panel action `ws_flow_web_address` (`ws_flow_for(..., 'edit')`, `renew: 1` makes a new one, the old stops at once; activity log line). The canvas box draws it with a Make / Renew button (`webAddressField()`).
+- Shown and renewed only through the panel action `ws_flow_web_address` (`ws_flow_for(..., 'edit')`, `renew: 1` makes a new one, the old stops at once; activity log line). The canvas box draws it with a Make / Renew button (`webAddressField()`). The API reads and renews it from the team devices session only, no tool (`workspace-api-flow-web-address.md`).
 
 ## What does a run read?
 - The box declares `fields` (key `^[a-z_][a-z0-9_]{0,31}$`, type text or number, at most 20: `ws_flow_web_normalize()`); `ws_flow_trigger_outputs('web', $config)` gives them as `{{trigger.<key>}}`.
