@@ -256,3 +256,60 @@ function test_ws_channel_icon_names_are_translated()
 
 	pg_assert_true(strpos($source, "lang(array('info' => true))") === false, 'no language test in the picker list');
 }
+
+// A new channel's form draws the kind icon channelKindIcon() (workspace.js)
+// gives, which is the one ws_channel_kind_icon() saves the channel with: a
+// channel made from a contact's, user account's or current account's record
+// shows its customer icon, not a hash.
+function test_ws_channel_form_kind_icon_matches_server()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$start = strpos($source, "\n    function channelKindIcon(");
+	pg_assert_true($start !== false, 'channelKindIcon() is found');
+
+	if ($start === false) {
+		return;
+	}
+
+	$end = strpos($source, "\n    }\n", (int) $start);
+	$function = substr($source, (int) $start, (int) $end - (int) $start) . "\n    }\n";
+
+	$cases = array(
+		array('public', '', 0),
+		array('private', '', 0),
+		array('private', 'contact', 5),
+		array('guest', '', 0),
+		array('public', 'contact', 5),
+		array('public', '', 5),
+		array('public', 'contact', 0),
+		array('public', 'user_account', 0),
+		array('public', 'erp_account', 0),
+	);
+
+	$file = tempnam(sys_get_temp_dir(), 'pgwschicon');
+	file_put_contents($file, "'use strict';\n" . $function
+		. "\nconsole.log(JSON.stringify(" . json_encode($cases) . ".map(function (one) { return channelKindIcon(one[0], one[1], one[2]); })));\n");
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	$printed = implode("\n", $out);
+	pg_assert_same(0, $code, $printed);
+	$answer = json_decode($printed, true);
+	pg_assert_true(is_array($answer), 'Node printed JSON: ' . $printed);
+
+	foreach ($cases as $index => $case) {
+		$server = ws_channel_kind_icon(array('kind' => $case[0], 'customer_type' => $case[1], 'contact_id' => $case[2]));
+		pg_assert_same($server, $answer[$index] ?? null, implode('/', $case) . ' draws the icon it is saved with');
+	}
+
+	pg_assert_same(array('bi-hash', 'bi-lock', 'bi-lock', 'bi-door-open', 'bi-person-vcard', 'bi-person-vcard', 'bi-person-vcard', 'bi-person-badge', 'bi-building'), $answer);
+}
