@@ -12,7 +12,8 @@ module: page_bulk
 - Sitemap: turned on only for the types the page screen stores it for (`pg_page_bulk_sitemap_types()` = `pg_sitemap_page_types()` + form item view, calendar event view, catalog detail; the detail types' switch lists their records), off for any type, and always 0 while noindex is 1 (`pg_page_form_index_flags()`). nofollow is kept only while noindex is 1.
 - SEO stale: `seo_analysis_current = 0` when folder, search, sitemap, noindex or nofollow actually change, or a style is written to the page (not to `preview_styles`). Comments do not mark it. A File Manager page rename or move (`includes/explorer/handle_items.php`) marks it in the same UPDATE (`tests/explorer_page_seo_stale_test.php`); Mass Edit (`mass_edit.php`, table and Find and Replace card) marks it in each UPDATE of name, title, description, search or keywords (#4254, `tests/seo_stale_mass_edit_test.php`). A Recycle Bin restore into a chosen folder and a whole-folder move do not.
 - Tag cloud: `update_tag_cloud_keywords_for_page()` when `page_search` flips.
-- Unchanged values are not written.
+- Unchanged values are not written: the comments switch too, compared with the `comments` column `pg_page_bulk_fetch()` reads (before the 2026-12-08 hunt it was written whatever the page had).
+- The sentences for what was left alone (a draft's folder, a visual page's style, sitemap on a noindex page or an unlisted type) come from `pg_page_bulk_left_alone($tally)`, used by both screens.
 
 ## What happens when a write fails?
 - `pg_page_bulk_apply()` answers false as soon as a `preview_styles` DELETE/INSERT or the page UPDATE (`db_q()`) fails, and skips the tag cloud update; true otherwise. Edit Pages stops with 'Query failed.' before the audit row and the count. The File Manager panel (JSON, no `output_error()`) leaves the page out of the count, the audit and the log, and names it ("The page {var:1} could not be saved."); `updated` and the status read the pages written.
@@ -25,4 +26,4 @@ module: page_bulk
 ## Where is it tested?
 - `tests/page_bulk_edit_test.php` (the decisions); `tests/audit_log_test.php` checks the File Manager reads the audit rows before `pg_page_bulk_apply()`.
 
-Related: docs/memory/visitors/page-noindex-switch.md, docs/memory/visitors/sitemap-listed-pages.md
+Related: docs/memory/ui/page-bulk-edit-file-manager.md, docs/memory/visitors/page-noindex-switch.md, docs/memory/visitors/sitemap-listed-pages.md
