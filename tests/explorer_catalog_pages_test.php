@@ -34,3 +34,56 @@ function test_explorer_catalog_pages_live_in_their_own_file()
 	pg_assert_false(strpos($pages, '__FILE__') !== false, 'paths built from PG_FUNCTIONS_DIR');
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/explorer/catalog_pages.php');", $explorer, 'loaded by the explorer');
 }
+
+// A subgroup is reached through every page that lists one of its ancestors:
+// the group itself first, then each parent up to the root. A broken parent
+// chain (a loop or a missing parent) ends the walk.
+function test_explorer_catalog_group_lineage()
+{
+	$map = array(
+		1 => array('parent_id' => 0),
+		2 => array('parent_id' => 1),
+		3 => array('parent_id' => 2),
+		7 => array('parent_id' => 8),
+		8 => array('parent_id' => 7),
+		9 => array('parent_id' => 44));
+
+	pg_assert_same(array(3, 2, 1), pg_catalog_group_lineage($map, 3), 'subgroup, parent, root');
+	pg_assert_same(array(1), pg_catalog_group_lineage($map, 1), 'the root alone');
+	pg_assert_same(array(7, 8), pg_catalog_group_lineage($map, 7), 'a loop ends');
+	pg_assert_same(array(9), pg_catalog_group_lineage($map, 9), 'a missing parent ends');
+	pg_assert_same(array(), pg_catalog_group_lineage($map, 55), 'not in the map: binned or gone');
+	pg_assert_same(array(), pg_catalog_group_lineage($map, 0), 'no group');
+}
+
+// The group a catalog widget shows: the one it is pinned to, or the whole
+// catalog (the root group) for a Catalog listing set to no group, which
+// shows every group. Any other widget without a group shows none.
+function test_explorer_catalog_widget_group()
+{
+	pg_assert_same(12, pg_catalog_widget_group(array('regionType' => 'catalog_listing', 'product_group_id' => '12'), 1), 'pinned');
+	pg_assert_same(1, pg_catalog_widget_group(array('regionType' => 'catalog_listing', 'product_group_id' => 0), 1), 'listing of all groups');
+	pg_assert_same(1, pg_catalog_widget_group(array('regionType' => 'catalog_listing'), 1), 'listing without the key');
+	pg_assert_same(0, pg_catalog_widget_group(array('regionType' => 'catalog_listing'), 0), 'no root group');
+	pg_assert_same(0, pg_catalog_widget_group(array('regionType' => 'tag_cloud', 'product_group_id' => 0), 1), 'other widget, no group');
+	pg_assert_same(0, pg_catalog_widget_group('not an array', 1), 'unreadable config');
+}
+
+// The root group: the one without a parent.
+function test_explorer_catalog_root_group_id()
+{
+	pg_assert_same(4, pg_catalog_root_group_id(array(5 => array('parent_id' => 4), 4 => array('parent_id' => 0))), 'root');
+	pg_assert_same(0, pg_catalog_root_group_id(array()), 'empty catalog');
+}
+
+// Pages in the Recycle Bin or the Drafts folder are not on the site, so the
+// list of pages that show a group leaves them out.
+function test_explorer_catalog_pages_off_site_sql()
+{
+	pg_assert_same(" AND (page.page_folder NOT IN (5,9))", pg_catalog_pages_off_site_sql(array('5', 9, 0, 'x')), 'folders');
+	pg_assert_same('', pg_catalog_pages_off_site_sql(array()), 'no bin, no drafts folder');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/catalog_pages.php');
+
+	pg_assert_same(2, substr_count($source, 'pg_catalog_pages_off_site_sql(pg_catalog_off_site_folder_ids())'), 'both routes leave them out');
+}

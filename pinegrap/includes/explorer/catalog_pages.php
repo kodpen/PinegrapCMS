@@ -23,7 +23,79 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // a link: a group can be the subject of a legacy catalog page and, at the same
 // time, be listed by a catalog widget that lives in a page style several pages
 // share. Both routes are followed here.
-//
+
+// The group itself, then each parent up to the root: a visitor reaches a
+// subgroup by walking down from a page that lists any of these. Empty for a
+// group the map lacks (binned or gone). A parent chain that loops or names a
+// missing parent ends the walk.
+function pg_catalog_group_lineage($map, $group_id)
+{
+    $lineage = array();
+    $current = (int) $group_id;
+
+    while (($current > 0) && isset($map[$current]) && (in_array($current, $lineage, true) == false)) {
+        $lineage[] = $current;
+        $current = (int) $map[$current]['parent_id'];
+    }
+
+    return $lineage;
+}
+
+// The root product group (the one without a parent), or 0 for an empty
+// catalog.
+function pg_catalog_root_group_id($map)
+{
+    foreach ((array) $map as $group_id => $group) {
+        if ((int) $group['parent_id'] == 0) {
+            return (int) $group_id;
+        }
+    }
+
+    return 0;
+}
+
+// The group a catalog widget's configuration shows: the one it is pinned to;
+// for a Catalog listing set to no group, the root, since it lists the whole
+// catalog (_civ_resolve_catalog_listing_root_group_id() reads it the same way); 0 for any
+// other widget without a group.
+function pg_catalog_widget_group($config, $root_id)
+{
+    if (is_array($config) == false) {
+        return 0;
+    }
+
+    if (isset($config['product_group_id']) && ((int) $config['product_group_id'] > 0)) {
+        return (int) $config['product_group_id'];
+    }
+
+    if (isset($config['regionType']) && ($config['regionType'] === 'catalog_listing')) {
+        return (int) $root_id;
+    }
+
+    return 0;
+}
+
+// The folders whose pages are not on the site: the Recycle Bin with every
+// folder under it, and the Drafts folder.
+function pg_catalog_off_site_folder_ids()
+{
+    return function_exists('pg_page_off_site_folder_ids') ? pg_page_off_site_folder_ids() : array();
+}
+
+// The SQL that leaves out pages in these folders, or '' when there are none.
+function pg_catalog_pages_off_site_sql($folder_ids)
+{
+    $ids = array();
+
+    foreach ((array) $folder_ids as $folder_id) {
+        if ((int) $folder_id > 0) {
+            $ids[] = (int) $folder_id;
+        }
+    }
+
+    return (count($ids) > 0) ? " AND (page.page_folder NOT IN (" . implode(',', $ids) . "))" : '';
+}
+
 // Route two costs a scan of two text columns, so it is done ONCE per request
 // for every group at once and kept. Asking per group meant re-scanning
 // shared_components and every page style again for each of a product's groups
@@ -38,21 +110,24 @@ function pg_catalog_widget_pages()
 
     $map = array();
 
-    // Which widgets are pinned to a group, and which group each one means.
+    // Which widgets are pinned to a group, and which group each one means; a
+    // Catalog listing pinned to none shows the whole catalog.
     $widgets = db_items(
         "SELECT id, system_region_config
         FROM shared_components
-        WHERE system_region_config LIKE '%\"product_group_id\"%'
+        WHERE (system_region_config LIKE '%\"product_group_id\"%')
+           OR (system_region_config LIKE '%\"regionType\":\"catalog\\_listing\"%')
         ORDER BY id");
 
     $group_of_widget = array();
+    $root_id = pg_catalog_root_group_id(pg_catalog_group_map());
 
     foreach ((array) $widgets as $widget) {
 
-        $config = json_decode((string) $widget['system_region_config'], true);
+        $group_id = pg_catalog_widget_group(json_decode((string) $widget['system_region_config'], true), $root_id);
 
-        if ((is_array($config)) && (isset($config['product_group_id'])) && ((int) $config['product_group_id'] > 0)) {
-            $group_of_widget[(int) $widget['id']] = (int) $config['product_group_id'];
+        if ($group_id > 0) {
+            $group_of_widget[(int) $widget['id']] = $group_id;
         }
     }
 
@@ -71,8 +146,9 @@ function pg_catalog_widget_pages()
             "SELECT page.page_id, page.page_name
             FROM page
             INNER JOIN style ON style.style_id = page.page_style
-            WHERE (" . pg_page_tree_sql_expr() . " LIKE '%\"sharedId\":" . e($widget_id) . ",%')
-               OR (" . pg_page_tree_sql_expr() . " LIKE '%\"sharedId\":" . e($widget_id) . "}%')
+            WHERE ((" . pg_page_tree_sql_expr() . " LIKE '%\"sharedId\":" . e($widget_id) . ",%')
+               OR (" . pg_page_tree_sql_expr() . " LIKE '%\"sharedId\":" . e($widget_id) . "}%'))"
+            . pg_catalog_pages_off_site_sql(pg_catalog_off_site_folder_ids()) . "
             ORDER BY page.page_name");
 
         foreach ((array) $rows as $row) {
@@ -91,7 +167,9 @@ function pg_catalog_widget_pages()
     return $map;
 }
 
-function pg_catalog_pages_for_group($group_id)
+// The pages that list exactly this group: its legacy catalog pages and the
+// pages holding a catalog widget pinned to it.
+function pg_catalog_pages_listing_group($group_id)
 {
     static $cache = array();
 
@@ -112,7 +190,8 @@ function pg_catalog_pages_for_group($group_id)
         "SELECT page.page_id, page.page_name
         FROM catalog_pages
         INNER JOIN page ON page.page_id = catalog_pages.page_id
-        WHERE catalog_pages.product_group_id = '" . e($group_id) . "'
+        WHERE (catalog_pages.product_group_id = '" . e($group_id) . "')"
+        . pg_catalog_pages_off_site_sql(pg_catalog_off_site_folder_ids()) . "
         ORDER BY page.page_name");
 
     foreach ((array) $rows as $row) {
@@ -133,9 +212,22 @@ function pg_catalog_pages_for_group($group_id)
         }
     }
 
-    $cache[$group_id] = array_values($pages);
+    $cache[$group_id] = $pages;
 
-    return $cache[$group_id];
+    return $pages;
+}
+
+// The pages a group is visible on: those listing it and those listing one
+// of its ancestors, from which the visitor walks down into it.
+function pg_catalog_pages_for_group($group_id)
+{
+    $pages = array();
+
+    foreach (pg_catalog_group_lineage(pg_catalog_group_map(), $group_id) as $lineage_id) {
+        $pages += pg_catalog_pages_listing_group($lineage_id);
+    }
+
+    return array_values($pages);
 }
 
 // A product is reachable through every page that lists any group it belongs
@@ -159,20 +251,13 @@ function pg_catalog_pages_for_product($product_id)
     $wanted = array();
 
     foreach ((array) $groups as $group_id) {
-
-        $current = (int) $group_id;
-        $guard = 200;
-
-        while (($current > 0) && (isset($map[$current])) && ($guard-- > 0)) {
-            $wanted[$current] = true;
-            $current = (int) $map[$current]['parent_id'];
+        foreach (pg_catalog_group_lineage($map, $group_id) as $lineage_id) {
+            $wanted[$lineage_id] = true;
         }
     }
 
     foreach (array_keys($wanted) as $group_id) {
-        foreach (pg_catalog_pages_for_group($group_id) as $page) {
-            $pages[$page['id']] = $page;
-        }
+        $pages += pg_catalog_pages_listing_group($group_id);
     }
 
     return array_values($pages);
