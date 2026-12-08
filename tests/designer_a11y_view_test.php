@@ -418,9 +418,9 @@ function test_designer_a11y_view_outline_keeps_its_place()
 }
 
 // Tab in the "See as" menu closes it and gives the focus back to its
-// button first, so the key goes on to the card's next control, not past
-// the card to whatever follows the canvas.
-function test_designer_a11y_view_tab_in_the_see_menu_stays_in_the_card()
+// button first, so the key goes on from there, not past the view to the
+// editor's panels.
+function test_designer_a11y_view_tab_in_the_see_menu_goes_on_from_its_button()
 {
 	$res = designer_a11y_view_run('style_designer_accessview.js', array('onMenuKey'),
 		'var document = { activeElement: null }; var closed = [];' . "\n"
