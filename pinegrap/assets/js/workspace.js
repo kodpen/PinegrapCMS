@@ -32819,7 +32819,15 @@
                 kit: window.PGWsKit,
                 ctxMenu: ctxMenu,
                 current: function () { return current; },
-                reload: function () { return loadList(); },
+                // The open note is read again too: locked, its shares
+                // ended, its head still offered "Lock" and Share.
+                reload: function () {
+                    if (current && current.id) {
+                        refresh(current);
+                    }
+
+                    return loadList();
+                },
                 // A right PIN: the note asked for opens, or the list shows
                 // the locked groups' notes.
                 opened: function (noteId) {
@@ -35886,10 +35894,20 @@
                 drawList();
 
                 if (current && current.id === note.id) {
-                    ['with', 'in', 'pinned', 'channel'].forEach(function (key) { current[key] = data.note[key]; });
+                    ['with', 'in', 'pinned', 'channel', 'locked'].forEach(function (key) { current[key] = data.note[key]; });
                     drawHead();
                 }
-            }).catch(function () {});
+            }).catch(function (error) {
+                // Locked just now behind a closed lock: the note stays open
+                // as it was, its head offering Unlock; a locked note is
+                // shared with nobody.
+                if (error && error.code === 'note_locked' && current && current.id === note.id) {
+                    current.locked = true;
+                    current['with'] = [];
+                    current['in'] = [];
+                    drawHead();
+                }
+            });
         }
 
         // ── sharing, pinning, leaving ──

@@ -203,3 +203,18 @@ function test_workspace_note_head_pin_redraws_the_head()
 	pg_assert_contains('current.pinned = !note.pinned;', $pin);
 	pg_assert_contains('drawHead();', $pin, 'the head\'s menu follows the pin');
 }
+
+// Lock in the head's "⋯" locked the open note and ended its shares, but the
+// head kept "Lock", Share's channel and the shares line: only the list was
+// read again. The open note is read again too, its head drawn with it.
+function test_workspace_note_head_lock_reads_the_open_note_again()
+{
+	$main = workspace_note_head_test_source('assets/js/workspace.js');
+	$ctx = workspace_note_head_test_function($main, 'function lockCtx() {');
+	$refresh = workspace_note_head_test_function($main, 'function refresh(note) {');
+
+	pg_assert_contains('refresh(current);', $ctx, 'a lock or unlock reads the open note again');
+	pg_assert_contains("'locked'", $refresh, 'the open note takes its lock from the server');
+	pg_assert_contains('drawHead();', $refresh, 'and draws its head again');
+	pg_assert_contains("error.code === 'note_locked'", $refresh, 'locked behind a closed lock, the head still learns it');
+}
