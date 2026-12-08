@@ -117,8 +117,9 @@
         status: 'teal', checkin: 'blue', agent: 'violet', more: 'gray'
     };
 
-    // The colours a writer is drawn in, by the order they first wrote.
-    var TONES = 8;
+    // The colours a writer can be drawn in: the themes of their face in
+    // the conversation (senderTone() in workspace.js).
+    var THEMES = ['primary', 'info', 'warning', 'accent', 'danger', 'secondary', 'success', 'inverse'];
 
     var cache = { channelId: 0, data: null, readAt: 0, reading: null, braked: 0, fresh: {}, again: false, token: 0 };
     var views = {};
@@ -518,6 +519,17 @@
         return (letters || '?').toLocaleUpperCase();
     }
 
+    // The colour a writer is drawn in: the theme the server gives them,
+    // the one their face and their message take in the conversation; grey
+    // (sys) for the system's lines and anyone not named. Pure.
+    function timelineTone(person) {
+        if (!person || (person.kind === 'system') || (Number(person.tone) < 0)) {
+            return 'sys';
+        }
+
+        return (THEMES.indexOf(person.theme) !== -1) ? person.theme : 'sys';
+    }
+
     // ── Time ──
 
     // The day of a time in the site's time zone, as 2026-11-21: one
@@ -685,10 +697,7 @@
     // ── Drawing ──
 
     function toneOf(data, s) {
-        var person = data.people[s];
-        var tone = person ? Number(person.tone) : -1;
-
-        return (tone < 0) ? 'sys' : String(tone % TONES);
+        return timelineTone(data.people[s]);
     }
 
     // The words a screen reader says for a message: who, when, the first

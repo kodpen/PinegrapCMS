@@ -16449,22 +16449,23 @@ html[data-bs-theme="dark"] .ws-group-icon {
   --ws-ctl-line: color-mix(in srgb, var(--pg-quiet) 50%, var(--pg-field-line));
   min-width: 0;
 }
-/* One writer, one colour, by the order they first wrote; grey for the
-   system's lines. The tone is the recipes' too (a legend pill, the card's
-   initials and kind). */
+/* One writer, one colour: the theme of their face and their message's
+   tint in the conversation (data-ws-tone of .ws-msg), sent by the server
+   as people[].theme; grey for the system's lines. The tone is the recipes'
+   too (a legend pill, the card's initials and kind). */
 .ws-ctl [data-tone],
 .ws-ctl-card {
   --ws-ctl-c: var(--pg-tone-gray);
   --pg-tone: var(--ws-ctl-c);
 }
-.ws-ctl [data-tone="0"], .ws-ctl-card[data-tone="0"] { --ws-ctl-c: var(--pg-tone-blue); }
-.ws-ctl [data-tone="1"], .ws-ctl-card[data-tone="1"] { --ws-ctl-c: var(--pg-tone-teal); }
-.ws-ctl [data-tone="2"], .ws-ctl-card[data-tone="2"] { --ws-ctl-c: var(--pg-tone-violet); }
-.ws-ctl [data-tone="3"], .ws-ctl-card[data-tone="3"] { --ws-ctl-c: var(--pg-tone-amber); }
-.ws-ctl [data-tone="4"], .ws-ctl-card[data-tone="4"] { --ws-ctl-c: var(--pg-tone-rose); }
-.ws-ctl [data-tone="5"], .ws-ctl-card[data-tone="5"] { --ws-ctl-c: color-mix(in srgb, var(--pg-tone-blue) 50%, var(--pg-tone-teal)); }
-.ws-ctl [data-tone="6"], .ws-ctl-card[data-tone="6"] { --ws-ctl-c: color-mix(in srgb, var(--pg-tone-violet) 50%, var(--pg-tone-rose)); }
-.ws-ctl [data-tone="7"], .ws-ctl-card[data-tone="7"] { --ws-ctl-c: color-mix(in srgb, var(--pg-tone-amber) 55%, var(--pg-tone-teal)); }
+.ws-ctl [data-tone="primary"], .ws-ctl-card[data-tone="primary"] { --ws-ctl-c: var(--pg-primary); }
+.ws-ctl [data-tone="info"], .ws-ctl-card[data-tone="info"] { --ws-ctl-c: var(--pg-info); }
+.ws-ctl [data-tone="warning"], .ws-ctl-card[data-tone="warning"] { --ws-ctl-c: var(--pg-warning); }
+.ws-ctl [data-tone="accent"], .ws-ctl-card[data-tone="accent"] { --ws-ctl-c: var(--pg-tone-violet); }
+.ws-ctl [data-tone="danger"], .ws-ctl-card[data-tone="danger"] { --ws-ctl-c: var(--pg-danger); }
+.ws-ctl [data-tone="secondary"], .ws-ctl-card[data-tone="secondary"] { --ws-ctl-c: var(--pg-secondary); }
+.ws-ctl [data-tone="success"], .ws-ctl-card[data-tone="success"] { --ws-ctl-c: var(--pg-success); }
+.ws-ctl [data-tone="inverse"], .ws-ctl-card[data-tone="inverse"] { --ws-ctl-c: var(--pg-fg-emphasis); }
 /* The well: 30px high, the card's tint with a hairline, no shadow. The
    port cuts the strip and shows no scrollbar; a cut end fades over 22px. */
 .ws-ctl-bar {
