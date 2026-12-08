@@ -19,6 +19,59 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The name a file or page is searched by. A row in the Recycle Bin is
+// parked under "pgbin_<id>_<name>" (pg_recycle_park_name()), while the
+// content that names it still carries its own name, the one a restore gives
+// back; searching the parked name found nothing and answered "not used"
+// right beside Delete permanently.
+function pg_explorer_usage_search_name($name, $id)
+{
+    $original = function_exists('pg_recycle_parked_original') ? pg_recycle_parked_original((string) $name, (int) $id) : '';
+
+    return ($original !== '') ? $original : (string) $name;
+}
+
+// The ways content writes a file's name: as stored, and URL-encoded. An
+// editor writes a name kept from before today's naming rules ("my
+// photo.jpg", a plus, a comma, parentheses) as "my%20photo.jpg" or fully
+// encoded, which a LIKE on the stored name never finds.
+function pg_explorer_file_usage_name_forms($name)
+{
+    $name = (string) $name;
+    $forms = array();
+
+    foreach (array($name, str_replace(' ', '%20', $name), rawurlencode($name)) as $form) {
+        if (($form !== '') && !in_array($form, $forms, true)) {
+            $forms[] = $form;
+        }
+    }
+
+    return $forms;
+}
+
+// Edit Calendar Event admits a Manager and above; a role-3 user needs the
+// calendars right, a calendar of the event (validate_calendar_event_access())
+// and, for a published event, the right to publish events.
+function pg_explorer_usage_event_open($role, $calendars, $event_access, $publish_right, $published)
+{
+    if ((int) $role < 3) {
+        return true;
+    }
+
+    return $calendars && $event_access && ($publish_right || !$published);
+}
+
+// Edit E-mail Campaign admits a Manager and above, and a role-3 user with
+// the e-mail right only on a campaign they created.
+function pg_explorer_usage_campaign_open($role, $manage_emails, $creator_id, $user_id)
+{
+    if ((int) $role < 3) {
+        return true;
+    }
+
+    return $manage_emails && ((int) $user_id > 0) && ((int) $creator_id === (int) $user_id);
+}
+
 // The settings that hold the file's name outright, one item each, in the
 // order of the columns asked. Matched whole rather than by LIKE: these hold
 // one file name, not a document that mentions one.
@@ -207,8 +260,13 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 
-    $usage_name = (string) $usage_file['name'];
-    $usage_like = '%' . escape_like($usage_name) . '%';
+    $usage_name = pg_explorer_usage_search_name($usage_file['name'], $usage_file['id']);
+    $usage_likes = array();
+
+    foreach (pg_explorer_file_usage_name_forms($usage_name) as $usage_form) {
+        $usage_likes[] = '%' . escape_like($usage_form) . '%';
+    }
+
     $usage_groups = array();
     $usage_total = 0;
     $usage_cap = 40;
@@ -265,7 +323,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
 
     // One source: a table, the columns worth scanning, and how to name
     // and reach what was found.
-    $usage_scan = function ($table, $columns, $select, $label, $link) use ($usage_like, &$usage_groups, &$usage_total, &$usage_truncated, $usage_cap) {
+    $usage_scan = function ($table, $columns, $select, $label, $link) use ($usage_likes, &$usage_groups, &$usage_total, &$usage_truncated, $usage_cap) {
 
         if (count($columns) == 0) {
             return;
@@ -274,7 +332,9 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         $where = array();
 
         foreach ($columns as $column) {
-            $where[] = $column . " LIKE '" . e($usage_like) . "'";
+            foreach ($usage_likes as $usage_like) {
+                $where[] = $column . " LIKE '" . e($usage_like) . "'";
+            }
         }
 
         $rows = db_items(
@@ -338,10 +398,11 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         });
 
     // The visual designer keeps a page's markup on the page itself and
-    // the design's assets on the style; both columns arrived in 4.4.
+    // the design's assets on the style; both columns arrived in 4.4. A
+    // page's meta tags and structured data may name its share picture.
     $usage_scan(
         'page',
-        $usage_columns('page', array('page_tree_code', 'page_tree_json')),
+        $usage_columns('page', array('page_tree_code', 'page_tree_json', 'page_meta_tags', 'custom_jsonld')),
         'page_id, page_name, page_folder',
         lang('Pages'),
         function ($row) use ($usage_open, $usage_page_folder_editable) {
@@ -439,6 +500,33 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
             $usage_groups[] = array('label' => $usage_gallery['label'], 'items' => $usage_gallery_items);
         }
     }
+
+    // A calendar event's description and an e-mail campaign's body are rich
+    // text with pictures; a campaign already sent still loads them from the
+    // site.
+    $usage_calendars = (bool) validate_calendars_access($user, true);
+
+    $usage_scan(
+        'calendar_events',
+        $usage_columns('calendar_events', array('full_description')),
+        'id, name, published',
+        lang('Calendar Events'),
+        function ($row) use ($usage_role, $usage_calendars, $user) {
+            $open = pg_explorer_usage_event_open($usage_role, $usage_calendars, ($usage_role < 3) || ($usage_calendars && validate_calendar_event_access((int) $row['id'])), !empty($user['publish_calendar_events']), !empty($row['published']));
+
+            return array('name' => (string) $row['name'], 'note' => '', 'url' => $open ? ('edit_calendar_event.php?id=' . (int) $row['id']) : '');
+        });
+
+    $usage_scan(
+        'email_campaigns',
+        $usage_columns('email_campaigns', array('body')),
+        'id, subject, created_user_id',
+        lang('Email Campaigns'),
+        function ($row) use ($usage_role, $user) {
+            $open = pg_explorer_usage_campaign_open($usage_role, !empty($user['manage_emails']), $row['created_user_id'], $user['id']);
+
+            return array('name' => ((string) $row['subject'] !== '') ? (string) $row['subject'] : ('#' . (int) $row['id']), 'note' => '', 'url' => $open ? ('edit_email_campaign.php?id=' . (int) $row['id']) : '');
+        });
 
     if (defined('ADS') && ADS === true) {
 

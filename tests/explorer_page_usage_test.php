@@ -103,3 +103,45 @@ function test_explorer_page_usage_reads_ads()
 	pg_assert_contains("\$usage_columns('ads', array('content', 'caption'))", $handler, 'content and caption');
 	pg_assert_contains("in_array((int) \$row['ad_region_id'], \$usage_ad_regions, true)) ? ('edit_ad.php?id='", $handler, 'the link follows the ad screen\'s rule');
 }
+
+// Rows are read window by window: a link past the first window is found,
+// the cap still holds, and rows left unread mark the answer as partial.
+function test_explorer_page_usage_take_paged()
+{
+	$rows = array();
+
+	for ($n = 1; $n <= 25; $n++) {
+		$rows[] = array('n' => $n);
+	}
+
+	$fetch = function ($offset, $limit) use ($rows) {
+		return array_slice($rows, $offset, $limit);
+	};
+	$keep = function ($row) { return in_array($row['n'], array(3, 12, 24), true); };
+	$item = function ($row) { return $row['n']; };
+
+	pg_assert_same(array('items' => array(3, 12, 24), 'truncated' => false), pg_explorer_page_usage_take_paged($fetch, $keep, $item, 40, 10, 100), 'hits past the first window');
+	pg_assert_same(array('items' => array(3, 12), 'truncated' => true), pg_explorer_page_usage_take_paged($fetch, $keep, $item, 2, 10, 100), 'capped');
+	pg_assert_same(array('items' => array(3, 12), 'truncated' => true), pg_explorer_page_usage_take_paged($fetch, $keep, $item, 40, 10, 20), 'rows left unread');
+	pg_assert_same(array('items' => array(3, 12), 'truncated' => false), pg_explorer_page_usage_take_paged(function ($offset, $limit) use ($rows) {
+		return array_slice(array_slice($rows, 0, 20), $offset, $limit);
+	}, $keep, $item, 40, 10, 20), 'every row read at the limit');
+	pg_assert_same(array('items' => array(), 'truncated' => false), pg_explorer_page_usage_take_paged(function () { return false; }, $keep, $item, 40, 10, 100), 'a failed query');
+}
+
+// A binned page is searched by its own name; descriptions, campaign bodies
+// and events are read by address, and every scan is ordered so its windows
+// do not overlap.
+function test_explorer_page_usage_reads_its_sources()
+{
+	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
+
+	pg_assert_contains("\$usage_name = pg_explorer_usage_search_name(\$usage_page['page_name'], \$usage_page_id);", $handler, 'the binned page\'s own name');
+	pg_assert_contains("\$usage_columns('products', array('full_description', 'details', 'short_description'))", $handler, 'product descriptions');
+	pg_assert_contains("\$usage_columns('product_groups', array('description', 'short_description'))", $handler, 'product group descriptions');
+	pg_assert_contains("\$usage_columns('calendar_events', array('full_description'))", $handler, 'event descriptions');
+	pg_assert_contains("\$usage_columns('email_campaigns', array('body'))", $handler, 'campaign bodies');
+	pg_assert_contains('ORDER BY " . $order . " LIMIT " . (int) $offset', $handler, 'ordered windows');
+	pg_assert_contains("ORDER BY menus.name, menu_items.sort_order, menu_items.id", $handler, 'menu items in a fixed order');
+	pg_assert_contains("array('calendar_events', 'name', lang('Calendar Events'), \$usage_event_item, ', published')", $handler, 'events chosen by id follow their screen\'s rule');
+}
