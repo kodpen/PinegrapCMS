@@ -8,7 +8,9 @@
  * otherwise; a person column gives the assignee and a number column the days
  * the task is due after it becomes ready. The person chooses the columns in
  * a window on the table screen, pre-filled by type; nothing is kept on the
- * table. The draft is saved as a new flow of theirs through ws_flow_save()
+ * table. A row is named by the number the table screen shows in its "#"
+ * column (the stable row number, its place before the numbers existed), both
+ * in the after column and in the notes. The draft is saved as a new flow of theirs through ws_flow_save()
  * and opened on the Flows canvas, where they review and publish it: running
  * it is the ordinary flow run, and role-3 reach is checked at publish.
  *
@@ -97,18 +99,18 @@ function ws_wtable_flow_map($columns, $chosen)
 /**
  * A table's rows compiled into a flow (pure): a "Started by hand" box, then
  * a task box for each row whose step is not empty, in row order. The arrow
- * into a box comes from the row its "after" cell names when that row comes
- * before it and has a box, else from the row before it (the start for the
- * first). A person cell becomes the assignee when the person is among
+ * into a box comes from the row its "after" cell names by its shown number
+ * (ws_wtable_row_label()) when that row comes before it in the order and has
+ * a box, else from the row before it (the start for the first). A person cell becomes the assignee when the person is among
  * $members; days are rounded and kept within 0-3650. Boxes are laid out
  * from the start.
  *
- * @param array $rows    the rows in order (ws_wtable_row_out(): position, cells)
+ * @param array $rows    the rows in order (ws_wtable_row_out(): number, position, cells)
  * @param array $map     ws_wtable_flow_map()
  * @param int[] $members the people who may be given a task
- * @return array graph (ws_flow_graph_normalize()), tasks, empty (row positions without a step),
- *               unknown (row positions whose person may not be given a task), after_ignored (row
- *               positions whose after cell named no earlier row with a step), left_out (rows over the box limit)
+ * @return array graph (ws_flow_graph_normalize()), tasks, empty (row numbers without a step),
+ *               unknown (row numbers whose person may not be given a task), after_ignored (row
+ *               numbers whose after cell named no earlier row with a step), left_out (rows over the box limit)
  */
 function ws_flow_from_wtable($rows, $map, $members)
 {
@@ -127,12 +129,14 @@ function ws_flow_from_wtable($rows, $map, $members)
     $room = (defined('WS_FLOW_MAX_NODES') ? WS_FLOW_MAX_NODES : 100) - 1;
 
     foreach ((array) $rows as $index => $row) {
-        $position = (int) ($row['position'] ?? ($index + 1));
+        // The number the "#" column shows: the stable number, else the
+        // place (rows read before the numbers existed, or given none).
+        $label = ((int) ($row['number'] ?? 0) > 0) ? (int) $row['number'] : (int) ($row['position'] ?? ($index + 1));
         $step = $cell($row, 'step');
         $step = is_scalar($step) && !is_bool($step) ? trim(preg_replace('/\s+/u', ' ', (string) $step)) : '';
 
         if ($step === '') {
-            $result['empty'][] = $position;
+            $result['empty'][] = $label;
             continue;
         }
 
@@ -141,7 +145,7 @@ function ws_flow_from_wtable($rows, $map, $members)
             continue;
         }
 
-        $id = 'row_' . (int) ($row['id'] ?? $position);
+        $id = 'row_' . (int) ($row['id'] ?? $label);
         $config = array('title' => $step);
         $person = $cell($row, 'person');
 
@@ -149,7 +153,7 @@ function ws_flow_from_wtable($rows, $map, $members)
             if (isset($members[(int) $person])) {
                 $config['assignees'] = array((int) $person);
             } else {
-                $result['unknown'][] = $position;
+                $result['unknown'][] = $label;
             }
         }
 
@@ -163,17 +167,20 @@ function ws_flow_from_wtable($rows, $map, $members)
         $after = $cell($row, 'after');
 
         if (is_numeric($after) && !is_bool($after) && ((int) $after > 0)) {
-            // Only a row above with a box: an arrow from below could close a loop.
-            if (((int) $after < $position) && isset($boxes[(int) $after])) {
+            // Only a row above with a box: $boxes holds the rows already
+            // passed, so an arrow from below, which could close a loop, or
+            // from the row itself is never drawn. The number of a moved row
+            // can be higher than one below it, so the numbers are not compared.
+            if (isset($boxes[(int) $after])) {
                 $from = $boxes[(int) $after];
             } else {
-                $result['after_ignored'][] = $position;
+                $result['after_ignored'][] = $label;
             }
         }
 
         $nodes[] = array('id' => $id, 'kind' => 'task', 'label' => $step, 'x' => 0, 'y' => 0, 'config' => $config);
         $edges[] = array('from' => $from, 'to' => $id, 'on' => ($from === 'start') ? 'next' : 'done');
-        $boxes[$position] = $id;
+        $boxes[$label] = $id;
         $previous = $id;
         $result['tasks']++;
     }
