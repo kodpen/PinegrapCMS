@@ -51,6 +51,10 @@
     var ROW = 40;
     var GROUP = 36;
     var TITLE_INSIDE = 150;
+
+    // The narrowest bar that takes a grip at each end and keeps a body to
+    // drag between them.
+    var GRIPS_FIT = 24;
     var NO_DATE_PAGE = 50;
     var CARD_DELAY = 400;
 
@@ -276,6 +280,12 @@
         return !!item && ((item.kind || 'task') === 'task') && !!item.can_edit;
     }
 
+    // Whether "No date" shows its rows: as its fold left it, else open in
+    // the empty view (emptyView) and closed beside the grid.
+    function noDateShown(state, emptyView) {
+        return (state.noDateOpen === null) ? !!emptyView : !!state.noDateOpen;
+    }
+
     // A day number as Y-m-d.
     function dayDate(day) {
         return new Date(day * DAY_MS).toISOString().slice(0, 10);
@@ -311,9 +321,10 @@
     // ── Drawing ──
 
     // What stays across redraws of one board: folded groups, "No date"
-    // open and how many of its rows show, the day at the grid's left edge.
+    // open (null until its fold is used) and how many of its rows show, the
+    // day at the grid's left edge.
     function freshState() {
-        return { folded: {}, noDateOpen: false, noDateShown: NO_DATE_PAGE, leftDay: null, leftScale: '', focusId: 0 };
+        return { folded: {}, noDateOpen: null, noDateShown: NO_DATE_PAGE, leftDay: null, leftScale: '', focusId: 0 };
     }
 
     function locale() {
@@ -332,11 +343,12 @@
         return new Date(day * DAY_MS);
     }
 
-    // The words of a task's days: "25 Nov – 28 Nov", "Due 30 Nov", "25 Nov".
+    // The words of a task's days: "25 Nov – 28 Nov", "Due 30 Nov", "25 Nov";
+    // a task starting the day it is due reads that day once, as due.
     function daysText(ctx, item, days) {
         var short = ctx.fmt.short;
 
-        if (!days.one) {
+        if (!days.one && (days.start !== days.end)) {
             return short.format(dateOf(days.start)) + ' – ' + short.format(dateOf(days.end));
         }
 
@@ -678,6 +690,8 @@
             bar.style.width = box.width + 'px';
 
             if (inside) {
+                bar.classList.add('has-title');
+
                 if (item.status === 'done') {
                     bar.appendChild(k.icon('bi-check2', ''));
                 }
@@ -695,13 +709,14 @@
         bar.setAttribute('role', 'button');
         bar.setAttribute('aria-label', item.title + ', ' + daysText(ctx, item, row.span));
 
-        // Who may change the task gets a grip at each end of a bar; a
-        // diamond is moved whole.
+        // Who may change the task gets a grip at each end of a bar wide
+        // enough for them; a diamond and a narrower bar are moved whole
+        // (the keys still move one end).
         if (mayMove(item)) {
             bar.classList.add('is-movable');
             bar.setAttribute('aria-description', ctx.t(row.span.one ? 'cb_tl_keys_one' : 'cb_tl_keys'));
 
-            if (!row.span.one) {
+            if (!row.span.one && (box.width >= GRIPS_FIT)) {
                 bar.insertBefore(k.el('span', 'ws-btl-grip is-start'), bar.firstChild);
                 bar.appendChild(k.el('span', 'ws-btl-grip is-end'));
             }
@@ -758,7 +773,7 @@
             return ctx.t('cb_tl_start', short.format(dateOf(next.start)));
         }
 
-        return short.format(dateOf(next.start)) + ' – ' + short.format(dateOf(next.end));
+        return daysText(ctx, item, next);
     }
 
     // Moving a mark of a task the reader may change: by its body (both
@@ -777,6 +792,10 @@
         var timer = 0;
         var ghost = null;
         var pill = null;
+
+        // A move is being saved: the dates it was drawn from are old until
+        // the board is read again, so another move waits.
+        var busy = false;
 
         if (!mayMove(item)) {
             bar.addEventListener('keydown', function (event) {
@@ -849,7 +868,9 @@
             }
 
             // Nothing saved (refused, called off, failed): it goes back.
+            busy = true;
             ctx.move(request, function () {
+                busy = false;
                 ctx.state.focusId = 0;
                 putBack();
             });
@@ -888,7 +909,7 @@
         bar.addEventListener('pointerdown', function (event) {
             var grip = event.target.closest('.ws-btl-grip');
 
-            if ((event.button !== 0) || keyed) {
+            if ((event.button !== 0) || keyed || busy) {
                 return;
             }
 
@@ -918,6 +939,11 @@
 
             if (step) {
                 event.preventDefault();
+
+                if (busy) {
+                    return;
+                }
+
                 step.mode = row.span.one ? 'bar' : step.mode;
 
                 // Another end chosen mid-way: the keys start again from there.
@@ -1166,7 +1192,7 @@
             return;
         }
 
-        var shown = open || ctx.state.noDateOpen;
+        var shown = noDateShown(ctx.state, open);
         var fold = k.button('ws-btl-nodate');
 
         fold.setAttribute('aria-expanded', shown ? 'true' : 'false');
@@ -1235,7 +1261,11 @@
         mayMove: mayMove,
         dayDate: dayDate,
         moveRequest: moveRequest,
+        steer: steer,
+        barNode: barNode,
+        daysText: daysText,
         freshState: freshState,
+        noDateShown: noDateShown,
         draw: draw
     };
 }());

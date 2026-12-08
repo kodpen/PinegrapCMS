@@ -300,3 +300,101 @@ function test_workspace_board_timeline_moving_wired()
 		pg_assert_true(isset($strings[$key]), 'the board has the word ' . $key);
 	}
 }
+
+// A small DOM for the drawing parts: elements with classes, styles,
+// attributes, children and listeners; fire() calls a listener.
+function workspace_board_timeline_fake_dom()
+{
+	return "function El(tag, cls, text) { this.tag = tag; this.className = cls || ''; this.textContent = text || ''; this.style = {}; this.attrs = {}; this.children = []; this.on = {}; var self = this;\n"
+		. "  this.classList = { add: function (c) { if (!self.classList.contains(c)) { self.className = (self.className + ' ' + c).trim(); } }, remove: function (c) { self.className = self.className.split(' ').filter(function (x) { return x !== c; }).join(' '); }, contains: function (c) { return self.className.split(' ').indexOf(c) !== -1; }, toggle: function () {} }; }\n"
+		. "El.prototype.appendChild = function (c) { this.children.push(c); c.parent = this; return c; };\n"
+		. "El.prototype.insertBefore = function (c) { this.children.unshift(c); c.parent = this; return c; };\n"
+		. "El.prototype.remove = function () { if (this.parent) { var i = this.parent.children.indexOf(this); if (i >= 0) { this.parent.children.splice(i, 1); } } };\n"
+		. "El.prototype.setAttribute = function (k, v) { this.attrs[k] = String(v); };\n"
+		. "El.prototype.getAttribute = function (k) { return this.attrs.hasOwnProperty(k) ? this.attrs[k] : null; };\n"
+		. "El.prototype.hasAttribute = function (k) { return this.attrs.hasOwnProperty(k); };\n"
+		. "El.prototype.removeAttribute = function (k) { delete this.attrs[k]; };\n"
+		. "El.prototype.addEventListener = function (n, f) { (this.on[n] = this.on[n] || []).push(f); };\n"
+		. "El.prototype.fire = function (n, e) { e = e || {}; e.preventDefault = function () {}; e.target = e.target || this; (this.on[n] || []).forEach(function (f) { f(e); }); };\n"
+		. "El.prototype.setPointerCapture = function () {};\n"
+		. "El.prototype.focus = function () { document.activeElement = this; };\n"
+		. "El.prototype.find = function (cls) { var out = []; (function walk(n) { n.children.forEach(function (c) { if (c.classList && c.classList.contains(cls)) { out.push(c); } if (c.children) { walk(c); } }); }(this)); return out; };\n"
+		. "var document = { activeElement: null, addEventListener: function () {}, removeEventListener: function () {}, createTextNode: function (t) { return { text: t, children: [] }; } };\n"
+		. "window.setTimeout = function () { return 0; }; window.clearTimeout = function () {};\n"
+		. "var k = { el: function (tag, cls, text) { return new El(tag, cls, text); }, icon: function (name) { return new El('i', 'bi ' + name); } };\n"
+		. "var fmt = { format: function (d) { return d.toISOString().slice(0, 10); } };\n"
+		. "var ctx = { k: k, t: function (key, a) { return key + (a === undefined ? '' : ':' + a); }, fmt: { short: fmt }, byId: {}, state: T.freshState(), live: new El('div'), open: function () {} };";
+}
+
+function test_workspace_board_timeline_move_waits_for_its_save()
+{
+	$code = workspace_board_timeline_fake_dom() . "\n"
+		. "var item = { id: 5, kind: 'task', can_edit: true, start_date: '2026-12-14', due_date: '2026-12-15', title: 'x' };\n"
+		. "var row = { item: item, span: T.span(item), column: { title: 'To do' } };\n"
+		. "var sent = []; ctx.move = function (request) { sent.push(request.data.date); };\n"
+		. "var bar = new El('span', 'ws-btl-bar'), lane = new El('div'), root = new El('div');\n"
+		. "lane.appendChild(bar); bar.focus();\n"
+		. "T.steer(ctx, root, lane, { row: row, bar: bar, box: { left: 0, width: 56 } }, row.span.start - 10, 30);\n"
+		. "['ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter', 'ArrowRight', 'Enter'].forEach(function (key) { bar.fire('keydown', { key: key }); });\n"
+		. "out = sent;";
+	$out = workspace_board_timeline_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('2026-12-18'), $out, 'a key pressed while the move is being saved sends no second move from the old dates');
+}
+
+function test_workspace_board_timeline_short_bar_keeps_its_width()
+{
+	$code = workspace_board_timeline_fake_dom() . "\n"
+		. "function mark(start, due, w) { var item = { id: 1, kind: 'task', can_edit: true, status: 'todo', start_date: start, due_date: due, title: 'x' }; var row = { item: item, span: T.span(item), column: { title: 'To do' } }; var bar = T.barNode(ctx, row, row.span.start, w).bar; return [bar.style.width, bar.classList.contains('has-title'), bar.find('ws-btl-grip').length]; }\n"
+		. "out = [mark('2026-12-16', '2026-12-16', 80 / 7), mark('2026-12-14', '2026-12-15', 30), mark('2026-12-01', '2026-12-10', 30)];";
+	$out = workspace_board_timeline_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('8px', false, 0), $out[0], 'a day on Quarter: an 8 px bar with no title inside and no grips covering its body');
+	pg_assert_same(array('56px', false, 2), $out[1], 'two days on Month: the title stays after the bar, the grips fit');
+	pg_assert_same(array('296px', true, 2), $out[2], 'a long bar holds its title and its grips');
+
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_true(preg_match('/\.ws-btl-bar \{[^}]*padding: 0;/', $css) === 1, 'a bar has no side padding, which would widen a short bar past its days');
+	pg_assert_true(strpos($css, ".ws-btl-bar.is-movable.has-title {\n  padding: 0 16px;") !== false, 'the padding is for a title inside the bar');
+}
+
+function test_workspace_board_timeline_no_date_folds_in_the_empty_view()
+{
+	$code = "var s = T.freshState();\n"
+		. "var first = [T.noDateShown(s, true), T.noDateShown(s, false)];\n"
+		. "s.noDateOpen = !T.noDateShown(s, true);\n"
+		. "out = first.concat([T.noDateShown(s, true)]);";
+	$out = workspace_board_timeline_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, false), $out, '"No date" is open at first in the empty view, closed beside the grid, and its fold closes it in the empty view too');
+}
+
+function test_workspace_board_timeline_same_day_reads_one_date()
+{
+	$code = workspace_board_timeline_fake_dom() . "\n"
+		. "function text(start, due) { var item = { start_date: start, due_date: due }; return T.daysText(ctx, item, T.span(item)); }\n"
+		. "out = [text('2026-12-16', '2026-12-16'), text('2026-12-14', '2026-12-15'), text(null, '2026-12-13'), text('2026-12-18', null)];";
+	$out = workspace_board_timeline_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('cb_tl_due:2026-12-16', $out[0], 'a task starting the day it is due reads its due day once, not "16 Dec – 16 Dec"');
+	pg_assert_same('2026-12-14 – 2026-12-15', $out[1], 'two days read as a span');
+	pg_assert_same('cb_tl_due:2026-12-13', $out[2], 'a lone due date reads "Due"');
+	pg_assert_same('2026-12-18', $out[3], 'a lone start date reads its day');
+}
