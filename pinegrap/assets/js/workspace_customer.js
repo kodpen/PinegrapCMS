@@ -538,62 +538,74 @@
     var TEMPLATE_ROWS = 5;
 
     function templatesPart(h, offer, part) {
-        var templates = offer.templates || [];
+        var box = h.el('div', 'ws-roadmap-templates');
+        var all = false;
 
-        if (!templates.length) {
-            return;
-        }
+        // Drawn again after a delete, so the first five, "Show all (n)" and
+        // the heading follow the templates that are left.
+        function draw() {
+            var templates = offer.templates || [];
+            var rows = [];
 
-        part.appendChild(h.el('div', 'small fw-semibold mt-5 mb-1', h.t('cust_roadmap_templates')));
+            h.clear(box);
 
-        var rows = [];
-
-        templates.forEach(function (template, index) {
-            var row = h.el('div', 'd-flex align-items-center gap-2 ws-roadmap-template' + (index >= TEMPLATE_ROWS ? ' d-none' : ''));
-            var use = h.el('a', 'pg-button pg-button-ghost pg-button-sm justify-content-start overflow-hidden flex-grow-1');
-
-            use.href = offer.new_url + '&template=' + template.id;
-            use.appendChild(h.icon('bi-signpost-2', ''));
-            use.appendChild(h.el('span', 'text-truncate', template.title));
-            row.appendChild(use);
-            row.appendChild(h.el('span', 'pg-text-meta text-nowrap', h.t('cust_template_meta', template.steps, template.maker)));
-
-            if (template.can_delete) {
-                var remove = h.el('button', 'pg-icon-button pg-icon-button-sm');
-
-                remove.type = 'button';
-                remove.title = h.t('cust_template_delete');
-                remove.setAttribute('aria-label', h.t('cust_template_delete'));
-                remove.appendChild(h.icon('bi-trash'));
-                remove.addEventListener('click', function () {
-                    h.ask(h.t('cust_template_delete_ask', template.title), h.t('cust_template_delete'), true).then(function (yes) {
-                        if (!yes) {
-                            return;
-                        }
-
-                        h.api('ws_roadmap_template_delete', { template_id: template.id }).then(function () {
-                            offer.templates = (offer.templates || []).filter(function (one) { return one.id !== template.id; });
-                            row.remove();
-                        }).catch(h.fail);
-                    });
-                });
-                row.appendChild(remove);
+            if (!templates.length) {
+                return;
             }
 
-            rows.push(row);
-            part.appendChild(row);
-        });
+            box.appendChild(h.el('div', 'small fw-semibold mt-5 mb-1', h.t('cust_roadmap_templates')));
 
-        // The first five, then the rest on "Show all (n)".
-        if (templates.length > TEMPLATE_ROWS) {
-            var all = h.button('pg-button pg-button-ghost pg-button-sm', h.t('cust_template_all', templates.length));
+            templates.forEach(function (template, index) {
+                var row = h.el('div', 'd-flex align-items-center gap-2 ws-roadmap-template' + ((!all && index >= TEMPLATE_ROWS) ? ' d-none' : ''));
+                var use = h.el('a', 'pg-button pg-button-ghost pg-button-sm justify-content-start overflow-hidden flex-grow-1');
 
-            all.addEventListener('click', function () {
-                rows.forEach(function (row) { row.classList.remove('d-none'); });
-                all.remove();
+                use.href = offer.new_url + '&template=' + template.id;
+                use.appendChild(h.icon('bi-signpost-2', ''));
+                use.appendChild(h.el('span', 'text-truncate', template.title));
+                row.appendChild(use);
+                row.appendChild(h.el('span', 'pg-text-meta text-nowrap', h.t('cust_template_meta', template.steps, template.maker)));
+
+                if (template.can_delete) {
+                    var remove = h.el('button', 'pg-icon-button pg-icon-button-sm');
+
+                    remove.type = 'button';
+                    remove.title = h.t('cust_template_delete');
+                    remove.setAttribute('aria-label', h.t('cust_template_delete'));
+                    remove.appendChild(h.icon('bi-trash'));
+                    remove.addEventListener('click', function () {
+                        h.ask(h.t('cust_template_delete_ask', template.title), h.t('cust_template_delete'), true).then(function (yes) {
+                            if (!yes) {
+                                return;
+                            }
+
+                            h.api('ws_roadmap_template_delete', { template_id: template.id }).then(function () {
+                                offer.templates = (offer.templates || []).filter(function (one) { return one.id !== template.id; });
+                                draw();
+                            }).catch(h.fail);
+                        });
+                    });
+                    row.appendChild(remove);
+                }
+
+                rows.push(row);
+                box.appendChild(row);
             });
-            part.appendChild(all);
+
+            // The first five, then the rest on "Show all (n)".
+            if (!all && templates.length > TEMPLATE_ROWS) {
+                var more = h.button('pg-button pg-button-ghost pg-button-sm', h.t('cust_template_all', templates.length));
+
+                more.addEventListener('click', function () {
+                    all = true;
+                    rows.forEach(function (row) { row.classList.remove('d-none'); });
+                    more.remove();
+                });
+                box.appendChild(more);
+            }
         }
+
+        draw();
+        part.appendChild(box);
     }
 
     function card(channel, h) {
