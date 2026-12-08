@@ -312,7 +312,11 @@ function ws_mail_pane_html($pane, $base, $tools = '', $channels = true)
 {
     $conversation = $pane['conversation'];
     $subject = (trim((string) $conversation['subject']) !== '') ? (string) $conversation['subject'] : lang('(no subject)');
-    $customer = trim((string) $conversation['customer_name'] . ' <' . (string) $conversation['customer_email'] . '>');
+    // A WhatsApp or SMS conversation has the customer's number and no
+    // address, so it shows the number rather than an empty "<>".
+    $email = trim((string) ($conversation['customer_email'] ?? ''));
+    $phone = trim((string) ($conversation['customer_phone'] ?? ''));
+    $customer = trim((string) $conversation['customer_name'] . (($email !== '') ? ' <' . $email . '>' : (($phone !== '') ? ' +' . ltrim($phone, '+') : '')));
     $url = $base . 'workspace.php?channel=' . (int) $conversation['channel_id'] . '&message=' . (int) $conversation['message_id'];
     $room = ws_channel_is_mailbox($pane['channel']) || !$channels;
 
