@@ -13,7 +13,7 @@ description: Translations area of the assistant box: kinds translation and recor
 ## What does a change hold?
 - A value is a map string id => text over all the record's texts in the language: `ws_change_record()` adds `__tr_sources` (id => text, format; `translation_uses` of owner `page`/`page_seo`, or `form_records` of the form with field `r<id>:…`), `__tr:<code>` ('' = no translation) and `__tr_reviewed:<code>`.
 - `ws_changes_input()` lays the given texts over the record's (`ws_assist_tr_merge()` with the record's `__tr_sources`), each cleaned as the store writes it (`pg_tr_sanitize_incoming()`), so Undo's stale check passes (#14325); one the cleaning would empty stays for the check to refuse. An id the record does not use is refused. The stale check compares the whole map.
-- `ws_assist_tr_check()` (in `ws_change_check()`): a reviewed translation is refused, each text passes `pg_tr_result_check()` as an API write does.
+- `ws_assist_tr_check()` (in `ws_change_check()`): a reviewed translation is refused, each text passes `pg_tr_result_check()` as an API write does; a refusal names the reason in words (`ws_assist_tr_refused_text()`, the CSV import's sentences).
 
 ## How is it written and undone?
 - `ws_assist_tr_write()`: `pg_tr_save_translation()`, engine `assistant`, status `machine`; an empty text deletes the machine row; the page cache is marked dirty.
@@ -22,7 +22,7 @@ description: Translations area of the assistant box: kinds translation and recor
 
 ## What does the job get?
 - `read_record` of a page or form adds `translations` {source_language, texts [{id, text}], missing {code: ids}} where the area is not off, with only the codes the narrowing keeps (`ws_assist_tr_codes_open()`).
-- Tool `write_translation` (type page|form, id, language, texts, reason, rule), only where the catalogue has the kinds, never via `propose_change`; empty texts are left out, so it never removes a translation (#14325); it runs as a propose_change of the kind, texts of one language add up over calls, the gate gets the language as the field.
+- Tool `write_translation` (type page|form, id, language, texts, reason, rule), only where the catalogue has the kinds, never via `propose_change`: a propose_change of a translation kind is refused, naming write_translation (`ws_assist_tr_propose_refusal()`), since it would skip the empty-text guard; empty texts are left out, so it never removes a translation (#14325); it runs as a propose_change of the kind, texts of one language add up over calls, the gate gets the language as the field.
 
 ## How do narrowing and "Do not touch" work?
 - Scope `translations` {languages}: `ws_assist_scope_reaches()` takes the change's fields, and every language must be chosen; outside: `read`. Narrow on the Permissions tab shows a chip a target language (offer `languages`).
