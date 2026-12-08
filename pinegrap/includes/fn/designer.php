@@ -10685,7 +10685,6 @@ function pg_design_template_preview_html($template_id, $page_key, $look = '', $p
 
     $html = preg_replace('~<!--pg-active:(?:begin|end)-->~', '', $html);
     $html = preg_replace('~<html lang="[^"]*">~', '<html lang="' . h(lang(array('info' => true))) . '">', $html, 1);
-    if (function_exists('pg_design_look_attr_apply')) $html = pg_design_look_attr_apply($html, pg_design_worn_look($look, $tpl['framework']));
     $html = str_replace('<title></title>', '<title>' . h(isset($page['title']) ? (string)$page['title'] : '') . '</title>', $html);
     $html = str_replace('<meta_tags></meta_tags>', $head, $html);
     $html = str_replace('</body>', $foot . '</body>', $html);

@@ -7,7 +7,7 @@ module: design_themes
 ## What tells a stylesheet which look a design wears?
 - `data-pg-look` on `<html>`: the look's key (`organic`, `file-12`), `""` when the design wears none (no look, a framework other than Bootstrap, a saved look whose file has gone). No column; the look's own stylesheet is unchanged.
 - Site: `get_page_content.php` sets it on a visual-editor design's page with `pg_design_look_attr_apply()` and `pg_design_worn_look()` (`includes/fn/design_themes.php`), next to the colour mode; not in an e-mail. Nothing is written into the saved page body.
-- Canvas: `_sdThemeApply()` sets it on the iframe's `<html>` on every change of the look; preview: `_sdPreviewDocHtml()` through `_sdSetLookAttr()`; both read `_sdThemeWornLook()`, the twin of `pg_design_worn_look()`. Choose a Template's preview (`pg_design_template_preview_html()`) sets it too.
+- Canvas: `_sdThemeApply()` sets it on the iframe's `<html>` on every change of the look; preview: `_sdPreviewDocHtml()` through `_sdSetLookAttr()`; both read `_sdThemeWornLook()`, the twin of `pg_design_worn_look()`. Choose a Template's preview (`pg_design_template_preview_html()` in `includes/fn/designer.php`) does not set it yet: a template whose fonts are scoped shows the look's fonts there until it does.
 
 ## How does a template keep its own fonts under its own look only?
 - Owner (2026-12-08, `workflow/decisions-made-product-184.md`): the chosen look gives the fonts and the button corner; a template's own fonts show only under its own first look, and with no look chosen.
