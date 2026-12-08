@@ -63,3 +63,13 @@ function test_office_window_room_status_line_scrolls()
 	pg_assert_contains('min-height: 0;', $rule, 'the status line may shrink below its text');
 	pg_assert_contains('overflow-y: auto;', $rule, 'a long status line scrolls');
 }
+
+// The sheet editor's menus (a row's or column's head, a sheet tab, sort and
+// filter) drew each item's glyph against its words ("↓A to Z"): the kit's
+// menu item has no gap of its own, the panel's menus give it one.
+function test_office_window_room_menu_glyph_has_room()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	pg_assert_contains('gap: .625rem;', office_window_room_rule($css, '.office-head-menu .menu-item'), 'a menu item keeps its glyph apart from its words');
+	pg_assert_contains('width: 1rem;', office_window_room_rule($css, '.office-head-menu .menu-item > .bi'), 'the glyphs stand in one column');
+}

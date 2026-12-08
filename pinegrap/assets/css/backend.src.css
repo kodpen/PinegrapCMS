@@ -25163,6 +25163,16 @@ button.ws-file-name {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The glyph of an item apart from its words, the glyphs in one column, as
+   the panel's other menus draw them. */
+.office-head-menu .menu-item {
+  gap: .625rem;
+}
+.office-head-menu .menu-item > .bi {
+  flex: 0 0 auto;
+  width: 1rem;
+  text-align: center;
+}
 .office-menu-check {
   visibility: hidden;
 }
