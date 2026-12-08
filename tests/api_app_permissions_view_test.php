@@ -200,3 +200,20 @@ function test_the_money_line_goes_with_new_rows()
 	pg_assert_contains('clearPickNote("#api_drawer")', $screen, 'opening an application');
 	pg_assert_contains('clearPickNote("#api_new")', $screen, 'a starting point ticking its rows');
 }
+
+// The Automation platform note names each ticked row as the picker does: a
+// module's row by its own label ("ERP", "Tasks"), never by its key ("Erp").
+function test_the_start_note_names_rows_by_their_label()
+{
+	$groups = array(
+		'orders'   => array('read' => 'orders:read', 'write' => 'orders:write'),
+		'webhooks' => array('read' => '', 'write' => 'webhooks:manage'),
+		'erp'      => array('label' => 'ERP', 'read' => 'erp:read', 'write' => 'erp:write'),
+		'tasks'    => array('label' => 'Tasks', 'read' => 'tasks:read', 'write' => 'tasks:write')
+	);
+
+	pg_assert_same(
+		array('Orders (Read)', 'Webhooks (Manage)', 'ERP (Read)', 'Tasks (Write)'),
+		api_app_start_names(array('orders' => 'read', 'webhooks' => 'write', 'erp' => 'read', 'tasks' => 'write', 'gone' => 'read'), $groups)
+	);
+}

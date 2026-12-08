@@ -158,6 +158,35 @@ function api_settings_group_text($key, $group = array()) {
 
 }
 
+// The rows a starting point ticks, named as the picker names them, for the
+// line under the Automation platform card: "Orders (Read)". $choices is
+// group key => 'read' or 'write' (api_app_start_choices()), $groups
+// api_scope_groups(); a module's row takes its own label, and a key no
+// group has is left out.
+function api_app_start_names($choices, $groups) {
+
+	$names = array();
+
+	foreach ((array)$choices as $key => $choice) {
+
+		if (!isset($groups[$key])) {
+
+			continue;
+
+		}
+
+		$text = api_settings_group_text($key, $groups[$key]);
+
+		$names[] = $text[0] . ' (' . (($choice === 'write')
+			? (($key === 'webhooks') ? lang('Manage') : lang('Write'))
+			: lang('Read')) . ')';
+
+	}
+
+	return $names;
+
+}
+
 // Which level of a row holds a scope that moves money: 'read' when its read
 // scope does (then any choice holds it), 'write' when only its write scope
 // does, '' when neither. $money_scopes is api_app_money_scopes(). Pure.

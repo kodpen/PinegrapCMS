@@ -1445,17 +1445,8 @@ $guides = api_app_guides(array(
 // Nothing about the choice is stored; the application is an integration.
 $start_choices = api_app_start_choices(pg_automation_contract_scopes(), api_scope_groups());
 
-$start_names = array();
-
-foreach ($start_choices as $group_key => $choice) {
-
-	$group_text = api_settings_group_text($group_key);
-
-	$start_names[] = $group_text[0] . ' (' . (($choice === 'write')
-		? (($group_key === 'webhooks') ? lang('Manage') : lang('Write'))
-		: lang('Read')) . ')';
-
-}
+// A module's row by its own label, as the picker shows it.
+$start_names = api_app_start_names($start_choices, api_scope_groups());
 
 $start_note = lang(array(
 	'string' => 'The {var:1} permissions the platform uses are ticked: {var:2}. They can be changed; a permission left unticked turns that step off on the platform.',
