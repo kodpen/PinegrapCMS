@@ -514,6 +514,7 @@
 - list-table-driver-sort.md: List table driver sorting and filters in the browser: heading clicks and Shift levels, level marks on the headings, the sort menu the driver redraws, browser-mode sort, filter buttons
 - list-table-driver.md: List table driver server core (includes/fn/list_table.php): source and column model, first rows printed, keyset batches, the list_table_rows action, the selection resolver
 - list-table-erp-lists.md: ERP accounts, invoices, delivery notes, tills, incoming e-invoices and account sync on the list table driver (TD13a): the drawer's Quick look button, bulk ids, the aging report a plain table
+- list-table-frame-height.md: How tall a list table driver's frame is from 768 px: measured from where the list starts, or from the sticky top bar when the list sits below other content (fitTop(), #14214)
 - list-table-layout.md: How a list on the table driver looks from 768 px (backend.src.css): the frame, one-line rows, sticky name and actions columns, the selection bar, the details panel's layout rule, the SEO score column [decision: here]
 - list-table-module-loaded.md: A screen that calls the list table driver (pg_list_table_printed(), its cell helpers) must require includes/fn/list_table.php: My Campaign Profiles and Bookings answered HTTP 500 without it (#9091)
 - list-table-order-side-lists.md: Product attributes, cart quotes, returns, subscriptions and a contact's orders on the list table driver (TD10a): printed whole, what changes in place and what stays on the record's screen
