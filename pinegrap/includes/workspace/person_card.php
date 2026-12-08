@@ -99,7 +99,10 @@ function ws_person_card_away($events, $user_id, $departments, $today, $mail_away
         $out[] = array('start' => $start, 'end' => $end, 'now' => ($start <= $today), 'source' => 'plan', 'title' => (string) ($event['title'] ?? ''));
     }
 
-    if (is_array($mail_away) && ((string) $mail_away['end'] >= $today) && !isset($seen[$mail_away['start'] . '|' . $mail_away['end']])) {
+    // The same days ahead as the plan is read for (ws_person_card()).
+    $last = gmdate('Y-m-d', strtotime($today . ' 12:00:00 UTC') + WS_PERSON_CARD_AWAY_DAYS * 86400);
+
+    if (is_array($mail_away) && ((string) $mail_away['end'] >= $today) && ((string) $mail_away['start'] <= $last) && !isset($seen[$mail_away['start'] . '|' . $mail_away['end']])) {
         $out[] = array('start' => (string) $mail_away['start'], 'end' => (string) $mail_away['end'], 'now' => ((string) $mail_away['start'] <= $today), 'source' => 'mail', 'title' => '');
     }
 

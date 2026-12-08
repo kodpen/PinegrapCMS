@@ -62,6 +62,10 @@ function test_workspace_person_card_away()
 	pg_assert_same(1, count(ws_person_card_away($events, 7, array(3), '2026-11-15', $mail, 1)), 'at most as many as asked');
 	pg_assert_same(array(), ws_person_card_away(array(), 7, array(), '2026-12-04', $mail), 'a mail range that has ended');
 
+	// The card looks WS_PERSON_CARD_AWAY_DAYS ahead, as it reads the plan.
+	$later = array('start' => '2027-03-01', 'end' => '2027-03-05', 'text' => 'Later', 'stand_in' => 0, 'plan_id' => 0);
+	pg_assert_same(array(), ws_person_card_away(array(), 7, array(), '2026-11-15', $later), 'a mail range starting after the days the card looks ahead');
+	pg_assert_same(1, count(ws_person_card_away(array(), 7, array(), '2026-12-01', $later)), 'the same range once it is within them');
 }
 
 function test_workspace_person_card_departments()
