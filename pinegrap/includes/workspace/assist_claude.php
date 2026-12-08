@@ -375,8 +375,11 @@ function ws_assist_claude_unfinished($row, $reason)
         return;
     }
 
-    // A review not finished sets its proposals aside; the job goes on.
-    if (!ws_assist_second_is($row)) {
+    // A review not finished sets its proposals aside; the job goes on. An
+    // answer on the card or a reply not finished fails alone, as the hourly
+    // look leaves it (ws_assist_recheck()): a stop line would end the whole
+    // job "Left unfinished".
+    if (!ws_assist_second_is($row) && (ws_assist_followup_of($row) === '')) {
         ws_assist_log((int) $row['assist_job_id'], 'stopped', array('why' => 'time'));
     }
 
