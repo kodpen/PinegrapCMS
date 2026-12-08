@@ -305,6 +305,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_task_fields();          // 11.0.317
 	upgrade_2026_11_0_erp_stock_count_scan_stock(); // 11.0.66
 	upgrade_2026_11_0_ws_share_links_board();    // 11.0.318
+	upgrade_2026_11_0_ws_convert_refused();      // 11.0.319
 
 }
 
@@ -2293,6 +2294,24 @@ function upgrade_2026_11_0_workspace_scheduled_anchor() {
 	db("UPDATE ws_scheduled_actions SET anchor = 'hidden' WHERE flow_id <> 0 AND anchor = ''");
 
 	install_note('Workspace: every scheduled action of the staff becomes a flow in the first minutes after this update, keeping its card, its history and its state; it is then changed on the flow canvas. Scheduled messages stay as they are.');
+
+}
+
+// When the flow conversion last refused a scheduled action (2026.11.0,
+// 11.0.319; includes/workspace/scheduled_convert.php).
+//
+// ws_scheduled_actions.convert_refused_at is the time
+// ws_scheduled_convert() last found the action's drawing refused by the
+// flow (ws_flow_problems()); 0 is never refused. The driver tries the rows
+// never refused first and a refused row again only once it has changed
+// since (updated_at) or a day has passed, so refused rows no longer take
+// the 5-second budget on every screen load nor fill its 200-row read. A
+// Unix time like the table's other time columns; nothing else reads it.
+function upgrade_2026_11_0_ws_convert_refused() {
+
+	install_add_column('ws_scheduled_actions', 'convert_refused_at', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note('Workspace: scheduled actions that cannot become a flow yet are tried again once a day or after they change, instead of on every screen load. They keep running as they are.');
 
 }
 
