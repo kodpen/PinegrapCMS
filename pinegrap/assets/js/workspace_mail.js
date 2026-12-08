@@ -2474,6 +2474,13 @@
     // The "I am away" part of My e-mail settings: first and last day, the
     // answer and a stand-in from the team. No first day switches it off;
     // Clear empties the days.
+    // A value a script wrote into a drawn date field (pg_fields.js), shown.
+    function awayDateShown(input) {
+        if (window.pgFields && window.pgFields.refresh) {
+            window.pgFields.refresh(input);
+        }
+    }
+
     function awayPart(h, form, data) {
         var t = h.t;
         var el = h.el;
@@ -2520,14 +2527,19 @@
         part.appendChild(clear);
         form.appendChild(part);
 
+        // A date written here is redrawn in the drawn date field, which
+        // otherwise keeps showing the old day.
         start.addEventListener('change', function () {
             if (start.value && (!end.value || end.value < start.value)) {
                 end.value = start.value;
+                awayDateShown(end);
             }
         });
         clear.addEventListener('click', function () {
             start.value = '';
             end.value = '';
+            awayDateShown(start);
+            awayDateShown(end);
         });
 
         return {

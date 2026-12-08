@@ -449,6 +449,20 @@ function ws_mail_away_save_check($viewer, $data)
 }
 
 /**
+ * The "Away" plan a save moves or a clear deletes: the kept range's while
+ * that range is not over. A past range's plan stays on My calendar, so a
+ * new range makes a plan of its own. Pure.
+ *
+ * @param array|null $old   ws_mail_away()
+ * @param string     $today the person's today, Y-m-d
+ * @return int the plan's id, 0 for none
+ */
+function ws_mail_away_plan_kept($old, $today)
+{
+    return (is_array($old) && ((string) $old['end'] >= (string) $today)) ? (int) $old['plan_id'] : 0;
+}
+
+/**
  * Keeps a checked range with its all-day "Away" plan, or clears both.
  *
  * @param array      $viewer
@@ -459,12 +473,12 @@ function ws_mail_away_write($viewer, $away, $today)
 {
     $user_id = (int) $viewer['id'];
     $old = ws_mail_away($user_id);
-    $old_plan = $old ? (int) $old['plan_id'] : 0;
+    $old_plan = ws_mail_away_plan_kept($old, $today);
     $plans = function_exists('ws_personal_plans_ready') && ws_personal_plans_ready();
 
     if (!$away) {
         // A range not over yet leaves the calendar with it.
-        if ($plans && ($old_plan > 0) && ($old['end'] >= $today)) {
+        if ($plans && ($old_plan > 0)) {
             ws_personal_plan_delete($viewer, $old_plan);
         }
 

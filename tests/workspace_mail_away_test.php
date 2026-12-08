@@ -137,3 +137,21 @@ function test_workspace_mail_away_wiring()
 	pg_assert_contains("t('mail_away_title')", $script, 'the drawer\'s section');
 	pg_assert_contains('away_stand_in', $script, 'the stand-in is sent');
 }
+
+function test_workspace_mail_away_plan_kept_only_while_the_range_runs()
+{
+	$old = array('start' => '2026-11-20', 'end' => '2026-11-22', 'text' => 'x', 'stand_in' => 0, 'plan_id' => 9);
+	pg_assert_same(9, ws_mail_away_plan_kept($old, '2026-11-18'), 'a range to come: its plan is moved');
+	pg_assert_same(9, ws_mail_away_plan_kept($old, '2026-11-22'), 'its last day: still its plan');
+	pg_assert_same(0, ws_mail_away_plan_kept($old, '2026-11-23'), 'a range over: its plan stays on the calendar, a new one is made');
+	pg_assert_same(0, ws_mail_away_plan_kept(null, '2026-11-18'), 'nothing kept');
+
+	$away = workspace_mail_away_test_source('includes/workspace/mail_away.php');
+	pg_assert_contains('$old_plan = ws_mail_away_plan_kept($old, $today);', $away, 'the save and the clear ask it');
+
+	// A date a script writes into the drawn date field is shown at once.
+	$script = workspace_mail_away_test_source('assets/js/workspace_mail.js');
+	$start = (int) strpos($script, 'function awayPart(');
+	$part = substr($script, $start, (int) strpos($script, 'function mySettings(', $start) - $start);
+	pg_assert_same(3, substr_count($part, 'awayDateShown('), 'the last day after the first, and both on Clear');
+}
