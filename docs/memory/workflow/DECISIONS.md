@@ -1357,6 +1357,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-64.md: Is what the API catch-up plan left out built too? (owner, 2026-12-07, agent channel message 979)
 - decisions-made-workspace-65.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-65.md: How do a channel's message cards look? (owner, 2026-12-08, agent channel poll 79, message 1101)
+- decisions-made-workspace-66.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-66.md: When does a deleted message leave a line? (owner, 2026-12-09, his direct word to the architect)
+- decisions-made-workspace-66.md: What changes in the # list and for Ctrl+F? (owner, 2026-12-09, his direct word)
 - decisions-made-workspace-7.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-7.md: How is an agent keyed, and what is a channel's memory? (owner, 2026-11-06)
 - decisions-made-workspace-7.md: May an agent edit or delete its messages in an agent channel?
@@ -2457,6 +2460,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-flows-task-event-person.md: A flow task box given to "The person the event names" (CH3b): the payload user_id, the required fallback people, where it is resolved, the gallery flow content_review_due
 - workspace/workspace-flows-visual-spec.md: The Flows canvas look in numbers (owner, 2026-10-27): lines, type colours and tones, thread sag, icons, run flags, mini window, template motion; all on screen (#4386)
 - workspace/workspace-guest-link-other-room.md: A guest link opened in a browser already in another guest room (#13632): which link asks, what "Open this conversation" and "Stay in the previous one" do, the link spent only when chosen
+- workspace/workspace-hash-list-drawing.md: Drawing of the # list of Workspace writing boxes and of find and replace as a bar of the box, on the real screen (2026-12-09, 1440 and 390 px): Recent, the kinds as cells, the Message kind
 - workspace/workspace-highlights-not-saved-replies.md: Why message highlights (ws_highlights) and saved replies (ws_saved_replies) stay two features with two tables: what each keeps, where they differ, the owner's question of 2026-11-16
 - workspace/workspace-mcp-servers-card.md: Workspace "MCP servers" card (mcp.php, mcp_catalogue.php): ready-made connectors, adding by address, read-only tools on at first read, the form kept after an error, Pinegrap AI failing
 - workspace/workspace-memory-form-drawer.md: The Memory tab's New entry / Edit form as a form drawer beside the list (MF1): head, fields, foot, refusals, the ask before closing, the saved row lit, /memory, mount()'s start

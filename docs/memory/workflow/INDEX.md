@@ -1178,6 +1178,7 @@
 - decisions-made-workspace-63.md: Decisions made, workspace part 63 (2026-12-03 to 12-05): the "Complete with an assistant" flow box proposes by default, writes as far as its permission goes; its schema and pictures
 - decisions-made-workspace-64.md: Decisions made, workspace part 64 (2026-12-07): what the API catch-up plan left out is added, direct messages over the API included, for their two people only
 - decisions-made-workspace-65.md: Decisions made, workspace part 65 (2026-12-08): a channel's e-mail, poll, approval and task cards take the third drawing: one shell, a tinted round tile, the warning inside the card, no select box
+- decisions-made-workspace-66.md: Decisions made, workspace part 66 (2026-12-09): a deleted message leaves a line only when somebody else wrote after it; the # list's Message kind and new make-up; Ctrl+F searches the channel
 - decisions-made-workspace-7.md: Decisions list, workspace part 7 (2026-11-06 on): the agent channel: an agent's own messages, how far an unattended flow goes, decision marks, the loop-guard text, agents woken from the channel
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access
