@@ -320,6 +320,13 @@ function test_workspace_wtable_import_file_table()
 	file_put_contents($path, "\xEF\xBB\xBF\"Name\",\"Price\"\n\"Ada\",\"12\"\n");
 	pg_assert_same(array(array('Name', 'Price'), array('Ada', '12')), ws_wtable_import_file_table($path, 'list.csv', 10)['table'], 'a quoted first name after a BOM loses its quotes');
 
+	// A separator inside a quoted name does not count: a spreadsheet reaches
+	// the reader as a CSV with every cell quoted (pg_sheet_import_csv_line()).
+	file_put_contents($path, "\"Sizes (S; M; L)\",\"Price\"\n\"S\",\"3\"\n");
+	pg_assert_same(array(array('Sizes (S; M; L)', 'Price'), array('S', '3')), ws_wtable_import_file_table($path, 'list.csv', 10)['table'], 'the separator outside the quotes');
+	file_put_contents($path, "\"Last, first, middle\";Age\nAda;36\n");
+	pg_assert_same(array(array('Last, first, middle', 'Age'), array('Ada', '36')), ws_wtable_import_file_table($path, 'list.csv', 10)['table']);
+
 	file_put_contents($path, "\n\n");
 	pg_assert_true(!ws_wtable_import_file_table($path, 'list.csv', 10)['ok'], 'an empty file');
 

@@ -12,7 +12,7 @@ description: A CSV/xlsx/xls/ods file into a workflow table (T6a, #3022): a new t
 - `kept()` and `drop()` both use `ws_wtable_import_kept_path()`: `realpath()` directly in the temp folder, a file, a name `ws_wtable_import_temp_name()` takes (`\` read as `/`; `pg_wtimport_*` or Windows' `pg_<1–4 hex>.tmp`, as Windows `tempnam()` keeps 3 prefix characters; a prefix check failed on IIS before #3447).
 
 ## How is the file read?
-- `ws_wtable_import_file_table($path, $name, $max, $sheet)`: a spreadsheet via `pg_products_import_to_csv()`, a CSV or .tsv with its first line's most used separator, BOM, blank lines dropped; `more` when longer than 5000 rows + header. The one table-file reader: `ws_bulk_file_table()` calls it with a product card's 200 rows + 2 (#3044).
+- `ws_wtable_import_file_table($path, $name, $max, $sheet)`: a spreadsheet via `pg_products_import_to_csv()`, a CSV or .tsv with its first line's commonest separator outside quotes, BOM, blank lines dropped; `more` when longer than 5000 rows + header. The one table-file reader: `ws_bulk_file_table()` calls it with a product card's 200 rows + 2 (#3044).
 - First row = column names (`ws_wtable_import_names()`: empty → "Column N", a repeat gets " 2"). Over 50 columns is refused before confirming.
 
 ## How is a new table's column type guessed?

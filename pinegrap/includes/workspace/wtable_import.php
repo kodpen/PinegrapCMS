@@ -665,6 +665,8 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
 
     $first = (string) fgets($handle);
     $first = (strpos($first, "\xEF\xBB\xBF") === 0) ? substr($first, 3) : $first;
+    // Only the marks between the values count: a quoted name may hold any.
+    $first = (string) preg_replace('/"(?:[^"]|"")*"/', '', $first);
     $counts = array(';' => substr_count($first, ';'), ',' => substr_count($first, ','), "\t" => substr_count($first, "\t"));
     arsort($counts);
     $separator = (string) key($counts);
