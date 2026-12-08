@@ -109,6 +109,17 @@ function test_settings_assistants_fold_count_lines()
 	pg_assert_same(array(lang('Cannot be reached'), 'pg-tone-rose'), $mcp['pill'], 'unreachable pill');
 	pg_assert_true($mcp['attention'], 'and attention');
 
+	// A server with no tool on wears the amber "No tool on" in the list
+	// (ws_mcp_settings_state_badge()): no assistant can use it, so the row
+	// says so and opens first.
+	$mcp = ws_assistants_fold_mcp(array('total' => 2, 'sign_in' => 0, 'unreachable' => 0, 'no_tool' => 1, 'ready' => 1));
+	pg_assert_same(lang(array('string' => '{var:1} servers', 'vars' => 2)) . ' · ' . lang(array('string' => '{var:1} with no tool on', 'vars' => 1)), $mcp['line'], 'two servers, one with no tool on');
+	pg_assert_same(array(lang('No tool on'), 'pg-tone-amber'), $mcp['pill'], 'the list\'s own pill');
+	pg_assert_true($mcp['attention'], 'a server no assistant can use asks for attention');
+
+	$mcp = ws_assistants_fold_mcp(array('total' => 2, 'sign_in' => 1, 'unreachable' => 0, 'no_tool' => 1, 'ready' => 0));
+	pg_assert_same(array(lang('Sign-in needed'), 'pg-tone-amber'), $mcp['pill'], 'a sign-in comes before a server with no tool on');
+
 	$mcp = ws_assistants_fold_mcp(array('total' => 2, 'sign_in' => 0, 'unreachable' => 0, 'ready' => 2));
 	pg_assert_same(array(lang('Ready'), 'pg-tone-teal'), $mcp['pill'], 'all ready');
 	pg_assert_false($mcp['attention'], 'nothing to look at');
