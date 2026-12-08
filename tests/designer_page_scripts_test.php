@@ -307,6 +307,8 @@ function _test_page_scripts_preview_doc($raw, $js_rows)
 
 	return _test_page_scripts_run(
 		$fn . "\n"
+		. _test_page_scripts_js_function('_sdSetLookAttr') . "\n"
+		. 'function _sdThemeWornLook() { return "organic"; }'
 		. 'var canvasDarkTheme = false, location = { protocol: "https:", host: "example.test" }, window = { OUTPUT_PATH: "/" };'
 		. 'function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }'
 		. 'function _sdT(s) { return s; }'
@@ -339,6 +341,7 @@ function test_page_scripts_preview_document_loads_one_bootstrap_bundle()
 	pg_assert_same(1, substr_count($with_row, 'bootstrap.bundle'), 'with the row: one bundle');
 	pg_assert_contains('<script src="https://cdn.test/own/bootstrap.bundle.js"></script>', $with_row);
 	pg_assert_same(1, substr_count($with_row, 'pg_bs_tips.js'), 'the tooltip marker loads the tips once');
+	pg_assert_contains('<html data-pg-look="organic">', $with_row, 'the worn look is named on <html>');
 
 	$row['enabled'] = false;
 	foreach (array('without a row' => array(), 'with the row off' => array($row)) as $label => $rows) {
