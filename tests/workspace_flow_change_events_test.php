@@ -67,6 +67,24 @@ function test_workspace_flow_change_events_words()
 	pg_assert_false(ws_flow_changed_words(ws_flow_change_events_test_flow(), null), 'no home');
 }
 
+// A flow another request deleted meanwhile tells only its deletion: a
+// publish, pause or resume whose row is binned when read again is not
+// announced after the deletion was.
+function test_workspace_flow_change_events_binned_tells_only_deleted()
+{
+	foreach (ws_flow_change_kinds() as $change) {
+		pg_assert_same($change === 'deleted', ws_flow_change_told($change, 'binned'), $change . ' on a binned flow');
+	}
+
+	pg_assert_true(ws_flow_change_told('published', 'live'));
+	pg_assert_true(ws_flow_change_told('paused', 'paused'));
+	pg_assert_true(ws_flow_change_told('made', 'draft'));
+	pg_assert_false(ws_flow_change_told('renamed', 'live'), 'an unknown change');
+
+	$source = ws_flow_change_events_test_source('ws_flow_announce_changed');
+	pg_assert_true(strpos($source, "ws_flow_change_told(\$change, \$flow['status'])") !== false, 'the announcer asks it of the row read again');
+}
+
 // In the catalogue with its scope, short enough for the queue, never
 // recorded for the workspace, and announced only for a known change.
 function test_workspace_flow_change_events_catalogue()

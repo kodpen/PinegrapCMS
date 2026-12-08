@@ -137,7 +137,7 @@ function test_workspace_flow_assist_ready_templates_propose()
 		'assist_not_found'          => array('redirects'),
 		'assist_event_page'         => array('page_new', 'form_new'),
 		'assist_product_texts'      => array('products'),
-		'assist_page_review'        => array('page_text', 'review_dates'),
+		'assist_page_review'        => array('page_text', 'records', 'review_dates'),
 	);
 
 	foreach (ws_flow_assist_ready_test_templates() as $template) {
