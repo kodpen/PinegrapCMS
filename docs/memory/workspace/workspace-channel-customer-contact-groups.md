@@ -1,6 +1,6 @@
 ---
 name: workspace-channel-customer-contact-groups
-description: A channel's customer saved from the panel: the user role names only a contact in its contact groups (ws_channel_customer_refusal()), as the API asks; the flows' lead step is left out (#14244, PR #14262)
+description: The user role may name as a channel's customer, from the panel, only a contact in its contact groups, as the API asks; flows' lead step left out (PR #14262)
 ---
 
 ## What is refused?
