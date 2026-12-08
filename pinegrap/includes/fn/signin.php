@@ -1369,6 +1369,45 @@ function pg_signin_membership_notice($pending)
 }
 
 /**
+ * Whether the pending record of a sign-in that matched no account still
+ * counts: it lives fifteen minutes from the sign-in.
+ *
+ * @param mixed $pending the session's pending record
+ * @param int   $now     the current time
+ * @return bool
+ */
+function pg_signin_membership_pending_live($pending, $now)
+{
+    return is_array($pending) && (((int) $now - ((int) ($pending['time'] ?? 0))) <= 900);
+}
+
+/**
+ * What the membership form is prefilled with from the pending record: the
+ * names and the verified address, and the part of the address before the @
+ * that the username is made from.
+ *
+ * @param array $pending the session's pending record
+ * @return array first_name, last_name, email_address, email_address_verify, username_base
+ */
+function pg_signin_membership_prefill($pending)
+{
+    if (!is_array($pending)) {
+        $pending = array();
+    }
+
+    $email = is_scalar($pending['email'] ?? null) ? (string) $pending['email'] : '';
+    $at    = strpos($email, '@');
+
+    return array(
+        'first_name'           => is_scalar($pending['first_name'] ?? null) ? (string) $pending['first_name'] : '',
+        'last_name'            => is_scalar($pending['last_name'] ?? null) ? (string) $pending['last_name'] : '',
+        'email_address'        => $email,
+        'email_address_verify' => $email,
+        'username_base'        => ($at === false) ? $email : substr($email, 0, $at),
+    );
+}
+
+/**
  * The label of a provider, for the screens that list identities.
  *
  * @param string $provider_key

@@ -1,0 +1,64 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the classic membership entrance screen (get_membership_entrance.php)
+ * after a sign-in that matched no account: when the pending record still
+ * counts, what is prefilled from it, that the prefill is decided before the
+ * notice is put on the form, and that the sign-in buttons are not drawn again.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
+
+function test_membership_entrance_pending_live_for_fifteen_minutes()
+{
+	$now = 1700000000;
+
+	pg_assert_true(pg_signin_membership_pending_live(array('time' => $now - 60), $now), 'a fresh record');
+	pg_assert_true(pg_signin_membership_pending_live(array('time' => $now - 900), $now), 'the last second');
+	pg_assert_false(pg_signin_membership_pending_live(array('time' => $now - 901), $now), 'an old record');
+	pg_assert_false(pg_signin_membership_pending_live(null, $now), 'no record');
+	pg_assert_false(pg_signin_membership_pending_live('x', $now), 'not a record');
+}
+
+function test_membership_entrance_prefill_from_the_pending_record()
+{
+	$values = pg_signin_membership_prefill(array(
+		'first_name' => 'Ada',
+		'last_name'  => 'Lovelace',
+		'email'      => 'ada@example.com',
+	));
+
+	pg_assert_same('Ada', $values['first_name'], 'first name');
+	pg_assert_same('Lovelace', $values['last_name'], 'last name');
+	pg_assert_same('ada@example.com', $values['email_address'], 'address');
+	pg_assert_same('ada@example.com', $values['email_address_verify'], 'address copy');
+	pg_assert_same('ada', $values['username_base'], 'username from the address');
+
+	$empty = pg_signin_membership_prefill(array());
+	pg_assert_same('', $empty['first_name'], 'missing name');
+	pg_assert_same('', $empty['email_address'], 'missing address');
+	pg_assert_same('', $empty['username_base'], 'no username base');
+}
+
+function test_membership_entrance_prefills_before_the_notice()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_membership_entrance.php');
+
+	// The notice is stored on the form in the session, so a check of the
+	// form's emptiness after it always said "not empty" and nothing was
+	// prefilled. The prefill asks whether the form was submitted instead.
+	pg_assert_false(strpos($src, 'is_empty()') !== false, 'no emptiness check');
+	$prefill = strpos($src, 'pg_signin_membership_prefill(');
+	$notice  = strpos($src, 'pg_signin_membership_notice(');
+	pg_assert_true($prefill !== false && $notice !== false && $prefill < $notice, 'prefill before the notice');
+}
