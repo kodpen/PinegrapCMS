@@ -358,9 +358,10 @@ function pg_pptx_canvas_angle($degrees)
 
 /**
  * A text element as a text layer: its paragraphs one under the other, a
- * paragraph broken into lines where its box ends (unless the box does not
- * wrap), the first run's style, the first paragraph's alignment, placed
- * inside the box's insets and by its anchor. A box flipped upside down is
+ * list's marker before a paragraph's first line, a paragraph broken into
+ * lines where its box ends (unless the box does not wrap), the first run's
+ * style, the first paragraph's alignment, placed inside the box's insets
+ * and by its anchor. A box flipped upside down is
  * turned half round, as its letters are drawn. Pure.
  *
  * @param array    $element   the reader's text element
@@ -417,6 +418,13 @@ function pg_pptx_canvas_text($element, $catalogue, $measure)
         }
 
         $text = str_replace("\t", ' ', (string) $paragraph['text']);
+
+        // A list's marker goes before the paragraph's first line; the
+        // canvas's text has no list of its own, so no indent is drawn.
+        if (($paragraph['marker'] ?? '') !== '') {
+            $text = $paragraph['marker'] . ' ' . $text;
+            $simplified = true;
+        }
 
         // Lines are added one by one: merging a copy of the list for every
         // paragraph took seconds over a box of many thousands of them.
