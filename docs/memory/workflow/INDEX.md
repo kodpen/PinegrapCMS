@@ -61,6 +61,7 @@
 - bug-hunt-areas-affiliate-sign-up-widget.md: Bug hunt of the Affiliate Sign Up Form system widget (2026-12-06): the two faults fixed, the signed-out visitor issue, what read clean
 - bug-hunt-areas-affiliates-points.md: Bug hunt of affiliates and reward points (2026-12-01): faults fixed, the recurring-commission issue, what read clean
 - bug-hunt-areas-agent-activity.md: Bug hunt of the Workspace Agents card activity (2026-12-05, #13598): four fixes to Ask again, Cancel and the counts, what read clean, what is left
+- bug-hunt-areas-agent-channel-seen.md: Bug hunt of the agent channel switch and a channel's agents in "Who has seen it" (2026-12-08): two drawer faults fixed, the switch and the decisions filter read clean
 - bug-hunt-areas-agent-channel-tools.md: The bug hunt in the agent channel's tools (plan agents-channel-tools CT1-CT4), 2026-12-01: the fault fixed, the screen check, what was read clean
 - bug-hunt-areas-agent-feedback.md: Bug hunt of Right or Wrong on an agent's reply (includes/workspace/agent_feedback.php, its workspace.js part, GET /workspace/agent-feedback, 2026-12-08): the fault fixed, what was read clean
 - bug-hunt-areas-agent-guide.md: The bug hunt in the AI agent guide and the refused calls (built in #10709 to #11236), PR #11805: the faults fixed, what was read clean and what was seen and left [decision: here]
@@ -108,6 +109,7 @@
 - bug-hunt-areas-assist-new.md: Bug hunt of the assistant job's New page, new record and new form areas (assist_page_new, assist_record_new, assist_form_new): what was read, fixed in #14327 and left
 - bug-hunt-areas-assist-notes-answers.md: Bug hunt of the assistant box's working notes and of the answers on its work card (2026-12-08): the rule offered in a non-Latin script was lost; what read clean, what is left
 - bug-hunt-areas-assist-outside-page-text.md: Bug hunt in the assistant box's outside sources and Page text (2026-12-08, PR #14439): six read and match faults, a whole text taken away, what read clean
+- bug-hunt-areas-assist-review-site-card.md: Bug hunt of 2026-12-08 over review dates set by an assistant's job and the Site Settings card "Assistant jobs in flows": what was read, the one fault fixed, what was left
 - bug-hunt-areas-assist-translation.md: The bug hunt of the assistant box's Translations area (assist_translation.php, 2026-12-08): what was checked, fixed and left
 - bug-hunt-areas-assist-trial-second.md: Bug hunt of the assistant box trial and second assistants (2026-12-08, #14440): three fixes, what read clean, issues #14442 and #14443
 - bug-hunt-areas-assist-upkeep.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
@@ -309,6 +311,7 @@
 - bug-hunt-areas-flow-run-chain.md: Bug hunt of the flow run chain's inbox line and Add › Start a flow (flow_run_chain_notice.php, flow_run_cards.php), 2026-12-08, PR #14387: three fixed, read clean, left
 - bug-hunt-areas-flow-sms-counts.md: Bug hunt of the flow box Send an SMS and the counts on the Flows canvas's boxes (2026-12-08): what was read, the word joiner fixed in the SMS text, what was left and why
 - bug-hunt-areas-flow-split-leave-quick.md: Bug hunt of the flow's Split box, leaving a flow and the quick setup (2026-12-08): what was read, the fault fixed (a left run kept its assistant job open), what was left and why
+- bug-hunt-areas-flow-templates-assist-changes.md: Bug hunt 2026-12-08 of the assistant box's ready instructions, the nine "Ready flows with an assistant" templates and workspace.flow.changed: what was read, the two fixes, issue #14487
 - bug-hunt-areas-flow-values.md: Bug hunt of the flow value boxes (constants and derived value box, flow_values.php and the canvas): what was read, the two number-reading faults fixed, what was left and why [decision: decisions-made-product-32.md]
 - bug-hunt-areas-flow-waits.md: The bug hunt in Workspace flows that wait, the run side (architect 2026-11-26, request 3068): one fault fixed (the claim time a waiting box counts from), what was read clean, what was left [decision: here]
 - bug-hunt-areas-flow-whatsapp-box.md: Bug hunt of the flow Send a WhatsApp message box (flow_whatsapp_box.php and its canvas fields): the chip names and hidden variables fixed, the issue opened, what was read clean and what was left
@@ -515,6 +518,7 @@
 - bug-hunt-areas-product-questions.md: The bug hunt of product questions (2026-12-02): four faults fixed in the reply rules, the second answer, the answer's notification and the widget, what was read clean
 - bug-hunt-areas-product-variants-stock.md: The bug hunt of product variants and stock (area 30, 2026-11-24): three faults fixed, what was left for a decision, what was read clean
 - bug-hunt-areas-products-bulk-edit.md: Bug hunt of products bulk editing (2026-12-02): Modify Selected (edit_products.php) and the Catalog Manager bulk edit; four faults fixed, what was read clean, the sandbox screen check
+- bug-hunt-areas-proposals.md: Bug hunt of record changes an application proposes (2026-12-08, slug proposals): proposals.php; two fixes (old agent rows read as proposals, a deleted key's note), what read clean, what is left
 - bug-hunt-areas-prototype-approval.md: The bug hunt of prototype approval (2026-11-25, hunt 56, PA1 to PA6): the four faults fixed in #11701, the issue opened, what was read clean
 - bug-hunt-areas-prototype-comments.md: The bug hunt of prototype comments, the guest's side (architect 2026-11-20, channel message 10096): the five faults fixed, the issues opened, what was read clean [decision: here]
 - bug-hunt-areas-prototype-modern.md: Bug hunt of the Prototype view's modern look (2026-12-04, plan prototype-modern PM1-PM5) on a sandbox at 1440 and 390 px, light and dark; five faults fixed, what read clean, what was left
