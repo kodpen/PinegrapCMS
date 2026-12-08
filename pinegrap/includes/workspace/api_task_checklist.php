@@ -43,7 +43,7 @@ function ws_task_checklist_api_routes()
             'returns'     => 'WorkspaceTaskChecklist',
             'summary'     => 'Tick an item of a task\'s checklist',
             'description' => 'Ticks one item of the task\'s own checklist (a "- [ ] " line of its description), or clears it with checked false, as the box in the task drawer does; answers with the checklist. The tick is the owner\'s, whatever the caller, and moves checklist_done. Refused (422): an item the list no longer has, an item made a sub-task (it is ticked while its sub-task is done).' . $refused . ' A dry run\'s detail.changes is false when the item already is as asked.',
-            'details'     => 'items on GET /workspace/tasks/{id} counts the items from 0 in the order of the description. A list the task carries from a channel message (checklist_message_id) is ticked on the message with POST /workspace/messages/{id}/checks. Not announced as an event.',
+            'details'     => 'items on GET /workspace/tasks/{id} counts the items from 0 in the order of the description. A list the task carries from a channel message (checklist_message_id) is ticked on the message with POST /workspace/messages/{id}/checks. A tick or clear that changes the item is announced as workspace.task.updated with changed ticks; asking for what the item already is writes nothing and announces nothing.',
             'params'      => array(
                 $id,
                 array('name' => 'item', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'The item, counted from 0 in the order of the description.'),
@@ -169,28 +169,46 @@ function ws_api_task_checklist_tick($params)
         ws_api_task_refused($check);
     }
 
-    $now = null;
-
-    foreach (ws_api_task_checklist($viewer, $task)['items'] as $entry) {
-        if ($entry['item'] === $item) {
-            $now = $entry['checked'];
-        }
-    }
+    $changes = ws_api_task_checklist_tick_changes(ws_api_task_checklist($viewer, $task)['items'], $item, $checked);
 
     api_dry_run_stop('updated', 'workspace_task_check', array(
         'task_id' => (int) $task['id'],
         'item'    => $item,
         'checked' => $checked,
-        'changes' => ($now !== $checked),
+        'changes' => $changes,
     ));
 
-    $result = ws_task_check_set($viewer, $task, $item, $checked);
+    // The write stores a new tick row on every call and announces
+    // workspace.task.updated (ticks); an item already as asked keeps its tick.
+    if ($changes) {
+        $result = ws_task_check_set($viewer, $task, $item, $checked);
 
-    if (!$result['ok']) {
-        ws_api_task_refused($result);
+        if (!$result['ok']) {
+            ws_api_task_refused($result);
+        }
     }
 
     api_ok(ws_api_task_checklist($viewer, ws_task($task['id'])));
+}
+
+/**
+ * Whether ticking or clearing an item changes it: false when the item
+ * already is as asked. Pure.
+ *
+ * @param array[] $items   ws_api_task_checklist_items()
+ * @param int     $item
+ * @param bool    $checked
+ * @return bool
+ */
+function ws_api_task_checklist_tick_changes($items, $item, $checked)
+{
+    foreach ((array) $items as $entry) {
+        if ((int) $entry['item'] === (int) $item) {
+            return ((bool) $entry['checked'] !== (bool) $checked);
+        }
+    }
+
+    return true;
 }
 
 function ws_api_task_checklist_add($params)
