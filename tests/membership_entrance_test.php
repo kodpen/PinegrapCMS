@@ -62,3 +62,11 @@ function test_membership_entrance_prefills_before_the_notice()
 	$notice  = strpos($src, 'pg_signin_membership_notice(');
 	pg_assert_true($prefill !== false && $notice !== false && $prefill < $notice, 'prefill before the notice');
 }
+
+function test_membership_entrance_no_sign_in_buttons_on_the_return()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_membership_entrance.php');
+
+	pg_assert_same(1, substr_count($src, 'pg_signin_buttons('), 'one call');
+	pg_assert_true(strpos($src, "\$google_signup ? '' : pg_signin_buttons(") !== false, 'not on the return');
+}

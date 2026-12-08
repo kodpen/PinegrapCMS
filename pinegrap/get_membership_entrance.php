@@ -49,6 +49,10 @@ function get_membership_entrance($properties = array()) {
         $form->add_notice(pg_signin_membership_notice($google_membership));
     }
 
+    // The sign-in buttons are not drawn again on the return from one: the
+    // visitor has signed in already, and another press comes back here.
+    $signin_buttons = $google_signup ? '' : pg_signin_buttons(($_GET['send_to'] ?? ''), 'membership');
+
     // if software is in secure mode, then make sure that form is submitted to a secure URL
     if (URL_SCHEME == 'https://') {
         $action_url = 'https://' . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/membership_entrance.php';
@@ -222,7 +226,7 @@ function get_membership_entrance($properties = array()) {
 
                         </table>
                         <button type="submit" name="submit_register" value="Register" class="software_input_submit_primary register_button">' . lang('Register') . '</button><br />
-                        ' . pg_signin_buttons(($_GET['send_to'] ?? ''), 'membership') . '
+                        ' . $signin_buttons . '
                     </form>
                 </div>
                 <div style="clear: both"></div>';
@@ -310,7 +314,7 @@ function get_membership_entrance($properties = array()) {
 
                             </table>
                             <button type="submit" name="submit_register" value="Register" class="software_input_submit_primary register_button">' . lang('Register') . '</button><br />
-                            ' . pg_signin_buttons(($_GET['send_to'] ?? ''), 'membership') . '
+                            ' . $signin_buttons . '
                         </form>
                     </td>
                 </tr>
@@ -393,7 +397,7 @@ function get_membership_entrance($properties = array()) {
             // and their CAPTCHA block stays hidden as it always has.
             'captcha_question' => '',
             'register_system' => $register_system,
-            'google_signin' => pg_signin_buttons(($_GET['send_to'] ?? ''), 'membership')));
+            'google_signin' => $signin_buttons));
 
         $output = $form->prepare($output);
         
