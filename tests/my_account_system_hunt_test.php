@@ -111,3 +111,11 @@ function test_my_account_system_nothing_yet_has_no_order_history()
 	pg_assert_false(strpos($r['html'], 'class="order_history"') !== false, 'no order history for an account with no orders');
 	pg_assert_false(strpos($r['html'], lang('My Start Page')) !== false, 'no start page row without one');
 }
+
+// A start page that was deleted gave get_page_name() '' and the screen a
+// "My Start Page" row whose link had no text and went to the home page.
+function test_my_account_start_page_needs_a_page()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_my_account.php');
+	pg_assert_contains("if (\$start_page_name != '') {", $source, 'the link is built only for a page that still exists');
+}
