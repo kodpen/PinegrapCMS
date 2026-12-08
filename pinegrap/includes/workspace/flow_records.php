@@ -253,17 +253,95 @@ function ws_flow_records_live_field_id($form_page_id, $name)
 }
 
 /**
- * A record's date in the window: when it was made, or the later moment its
- * list's live field holds. Pure.
+ * The rules the list holds its live field back with, as
+ * ws_flow_records_live_field() found them: each (operator, dynamic value)
+ * of a "date field at most now" filter on that field. Pure.
  *
- * @param int    $submitted forms.submitted_timestamp
- * @param string $live      the live field's value, '' for none
+ * @param array  $filters the filters the list applies
+ * @param string $field   ws_flow_records_live_field(), '' for none
+ * @return array[] each array(operator, dynamic value)
+ */
+function ws_flow_records_live_rules($filters, $field)
+{
+    $rules = array();
+
+    if ((string) $field === '') {
+        return $rules;
+    }
+
+    foreach ((array) $filters as $filter) {
+        if (!is_array($filter)) {
+            continue;
+        }
+
+        $name = is_scalar($filter['field'] ?? null) ? mb_strtolower(trim((string) $filter['field']), 'UTF-8') : '';
+        $value = is_scalar($filter['value'] ?? null) ? (string) $filter['value'] : '';
+        $rule = array((string) ($filter['operator'] ?? ''), (string) ($filter['dynamic_value'] ?? ''));
+
+        if (($name === (string) $field) && ($value === '')
+            && in_array($rule[0], array('is less than', 'is less than or equal to'), true)
+            && in_array($rule[1], array('current date and time', 'current date'), true)
+            && !in_array($rule, $rules, true)) {
+            $rules[] = $rule;
+        }
+    }
+
+    return $rules;
+}
+
+/**
+ * The moment a list first shows a record by one rule of its live field.
+ * The filter compares the stored text (prepare_sql_operation()): against
+ * the current date ('Y-m-d') a date passes "at most" from its midnight,
+ * while a date and time, or any value "less than", passes only from the
+ * next midnight; against the current date and time the value's own moment.
+ * False for a value that is no date. Pure.
+ *
+ * @param string $live    the live field's value
+ * @param string $operator
+ * @param string $dynamic
+ * @return int|false
+ */
+function ws_flow_records_live_shown($live, $operator, $dynamic)
+{
+    $live = trim((string) $live);
+    $at = ($live !== '') ? strtotime($live) : false;
+
+    if (($at === false) || ((string) $dynamic !== 'current date')) {
+        return $at;
+    }
+
+    $midnight = strtotime(date('Y-m-d', $at));
+
+    return (((string) $operator === 'is less than or equal to') && (preg_match('/^\d{4}-\d{2}-\d{2}$/', $live) === 1))
+        ? $midnight
+        : strtotime('+1 day', $midnight);
+}
+
+/**
+ * A record's date in the window: when it was made, or the later moment its
+ * list first shows it by its live field (ws_flow_records_live_shown(), the
+ * latest of its rules; with no rule, the value's own moment). Pure.
+ *
+ * @param int     $submitted forms.submitted_timestamp
+ * @param string  $live      the live field's value, '' for none
+ * @param array[] $rules     ws_flow_records_live_rules()
  * @return int
  */
-function ws_flow_records_date($submitted, $live)
+function ws_flow_records_date($submitted, $live, $rules = array())
 {
     $submitted = (int) $submitted;
-    $at = (trim((string) $live) !== '') ? strtotime((string) $live) : false;
+    $at = false;
+
+    foreach (empty($rules) ? array(array('', 'current date and time')) : (array) $rules as $rule) {
+        $shown = ws_flow_records_live_shown($live, (string) ($rule[0] ?? ''), (string) ($rule[1] ?? ''));
+
+        if ($shown === false) {
+            return $submitted;
+        }
+
+        $at = (($at === false) || ($shown > $at)) ? $shown : $at;
+    }
 
     return (($at !== false) && ($at > $submitted)) ? (int) $at : $submitted;
 }
@@ -467,8 +545,11 @@ function ws_flow_records_split($rows, $from, $to)
 function ws_flow_records_rows($read, $window)
 {
     $page = $read['page'];
-    $pick = pg_sw_form_feed_pick((int) $page['page_id'], (string) $page['page_name'], $read['feed'], function ($filters, $form_page_id) use ($window) {
-        $field = ws_flow_records_live_field_id($form_page_id, ws_flow_records_live_field($filters));
+    $rules = array();
+    $pick = pg_sw_form_feed_pick((int) $page['page_id'], (string) $page['page_name'], $read['feed'], function ($filters, $form_page_id) use ($window, &$rules) {
+        $name = ws_flow_records_live_field($filters);
+        $field = ws_flow_records_live_field_id($form_page_id, $name);
+        $rules = ($field > 0) ? ws_flow_records_live_rules($filters, $name) : array();
         $extra = array('select' => ', forms.last_modified_timestamp', 'join' => '', 'where' => '', 'limit' => WS_FLOW_RECORDS_MAX);
 
         if ($field > 0) {
@@ -479,11 +560,12 @@ function ws_flow_records_rows($read, $window)
         if ($window !== null) {
             $from = (int) $window['from'];
             $extra['limit'] = WS_FLOW_RECORDS_SCAN;
-            // A date field is compared as its stored text; the day of the
-            // edge lets in a little more, and the split decides.
+            // A date field is compared as its stored text; the day before
+            // the edge lets in a little more (a value shown from the next
+            // midnight), and the split decides.
             $extra['where'] = " AND forms.submitted_timestamp < '" . (int) $window['to'] . "'
                 AND (forms.submitted_timestamp >= '" . $from . "' OR forms.last_modified_timestamp >= '" . $from . "'"
-                . (($field > 0) ? " OR pg_records_live.data >= '" . e(date('Y-m-d', $from)) . "'" : '') . ")";
+                . (($field > 0) ? " OR pg_records_live.data >= '" . e(date('Y-m-d', $from - 86400)) . "'" : '') . ")";
         }
 
         return $extra;
@@ -494,7 +576,7 @@ function ws_flow_records_rows($read, $window)
     foreach ($pick['records'] as $record) {
         $rows[] = array(
             'id'       => (int) $record['id'],
-            'date'     => ws_flow_records_date((int) $record['submitted_timestamp'], (string) ($record['pg_records_live_value'] ?? '')),
+            'date'     => ws_flow_records_date((int) $record['submitted_timestamp'], (string) ($record['pg_records_live_value'] ?? ''), $rules),
             'modified' => (int) ($record['last_modified_timestamp'] ?? 0),
             'record'   => $record,
         );
