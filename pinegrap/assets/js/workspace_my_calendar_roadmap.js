@@ -139,7 +139,7 @@
                 keep.disabled = false;
 
                 if (!mine.length) {
-                    keepAs(0);
+                    keepAs(0).catch(function () {});
                 } else {
                     choose(mine);
                 }
@@ -156,8 +156,10 @@
 
         // ── the team template ──
 
+        // Resolves once done; rejects (after saying why) when the plan or
+        // the template was not saved, so the chooser's button comes back.
         function keepAs(templateId) {
-            hooks.saveAll().then(function (roadmap) {
+            return hooks.saveAll().then(function (roadmap) {
                 if (!roadmap) {
                     return;
                 }
@@ -165,8 +167,16 @@
                 return h.api('ws_roadmap_template_save', { plan_id: roadmap.plan_id, template_id: templateId }).then(function (result) {
                     h.toast(fill(s('template_saved'), [result.title]), 'success');
                     hooks.reopen(roadmap.plan_id);
+                }, function (error) {
+                    // The plan is saved and its drawer closed: open it again
+                    // so the roadmap the template was refused for is in view.
+                    hooks.reopen(roadmap.plan_id);
+                    throw error;
                 });
-            }).catch(h.fail);
+            }).catch(function (error) {
+                h.fail(error);
+                throw error;
+            });
         }
 
         // A maker with templates keeps a new one or puts this roadmap in
@@ -184,7 +194,9 @@
             go.type = 'button';
             go.addEventListener('click', function () {
                 go.disabled = true;
-                keepAs(parseInt(pick.value, 10) || 0);
+                keepAs(parseInt(pick.value, 10) || 0).catch(function () {
+                    go.disabled = false;
+                });
             });
             // One save at a time: the first button gives way while the
             // chooser is open, and Cancel brings it back.
