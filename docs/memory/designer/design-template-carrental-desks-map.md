@@ -18,3 +18,7 @@ description: Car Rental template 2.1.0 (TR25): the Map of places block over the 
 
 ## Which tests cover it?
 - `test_carrental_assembly_desks_map` (`tests/design_template_carrental_assembly_test.php`), the features and highlights in `…_template_offered`; `place_entry` in `_test_cr_page_keys()`, the account test's lists and the collection-forms test; the footer test takes the map link as the last desk link.
+
+## Why is the search box's id a prop?
+- 2.1.1 (#14234): the box's id `cr-map-q` is the node's `id` prop; given in `_attrs` it was never printed (`_render_extra_attrs()`), and its label named nothing.
+

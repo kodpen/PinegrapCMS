@@ -15,3 +15,7 @@ description: Campsite template 2.1.0 (TR24): Map of places over the Places on th
 
 ## Which tests cover it?
 - `tests/design_template_campsite_assembly_test.php` (`test_campsite_assembly_places_map`, the features); the page-key lists of the campsite, campsite account and collection-forms tests name `place_entry`; the public test counts `park_places` and ignores the SVG namespace in its no-year check.
+
+## Why is the search box's id a prop?
+- 2.1.1 (#14234): the box's id `cp-map-q` is the node's `id` prop; given in `_attrs` it was never printed (`_render_extra_attrs()`), and its label named nothing.
+
