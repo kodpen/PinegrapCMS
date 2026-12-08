@@ -5044,7 +5044,7 @@ function ws_handle_action($action, $request)
         case 'ws_assist_decide_all':
             $result = ws_assist_decide_all($viewer, (int) ($request['job_id'] ?? 0), ((string) ($request['decision'] ?? '') === 'apply') ? 'apply' : 'dismiss');
 
-            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'left' => $result['left'], 'failed' => $result['failed'], 'text' => $result['text'])) : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'waiting' => $result['waiting'], 'left' => $result['left'], 'failed' => $result['failed'], 'text' => $result['text'])) : ws_action_error($result['error']);
 
         case 'ws_assist_stop':
             $result = ws_assist_card_stop($viewer, (int) ($request['job_id'] ?? 0));

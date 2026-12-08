@@ -316,7 +316,8 @@ function ws_assist_decide_check($viewer, $change, $decision)
  * @param array  $viewer
  * @param int    $change_id
  * @param string $decision apply | dismiss
- * @return array|null ok, error, stale, decision_id
+ * @return array|null ok, error, stale, decision_id, waiting (an approval
+ *                    counted that waits for the other deciders, nothing written)
  */
 function ws_assist_decide($viewer, $change_id, $decision)
 {
@@ -364,10 +365,12 @@ function ws_assist_decide($viewer, $change_id, $decision)
 
     $next = ws_assist_approval_next(count(ws_assist_approvals_of($lines, (int) $change['id'])), $need, $settings['partial'], $ready);
 
+    // Counted but not written yet: the other deciders (or, under "Apply
+    // none", the job's other proposals) are still missing.
     if ($next === 'wait') {
         ws_message_touch((int) $job['message_id']);
 
-        return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0);
+        return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0, 'waiting' => true);
     }
 
     $done = ws_assist_decide_apply($job, ($next === 'apply_all') ? $pending : array((int) $change['id']), false, (int) $viewer['id']);
