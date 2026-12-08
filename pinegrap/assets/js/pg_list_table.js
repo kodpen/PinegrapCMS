@@ -634,6 +634,25 @@
         return phone ? null : scroll;
     }
 
+    /**
+     * The top the frame's height is measured from (--pg-list-table-top), in
+     * px. A list that starts in the first screen with at least half the
+     * window left below it fills the window from where it starts, so the
+     * whole screen fits. A list drawn below other content (cards, charts)
+     * would get only the 16rem floor that way; it is measured from the
+     * panel's sticky top bar instead, so once scrolled into view it fills
+     * the window under that bar.
+     *
+     * @param {number} top     The list's offset from the document's top.
+     * @param {number} view    The window's height.
+     * @param {number} bar     The sticky top bar's height.
+     */
+    function fitTop(top, view, bar) {
+        top = Math.max(0, Math.round(top));
+
+        return view - top >= view / 2 ? top : Math.max(0, Math.round(bar));
+    }
+
     // ------------------------------------------------------------------
     // The driver.
     // ------------------------------------------------------------------
@@ -892,6 +911,11 @@
         });
 
         window.addEventListener('resize', function () {
+            self.fit();
+        });
+
+        // Pictures and charts above the list can move it once they load.
+        window.addEventListener('load', function () {
             self.fit();
         });
 
@@ -1486,11 +1510,12 @@
         });
     };
 
-    /** The list fills the window from where it starts. */
+    /** The list fills the window from where it starts, or under the top bar (fitTop()). */
     Driver.prototype.fit = function () {
         var top = this.root.getBoundingClientRect().top + window.pageYOffset;
+        var bar = parseFloat(window.getComputedStyle(this.root).getPropertyValue('--pg-navbar-h')) || 0;
 
-        this.root.style.setProperty('--pg-list-table-top', Math.max(0, Math.round(top)) + 'px');
+        this.root.style.setProperty('--pg-list-table-top', fitTop(top, window.innerHeight, bar) + 'px');
     };
 
     /** The ids of the rows on screen, in order; rows the search hid are not. */
@@ -2464,6 +2489,7 @@
         cardMore: cardMore,
         detailsReturn: detailsReturn,
         watchRoot: watchRoot,
+        fitTop: fitTop,
         init: init
     };
 

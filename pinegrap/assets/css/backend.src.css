@@ -35468,7 +35468,8 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
 }
 
 /* List table driver (assets/js/pg_list_table.js, includes/fn/list_table.php):
-   the list fills the window from where it starts; its rows scroll in their
+   the list fills the window from where it starts, or under the sticky top
+   bar when it starts below other content (fitTop()); its rows scroll in their
    own box under a sticky heading row, the selection bar stays above them.
    The list is one framed surface, look A's card (.pg-card on the root): the
    bar is its header strip, the rows and the details panel its body. The

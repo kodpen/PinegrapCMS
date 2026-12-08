@@ -484,6 +484,24 @@ JS
 	pg_assert_same(array(null, array('box' => true)), $result, 'phone: the window; wide: the rows\' box');
 }
 
+// The frame's height is measured from where the list starts while at least
+// half the window is left below it; a list drawn below other content (the
+// Firewall's Recent Events under its cards and charts) is measured from the
+// sticky top bar, so it no longer falls to the 16rem floor.
+function test_list_table_js_fit_top()
+{
+	$result = list_table_js_test_node(<<<'JS'
+console.log(JSON.stringify([T.fitTop(180.4, 900, 50), T.fitTop(450, 900, 50), T.fitTop(451, 900, 50), T.fitTop(1400, 900, 50), T.fitTop(-3, 900, 50), T.fitTop(1400, 900, 0)]));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(180, 450, 50, 50, 0, 0), $result, 'first screen: its own top; below other content: the top bar');
+}
+
 // The search words are matched against what a person reads in a row: an
 // icon font's mark reads as its label ("Evet"), never its ligature word
 // ("task_alt", which kept every checked row for "alt"); a quick edit field
