@@ -65,19 +65,27 @@
         return s.slice(0, 40).replace(/-+$/, '');
     }
 
-    var DECL = /(^|;|\n)\s*view-transition-name\s*:\s*([^;}]*);?/i;
+    // A declaration starts the body, follows a semicolon, a line break or
+    // a comment typed before it.
+    var DECL = /(^|;|\n|\*\/)\s*view-transition-name\s*:\s*([^;}]*);?/i;
 
     function nameOf(body) {
         var m = DECL.exec(String(body || ''));
         return m ? nameClean(m[2].replace(/!important/i, '')) : '';
     }
 
-    // The declaration taken out wherever it stands, and written last when
-    // a name is given; every other declaration stays as typed.
+    // Every such declaration taken out wherever it stands, and the name
+    // written last when one is given; every other declaration stays as
+    // typed. One pass takes the semicolon that leads the next declaration,
+    // so it runs until none is left.
     function withName(body, name) {
         var text = String(body || '');
-        var re = new RegExp(DECL.source, 'gi');
-        text = text.replace(re, function (all, lead) { return lead === ';' ? ';' : lead; }).replace(/^\s+|\s+$/g, '');
+        var re = new RegExp(DECL.source, 'gi'), prev;
+        do {
+            prev = text;
+            text = text.replace(re, function (all, lead) { return lead; });
+        } while (text !== prev);
+        text = text.replace(/^\s+|\s+$/g, '');
         name = nameClean(name || '');
         if (!name) return text;
         if (text && !/;$/.test(text)) text += ';';

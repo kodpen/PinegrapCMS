@@ -170,3 +170,54 @@ function test_design_page_transition_script()
 	pg_assert_same('color: red;', $r['drop'], 'removed');
 	pg_assert_same(array('hero-picture', 'hero-picture-3', 'element'), $r['suggest'], 'suggested names');
 }
+
+// A body holding the declaration twice, or after a comment (typed in the
+// element's Custom style): switched off, no name is left behind, and the
+// name after a comment is read.
+function test_design_page_transition_name_every_declaration()
+{
+	$js = 'var P = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_page_transition.js') . ');' . "\n"
+		. 'console.log(JSON.stringify({'
+		. ' twice: P.withName("view-transition-name: a; view-transition-name: b;", ""),'
+		. ' twiceSwap: P.withName("color: red; view-transition-name: a; view-transition-name: b;", "c"),'
+		. ' comment: P.withName("color: red; /* kept */ view-transition-name: a;", ""),'
+		. ' commentOf: P.nameOf("color: red; /* kept */ view-transition-name: a;")'
+		. ' }));';
+	$r = _test_page_transition_node($js);
+	if ($r === null) {
+		return;
+	}
+	pg_assert_same('', $r['twice'], 'both declarations removed');
+	pg_assert_same("color: red;\nview-transition-name: c;", $r['twiceSwap'], 'one name left, the new one');
+	pg_assert_same('color: red; /* kept */', $r['comment'], 'a declaration after a comment is removed');
+	pg_assert_same('a', $r['commentOf'], 'a declaration after a comment is read');
+}
+
+// The figure's "Play" (play() cut out of style_designer_pagetrans.js and
+// run on stand-in elements): an Easing left at Default plays the look's
+// easing, as the site's var(--pg-ease, ease) does; a chosen one is kept.
+function test_design_page_transition_figure_follows_the_look()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pagetrans.js');
+	$start = strpos($src, 'function play(host, page) {');
+	$end = ($start === false) ? false : strpos($src, 'function bind(host, page) {', $start);
+	pg_assert_true($start !== false && $end !== false, 'play() is found');
+	if ($start === false || $end === false) {
+		return;
+	}
+	$js = 'var seen = [];' . "\n"
+		. 'function el() { return { style: {}, animate: function (f, o) { seen.push(o.easing); return {}; } }; }' . "\n"
+		. 'function fig() { var a = el(), b = el(), f = el(); f.querySelector = function (s) { return s === ".sd-pt-a" ? a : b; }; return f; }' . "\n"
+		. 'function host(ease) { var f = fig(); return { el: { querySelector: function () { return f; } }, lookMs: function () { return 300; }, lookEase: function () { return ease; } }; }' . "\n"
+		. 'var setTimeout = function () {};' . "\n"
+		. substr($src, $start, $end - $start) . "\n"
+		. 'play(host("cubic-bezier(0.34, 1.56, 0.64, 1)"), { kind: "fade" });' . "\n"
+		. 'play(host("cubic-bezier(0.34, 1.56, 0.64, 1)"), { kind: "fade", easing: "linear" });' . "\n"
+		. 'play(host(""), { kind: "slide", from: "left" });' . "\n"
+		. 'console.log(JSON.stringify(seen));';
+	$r = _test_page_transition_node($js);
+	if ($r === null) {
+		return;
+	}
+	pg_assert_same(array('cubic-bezier(0.34, 1.56, 0.64, 1)', 'cubic-bezier(0.34, 1.56, 0.64, 1)', 'linear', 'linear', 'ease', 'ease'), $r, 'the look\'s easing, a chosen one, then plain ease');
+}

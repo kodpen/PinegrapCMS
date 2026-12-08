@@ -123,3 +123,27 @@ function test_nav_scroll_site_swap()
 	pg_assert_same('navbar bg-body-tertiary shadow', $r['light'], 'a light background takes the drawn dark text colours with it');
 	pg_assert_same('navbar bg-primary navbar-dark', $r['theme']);
 }
+
+// A class another script gives the menu after it is drawn (pg_fx's
+// pg-fx-armed on an entrance effect, pg-fx-on on a hover one) stays
+// through the swap: without pg-fx-armed the head style hides the menu.
+function test_nav_scroll_swap_keeps_other_classes()
+{
+	$r = _test_nav_scroll_node(
+		'var drawn = "navbar navbar-light bg-body shadow-sm";'
+		. 'var add = "bg-dark navbar-dark shadow";'
+		. 'var on = scrolledSwap(drawn + " pg-fx-armed", drawn, add, true);'
+		. 'return {'
+		. ' on: on,'
+		. ' off: scrolledSwap(on + " pg-fx-on", drawn, add, false),'
+		. ' same: scrolledSwap(drawn, drawn, add, false)'
+		. '};'
+	);
+	if ($r === null) {
+		pg_assert_true(true, 'Node is not installed: the run is skipped');
+		return;
+	}
+	pg_assert_same('navbar pg-fx-armed bg-dark navbar-dark shadow', $r['on'], 'scrolled: the armed class stays');
+	pg_assert_same('navbar pg-fx-armed pg-fx-on navbar-light bg-body shadow-sm', $r['off'], 'back above the distance: the drawn classes return, the others stay');
+	pg_assert_same('navbar navbar-light bg-body shadow-sm', $r['same'], 'nothing else given: as drawn');
+}
