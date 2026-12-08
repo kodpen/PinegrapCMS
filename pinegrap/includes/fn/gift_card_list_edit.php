@@ -271,7 +271,7 @@ function pg_gift_card_list_row_cells($gift_card, $today, array $quick_edit)
 
     $cells = pg_gift_card_list_cells($gift_card);
 
-    return array(
+    $row = array(
         'code' => pg_list_cell(pg_commerce_list_open_link('edit_gift_card.php?id=' . $id, '<span class="badge fw-lighter ' . $status_class . '">' . output_gift_card_code($gift_card['code']) . '</span>') . $raw_code . $state, 'align-middle', array('data-pg-sort-value' => (string) $gift_card['code'])),
         'balance' => pg_list_cell('<span class="badge theme-secondary fw-lighter">' . pg_format_money($gift_card['balance'] / 100, BASE_CURRENCY_SYMBOL) . '</span>', 'align-middle', $attributes('balance', array('data-pg-sort-value' => (string) (int) $gift_card['balance']))),
         'original_amount' => pg_list_cell('<span class="badge theme-primary fw-lighter">' . pg_format_money($gift_card['amount'] / 100, BASE_CURRENCY_SYMBOL) . '</span>', 'align-middle', array('data-pg-sort-value' => (string) (int) $gift_card['amount'])),
@@ -283,6 +283,22 @@ function pg_gift_card_list_row_cells($gift_card, $today, array $quick_edit)
         'created' => pg_list_cell(pg_list_when($gift_card['created_timestamp'], (string) $gift_card['created_username']), 'align-middle', array('data-pg-sort-value' => (string) (int) $gift_card['created_timestamp'])),
         'last_modified' => pg_list_cell($cells['last_modified']['html'], $cells['last_modified']['class'], array('data-pg-sort-value' => (string) (int) $gift_card['last_modified_timestamp'])),
     );
+
+    // What "Export this view to Excel" writes: the amounts in the site's
+    // currency, the days as dates and the moments. An immediate delivery
+    // keeps its word.
+    $row['balance'] = pg_list_cell_export($row['balance'], 'money', (int) $gift_card['balance']);
+    $row['original_amount'] = pg_list_cell_export($row['original_amount'], 'money', (int) $gift_card['amount']);
+    $row['expiration_date'] = pg_list_cell_export($row['expiration_date'], 'date', $no_expiry ? null : (string) $gift_card['expiration_date']);
+
+    if ($delivery || ((string) $gift_card['recipient_email_address'] === '')) {
+        $row['delivery_date'] = pg_list_cell_export($row['delivery_date'], 'date', $delivery ? (string) $gift_card['delivery_date'] : null);
+    }
+
+    $row['created'] = pg_list_cell_export($row['created'], 'datetime', (int) $gift_card['created_timestamp'] ?: null);
+    $row['last_modified'] = pg_list_cell_export($row['last_modified'], 'datetime', (int) $gift_card['last_modified_timestamp'] ?: null);
+
+    return $row;
 }
 
 /**

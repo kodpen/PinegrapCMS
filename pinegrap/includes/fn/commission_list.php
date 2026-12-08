@@ -433,7 +433,7 @@ function pg_commission_list_row($commission)
     $product = (string) $commission['product_name']
         . (((string) $commission['product_short_description'] !== '') ? ' - ' . $commission['product_short_description'] : '');
 
-    return array('id' => (int) $commission['id'], 'class' => '', 'cells' => pg_commission_list_edit_cells('edit_commission.php?id=' . (int) $commission['id'], $commission['affiliate_name']) + array(
+    $cells = pg_commission_list_edit_cells('edit_commission.php?id=' . (int) $commission['id'], $commission['affiliate_name']) + array(
         'affiliate_code' => pg_list_cell(h($commission['affiliate_code']) . pg_commission_list_referral_badge($commission['affiliate_code'])),
         'reference_code' => pg_list_cell(h($commission['reference_code'])),
         'status' => pg_list_cell('<span class="badge ' . ($badges[$status] ?? 'theme-secondary fw-light') . '">' . h(lang(ucwords($status))) . '</span>' . pg_commission_list_cancelled_badge($commission['order_status'] ?? null)),
@@ -443,7 +443,15 @@ function pg_commission_list_row($commission)
         'product' => pg_list_cell(h($product)),
         'created' => pg_list_cell(pg_commission_list_when($commission['created_timestamp'], (string) $commission['created_username'])),
         'last_modified' => pg_list_cell(pg_commission_list_when($commission['last_modified_timestamp'], (string) $commission['last_modified_username'])),
-    ));
+    );
+
+    // What "Export this view to Excel" writes: the amount in the site's
+    // currency and the moments, from the record.
+    $cells['amount'] = pg_list_cell_export($cells['amount'], 'money', (int) $commission['amount']);
+    $cells['created'] = pg_list_cell_export($cells['created'], 'datetime', (int) $commission['created_timestamp'] ?: null);
+    $cells['last_modified'] = pg_list_cell_export($cells['last_modified'], 'datetime', (int) $commission['last_modified_timestamp'] ?: null);
+
+    return array('id' => (int) $commission['id'], 'class' => '', 'cells' => $cells);
 }
 
 /**
@@ -573,7 +581,7 @@ function pg_commission_profile_list_row($profile)
         . (((string) $profile['product_short_description'] !== '') ? ' - ' . $profile['product_short_description'] : '');
     $commissions = pg_commission_profile_count_label($profile);
 
-    return array('id' => (int) $profile['id'], 'class' => '', 'cells' => pg_commission_list_edit_cells('edit_recurring_commission_profile.php?id=' . (int) $profile['id'], $profile['affiliate_name']) + array(
+    $cells = pg_commission_list_edit_cells('edit_recurring_commission_profile.php?id=' . (int) $profile['id'], $profile['affiliate_name']) + array(
         'affiliate_code' => pg_list_cell(h($profile['affiliate_code'])),
         'enabled' => pg_list_cell(($profile['enabled'] == 1) ? '<span class="material-icons" aria-hidden="true">task_alt</span><span class="visually-hidden">' . h(lang('Yes')) . '</span>' : '', 'align-middle text-center'),
         'amount' => pg_list_cell('<span class="badge theme-primary fw-light">' . pg_format_money($profile['amount'] / 100, BASE_CURRENCY_SYMBOL) . '</span>', 'align-middle text-end'),
@@ -584,7 +592,21 @@ function pg_commission_profile_list_row($profile)
         'product' => pg_list_cell(h($product)),
         'created' => pg_list_cell(pg_commission_list_when($profile['created_timestamp'], (string) $profile['created_username'])),
         'last_modified' => pg_list_cell(pg_commission_list_when($profile['last_modified_timestamp'], (string) $profile['last_modified_username'])),
-    ));
+    );
+
+    // What "Export this view to Excel" writes: the amount, the start day (a
+    // date without a time), the count where it is one, the moments.
+    $start = (string) $profile['start_date'];
+    $cells['amount'] = pg_list_cell_export($cells['amount'], 'money', (int) $profile['amount']);
+    $cells['start_date'] = pg_list_cell_export($cells['start_date'], 'date', (($start !== '') && ($start !== '0000-00-00')) ? $start : null);
+    $cells['created'] = pg_list_cell_export($cells['created'], 'datetime', (int) $profile['created_timestamp'] ?: null);
+    $cells['last_modified'] = pg_list_cell_export($cells['last_modified'], 'datetime', (int) $profile['last_modified_timestamp'] ?: null);
+
+    if (empty($profile['store_run']) && ((int) ($profile['number_of_commissions'] ?? 0) > 0)) {
+        $cells['commissions'] = pg_list_cell_export($cells['commissions'], 'number', (int) $profile['number_of_commissions']);
+    }
+
+    return array('id' => (int) $profile['id'], 'class' => '', 'cells' => $cells);
 }
 
 /**

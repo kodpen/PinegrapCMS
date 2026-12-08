@@ -121,8 +121,10 @@ foreach ($rows as $row) {
             'items' => pg_list_cell(h(lang(array('string' => '{var:1} item(s)', 'vars' => array($quantity)))) . (($names !== array()) ? '<div class="small fg-secondary text-wrap">' . h(implode(', ', $names)) . '</div>' : ''), 'align-middle', array('data-pg-sort-value' => $quantity)),
             'reason' => pg_list_cell(h(isset($reasons[(string) $row['reason']]) ? $reasons[(string) $row['reason']] : '')),
             'status' => pg_list_cell('<span class="' . h(pg_return_panel_badge_class($status)) . '">' . h(pg_return_status_label($status)) . '</span>'),
-            'requested' => pg_list_cell(h(pg_return_time_text($row['requested_at'])), 'align-middle', array('data-pg-sort-value' => (int) $row['requested_at'])),
-            'refund_due' => pg_list_cell($output_refund_due, 'align-middle', array('data-pg-sort-value' => $refund_due)),
+            // The moment of the request and the refund's last day carry
+            // their values for "Export this view to Excel".
+            'requested' => pg_list_cell_export(pg_list_cell(h(pg_return_time_text($row['requested_at'])), 'align-middle', array('data-pg-sort-value' => (int) $row['requested_at'])), 'datetime', (int) $row['requested_at'] ?: null),
+            'refund_due' => pg_list_cell_export(pg_list_cell($output_refund_due, 'align-middle', array('data-pg-sort-value' => $refund_due)), 'date', ($refund_due !== '') ? $refund_due : null),
         ),
     );
 }
