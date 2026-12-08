@@ -62,6 +62,29 @@ function test_ws_channel_fields_watch_on_update()
 	pg_assert_true(strpos($source, "'watch'") < strpos($source, 'api_dry_run_stop('), 'checked before the dry run stops');
 }
 
+// The agent channel switch on a channel's create and update, as the New
+// channel form and Channel settings offer it: one setter, after the dry run.
+function test_ws_channel_fields_agent_channel()
+{
+	$routes = ws_channel_fields_test_routes();
+
+	foreach (array('workspace.channels.create', 'workspace.channels.update') as $id) {
+		$params = array();
+
+		foreach ($routes[$id]['params'] as $param) {
+			$params[$param['name']] = $param;
+		}
+
+		pg_assert_same('bool', $params['agent_channel']['type'] ?? null, $id . ' takes agent_channel');
+
+		$source = ws_channel_fields_test_source($routes[$id]['handler']);
+		pg_assert_true(strpos($source, 'ws_agent_channel_set(') > strpos($source, 'api_dry_run_stop('), $id . ' switches after the dry run');
+	}
+
+	$source = ws_channel_fields_test_source($routes['workspace.channels.update']['handler']);
+	pg_assert_true(strpos($source, "'thread'") < strpos($source, 'api_dry_run_stop('), 'a discussion is refused before the dry run');
+}
+
 // The summary: any writer of the channel, a tool, with a dry run.
 function test_ws_channel_fields_summary_route()
 {

@@ -391,7 +391,7 @@ function ws_wtable_channel_new_check($viewer, $channel, $input)
         $name = $starters[$starter]['name'];
     }
 
-    $check = ws_wtable_create_check($viewer, array('name' => $name, 'description' => '', 'channel_id' => (int) $channel['id']));
+    $check = ws_wtable_create_check($viewer, array('name' => $name, 'description' => (string) ($input['description'] ?? ''), 'channel_id' => (int) $channel['id']));
 
     if (!$check['ok']) {
         return $check;
@@ -413,7 +413,7 @@ function ws_wtable_channel_new_check($viewer, $channel, $input)
  *
  * @param array $viewer
  * @param array $channel ws_channels row
- * @param array $input   name, starter, samples
+ * @param array $input   name, description (the external API's; '' from the window), starter, samples
  * @return array ok, error, field, status, table_id, message_id
  */
 function ws_wtable_channel_new($viewer, $channel, $input)
@@ -425,9 +425,10 @@ function ws_wtable_channel_new($viewer, $channel, $input)
     }
 
     $starter = (string) ($input['starter'] ?? '');
+    $description = (string) ($input['description'] ?? '');
     $made = ($starter !== '')
-        ? ws_wtable_starter_create($viewer, $starter, (string) ($input['name'] ?? ''), '', !empty($input['samples']), (int) $channel['id'])
-        : ws_wtable_create($viewer, array('name' => (string) ($input['name'] ?? ''), 'description' => '', 'channel_id' => (int) $channel['id']));
+        ? ws_wtable_starter_create($viewer, $starter, (string) ($input['name'] ?? ''), $description, !empty($input['samples']), (int) $channel['id'])
+        : ws_wtable_create($viewer, array('name' => (string) ($input['name'] ?? ''), 'description' => $description, 'channel_id' => (int) $channel['id']));
 
     if (!$made['ok']) {
         return ws_wtable_refusal((string) $made['error'], (string) ($made['field'] ?? ''), (int) ($made['status'] ?? 422)) + array('table_id' => 0, 'message_id' => 0);

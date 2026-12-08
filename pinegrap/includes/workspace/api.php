@@ -540,6 +540,7 @@ function ws_api_routes()
                 array('name' => 'icon', 'in' => 'body', 'type' => 'enum', 'values' => array_keys(ws_channel_icon_choices()), 'nullable' => true, 'description' => 'A Bootstrap Icons class from the channel form\'s list; null or empty keeps the icon the kind gives (a hash, or a lock for a private channel).'),
                 array('name' => 'customer_type', 'in' => 'body', 'type' => 'enum', 'values' => array('contact', 'user_account', 'erp_account'), 'nullable' => true, 'description' => 'The kind of record the channel is about, with customer_id: contact, user_account or erp_account (a current account, with the ERP module). null or empty for none.'),
                 array('name' => 'customer_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The id of that record. With the user role, a contact must be filed in one of the owner\'s contact groups. 0, null or empty for none.'),
+                array('name' => 'agent_channel', 'in' => 'body', 'type' => 'bool', 'default' => false, 'description' => 'Make it an agent channel, as the New channel form\'s Agent channel switch does: its decisions and tasks stay apart from the other channels\' unless asked for (agent_channels on GET /workspace/decisions and GET /workspace/tasks); a line in the channel names who switched it.'),
             ),
         ),
 
@@ -565,6 +566,7 @@ function ws_api_routes()
                 array('name' => 'customer_type', 'in' => 'body', 'type' => 'enum', 'values' => array('contact', 'user_account', 'erp_account'), 'nullable' => true, 'description' => 'The kind of record the channel is about, with customer_id: contact, user_account or erp_account. Sent together with customer_id (one alone is refused unless it clears); null or empty, or customer_id 0, takes the customer off.'),
                 array('name' => 'customer_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The id of that record. With the user role, a contact must be filed in one of the owner\'s contact groups. Left out with customer_type, the customer is left alone.'),
                 array('name' => 'watch', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether the events of the channel\'s records (its customer, its tasks) are written in it, the settings drawer\'s switch. A public or private channel only: a discussion or a guest\'s room is refused with 422.'),
+                array('name' => 'agent_channel', 'in' => 'body', 'type' => 'bool', 'description' => 'Channel settings\' Agent channel switch, as /agent-channel on|off: its decisions and tasks stay apart from the other channels\' unless asked for. A line in the channel names who switched it; the state it has already changes nothing. A discussion follows its channel and is refused with 422.'),
             ),
         ),
 
