@@ -450,6 +450,12 @@
         entry.frame.remove();
         entry.box.hidden = true;
         delete open[id];
+
+        // The card that opened it reads Open again, wherever it was closed
+        // from (another drawing of the same message opened it there).
+        if (entry.onClose) {
+            entry.onClose();
+        }
     }
 
     // Every open page stops: the channel is left.
@@ -473,7 +479,7 @@
 
         var entry = { frame: frame, box: box, message: message, h: h, onStop: onStop, reported: -1,
             full: false, screen: false, exit: exit,
-            onAsk: hooks && hooks.onAsk, onRefused: hooks && hooks.onRefused };
+            onAsk: hooks && hooks.onAsk, onRefused: hooks && hooks.onRefused, onClose: hooks && hooks.onClose };
 
         frame.addEventListener('load', function () { sendSize(entry); });
         open[message.id] = entry;
@@ -498,6 +504,58 @@
         }
     }
 
+    // Copies the source: the clipboard API needs a secure page, so on a
+    // site without HTTPS, or when the browser refuses it, the text is copied
+    // from a field inside the drawer (an open drawer takes the focus back
+    // from anything outside it); when even that is refused, the source is
+    // selected to be copied by hand.
+    function copySource(text, host, code, h) {
+        var done = function () { h.toast(h.t('page_copied')); };
+
+        function fallback() {
+            var area = document.createElement('textarea');
+            var copied = false;
+
+            area.value = text;
+            area.setAttribute('readonly', '');
+            area.style.cssText = 'position:fixed;top:0;left:-9999px;font-size:16px;';
+            host.appendChild(area);
+            area.select();
+            area.setSelectionRange(0, text.length);
+
+            try {
+                copied = document.execCommand('copy');
+            } catch (error) {
+                copied = false;
+            }
+
+            area.remove();
+
+            if (copied) {
+                done();
+                return;
+            }
+
+            var range = document.createRange();
+            var selection = window.getSelection();
+
+            range.selectNodeContents(code);
+            selection.removeAllRanges();
+            selection.addRange(range);
+        }
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(done).catch(fallback);
+            return;
+        }
+
+        fallback();
+    }
+
+    // The newest View source request: an answer to an older one (a version
+    // picked again before it came) is dropped.
+    var sourceAsked = 0;
+
     // View source: one version's HTML as the agent wrote it, the versions
     // to choose from, Copy.
     function showSource(message, h, version) {
@@ -510,7 +568,13 @@
         body.appendChild(h.el('div', 'spinner-border spinner-border-sm'));
         h.showOffcanvas(drawer);
 
+        var asked = ++sourceAsked;
+
         h.api('ws_page_source', { message_id: message.id, version: version || 0 }).then(function (data) {
+            if (asked !== sourceAsked) {
+                return;
+            }
+
             h.clear(body);
 
             var bar = h.el('div', 'd-flex align-items-center gap-2 mb-3');
@@ -531,11 +595,10 @@
             bar.appendChild(pick);
 
             var copy = lookButton(h, 'pg-button pg-button-quiet pg-button-sm ms-auto', h.t('page_copy'), 'bi-clipboard');
+            var code = h.el('code', '', data.html);
 
             copy.addEventListener('click', function () {
-                if (navigator.clipboard) {
-                    navigator.clipboard.writeText(data.html).then(function () { h.toast(h.t('page_copied')); }).catch(h.fail);
-                }
+                copySource(data.html, body, code, h);
             });
             bar.appendChild(copy);
             body.appendChild(bar);
@@ -544,9 +607,13 @@
             var pre = h.el('pre', 'small border rounded p-3 mb-0 text-break');
 
             pre.style.whiteSpace = 'pre-wrap';
-            pre.appendChild(h.el('code', '', data.html));
+            pre.appendChild(code);
             body.appendChild(pre);
         }).catch(function (error) {
+            if (asked !== sourceAsked) {
+                return;
+            }
+
             h.clear(body);
             h.fail(error);
         });
@@ -816,15 +883,17 @@
         function start() {
             stopped.hidden = true;
             close(message.id);
-            startFrame(message, box, h, onStop, { onAsk: onAsk, onRefused: onRefused });
+            startFrame(message, box, h, onStop, { onAsk: onAsk, onRefused: onRefused, onClose: function () { setOpen(false); } });
             setOpen(true);
         }
 
         again.addEventListener('click', start);
 
+        // The look's button spaces its icon with its gap: the icon takes no
+        // margin of its own.
         function setOpen(on) {
             openButton.lastChild.textContent = on ? h.t('page_close') : h.t('page_open');
-            openButton.firstChild.className = 'bi me-1 ' + (on ? 'bi-stop-fill' : 'bi-play-fill');
+            openButton.firstChild.className = 'bi ' + (on ? 'bi-stop-fill' : 'bi-play-fill');
         }
 
         openButton.addEventListener('click', function () {
@@ -869,10 +938,18 @@
         root.appendChild(refused);
         root.appendChild(box);
 
-        // Drawn again while it was open (an edit, Undo): open again, with
-        // the newest version.
+        // Drawn again while it was open (an edit, Undo): once the new card
+        // has taken the old one's place, the page opens again in it, with the
+        // newest version. A second drawing of the same message (the
+        // channel's Files list) leaves the page running where it is.
         if (open[message.id]) {
-            start();
+            setTimeout(function () {
+                var running = open[message.id];
+
+                if (running && !document.contains(running.box) && document.contains(root)) {
+                    start();
+                }
+            }, 0);
         }
 
         return root;
