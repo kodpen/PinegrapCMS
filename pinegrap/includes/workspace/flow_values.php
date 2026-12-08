@@ -498,6 +498,33 @@ function ws_flow_typed_number($text)
 }
 
 /**
+ * A number a derived value box's input gives, read as a value condition
+ * reads it (ws_flow_condition_value_holds()): an input typed without a value
+ * in it the site's way (ws_flow_typed_number(): in Turkish 1.000 is a
+ * thousand); one filled with the run's values as a machine number when it is
+ * one (1.25 from a constants box), else the site's way (1.250,50). Pure but
+ * for the site's language.
+ *
+ * @param string $text    the input as filled, trimmed
+ * @param string $written the input as written in the box
+ * @return float|null null when it is no number
+ */
+function ws_flow_derived_operand($text, $written)
+{
+    $text = trim((string) $text);
+
+    if ($text === '') {
+        return null;
+    }
+
+    if (preg_match(WS_STEP_VALUE_PATTERN, (string) $written) && is_numeric($text)) {
+        return (float) $text;
+    }
+
+    return ws_flow_typed_number($text);
+}
+
+/**
  * A number read by ws_flow_typed_number() as the site writes it, with every
  * place it has (up to six), so a sentence shows the value that was read.
  *
@@ -660,19 +687,23 @@ function ws_flow_derived_value($config, $a, $b, $values = array(), $c = '')
     $a = trim(mb_substr((string) $a, 0, WS_FLOW_DERIVED_VALUE_LENGTH));
     $b = trim(mb_substr((string) $b, 0, WS_FLOW_DERIVED_VALUE_LENGTH));
     $c = trim(mb_substr((string) $c, 0, WS_FLOW_DERIVED_VALUE_LENGTH));
-    $numbers = is_numeric($a) && is_numeric($b);
+    // Numbers as a value condition reads them: typed the site's way, the
+    // run's machine numbers as they are.
+    $x = ws_flow_derived_operand($a, $config['a'] ?? '');
+    $y = ws_flow_derived_operand($b, $config['b'] ?? '');
+    $numbers = ($x !== null) && ($y !== null);
 
     switch ($config['rule']) {
         case 'compare':
             $op = (string) $config['op'];
 
-            if (in_array($op, array('gt', 'gte', 'lt', 'lte'), true) && !$numbers) {
-                return '0';
+            if (in_array($op, array('gt', 'gte', 'lt', 'lte'), true)) {
+                return ($numbers && ws_scheduled_compare($x, $op, $y, 'number')) ? '1' : '0';
             }
 
-            // Two numbers are equal by their value (5 is 5.0).
+            // Two numbers are equal by their value (5 is 5.0, 1.000 is 1000).
             if (in_array($op, array('eq', 'neq'), true) && $numbers) {
-                return ((((float) $a) == ((float) $b)) === ($op === 'eq')) ? '1' : '0';
+                return (($x == $y) === ($op === 'eq')) ? '1' : '0';
             }
 
             return ws_scheduled_compare($a, $op, $b, 'text') ? '1' : '0';
@@ -682,10 +713,10 @@ function ws_flow_derived_value($config, $a, $b, $values = array(), $c = '')
 
         case 'add':
         case 'subtract':
-            return $numbers ? ws_flow_derived_number(($config['rule'] === 'add') ? ((float) $a + (float) $b) : ((float) $a - (float) $b)) : '';
+            return $numbers ? ws_flow_derived_number(($config['rule'] === 'add') ? ($x + $y) : ($x - $y)) : '';
 
         case 'round':
-            return is_numeric($a) ? ws_flow_derived_number(round((float) $a, (int) $config['places'])) : '';
+            return ($x !== null) ? ws_flow_derived_number(round($x, (int) $config['places'])) : '';
 
         case 'date_format':
         case 'add_days':
