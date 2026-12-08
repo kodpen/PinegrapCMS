@@ -35139,6 +35139,18 @@ const StyleDesigner = (function () {
         if (!placed && decls) parts.push(decls);
         return parts.join(';');
     }
+    // The first picture address in a CSS value ('url("a (1).jpg")', a
+    // computed background-image, a style's background-image): a quoted one
+    // with its escapes undone, so a ')' or a quote inside it is kept; ''
+    // for none.
+    function _sdFocusCssUrl(text) {
+        var m = /url\(\s*(?:"((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)'|([^)\s]*))\s*\)/i.exec(String(text || ''));
+        if (!m) return '';
+        var raw = m[1] !== undefined ? m[1] : (m[2] !== undefined ? m[2] : m[3] || '');
+        return raw.replace(/\\([0-9a-f]{1,6}\s?|[\s\S])/gi, function (all, c) {
+            return /^[0-9a-f]/i.test(c) ? String.fromCodePoint(parseInt(c, 16) || 0xfffd) : c;
+        });
+    }
     // The page's "no image" picture (assets/images/no-image.svg), the one
     // _render_content_html() swaps in when a picture fails to load.
     function _sdNoImageUrl() {
@@ -62541,8 +62553,7 @@ const StyleDesigner = (function () {
             pic = inner;
             var bg = '';
             try { bg = inner ? inner.ownerDocument.defaultView.getComputedStyle(inner).backgroundImage : ''; } catch (e) {}
-            var m = /url\(["']?([^"')]+)["']?\)/i.exec(bg || '') || /url\(["']?([^"')]+)["']?\)/i.exec(getAttrStyleProp(node, 'background-image'));
-            src = m ? m[1] : '';
+            src = _sdFocusCssUrl(bg) || _sdFocusCssUrl(getAttrStyleProp(node, 'background-image'));
         }
         var box = pic ? pic.getBoundingClientRect() : null;
         var screen = _sdFocusCanvasScreen();

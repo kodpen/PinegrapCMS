@@ -260,3 +260,41 @@ function test_image_focus_background_without_position_keeps_top_left()
 	pg_assert_same(0, $code, implode("\n", $out));
 	pg_assert_same($want, json_decode(implode("\n", $out), true), 'twin: the desktop keeps the top left');
 }
+
+// The address of a background picture read from its CSS (the computed
+// background-image or the style attribute): quoted with escapes, or bare.
+// A ')' or a quote inside a quoted address is part of it.
+function test_image_focus_css_url()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return;
+	}
+	$cases = array(
+		'url("https://x.test/a%20(1).jpg")' => 'https://x.test/a%20(1).jpg',
+		'url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\'/>")' => 'data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\'/>',
+		'url(\'b.jpg\')' => 'b.jpg',
+		'url(c.jpg)' => 'c.jpg',
+		'url( "d.jpg" )' => 'd.jpg',
+		'url("e\\"f.jpg")' => 'e"f.jpg',
+		'linear-gradient(red, blue), url("g.jpg")' => 'g.jpg',
+		'none' => '',
+		'' => '',
+	);
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($source, '    function _sdFocusParse(');
+	$to = strpos($source, '    function _sdNoImageUrl(', (int) $from);
+	$file = tempnam(sys_get_temp_dir(), 'pgfocus');
+	file_put_contents($file, substr($source, $from, $to - $from)
+		. 'var c = ' . json_encode(array_keys($cases)) . ';'
+		. 'console.log(JSON.stringify(c.map(function (t) { return typeof _sdFocusCssUrl === "function" ? _sdFocusCssUrl(t) : "missing"; })));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, implode("\n", $out));
+	pg_assert_same(array_values($cases), json_decode(implode("\n", $out), true));
+
+	pg_assert_contains('src = _sdFocusCssUrl(bg) || _sdFocusCssUrl(getAttrStyleProp(node, \'background-image\'));', $source, 'the host reads the address through it');
+}
