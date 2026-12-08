@@ -241,9 +241,10 @@ $mode = function_exists('waf_mode') ? waf_mode() : 'off';
 //   - an activity log entry with a named user came from the address;
 //   - a completed order came from the address.
 //
-// The activity log and orders store REMOTE_ADDR rather than the resolved
-// visitor address, so behind a CDN those two signs go quiet rather than
-// wrong: the edge address never appears among the flagged ones. Both tables
+// The activity log and orders store the resolved visitor address
+// (pg_auth_request_address()), as the firewall log does; rows written before
+// that carry the edge behind a CDN, which never appears among the flagged
+// ones, so those rows only go quiet. Both tables
 // can be large and neither is indexed by address, so each is read only from
 // its most recent rows, bounded by primary key the way waf_enforce_log_cap()
 // bounds its own work.

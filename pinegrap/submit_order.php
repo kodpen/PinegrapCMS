@@ -620,7 +620,7 @@ function submit_order($type) {
                     billing_complete = ?,
                     ip_address = IFNULL(INET_ATON(?), 0)
                 WHERE id = ?";
-            $result = db_q($query, array((string) ($liveform->get_field_value('billing_salutation')), (string) ($liveform->get_field_value('billing_first_name')), (string) ($liveform->get_field_value('billing_last_name')), (string) ($liveform->get_field_value('billing_company')), (string) ($liveform->get_field_value('billing_address_1')), (string) ($liveform->get_field_value('billing_address_2')), (string) ($liveform->get_field_value('billing_city')), (string) ($liveform->get_field_value('billing_state')), (string) ($liveform->get_field_value('billing_zip_code')), (string) ($liveform->get_field_value('billing_country')), (string) $address_verified, (string) ($liveform->get_field_value('billing_phone_number')), (string) ($liveform->get_field_value('billing_fax_number')), (string) ($liveform->get_field_value('billing_email_address')), (string) ($liveform->get_field_value('custom_field_1')), (string) ($liveform->get_field_value('custom_field_2')), (string) $opt_in, (string) $tax_exempt, (string) ($liveform->get_field_value('po_number')), (string) ($liveform->get_field_value('referral_source')), (string) $billing_complete, (string) $_SERVER['REMOTE_ADDR'], (string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
+            $result = db_q($query, array((string) ($liveform->get_field_value('billing_salutation')), (string) ($liveform->get_field_value('billing_first_name')), (string) ($liveform->get_field_value('billing_last_name')), (string) ($liveform->get_field_value('billing_company')), (string) ($liveform->get_field_value('billing_address_1')), (string) ($liveform->get_field_value('billing_address_2')), (string) ($liveform->get_field_value('billing_city')), (string) ($liveform->get_field_value('billing_state')), (string) ($liveform->get_field_value('billing_zip_code')), (string) ($liveform->get_field_value('billing_country')), (string) $address_verified, (string) ($liveform->get_field_value('billing_phone_number')), (string) ($liveform->get_field_value('billing_fax_number')), (string) ($liveform->get_field_value('billing_email_address')), (string) ($liveform->get_field_value('custom_field_1')), (string) ($liveform->get_field_value('custom_field_2')), (string) $opt_in, (string) $tax_exempt, (string) ($liveform->get_field_value('po_number')), (string) ($liveform->get_field_value('referral_source')), (string) $billing_complete, (string) pg_auth_request_address(), (string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
 
             // Visitor-supplied order note (EO widget: `_bindings.eo_field='notes'`).
             // The `notes` column is only present on upgraded installs — probe once
@@ -1998,7 +1998,7 @@ function submit_order($type) {
                 'lines'                    => $products,
                 'ship_to'                  => pg_payment_order_ship_to((int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
                 'customer_id'              => $user_id,
-                'ip'                       => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+                'ip'                       => pg_auth_request_address(),
                 'basket_id'                => (string) $page_id,
                 // In the language the order was placed in (pg_lang): the
                 // return completes the order, sends its receipt and leads to
@@ -2069,7 +2069,7 @@ function submit_order($type) {
                                     'contract' => pg_legal_document_ticked($liveform->get_field_value('legal_contract')),
                                     'kvkk'     => pg_legal_document_ticked($liveform->get_field_value('legal_kvkk')),
                                 ))),
-                                function_exists('waf_client_ip') ? waf_client_ip() : ($_SERVER['REMOTE_ADDR'] ?? ''),
+                                pg_auth_request_address(),
                                 $_SERVER['HTTP_USER_AGENT'] ?? '',
                                 time())
                             : null,
@@ -2183,7 +2183,7 @@ function submit_order($type) {
                                 'x_fax' => $billing_fax_number,
                                 'x_po_num' => $po_number,
                                 'x_tax_exempt' => $x_tax_exempt,
-                                'x_customer_ip' => $_SERVER['REMOTE_ADDR'],
+                                'x_customer_ip' => pg_auth_request_address(),
                                 'x_amount' => sprintf("%01.2lf", $total / 100),
                                 'x_currency_code' => BASE_CURRENCY_CODE,
                                 'x_tax' => sprintf("%01.2lf", $tax / 100),
@@ -2435,7 +2435,7 @@ function submit_order($type) {
                                     <addrnum>' . $avs_address_number . '</addrnum>
                                 </billing>
                                 <transactiondetails>
-                                    <ip>' . h($_SERVER['REMOTE_ADDR']) . '</ip>
+                                    <ip>' . h(pg_auth_request_address()) . '</ip>
                                 </transactiondetails>
                                 <orderoptions>
                                     <ordertype>' . $first_data_global_gateway_type . '</ordertype>
@@ -2788,7 +2788,7 @@ function submit_order($type) {
                             'SIGNATURE' => ECOMMERCE_PAYPAL_PAYMENTS_PRO_API_SIGNATURE,
                             'PAYMENTACTION' => $paypal_payments_pro_transaction_type,
                             'BUTTONSOURCE' => 'Camelback_Cart_DP',
-                            'IPADDRESS' => $_SERVER['REMOTE_ADDR'],
+                            'IPADDRESS' => pg_auth_request_address(),
                             'AMT' => sprintf("%01.2lf", $total / 100),
                             'CREDITCARDTYPE' => $credit_card_type,
                             'ACCT' => $card_number,
@@ -3623,7 +3623,7 @@ function submit_order($type) {
         + $tracking_values
         + array(
             'affiliate_code' => $affiliate_code,
-            'ip_address' => $_SERVER['REMOTE_ADDR'],
+            'ip_address' => pg_auth_request_address(),
         )
         // The checkout page, once step 11.0.120 has added its column.
         + (pg_schema_has('orders', 'checkout_page_id') ? array('checkout_page_id' => pg_order_checkout_page_id($page_id)) : array()),
@@ -4150,7 +4150,7 @@ function submit_order($type) {
                                 <addrnum>' . $avs_address_number . '</addrnum>
                             </billing>
                             <transactiondetails>
-                                <ip>' . h($_SERVER['REMOTE_ADDR']) . '</ip>
+                                <ip>' . h(pg_auth_request_address()) . '</ip>
                             </transactiondetails>
                             <orderoptions>
                                 <ordertype>' . $first_data_global_gateway_type . '</ordertype>

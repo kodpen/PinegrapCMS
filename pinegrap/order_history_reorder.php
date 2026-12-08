@@ -119,7 +119,7 @@ $result = db_q($query, array(
     (string) ($_SESSION['software']['utm_content'] ?? ''),
     (string) get_affiliate_code(),
     (string) ($_SESSION['software']['http_referer'] ?? ''),
-    (string) $_SERVER['REMOTE_ADDR'],
+    (string) pg_auth_request_address(),
     (string) VISITOR_CURRENCY_CODE,
     (string) $offline_payment_allowed)) or output_error(lang('Query failed.'));
 $new_order_id = mysqli_insert_id(db::$con);

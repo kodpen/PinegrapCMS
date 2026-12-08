@@ -744,7 +744,7 @@ if ($liveform->check_form_errors() == false) {
         (string) get_tracking_code(),
         (string) get_affiliate_code(),
         (string) (isset($_SESSION['software']['http_referer']) ? $_SESSION['software']['http_referer'] : ''),
-        (string) $_SERVER['REMOTE_ADDR'],
+        (string) pg_auth_request_address(),
         (int) $user_id)) or output_error('Query failed.');
     $form_id = mysqli_insert_id(db::$con);
     

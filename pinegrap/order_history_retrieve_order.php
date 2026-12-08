@@ -142,7 +142,7 @@ $query =
 $result = db_q($query, array_merge(
     $sql_tracking_code_values,
     $sql_utm_values,
-    array((string) $_SERVER['REMOTE_ADDR'], (string) ($_SESSION['ecommerce']['order_id'] ?? '')))) or output_error(lang('Query failed.'));
+    array((string) pg_auth_request_address(), (string) ($_SESSION['ecommerce']['order_id'] ?? '')))) or output_error(lang('Query failed.'));
 
 // if visitor tracking is on, update visitor record with order information, if visitor has not already created order or retrieved an order
 // (a visitor who signed in without a page view first has no visitor record)

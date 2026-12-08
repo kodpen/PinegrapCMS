@@ -703,7 +703,7 @@ function pg_form_payment_charge($page_id, $method, $token)
         'lines'         => $lines,
         'ship_to'       => array(),
         'customer_id'   => (int) $order['user_id'],
-        'ip'            => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+        'ip'            => pg_auth_request_address(),
         'basket_id'     => (string) (int) $page_id,
         'return_url'    => ($return_mode !== '')
             ? URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/custom_form.php?mode=' . $return_mode . '&page_id=' . (int) $page_id)

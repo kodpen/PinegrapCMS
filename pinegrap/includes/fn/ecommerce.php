@@ -8621,7 +8621,7 @@ function initialize_order()
                     IFNULL(INET_ATON(?), 0),
 
                     ?)";
-        $result = db_q($query, array((int) USER_ID, (int) USER_CONTACT_ID, (string) $reference_code, (string) get_tracking_code(), (string) ($_SESSION['software']['utm_source'] ?? ''), (string) ($_SESSION['software']['utm_medium'] ?? ''), (string) ($_SESSION['software']['utm_campaign'] ?? ''), (string) ($_SESSION['software']['utm_term'] ?? ''), (string) ($_SESSION['software']['utm_content'] ?? ''), (string) VISITOR_CURRENCY_CODE, (string) get_affiliate_code(), (string) ($_SESSION['software']['http_referer'] ?? ''), (string) $_SERVER['REMOTE_ADDR'], (string) $offline_payment_allowed)) or output_error(lang('Query failed.'));
+        $result = db_q($query, array((int) USER_ID, (int) USER_CONTACT_ID, (string) $reference_code, (string) get_tracking_code(), (string) ($_SESSION['software']['utm_source'] ?? ''), (string) ($_SESSION['software']['utm_medium'] ?? ''), (string) ($_SESSION['software']['utm_campaign'] ?? ''), (string) ($_SESSION['software']['utm_term'] ?? ''), (string) ($_SESSION['software']['utm_content'] ?? ''), (string) VISITOR_CURRENCY_CODE, (string) get_affiliate_code(), (string) ($_SESSION['software']['http_referer'] ?? ''), (string) pg_auth_request_address(), (string) $offline_payment_allowed)) or output_error(lang('Query failed.'));
         // store order id in session
         $_SESSION['ecommerce']['order_id'] = mysqli_insert_id(db::$con);
         // if visitor tracking is on, update visitor record with order information, if visitor has not already created a previous order
@@ -13644,7 +13644,7 @@ function iyzipay_cancel_payment($options, $payment_id, $conversation_id, $reason
         $request->setLocale(\Iyzipay\Model\Locale::TR);
         $request->setConversationId((string) $conversation_id);
         $request->setPaymentId($payment_id);
-        $request->setIp(isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '127.0.0.1');
+        $request->setIp((pg_auth_request_address() !== '') ? pg_auth_request_address() : '127.0.0.1');
         $request->setDescription(mb_substr($reason, 0, 240));
 
         $cancel = \Iyzipay\Model\Cancel::create($request, $options);

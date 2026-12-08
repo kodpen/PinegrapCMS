@@ -145,7 +145,7 @@ function erp_audit_write($line)
 
     $actor = erp_audit_actor();
     $username = (isset($line['username']) && ((string) $line['username'] !== '')) ? mb_substr((string) $line['username'], 0, 100) : $actor['username'];
-    $ip = mb_substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    $ip = mb_substr(pg_auth_request_address(), 0, 45);
     $detail = isset($line['detail']) ? json_encode($line['detail'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
 
     $query = "INSERT INTO erp_audit_log

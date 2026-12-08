@@ -1,6 +1,6 @@
 ---
 name: site-log-client-address
-description: Which address a site log row records: pg_auth_request_address(), the visitor behind a trusted proxy, in both log_activity() copies and the e-mail-a-friend limit (#2044)
+description: Which address a site log row, an order, a form submission, a payment call and the ERP audit log record: pg_auth_request_address(), the visitor behind a trusted proxy (#2044, PR #14549)
 ---
 
 ## Which address does the site log record?
@@ -9,6 +9,10 @@ description: Which address a site log row records: pg_auth_request_address(), th
 
 ## Why does e-mail-a-friend read the same helper?
 - `email_a_friend.php` counts the rows of the last day by `log_ip` to apply its daily limit for visitors without edit rights: it compares against the same address the rows now carry, or the limit would never match behind a proxy.
+
+## Which other records read the same helper?
+- `orders.ip_address` (checkout, Retrieve Order, reorder, counter sale), `forms.ip_address` of a submission, the buyer address handed to a payment provider (`'ip'` of the payment start, Authorize.Net, First Data, PayPal Pro, iyzico refund and cancel), `orders.legal_acceptance` and `erp_audit_log.ip`. Before PR #14549 they read `REMOTE_ADDR`: behind Cloudflare every order and submission carried an edge address and providers got it as the buyer's.
+- Test: `test_visitor_ip_records_and_payments_read_the_resolved_visitor` (`tests/visitor_ip_test.php`) refuses `REMOTE_ADDR` in those files.
 
 ## Does a job row print an "IP" label?
 - No: `pg_dashboard_log_meta()` (`includes/dashboard/widgets.php`) prints "· IP <address>" only with an address, so a job's row never reads "… · IP".
