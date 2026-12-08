@@ -196,3 +196,12 @@ function test_ws_poll_tool_file()
 	pg_assert_true(ws_poll_file_read('')['error'] !== '', 'an empty --file stops it');
 	pg_assert_contains('--file=PATH', ws_poll_usage(), '--help names it');
 }
+
+// A question in an earlier version of a cleared conversation is kept as it
+// was: its picture does not change either.
+function test_ws_poll_picture_change_refusal_in_past()
+{
+	pg_assert_true(ws_poll_picture_change_refusal(true, false, 0, true) !== '', 'earlier version: refused');
+	pg_assert_same('', ws_poll_picture_change_refusal(true, false, 0, false), 'the conversation of now');
+	pg_assert_contains('ws_poll_in_past(', ws_poll_picture_test_source('ws_poll_picture_change_check'), 'the change asks');
+}

@@ -191,15 +191,21 @@ function ws_poll_picture_of_message($message)
 
 /**
  * Why the asker may not change a question's picture now, '' when they may:
- * only while it is open, not taken back and nobody has answered. Pure.
+ * only while it is open, not taken back, nobody has answered and it is in
+ * the conversation of now. Pure.
  *
  * @param bool $open     neither closed nor past its closing moment
  * @param bool $withdrawn
  * @param int  $votes    answers given
+ * @param bool $in_past  in an earlier version of a cleared conversation
  * @return string
  */
-function ws_poll_picture_change_refusal($open, $withdrawn, $votes)
+function ws_poll_picture_change_refusal($open, $withdrawn, $votes, $in_past = false)
 {
+    if ($in_past) {
+        return lang('This message is in an earlier version of the conversation, which is kept as it was.');
+    }
+
     if ($withdrawn) {
         return lang('The poll was taken back.');
     }
@@ -244,7 +250,7 @@ function ws_poll_picture_change_check($viewer, $poll, $picture, $as_app = 0)
 
     $open = ((int) $poll['closed_at'] === 0) && (((int) $poll['closes_at'] === 0) || ((int) $poll['closes_at'] > time()));
     $votes = (int) db_value("SELECT COUNT(*) FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "'");
-    $refused = ws_poll_picture_change_refusal($open, (int) ($poll['withdrawn_at'] ?? 0) > 0, $votes);
+    $refused = ws_poll_picture_change_refusal($open, (int) ($poll['withdrawn_at'] ?? 0) > 0, $votes, ws_poll_in_past($poll));
 
     if ($refused !== '') {
         return $fail($refused, 'picture');
