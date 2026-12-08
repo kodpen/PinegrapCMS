@@ -758,6 +758,7 @@
 - bug-hunt-areas-widgets-error.md: Bug hunt of the error page widget (2026-12-08): canonical and language links, long address on phones, IIS back link fixed; what read clean, what is left
 - bug-hunt-areas-widgets-lists-cart.md: Bug hunt of the cart list widget (widgets_lists_cart.php, 2026-12-06): the cart link's subtotal and mini cart converted twice in a market cart, fixed; what read clean and what was left
 - bug-hunt-areas-widgets-lists-checkout.md: Bug hunt of the express order's designer lists (widgets_lists_checkout.php, 2026-12-06): no fix in its file, the recipients list's stored-address fault opened as #14113, what read clean
+- bug-hunt-areas-widgets-region-starters.md: Bug hunt of the server's starter trees for region widgets (2026-12-08, #14586): pg_ltd_widget_tree() against _buildStarterTree(), ids, texts, Bootstrap 5 classes; read clean, nothing fixed
 - bug-hunt-areas-widgets-starters.md: Bug hunt of the designer widget starters (#13815): the layout gallery's Starters of seven widget kinds, four faults fixed, one bug issue, what read clean
 - bug-hunt-areas-wishlist-2.md: Second wishlist (Favourites) bug hunt, 2026-12-01 (PR #12762): the parts the first left and the Favourites page on a sandbox; what it fixed and read clean
 - bug-hunt-areas-working-calendar.md: Bug hunt of the working calendar (workdays.php: the week, days off, the next working day, holiday calendar addresses), 2026-12-08, #14306: two faults fixed, what read clean
