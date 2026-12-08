@@ -22964,6 +22964,9 @@ a.ws-tr-file-name:hover {
 .ws-tf-window .dialog-body {
   padding-top: 0;
 }
+.ws-tf-empty {
+  margin: 12px 0 0;
+}
 .ws-tf-head {
   padding: 0 44px 6px 0;
   border-bottom: 1px solid var(--pg-border-color-translucent);
