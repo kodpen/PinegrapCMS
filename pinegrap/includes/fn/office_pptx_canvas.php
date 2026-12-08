@@ -178,6 +178,25 @@ function pg_pptx_canvas_font_stand_in($family)
 function pg_pptx_canvas_font($face, $bold, $italic, $catalogue)
 {
     $name = pg_pptx_canvas_font_name((string) $face);
+
+    // A catalogue family whose own name ends in a style word (Archivo Black,
+    // Shadows Into Light) is taken whole, the longest such name first; only
+    // the words after it are style words.
+    $words = preg_split('/[\s_-]+/', trim((string) $face), -1, PREG_SPLIT_NO_EMPTY);
+    $cut = count(preg_split('/\s+/', $name['family'], -1, PREG_SPLIT_NO_EMPTY));
+
+    for ($keep = count($words); $keep > $cut; $keep--) {
+        $whole = implode(' ', array_slice($words, 0, $keep));
+
+        foreach ($catalogue as $family) {
+            if (strcasecmp($family, $whole) === 0) {
+                // A stand-in first word lets the style words be read alone.
+                $name = array('family' => $whole) + pg_pptx_canvas_font_name(implode(' ', array_merge(array('Family'), array_slice($words, $keep))));
+                break 2;
+            }
+        }
+    }
+
     $weight = $name['weight'] ?: 400;
 
     if ($bold && ($weight < 700)) {
