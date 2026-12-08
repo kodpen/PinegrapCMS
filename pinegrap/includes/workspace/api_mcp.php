@@ -272,6 +272,24 @@ function ws_api_mcp_probe_schema()
     );
 }
 
+/**
+ * What a new OAuth server's answer says of its sign-in's setup: nothing
+ * when it was set up (its tools are read once an administrator connects
+ * it), else read.ok false with the reason, so the caller knows the Connect
+ * button cannot work yet. Pure.
+ *
+ * @param array|null $setup ws_mcp_oauth_setup()
+ * @return array|null the read field's value
+ */
+function ws_api_mcp_oauth_read($setup)
+{
+    if (!is_array($setup) || !empty($setup['ok'])) {
+        return null;
+    }
+
+    return array('ok' => false, 'error' => (string) ($setup['error'] ?? ''), 'count' => 0, 'turned_on' => 0);
+}
+
 function ws_api_mcp_servers_list($params)
 {
     ws_api_mcp_admin();
@@ -360,7 +378,7 @@ function ws_api_mcp_servers_create($params)
         // A server people sign in to gets its application now; the sign-in
         // itself is a person's, in the Workspace settings.
         if ($check['kind'] === 'oauth') {
-            ws_mcp_oauth_setup($server, $check['client_id'], ($check['client_secret'] !== '') ? $check['client_secret'] : null, (int) $viewer['id']);
+            $read = ws_api_mcp_oauth_read(ws_mcp_oauth_setup($server, $check['client_id'], ($check['client_secret'] !== '') ? $check['client_secret'] : null, (int) $viewer['id']));
         } else {
             $read = ws_mcp_refresh_tools($server, (int) $viewer['id']);
         }
