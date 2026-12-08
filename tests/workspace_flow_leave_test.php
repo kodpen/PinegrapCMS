@@ -139,3 +139,15 @@ function test_workspace_flow_leave_wired()
 	pg_assert_true(strpos($runs, "status IN ('done', 'failed', 'cancelled', 'left')") !== false);
 	pg_assert_true(strpos($watch, 'ws_flow_leave((string) $row[\'event\'], $payload)') !== false);
 }
+
+// A run that leaves ends its assistants' jobs at once, as a cancelled run
+// does, so a later run of the box is not turned away by a job still open.
+function test_workspace_flow_leave_ends_assistant_jobs()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	$source = pg_test_function_source('ws_flow_run_leave');
+
+	pg_assert_true(strpos($source, 'ws_assist_jobs_end_with_run((int) $run[\'id\'])') !== false, 'the left run\'s jobs end with it');
+	pg_assert_true(strpos($source, 'ws_assist_jobs_end_with_run') > strpos($source, 'ws_flow_anchor_run_ended'), 'only after this request took the run');
+}
