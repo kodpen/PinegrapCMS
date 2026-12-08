@@ -16,5 +16,5 @@ description: Bug hunt of Workspace e-mail "I am away" and Forward as e-mail (202
 - Forward: ids, subject (`Fwd:` once, tag dropped), the quote cut, files within 10 and 20 MB, the source read again on send, the line under the source card, and Undo send deleting a forward's line with the mail's messages.
 
 ## What is left?
-- The pane's "Add to my calendar" is also offered on phone conversations (`ws_personal_plan_mail_pane()`, outside this area): a `bug` issue.
+- The pane's "Add to my calendar" is also offered on phone conversations (`ws_personal_plan_mail_pane()`, outside this area): issue #14289.
 - The quote's Date is written in the site's time zone, not the reader's. It was not changed.
