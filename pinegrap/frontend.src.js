@@ -6050,6 +6050,15 @@ var software = {
             dialog.show();
         }
 
+        // Designed content arrives after pg_fx.src.js bound the page at
+        // DOMContentLoaded: its entrances, counts and Play by itself videos
+        // are bound now. pgFxBind() binds the nodes under its root that are
+        // not bound yet, so the dialog is the root; the file is on the page
+        // only when something there has an interaction.
+        if (content && window.pgFxBind) {
+            window.pgFxBind(dialog);
+        }
+
         // The caller's opened(dialog), once the dialog is on the screen.
         if (typeof properties.opened === 'function') {
             properties.opened(dialog);

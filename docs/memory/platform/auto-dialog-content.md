@@ -19,8 +19,9 @@ module: auto_dialogs
 
 ## What does the script do?
 - `frontend.src.js` (and the hand-patched `frontend.min.js`) `show_auto_dialog()`: for content component a copy of the template (`importNode`) goes to `open_dialog({content})`; no template, no dialog.
-- `open_dialog()` with `content`: a `div.pg-dialog-body` in place of the iframe, class `pg-dialog-content` (no padding, the page's font and colour, the close button at the top right); a side left out, or a mobile device, sizes it to the content. A press on `[data-pg-popup-close]` inside closes it.
+- `open_dialog()` with `content`: a `div.pg-dialog-body` in place of the iframe, class `pg-dialog-content` (no padding, the page's font and colour, close button top right); a side left out, or a mobile device, sizes it to the content. A press on `[data-pg-popup-close]` inside closes it.
 - Content holding a `[data-pg-popup-close]` gets `pg-dialog-own-close`, which hides the frame's own close button; a press on `[data-pg-popup-copy]` runs `software.popup_copy()` (`designer/designer-blocks-popup.md`).
+- Then `window.pgFxBind(dialog)`: Interactions play (#14524, `designer/common-region-component-scripts.md`).
 - Taken is counted on a press on `[data-pg-popup-take]` or a form sent inside (`visitors/auto-dialog-counts.md`).
 
 ## Who can set it?
@@ -31,5 +32,5 @@ module: auto_dialogs
 - Links under the select, in a new tab: "Open in the visual designer" (`edit_system_style.php?component=<id>`, follows the select, hidden with none) and "Design a new pop-up" (the lowest visual design's id, only for `pg_designer_is_full()`); `pg_auto_dialog_form_designer_links()`.
 
 ## Tested?
-- `tests/auto_dialog_content_test.php`, `tests/auto_dialog_form_test.php`, `tests/api_design_dialogs_regions_test.php`, `tests/auto_dialog_script_test.php`. Both scripts ran in Chromium (#10450).
-- Bug hunt (message 10243): the address may be another site's ("a web address or a path on this site"), as auto dialogs always allowed; only http(s) or a path is printed. The component is drawn by designers, not escaped.
+- `tests/auto_dialog_content_test.php`, `tests/auto_dialog_form_test.php`, `tests/api_design_dialogs_regions_test.php`, `tests/auto_dialog_script_test.php`. Both ran in Chromium (#10450).
+- Bug hunt (message 10243): the address may be another site's, as always; only http(s) or a path is printed. The component is drawn by designers, not escaped.
