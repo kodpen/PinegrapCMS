@@ -277,6 +277,7 @@
 - bug-hunt-areas-edit-hold.md: Bug hunt of the edit hold (an agent waits while its message is edited, edit_hold.php and its workspace.js calls): what was read, the two faults fixed, what was left and why
 - bug-hunt-areas-efatura-threshold.md: The bug hunt in the ERP e-Fatura threshold warning (2026-12-08): last year's day cache read before the year ended, fixed; what was read clean and what was left
 - bug-hunt-areas-email-a-friend.md: The bug hunt of Email a Friend (2026-12-06, PR #14015): five faults fixed in email_a_friend.php and its screen, what was read clean and what was left
+- bug-hunt-areas-email-designs-ready.md: The bug hunt of the ready e-mail designs (2026-12-08): two faults fixed (greeting "Hello ," with no first name, a stock photo as logo), what read clean, the palette Greeting left as an issue
 - bug-hunt-areas-email-designs.md: The bug hunt of e-mail designs (2026-12-06): includes/fn/email_designs.php read, two faults fixed (no unsubscribe link, a name the save refuses), what read clean
 - bug-hunt-areas-email-preferences-privacy-centre.md: Bug hunt of the e-mail preferences address proof (EP1) and the Privacy centre's first-use steps PC1-PC5 (2026-12-03): two faults fixed, one issue, what read clean
 - bug-hunt-areas-erp-account-prices-quote-templates.md: The bug hunt in an ERP account's own prices and the quote templates (2026-12-04): three faults fixed, one issue opened (#13176), what was read clean [decision: decisions-made-product-9.md]
@@ -386,6 +387,7 @@
 - bug-hunt-areas-lang-files.md: Bug hunt of the language file shards and their compiled cache (2026-12-08): shard of a key, exact text, three-way merge, shard checks, data/temp/lang_<code>.php; read clean, nothing fixed, no issue
 - bug-hunt-areas-large-files-split.md: Bug hunt of the large-file seams LF3-LF5 (#12675, #12717, #12761, 2026-12-03): one fault fixed (a configured backend.src.css address), what was compared and read clean
 - bug-hunt-areas-launch-journey.md: The bug hunt of the site set-up journey (SJ1a to SJ5, 2026.11.0): the facts reader, the set-up card, "Go live", First week and Start here, the agency summary [decision: here]
+- bug-hunt-areas-layout-content.md: Bug hunt of generated layout content (generate_layout_content.php, generate_layout.php, 2026-12-08): same-name fields, a type change's old fields, Edit Layout under a style override
 - bug-hunt-areas-layout-convert.md: The bug hunt in the layout converters (2026-11-29, #12482): a switch losing the rest of a layout, echo statements dropped, a one-option check box drawn inside its old label; what was read clean
 - bug-hunt-areas-lead-journey-store.md: Bug hunt of the visitor journey's store, ties and first touch (LJ1a, LJ1b, LJ5): what was read, the eight faults fixed (#11806), what was found clean, what was left for the owner [decision: here]
 - bug-hunt-areas-lead-scoring.md: Bug hunt of lead scoring (LJ1 to LJ4c), named by the architect in the agent channel: what was read, the three faults fixed, what was found clean
