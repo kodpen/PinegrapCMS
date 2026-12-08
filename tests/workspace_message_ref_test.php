@@ -173,3 +173,48 @@ function test_workspace_message_ref_is_not_a_mention()
 	pg_assert_same(array(), ws_mentioned_app_ids(ws_tokens('<#message:42>')), 'no application is told');
 	pg_assert_contains('<#message:', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api.php'), 'the API names the token');
 }
+
+// Where the message was written, as its tag names it: a channel with its
+// sign, a discussion by the channel it is about, a direct message (which has
+// no name) and a mailbox as the inbox names them.
+function test_workspace_message_ref_place_of_each_channel_kind()
+{
+	pg_assert_same('#sales', ws_message_ref_place(array('kind' => 'public', 'name' => 'sales')));
+	pg_assert_same('#secret', ws_message_ref_place(array('kind' => 'private', 'name' => 'secret')));
+	pg_assert_same(lang('Direct message'), ws_message_ref_place(array('kind' => 'direct', 'name' => '')), 'a direct message has no name');
+	pg_assert_same('Support inbox', ws_message_ref_place(array('kind' => 'mailbox', 'name' => 'Support inbox')), 'a mailbox without the sign');
+	pg_assert_same('#sales', ws_message_ref_place(array('kind' => 'thread', 'name' => 'A question'), array('kind' => 'public', 'name' => 'sales')), 'a discussion: its channel');
+	pg_assert_same(lang('Direct message'), ws_message_ref_place(array('kind' => 'thread', 'name' => 'A question'), array('kind' => 'direct', 'name' => '')), 'a discussion of a direct message');
+
+	$direct = workspace_message_ref_test_shown(array('channel' => '', 'place' => lang('Direct message')));
+	pg_assert_same('Ayşe Yılmaz · ' . lang('Direct message'), $direct['meta'], 'no lone sign in its line');
+	pg_assert_same(lang('Direct message'), $direct['message']['place'], 'the card names the place too');
+	pg_assert_contains(lang(array('string' => '{var:1} in {var:2}', 'vars' => array('Ayşe Yılmaz', lang('Direct message')))), $direct['plain'], 'nor in its words');
+	pg_assert_same('#sales', workspace_message_ref_test_shown()['message']['place'], 'a channel keeps its sign');
+}
+
+// Who wrote it reads as the channel draws it: an e-mail's sender, not the
+// word "E-mail".
+function test_workspace_message_ref_mail_sender()
+{
+	$source = pg_test_function_source('ws_message_refs_resolve');
+
+	pg_assert_contains('ws_message_rows_senders(', $source, 'the senders as the pinned bar reads them');
+	pg_assert_contains('ws_message_row_sender(', $source);
+	pg_assert_false(strpos($source, "lang('E-mail')") !== false, 'no fixed word for a mail');
+}
+
+// A text kept for other readers (a discussion's title, a task made of a
+// message) names a referenced message by its number alone: the words its
+// writer could read are no one else's.
+function test_workspace_message_ref_numbers_for_kept_texts()
+{
+	$label = ws_message_ref_label(42);
+
+	pg_assert_same('See ' . $label . ' and <#order:7>', ws_message_refs_as_numbers('See <#message:42> and <#order:7>'));
+	pg_assert_same('no tag', ws_message_refs_as_numbers('no tag'));
+	pg_assert_same('See ' . $label, ws_plain_line(array('id' => 1, 'role' => 0), ws_message_refs_as_numbers('See <#message:42>'), array()), 'reads as its number');
+
+	pg_assert_contains('ws_message_refs_as_numbers((string) $message[\'body\'])', pg_test_function_source('ws_thread_start'), 'a discussion\'s title');
+	pg_assert_contains('ws_message_refs_as_numbers((string) $message[\'body\'])', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php'), 'a task made of a reply');
+}

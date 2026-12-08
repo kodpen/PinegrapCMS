@@ -213,7 +213,9 @@ function ws_thread_start($viewer, $message, $title = '')
     $title = ws_thread_clean_title($title);
 
     if ($title === '') {
-        $title = ws_thread_clean_title(ws_plain_excerpt($viewer, (string) $message['body'], WS_THREAD_TITLE_MAX));
+        // A message tag in its words reads as its number: the title is every
+        // reader's, the referenced words only its starter's.
+        $title = ws_thread_clean_title(ws_plain_excerpt($viewer, ws_message_refs_as_numbers((string) $message['body']), WS_THREAD_TITLE_MAX));
     }
 
     if (($title === '') && ((int) $message['task_id'] > 0)) {
