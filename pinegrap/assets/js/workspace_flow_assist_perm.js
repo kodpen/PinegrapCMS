@@ -338,7 +338,10 @@
             if (area.narrow === 'folder' && narrowed.folder) {
                 var folder = K.lookButton('pg-button pg-button-quiet pg-button-sm', '', 'bi-folder');
 
+                // Page information, Page text and New page are narrowed
+                // apart: the chip names its area.
                 folder.appendChild(K.el('span', 'text-truncate', folderName(narrowed.folder)));
+                folder.appendChild(K.el('span', 'wsf-assist-chip-meta', area.label));
                 folder.title = area.label;
                 folder.tabIndex = -1;
                 folder.setAttribute('aria-disabled', 'true');
@@ -370,7 +373,9 @@
             }
         });
 
-        var open = !!narrowOpen[node.id];
+        // Narrow changes the box: outside editing it stays closed, even when
+        // it was left open.
+        var open = !!narrowOpen[node.id] && !!h.edit;
         var narrow = K.lookButton('pg-button pg-button-ghost pg-button-sm', t('fl_assist_narrow'), 'bi-plus-lg');
 
         narrow.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -399,6 +404,7 @@
         var t = K.t;
         var card = K.el('div', 'pg-card-inner wsf-assist-narrow mt-2');
         var scope = node.config.scope;
+        var folderHead = false;
 
         areas.forEach(function (area) {
             var narrowed = scope[area.key] || {};
@@ -468,7 +474,14 @@
                 var options = [['', h.K.t('fl_assist_scope_any')]].concat((h.offer.folders || []).map(function (folder) { return [String(folder.id), folder.label]; }));
                 var pick = K.select(options, narrowed.folder ? String(narrowed.folder) : '');
                 var wrap = K.el('div', 'mb-3');
-                var label = K.el('label', 'pg-field-label', t('fl_assist_scope_folder'));
+                var label = K.el('label', 'pg-field-label', area.label);
+
+                // "Pages · only this folder" once, then a choice for each
+                // page area, named by its area: each is narrowed apart.
+                if (!folderHead) {
+                    folderHead = true;
+                    card.appendChild(K.el('div', 'pg-field-label', t('fl_assist_scope_folder')));
+                }
 
                 pick.className = 'pg-input pg-input-sm';
                 pick.id = 'wsf-assist-folder-' + area.key + '-' + node.id;
