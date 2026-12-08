@@ -592,3 +592,42 @@ function test_office_pptx_design_master_shapes()
 	@unlink($path);
 	pg_assert_same(array('Own'), array_column($read['slides'][0]['elements'], 'name'), 'a slide hiding them all');
 }
+
+// A placeholder's text body writes no anchor, insets, wrap or autofit of its
+// own: they come from its layout's placeholder, then its master's. The
+// title of PowerPoint's Title Slide sits at the bottom of its box and a
+// title on the other layouts in its middle; read as top, every title was
+// drawn too high.
+function test_office_pptx_design_placeholder_body_inherited()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$master = office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr lIns="0" tIns="0" anchor="ctr" wrap="none"><a:normAutofit/></a:bodyPr><a:p><a:r><a:t>Title</a:t></a:r></a:p>', 'Title', '<p:ph type="title"/>')
+		. office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr anchor="b"/><a:p><a:r><a:t>Body</a:t></a:r></a:p>', 'Body', '<p:ph type="body" idx="1"/>');
+	$layout = office_pptx_design_test_sp('', '<a:bodyPr anchor="b" rIns="5000"/><a:p><a:r><a:t>Title</a:t></a:r></a:p>', 'Title', '<p:ph type="ctrTitle"/>');
+	$slide = office_pptx_design_test_sp('', '<a:bodyPr/><a:p><a:r><a:t>Hello</a:t></a:r></a:p>', 'Title 1', '<p:ph type="ctrTitle"/>')
+		. office_pptx_design_test_sp('', '<a:bodyPr anchor="t"/><a:p><a:r><a:t>Point</a:t></a:r></a:p>', 'Content 2', '<p:ph idx="1"/>')
+		. office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr/><a:p><a:r><a:t>Note</a:t></a:r></a:p>', 'TextBox 3');
+	$path = office_pptx_design_test_file(
+		array('ppt/slides/slide1.xml' => office_pptx_design_test_slide($slide)),
+		array('ppt/slides/slide1.xml' => array('rId1' => array('slideLayout', '../slideLayouts/slideLayout1.xml'))),
+		array(
+			'ppt/slideLayouts/slideLayout1.xml'            => office_pptx_design_test_slide($layout, '', 'p:sldLayout'),
+			'ppt/slideLayouts/_rels/slideLayout1.xml.rels' => office_pptx_design_test_rels(array('rId1' => array('slideMaster', '../slideMasters/slideMaster1.xml'))),
+			'ppt/slideMasters/slideMaster1.xml'            => office_pptx_design_test_slide($master, '', 'p:sldMaster'),
+		)
+	);
+	$read = pg_pptx_design_read($path);
+	@unlink($path);
+	pg_assert_true($read['ok'], 'read: ' . $read['error']);
+	list($title, $content, $note) = $read['slides'][0]['elements'];
+
+	pg_assert_same('b', $title['anchor'], 'the layout\'s anchor over the master\'s');
+	pg_assert_same(array('l' => 0, 't' => 0, 'r' => 5000, 'b' => 45720), $title['inset'], 'each inset from the nearest that writes it, else the default');
+	pg_assert_same(array(false, 'text'), array($title['wrap'], $title['autofit']), 'wrap and autofit from the master');
+	pg_assert_same('t', $content['anchor'], 'the slide\'s own anchor wins');
+	pg_assert_same(array('t', true, 'none'), array($note['anchor'], $note['wrap'], $note['autofit']), 'a shape that is no placeholder inherits nothing');
+}
