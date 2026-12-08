@@ -26,6 +26,20 @@ if (!pg_cron_is_background_run()) {
     validate_ecommerce_access($user);
 }
 
+// One run at a time, whoever starts it: a crontab line and a manager's
+// request take the job's lock in cron_runs as the general job's dispatcher
+// does (it has taken it already for a dispatched run, and releases it
+// itself). The PayPal branch below reads the profiles still enabled and
+// turns each off only after the gateway's answer, so two runs side by side
+// each mailed the customer and each expired the membership.
+if (!defined('PG_CRON_DISPATCH')) {
+    if (!pg_cron_claim('recurring_payment_job')) {
+        exit();
+    }
+
+    register_shutdown_function('pg_cron_release', 'recurring_payment_job');
+}
+
 // A job also when a signed-in manager opens it: its contact lines name no one.
 pg_audit_as_job(true);
 
@@ -64,7 +78,10 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
     // 25-hour day of a clock change, and that date would not end the membership.
     $previous_date = date('Y-m-d', strtotime('-1 day', strtotime($current_date)));
     
-    // get enabled recurring profiles, so we can check if recurring profiles are still enabled
+    // Get the enabled recurring profiles, to check whether each is still
+    // enabled at PayPal. Only lines with a profile ID: an iyzico recurring
+    // line is marked enabled with none (the store charges its card), and
+    // PayPal answers an empty ID with "invalid profile", which would end it.
     $query =
         "SELECT
             order_items.id as order_item_id,
@@ -89,7 +106,8 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
         LEFT JOIN orders ON order_items.order_id = orders.id
         LEFT JOIN user ON orders.user_id = user.user_id
         LEFT JOIN contacts ON user.user_contact = contacts.id
-        WHERE order_items.recurring_profile_enabled = '1'";
+        WHERE order_items.recurring_profile_enabled = '1'
+            AND order_items.recurring_profile_id != ''";
     $result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
     
     $recurring_profiles = array();
@@ -156,22 +174,9 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
         
         parse_str($response_data, $response);
         
-        // if there was a response,
-        // and the profile ID is invalid or the status is cancelled, suspended, or expired,
-        // then disable recurring profile in software
-        if (
-            ($response)
-            &&
-            (
-                ($response['L_ERRORCODE0'] == '11552')
-                || ($response['STATUS'] == 'CancelledProfile')
-                || ($response['STATUS'] == 'Cancelled')
-                || ($response['STATUS'] == 'SuspendedProfile')
-                || ($response['STATUS'] == 'Suspended')
-                || ($response['STATUS'] == 'ExpiredProfile')
-                || ($response['STATUS'] == 'Expired')
-            )
-        ) {
+        // An unknown profile ID or a cancelled, suspended or expired status
+        // disables the recurring profile in the software.
+        if (pg_paypal_recurring_profile_ended($response)) {
             $query = "UPDATE order_items SET recurring_profile_enabled = '0' WHERE id = ?";
             $result = db_q($query, array((string) $recurring_profile['order_item_id'])) or exit(mysqli_error(db::$con));
             
@@ -220,9 +225,11 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
                                 && (aclfolder_folder = ?)
                                 && (aclfolder_rights = '1')";
                         $result = db_q($query, array((string) $recurring_profile['user_id'], (string) $recurring_profile['private_folder'])) or exit(mysqli_error(db::$con));
-                        
-                        // update number of revoked private access
-                        $number_of_revoked_private_access++;
+
+                        // Counted only when access was still there to take.
+                        if (mysqli_affected_rows(db::$con) > 0) {
+                            $number_of_revoked_private_access++;
+                        }
                     }
                     
                     // if the user has a send to page,
