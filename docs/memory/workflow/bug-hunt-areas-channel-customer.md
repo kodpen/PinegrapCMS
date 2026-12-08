@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-channel-customer
-description: Bug hunt of the customer a Workspace channel is about (customer.php, workspace_conversation_timeline.js), 2026-12-08, #14249: four faults fixed, one issue opened (#14244), what read clean
+description: Bug hunt of the customer a Workspace channel is about (customer.php, workspace_conversation_timeline.js), 2026-12-08, #14249: five faults fixed, one issue opened (#14244), what read clean
 ---
 
 ## What was looked at?
@@ -12,6 +12,8 @@ description: Bug hunt of the customer a Workspace channel is about (customer.php
 - With Accounting off, listing a channel about a current account wrote `contact_id = 0` (`ws_customer_contact_of()` answers 0 then), so the address book, mail routing and the lead step lost the channel until it was opened again with Accounting on. `ws_customer_tie_readable()` keeps the sync to kinds whose contact can be read.
 - A lead whose first name (or company) is only `#` and spaces got an empty channel name, which `ws_channel_create()` refuses, so the lead step failed. `ws_lead_channel_name()` now strips first and moves on to the next candidate.
 - The conversation timeline card's wait read "60 min" for 59 min 30 s to 59 min 59 s; `timelineWait()` now counts in whole minutes first (1 h 0 min).
+
+- The timeline's turns, legend and card took a colour by the order a writer first wrote, not their own: a user whose face and message are red could get yellow turns. The server now sends each writer the theme of their face (`ws_conversation_timeline_theme()`, `people[].theme`), and `timelineTone()` and the `.ws-ctl [data-tone]` rules draw it in both themes. Reported by the owner through the coordinator.
 
 ## What became an issue?
 - #14244: the panel's channel create and update take a contact outside a user-role reader's contact groups; only the API refuses it. The fix in `ws_customer_input()` would also change the lead step for a role-3 flow owner, and the panel path is outside this area.
