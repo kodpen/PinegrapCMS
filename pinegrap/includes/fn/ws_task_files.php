@@ -484,6 +484,10 @@ function ws_task_cover_set($viewer, $task, $file_id)
 
     db("UPDATE ws_tasks SET cover_file_id = '" . $value . "', updated_at = '" . time() . "' WHERE id = '" . (int) $task['id'] . "'");
 
+    if (function_exists('ws_task_updated_announce')) {
+        ws_task_updated_announce($task['id'], array('cover'));
+    }
+
     return array('ok' => true, 'error' => '', 'cover_file_id' => $value);
 }
 

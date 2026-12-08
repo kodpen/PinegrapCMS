@@ -143,12 +143,13 @@ function ws_task_link_map_from($start_id, $depth = WS_TASK_LINK_DEPTH)
  * @param array $viewer
  * @param array $task
  * @param int   $blocker_task_id
- * @return array ok, error
+ * @param bool  $announce false: the caller announces (ws_task_links_set())
+ * @return array ok, error, changed
  */
-function ws_task_link_add($viewer, $task, $blocker_task_id)
+function ws_task_link_add($viewer, $task, $blocker_task_id, $announce = true)
 {
     $fail = function ($error) {
-        return array('ok' => false, 'error' => $error);
+        return array('ok' => false, 'error' => $error, 'changed' => false);
     };
 
     if (!ws_task_links_ready() || !is_array($task) || !ws_can_edit_task($viewer, $task)) {
@@ -162,7 +163,7 @@ function ws_task_link_add($viewer, $task, $blocker_task_id)
     }
 
     if ((int) db_value("SELECT COUNT(*) FROM ws_task_links WHERE task_id = '" . (int) $task['id'] . "' AND blocked_by_task_id = '" . (int) $blocker['id'] . "'") > 0) {
-        return array('ok' => true, 'error' => '');
+        return array('ok' => true, 'error' => '', 'changed' => false);
     }
 
     if ((int) db_value("SELECT COUNT(*) FROM ws_task_links WHERE task_id = '" . (int) $task['id'] . "'") >= WS_TASK_LINK_MAX) {
@@ -185,7 +186,11 @@ function ws_task_link_add($viewer, $task, $blocker_task_id)
 
     db("UPDATE ws_tasks SET updated_at = '" . time() . "' WHERE id = '" . (int) $task['id'] . "'");
 
-    return array('ok' => true, 'error' => '');
+    if ($announce) {
+        ws_task_updated_announce($task['id'], array('blocked_by'));
+    }
+
+    return array('ok' => true, 'error' => '', 'changed' => true);
 }
 
 /**
@@ -194,18 +199,30 @@ function ws_task_link_add($viewer, $task, $blocker_task_id)
  * @param array $viewer
  * @param array $task
  * @param int   $blocker_task_id
- * @return array ok, error
+ * @param bool  $announce false: the caller announces (ws_task_links_set())
+ * @return array ok, error, changed
  */
-function ws_task_link_remove($viewer, $task, $blocker_task_id)
+function ws_task_link_remove($viewer, $task, $blocker_task_id, $announce = true)
 {
     if (!ws_task_links_ready() || !is_array($task) || !ws_can_edit_task($viewer, $task)) {
-        return array('ok' => false, 'error' => lang('You cannot change this task.'));
+        return array('ok' => false, 'error' => lang('You cannot change this task.'), 'changed' => false);
     }
 
     db("DELETE FROM ws_task_links WHERE task_id = '" . (int) $task['id'] . "' AND blocked_by_task_id = '" . (int) $blocker_task_id . "'");
+
+    $changed = (mysqli_affected_rows(db::$con) > 0);
+
+    if (!$changed) {
+        return array('ok' => true, 'error' => '', 'changed' => false);
+    }
+
     db("UPDATE ws_tasks SET updated_at = '" . time() . "' WHERE id = '" . (int) $task['id'] . "'");
 
-    return array('ok' => true, 'error' => '');
+    if ($announce) {
+        ws_task_updated_announce($task['id'], array('blocked_by'));
+    }
+
+    return array('ok' => true, 'error' => '', 'changed' => true);
 }
 
 /**
@@ -231,27 +248,40 @@ function ws_task_links_set($viewer, $task, $ids)
         }
     }
 
+    // One workspace.task.updated for the whole list, sent even when a link
+    // further down is refused after others were written.
+    $changed = false;
+    $result = array('ok' => true, 'error' => '');
+
     foreach (ws_task_link_ids($task['id']) as $current) {
         $blocker = ws_task($current);
 
         if (!isset($wanted[$current]) && $blocker && ws_can_see_task($viewer, $blocker)) {
-            $result = ws_task_link_remove($viewer, $task, $current);
+            $result = ws_task_link_remove($viewer, $task, $current, false);
+            $changed = $changed || !empty($result['changed']);
 
             if (!$result['ok']) {
-                return $result;
+                break;
             }
         }
     }
 
-    foreach ($wanted as $id) {
-        $result = ws_task_link_add($viewer, $task, $id);
+    if ($result['ok']) {
+        foreach ($wanted as $id) {
+            $result = ws_task_link_add($viewer, $task, $id, false);
+            $changed = $changed || !empty($result['changed']);
 
-        if (!$result['ok']) {
-            return $result;
+            if (!$result['ok']) {
+                break;
+            }
         }
     }
 
-    return array('ok' => true, 'error' => '');
+    if ($changed) {
+        ws_task_updated_announce($task['id'], array('blocked_by'));
+    }
+
+    return array('ok' => (bool) $result['ok'], 'error' => (string) $result['error']);
 }
 
 /**

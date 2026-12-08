@@ -26,17 +26,19 @@ function ws_webhook_event_payloads()
 		'title'         => array('string', 'Its title.'),
 		'status'        => array('string', 'Its status, such as todo, doing or done.'),
 		'priority'      => array('string', 'low, normal, high or urgent.'),
+		'start_date'    => array('string?', 'The start date (YYYY-MM-DD), null for none.'),
 		'due_date'      => array('string?', 'The due date (YYYY-MM-DD), null for none.'),
 		'department_id' => array('integer', 'Its department, 0 for none.'),
 		'channel_id'    => array('integer', 'The channel it is in, 0 for none.'),
 		'assignees'     => array('integer[]', 'The people on it.'),
 		'creator_id'    => array('integer', 'Who made it.'),
+		'parent'        => array('integer?', 'The task whose checklist item it was made of (a sub-task), null for none.'),
 		'stage_id'      => array('integer', 'The column of the channel\'s board it stands in, 0 when the channel made no columns of its own.'),
 		'stage_name'    => array('string?', 'That column\'s name, null when the channel made no columns of its own.')
 	);
 
 	$task_sample = function ($status) {
-		return array('id' => 731, 'title' => 'Call the supplier about the late parcel', 'status' => $status, 'priority' => 'high', 'due_date' => '2026-11-19', 'department_id' => 2, 'channel_id' => 14, 'assignees' => array(12, 15), 'creator_id' => 12, 'stage_id' => 0, 'stage_name' => null);
+		return array('id' => 731, 'title' => 'Call the supplier about the late parcel', 'status' => $status, 'priority' => 'high', 'start_date' => '2026-11-17', 'due_date' => '2026-11-19', 'department_id' => 2, 'channel_id' => 14, 'assignees' => array(12, 15), 'creator_id' => 12, 'parent' => null, 'stage_id' => 0, 'stage_name' => null);
 	};
 
 	$assistant = array(
@@ -122,6 +124,24 @@ function ws_webhook_event_payloads()
 				'changed' => array('integer[]', 'The field ids whose value changed.')
 			),
 			'sample' => $task_sample('doing') + array('fields' => array('4' => 1250000, '7' => 'review'), 'changed' => array(7))
+		),
+
+		'workspace.task.updated' => array(
+			'fields' => $task + array(
+				'changed' => array('string[]', 'What changed: title, description, start_date, due_date, priority, channel_id, blocked_by (the tasks it waits for), cover (the picture its card shows) or ticks (an item of its checklist ticked or cleared).')
+			),
+			'sample' => array_merge($task_sample('doing'), array('due_date' => '2026-11-21', 'changed' => array('due_date', 'priority')))
+		),
+
+		'workspace.board.changed' => array(
+			'fields' => array(
+				'channel_id' => array('integer', 'The channel whose board changed; 0 for a label of the whole team, which every board offers.'),
+				'part'       => array('string', 'column, label or field (a task field of the channel).'),
+				'action'     => array('string', 'A column or a field: created, updated, moved or deleted; a label: created, updated, archived or restored.'),
+				'id'         => array('integer', 'The column, label or field.'),
+				'by'         => array('integer', 'Who did it.')
+			),
+			'sample' => array('channel_id' => 14, 'part' => 'column', 'action' => 'created', 'id' => 53, 'by' => 12)
 		),
 
 		'workspace.task.delegated' => array(
