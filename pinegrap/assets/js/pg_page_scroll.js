@@ -104,6 +104,24 @@
         return out.join(' ');
     }
 
+    // The class list the menu takes from the one it has now: only the drawn
+    // and the scrolled classes are swapped. A class another script gave it
+    // since it was drawn stays (pg_fx's pg-fx-armed: without it the head
+    // style hides an entrance target). Pure, so it is tested.
+    function scrolledSwap(current, drawn, add, on) {
+        var mine = (String(drawn || '') + ' ' + String(add || '')).split(/\s+/).filter(Boolean);
+        var want = scrolledClasses(drawn, add, on).split(/\s+/).filter(Boolean);
+        var out = String(current || '').split(/\s+/).filter(function (c) {
+            return c !== '' && (mine.indexOf(c) === -1 || want.indexOf(c) !== -1);
+        });
+        for (var i = 0; i < want.length; i++) {
+            if (out.indexOf(want[i]) === -1) {
+                out.push(want[i]);
+            }
+        }
+        return out.join(' ');
+    }
+
     function setScrolled(el, top) {
         var at = parseInt(el.getAttribute('data-pg-scrolled'), 10);
         var on = top >= (isNaN(at) ? 80 : Math.max(0, at));
@@ -114,7 +132,7 @@
             el.pgScrolledDrawn = el.className;
         }
         el.pgScrolledOn = on;
-        el.className = scrolledClasses(el.pgScrolledDrawn, el.getAttribute('data-pg-scrolled-class'), on);
+        el.className = scrolledSwap(el.className, el.pgScrolledDrawn, el.getAttribute('data-pg-scrolled-class'), on);
         el.classList.toggle('pg-scrolled', on);
     }
 
