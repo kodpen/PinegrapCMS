@@ -264,9 +264,30 @@ function ws_assist_second_aside_ids($config)
 }
 
 /**
+ * Whether "If it does not answer" handed the job to the box's own "Second
+ * pair of eyes": the box's kept second is the assistant doing the job now.
+ * No assistant is left to review its proposals, so a person decides on
+ * each; the box's settings drop that second once normalised against the
+ * new assistant, so it is read from the job's raw config. Pure.
+ *
+ * @param array $config the job's config
+ * @return bool
+ */
+function ws_assist_second_did_job($config)
+{
+    $config = is_array($config) ? $config : array();
+    $passed = (isset($config['passed']) && is_array($config['passed'])) ? $config['passed'] : array();
+    $second = ws_assist_second_key((isset($config['second']) && is_array($config['second'])) ? ($config['second']['assistant'] ?? '') : '');
+
+    return !empty($passed) && empty($passed['refused']) && ($second !== '')
+        && ($second === (string) ($passed['to'] ?? '')) && ($second === (string) ($config['assistant'] ?? ''));
+}
+
+/**
  * Whether a job's proposal may be applied without a person: always with no
  * second pair of eyes; with one only once it found the proposal suitable
- * (the gate decides the rest). Pure.
+ * (the gate decides the rest); never when the second pair of eyes did the
+ * job itself. Pure.
  *
  * @param array $config the job's config
  * @param int   $id
@@ -274,6 +295,10 @@ function ws_assist_second_aside_ids($config)
  */
 function ws_assist_second_may_apply($config, $id)
 {
+    if (ws_assist_second_did_job($config)) {
+        return false;
+    }
+
     if (ws_step_assist_second_normalize($config['second'] ?? null, (string) ($config['assistant'] ?? ''))['assistant'] === '') {
         return true;
     }
@@ -823,6 +848,7 @@ function ws_assist_second_failed($row, $reason)
  * second pair of eyes named in its line, each proposal's verdict in its
  * row, a row set aside with its pill and no buttons but "See the
  * difference" (it is decided in the drawer), and Approve all without it.
+ * A job the second pair of eyes did itself says that a person decides.
  *
  * @param array $card ws_assist_card_data()
  * @param array $job
@@ -841,6 +867,10 @@ function ws_assist_second_card($card, $job)
 
     if ($second !== '') {
         $said[] = lang(array('string' => 'Second pair of eyes: {var:1}.', 'vars' => ws_assist_second_name($second)));
+    }
+
+    if (ws_assist_second_did_job($config)) {
+        $said[] = lang(array('string' => '{var:1} is also the second pair of eyes and did the job itself; a person decides on its proposals.', 'vars' => ws_assist_second_name((string) $config['assistant'])));
     }
 
     if (!empty($said)) {

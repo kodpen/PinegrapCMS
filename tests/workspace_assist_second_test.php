@@ -171,3 +171,52 @@ function test_workspace_assist_second_review_reads_add_no_record()
 	$read = pg_test_function_source('ws_assist_tool_run');
 	pg_assert_contains("isset(\$state['item']) ? (int) \$state['item']", $read, 'read_record takes the turn\'s item when the state names one');
 }
+
+// "If it does not answer" handed the job to the box's own second pair of
+// eyes: nobody reviews its proposals, a person decides on each
+function test_workspace_assist_second_did_job_waits_for_a_person()
+{
+	$passed = array('from' => 'ai', 'to' => 'claude', 'at' => 1800000000, 'from_name' => 'Pinegrap AI', 'to_name' => 'Claude');
+	$config = array('assistant' => 'claude', 'fallback' => array('assistant' => 'claude', 'after' => 5), 'second' => array('assistant' => 'claude'), 'passed' => $passed);
+
+	pg_assert_true(ws_assist_second_did_job($config), 'the second pair of eyes did the job itself');
+	pg_assert_true(!ws_assist_second_may_apply($config, 12), 'not applied at once');
+	pg_assert_same(array(12 => false, 13 => false), ws_assist_second_close_filter(array(12 => true, 13 => true), $config), 'not applied when the time ends');
+	pg_assert_same(array(), ws_assist_second_aside_ids($config), 'not kept aside: approving one by one and Approve all apply them');
+	pg_assert_contains('ws_assist_second_did_job(', pg_test_function_source('ws_assist_apply_at_once'), 'no caller applies them at once');
+
+	// No hand-over: the second pair of eyes reviews the first as today.
+	$usual = array('assistant' => 'ai', 'second' => array('assistant' => 'claude'), 'second_seen' => array('12' => array('ok' => true, 'reason' => '')));
+	pg_assert_true(!ws_assist_second_did_job($usual), 'no hand-over');
+	pg_assert_true(ws_assist_second_may_apply($usual, 12), 'found suitable: the gate decides');
+	pg_assert_true(!ws_assist_second_may_apply($usual, 13), 'not looked at yet');
+
+	// A hand-over the channel refused leaves the job with the first.
+	$refused = array('assistant' => 'ai', 'second' => array('assistant' => 'claude'), 'passed' => array('refused' => 1) + $passed);
+	pg_assert_true(!ws_assist_second_did_job($refused), 'refused hand-over');
+
+	// A fallback other than the second pair of eyes: it still reviews.
+	$other = array('assistant' => 'model:4', 'second' => array('assistant' => 'claude'), 'passed' => array('to' => 'model:4') + $passed,
+		'second_seen' => array('12' => array('ok' => true, 'reason' => '')));
+	pg_assert_true(!ws_assist_second_did_job($other), 'different assistants');
+	pg_assert_true(ws_assist_second_may_apply($other, 12), 'reviewed: the gate decides');
+	pg_assert_true(!ws_assist_second_may_apply($other, 13), 'waits for the review');
+
+	// No hand-over and no second: applied where the gate says so.
+	pg_assert_true(!ws_assist_second_did_job(array('assistant' => 'ai')), 'a box with neither');
+	pg_assert_true(ws_assist_second_may_apply(array('assistant' => 'ai', 'passed' => array('to' => 'claude') + $passed), 12), 'a hand-over with no second pair of eyes');
+}
+
+// the card says why a person decides, its rows keep their buttons
+function test_workspace_assist_second_did_job_card()
+{
+	$passed = array('from' => 'ai', 'to' => 'claude', 'at' => 1800000000, 'from_name' => 'Pinegrap AI', 'to_name' => 'Claude');
+	$job = array('config' => json_encode(array('assistant' => 'claude', 'second' => array('assistant' => 'claude'), 'passed' => $passed)));
+	$card = array('line' => '', 'rows' => array(array('change' => 12, 'line' => '', 'buttons' => array('diff', 'apply'), 'pill' => array('label' => 'Proposal'))), 'foot' => array('approve' => 1));
+	$out = ws_assist_second_card($card, $job);
+
+	pg_assert_contains('Claude is also the second pair of eyes and did the job itself; a person decides on its proposals.', $out['line'], 'the line says why');
+	pg_assert_same(array('diff', 'apply'), $out['rows'][0]['buttons'], 'the row is approved as any other');
+	pg_assert_same(1, $out['foot']['approve'], 'Approve all counts it');
+	pg_assert_true(strpos($out['rows'][0]['line'], 'Second pair of eyes') === false, 'no review is shown as looking');
+}

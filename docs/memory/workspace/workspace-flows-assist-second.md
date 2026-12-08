@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-assist-second
-description: The assistant box's second assistants (fallback, second): keys, checks, the review request, verdicts kept, a row set aside never applied without a person
+description: The assistant box's second assistants (fallback, second): keys, checks, the review request, verdicts kept, a row set aside never applied without a person, a job it did itself
 ---
 
 ## Where is it?
@@ -16,16 +16,22 @@ description: The assistant box's second assistants (fallback, second): keys, che
 
 ## How does the second pair of eyes look?
 - After an answer of the job that left proposals pending (`ws_assist_answered()`), `ws_assist_second_ask()` writes one review request: `agent` the second, `note_text` `[second pair of eyes] #12 #13` (the mark tells it apart, `ws_assist_second_is()`), no schema change.
-- Until it answered nothing of that answer is applied at once, and the job does not wait for decisions (its request is open).
+- Until it answered nothing of that answer is applied at once; the job does not wait for decisions.
 - Hand-over (`ws_assist_second_handover_text()`): the instruction, each record as the actor reads it and each proposal as data blocks, one line a proposal "#<n> suitable" / "#<n> not suitable: <reason>". Pinegrap AI and model assistants get `answer`, `fail`, `search_records`, `read_record` only; Claude and the agents get it from their brief route without a job token; an MCP agent's json changes are dropped.
 - The answer (`ws_assist_second_verdicts()`) is kept in `config.second_seen` {id: {ok, reason}} and a `second` log line each. Suitable: applied at once where the gate says apply. Not named clearly, not suitable, or a review that failed or ran out of time: set aside with its reason.
-- Its tokens are summed onto the job, so they count in the job's budget.
+- Its tokens count in the job's budget.
 
 ## What does a row set aside do?
-- The card row adds "Second pair of eyes: suitable" or "not suitable · \"<reason>\"" (while it looks: "looking"); a row set aside keeps only "See the difference" and the pill "Kept aside" (Turkish "Ayrıldı"; "Set aside" was taken by a button). It is decided in the difference drawer.
+- The card row adds "Second pair of eyes: suitable" or "not suitable · \"<reason>\"" ("looking" meanwhile); a row set aside keeps only "See the difference" and the pill "Kept aside" (Turkish "Ayrıldı"; "Set aside" was taken by a button). It is decided in the difference drawer.
 - Never applied at once, by "When the time ends: Apply" (`ws_assist_second_close_filter()` in `ws_assist_decide_close()`) or by Approve all.
 
+## What if the fallback is the second pair of eyes itself?
+- Both may name the same assistant (the save is not refused); with no hand-over the second reviews as usual.
+- Once the job passed to it (`config.passed.to` = the raw `second` = the job's assistant, not refused), `ws_assist_second_did_job()`: no review, `ws_assist_apply_at_once()` and `ws_assist_second_may_apply()` refuse, so neither at once nor "When the time ends: Apply". Not "Kept aside": one by one and Approve all apply them.
+- The card's line adds "<name> is also the second pair of eyes and did the job itself; a person decides…"
+- Why: the job's settings, normalised against the new assistant, dropped `second`, so its proposals were applied unreviewed (#14442, PR #14507). A different fallback is unchanged: the second still reviews.
+
 ## What could not be tried?
-- AB24's sandbox run (two stub assistants) is in its PR; no live Claude routine or MCP agent did a review.
+- No live Claude routine or MCP agent did a review (stub assistants only).
 
 Related: docs/memory/workspace/workspace-flows-assist-fallback.md, docs/memory/workspace/workspace-flows-assist-limits.md, docs/memory/workspace/workspace-flows-assist-agents.md, docs/memory/workspace/workspace-flows-assist-claude.md
