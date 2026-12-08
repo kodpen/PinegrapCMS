@@ -83,6 +83,7 @@
 - bug-hunt-areas-api-canvases.md: The bug hunt of the Workspace canvases in the external API and MCP (includes/workspace/api_canvases.php, #13656): what it fixed and what read clean
 - bug-hunt-areas-api-contact-groups.md: Bug hunt of the external API contact groups resource (includes/api/resources/contact_groups.php, #13643): the delete of a group filled by rules fixed, what read clean
 - bug-hunt-areas-api-customers.md: Bug hunt of the external API customers resource, 2026-12-05, #13610: zip limit, search by every word with Turkish folding, opt-in for the whole address; what read clean, what was left [decision: here]
+- bug-hunt-areas-api-device-switch-store-credit.md: Bug hunt of the API's Team devices switch and a customer's store credit over the API (2026-12-08): what was read, nothing found to fix, what is left and why
 - bug-hunt-areas-api-direct.md: Bug hunt of direct messages in the API (2026-12-08): a line deleted for me shown as last_message, fixed; issues #14470 (inbox mark and counts), #14471 (file group unread)
 - bug-hunt-areas-api-folders.md: Bug hunt of the external API folders resource (includes/api/resources/folders.php, PR #13615): what was read, the three faults fixed, what read clean
 - bug-hunt-areas-api-inbox.md: Bug hunt of the Workspace inbox in the external API (GET /workspace/inbox, its line, POST /workspace/inbox/read, 2026-12-05): what was fixed for Claude's application, what read clean, what was left
