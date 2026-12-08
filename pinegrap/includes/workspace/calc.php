@@ -2279,8 +2279,15 @@ function ws_calc_inline($line)
         return null;
     }
 
+    // Brackets that held only words go with the words ("Rent (monthly)").
+    $expression = implode(' ', $parts);
+
+    while (preg_match('/\(\s*\)/', $expression)) {
+        $expression = preg_replace('/\(\s*\)/', ' ', $expression);
+    }
+
     // Signs left at either end by the words taken out.
-    $expression = trim(preg_replace('/^[\s*\/^+]+|[\s*\/^+\-]+$/', '', implode(' ', $parts)));
+    $expression = trim(preg_replace('/^[\s*\/^+]+|[\s*\/^+\-]+$/', '', preg_replace('/\s+/', ' ', $expression)));
 
     if ($expression === '') {
         return null;

@@ -454,3 +454,24 @@ function test_workspace_calc_names_match_turkish_i_in_either_case()
 	pg_assert_same(6.0, $values['C'], 'ı and I');
 	pg_assert_same(7.0, $values['D'], 'a later line of the same name in the other case takes its place');
 }
+
+// Brackets that hold only words are left out with the words: "Rent
+// (monthly) 15000 + 750 =" kept "( )" and showed #ERROR!.
+function test_workspace_calc_inline_leaves_out_brackets_of_words()
+{
+	ws_calc_decimal_comma(false);
+	ws_calc_turkish(false);
+
+	$cases = array(
+		'Rent (monthly) 15000 + 750 =' => 15750.0,
+		'Total (incl. VAT): 100 + 20 =' => 120.0,
+		'Rent 15000 + dues (approx.) 750 =' => 15750.0,
+		'Rent ((net)) 100 * 2 =' => 200.0,
+		'2 * (3 + 4) =' => 14.0,
+	);
+
+	foreach ($cases as $line => $expected) {
+		$inline = ws_calc_inline($line);
+		pg_assert_same($expected, $inline['value'] ?? null, $line);
+	}
+}
