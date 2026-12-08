@@ -260,17 +260,34 @@ function ws_assist_tr_value($field, $value)
 /**
  * The texts given laid over the ones the record holds, so a change keeps
  * the whole set as it will be; ids the record does not use are named.
- * Pure.
+ * With the record's sources each text given is cleaned as the store cleans
+ * it on write (pg_tr_sanitize_incoming()), so the set kept is the one the
+ * record holds once applied: the stale check of an Undo compares the two.
+ * A text the cleaning would empty is kept as given, for the check to
+ * refuse rather than to take a translation away. Pure.
  *
- * @param array $from id => text, the record's
- * @param array $to   id => text, given
+ * @param array $from    id => text, the record's
+ * @param array $to      id => text, given
+ * @param array $sources id => [text, format], the record's __tr_sources
  * @return array to (the set), unknown (ids)
  */
-function ws_assist_tr_merge($from, $to)
+function ws_assist_tr_merge($from, $to, $sources = array())
 {
     $from = ws_assist_tr_map($from);
     $to = ws_assist_tr_map($to);
     $unknown = array_values(array_diff(array_keys($to), array_keys($from)));
+
+    if (!empty($sources) && function_exists('pg_tr_load')) {
+        pg_tr_load();
+    }
+
+    foreach ($to as $id => $text) {
+        if (($text !== '') && isset($sources[$id]) && function_exists('pg_tr_sanitize_incoming')) {
+            $clean = pg_tr_sanitize_incoming($text, (string) ($sources[$id]['format'] ?? 'text'));
+            $to[$id] = ($clean !== '') ? $clean : $text;
+        }
+    }
+
     $set = array_replace($from, array_intersect_key($to, $from));
     ksort($set);
 
@@ -572,6 +589,31 @@ function ws_assist_tr_codes_open($languages, $scope)
 }
 
 /**
+ * The codes the filter "Translation missing" looks at: the target languages
+ * the box's narrowing keeps (ws_assist_tr_codes_open()), of those the ones
+ * chosen on the filter when any are. A record that lacks only a language
+ * the job may not write is no work for it. Pure.
+ *
+ * @param array    $languages code => label
+ * @param string[] $chosen    the filter's codes, lower case
+ * @param array    $scope     ws_assist_scope_normalize()
+ * @return string[] codes as the store keeps them
+ */
+function ws_assist_tr_filter_codes($languages, $chosen, $scope)
+{
+    $chosen = (array) $chosen;
+    $out = array();
+
+    foreach (ws_assist_tr_codes_open($languages, $scope) as $code) {
+        if (empty($chosen) || in_array(strtolower($code), $chosen, true)) {
+            $out[] = $code;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The tool's arguments as propose_change takes them: the translation kind
  * of the record, the language's field and its texts; an error for a
  * record or language it cannot write. Pure.
@@ -596,6 +638,14 @@ function ws_assist_tr_tool_args($args, $languages)
 
     $texts = $args['texts'] ?? array();
     $texts = is_string($texts) ? json_decode($texts, true) : $texts;
+
+    // An empty text would take the text's translation away on approval
+    // (the value an undo writes); the tool only writes translations.
+    if (is_array($texts)) {
+        $texts = array_filter($texts, function ($text) {
+            return !(($text === null) || (is_scalar($text) && (trim((string) $text) === '')));
+        });
+    }
 
     if (!is_array($texts) || empty($texts)) {
         return array('error' => 'texts is an object of text id => translation, the ids read_record gave.');

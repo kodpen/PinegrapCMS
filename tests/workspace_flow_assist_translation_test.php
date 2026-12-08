@@ -104,6 +104,19 @@ function test_workspace_flow_assist_translation_filter()
 	pg_assert_same("u.owner_type IN ('page', 'page_seo') AND u.owner_id = '9'", ws_assist_tr_owner_where('translation', 9));
 }
 
+function test_workspace_flow_assist_translation_filter_narrowed()
+{
+	// "Translation missing" looks only at the languages the box may write:
+	// a record lacking only another language is no work for the job.
+	$languages = array('de' => 'Deutsch', 'fr' => 'Français', 'pt-BR' => 'Português');
+	$fr = array('translations' => array('languages' => array('fr')));
+
+	pg_assert_same(array('de', 'fr', 'pt-BR'), ws_assist_tr_filter_codes($languages, array(), array()), 'no narrowing, no choice: every target language');
+	pg_assert_same(array('fr'), ws_assist_tr_filter_codes($languages, array(), $fr), 'no choice: the languages the box is narrowed to');
+	pg_assert_same(array('pt-BR'), ws_assist_tr_filter_codes($languages, array('pt-br'), array()), 'the chosen ones, by their own code');
+	pg_assert_same(array(), ws_assist_tr_filter_codes($languages, array('de'), $fr), 'a chosen language outside the narrowing: none');
+}
+
 function test_workspace_flow_assist_translation_gate_language_outside()
 {
 	$scope = ws_assist_scope_normalize(array('translations' => array('languages' => array('EN', 'de'))));
@@ -183,6 +196,36 @@ function test_workspace_flow_assist_translation_tool()
 		return $tool['function']['name'];
 	}, $tools);
 	pg_assert_false(in_array('propose_change', $names, true), 'a translation is never proposed with propose_change');
+}
+
+function test_workspace_flow_assist_translation_texts_kept_as_stored()
+{
+	// The texts a change keeps are the ones the store will hold, so the
+	// applied change reads as written and its Undo finds no change since.
+	$sources = array(
+		1 => array('text' => 'Tom & Jerry', 'format' => 'text'),
+		2 => array('text' => 'Hello world', 'format' => 'text'),
+		3 => array('text' => 'Bye', 'format' => 'text'),
+		4 => array('text' => 'Hi <b>you</b>', 'format' => 'inline'),
+	);
+	$merged = ws_assist_tr_merge(array(1 => '', 2 => '', 3 => 'Ciao', 4 => ''), array(1 => 'Tom &amp; Jerry', 2 => "Hallo  Welt \n mit", 3 => '<b></b>', 4 => "Hallo\n<b>du</b>"), $sources);
+
+	pg_assert_same('Tom & Jerry', $merged['to'][1], 'entities resolved as the store resolves them');
+	pg_assert_same("Hallo Welt\nmit", $merged['to'][2], 'spaces folded as the store folds them');
+	pg_assert_same('<b></b>', $merged['to'][3], 'a text the store would empty is left for the check to refuse, never a removal');
+	pg_assert_same('Hallo <b>du</b>', $merged['to'][4], 'inline markup on one line');
+	pg_assert_same(array(1 => 'A  b'), ws_assist_tr_merge(array(1 => ''), array(1 => 'A  b'))['to'], 'no sources: kept as given');
+}
+
+function test_workspace_flow_assist_translation_tool_empty_texts()
+{
+	// The tool writes translations; an empty text would take an existing
+	// machine translation away on approval.
+	$languages = workspace_flow_assist_translation_test_languages();
+	$args = ws_assist_tr_tool_args(array('type' => 'page', 'id' => 9, 'language' => 'en', 'texts' => array(3 => 'Hello', 4 => '', 5 => '  ', 6 => null)), $languages);
+
+	pg_assert_same(array(3 => 'Hello'), $args['value'], 'empty texts left out');
+	pg_assert_contains('texts is an object', ws_assist_tr_tool_args(array('type' => 'page', 'id' => 9, 'language' => 'en', 'texts' => array(4 => '', 5 => ' ')), $languages)['error'], 'only empty texts');
 }
 
 function test_workspace_flow_assist_translation_drawer_and_card()
