@@ -299,3 +299,55 @@ function test_image_editor_frames_faint_photo_stage_only()
 	pg_assert_same(2, $r['stage'], 'the stage shows the faint photo and the cut one');
 	pg_assert_same(1, $r['saved'], 'a drawing outside the stage holds the cut photo only');
 }
+
+// One picking at a time: Choose a picture for a frame after one for a
+// "Your picture" box (or the other way round) ends the first, so the next
+// picture does not replace the box nobody is picking for any more.
+function test_image_editor_frames_one_picking()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_sticker', '_artboard', '_svg', '_glyph', '_elements', '_starts', '_frames') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_frames_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["sticker", "image"] }; e.tool = "select";' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'e.doc = { layers: [{ id: "s1", type: "svg", kind: "g", slot: true, markup: "<g/>", x: 0, y: 0, w: 100, h: 100 },'
+		. ' { id: "f1", type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 200, y: 0, w: 100, h: 100, rot: 0, opacity: 1 }] };' . "\n"
+		. 'e.sel = []; e.history = { key: null }; e.render = e.renderView = e.renderPanel = none;' . "\n"
+		. 'e.change = function (fn) { fn(this.doc); }; e.select = function (ids) { this.sel = ids; };' . "\n"
+		. 'e.layer = function (id) { return this.doc.layers.filter(function (l) { return l.id === id; })[0] || null; };' . "\n"
+		. 'e.picture = function (src) { return Promise.resolve({ naturalWidth: 800, naturalHeight: 400, src: src }); };' . "\n"
+		. 'var added = 0, filled = 0; Editor.prototype.addLayers = function () { added++; }; e.slotFill = function () { filled++; }; e.showMessage = none; e.viewRect = function () { return { x: 0, y: 0, w: 1000, h: 500 }; }; e.stickerCentre = function () { return [500, 250]; };' . "\n"
+		. 'var out = {};' . "\n"
+		. 'e.slotPick("s1"); e.tool = "sticker"; e.framePick("f1"); out.afterFrame = [e.slotTarget, e.frameTarget];' . "\n"
+		. 'e.addFilePicture({ id: 5, url: "/f.jpg", name: "f.jpg" });' . "\n"
+		. 'e.addFilePicture({ id: 6, url: "/g.jpg", name: "g.jpg" });' . "\n"
+		. 'setTimeout(function () {' . "\n"
+		. '  out.slot = filled; out.frame = e.doc.layers[1].fileId; out.added = added;' . "\n"
+		. '  e.framePick("f1"); e.slotPick("s1"); out.afterSlot = [e.slotTarget, e.frameTarget];' . "\n"
+		. '  console.log(JSON.stringify(out));' . "\n"
+		. '}, 20);'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(null, 'f1'), $r['afterFrame'], 'picking for the frame ends the box\'s picking');
+	pg_assert_same(5, $r['frame'], 'the first picture fills the frame');
+	pg_assert_same(0, $r['slot'], 'the box nobody picks for stays a box');
+	pg_assert_same(1, $r['added'], 'the next picture is added as a layer');
+	pg_assert_same(array('s1', null), $r['afterSlot'], 'picking for the box ends the frame\'s picking');
+}
