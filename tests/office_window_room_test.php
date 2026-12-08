@@ -82,3 +82,14 @@ function test_office_window_room_row_numbers_stay_narrow()
 	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('width: 1%;', office_window_room_rule($css, '.office-sheet tbody th'), 'the row number column is as wide as its numbers');
 }
+
+// A channel's preview window leaves focus to the dialog helper, which takes
+// an [autofocus] element, else the first field: the workbook's find box, or
+// the document bar's Size select, where the first key typed chose a size.
+// The editor names its grid's first cell and its typed page instead.
+function test_office_window_room_editor_named_for_first_focus()
+{
+	$js = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/pg_office_view.js');
+	pg_assert_contains("first.setAttribute('autofocus', '');", $js, 'the grid\'s first cell takes focus when a window opens on it');
+	pg_assert_contains("paper.setAttribute('autofocus', '');", $js, 'the typed page takes focus when a window opens on it');
+}

@@ -5445,11 +5445,15 @@
                 if (offered) {
                     wireGrid(shown.table);
 
-                    // The grid's one Tab stop until a cell is selected.
+                    // The grid's one Tab stop until a cell is selected, and
+                    // where a window opened on the workbook puts focus
+                    // (pgUI's dialog focus takes [autofocus] before the
+                    // first field, which is the find box).
                     var first = shown.table.querySelector('tbody td');
 
                     if (first) {
                         first.tabIndex = 0;
+                        first.setAttribute('autofocus', '');
                     }
                 }
             }
@@ -9549,6 +9553,12 @@
         // one stop; the arrows and Tab go on from there.
         if (nodes.some(function (node) { return node.classList.contains('office-typing'); })) {
             paper.contentEditable = typeMode;
+            // Where a window opened on the document puts focus, before the
+            // bar's first field, the Size select a first key would change.
+            // A typed box is a Tab stop already; its tabindex is written so
+            // that a check reading tabIndex (-1 when unwritten) counts it.
+            paper.tabIndex = 0;
+            paper.setAttribute('autofocus', '');
             paper.classList.add('office-sheet-typing');
             paper.setAttribute('role', 'textbox');
             paper.setAttribute('aria-multiline', 'true');
