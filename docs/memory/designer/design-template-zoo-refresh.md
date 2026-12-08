@@ -1,6 +1,6 @@
 ---
 name: design-template-zoo-refresh
-description: Zoo template 1.1.0 (TR46): Zoo Calendar and event page, tickets from reservations, memberships renewing the site membership, gifts, product reviews, Google reviews
+description: Zoo template 1.1.0 (TR46) and 1.1.1: Zoo Calendar and event page, tickets from reservations, memberships renewing the site membership, gifts, product reviews, Google reviews
 ---
 
 ## What did 1.1.0 add?
@@ -10,6 +10,10 @@ description: Zoo template 1.1.0 (TR46): Zoo Calendar and event page, tickets fro
 - Product page: `comments` with `rating`, label Review, signed in, published at once, `notify_email` `{{site_email}}`; widget `product_reviews` (the zoo's `$comment_thread`, newest, threaded, max_depth 1) in a fading section `#zoo-reviews` under `product_detail`. No `email_page` on a product page.
 - `pages_public.php`: widget `google_reviews` placed on the home between Events and News; its tree is a whole section under `has_reviews`, so a site without Google Reviews set up draws nothing there.
 - `features`: `forms`, `commerce`, `calendars`, `tickets` ([[design-template-features]]). Version 1.0.2 → 1.1.0, a fifth highlight.
+
+## What did 1.1.1 fix (#14234)?
+- Shop cards bind their line to the product's `__description` (a `div`, rich text), so each ticket, membership, adoption and gift shows its own words; before, every card repeated the sample's line.
+- The catalog's Details lines gained one for the conservation gifts.
 
 ## Where are they linked?
 - Footer: Your Visit links Zoo Calendar; Get Involved links Give to Conservation only while the shop is on when the template opens (`$shop_on` in `$footer`, `cards.php`). Every other shop page stays unlinked from the shared parts, as before.

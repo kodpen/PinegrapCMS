@@ -156,7 +156,7 @@ $carrental_css = implode("\n", array(
 
 return array(
     'name'        => lang('Car Rental'),
-    'version'     => '2.1.0',
+    'version'     => '2.1.1',
     // Switched on at the first Publish where they are off: the forms the
     // booking, business and contact pages are, and the map of the locations
     // page.
