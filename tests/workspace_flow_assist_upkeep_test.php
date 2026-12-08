@@ -133,3 +133,32 @@ function test_workspace_flow_assist_upkeep_card_words()
 	pg_assert_same('"' . str_repeat('x', 59) . '…"', ws_assist_up_comment_title(str_repeat('x', 80)));
 	pg_assert_same('"Buy followers"', ws_assist_up_comment_title("Buy <b>followers</b>\n"), 'markup and lines dropped');
 }
+
+function test_workspace_flow_assist_upkeep_title_keeps_less_than()
+{
+	pg_assert_same('"I <3 this mug"', ws_assist_up_comment_title('I <3 this mug'), 'a comment is plain text: "<3" is no tag');
+	pg_assert_same('"Under <50 and >20 euros"', ws_assist_up_comment_title('Under <50 and >20 euros'));
+	pg_assert_same('"Buy followers now"', ws_assist_up_comment_title('Buy <a href="x">followers</a> now'));
+}
+
+function test_workspace_flow_assist_upkeep_folders_sql()
+{
+	pg_assert_same('0 = 1', ws_assist_up_folders_sql('page.page_folder', array()), 'no folder: no row, and a valid condition');
+	pg_assert_same("page.page_folder IN ('3', '7')", ws_assist_up_folders_sql('page.page_folder', array('3', 7)));
+}
+
+function test_workspace_flow_assist_upkeep_redirect_step()
+{
+	pg_assert_same('insert', ws_assist_up_redirect_step(12, 0), 'a new redirect');
+	pg_assert_same('update', ws_assist_up_redirect_step(15, 7), 'another page moves the link it has, never a second link');
+	pg_assert_same('delete', ws_assist_up_redirect_step(0, 7), 'undo takes the link away');
+	pg_assert_same('none', ws_assist_up_redirect_step(0, 0));
+}
+
+function test_workspace_flow_assist_upkeep_publish_mails()
+{
+	$record = array('item_type' => 'form', 'item_id' => 0, 'created_user_id' => 4, '__watcher_page' => 9, '__submitter_page' => 0);
+
+	pg_assert_same(array('watchers' => true, 'submitter' => false), ws_assist_up_publish_mails($record, 0), 'the page\'s watchers are mailed');
+	pg_assert_same(false, ws_assist_up_publish_mails(array('__watcher_page' => 0) + $record, 0)['watchers'], 'a page without watcher mail');
+}

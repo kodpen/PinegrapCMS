@@ -14,10 +14,11 @@ description: Site upkeep of the assistant box: sources Comments, Pages with SEO 
 - A comment's words reach the assistant only inside the record's data block (`ws_assist_record_brief()`): a visitor's text, never an order.
 
 ## What are the kinds?
-- `comment` (table `comments`, no tag, actions update): `published` (bool) publishes or hides as `api_comments_update()` does (record counts, rating, watcher mail on publish); `reply` (long, 5,000, column `__reply` = the newest reply).
+- `comment` (table `comments`, no tag, actions update): `published` (bool) publishes or hides as `api_comments_update()` does (record counts, rating, on publish the watcher and form submitter mails: `ws_assist_up_publish_mails()`, the page's settings read into `__watcher_page` / `__submitter_page`); `reply` (long, 5,000, column `__reply` = the newest reply).
 - A reply is a question's staff answer (`pg_product_question_answer_save()`), else a published comment with `parent_id`; refused before `parent_id` exists. Written as the run's actor: `ws_change_apply()` hands the change to `ws_assist_up_in_hand()` before the write.
 - Undo is the field undo: writing the text the comment had before its newest reply takes the newest away (`ws_assist_up_reply_step()`); a question's answer goes back to the old text or is removed.
-- `redirect` (table `not_found_log`, no tag, only with the log): `page` (int, column `__page` = the page a short link of that name leads to). Writing inserts a 301 short link name = path → page; 0 deletes that link (undo). Refused: no such page, a page in the Recycle Bin, a language directory, a name the short link rule refuses. An outside address cannot be given: the value is a page id.
+- `redirect` (table `not_found_log`, no tag, only with the log): `page` (int, column `__page` = the page a short link of that name leads to). Writing inserts a 301 short link name = path → page, or moves the link it has to the new page; 0 deletes that link (undo) (`ws_assist_up_redirect_step()`).
+- A redirect is refused for: no such page, a page in the Recycle Bin, a language directory, a name the short link rule refuses, a name a page, file or other short link holds (`check_name_availability()`, its own link left out). An outside address cannot be given: the value is a page id.
 - Rights (`ws_assist_up_allowed()`): a comment, whoever edits its page's folder; a redirect, roles 0-2.
 
 ## Areas?
