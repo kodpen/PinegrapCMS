@@ -1340,6 +1340,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-63.md: What does it change for running sites?
 - decisions-made-workspace-64.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-64.md: Is what the API catch-up plan left out built too? (owner, 2026-12-07, agent channel message 979)
+- decisions-made-workspace-65.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-65.md: How do a channel's message cards look? (owner, 2026-12-08, agent channel poll 79, message 1101)
 - decisions-made-workspace-7.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-7.md: How is an agent keyed, and what is a channel's memory? (owner, 2026-11-06)
 - decisions-made-workspace-7.md: May an agent edit or delete its messages in an agent channel?
@@ -2366,6 +2368,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-calendar-write.md: A person's Workspace tasks written to their own Google or Outlook calendar (calendar_sync.php, #4387, #4420): app-made calendar, derived ids, sealed state per person, the hourly job
 - workspace/workspace-channel-board-automations.md: The Automations part of a channel's Board tab (BM5): the toolbar button and its count, a column's rule line, the drawer of Switch rows, a rule asking its answer, the last runs
 - workspace/workspace-channel-board-tab.md: A channel's one Board tab (BM1 #11555, BM2): Board, List and Timeline views, tasks only, four groupings, the toolbar and its "⋯" menu, the kept view, ?view=, a room without it
+- workspace/workspace-channel-cards-drawing.md: Drawing of a channel's message cards on the real screen (2026-12-08, phone 360 px): one shell, a tinted round tile, the warning inside the e-mail card, the status pill, soft poll options
 - workspace/workspace-channel-catchup-dismiss.md: The channel's catch-up line goes once Go was used, steps through several mentions, comes back with a newer message, and stands in the tabs row on a wide screen (#14196)
 - workspace/workspace-channel-catchup.md: Over a channel's conversation: the catch-up line (a quiet pill that never scrolls, #13399), Go to new messages, the pinned line, one row on a phone
 - workspace/workspace-channel-composer.md: The channel's writing box in the rounder look (RL4): round tools and Send; under 576 px "+", the pill field and Send, the tools in a bottom sheet; Aa, the paperclip, the keyboard rules
