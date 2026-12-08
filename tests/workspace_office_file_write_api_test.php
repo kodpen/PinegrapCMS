@@ -92,6 +92,22 @@ function test_ws_office_file_write_api_cell_changes()
 	}
 }
 
+// A cell no editor writes (not A1 notation, past its columns) is refused
+// by its place in the list: the saver's own refusal of it reads as a
+// server error.
+function test_ws_office_file_write_api_cell_out_of_reach()
+{
+	$sheets = array(array('name' => 'Liste', 'hidden' => false));
+
+	foreach (array('ZZZZ1', 'A0', '', 'A1:B2', 'B', '7', 'HA1', 'XFD1') as $bad) {
+		$refused = ws_api_office_cell_changes(array(array('cell' => 'A1', 'value' => 'ok'), array('cell' => $bad, 'value' => 'x')), $sheets);
+		pg_assert_same(array(false, 1), array($refused['ok'], $refused['at']), 'refused at its place: ' . $bad);
+	}
+
+	$last = ws_api_office_column(PG_OFFICE_MAX_COLUMNS - 1) . '1048576';
+	pg_assert_true(ws_api_office_cell_changes(array(array('cell' => $last, 'value' => 'x')), $sheets)['ok'], 'the last column and row the editor writes: ' . $last);
+}
+
 function test_ws_office_file_write_api_paragraph_changes()
 {
 	$mapped = ws_api_office_paragraph_changes(array(

@@ -626,12 +626,25 @@ function ws_api_office_cell_changes($cells, $sheets)
             return array('ok' => false, 'error' => lang('The file has no sheet of that name.'), 'at' => $at);
         }
 
+        // The saver refuses a cell it cannot place with its general "could
+        // not be saved", which the edit would answer as a server error.
+        $reference = strtoupper(str_replace(array('$', ' '), '', $cell['cell']));
+        $position = pg_office_xlsx_cell($reference);
+
+        if ($position === null) {
+            return array('ok' => false, 'error' => lang('Each cell change names a cell such as B2 and its value.'), 'at' => $at);
+        }
+
+        if ($position[1] >= PG_OFFICE_MAX_COLUMNS) {
+            return array('ok' => false, 'error' => lang(array('string' => 'Cells are written up to column {var:1}.', 'vars' => ws_api_office_column(PG_OFFICE_MAX_COLUMNS - 1))), 'at' => $at);
+        }
+
         $value = $cell['value'] ?? '';
 
         $changes[] = array(
             'sheet' => $index,
             'name'  => (string) $sheets[$index]['name'],
-            'cell'  => strtoupper(str_replace(array('$', ' '), '', $cell['cell'])),
+            'cell'  => $reference,
             'value' => is_bool($value) ? ($value ? 'TRUE' : 'FALSE') : $value,
         );
     }

@@ -1107,6 +1107,7 @@
     "Cell {var:1} on sheet {var:2} is not in the file.": "{var:2} sayfasındaki {var:1} hücresi dosyada yok.",
     "Cellar Reserve": "Mahzen Rezerv",
     "Cells": "Hücreler",
+    "Cells are written up to column {var:1}.": "Hücreler {var:1} sütununa kadar yazılır.",
     "Cells as JSON": "JSON olarak hücreler",
     "Center": "Orta",
     "Center text": "Metni ortala",
