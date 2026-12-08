@@ -16,6 +16,7 @@ module: markets
 ## Where is the screen?
 - Markets, `view_markets.php`, gate `validate_ecommerce_access()`: in the Shipping row's panel beside All Currencies, the Ctrl+K chip "Markets", help `commerce-cont#markets`.
 - A printed list (List order, Market, Countries, Currency, Rounding, Status, Actions), sorted by its place; the row menu has Move up, Move down, Delete. "Add market" opens the drawer `#market_add`; a row's name or Edit opens `?id=N`, whose drawer `#market_edit` opens with the screen (`assets/js/markets.js`).
+- The Countries cell names the first three countries in the list's order, then "and N more countries" (`pg_market_country_summary()`). It has a key of its own, `{var:1} and {var:2} more countries` ("ülke daha"): the shared `{var:1} and {var:2} more` counts people in Turkish ("kişi daha") and read "ve 2 kişi daha" (bug #14374, PR #14379).
 - The drawer: Name, Countries (combobox), Currency, Rounding, the On switch; Save, Cancel, and Delete for a market that exists. A refused save is drawn again in its drawer with the typed values.
 
 ## What is refused?
