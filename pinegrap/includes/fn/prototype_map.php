@@ -221,7 +221,7 @@ function pg_proto_map_menu_links($tree, $env, $hidden)
 /**
  * The maps without the pages the operator may not know about, and the item
  * names that reach one of them: the name itself, or a pretty address whose
- * page (before the slash) is hidden.
+ * page (before the slash) is hidden, also in the old format (pages/name).
  *
  * @param array    $maps   pg_link_maps_for_items() (pages: name => id, folder)
  * @param string[] $items  the item names asked about
@@ -256,7 +256,10 @@ function pg_proto_map_visible($maps, $items, $hidden)
 
     foreach ((array) $items as $item) {
         $item = (string) $item;
-        $prefix = (mb_strpos($item, '/') !== false) ? mb_substr($item, 0, mb_strpos($item, '/')) : $item;
+        // An old-format address (pages/about) reaches the name after it, as
+        // the router and the resolver read it.
+        $name = pg_link_old_address_name($item);
+        $prefix = (mb_strpos($name, '/') !== false) ? mb_substr($name, 0, mb_strpos($name, '/')) : $name;
 
         if (isset($folded[mb_strtolower($prefix, 'UTF-8')]) && (pg_link_map_key($maps, 'pages', $prefix) === null)) {
             $hidden_items[] = $item;

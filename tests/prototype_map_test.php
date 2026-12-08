@@ -161,3 +161,23 @@ function test_prototype_map_menu_link_encodes_page_name()
 	pg_assert_same(array('faq?', '50%off'), pg_proto_map_items(array_column($links, 'href'), prototype_map_test_env()), 'and read back as the page names');
 }
 
+// An address in the old format (/pages/name) reaches the page after it, as
+// the router sends it there: one reaching a hidden page comes back hidden,
+// not broken.
+function test_prototype_map_visible_old_address_is_hidden()
+{
+	$maps = pg_link_maps_fold(array(
+		'pages' => array(
+			'about' => array('id' => 1, 'type' => 'standard', 'layout_type' => 'custom', 'folder' => 1),
+			'staff' => array('id' => 2, 'type' => 'catalog', 'layout_type' => 'custom', 'folder' => 9),
+		),
+		'files' => array(),
+		'short_links' => array(),
+		'products' => array(),
+		'product_groups' => array(),
+		'home_page_id' => 1,
+	));
+	$visible = pg_proto_map_visible($maps, array('pages/staff', 'Pages/Staff/red', 'pages/about', 'pages'), function ($page_id, $folder_id) { return $folder_id === 9; });
+
+	pg_assert_same(array('pages/staff', 'Pages/Staff/red'), $visible['hidden'], 'old addresses of the hidden page are hidden');
+}
