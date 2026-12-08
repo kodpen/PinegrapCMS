@@ -1461,15 +1461,17 @@ function pg_list_table_when_cell($timestamp, $username = '')
 
 /**
  * A yes/no cell of a printed list: a check mark that says Yes, or nothing;
- * sorted by 1 or 0.
+ * sorted by 1 or 0. A view exported to Excel holds Yes or an empty cell.
  *
  * @param mixed $on
  * @return array pg_list_cell()
  */
 function pg_list_table_check_cell($on)
 {
-    return pg_list_cell($on ? '<span class="material-icons" role="img" aria-label="' . h(lang('Yes')) . '">task_alt</span>' : '',
+    $cell = pg_list_cell($on ? '<span class="material-icons" role="img" aria-label="' . h(lang('Yes')) . '">task_alt</span>' : '',
         'align-middle', array('data-pg-sort-value' => $on ? 1 : 0));
+
+    return pg_list_cell_export($cell, 'text', $on ? lang('Yes') : '');
 }
 
 /**

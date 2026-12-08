@@ -466,6 +466,80 @@ function pg_list_cell($html, $class = 'align-middle', $attributes = array())
 }
 
 /**
+ * Gives a list cell the value the file writes instead of the text of its
+ * HTML. The cell is drawn as before; the value never goes to the browser
+ * (pg_list_table_row_data() sends only what it draws).
+ *
+ * Types: number (an int or a float), money (integer minor units in the
+ * site's currency, rounded, never cut), date (Y-m-d, or a Unix time read in
+ * the site's time zone), datetime (Y-m-d H:i[:s], or a Unix time) and text.
+ * null or '' writes an empty cell. A value that is not of its type leaves
+ * the cell as it was, so it is written as its shown text.
+ *
+ * @param array  $cell  pg_list_cell()
+ * @param string $type  see above
+ * @param mixed  $value
+ * @return array the cell
+ */
+function pg_list_cell_export(array $cell, $type, $value)
+{
+    $type = (string) $type;
+
+    if (!in_array($type, array('number', 'money', 'date', 'datetime', 'text'), true)) {
+        return $cell;
+    }
+
+    if (($value === null) || ($value === '')) {
+        $cell['export'] = array('type' => 'text', 'value' => '');
+
+        return $cell;
+    }
+
+    switch ($type) {
+        case 'number':
+        case 'money':
+            if ((!is_int($value) && !is_float($value) && !(is_string($value) && is_numeric(trim($value)))) || !is_finite((float) $value)) {
+                return $cell;
+            }
+
+            $number = is_string($value) ? trim($value) + 0 : $value;
+
+            if ($type === 'money') {
+                $number = (int) round((float) $number);
+            }
+
+            $cell['export'] = array('type' => $type, 'value' => $number);
+
+            return $cell;
+
+        case 'date':
+        case 'datetime':
+            if (is_int($value) || (is_string($value) && ctype_digit($value))) {
+                $value = ((int) $value > 0) ? date(($type === 'date') ? 'Y-m-d' : 'Y-m-d H:i:s', (int) $value) : '';
+            }
+
+            $value = is_string($value) ? trim($value) : '';
+            $pattern = ($type === 'date') ? '/^\d{4}-\d{2}-\d{2}$/' : '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/';
+
+            if (!preg_match($pattern, $value) || (pg_xlsx_date_serial($value) === null)) {
+                return $cell;
+            }
+
+            if (strlen($value) === 16) {
+                $value .= ':00';
+            }
+
+            $cell['export'] = array('type' => $type, 'value' => $value);
+
+            return $cell;
+    }
+
+    $cell['export'] = array('type' => 'text', 'value' => is_scalar($value) ? (string) $value : '');
+
+    return $cell;
+}
+
+/**
  * When a record was last changed and, when known, by whom ("15 days ago by
  * ali"); an unknown user leaves the time alone instead of a dangling "by".
  * A time that is not known (0, empty, NULL from a join) is an empty cell,
