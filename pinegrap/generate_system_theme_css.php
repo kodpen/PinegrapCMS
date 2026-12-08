@@ -687,6 +687,11 @@ function generate_system_theme_css_build($css_properties)
                 $output_menu_item_list_properties = 'margin: 0em;';
             }
             
+            // Each ad region starts with empty menu item rules, so a region
+            // without hover rules does not take the previous region's.
+            $output_menu_item_link_properties = '';
+            $output_menu_item_link_hover_properties = '';
+
             // if there is properties, then output them
             if (isset($menu_item_properties) == TRUE) {
                 $output_menu_item_link_properties = output_css_properties($menu_item_properties);
@@ -711,7 +716,7 @@ function generate_system_theme_css_build($css_properties)
                         '#software_ad_region_' . $object . '.software_ad_region_dynamic .previous,' . "\n" .
                         '#software_ad_region_' . $object . '.software_ad_region_dynamic .next' . "\n" .
                         '{' . "\n" .
-                            'top: ' . $previous_and_next_buttons_properties['previous_and_next_buttons_vertical_offset'] . 'px;' . "\n" .
+                            'top: ' . pg_theme_css_px($previous_and_next_buttons_properties['previous_and_next_buttons_vertical_offset']) . ';' . "\n" .
                         '}' . "\n";
                 }
 
@@ -720,11 +725,11 @@ function generate_system_theme_css_build($css_properties)
                     $output_previous_and_next_buttons_horizontal_offset =
                         '#software_ad_region_' . $object . '.software_ad_region_dynamic .previous' . "\n" .
                         '{' . "\n" .
-                            'left: ' . $previous_and_next_buttons_properties['previous_and_next_buttons_horizontal_offset'] . 'px;' . "\n" .
+                            'left: ' . pg_theme_css_px($previous_and_next_buttons_properties['previous_and_next_buttons_horizontal_offset']) . ';' . "\n" .
                         '}' . "\n" .
                         '#software_ad_region_' . $object . '.software_ad_region_dynamic .next' . "\n" .
                         '{' . "\n" .
-                            'right: ' . $previous_and_next_buttons_properties['previous_and_next_buttons_horizontal_offset'] . 'px;' . "\n" .
+                            'right: ' . pg_theme_css_px($previous_and_next_buttons_properties['previous_and_next_buttons_horizontal_offset']) . ';' . "\n" .
                         '}' . "\n";
                 }
 
@@ -781,7 +786,7 @@ function generate_system_theme_css_build($css_properties)
                 '{' . "\r\n" .
                     $output_menu_item_link_properties . 
                 '}' . "\r\n" .
-                '#software_ad_region_' . $object . '.software_ad_region_dynamic ul.menu li a:hover, ' . '#software_ad_region_' . $object . ' .software_ad_region_dynamic ul.menu li a:focus' . "\r\n" . 
+                '#software_ad_region_' . $object . '.software_ad_region_dynamic ul.menu li a:hover, ' . '#software_ad_region_' . $object . '.software_ad_region_dynamic ul.menu li a:focus' . "\r\n" . 
                 '{' . "\r\n" .
                     $output_menu_item_link_hover_properties . 
                 '}' . "\r\n" . 
@@ -1350,7 +1355,7 @@ function generate_system_theme_css_build($css_properties)
         '.software_button_primary:focus,' . "\r\n" . 
         'a.software_button_primary:hover,' . "\r\n" . 
         'a.software_button_primary:focus,' . "\r\n" . 
-        '.software_button_small_primary:focus,' . "\r\n" . 
+        '.software_button_small_primary:hover,' . "\r\n" . 
         '.software_button_small_primary:focus,' . "\r\n" . 
         'a.software_button_small_primary:hover,' . "\r\n" . 
         'a.software_button_small_primary:focus,' . "\r\n" . 
@@ -1523,14 +1528,14 @@ function generate_system_theme_css_build($css_properties)
         '.software_button_secondary:focus,' . "\r\n" . 
         'a.software_button_secondary:hover,' . "\r\n" . 
         'a.software_button_secondary:focus,' . "\r\n" . 
-        '.software_button_small_secondary:focus,' . "\r\n" . 
+        '.software_button_small_secondary:hover,' . "\r\n" . 
         '.software_button_small_secondary:focus,' . "\r\n" . 
         'a.software_button_small_secondary:hover,' . "\r\n" . 
         'a.software_button_small_secondary:focus,' . "\r\n" . 
-        'a.software_button_tiny_secondary:hover,' . "\r\n" . 
-        'a.software_button_tiny_secondary:focus,' . "\r\n" .
-        'a.software_input_submit_tiny_secondary:hover,' . "\r\n" . 
-        'a.software_input_submit_tiny_secondary:focus' . "\r\n" .
+        '.software_button_tiny_secondary:hover,' . "\r\n" . 
+        '.software_button_tiny_secondary:focus,' . "\r\n" .
+        '.software_input_submit_tiny_secondary:hover,' . "\r\n" . 
+        '.software_input_submit_tiny_secondary:focus' . "\r\n" .
         '{' . "\r\n" .
             $output_button_secondary_hover_properties;
 

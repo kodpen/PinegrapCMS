@@ -7654,6 +7654,18 @@ function prepare_module_selector($module, $selector)
     }
     return $selector;
 }
+// A theme designer field labelled "px" (border size, corner radius, shadow,
+// ad region button offsets) stores what was typed: a bare number gets "px",
+// a value typed with its unit ("5px", "0.2em") is kept as typed, so "5px"
+// does not become "5pxpx", which the browser drops with the whole rule.
+function pg_theme_css_px($value)
+{
+    $value = trim((string) $value);
+    if (preg_match('/^-?(\d+(\.\d*)?|\.\d+)$/', $value)) {
+        return $value . 'px';
+    }
+    return $value;
+}
 // this function prepares and returns the css properties
 function output_css_properties($properties, $object = '')
 {
@@ -7730,7 +7742,7 @@ function output_css_properties($properties, $object = '')
                     $output_border = '';
                     // if the border size is not blank, then add it and remove the property from the array
                     if ($properties['border_size'] != '') {
-                        $output_border .= ' ' . $properties['border_size'] . 'px';
+                        $output_border .= ' ' . pg_theme_css_px($properties['border_size']);
                         unset($properties['border_size']);
                     }
                     // if the border color is not blank, then add it and remove the property from the array
@@ -7900,20 +7912,20 @@ function output_css_properties($properties, $object = '')
         // if rounded corners are enabled then output CSS for them
         if ($properties['rounded_corners_toggle'] == 1) {
             // if there is a top left corner radius then output CSS for it
-            if ($properties['rounded_corner_top_left'] !== '') {
-                $output .= '-moz-border-radius-topleft: ' . $properties['rounded_corner_top_left'] . 'px' . $make_important . ';' . "\r\n" . '-webkit-border-top-left-radius: ' . $properties['rounded_corner_top_left'] . 'px' . $make_important . ';' . "\r\n" . 'border-top-left-radius: ' . $properties['rounded_corner_top_left'] . 'px' . $make_important . ';' . "\r\n";
+            if ((string) $properties['rounded_corner_top_left'] !== '') {
+                $output .= '-moz-border-radius-topleft: ' . pg_theme_css_px($properties['rounded_corner_top_left']) . $make_important . ';' . "\r\n" . '-webkit-border-top-left-radius: ' . pg_theme_css_px($properties['rounded_corner_top_left']) . $make_important . ';' . "\r\n" . 'border-top-left-radius: ' . pg_theme_css_px($properties['rounded_corner_top_left']) . $make_important . ';' . "\r\n";
             }
             // if there is a top right corner radius, then output CSS for it
-            if ($properties['rounded_corner_top_right'] !== '') {
-                $output .= '-moz-border-radius-topright: ' . $properties['rounded_corner_top_right'] . 'px' . $make_important . ';' . "\r\n" . '-webkit-border-top-right-radius: ' . $properties['rounded_corner_top_right'] . 'px' . $make_important . ';' . "\r\n" . 'border-top-right-radius: ' . $properties['rounded_corner_top_right'] . 'px' . $make_important . ';' . "\r\n";
+            if ((string) $properties['rounded_corner_top_right'] !== '') {
+                $output .= '-moz-border-radius-topright: ' . pg_theme_css_px($properties['rounded_corner_top_right']) . $make_important . ';' . "\r\n" . '-webkit-border-top-right-radius: ' . pg_theme_css_px($properties['rounded_corner_top_right']) . $make_important . ';' . "\r\n" . 'border-top-right-radius: ' . pg_theme_css_px($properties['rounded_corner_top_right']) . $make_important . ';' . "\r\n";
             }
             // if there is a bottom left corner radius, then output CSS for it
-            if ($properties['rounded_corner_bottom_left'] !== '') {
-                $output .= '-moz-border-radius-bottomleft: ' . $properties['rounded_corner_bottom_left'] . 'px' . $make_important . ';' . "\r\n" . '-webkit-border-bottom-left-radius: ' . $properties['rounded_corner_bottom_left'] . 'px' . $make_important . ';' . "\r\n" . 'border-bottom-left-radius: ' . $properties['rounded_corner_bottom_left'] . 'px' . $make_important . ';' . "\r\n";
+            if ((string) $properties['rounded_corner_bottom_left'] !== '') {
+                $output .= '-moz-border-radius-bottomleft: ' . pg_theme_css_px($properties['rounded_corner_bottom_left']) . $make_important . ';' . "\r\n" . '-webkit-border-bottom-left-radius: ' . pg_theme_css_px($properties['rounded_corner_bottom_left']) . $make_important . ';' . "\r\n" . 'border-bottom-left-radius: ' . pg_theme_css_px($properties['rounded_corner_bottom_left']) . $make_important . ';' . "\r\n";
             }
             // if there is a bottom right corner radius, then output CSS for it
-            if ($properties['rounded_corner_bottom_right'] !== '') {
-                $output .= '-moz-border-radius-bottomright: ' . $properties['rounded_corner_bottom_right'] . 'px' . $make_important . ';' . "\r\n" . '-webkit-border-bottom-right-radius: ' . $properties['rounded_corner_bottom_right'] . 'px' . $make_important . ';' . "\r\n" . 'border-bottom-right-radius: ' . $properties['rounded_corner_bottom_right'] . 'px' . $make_important . ';' . "\r\n";
+            if ((string) $properties['rounded_corner_bottom_right'] !== '') {
+                $output .= '-moz-border-radius-bottomright: ' . pg_theme_css_px($properties['rounded_corner_bottom_right']) . $make_important . ';' . "\r\n" . '-webkit-border-bottom-right-radius: ' . pg_theme_css_px($properties['rounded_corner_bottom_right']) . $make_important . ';' . "\r\n" . 'border-bottom-right-radius: ' . pg_theme_css_px($properties['rounded_corner_bottom_right']) . $make_important . ';' . "\r\n";
             }
         }
         // If shadows are enabled then output CSS for them.
@@ -7927,10 +7939,10 @@ function output_css_properties($properties, $object = '')
                 $properties['shadow_vertical_offset'] = 0;
             }
             // Add horizontal and vertical offset values regardless of whether there is a value because those values are required.
-            $output_shadow = $properties['shadow_horizontal_offset'] . 'px ' . $properties['shadow_vertical_offset'] . 'px';
+            $output_shadow = pg_theme_css_px($properties['shadow_horizontal_offset']) . ' ' . pg_theme_css_px($properties['shadow_vertical_offset']);
             // If the shadow blur radius is not blank then add it.
             if ($properties['shadow_blur_radius'] != '') {
-                $output_shadow .= ' ' . $properties['shadow_blur_radius'] . 'px';
+                $output_shadow .= ' ' . pg_theme_css_px($properties['shadow_blur_radius']);
             }
             // If the shadow color is not blank then add it.
             if ($properties['shadow_color'] != '') {
