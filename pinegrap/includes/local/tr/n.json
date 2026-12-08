@@ -4267,6 +4267,7 @@
     "not checked yet": "henüz denetlenmedi",
     "not chosen": "seçilmedi",
     "not done": "yapılmadı",
+    "not enabled for the ERP": "ERP'de etkin değil",
     "not estimated (counted as {var:1})": "süre tahmini yok ({var:1} sayılır)",
     "not fetched yet": "henüz alınmadı",
     "not found": "bulunamadı",

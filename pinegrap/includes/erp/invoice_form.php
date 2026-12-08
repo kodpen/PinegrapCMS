@@ -314,6 +314,59 @@ function erp_invoice_form_keep_account($account_options, $account)
 }
 
 /**
+ * Keep a stored document's currency in the Currency list after it was taken
+ * off the ERP's list.
+ *
+ * The list offers the enabled currencies only, so a draft, quote or purchase
+ * order in a currency taken off since opened on the home currency, and a
+ * plain save rewrote its figures in it unchanged (100 EUR became 100 of the
+ * home currency). The stored code is drawn as one more option marked as not
+ * enabled; the save then refuses it (erp_invoice_form_read()) until another
+ * currency is picked on purpose.
+ *
+ * @param array      $currency_options  label => code, erp_fx_currency_options()
+ * @param array|null $stored            The stored document; null for a new one
+ * @return array
+ */
+function erp_invoice_form_keep_currency($currency_options, $stored)
+{
+    $code = is_array($stored) ? strtoupper(trim((string) ($stored['currency'] ?? ''))) : '';
+
+    if (($code === '') || in_array($code, $currency_options, true)) {
+        return $currency_options;
+    }
+
+    $currency_options[h($code) . ' (' . lang('not enabled for the ERP') . ')'] = $code;
+
+    return $currency_options;
+}
+
+/**
+ * The currency a saved form names.
+ *
+ * With foreign currencies switched on it is the Currency box. With them off
+ * the box is not drawn: a new document is in the home currency, and a stored
+ * one keeps its own, so a foreign draft is refused on save rather than
+ * rewritten in the home currency with its figures unchanged.
+ *
+ * @param mixed      $posted  The Currency box
+ * @param bool       $fx_on   erp_fx_enabled()
+ * @param array|null $stored  The stored document; null for a new one
+ * @param string     $base    erp_base_currency()
+ * @return string
+ */
+function erp_invoice_form_currency($posted, $fx_on, $stored, $base)
+{
+    if ($fx_on) {
+        $currency = strtoupper(trim(is_scalar($posted) ? (string) $posted : ''));
+    } else {
+        $currency = is_array($stored) ? strtoupper(trim((string) ($stored['currency'] ?? ''))) : '';
+    }
+
+    return ($currency === '') ? (string) $base : $currency;
+}
+
+/**
  * The cards of the typed invoice form.
  *
  * @param liveform $liveform
@@ -394,7 +447,7 @@ function erp_invoice_form_cards($liveform, $options = array())
                     <label for="currency" class="form-label">' . lang('Currency') . '</label>
                     ' . $liveform->output_field(array(
                         'type' => 'select', 'id' => 'currency', 'name' => 'currency',
-                        'class' => 'form-control', 'options' => erp_fx_currency_options())) . '
+                        'class' => 'form-control', 'options' => erp_invoice_form_keep_currency(erp_fx_currency_options(), $options['stored'] ?? null))) . '
                 </div>
                 <div class="col-12 md:col-3 my-3">
                     <label for="exchange_rate" class="form-label">' . lang('Exchange Rate') . '</label>
@@ -795,10 +848,7 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
     }
 
     $base = erp_base_currency();
-    $currency = erp_fx_enabled() ? strtoupper(trim((string) $liveform->get_field_value('currency'))) : $base;
-    if ($currency === '') {
-        $currency = $base;
-    }
+    $currency = erp_invoice_form_currency($liveform->get_field_value('currency'), erp_fx_enabled(), $stored, $base);
 
     $exchange_rate = 1.0;
     $rate_date = $issue_date;
