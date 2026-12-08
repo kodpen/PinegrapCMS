@@ -390,8 +390,9 @@ JS
 	pg_assert_same(array(true, false, true, false, false), $result);
 }
 
-// The details panel's sections: the name first, then the pictures, the
-// label/value lines and the buttons; an empty cell is left out.
+// The details panel's sections: the name first, then the buttons, the
+// pictures, the label/value lines and last the fragment a cell names (the
+// SEO analysis); an empty cell is left out.
 function test_list_table_js_details_sections()
 {
 	$result = list_table_js_test_node(<<<'JS'
@@ -400,7 +401,8 @@ var cols = [{ key: 'name' }, { key: 'pic', kind: 'image' }, { key: 'price', kind
 var filled = { name: 1, pic: 1, price: 1, actions: 1, seo: 1 };
 var out = {};
 out.full = T.detailsSections(cols, function (key) { return !!filled[key]; });
-out.bare = T.detailsSections(cols, function () { return false; });
+out.seo = T.detailsSections(cols, function (key) { return !!filled[key]; }, function (key) { return key === 'seo'; });
+out.bare = T.detailsSections(cols, function () { return false; }, function () { return true; });
 console.log(JSON.stringify(out));
 JS
 	);
@@ -409,8 +411,57 @@ JS
 		return;
 	}
 
-	pg_assert_same(array('title' => 'name', 'pictures' => array('pic'), 'fields' => array('price', 'seo'), 'actions' => array('actions')), $result['full'], 'in the user\'s order, the empty note left out');
-	pg_assert_same(array('title' => 'name', 'pictures' => array(), 'fields' => array(), 'actions' => array()), $result['bare'], 'the name always leads');
+	pg_assert_same(array('title' => 'name', 'actions' => array('actions'), 'pictures' => array('pic'), 'fields' => array('price', 'seo'), 'load' => null), $result['full'], 'in the user\'s order, the empty note left out');
+	pg_assert_same(array('title' => 'name', 'actions' => array('actions'), 'pictures' => array('pic'), 'fields' => array('price'), 'load' => 'seo'), $result['seo'], 'the SEO column is the last section, not a line');
+	pg_assert_same(array('title' => 'name', 'actions' => array(), 'pictures' => array(), 'fields' => array(), 'load' => null), $result['bare'], 'the name always leads');
+}
+
+// A cell showing only a dash is left out of the details panel; a dash beside
+// a picture or a link is a value.
+function test_list_table_js_cell_dash()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var T = window.PGListTable;
+function cell(text, media) { return { textContent: text, querySelector: function () { return media ? {} : null; } }; }
+console.log(JSON.stringify([
+    T.cellDash(cell(' - ')), T.cellDash(cell('–')), T.cellDash(cell('—')),
+    T.cellDash(cell('-', true)), T.cellDash(cell('-5')), T.cellDash(cell(''))
+]));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, true, false, false, false), $result);
+}
+
+// Row and bulk buttons take the look's classes; the hooks a screen's script
+// reads stay, the Bootstrap drawing classes and outer margins go.
+function test_list_table_js_button_look()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var T = window.PGListTable;
+console.log(JSON.stringify([
+    T.buttonLook('btn btn-sm btn-outline theme-primary me-1 no-submit', 'pg-icon-button pg-icon-button-sm'),
+    T.buttonLook('pg-icon-button pg-icon-button-sm pg-order-cancel', 'pg-button pg-button-sm'),
+    T.buttonLook('btn btn-solid theme-danger mb-auto', 'pg-button pg-button-ghost pg-button-sm is-deleting'),
+    T.buttonLook('', 'pg-button')
+]));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'no-submit pg-icon-button pg-icon-button-sm',
+		'pg-order-cancel pg-button pg-button-sm',
+		'pg-button pg-button-ghost pg-button-sm is-deleting',
+		'pg-button',
+	), $result);
 }
 
 // The details panel follows the kept switch on a wide window. Below 1024 px

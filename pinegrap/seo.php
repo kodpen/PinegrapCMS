@@ -2864,10 +2864,10 @@ function pg_seo_render_run_buttons($type, $id)
     // The HTML half has nothing to offer without the extension that parses it.
     if (class_exists('DOMDocument') && pg_seo_structure_schema_ready()) {
         $structure =
-            '<button type="button" class="btn btn-sm btn-outline theme-secondary pg-seo-run"
+            '<button type="button" class="pg-button pg-button-quiet pg-button-sm pg-seo-run"
                 data-seo-url="' . $base . '&amp;action=structure"
                 title="' . h(lang('Renders this record and examines the resulting HTML. Slower than the score.')) . '">
-                <span class="bi bi-code-slash me-1"></span>' . lang('Analyze HTML') . '</button>';
+                <span class="bi bi-code-slash" aria-hidden="true"></span>' . lang('Analyze HTML') . '</button>';
     }
 
     // A record's score is made only while its record page renders it
@@ -2878,10 +2878,10 @@ function pg_seo_render_run_buttons($type, $id)
 
     return
         '<div class="d-flex flex-wrap gap-3 mt-5">
-            <button type="button" class="btn btn-sm btn-outline theme-secondary pg-seo-run"
+            <button type="button" class="pg-button pg-button-quiet pg-button-sm pg-seo-run"
                 data-seo-url="' . $base . '&amp;action=score"
                 title="' . h(lang('Recalculates this record\'s score from its current field values.')) . '">
-                <span class="bi bi-arrow-repeat me-1"></span>' . lang('Refresh score') . '</button>
+                <span class="bi bi-arrow-repeat" aria-hidden="true"></span>' . lang('Refresh score') . '</button>
             ' . $structure . '
         </div>';
 }

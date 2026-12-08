@@ -84,3 +84,21 @@ function test_list_rows_and_bar_read_the_look_tokens()
 	pg_assert_contains("width: 32px !important;\n    height: 32px !important;", $block, 'a thumbnail is 32 px');
 	pg_assert_same(0, preg_match('/font-size:\s*[0-9.]+(rem|px)|font-weight:\s*[0-9]+/', $block), 'no size or weight literal in the driver block');
 }
+
+// The modern look of the lists: 14 px, the name leading, quiet row buttons,
+// the shown row's accent edge, ghost bulk buttons, the panel without
+// hairlines and its SEO section last.
+function test_list_rows_take_the_modern_look()
+{
+	$block = look_list_screens_test_block();
+	$js = look_list_screens_test_source('assets/js/pg_list_table.js');
+
+	pg_assert_contains('font-size: var(--pg-text-base);', $block, 'the list reads at 14 px');
+	pg_assert_contains(".pg-list-table-details-title a[data-pg-open] {\n  color: var(--pg-fg-body);\n  font-weight: var(--pg-weight-strong);", $block, 'the name leads');
+	pg_assert_contains('box-shadow: inset 3px 0 0 var(--pg-accent);', $block, 'the shown row carries the accent');
+	pg_assert_contains(".pg-list-table-actions .pg-button-ghost.is-deleting {\n  color: var(--pg-tone-rose-text);", $block, 'a deleting bulk button reads rose');
+	pg_assert_contains('padding-block: 0.3125rem;', $block, 'the panel lines without hairlines');
+	pg_assert_contains("'pg-icon-button pg-icon-button-sm'", $js, 'row buttons are small icon buttons');
+	pg_assert_contains("buttonLook(button.className, 'pg-button pg-button-sm')", $js, 'the panel\'s buttons carry their names');
+	pg_assert_contains("section.className = 'pg-list-table-details-load';", $js, 'the SEO section is the panel\'s last');
+}
