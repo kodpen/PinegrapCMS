@@ -634,7 +634,7 @@
 - designer-home-tidy-drawing.md: Drawing of the New design window and the Page Design Studio home (2026-11-26): which board belongs to which step of designer-home-tidy, and what the sheets fix [decision: here]
 - designer-image-focus-drawing-frames.md: Board F5 of the image focus drawing (2026-11-25): the Focus control's phone, tablet and desktop frames stand under the whole picture, large, with their names; one frame when all three are the same [decision: here]
 - designer-image-focus-drawing.md: The drawing of the image focus (the Focus control and "Set focus"): the sheet, its five boards, what each step builds from it and what the sheet settles
-- designer-image-focus-hunt-fixes.md: Image focus since the designer-image-focus hunt: one frame never hides a screen's own value, one "Set focus" layer per start, the frame follows a scroll, a press beats pending keys
+- designer-image-focus-hunt-fixes.md: Image focus since the two focus hunts: one frame per own value, one "Set focus" layer, scroll, press over keys, a background's top left, a bracket in its address
 - designer-import-validation-theme.md: Designer HTML/ZIP import rules, SEO validation badges (client twin), theme as files row, canvas direct-child CSS rules, image placeholder and loop band.
 - designer-incremental-canvas.md: How a one-node edit redraws only that node's element on the designer canvas (_sdRenderNode, _sdCanvasRedrawNode), which edits keep the full rebuild, and what the in-place redraw keeps (D2, PR #8048)
 - designer-inline-text-editing.md: Canvas in-place text editing: button-label spaces, colour/date/file input labels, no hint on bound text, an ended edit's key handler, shared-component edits, <html lang>.

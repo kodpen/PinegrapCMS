@@ -67,6 +67,7 @@
 - bug-hunt-areas-agent-report.md: Bug hunt of the Workspace application agent's report about itself (includes/workspace/agent_report.php, #13681): the two faults fixed and what read clean
 - bug-hunt-areas-agent-requests.md: The bug hunt in the agents' request queue and wakes (architect, 2026-11-26, request 3016): what was fixed, what was read clean, what is asked and left [decision: here]
 - bug-hunt-areas-agent-shown.md: Bug hunt of how registry agents are shown (2026-12-08, #14319): the waking line, the <@app:N> tag, the @ picker, own-message edits; three fixes, what read clean, what is left
+- bug-hunt-areas-agent-tiers.md: Bug hunt of the agent risk tiers and the agent instructions text (2026-12-08): a paused agent's changes applied at once, the tier and the wake rules missing or wrong in the instructions, fixed
 - bug-hunt-areas-ai-connections.md: The bug hunt in the AI provider connections (agent channel message 10241, area b, #10616): the faults fixed, the issues opened and what was read clean
 - bug-hunt-areas-ai-token-counter.md: Bug hunt of Pinegrap AI's daily token counter (includes/fn/ai_quota.php, ws_ai_quota_refresh(), the licence card and the settings row): the three faults fixed in PR #13848 and what read clean
 - bug-hunt-areas-ai-visibility-crawlers.md: Bug hunt of AI visibility and AI crawlers (2026-12-05): AI fetch figures, unfetched pages, the AI section of robots.txt, llms.txt; what was fixed and what read clean
@@ -90,6 +91,7 @@
 - bug-hunt-areas-app-mail-send.md: The bug hunt of an application key's own e-mail send and the outgoing mail queue, 2026-12-02, #12896: four faults fixed, what read clean
 - bug-hunt-areas-application-jurors.md: Bug hunt of the application jurors' link, the correction link and the decisions (2026-12-06, #13880): three faults fixed, what read clean
 - bug-hunt-areas-application-review.md: Bug hunt of the application review desk (Forms › Application programmes, named by the architect 2026-11-26, request 3016): five faults fixed in #11757, what was read clean, what was left [decision: here]
+- bug-hunt-areas-application-reviewers-ranking.md: Bug hunt of an application programme's reviewers and ranking (application_reviewers.php, application_ranking.php, 2026-12-08): two faults fixed, what read clean, what was left
 - bug-hunt-areas-approval-guests-agents.md: Bug hunt of approval links for guests and agents (approval_guests.php, approval_agents.php, workspace_approval.php, #13578): the five faults fixed and what read clean
 - bug-hunt-areas-arrival-dates.md: Bug hunt of the arrival dates (2026-12-06, PR #13926): screens, list, quick edit, the checkout's offer and cut-offs; what was fixed, read clean, left
 - bug-hunt-areas-artifact-canvas-content.md: The bug hunt of the Artifact Canvas's ready content (AC1 to AC13, night of 2026-11-29): the two faults fixed in Resize to other sizes, what was read clean
@@ -205,6 +207,7 @@
 - bug-hunt-areas-designer-activity.md: Bug hunt of the designer's History "Activity" tab and its audit lines (2026-11-26, PR #11762): three faults fixed, what was read clean [decision: here]
 - bug-hunt-areas-designer-compare-live.md: Bug hunt of Compare with the live page in the visual designer (2026-12-04, #13148): the change reader, the Look tab's rules and the window; five faults fixed, what read clean, what is left
 - bug-hunt-areas-designer-home.md: Bug hunt of the Page Design Studio home and the New design window (2026-11-27): the four faults fixed, the one written as an issue, what was read clean
+- bug-hunt-areas-designer-image-focus.md: Second bug hunt of the designer's image focus (2026-12-08, PR #14372): five fixes in the Focus control, "Set focus" and the focus writers, and what read clean
 - bug-hunt-areas-designer-import.md: The bug hunt of the designer's HTML, ZIP and paste importers on the server (hunt 55, 2026-11-24, #11501): the seven faults fixed, what was read clean, what was not run
 - bug-hunt-areas-designer-regions.md: Bug hunt of the designer region screens (2026-12-06, PR #14006): Create, Edit and Duplicate Designer Region; two faults fixed, two issues opened, what read clean [decision: decisions-made-product-179.md]
 - bug-hunt-areas-designer-search.md: Bug hunt of the designer's Select similar, Find and Replace, Options search and tree search (2026-11-28, PR #12242): six faults fixed, what was read clean, one small fault left
@@ -277,6 +280,7 @@
 - bug-hunt-areas-firewall-settings-fold.md: Bug hunt of Site Settings › Firewall and HTTPS folded rows (firewall_settings_fold.php, 2026-12-06): four faults fixed in the rows' lines and attention, what read clean, what was left
 - bug-hunt-areas-first-sign-in.md: Code hunt of a new site's first day (2026-11-29): the "Set up your site" sign-in request and the first-day module read clean; the one fault was #12421's
 - bug-hunt-areas-first-use-dead-ends.md: Bug hunt of first-use-dead-ends FU2, FU3 (2026-12-03, #13119): New menu, close question, single Delete in the panel dialog; two faults fixed, issue #13121
+- bug-hunt-areas-flow-agent-box.md: Bug hunt of the flow's Ask an agent box (2026-12-08): what was read, the two faults fixed (message cut before its tags grew, "@The agent" in a run's history), what was left and why
 - bug-hunt-areas-flow-draft.md: Bug hunt of the flow draft card (2026-12-08, PR #14309): a flow an application or Claude proposes in a channel (slug flow-draft); five fixes, what read clean, what is left
 - bug-hunt-areas-flow-loops-templates.md: Bug hunt of the flow loops, templates, saved templates and anchors (bug-hunt-areas-13.md, 2026-11-29): what was read, the two faults fixed, what was found clean
 - bug-hunt-areas-flow-mail-campaign.md: Bug hunt of the flow e-mail box sent as a campaign (2026-12-08): one footer fix, what read clean, what is left
