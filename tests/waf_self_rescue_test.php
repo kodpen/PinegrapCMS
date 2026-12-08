@@ -125,6 +125,26 @@ function test_waf_unban_rows()
 	pg_assert_same(array($rows[0], $rows[2]), pg_waf_unban_rows($rows, array('mode' => 'all', 'target' => ''), 1000));
 }
 
+// Each picked row is deleted by its entry and its source: a hand-written
+// block row on the address of an automatic ban stays when --all lifts that
+// ban (the unique key is entry, list and source, so both rows can exist).
+function test_waf_unban_delete_keeps_the_other_source()
+{
+	pg_assert_same(
+		array(
+			"DELETE FROM banned_ip_addresses WHERE ip_address = ? AND list_type = 'block' AND source = ?",
+			array('203.0.113.7', 'auto'),
+		),
+		pg_waf_unban_delete(array('ip_address' => '203.0.113.7', 'source' => 'auto'), true)
+	);
+
+	// Before the list columns every row is a hand-written block entry.
+	pg_assert_same(
+		array("DELETE FROM banned_ip_addresses WHERE ip_address = ?", array('203.0.113.7')),
+		pg_waf_unban_delete(array('ip_address' => '203.0.113.7', 'source' => 'manual'), false)
+	);
+}
+
 // The command the ban e-mail and the usage text name.
 function test_waf_unban_command()
 {
