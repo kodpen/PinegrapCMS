@@ -14,7 +14,7 @@ description: Direct messages over the API for their two people (GD1, GD2): /work
 ## Which shared routes reach a direct message?
 - Those whose handler calls `ws_api_direct_reads_open()` first, which sets `ws_direct_api_reach()` to `ws_api_device_writes_as_person()`; `ws_direct_can_read()` then passes that session (`ws_direct_api_caller_passes()`, pure).
 - Reads (GD1): messages list, `messages/{id}/file` and its content, the channel's files.
-- Writes (GD2): post (`workspace.messages.create`: kind `message` only and no `ack`, else 422 "A direct message takes messages only."), edit and delete one's own line, reactions, the read mark (`POST /workspace/channels/{id}/read`).
+- Writes (GD2, #14238): post (`workspace.messages.create`: kind `message` only and no `ack`, else 422 "A direct message takes messages only."), edit and delete one's own line, reactions, the read mark (`POST /workspace/channels/{id}/read`).
 - Every other route (upload as a new message, pin, highlight, tick, read receipts, Delete for me, tasks…) still answers 404, to the person too; a key or a connection always gets 404. These routes stay MCP tools: an MCP client is an OAuth connection and never reaches one.
 
 ## What do the sync and the inbox carry? (GD2)
