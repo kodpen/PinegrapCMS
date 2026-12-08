@@ -93,16 +93,39 @@ function ws_step_contact_group_choices($viewer)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/audience_doors.php');
 
-    $mine = ((int) $viewer['role'] >= 3)
-        ? " AND id IN (SELECT contact_group_id FROM users_contact_groups_xref WHERE user_id = '" . (int) $viewer['id'] . "')"
-        : '';
     $out = array();
 
-    foreach ((array) db_items("SELECT id, name FROM contact_groups WHERE " . pg_audience_hand_sql() . $mine . " ORDER BY name LIMIT 300") as $row) {
+    foreach ((array) db_items("SELECT id, name FROM contact_groups WHERE " . ws_step_contact_group_reach_where($viewer, pg_audience_hand_sql()) . " ORDER BY name LIMIT 300") as $row) {
         $out[] = array('id' => (int) $row['id'], 'name' => (string) $row['name']);
     }
 
     return $out;
+}
+
+/**
+ * The condition on contact_groups for the groups somebody may change by
+ * hand: the hand groups, below the manager role only those given to their
+ * account; with a group id, that one group alone. One rule for the
+ * canvas's list and the check as the box runs. Pure.
+ *
+ * @param array  $viewer   id, role
+ * @param string $hand_sql pg_audience_hand_sql()
+ * @param int    $group_id 0 for every group
+ * @return string
+ */
+function ws_step_contact_group_reach_where($viewer, $hand_sql, $group_id = 0)
+{
+    $where = (string) $hand_sql;
+
+    if ((int) ($viewer['role'] ?? 3) >= 3) {
+        $where .= " AND id IN (SELECT contact_group_id FROM users_contact_groups_xref WHERE user_id = '" . (int) ($viewer['id'] ?? 0) . "')";
+    }
+
+    if ((int) $group_id > 0) {
+        $where .= " AND (id = '" . (int) $group_id . "')";
+    }
+
+    return $where;
 }
 
 /**
@@ -125,13 +148,13 @@ function ws_step_contact_group_check($viewer, $config)
         return $refuse(lang('The flow\'s owner may not change contacts.'));
     }
 
-    $name = null;
+    // The one group asked for: the canvas's list stops at 300 names, and a
+    // group past them is still the owner's to change.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/audience_doors.php');
 
-    foreach (ws_step_contact_group_choices($viewer) as $group) {
-        if ($group['id'] === (int) $config['group_id']) {
-            $name = $group['name'];
-        }
-    }
+    $name = ((int) $config['group_id'] > 0)
+        ? db_value("SELECT name FROM contact_groups WHERE " . ws_step_contact_group_reach_where($viewer, pg_audience_hand_sql(), (int) $config['group_id']) . " LIMIT 1")
+        : null;
 
     if ($name === null) {
         return $refuse(lang('Choose a contact group filled by hand that you may change.'));
@@ -149,6 +172,8 @@ function ws_step_contact_group_check($viewer, $config)
         'group_name' => $name,
         'way'        => (string) $config['way'],
         'contact'    => $contact,
+        // Not a text: it stays as set while the contact is filled in.
+        'named'      => (trim($contact) !== ''),
     ));
 }
 
@@ -213,6 +238,24 @@ function ws_step_contact_group_change($way, $contact_id, $member)
 }
 
 /**
+ * Is the contact the person of the run's record? Only for a box set with
+ * no contact: one that names it by a value filled in empty (an event or an
+ * earlier box with no contact) finds none rather than another person.
+ * Pure.
+ *
+ * @param array $action ws_step_contact_group_check(), filled
+ * @return bool
+ */
+function ws_step_contact_group_from_run($action)
+{
+    if (array_key_exists('named', (array) $action)) {
+        return empty($action['named']);
+    }
+
+    return trim((string) ($action['contact'] ?? ''), " \"") === '';
+}
+
+/**
  * Adds the contact to the group or takes it out, with the flow owner's
  * rights checked (ws_step_contact_group_check()). The contact text is
  * filled in already; '' is the person of the run's record. A contact that
@@ -231,10 +274,11 @@ function ws_step_contact_group_do($owner, $action, $run)
     $label = (string) $action['group_name'];
     // A value filled in as JSON text keeps its quotes.
     $text = trim((string) $action['contact'], " \"");
-    $contact_id = ($text === '') ? ws_step_contact_group_run_contact($owner, $run) : ws_step_row_id($text);
+    $from_run = ws_step_contact_group_from_run($action);
+    $contact_id = $from_run ? ws_step_contact_group_run_contact($owner, $run) : ws_step_row_id($text);
 
     if (($contact_id <= 0) || !ws_step_record_get_read($owner, 'contact', $contact_id)) {
-        return array('ok' => false, 'text' => ($text === '')
+        return array('ok' => false, 'text' => $from_run
             ? lang('The run is about no contact the flow\'s owner reaches.')
             : lang('No contact the flow\'s owner reaches was found.'));
     }
