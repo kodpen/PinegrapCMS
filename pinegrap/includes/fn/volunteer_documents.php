@@ -27,7 +27,8 @@ if (!defined('PG_VOLUNTEER_DOC_MAX_BYTES')) {
     define('PG_VOLUNTEER_DOC_MAX_BYTES', 10 * 1024 * 1024);
 }
 
-// How many documents one volunteer may keep; an upload past it is refused.
+// How many documents one volunteer may keep (pg_volunteer_doc_counted());
+// an upload past it is refused.
 if (!defined('PG_VOLUNTEER_DOC_MAX_COUNT')) {
     define('PG_VOLUNTEER_DOC_MAX_COUNT', 20);
 }
@@ -96,15 +97,31 @@ function pg_volunteer_doc_sniff($head, $extension)
  */
 function pg_volunteer_doc_input_check(array $input, array $kinds, $today)
 {
-    $text = function ($key) use ($input) {
-        return is_scalar($input[$key] ?? null) ? trim(preg_replace('/\s+/u', ' ', (string) $input[$key])) : '';
+    // Runs of white space as one; broken UTF-8 (preg_replace() null) as ''.
+    $squeeze = function ($value) {
+        return trim((string) preg_replace('/\s+/u', ' ', (string) $value));
     };
-    $kind = $text('kind');
+    $text = function ($key) use ($input, $squeeze) {
+        return is_scalar($input[$key] ?? null) ? $squeeze($input[$key]) : '';
+    };
+    $posted = $text('kind');
+    $kind = '';
+
+    // The kind stored is the programme's own, as the roles' set-up keeps
+    // it (two spaces inside, or a space the 60-character cut left at the
+    // end), so the fit rule's exact match finds it.
+    foreach ($kinds as $listed) {
+        if (($posted !== '') && is_scalar($listed) && ($squeeze($listed) === $posted)) {
+            $kind = trim((string) $listed);
+            break;
+        }
+    }
+
     $number = mb_substr($text('number'), 0, 100);
     $until = $text('valid_until');
-    $out = array('answer' => '', 'kind' => $kind, 'number' => $number, 'valid_until' => $until);
+    $out = array('answer' => '', 'kind' => ($kind !== '') ? $kind : $posted, 'number' => $number, 'valid_until' => $until);
 
-    if (($kind === '') || !in_array($kind, array_map('strval', $kinds), true)) {
+    if ($kind === '') {
         $out['answer'] = 'doc_kind';
     } elseif (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $until, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])
         || ($until < (string) $today) || ((int) $m[1] > (int) substr((string) $today, 0, 4) + 50)) {
@@ -160,6 +177,33 @@ function pg_volunteer_doc_file_check($upload, $file_max)
 }
 
 /**
+ * The documents counted against PG_VOLUNTEER_DOC_MAX_COUNT: those still
+ * valid (one with no date never ends) or expired less than a year ago.
+ * Nothing removes a document, so a volunteer who renews theirs each year
+ * would otherwise reach the cap and never upload again; the year still bounds what one volunteer can store.
+ * Pure.
+ *
+ * @param array  $documents rows with valid_until (Y-m-d)
+ * @param string $today     Y-m-d
+ * @return int
+ */
+function pg_volunteer_doc_counted(array $documents, $today)
+{
+    $since = date('Y-m-d', strtotime((string) $today . ' -1 year'));
+    $count = 0;
+
+    foreach ($documents as $document) {
+        $until = is_array($document) ? (string) ($document['valid_until'] ?? '') : '';
+
+        if (($until === '') || ($until >= $since)) {
+            $count++;
+        }
+    }
+
+    return $count;
+}
+
+/**
  * A document file's stored name: the volunteer-doc- prefix that keeps it out
  * of the panel search and the pickers, the volunteer's id and a random part,
  * so the name tells nothing of the person or the document. Pure.
@@ -212,7 +256,7 @@ function pg_volunteer_doc_save($volunteer_id, array $input, $upload)
         return 'doc_file';
     }
 
-    if (count($volunteer['documents']) >= PG_VOLUNTEER_DOC_MAX_COUNT) {
+    if (pg_volunteer_doc_counted($volunteer['documents'], date('Y-m-d')) >= PG_VOLUNTEER_DOC_MAX_COUNT) {
         return 'doc_full';
     }
 
