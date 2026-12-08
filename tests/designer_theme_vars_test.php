@@ -63,6 +63,13 @@ function designer_theme_vars_test_css()
 		// Where PCRE's Unicode \s and JavaScript's \s differ: U+FEFF is
 		// whitespace only in JavaScript, U+0085 and U+180E only in PCRE.
 		'whitespace JavaScript and PCRE disagree on' => ":root,\xEF\xBB\xBF[data-bs-theme=\"light\"]\xC2\x85{\xE1\xA0\x8E--bs-body-bg:\xEF\xBB\xBF#fdf6e3;\xC2\x85--bs-border-radius: 0}",
+		// A comment between declarations hides nothing from the split.
+		'a comment in the light block' => ":root:not([data-bs-theme=\"dark\"]), [data-bs-theme=\"light\"] { /* page */ --bs-body-bg: #new; }\n:root, [data-bs-theme=\"light\"] { --bs-body-bg: #old; --bs-border-radius: 0 }",
+		// A block commented out, or inside `@media`, is not the panel's.
+		'an old block commented out' => ":root:not([data-bs-theme=\"dark\"]), [data-bs-theme=\"light\"] { --bs-body-bg: #new; }\n/* :root, [data-bs-theme=\"light\"] { --bs-link-color: red; } */",
+		'a dark block commented out' => "/* [data-bs-theme=\"dark\"] { --bs-body-bg: #000; } */\n:root, [data-bs-theme=\"light\"] { --bs-body-font-family: Georgia, serif; --bs-body-bg: #fff; }\n[data-bs-theme=\"dark\"] { --bs-body-bg: #111; }",
+		'inside @media print after the dark block' => "[data-bs-theme=\"dark\"] { --bs-body-bg: #111; }\n@media print { :root, [data-bs-theme=\"light\"] { --bs-body-font-size: 10pt } }",
+		'inside a media query beside a light block' => ":root:not([data-bs-theme=\"dark\"]), [data-bs-theme=\"light\"] { --bs-body-bg: #new; }\n@media (min-width: 768px) { :root, [data-bs-theme=\"light\"] { --bs-body-bg: #eee } }",
 		'whitespace before the variables' => ":root,\xEF\xBB\xBF[data-bs-theme=\"light\"] {\xEF\xBB\xBF--bs-body-bg:#fdf6e3;\xC2\x85--bs-body-color:#333;\xE1\xA0\x8E--bs-link-color:#00f;\xEF\xBB\xBF--bs-border-radius: 0\xEF\xBB\xBF}",
 	);
 }
@@ -133,7 +140,9 @@ Object.keys(input.css).forEach(function (k) {
 	var c = input.css[k];
 	var split = _themeUpgradeLightSelector(c);
 	cssFiles = [{ meta: 'user-styles', content: c }];
-	out.css[k] = { split: split, again: _themeUpgradeLightSelector(split), theme: _sdThemeCssFromUserStyles() };
+	out.css[k] = { split: split, again: _themeUpgradeLightSelector(split), theme: _sdThemeCssFromUserStyles(),
+		set: _themeSetDecl(c, 'light', '--bs-link-color', '#123'), dark: _themeSetDecl(c, 'dark', '--bs-body-bg', '#000'),
+		read: [_themeModeDecls(c, 'light'), _themeModeDecls(c, 'dark')] };
 });
 Object.keys(input.lists).forEach(function (k) {
 	var list = input.lists[k];
@@ -232,6 +241,66 @@ function test_designer_theme_vars_split_results()
 		pg_theme_vars_upgrade_light_selector($css['whitespace JavaScript and PCRE disagree on']), 'JavaScript\'s whitespace, not PCRE\'s: left as it is');
 	pg_assert_same(":root,\xEF\xBB\xBF[data-bs-theme=\"light\"] {\xC2\x85--bs-body-color:#333;\xE1\xA0\x8E--bs-link-color:#00f;\xEF\xBB\xBF--bs-border-radius: 0\xEF\xBB\xBF}\n\n:root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {\n  --bs-body-bg:#fdf6e3;\n}",
 		pg_theme_vars_upgrade_light_selector($css['whitespace before the variables']), 'JavaScript\'s whitespace, not PCRE\'s: only the variable behind U+FEFF moves');
+}
+
+// A Themes panel write and read give the editor's text and values.
+function test_designer_theme_vars_set_and_read_match_editor()
+{
+	$js = designer_theme_vars_test_js();
+
+	if ($js === null) {
+		return;
+	}
+
+	foreach (designer_theme_vars_test_css() as $name => $text) {
+		pg_assert_same($js['css'][$name]['set'], pg_theme_vars_set_decl($text, 'light', '--bs-link-color', '#123'), 'light write: ' . $name);
+		pg_assert_same($js['css'][$name]['dark'], pg_theme_vars_set_decl($text, 'dark', '--bs-body-bg', '#000'), 'dark write: ' . $name);
+
+		foreach (array('shared', 'light', 'dark') as $kind) {
+			$block = pg_theme_vars_find_block($text, $kind);
+			$decls = ($block !== null) ? pg_theme_vars_parse_decls($block['body']) : array();
+
+			foreach ($decls as $var => $value) {
+				$mode = ($kind === 'dark') ? 1 : 0;
+				pg_assert_true(array_key_exists($var, (array) $js['css'][$name]['read'][$mode]), $name . ': the editor reads ' . $var);
+			}
+		}
+	}
+}
+
+// The faults the bug hunt of the designer theme variables fixed.
+function test_designer_theme_vars_hunt_faults()
+{
+	$css = designer_theme_vars_test_css();
+
+	// A light block whose last declaration has no `;` gets one before a
+	// moved colour, so the background is not swallowed by the link colour.
+	pg_assert_same(":root:not([data-bs-theme=\"dark\"]),[data-bs-theme=\"light\"]{--bs-body-bg:#new;\n  --bs-link-color: #00f;\n}",
+		pg_theme_vars_upgrade_light_selector($css['into a minified light block']), 'a `;` after a hand-written last declaration');
+	pg_assert_same(":root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {--x:1 /* note */;\n  --bs-link-color: #123;\n}",
+		pg_theme_vars_set_decl(":root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {--x:1 /* note */}", 'light', '--bs-link-color', '#123'), 'a `;` after a comment that ends the last declaration');
+	pg_assert_same("[data-bs-theme=\"dark\"] { --x: 1; /* note */\n  --bs-body-bg: #000;\n}",
+		pg_theme_vars_set_decl("[data-bs-theme=\"dark\"] { --x: 1; /* note */ }", 'dark', '--bs-body-bg', '#000'), 'no second `;`');
+
+	// A comment before a variable or holding a `;` hides nothing.
+	pg_assert_same(array('--bs-body-bg' => '#new', '--bs-link-color' => 'red', '--bs-border-radius' => '0'),
+		pg_theme_vars_parse_decls(" /* page */ --bs-body-bg: #new; /* note; two */ --bs-link-color: red; --bs-border-radius: 0 /* square */ "), 'variables behind comments');
+	pg_assert_same(":root:not([data-bs-theme=\"dark\"]), [data-bs-theme=\"light\"] { /* page */ --bs-body-bg: #new; }\n:root, [data-bs-theme=\"light\"] { --bs-border-radius: 0 }",
+		pg_theme_vars_upgrade_light_selector($css['a comment in the light block']), 'the newer light colour is kept');
+
+	// A block commented out is left as written and brings nothing to life.
+	pg_assert_same($css['an old block commented out'], pg_theme_vars_upgrade_light_selector($css['an old block commented out']), 'a commented-out block stays');
+	pg_assert_same("/* [data-bs-theme=\"dark\"] { --bs-body-bg: #000; } */\n:root, [data-bs-theme=\"light\"] { --bs-body-font-family: Georgia, serif; }\n\n:root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {\n  --bs-body-bg: #fff;\n}\n[data-bs-theme=\"dark\"] { --bs-body-bg: #111; }",
+		pg_theme_vars_upgrade_light_selector($css['a dark block commented out']), 'the shared block is not put into a comment');
+	pg_assert_same("/* [data-bs-theme=\"dark\"] { --bs-body-bg: #000; } */\n[data-bs-theme=\"dark\"] {--bs-body-bg: red; }",
+		pg_theme_vars_set_decl("/* [data-bs-theme=\"dark\"] { --bs-body-bg: #000; } */\n[data-bs-theme=\"dark\"] { --bs-body-bg: #111; }", 'dark', '--bs-body-bg', 'red'), 'a panel write goes to the live dark block');
+
+	// A block inside `@media` stays inside it.
+	pg_assert_same($css['inside @media print after the dark block'], pg_theme_vars_upgrade_light_selector($css['inside @media print after the dark block']), 'a print font size stays in print');
+	pg_assert_same(":root:not([data-bs-theme=\"dark\"]), [data-bs-theme=\"light\"] { --bs-body-bg: #new; }\n@media (min-width: 768px) { :root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] { --bs-body-bg: #eee } }",
+		pg_theme_vars_upgrade_light_selector($css['inside a media query beside a light block']), 'a wide-screen colour is renamed in place, not dropped');
+	pg_assert_same("@media print { [data-bs-theme=\"dark\"] { --bs-body-bg: #000; } }\n\n[data-bs-theme=\"dark\"] {\n  --bs-body-bg: red;\n}\n",
+		pg_theme_vars_set_decl("@media print { [data-bs-theme=\"dark\"] { --bs-body-bg: #000; } }", 'dark', '--bs-body-bg', 'red'), 'a panel write goes to the page, not to print');
 }
 
 // "Save these colours as a theme" writes the same stylesheet as the editor.
