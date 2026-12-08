@@ -645,6 +645,7 @@ foreach ($rows as $row) {
     $row_owner_name = $row_owner ? (isset($index_owner_names[$row_owner['kind'] . ':' . $row_owner['id']]) ? $index_owner_names[$row_owner['kind'] . ':' . $row_owner['id']] : '') : '';
 
     $row_id = (int) $row['id'];
+    $row_markup = pg_tr_screen_shows_markup($row['format'], (string) $row['source_text']);
     $flagged = ($has && ((int) $row['suspicious'] === 1));
     $flag_reason = $flagged ? pg_tr_screen_suspicious_reason((string) $row['source_text'], (string) $row['text']) : '';
 
@@ -658,7 +659,7 @@ foreach ($rows as $row) {
                     <input class="check pg-tr-pick" type="checkbox" value="' . $row_id . '" aria-label="' . h(lang('Select this text')) . '"/>
                 </div>
                 <div class="pg-tr-src min-w-0">
-                    <div class="pg-tr-source pg-tr-clamp' . (($row['format'] === 'inline') ? ' pg-tr-inline' : '') . '" id="pg_tr_source_' . $row_id . '"' . $text_lang($source) . '>' . h($row['source_text']) . '</div>
+                    <div class="pg-tr-source pg-tr-clamp' . ($row_markup ? ' pg-tr-inline' : '') . '" id="pg_tr_source_' . $row_id . '"' . $text_lang($source) . '>' . h($row['source_text']) . '</div>
                     <button type="button" class="pg-tr-show-all d-none" aria-controls="pg_tr_source_' . $row_id . '" aria-expanded="false">' . lang('Show all') . '</button>
                     <div class="pg-tr-marks">'
                         . ($row_owner ? '<span class="pg-pill pg-tone-gray">' . h($index_owner_label($row_owner['kind'], $row_owner_name)) . '</span>' : '')
@@ -666,7 +667,7 @@ foreach ($rows as $row) {
                             return '<button type="button" class="badge badge-subtle theme-secondary border pg-tr-picture" data-pg-image-edit="' . h($picture['name']) . '" title="' . h($open_picture_label) . '"><i class="bi bi-image me-1" aria-hidden="true"></i>' . h($picture['name']) . '<span class="visually-hidden"> · ' . h($open_picture_label) . '</span></button>';
                         }, isset($row_pictures[$row_id]) ? $row_pictures[$row_id] : array()))
                         . (($row['kind'] === 'seo') ? '<span class="pg-pill pg-tone-gray">SEO</span>' : '')
-                        . (($row['format'] === 'inline') ? '<span class="pg-pill pg-tone-gray">HTML</span>' : '')
+                        . ($row_markup ? '<span class="pg-pill pg-tone-gray">HTML</span>' : '')
                         . '<span class="font-monospace pg-tr-hash">' . h(substr($row['hash'], 0, 8)) . '</span>'
                     . '</div>
                 </div>

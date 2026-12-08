@@ -5,7 +5,7 @@ description: Translations screen row (TS2): the grid, the box, the state column 
 
 ## How is a row laid out?
 - One CSS grid on `.pg-tr-row` in `translations.php`: tick 28 px, source and translation in halves, state column 176 px, 16 px between, 14 px above and below. At 767 px and under it stacks: tick and source, the box, then the state on one line with the actions at its end.
-- The source is text (`.pg-tr-source`), four lines at most until "Show all" (`.pg-tr-clamp`; the button shows only when the text overflows). Under it one line of marks: the owner pill of "Why?", the picture chip, "SEO", "HTML", the hash's first 8 characters.
+- The source is text (`.pg-tr-source`), four lines at most until "Show all" (`.pg-tr-clamp`; the button shows only when the text overflows). Under it one line of marks: the owner pill of "Why?", the picture chip, "SEO", "HTML", the hash's first 8 characters. "HTML" and the code look only for an inline text that holds a tag or an entity (`pg_tr_screen_shows_markup()`): a design's heading is stored inline with or without one.
 - The box is `textarea.pg-input.pg-tr-target`, 39 px or more, no resize handle, `field-sizing: content`; `pg_tr_screen_target_rows()` gives 1 to 12 rows at 50 characters a row for browsers without it.
 
 ## What does the state column hold?
