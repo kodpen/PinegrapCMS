@@ -110,15 +110,25 @@ function pg_features_module_face($key)
  * its own category shows an On or Off pill and Open; a module whose
  * settings sit below has a quiet Settings that scrolls to them.
  *
+ * A module switched on that cannot work (another module it needs is off,
+ * or a key it needs is missing) says why in place of its on line, so the
+ * row never claims what the site does not do.
+ *
  * @param array $row key, on (bool), settings (an element id below, or ''),
  *                   href (the category of a module without a switch), extra
- *                   (HTML posted with the switch, such as a card marker)
+ *                   (HTML posted with the switch, such as a card marker),
+ *                   blocked (why the module does nothing while on, or '')
  * @return string HTML
  */
 function pg_features_module_row($row)
 {
     $face = pg_features_module_face($row['key']);
     $on = !empty($row['on']);
+    $blocked = (string) ($row['blocked'] ?? '');
+
+    if ($blocked !== '') {
+        $face['on'] = $blocked;
+    }
     $line_id = 'pg-module-' . str_replace('_', '-', $row['key']) . '-line';
 
     if ($face['field'] === '') {
@@ -145,6 +155,29 @@ function pg_features_module_row($row)
             : '')
         . '<input type="checkbox" class="pg-switch" value="1" id="' . $face['field'] . '" name="' . $face['field'] . '" aria-describedby="' . $line_id . '"' . ($on ? ' checked="checked"' : '') . '/>'
         . '</div>';
+}
+
+/**
+ * Why Tickets switched on gives no ticket, '' when it gives them. A ticket
+ * comes only from a completed order, so Commerce off gives none; nor does a
+ * site whose tickets key is missing or does not open with its encryption
+ * key (pg_event_tickets_on()). Pure but for lang().
+ *
+ * @param bool $commerce_on the Commerce switch
+ * @param bool $key_ok      pg_event_tickets_key() is not ''
+ * @return string
+ */
+function pg_features_tickets_blocked($commerce_on, $key_ok)
+{
+    if (!$commerce_on) {
+        return lang('On, but Commerce is off: no order is completed, so no ticket is given.');
+    }
+
+    if (!$key_ok) {
+        return lang('On, but no ticket is given: the tickets key is missing or does not open with the site\'s encryption key.');
+    }
+
+    return '';
 }
 
 /**

@@ -193,3 +193,23 @@ function test_settings_features_modules_manager_gets_no_content_approval_row()
 	unset($rows['content_approval']);
 	pg_assert_false(strpos(pg_features_modules_board($rows), 'content_approval_on') !== false, 'a board without the row draws no switch for it');
 }
+
+// Tickets switched on with Commerce off, or without a tickets key, give no
+// ticket: the row says why instead of its on line, and its off line stays.
+function test_settings_features_modules_tickets_says_why_it_gives_none()
+{
+	pg_assert_same('', pg_features_tickets_blocked(true, true), 'Commerce on and a key: nothing to say');
+	pg_assert_contains('Commerce is off', pg_features_tickets_blocked(false, true), 'Commerce off');
+	pg_assert_contains('Commerce is off', pg_features_tickets_blocked(false, false), 'Commerce off is said first');
+	pg_assert_contains('tickets key', pg_features_tickets_blocked(true, false), 'no key');
+
+	$blocked = pg_features_tickets_blocked(false, true);
+	$row = pg_features_module_row(array('key' => 'tickets', 'on' => true, 'blocked' => $blocked));
+	pg_assert_contains('>' . h($blocked) . '</span>', $row, 'on, the line says why no ticket is given');
+	pg_assert_contains('data-pg-on="' . h($blocked) . '"', $row, 'turned on again in the dialog, the line says it too');
+	pg_assert_contains('data-pg-off="Off: completed orders give no new tickets; tickets already given are kept."', $row, 'the off line is unchanged');
+	pg_assert_false(strpos($row, 'A ticket with a QR code') !== false, 'the on line no longer claims tickets');
+
+	$card = settings_features_modules_source('includes/settings/features.php');
+	pg_assert_contains("'blocked' => pg_features_tickets_blocked(\$ecommerce_checked !== '', pg_event_tickets_key() !== '')", $card, 'the pane hands the row its facts');
+}
