@@ -117,4 +117,6 @@ function test_workspace_agent_page_card_frame_height()
 	pg_assert_true(strpos($js, 'box.requestFullscreen') === false, 'full screen is the layer and the root, never the box');
 	pg_assert_true(strpos($js, 'root.requestFullscreen()') !== false, 'the document goes full screen behind the layer where it can');
 	pg_assert_true(strpos($js, "style.position = 'fixed'") !== false, 'the layer covers the window where there is no full screen');
+	pg_assert_true(strpos($js, "entry.box.setAttribute('popover', 'manual')") !== false && strpos($js, 'entry.box.showPopover()') !== false,
+		'the layer rises into the top layer: .ws-app is a fixed stacking context under the panel\'s top bar');
 }

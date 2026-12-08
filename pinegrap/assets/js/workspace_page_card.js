@@ -310,6 +310,12 @@
     // the screen, and an iPhone has no full screen for an element at all,
     // where the layer alone stands in for it. The frame stays where it is
     // in the document, so the page is not loaded again and keeps its state.
+    // The layer goes into the browser's top layer as a manual popover: the
+    // conversation sits in a fixed stacking context (.ws-app) under the
+    // panel's top bar, which no z-index inside it can rise above.
+    var LAYER_STYLE = ['position', 'top', 'right', 'bottom', 'left', 'z-index', 'overscroll-behavior',
+        'width', 'height', 'max-width', 'max-height', 'margin', 'padding', 'border', 'overflow'];
+
     function enterFull(entry) {
         if (entry.full) {
             return;
@@ -329,8 +335,26 @@
         style.left = '0';
         style.zIndex = '1080';
         style.overscrollBehavior = 'contain';
+        style.width = 'auto';
+        style.height = 'auto';
+        style.maxWidth = 'none';
+        style.maxHeight = 'none';
+        style.margin = '0';
+        style.padding = '0';
+        style.border = '0';
+        style.overflow = 'hidden';
         entry.frame.style.flex = '1 1 auto';
         entry.frame.style.height = 'auto';
+
+        if (entry.box.showPopover) {
+            entry.box.setAttribute('popover', 'manual');
+
+            try {
+                entry.box.showPopover();
+            } catch (error) {
+                entry.box.removeAttribute('popover');
+            }
+        }
 
         if (entry.exit) {
             entry.exit.hidden = false;
@@ -355,7 +379,16 @@
         entry.screen = false;
         entry.box.classList.remove('bg-body', 'd-flex', 'flex-column');
         entry.box.classList.add('mt-2');
-        ['position', 'top', 'right', 'bottom', 'left', 'z-index', 'overscroll-behavior'].forEach(function (name) {
+
+        if (entry.box.hasAttribute('popover')) {
+            try {
+                entry.box.hidePopover();
+            } catch (error) { /* already hidden */ }
+
+            entry.box.removeAttribute('popover');
+        }
+
+        LAYER_STYLE.forEach(function (name) {
             style.removeProperty(name);
         });
         entry.frame.style.flex = '';

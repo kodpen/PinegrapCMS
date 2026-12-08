@@ -15,6 +15,7 @@ description: The card of an agent's live page (#8851): Open, Full screen, View s
 
 ## How does Full screen work?
 - Since #14264 the box (line and frame) becomes a fixed layer over the window (`enterFull()`), with an Exit full screen button in the line; where the browser has full screen, `document.documentElement.requestFullscreen()` puts the document in it behind the layer. Leaving the browser's full screen (Escape, back gesture) closes the layer; Escape closes a layer alone.
+- The layer is raised into the top layer as a manual popover: `.ws-app` is a fixed stacking context (z-index 1010) under the panel's top bar (1030), which covered a z-index layer on a phone.
 - Why not `box.requestFullscreen()` as before: on a phone the box came out narrower than the screen, and an iPhone has no element full screen, so the button was hidden there. The frame is never moved in the document, so the page keeps its state.
 
 ## View source and versions?
