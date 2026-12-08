@@ -12,6 +12,7 @@ description: Webhook event workspace.flow.changed (GF5): a flow made, published,
 - A draft saved again, a version brought back into the draft, a share: the flow's draft has no event.
 - The flows the site makes of old scheduled actions (`scheduled_convert.php`): a conversion, not a person's move.
 - The runs a deleted flow cancels (`workspace-flows-run-events.md`).
+- A move of a flow another request deleted meanwhile: `ws_flow_change_told()` (pure) lets a binned row tell only `deleted`. A publish racing a delete wrote its version, found the row binned in its UPDATE and still announced `published` after `deleted` (bug hunt 2026-12-08).
 
 ## What does the body hold?
 - `ws_flow_changed_body()` (pure), the row read again after the move: `id`, `channel_id` (home channel, null for none; key rule of channel groups), `name`, `change`, `status` (draft, live, paused, binned), `version` (live version number, null before the first publish), `owner_id`, `by`.

@@ -22,7 +22,7 @@ description: "Ready instructions" over the assist box's instruction and the nine
 - `assist_not_found` Addresses not found: Mondays 11:00, "Asked for at least N times", Redirects.
 - `assist_event_page` Event form and page (AB26, #13993): started by hand, one job, the event's details typed into its instruction; Creating forms and fields and New page propose (the page needs the box's template page, chosen after).
 - `assist_product_texts` Refresh product descriptions: monthly, one job, Products and stock; offered while the person reads products.
-- `assist_page_review` Page review day: the event `content.review_due`, one job, Page text and Review dates.
+- `assist_page_review` Page review day: the event `content.review_due`, one job, Page text, Blog and collection records and Review dates. The event comes for a collection record as well as a page, and a record's words are in the records area, so a record's job could only set its date until the bug hunt of 2026-12-08.
 - A template is left out while an area it proposes in is not ready (`ws_assist_area_rows()`) or its source is not among the person's `ws_assist_sources()` (a source now carries `collection`).
 
 ## How is the box set?

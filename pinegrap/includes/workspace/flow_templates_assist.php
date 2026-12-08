@@ -261,16 +261,18 @@ function ws_flow_templates_assist($fill, $days)
             'edges' => array(array('start', 'job', 'next'), array('job', 'sum', 'changed')));
     }
 
-    // A page whose review date has come: its words looked at, its next
-    // review date set.
-    if (in_array('content.review_due', $events, true) && $areas_ready(array('page_text', 'review_dates'))) {
+    // A page or a collection record whose review date has come (the event
+    // is announced for both): its words looked at, its next review date
+    // set. A record's words are in the area of records, a page's in page
+    // text.
+    if (in_array('content.review_due', $events, true) && $areas_ready(array('page_text', 'records', 'review_dates'))) {
         $out[] = array('key' => 'assist_page_review', 'category' => 'assist', 'icon' => 'bi-calendar-check',
             'title' => lang('Page review day'),
             'help' => lang('Looks at the page whose date has come and sets the next date.'),
             'boxes' => array(
                 'start' => array('kind' => 'event', 'config' => array('event' => 'content.review_due', 'page_id' => 0, 'status' => '', 'channel_id' => 0)),
                 'job'   => $box(lang('Read {{trigger.name}}, whose review date has come. Where its words are out of date, propose the corrected words. Then propose its next review date, six months from today.'),
-                    array('page_text', 'review_dates')),
+                    array('page_text', 'records', 'review_dates')),
             ),
             'edges' => array(array('start', 'job', 'next')));
     }

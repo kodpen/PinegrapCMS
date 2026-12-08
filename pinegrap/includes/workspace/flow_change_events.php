@@ -9,7 +9,8 @@
  * screen, the API and Pinegrap AI announce through the same place. A
  * draft saved again is not a change of the flow here: its draft has no
  * event. The flows the site makes of old scheduled actions
- * (scheduled_convert.php) are not announced.
+ * (scheduled_convert.php) are not announced, nor a move of a flow another
+ * request deleted meanwhile.
  *
  * The flow's name goes out only for a flow published at least once with a
  * public home channel, which every reader of that channel may see on the
@@ -79,6 +80,25 @@ function ws_flow_changed_words($flow, $channel)
 }
 
 /**
+ * Is a move told, the flow's status read again after it? A flow another
+ * request deleted between the move's write and its announcement (a publish
+ * whose UPDATE found the row binned) tells only its deletion, which that
+ * request announced already. Pure.
+ *
+ * @param string $change one of ws_flow_change_kinds()
+ * @param string $status the flow's status read again
+ * @return bool
+ */
+function ws_flow_change_told($change, $status)
+{
+    if (!in_array((string) $change, ws_flow_change_kinds(), true)) {
+        return false;
+    }
+
+    return ((string) $status !== 'binned') || ((string) $change === 'deleted');
+}
+
+/**
  * Announces a move of a flow, the row read again as the move left it.
  * Called only after the write that made the move took the row.
  *
@@ -95,7 +115,7 @@ function ws_flow_announce_changed($flow_id, $change, $by)
 
     $flow = ws_flow((int) $flow_id);
 
-    if (!$flow) {
+    if (!$flow || !ws_flow_change_told($change, $flow['status'])) {
         return false;
     }
 
