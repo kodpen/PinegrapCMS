@@ -16,6 +16,7 @@ description: Site upkeep of the assistant box: sources Comments, Pages with SEO 
 ## What are the kinds?
 - `comment` (table `comments`, no tag, actions update): `published` (bool) publishes or hides as `api_comments_update()` does (record counts, rating, on publish the watcher and form submitter mails: `ws_assist_up_publish_mails()`, the page's settings read into `__watcher_page` / `__submitter_page`); `reply` (long, 5,000, column `__reply` = the newest reply).
 - A reply is a question's staff answer (`pg_product_question_answer_save()`), else a published comment with `parent_id`; refused before `parent_id` exists. Written as the run's actor: `ws_change_apply()` hands the change to `ws_assist_up_in_hand()` before the write.
+- After a write, as the panel: a first answer mails the asker; a reply mails as add_comment.php does (`ws_assist_up_reply_effects()`).
 - Undo is the field undo: writing the text the comment had before its newest reply takes the newest away (`ws_assist_up_reply_step()`); a question's answer goes back to the old text or is removed.
 - `redirect` (table `not_found_log`, no tag, only with the log): `page` (int, column `__page` = the page a short link of that name leads to). Writing inserts a 301 short link name = path → page, or moves the link it has to the new page; 0 deletes that link (undo) (`ws_assist_up_redirect_step()`).
 - A redirect is refused for: no such page, a page in the Recycle Bin, a language directory, a name the short link rule refuses, a name a page, file or other short link holds (`check_name_availability()`, its own link left out). An outside address cannot be given: the value is a page id.
@@ -28,4 +29,3 @@ description: Site upkeep of the assistant box: sources Comments, Pages with SEO 
 - `ws_changes_map()` gives a job's change of these kinds (and a page change of title/description only) the words of `ws_assist_up_change_label()` as `type_label`: "Comment · reply draft · <thread>", "Comment · hide", "Redirection → /page · asked for N times", "SEO · title 78 → 56 characters". A comment's or address's `record_label` is its words / "/path".
 - Item titles: a comment in quotes, cut to 60 characters; an address as "/path".
 - Drawer: a comment's tabs are its fields (the reply beside the reply now) with the line "Comment: "<words>" · <name>"; a redirect one tab "/from → /to" and "Asked for: N times".
-- Not built here: the card's icon tiles per kind and the row title "/from → /to" (`assist_card.php` was held by AB24's PR).
