@@ -19,6 +19,31 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     exit;
 }
 
+// The image boxes are refused when blank or out of range, before anything on
+// this screen is written: an emptied box read as 0 was clamped to the
+// smallest size (every product photo scaled to 200 px) or switched its limit
+// off, and the dialog said "saved". Only a posted box is checked.
+if (pg_image_settings_ready()) {
+    $image_boxes = array(
+        'image_product_max_dimension' => array(lang('Product Image Size Limit'), 200, 20000),
+        'image_product_min_dimension' => array(lang('Smallest Acceptable Product Image'), 0, 20000),
+        'image_file_resize_trigger'   => array(lang('Offer To Resize Files Above'), 200, 20000),
+        'image_file_max_dimension'    => array(lang('Resize Files Down To'), 200, 20000),
+        'image_upload_max_dimension'  => array(lang('Shrink Pictures On Upload Above'), 0, 20000),
+        'image_editor_upload_max_mb'  => array(lang('Largest Video Or Sound In The Artifact Canvas (MB)'), 0, pg_image_editor_upload_max_mb_most()),
+    );
+
+    foreach ($image_boxes as $image_box_field => $image_box_rule) {
+        if (array_key_exists($image_box_field, $_POST) && (pg_whole_number_in_range(post_value($image_box_field), $image_box_rule[1], $image_box_rule[2]) === null)) {
+            $liveform->mark_error($image_box_field, lang(array('string' => '{var:1} must be a whole number from {var:2} to {var:3}.', 'vars' => $image_box_rule)));
+        }
+    }
+
+    if ($liveform->check_form_errors()) {
+        return;
+    }
+}
+
 
 
     // Site search tuning: synonyms and promoted results, each a config_text

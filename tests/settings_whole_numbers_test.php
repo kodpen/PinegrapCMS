@@ -146,3 +146,24 @@ function test_settings_whole_numbers_device_limit_is_refused_not_floored()
 	pg_assert_true(strpos($security, "max(1, (int) post_value('remember_me_device_limit'))") === false, 'no floor of the posted box is left');
 	pg_assert_contains("pg_parse_whole_number(post_value('remember_me_device_limit'), 1000)", $security, 'stored through the reader');
 }
+
+function test_settings_whole_numbers_image_boxes_are_refused_before_the_write()
+{
+	// An emptied image box was read as 0 and clamped: the product image limit
+	// became 200 px, Resize Files Down To 200 px, and the upload cap and the
+	// Artifact Canvas limit went off, with the dialog saying "saved".
+	$features = settings_whole_numbers_test_source('includes/settings/features.save.php');
+	foreach (array(
+		"'image_product_max_dimension' => array(lang('Product Image Size Limit'), 200, 20000)",
+		"'image_product_min_dimension' => array(lang('Smallest Acceptable Product Image'), 0, 20000)",
+		"'image_file_resize_trigger'   => array(lang('Offer To Resize Files Above'), 200, 20000)",
+		"'image_file_max_dimension'    => array(lang('Resize Files Down To'), 200, 20000)",
+		"'image_upload_max_dimension'  => array(lang('Shrink Pictures On Upload Above'), 0, 20000)",
+	) as $rule) {
+		pg_assert_contains($rule, $features, 'range checked: ' . $rule);
+	}
+	pg_assert_contains("'image_editor_upload_max_mb'  => array(lang('Largest Video Or Sound In The Artifact Canvas (MB)'), 0, pg_image_editor_upload_max_mb_most())", $features);
+	$check = strpos($features, 'foreach ($image_boxes');
+	$stop = ($check === false) ? false : strpos($features, '$liveform->check_form_errors()', $check);
+	pg_assert_true(($stop !== false) && ($stop < strpos($features, 'pg_search_tuning_save(')), 'refused before the first write of the screen');
+}
