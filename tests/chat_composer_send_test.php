@@ -79,3 +79,14 @@ function test_chat_composer_sends_once_while_a_send_runs()
 	pg_assert_contains("if (body_text === '' || sending || state.conversation.gone) {", $panel, 'the panel sends nothing while a send runs');
 	pg_assert_true(substr_count($panel, 'sending = false;') >= 2, 'the panel frees the composer on the answer and on a failure');
 }
+
+function test_chat_bubble_text_area_keeps_the_server_limit()
+{
+	$chat = chat_composer_source('chat.php');
+	$start = strpos($chat, 'function pg_chat_render_site_widget(');
+	pg_assert_true($start !== false, 'the site widget is drawn by chat.php');
+	pg_assert_contains("'max_length' => pg_chat_max_length(),", substr($chat, $start, 8000), 'the bubble is told the longest message the server takes');
+
+	pg_assert_contains('textarea.maxLength = config.max_length || 2000;', chat_composer_source('chat_site.src.js'), 'the bubble\'s text area stops at that length');
+	pg_assert_contains('V.rows=1,V.maxLength=a.max_length||2e3;', chat_composer_source('chat_site.min.js'), 'chat_site.min.js stops at that length');
+}

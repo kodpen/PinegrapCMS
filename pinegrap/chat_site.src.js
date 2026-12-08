@@ -588,6 +588,8 @@
     var textarea = el('textarea');
     textarea.placeholder = MEMBER ? STR.type_a_message : STR.placeholder;
     textarea.rows = 1;
+    // The server refuses a longer message whole; stop typing at its limit.
+    textarea.maxLength = config.max_length || 2000;
 
     var tools = el('div', 'pinegrap-chat-tools');
 
