@@ -80,6 +80,22 @@ function test_workspace_personal_plan_mail_pane_marks_mails()
 	pg_assert_contains('data-ws-mail-calendar="1"', $html, 'the pane\'s button');
 }
 
+function test_workspace_personal_plan_mail_pane_refuses_a_phone_conversation()
+{
+	$invite = json_encode(array('uid' => 'u1', 'method' => 'REQUEST', 'summary' => 'Meet', 'start' => '2026-12-10 10:00:00', 'end' => '2026-12-10 11:00:00', 'all_day' => 0));
+	$pane = array('items' => array(
+		array('id' => 1, 'message_id' => 5, 'direction' => 'in', 'conversation_id' => 3, 'subject' => 'A', 'from_email' => 'a@example.com', 'body_text' => 'x', 'invitation' => $invite),
+	));
+
+	pg_assert_true(ws_personal_plan_mail_pane($pane, true, array(), false)['items'][0]['calendar'], 'an e-mail conversation');
+	$phone = ws_personal_plan_mail_pane($pane, true, array(), true);
+	pg_assert_false($phone['items'][0]['calendar'], 'a WhatsApp or SMS conversation offers no Add to my calendar, as the channel card');
+	pg_assert_same('', $phone['items'][0]['calendar_tools'], 'nor an invitation\'s buttons');
+
+	$pane_source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
+	pg_assert_contains('ws_personal_plan_mail_plans((int) $viewer[\'id\']), $phone)', $pane_source, 'the pane names the box\'s transport');
+}
+
 function test_workspace_personal_plan_mail_wiring()
 {
 	$read = function ($path) {

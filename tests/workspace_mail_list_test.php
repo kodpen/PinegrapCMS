@@ -244,6 +244,13 @@ function test_workspace_mail_pane_html()
 	pg_assert_contains('Ayşe &lt;ayse@example.com&gt; · Support</div>', $off);
 	pg_assert_same(false, strpos($off, 'ws-mail-pane-channel'), 'no pill');
 	pg_assert_same(false, strpos($off, '#support'), 'no channel name');
+
+	// A WhatsApp or SMS conversation has a number and no address: no empty "<>".
+	$phone = $pane;
+	$phone['conversation'] = array_merge($pane['conversation'], array('customer_email' => '', 'customer_phone' => '905551112233'));
+	pg_assert_contains('<div class="small fg-secondary text-break">Ayşe +905551112233 · Support</div>', ws_mail_pane_html($phone, '/pg/'), 'the number beside the name');
+	$phone['conversation']['customer_phone'] = '';
+	pg_assert_contains('<div class="small fg-secondary text-break">Ayşe · Support</div>', ws_mail_pane_html($phone, '/pg/'), 'the name alone');
 }
 
 function test_workspace_mail_pane_channel_pill()

@@ -49,12 +49,16 @@ function ws_personal_plan_mail_offer($row, $item, $viewer, $ready)
  * @param array   $pane  ws_mail_pane()
  * @param bool    $may   a team member, with the plan tables there
  * @param array[] $plans ws_personal_plan_mail_plans() of the reader
+ * @param bool    $phone the conversation's box is a WhatsApp or SMS account;
+ *                       a pane item carries no transport, so the caller says
+ *                       it, and a phone message is never offered (as
+ *                       ws_personal_plan_mail_offer() refuses one)
  * @return array the pane
  */
-function ws_personal_plan_mail_pane($pane, $may, $plans = array())
+function ws_personal_plan_mail_pane($pane, $may, $plans = array(), $phone = false)
 {
     foreach ($pane['items'] as $index => $item) {
-        $may_item = $may && ((int) $item['message_id'] > 0)
+        $may_item = $may && !$phone && ((int) $item['message_id'] > 0)
             && !(function_exists('ws_mail_item_is_bounce') && ws_mail_item_is_bounce($item));
         $invitation = $may_item ? ws_mail_invitation_of($item) : null;
 
