@@ -337,6 +337,7 @@ function test_workspace_flow_assist_card_decide_all()
 	pg_assert_contains("AND status = 'pending'", $all, 'the job\'s pending changes only');
 	pg_assert_contains('ws_can_read_channel($viewer, $channel)', $all);
 	pg_assert_contains("case 'ws_assist_decide_all':", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
+	pg_assert_contains('\'waiting\' => $result[\'waiting\']', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), 'the answer carries the waiting count to the toast');
 	pg_assert_true(isset(pg_panel_actions()['ws_assist_decide_all']));
 	pg_assert_true(isset(pg_panel_actions()['ws_assist_stop']));
 }
