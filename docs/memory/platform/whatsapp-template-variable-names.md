@@ -1,6 +1,6 @@
 ---
 name: whatsapp-template-variable-names
-description: Which name a WhatsApp template's variable row shows (the designer's label from the samples column), matched to the body's variables in the order they stand in the message (#14352)
+description: Which name a WhatsApp template's variable row shows (the designer's label from the samples column), matched to the body's variables in the order they stand in the message (#14360)
 module: whatsapp_messages
 ---
 
@@ -15,7 +15,7 @@ module: whatsapp_messages
 - Without components the names are read as `{{1}}`, `{{2}}` … in turn.
 
 ## What did it fix?
-- #14352: the names were keyed by position (`body:<n>`), so a template holding its variables out of number order showed swapped chips and the shop filled the customer's name where the order number goes. The flow WhatsApp box has its own reader, `ws_step_whatsapp_sample_labels()`.
+- #14360 (issue #14352): the names were keyed by position (`body:<n>`), so a template holding its variables out of number order showed swapped chips and the shop filled the customer's name where the order number goes. The flow WhatsApp box has its own reader, `ws_step_whatsapp_sample_labels()`.
 
 ## How is it tested?
 - `tests/whatsapp_messages_test.php`, `test_whatsapp_message_slot_chips()`: swapped numbers, named variables, the offered list.
