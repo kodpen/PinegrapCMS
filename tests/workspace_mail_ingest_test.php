@@ -150,6 +150,13 @@ function test_workspace_mail_message_body_takes_workspace_tags_apart()
 	pg_assert_same('…', mb_substr($long, -1), 'marked as cut');
 }
 
+function test_workspace_mail_message_body_takes_nested_tags_apart()
+{
+	pg_assert_same('Hi @user:1', ws_mail_message_body('Hi <<@user:1>>'), 'a double-bracketed tag names nobody');
+	pg_assert_same('See #channel:7', ws_mail_message_body('See <<<#channel:7>>>'), 'a triple-bracketed tag names nothing');
+	pg_assert_same(array(), ws_tokens(ws_mail_message_body('<<@user:1>> <<<#channel:7>>>')), 'no token left for the renderer');
+}
+
 function test_workspace_mail_attachments_sort()
 {
 	$refused = function ($name) {

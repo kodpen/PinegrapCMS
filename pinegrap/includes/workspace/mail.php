@@ -406,17 +406,36 @@ function ws_mail_text($parsed)
 }
 
 /**
- * What a mail's message in the channel holds: its text with every
- * "<@user:1>" or "<#task:2>" a sender could type taken out of its brackets
- * (so it names nothing and tells nobody), cut to WS_MESSAGE_MAX characters.
- * The whole text stays in ws_mail_items.
+ * A sender's text with every "<@user:1>" or "<#task:2>" taken out of its
+ * brackets, so it names nothing and tells nobody. Repeated until none is
+ * left: one pass turns "<<@user:1>>" into a live "<@user:1>". Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_mail_untag($text)
+{
+    $text = (string) $text;
+
+    do {
+        $before = $text;
+        $text = (string) preg_replace('/<([@#][a-z_]+:[0-9]+)>/i', '$1', $text);
+    } while ($text !== $before);
+
+    return $text;
+}
+
+/**
+ * What a mail's message in the channel holds: its text with every tag a
+ * sender could type taken apart (ws_mail_untag()), cut to WS_MESSAGE_MAX
+ * characters. The whole text stays in ws_mail_items.
  *
  * @param string $text
  * @return string
  */
 function ws_mail_message_body($text)
 {
-    $text = preg_replace('/<([@#][a-z_]+:[0-9]+)>/i', '$1', (string) $text);
+    $text = ws_mail_untag($text);
     $max = defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000;
 
     return (mb_strlen((string) $text) > $max) ? rtrim(mb_substr((string) $text, 0, $max - 1)) . '…' : (string) $text;
