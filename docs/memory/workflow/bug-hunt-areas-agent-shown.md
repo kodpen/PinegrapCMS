@@ -1,10 +1,10 @@
 ---
 name: bug-hunt-areas-agent-shown
-description: Bug hunt of how registry agents are shown (2026-12-08): the waking line, the <@app:N> tag, the @ picker, own-message edits; three fixes, what read clean, what is left
+description: Bug hunt of how registry agents are shown (2026-12-08, #14319): the waking line, the <@app:N> tag, the @ picker, own-message edits; three fixes, what read clean, what is left
 ---
 
 ## Which area was it?
-- "How agents are shown" (slug `agent-shown`): `includes/workspace/agent_shown.php`, its tests (`tests/workspace_agent_shown_test.php`), and the `workspace.js` side it feeds (`claudeStateLine()`, `claudeStates()`, `claudeWaiting()`, `sameSender()`, the @ picker's app entries). `agents.php` read only.
+- "How agents are shown" (slug `agent-shown`): `includes/workspace/agent_shown.php`, its tests (`tests/workspace_agent_shown_test.php`), and the `workspace.js` side it feeds (`claudeStateLine()`, `claudeStates()`, `claudeWaiting()`, `sameSender()`, the @ picker's app entries). `agents.php` read only. PR #14319.
 
 ## What was fixed?
 - A message re-asked after the agent:<id> shape came in showed two lines for one agent: its older `app:<id>` request and the newer `agent:<id>` one. `ws_agent_requests_by_message()` groups by `ws_agent_request_line_value()`, so one line, the newest, at the agent's first spot.
