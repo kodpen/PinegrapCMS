@@ -46,9 +46,9 @@ define('WS_ASSIST_OUTSIDE_CALLS', 8);
 
 /**
  * An address as a box keeps it: http or https (https when none is
- * written), the host in small letters, no user name or password, no white
- * space, the fragment left out, the path '/' when empty; '' when it is no
- * such address. Pure.
+ * written), the host in small letters, the scheme's own port left out, no
+ * user name or password, no white space, the fragment left out, the path
+ * '/' when empty; '' when it is no such address. Pure.
  *
  * @param mixed $text
  * @return string
@@ -84,8 +84,11 @@ function ws_assist_outside_address($text)
     }
 
     $path = (string) ($parts['path'] ?? '');
+    // The scheme's own port is written as none, so both forms match.
+    $port = isset($parts['port']) ? (int) $parts['port'] : 0;
+    $port = ($port === (($scheme === 'https') ? 443 : 80)) ? 0 : $port;
 
-    return $scheme . '://' . $host . (isset($parts['port']) ? ':' . (int) $parts['port'] : '')
+    return $scheme . '://' . $host . (($port > 0) ? ':' . $port : '')
         . (($path === '') ? '/' : $path) . (isset($parts['query']) && ($parts['query'] !== '') ? '?' . $parts['query'] : '');
 }
 

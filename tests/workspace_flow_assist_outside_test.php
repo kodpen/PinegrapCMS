@@ -298,3 +298,12 @@ function test_workspace_flow_assist_outside_match_encoded_backslash()
 	pg_assert_same('', ws_assist_outside_address_match('https://kargofirmasi.com/tarife/..%5Cadmin', $list));
 	pg_assert_same('https://kargofirmasi.com/tarife', ws_assist_outside_address_match('https://kargofirmasi.com/tarife/2026', $list));
 }
+
+function test_workspace_flow_assist_outside_default_port()
+{
+	// The scheme's own port is the address without one.
+	pg_assert_same('https://kargofirmasi.com/tarife', ws_assist_outside_address('https://kargofirmasi.com:443/tarife'));
+	pg_assert_same('http://old.example.com/', ws_assist_outside_address('http://old.example.com:80/'));
+	pg_assert_same('https://a.com:8443/', ws_assist_outside_address('https://a.com:8443'));
+	pg_assert_same('https://kargofirmasi.com/tarife', ws_assist_outside_address_match('https://kargofirmasi.com:443/tarife/2026', array('https://kargofirmasi.com/tarife')), 'a redirect naming the port stays on the list');
+}
