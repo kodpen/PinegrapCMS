@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-not-converted
-description: The "Not converted · N" group in Flows (PR #8573): refused scheduled actions, their cards, Show on canvas; a refused row is retried after a change or a day (#14457)
+description: The "Not converted · N" group in Flows (PR #8573): refused scheduled actions, their cards, Show on canvas; a refused row is retried after a change or a day (PR #14506)
 ---
 
 ## Where are they?
@@ -16,7 +16,7 @@ description: The "Not converted · N" group in Flows (PR #8573): refused schedul
 ## When is a refused row tried again?
 - `ws_scheduled_convert()` stamps `ws_scheduled_actions.convert_refused_at` (INT, Unix time; step 11.0.319) when the flow refuses the drawing (`ws_flow_problems()` or no JSON). Nothing visible changes: the action keeps running as it is, and Edit on its card still converts it.
 - `ws_scheduled_convert_due()` reads with `ws_scheduled_convert_due_query()`: never-refused rows first, a refused row only if `updated_at > convert_refused_at` or the stamp is older than one day (`WS_FLOW_CONVERT_RETRY`); pure twins `ws_scheduled_convert_tried()` and `_pick()`. The 200-row read and the 5-second budget are unchanged.
-- Why (#14457, PR #PRNUM): every refused row was drawn again on each driver pass (each Workspace screen load, Flows look, job run), up to 5 s, and with 200+ refused rows `ORDER BY id LIMIT 200` never reached a later action, which stayed unconverted.
+- Why (#14457, PR #14506): every refused row was drawn again on each driver pass (each Workspace screen load, Flows look, job run), up to 5 s, and with 200+ refused rows `ORDER BY id LIMIT 200` never reached a later action, which stayed unconverted.
 - Before the step runs, `ws_scheduled_convert_refusal_ready()` (`pg_schema_has()`) is false and the driver reads as before.
 
 - backend.src.css: `.wsf-sched-group`, `.wsf-sched-title` and its `:focus`, and `.wsf-sched-refused .ws-sa-filters`, which hides the list's state chips. The rules of the converted rows (`.wsf-sched-row`, `-head`, `-mark`, `-tools`) were removed in PR #8631: since #8573 a converted action is a row of the flow table.
