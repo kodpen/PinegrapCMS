@@ -116,17 +116,29 @@ function pg_sw_error_title($code, $page_title)
 // address, or the address that failed, is not somewhere to send them back to.
 function _pg_err_back_url()
 {
-    $ref = isset($_SERVER['HTTP_REFERER']) ? (string)$_SERVER['HTTP_REFERER'] : '';
-    if ($ref === '') return '';
-    $parts = parse_url($ref);
+    return pg_sw_error_back_url(
+        isset($_SERVER['HTTP_REFERER']) ? (string)$_SERVER['HTTP_REFERER'] : '',
+        isset($_SERVER['HTTP_HOST']) ? (string)$_SERVER['HTTP_HOST'] : '',
+        defined('REQUEST_URL') ? (string)REQUEST_URL : '');
+}
+
+// The path of $referrer when it names a page of $host (the Host header, a
+// port aside) other than $here (the address that failed), or ''. The two
+// addresses are compared encoded: IIS hands the failing address over decoded
+// (/ürün) while the browser's referrer names it encoded (/%C3%BCr%C3%BCn),
+// and the back link then led to the page that had just failed. Pure.
+function pg_sw_error_back_url($referrer, $host, $here)
+{
+    $referrer = (string)$referrer;
+    if ($referrer === '') return '';
+    $parts = parse_url($referrer);
     if (!is_array($parts) || empty($parts['host'])) return '';
-    $host = isset($_SERVER['HTTP_HOST']) ? strtolower(preg_replace('/:\d+$/', '', (string)$_SERVER['HTTP_HOST'])) : '';
+    $host = strtolower((string)preg_replace('/:\d+$/', '', (string)$host));
     if ($host === '' || strtolower($parts['host']) !== $host) return '';
     $path = (isset($parts['path']) ? $parts['path'] : '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
     $path = pg_safe_redirect_path($path, '/__none__');
     if ($path === '/__none__') return '';
-    $here = defined('REQUEST_URL') ? (string)REQUEST_URL : '';
-    return ($path === $here) ? '' : $path;
+    return ($path === pg_uri_ascii((string)$here)) ? '' : $path;
 }
 
 // The address the error page names as the one asked for. A background

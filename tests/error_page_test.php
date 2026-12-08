@@ -172,3 +172,21 @@ function test_output_error_draws_a_panel_error_in_the_panel()
 	pg_assert_contains('pg_error_panel_card($error_message, $panel_link)', $screen, 'around the card');
 	pg_assert_contains('output_footer_secure()', $screen, 'closed');
 }
+
+// The back link: a same-site address the visitor came from, never another
+// host's or the address that failed. On IIS the failing address arrives
+// decoded (/ürün) while the browser's referrer names it encoded
+// (/%C3%BCr%C3%BCn): both are compared in the encoded form, or the back link
+// led to the page that had just failed.
+function test_error_page_back_url()
+{
+	pg_assert_same('/shop?page=2', pg_sw_error_back_url('https://example.com/shop?page=2', 'Example.com:8443', '/missing'), 'a same-site page, host case and port aside');
+	pg_assert_same('', pg_sw_error_back_url('https://other.example/shop', 'example.com', '/missing'), 'another host');
+	pg_assert_same('', pg_sw_error_back_url('', 'example.com', '/missing'), 'no referrer');
+	pg_assert_same('', pg_sw_error_back_url('https://example.com/a', '', '/missing'), 'no host known');
+	pg_assert_same('', pg_sw_error_back_url('https://example.com//evil.example/x', 'example.com', '/missing'), 'a protocol-relative path');
+	pg_assert_same('/', pg_sw_error_back_url('https://example.com', 'example.com', '/missing'), 'the home page');
+	pg_assert_same('', pg_sw_error_back_url('https://example.com/missing?x=1', 'example.com', '/missing?x=1'), 'the failing address');
+	pg_assert_same('', pg_sw_error_back_url('https://example.com/%C3%BCr%C3%BCn', 'example.com', '/ürün'), 'the failing address, decoded by IIS');
+	pg_assert_same('/%C3%BCr%C3%BCn', pg_sw_error_back_url('https://example.com/%C3%BCr%C3%BCn', 'example.com', '/missing'), 'another page with letters outside ASCII');
+}
