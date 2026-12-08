@@ -148,3 +148,16 @@ function test_person_status_brief_api_objects_carry_status()
 	pg_assert_same('busy', $member['status']['kind']);
 	pg_assert_same(array_keys(ws_api_channel_member_schema()), array_keys($member));
 }
+
+// The line under an agent question says its times in the reader's own zone
+// (user.timezone), not the site's.
+function test_person_status_brief_question_line_in_the_reader_zone()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/person_status_brief.php');
+	$start = strpos($source, 'function ws_agent_question_away_for(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_contains('SELECT timezone FROM user WHERE user_id', $body, 'the reader\'s own zone is read');
+	pg_assert_contains('ws_person_status_zone_name(', $body);
+	pg_assert_true(strpos($body, 'date_default_timezone_get') === false, 'the site\'s zone is not the reader\'s');
+}

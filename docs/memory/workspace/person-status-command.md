@@ -11,7 +11,8 @@ module: person_status
 
 ## Which words does it read? (`ws_person_status_command_read()`, pure)
 - First word, the kind (folded with `ws_command_fold()`): müsait, available, free; meşgul, busy; toplantı, toplantıda, meeting; dışarıda, dışarı, out; uyuyor, uykuda, sleeping, asleep; izinde, izin, leave. Any other word is refused with "Write a status first: …".
-- Then an optional end: 30m/30dk, 1h/1sa/1saat, 4h/4sa, today/bugün, morning/sabah, süresiz/noend; or a time `18:00`, `9.30'a` (with "until" before or "kadar" after dropped), read by `ws_person_status_command_clock_until()` as the next time the person's clock reads it (today, else tomorrow) and sent as the end `at`. No end takes the kind's default (`person-status-rule.md`).
+- Then an optional end: 30m/30dk, 1h/1sa/1saat, 4h/4sa, today/bugün, morning/sabah, süresiz/noend; or a time `18:00`, `9.30'a`, `18:00’e` (with "until" before or "kadar" after dropped), read by `ws_person_status_command_clock_until()` as the next time the person's clock reads it (today, else tomorrow) and sent as the end `at`. No end takes the kind's default (`person-status-rule.md`).
+- A typographic apostrophe (`18:00’e`, a phone's keyboard) is read as /remind reads it; before #14361 the time fell into the note and the kind's default end was set.
 - The rest is the note, as written. A first word of the note that looks like an end is read as the end.
 
 ## Where is it offered?

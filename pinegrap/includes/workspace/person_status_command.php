@@ -58,7 +58,7 @@ function ws_person_status_command_end_words()
 /**
  * What a /mystatus line asks. The first word is a kind or "clear"
  * (temizle, sil); the second may be an end word or a time such as 18:00
- * (18:00'e, with "until" / "kadar" around it dropped); the rest is the note,
+ * (18:00'e or 18:00’e, with "until" / "kadar" around it dropped); the rest is the note,
  * as written. Pure.
  *
  * @param string $rest the line after the command's name
@@ -105,7 +105,7 @@ function ws_person_status_command_read($rest)
         if (isset($ends[$word])) {
             $out['end'] = $ends[$word];
             array_shift($words);
-        } elseif (preg_match('/^([01]?[0-9]|2[0-3])[:.]([0-5][0-9])(\'\p{L}*)?$/u', $word, $match)) {
+        } elseif (preg_match('/^([01]?[0-9]|2[0-3])[:.]([0-5][0-9])([\'’]\p{L}*)?$/u', $word, $match)) {
             $out['end'] = 'at';
             $out['clock'] = sprintf('%02d:%02d', (int) $match[1], (int) $match[2]);
             array_shift($words);

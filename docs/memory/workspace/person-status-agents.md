@@ -20,4 +20,4 @@ module: person_status
 
 ## What is the line under an agent question?
 - `away_line` on the agent question's map fields (`ws_agent_question_map_fields()`), drawn by `agentQuestionNode()` under the choices while the question is open. Set only when every asked person carries a status other than Available or is in quiet hours; a guest reader gets ''.
-- Words: "Erdal Güral is sleeping; an answer is expected after 08:00." with the later of the status end and the quiet hours' end, in the reader's zone ("tomorrow 08:00", a weekday, a date); a status with no end: "… is out." At most two people, then "and N more". It goes with the next refresh once one is back.
+- Words: "Erdal Güral is sleeping; an answer is expected after 08:00." with the later of the status end and the quiet hours' end, in the reader's own zone (`user.timezone`, else the site's; before #14361 always the site's) ("tomorrow 08:00", a weekday, a date); a status with no end: "… is out." At most two people, then "and N more". It goes with the next refresh once one is back.
