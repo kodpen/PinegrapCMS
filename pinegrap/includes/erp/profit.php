@@ -307,7 +307,9 @@ function erp_profit_finish($figures)
 
 /**
  * The margin of a revenue, as a percentage with one decimal, or null when
- * there was no revenue to measure it against.
+ * there was no revenue to measure it against. A revenue below zero (more
+ * returned than sold) gives none either: a loss over a negative revenue
+ * divides into a positive percentage.
  *
  * @param int $profit
  * @param int $revenue
@@ -315,7 +317,60 @@ function erp_profit_finish($figures)
  */
 function erp_profit_margin($profit, $revenue)
 {
-    return ((int) $revenue !== 0) ? round(((int) $profit) * 100 / ((int) $revenue), 1) : null;
+    return ((int) $revenue > 0) ? round(((int) $profit) * 100 / ((int) $revenue), 1) : null;
+}
+
+/**
+ * The By account row an uninvoiced order joins: its ERP account, else its
+ * contact, else its buyer's name, so orders with neither are not all put
+ * under the first buyer's name.
+ *
+ * @param array $line  erp_profit_order_lines() entry: account_id, contact_id, customer
+ * @return int|string
+ */
+function erp_profit_order_account_key($line)
+{
+    if ((int) ($line['account_id'] ?? 0) > 0) {
+        return (int) $line['account_id'];
+    }
+
+    if ((int) ($line['contact_id'] ?? 0) > 0) {
+        return 'c' . (int) $line['contact_id'];
+    }
+
+    $customer = trim((string) ($line['customer'] ?? ''));
+
+    return 'n:' . (function_exists('mb_strtolower') ? mb_strtolower($customer, 'UTF-8') : strtolower($customer));
+}
+
+/**
+ * A bundle's unit cost from its components' unit costs, or null when one of
+ * them has none: a sum of the known parts alone would understate the cost
+ * and overstate the profit without the "no cost known" note.
+ *
+ * @param array    $components  rows with product_id and quantity
+ * @param callable $unit_of     product id => unit cost in minor units, or null
+ * @return int|null
+ */
+function erp_profit_bundle_unit($components, $unit_of)
+{
+    $unit = 0;
+
+    if (empty($components)) {
+        return null;
+    }
+
+    foreach ($components as $component) {
+        $part = $unit_of((int) $component['product_id']);
+
+        if ($part === null) {
+            return null;
+        }
+
+        $unit += (int) round((int) $part * max(1, (int) $component['quantity']));
+    }
+
+    return ($unit > 0) ? $unit : null;
 }
 
 /**
@@ -440,9 +495,7 @@ function erp_profit_report($from, $to, $options = array())
             }
 
             if (($unit <= 0) && !is_array($cost) && function_exists('pg_bundle_items')) {
-                foreach (pg_bundle_items($product_id) as $component) {
-                    $unit += (int) round((int) $average($component['product_id']) * max(1, (int) $component['quantity']));
-                }
+                $unit = (int) erp_profit_bundle_unit(pg_bundle_items($product_id), $average);
             }
 
             $averages[$product_id] = ($unit > 0) ? $unit : null;
@@ -563,6 +616,10 @@ function erp_profit_report($from, $to, $options = array())
     $orders_info = erp_profit_uninvoiced_orders($from, $to);
     $orders_info['included'] = !empty($options['orders']);
 
+    // The account rows an order opened: titled by the account card below,
+    // not by the order's billing name.
+    $order_accounts = array();
+
     if ($orders_info['included'] && ($orders_info['count'] > 0)) {
         foreach (erp_profit_order_lines($from, $to) as $line) {
             $month = $line['month'];
@@ -616,10 +673,14 @@ function erp_profit_report($from, $to, $options = array())
 
             // An order with an account joins that account's row; one without
             // gets a row of its own customer.
-            $account_key = ($line['account_id'] > 0) ? $line['account_id'] : ('c' . $line['contact_id']);
+            $account_key = erp_profit_order_account_key($line);
 
             if (!isset($accounts[$account_key])) {
                 $accounts[$account_key] = array('account_id' => max(0, $line['account_id']), 'title' => $line['customer'], 'documents' => array(), 'revenue' => 0, 'cost' => 0, 'estimated' => 0);
+
+                if ($line['account_id'] > 0) {
+                    $order_accounts[$line['account_id']] = $line['account_id'];
+                }
             }
 
             $accounts[$account_key]['documents']['o' . $line['order_id']] = true;
@@ -666,6 +727,14 @@ function erp_profit_report($from, $to, $options = array())
             : (isset($names[$key]) ? (((string) $names[$key]['short_description'] !== '') ? (string) $names[$key]['short_description'] : (string) $names[$key]['name']) : ('#' . $key));
         $products[$key]['profit'] = $product['revenue'] - $product['cost'];
         $products[$key]['margin'] = erp_profit_margin($products[$key]['profit'], $product['revenue']);
+    }
+
+    foreach (array_chunk(array_values($order_accounts), 500) as $chunk) {
+        foreach ((array) db_items("SELECT id, title FROM erp_accounts WHERE id IN (" . implode(',', array_map('intval', $chunk)) . ")") as $card) {
+            if (isset($accounts[(int) $card['id']]) && ((string) $card['title'] !== '')) {
+                $accounts[(int) $card['id']]['title'] = (string) $card['title'];
+            }
+        }
     }
 
     foreach ($accounts as $key => $account) {
