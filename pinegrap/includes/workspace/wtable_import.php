@@ -1241,7 +1241,7 @@ function ws_wtable_import_rows($viewer, $table, $rows, $map)
  * @param array|null $table  ws_wtable() with rows added to it, null for a new table
  * @param array      $read   names (the source's column names), rows (header left out), channel (a new table's, optional)
  * @param array      $choice map (source index => column id) for a table; name and plan (list of index, name, type) for a new one
- * @return array ok, error, field, status; columns (source, column_id, name, type, new), rows, refused, refused_count
+ * @return array ok, error, field, status; columns (source, column_id, name, type, new), rows, updated, refused, refused_count
  */
 function ws_wtable_import_check($viewer, $table, $read, $choice)
 {
@@ -1263,7 +1263,22 @@ function ws_wtable_import_check($viewer, $table, $read, $choice)
         }
 
         $room = max(0, ws_wtable_limits()['rows'] - (int) $table['row_count']);
+        $key = ws_wtable_key_column($columns);
+        $keys = null;
+
+        if ($key) {
+            $keys = array('column' => $key, 'values' => array());
+
+            foreach (ws_wtable_key_rows((int) $table['id']) as $stored) {
+                $value = ws_wtable_key_value($key, $stored['cells'][(string) $key['id']] ?? null);
+
+                if ($value !== null) {
+                    $keys['values'][$value] = true;
+                }
+            }
+        }
     } else {
+        $keys = null;
         $made = ws_wtable_create_check($viewer, array('name' => (string) ($choice['name'] ?? ''), 'description' => '', 'channel_id' => (int) ($read['channel'] ?? 0)));
 
         if (!$made['ok']) {
@@ -1328,32 +1343,80 @@ function ws_wtable_import_check($viewer, $table, $read, $choice)
         );
     }
 
-    return array_merge($answer, ws_wtable_import_rows_check($columns, $map, $rows, $room, ws_wtable_import_people($viewer, ($table !== null) ? $columns : array())));
+    return array_merge($answer, ws_wtable_import_rows_check($columns, $map, $rows, $room, ws_wtable_import_people($viewer, ($table !== null) ? $columns : array()), $keys));
 }
 
 /**
  * The rows an import would add and those it would refuse, checked as the
  * store checks a new row (ws_wtable_row_cells_input()) without writing:
- * empty rows skipped, the rows past $room refused as too_many_rows. Pure.
+ * empty rows skipped, the rows past $room refused as too_many_rows. On a
+ * table with a key ($keys), a row whose key the table or an earlier row
+ * holds changes that row as ws_wtable_import_rows() does, taking no room,
+ * and a new row without its key is refused (key_empty). Pure.
  *
- * @param array $columns column id => column
- * @param array $map     source index => column id
- * @param array $rows    the source's rows, header left out
- * @param int   $room    rows the table may still take
- * @param array $people  as ws_wtable_import_cell()
- * @return array rows, refused (first 100: line, error, errors by column name), refused_count
+ * @param array      $columns column id => column
+ * @param array      $map     source index => column id
+ * @param array      $rows    the source's rows, header left out
+ * @param int        $room    rows the table may still take
+ * @param array      $people  as ws_wtable_import_cell()
+ * @param array|null $keys    column (the key column), values (key value => true, ws_wtable_key_value())
+ * @return array rows, updated, refused (first 100: line, error, errors by column name), refused_count
  */
-function ws_wtable_import_rows_check($columns, $map, $rows, $room, $people = array())
+function ws_wtable_import_rows_check($columns, $map, $rows, $room, $people = array(), $keys = null)
 {
-    $report = array('rows' => 0, 'refused' => array(), 'refused_count' => 0);
+    $report = array('rows' => 0, 'updated' => 0, 'refused' => array(), 'refused_count' => 0);
+    $key = is_array($keys) ? ($keys['column'] ?? null) : null;
+    $held = $key ? (array) ($keys['values'] ?? array()) : array();
+
+    $refuse = function ($line, $errors) use (&$report, $columns) {
+        $named = array();
+
+        foreach ((array) $errors as $column_id => $code) {
+            $named[(string) ($columns[$column_id]['name'] ?? $column_id)] = (string) $code;
+        }
+
+        $report['refused_count']++;
+
+        if (count($report['refused']) < 100) {
+            $report['refused'][] = array('line' => $line, 'error' => 'cells_invalid', 'errors' => $named);
+        }
+    };
 
     foreach ($rows as $i => $row) {
         $cells = ws_wtable_import_row_cells($row, $map, $columns, $people);
+        $filled = ws_wtable_import_filled($row, $map, $cells);
 
-        if (empty(ws_wtable_import_filled($row, $map, $cells))) {
+        if (empty($filled)) {
             continue;
         }
 
+        $value = $key ? ws_wtable_key_value($key, $cells[(string) $key['id']] ?? null) : null;
+
+        if (($value !== null) && isset($held[$value])) {
+            $checked = ws_wtable_row_cells_input($columns, $filled);
+
+            if ($checked['ok']) {
+                $report['updated']++;
+            } else {
+                $refuse($i + 2, $checked['errors']);
+            }
+
+            continue;
+        }
+
+        $checked = ws_wtable_row_cells_input($columns, $cells);
+
+        if (!$checked['ok']) {
+            $refuse($i + 2, $checked['errors']);
+            continue;
+        }
+
+        if ($key && ($value === null)) {
+            $refuse($i + 2, array((string) $key['id'] => 'key_empty'));
+            continue;
+        }
+
+        // As the store refuses a row: its cells and key first, then the room.
         if ($report['rows'] >= $room) {
             $report['refused_count'] += count($rows) - $i;
 
@@ -1364,23 +1427,10 @@ function ws_wtable_import_rows_check($columns, $map, $rows, $room, $people = arr
             break;
         }
 
-        $checked = ws_wtable_row_cells_input($columns, $cells);
+        $report['rows']++;
 
-        if ($checked['ok']) {
-            $report['rows']++;
-            continue;
-        }
-
-        $errors = array();
-
-        foreach ((array) $checked['errors'] as $column_id => $code) {
-            $errors[(string) ($columns[$column_id]['name'] ?? $column_id)] = (string) $code;
-        }
-
-        $report['refused_count']++;
-
-        if (count($report['refused']) < 100) {
-            $report['refused'][] = array('line' => $i + 2, 'error' => 'cells_invalid', 'errors' => $errors);
+        if ($value !== null) {
+            $held[$value] = true;
         }
     }
 
