@@ -108,7 +108,7 @@ function test_workspace_scheduled_convert_wiring()
 	pg_assert_contains('ws_flow_graph_from_scheduled(ws_scheduled_form_data($viewer, $row), ws_scheduled_money_metrics(), (int) $row[\'id\'])', $drawing);
 	pg_assert_contains('ws_flow_problems($graph)', $drawing);
 
-	$due = ws_scheduled_convert_test_source('ws_scheduled_convert_due');
+	$due = ws_scheduled_convert_test_source('ws_scheduled_convert_due_query');
 
 	pg_assert_contains("kind = 'action' AND flow_id = 0 AND anchor = ''", $due);
 	pg_assert_false(strpos($due, "'cancelled'") !== false, 'a cancelled action is not converted');
@@ -172,4 +172,68 @@ function test_workspace_scheduled_flow_edit()
 	pg_assert_contains('scheduledEdit(item.id, edit);', $js, 'Edit on the card');
 	pg_assert_contains('scheduledEdit(data.item.id, event && event.currentTarget);', $js, 'Edit on the read-only drawing');
 	pg_assert_same(0, preg_match('/scheduledForm\((null|\{\}), /', $js), 'no card, drawing or list opens the form');
+}
+
+// More refused rows than one read takes no longer hide the row after them:
+// the read leaves out the refused rows not due again, and a pass tries the
+// rows never refused first.
+function test_workspace_scheduled_convert_refused_rows_do_not_starve()
+{
+	$now = 1800000000;
+	$rows = array();
+
+	for ($id = 1; $id <= 250; $id++) {
+		$rows[] = array('id' => $id, 'updated_at' => $now - 3600, 'convert_refused_at' => $now - 60);
+	}
+
+	$rows[] = array('id' => 251, 'updated_at' => $now - 10, 'convert_refused_at' => 0);
+
+	pg_assert_same(array(251), ws_scheduled_convert_pick($rows, $now), 'the new row is tried, the refused ones are not');
+
+	$again = array(
+		array('id' => 3, 'updated_at' => $now - 10, 'convert_refused_at' => $now - 100),
+		array('id' => 9, 'updated_at' => 0, 'convert_refused_at' => 0),
+		array('id' => 5, 'updated_at' => 0, 'convert_refused_at' => 0),
+	);
+
+	pg_assert_same(array(5, 9, 3), ws_scheduled_convert_pick($again, $now), 'never refused first, each by id');
+	pg_assert_same(200, count(ws_scheduled_convert_pick(array_map(function ($id) {
+		return array('id' => $id, 'updated_at' => 0, 'convert_refused_at' => 0);
+	}, range(1, 300)), $now)), 'the read limit stays 200');
+
+	$sql = ws_scheduled_convert_due_query($now, true);
+
+	pg_assert_contains("kind = 'action' AND flow_id = 0 AND anchor = ''", $sql);
+	pg_assert_contains("convert_refused_at = 0 OR updated_at > convert_refused_at", $sql);
+	pg_assert_contains("OR convert_refused_at < '" . ($now - 86400) . "'", $sql);
+	pg_assert_contains('ORDER BY (convert_refused_at > 0), id LIMIT 200', $sql);
+	pg_assert_false(strpos(ws_scheduled_convert_due_query($now, false), 'convert_refused_at') !== false, 'a site before the step reads no new column');
+	pg_assert_contains('ws_scheduled_convert_pick($rows, $now)', ws_scheduled_convert_test_source('ws_scheduled_convert_due'));
+}
+
+// A refused row is marked and not tried again on the next pass; a row
+// changed after the refusal is, and so is one refused more than a day ago.
+function test_workspace_scheduled_convert_refused_retry()
+{
+	$now = 1800000000;
+
+	pg_assert_true(ws_scheduled_convert_tried(array('id' => 1, 'updated_at' => $now - 500, 'convert_refused_at' => 0), $now), 'never refused');
+	pg_assert_false(ws_scheduled_convert_tried(array('id' => 1, 'updated_at' => $now - 500, 'convert_refused_at' => $now - 5), $now), 'refused on the pass before');
+	pg_assert_false(ws_scheduled_convert_tried(array('id' => 1, 'updated_at' => $now - 5, 'convert_refused_at' => $now - 5), $now), 'changed in the second of the refusal');
+	pg_assert_true(ws_scheduled_convert_tried(array('id' => 1, 'updated_at' => $now - 4, 'convert_refused_at' => $now - 5), $now), 'changed after the refusal');
+	pg_assert_false(ws_scheduled_convert_tried(array('id' => 1, 'updated_at' => 0, 'convert_refused_at' => $now - 86400), $now), 'a day exactly');
+	pg_assert_true(ws_scheduled_convert_tried(array('id' => 1, 'updated_at' => 0, 'convert_refused_at' => $now - 86401), $now), 'more than a day ago');
+
+	$convert = ws_scheduled_convert_test_source('ws_scheduled_convert');
+	$mark = strpos($convert, "SET convert_refused_at = '\" . \$now . \"'");
+
+	pg_assert_true($mark !== false, 'the refusal is stamped');
+	pg_assert_true($mark > strpos($convert, "!empty(\$made['problems'])"), 'only where the flow refuses the drawing');
+	pg_assert_contains('if (ws_scheduled_convert_refusal_ready()) {', $convert, 'safe before the step');
+	pg_assert_contains("pg_schema_has('ws_scheduled_actions', 'convert_refused_at')", ws_scheduled_convert_test_source('ws_scheduled_convert_refusal_ready'));
+
+	$step = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+
+	pg_assert_contains("install_add_column('ws_scheduled_actions', 'convert_refused_at', \"INT UNSIGNED NOT NULL DEFAULT 0\");", $step);
+	pg_assert_contains('upgrade_2026_11_0_ws_convert_refused();      // 11.0.319', $step);
 }
