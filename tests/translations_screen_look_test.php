@@ -77,3 +77,16 @@ function test_translations_tables_start_at_the_card_edge()
 	pg_assert_contains('<table class="table table-hover align-middle mt-0 mb-0 pg-tr-jobs">', $screen, 'Activity');
 	pg_assert_contains('<table class="table align-middle mt-0 mb-0 pg-tr-terms">', $screen, 'Glossary');
 }
+
+// A glossary save the server refused (an empty translation, a term already
+// there) comes back with what was typed and opens the dialog again. The
+// script ran before Bootstrap 6 (a deferred module) was there, so the call
+// opened nothing: the notice showed and the typed term was lost from view.
+// The dialog now opens once Bootstrap is ready.
+function test_translations_refused_glossary_save_reopens_its_dialog()
+{
+	$js = translations_look_test_js();
+
+	pg_assert_true(strpos($js, "if (reopening) {\n            pgUI.dialog.show(glossaryModal);\n        }") === false, 'not opened before Bootstrap is ready');
+	pg_assert_contains("if (reopening) {\n            pgUI.ready(function () {\n                pgUI.dialog.show(glossaryModal);\n            });\n        }", $js, 'opened once it is');
+}

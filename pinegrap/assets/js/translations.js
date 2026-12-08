@@ -2227,8 +2227,11 @@
             (invalid || fields.term).focus();
         });
 
+        // Bootstrap 6 is a deferred module: the dialog opens once it is there.
         if (reopening) {
-            pgUI.dialog.show(glossaryModal);
+            pgUI.ready(function () {
+                pgUI.dialog.show(glossaryModal);
+            });
         }
     }
 })();
