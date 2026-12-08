@@ -158,3 +158,38 @@ function test_walk_in_queue_places_only_a_closed_desk_is_removed()
 	pg_assert_contains("AND place_id = ? AND state = 'closed'", $module, 'the delete keeps the desk unless closed');
 	pg_assert_contains("pg_waiting_desk_removable(\$desk['state'])", $screen, 'Remove is offered only on a closed desk');
 }
+
+function test_walk_in_queue_places_a_removed_key_is_never_given_again()
+{
+	// The screen posts only the rows left: a removed service's key went to
+	// the next new row, so today's numbers of the removed service, the
+	// desks that served it and its report rows moved to the new service.
+	$place = array(
+		'services' => array(array('key' => 's1', 'name' => 'Teller', 'letter' => 'A'), array('key' => 's2', 'name' => 'Loans', 'letter' => 'B'), array('key' => 's3', 'name' => 'Cards', 'letter' => 'C')),
+		'settings' => array('priority' => array(array('key' => 'p1', 'name' => 'Elderly'), array('key' => 'p2', 'name' => 'Disabled person'), array('key' => 'p3', 'name' => 'Pregnant'))),
+	);
+	$post = array(
+		'name' => 'Main branch',
+		'service_key' => array('s1', 's2', ''), 'service_name' => array('Teller', 'Loans', 'Exchange'), 'service_letter' => array('A', 'B', 'D'),
+		'priority_key' => array('p1', 'p2', ''), 'priority_name' => array('Elderly', 'Disabled person', 'Veterans'),
+	);
+	$read = pg_waiting_place_input($post, $place, '2029-12-01');
+
+	pg_assert_same(array(), $read['errors']);
+	pg_assert_same(array('s1', 's2', 's4'), array_column($read['place']['services'], 'key'), 'the removed s3 is not given again');
+	pg_assert_same(array('p1', 'p2', 'p4'), array_column($read['place']['settings']['priority'], 'key'), 'the removed p3 is not given again');
+
+	// A later save, after the removal was stored: the highest key given is
+	// kept with the settings.
+	$stored = array('services' => $read['place']['services'], 'settings' => $read['place']['settings']);
+	$stored['services'] = array_slice($stored['services'], 0, 2);
+	$stored['settings']['priority'] = array_slice($stored['settings']['priority'], 0, 2);
+	$again = pg_waiting_place_input(array(
+		'name' => 'Main branch',
+		'service_key' => array('s1', 's2', ''), 'service_name' => array('Teller', 'Loans', 'Cash'), 'service_letter' => array('A', 'B', 'E'),
+		'priority_key' => array('p1', 'p2', ''), 'priority_name' => array('Elderly', 'Disabled person', 'Children'),
+	), pg_waiting_place_decode(array('id' => 1, 'name' => 'Main branch', 'address' => '', 'status' => 'closed', 'services' => json_encode($stored['services']), 'hours' => '{}', 'exceptions' => '{}', 'settings' => json_encode($stored['settings']))), '2029-12-01');
+
+	pg_assert_same(array('s1', 's2', 's5'), array_column($again['place']['services'], 'key'), 's4, removed in an earlier save, is not given again');
+	pg_assert_same(array('p1', 'p2', 'p5'), array_column($again['place']['settings']['priority'], 'key'), 'p4, removed in an earlier save, is not given again');
+}
