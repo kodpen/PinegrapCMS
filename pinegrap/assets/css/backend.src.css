@@ -22809,6 +22809,13 @@ a.ws-tr-file-name:hover {
 .ws-lb-tone-rose { --ws-lb-tone: var(--pg-tone-rose); }
 .ws-lb-tone-violet { --ws-lb-tone: var(--pg-tone-violet); }
 /* One row, two lines at most. */
+/* A task's labels as tone dots where a chip has no room
+   (workspace_task_labels.js, dots()). */
+.ws-lb-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .ws-lb-chips {
   display: flex;
   flex-wrap: wrap;
@@ -27313,7 +27320,9 @@ button.ws-cal-more {
   .ws-cal-channel {
     font-size: .62rem;
   }
-  .ws-cal-task .ws-avatars {
+  /* A phone's day cell has no room for the faces or the label dots. */
+  .ws-cal-task .ws-avatars,
+  .ws-cal-task .ws-lb-dots {
     display: none;
   }
   /* One thin line on a phone: the buttons keep their icons. */

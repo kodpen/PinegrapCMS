@@ -162,6 +162,26 @@ function ws_customer_history_whatsapp_contact($viewer, $identity, $open)
 }
 
 /**
+ * A task's labels as the customer's history draws them: name and tone, in
+ * the order the task carries them. Pure.
+ *
+ * @param array[] $labels ws_task_labels_map() entries
+ * @return array[] name, tone
+ */
+function ws_customer_history_task_labels($labels)
+{
+    $out = array();
+
+    foreach ((array) $labels as $label) {
+        if (is_array($label) && ((string) ($label['name'] ?? '') !== '')) {
+            $out[] = array('name' => (string) $label['name'], 'tone' => (string) ($label['tone'] ?? 'gray'));
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The history laid out from the rows its readers handed over: one entry per
  * row of a source the reader may see (a form only when its folder is open to
  * them), newest first, cut at $limit.
@@ -176,7 +196,7 @@ function ws_customer_history_whatsapp_contact($viewer, $identity, $open)
  *                         line_count, state_label), invoices, sales_quotes
  *                         (each with state_label), forms (each with open),
  *                         messages (channel_name, sender_name, excerpt),
- *                         tasks (title, status_label), notes (name, excerpt,
+ *                         tasks (title, status_label, labels), notes (name, excerpt,
  *                         updated_at), rows (table_id, table, title,
  *                         updated_at), visits (title, starts_at), plans
  *                         (ws_personal_plans_listed()),
@@ -187,7 +207,8 @@ function ws_customer_history_whatsapp_contact($viewer, $identity, $open)
  * @param string   $base   the panel's address, ending in /
  * @param int      $limit  the entries the page holds
  * @return array entries (kind, id, at, title, detail, status_label, amount
- *               (minor units, null for none), amount_text, url), more
+ *               (minor units, null for none), amount_text, url; a task's
+ *               labels too), more
  *               (whether older entries are left), before (where the next page
  *               starts; 0 when there is none)
  */
@@ -281,8 +302,11 @@ function ws_customer_history_build($rights, $data, $money, $base, $limit)
         }
 
         foreach ((array) ($data['tasks'] ?? array()) as $row) {
-            $entries[] = $entry('task', $row['id'], $row['created_at'] ?? 0, (string) $row['title'], lang('Task'),
+            $task = $entry('task', $row['id'], $row['created_at'] ?? 0, (string) $row['title'], lang('Task'),
                 (string) ($row['status_label'] ?? ''), null, '', $base . 'workspace_tasks.php?task=' . (int) $row['id']);
+            // Its labels, drawn as chips after the title.
+            $task['labels'] = ws_customer_history_task_labels($row['labels'] ?? array());
+            $entries[] = $task;
         }
 
         foreach ((array) ($data['notes'] ?? array()) as $row) {
@@ -586,7 +610,7 @@ function ws_customer_history_forms_horizon($rows, $cap, $wanted)
  * @param int   $before   0 for none
  * @param int   $limit
  * @return array messages (id, channel_id, channel_name, sender_name, excerpt,
- *               created_at), tasks (id, title, status_label, created_at),
+ *               created_at), tasks (id, title, status_label, created_at, labels),
  *               notes (id, name, excerpt, updated_at), rows (id, table_id,
  *               table, title, updated_at)
  */
@@ -688,6 +712,13 @@ function ws_customer_history_ref_rows($viewer, $channel, $identity, $before, $li
             if (count($out['tasks']) >= $limit) {
                 break;
             }
+        }
+
+        // Their labels, read once for the page, as a task row draws them.
+        $labels = ws_task_labels_map(array_column($out['tasks'], 'id'));
+
+        foreach ($out['tasks'] as $index => $row) {
+            $out['tasks'][$index]['labels'] = ws_customer_history_task_labels($labels[$row['id']] ?? array());
         }
     }
 

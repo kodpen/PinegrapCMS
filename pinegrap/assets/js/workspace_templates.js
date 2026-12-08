@@ -708,7 +708,9 @@
                     due_in_days: (due.value === '') ? null : parseInt(due.value, 10),
                     estimate_minutes: parseInt(estimate.value, 10) || 0,
                     assign: assign.value,
-                    checklist: checklist
+                    checklist: checklist,
+                    // Carried as the template holds them; no field edits them.
+                    labels: row.data.labels || []
                 };
             };
 
@@ -846,7 +848,8 @@
                 // The board columns and the task fields are not edited
                 // here: kept as they came.
                 columns: body.columns || [],
-                fields: body.fields || []
+                fields: body.fields || [],
+                labels: body.labels || []
             });
 
             rich.forEach(function (item) {
