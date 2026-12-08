@@ -19,14 +19,14 @@ description: Start file of the agent-canvas-* cluster: an agent designs on a Wor
 - Drawing a canvas from SVG and reading one, who may: `agent-canvas-svg.md`.
 - The SVG taken apart into a layer per element: `agent-canvas-layers.md`; texts and pictures as their own layers: `agent-canvas-split-parts.md`.
 - Edits in place (the operations, 409 when stale, the agent's version, Undo): `agent-canvas-edit.md`.
-- Layers written one by one (text, picture, shape, icon, style, order, name, lock, the fonts route): `agent-canvas-layer-writes.md`.
+- Layers written one by one (text, picture, shape, icon, style, order, name, lock, the fonts route): `agent-canvas-layer-writes.md`; group and ungroup: `agent-canvas-groups.md`.
 - The board's size, background and scenes: `agent-canvas-scenes.md`.
 - Templates a person marks and an agent fills: `agent-canvas-templates.md`.
 - Ready layouts shipped with the software, drawn from the guide and filled the same way: `agent-canvas-layouts.md`.
 - The drawing guide an agent reads before it draws (boards, grid, type, palettes, chart rules): `agent-canvas-guide.md`.
 - A chart drawn by the server from data (the chart operation, the channel's colour): `agent-canvas-chart.md`.
 - The picture, drawn by the server where it can, else by a browser: `agent-canvas-picture.md` (the server's drawing: `platform/image-server-draw.md`).
-- Saving the picture into Files under the risk tiers: `agent-canvas-save.md`.
+- Saving into Files (a picture or a .pptx) under the risk tiers: `agent-canvas-save.md`.
 - The assistants' tools (`draw_canvas`, `read_canvas`, `edit_canvas`): `agent-canvas-assistants.md`.
 
 ## What is not part of it?

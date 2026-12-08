@@ -1,6 +1,6 @@
 ---
 name: agent-canvas-scenes
-description: An agent sizes a canvas and makes scenes (canvas_board.php): size by preset or pixels around the middle, background, scenes added, chosen, removed, timed; at most 30
+description: An agent sizes a canvas and makes scenes (canvas_board.php): size by preset or pixels around the middle, background, scenes added, chosen, removed, timed, renamed, moved; at most 30
 ---
 
 ## Which board operations does an edit take?
@@ -11,8 +11,9 @@ description: An agent sizes a canvas and makes scenes (canvas_board.php): size b
 
 ## How does an agent make scenes?
 - `scene` with `action` (`ws_canvas_board_scene()`): `add` (`copy` true for a copy of the open scene, `name` up to 80 letters no scene has, `duration`): a new scene after the open one, opened; `choose` (`scene`); `remove` (`scene`), never the only one; `transition` (`scene` optional, the open one; `kind` none, fade, slide, zoom or wipe; `ms` 100 to 2000, kept in steps of 100); `duration` (`scene` optional; `duration` 1000 to 60000 ms).
+- `rename` (`scene` optional; `name`, '' for none, the add's name rule, `ws_canvas_board_scene_name_free()`); `move` (`scene` optional; `position` 1 to the count, playing order; `M.sceneMove()`). Both GO5.
 - A scene is named by its id (`s1`, `s2` …) or by a name one scene alone has. A canvas of one scene has nothing to choose, remove or give a transition (422 `scene`); its duration is the document's.
-- The steps are the PHP twins of `M.sceneStart()`, `sceneAdd()`, `sceneOpen()`, `sceneDelete()` and `sceneSet()` (`ui/image-editor-scenes.md`): the open scene's layers, background and duration are the document's own, a closed one keeps them in its entry; down to one scene `scenes` and `scene` go.
+- PHP twins of the model's scene steps (`ui/image-editor-scenes.md`): the open scene's layers, background and duration are the document's own, a closed one keeps them in its entry; down to one scene `scenes` and `scene` go.
 - The layer operations (add, text, box, style …) work on the open scene, so an agent chooses a scene before changing it.
 - At most 30 scenes (`ws_canvas_board_scene_max()`; the editor holds 50): a thirty-first is refused (`scenes`), which keeps a presentation well under the 1 MB document.
 

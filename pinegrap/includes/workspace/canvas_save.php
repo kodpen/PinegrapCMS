@@ -19,16 +19,21 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_board.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
+
 /**
  * The formats a canvas is saved in, the image editor's export formats on
  * this server: JPEG and PNG always, WebP and AVIF where a library writes
- * them.
+ * them; and pptx, a slide per scene, where ZipArchive is.
  *
  * @return string[]
  */
 function ws_canvas_save_formats()
 {
-    return function_exists('pg_image_editor_export_formats') ? pg_image_editor_export_formats() : array('jpeg', 'png');
+    $formats = function_exists('pg_image_editor_export_formats') ? pg_image_editor_export_formats() : array('jpeg', 'png');
+
+    return class_exists('ZipArchive') ? array_merge($formats, array('pptx')) : $formats;
 }
 
 /**
@@ -81,7 +86,8 @@ function ws_canvas_save_change($message_id, $folder_id, $name, $format, $reason 
  *                     read), pending (its picture is not drawn yet), folder
  *                     (the folder is there), edit (the person may add files
  *                     to it), binned (it is in the recycle bin), format (one
- *                     this server writes)
+ *                     this server writes), slides (a .pptx of several
+ *                     scenes the server cannot draw)
  * @return string
  */
 function ws_canvas_save_refusal($found)
@@ -110,6 +116,10 @@ function ws_canvas_save_refusal($found)
         return lang(array('string' => 'format is one of {var:1}.', 'vars' => implode(', ', ws_canvas_save_formats())));
     }
 
+    if (!empty($found['slides'])) {
+        return lang('This server cannot draw the canvas\'s other scenes: a member saves it as a presentation in the Artifact Canvas, or it is saved as a picture of the open scene.');
+    }
+
     return '';
 }
 
@@ -128,6 +138,8 @@ function ws_canvas_save_check($viewer, $values)
     $folder_id = (int) ($values['folder_id'] ?? 0);
     $folder = ($folder_id > 0) ? db_value("SELECT folder_id FROM folder WHERE folder_id = '" . $folder_id . "'") : null;
     $there = ($folder !== null) && ($folder !== false);
+    $format = (string) ($values['format'] ?? '');
+    $doc = ($message && ($format === 'pptx')) ? ws_canvas_open_doc((int) $message['file_id']) : null;
 
     return ws_canvas_save_refusal(array(
         'canvas'  => $message && ws_canvas_open_doc((int) $message['file_id']),
@@ -135,7 +147,8 @@ function ws_canvas_save_check($viewer, $values)
         'folder'  => $there,
         'binned'  => $there && function_exists('ws_change_recycle_ready') && ws_change_recycle_ready() && pg_recycle_is_inside($folder_id),
         'edit'    => $there && pg_folder_edit_access($folder_id, $viewer['id'], $viewer['role']),
-        'format'  => in_array((string) ($values['format'] ?? ''), ws_canvas_save_formats(), true),
+        'format'  => in_array($format, ws_canvas_save_formats(), true),
+        'slides'  => $doc && (ws_canvas_board_scene_count(json_decode(json_encode($doc), true)) > 1) && !ws_canvas_save_draws(),
     ));
 }
 
@@ -182,7 +195,9 @@ function ws_canvas_save_write($viewer, $values)
 
     $format = (string) ($values['format'] ?? '');
     $name = ws_canvas_save_name($values['name'] ?? '', (string) $message['file_name'], $format);
-    $saved = pg_image_editor_canvas_export($source, $name, (int) ($values['folder_id'] ?? 0), $format, (int) $viewer['id']);
+    $saved = ($format === 'pptx')
+        ? ws_canvas_save_pptx($message, $source, $name, (int) ($values['folder_id'] ?? 0), (int) $viewer['id'])
+        : pg_image_editor_canvas_export($source, $name, (int) ($values['folder_id'] ?? 0), $format, (int) $viewer['id']);
 
     if (!$saved['ok']) {
         return array('ok' => false, 'error' => $saved['error'], 'id' => 0);
@@ -195,4 +210,176 @@ function ws_canvas_save_write($viewer, $values)
     ws_change_log(lang(array('string' => 'File ({var:1}) was saved from a canvas in the Workspace.', 'vars' => $saved['name'])));
 
     return array('ok' => true, 'error' => '', 'id' => (int) $saved['id']);
+}
+
+/**
+ * Whether this server draws a canvas's scenes itself (its Imagick draws
+ * shapes; a scene with anything else still fails when it is drawn).
+ *
+ * @return bool
+ */
+function ws_canvas_save_draws()
+{
+    if (!function_exists('pg_image_draw_can')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
+    }
+
+    return !empty(pg_image_draw_can()['shapes']);
+}
+
+/**
+ * The slides of a canvas in playing order: each scene's name (Scene n when
+ * it has none), whether it is the open one, and its document with that
+ * scene open (ws_canvas_board_scene_open()), the marks of the agent's
+ * version left out. A canvas of one scene is one slide. Pure.
+ *
+ * @param array $doc decoded as arrays
+ * @return array[] name, open, doc
+ */
+function ws_canvas_save_slides($doc)
+{
+    unset($doc['picture'], $doc['by']);
+
+    if (ws_canvas_board_scene_count($doc) < 2) {
+        return array(array('name' => str_replace('{n}', '1', lang('Scene {n}')), 'open' => true, 'doc' => $doc));
+    }
+
+    $slides = array();
+
+    foreach (array_values($doc['scenes']) as $i => $scene) {
+        $id = (string) ($scene['id'] ?? '');
+        $open = ($id === ($doc['scene'] ?? null));
+        $name = (isset($scene['name']) && is_string($scene['name'])) ? trim($scene['name']) : '';
+
+        $slides[] = array(
+            'name' => mb_substr(($name !== '') ? $name : str_replace('{n}', (string) ($i + 1), lang('Scene {n}')), 0, 200),
+            'open' => $open,
+            'doc'  => $open ? $doc : ws_canvas_board_scene_open($doc, $id),
+        );
+    }
+
+    return $slides;
+}
+
+/**
+ * A picture's bytes as a JPEG on white at the given path, as the editor
+ * sends each slide (drawSlides()): GD where it is, else Imagick.
+ *
+ * @param string $png
+ * @param string $path
+ * @return bool
+ */
+function ws_canvas_save_jpeg($png, $path)
+{
+    if (function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+        $picture = @imagecreatefromstring($png);
+
+        if ($picture) {
+            $w = imagesx($picture);
+            $h = imagesy($picture);
+            $white = imagecreatetruecolor($w, $h);
+            imagefill($white, 0, 0, imagecolorallocate($white, 255, 255, 255));
+            imagecopy($white, $picture, 0, 0, 0, 0, $w, $h);
+
+            return @imagejpeg($white, $path, 90) && is_file($path);
+        }
+    }
+
+    if (!class_exists('Imagick')) {
+        return false;
+    }
+
+    try {
+        $picture = new Imagick();
+        $picture->readImageBlob($png);
+        $picture->setImageBackgroundColor('white');
+        $picture = $picture->mergeImageLayers(Imagick::LAYERMETHOD_FLATTEN);
+        $picture->setImageFormat('jpeg');
+        $picture->setImageCompressionQuality(90);
+
+        return (bool) $picture->writeImage('jpeg:' . $path);
+    } catch (Throwable $error) {
+        return false;
+    }
+}
+
+/**
+ * Writes a canvas as a new .pptx of a folder, a slide per scene, each one
+ * picture (pg_pptx_write_slides(), the Artifact Canvas's own writer): the
+ * open scene from the canvas's drawn picture, the others drawn by the
+ * server. Its document is kept as the file's version, so the Artifact
+ * Canvas opens the .pptx as the canvas.
+ *
+ * @param array  $message ws_messages row
+ * @param string $source  the drawn picture's local path
+ * @param string $name
+ * @param int    $folder_id
+ * @param int    $user_id
+ * @return array ok, error, id, name
+ */
+function ws_canvas_save_pptx($message, $source, $name, $folder_id, $user_id)
+{
+    $fail = function ($error) {
+        return array('ok' => false, 'error' => $error, 'id' => 0, 'name' => '');
+    };
+
+    $object = ws_canvas_open_doc((int) $message['file_id']);
+    $doc = $object ? json_decode(json_encode($object), true) : null;
+    $board = is_array($doc) ? (array) ($doc['artboard'] ?? array()) : array();
+
+    if (!$doc || !class_exists('ZipArchive')) {
+        return $fail(lang('The canvas has no picture to save yet.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_pptx_write.php');
+
+    $folder = (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $message['file_id'] . "'");
+    $channel_id = (int) $message['channel_id'];
+    $stem = PG_FUNCTIONS_DIR . '/data/ws_canvas_pptx_' . bin2hex(random_bytes(8));
+    $slides = array();
+    $error = '';
+
+    @set_time_limit(120);
+
+    foreach (ws_canvas_save_slides($doc) as $index => $slide) {
+        $png = $slide['open'] ? (string) @file_get_contents($source) : '';
+
+        if (!$slide['open'] && ws_canvas_save_draws()) {
+            $png = pg_image_draw_document($slide['doc'], function ($src) use ($channel_id, $folder) {
+                return ws_canvas_draw_picture_path($src, $channel_id, $folder);
+            });
+        }
+
+        $path = $stem . '-' . ($index + 1) . '.jpeg';
+
+        if (($png === '') || !ws_canvas_save_jpeg($png, $path)) {
+            $error = lang(array('string' => 'The server could not draw scene {var:1} ({var:2}); a member saves the canvas as a presentation in the Artifact Canvas.', 'vars' => array($index + 1, $slide['name'])));
+            break;
+        }
+
+        $slides[] = array('name' => $slide['name'], 'jpeg' => $path);
+    }
+
+    $file = $stem . '.pptx';
+    $written = ($error === '') && pg_pptx_write_slides($file, (int) ($board['width'] ?? 0), (int) ($board['height'] ?? 0), $slides, preg_replace('/\.pptx$/i', '', $name));
+    $data = $written ? (string) @file_get_contents($file) : '';
+
+    foreach ($slides as $slide) {
+        @unlink($slide['jpeg']);
+    }
+
+    @unlink($file);
+
+    if ($error !== '') {
+        return $fail($error);
+    }
+
+    $saved = pg_image_editor_canvas_file_add($data, $name, $folder_id, 'pptx', $user_id);
+
+    if ($saved['ok']) {
+        unset($object->picture, $object->by);
+        pg_image_editor_canvas_keep((int) $saved['id'], $object, $user_id, 'new', true);
+    }
+
+    return $saved;
 }
