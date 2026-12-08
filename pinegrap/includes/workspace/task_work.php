@@ -1113,6 +1113,7 @@ function ws_task_note_add($viewer, $task, $body, $app_id = 0, $ask = true)
 
     // The words go along only where a message's would: for a task of a
     // private channel the receiver learns that a note came, not what it says.
+    // A message tag reads as its number alone, never the referenced words.
     if (function_exists('pg_announce')) {
         $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
         $public = !$channel || ((string) $channel['kind'] === 'public');
@@ -1123,7 +1124,7 @@ function ws_task_note_add($viewer, $task, $body, $app_id = 0, $ask = true)
             'task'      => ws_task_event_payload($task, ws_task_assignee_ids($task['id'])),
             'author_id' => ($app_id > 0) ? 0 : (int) $viewer['id'],
             'app_id'    => (int) $app_id,
-            'text'      => $public ? ws_plain_text($viewer, $clean['body']) : null,
+            'text'      => $public ? ws_plain_text($viewer, ws_message_refs_as_numbers($clean['body'])) : null,
         ));
     }
 
