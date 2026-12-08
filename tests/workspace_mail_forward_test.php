@@ -144,7 +144,7 @@ function test_workspace_mail_forward_fill_and_request()
 	pg_assert_contains("if (!in_array((int) \$file['id'], \$kept, true)) {", $source, 'only the source\'s own files are read');
 	pg_assert_contains("\$picked = ws_forward_pick(\$viewer, \$ids);", $source, 'messages the person reads, of one channel');
 	pg_assert_contains("\$readable = \$readable || (\$channel && ws_can_read_channel(\$viewer, \$channel));", $source, 'a mail of a channel the person reads');
-	pg_assert_contains("|| ws_mail_item_is_bounce(\$item)) {\n        return \$refused;", $source, 'never a delivery failure');
+	pg_assert_contains("|| ws_mail_item_is_bounce(\$item)\n", $source, 'never a delivery failure');
 }
 
 function test_workspace_mail_forward_line_under_the_source()
@@ -208,7 +208,7 @@ function test_workspace_mail_forward_wiring()
 	pg_assert_contains("\$forward = ws_mail_forward_request(\$viewer, \$request);", $new, 'a forward is read again when sent');
 	pg_assert_contains("ws_mail_compose_mail(\$request, array_merge(\$forward['files'], \$files['files'])), \$request);", $new, 'its files go with the mail, through the one send path');
 	pg_assert_contains("ws_mail_forward_line(\$viewer, \$forward['source'], (int) \$result['item_id']);", $new, 'the line under the source once sent');
-	pg_assert_contains("return ws_mail_forward_pane(\$pane, ws_mail_forward_may(\$viewer));", workspace_mail_forward_test_source('includes/workspace/mail_pane.php'), 'the pane marks its mails');
+	pg_assert_contains("return ws_mail_forward_pane(\$pane, ws_mail_forward_may(\$viewer),", workspace_mail_forward_test_source('includes/workspace/mail_pane.php'), 'the pane marks its mails');
 
 	pg_assert_contains("'mail_forward' => (\$mail && !\$deleted && function_exists('ws_mail_forward_offer'))", workspace_mail_forward_test_source('includes/workspace/messages.php'), 'each message says');
 	$screen = workspace_mail_forward_test_source('includes/workspace/screen.php');
@@ -261,4 +261,17 @@ function test_workspace_mail_forward_reply_drawer_keeps_its_name()
 	pg_assert_same(2, $answer[0], 'compose(h, options) is New e-mail\'s');
 	pg_assert_same('function', $answer[1]);
 	pg_assert_same('mail:7', $answer[2]['source'], 'a kept forward names its source');
+}
+
+function test_workspace_mail_forward_never_a_phone_conversation()
+{
+	$pane = array('items' => array(array('id' => 1, 'message_id' => 100, 'direction' => 'in', 'conversation_id' => 3)));
+	pg_assert_true(ws_mail_forward_pane($pane, true, false)['items'][0]['forward'], 'an e-mail conversation');
+	pg_assert_false(ws_mail_forward_pane($pane, true, true)['items'][0]['forward'], 'a WhatsApp or SMS conversation in the pane offers no Forward');
+
+	$pane_source = workspace_mail_forward_test_source('includes/workspace/mail_pane.php');
+	pg_assert_contains('ws_mail_forward_pane($pane, ws_mail_forward_may($viewer), ws_mail_box_is_phone(ws_mail_box((int) $pane[\'conversation\'][\'box_id\'])))', $pane_source, 'the pane names the box\'s transport');
+
+	$source = workspace_mail_forward_test_source('includes/workspace/mail_forward.php');
+	pg_assert_contains("|| ws_mail_box_is_phone(ws_mail_box((int) \$item['box_id']))", $source, 'the form and the send refuse a phone message');
 }

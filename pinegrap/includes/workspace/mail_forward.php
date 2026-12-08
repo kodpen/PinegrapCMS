@@ -310,7 +310,9 @@ function ws_mail_forward_source($viewer, $kind, $ids)
     $item = (($kind === 'mail') && $ids) ? db_item("SELECT * FROM ws_mail_items WHERE id = '" . (int) $ids[0] . "'") : null;
     $message = is_array($item) ? ws_message((int) $item['message_id']) : null;
 
-    if (!$message || ((int) $message['deleted_at'] > 0) || ws_mail_item_is_bounce($item)) {
+    // A WhatsApp or SMS message is not forwarded as an e-mail.
+    if (!$message || ((int) $message['deleted_at'] > 0) || ws_mail_item_is_bounce($item)
+        || ws_mail_box_is_phone(ws_mail_box((int) $item['box_id']))) {
         return $refused;
     }
 
@@ -494,16 +496,18 @@ function ws_mail_forward_offer($row, $item, $viewer)
 }
 
 /**
- * The reading pane's mails, each marked whether it may be forwarded. Pure.
+ * The reading pane's mails, each marked whether it may be forwarded: never
+ * in a WhatsApp or SMS conversation. Pure.
  *
- * @param array $pane ws_mail_pane()
- * @param bool  $may  ws_mail_forward_may()
+ * @param array $pane  ws_mail_pane()
+ * @param bool  $may   ws_mail_forward_may()
+ * @param bool  $phone the conversation's box is a phone account's
  * @return array the pane
  */
-function ws_mail_forward_pane($pane, $may)
+function ws_mail_forward_pane($pane, $may, $phone = false)
 {
     foreach ($pane['items'] as $index => $item) {
-        $pane['items'][$index]['forward'] = $may && ((int) $item['message_id'] > 0) && !ws_mail_item_is_bounce($item);
+        $pane['items'][$index]['forward'] = $may && !$phone && ((int) $item['message_id'] > 0) && !ws_mail_item_is_bounce($item);
     }
 
     return $pane;

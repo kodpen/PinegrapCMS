@@ -257,7 +257,7 @@ function ws_mail_pane_open($viewer, $conversation_id)
     // Add to my calendar on each mail (personal_plan_mail.php).
     $pane = function_exists('ws_personal_plan_mail_pane') ? ws_personal_plan_mail_pane($pane, !empty($viewer['member']) && ws_personal_plans_ready(), ws_personal_plan_mail_plans((int) $viewer['id'])) : $pane;
 
-    return ws_mail_forward_pane($pane, ws_mail_forward_may($viewer));
+    return ws_mail_forward_pane($pane, ws_mail_forward_may($viewer), ws_mail_box_is_phone(ws_mail_box((int) $pane['conversation']['box_id'])));
 }
 
 /**
