@@ -1,6 +1,6 @@
 ---
 name: workspace-office-file-api
-description: GET /workspace/messages/{id}/file/office: an Office file of a message read as a sheet's cells, a document's paragraphs or a presentation's slides through the preview's reader; params, answer, limits
+description: GET /workspace/messages/{id}/file/office (PR #14287): an Office file read as a sheet's cells, a document's paragraphs or slides, through the preview's reader
 ---
 
 ## What does the route answer?
