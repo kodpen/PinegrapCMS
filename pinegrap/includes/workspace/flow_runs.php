@@ -2449,6 +2449,7 @@ function ws_flow_run_start($viewer, $flow, $data = array())
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was started, run {var:2}', 'vars' => array($flow['name'], $run_id))), (string) ($_SESSION['sessionusername'] ?? ''));
 
+    ws_flow_run_announce_started($run_id, (string) $check['trigger']['id']);
     ws_flow_run_refresh($run_id);
     ws_flow_advance(WS_FLOW_BUDGET_TICK, $run_id);
 
@@ -4644,6 +4645,7 @@ function ws_flow_chain_start($run, $step, $node, $owner)
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was started by the flow ({var:2}), run {var:3}', 'vars' => array($flow['name'], (string) ($source_context['flow_name'] ?? ''), $new_id))), (string) ($_SESSION['sessionusername'] ?? ''));
 
+    ws_flow_run_announce_started($new_id, (string) $trigger['id'], (int) $run['id']);
     ws_flow_run_refresh($new_id);
     $started($new_id);
 }

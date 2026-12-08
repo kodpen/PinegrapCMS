@@ -158,6 +158,7 @@ function ws_flow_resume($viewer, $flow)
     $n = (int) $check['version']['n'];
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was resumed on version {var:2}', 'vars' => array($flow['name'], $n))), (string) ($_SESSION['sessionusername'] ?? ''));
+    ws_flow_announce_changed($flow['id'], 'resumed', (int) $viewer['id']);
 
     return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'n' => $n);
 }

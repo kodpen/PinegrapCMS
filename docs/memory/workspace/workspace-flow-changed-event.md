@@ -1,0 +1,22 @@
+---
+name: workspace-flow-changed-event
+description: Webhook event workspace.flow.changed (GF5): a flow made, published, paused, resumed or deleted; where each move is announced once, the body, the name only for a public home, what is not announced
+---
+
+## Which moves, from where?
+- `includes/workspace/flow_change_events.php`: `ws_flow_announce_changed($flow_id, $change, $by)`, `change` one of `ws_flow_change_kinds()` (made, published, paused, resumed, deleted); another word announces nothing.
+- Called by the model functions, so the screen, the API and Pinegrap AI share it: `ws_flow_save()` for a new flow only (after the INSERT), `ws_flow_publish()`, `ws_flow_pause()` and `ws_flow_resume()` (after their counted UPDATE), `ws_flow_bin()` only when its UPDATE took the row (`$binned`), so a second delete is not told.
+- Listed in `ws_webhook_events()` with scope `workspace:read`; picked by the flows module with the Workspace off (`automation-flows-api.md`). Never recorded for the workspace: no flow starts on it.
+
+## What is not announced?
+- A draft saved again, a version brought back into the draft, a share: the flow's draft has no event.
+- The flows the site makes of old scheduled actions (`scheduled_convert.php`): a conversion, not a person's move.
+- The runs a deleted flow cancels (`workspace-flows-run-events.md`).
+
+## What does the body hold?
+- `ws_flow_changed_body()` (pure), the row read again after the move: `id`, `channel_id` (home channel, null for none; key rule of channel groups), `name`, `change`, `status` (draft, live, paused, binned), `version` (live version number, null before the first publish), `owner_id`, `by`.
+- `name` only when `ws_flow_changed_words()`: published once (`version_id` > 0) and the home channel public, where its readers see it on the Flows list; else null, as a run of a channel that is not public.
+- Fields and sample: `ws_webhook_event_payloads()` (`api/api-webhook-event-payloads.md`).
+
+## How is it tested?
+- `tests/workspace_flow_change_events_test.php`: the body against the catalogue's fields, the words rule, the catalogue line and scope, each move once after its write, only this file announces it.

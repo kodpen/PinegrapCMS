@@ -71,13 +71,15 @@ function test_automation_flows_api_routes()
 	pg_assert_same(array(), ws_flows_alone_pick_routes(array(array('id' => 'workspace.channels.list'), array('id' => 'workspace.flowers'))), 'other ids stay out');
 }
 
-// The four run events and the flow objects, every object a route or an
+// The flow events and the flow objects, every object a route or an
 // object names among them.
 function test_automation_flows_api_events_and_objects()
 {
 	$events = ws_flows_alone_webhook_events();
 
-	pg_assert_same(array('workspace.flow.run.finished', 'workspace.flow.run.failed', 'workspace.flow.run.cancelled', 'workspace.flow.run.waiting'), array_keys($events), 'the four run events');
+	pg_assert_same(array('workspace.flow.run.finished', 'workspace.flow.run.failed', 'workspace.flow.run.cancelled', 'workspace.flow.run.waiting', 'workspace.flow.run.started', 'workspace.flow.run.left', 'workspace.flow.changed'), array_keys($events), 'the run events and the flow\'s own');
+	pg_assert_same(array_keys($events), array_keys(ws_flows_alone_webhook_event_scopes()), 'each with its scope');
+	pg_assert_same(array(), ws_flows_alone_pick_events(array('workspace.flower.x' => '', 'workspace.task.created' => '')), 'other names stay out');
 
 	$objects = ws_flows_alone_openapi_objects();
 	$named = array();

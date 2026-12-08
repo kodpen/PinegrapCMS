@@ -108,13 +108,13 @@ function test_workspace_flow_run_events_end_names()
 	}
 }
 
-// The four events are in the catalogue, fit the queue's column, and the
+// The six run events are in the catalogue, fit the queue's column, and the
 // workspace does not record them: no flow starts or wakes on another run.
 function test_workspace_flow_run_events_catalogue()
 {
 	$events = ws_webhook_events();
 
-	foreach (array('finished', 'failed', 'cancelled', 'waiting') as $what) {
+	foreach (array('finished', 'failed', 'cancelled', 'waiting', 'started', 'left') as $what) {
 		$event = 'workspace.flow.run.' . $what;
 
 		pg_assert_true(isset($events[$event]), $event . ' is listed');
@@ -251,11 +251,93 @@ function test_workspace_flow_run_events_result_step()
 // What a waiting box waits for, from the key it waits on.
 function test_workspace_flow_run_events_waiting_for()
 {
-	pg_assert_same(array('for' => 'task', 'task_id' => 7, 'approval_id' => null, 'until' => null), ws_flow_run_waiting_for(array('wait_key' => 'task:7')));
-	pg_assert_same(array('for' => 'approval', 'task_id' => null, 'approval_id' => 11, 'until' => null), ws_flow_run_waiting_for(array('wait_key' => ws_flow_approval_key(11))));
-	pg_assert_same(array('for' => 'delay', 'task_id' => null, 'approval_id' => null, 'until' => '2026-01-01T00:00:00Z'), ws_flow_run_waiting_for(array('wait_key' => ws_flow_delay_key(1767225600))));
-	pg_assert_same(array('for' => 'retry', 'task_id' => null, 'approval_id' => null, 'until' => '2026-01-01T00:00:00Z'), ws_flow_run_waiting_for(array('wait_key' => ws_flow_retry_key(1767225600))));
+	$none = array('job_id' => null, 'request_id' => null);
+
+	pg_assert_same(array('for' => 'task', 'task_id' => 7, 'approval_id' => null, 'until' => null) + $none, ws_flow_run_waiting_for(array('wait_key' => 'task:7')));
+	pg_assert_same(array('for' => 'approval', 'task_id' => null, 'approval_id' => 11, 'until' => null) + $none, ws_flow_run_waiting_for(array('wait_key' => ws_flow_approval_key(11))));
+	pg_assert_same(array('for' => 'delay', 'task_id' => null, 'approval_id' => null, 'until' => '2026-01-01T00:00:00Z') + $none, ws_flow_run_waiting_for(array('wait_key' => ws_flow_delay_key(1767225600))));
+	pg_assert_same(array('for' => 'retry', 'task_id' => null, 'approval_id' => null, 'until' => '2026-01-01T00:00:00Z') + $none, ws_flow_run_waiting_for(array('wait_key' => ws_flow_retry_key(1767225600))));
 	pg_assert_same('', ws_flow_run_waiting_for(array('wait_key' => ''))['for']);
+	pg_assert_same('', ws_flow_run_waiting_for(array('wait_key' => 'wtable:4'))['for'], 'a table box waiting for its owner names nothing');
+}
+
+// A box waiting on an assistant: its job, an agent's request, Pinegrap AI;
+// the keys are the ones the boxes' own files write.
+function test_workspace_flow_run_events_waiting_for_an_assistant()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_assist_box.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_agent_box.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ai_box.php');
+
+	$base = array('task_id' => null, 'approval_id' => null, 'until' => null);
+
+	pg_assert_same(array('for' => 'assistant') + $base + array('job_id' => 41, 'request_id' => null), ws_flow_run_waiting_for(array('wait_key' => ws_step_assist_key(41))));
+	pg_assert_same(array('for' => 'agent') + $base + array('job_id' => null, 'request_id' => 77), ws_flow_run_waiting_for(array('wait_key' => ws_step_agent_key(77))));
+	pg_assert_same(array('for' => 'ai') + $base + array('job_id' => null, 'request_id' => null), ws_flow_run_waiting_for(array('wait_key' => ws_step_ai_key(5))));
+	pg_assert_same('', ws_flow_run_waiting_for(array('wait_key' => 'assist:0'))['for'], 'no job, no assistant');
+	pg_assert_same('', ws_flow_run_waiting_for(array('wait_key' => 'assist:7x'))['for']);
+}
+
+// Started: told by each request whose INSERT made the run, after its start
+// box was written and before the run is walked; the start box and the run a
+// start-a-flow box began it from.
+function test_workspace_flow_run_events_start_is_announced_once()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_anchors.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_start.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_no_order.php');
+
+	$starts = array(
+		'ws_flow_run_start'      => "ws_flow_run_announce_started(\$run_id, (string) \$check['trigger']['id']);",
+		'ws_flow_anchor_start'   => "ws_flow_run_announce_started(\$run_id, (string) \$trigger['id']);",
+		'ws_flow_web_start'      => "ws_flow_run_announce_started(\$run_id, (string) \$trigger['id']);",
+		'ws_flow_no_order_start' => "ws_flow_run_announce_started(\$run_id, (string) \$trigger['id']);",
+		'ws_flow_chain_start'    => "ws_flow_run_announce_started(\$new_id, (string) \$trigger['id'], (int) \$run['id']);",
+	);
+
+	foreach ($starts as $function => $call) {
+		$source = ws_flow_run_events_test_source($function);
+		$insert = strpos($source, 'INSERT INTO ws_flow_runs');
+		$counted = strpos($source, 'mysqli_affected_rows(db::$con) !== 1', (int) $insert);
+		$box = strpos($source, 'INSERT IGNORE INTO ws_flow_run_steps', (int) $counted);
+		$announced = strpos($source, $call);
+		$walked = strpos($source, 'ws_flow_run_refresh(', (int) $box);
+
+		pg_assert_same(1, substr_count($source, 'ws_flow_run_announce_started('), $function . ': one place');
+		pg_assert_true(($insert !== false) && ($counted > $insert) && ($box > $counted) && ($announced > $box) && ($walked > $announced), $function . ': after the counted INSERT and the start box, before the walk');
+	}
+
+	$announce = ws_flow_run_events_test_source('ws_flow_run_announce_started');
+	pg_assert_contains("!ws_flow_run_open(\$read['run']['status'])", $announce);
+	pg_assert_contains("pg_announce('workspace.flow.run.started', ws_flow_run_event_body(", $announce);
+
+	$graph = ws_flow_run_events_test_graph();
+	pg_assert_same(array('node_id' => 'start', 'kind' => 'manual'), ws_flow_run_started_box($graph, 'start'));
+	pg_assert_same(array('node_id' => 'gone', 'kind' => ''), ws_flow_run_started_box($graph, 'gone'), 'a box the version no longer holds');
+}
+
+// Left: told by the request whose UPDATE set the run to left, after its
+// open boxes were skipped, with the event the rule names.
+function test_workspace_flow_run_events_left_is_announced_once()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_leave.php');
+
+	$leave = ws_flow_run_events_test_source('ws_flow_run_leave');
+	$write = strpos($leave, "SET status = 'left'");
+	$counted = strpos($leave, 'if ((int) mysqli_affected_rows(db::$con) !== 1) {', (int) $write);
+	$skipped = strrpos($leave, "SET status = 'skipped'");
+	$announced = strpos($leave, "ws_flow_run_announce_left((int) \$run['id'], (string) \$event);");
+
+	pg_assert_true(($write !== false) && ($counted > $write) && ($skipped > $counted) && ($announced > $skipped), 'after the counted UPDATE and the skipped boxes');
+	pg_assert_contains('ws_flow_run_leave($run, $label, $event)', ws_flow_run_events_test_source('ws_flow_leave'), 'the rule\'s event is handed on');
+
+	$announce = ws_flow_run_events_test_source('ws_flow_run_announce_left');
+	pg_assert_contains("(string) \$read['run']['status'] !== 'left'", $announce);
+	pg_assert_contains("'left_on' => (string) \$event", $announce);
+
+	$run = ws_flow_run_events_test_run('left');
+	$body = ws_flow_run_event_body(ws_flow_run_event_run($run, 4), ws_flow_run_context($run), false, array('left_on' => 'order.cancelled'));
+	pg_assert_same(array('id', 'channel_id', 'flow_id', 'flow_name', 'run', 'left_on'), array_keys($body));
 }
 
 // The body: the run's id and channel at the top, where a subscription
@@ -381,14 +463,14 @@ function test_workspace_flow_run_events_waiting_is_announced_once()
 // stopped half way and waits again for what it began (or is made ready for
 // its retry), a retry whose moment came, a wake, a cancel with a deleted
 // flow, a box tried again or skipped by hand (its run announces
-// when the walk ends it again), a start.
+// when the walk ends it again).
 function test_workspace_flow_run_events_other_moves_announce_nothing()
 {
 	$quiet = array(
 		'ws_flow_steps_stale', 'ws_flow_steps_recheck', 'ws_flow_step_recheck', 'ws_flow_delay_recheck',
 		'ws_flow_retry_recheck', 'ws_flow_approval_recheck', 'ws_flow_wake', 'ws_flow_step_settle', 'ws_flow_run_touch',
 		'ws_flow_runs_cancel_ids', 'ws_flow_runs_cancel_for_flow', 'ws_flow_step_mend',
-		'ws_flow_run_start', 'ws_flow_step_claim', 'ws_flow_advance',
+		'ws_flow_step_claim', 'ws_flow_advance',
 	);
 
 	foreach ($quiet as $function) {
@@ -415,10 +497,10 @@ function test_workspace_flow_run_events_other_moves_announce_nothing()
 			pg_assert_same(0, preg_match("~pg_announce\\(\\s*'workspace\\.flow\\.run\\.~", $source), basename($file) . ' does not announce a run event');
 		}
 
-		if (preg_match_all('~(ws_flow_run_announce_(?:end|waiting|cancelled))\(~', $source, $found)) {
+		if (preg_match_all('~(ws_flow_run_announce_(?:end|waiting|cancelled|started|left))\(~', $source, $found)) {
 			$callers[basename($file)] = count($found[1]);
 		}
 	}
 
-	pg_assert_same(array('assist_jobs.php' => 1, 'flow_agent_box.php' => 1, 'flow_ai_box.php' => 1, 'flow_run_events.php' => 3, 'flow_runs.php' => 7, 'flow_send_hours.php' => 1), $callers, 'three definitions, eleven calls');
+	pg_assert_same(array('assist_jobs.php' => 1, 'flow_agent_box.php' => 1, 'flow_ai_box.php' => 1, 'flow_anchors.php' => 1, 'flow_leave.php' => 1, 'flow_no_order.php' => 1, 'flow_run_events.php' => 5, 'flow_runs.php' => 9, 'flow_send_hours.php' => 1, 'flow_web_start.php' => 1), $callers, 'five definitions, seventeen calls');
 }

@@ -349,6 +349,7 @@ function ws_flow_no_order_start($flow, $version, $trigger, $fill, $pick)
         VALUES ('" . $run_id . "', '" . e((string) $trigger['id']) . "', 0, 'done', 'next', 1, '" . $now . "', '" . $now . "', '" . $now . "',
             '" . e(ws_flow_result_pack(lang(array('string' => 'Started on its own for {var:1}.', 'vars' => $name)))) . "')");
 
+    ws_flow_run_announce_started($run_id, (string) $trigger['id']);
     ws_flow_run_refresh($run_id);
 
     return $run_id;

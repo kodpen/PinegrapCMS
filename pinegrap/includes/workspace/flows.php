@@ -2702,6 +2702,7 @@ function ws_flow_save($viewer, $data, $flow = null)
         }
 
         log_activity(lang(array('string' => 'workspace flow ({var:1}) was created', 'vars' => $sets['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
+        ws_flow_announce_changed($flow_id, 'made', (int) $viewer['id']);
 
         return array('ok' => true, 'error' => '', 'status' => 201, 'field' => '', 'flow_id' => $flow_id, 'draft_rev' => 1, 'problems' => $check['problems'], 'warnings' => $check['warnings']);
     }
@@ -2896,6 +2897,7 @@ function ws_flow_publish($viewer, $flow, $data = array())
     ws_flow_anchor_sync($viewer, $flow, ws_flow_graph_normalize($check['json']));
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was published as version {var:2}', 'vars' => array($flow['name'], $n))), (string) ($_SESSION['sessionusername'] ?? ''));
+    ws_flow_announce_changed($flow_id, 'published', (int) $viewer['id']);
 
     return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'version_id' => $version_id, 'n' => $n);
 }
@@ -2952,6 +2954,7 @@ function ws_flow_pause($viewer, $flow)
     ws_flow_anchor_set_status($flow['id'], 'paused');
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was paused', 'vars' => $flow['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
+    ws_flow_announce_changed($flow['id'], 'paused', (int) $viewer['id']);
 
     return $check;
 }
@@ -3001,10 +3004,17 @@ function ws_flow_bin($viewer, $flow)
     db("UPDATE ws_flows SET status = 'binned', binned_at = '" . $now . "', updated_by = '" . (int) $viewer['id'] . "', updated_at = '" . $now . "'
         WHERE id = '" . (int) $flow['id'] . "' AND status <> 'binned'");
 
+    // Deleted by this request, not by another one a moment before.
+    $binned = ((int) mysqli_affected_rows(db::$con) === 1);
+
     ws_flow_runs_cancel_for_flow($flow);
     ws_flow_anchor_set_status($flow['id'], 'cancelled');
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was deleted', 'vars' => $flow['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
+
+    if ($binned) {
+        ws_flow_announce_changed($flow['id'], 'deleted', (int) $viewer['id']);
+    }
 
     return $check;
 }

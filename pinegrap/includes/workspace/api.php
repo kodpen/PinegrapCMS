@@ -10,7 +10,7 @@
  * on. Nothing under includes/api/ is edited to add a workspace endpoint.
  * With the Workspace off, api_flows_alone.php loads this file and merges only
  * its flow routes, objects and run events (workspace.flows., workspace.flow_,
- * WorkspaceFlow*, workspace.flow.run.*), so a flow route keeps its id prefix.
+ * WorkspaceFlow*, workspace.flow.*), so a flow route keeps its id prefix.
  *
  * An application acts with its owner's reach: it sees the channels the owner
  * may read and may hand tasks only where the owner may. What it writes into a
@@ -191,7 +191,10 @@ function ws_webhook_events()
         'workspace.flow.run.finished'   => 'A run of a workspace flow ended done: the run (as GET /workspace/flow-runs/{id} gives it, without its boxes, access or can_cancel) and result, the box that finished last (an end box passed over). Names, sentences and values only for a run of a public channel; a cancelled run is announced as workspace.flow.run.cancelled',
         'workspace.flow.run.failed'     => 'A run of a workspace flow failed: the run and result, the box that failed first with its sentence (names, sentences and values only for a run of a public channel). A run reopened by trying a box again is announced again when it ends',
         'workspace.flow.run.cancelled'  => 'Somebody cancelled a run of a workspace flow: the run, as the other run events carry it, and cancelled_by, who did it. The runs of a deleted flow, which end with it, are not announced',
-        'workspace.flow.run.waiting'    => 'A box of a workspace flow\'s run started to wait: waiting says which box and for what (for: task, approval, delay or retry, with task_id, approval_id or until); run.status says whether the rest of the run waits too. Once per wait: a box that goes on waiting, or waits again after it stopped half way, is not announced again',
+        'workspace.flow.run.waiting'    => 'A box of a workspace flow\'s run started to wait: waiting says which box and for what (for: task, approval, delay, retry, hours, assistant, agent or ai, with task_id, approval_id, until, job_id for an assistant\'s job as GET /workspace/assist-jobs/{id} reads it, or request_id for an agent\'s request); run.status says whether the rest of the run waits too. Once per wait: a box that goes on waiting, or waits again after it stopped half way, is not announced again',
+        'workspace.flow.run.started'    => 'A run of a workspace flow started - by hand, its start box on its own, its web address, or another run\'s start-a-flow box (source_run_id): the run, as the other run events carry it, and start, its start box (node_id, kind). Told before anything the run does next; the same start sent twice is told once',
+        'workspace.flow.run.left'       => 'A leave rule took a run of a workspace flow out of it, neither done nor failed: the run, as the other run events carry it, and left_on, the event the rule names',
+        'workspace.flow.changed'        => 'A workspace flow was made, published, paused, resumed or deleted (change): its id, home channel, status and live version after the move, owner_id and by. name only for a flow published once with a public home channel. A draft saved again is not announced, nor the flows the site makes of old scheduled actions',
         'workspace.wtable.row.created'  => 'A row was added to a workflow table shared in a public workspace channel: table (id, name), row (as GET /workspace/tables/{id}/rows/{row_id} gives it), by (who added it), channel_ids (the public channels the table is shared in) and channel_id (the first of them, which a subscription narrowed to a channel group is matched by). One event however many channels show the table; a table shared only with people or in private channels is never announced, nor are rows brought in by a file import',
         'workspace.wtable.row.updated'  => 'A row of a workflow table shared in a public workspace channel was changed: as workspace.wtable.row.created, with changed (the column ids written). A move is not announced',
         'workspace.wtable.row.deleted'  => 'A row of a workflow table shared in a public workspace channel was deleted, into the table\'s bin: as workspace.wtable.row.created, row carrying only id and position',
@@ -242,6 +245,9 @@ function ws_webhook_event_scopes()
         'workspace.flow.run.failed'              => 'workspace:read',
         'workspace.flow.run.cancelled'           => 'workspace:read',
         'workspace.flow.run.waiting'             => 'workspace:read',
+        'workspace.flow.run.started'             => 'workspace:read',
+        'workspace.flow.run.left'                => 'workspace:read',
+        'workspace.flow.changed'                 => 'workspace:read',
         'workspace.wtable.row.created'           => 'workspace:read',
         'workspace.wtable.row.updated'           => 'workspace:read',
         'workspace.wtable.row.deleted'           => 'workspace:read',

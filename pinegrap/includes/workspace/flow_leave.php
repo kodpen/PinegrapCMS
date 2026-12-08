@@ -289,7 +289,7 @@ function ws_flow_leave($event, $payload)
         foreach ($runs as $run) {
             $graph = ws_flow_run_graph($run);
 
-            if ((ws_flow_leave_rule($graph['leave'] ?? array(), $event, (array) $payload) >= 0) && ws_flow_run_leave($run, $label)) {
+            if ((ws_flow_leave_rule($graph['leave'] ?? array(), $event, (array) $payload) >= 0) && ws_flow_run_leave($run, $label, $event)) {
                 $left++;
             }
         }
@@ -301,13 +301,14 @@ function ws_flow_leave($event, $payload)
 /**
  * Ends one run as left: its status, then its open boxes skipped with the
  * rule that ended it; the tasks it opened stay. The owner is not told, as
- * for a run cancelled.
+ * for a run cancelled; the webhooks hear workspace.flow.run.left.
  *
  * @param array  $run
  * @param string $label what happened
+ * @param string $event the event the leave rule names, which its webhook carries
  * @return bool whether this request ended it
  */
-function ws_flow_run_leave($run, $label)
+function ws_flow_run_leave($run, $label, $event = '')
 {
     $now = time();
 
@@ -336,6 +337,8 @@ function ws_flow_run_leave($run, $label)
     db("UPDATE ws_flow_run_steps SET status = 'skipped', finished_at = '" . $now . "',
             result = '" . e(ws_flow_result_pack(ws_flow_leave_result('', $label))) . "'
         WHERE run_id = '" . (int) $run['id'] . "' AND status IN ('ready', 'running', 'waiting')");
+
+    ws_flow_run_announce_left((int) $run['id'], (string) $event);
 
     return true;
 }
