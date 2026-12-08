@@ -55,6 +55,30 @@ function test_settings_general_email_address_saved_trimmed()
 	pg_assert_true(strpos($save, "email_address = '\" . escape(post_value('email_address')) . \"'") === false, 'never as typed');
 }
 
+// With no Support E-mail Address the Send a test card said "The test goes
+// to ." and its button tried to send to nobody: the card names General,
+// where the address is set, and the test is refused with the same reason.
+function test_settings_mail_test_without_an_address()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
+
+	$none = pg_mail_test_recipient('  ');
+	pg_assert_same(false, $none['ready'], 'a blank address cannot take a test');
+	pg_assert_contains('Support E-mail Address', $none['line'], 'the card names the field to fill');
+	pg_assert_true(strpos($none['line'], '{var:1}') === false, 'no placeholder left');
+
+	$set = pg_mail_test_recipient(' admin@example.test ');
+	pg_assert_same(true, $set['ready']);
+	pg_assert_contains('admin@example.test.', $set['line'], 'the address it goes to');
+
+	$pane = settings_general_email_hunt_test_source('includes/settings/mail_sending.php');
+	pg_assert_contains('pg_mail_test_recipient(EMAIL_ADDRESS)', $pane, 'the card reads the line');
+	pg_assert_contains('#settings/general/pgset-organization', $none['html'], 'and leads to the field');
+
+	$send = settings_general_email_hunt_test_source('includes/fn/mail_settings.php');
+	pg_assert_contains("pg_mail_test_recipient(EMAIL_ADDRESS)['ready']", $send, 'the test is refused before email() runs');
+}
+
 // With no sending domain the Sending domain card's first line read
 // "The DNS records of - that tell mailbox providers ...".
 function test_settings_mail_domain_card_intro_without_a_domain()
