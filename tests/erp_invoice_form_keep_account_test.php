@@ -29,6 +29,17 @@ function test_erp_invoice_form_keep_account_adds_passive_option()
 	pg_assert_same(h('Old <Co>') . ' (' . lang('Passive') . ')', $kept['account_7']['label'], 'the title is escaped and marked Passive');
 }
 
+// A purchase order lists suppliers only; its account made customer-only
+// since is kept, and it is still active, so it is not called Passive.
+function test_erp_invoice_form_keep_account_marks_only_a_passive_account()
+{
+	$options = array(lang('Choose an account') => '');
+	$kept = erp_invoice_form_keep_account($options, array('id' => 9, 'title' => 'Buyer & Co', 'status' => 'active', 'kind' => 'customer'));
+
+	pg_assert_same(h('Buyer & Co'), $kept['account_9']['label'], 'an active account keeps its plain title');
+	pg_assert_same('9', $kept['account_9']['value'], 'the kept option carries the stored id');
+}
+
 function test_erp_invoice_form_keep_account_leaves_listed_or_missing()
 {
 	$options = array(lang('Choose an account') => '', 'account_3' => array('label' => 'Active Ltd', 'value' => '3'));

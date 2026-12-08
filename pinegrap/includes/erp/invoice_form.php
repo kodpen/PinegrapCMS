@@ -289,7 +289,7 @@ function erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown 
  * The list offers active accounts only, so a draft, quote or purchase order
  * whose account was made passive later would open on "Choose an account" and
  * its plain save would be refused. The stored account is drawn as one more
- * option marked Passive; nothing is written to the account.
+ * option, marked Passive when it is; nothing is written to the account.
  *
  * @param array      $account_options  The list as erp_invoice_form_cards() builds it
  * @param array|null $account          The stored account row, or null when it is gone
@@ -305,7 +305,9 @@ function erp_invoice_form_keep_account($account_options, $account)
 
     if (!isset($account_options[$key])) {
         $account_options[$key] = array(
-            'label' => h((string) ($account['title'] ?? '')) . ' (' . lang('Passive') . ')',
+            // An active account kept off the list (a purchase order's
+            // account made customer-only since) is not called Passive.
+            'label' => h((string) ($account['title'] ?? '')) . (((string) ($account['status'] ?? 'passive') === 'active') ? '' : ' (' . lang('Passive') . ')'),
             'value' => (string) (int) $account['id'],
         );
     }
