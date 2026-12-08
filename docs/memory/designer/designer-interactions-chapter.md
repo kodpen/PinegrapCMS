@@ -12,6 +12,7 @@ module: designer_fx
 - At bind it reads the section's computed colours once (`pgFx.chapterColours()`): a transparent background gives none, and a text colour equal to the body's computed one gives none, so the page keeps its own there.
 - Each scroll frame (with parallax, `float()`) `pgFx.chapterAt()` finds the last chapter whose box spans the window's middle; at the page's end a chapter whose top is in the window's lower half counts too (a short last band). `paint()` writes `background-color` and `color` inline on the body with a `background-color …ms ease,color …ms ease` transition, the coming chapter's duration (the leaving one's when the page goes back).
 - The body's own inline colours and transition are kept the first time it is painted and put back when every chapter is gone.
+- Light and dark switched while the page is open (`data-bs-theme` on `<html>`, or the system's scheme): `chapterAgain()` reads every chapter again with the body in its own colours and paints at once (#14521). Before, the colours read at bind stayed: a light background under dark mode's light text.
 - Reduced motion: the colours still change, with `transition: none` (a cut). Without the script the page keeps its own colours.
 
 ## Why not on the editor's canvas?

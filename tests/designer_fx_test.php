@@ -754,7 +754,7 @@ var mm = { addEventListener: function (t, f) { mmChange = f; } };
 Object.defineProperty(mm, 'matches', { get: function () { return reducedNow; } });
 var window = {
 	pgFxEditing: true, innerHeight: 800, pageYOffset: 0,
-	matchMedia: function () { return mm; },
+	matchMedia: function (q) { return /reduced-motion/.test(q) ? mm : { matches: false, addEventListener: function () {} }; },
 	getComputedStyle: function (el) { return { display: 'block', position: el.style.position || 'static' }; },
 	IntersectionObserver: function () { this.observe = function (e) { observed.push(e); }; this.unobserve = function (e) { unobserved.push(e); }; },
 	requestAnimationFrame: function (f) { f(); },
@@ -881,6 +881,53 @@ JS;
 	pg_assert_same('matrix(1, 0, 0.0875, 1, 0, 0) scale(1.05)', $got['during'], 'the effect on top of the stylesheet transform');
 	pg_assert_same('', $got['after'], 'no inline transform left: the stylesheet applies again');
 	pg_assert_same('scale(1.05)', $got['plain'], 'a node with none moves as before');
+}
+
+// Once an entrance has played, or a hover effect has gone back, the node
+// has its own transition again: the effect's, with its delay, would stay
+// inline over the stylesheet's (a button's colour change, a Transition or
+// a Hover Transform of the Options panel). A node armed again before then
+// (Every time) keeps the start state's.
+function test_designer_fx_script_gives_the_transition_back()
+{
+	$fake = _test_fx_fake_dom() . <<<'JS'
+window.pgFxEditing = false;
+var loaded = new El({ 'data-pg-fx': 'fade', 'data-pg-fx-trigger': 'load', 'data-pg-fx-delay': '300' });
+loaded.style.transition = 'color 150ms';
+var hover = new El({ 'data-pg-fx': 'slide-up', 'data-pg-fx-trigger': 'hover' });
+var again = new El({ 'data-pg-fx': 'fade', 'data-pg-fx-trigger': 'view', 'data-pg-fx-repeat': '' });
+nodes.push(loaded, hover, again);
+var seenCb = null;
+window.IntersectionObserver = function (f) { seenCb = f; this.observe = function () {}; this.unobserve = function () {}; };
+JS;
+	$steps = <<<'JS'
+var out = {};
+out.playing = loaded.style.transition.indexOf('opacity 600ms ease-out 300ms') === 0;
+var run = function () { var t = timers; timers = []; t.forEach(function (f) { f(); }); };
+run();
+out.loaded = loaded.style.transition;
+hover.listeners.mouseenter[0]();
+run();
+out.hovered = hover.style.transition.indexOf('transform 600ms') !== -1;
+hover.listeners.mouseleave[0]();
+run();
+out.left = hover.style.transition;
+seenCb([{ target: again, isIntersecting: true }]);
+seenCb([{ target: again, isIntersecting: false }]);
+run();
+out.again = [again.style.transition, again.style.opacity];
+console.log(JSON.stringify(out));
+JS;
+	$got = _test_fx_node($fake . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_true($got['playing'], 'the entrance plays with its delay');
+	pg_assert_same('color 150ms', $got['loaded'], 'played: the node\'s own transition again');
+	pg_assert_true($got['hovered'], 'pointed at: the effect\'s transition while it holds');
+	pg_assert_same('', $got['left'], 'gone back: no inline transition left over the stylesheet\'s');
+	pg_assert_same(array('none', '0'), $got['again'], 'armed again before the end: the start state stays still');
 }
 
 // The scroll-linked effects on a fake page 800 px high: each frame puts
@@ -1173,7 +1220,7 @@ var mm = { addEventListener: function (t, f) { mmChange = f; } };
 Object.defineProperty(mm, 'matches', { get: function () { return reducedNow; } });
 var window = {
 	innerHeight: 800, pageYOffset: 0,
-	matchMedia: function () { return mm; },
+	matchMedia: function (q) { return /reduced-motion/.test(q) ? mm : { matches: false, addEventListener: function () {} }; },
 	getComputedStyle: function () { return { position: 'static' }; },
 	requestAnimationFrame: function (f) { f(); },
 	addEventListener: function () {}
@@ -1234,6 +1281,8 @@ dark.bg = 'rgb(17, 17, 17)'; dark.fg = 'rgb(250, 250, 250)';
 var plain = box({ 'data-pg-fx': 'chapter' }, 1600, 600);
 plain.fg = 'rgb(200, 0, 0)';
 nodes.push(dark, plain);
+var themeChange = null;
+window.MutationObserver = function (f) { this.observe = function (el, how) { themeChange = function () { f([]); }; themeChange.how = how; }; };
 
 JS;
 	$steps = <<<'JS'
@@ -1242,6 +1291,12 @@ function scrollTo(y) { [dark, plain].forEach(function (n) { n.rect.top += window
 out.start = [s.backgroundColor, s.color, s.transition];
 scrollTo(700);
 out.dark = [s.backgroundColor, s.color, s.transition];
+dark.bg = 'rgb(240, 240, 240)'; dark.fg = 'rgb(33, 37, 41)';
+if (themeChange) themeChange();
+out.theme = [s.backgroundColor, s.color, s.transition, themeChange ? themeChange.how.attributeFilter : null];
+dark.bg = 'rgb(17, 17, 17)'; dark.fg = 'rgb(250, 250, 250)';
+if (themeChange) themeChange();
+out.themeBack = [s.backgroundColor, s.color];
 scrollTo(1300);
 out.plain = [s.backgroundColor, s.color, s.transition];
 scrollTo(0);
@@ -1269,6 +1324,8 @@ JS;
 
 	pg_assert_same(array('', 'rgb(1, 2, 3)', 'opacity 1s'), $got['start'], 'below the window: the page\'s own colours');
 	pg_assert_same(array('rgb(17, 17, 17)', 'rgb(250, 250, 250)', 'background-color 900ms ease,color 900ms ease'), $got['dark'], 'the dark chapter holds the middle');
+	pg_assert_same(array('rgb(240, 240, 240)', 'rgb(1, 2, 3)', 'none', array('data-bs-theme')), $got['theme'], 'light and dark switched while it holds: its colours read again, at once, a text colour like the page\'s left to the page');
+	pg_assert_same(array('rgb(17, 17, 17)', 'rgb(250, 250, 250)'), $got['themeBack'], 'and back');
 	pg_assert_same(array('', 'rgb(200, 0, 0)', 'background-color 600ms ease,color 600ms ease'), $got['plain'], 'no background of its own: the page\'s, with its text colour');
 	pg_assert_same(array('', 'rgb(1, 2, 3)', 'background-color 600ms ease,color 600ms ease'), $got['own'], 'no chapter at the middle: the page\'s own, over the leaving one\'s duration');
 	pg_assert_same(array('rgb(17, 17, 17)', 'none'), $got['reduced'], 'reduced motion: a cut');

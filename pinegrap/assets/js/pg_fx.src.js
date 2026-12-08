@@ -350,6 +350,10 @@
     var painted = null;
     var pageOwn = null;
     var paintMs = 600;
+    // The next paint cuts (the colours were read again) and whether the
+    // page's light and dark switch is watched.
+    var cut = false;
+    var watching = false;
     var seen = null;
     var queued = false;
     var binds = 0;
@@ -395,6 +399,7 @@
     // the node's own while it moves. Kept the first time one is written.
     function put(t, s, move) {
         var b = base(t);
+        b.puts = (b.puts || 0) + 1;
         t.style.transition = move || 'none';
         t.style.opacity = s.opacity !== '' ? s.opacity : b.opacity;
         var mine = b.transform || b.own;
@@ -407,6 +412,17 @@
             if (b.clip === undefined) b.clip = t.style.clipPath || '';
             t.style.clipPath = s.clip || b.clip;
         }
+    }
+
+    // The node's own transition back once a move of `ms` is over, unless
+    // something moved it since: the effect's transition, with its delay,
+    // would stay inline over the stylesheet's (a button's colour change,
+    // the Options panel's Transition or Hover Transform).
+    function settle(t, ms) {
+        var b = base(t), puts = b.puts;
+        setTimeout(function () {
+            if (b.puts === puts) t.style.transition = b.transition;
+        }, ms + 50);
     }
 
     function restore(t) {
@@ -442,7 +458,9 @@
 
     function play(rec) {
         rec.targets.forEach(function (t, i) {
-            put(t, rest(rec.o), transition(rec.o, rec.o.delay + i * rec.o.stagger));
+            var wait = rec.o.delay + i * rec.o.stagger;
+            put(t, rest(rec.o), transition(rec.o, wait));
+            settle(t, wait + rec.o.duration);
         });
     }
 
@@ -576,11 +594,43 @@
         if (!rec && !chapters.length) {
             s.transition = pageOwn.transition;
         } else {
-            s.transition = reduced() ? 'none' : 'background-color ' + paintMs + 'ms ease,color ' + paintMs + 'ms ease';
+            s.transition = reduced() || cut ? 'none' : 'background-color ' + paintMs + 'ms ease,color ' + paintMs + 'ms ease';
         }
+        cut = false;
         s.backgroundColor = rec && rec.colours.background ? rec.colours.background : pageOwn.background;
         s.color = rec && rec.colours.color ? rec.colours.color : pageOwn.color;
         painted = rec;
+    }
+
+    // Light and dark switched while the page is open (the theme switcher
+    // writes data-bs-theme on <html>, "follow the system" follows the
+    // system): every chapter's colours are read again with the body in its
+    // own, and the page takes the one it wears at once, as the rest of
+    // the page changed. Read once at bind, a chapter would paint the page
+    // in the other mode's colours.
+    function chapterAgain() {
+        if (!chapters.length || !document.body) return;
+        var s = document.body.style;
+        if (pageOwn) {
+            s.transition = 'none';
+            s.backgroundColor = pageOwn.background;
+            s.color = pageOwn.color;
+        }
+        chapters.forEach(function (rec) { rec.colours = chapterRead(rec.el); });
+        painted = false;
+        cut = true;
+        chapter();
+    }
+
+    function chapterWatch() {
+        if (watching) return;
+        watching = true;
+        if (window.MutationObserver) {
+            new window.MutationObserver(chapterAgain).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+        }
+        var scheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+        if (scheme && scheme.addEventListener) scheme.addEventListener('change', chapterAgain);
+        else if (scheme && scheme.addListener) scheme.addListener(chapterAgain);
     }
 
     // The chapter that holds the window's middle paints the page.
@@ -765,6 +815,7 @@
             if (window.pgFxEditing) return;
             rec.colours = chapterRead(el);
             chapters.push(rec);
+            chapterWatch();
             return;
         }
         if (o.effect === 'sticky') {
@@ -810,7 +861,10 @@
             return;
         }
         var on = function () { if (!reduced()) put(el, shift(o), transition(o, o.delay)); };
-        var off = function () { put(el, rest(o), transition(o, 0)); };
+        var off = function () {
+            put(el, rest(o), transition(o, 0));
+            settle(el, o.duration);
+        };
         if (o.trigger === 'hover') {
             el.addEventListener('mouseenter', on);
             el.addEventListener('mouseleave', off);
