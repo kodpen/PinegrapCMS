@@ -261,18 +261,20 @@ function ws_assist_fn_read_fields($rows)
 }
 
 /**
- * The address of a new form's page: its name in plain letters, words
- * joined by hyphens, at most 60 characters; "form" for none. Pure.
+ * The address of a new form's or page's: its name in plain letters, words
+ * joined by hyphens, at most 60 characters; $none when no letter is left.
+ * Pure.
  *
  * @param string $name
+ * @param string $none the address of a name with no plain letters
  * @return string
  */
-function ws_assist_fn_address($name)
+function ws_assist_fn_address($name, $none = 'form')
 {
     $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower(ws_assist_fn_fold(mb_strtolower((string) $name, 'UTF-8')))), '-');
     $slug = trim(substr($slug, 0, 60), '-');
 
-    return ($slug === '') ? 'form' : $slug;
+    return ($slug === '') ? (string) $none : $slug;
 }
 
 /**
@@ -614,7 +616,7 @@ function ws_change_write_form_new($viewer, $action, $record, $values)
 
         db("DELETE FROM shared_components WHERE id = '$sid' LIMIT 1");
 
-        return $fail(implode(' ', (array) ($saved['errors'] ?? array())));
+        return $fail(trim(implode(' ', (array) ($saved['errors'] ?? array()))) ?: lang('The operation failed.'));
     }
 
     $page_id = (int) $saved['page_id'];

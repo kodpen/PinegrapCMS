@@ -154,3 +154,33 @@ function test_workspace_flow_assist_page_new_gate_line_seven()
 	pg_assert_same('page_new', ws_assist_area_of('page_publish', 'update'));
 	pg_assert_same('page_new', ws_assist_area_of('page_new', 'create'));
 }
+
+function test_workspace_flow_assist_page_new_binned_page()
+{
+	$viewer = array('id' => 1, 'role' => 0);
+	$binned = array('id' => 41, '__pn_live' => false, '__pn_binned' => true);
+
+	// A draft a person sent to the Recycle Bin is neither published nor
+	// binned again from a proposal, and the refusal names the bin.
+	pg_assert_same('This page is in the Recycle Bin.', ws_assist_pn_check($viewer, 'page_publish', 'update', $binned, array('published' => true)));
+	pg_assert_same('This page is in the Recycle Bin.', ws_assist_pn_check($viewer, 'page_new', 'delete', $binned, array()));
+
+	// A draft still in the drafts folder may be published or taken back.
+	$draft = array('id' => 41, '__pn_live' => false, '__pn_binned' => false);
+	pg_assert_same('', ws_assist_pn_check($viewer, 'page_publish', 'update', $draft, array('published' => true)));
+	pg_assert_same('', ws_assist_pn_check($viewer, 'page_new', 'delete', $draft, array()));
+	pg_assert_same('This page is on the site already.', ws_assist_pn_check($viewer, 'page_publish', 'update', array('__pn_live' => true), array('published' => true)));
+}
+
+function test_workspace_flow_assist_page_new_address_without_letters()
+{
+	$config = ws_step_assist_normalize(array('template' => 5));
+	$places = ws_assist_pn_places(ws_test_pn_tree());
+	$args = array('title' => 'Spring workshop', 'texts' => array('sd_2:text' => 'Spring workshop'), 'address' => '!!!');
+
+	// An address with no plain letters names a page, never "form".
+	$values = array_column(ws_assist_pn_tool_args($args, $config, $places, 3, array()), 'value', 'field');
+	pg_assert_same('page', $values['name']);
+	pg_assert_same('page', ws_assist_fn_address('—', 'page'));
+	pg_assert_same('form', ws_assist_fn_address('—'));
+}

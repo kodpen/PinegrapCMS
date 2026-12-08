@@ -896,6 +896,9 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         $list = '';
 
         foreach ($rows as $name => $value) {
+            // A product's value as the card prints it: a price is kept in
+            // minor units and a switch as true or false.
+            $value = $product ? ws_change_show('product_new', (string) $name, $value) : $value;
             $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $value), ENT_QUOTES, 'UTF-8')));
 
             if ($text !== '') {

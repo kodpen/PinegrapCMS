@@ -246,7 +246,8 @@ function ws_assist_pn_kinds()
 }
 
 /**
- * A page read for these kinds: whether it is on the site, not a draft.
+ * A page read for these kinds: whether it is on the site (neither a draft
+ * nor in the Recycle Bin) and whether it is in the Recycle Bin.
  *
  * @param string $type
  * @param array  $row the page row
@@ -260,7 +261,9 @@ function ws_assist_pn_record_of($type, $row)
 
     ws_assist_pn_load();
     $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $row['id'] . "'");
-    $row['__pn_live'] = ($folder !== null) && ($folder !== false) && !pg_page_is_draft((int) $folder);
+    $bin = function_exists('pg_recycle_bin_folder_ids') ? array_map('intval', (array) pg_recycle_bin_folder_ids()) : array();
+    $row['__pn_binned'] = ($folder !== null) && ($folder !== false) && in_array((int) $folder, $bin, true);
+    $row['__pn_live'] = ($folder !== null) && ($folder !== false) && !$row['__pn_binned'] && !pg_page_is_draft((int) $folder);
 
     return $row;
 }
@@ -379,6 +382,12 @@ function ws_assist_pn_form_name($page_id)
  */
 function ws_assist_pn_check($viewer, $type, $action, $record, $values)
 {
+    // A page a person sent to the Recycle Bin is restored there, not
+    // published or binned again from a proposal.
+    if ((($type === 'page_publish') || ($action === 'delete')) && !empty($record['__pn_binned'])) {
+        return lang('This page is in the Recycle Bin.');
+    }
+
     if ($type === 'page_publish') {
         return (!empty($values['published']) && !empty($record['__pn_live'])) ? lang('This page is on the site already.') : '';
     }
@@ -467,7 +476,7 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     };
 
     if ($action === 'delete') {
-        $refusal = !empty($record['__pn_live']) ? lang('This page is on the site now, so it is not taken back from here.') : '';
+        $refusal = ws_assist_pn_check($viewer, 'page_new', 'delete', $record, array());
 
         if (($refusal === '') && !ws_change_recycle_ready()) {
             $refusal = lang('This site has no recycle bin, so a page is not deleted from here.');
@@ -522,12 +531,22 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     $check = _validate_and_clean_tree_json(pg_designer_tree_encode($tree));
     $clean = empty($check['ok']) ? null : json_decode($check['cleaned_json'], true);
 
+    // The form's block made above is the new page's alone: a page that is
+    // not saved takes it back, so no unused block is left in the list.
+    $unblock = function () use (&$block) {
+        if (is_array($block) && ((int) $block['id'] > 0)) {
+            db("DELETE FROM shared_components WHERE id = '" . (int) $block['id'] . "' LIMIT 1");
+        }
+    };
+
     if (!is_array($clean)) {
+        $unblock();
+
         return $fail(lang('The page could not be read.'));
     }
 
     // Another page or address holding the name moves it on to the next free one.
-    $base = ws_assist_fn_address(((string) ($values['name'] ?? '') !== '') ? (string) $values['name'] : (string) ($values['title'] ?? ''));
+    $base = ws_assist_fn_address(((string) ($values['name'] ?? '') !== '') ? (string) $values['name'] : (string) ($values['title'] ?? ''), 'page');
     $address = $base;
 
     for ($n = 2; pg_coll_pages_taken(array($address)) && ($n < 50); $n++) {
@@ -553,7 +572,9 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     }
 
     if (empty($saved['ok']) || ((int) $saved['page_id'] <= 0)) {
-        return $fail(implode(' ', (array) ($saved['errors'] ?? array())));
+        $unblock();
+
+        return $fail(trim(implode(' ', (array) ($saved['errors'] ?? array()))) ?: lang('The operation failed.'));
     }
 
     $page_id = (int) $saved['page_id'];
@@ -619,6 +640,10 @@ function ws_change_write_page_publish($viewer, $action, $record, $values)
     ws_assist_pn_load();
     $id = (int) $record['id'];
     $on = !empty($values['published']);
+
+    if ($on && !empty($record['__pn_binned'])) {
+        return array('ok' => false, 'error' => lang('This page is in the Recycle Bin.'), 'id' => $id);
+    }
     $folder = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . $id . "'");
 
     if (!pg_page_draft_move($id, !$on, $folder, (int) $viewer['id'])) {
@@ -768,7 +793,7 @@ function ws_assist_pn_tool_args($args, $config, $places, $folder, $reach)
     $address = is_scalar($args['address'] ?? null) ? trim((string) $args['address']) : '';
 
     if ($address !== '') {
-        $values['name'] = ws_assist_fn_address($address);
+        $values['name'] = ws_assist_fn_address($address, 'page');
     }
 
     $description = is_scalar($args['description'] ?? null) ? trim((string) $args['description']) : '';
@@ -887,7 +912,7 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
 
     $title = trim((string) ($values['title'] ?? ''));
     $description = trim((string) ($values['description'] ?? ''));
-    $address = '/' . (((string) ($names['address'] ?? '') !== '') ? (string) $names['address'] : ws_assist_fn_address(((string) ($values['name'] ?? '') !== '') ? (string) $values['name'] : $title));
+    $address = '/' . (((string) ($names['address'] ?? '') !== '') ? (string) $names['address'] : ws_assist_fn_address(((string) ($values['name'] ?? '') !== '') ? (string) $values['name'] : $title, 'page'));
     $made = ((int) $change['record_id'] > 0) && in_array((string) $change['status'], array('applied', 'undone'), true);
     $state = $made ? lang('made as a draft') : (((string) $change['status'] === 'pending') ? lang('opens as a draft') : ws_assist_diff_status_text((string) $change['status']));
     $edit = !empty($data['may_edit']);
@@ -1017,7 +1042,8 @@ function ws_assist_pn_diff($data)
     $template = (int) ($values['template'] ?? 0);
     $page = ((int) $change['record_id'] > 0) ? pg_page_edit_row((int) $change['record_id']) : false;
     $names = array(
-        'template' => ($template > 0) ? (string) db_value("SELECT page_title FROM page WHERE page_id = '" . $template . "'") : '',
+        // A page without a title is named by its address, as the Permissions tab offers it.
+        'template' => ($template > 0) ? (string) db_value("SELECT IF(page_title <> '', page_title, page_name) FROM page WHERE page_id = '" . $template . "'") : '',
         'form'     => ws_assist_pn_form_name((int) ($values['form'] ?? 0)),
         'address'  => is_array($page) ? (string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $change['record_id'] . "'") : '',
     );
