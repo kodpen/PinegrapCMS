@@ -5732,19 +5732,16 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         }
     }
 
-    // The files it tags and the cover its Board card shows (ws_task_files.php),
-    // read only for a task that tags a file or a product.
+    // The files it tags and the cover its Board card shows (ws_task_files.php,
+    // api_task_files.php), read only for a task that tags a file or a product.
     $files = array();
     $cover = null;
+    $types = array_column($refs, 'type');
 
-    foreach ($refs as $ref) {
-        if ($ref['type'] === 'file') {
-            $files[] = $ref['id'];
-        }
-    }
-
-    if (!empty($files) || in_array('product', array_column($refs, 'type'), true)) {
-        $shown = ws_task_files_detail($viewer, $task)['cover'];
+    if (in_array('file', $types, true) || in_array('product', $types, true)) {
+        $detail = ws_task_files_detail($viewer, $task);
+        $files = ws_api_task_files($detail['files'], ws_task_files_messages($viewer, array_column($detail['files'], 'id')));
+        $shown = $detail['cover'];
         $cover = $shown ? array('file_id' => ($shown['file_id'] > 0) ? $shown['file_id'] : null, 'url' => $shown['url'], 'chosen' => $shown['chosen']) : null;
     }
 
@@ -5775,7 +5772,7 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'checklist_done'    => (int) ($task['items_done'] ?? 0),
         'checklist_total'   => (int) ($task['items_total'] ?? 0),
         'notes_count'       => (int) ($task['notes_count'] ?? 0),
-        'files'             => array_values(array_unique($files)),
+        'files'             => $files,
         'cover'             => $cover,
         // The tasks it cannot start before, and the ones that wait for it
         // (task_links.php); the minutes spent on it (task_time.php).
@@ -5830,7 +5827,7 @@ function ws_api_task_schema()
         'checklist_done'    => 'integer',
         'checklist_total'   => 'integer',
         'notes_count'       => 'integer',
-        'files'             => array('integer'),
+        'files'             => array('WorkspaceTaskFile'),
         'cover'             => 'object?',
         'blocked_by'        => array('integer'),
         'blocks'            => array('integer'),
@@ -6223,14 +6220,22 @@ function ws_api_tasks_create($params)
         }
     }
 
-    api_dry_run_stop('created', 'workspace_task', array(
+    $rehearsed = array(
         'title'      => $checked['clean']['title'],
         'channel_id' => (int) ($checked['clean']['channel_id'] ?? 0),
         'assignees'  => $checked['clean']['assignees'] ?? array(),
         'stage_id'   => ($stage !== null) ? (int) $stage['id'] : null,
         'labels'     => ($labels !== null) ? $labels['ids'] : array(),
         'warnings'   => $warnings,
-    ));
+    );
+
+    // POST /workspace/tasks/{id}/duplicate makes its copy here
+    // (api_task_files.php); the router passes no such key from a body.
+    if (!empty($params['copy_of'])) {
+        $rehearsed['copy_of'] = (int) $params['copy_of'];
+    }
+
+    api_dry_run_stop('created', 'workspace_task', $rehearsed);
 
     if (($stage !== null) && ((int) $stage['id'] > 0)) {
         $data['stage_id'] = (int) $stage['id'];
@@ -6253,6 +6258,12 @@ function ws_api_tasks_create($params)
 
     if (($values !== null) && !empty($values['values'])) {
         ws_task_fields_write(ws_task($result['task_id']), $values['values']);
+    }
+
+    // A copy wears its source's chosen cover, or none, while its description
+    // still tags that picture (ws_task_duplicate_cover()).
+    if (isset($params['copy_cover']) && ((int) $params['copy_cover'] !== 0) && ws_task_cover_ready()) {
+        db("UPDATE ws_tasks SET cover_file_id = '" . (int) $params['copy_cover'] . "' WHERE id = '" . (int) $result['task_id'] . "'");
     }
 
     if (!empty($data['channel_id'])) {

@@ -14,7 +14,7 @@ module: ws_task_files
 ## How is the cover chosen?
 - `ws_tasks.cover_file_id` INT (2026.11.0, 11.0.309; owner approved 2026-12-04): a tagged file id once chosen, 0 by itself, -1 none.
 - Shown: the chosen picture while still tagged and openable, else the first such picture, else the main picture of the first tagged product, else none; -1 shows none (`ws_task_cover_choice()`, pure). A picture is jpg, jpeg, png, gif, webp, avif by name; SVG is not.
-- "Use as cover" calls `ws_task_cover` (panel action): the pressed picture, or -1 when it is the cover shown already ("a second press takes it off", `ws_task_cover_pressed()`). Only a tagged picture is taken.
+- "Use as cover" calls `ws_task_cover` (panel action): the pressed picture, or -1 when it is the cover shown already ("a second press takes it off", `ws_task_cover_pressed()`). Only a tagged picture is taken: `ws_task_cover_check()`, shared with the API route.
 
 ## Where does the cover and the paper clip show?
 - Channel Board: the cover 16:9 across the card's top, its 320 px copy (`ws_file_thumb_url()`), read for all cards at once in `ws_channel_board()` (`ws_task_covers_map()`).
@@ -26,6 +26,6 @@ module: ws_task_files
 - On a phone a switch row of "Filter" ("Show covers", "Show cancelled") is at least 40 px high.
 
 ## What does the API give?
-- `GET /workspace/tasks/{id}` and the lists: `files` (file ids in tag order) and `cover` (`file_id` or null for a product's picture, `url`, `chosen`), null when nothing shows. The cover is read only for a task that tags a file or a product. Choosing a cover has no API route yet.
+- `GET /workspace/tasks/{id}` and the lists: `files` as objects with the message a token fetches each through, and `cover` (`file_id` or null for a product's picture, `url`, `chosen`), null when nothing shows. `POST /workspace/tasks/{id}/cover` chooses it: `api/workspace-task-files-cover-duplicate-api.md`.
 
 Related: docs/memory/workspace/workspace-board-places.md, docs/memory/workspace/workspace-task-read-page.md, docs/memory/workspace/workspace-channel-board-look.md

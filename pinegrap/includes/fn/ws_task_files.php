@@ -446,6 +446,66 @@ function ws_task_files_detail($viewer, $task)
 }
 
 /**
+ * The checks of a cover choice, shared by the drawer's "Use as cover" and
+ * POST /workspace/tasks/{id}/cover: the site keeps covers, the person may
+ * change the task, and a file id names a picture the task tags.
+ *
+ * @param array $viewer
+ * @param array $task
+ * @param int   $file_id a tagged picture, 0 the first picture, -1 none
+ * @return array ok, error, forbidden (the person may not change it), detail
+ *               (ws_task_files_detail())
+ */
+function ws_task_cover_check($viewer, $task, $file_id)
+{
+    $file_id = (int) $file_id;
+
+    if (!ws_task_cover_ready()) {
+        return array('ok' => false, 'error' => lang('This site cannot keep a cover yet: its database has to be upgraded.'), 'forbidden' => false, 'detail' => null);
+    }
+
+    if (!ws_can_edit_task($viewer, $task)) {
+        return array('ok' => false, 'error' => lang('You may not change this task.'), 'forbidden' => true, 'detail' => null);
+    }
+
+    $detail = ws_task_files_detail($viewer, $task);
+
+    if ($file_id > 0) {
+        $picture = false;
+
+        foreach ($detail['files'] as $file) {
+            if (((int) $file['id'] === $file_id) && $file['picture']) {
+                $picture = true;
+            }
+        }
+
+        if (!$picture) {
+            return array('ok' => false, 'error' => lang('Only a picture of this task can be its cover.'), 'forbidden' => false, 'detail' => $detail);
+        }
+    } elseif ($file_id < -1) {
+        return array('ok' => false, 'error' => lang('Only a picture of this task can be its cover.'), 'forbidden' => false, 'detail' => $detail);
+    }
+
+    return array('ok' => true, 'error' => '', 'forbidden' => false, 'detail' => $detail);
+}
+
+/**
+ * Stores a task's cover choice and announces it (workspace.task.updated,
+ * changed cover). Call ws_task_cover_check() first.
+ *
+ * @param array $task
+ * @param int   $value a tagged picture, 0 the first picture, -1 none
+ */
+function ws_task_cover_write($task, $value)
+{
+    db("UPDATE ws_tasks SET cover_file_id = '" . (int) $value . "', updated_at = '" . time() . "' WHERE id = '" . (int) $task['id'] . "'");
+
+    if (function_exists('ws_task_updated_announce')) {
+        ws_task_updated_announce($task['id'], array('cover'));
+    }
+}
+
+/**
  * Sets the cover of a task from the drawer's "Use as cover": the pressed
  * file, or none when it was the cover shown. Only a picture the task tags
  * may be chosen.
@@ -459,34 +519,15 @@ function ws_task_cover_set($viewer, $task, $file_id)
 {
     $file_id = (int) $file_id;
 
-    if (!ws_task_cover_ready()) {
-        return array('ok' => false, 'error' => lang('This site cannot keep a cover yet: its database has to be upgraded.'), 'cover_file_id' => 0);
+    // The drawer presses a picture; "no picture" is the second press.
+    $check = ws_task_cover_check($viewer, $task, max(1, $file_id));
+
+    if (!$check['ok']) {
+        return array('ok' => false, 'error' => $check['error'], 'cover_file_id' => 0);
     }
 
-    if (!ws_can_edit_task($viewer, $task)) {
-        return array('ok' => false, 'error' => lang('You may not change this task.'), 'cover_file_id' => 0);
-    }
-
-    $detail = ws_task_files_detail($viewer, $task);
-    $picture = false;
-
-    foreach ($detail['files'] as $file) {
-        if (((int) $file['id'] === $file_id) && $file['picture']) {
-            $picture = true;
-        }
-    }
-
-    if (!$picture) {
-        return array('ok' => false, 'error' => lang('Only a picture of this task can be its cover.'), 'cover_file_id' => 0);
-    }
-
-    $value = ws_task_cover_pressed($file_id, $detail['cover'] ? $detail['cover']['file_id'] : 0);
-
-    db("UPDATE ws_tasks SET cover_file_id = '" . $value . "', updated_at = '" . time() . "' WHERE id = '" . (int) $task['id'] . "'");
-
-    if (function_exists('ws_task_updated_announce')) {
-        ws_task_updated_announce($task['id'], array('cover'));
-    }
+    $value = ws_task_cover_pressed($file_id, $check['detail']['cover'] ? $check['detail']['cover']['file_id'] : 0);
+    ws_task_cover_write($task, $value);
 
     return array('ok' => true, 'error' => '', 'cover_file_id' => $value);
 }
@@ -565,4 +606,63 @@ function ws_task_files_kept_by($viewer, $message)
     }
 
     return ws_task_files_kept_line($numbers, $hidden);
+}
+
+/**
+ * The message that carries each file and that the reader may open: the
+ * first one written, not deleted, in a channel the reader reads.
+ *
+ * @param array $viewer
+ * @param int[] $file_ids
+ * @return array file id => message id
+ */
+function ws_task_files_messages($viewer, $file_ids)
+{
+    $file_ids = array_values(array_unique(array_filter(array_map('intval', (array) $file_ids))));
+
+    if (empty($file_ids)) {
+        return array();
+    }
+
+    $rows = (array) db_items("SELECT id, channel_id, file_id FROM ws_messages
+        WHERE file_id IN (" . implode(',', $file_ids) . ") AND deleted_at = 0 ORDER BY id");
+    $readable = array();
+
+    foreach ($rows as $row) {
+        $channel_id = (int) $row['channel_id'];
+
+        if (!isset($readable[$channel_id])) {
+            $readable[$channel_id] = ws_can_read_channel($viewer, ws_channel($channel_id));
+        }
+    }
+
+    // A message of an earlier version of a conversation is kept as it was.
+    if (function_exists('ws_message_in_past')) {
+        $rows = array_values(array_filter($rows, function ($row) { return !ws_message_in_past($row); }));
+    }
+
+    return ws_task_files_messages_pick($rows, array_keys(array_filter($readable)));
+}
+
+/**
+ * The first message of each file in a channel the reader reads. Pure.
+ *
+ * @param array[] $rows     id, channel_id, file_id in the order written
+ * @param int[]   $channels the channels the reader reads
+ * @return array file id => message id
+ */
+function ws_task_files_messages_pick($rows, $channels)
+{
+    $channels = array_flip(array_map('intval', (array) $channels));
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        $file_id = (int) $row['file_id'];
+
+        if (($file_id > 0) && !isset($out[$file_id]) && isset($channels[(int) $row['channel_id']])) {
+            $out[$file_id] = (int) $row['id'];
+        }
+    }
+
+    return $out;
 }
