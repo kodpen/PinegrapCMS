@@ -17,7 +17,7 @@ description: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's dire
 - The plan stays open: some time after the approval a second, fuller version is submitted, and policy 3F (the developer controls every endpoint, against sites that are their owners') is taken up then. CB5 closes the plan after that.
 
 ## What is asked of the owner along the way?
-- The repository `kodpen/pinegrap-claude-plugin` is public since 2026-12-08 on his word. Open: the plugin's name, which the form's check would refuse as it stands (`api/claude-plugin-directory-form.md`).
+- The repository `kodpen/pinegrap-claude-plugin` is public since 2026-12-08 on his word. The plugin is named `pinegrap-cms`, "Pinegrap CMS" (`workflow/decisions-made-product-190.md`), and the form's check passes.
 - Done on 2026-12-08: he read and approved the privacy policy, chose the icon, had the pages published, the test site filled and the repository opened (`api/claude-plugin-listing-pages.md`, `api/claude-plugin-test-site.md`).
 - His: the form's answers, its confirmations and the submission, from his own account (`api/claude-plugin-directory-form.md`); a session accepts no terms and submits nothing.
 - His: the question to Anthropic on a connector whose address is each customer's own, sent from his mail (`api/claude-connector-listing.md`).
