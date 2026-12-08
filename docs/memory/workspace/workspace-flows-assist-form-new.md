@@ -17,7 +17,7 @@ description: Creating forms area of the assistant box: kind form_new (a draft pa
 ## What does the kind hold?
 - `form_new` (tag `page`, table `page`): `name` (text 100, required), `fields` (value kind `form_fields`, ≤50 fields, ≤50 choices), `message`, `notify_email`. Each field is read back from the made form (`ws_assist_fn_record_of()`: `__fn_name`, `__fn_fields`, `__fn_message`, `__fn_notify`, `__fn_records`), so undo finds it as made or is stale.
 - `ws_assist_fn_fields()`: label (≤255, no `<` `>`), a type of `ws_assist_fn_types()` (the form editor's types without information and file upload), names unique as the database compares them, choices only and always for pick list, radio button, check box. A check box of several choices is never required: the block requires a lone box only.
-- `ws_change_check()`: fields given, no other form of that name, a design there.
+- `ws_change_check()`: fields given, a message with no `<` `>` (printed as markup; propose_form names it `on_submit.message`), no other form of that name, a design there.
 
 ## Who applies, how is it undone?
 - A full designer (`pg_designer_is_full()`, roles 0-1); a made page's folder must be theirs to edit.
@@ -27,4 +27,5 @@ description: Creating forms area of the assistant box: kind form_new (a draft pa
 - `propose_form` {name, fields [{label, type, required, choices}], on_submit {message, notify_email}, reason, rule}, offered while the area may create. It checks the form, then sends each field as `propose_change` of the kind through the job's runner (gate, limit, log); the rule is logged once. One new form per job turn: a second call replaces the first.
 
 ## What does the drawer show?
-- Its own drawer (`ws_assist_fn_diff()`, called from `ws_assist_diff()`): the form's name, "New form · N fields · not made yet" (then "made as a draft"), pill "New"; "Fields to make" as a table Field, Type, Mandatory (choices under the label); "Why:", "On submit:" (`ws_assist_fn_on_submit()`), where it looked, the rule; foot "Approve and make", "Edit" (name, message, address given), "Dismiss", once made "Open the page" (the draft in the editor). Styles `.ws-fn-*` in `backend_ws_assist.src.css`.
+- Its own drawer (`ws_assist_fn_diff()`, called from `ws_assist_diff()`): the form's name, "New form · N fields · not made yet" (then "made as a draft"), pill "New"; "Fields to make" as a table Field, Type, Mandatory (choices under the label); "Why:", "On submit:" (`ws_assist_fn_on_submit()`), where it looked, the rule; foot "Approve and make", "Edit" (name, message, address given), "Dismiss", once applied "Open the page" (the draft in the editor).
+- Undone, the meta line says "Undone" and the foot has no link: the page is in the Recycle Bin. Styles `.ws-fn-*` in `backend_ws_assist.src.css`.
