@@ -1,6 +1,6 @@
 ---
 name: workspace-task-list-create-api
-description: GB4 task list and create in the API/MCP: GET /workspace/tasks Board filters and cursor=first paging; POST /workspace/tasks with column, labels, fields
+description: GB4 (#14314) task list and create in the API/MCP: GET /workspace/tasks Board filters and cursor=first paging; POST /workspace/tasks with column, labels, fields
 ---
 
 ## Which filters does GET /workspace/tasks take?
