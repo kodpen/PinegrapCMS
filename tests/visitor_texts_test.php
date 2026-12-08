@@ -103,3 +103,29 @@ function test_visitor_texts_step_adds_the_columns_read()
 		pg_assert_contains("'" . $text['id'] . "'", $body, $column);
 	}
 }
+
+// The referring address on the visitor screen is visitor input: linked only
+// when it is an http or https address, opened without handing the panel tab
+// or its address to the other site, and shown as plain text otherwise (an
+// app's referrer, a path that would open the panel itself, a script).
+function test_visitor_referer_html()
+{
+	pg_assert_same('-', pg_visitor_referer_html(''));
+	pg_assert_same('-', pg_visitor_referer_html(null));
+
+	pg_assert_same('<a class="pg-link-secondary text-break" href="https://www.google.com/" target="_blank" rel="noopener noreferrer">https://www.google.com/</a>', pg_visitor_referer_html('https://www.google.com/'));
+	pg_assert_contains('href="HTTP://Example.com/a?b=1&amp;c=&quot;2&quot;"', pg_visitor_referer_html('HTTP://Example.com/a?b=1&c="2"'), 'any case, escaped');
+
+	pg_assert_same('android-app://com.google.android.gm/', pg_visitor_referer_html('android-app://com.google.android.gm/'), 'an app: no empty link');
+	pg_assert_same('/pinegrap/view_users.php', pg_visitor_referer_html('/pinegrap/view_users.php'), 'a path on this site');
+	pg_assert_same('//evil.example/', pg_visitor_referer_html('//evil.example/'), 'protocol-relative');
+	pg_assert_same('javascript:alert(1)', pg_visitor_referer_html('javascript:alert(1)'));
+	pg_assert_same('&lt;b&gt;x', pg_visitor_referer_html('<b>x'), 'plain text escaped');
+	pg_assert_same('https://a b/', pg_visitor_referer_html('https://a b/'), 'a space is no address');
+
+	$long = 'https://example.com/' . str_repeat('ç', 200);
+	$html = pg_visitor_referer_html($long);
+
+	pg_assert_contains('href="' . $long . '"', $html, 'the link keeps the whole address');
+	pg_assert_contains('>' . mb_substr($long, 0, 100, 'UTF-8') . '...</a>', $html, 'the text is cut at 100 characters');
+}
