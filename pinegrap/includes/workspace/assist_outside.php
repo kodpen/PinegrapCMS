@@ -264,7 +264,9 @@ function ws_assist_outside_page_text($body, $type)
     }
 
     if (!mb_check_encoding($body, 'UTF-8')) {
-        $charset = preg_match('/charset=["\']?([a-z0-9_-]+)/i', (string) $type, $match) ? $match[1] : 'ISO-8859-1';
+        // The answer's type names the charset, else the page's <meta>.
+        $charset = preg_match('/charset=["\']?([a-z0-9_-]+)/i', (string) $type, $match) ? $match[1]
+            : (preg_match('/<meta\b[^>]*\bcharset\s*=\s*["\']?([a-z0-9_-]+)/i', substr($body, 0, 4096), $match) ? $match[1] : 'ISO-8859-1');
         $converted = @mb_convert_encoding($body, 'UTF-8', in_array(strtoupper($charset), array_map('strtoupper', mb_list_encodings()), true) ? $charset : 'ISO-8859-1');
         $body = is_string($converted) ? $converted : '';
     }

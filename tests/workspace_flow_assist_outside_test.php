@@ -257,3 +257,15 @@ function test_workspace_flow_assist_outside_page_text_cut_inside_a_letter()
 	pg_assert_same('Ağaç budaması ş', ws_assist_outside_page_text($body, 'text/html; charset=utf-8'));
 	pg_assert_same('Şişli', ws_assist_outside_page_text(mb_convert_encoding('Şişli', 'Windows-1254', 'UTF-8'), 'text/plain; charset=windows-1254'), 'a page in another charset is still read in it');
 }
+
+function test_workspace_flow_assist_outside_page_text_meta_charset()
+{
+	// A page whose answer names no charset says it in its <meta>.
+	$body = '<html><head><meta charset="windows-1254"><title>x</title></head><body><p>' . mb_convert_encoding('Şişli şubesi', 'Windows-1254', 'UTF-8') . '</p></body></html>';
+
+	pg_assert_contains('Şişli şubesi', ws_assist_outside_page_text($body, 'text/html'));
+
+	$body = '<html><head><meta http-equiv="Content-Type" content="text/html; charset=iso-8859-9"></head><body>' . mb_convert_encoding('Ağaç', 'ISO-8859-9', 'UTF-8') . '</body></html>';
+
+	pg_assert_contains('Ağaç', ws_assist_outside_page_text($body, 'text/html'));
+}
