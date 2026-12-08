@@ -78,9 +78,13 @@
             return null;
         }
 
-        // A status is a pill in its choice's tone, its own dot first.
+        // A status is a pill in its choice's tone, its own dot first; a long
+        // choice ends in an ellipsis inside the row, its whole label the title.
         if (row.type === 'status') {
-            var pill = h.el('span', 'pg-pill', row.text);
+            var pill = h.el('span', 'pg-pill ws-tf-pill');
+
+            pill.appendChild(h.el('span', 'ws-tf-ellipsis', row.text));
+            pill.title = row.text;
 
             if (row.tone) {
                 pill.style.setProperty('--pg-tone', row.tone);
@@ -835,7 +839,9 @@
                     value.appendChild(dot(k.el, part.tone));
                 }
 
-                value.appendChild(document.createTextNode(part.text));
+                // A long value ends in an ellipsis on the card's one line.
+                value.appendChild(k.el('span', 'ws-tf-ellipsis', part.text));
+                item.title = part.name + ' ' + part.text;
                 item.appendChild(value);
             }
 
