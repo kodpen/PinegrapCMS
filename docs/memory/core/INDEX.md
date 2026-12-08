@@ -258,7 +258,7 @@
 - sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify()) [decision: decisions-made-product-13.md, decisions-made-product-39.md]
 - sign-in-page-recycle-bin.md: A legacy sign-in page type's page (login, logout, forgot password, registration entrance) in the Recycle Bin is not the site's page: pg_page_type_live_row() and the old login screen it fixed (#12591)
 - site-fetch-language.md: Site-side fetch()/XMLHttpRequest calls send the page language (pg_lang from <html data-pg-lang>) themselves: which scripts do it, how the server reads it, the scan test
-- site-log-client-address.md: Which address a site log row records: pg_auth_request_address(), the visitor behind a trusted proxy, in both log_activity() copies and the e-mail-a-friend limit (#2044)
+- site-log-client-address.md: Which address a site log row, an order, a form submission, a payment call and the ERP audit log record: pg_auth_request_address(), the visitor behind a trusted proxy (#2044, PR #14549)
 - site-path-detection.md: How a request finds the site path (PATH) from SCRIPT_NAME and the software folder, in any case; when config.path is written and when it is not (cron reads it)
 - sms-consent-box.md: The SMS marketing box beside the e-mail box (PR #3660, #3694 checkout, #3715 custom forms): when it is drawn, how it starts, the consent_log sms rows it writes [decision: decisions-made-customers.md, decisions-made-product-8.md]
 - sms-consent-custom-form.md: The SMS marketing question on custom forms (PR #3715): the opt_in_sms binding, which is no contacts column, when it is drawn, how it starts, the sms:marketing row it writes

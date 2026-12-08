@@ -169,6 +169,7 @@
 - mail-add-sheet.md: Add a mailbox as the three-step sheet (EM5 #11175): Choose, Sign in, Details; the provider buttons on the site's own applications, the return, Test connection before the box is stored, Finish
 - mail-add-waiting.md: After Add a mailbox's Test connection: the answer, Details opened again on the page and in the settings dialog, the "waiting for its last step" row with Continue and Discard (#12696)
 - mail-api-html-files.md: HTML and files in Workspace e-mail sent or drafted over the API and MCP (MT5, #9541): html, file_ids, file right at Send, draft_files, draft_app_id [decision: decisions-made-schema-19.md]
+- mail-api-later-blocks-signature.md: Mail over the API since GO8 (#14550): send_at on a reply or new mail, the mail's send_at, cancel-send; a sender blocked and the block list; the person's own signature read and set (no tool)
 - mail-api-reading.md: A chat reading Workspace e-mail over the API and MCP (MT2): one mail whole, its cleaned HTML on request, its files listed and fetched as JSON, the outside mark, text_max
 - mail-api-reply.md: The API's plain-text answer to an e-mail conversation (POST …/reply without html or file_ids): sent at once by ws_mail_reply_send(), the bounce list and the hourly limit it keeps (#9674), its refusals
 - mail-api-triage.md: Mail over the API since GO1 (#14206): priority, source, resolve-by and remind_at on the conversation, the priority change and filter, Remind me later, remind_days, "I am away"
@@ -356,6 +357,7 @@
 - workspace-api-endpoint-rules.md: Writing a Workspace API endpoint: Site Log lines in the owner's name (ws_api_as_owner()), bell rows, search scopes per record type, the scope ceiling, files, events, where the other rules are
 - workspace-api-flow-draft-patch.md: A flow's draft through the API (GF6, #14398): boxes sent without a place laid out (ws_flow_draft_place()), POST /workspace/flows/{id}/patch, a proposed flow's frames and leave rules
 - workspace-api-flow-templates-person-actions.md: GF7 in the API: a flow's draft saved as a site template, renamed, binned (tools); Run now, a job stopped, its question answered, its run undone, a change undone (the person's session only, no tools)
+- workspace-api-flow-web-address.md: GF8 in the API: a flow's web start address read and renewed (GET/POST …/web-address), the person's own team devices session only, no MCP tools, starts_runs, 409 no_encryption_key (#14550)
 - workspace-api-forward.md: Forwarding messages over the Workspace API and MCP (POST /workspace/channels/{id}/forwards): the check shared with the panel, access, whose name it carries, why it is a tool
 - workspace-api-layout-writes.md: Workspace API layout writes the same for everybody (a channel into a group): gated like changing the channel, not ws_api_person_only(); access writes name who comes in and leaves
 - workspace-api-message-canvas.md: file.canvas of an API message (#8649, PR #9161): a canvas picture's newest version and pending, server or drawn, read once a page; which writes touch the message so changed_since and sync bring it
@@ -484,7 +486,7 @@
 - workspace-command-topic-search-memory.md: /topic (/konu), /search (/ara) and /memory (/bellek) in a Workspace channel (CC6b): what each reads, the function it writes through, its gate, live line and answer (#10277) [decision: here]
 - workspace-composer-expanded.md: The composer's "Aa" expanded box (Editor.expand()): Enter a new line, Ctrl/Cmd+Enter sends, every tool shown, the per-viewer choice in localStorage, how the switch gets on the row without workspace.js
 - workspace-composer-later.md: Workspace writing-box tools (toolbar, lists, headings, highlight, slash inserts, smart paste, saved replies, AI rewrite, find): the owner's answers that still bind and what is left for later
-- workspace-composer-menu-follow.md: A menu of the writing box (attach, emoji, insert, send later) follows its button and stays open when the phone's keyboard goes down; every other menu closes on a resize
+- workspace-composer-menu-follow.md: Writing-box menus and a message's long-press menu opened with the keyboard up follow their button or row when the phone keyboard goes down; other menus close on a resize
 - workspace-composer-send-once.md: One Send of the Workspace composer with waiting files posts one message: a second Send, Enter or tap while the files upload does not post the words again alone (#13293) [decision: here]
 - workspace-composer-touch.md: Workspace fields on a touch screen: 16px so iOS does not zoom (tipFieldClass(), ws-tip-touch, --pg-text-field-touch, selectors heavier than .pg-input-sm), the table size picker's 2.5rem cells
 - workspace-context-menu.md: Workspace messages take focus (one roving Tab stop); the own context menu and floating boxes give focus back, Tab closes a menu, radio entries, aria-haspopup openers

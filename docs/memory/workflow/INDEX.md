@@ -177,6 +177,7 @@
 - bug-hunt-areas-carrier-webhook.md: Bug hunt of the shared carrier webhook (2026-12-05): no fault found, what was read clean, what was left and why
 - bug-hunt-areas-cart-quotes.md: The bug hunt of cart quotes (2026-12-02, #12837): four faults fixed on the link and the list, what was read clean, what was not run
 - bug-hunt-areas-cart-recovery.md: Bug hunt of cart recovery (2026-12-06, #13876): touches, figures, What weakens recovery; counter carts, a message per profile, the operator's mail fixed; what read clean and was left
+- bug-hunt-areas-catalog-edit.md: Bug hunt of the Catalog Manager catalog pages and quick edit (catalog_pages.php, handle_catalog_edit.php), 2026-12-08, #14551: three page-list faults, what read clean
 - bug-hunt-areas-catalog-manager.md: Bug hunt of the Catalog Manager write paths (2026-12-05, PR #13647): paste and its Undo, membership removal, Publish, restore; six faults fixed, one issue opened, what read clean
 - bug-hunt-areas-channel-access-icons.md: Bug hunt of channel access in the API (kind, join, clear, version rename) and a channel's own icon (2026-12-08): two fixes, what read clean, issue #14415 left for workspace.js
 - bug-hunt-areas-channel-board.md: Bug hunt of a channel's Board tab (2026-11-26, PR #11743): who sees and moves a card, the four figures against the lists, moves, the board's rules, the kept view and ?view=board/list
@@ -204,6 +205,7 @@
 - bug-hunt-areas-common-dynamic-regions.md: Bug hunt of the common and dynamic regions (2026-12-06, PR #13918): the inline region save's refusals, status codes and repeated page region saves fixed; one issue (#13924); what read clean [decision: decisions-made-product-175.md]
 - bug-hunt-areas-connections-merges.md: The bug hunt in Connections after the CX11 merges (area connections-merges): Claude's, the chat services' and the MCP connectors' pages; the faults fixed and what was read clean
 - bug-hunt-areas-connections-unsplash-cloudflare.md: The bug hunt of the Unsplash key and the Cloudflare token and zone on Connections (CK1, CK2), 2026-12-08, PR #14231: one text fault fixed, issue #14239, what read clean
+- bug-hunt-areas-contact-group-form.md: Bug hunt of the contact group form (Create/Edit Contact Group, 2026-12-08): the description cut at its line breaks and the references a deleted group left fixed, what read clean, what was left
 - bug-hunt-areas-contact-list.md: Bug hunt of the Contacts list (2026-12-05): filters, names, the view kept, groups and Hot Contacts; three faults fixed in #13754, what read clean, what was left and why
 - bug-hunt-areas-contacts-screens.md: Bug hunt of the Contacts list and Edit Contact (2026-12-02, PR #12961): what it fixed, what read clean, what was left
 - bug-hunt-areas-content-importers.md: Bug hunt of the WordPress, WooCommerce and Shopify content importers and their undo (2026-12-04, #13340): five faults fixed, what read clean, what was left
@@ -450,6 +452,7 @@
 - bug-hunt-areas-n11-connector.md: Bug hunt of the n11 connector (connectors/n11.php, 2026-12-05): zero price, object reasons, thousands marks, the order cursor fixed; what read clean and what is left
 - bug-hunt-areas-new-site-design-choice.md: The bug hunt of the new site's design choice and install steps (ND2-ND10), 2026-12-03, #13101: one fault fixed in the run's percentage; what read clean and what was left
 - bug-hunt-areas-newsletter.md: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open [decision: decisions-made-product-148.md]
+- bug-hunt-areas-not-found-log-screen.md: Bug hunt of the 404 log screen (view_not_found_log.php), 2026-12-08: a long pasted address found nothing, the Excel file glued the state note to the address and cut the referrer; what read clean
 - bug-hunt-areas-not-found-log.md: Second bug hunt of the 404 log (includes/fn/not_found_log.php), 2026-12-05: two faults fixed (live page with a / in its name, slash variant of a file), what read clean, what was left and why
 - bug-hunt-areas-note-group-shares.md: Bug hunt of Workspace note group shares (includes/workspace/note_group_shares.php, PR #13625): the four faults it fixed, the issue it opened, what read clean
 - bug-hunt-areas-note-groups-api.md: Bug hunt of note groups in the external API and MCP (api_note_groups.php, 2026-12-08): lock gaps on place, get and delete, member counts fixed; what read clean and what was left
@@ -709,6 +712,7 @@
 - bug-hunt-areas-visitor-chat.md: Bug hunt of the site visitor chat (2026-12-01): the bubble and the panel's chat page with two browsers on a sandbox; the five faults fixed, what was read clean, what was left
 - bug-hunt-areas-visitor-figures.md: The bug hunt of the visitor figures module (2026-12-05): day windows, the day split, the days moved to the rows, around midnight clock changes and range edges; one fault fixed (#13633)
 - bug-hunt-areas-visitor-insights.md: Bug hunt of the Visitors Speed and AI Visibility sections' markup (visitor_insights.php) on 2026-12-06: three faults fixed, what read clean, what was left
+- bug-hunt-areas-visitor-ip.md: Bug hunt of reading the visitor's IP address behind a proxy or CDN (2026-12-08, PR #14549): orders, payment calls, submissions, ERP audit stored the proxy; erasure kept legal_acceptance
 - bug-hunt-areas-visitor-location.md: Bug hunt of the visitor location (IP to country) (2026-12-05, #13779): three faults fixed, the issue opened (#13781), what read clean
 - bug-hunt-areas-visitor-notifications.md: Bug hunt of visitor notifications (2026-12-01): the site worker, the Notify me block, the order button, the door and Send a notification; what was fixed, what read clean, the issue left
 - bug-hunt-areas-visitor-partitions.md: Bug hunt of the visitors table monthly partitions (2026-12-05): bounds, names, plan, SQL, layout, month turns; two faults fixed (#13803), one issue (#13810) [decision: decisions-made-product-171.md]
