@@ -368,11 +368,54 @@ function ws_agent_apply_within_tier($viewer, $request_id, $agent_key, $channel)
 }
 
 /**
+ * Whether the person may put back a change an agent or an assistant's job
+ * applied at once: a member who may post in the channel and change that
+ * kind of record, within 7 days, with a way back. Whether the record still
+ * holds what was written is laid against it as the undo runs.
+ *
+ * @param array $viewer
+ * @param int   $change_id
+ * @return array ok, error, status, change, channel, reverse
+ */
+function ws_agent_change_undo_check($viewer, $change_id)
+{
+    $refuse = function ($error, $status) {
+        return array('ok' => false, 'error' => $error, 'status' => $status, 'change' => null, 'channel' => null, 'reverse' => null);
+    };
+
+    if (!ws_changes_ready() || !ws_agent_undo_ready()) {
+        return $refuse(lang('Invalid request.'), 503);
+    }
+
+    $change = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'");
+
+    if (!is_array($change)) {
+        return $refuse(lang('That proposal could not be found.'), 404);
+    }
+
+    $channel = ((int) $change['channel_id'] > 0) ? ws_channel($change['channel_id']) : null;
+
+    if (!$channel || !ws_can_post_channel($viewer, $channel)) {
+        return $refuse(lang('You cannot post in that channel.'), 403);
+    }
+
+    $reverse = ws_agent_undo_reverse($change);
+
+    if (!ws_agent_undo_open($change, time()) || ($reverse === null)) {
+        return $refuse(lang('This change can no longer be undone.'), 422);
+    }
+
+    if (!ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id'])) {
+        return $refuse(lang('You may not change a record of this kind.'), 403);
+    }
+
+    return array('ok' => true, 'error' => '', 'status' => 200, 'change' => $change, 'channel' => $channel, 'reverse' => $reverse);
+}
+
+/**
  * Puts a record back as it was before a change an agent or an assistant's
- * job applied at once: by a member who may post in the channel and change
- * that kind of record, within 7 days, and only while the record still holds
- * what was written. A locked decision under the change says who undid it;
- * a job's log says so too.
+ * job applied at once (ws_agent_change_undo_check()). A locked decision
+ * under the change says who undid it; a job's log says so too.
  *
  * @param array $viewer
  * @param int   $change_id
@@ -384,33 +427,16 @@ function ws_agent_change_undo($viewer, $change_id)
         return array('ok' => false, 'error' => $error, 'decision_id' => 0);
     };
 
-    if (!ws_changes_ready() || !ws_agent_undo_ready()) {
-        return $fail(lang('Invalid request.'));
+    $checked = ws_agent_change_undo_check($viewer, $change_id);
+
+    if (!$checked['ok']) {
+        return $fail($checked['error']);
     }
 
-    $change = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'");
-
-    if (!is_array($change)) {
-        return $fail(lang('That proposal could not be found.'));
-    }
-
-    $channel = ((int) $change['channel_id'] > 0) ? ws_channel($change['channel_id']) : null;
-
-    if (!$channel || !ws_can_post_channel($viewer, $channel)) {
-        return $fail(lang('You cannot post in that channel.'));
-    }
-
-    $reverse = ws_agent_undo_reverse($change);
-
-    if (!ws_agent_undo_open($change, time()) || ($reverse === null)) {
-        return $fail(lang('This change can no longer be undone.'));
-    }
-
+    $change = $checked['change'];
+    $channel = $checked['channel'];
+    $reverse = $checked['reverse'];
     $type = (string) $change['record_type'];
-
-    if (!ws_change_allowed($viewer, $type, (int) $change['record_id'])) {
-        return $fail(lang('You may not change a record of this kind.'));
-    }
 
     if (function_exists('ws_ai_voice_change')) {
         ws_ai_voice_change($change);

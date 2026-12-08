@@ -328,6 +328,57 @@ function ws_assist_api_routes()
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
         ),
+        // The person's actions on the job's card: Stop, a question answered,
+        // Undo this run. Each is theirs, from their own team devices session,
+        // and no MCP tool: an assistant does not stop or answer a job.
+        array(
+            'id'          => 'workspace.assist_jobs.stop',
+            'method'      => 'POST',
+            'path'        => '/workspace/assist-jobs/{id}/stop',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_assist_api_job_stop',
+            'dry_run'     => true,
+            'mcp'         => false,
+            'returns'     => 'WorkspaceAssistJob',
+            'summary'     => 'Stop an assistant\'s job',
+            'description' => 'Stop on the job\'s card: what is done stays; the record in hand finishes and the records left wait for the next run. Who may edit the flow or cancel its run (403 otherwise), while the job is queued or running (422 otherwise), from their own team devices session (POST /auth/login) only: an application key or an OAuth connection is refused with 403 forbidden, and no MCP client is offered it as a tool. The answer is the job as GET /workspace/assist-jobs/{id} reads it.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+        array(
+            'id'          => 'workspace.assist_jobs.answer',
+            'method'      => 'POST',
+            'path'        => '/workspace/assist-jobs/{id}/questions/{item_id}/answer',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_assist_api_job_answer_question',
+            'dry_run'     => true,
+            'mcp'         => false,
+            'returns'     => 'WorkspaceAssistJob',
+            'summary'     => 'Answer a question of an assistant\'s job',
+            'description' => 'A question the job asked (questions[].item_id with open true) answered as on its card, by one of the people who decide on the job (403 otherwise), from their own team devices session (POST /auth/login) only: an application key or an OAuth connection is refused with 403 forbidden, and no MCP client is offered it as a tool. The answer goes to the assistant as a further request for that record; leave true is "Leave it": the record is left as it is and no request follows. A question no longer open is 422 on item_id, an empty answer 422 on answer, a spent token budget 422.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'item_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'answer', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'One of its choices or the person\'s own words. Required unless leave is true.'),
+                array('name' => 'leave', 'in' => 'body', 'type' => 'bool', 'default' => false, 'description' => 'Leave the record as it is.'),
+            ),
+        ),
+        array(
+            'id'          => 'workspace.assist_jobs.undo',
+            'method'      => 'POST',
+            'path'        => '/workspace/assist-jobs/{id}/undo',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_assist_api_job_undo',
+            'dry_run'     => true,
+            'mcp'         => false,
+            'returns'     => 'WorkspaceAssistJobUndo',
+            'summary'     => 'Undo every change an assistant\'s job applied',
+            'description' => 'Undo this run on the job\'s card: each change the job applied at once that can still be undone is put back, newest first, through the checks of POST /workspace/changes/{id}/undo; one refused (the record changed since, no right) is counted in failed with its reason in text. From the person\'s own team devices session (POST /auth/login) only: an application key or an OAuth connection is refused with 403 forbidden, and no MCP client is offered it as a tool. A job not in a channel they read is 404; nothing left to undo is 422. A dry run answers how many changes the person may undo.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
         array(
             'id'          => WS_ASSIST_API_PROPOSE_ROUTE,
             'method'      => 'POST',
@@ -591,13 +642,40 @@ function ws_assist_api_job_access($viewer, $job)
  */
 function ws_assist_api_job_get($params)
 {
-    $viewer = ws_api_viewer();
-    $job = ws_assist_ready() ? ws_assist_job((int) $params['id']) : null;
+    ws_assist_api_job_answer(ws_api_viewer(), (int) $params['id']);
+}
+
+/**
+ * A job the owner of the application reads (ws_assist_api_job_access());
+ * anything else is a 404.
+ *
+ * @param array $viewer
+ * @param int   $id
+ * @return array the job and the access: job, access (read or edit)
+ */
+function ws_assist_api_job_or_404($viewer, $id)
+{
+    $job = ws_assist_ready() ? ws_assist_job((int) $id) : null;
     $access = $job ? ws_assist_api_job_access($viewer, $job) : '';
 
     if ($access === '') {
         api_fail_not_found(lang('Job'));
     }
+
+    return array('job' => $job, 'access' => $access);
+}
+
+/**
+ * Answers with the job as GET /workspace/assist-jobs/{id} reads it.
+ *
+ * @param array $viewer
+ * @param int   $id
+ */
+function ws_assist_api_job_answer($viewer, $id)
+{
+    $found = ws_assist_api_job_or_404($viewer, $id);
+    $job = $found['job'];
+    $access = $found['access'];
 
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position, id");
     $changes = (array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id");
@@ -797,6 +875,118 @@ function ws_assist_api_changes_propose($params)
     ws_message_touch((int) $job['message_id']);
 
     api_ok(array('job_id' => (int) $job['id'], 'changes' => $out), 201);
+}
+
+/**
+ * A refusal of the person's actions on a job, as the API answers it.
+ *
+ * @param array $result ok, error, status, field
+ */
+function ws_assist_api_job_refused($result)
+{
+    $field = (string) ($result['field'] ?? '');
+
+    switch ((int) $result['status']) {
+        case 403:
+            api_fail(403, 'forbidden', $result['error']);
+            break;
+
+        case 404:
+            api_fail_not_found(lang('Job'));
+            break;
+
+        case 503:
+            api_fail(503, 'service_unavailable', $result['error']);
+            break;
+    }
+
+    api_fail_validation($result['error'], ($field !== '') ? $field : null);
+}
+
+// Stop on the job's card (ws_assist_card_stop()): the person's own.
+function ws_assist_api_job_stop($params)
+{
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can stop, answer or undo an assistant\'s job; an application key or an OAuth connection cannot do it for them.'));
+
+    $viewer = ws_api_viewer();
+    $job = ws_assist_api_job_or_404($viewer, $params['id'])['job'];
+    $checked = ws_assist_card_stop_check($viewer, $job);
+
+    if (!$checked['ok']) {
+        ws_assist_api_job_refused($checked);
+    }
+
+    api_dry_run_stop('stopped', 'workspace_assist_job', array('id' => (int) $job['id'], 'status' => (string) $job['status']));
+
+    $result = ws_assist_card_stop($viewer, (int) $job['id']);
+
+    if (!$result['ok']) {
+        api_fail_validation($result['error']);
+    }
+
+    ws_assist_api_job_answer($viewer, (int) $job['id']);
+}
+
+// A question of the job answered on its card (ws_assist_answer()).
+function ws_assist_api_job_answer_question($params)
+{
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can stop, answer or undo an assistant\'s job; an application key or an OAuth connection cannot do it for them.'));
+
+    $viewer = ws_api_viewer();
+    $job = ws_assist_api_job_or_404($viewer, $params['id'])['job'];
+    $answer = (string) ($params['answer'] ?? '');
+    $leave = !empty($params['leave']);
+    $checked = ws_assist_answer_check($viewer, (int) $job['id'], (int) $params['item_id'], $answer, $leave);
+
+    if (!$checked['ok']) {
+        ws_assist_api_job_refused($checked);
+    }
+
+    api_dry_run_stop('answered', 'workspace_assist_job', array('id' => (int) $job['id'], 'item_id' => (int) $params['item_id'], 'leave' => $leave));
+
+    $result = ws_assist_answer($viewer, (int) $job['id'], (int) $params['item_id'], $answer, $leave);
+
+    if (!$result['ok']) {
+        api_fail_validation($result['error'], 'item_id');
+    }
+
+    ws_assist_api_job_answer($viewer, (int) $job['id']);
+}
+
+// What ws_assist_api_job_undo() answers.
+function ws_assist_api_job_undo_schema()
+{
+    return array(
+        'job_id' => 'integer',
+        'done'   => 'integer',
+        'failed' => 'integer',
+        'text'   => 'string',
+    );
+}
+
+// Undo this run (ws_assist_undo_run()): each change the job applied that
+// is still open, through the single undo's checks.
+function ws_assist_api_job_undo($params)
+{
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can stop, answer or undo an assistant\'s job; an application key or an OAuth connection cannot do it for them.'));
+
+    $viewer = ws_api_viewer();
+    $job = ws_assist_api_job_or_404($viewer, $params['id'])['job'];
+    $left = ws_assist_undo_run_offered($viewer, $job);
+
+    if ($left <= 0) {
+        api_fail_validation(lang('Nothing of this run can be undone any more.'));
+    }
+
+    api_dry_run_stop('undone', 'workspace_assist_job', array('id' => (int) $job['id'], 'changes' => $left));
+
+    $result = ws_assist_undo_run($viewer, (int) $job['id']);
+
+    if (!$result['ok']) {
+        api_fail_validation($result['error']);
+    }
+
+    api_ok(array('job_id' => (int) $job['id'], 'done' => (int) $result['done'], 'failed' => (int) $result['failed'], 'text' => (string) $result['text']));
 }
 
 /**

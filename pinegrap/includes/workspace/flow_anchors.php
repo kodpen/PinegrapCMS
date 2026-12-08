@@ -1283,28 +1283,20 @@ function ws_flow_run_now_offered($flow, $start)
 }
 
 /**
- * Runs a flow that starts at a time now, by hand: Run now on its canvas.
- * It goes through the flow's anchor as on its time, the way a converted
- * action's Run now does (ws_scheduled_execute() by hand): the run is the
- * owner's, its start box says it was started by hand, and the anchor goes
- * on as after a run on its time (one that repeats keeps its next time, one
- * that starts once has had its run). The client's token becomes the run's
- * start key, so the same token sent again (a second click, an answer that
- * was lost) answers the run the first one started, while the person reads
- * it.
+ * The checks of Run now, made before the anchor runs: a token of the right
+ * shape (one that started a run already answers that run as existing), a
+ * flow the person may change, live, starting at a time, its anchor still
+ * waiting.
  *
  * @param array      $viewer
  * @param array|null $flow
- * @param array      $data token (optional, ws_flow_start_token_valid())
- * @return array ok, error, status, field, run_id, started
+ * @param array      $data token (optional)
+ * @return array ok, error, status, field, existing (run id, 0 for none), anchor
  */
-function ws_flow_run_now($viewer, $flow, $data = array())
+function ws_flow_run_now_check($viewer, $flow, $data = array())
 {
     $refuse = function ($error, $status = 409, $field = '') {
-        return array('ok' => false, 'error' => $error, 'status' => $status, 'field' => $field, 'run_id' => 0, 'started' => false);
-    };
-    $answer = function ($run_id, $started) {
-        return array('ok' => true, 'error' => '', 'status' => $started ? 201 : 200, 'field' => '', 'run_id' => (int) $run_id, 'started' => (bool) $started);
+        return array('ok' => false, 'error' => $error, 'status' => $status, 'field' => $field, 'existing' => 0, 'anchor' => null);
     };
 
     if (!ws_flows_ready()) {
@@ -1317,11 +1309,10 @@ function ws_flow_run_now($viewer, $flow, $data = array())
         return $refuse(lang(array('string' => 'The token of a run is 1-{var:1} letters, digits and . _ : - characters.', 'vars' => WS_FLOW_TOKEN_MAX)), 422, 'token');
     }
 
-    $flow_id = is_array($flow) ? (int) $flow['id'] : 0;
-    $retried = ws_flow_run_for_token($viewer, $flow_id, $token);
+    $retried = ws_flow_run_for_token($viewer, is_array($flow) ? (int) $flow['id'] : 0, $token);
 
     if ($retried) {
-        return $answer($retried['id'], false);
+        return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'existing' => (int) $retried['id'], 'anchor' => null);
     }
 
     $access = ws_flow_access($viewer, $flow);
@@ -1346,6 +1337,48 @@ function ws_flow_run_now($viewer, $flow, $data = array())
         case 'over':
             return $refuse(lang('It is running already, or it cannot run any more.'));
     }
+
+    return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'existing' => 0, 'anchor' => $anchor);
+}
+
+/**
+ * Runs a flow that starts at a time now, by hand: Run now on its canvas.
+ * It goes through the flow's anchor as on its time, the way a converted
+ * action's Run now does (ws_scheduled_execute() by hand): the run is the
+ * owner's, its start box says it was started by hand, and the anchor goes
+ * on as after a run on its time (one that repeats keeps its next time, one
+ * that starts once has had its run). The client's token becomes the run's
+ * start key, so the same token sent again (a second click, an answer that
+ * was lost) answers the run the first one started, while the person reads
+ * it.
+ *
+ * @param array      $viewer
+ * @param array|null $flow
+ * @param array      $data token (optional, ws_flow_start_token_valid())
+ * @return array ok, error, status, field, run_id, started
+ */
+function ws_flow_run_now($viewer, $flow, $data = array())
+{
+    $refuse = function ($error, $status = 409, $field = '') {
+        return array('ok' => false, 'error' => $error, 'status' => $status, 'field' => $field, 'run_id' => 0, 'started' => false);
+    };
+    $answer = function ($run_id, $started) {
+        return array('ok' => true, 'error' => '', 'status' => $started ? 201 : 200, 'field' => '', 'run_id' => (int) $run_id, 'started' => (bool) $started);
+    };
+
+    $checked = ws_flow_run_now_check($viewer, $flow, $data);
+
+    if (!$checked['ok']) {
+        return $refuse($checked['error'], $checked['status'], $checked['field']);
+    }
+
+    if ($checked['existing'] > 0) {
+        return $answer($checked['existing'], false);
+    }
+
+    $token = $data['token'] ?? '';
+    $flow_id = (int) $flow['id'];
+    $anchor = $checked['anchor'];
 
     // A start sent without a token gets a key of its own.
     if (!ws_flow_start_token_valid($token)) {

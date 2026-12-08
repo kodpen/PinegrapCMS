@@ -348,6 +348,42 @@ function ws_flow_template_saved_for_change($viewer, $id)
 }
 
 /**
+ * The checks of saving a flow's draft as a template, made before anything
+ * is written, so the API's rehearsal meets the panel's refusals.
+ *
+ * @param array $viewer
+ * @param array $flow   ws_flow_for() at edit
+ * @param array $data   title, help, category
+ * @return array ok, error, status, field, sets, graph (without secrets)
+ */
+function ws_flow_template_save_check($viewer, $flow, $data)
+{
+    $none = array('sets' => array(), 'graph' => null);
+
+    if (!ws_flow_templates_saved_ready() || !ws_can_schedule($viewer)) {
+        return ws_flow_refusal(lang('You cannot save flow templates.'), 403) + $none;
+    }
+
+    $fields = ws_flow_template_fields_check($data);
+
+    if (!$fields['ok']) {
+        return $fields + $none;
+    }
+
+    $graph = ws_flow_template_secrets_dropped(ws_flow_graph_of($flow));
+
+    if (empty($graph['nodes'])) {
+        return ws_flow_refusal(lang('The flow has no boxes to keep as a template.'), 422, 'flow_id') + $none;
+    }
+
+    if ((int) db_value("SELECT COUNT(*) FROM ws_flow_templates WHERE binned_at = 0") >= WS_FLOW_TEMPLATES_SAVED_MAX) {
+        return ws_flow_refusal(lang(array('string' => 'The site keeps at most {var:1} flow templates. Delete one first.', 'vars' => WS_FLOW_TEMPLATES_SAVED_MAX)), 422) + $none;
+    }
+
+    return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'sets' => $fields['sets'], 'graph' => $graph);
+}
+
+/**
  * Saves a flow's draft as a template: the flow one the person may edit
  * (ws_flow_for() at edit), its draft without secrets, the settings taken
  * from its boxes, title, help and category as written.
@@ -359,29 +395,15 @@ function ws_flow_template_saved_for_change($viewer, $id)
  */
 function ws_flow_template_save($viewer, $flow, $data)
 {
-    if (!ws_flow_templates_saved_ready() || !ws_can_schedule($viewer)) {
-        return ws_flow_refusal(lang('You cannot save flow templates.'), 403) + array('template' => null);
-    }
+    $checked = ws_flow_template_save_check($viewer, $flow, $data);
 
-    $fields = ws_flow_template_fields_check($data);
-
-    if (!$fields['ok']) {
-        return $fields + array('template' => null);
-    }
-
-    $graph = ws_flow_template_secrets_dropped(ws_flow_graph_of($flow));
-
-    if (empty($graph['nodes'])) {
-        return ws_flow_refusal(lang('The flow has no boxes to keep as a template.'), 422, 'flow_id') + array('template' => null);
-    }
-
-    if ((int) db_value("SELECT COUNT(*) FROM ws_flow_templates WHERE binned_at = 0") >= WS_FLOW_TEMPLATES_SAVED_MAX) {
-        return ws_flow_refusal(lang(array('string' => 'The site keeps at most {var:1} flow templates. Delete one first.', 'vars' => WS_FLOW_TEMPLATES_SAVED_MAX)), 422)
-            + array('template' => null);
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => $checked['error'], 'status' => $checked['status'], 'field' => $checked['field'], 'template' => null);
     }
 
     $now = time();
-    $sets = $fields['sets'];
+    $sets = $checked['sets'];
+    $graph = $checked['graph'];
 
     // The key is site_<id>, known once the row is in: a passing key that
     // keeps the UNIQUE index apart until then.
@@ -401,6 +423,28 @@ function ws_flow_template_save($viewer, $flow, $data)
 }
 
 /**
+ * The checks of changing a saved template: one the person may change, and
+ * the fields sent as written.
+ *
+ * @param array $viewer
+ * @param int   $id
+ * @param array $data title, help, category
+ * @return array ok, error, status, field, row, sets
+ */
+function ws_flow_template_update_check($viewer, $id, $data)
+{
+    $row = ws_flow_template_saved_for_change($viewer, $id);
+
+    if ($row === null) {
+        return ws_flow_refusal(lang('That template could not be found, or you cannot change it.'), 404) + array('row' => null, 'sets' => array());
+    }
+
+    $fields = ws_flow_template_fields_check($data, true);
+
+    return $fields + array('row' => $row);
+}
+
+/**
  * Changes a saved template's title, help or category (those sent).
  *
  * @param array $viewer
@@ -410,21 +454,16 @@ function ws_flow_template_save($viewer, $flow, $data)
  */
 function ws_flow_template_update($viewer, $id, $data)
 {
-    $row = ws_flow_template_saved_for_change($viewer, $id);
+    $checked = ws_flow_template_update_check($viewer, $id, $data);
 
-    if ($row === null) {
-        return ws_flow_refusal(lang('That template could not be found, or you cannot change it.'), 404) + array('template' => null);
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => $checked['error'], 'status' => $checked['status'], 'field' => $checked['field'], 'template' => null);
     }
 
-    $fields = ws_flow_template_fields_check($data, true);
-
-    if (!$fields['ok']) {
-        return $fields + array('template' => null);
-    }
-
+    $row = $checked['row'];
     $sql = array();
 
-    foreach ($fields['sets'] as $column => $value) {
+    foreach ($checked['sets'] as $column => $value) {
         $sql[] = $column . " = '" . e($value) . "'";
         $row[$column] = $value;
     }

@@ -1083,6 +1083,11 @@ function ws_api_flow_template_present($template)
             return (string) $setting['type'];
         }, (array) $template['settings'])),
         'graph'    => ws_api_flow_graph_present($template['graph'], true),
+        // A template saved on the site: its own group and who may rename it.
+        'saved'          => isset($template['saved']),
+        'saved_category' => isset($template['saved']) ? (string) $template['saved']['category'] : null,
+        'source_flow_id' => (isset($template['saved']) && ((int) $template['saved']['source'] > 0)) ? (int) $template['saved']['source'] : null,
+        'may_change'     => !empty($template['saved']['edit']),
     );
 }
 
@@ -1099,6 +1104,10 @@ function ws_api_flow_template_schema()
         'threads'  => 'integer',
         'settings' => 'string[]',
         'graph'    => 'WorkspaceFlowGraph',
+        'saved'          => 'boolean',
+        'saved_category' => 'string?',
+        'source_flow_id' => 'integer?',
+        'may_change'     => 'boolean',
     );
 }
 
@@ -1114,6 +1123,140 @@ function ws_api_flow_templates_list($params)
     $templates = array_map('ws_api_flow_template_present', ws_flow_templates_for($viewer));
 
     api_ok_list($templates, count($templates));
+}
+
+/**
+ * The title, help and category sent, as the saved template's checks read
+ * them. Pure.
+ *
+ * @param array $params
+ * @return array
+ */
+function ws_api_flow_template_fields($params)
+{
+    return array_intersect_key($params, array('title' => true, 'help' => true, 'category' => true));
+}
+
+/**
+ * A saved template the owner of the application may change, by its key; a
+ * built-in key, another's template or a binned one is a 404.
+ *
+ * @param array $viewer
+ * @param mixed $key
+ * @return array the ws_flow_templates row
+ */
+function ws_api_flow_template_saved_or_404($viewer, $key)
+{
+    $row = function_exists('ws_flow_template_saved_for_change') ? ws_flow_template_saved_for_change($viewer, ws_flow_template_saved_id((string) $key)) : null;
+
+    if ($row === null) {
+        api_fail_not_found(lang('Flow template'));
+    }
+
+    return $row;
+}
+
+/**
+ * A saved template refused, as the API answers it: a 404 names the template.
+ *
+ * @param array $result
+ */
+function ws_api_flow_template_refused($result)
+{
+    if ((int) $result['status'] === 404) {
+        api_fail_not_found(lang('Flow template'));
+    }
+
+    ws_api_flow_refused($result);
+}
+
+// A flow's draft kept as a template of the site: the canvas's Save as
+// template, with its checks made before the rehearsal stops.
+function ws_api_flow_templates_create($params)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_flows_ready();
+
+    $flow = ws_api_flow_editable($viewer, $params['id']);
+    $data = ws_api_flow_template_fields($params);
+    $checked = ws_flow_template_save_check($viewer, $flow, $data);
+
+    if (!$checked['ok']) {
+        ws_api_flow_template_refused($checked);
+    }
+
+    api_dry_run_stop('saved', 'workspace_flow_template', array(
+        'flow_id'  => (int) $flow['id'],
+        'title'    => (string) $checked['sets']['title'],
+        'category' => (string) $checked['sets']['category'],
+        'boxes'    => count($checked['graph']['nodes']),
+    ));
+
+    $result = ws_api_as_owner(function () use ($viewer, $flow, $data) {
+        return ws_flow_template_save($viewer, $flow, $data);
+    });
+
+    if (!$result['ok'] || !is_array($result['template'])) {
+        ws_api_flow_template_refused($result + array('status' => 422, 'field' => ''));
+    }
+
+    api_ok(ws_api_flow_template_present($result['template']), 201);
+}
+
+function ws_api_flow_templates_update($params)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_flows_ready();
+
+    $row = ws_api_flow_template_saved_or_404($viewer, $params['key']);
+    $data = ws_api_flow_template_fields($params);
+    $checked = ws_flow_template_update_check($viewer, (int) $row['id'], $data);
+
+    if (!$checked['ok']) {
+        ws_api_flow_template_refused($checked);
+    }
+
+    api_dry_run_stop('updated', 'workspace_flow_template', array('key' => ws_flow_template_saved_key($row['id']), 'fields' => array_keys($checked['sets'])));
+
+    $result = ws_api_as_owner(function () use ($viewer, $row, $data) {
+        return ws_flow_template_update($viewer, (int) $row['id'], $data);
+    });
+
+    if (!$result['ok'] || !is_array($result['template'])) {
+        ws_api_flow_template_refused($result);
+    }
+
+    api_ok(ws_api_flow_template_present($result['template']));
+}
+
+// Binned, the gallery no longer offers it; the answer is the template as
+// it was.
+function ws_api_flow_templates_delete($params)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_flows_ready();
+
+    $row = ws_api_flow_template_saved_or_404($viewer, $params['key']);
+    $entry = ws_flow_template_saved_entry($row, $viewer);
+
+    api_dry_run_stop('deleted', 'workspace_flow_template', array('key' => ws_flow_template_saved_key($row['id']), 'title' => (string) $row['title']));
+
+    $result = ws_api_as_owner(function () use ($viewer, $row) {
+        return ws_flow_template_bin($viewer, (int) $row['id']);
+    });
+
+    if (!$result['ok']) {
+        ws_api_flow_template_refused($result);
+    }
+
+    if (!is_array($entry)) {
+        api_fail_not_found(lang('Flow template'));
+    }
+
+    api_ok(ws_api_flow_template_present($entry));
 }
 
 /* ---------------------------------------------------------------------------
@@ -1995,6 +2138,53 @@ function ws_api_flow_runs_start($params)
     });
 
     if (!$result['ok']) {
+        ws_api_flow_refused($result);
+    }
+
+    api_ok(ws_api_flow_run_answer($viewer, $result['run_id']), $result['started'] ? 201 : 200);
+}
+
+// Run now of a flow that starts at a time: a run in the owner's name off
+// its schedule, which the person starts themselves from their team devices
+// session, as a publish; no MCP tool.
+function ws_api_flow_runs_now($params)
+{
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can run a flow now; an application key or an OAuth connection cannot do it for them.'));
+
+    $viewer = ws_api_viewer();
+
+    ws_api_flows_ready();
+
+    $data = array_key_exists('token', $params) ? array('token' => (string) $params['token']) : array();
+
+    // A Run now retried with its token answers the run it started while the
+    // person reads it, whatever became of the flow since.
+    $retried = ws_flow_run_for_token($viewer, (int) $params['id'], $data['token'] ?? '');
+    $flow = $retried ? $retried['flow'] : ws_api_flow_or_404($viewer, $params['id']);
+    $checked = ws_flow_run_now_check($viewer, $flow, $data);
+
+    if (!$checked['ok']) {
+        if ((int) $checked['status'] === 409) {
+            api_fail(409, 'not_runnable', $checked['error']);
+        }
+
+        ws_api_flow_refused($checked);
+    }
+
+    api_dry_run_stop('started', 'workspace_flow_run', array(
+        'flow_id'  => (int) $flow['id'],
+        'existing' => ($checked['existing'] > 0) ? (int) $checked['existing'] : null,
+    ));
+
+    $result = ws_api_as_owner(function () use ($viewer, $flow, $data) {
+        return ws_flow_run_now($viewer, $flow, $data);
+    });
+
+    if (!$result['ok']) {
+        if ((int) $result['status'] === 409) {
+            api_fail(409, 'not_runnable', $result['error']);
+        }
+
         ws_api_flow_refused($result);
     }
 

@@ -162,7 +162,8 @@ function test_workspace_assist_job_read_route()
 	pg_assert_contains('ws_api_flow_run_reachable(', $access);
 	pg_assert_contains('ws_can_read_channel($viewer, $channel)', $access);
 	pg_assert_contains('ws_claude_channel_allowed($channel)', $access);
-	pg_assert_contains("api_fail_not_found(lang('Job'))", pg_test_function_source('ws_assist_api_job_get'));
+	pg_assert_contains("api_fail_not_found(lang('Job'))", pg_test_function_source('ws_assist_api_job_or_404'));
+	pg_assert_contains('ws_assist_api_job_answer(', pg_test_function_source('ws_assist_api_job_get'));
 	pg_assert_contains("(\$route_id === WS_ASSIST_API_GET_ROUTE) && ((int) (\$path['id'] ?? 0) === (int) \$job['id'])", pg_test_function_source('ws_assist_api_scope'));
 	pg_assert_same(null, ws_assist_api_record(WS_ASSIST_API_GET_ROUTE, array('id' => 9)), 'another job is a read of no kind, refused');
 }

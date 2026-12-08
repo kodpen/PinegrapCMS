@@ -154,16 +154,21 @@ function test_workspace_flow_run_now_route()
 // hand; nothing past the refusal starts a flow of another kind.
 function test_workspace_flow_run_now_checks_before_it_runs()
 {
+	$check = ws_flow_run_now_test_source('ws_flow_run_now_check');
+	$token = strpos($check, 'ws_flow_run_for_token($viewer,');
+	$refusal = strpos($check, 'ws_flow_run_now_refusal($access, $flow,');
+
+	pg_assert_true($token !== false && $refusal !== false, 'both found');
+	pg_assert_true($token < $refusal, 'token run, then the refusal');
+	pg_assert_contains('!ws_flow_start_token_valid($token)', $check, 'a token of the wrong shape refused');
+	pg_assert_contains("422, 'token'", $check, 'with its field');
+	pg_assert_contains('ws_flow_access($viewer, $flow)', $check, 'the access asked here');
+
 	$body = ws_flow_run_now_test_source('ws_flow_run_now');
-	$token = strpos($body, 'ws_flow_run_for_token($viewer, $flow_id, $token)');
-	$refusal = strpos($body, 'ws_flow_run_now_refusal($access, $flow,');
+	$checked = strpos($body, 'ws_flow_run_now_check($viewer, $flow, $data)');
 	$run = strpos($body, "ws_scheduled_execute(\$anchor['id'], true, array('start_key' => ws_flow_start_key(\$token)))");
 
-	pg_assert_true($token !== false && $refusal !== false && $run !== false, 'all three found');
-	pg_assert_true(($token < $refusal) && ($refusal < $run), 'token run, refusal, then the anchor');
-	pg_assert_contains('!ws_flow_start_token_valid($token)', $body, 'a token of the wrong shape refused');
-	pg_assert_contains("422, 'token'", $body, 'with its field');
-	pg_assert_contains('ws_flow_access($viewer, $flow)', $body, 'the access asked here');
+	pg_assert_true(($checked !== false) && ($run !== false) && ($checked < $run), 'checked, then the anchor');
 }
 
 // A second click (or a request sent again after its answer was lost) with
@@ -174,8 +179,9 @@ function test_workspace_flow_run_now_second_click_finds_the_run()
 {
 	$body = ws_flow_run_now_test_source('ws_flow_run_now');
 
-	pg_assert_same(2, substr_count($body, 'ws_flow_run_for_token($viewer, $flow_id, $token)'), 'asked before and after the start');
-	pg_assert_contains('return $answer($retried[\'id\'], false);', $body, 'the first run answered, not started again');
+	pg_assert_contains('ws_flow_run_for_token($viewer, is_array($flow)', ws_flow_run_now_test_source('ws_flow_run_now_check'), 'asked before the start');
+	pg_assert_contains('ws_flow_run_for_token($viewer, $flow_id, $token)', $body, 'and after it');
+	pg_assert_contains('return $answer($checked[\'existing\'], false);', $body, 'the first run answered, not started again');
 	pg_assert_contains('return $answer($run[\'id\'], $ran !== \'\');', $body, 'a run another request started is answered too');
 	pg_assert_contains("(string) \$fill['start_key']", ws_flow_run_now_test_source('ws_flow_anchor_start'), 'the anchor start takes the key');
 	pg_assert_contains("'start_key' => (string) (\$context['start_key'] ?? '')", ws_flow_run_now_test_source('ws_scheduled_execute'), 'handed on by the anchor');

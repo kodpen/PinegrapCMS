@@ -8057,6 +8057,47 @@ function ws_api_changes_apply($params)
     ws_api_change_answer($viewer, $change['id']);
 }
 
+// Undo on a change's card (ws_agent_change_undo()): the person puts a
+// record back from their own team devices session; no MCP tool.
+function ws_api_changes_undo($params)
+{
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can undo a change; an application key or an OAuth connection cannot do it for them.'));
+
+    $viewer = ws_api_viewer();
+    $change = ws_api_change_or_404($viewer, $params['id']);
+    $checked = ws_agent_change_undo_check($viewer, (int) $change['id']);
+
+    if (!$checked['ok']) {
+        if ((int) $checked['status'] === 404) {
+            api_fail_not_found(lang('Proposal'));
+        }
+
+        if ((int) $checked['status'] === 403) {
+            api_fail(403, 'forbidden', $checked['error']);
+        }
+
+        api_fail_validation($checked['error']);
+    }
+
+    api_dry_run_stop('undone', 'workspace_change', array(
+        'id'          => (int) $change['id'],
+        'record_type' => (string) $checked['change']['record_type'],
+        'action'      => (string) $checked['reverse']['action'],
+    ));
+
+    $result = ws_agent_change_undo($viewer, (int) $change['id']);
+
+    if (!$result['ok']) {
+        if ($result['error'] === lang('The record changed after this change, so it cannot be undone.')) {
+            api_fail(409, 'stale', $result['error']);
+        }
+
+        api_fail_validation($result['error']);
+    }
+
+    ws_api_change_answer($viewer, $change['id']);
+}
+
 function ws_api_changes_dismiss($params)
 {
     $viewer = ws_api_viewer();
