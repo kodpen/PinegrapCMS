@@ -307,3 +307,54 @@ function test_workspace_flow_assist_outside_default_port()
 	pg_assert_same('https://a.com:8443/', ws_assist_outside_address('https://a.com:8443'));
 	pg_assert_same('https://kargofirmasi.com/tarife', ws_assist_outside_address_match('https://kargofirmasi.com:443/tarife/2026', array('https://kargofirmasi.com/tarife')), 'a redirect naming the port stays on the list');
 }
+
+function test_workspace_flow_assist_outside_fetch_other_port()
+{
+	// An address on a port of its own is never read, and is not called
+	// an address of a local network.
+	$asked = array();
+	$request = workspace_flow_assist_outside_test_request(array(), $asked);
+	$read = ws_assist_outside_fetch('https://kargofirmasi.com:8443/tarife', array('https://kargofirmasi.com:8443/'), $request);
+
+	pg_assert_same('port', $read['refused']);
+	pg_assert_same(array(), $asked, 'never asked');
+	pg_assert_contains('80 and 443', ws_assist_outside_refusal_text('port'));
+	pg_assert_same('private', ws_assist_outside_fetch('http://127.0.0.1/', array('http://127.0.0.1/'), $request)['refused']);
+}
+
+function test_workspace_flow_assist_outside_page_text_charset_alias()
+{
+	// A charset named by another of its names is read in it, not as Latin-1.
+	$latin5 = mb_convert_encoding('Şişli şubesi', 'ISO-8859-9', 'UTF-8');
+	$cp1254 = mb_convert_encoding('Şişli şubesi', 'Windows-1254', 'UTF-8');
+
+	pg_assert_same('Şişli şubesi', ws_assist_outside_page_text($latin5, 'text/plain; charset=latin5'));
+	pg_assert_same('Şişli şubesi', ws_assist_outside_page_text($cp1254, 'text/plain; charset=cp1254'));
+	pg_assert_contains('Şişli şubesi', ws_assist_outside_page_text('<meta charset="cp1254"><p>' . $cp1254 . '</p>', 'text/html'));
+	pg_assert_same('Windows-1254', ws_assist_outside_charset('CP-1254'));
+	pg_assert_same('UTF-8', ws_assist_outside_charset('utf8'));
+	pg_assert_same('ISO-8859-1', ws_assist_outside_charset('no-such-charset'));
+}
+
+function test_workspace_flow_assist_outside_mcp_cut()
+{
+	// The tool's text is cut by letters: a whole answer whose letters take
+	// more bytes than the limit is not called cut.
+	$whole = str_repeat('ş', WS_ASSIST_OUTSIDE_READ_MAX - 10);
+	$cut = pg_mcp_client_result_text(array('content' => array(array('type' => 'text', 'text' => str_repeat('ş', WS_ASSIST_OUTSIDE_READ_MAX + 10)))), WS_ASSIST_OUTSIDE_READ_MAX);
+
+	pg_assert_false(ws_assist_outside_mcp_cut($whole));
+	pg_assert_true(ws_assist_outside_mcp_cut($cut));
+	pg_assert_false(ws_assist_outside_mcp_cut(''));
+}
+
+function test_workspace_flow_assist_outside_mcp_call_keeps_a_line()
+{
+	// A tool that was called keeps its line, also when its answer would
+	// come later.
+	$source = pg_test_function_source('ws_assist_outside_mcp_run');
+	$task = substr($source, strpos($source, "if (!empty(\$out['task']))"));
+
+	pg_assert_contains("'source_read'", substr($task, 0, strpos($task, 'return')));
+	pg_assert_contains('ws_assist_outside_mcp_cut(', $source);
+}
