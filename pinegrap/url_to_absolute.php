@@ -66,6 +66,12 @@
  */
 function url_to_absolute( $baseUrl, $relativeUrl )
 {
+	// Read both addresses the way a browser reads an attribute value: white
+	// space and control characters around them are dropped and tabs or line
+	// breaks inside them are removed, so " img/a.png " names img/a.png.
+	$baseUrl     = url_strip_white_space( $baseUrl );
+	$relativeUrl = url_strip_white_space( $relativeUrl );
+
 	// If relative URL has a scheme, clean path and return.
 	$r = split_url( $relativeUrl );
 	if ( $r === FALSE )
@@ -114,9 +120,12 @@ function url_to_absolute( $baseUrl, $relativeUrl )
 	if ( $r['path'][0] != '/' )
 	{
 		// A base without a path ("http://example.com") merges from the root.
+		// The "/" byte is searched for directly: it never occurs inside a
+		// UTF-8 sequence, and a byte search keeps a base path that is not
+		// valid UTF-8 (a Latin-1 name) instead of turning its bytes into "?".
 		$basePath = isset( $b['path'] ) ? $b['path'] : '';
-		$base = mb_strrchr( $basePath, '/', TRUE, 'UTF-8' );
-		if ( $base === FALSE ) $base = '';
+		$slash = strrpos( $basePath, '/' );
+		$base = $slash === FALSE ? '' : substr( $basePath, 0, $slash );
 		$r['path'] = $base . '/' . $r['path'];
 	}
 	$r['path'] = url_remove_dot_segments( $r['path'] );
@@ -141,32 +150,64 @@ function url_to_absolute( $baseUrl, $relativeUrl )
  */
 function url_remove_dot_segments( $path )
 {
-	// Split on the "/" byte: it never occurs inside a UTF-8 multi-byte
-	// sequence, and unlike a /u pattern this does not fail (return false)
-	// on a byte string that is not valid UTF-8, such as a Latin-1 name.
-	$inSegs  = explode( '/', $path );
-	$outSegs = array( );
-	foreach ( $inSegs as $seg )
+	// The input-buffer algorithm of RFC 3986 5.2.4, step by step. It works
+	// on bytes ("/" never occurs inside a UTF-8 sequence), so a name that is
+	// not valid UTF-8 resolves too, and it keeps empty segments ("a//b"),
+	// which belong to the path, and the trailing slash of "/b/c/." or
+	// "/b/c/..".
+	$in  = (string) $path;
+	$out = '';
+	while ( $in !== '' )
 	{
-		if ( $seg == '' || $seg == '.')
-			continue;
-		if ( $seg == '..' )
-			array_pop( $outSegs );
+		if ( strncmp( $in, '../', 3 ) === 0 )
+			$in = (string) substr( $in, 3 );
+		else if ( strncmp( $in, './', 2 ) === 0 )
+			$in = (string) substr( $in, 2 );
+		else if ( strncmp( $in, '/./', 3 ) === 0 )
+			$in = (string) substr( $in, 2 );
+		else if ( $in === '/.' )
+			$in = '/';
+		else if ( strncmp( $in, '/../', 4 ) === 0 || $in === '/..' )
+		{
+			$in  = '/' . (string) substr( $in, $in === '/..' ? 3 : 4 );
+			$cut = strrpos( $out, '/' );
+			$out = $cut === FALSE ? '' : substr( $out, 0, $cut );
+		}
+		else if ( $in === '.' || $in === '..' )
+			$in = '';
 		else
-			array_push( $outSegs, $seg );
+		{
+			// Move the first segment, with its leading "/", to the output.
+			$next = strpos( $in, '/', 1 );
+			if ( $next === FALSE )
+			{
+				$out .= $in;
+				$in   = '';
+			}
+			else
+			{
+				$out .= substr( $in, 0, $next );
+				$in   = substr( $in, $next );
+			}
+		}
 	}
-	$outPath = implode( '/', $outSegs );
-	if ( $path[0] == '/' )
-		$outPath = '/' . $outPath;
-	// The result ends in a slash when the input does (its last segment is
-	// empty) or when the input ends in a "." or ".." segment: RFC 3986 5.2.4
-	// turns "/b/c/." into "/b/c/" and "/b/c/.." into "/b/". Comparing whole
-	// segments needs no multi-byte position arithmetic.
-	$lastSeg = end( $inSegs );
-	if ( $outPath != '/' &&
-		( $lastSeg === '' || $lastSeg === '.' || $lastSeg === '..' ) )
-		$outPath .= '/';
-	return $outPath;
+	return $out;
+}
+
+/**
+ * Drop white space and control characters (0x00-0x20) around a URL and
+ * remove tabs and line breaks inside it, as the WHATWG URL parser does
+ * before reading an address. A space inside the address is kept.
+ *
+ * Parameters:
+ * 	url		the URL to clean.
+ *
+ * Return values:
+ * 	The cleaned URL string.
+ */
+function url_strip_white_space( $url )
+{
+	return trim( str_replace( array( "\t", "\n", "\r" ), '', (string) $url ), "\x00..\x20" );
 }
 
 
@@ -268,7 +309,11 @@ function split_url( $url, $decode=FALSE)
 	// (\x80-\xff, the pattern runs in byte mode): pages and archive entry
 	// names often carry them unencoded, and the ZIP importer matches the
 	// resolved URL against those names as they are.
-	$xpchar        = $xunressub . ':@% \x80-\xff';
+	// They also accept the characters browsers take as they are and
+	// percent-encode while sending ("|" in a font address, "[]" in a PHP
+	// query or an entry name such as "photo[1].jpg"); without them the whole
+	// URL returned false. A backslash is still refused.
+	$xpchar        = $xunressub . ':@% \x80-\xff\[\]{}|^`"<>';
 
 	// Scheme from RFC3986. A hyphen inside a character class stays last:
 	// between two members it is a range, and PCRE2 (PHP 7.3+) refuses a
@@ -288,7 +333,9 @@ function split_url( $url, $decode=FALSE)
 	// Host name from RFC1035.  Technically, must start with a letter.
 	// Relax that restriction to better parse URL structure, then
 	// leave host name validation to application.
-	$xhost_name    = '([a-zA-Z\d.%-]+)';
+	// Bytes 0x80-0xff take an unencoded international name such as
+	// "örnek.com", which otherwise read as a relative path on the base.
+	$xhost_name    = '([a-zA-Z\d.%\x80-\xff-]+)';
 
 	// Authority from RFC3986.  Skip IP future.
 	$xhost         = '(' . $xhost_name . '|' . $xipv4 . '|' . $xipv6 . ')';

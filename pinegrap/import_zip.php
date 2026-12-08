@@ -327,10 +327,15 @@ if (!$_POST) {
             // We will need this in order to prepare URLs for images and etc.
             // Also we remove the base tag from the content, because we are going to change links.
             if (preg_match('/<\s*base\s+[^>]*href\s*=\s*["\'](.*?)["\'].*?>/is', $content, $match)) {
-                $base_url = trim($match[1]);
-
                 // Convert the base url to an absolute URL, in case it is relative.
-                $base_url = url_to_absolute($url, $base_url);
+                // A base href that cannot be read keeps the entry's own URL:
+                // false would make every reference on the page resolve to
+                // false, and none of them would be rewritten.
+                $base_url = url_to_absolute($url, trim($match[1]));
+
+                if (!is_string($base_url)) {
+                    $base_url = $url;
+                }
 
                 $base_hostname = str_replace('www.', '', mb_strtolower(parse_url($base_url, PHP_URL_HOST)));
 
