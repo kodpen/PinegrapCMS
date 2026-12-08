@@ -6,7 +6,8 @@ description: The E-mail group's parts in the palette (MA5c, MA5c2 #9520): what e
 ## Which parts does the E-mail group offer?
 - Ten, in `assets/js/style_designer_blocks_mail.js` (prefix `mail-`): Frame; Heading and Text; Text and Button; Picture and Text; Section Break; Header; Greeting; Product Card; Footer; Two Columns.
 - Each draws at least three marks in its hover drawing (`tests/designer_block_sketch_test.php`), so a lone heading or divider is not a part of its own: the parts are small groups (`_mail: 'group'`) whose elements are edited or removed one by one.
-- Header: the logo (`logo`, 160 px), one line and a divider. Greeting: "Hello ^^first_name^^," and two paragraphs; the field is filled per recipient at send by `replace_variables()`, the canvas shows the token.
+- Header: the logo (`logo`, 160 px), one line and a divider. Greeting: `[[Hello ^^first_name^^,||Hello,]]` and two paragraphs; `replace_variables()` fills the field per recipient at send (also the web version and the test send) and writes "Hello," when the recipient has no first name; the canvas shows the raw text.
+- The fallback came with #14573 (before, a recipient with no first name read "Hello ,"). Designs saved before keep their old greeting text: the part's text is copied into the design when it is dropped.
 - Product Card (`product`, `price`): picture, name, price and a button, all written by hand. A card bound to a product (its name, picture, price and address read at send) needs a server draw and a canvas sample: not built.
 
 ## How is the Footer filled?
