@@ -35,7 +35,7 @@ $who_options = array(
 );
 
 $who = (isset($_GET['who']) && is_string($_GET['who']) && isset($who_options[$_GET['who']])) ? $_GET['who'] : '';
-$search = (isset($_GET['q']) && is_string($_GET['q'])) ? mb_substr(trim($_GET['q']), 0, PG_NOT_FOUND_LOG_PATH_MAX, 'UTF-8') : '';
+$search = pg_not_found_log_search_input($_GET['q'] ?? null);
 
 $kept = array_filter(array('who' => $who, 'q' => $search), 'strlen');
 
@@ -255,7 +255,7 @@ echo pg_page_shell($shell) . '
                 ' . (($who !== '') ? '<input type="hidden" name="who" value="' . h($who) . '">' : '') . '
                 <label class="form-control form-control-sm form-adorn rounded-pill">
                     <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                    <input type="search" class="form-ghost" id="pg_404_search" name="q" value="' . h($search) . '" maxlength="' . (int) PG_NOT_FOUND_LOG_PATH_MAX . '" placeholder="' . h(lang('Search addresses')) . '" aria-label="' . h(lang('Search')) . '">
+                    <input type="search" class="form-ghost" id="pg_404_search" name="q" value="' . h($search) . '" maxlength="' . (int) PG_NOT_FOUND_LOG_SEARCH_INPUT_MAX . '" placeholder="' . h(lang('Search addresses')) . '" aria-label="' . h(lang('Search')) . '">
                 </label>
             </form>',
             pg_filter_select('who', $who_options, $who, array('keep' => array('q'), 'label' => lang('Who asked'), 'icon' => 'person', 'action' => 'view_not_found_log.php')),

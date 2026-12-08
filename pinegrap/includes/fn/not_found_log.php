@@ -61,6 +61,12 @@ define('PG_NOT_FOUND_LOG_CAP_SAMPLE', 20);
 define('PG_NOT_FOUND_LOG_PATH_MAX', 191);
 
 /**
+ * The longest search the 404 log reads as typed or pasted: a full address,
+ * percent-encoded as a browser copies it, is several times its name.
+ */
+define('PG_NOT_FOUND_LOG_SEARCH_INPUT_MAX', 2048);
+
+/**
  * The state file of the daily sweep, under data/temp.
  */
 define('PG_NOT_FOUND_LOG_SWEEP_STATE', 'not_found_log_sweep.json');
@@ -694,6 +700,21 @@ function pg_not_found_log_page_sql($sort, $since = 0, $cursor = null, $rows = 51
         WHERE " . implode(' AND ', $where) . "
         ORDER BY " . $column . " DESC, id DESC
         LIMIT " . max(1, (int) $rows);
+}
+
+/**
+ * The search of the 404 log as typed or pasted, trimmed and bounded by
+ * PG_NOT_FOUND_LOG_SEARCH_INPUT_MAX; '' when it is not one string. Cut to a
+ * name's width only once read in the stored form (pg_not_found_log_where()):
+ * cut before, a pasted full address lost the end of its path, and a cut
+ * inside a %XX sequence left it encoded, so it matched no row. Pure.
+ *
+ * @param mixed $value $_GET['q']
+ * @return string
+ */
+function pg_not_found_log_search_input($value)
+{
+    return is_string($value) ? mb_substr(trim($value), 0, PG_NOT_FOUND_LOG_SEARCH_INPUT_MAX, 'UTF-8') : '';
 }
 
 /**

@@ -369,3 +369,26 @@ function test_not_found_log_pattern_to_a_deleted_destination_does_not_answer()
 
 	pg_assert_contains("!empty(\$answer['pattern'])", not_found_log_test_source('view_not_found_log.php'), 'the screen names the broken wildcard');
 }
+
+function test_not_found_log_search_keeps_a_long_pasted_address_whole()
+{
+	not_found_log_test_db_stub();
+
+	// A browser copies a Turkish address percent-encoded: 70 letters of path
+	// are some 200 characters, past the column's 191.
+	$name = 'kategori/' . str_repeat('ü', 70);
+	$pasted = 'https://www.example.com' . (defined('PATH') ? PATH : '/') . 'kategori/' . str_repeat('%C3%BC', 70);
+
+	pg_assert_true(strlen($pasted) > PG_NOT_FOUND_LOG_PATH_MAX, 'the pasted address is longer than a name');
+	pg_assert_same($pasted, pg_not_found_log_search_input('  ' . $pasted . ' '), 'read whole, only trimmed');
+	pg_assert_contains("'%" . $name . "%'", pg_not_found_log_where(array('search' => pg_not_found_log_search_input($pasted))), 'searched as the name it stands for');
+
+	pg_assert_same('', pg_not_found_log_search_input(array('x')), 'a list is no search');
+	pg_assert_same('', pg_not_found_log_search_input(null), 'nothing given');
+	pg_assert_same(PG_NOT_FOUND_LOG_SEARCH_INPUT_MAX, mb_strlen(pg_not_found_log_search_input(str_repeat('a', PG_NOT_FOUND_LOG_SEARCH_INPUT_MAX + 10)), 'UTF-8'), 'still bounded');
+
+	$screen = not_found_log_test_source('view_not_found_log.php');
+
+	pg_assert_contains("\$search = pg_not_found_log_search_input(\$_GET['q'] ?? null);", $screen, 'the screen reads the search whole');
+	pg_assert_contains('maxlength="\' . (int) PG_NOT_FOUND_LOG_SEARCH_INPUT_MAX . \'"', $screen, 'and the box takes a pasted address whole');
+}
