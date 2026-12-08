@@ -6,9 +6,11 @@ description: The "Who has seen it" drawer (ws_message_seen_by()): people by last
 ## Who is counted?
 - People: `ws_message_seen_by()` (`includes/workspace/messages.php`) reads the channel's members; the writer of a person's message is left out. Seen is `last_read_id` at or past the message.
 - Agents (#9366): `ws_message_seen_agents()` (`includes/workspace/message_seen_agents.php`) for Claude and Pinegrap AI where they can be asked in the channel, and the registry agents (app and model) whose channel row allows them. None in a guest room or a channel shared with guests; the agent that wrote the message is left out. No table or column.
+- In a discussion also the channel's allowed agents with no row of the discussion's own, unless the channel is archived, as the wake reaches them (`ws_message_seen_agents_reach()`, pure; bug hunt agent-channel-seen).
 
 ## When has an agent seen a message?
-- Seen: its newest `ws_ai_requests` row for the message was answered ("answered …") or taken (running, or `claimed_at` set, a failure after it was taken included: "took it …"), or its application answered (`parent_id`) or reacted under the message ("reacted …"). The strongest wins: answered, took, reacted. The time in `ws_seen_ago_words()`.
+- Seen: its newest `ws_ai_requests` row for the message was answered ("answered …") or taken (running, or `claimed_at` set, a failure after it was taken included: "took it …"), or its application answered (`parent_id`) or reacted under the message ("reacted …"). The strongest wins: answered, took, reacted.
+- An answer or reaction counts only for an agent with an application of its own; where several agents share one (model agents may), their requests alone decide. The time in `ws_seen_ago_words()`.
 - Not seen yet: a request it has not taken (queued, sent, or cancelled or failed before it was taken): "woken, not taken yet".
 - Not woken: an agent the message made no request for and that left no mark. Named apart in one muted line, "Not woken by this message: @…", never counted as seen. Its reading of the history leaves no mark.
 - Pure sorting: `ws_message_seen_agents_sort()`; tests `tests/workspace_message_seen_agents_test.php`.
