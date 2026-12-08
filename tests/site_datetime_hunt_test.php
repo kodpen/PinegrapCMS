@@ -168,3 +168,21 @@ function test_site_datetime_designed_form_text_after_the_box()
 
 	pg_assert_contains('if(n&&c.classList.contains("pg-field-native")){c=n;n=c.nextElementSibling;}', $source, 'the text goes after the box of a hidden store');
 }
+
+// A site language outside the shipped list (a front-end page in French,
+// Spanish, Brazilian Portuguese, Arabic) started every calendar on Sunday.
+function test_site_datetime_first_day_of_other_languages()
+{
+	$cases = array(
+		'fr' => 1, 'es' => 1, 'it' => 1, 'nl' => 1, 'ru' => 1, 'en-GB' => 1, 'fr-CA' => 0, 'pt' => 0, 'pt-BR' => 0,
+		'pt_PT' => 0, 'ja' => 0, 'he' => 0, 'ar' => 6, 'ar-MA' => 1, 'fa' => 6, 'tr' => 1, 'de' => 1, 'en' => 0, '' => 0,
+	);
+
+	foreach ($cases as $code => $day) {
+		pg_assert_same($day, pg_software_language_first_day($code), 'first day of ' . $code);
+	}
+
+	// The picker options write any day but Sunday, Saturday included.
+	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
+	pg_assert_same(2, substr_count($core, "\$output_first_day = \$first_day ? 'firstDay: ' . (int) \$first_day . ',' : '';"), 'both picker option printers write the day');
+}

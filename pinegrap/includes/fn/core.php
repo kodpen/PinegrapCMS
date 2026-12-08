@@ -3614,10 +3614,9 @@ function get_date_picker_format()
     } else {
         $output_date_picker_format = 'd/m/yy';
     }
-    $output_first_day = '';
-    if (pg_software_language_first_day(lang(array('info' => ''))) === 1) {
-        $output_first_day = 'firstDay: 1,';
-    }
+    // Sunday (0) is the picker's own; Monday or Saturday is written.
+    $first_day = pg_software_language_first_day(lang(array('info' => '')));
+    $output_first_day = $first_day ? 'firstDay: ' . (int) $first_day . ',' : '';
 
     return '<script>var datetimepicker_options = {
         dateFormat: "' . $output_date_picker_format . '",
@@ -3645,10 +3644,9 @@ function get_date_time_picker_format()
     } else {
         $output_date_picker_format = 'd/m/yy';
     }
-    $output_first_day = '';
-    if (pg_software_language_first_day(lang(array('info' => ''))) === 1) {
-        $output_first_day = 'firstDay: 1,';
-    }
+    // Sunday (0) is the picker's own; Monday or Saturday is written.
+    $first_day = pg_software_language_first_day(lang(array('info' => '')));
+    $output_first_day = $first_day ? 'firstDay: ' . (int) $first_day . ',' : '';
 
     return '<script>var datetimepicker_options = {
         dateFormat: "' . $output_date_picker_format . '",
