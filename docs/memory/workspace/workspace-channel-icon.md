@@ -27,7 +27,7 @@ description: A Workspace channel's own icon (ws_channels.icon, 11.0.81): the cur
 - Sent as `icon` by `ws_channel_create`, `ws_channel_update` and `ws_note_channel` (with `color` too); `ws_channel_update()` holds it to `ws_can_manage_channel()`, the rename right.
 
 ## Which kind icon does a new channel's form show?
-- The one it is saved with: `channelKindIcon()` (workspace.js) mirrors `ws_channel_kind_icon()` from the kind radio and the customer (picked, or from the record's "Customer channel"), redrawn on either change. Before PR #NNNN a customer channel's form showed a hash. Parity test: tests/workspace_channel_icons_test.php.
+- The one it is saved with: `channelKindIcon()` (workspace.js) mirrors `ws_channel_kind_icon()` from the kind radio and the customer (picked, or from the record's "Customer channel"), redrawn on either change. Before PR #14423 a customer channel's form showed a hash. Parity test: tests/workspace_channel_icons_test.php.
 
 ## What does the API do?
 - `workspace.channels.create` / `.update` take `color` (enum `ws_palette_hexes()`, nullable) and `icon` (enum of the list, nullable; empty brings back the kind icon); the dry run names them. `WorkspaceChannel` has `color` (hex or null), `icon` (drawn class), `icon_chosen`. MCP tools follow the routes. No channel webhook exists; none was added.
