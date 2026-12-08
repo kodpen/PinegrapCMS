@@ -1920,13 +1920,18 @@ function pgChatMount(options) {
             recCancel.addEventListener('click', function () { stopRecording(true); });
         }
 
+        // A send on its way: a second Enter before its answer would send
+        // the same text again, as the text area is emptied by the answer.
+        var sending = false;
+
         function sendCurrent() {
             var body_text = textarea.value.replace(/^\s+|\s+$/g, '');
 
-            if (body_text === '' || state.conversation.gone) {
+            if (body_text === '' || sending || state.conversation.gone) {
                 return;
             }
 
+            sending = true;
             sendButton.disabled = true;
 
             var payload = { conversation_id: state.conversation.id, body: body_text };
@@ -1938,6 +1943,7 @@ function pgChatMount(options) {
             }
 
             api('chat_send', payload, function (response) {
+                sending = false;
                 sendButton.disabled = false;
 
                 if (response.status !== 'success') {
@@ -1960,6 +1966,7 @@ function pgChatMount(options) {
                 toggleEmoji(false);
                 appendMessages(body, [response.data], true);
             }, function () {
+                sending = false;
                 sendButton.disabled = false;
             });
         }

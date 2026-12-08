@@ -47,3 +47,35 @@ function test_chat_composer_enter_waits_for_ime_composition()
 	$min = chat_composer_source('chat_site.min.js');
 	pg_assert_contains('V.addEventListener("keydown",function(e){e.isComposing||229===e.keyCode||"Enter"!==e.key', $min, 'chat_site.min.js waits for the composition too');
 }
+
+// One body of a function in a script, from its declaration to the next
+// function declared at the same indent.
+function chat_composer_function($file, $name, $indent = '    ')
+{
+	$source = chat_composer_source($file);
+	$start = strpos($source, "\n" . $indent . 'function ' . $name . '(');
+	if ($start === false) {
+		return '';
+	}
+	$end = strpos($source, "\n" . $indent . 'function ', $start + 1);
+
+	return $end === false ? substr($source, $start) : substr($source, $start, $end - $start);
+}
+
+function test_chat_composer_sends_once_while_a_send_runs()
+{
+	$send = chat_composer_function('chat_site.src.js', 'sendMessage');
+	pg_assert_contains("if (state.sending) {", $send, 'the bubble sends nothing while a send runs');
+	pg_assert_true(strpos($send, 'state.sending = true;') < strpos($send, 'memberSend(body)'), 'the bubble marks the send before either path');
+	pg_assert_contains('state.sending = false;', $send, 'the visitor\'s send answer frees the composer');
+	pg_assert_contains('state.sending = false;', chat_composer_function('chat_site.src.js', 'memberSend'), 'the member\'s send answer frees the composer');
+
+	$min = chat_composer_source('chat_site.min.js');
+	pg_assert_contains('function et(e){if(!o.sending){o.sending=!0;', $min, 'chat_site.min.js sends once');
+	pg_assert_contains('de("chat_send",t,function(e){o.sending=!1,', $min, 'chat_site.min.js frees the member composer');
+	pg_assert_contains('function(t){if(o.sending=!1,$.disabled=!1,', $min, 'chat_site.min.js frees the visitor composer');
+
+	$panel = chat_composer_function('assets/js/chat_backend.src.js', 'sendCurrent', '        ');
+	pg_assert_contains("if (body_text === '' || sending || state.conversation.gone) {", $panel, 'the panel sends nothing while a send runs');
+	pg_assert_true(substr_count($panel, 'sending = false;') >= 2, 'the panel frees the composer on the answer and on a failure');
+}

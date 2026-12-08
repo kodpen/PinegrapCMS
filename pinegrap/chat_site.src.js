@@ -88,6 +88,7 @@
         peerReadId: 0,     // the peer's read cursor (single/double tick)
         closed: false,     // operator closed: compose stays hidden
         offlineLine: false, // the thread shows the offline note as a line
+        sending: false,    // a send is on its way: Enter waits for its answer
         pendingBody: ''
     };
 
@@ -1834,6 +1835,14 @@
     // ── Sending ─────────────────────────────────────────────────────────
 
     function sendMessage(body) {
+        // A second Enter before the first answer came would send the same
+        // text again: the text area is emptied only by the answer.
+        if (state.sending) {
+            return;
+        }
+
+        state.sending = true;
+
         if (MEMBER) {
             memberSend(body);
             return;
@@ -1846,6 +1855,7 @@
             body: body,
             page_url: window.location.pathname + window.location.search
         }, function (response) {
+            state.sending = false;
             sendButton.disabled = false;
 
             if (response.status !== 'success') {
@@ -2352,6 +2362,7 @@
         }
 
         api('chat_send', payload, function (response) {
+            state.sending = false;
             sendButton.disabled = false;
 
             if (response.status !== 'success') {
