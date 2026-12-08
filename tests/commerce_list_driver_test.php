@@ -150,3 +150,38 @@ function test_erp_lists_on_the_driver()
 	pg_assert_contains("'stock' => pg_list_cell(\$cells['stock']['html']", commerce_list_driver_test_source('erp_stock_minimums.php'));
 	pg_assert_contains('input.name = "products[]";', commerce_list_driver_test_source('erp_stock_minimums.php'), 'the selection opens a purchase order');
 }
+
+function test_commerce_quick_edit_answers_carry_the_new_sort_values()
+{
+	// A cell changed in place sorts by the value the answer gives with it;
+	// without one it keeps its old place when the list is sorted again.
+	$cells = array(
+		'balance' => pg_list_cell('$5.00', 'align-middle', array('data-pg-sort-value' => '500', 'data-pg-edit' => 'balance', 'data-pg-edit-value' => '5.00')),
+		'last_modified' => pg_list_cell('now', 'align-middle', array('data-pg-sort-value' => '1765000000')),
+		'notes' => pg_list_cell('x', 'align-middle'),
+	);
+
+	foreach (array('pg_gift_card_quick_saved', 'pg_shipping_method_quick_saved', 'pg_key_code_quick_saved') as $saved) {
+		$answer = $saved($cells, 'balance');
+		pg_assert_same('500', $answer['sort'] ?? null, $saved . ': the edited cell\'s sort value');
+		pg_assert_same('1765000000', $answer['cells']['last_modified']['sort'] ?? null, $saved . ': the other cells\' sort values');
+		pg_assert_false(isset($answer['cells']['notes']['sort']), $saved . ': none for a cell sorted by its text');
+	}
+
+	$order = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	pg_assert_contains("'sort'  => (string) \$order['status'],", $order, 'an order\'s status answer sorts by the new status');
+}
+
+function test_order_total_sorts_by_the_amount_it_shows()
+{
+	pg_assert_contains("'data-pg-sort-value' => (string) pg_order_list_amount_minor(\$status, \$row['total'], \$cart_totals[(int) \$id] ?? null)", commerce_list_driver_test_source('view_orders.php'), 'a cart sorts by its shown total');
+}
+
+function test_key_code_list_joins_one_offer_per_key_code()
+{
+	// Offers may share a code: a plain join printed the key code once for each.
+	$sql = pg_key_code_list_sql();
+	pg_assert_false(strpos($sql, 'LEFT JOIN offers ON key_codes.offer_code = offers.code') !== false, 'not every offer with the code');
+	pg_assert_contains('LIMIT 1)', $sql, 'one offer');
+	pg_assert_contains('candidate.status = \'enabled\'', $sql, 'a running one first');
+}
