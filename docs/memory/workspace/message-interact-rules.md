@@ -1,6 +1,6 @@
 ---
 name: message-interact-rules
-description: The rules interact.php holds for a reaction, a checklist tick and a poll vote or result: deleted and earlier-version messages, who gave a tick after an edit, guests in a poll result's count
+description: What interact.php allows for reactions, ticks and poll votes, changes and results: deleted and earlier-version messages, who ticked, guest voters, the emoji cap, stale or repeated options
 ---
 
 ## Who keeps a tick when a message with a checklist is edited?
@@ -17,5 +17,17 @@ description: The rules interact.php holds for a reaction, a checklist tick and a
 ## How does a poll result count its voters?
 - `ws_poll_result_tally()` (pure): each person by `user_id`, each guest of the room by `guest_id` (a guest's vote has `user_id` 0). Before 2026-11-29 `COUNT(DISTINCT user_id)` counted every guest together as one voter, so "(3 of 2 voters)" could be written.
 - A vote for an option no longer listed counts for nothing; a tie lists the options in their order.
+
+## Does a poll of an earlier version close by its time?
+- No. `ws_polls_autoclose()` skips the polls at or below the channel's floor (`ws_channel_floor()`), as the panel's action gate and `ws_api_poll_or_404()` refuse closing them by hand. Before PR #14248 such a poll closed once its time passed and wrote "Poll result: …" into the conversation of now.
+
+## What does a vote for an option no longer in the poll do?
+- It is refused with "That option is no longer in the poll." (field `option_ids`): `ws_poll_vote_choice()` (pure), which `ws_poll_vote()` asks. Before PR #14248 the option was dropped from the choice; with nothing left, the empty choice took the voter's earlier vote back. The API's vote route refused such an id already. The guest page's twin, `ws_guest_vote()`, is issue #14246.
+
+## May a poll change list one option twice?
+- No: `ws_poll_edit_check()` refuses a repeated option id (`ws_poll_option_id_repeated()`, pure) with field `options`. Before PR #14248 the later label was written over the earlier, so a voted option could be renamed past the check that keeps it.
+
+## How many different emoji may a message carry?
+- Twenty (`ws_reaction_over_cap()`, pure). An emoji already on the message always takes one more person; before PR #14248 the twentieth different emoji closed the message to every new reaction.
 
 Related: docs/memory/workspace/workspace-guest-cleared-room.md, docs/memory/workspace/workspace-polls-api.md, docs/memory/workspace/agent-checklist-questions.md

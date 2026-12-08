@@ -137,13 +137,28 @@ function ws_reaction_check($viewer, $message, $emoji, $app_id = 0, $on = null)
         $on = !$has;
     }
 
-    // A message is not a place for a hundred different emoji.
-    if ($on && !$has && ((int) db_value("SELECT COUNT(DISTINCT emoji) FROM ws_reactions WHERE message_id = '" . (int) $message['id'] . "'") >= 20)) {
+    // A message is not a place for a hundred different emoji; an emoji
+    // somebody already left there takes one more person at the cap.
+    if ($on && !$has && ws_reaction_over_cap((int) db_value("SELECT COUNT(DISTINCT emoji) FROM ws_reactions WHERE message_id = '" . (int) $message['id'] . "'"),
+        (int) db_value("SELECT COUNT(*) FROM ws_reactions WHERE message_id = '" . (int) $message['id'] . "' AND emoji = '" . e($emoji) . "'") > 0)) {
         return array('ok' => false, 'error' => lang('This message already carries as many different reactions as it can.'));
     }
 
     return array('ok' => true, 'error' => '', 'emoji' => $emoji, 'on' => (bool) $on, 'changes' => ((bool) $on !== $has),
         'kind' => $kind, 'sender' => $sender, 'where' => $where);
+}
+
+/**
+ * Would this emoji go past the cap of different emoji on one message? Only a
+ * new one does: an emoji already there adds a person, not an emoji. Pure.
+ *
+ * @param int  $distinct the different emoji on the message now
+ * @param bool $present  this emoji is one of them
+ * @return bool
+ */
+function ws_reaction_over_cap($distinct, $present)
+{
+    return !$present && ((int) $distinct >= 20);
 }
 
 /**
@@ -939,6 +954,12 @@ function ws_poll_edit_check($viewer, $poll, $data, $as_app = 0)
     $voted = (array_sum($votes) > 0);
     $items = array();
 
+    // Each option once: sent twice, the later words would be written over
+    // the earlier, past the check below that keeps a voted option's text.
+    if (ws_poll_option_id_repeated($data['options'] ?? array())) {
+        return $fail(lang('Invalid request.'), 'options');
+    }
+
     foreach ((array) ($data['options'] ?? array()) as $option) {
         $option = is_array($option) ? $option : array('label' => $option);
         $option_id = (int) ($option['id'] ?? 0);
@@ -1008,6 +1029,34 @@ function ws_poll_edit_check($viewer, $poll, $data, $as_app = 0)
 
     return array('ok' => true, 'error' => '', 'field' => '', 'message' => $message, 'question' => $question, 'options' => $options,
         'multiple' => $multiple, 'anonymous' => $anonymous, 'closes_at' => $closes_at);
+}
+
+/**
+ * Does a poll's change list one of its options more than once? New options
+ * (id 0, or a plain text) may be many. Pure.
+ *
+ * @param array $options texts, or rows with an id
+ * @return bool
+ */
+function ws_poll_option_id_repeated($options)
+{
+    $seen = array();
+
+    foreach ((array) $options as $option) {
+        $option_id = is_array($option) ? (int) ($option['id'] ?? 0) : 0;
+
+        if ($option_id <= 0) {
+            continue;
+        }
+
+        if (isset($seen[$option_id])) {
+            return true;
+        }
+
+        $seen[$option_id] = true;
+    }
+
+    return false;
 }
 
 /**
@@ -1308,12 +1357,13 @@ function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '')
     }
 
     $valid = array_map('intval', (array) db_values("SELECT id FROM ws_poll_options WHERE poll_id = '" . (int) $poll['id'] . "'"));
-    $chosen = array_values(array_unique(array_intersect(array_map('intval', (array) $option_ids), $valid)));
+    $choice = ws_poll_vote_choice($option_ids, $valid, (int) $poll['multiple'] === 1);
 
-    if ((count($chosen) > 1) && ((int) $poll['multiple'] !== 1)) {
-        $chosen = array($chosen[0]);
+    if (!$choice['ok']) {
+        return array('ok' => false, 'error' => lang('That option is no longer in the poll.'), 'field' => 'option_ids');
     }
 
+    $chosen = $choice['chosen'];
     $other_id = ws_poll_other_id((int) $poll['id']);
     $text = ws_poll_other_text($other_text);
     $worded = ws_poll_other_check($chosen, $other_id, $text);
@@ -1352,6 +1402,46 @@ function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '')
     }
 
     return array('ok' => true, 'error' => '', 'field' => '');
+}
+
+/**
+ * The options a vote chooses: each once, in the order chosen, the first only
+ * where the poll takes one answer. An option that is not the poll's any more
+ * (the asker left it out while the voter chose) refuses the vote: left out of
+ * the choice it would leave nothing chosen, which takes the earlier vote
+ * back. Pure.
+ *
+ * @param int[] $option_ids what the voter chose
+ * @param int[] $valid      the poll's options now
+ * @param bool  $multiple   the poll takes several answers
+ * @return array ok, chosen
+ */
+function ws_poll_vote_choice($option_ids, $valid, $multiple)
+{
+    $valid = array_map('intval', (array) $valid);
+    $chosen = array();
+
+    foreach ((array) $option_ids as $option_id) {
+        $option_id = (int) $option_id;
+
+        if ($option_id <= 0) {
+            continue;
+        }
+
+        if (!in_array($option_id, $valid, true)) {
+            return array('ok' => false, 'chosen' => array());
+        }
+
+        if (!in_array($option_id, $chosen, true)) {
+            $chosen[] = $option_id;
+        }
+    }
+
+    if ((count($chosen) > 1) && !$multiple) {
+        $chosen = array($chosen[0]);
+    }
+
+    return array('ok' => true, 'chosen' => $chosen);
 }
 
 /**
@@ -1527,8 +1617,13 @@ function ws_polls_autoclose($channel_id)
         return;
     }
 
+    // A poll of an earlier version of a cleared conversation is kept as it
+    // was (eras.php): closing it would write its result into the
+    // conversation of now, and the person closing it by hand is refused too.
+    $floor = function_exists('ws_channel_floor') ? (int) ws_channel_floor($channel_id) : 0;
+
     foreach ((array) db_items("SELECT * FROM ws_polls
-        WHERE channel_id = '" . (int) $channel_id . "' AND closed_at = 0 AND closes_at > 0 AND closes_at <= '" . time() . "'"
+        WHERE channel_id = '" . (int) $channel_id . "' AND message_id > '" . $floor . "' AND closed_at = 0 AND closes_at > 0 AND closes_at <= '" . time() . "'"
         . (ws_poll_again_ready() ? ' AND withdrawn_at = 0' : '') . "
         LIMIT 10") as $poll) {
         ws_poll_close(null, $poll);

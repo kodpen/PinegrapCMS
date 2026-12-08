@@ -1527,6 +1527,7 @@
     "That name is already in use. Please choose a different name.": "Bu ad zaten kullanılıyor. Lütfen farklı bir ad seçin.",
     "That note could not be found.": "Not bulunamadı.",
     "That note is not in the group.": "Bu not grupta değil.",
+    "That option is no longer in the poll.": "Bu seçenek artık ankette yok.",
     "That order can no longer be marked invoiced.": "Bu sipariş artık faturalandı olarak bildirilemez.",
     "That order has no cargo tracking number to ask a label for.": "Bu siparişin etiket istenecek bir kargo takip numarası yok.",
     "That order has no lines to accept.": "Bu siparişin onaylanacak kalemi yok.",
