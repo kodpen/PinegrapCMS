@@ -301,7 +301,21 @@ function ws_task_links_check($viewer, $task_id, $ids)
 
     $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
 
-    if (count($ids) > WS_TASK_LINK_MAX) {
+    // The links to tasks the reader cannot see stay (ws_task_links_set()),
+    // so they count against the limit too: refused here, before anything is
+    // written, not by ws_task_link_add() after some links were taken off.
+    $current = ((int) $task_id > 0) ? ws_task_link_ids($task_id) : array();
+    $hidden = array();
+
+    foreach ($current as $current_id) {
+        $blocker = ws_task($current_id);
+
+        if (!$blocker || !ws_can_see_task($viewer, $blocker)) {
+            $hidden[] = $current_id;
+        }
+    }
+
+    if (count(ws_task_links_after_set($current, $hidden, $ids)) > WS_TASK_LINK_MAX) {
         return lang(array('string' => 'A task can wait for {var:1} tasks at most.', 'vars' => WS_TASK_LINK_MAX));
     }
 
@@ -312,12 +326,50 @@ function ws_task_links_check($viewer, $task_id, $ids)
             return lang(array('string' => 'Task {var:1} could not be found.', 'vars' => ws_task_number($id)));
         }
 
-        if (((int) $task_id > 0) && (ws_task_link_cycle(ws_task_link_map_from($id), $task_id, $id) !== '')) {
-            return lang(array('string' => '{var:1} cannot wait for {var:2}: the tasks would wait for each other.', 'vars' => array(ws_task_number($task_id), ws_task_number($id))));
+        if ((int) $task_id > 0) {
+            $loop = ws_task_link_cycle(ws_task_link_map_from($id), $task_id, $id);
+
+            if ($loop === 'self') {
+                return lang('A task cannot wait for itself.');
+            }
+
+            if ($loop !== '') {
+                return lang(array('string' => '{var:1} cannot wait for {var:2}: the tasks would wait for each other.', 'vars' => array(ws_task_number($task_id), ws_task_number($id))));
+            }
         }
     }
 
     return '';
+}
+
+/**
+ * The tasks a task waits for once ws_task_links_set() has replaced its list:
+ * the wanted ones, and the current links to tasks the reader cannot see,
+ * which it keeps. Pure.
+ *
+ * @param int[] $current the tasks it waits for now
+ * @param int[] $hidden  those of them the reader cannot see (or are gone)
+ * @param int[] $wanted  the list asked for
+ * @return int[]
+ */
+function ws_task_links_after_set($current, $hidden, $wanted)
+{
+    $out = array();
+    $hidden = array_flip(array_map('intval', (array) $hidden));
+
+    foreach ((array) $current as $id) {
+        if (isset($hidden[(int) $id])) {
+            $out[(int) $id] = (int) $id;
+        }
+    }
+
+    foreach ((array) $wanted as $id) {
+        if ((int) $id > 0) {
+            $out[(int) $id] = (int) $id;
+        }
+    }
+
+    return array_values($out);
 }
 
 /**
