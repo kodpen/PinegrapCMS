@@ -1,6 +1,6 @@
 ---
 name: workspace-task-checklist-api
-description: GB2 a task's own checklist item by item in the API and MCP (api_task_checklist.php): items on GET /workspace/tasks/{id}, POST …/check ticks, POST …/items adds
+description: GB2 (#14228) a task's own checklist item by item in the API and MCP (api_task_checklist.php): items on GET /workspace/tasks/{id}, POST …/check ticks, POST …/items adds
 ---
 
 ## What does a task answer about its checklist?
