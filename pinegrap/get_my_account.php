@@ -32,14 +32,18 @@ function get_my_account($properties) {
 
     $form = new liveform('my_account');
 
-    // If the user has a start page then prepare info for that.
-    if (USER_START_PAGE_ID) {
-        $start_page_name = get_page_name(USER_START_PAGE_ID);
-        $start_page_url = PATH . encode_url_path($start_page_name);
+    // If the user has a start page then prepare info for that. A start page
+    // that was deleted has no name: the row is left out, not linked to the
+    // home page with no text.
+    $start_page_name = '';
+    $start_page_url = '';
 
-    } else {
-        $start_page_name = '';
-        $start_page_url = '';
+    if (USER_START_PAGE_ID) {
+        $start_page_name = (string) get_page_name(USER_START_PAGE_ID);
+
+        if ($start_page_name != '') {
+            $start_page_url = PATH . encode_url_path($start_page_name);
+        }
     }
 
     // If the reward program is enabled then get reward points for the user.
