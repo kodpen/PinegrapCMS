@@ -250,13 +250,13 @@ $account_bar = function () use ($shared) {
 // and their list is kept in this browser until they sign in.
 $footer = function () use ($el, $para, $link, $shop) {
     $links = array(
-        $link(lang('About Us'), '{{page:about}}', 'link-secondary text-decoration-none'),
-        $link(lang('Our Services'), '{{page:services}}', 'link-secondary text-decoration-none'),
-        $link(lang('Blog'), '{{page:blog}}', 'link-secondary text-decoration-none'),
+        $link(lang('About Us'), '{{page:about}}', 'link-body-emphasis text-decoration-none'),
+        $link(lang('Our Services'), '{{page:services}}', 'link-body-emphasis text-decoration-none'),
+        $link(lang('Blog'), '{{page:blog}}', 'link-body-emphasis text-decoration-none'),
     );
-    if ($shop) $links[] = $link(lang('Favourites'), '{{page:favourites}}', 'link-secondary text-decoration-none');
-    $links[] = $link(lang('Contact us'), '{{page:contact}}', 'link-secondary text-decoration-none');
-    $links[] = $link(lang('Support Center'), '{{page:search}}', 'link-secondary text-decoration-none');
+    if ($shop) $links[] = $link(lang('Favourites'), '{{page:favourites}}', 'link-body-emphasis text-decoration-none');
+    $links[] = $link(lang('Contact us'), '{{page:contact}}', 'link-body-emphasis text-decoration-none');
+    $links[] = $link(lang('Support Center'), '{{page:search}}', 'link-body-emphasis text-decoration-none');
     return $el('footer', 'mt-auto border-top py-4', lang('Footer'), array(
         $el('div', 'container d-flex flex-column flex-md-row justify-content-between align-items-center gap-2', lang('Footer Container'), array(
             $para('© {{year}} {{site_name}}', 'small text-body-secondary mb-0'),
@@ -435,7 +435,7 @@ $post_card = function () use ($el, $heading, $para, $span, $link, $col, $optiona
                 )),
                 $para(lang('A short summary of the post. It is what makes a visitor open it, so two sentences are enough.'),
                     'card-text text-body-secondary', $bind('summary')),
-                $span(lang('Read More'), 'mt-auto small fw-semibold text-primary', lang('Read More')),
+                $span(lang('Read More'), 'mt-auto small fw-semibold text-primary-emphasis', lang('Read More')),
             )),
         )),
     ), '6', '4');
@@ -484,11 +484,11 @@ $messages = function ($class = '') {
 $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $icon, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
     $actions = array();
     if ($w['reply']) {
-        $actions[] = $link(lang('Reply'), '#', 'link-primary fw-semibold text-decoration-none', array(), array('_bindings' => array('action' => 'comment_reply')));
-        $actions[] = $link(lang('Share'), '#', 'link-secondary text-decoration-none', array(), array('_bindings' => array('action' => 'comment_share')));
+        $actions[] = $link(lang('Reply'), '#', 'text-primary-emphasis fw-semibold text-decoration-none', array(), array('_bindings' => array('action' => 'comment_reply')));
+        $actions[] = $link(lang('Share'), '#', 'text-body-secondary text-decoration-none', array(), array('_bindings' => array('action' => 'comment_share')));
     }
     // Bound to the comment's edit screen, so the list adds no pencil of its own.
-    $actions[] = $link(lang('Edit'), '#', 'link-secondary text-decoration-none', array(), array('_bindings' => array('href' => '__comment_edit_url', 'eo_visible_if' => 'comment_can_edit')));
+    $actions[] = $link(lang('Edit'), '#', 'text-body-secondary text-decoration-none', array(), array('_bindings' => array('href' => '__comment_edit_url', 'eo_visible_if' => 'comment_can_edit')));
 
     $badges = array(
         $icon('bi-person-circle', 'fs-5 text-primary'),
@@ -629,10 +629,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $icon, 
 $pages = array();
 
 // A number of the stats bands: the figure and what it counts.
-$stat = function ($figure, $label, $class = '') use ($el, $para, $col) {
+$stat = function ($figure, $label, $class = '', $count = false) use ($el, $para, $col) {
     return $col(array(
         $el('div', trim('text-center ' . $class), lang('Stat'), array(
-            $para($figure, 'display-6 fw-bold mb-1'),
+            $para($figure, 'display-6 fw-bold mb-1', $count ? array('_fx' => array('effect' => 'count')) : array()),
             $para($label, 'small mb-0'),
         )),
     ), '3', '', '6');
@@ -735,6 +735,34 @@ $value_card = function ($icon_name, $title, $text) use ($el, $heading, $para, $i
     ), '6', '3');
 };
 
+// Motion from the interactions on nodes (props._fx, played by the platform
+// script, which honours reduced motion). Only the open pages move, and only a
+// little: the hero fades in on load, a band fades in as it scrolls into view,
+// a row of cards rises card after card, a figure counts up once. A widget's
+// list moves on a plain wrapper, never on the widget's own node. The account,
+// staff, shop and e-mail pages stay still.
+$motion = function ($node, $effect, $trigger = 'view', $more = array()) {
+    $node['props']['_fx'] = array_merge(array('effect' => $effect, 'trigger' => $trigger), $more);
+    return $node;
+};
+$fades = function ($node, $trigger = 'view') use ($motion) {
+    return $motion($node, 'fade', $trigger, array('duration' => 700));
+};
+$rises = function ($node) use ($motion) {
+    return $motion($node, 'slide-up', 'view', array('stagger' => 90));
+};
+$list_fades = function ($widget_node, $name) use ($el, $fades) {
+    return $fades($el('div', '', $name, array($widget_node)));
+};
+
+// A tile of the home page's tile grid (the Bento: Features block's
+// structure): $md / $lg are its column widths, $body its classes.
+$tile = function ($name, $body, $children, $md, $lg = '') use ($el, $col) {
+    $c = $col(array($el('div', $body, lang('Tile Body'), $children)), $md, $lg);
+    $c['props']['customName'] = $name;
+    return $c;
+};
+
 // Home
 $pages[] = array(
     'key'              => 'home',
@@ -745,7 +773,7 @@ $pages[] = array(
     'tree'             => $page('home', array(
         // Hero: the words on one side, a picture on the other.
         $el('section', 'py-5 bg-body-tertiary', lang('Hero'), array(
-            $container(array(
+            $fades($container(array(
                 $row(array(
                     $col(array(
                         $el('span', 'badge rounded-pill text-bg-primary mb-3', lang('Badge'), array(), array('text' => lang('New site, ready to go'))),
@@ -765,22 +793,48 @@ $pages[] = array(
                         $image('https://picsum.photos/seed/pinegrap-hero/960/720', lang('A team at work'), 'img-fluid rounded-4 shadow-lg'),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
-            ), 'py-lg-4'),
+            ), 'py-lg-4'), 'load'),
         )),
 
         // Three things the site does.
         $el('section', 'py-5', lang('Features'), array(
             $container(array(
                 $el('div', 'text-center mb-5', lang('Section Header'), array(
-                    $para(lang('Why us'), 'text-primary fw-semibold text-uppercase small mb-2'),
+                    $para(lang('Why us'), 'text-primary-emphasis fw-semibold text-uppercase small mb-2'),
                     $heading('h2', lang('Everything you need to start'), 'h2 mb-3'),
                     $para(lang('A site that is simple to keep up to date, with the pages a business needs from the first day.'), 'text-body-secondary mx-auto mb-0 col-lg-7'),
                 )),
-                $row(array(
-                    $feature('bi-pencil-square', lang('Edit on the page'), lang('Click any text and write your own. Blocks move with drag and drop.')),
-                    $feature('bi-chat-left-text', lang('Conversations, not dead ends'), lang('A message from the contact page opens a conversation that members follow and answer in their inbox.')),
-                    $feature('bi-person-lock', lang('Pages for members and staff'), lang('Signed-in visitors get their account pages; the staff get a private area of their own.')),
-                ), '4', '', 'g-lg-5'),
+                // Tiles of different sizes in one grid; they rise one after
+                // another as the grid comes into view.
+                $rises($row(array(
+                    $tile(lang('Wide Tile'), 'd-flex flex-column h-100 p-4 p-lg-5 text-bg-primary rounded-4', array(
+                        $icon('bi-pencil-square', 'fs-2 mb-3'),
+                        $heading('h3', lang('Edit on the page'), 'h4 fw-bold mb-2'),
+                        $para(lang('Click any text and write your own. Blocks move with drag and drop.'), 'mb-4'),
+                        $link(lang('Our Services'), '{{page:services}}', 'align-self-start mt-auto fw-semibold text-reset', array(), array('customName' => lang('Tile Link'))),
+                    ), '8', '7'),
+                    $tile(lang('Stat Tile'), 'd-flex flex-column justify-content-between h-100 p-4 bg-body-tertiary rounded-4', array(
+                        $span(lang('Pages for members and staff'), 'mb-3 small fw-semibold text-uppercase text-body-secondary'),
+                        $el('div', '', lang('Stat'), array(
+                            $span('3', 'd-block mb-2 display-4 fw-bold lh-1 text-primary-emphasis'),
+                            $para(lang('Everybody, signed-in visitors and your staff: each sees the pages meant for them.'), 'mb-0 text-body-secondary'),
+                        )),
+                    ), '4', '5'),
+                    $tile(lang('Icon Tile'), 'd-flex flex-column h-100 p-4 bg-body border rounded-4', array(
+                        $el('div', 'd-inline-flex p-3 mb-3 bg-primary-subtle text-primary-emphasis rounded-3', lang('Tile Icon'), array($icon('bi-chat-left-text', 'fs-4'))),
+                        $heading('h3', lang('Conversations, not dead ends'), 'h5 fw-bold mb-2'),
+                        $para(lang('A message from the contact page opens a conversation that members follow and answer in their inbox.'), 'mb-4 text-body-secondary'),
+                        $link(lang('Write to Us'), '{{page:contact}}', 'align-self-start mt-auto fw-semibold link-body-emphasis', array(), array('customName' => lang('Tile Link'))),
+                    ), '6'),
+                    $tile(lang('Picture Tile'), 'd-flex flex-column h-100 bg-body border rounded-4 overflow-hidden', array(
+                        $image('https://picsum.photos/seed/pinegrap-screens/1200/450', lang('A website open on a laptop and a phone'), 'd-block w-100 h-auto object-fit-cover',
+                            array('_attrs' => array(array('name' => 'loading', 'value' => 'lazy')))),
+                        $el('div', 'p-4', lang('Tile Copy'), array(
+                            $heading('h3', lang('Fits every screen'), 'h5 fw-bold mb-2'),
+                            $para(lang('The pages rearrange themselves for phones and tablets, with nothing to set up.'), 'mb-0 text-body-secondary'),
+                        )),
+                    ), '6'),
+                ), '4')),
             )),
         )),
 
@@ -788,10 +842,10 @@ $pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('How We Help'), array(
             $container(array(
                 $row(array(
-                    $col(array(
+                    $fades($col(array(
                         $image('https://picsum.photos/seed/pinegrap-work/800/600', lang('Planning a project'), 'img-fluid rounded-4 shadow',
                             array('_attrs' => array(array('name' => 'loading', 'value' => 'lazy')))),
-                    ), '', '6'),
+                    ), '', '6')),
                     $col(array(
                         $para(lang('How we help'), 'text-body-emphasis fw-semibold text-uppercase small mb-2'),
                         $heading('h2', lang('From the first idea to a site that works for you'), 'h2 mb-3'),
@@ -811,9 +865,9 @@ $pages[] = array(
         $el('section', 'py-5 text-bg-primary', lang('Numbers'), array(
             $container(array(
                 $row(array(
-                    $stat('12+', lang('years of experience')),
-                    $stat('350+', lang('finished projects')),
-                    $stat(lang(array('string' => '{var:1}%', 'vars' => array('98'))), lang('happy customers')),
+                    $stat('12+', lang('years of experience'), '', true),
+                    $stat('350+', lang('finished projects'), '', true),
+                    $stat(lang(array('string' => '{var:1}%', 'vars' => array('98'))), lang('happy customers'), '', true),
                     $stat('24/7', lang('support')),
                 ), '4'),
             )),
@@ -825,14 +879,14 @@ $pages[] = array(
         $el('section', 'py-5', lang('Testimonials'), array(
             $container(array(
                 $el('div', 'text-center mb-5', lang('Section Header'), array(
-                    $para(lang('References'), 'text-primary fw-semibold text-uppercase small mb-2'),
+                    $para(lang('References'), 'text-primary-emphasis fw-semibold text-uppercase small mb-2'),
                     $heading('h2', lang('What our customers say'), 'h2 mb-0'),
                 )),
-                $row(array(
+                $rises($row(array(
                     $quote(lang('Put the words of a customer here: a sentence or two on what you did for them and how it went.'), lang('Customer Name'), lang('Company, Title')),
                     $quote(lang('A short, concrete quote reads best: the problem, what changed, and one number if you have it.'), lang('Customer Name'), lang('Company, Title')),
                     $quote(lang('Ask your customers before you publish their words, and use their real names only with their permission.'), lang('Customer Name'), lang('Company, Title')),
-                ), '4'),
+                ), '4')),
                 $widget('google_reviews'),
             )),
         )),
@@ -844,7 +898,7 @@ $pages[] = array(
                     $heading('h2', lang('From the blog'), 'h3 mb-0'),
                     $link(lang('All posts'), '{{page:blog}}', 'link-body-emphasis text-decoration-none fw-semibold'),
                 )),
-                $widget('home_posts'),
+                $list_fades($widget('home_posts'), lang('Posts')),
             )),
         )),
 
@@ -853,18 +907,18 @@ $pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $para(lang('Questions'), 'text-primary fw-semibold text-uppercase small mb-2'),
+                        $para(lang('Questions'), 'text-primary-emphasis fw-semibold text-uppercase small mb-2'),
                         $heading('h2', lang('Frequently asked questions'), 'h2 mb-3'),
                         $para(lang('Did not find your answer? Write to us; the answer arrives on the conversation page and in your inbox.'), 'text-body-secondary mb-4'),
-                        $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-outline-primary'),
+                        $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-secondary'),
                     ), '', '4'),
                     $col(array(
-                        $el('div', 'accordion', lang('FAQ'), array(
+                        $fades($el('div', 'accordion', lang('FAQ'), array(
                             $faq(1, lang('How do I change the text and the pictures?'), lang('Open the page in the Page Design Studio, click what you want to change and type. Pictures are swapped from the options panel.')),
                             $faq(2, lang('Can I add pages of my own?'), lang('Yes. Add a page from the editor\'s toolbar, build it from the palette and publish it; it gets its own address.')),
                             $faq(3, lang('What happens to the messages sent from the contact page?'), lang('Each message opens a conversation. You answer it from the control panel, and the visitor reads the answer and writes back on the site.')),
                             $faq(4, lang('Can I change the colours and the look later?'), lang('Any time: Settings, Design, Theme. The look and the colour palette change every page at once and leave the content as it is.')),
-                        ), array('id' => 'hp-faq')),
+                        ), array('id' => 'hp-faq'))),
                     ), '', '8'),
                 ), '4', '', 'g-lg-5'),
             )),
@@ -889,9 +943,9 @@ $pages[] = array(
         // The story, beside a picture.
         $el('section', 'py-5', lang('Our Story'), array(
             $container(array(
-                $row(array(
+                $fades($row(array(
                     $col(array(
-                        $para(lang('Our story'), 'text-primary fw-semibold text-uppercase small mb-2'),
+                        $para(lang('Our story'), 'text-primary-emphasis fw-semibold text-uppercase small mb-2'),
                         $heading('h2', lang('We started small, and we still work that way'), 'h2 mb-3'),
                         $para(lang('Every site starts with a short story. Write yours here: when you started, what you believe in and what makes your work different.'), 'mb-3'),
                         $para(lang('Describe your products or services in plain words. Visitors read the first two sentences, so put what matters most there.'), 'text-body-secondary mb-0'),
@@ -903,7 +957,7 @@ $pages[] = array(
                             $el('figcaption', 'small text-body-secondary', lang('Caption'), array(), array('text' => lang('Put a picture of your team or your workplace here.'))),
                         )),
                     ), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
+                ), '4', '', 'g-lg-5 align-items-center')),
             )),
         )),
 
@@ -914,9 +968,9 @@ $pages[] = array(
                     $el('div', 'card-body py-4', lang('Card Body'), array(
                         $row(array(
                             $stat('2015', lang('founded')),
-                            $stat('24', lang('people on the team')),
-                            $stat('350+', lang('finished projects')),
-                            $stat('12', lang('cities served')),
+                            $stat('24', lang('people on the team'), '', true),
+                            $stat('350+', lang('finished projects'), '', true),
+                            $stat('12', lang('cities served'), '', true),
                         ), '4'),
                     )),
                 )),
@@ -930,12 +984,12 @@ $pages[] = array(
                     $para(lang('Our values'), 'text-body-emphasis fw-semibold text-uppercase small mb-2'),
                     $heading('h2', lang('What we care about'), 'h2 mb-0'),
                 )),
-                $row(array(
+                $rises($row(array(
                     $value_card('bi-chat-heart', lang('Honesty'), lang('Clear and honest communication, even when the news is not what you hoped.')),
                     $value_card('bi-calendar-check', lang('Reliability'), lang('Work delivered when promised, and a word in advance when a date moves.')),
                     $value_card('bi-lightning-charge', lang('Craft'), lang('Small details done well: they are what people remember.')),
                     $value_card('bi-people', lang('Care'), lang('Care that continues after the sale, for as long as you need us.')),
-                ), '4'),
+                ), '4')),
             )),
         )),
 
@@ -944,17 +998,17 @@ $pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $para(lang('Our journey'), 'text-primary fw-semibold text-uppercase small mb-2'),
+                        $para(lang('Our journey'), 'text-primary-emphasis fw-semibold text-uppercase small mb-2'),
                         $heading('h2', lang('How we got here'), 'h2 mb-3'),
                         $para(lang('Four moments that shaped the company. Change the years and the words to tell your own.'), 'text-body-secondary mb-0'),
                     ), '', '4'),
                     $col(array(
-                        $el('ol', 'list-unstyled ms-2 mb-0', lang('Timeline'), array(
+                        $rises($el('ol', 'list-unstyled ms-2 mb-0', lang('Timeline'), array(
                             $milestone('2015', lang('The first office'), lang('Two people, one room and the first customers from the neighbourhood.')),
                             $milestone('2018', lang('A team of ten'), lang('Design and development under one roof, and the first large project.')),
                             $milestone('2022', lang('Customers across the country'), lang('Work with companies in a dozen cities, most of them by recommendation.')),
                             $milestone(lang('Today'), lang('Still growing'), lang('New services, the same way of working: plainly, and on time.')),
-                        )),
+                        ))),
                     ), '', '8'),
                 ), '4', '', 'g-lg-5'),
             )),
@@ -969,7 +1023,7 @@ $pages[] = array(
                 )),
                 // Filled from the staff directory: whoever the staff add
                 // there appears here.
-                $widget('about_team'),
+                $list_fades($widget('about_team'), lang('Team')),
             )),
         )),
 
@@ -1011,24 +1065,27 @@ $pages[] = array(
         $page_header(lang('Our Services'), lang('What we can do for you, and how we work together from the first call to the finished job.')),
         $el('section', 'py-5', lang('Our Services'), array(
             $container(array(
-                $row(array(
+                // The cards are h3: a heading of their own keeps the outline
+                // from jumping from the page's h1.
+                $heading('h2', lang('What we do'), 'visually-hidden'),
+                $rises($row(array(
                     $service('bi-lightbulb', lang('Consulting'), lang('We listen first, then tell you plainly what will work, what it costs and how long it takes.')),
                     $service('bi-vector-pen', lang('Design'), lang('Pages, logos and printed matter that look like you and read easily on any screen.')),
                     $service('bi-code-slash', lang('Development'), lang('Websites and online shops built on a platform you can update yourself.')),
                     $service('bi-graph-up-arrow', lang('Marketing'), lang('Search, social and email campaigns measured by the visitors and sales they bring.')),
                     $service('bi-shield-check', lang('Site Care'), lang('Updates, backups and security checks, so your site keeps running while you work.')),
                     $service('bi-headset', lang('Support'), lang('A real person answers. Write from the contact page and follow the answer in your inbox.')),
-                ), '4', '', 'g-lg-5'),
+                ), '4', '', 'g-lg-5')),
             )),
         )),
         $el('section', 'py-5 bg-body-tertiary', lang('How We Work'), array(
             $container(array(
                 $heading('h2', lang('How we work'), 'h3 mb-4'),
-                $row(array(
+                $rises($row(array(
                     $step('1', lang('We talk'), lang('Tell us what you need. We ask the questions that shape the job.')),
                     $step('2', lang('We plan'), lang('You get a clear plan with steps, dates and a price before any work starts.')),
                     $step('3', lang('We deliver'), lang('We build, you check, we polish. Then we stay around for what comes next.')),
-                ), '4', '', 'g-lg-5'),
+                ), '4', '', 'g-lg-5')),
             )),
         )),
         // The way to the contact page (shared).
@@ -1792,7 +1849,7 @@ $widgets = array(
         ),
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-2', lang('Signed Out'), array(
-                $link(lang('Log In'), '#', 'btn btn-sm btn-outline-primary', array(), array('_bindings' => array('href' => '__login_url'))),
+                $link(lang('Log In'), '#', 'btn btn-sm btn-secondary', array(), array('_bindings' => array('href' => '__login_url'))),
                 $link(lang('Sign Up'), '#', 'btn btn-sm btn-primary', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
@@ -2505,9 +2562,9 @@ $widgets = array(
                                 array('_bindings' => array('href' => '__result_url', 'text' => '__result_title'))),
                             $span(lang('Page'), 'badge bg-body text-body-emphasis border fw-normal align-middle ms-2', lang('Result Type'), $bind('__result_type_label')),
                         )),
-                        $para(lang('Shipping and returns'), 'small text-primary mb-1', array_merge(array('customName' => lang('Result Section')), $bind('__result_section'))),
+                        $para(lang('Shipping and returns'), 'small text-primary-emphasis mb-1', array_merge(array('customName' => lang('Result Section')), $bind('__result_section'))),
                         $para(lang('Excerpt'), 'text-body-secondary mb-1', $bind('__result_excerpt')),
-                        $para('https://example.com/', 'small text-success text-break mb-0', $bind('__result_full_url')),
+                        $para('https://example.com/', 'small text-success-emphasis text-break mb-0', $bind('__result_full_url')),
                         $para(lang('Price'), 'fw-semibold mt-1 mb-0', $bind('__result_price')),
                     )),
                 )),
@@ -2873,7 +2930,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Say hello to Pinegrap'),
-    'version'     => '2.6.5',
+    'version'     => '2.7.0',
     'framework'   => 'bootstrap5',
     'order'       => 10,
     'icon'        => 'bi-hand-thumbs-up',
