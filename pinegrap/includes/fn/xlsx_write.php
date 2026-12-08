@@ -183,12 +183,15 @@ function pg_xlsx_sheet_title($title)
  * written, a boolean, an error, a date (style 1), a date and time (style 2)
  * or a time alone (style 3 with seconds, 4 without). A number or date that is not one stays text;
  * no cell, or empty text, gives ''; t blank gives a cell without a value.
+ * An optional f sets the format: 'money' shows a number with two decimals
+ * (style 6), 'datetime' a date with its time even at midnight.
  *
  * @param string     $reference A1
  * @param array|null $cell
+ * @param bool       $bold      text in bold (style 5), a heading row's
  * @return string
  */
-function pg_xlsx_typed_cell($reference, $cell)
+function pg_xlsx_typed_cell($reference, $cell, $bold = false)
 {
     // A cell that is there but holds nothing: an empty grid's cell the file
     // window can type into (includes/fn/office_new.php).
@@ -210,12 +213,14 @@ function pg_xlsx_typed_cell($reference, $cell)
                 break;
             }
 
+            $format = isset($cell['f']) ? (string) $cell['f'] : '';
+
             if ($cell['t'] === 'n') {
-                return '<c' . $at . '><v>' . $value . '</v></c>';
+                return '<c' . $at . (($format === 'money') ? ' s="6"' : '') . '><v>' . $value . '</v></c>';
             }
 
             $serial = (float) $value;
-            $style = (floor($serial) == $serial) ? 1 : 2;
+            $style = ((floor($serial) == $serial) && ($format !== 'datetime')) ? 1 : 2;
 
             if (abs($serial) < 1) {
                 $style = (((int) round(abs($serial) * 86400)) % 60) ? 3 : 4;
@@ -237,7 +242,7 @@ function pg_xlsx_typed_cell($reference, $cell)
         return '';
     }
 
-    return '<c' . $at . ' t="inlineStr"><is><t xml:space="preserve">' . pg_xlsx_xml($value) . '</t></is></c>';
+    return '<c' . $at . ($bold ? ' s="5"' : '') . ' t="inlineStr"><is><t xml:space="preserve">' . pg_xlsx_xml($value) . '</t></is></c>';
 }
 
 /**
@@ -251,7 +256,10 @@ function pg_xlsx_typed_cell($reference, $cell)
  * column A (null for a gap); it may throw to stop the write, which then
  * returns false and leaves nothing at $path.
  *
- * @param array[]  $sheets  name, hidden
+ * A sheet with heading set has its first row's text in bold and that row
+ * frozen above the rest.
+ *
+ * @param array[]  $sheets  name, hidden, heading
  * @param callable $rows_of see above
  * @param string   $path    where to write the .xlsx
  * @return bool
@@ -319,15 +327,18 @@ function pg_xlsx_write_book($sheets, $rows_of, $path)
             }
 
             $temporary[] = $file;
+            $heading = !empty($sheet['heading']);
+            $pane = $heading ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' : '';
+            $view = ($index === $active) ? ' tabSelected="1"' : '';
             fwrite($handle, $head . '<worksheet xmlns="' . $ns . 'spreadsheetml/2006/main">'
-                . (($index === $active) ? '<sheetViews><sheetView tabSelected="1" workbookViewId="0"/></sheetViews>' : '')
+                . ((($view !== '') || $heading) ? '<sheetViews><sheetView' . $view . ' workbookViewId="0"' . (($pane !== '') ? '>' . $pane . '</sheetView>' : '/>') . '</sheetViews>' : '')
                 . '<sheetData>');
 
             foreach (call_user_func($rows_of, $index) as $number => $cells) {
                 $xml = '';
 
                 foreach ((array) $cells as $column => $cell) {
-                    $xml .= pg_xlsx_typed_cell(pg_xlsx_column_letter((int) $column) . (int) $number, $cell);
+                    $xml .= pg_xlsx_typed_cell(pg_xlsx_column_letter((int) $column) . (int) $number, $cell, $heading && ((int) $number === 1));
                 }
 
                 if ($xml !== '') {
@@ -366,20 +377,22 @@ function pg_xlsx_write_book($sheets, $rows_of, $path)
             . $rels
             . '<Relationship Id="rId' . ($count + 1) . '" Type="' . $ns . 'officeDocument/2006/relationships/styles" Target="styles.xml"/>'
             . '</Relationships>');
-        // Five cell formats: 0 plain, 1 a date (built-in format 14), 2 a
+        // Seven cell formats: 0 plain, 1 a date (built-in format 14), 2 a
         // date and time (22), 3 a time with seconds (21, h:mm:ss), 4 a time
-        // (20, h:mm).
+        // (20, h:mm), 5 bold text (a heading row), 6 money (4, #,##0.00).
         $zip->addFromString('xl/styles.xml', $head
             . '<styleSheet xmlns="' . $ns . 'spreadsheetml/2006/main">'
-            . '<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>'
+            . '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
             . '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
             . '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
             . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            . '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            . '<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
             . '<xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
             . '<xf numFmtId="22" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
             . '<xf numFmtId="21" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
-            . '<xf numFmtId="20" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'
+            . '<xf numFmtId="20" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+            . '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+            . '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'
             . '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
             . '</styleSheet>');
         $written = $zip->close();
