@@ -339,3 +339,17 @@ function test_workspace_thread_follow_start_writer()
 	pg_assert_true(strpos($agent, 'ws_thread_answer_agent(') < strpos($agent, 'ws_thread_writer_agent('), 'the answer comes first');
 	pg_assert_true(strpos($agent, 'ws_thread_writer_agent(') < strpos($agent, 'ws_thread_agents_asked('), 'the writer before the named one');
 }
+
+// Only the requests a message of the discussion asked are the followed
+// agent's open answers there: a registry agent's scheduled wake (no message,
+// no task) made in the discussion, its only channel, neither holds back the
+// person's new message nor is deleted as a follow request in its favour.
+function test_workspace_thread_follow_ask_leaves_wakes_alone()
+{
+	$ask = workspace_thread_follow_test_source('ws_thread_follow_ask');
+	$start = strpos($ask, 'FROM ws_ai_requests');
+	$end = strpos($ask, '$plan =');
+
+	pg_assert_true(($start !== false) && ($end !== false) && ($end > $start), 'the open requests query is found');
+	pg_assert_contains("message_id > 0", substr($ask, $start, $end - $start), 'only requests a message asked are read');
+}
