@@ -478,6 +478,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-192.md: Does a refused scheduled action get a mark in the table? (owner, 2026-12-08, agent channel message 1196)
 - decisions-made-product-193.md: Where are the rules and the earlier parts?
 - decisions-made-product-193.md: Who submitted the Claude plugin's form? (owner, 2026-12-08, said to the architect)
+- decisions-made-product-194.md: Where are the rules and the earlier parts?
+- decisions-made-product-194.md: May Google Analytics measure a visitor who refused statistics cookies? (owner, 2026-12-08, said to the architect)
 - decisions-made-product-2.md: What happens to a guest order the payment service's message completes? (#2984)
 - decisions-made-product-2.md: Who pays a PayTR instalment's difference? (#3057)
 - decisions-made-product-2.md: Where does a page not on a visual design edit its layout file? (#3071)
