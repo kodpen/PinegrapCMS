@@ -20,3 +20,4 @@ description: Bug hunt of the difference drawer of an assistant's proposal ("See 
 - The card's own row (`ws_change_show()` in `changes.php`) still cuts a text at a lone "<": outside this area.
 - `WS_ASSIST_DIFF_CELLS` (4M word pairs) takes about 70 MB at its ceiling (two 1,000-word texts that differ through): fits a 128 MB limit, not lowered without a failing case.
 - Moving to the previous or next proposal while Edit is open drops the typed values without asking.
+- A field that is empty on the site and not a text (a decimal such as Tax rate) shows "(empty)" struck through as a removed word, since `ws_change_show()` gives the word and the diff marks it: seen on the sandbox, cosmetic, left.
