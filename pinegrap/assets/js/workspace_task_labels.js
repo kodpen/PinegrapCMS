@@ -107,7 +107,7 @@
         }
 
         var names = labels.map(function (label) { return label.name; }).join(', ');
-        var row = node('span', 'ws-lb-dots d-inline-flex align-items-center gap-1');
+        var row = node('span', 'ws-lb-dots');
 
         row.title = names;
         row.setAttribute('role', 'img');

@@ -15,13 +15,13 @@ description: Task labels outside the task screens: "#name" in /task and in a che
 
 ## Where are the tone dots?
 - `ws_label_dots($labels, 3)` (pure): name and tone of the first three, an unknown tone gray. `ws_task_label_dots_map($task_ids)` reads a page in one query.
-- `PGWsTaskLabels.dots(labels)` (`workspace_task_labels.js`) draws `.ws-lb-dots` of `.ws-lb-dot` spans, its title and `aria-label` the names; null without labels.
+- `PGWsTaskLabels.dots(labels)` (`workspace_task_labels.js`) draws `.ws-lb-dots` (inline-flex in `backend.src.css`, no utility class, so a stylesheet rule can hide it) of `.ws-lb-dot` spans, its title and `aria-label` the names; null without labels.
 - Planning Board: `ws_board()` adds `labels` to every cell task in one read after the grid (`ws_plan_grid()` stays without it, as other callers use it). Drawn before the title of `.ws-board-item` (the cell cuts the title), the names added to its hover title.
-- Work Calendar: `ws_calendar()` adds `labels` to each task item (the coming copies of a series have none). Drawn on the task chip before the faces.
+- Work Calendar: `ws_calendar()` adds `labels` to each task item (the coming copies of a series have none). Drawn on the task chip before the faces; a phone's day cell hides them with the faces.
 - My Tasks' row (`workspace_my_tasks.js`): in `.ws-mt-head` right after the title, from the `labels` `ws_task_brief()` already sends. On a phone the title takes the whole first line and the dots open the second.
 
 ## What does the customer's history show?
-- A task's line carries `labels` (name, tone: `ws_customer_history_task_labels()`, pure), read for the page in one `ws_task_labels_map()`. `workspace_customer.js` draws them with `PGWsTaskLabels.chips(labels, 3)` after the title. The API's history entry does not carry them.
+- A task's line carries `labels` (name, tone: `ws_customer_history_task_labels()`, pure), read for the page in one `ws_task_labels_map()`. `workspace_customer.js` draws them with `PGWsTaskLabels.chips(labels, 3)` under the title: beside it they left the narrow customer card no room for the title, and the date ran off at 390 px. The API's history entry does not carry them.
 
 ## What do channel templates and the export carry?
 - `workspace-task-labels-templates.md`.
