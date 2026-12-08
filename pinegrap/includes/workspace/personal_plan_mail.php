@@ -69,7 +69,7 @@ function ws_personal_plan_mail_pane($pane, $may, $plans = array())
 
 /**
  * A subject without the answer and forward marks before it ("Re:", "Fwd:",
- * "AW:", "YNT:" and the like, repeated). Pure.
+ * "AW:", "YNT:", "İLT:" and the like, repeated). Pure.
  *
  * @param string $subject
  * @return string
@@ -78,7 +78,9 @@ function ws_personal_plan_mail_title($subject)
 {
     $subject = trim(preg_replace('/\s+/u', ' ', (string) $subject));
 
-    while (preg_match('/^(re|fw|fwd|aw|wg|sv|vs|tr|ynt|ilt|rif|enc|res)\s*(\[[0-9]+\])?\s*:\s*/iu', $subject, $match)) {
+    // Turkish Outlook writes "İLT:" with a dotted capital I, which no
+    // case-insensitive "i" matches.
+    while (preg_match('/^(re|fw|fwd|aw|wg|sv|vs|tr|ynt|[iİ]lt|rif|enc|res)\s*(\[[0-9]+\])?\s*:\s*/iu', $subject, $match)) {
         $subject = trim(mb_substr($subject, mb_strlen($match[0])));
     }
 
@@ -112,11 +114,14 @@ function ws_personal_plan_mail_fill($item, $conversation = null)
         $ends = max($starts, (int) $invitation['end']);
         $all_day = !empty($invitation['all_day']);
 
-        // An all-day event ends at midnight after its last day.
+        // An all-day event ends at midnight after its last day; one read
+        // without an end is a day of seconds long, which on a clock change
+        // ends an hour before or after that midnight, so its last day is
+        // the one half a day before its end.
         return array_merge($fill, array(
             'note'       => (string) ($invitation['location'] ?? ''),
             'start'      => date('Y-m-d', $starts),
-            'end'        => date('Y-m-d', $all_day ? max($starts, $ends - 1) : $ends),
+            'end'        => date('Y-m-d', $all_day ? max($starts, $ends - 43200) : $ends),
             'all_day'    => $all_day,
             'start_time' => $all_day ? '' : date('H:i', $starts),
             'end_time'   => $all_day ? '' : date('H:i', $ends),
@@ -190,9 +195,14 @@ function ws_personal_plan_mail_state($invitation, $plan)
         return 'in';
     }
 
-    $clean = ws_personal_plan_clean(ws_personal_plan_mail_fill(array('invitation' => json_encode($invitation))));
+    // An invitation without a title of its own gave the plan the mail's
+    // subject: only its times are compared then.
+    $fill = ws_personal_plan_mail_fill(array('invitation' => json_encode($invitation)));
+    $titled = ($fill['title'] !== '');
+    $fill['title'] = $titled ? $fill['title'] : (string) $plan['title'];
+    $clean = ws_personal_plan_clean($fill);
     $same = !isset($clean['error']) && ((int) $clean['starts_at'] === (int) $plan['starts_at']) && ((int) $clean['ends_at'] === (int) $plan['ends_at'])
-        && ((string) $clean['title'] === (string) $plan['title']);
+        && (!$titled || ((string) $clean['title'] === (string) $plan['title']));
 
     return $same ? 'in' : 'update';
 }
