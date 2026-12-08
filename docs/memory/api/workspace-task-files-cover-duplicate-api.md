@@ -12,6 +12,7 @@ module: ws_task_files
 ## How is the cover chosen over the API?
 - `POST /workspace/tasks/{id}/cover`, `file_id`: a picture the task tags, 0 back to the first picture (or the first product's), -1 none. It stores the value as given; the drawer's "Use as cover" keeps its toggle (`ws_task_cover_pressed()`).
 - Both go through `ws_task_cover_check()` (site upgraded, `ws_can_edit_task()` else 403, a tagged picture else 422 on file_id) and `ws_task_cover_write()` (announces `workspace.task.updated` with changed `cover`). No new event.
+- The API writes only when the choice differs from the stored `cover_file_id` (`ws_api_task_cover_changes()`, also the dry run's `changes`); the same choice again leaves `updated_at` and sends no event. Before, it moved `updated_at` and announced while the dry run said no change.
 
 ## What does Duplicate over the API make?
 - `POST /workspace/tasks/{id}/duplicate` reads `ws_task_duplicate_defaults()` as the panel's `ws_task_duplicate` does, turns it into a POST /workspace/tasks body (`ws_api_task_duplicate_body()`, pure) and calls `ws_api_tasks_create()`: same checks, dry run, card in the channel, `workspace.task.created`.
