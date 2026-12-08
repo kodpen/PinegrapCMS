@@ -168,7 +168,7 @@ function test_ws_api_board_import_handlers_order()
 	$run = ws_api_board_imports_test_body($file, 'ws_api_board_imports_run');
 	$dry = strpos($run, 'api_dry_run_stop(');
 
-	pg_assert_true(($dry !== false) && ($dry < strpos($run, 'flock(')), 'a dry run takes no lock');
+	pg_assert_true(($dry !== false) && ($dry < strpos($run, 'ws_api_board_import_lock(')), 'a dry run takes no lock');
 
 	foreach (array('ws_board_import_begin(', 'ws_board_import_batch(', 'ws_board_import_finish(') as $step) {
 		pg_assert_true(strpos($run, $step) > $dry, $step . ' is the panel\'s own step');
@@ -176,4 +176,96 @@ function test_ws_api_board_import_handlers_order()
 
 	pg_assert_true(strpos(ws_api_board_imports_test_body($file, 'ws_api_board_import_or_404'), "\$stage['app']") !== false, 'a stage of the panel or another application is not found');
 	pg_assert_true(strpos(ws_api_board_imports_test_body('includes/workspace/board_import.php', 'ws_board_import_stage'), 'ws_board_import_stage_board(') !== false, 'the panel\'s upload stages the same way');
+}
+
+// The run's first call checks the name the channel will get before its dry
+// run: a rehearsal answered "begins" while the call itself answered 409.
+function test_ws_api_board_import_run_checks_the_name_before_the_dry_run()
+{
+	$stage = array('board' => array('name' => '  Road map '), 'request' => array('channel' => array('name' => '')));
+
+	pg_assert_same('Road map', ws_api_board_import_channel_name($stage), 'no name kept: the board\'s');
+
+	$stage['request']['channel']['name'] = '#Launch';
+	pg_assert_same('Launch', ws_api_board_import_channel_name($stage), 'the name the create call kept');
+
+	$run = ws_api_board_imports_test_body('includes/workspace/api_board_imports.php', 'ws_api_board_imports_run');
+	$taken = strpos($run, 'ws_channel_name_taken(');
+
+	pg_assert_true(($taken !== false) && ($taken < strpos($run, 'api_dry_run_stop(')), 'the name is checked before the dry run');
+}
+
+// The run's lock: held on a stage that is still there, busy while another
+// call holds it, gone once the stage was removed (the call that wrote the
+// last card ended it); a removed stage was begun again or answered 409.
+function test_ws_api_board_import_lock_states()
+{
+	$token = bin2hex(random_bytes(16));
+	$dir = ws_board_import_stage_dir($token);
+
+	pg_assert_true($dir !== '' && @mkdir($dir, 0755, true), 'a stage folder');
+	file_put_contents($dir . '/stage.json', '{}');
+
+	$held = ws_api_board_import_lock($dir);
+	pg_assert_same('held', $held['state']);
+
+	$busy = ws_api_board_import_lock($dir);
+	pg_assert_same('busy', $busy['state'], 'a second call while the first holds it');
+	ws_api_board_import_unlock($held);
+
+	@unlink($dir . '/stage.json');
+	$gone = ws_api_board_import_lock($dir);
+	pg_assert_same('gone', $gone['state'], 'the folder is left but the stage was removed');
+
+	ws_board_import_remove($dir);
+	$none = ws_api_board_import_lock($dir);
+	pg_assert_same('gone', $none['state'], 'the folder was removed');
+}
+
+// A new create drops the application's stages that were never run, but not
+// one whose first run holds the lock: the channel was being made, and its
+// stage went from under it, leaving a channel without its cards.
+function test_ws_api_board_import_drop_unrun_spares_a_running_stage()
+{
+	$app = 900000 + random_int(1, 99999);
+	$stages = array();
+
+	foreach (array('running', 'idle', 'begun', 'other') as $which) {
+		$dir = ws_board_import_stage_dir(bin2hex(random_bytes(16)));
+		@mkdir($dir, 0755, true);
+		file_put_contents($dir . '/stage.json', '{}');
+		file_put_contents($dir . '/app.txt', (string) (($which === 'other') ? $app + 1 : $app));
+		$stages[$which] = $dir;
+	}
+
+	file_put_contents($stages['begun'] . '/write.json', '{}');
+	$lock = ws_api_board_import_lock($stages['running']);
+	pg_assert_same('held', $lock['state']);
+
+	ws_api_board_import_drop_unrun($app);
+
+	pg_assert_true(is_file($stages['running'] . '/stage.json'), 'the stage being begun stays');
+	pg_assert_true(!is_dir($stages['idle']), 'a stage never run goes');
+	pg_assert_true(is_dir($stages['begun']), 'a stage with progress stays');
+	pg_assert_true(is_dir($stages['other']), 'another application\'s stage stays');
+
+	ws_api_board_import_unlock($lock);
+	ws_api_board_import_drop_unrun($app);
+	pg_assert_true(!is_dir($stages['running']), 'once free, it goes');
+
+	foreach ($stages as $dir) {
+		ws_board_import_remove($dir);
+	}
+}
+
+// The create route's description names the status a client meets: a board
+// over the size limit answers 413 file_too_large, not 422.
+function test_ws_api_board_import_description_names_413()
+{
+	foreach (ws_board_import_api_routes() as $route) {
+		if ($route['id'] === 'workspace.board_imports.create') {
+			pg_assert_true(strpos($route['description'], '413 file_too_large') !== false, 'the size refusal is 413');
+			pg_assert_true(strpos($route['description'], 'larger than the upload limit;') === false, 'not among the 422 refusals');
+		}
+	}
 }

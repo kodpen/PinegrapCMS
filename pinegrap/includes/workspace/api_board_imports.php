@@ -45,7 +45,7 @@ function ws_board_import_api_routes()
             'returns'     => 'WorkspaceBoardImport',
             'status'      => 201,
             'summary'     => 'Stage a Trello board to import as a new channel',
-            'description' => 'Reads a Trello board\'s JSON export (board) with the choices "From a Trello board" in the New channel window asks for, keeps it for a day and answers the preview and the import\'s id; nothing is written to the workspace yet. POST /workspace/board-imports/{id}/run then makes the channel and writes the cards. lists gives each list a status and members each board member a team member; one left out keeps the status or the person the preview guessed (status and user_id in the answer). Refused with 422 on board: not a Trello export, over 2000 cards or 12 open lists, larger than the upload limit; with 422 on lists when the lists make more than 12 columns; with 409 name_taken when another open channel has the name.',
+            'description' => 'Reads a Trello board\'s JSON export (board) with the choices "From a Trello board" in the New channel window asks for, keeps it for a day and answers the preview and the import\'s id; nothing is written to the workspace yet. POST /workspace/board-imports/{id}/run then makes the channel and writes the cards. lists gives each list a status and members each board member a team member; one left out keeps the status or the person the preview guessed (status and user_id in the answer). Refused with 422 on board: not a Trello export, over 2000 cards or 12 open lists; with 413 file_too_large when larger than the upload limit (GET /meta); with 422 on lists when the lists make more than 12 columns; with 409 name_taken when another open channel has the name.',
             'details'     => 'The export is the file Trello\'s Print, export and share > Export as JSON gives, sent as the value of board. A list takes todo, doing, waiting or done (cancelled is the one column of its own every board gets); a status no list takes gets a column of its own name. A board member maps to a person the owner may give tasks to (people in the answer) or 0 for nobody. archived true brings archived cards as cancelled tasks. name and topic left out take the board\'s. A new import discards this application\'s earlier one that was never run. A dry run makes every check and stages nothing.',
             'params'      => array(
                 array('name' => 'board', 'in' => 'body', 'type' => 'object', 'required' => true, 'description' => 'The board\'s JSON export, as Trello writes it.'),
@@ -269,7 +269,27 @@ function ws_api_board_import_drop_unrun($app_id)
             continue;
         }
 
-        ws_board_import_remove($dir);
+        // A run that holds the lock is making the channel and has not kept
+        // its progress yet: removing its stage now leaves that channel
+        // without its cards.
+        $lock = ws_api_board_import_lock($dir);
+
+        if ($lock['state'] !== 'held') {
+            continue;
+        }
+
+        $begun = is_file($dir . '/write.json');
+
+        if (!$begun) {
+            ws_board_import_remove($dir);
+        }
+
+        ws_api_board_import_unlock($lock);
+
+        // The lock file, where an open file cannot be deleted.
+        if (!$begun) {
+            ws_board_import_remove($dir);
+        }
     }
 }
 
@@ -396,6 +416,72 @@ function ws_api_board_import_or_404($viewer, $id)
 }
 
 /**
+ * The name the first run gives the channel, as ws_board_import_begin()
+ * hands it to ws_channel_create(): the one the create call kept, else the
+ * board's. Pure.
+ *
+ * @param array $stage
+ * @return string
+ */
+function ws_api_board_import_channel_name($stage)
+{
+    $channel = is_array($stage['request']['channel'] ?? null) ? $stage['request']['channel'] : array();
+    $name = is_scalar($channel['name'] ?? null) ? trim((string) $channel['name']) : '';
+
+    return ws_channel_clean_name(($name !== '') ? $name : (string) ($stage['board']['name'] ?? ''));
+}
+
+/**
+ * Takes the run lock of a stage without waiting: one call of an import at a
+ * time, as two would each make the channel or write the same card. The
+ * stage is looked for again under the lock: the call that wrote the last
+ * card, or a newer create of the application, may have removed it since it
+ * was read, and its missing progress must not read as an import not begun.
+ *
+ * @param string $dir the stage's folder
+ * @return array state (held, busy, gone), handle (while held)
+ */
+function ws_api_board_import_lock($dir)
+{
+    if (((string) $dir === '') || !is_dir($dir)) {
+        return array('state' => 'gone', 'handle' => null);
+    }
+
+    $lock = @fopen($dir . '/run.lock', 'c');
+
+    if (!$lock) {
+        return array('state' => is_dir($dir) ? 'busy' : 'gone', 'handle' => null);
+    }
+
+    if (!flock($lock, LOCK_EX | LOCK_NB)) {
+        fclose($lock);
+
+        return array('state' => 'busy', 'handle' => null);
+    }
+
+    if (!is_file($dir . '/stage.json')) {
+        ws_api_board_import_unlock(array('handle' => $lock));
+
+        return array('state' => 'gone', 'handle' => null);
+    }
+
+    return array('state' => 'held', 'handle' => $lock);
+}
+
+/**
+ * Lets go of a lock ws_api_board_import_lock() took.
+ *
+ * @param array $lock
+ */
+function ws_api_board_import_unlock($lock)
+{
+    if (is_resource($lock['handle'] ?? null)) {
+        flock($lock['handle'], LOCK_UN);
+        fclose($lock['handle']);
+    }
+}
+
+/**
  * How far an import is, as the run answers it. Pure.
  *
  * @param string     $id
@@ -428,6 +514,12 @@ function ws_api_board_imports_run($params)
     $stage = ws_api_board_import_or_404($viewer, $id);
     $progress = ws_board_import_progress($stage);
 
+    // The first call makes the channel: a name another channel took since
+    // the import was staged is refused here, so a dry run meets it too.
+    if (($progress === null) && ws_channel_name_taken(ws_api_board_import_channel_name($stage))) {
+        api_fail(409, 'name_taken', lang('There is already a channel with this name.'), 'name');
+    }
+
     api_dry_run_stop($progress === null ? 'created' : 'updated', 'workspace_board_import', array(
         'id'     => $id,
         'begins' => ($progress === null),
@@ -435,11 +527,13 @@ function ws_api_board_imports_run($params)
         'total'  => ($progress === null) ? count(ws_board_import_card_order($stage['board'], !empty($stage['request']['archived']))) : count((array) $progress['order']),
     ));
 
-    // One call of an import at a time: two would each make the channel, or
-    // write the same card.
-    $lock = @fopen($stage['dir'] . '/run.lock', 'c');
+    $lock = ws_api_board_import_lock($stage['dir']);
 
-    if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
+    if ($lock['state'] === 'gone') {
+        api_fail_not_found(lang('Board import'));
+    }
+
+    if ($lock['state'] !== 'held') {
         api_fail(409, 'import_running', lang('This import is being written by another call. Try again in a moment.'));
     }
 
@@ -467,8 +561,7 @@ function ws_api_board_imports_run($params)
         return array('refused' => null, 'batch' => $batch, 'finished' => $finished);
     });
 
-    flock($lock, LOCK_UN);
-    fclose($lock);
+    ws_api_board_import_unlock($lock);
 
     if ($result['refused'] !== null) {
         ws_api_channel_refused($result['refused']);
