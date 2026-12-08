@@ -221,3 +221,26 @@ function test_workspace_flow_derived_reads_site_numbers()
 		pg_assert_same('2.25', $value('add', '1.25', '1', '1.25', '1'), 'typed decimals');
 	});
 }
+
+// A calculate box reads the numbers of constants and derived boxes as the
+// machine numbers they are: a Turkish 1,125 typed in a constant is 1.125.
+function test_workspace_flow_calculate_reads_value_boxes_as_machine_numbers()
+{
+	$graph = ws_flow_graph_normalize(array(
+		'nodes' => array(
+			array('id' => 'manual_1', 'kind' => 'manual', 'label' => '', 'x' => 0, 'y' => 0, 'config' => array()),
+			array('id' => 'constants_1', 'kind' => 'constants', 'label' => '', 'x' => 0, 'y' => 0, 'config' => array('rows' => array(array('key' => 'rate', 'type' => 'number', 'value' => '1,125')))),
+			array('id' => 'value_1', 'kind' => 'value', 'label' => '', 'x' => 0, 'y' => 0, 'config' => array('rule' => 'calculate', 'a' => '{{node.constants_1.rate}} * 2', 'places' => 3)),
+			array('id' => 'value_2', 'kind' => 'value', 'label' => '', 'x' => 0, 'y' => 0, 'config' => array('rule' => 'calculate', 'a' => '{{node.value_1.value}} * 2 + {{trigger.price}}', 'places' => 3)),
+		),
+		'edges' => array(),
+	));
+
+	ws_flow_site_numbers_test_as(true, function () use ($graph) {
+		$values = ws_flow_pure_values($graph, array(WS_STEP_TRIGGER => array('price' => '1.000')));
+
+		pg_assert_same('1.125', $values['constants_1']['rate']);
+		pg_assert_same('2.25', $values['value_1']['value'], 'a constant read as the machine number it is');
+		pg_assert_same('1004.5', $values['value_2']['value'], 'a derived value too; a run value still the site\'s way');
+	});
+}
