@@ -59,6 +59,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail_drafts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_saved_replies.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_labels.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_fields.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_checklist.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_stages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_note_groups.php');
@@ -269,6 +270,8 @@ function ws_openapi_objects()
         'WorkspaceTaskDetail' => 'ws_api_task_detail_schema',
         'WorkspaceTaskLinks'  => 'ws_api_task_links_schema',
         'WorkspaceTaskLink'   => 'ws_api_task_link_schema',
+        'WorkspaceTaskChecklist'     => 'ws_api_task_checklist_schema',
+        'WorkspaceTaskChecklistItem' => 'ws_api_task_checklist_item_schema',
         'WorkspaceLabel'      => 'ws_api_label_schema',
         'WorkspaceTaskField'  => 'ws_api_task_field_schema',
         'WorkspaceBoardColumn' => 'ws_api_stage_schema',
@@ -2160,7 +2163,7 @@ function ws_api_routes()
             'returns'     => 'WorkspaceTaskDetail',
             'summary'     => 'One task',
             'description' => 'created_by_app is the application that created the task (id and name; name is null once it is deleted), null when a person did. delegate is the assistant the task was handed to (ai or claude; the people on it stay responsible), assistant_working the one on a run on it now, and waiting_changes how many changes the assistants proposed on it wait to be applied or set aside. links draws the tasks it waits for (blocked_by) and those waiting for it (blocks) with their number, status and open mark.',
-            'details'     => 'In links, title is empty for a task the owner cannot see, status for one that no longer exists. links is null on a site whose links table is not there yet. parent is the task whose checklist item it was made of, children the ids of the sub-tasks made of its own items. stage is the column of its channel\'s board it stands in (id, name, status, tone; see GET /workspace/channels/{id}/columns), null when the channel made no column of its own; POST /workspace/tasks/{id}/column moves it.',
+            'details'     => 'In links, title is empty for a task the owner cannot see, status for one that no longer exists. links is null on a site whose links table is not there yet. parent is the task whose checklist item it was made of, children the ids of the sub-tasks made of its own items. items is its own checklist item by item (text, checked, by and at for who ticked or cleared it last, task_id for the sub-task made of it; POST /workspace/tasks/{id}/check ticks one, POST /workspace/tasks/{id}/items adds one); checklist_message_id the channel message whose list it carries too, null when none or the owner cannot read it. stage is the column of its channel\'s board it stands in (id, name, status, tone; see GET /workspace/channels/{id}/columns), null when the channel made no column of its own; POST /workspace/tasks/{id}/column moves it.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -3392,6 +3395,9 @@ function ws_api_routes()
     // The person's direct messages, from their own team devices session
     // (api_direct.php).
     $routes = array_merge($routes, ws_direct_api_routes());
+
+    // A task's own checklist item by item (api_task_checklist.php).
+    $routes = array_merge($routes, ws_task_checklist_api_routes());
 
     // Asking Claude in a channel (api_claude.php), the changes an
     // application proposes (api_proposals.php), workflow tables

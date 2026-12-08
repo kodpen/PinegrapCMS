@@ -1,0 +1,20 @@
+---
+name: workspace-task-checklist-api
+description: GB2 a task's own checklist item by item in the API and MCP (api_task_checklist.php): items on GET /workspace/tasks/{id}, POST …/check ticks, POST …/items adds
+---
+
+## What does a task answer about its checklist?
+- `GET /workspace/tasks/{id}` (`WorkspaceTaskDetail`) carries `items[]` (`WorkspaceTaskChecklistItem`): `item` (index from 0 in the description), `text`, `checked`, `by` {id, name} and `at` of the last tick or clear (null when nobody touched it), `task_id` of the sub-task made of it.
+- A tick in `ws_task_checks` overrides how the line was written (`- [x]`); an item made a sub-task is checked while the sub-task is `done` and shows no `by`.
+- `checklist_message_id`: the channel message whose list the task also carries, null when none or the owner cannot read its channel; its lines are ticked with `POST /workspace/messages/{id}/checks`, not here.
+- The task list keeps only the counts `checklist_done` / `checklist_total`.
+
+## Which writes are there?
+- `POST /workspace/tasks/{id}/check` {item, checked}: the drawer's box. `ws_task_check_set_check()` is shared by the panel's `ws_task_tick` and the dry run; the tick is stored under the owner's user id whatever the caller. Not announced as an event.
+- `POST /workspace/tasks/{id}/items` {text, 500 at most}: "Add an item" in the drawer. `ws_task_item_add_check()` builds the new description (after the last item, or at the end with an open code block closed) and runs `ws_task_update_check()`; the save is `ws_task_update()` with `ws_api_writer_app_id()`, so it announces `workspace.task.updated`.
+- Both answer `WorkspaceTaskChecklist` (task_id, the two counts, items, checklist_message_id), scope `tasks:write`, dry run, MCP tools. A task the owner cannot change is 403, a refused item or text 422.
+
+## Why are the handlers not named ws_api_task_check?
+- `ws_api_task_check()` already exists in `api_resources.php` (the task write's people and leave check); the handlers are `ws_api_task_checklist_tick()` / `_add()`.
+
+Related: docs/memory/workspace/workspace-subtasks.md, docs/memory/workspace/workspace-checklist-to-task.md
