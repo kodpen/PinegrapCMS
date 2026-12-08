@@ -27,7 +27,7 @@
 - automation-platforms-steps.md: Plan automation-platforms, steps AU1 to AU7: the contract and its test, newest-first lists, the subscription limit of 50, event fields and samples in three parts, the OAuth scheme
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB5: the census and checks (done), the bundle in the plugin's repository, the "Connect to Claude" button now (CB4a), the listing, what waits for 2026.11.0
-- claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory: a site's MCP server connected by its address, skills for common site work, the listing; the repository is the owner's to open
+- claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory: a site's MCP server connected by its address, skills for common site work, the listing; its own repository
 - config-keys-to-settings-steps.md: Plan config-keys-to-settings, the steps: CK1 Unsplash key, CK2 Cloudflare token and zone, CK3 the narrowed Cloudflare Tools page, CK4 Purge cache clears Cloudflare too
 - config-keys-to-settings.md: Plan (owner 2026-12-06): the Unsplash key and the Cloudflare token move from config.php constants to Connections; Cloudflare Tools is narrowed; steps CK1 to CK4
 - contact-opt-in-default.md: Plan (owner 2026-12-01): Create Contact opens with "Opt-In Status" off; one step, OD1, done with CT1 of create-screens-first-use on the same screen
