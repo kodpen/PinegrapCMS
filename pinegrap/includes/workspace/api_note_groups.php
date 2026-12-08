@@ -148,7 +148,8 @@ function ws_note_group_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceNote',
             'summary'     => 'Keep a note in a group',
-            'description' => 'Keeps a note the owner of the application wrote or has shared with them by name in one of their groups, at a place in its order, or in no group (group_id 0), as Move to group on the notes screen does; a note is in one group of a person at a time. Into a group shared with them to change, or one of theirs they share, only their own notes go (403 forbidden), and the owner of a group moves any note in it. A note they cannot read is 404; a group they do not reach is 422 (field group_id). A shared note of their own going into their locked group is 403 forbidden (field group_id): the notes screen asks first and takes its shares back. The answer is the note with its new group_id.',
+            'description' => 'Keeps a note the owner of the application wrote or has shared with them by name in one of their groups, at a place in its order, or in no group (group_id 0), as Move to group on the notes screen does; a note is in one group of a person at a time. Into a group shared with them to change, or one of theirs they share, only their own notes go (403 forbidden), and the owner of a group moves any note in it. A note they cannot read is 404; a group they do not reach is 422 (field group_id). The answer is the note with its new group_id.',
+            'details'     => 'A shared note of their own going into their locked group is 403 forbidden (field group_id): the notes screen asks first and takes its shares back.',
             'params'      => array(
                 $id,
                 array('name' => 'group_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'The group, 0 for none.'),
