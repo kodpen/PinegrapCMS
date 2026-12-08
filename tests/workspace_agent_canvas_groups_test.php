@@ -106,6 +106,22 @@ function test_workspace_canvas_groups_refusals()
 	pg_assert_true(strpos(ws_canvas_edit_error_text('group'), 'members') !== false, 'the refusal says what group takes');
 }
 
+function test_workspace_canvas_groups_refuse_a_locked_layer_its_group_brings()
+{
+	// a and e are one group, e locked: grouping a with b takes the whole
+	// group, e too, so it is refused as a locked member is.
+	$doc = ws_canvas_edit_apply(workspace_canvas_groups_doc(), array(array('op' => 'group', 'members' => array('a', 'e'))))['doc'];
+	$doc['layers'][4]['locked'] = true;
+	pg_assert_same('e', $doc['layers'][4]['id'], 'e is the locked member');
+
+	$made = ws_canvas_edit_apply($doc, array(array('op' => 'group', 'members' => array('a', 'b'))));
+	pg_assert_same('locked', $made['error'], 'a locked layer its group brings is refused');
+
+	// A group the locked layer is not in still groups.
+	$made = ws_canvas_edit_apply($doc, array(array('op' => 'group', 'members' => array('b', 'c'))));
+	pg_assert_same('', $made['error'], 'layers beside it group');
+}
+
 function test_workspace_canvas_groups_new_id_over_scenes()
 {
 	$doc = workspace_canvas_groups_doc();
