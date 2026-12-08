@@ -125,13 +125,43 @@ function pg_software_language_from_header($header, $local = null)
     return 'en';
 }
 
-// The first day of language $code's week for a date picker: 1 Monday, 0
-// Sunday; a language outside the shipped list starts on Sunday.
+// The first day of language $code's week for a date picker, as date('w')
+// counts it: 1 Monday, 0 Sunday, 6 Saturday. The shipped list's first_day;
+// a site language outside it ('fr', 'pt-BR', a front-end page's language)
+// follows the country its region names, or the country the language is
+// mostly written in, by the Unicode CLDR week data: before, every one of
+// them started on Sunday, a French or Spanish visitor's calendar included.
 function pg_software_language_first_day($code)
 {
     $catalog = pg_software_language_catalog();
+    $code = (string) $code;
 
-    return isset($catalog[(string) $code]) ? (int) $catalog[(string) $code]['first_day'] : 0;
+    if (isset($catalog[$code])) {
+        return (int) $catalog[$code]['first_day'];
+    }
+
+    // Countries whose week starts on Sunday or Saturday (CLDR weekData);
+    // every other one starts on Monday.
+    $sunday = array('AG', 'AS', 'BD', 'BR', 'BS', 'BT', 'BW', 'BZ', 'CA', 'CN', 'CO', 'DM', 'DO', 'ET', 'GT', 'GU', 'HK', 'HN', 'ID', 'IL', 'IN', 'JM', 'JP', 'KE', 'KH', 'KR', 'LA', 'MH', 'MM', 'MO', 'MT', 'MX', 'MZ', 'NI', 'NP', 'PA', 'PE', 'PH', 'PK', 'PR', 'PT', 'PY', 'SA', 'SG', 'SV', 'TH', 'TT', 'TW', 'UM', 'US', 'VE', 'VI', 'WS', 'YE', 'ZA', 'ZW');
+    $saturday = array('AE', 'AF', 'BH', 'DJ', 'DZ', 'EG', 'IQ', 'IR', 'JO', 'KW', 'LY', 'OM', 'QA', 'SD', 'SY');
+    // The country a language without a region is mostly written in, where
+    // that country's week does not start on Monday.
+    $likely = array('en' => 'US', 'pt' => 'BR', 'ja' => 'JP', 'ko' => 'KR', 'zh' => 'CN', 'he' => 'IL', 'hi' => 'IN', 'th' => 'TH', 'id' => 'ID',
+        'bn' => 'BD', 'ur' => 'PK', 'fil' => 'PH', 'am' => 'ET', 'ne' => 'NP', 'my' => 'MM', 'km' => 'KH', 'lo' => 'LA', 'mt' => 'MT', 'zu' => 'ZA', 'af' => 'ZA',
+        'ar' => 'EG', 'fa' => 'IR', 'ps' => 'AF');
+
+    if (!preg_match('/^([a-z]{2,3})(?:[-_]([a-z]{2}))?$/i', $code, $parts)) {
+        return 0;
+    }
+
+    $language = strtolower($parts[1]);
+    $region = !empty($parts[2]) ? strtoupper($parts[2]) : (isset($likely[$language]) ? $likely[$language] : '');
+
+    if (in_array($region, $sunday, true)) {
+        return 0;
+    }
+
+    return in_array($region, $saturday, true) ? 6 : 1;
 }
 
 // The <option> list of a software language select, $selected chosen.

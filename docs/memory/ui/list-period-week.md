@@ -1,11 +1,11 @@
 ---
 name: list-period-week
-description: Week's first day (Monday in Turkish, Sunday otherwise) for the list screens' period navigator (#2039) and the get_calendar() grids (#3328)
+description: Week's first day (the language's own, pg_software_language_first_day()) for the list screens' period navigator (#2039) and the get_calendar() grids (#3328)
 module: list_period
 ---
 
 ## Which day does a week start on?
-- `pg_list_period_week_first_day()` (`includes/fn/list_period.php`) is 1 (Monday) when the panel language is Turkish (`lang(array('info' => '')) === 'tr'`), else 0 (Sunday): the same choice as the date pickers' `firstDay` in `get_date_picker_format()`.
+- `pg_list_period_week_first_day()` (`includes/fn/list_period.php`) is the language's first day, `pg_software_language_first_day(lang(array('info' => '')))`: 1 Monday (Turkish, German), 0 Sunday (English), a front-end language by its CLDR week (`core/software-languages.md`); the same choice as the date pickers' `firstDay` in `get_date_picker_format()`.
 
 ## Where do the ‹ Week › arrows go?
 - `pg_list_period_week_steps($range)` returns `previous` and `next` (the week before and after the one the range starts in) and `current` (this week). The orders, submitted forms, contacts, order report and visitor report screens read it.

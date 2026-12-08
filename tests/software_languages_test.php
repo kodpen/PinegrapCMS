@@ -106,7 +106,7 @@ function test_software_languages_first_day()
 	pg_assert_same(1, pg_software_language_first_day('tr'));
 	pg_assert_same(1, pg_software_language_first_day('de'));
 	pg_assert_same(0, pg_software_language_first_day('en'));
-	pg_assert_same(0, pg_software_language_first_day('xx'));
+	pg_assert_same(1, pg_software_language_first_day('xx'), 'a language outside the shipped list and the CLDR exceptions: Monday, the world\'s default');
 }
 
 function test_software_languages_options_html()

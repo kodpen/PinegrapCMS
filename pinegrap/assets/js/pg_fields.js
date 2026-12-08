@@ -1134,6 +1134,61 @@
         }
     }
 
+    // The hidden store is what the browser and a form's own check refuse;
+    // the box people use carries its marks: required (aria-required), the
+    // refusal a script wrote (aria-invalid, is-invalid) and the text tied to
+    // it (aria-describedby).
+    function followMarks(el, box) {
+        if (el.required || el.hasAttribute('required')) {
+            box.setAttribute('aria-required', 'true');
+        } else {
+            box.removeAttribute('aria-required');
+        }
+        ['aria-invalid', 'aria-describedby'].forEach(function (name) {
+            if (el.hasAttribute(name)) {
+                box.setAttribute(name, el.getAttribute(name));
+            } else {
+                box.removeAttribute(name);
+            }
+        });
+        if (el.classList.contains('is-invalid')) {
+            box.classList.add('is-invalid');
+        } else {
+            box.classList.remove('is-invalid');
+        }
+    }
+
+    // Keeps the box on its store's marks (followMarks()) as a script or the
+    // browser changes them, and sends a focus the store gets (the browser's
+    // own refusal, a designed form's first wrong field) on to the box: the
+    // store is out of sight, and typing there was blind. Returns the
+    // function that stops it.
+    function watchMarks(el, box) {
+        var sync = function () {
+            followMarks(el, box);
+        };
+        var forward = function () {
+            if (box.focus) {
+                box.focus();
+            }
+        };
+        var Observer = window.MutationObserver, observer = null;
+        el.addEventListener('focus', forward);
+        el.addEventListener('invalid', sync);
+        if (Observer) {
+            observer = new Observer(sync);
+            observer.observe(el, { attributes: true, attributeFilter: ['required', 'aria-invalid', 'aria-describedby', 'class'] });
+        }
+        sync();
+        return function () {
+            el.removeEventListener('focus', forward);
+            el.removeEventListener('invalid', sync);
+            if (observer) {
+                observer.disconnect();
+            }
+        };
+    }
+
     // ------------------------------------------------------------ stores
 
     // How a field keeps its value, which never changes: 'site', the text the
@@ -1257,6 +1312,7 @@
         });
         el.parentNode.insertBefore(box, el.nextSibling);
         hideNative(el, [box]);
+        var unwatch = watchMarks(el, box);
         // A script that writes the store and announces it with a change
         // gets it shown; the box's own writes are skipped.
         var stored = function () {
@@ -1265,7 +1321,7 @@
             }
         };
         el.addEventListener('change', stored);
-        el.pgParts = { box: box, mode: mode, off: function () { el.removeEventListener('change', stored); } };
+        el.pgParts = { box: box, mode: mode, off: function () { el.removeEventListener('change', stored); unwatch(); } };
         fillParts(el);
         makeCalendar(el, box, mode, function () {
             return readParts(box.value, mode);
