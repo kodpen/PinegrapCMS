@@ -356,9 +356,11 @@ function ws_channel_board_compare($a, $b)
 }
 
 /**
- * Something that changes whenever a card of the board would: the channel's
- * tasks. The channel screen's look (ws_sync) carries it while the board is
- * open, and the board is read again when it moves. One indexed read.
+ * Something that changes whenever a card or a column of the board would:
+ * the channel's tasks, its columns, the labels it offers (its own and the
+ * team's) and its task fields, the parts workspace.board.changed speaks of.
+ * The channel screen's look (ws_sync) and GET /workspace/sync carry it, and
+ * the board is read again when it moves. Indexed reads of a few rows each.
  *
  * @param array $channel
  * @return string
@@ -368,8 +370,33 @@ function ws_channel_board_stamp($channel)
     $channel_id = (int) $channel['id'];
 
     $tasks = db_item("SELECT COUNT(*) AS n, COALESCE(MAX(updated_at), 0) AS t FROM ws_tasks WHERE channel_id = '" . $channel_id . "'");
+    $parts = array((int) ($tasks['n'] ?? 0), (int) ($tasks['t'] ?? 0));
 
-    return md5(implode(':', array((int) ($tasks['n'] ?? 0), (int) ($tasks['t'] ?? 0))));
+    // Whole rows: a label and a field keep no time of their last change.
+    if (ws_channel_stages_ready()) {
+        $parts[] = serialize((array) db_items("SELECT id, name, status, position, tone, work_limit, updated_at FROM ws_channel_stages WHERE channel_id = '" . $channel_id . "' ORDER BY id"));
+    }
+
+    if (function_exists('ws_labels_ready') && ws_labels_ready()) {
+        $parts[] = serialize((array) db_items("SELECT id, channel_id, name, tone, position, archived_at FROM ws_labels WHERE channel_id IN (0, '" . $channel_id . "') ORDER BY id"));
+    }
+
+    if (function_exists('ws_task_fields_ready') && ws_task_fields_ready()) {
+        $parts[] = serialize((array) db_items("SELECT id, name, type, options, position FROM ws_channel_task_fields WHERE channel_id = '" . $channel_id . "' ORDER BY id"));
+    }
+
+    return ws_channel_board_stamp_of($parts);
+}
+
+/**
+ * The stamp of what ws_channel_board_stamp() read. Pure.
+ *
+ * @param array $parts
+ * @return string
+ */
+function ws_channel_board_stamp_of($parts)
+{
+    return md5(implode(':', array_map('strval', (array) $parts)));
 }
 
 /**

@@ -685,6 +685,7 @@ function ws_channel_stage_add($viewer, $channel, $data)
 
     array_splice($order, $at, 0, array($new_id));
     ws_channel_stages_write_order($channel, $order);
+    ws_board_changed_announce($channel['id'], 'column', 'created', $new_id, $viewer['id']);
 
     return array('ok' => true, 'error' => '', 'field' => '', 'stage' => ws_channel_stage_find(ws_channel_stages($channel['id']), $new_id));
 }
@@ -765,6 +766,7 @@ function ws_channel_stage_change($viewer, $channel, $ref, $data)
 
     db_q("UPDATE ws_channel_stages SET " . implode(', ', $sets) . ", updated_at = ? WHERE id = ? AND channel_id = ?", $values);
     ws_channel_stages_forget($channel['id']);
+    ws_board_changed_announce($channel['id'], 'column', 'updated', $stage['id'], $viewer['id']);
 
     return array('ok' => true, 'error' => '', 'field' => '', 'stage' => ws_channel_stage_find(ws_channel_stages($channel['id']), (int) $stage['id']));
 }
@@ -830,7 +832,12 @@ function ws_channel_stage_move($viewer, $channel, $ref, $direction)
         $order[] = ($id > 0) ? $id : (int) $stages[-$id - 1]['id'];
     }
 
+    // The column named before the move: a status key names the first
+    // column of that status, which the move may change.
+    $moved = ws_channel_stage_find($stages, $ref);
+
     ws_channel_stages_write_order($channel, $order);
+    ws_board_changed_announce($channel['id'], 'column', 'moved', $moved ? (int) $moved['id'] : 0, $viewer['id']);
 
     return array('ok' => true, 'error' => '');
 }
@@ -866,7 +873,9 @@ function ws_channel_stage_delete_check($viewer, $channel, $ref)
 
 /**
  * Deletes a column; its tasks go to the column ws_channel_stage_heir()
- * names, with no status change and no event, since their status stays.
+ * names, with no status change and no task event, since their status
+ * stays. They are touched, so changed_since and the board's stamp see the
+ * move, and the board announces workspace.board.changed.
  *
  * @param array      $viewer
  * @param array      $channel
@@ -881,7 +890,7 @@ function ws_channel_stage_delete($viewer, $channel, $ref)
         return array('ok' => false, 'error' => $check['error'], 'heir' => null);
     }
 
-    db_q("UPDATE ws_tasks SET stage_id = ? WHERE channel_id = ? AND stage_id = ?", array((int) $check['heir']['id'], (int) $channel['id'], (int) $check['stage']['id']));
+    db_q("UPDATE ws_tasks SET stage_id = ?, updated_at = ? WHERE channel_id = ? AND stage_id = ?", array((int) $check['heir']['id'], time(), (int) $channel['id'], (int) $check['stage']['id']));
     db_q("DELETE FROM ws_channel_stages WHERE id = ? AND channel_id = ?", array((int) $check['stage']['id'], (int) $channel['id']));
     ws_channel_stages_forget($channel['id']);
 
@@ -892,6 +901,7 @@ function ws_channel_stage_delete($viewer, $channel, $ref)
     }
 
     ws_channel_stages_write_order($channel, $order);
+    ws_board_changed_announce($channel['id'], 'column', 'deleted', $check['stage']['id'], $viewer['id']);
 
     return array('ok' => true, 'error' => '', 'heir' => $check['heir']);
 }

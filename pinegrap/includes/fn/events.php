@@ -42,6 +42,12 @@ function pg_announce($event, $data = array(), $options = array())
         return 0;
     }
 
+    // A bulk import into the Workspace (a Trello board) announces nothing
+    // card by card (includes/workspace/task_events.php).
+    if (function_exists('ws_events_hushed') && ws_events_hushed($event)) {
+        return 0;
+    }
+
     // The workspace hears about it first, and whether or not the API is here:
     // a site with no webhooks still wants the new order in its channel.
     pg_event_record($event, (array) $data);

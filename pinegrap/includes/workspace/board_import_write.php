@@ -395,10 +395,9 @@ function ws_board_import_begin($viewer, $stage, $request)
 }
 
 /**
- * Writes one card as a task of the new channel: the task by ws_task_create()
- * as the importer, its column (and, for a done card, when it was finished)
- * written as a template's task is placed, with no event, its labels, then
- * its comments as task notes that ask nobody.
+ * Writes one card as a task of the new channel, as a bulk import: no event
+ * is announced for it (ws_events_hush()), so no webhook, flow or channel
+ * line hears the task, its labels or its notes one card at a time.
  *
  * @param array $viewer
  * @param array $card
@@ -406,6 +405,28 @@ function ws_board_import_begin($viewer, $stage, $request)
  * @return array ok, comments (how many notes were written)
  */
 function ws_board_import_card_write($viewer, $card, $progress)
+{
+    $held = ws_events_hush();
+    ws_events_hush(true);
+
+    try {
+        return ws_board_import_card_write_quiet($viewer, $card, $progress);
+    } finally {
+        ws_events_hush($held);
+    }
+}
+
+/**
+ * Writes one card: the task by ws_task_create() as the importer, its column
+ * (and, for a done card, when it was finished) written as a template's task
+ * is placed, its labels, then its comments as task notes that ask nobody.
+ *
+ * @param array $viewer
+ * @param array $card
+ * @param array $progress
+ * @return array ok, comments (how many notes were written)
+ */
+function ws_board_import_card_write_quiet($viewer, $card, $progress)
 {
     $planned = ws_board_import_task_data($card, $progress['choices'], $progress['layout'], $progress['channel_id']);
     $created = ws_task_create($viewer, $planned['data']);

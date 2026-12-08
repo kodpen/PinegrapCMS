@@ -1093,6 +1093,10 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         ws_task_ask_tags($viewer, $now, ws_task_tag_text($task), ws_task_tag_text($now), ws_message_by_app($app_id));
     }
 
+    // Its words, dates, priority or channel: one event naming them. Status,
+    // people, labels and field values have their own events above.
+    ws_task_updated_announce($task['id'], ws_task_changed_names($task, $clean));
+
     return array('ok' => true, 'error' => '', 'field' => '', 'added' => $added);
 }
 
@@ -1278,11 +1282,13 @@ function ws_task_event_payload($task, $assignees)
         'title'         => (string) $task['title'],
         'status'        => (string) $task['status'],
         'priority'      => (string) $task['priority'],
+        'start_date'    => (!empty($task['start_date']) && ((string) $task['start_date'] !== '0000-00-00')) ? (string) $task['start_date'] : null,
         'due_date'      => $task['due_date'] ?: null,
         'department_id' => (int) $task['department_id'],
         'channel_id'    => (int) $task['channel_id'],
         'assignees'     => array_map('intval', (array) $assignees),
         'creator_id'    => (int) $task['creator_id'],
+        'parent'        => ((int) ($task['parent_task_id'] ?? 0) > 0) ? (int) $task['parent_task_id'] : null,
     ) + ws_task_stage_fields($task);
 }
 
