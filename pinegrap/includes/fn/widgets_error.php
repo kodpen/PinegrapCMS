@@ -116,17 +116,48 @@ function pg_sw_error_title($code, $page_title)
 // address, or the address that failed, is not somewhere to send them back to.
 function _pg_err_back_url()
 {
-    $ref = isset($_SERVER['HTTP_REFERER']) ? (string)$_SERVER['HTTP_REFERER'] : '';
-    if ($ref === '') return '';
-    $parts = parse_url($ref);
+    return pg_sw_error_back_url(
+        isset($_SERVER['HTTP_REFERER']) ? (string)$_SERVER['HTTP_REFERER'] : '',
+        isset($_SERVER['HTTP_HOST']) ? (string)$_SERVER['HTTP_HOST'] : '',
+        defined('REQUEST_URL') ? (string)REQUEST_URL : '');
+}
+
+// The path of $referrer when it names a page of $host (the Host header, a
+// port aside) other than $here (the address that failed), or ''. The two
+// addresses are compared encoded: IIS hands the failing address over decoded
+// (/ürün) while the browser's referrer names it encoded (/%C3%BCr%C3%BCn),
+// and the back link then led to the page that had just failed. Pure.
+function pg_sw_error_back_url($referrer, $host, $here)
+{
+    $referrer = (string)$referrer;
+    if ($referrer === '') return '';
+    $parts = parse_url($referrer);
     if (!is_array($parts) || empty($parts['host'])) return '';
-    $host = isset($_SERVER['HTTP_HOST']) ? strtolower(preg_replace('/:\d+$/', '', (string)$_SERVER['HTTP_HOST'])) : '';
+    $host = strtolower((string)preg_replace('/:\d+$/', '', (string)$host));
     if ($host === '' || strtolower($parts['host']) !== $host) return '';
     $path = (isset($parts['path']) ? $parts['path'] : '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
     $path = pg_safe_redirect_path($path, '/__none__');
     if ($path === '/__none__') return '';
-    $here = defined('REQUEST_URL') ? (string)REQUEST_URL : '';
-    return ($path === $here) ? '' : $path;
+    return ($path === pg_uri_ascii((string)$here)) ? '' : $path;
+}
+
+// Let every element that prints the requested address break it anywhere
+// (Bootstrap's text-break): the address is one long word - a query string of
+// campaign parameters, a pasted link - that pushed the page wider than a
+// phone's screen. The element's own classes stay. Pure.
+function pg_sw_error_break_urls(&$node)
+{
+    if (!is_array($node)) return;
+    if (isset($node['props']['_bindings']['text']) && $node['props']['_bindings']['text'] === '__requested_url') {
+        $class = isset($node['props']['cssClass']) ? trim((string)$node['props']['cssClass']) : '';
+        if (!in_array('text-break', preg_split('/\s+/', $class), true)) {
+            $node['props']['cssClass'] = trim($class . ' text-break');
+        }
+    }
+    if (isset($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as &$child) pg_sw_error_break_urls($child);
+        unset($child);
+    }
 }
 
 // The address the error page names as the one asked for. A background
@@ -198,6 +229,7 @@ function _render_system_widget_error_page($tree_json, $widget_id, $cfg = array()
     $flags = pg_sw_error_flags($code, pg_sw_error_tree_shows($tree, 'is_maintenance'));
     _eo_apply_visibility_bindings($tree, $flags);
     _pg_member_drop_empty_links($tree, array('__home_url' => $home_url, '__back_url' => $back_url));
+    pg_sw_error_break_urls($tree);
     pg_cf_link_labels($tree);
 
     $split    = _split_widget_tree($tree);
