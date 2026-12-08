@@ -45,7 +45,8 @@ $pg_settings_cards = $email_kept;
 
 // Each tab's state for its pill.
 if (isset($email_panels['sending'])) {
-    $email_states['sending'] = pg_email_tab_sending_state(!empty($mail_ready), isset($mail_domain_health) ? $mail_domain_health : array(), isset($mail_missing) ? (string) $mail_missing : '');
+    $email_states['sending'] = pg_email_tab_sending_state(!empty($mail_ready), isset($mail_domain_health) ? $mail_domain_health : array(), isset($mail_missing) ? (string) $mail_missing : '',
+        !empty($mail_system_way['ask']) || !empty($mail_campaign_way['ask']));
 }
 
 // The Mailboxes tab's gate loads only the Workspace's frame file; the boxes'

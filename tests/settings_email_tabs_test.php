@@ -132,7 +132,19 @@ function test_settings_email_tab_states()
 	pg_assert_same('pg-tone-teal', pg_email_tab_mailboxes_state(array('reading'))['tone']);
 	pg_assert_same(lang('Sign-in needed'), pg_email_tab_mailboxes_state(array('reading', 'sign_in'))['words'], 'a sign-in needed before the count');
 	pg_assert_same(lang('Error'), pg_email_tab_mailboxes_state(array('sign_in', 'error'))['words'], 'an error first');
-	pg_assert_same(lang('Off'), pg_email_tab_mailboxes_state(array('off', 'none'))['words'], 'none read');
+	pg_assert_same(lang('Off'), pg_email_tab_mailboxes_state(array('off', 'off'))['words'], 'every box off');
+	pg_assert_same(null, pg_email_tab_mailboxes_state(array('off', 'none')), 'a box on without a server is not Off: no pill, as the Mailboxes row');
+	pg_assert_same(null, pg_email_tab_mailboxes_state(array('none')), 'only boxes without a server: no pill');
+}
+
+function test_settings_email_tab_sending_sign_in()
+{
+	// A connected account that must be connected again still counts as a way
+	// to send (pg_mail_settings_ready()), but no mail leaves through it.
+	$good = array('spf' => array('state' => 'ok'), 'dkim' => array('state' => 'ok'), 'dmarc' => array('state' => 'ok'));
+	pg_assert_same(array('words' => lang('Sign-in needed'), 'tone' => 'pg-tone-amber'), pg_email_tab_sending_state(true, $good, '', true), 'an account to connect again, as How e-mail leaves says');
+	pg_assert_same(lang('Sign-in needed'), pg_email_tab_sending_state(true, array('dkim' => array('state' => 'error')), '', true)['words'], 'before the domain');
+	pg_assert_same(lang('Ready'), pg_email_tab_sending_state(true, $good, '', false)['words'], 'no account to connect again');
 }
 
 function test_settings_email_old_addresses_land_on_their_tab()

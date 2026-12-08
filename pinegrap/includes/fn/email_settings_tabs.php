@@ -17,9 +17,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The E-mail sending tab's pill: Not set up while the site has no way to
- * send (pg_mail_settings_ready()), Check the domain while SPF, DKIM or DMARC
- * is wrong or missing, else Ready. A lookup that could not run says nothing
+ * The E-mail sending tab's pill: Sign-in needed while a connected account
+ * system e-mail or campaigns leave through must be connected again (as How
+ * e-mail leaves says: pg_mail_settings_ready() counts such an account, yet
+ * nothing leaves through it), Not set up while the site has no way to send
+ * (pg_mail_settings_ready()), Check the domain while SPF, DKIM or DMARC is
+ * wrong or missing, else Ready. A lookup that could not run says nothing
  * against the domain.
  *
  * A server stored without its password says so (Password missing) instead.
@@ -28,10 +31,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param array  $health  pg_mail_domain_health(): spf, dkim, dmarc, each
  *                        with its state (ok, warning, error, unknown)
  * @param string $missing pg_mail_settings_missing()
+ * @param bool   $sign_in the 'ask' of pg_mail_way_read() of system e-mail
+ *                        or of campaigns
  * @return array words, tone (a pg-tone- class)
  */
-function pg_email_tab_sending_state($ready, $health, $missing = '')
+function pg_email_tab_sending_state($ready, $health, $missing = '', $sign_in = false)
 {
+    if ($sign_in) {
+        return array('words' => lang('Sign-in needed'), 'tone' => 'pg-tone-amber');
+    }
+
     if (!$ready) {
         return ($missing === 'password')
             ? array('words' => lang('Password missing'), 'tone' => 'pg-tone-amber')
@@ -52,10 +61,13 @@ function pg_email_tab_sending_state($ready, $health, $missing = '')
 
 /**
  * The Mailboxes tab's pill from its boxes' states (ws_mail_box_state()
- * keys): No box, Error, Sign-in needed, then how many are read, else Off.
+ * keys): No box, Error, Sign-in needed, then how many are read, Off when
+ * every box is off, else none: a box on without a server (none) is not
+ * read, but it is not off either, as the Mailboxes row says
+ * (ws_mail_settings_boxes_face()).
  *
  * @param string[] $keys off | sign_in | error | reading | none, one a box
- * @return array words, tone (a pg-tone- class)
+ * @return array|null words, tone (a pg-tone- class); null for no pill
  */
 function pg_email_tab_mailboxes_state($keys)
 {
@@ -79,7 +91,7 @@ function pg_email_tab_mailboxes_state($keys)
         return array('words' => lang(array('string' => '{var:1} reading', 'vars' => $reading)), 'tone' => 'pg-tone-teal');
     }
 
-    return array('words' => lang('Off'), 'tone' => 'pg-tone-gray');
+    return (array_unique($keys) === array('off')) ? array('words' => lang('Off'), 'tone' => 'pg-tone-gray') : null;
 }
 
 /**

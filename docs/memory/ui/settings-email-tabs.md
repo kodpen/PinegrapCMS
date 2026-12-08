@@ -16,7 +16,8 @@ module: email_settings_tabs
 
 ## How is it drawn?
 - `includes/settings/email.php` includes each open tab's module, then the tab control (`pg_email_tabs_html()`, the Design examples' "Tabs with a state", `.pg-seg.pg-seg-tall`) with each tab's pill, and each tab's cards in `div.pg-settings-body#pgset-email-<tab>[data-pg-set-tabpanel]` (`pg_email_tab_panel_html()`), with a hidden `email_<tab>_tab`.
-- Pills: Sending (`pg_email_tab_sending_state()`): Not set up (no way to send), Password missing (server and user stored without it), Check the domain (SPF, DKIM or DMARC warning or error, from the Sending domain card's lookup, `$mail_domain_health`), Ready. Mailboxes (`pg_email_tab_mailboxes_state()`): No box, Error, Sign-in needed, "{n} reading", Off.
+- Pills: Sending (`pg_email_tab_sending_state()`): Sign-in needed (an account of system e-mail or campaigns to connect again: `pg_mail_way_read()`'s `ask`), Not set up (no way to send), Password missing (server and user stored without it), Check the domain (SPF, DKIM or DMARC warning or error, from the Sending domain card's lookup, `$mail_domain_health`), Ready.
+- Mailboxes pill (`pg_email_tab_mailboxes_state()`): No box, Error, Sign-in needed, "{n} reading", Off only when every box is off, else no pill (a box on without a server), as the Mailboxes row.
 - The tabs and the reveal live in `backend.src.js` (`[data-pg-set-tab]`, `pgSettingsTabReveal()`, `pgSettingsTabsInit()`); `pgSettingsFoldReveal()` reveals the tab first, so every way into a card (anchor, search hit, refused field) opens its tab.
 
 ## How is the tab kept in the address?
