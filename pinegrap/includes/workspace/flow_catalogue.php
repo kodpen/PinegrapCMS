@@ -333,3 +333,261 @@ function ws_flow_validate($viewer, $flow)
         'checked_rights' => $owner,
     );
 }
+
+/**
+ * The kinds of box a person may add, in the catalogue's order, as the
+ * canvas palette offers them (paletteItems() and memberKind() in
+ * workspace_flow.js): never a kind no new box is made of
+ * (ws_flow_kinds_not_offered()); a role-3 member only their own kinds; with
+ * the Workspace off none that needs it; and a box whose choices are empty
+ * for the person (no table they read, no MCP server, Pinegrap AI or SMS not
+ * set up) not at all. Pure.
+ *
+ * @param string[] $kinds  every kind, ws_flow_kinds() order
+ * @param array    $config ws_flow_js_config() for mode flows
+ * @return string[]
+ */
+function ws_flow_choice_kinds($kinds, $config)
+{
+    $steps = is_array($config['steps'] ?? null) ? $config['steps'] : array();
+    $count = function ($key) use ($steps) {
+        return count((array) ($steps[$key] ?? array()));
+    };
+    $edit_tables = array_filter((array) ($steps['tables'] ?? array()), function ($table) {
+        return !empty($table['edit']);
+    });
+    $needs = array(
+        'mcp'           => $count('mcp') > 0,
+        'row'           => $count('tables') > 0,
+        'row_get'       => $count('tables') > 0,
+        'rows_get'      => $count('tables') > 0,
+        'row_add'       => !empty($edit_tables),
+        'row_set'       => !empty($edit_tables),
+        'no_order'      => !empty($steps['no_order']),
+        'record_get'    => $count('reads') > 0,
+        'list_records'  => $count('list_pages') > 0,
+        'contact_group' => $count('groups') > 0,
+        'ai'            => !empty($steps['ai']),
+        'sms'           => !empty($steps['sms']),
+        'whatsapp'      => !empty($steps['whatsapp']),
+        'agent'         => $count('agents') > 0,
+        'assist'        => !empty($steps['assist']),
+    );
+    $member_kinds = is_array($config['member_kinds'] ?? null) ? $config['member_kinds'] : null;
+    $workspace_kinds = (($config['workspace'] ?? true) === false) ? (array) ($config['workspace_kinds'] ?? array()) : array();
+    $out = array();
+
+    if (empty($config['build'])) {
+        return $out;
+    }
+
+    foreach ((array) $kinds as $kind) {
+        $kind = (string) $kind;
+
+        if (in_array($kind, ws_flow_kinds_not_offered(), true) || (($member_kinds !== null) && !in_array($kind, $member_kinds, true))
+            || in_array($kind, $workspace_kinds, true) || (isset($needs[$kind]) && !$needs[$kind])) {
+            continue;
+        }
+
+        $out[] = $kind;
+    }
+
+    return $out;
+}
+
+/**
+ * A key => label map as a list of {key, label}. Pure.
+ *
+ * @param array $map
+ * @return array[]
+ */
+function ws_flow_choice_pairs($map)
+{
+    $out = array();
+
+    foreach ((array) $map as $key => $label) {
+        $out[] = array('key' => (string) $key, 'label' => (string) $label);
+    }
+
+    return $out;
+}
+
+/**
+ * The fields of a kind of record as the condition and change boxes offer
+ * them (ws_scheduled_js_config()), as a list: name, kind, label, the words
+ * an enum takes with their labels, and whether it is a column of the
+ * record's table. Pure.
+ *
+ * @param array $fields name => kind, label, values, labels, column
+ * @return array[]
+ */
+function ws_flow_choice_fields($fields)
+{
+    $out = array();
+
+    foreach ((array) $fields as $name => $field) {
+        $values = array();
+
+        foreach ((array) ($field['values'] ?? array()) as $value) {
+            $values[] = array('key' => (string) $value, 'label' => (string) (((array) ($field['labels'] ?? array()))[$value] ?? $value));
+        }
+
+        $out[] = array('name' => (string) $name, 'kind' => (string) ($field['kind'] ?? ''), 'label' => (string) ($field['label'] ?? ''),
+            'values' => $values, 'column' => !empty($field['column']));
+    }
+
+    return $out;
+}
+
+/**
+ * What a flow editor chooses from, read from the canvas's own config so the
+ * API offers what the panel offers: the start events with their filter, the
+ * channels with their board columns and task fields, the values each start
+ * gives ({{trigger.KEY}}), the kinds of record a condition looks at and a
+ * change changes, the comparisons, the counts a report sends, the ways a
+ * time repeats, the events a run leaves on, the limits, and the kinds the
+ * person may add. Each list is cut to the person's rights by the config.
+ * Pure.
+ *
+ * @param array    $config ws_flow_js_config() for mode flows
+ * @param string[] $kinds  every kind, ws_flow_kinds() order
+ * @return array
+ */
+function ws_flow_choices($config, $kinds)
+{
+    $steps = is_array($config['steps'] ?? null) ? $config['steps'] : array();
+    $events = is_array($steps['events'] ?? null) ? $steps['events'] : array();
+    $triggers = is_array($config['trigger_outputs'] ?? null) ? $config['trigger_outputs'] : array();
+    $event_outputs = (array) ($triggers['events'] ?? array());
+    $value = function ($output) {
+        return array('key' => (string) $output['key'], 'type' => (string) $output['type'], 'label' => (string) $output['label']);
+    };
+
+    $starts = array();
+
+    foreach ((array) ($events['list'] ?? array()) as $event => $info) {
+        $filter = (string) ($info['filter'] ?? '');
+        $options = array();
+
+        if ($filter === 'page') {
+            foreach ((array) ($events['forms'] ?? array()) as $form) {
+                $options[] = array('key' => (string) $form[0], 'label' => (string) $form[1]);
+            }
+        } elseif (empty($info['per_channel'])) {
+            foreach ((array) (($filter === 'status') ? ($events['statuses'] ?? array()) : ($info['options'] ?? array())) as $pair) {
+                $options[] = array('key' => (string) $pair[0], 'label' => (string) $pair[1]);
+            }
+        }
+
+        // The event start's own two values, then those its payload gives,
+        // as ws_flow_trigger_outputs() puts them.
+        $outputs = array(array('key' => 'event', 'type' => 'text', 'label' => lang('What happened')), array('key' => 'record_id', 'type' => 'number', 'label' => lang('Record')));
+        $keys = array('event', 'record_id');
+
+        foreach ((array) ($event_outputs[$event] ?? array()) as $output) {
+            if (!in_array((string) $output['key'], $keys, true)) {
+                $keys[] = (string) $output['key'];
+                $outputs[] = $value($output);
+            }
+        }
+
+        $starts[] = array(
+            'event'        => (string) $event,
+            'label'        => (string) ($info['label'] ?? ''),
+            'filter'       => ($filter === 'page') ? 'page_id' : ((!empty($info['per_channel']) || !empty($options)) ? 'status' : null),
+            'filter_label' => isset($info['filter_label']) ? (string) $info['filter_label'] : null,
+            'options'      => $options,
+            'per_channel'  => !empty($info['per_channel']),
+            'channel'      => !empty($info['channel']),
+            'task_fields'  => strpos((string) $event, 'workspace.task.') === 0,
+            'outputs'      => $outputs,
+        );
+    }
+
+    $stages = (array) ($events['stages'] ?? array());
+    $task_fields = (array) ($steps['task_fields'] ?? array());
+    $channels = array();
+
+    foreach ((array) ($events['channels'] ?? array()) as $pair) {
+        $id = (int) $pair[0];
+        $columns = array();
+        $fields = array();
+
+        foreach ((array) ($stages[$id] ?? array()) as $stage) {
+            $columns[] = array('id' => (int) $stage[0], 'name' => (string) $stage[1], 'status' => (string) $stage[2]);
+        }
+
+        foreach ((array) ($task_fields[$id] ?? array()) as $field) {
+            $fields[] = array('id' => (int) $field['id'], 'name' => (string) $field['name'], 'type' => (string) $field['type'], 'options' => (object) (array) $field['options']);
+        }
+
+        // The list marks a channel public (#) or private (🔒) before its name.
+        $channels[] = array('id' => $id, 'name' => (string) preg_replace('/^(#|🔒 )/u', '', (string) $pair[1]), 'columns' => $columns, 'task_fields' => $fields);
+    }
+
+    $start_outputs = array();
+
+    foreach ((array) ($triggers['kinds'] ?? array()) as $kind => $outputs) {
+        $start_outputs[] = array('kind' => (string) $kind, 'outputs' => array_map($value, (array) $outputs));
+    }
+
+    $records = array();
+
+    foreach ((array) ($steps['records'] ?? array()) as $type => $info) {
+        $records[] = array('type' => (string) $type, 'label' => (string) $info['label'], 'tag' => (string) $info['tag'], 'fields' => ws_flow_choice_fields($info['fields'] ?? array()));
+    }
+
+    $changes = array();
+
+    foreach ((array) ($steps['changes'] ?? array()) as $type => $info) {
+        $changes[] = array('type' => (string) $type, 'label' => (string) $info['label'], 'tag' => (string) $info['tag'],
+            'actions' => array_values(array_map('strval', (array) ($info['actions'] ?? array()))), 'fields' => ws_flow_choice_fields($info['fields'] ?? array()));
+    }
+
+    $counts = array();
+
+    foreach ((array) ($steps['metrics'] ?? array()) as $metric) {
+        $counts[] = array('key' => (string) $metric['key'], 'label' => (string) $metric['label'], 'scope' => (string) $metric['scope']);
+    }
+
+    $subjects = array();
+
+    foreach ((array) ($config['subjects'] ?? array()) as $subject) {
+        $subjects[] = array('key' => (string) $subject['key'], 'label' => (string) $subject['label']);
+    }
+
+    $leave = array();
+
+    foreach ((array) ($config['leave'] ?? array()) as $pair) {
+        $leave[] = array('event' => (string) $pair[0], 'label' => (string) $pair[1]);
+    }
+
+    $retry = is_array($steps['retry'] ?? null) ? $steps['retry'] : array();
+    $limits = array();
+
+    foreach (array('nodes', 'notes', 'frames', 'leave', 'coord', 'constants', 'web_fields') as $key) {
+        $limits[$key] = (int) (((array) ($config['limits'] ?? array()))[$key] ?? 0);
+    }
+
+    return array(
+        'build'           => !empty($config['build']),
+        'member'          => !empty($config['member']),
+        'workspace'       => ($config['workspace'] ?? true) !== false,
+        'kinds'           => ws_flow_choice_kinds($kinds, $config),
+        'events'          => $starts,
+        'channels'        => $channels,
+        'start_outputs'   => $start_outputs,
+        'subjects'        => $subjects,
+        'records'         => $records,
+        'changes'         => $changes,
+        'operators'       => ws_flow_choice_pairs($steps['operators'] ?? array()),
+        'count_operators' => array_values(array_map('strval', (array) ($steps['counts'] ?? array()))),
+        'counts'          => $counts,
+        'repeats'         => ws_flow_choice_pairs($steps['repeats'] ?? array()),
+        'leave'           => $leave,
+        'retry'           => array('kinds' => array_values(array_map('strval', (array) ($retry['kinds'] ?? array()))),
+            'max' => (int) ($retry['max'] ?? 0), 'after_max' => (int) ($retry['after_max'] ?? 0)),
+        'hours_kinds'     => array_values(array_map('strval', (array) ($steps['hours_kinds'] ?? array()))),
+        'limits'          => $limits,
+    );
+}
