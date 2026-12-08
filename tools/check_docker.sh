@@ -189,6 +189,16 @@ for service in app web; do
 done
 echo "OK: no environment, local configuration, server settings, log or probe file of the build machine."
 
+say "Container logs"
+# app and web write a line for every request (php-fpm's and nginx's access
+# logs): without a size limit Docker's json-file log grows until the disk
+# is full.
+for service in app web cron; do
+	LIMIT="$(docker inspect -f '{{index .HostConfig.LogConfig.Config "max-size"}}' "$("${COMPOSE[@]}" ps -q "$service")")"
+	[ -n "$LIMIT" ] || fail "the $service container's log has no size limit"
+done
+echo "OK: the logs of app, web and cron are rotated."
+
 say "PHP extensions and settings"
 MODULES="$("${COMPOSE[@]}" exec -T app php -m)"
 
