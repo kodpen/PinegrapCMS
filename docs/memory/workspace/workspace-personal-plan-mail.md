@@ -8,7 +8,7 @@ description: Add to my calendar on a mail (PC7): the button, the filled New plan
 - A team member once the plan tables are there; never a bounce, a phone message, a file or a guest.
 
 ## Why not on a WhatsApp or SMS conversation's pane?
-- A pane item has no transport: `ws_mail_pane_open()` reads the box (`ws_mail_box_is_phone()`) for `ws_personal_plan_mail_pane()` (4th argument) and `ws_mail_forward_pane()`; a phone one gets no button or invitation buttons. Fixed #14289 (PR #PRNUM): the pane offered it where the channel card refused it.
+- A pane item has no transport: `ws_mail_pane_open()` reads the box (`ws_mail_box_is_phone()`) for `ws_personal_plan_mail_pane()` (4th argument) and `ws_mail_forward_pane()`; a phone one gets no button or invitation buttons. Fixed #14289 (PR #14366): the pane offered it where the channel card refused it.
 
 ## What does it open?
 - Action `ws_personal_plan_mail` (`ws_personal_plan_mail_draft()`, modes '', open, update, remove, tools): the mail is read again (`ws_personal_plan_mail_item()`) and My calendar's drawer opens on the same screen (`PGWsMyCalendar.fromMail()`).
