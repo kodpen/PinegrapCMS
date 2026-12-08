@@ -472,8 +472,8 @@ function pg_short_link_list_cells(array $short_link, array $quick_edit)
         'destination' => $cell('destination', $output_destination),
         'tracking_code' => $cell('tracking_code', h((string) $short_link['tracking_code'])),
         'redirect_code' => $cell('redirect_code', ($answer !== '') ? '<span class="badge rounded-pill badge-subtle theme-secondary border">' . h($answer) . '</span>' : ''),
-        'created' => pg_list_cell(pg_list_when($short_link['created_timestamp'], $short_link['created_username'] ?? ''), 'align-middle', array('data-pg-sort-value' => (int) $short_link['created_timestamp'])),
-        'last_modified' => pg_list_cell(pg_list_when($short_link['last_modified_timestamp'], $short_link['last_modified_username'] ?? ''), 'align-middle', array('data-pg-sort-value' => (int) $short_link['last_modified_timestamp'])),
+        'created' => pg_list_cell_export(pg_list_cell(pg_list_when($short_link['created_timestamp'], $short_link['created_username'] ?? ''), 'align-middle', array('data-pg-sort-value' => (int) $short_link['created_timestamp'])), 'datetime', pg_list_export_time($short_link['created_timestamp'])),
+        'last_modified' => pg_list_cell_export(pg_list_cell(pg_list_when($short_link['last_modified_timestamp'], $short_link['last_modified_username'] ?? ''), 'align-middle', array('data-pg-sort-value' => (int) $short_link['last_modified_timestamp'])), 'datetime', pg_list_export_time($short_link['last_modified_timestamp'])),
         'visit' => pg_list_cell(($token || $pattern) ? '' : '<a href="' . OUTPUT_PATH . h(encode_url_path($short_link['name'])) . '" class="btn btn-sm btn-text theme-secondary" title="' . h(lang('Visit')) . '" aria-label="' . h(lang('Visit')) . '"><i class="bi bi-link" aria-hidden="true"></i></a>'),
     );
 

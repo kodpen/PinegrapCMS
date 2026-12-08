@@ -1489,7 +1489,8 @@ function pg_list_table_search_box($list)
 
 /**
  * A date cell of a printed list: the relative time and who made the change,
- * sorted by the time itself.
+ * sorted by the time itself. A view exported to Excel holds the moment (no
+ * "by <user>"), or an empty cell when the time is not known.
  *
  * @param mixed  $timestamp Unix seconds
  * @param string $username  '' when not known
@@ -1497,7 +1498,7 @@ function pg_list_table_search_box($list)
  */
 function pg_list_table_when_cell($timestamp, $username = '')
 {
-    return pg_list_cell(pg_list_when($timestamp, (string) $username), 'align-middle', array('data-pg-sort-value' => (int) $timestamp));
+    return pg_list_cell_export(pg_list_cell(pg_list_when($timestamp, (string) $username), 'align-middle', array('data-pg-sort-value' => (int) $timestamp)), 'datetime', pg_list_export_time($timestamp));
 }
 
 /**

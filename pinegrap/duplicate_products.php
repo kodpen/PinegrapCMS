@@ -754,6 +754,19 @@ if (!$_POST) {
                 $cells['disallowed_zones'] = pg_list_cell($output_disallowed_zones);
             }
 
+            // What "Export this view to Excel" writes: the product's own
+            // figures and moment; a word with no figure keeps its text.
+            $cells = pg_list_cells_export($cells, array(
+                'price' => array('money', (int) $row['price']),
+                'inventory_quantity' => array('number', ($row['inventory'] == 1) ? (int) $row['inventory_quantity'] : false),
+                'default_quantity' => array('number', $row['default_quantity'] ?? null),
+                'pwp' => array('number', $row['primary_weight_points'] ?? null),
+                'swp' => array('number', $row['secondary_weight_points'] ?? null),
+                'prep' => array('number', $row['preparation_time'] ?? null),
+                'extra_ship' => array('money', (int) ($row['extra_shipping_cost'] ?? 0)),
+                'out_of_stock_date' => array('datetime', pg_list_export_time($row['out_of_stock_timestamp'] ?? null)),
+            ));
+
             $list_rows[] = array('id' => (int) $product_id, 'cells' => array_intersect_key($cells, $columns));
         }
 

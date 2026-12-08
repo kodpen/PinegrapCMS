@@ -272,8 +272,10 @@ function pg_arrival_date_list_cells(array $row, array $quick_edit, $now, $end_of
         $output_state = pg_list_status_word(lang('Inactive'));
     }
 
+    // The file writes the stored day; a cell with words ("As soon as
+    // possible") or no day keeps its text.
     $date = function ($field, $text) use ($row, $attributes) {
-        return pg_list_cell(h($text), 'align-middle text-nowrap', $attributes($field, array('data-pg-sort-value' => (int) str_replace('-', '', (string) $row[$field]))));
+        return pg_list_cell_export(pg_list_cell(h($text), 'align-middle text-nowrap', $attributes($field, array('data-pg-sort-value' => (int) str_replace('-', '', (string) $row[$field])))), 'date', (string) $row[$field]);
     };
 
     $status = (string) $row['status'];

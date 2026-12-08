@@ -62,8 +62,8 @@ foreach (pg_application_program_list($user) as $program) {
             'opens' => $programs_when($program['opens_at']),
             'closes' => $programs_when($program['closes_at']),
             'status' => pg_list_cell($programs_status_pills[$program['status']] ?? '', 'align-middle', array('data-pg-sort-value' => $program['status'])),
-            'entries' => pg_list_cell(h(pg_format_number($program['entries'], 0)), 'align-middle', array('data-pg-sort-value' => $program['entries'])),
-            'round' => pg_list_cell(h(pg_format_number($program['round'], 0)), 'align-middle', array('data-pg-sort-value' => $program['round'])),
+            'entries' => pg_list_cell_export(pg_list_cell(h(pg_format_number($program['entries'], 0)), 'align-middle', array('data-pg-sort-value' => $program['entries'])), 'number', (int) $program['entries']),
+            'round' => pg_list_cell_export(pg_list_cell(h(pg_format_number($program['round'], 0)), 'align-middle', array('data-pg-sort-value' => $program['round'])), 'number', (int) $program['round']),
             // Delete sits in the row's "more" menu, last and danger, only for a
             // draft with no entries. The menu opens on the body, above the
             // rows that follow and outside the list's clipping; its button

@@ -51,8 +51,8 @@ foreach (pg_volunteer_programme_list($user) as $programme) {
         'id' => $id,
         'cells' => array(
             'name' => pg_list_cell('<a href="' . $url . '" data-pg-open>' . h($programme['name']) . '</a>'),
-            'active' => pg_list_cell(h(pg_format_number($programme['active'], 0)), 'align-middle', array('data-pg-sort-value' => $programme['active'])),
-            'applied' => pg_list_cell(h(pg_format_number($programme['applied'], 0)), 'align-middle', array('data-pg-sort-value' => $programme['applied'])),
+            'active' => pg_list_cell_export(pg_list_cell(h(pg_format_number($programme['active'], 0)), 'align-middle', array('data-pg-sort-value' => $programme['active'])), 'number', (int) $programme['active']),
+            'applied' => pg_list_cell_export(pg_list_cell(h(pg_format_number($programme['applied'], 0)), 'align-middle', array('data-pg-sort-value' => $programme['applied'])), 'number', (int) $programme['applied']),
             'week' => pg_list_cell($programme['needed'] ? h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array($programme['filled'], $programme['needed'])))) : '<span class="pg-text-meta">' . h(lang('No shifts')) . '</span>', 'align-middle', array('data-pg-sort-value' => $programme['needed'] ? round(100 * $programme['filled'] / $programme['needed']) : -1)),
             'state' => pg_list_cell(pg_volunteer_programme_pill($programme['state']), 'align-middle', array('data-pg-sort-value' => $programme['state'])),
             'actions' => pg_list_cell('<a class="pg-button pg-button-quiet pg-button-sm" href="' . $url . '">' . h(lang('Open the programme')) . '</a>', 'align-middle text-nowrap text-end'),

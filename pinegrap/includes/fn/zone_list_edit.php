@@ -138,7 +138,7 @@ function pg_zone_list_cells(array $zone, array $quick_edit)
     );
 
     foreach (pg_store_zone_rate_columns() as $rate) {
-        $cells[$rate] = pg_list_cell(prepare_amount($zone[$rate] / 100), 'align-middle', $attributes($rate, array('data-pg-sort-value' => (int) $zone[$rate])));
+        $cells[$rate] = pg_list_cell_export(pg_list_cell(prepare_amount($zone[$rate] / 100), 'align-middle', $attributes($rate, array('data-pg-sort-value' => (int) $zone[$rate]))), 'money', (int) $zone[$rate]);
     }
 
     $cells['countries'] = pg_zone_list_place_cell((array) ($zone['countries'] ?? array()));

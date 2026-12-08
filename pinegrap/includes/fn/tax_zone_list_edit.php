@@ -136,7 +136,8 @@ function pg_tax_zone_list_cells(array $row, array $quick_edit, $decimal = '.')
 
     return array(
         'name' => pg_list_cell('<a href="edit_tax_zone.php?id=' . $id . '" data-pg-open>' . h($row['name']) . '</a>' . $output_no_country, 'align-middle', $attributes('name', array('data-pg-sort-value' => (string) $row['name']))),
-        'tax_rate' => pg_list_cell(h(lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($tax_rate, $tax_rate_decimals))))), 'align-middle', $attributes('tax_rate', array('data-pg-sort-value' => $tax_rate))),
+        // The file writes the rate in per cent, without the sign.
+        'tax_rate' => pg_list_cell_export(pg_list_cell(h(lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($tax_rate, $tax_rate_decimals))))), 'align-middle', $attributes('tax_rate', array('data-pg-sort-value' => $tax_rate))), 'number', (float) $tax_rate),
         'countries' => pg_zone_list_place_cell((array) ($row['countries'] ?? array())),
         'states' => pg_zone_list_place_cell((array) ($row['states'] ?? array())),
         'last_modified' => pg_list_table_when_cell($row['last_modified_timestamp'], (string) $row['last_modified_username']),

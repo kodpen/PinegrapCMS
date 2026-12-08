@@ -228,7 +228,7 @@ function pg_country_list_cells($country, array $quick_edit)
         'name' => pg_list_cell('<a href="edit_country.php?id=' . $id . '" data-pg-open>' . h((string) ($country['label'] ?? $country['name'] ?? '')) . '</a>', 'align-middle', $attributes('name')),
         'code' => pg_list_cell(h((string) ($country['code'] ?? '')), 'align-middle', $attributes('code')),
         'zip_code_required' => $check('zip_code_required', !empty($country['zip_code_required'])),
-        'transit_adjustment' => pg_list_cell(h((string) ($country['transit_adjustment_days'] ?? '')), 'align-middle', $attributes('transit_adjustment', array('data-pg-sort-value' => (int) ($country['transit_adjustment_days'] ?? 0)))),
+        'transit_adjustment' => pg_list_cell_export(pg_list_cell(h((string) ($country['transit_adjustment_days'] ?? '')), 'align-middle', $attributes('transit_adjustment', array('data-pg-sort-value' => (int) ($country['transit_adjustment_days'] ?? 0)))), 'number', $country['transit_adjustment_days'] ?? null),
         'default' => $check('default', !empty($country['default_selected'])),
         'last_modified' => pg_list_table_when_cell($country['timestamp'] ?? 0, (string) ($country['user'] ?? '')),
     );

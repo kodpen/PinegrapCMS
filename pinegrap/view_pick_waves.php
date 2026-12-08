@@ -101,10 +101,10 @@ foreach (pg_pick_wave_list() as $wave) {
                 . (!empty($wave['single_item']) ? ' <span class="pg-text-meta">' . h(lang('Single item')) . '</span>' : '')),
             'made' => pg_list_table_when_cell($wave['created_at'], (string) $wave['created_by_name']),
             'location' => pg_list_cell($location),
-            'addresses' => pg_list_cell(h(pg_format_number($wave['addresses'], 0)), 'align-middle', array('data-pg-sort-value' => (int) $wave['addresses'])),
-            'units' => pg_list_cell(h(pg_format_number($wave['units'], 0)), 'align-middle', array('data-pg-sort-value' => (int) $wave['units'])),
+            'addresses' => pg_list_cell_export(pg_list_cell(h(pg_format_number($wave['addresses'], 0)), 'align-middle', array('data-pg-sort-value' => (int) $wave['addresses'])), 'number', (int) $wave['addresses']),
+            'units' => pg_list_cell_export(pg_list_cell(h(pg_format_number($wave['units'], 0)), 'align-middle', array('data-pg-sort-value' => (int) $wave['units'])), 'number', (int) $wave['units']),
             'status' => pg_list_cell(pg_pick_wave_pill($wave['status']), 'align-middle', array('data-pg-sort-value' => (int) $wave['status'])),
-            'packed' => pg_list_cell(h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array((int) $wave['packed'], (int) $wave['addresses'])))), 'align-middle', array('data-pg-sort-value' => (int) $wave['packed'])),
+            'packed' => pg_list_cell_export(pg_list_cell(h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array((int) $wave['packed'], (int) $wave['addresses'])))), 'align-middle', array('data-pg-sort-value' => (int) $wave['packed'])), 'number', (int) $wave['packed']),
             'actions' => pg_list_cell('<a class="pg-button pg-button-quiet pg-button-sm" href="' . $url . '">' . h(lang('Open')) . '</a>'
                 . ' <a class="pg-button pg-button-quiet pg-button-sm" href="print_pick_list.php?id=' . $id . '" target="_blank" rel="noopener">' . h(lang('Print the pick list')) . '</a>'
                 . ($delete !== ''

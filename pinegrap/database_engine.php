@@ -1165,7 +1165,7 @@ foreach ($engine_catalog as $catalog_table => $catalog_row) {
         'cells' => array(
             'table' => pg_list_cell('<code>' . h($catalog_table) . '</code>', 'align-middle', array('data-pg-sort-value' => (string) $catalog_table)),
             'engine' => pg_list_cell($catalog_engine, 'align-middle', array('data-pg-sort-value' => (string) $catalog_row['engine'])),
-            'rows' => pg_list_cell(h(pg_format_number($catalog_row['rows'], 0)), 'align-middle', array('data-pg-sort-value' => (int) $catalog_row['rows'])),
+            'rows' => pg_list_cell_export(pg_list_cell(h(pg_format_number($catalog_row['rows'], 0)), 'align-middle', array('data-pg-sort-value' => (int) $catalog_row['rows'])), 'number', (int) $catalog_row['rows']),
             'size' => pg_list_cell(h(pg_innodb_size_label($catalog_row['bytes'])), 'align-middle', array('data-pg-sort-value' => sprintf('%.0f', $catalog_row['bytes']))),
             'free' => pg_list_cell(h(pg_innodb_size_label($catalog_row['free'])), 'align-middle' . ($catalog_candidate ? ' fg-warning fw-semibold' : ''), array('data-pg-sort-value' => sprintf('%.0f', $catalog_row['free']))),
             'collation' => pg_list_cell(h($catalog_row['collation']), 'align-middle small fg-secondary'),

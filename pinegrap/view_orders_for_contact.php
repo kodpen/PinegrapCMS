@@ -113,7 +113,7 @@ while ($row = mysqli_fetch_assoc($result)) {
             'total' => pg_list_cell(pg_format_money($row['total'] / 100, BASE_CURRENCY_SYMBOL), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['total'])),
             'status' => pg_list_cell(pg_order_list_status_html($row, $paid_at_column_exists), 'align-middle text-nowrap',
                 (isset($quick_edit['status']['options'][$status]) ? pg_list_edit_cell_attributes($quick_edit, 'status', $order_id, $status) : array()) + array('data-pg-sort-value' => $status)),
-            'order_date' => pg_list_cell(get_relative_time(array('timestamp' => $row['order_date'])), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['order_date'])),
+            'order_date' => pg_list_cell_export(pg_list_cell(get_relative_time(array('timestamp' => $row['order_date'])), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['order_date'])), 'datetime', pg_list_export_time($row['order_date'])),
         ),
     );
 }
