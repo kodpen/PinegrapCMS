@@ -131,6 +131,30 @@ function test_workspace_canvas_templates_settings_keep()
 	pg_assert_same(array(1), ws_canvas_templates_settings_keep(array(1), array(1, 2), array('1', '2')), 'a ticked id not stored is not added');
 }
 
+// A template marked in the editor while the card stood open has no box on
+// the posted card: it stays; one the card drew and that went since goes.
+function test_workspace_canvas_templates_settings_keep_marked_since()
+{
+	pg_assert_same(array(1, 8), ws_canvas_templates_settings_keep(array(1, 3, 8), array(1, 3, 8), array('1'), array('1', '3')), 'one marked after the card was drawn stays');
+	pg_assert_same(array(1), ws_canvas_templates_settings_keep(array(1, 8), array(1), array('1', '8'), array('1', '8')), 'one drawn and gone since goes');
+	pg_assert_same(array(1), ws_canvas_templates_settings_keep(array(1, 4), array(1), array('1'), array('1')), 'one not drawn and no longer a canvas goes');
+	pg_assert_same(array(1), ws_canvas_templates_settings_keep(array(1, 3), array(1, 3), array('1'), 'x'), 'drawn ids not a list count as the shown ones');
+}
+
+// A picture filled into a template's layer is another picture: the old
+// photo's Unsplash or Openverse credit and its alt text do not follow it.
+function test_workspace_canvas_templates_fill_drops_old_credit()
+{
+	$doc = workspace_canvas_templates_doc();
+	$doc['layers'][2]['credit'] = array('source' => 'unsplash', 'name' => 'Jane Doe', 'profile' => 'https://unsplash.com/@jane', 'page' => 'https://unsplash.com/photos/x');
+	$doc['layers'][2]['alt'] = 'A beach at sunset';
+
+	$done = ws_canvas_template_fill($doc, array('photo' => 9), workspace_canvas_templates_resolver());
+
+	pg_assert_same(array(false, false), array(isset($done['doc']['layers'][2]['credit']), isset($done['doc']['layers'][2]['alt'])), 'credit and alt go with the old picture');
+	pg_assert_same('A beach at sunset', ws_canvas_template_fill($doc, array('title' => 'x'))['doc']['layers'][2]['alt'], 'an unfilled picture keeps its own');
+}
+
 function test_workspace_canvas_templates_routes()
 {
 	$routes = array_column(ws_canvas_api_routes(), null, 'id');

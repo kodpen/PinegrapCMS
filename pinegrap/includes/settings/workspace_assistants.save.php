@@ -164,7 +164,7 @@ if ($ws_admin && (post_value('ws_assist_card') !== null) && function_exists('ws_
 // Canvas templates: the hidden ws_canvas_templates_card says the card was
 // posted; a template whose box is unticked is taken off the list.
 if ($ws_admin && (post_value('ws_canvas_templates_card') !== null)) {
-    ws_canvas_templates_settings_save(is_array($_POST['ws_canvas_template'] ?? null) ? $_POST['ws_canvas_template'] : array(), $liveform);
+    ws_canvas_templates_settings_save(is_array($_POST['ws_canvas_template'] ?? null) ? $_POST['ws_canvas_template'] : array(), $liveform, $_POST['ws_canvas_templates_drawn'] ?? null);
 }
 
 if ($ws_agent !== null) {
