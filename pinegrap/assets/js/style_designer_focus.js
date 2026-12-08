@@ -170,7 +170,8 @@ StyleDesigner.definePart('focus', function (K) {
                 pic.classList.remove('is-none');
                 ['phone', 'tablet', 'desktop', 'every'].forEach(function (s) {
                     var fr = el.querySelector('[data-fc-frame="' + s + '"] .sd-fc-fr-pic');
-                    var xy = w.frames[s === 'every' ? 'desktop' : s].xy;
+                    // The one frame shows the screen being moved.
+                    var xy = w.frames[s === 'every' ? w.screen : s].xy;
                     if (fr) fr.style.backgroundPosition = xy[0] + '% ' + xy[1] + '%';
                 });
                 host.live(pending);

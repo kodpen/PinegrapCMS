@@ -305,3 +305,14 @@ function test_image_focus_control_refused_write_redraws_the_canvas()
 	pg_assert_contains("if (!_collab.mayEdit) { _sdReadOnlyNudge(); _sdRenderNode(node, render); renderProperties(); return; }", $body, 'read-only: the canvas drawn again');
 	pg_assert_contains("if (_sdPanelLockReason([node])) { _sdRenderNode(node, render); return; }", $body, 'locked: the canvas drawn again');
 }
+
+// One "Every screen" frame stands for the three while they are the same
+// picture. A drag on a phone or a tablet moves that screen's own value, so
+// the one frame follows the screen shown, not the desktop it was drawn from.
+function test_image_focus_control_every_frame_follows_the_drag()
+{
+	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_focus.js');
+	$from = strpos($part, 'function show(next)');
+	pg_assert_true($from !== false, 'the control has show()');
+	pg_assert_contains("var xy = w.frames[s === 'every' ? w.screen : s].xy;", substr($part, $from, 1200), 'the one frame takes the shown screen\'s point');
+}
