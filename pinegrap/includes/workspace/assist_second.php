@@ -611,22 +611,39 @@ function ws_assist_second_start($row, $asker)
         return array('ok' => false, 'error' => $brief['error'], 'state' => null);
     }
 
+    return array('ok' => true, 'error' => '', 'state' => ws_assist_second_state(ws_assist_second_system_prompt($asker), $brief['text'], $brief['records']));
+}
+
+/**
+ * A review's conversation: its prompt and hand-over, the proposals'
+ * records known to it, nothing to propose, and item 0, so a record it
+ * reads is not written as an item of the job (an item counts as looked at
+ * and moves a list's cursor). Pure.
+ *
+ * @param string   $system
+ * @param string   $brief
+ * @param string[] $records "type:id" of each proposal's record
+ * @return array
+ */
+function ws_assist_second_state($system, $brief, $records)
+{
     $state = array(
         'messages'    => array(
-            array('role' => 'system', 'content' => ws_assist_second_system_prompt($asker)),
-            array('role' => 'user', 'content' => $brief['text']),
+            array('role' => 'system', 'content' => (string) $system),
+            array('role' => 'user', 'content' => (string) $brief),
         ),
         'proposals'   => array('changes' => array()),
         'seen'        => array(),
         'request'     => '',
         'changes_max' => 0,
+        'item'        => 0,
     );
 
-    foreach ($brief['records'] as $key) {
+    foreach ((array) $records as $key) {
         ws_ai_seen_add($state, '<#' . $key . '>');
     }
 
-    return array('ok' => true, 'error' => '', 'state' => $state);
+    return $state;
 }
 
 /**
