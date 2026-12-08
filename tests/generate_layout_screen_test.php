@@ -54,6 +54,9 @@ function test_generate_layout_save_bar_copies_and_links_edit_layout()
 	pg_assert_false(strpos($source, "lang('Cancel')") !== false, 'no Cancel copy: the back arrow goes back');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/generate_layout.php');
-	pg_assert_contains("if (\$page['layout_type'] === 'custom')", $screen, 'the Edit Layout target is built for a custom layout only');
+	pg_assert_contains("\$drawn = pg_layout_drawn_pages(array((int) \$page['id']));", $screen, 'what the page draws is asked as the layout editor asks it, the style override included');
+	pg_assert_contains("if (\$drawn_custom) {", $screen, 'the Edit Layout target is built for a drawn custom layout only');
+	pg_assert_false(strpos($screen, "\$page['layout_type'] === 'custom'") !== false, 'not from the page\'s own layout type, which a style override beats');
+	pg_assert_contains("\$drawn_custom ? lang('Custom') : lang('System')", $source, 'the Summary\'s Layout Type is the drawn one');
 	pg_assert_contains('pg_layout_edit_url(', $screen, 'the same target as the Edit Page link');
 }

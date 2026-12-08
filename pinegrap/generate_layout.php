@@ -26,7 +26,7 @@ pg_request_single_values(array('page_id'));
 
 $form = new liveform('generate_layout');
 
-$page = db_item("SELECT page_id AS id, page_name AS name, page_type AS type, page_style AS style_id, layout_type FROM page WHERE page_id = '" . e($_GET['page_id'] ?? '') . "'");
+$page = db_item("SELECT page_id AS id, page_name AS name, page_type AS type, page_style AS style_id FROM page WHERE page_id = '" . e($_GET['page_id'] ?? '') . "'");
 
 // Opened without a page, or for one that no longer exists (stale link,
 // hand-typed URL): a "not found" screen instead of PHP notices and an empty
@@ -53,10 +53,18 @@ $layout_lines = ($layout_code === '') ? 0 : substr_count($layout_code, "\n") + 1
 
 // A page that already draws a custom layout gets Edit Layout in the save
 // bar, the same target as Edit Page's link; a page on the system layout has
-// none to paste into until its layout type is switched.
+// none to paste into until its layout type is switched. What it draws is
+// asked as the layout editor asks it (pg_layout_drawn_pages()): the style's
+// layout type, when it has one, wins over the page's own, so a custom page
+// under a system style gets no link the editor would refuse, and a system
+// page under a custom style gets one. The Summary's Layout Type says the
+// same.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+$drawn = pg_layout_drawn_pages(array((int) $page['id']));
+$drawn_custom = isset($drawn[(int) $page['id']]) && pg_layout_drawn_custom($drawn[(int) $page['id']]['drawn']);
+
 $edit_layout_url = '';
-if ($page['layout_type'] === 'custom') {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+if ($drawn_custom) {
     $edit_layout_url = pg_layout_edit_url(
         $page['id'],
         $page['style_id'],
