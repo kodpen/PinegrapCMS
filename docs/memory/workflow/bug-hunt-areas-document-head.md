@@ -20,6 +20,6 @@ description: Hunt of document-head (bug-hunt-areas-10, 2026-11-29, #12485): pg_d
 - Close on the phone (drawn as Back) reaches each window's own asking: no caller reads `close.onClick`'s argument.
 
 ## What was left?
-- My Notes' head (`workspace.js`) gets no `nameMax`: the file was in an open PR. Its title field stops at 200.
+- My Notes' head (`workspace.js`) got no `nameMax` here: the file was in an open PR. #14386 gave it the title's 200.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workflow/bug-hunt-areas-10.md, docs/memory/ui/document-head-part.md

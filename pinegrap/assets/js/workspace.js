@@ -32819,7 +32819,15 @@
                 kit: window.PGWsKit,
                 ctxMenu: ctxMenu,
                 current: function () { return current; },
-                reload: function () { return loadList(); },
+                // The open note is read again too: locked, its shares
+                // ended, its head still offered "Lock" and Share.
+                reload: function () {
+                    if (current && current.id) {
+                        refresh(current);
+                    }
+
+                    return loadList();
+                },
                 // A right PIN: the note asked for opens, or the list shows
                 // the locked groups' notes.
                 opened: function (noteId) {
@@ -33547,6 +33555,9 @@
                     }
                 },
                 kind: { icon: 'bi-journal-text', tone: 'amber' },
+                // The title's limit: a longer name set here was cut to it
+                // by the server only once saved.
+                nameMax: title.maxLength,
                 name: title.value.trim() || t('notes_untitled')
             };
 
@@ -35883,10 +35894,20 @@
                 drawList();
 
                 if (current && current.id === note.id) {
-                    ['with', 'in', 'pinned', 'channel'].forEach(function (key) { current[key] = data.note[key]; });
+                    ['with', 'in', 'pinned', 'channel', 'locked'].forEach(function (key) { current[key] = data.note[key]; });
                     drawHead();
                 }
-            }).catch(function () {});
+            }).catch(function (error) {
+                // Locked just now behind a closed lock: the note stays open
+                // as it was, its head offering Unlock; a locked note is
+                // shared with nobody.
+                if (error && error.code === 'note_locked' && current && current.id === note.id) {
+                    current.locked = true;
+                    current['with'] = [];
+                    current['in'] = [];
+                    drawHead();
+                }
+            });
         }
 
         // ── sharing, pinning, leaving ──
@@ -35901,6 +35922,10 @@
                     if (data && data.note) {
                         current.revision = Math.max(current.revision || 0, data.note.revision || 0);
                     }
+
+                    // The head's "⋯" was built with the row's old words
+                    // ("Pin" on a pinned note, which then unpinned it).
+                    drawHead();
                 }
 
                 loadList();

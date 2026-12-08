@@ -648,7 +648,10 @@
             menuNode.hidden = false;
             moreButton.setAttribute('aria-expanded', 'true');
             window.document.addEventListener('pointerdown', onOutside, true);
-            menuNode.addEventListener('keydown', onKey);
+            // Heard on "⋯" too: when no row can take the focus (a phone's
+            // Undo and Redo with nothing to undo) it stays on the button,
+            // and Escape went past the menu to the window.
+            moreWrap.addEventListener('keydown', onKey);
 
             var first = menuNode.querySelector('.pg-doc-head-menu-item:not(:disabled)');
 
@@ -671,7 +674,7 @@
             menuNode.textContent = '';
             moreButton.setAttribute('aria-expanded', 'false');
             window.document.removeEventListener('pointerdown', onOutside, true);
-            menuNode.removeEventListener('keydown', onKey);
+            moreWrap.removeEventListener('keydown', onKey);
         };
 
         // ------------------------------------------------------ the name
