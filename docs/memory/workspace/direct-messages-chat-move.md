@@ -18,13 +18,14 @@ description: The team's old chat talks moved into direct messages by step 11.0.2
 
 ## What are the cursors and the separator?
 - Each side's `last_read_id` is the new id of the last moved line its chat cursor had reached (`ws_direct_moved_cursor()`). A direct message already holding lines keeps a member's cursor unless that member had read everything there.
-- "Earlier talk, moved from the chat." goes before the moved lines only when the direct message holds a line newer than the talk's first (`ws_direct_move_separated()`): a pair's second chat talk follows its first without one.
+- "Earlier talk, moved from the chat." goes before the moved lines only when the direct message holds a line newer than the first line that moves, at that line's time (`ws_direct_move_separated()`): a pair's second chat talk follows its first without one.
+- A talk none of whose lines move (opened and closed with nothing said: only "Conversation closed.") writes nothing, no separator either (`ws_direct_move_messages()`); its chat rows are still deleted. Until the hunt's PR it left a lone separator on top of a direct message in use.
 
 ## What does the chat stop doing?
 - `pg_chat_can_pair()` refuses two people of the team while direct messages are on (`pg_chat_pair_is_direct()`, via `ws_direct_url_for()`); `chat_open` sends them to the direct message (`pg_chat_direct_url()`, no longer asking the Workspace's switch).
 - The chat's Users list shows a person of the team only the accounts outside it (`pg_chat_viewer_in_directs()`). The dashboard's Users card keeps Start Chat for a team pair; it opens the direct message.
 
 ## Tests?
-- `tests/workspace_direct_move_test.php`: the pick, the line, the cursor, the separator. Rerun twice on a sandbox (PR for CD5).
+- `tests/workspace_direct_move_test.php`: the pick, the line, a talk's moved lines (`ws_direct_move_messages()`), the cursor, the separator. Rerun twice on a sandbox (PR for CD5).
 
 Related: docs/memory/workspace/direct-messages.md, docs/memory/platform/chat-attachment-access.md

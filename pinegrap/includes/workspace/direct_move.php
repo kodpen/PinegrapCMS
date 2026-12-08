@@ -121,6 +121,33 @@ function ws_direct_from_chat_line($line, $file_exists)
 }
 
 /**
+ * The lines of a talk that move, as messages keyed by their old chat line
+ * id, in the talk's order. Empty for a talk closed with nothing said: its
+ * only line is the closing note, so the direct message gets no line at
+ * all, not even "Earlier talk, moved from the chat.". Pure.
+ *
+ * @param array[] $lines          chat_messages rows, in id order
+ * @param int[]   $existing_files ids of the attachments whose files row is there
+ * @return array old line id => ws_direct_from_chat_line()
+ */
+function ws_direct_move_messages($lines, $existing_files)
+{
+    $existing = array_map('intval', (array) $existing_files);
+    $out = array();
+
+    foreach ((array) $lines as $line) {
+        $file_id = (int) ($line['attachment_file_id'] ?? 0);
+        $message = ws_direct_from_chat_line($line, in_array($file_id, $existing, true));
+
+        if ($message !== null) {
+            $out[(int) $line['id']] = $message;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * A side's read cursor in the direct message after the move: the new id of
  * the last moved line its chat cursor had reached. A direct message that
  * already held lines keeps the cursor its member had there, and takes the
@@ -290,28 +317,24 @@ function ws_direct_move_conversation($conversation)
         $map = array();
         $last_at = (int) $channel['last_message_at'];
 
-        $created = $lines ? max(0, (int) $lines[0]['created_at']) : 0;
+        // The separator stands before the first line that moves, at its
+        // time; a talk none of whose lines move gets none.
+        $messages = ws_direct_move_messages($lines, $existing_files);
+        $first = reset($messages);
 
-        if ($lines && ws_direct_move_separated($last_before, (int) $channel['last_message_at'], $created)) {
+        if ($first && ws_direct_move_separated($last_before, (int) $channel['last_message_at'], (int) $first['created_at'])) {
             db("INSERT INTO ws_messages (channel_id, sender_kind, sender_id, kind, body, created_at)
-                VALUES ('" . $channel_id . "', 'system', 0, 'system', '" . e(lang('Earlier talk, moved from the chat.')) . "', '" . $created . "')");
+                VALUES ('" . $channel_id . "', 'system', 0, 'system', '" . e(lang('Earlier talk, moved from the chat.')) . "', '" . (int) $first['created_at'] . "')");
         }
 
-        foreach ($lines as $line) {
-            $file_id = (int) ($line['attachment_file_id'] ?? 0);
-            $message = ws_direct_from_chat_line($line, in_array($file_id, $existing_files, true));
-
-            if ($message === null) {
-                continue;
-            }
-
+        foreach ($messages as $old_id => $message) {
             db("INSERT INTO ws_messages (channel_id, parent_id, sender_kind, sender_id, kind, body, file_id, file_name, created_at)
                 VALUES ('" . $channel_id . "', 0, 'user', '" . (int) $message['sender_id'] . "', 'message',
                     '" . e($message['body']) . "', '" . (int) $message['file_id'] . "', '" . e($message['file_name']) . "',
                     '" . (int) $message['created_at'] . "')");
 
             $new_id = (int) mysqli_insert_id(db::$con);
-            $map[(int) $line['id']] = $new_id;
+            $map[(int) $old_id] = $new_id;
             $last_at = max($last_at, (int) $message['created_at']);
 
             if ($message['file_id'] > 0) {

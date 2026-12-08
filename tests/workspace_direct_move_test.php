@@ -99,6 +99,28 @@ function test_workspace_direct_move_separator()
 	pg_assert_false(ws_direct_move_separated(5, 90, 100), 'a pair\'s second talk follows its first');
 }
 
+function test_workspace_direct_move_messages_of_a_talk()
+{
+	$line = array('sender_kind' => 'user', 'sender_user_id' => 4, 'body' => 'hi', 'attachment_kind' => 'none', 'attachment_file_id' => 0, 'attachment_name' => '');
+	$closed = array('id' => 9, 'sender_kind' => 'system', 'sender_user_id' => 0, 'body' => 'Conversation closed.', 'attachment_kind' => 'none', 'attachment_file_id' => 0, 'attachment_name' => '', 'created_at' => 300);
+
+	pg_assert_same(array(), ws_direct_move_messages(array($closed), array()), 'a talk closed with nothing said moves nothing, so no separator is written');
+	pg_assert_same(array(), ws_direct_move_messages(array(), array()), 'an empty talk');
+
+	$opened = array_merge($closed, array('id' => 1, 'body' => 'Opened.', 'created_at' => 100));
+	$moved = ws_direct_move_messages(array($opened, array_merge($line, array('id' => 2, 'created_at' => 200)), array_merge($line, array('id' => 3, 'created_at' => 250)), $closed), array());
+
+	pg_assert_same(array(2, 3), array_keys($moved), 'old line ids in order, system lines left out');
+	pg_assert_same(200, reset($moved)['created_at'], 'the first moved line gives the separator its time');
+
+	$file = array_merge($line, array('id' => 4, 'body' => '', 'attachment_kind' => 'image', 'attachment_file_id' => 55, 'attachment_name' => 'a.png', 'created_at' => 1));
+	$with = ws_direct_move_messages(array($file), array(55));
+	$gone = ws_direct_move_messages(array($file), array(56));
+
+	pg_assert_same(55, $with[4]['file_id'], 'a stored file');
+	pg_assert_same('a.png', $gone[4]['body'], 'a file that is gone');
+}
+
 function test_workspace_direct_move_chat_refuses_the_team()
 {
 	$chat = (string) file_get_contents(PG_FUNCTIONS_DIR . '/chat.php');
