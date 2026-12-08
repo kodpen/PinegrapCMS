@@ -476,6 +476,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-191.md: Who looks at the proposals once the second assistant did the job itself? (owner, 2026-12-08, agent channel message 1195)
 - decisions-made-product-192.md: Where are the rules and the earlier parts?
 - decisions-made-product-192.md: Does a refused scheduled action get a mark in the table? (owner, 2026-12-08, agent channel message 1196)
+- decisions-made-product-193.md: Where are the rules and the earlier parts?
+- decisions-made-product-193.md: Who submitted the Claude plugin's form? (owner, 2026-12-08, said to the architect)
 - decisions-made-product-2.md: What happens to a guest order the payment service's message completes? (#2984)
 - decisions-made-product-2.md: Who pays a PayTR instalment's difference? (#3057)
 - decisions-made-product-2.md: Where does a page not on a visual design edit its layout file? (#3071)
@@ -1422,6 +1424,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/claude-plugin-census.md: Claude plugin bundle as Anthropic's pages state it (re-read 2026-12-08): folder and manifest, directory checks, publishing, which Claude app loads what, how a bundle asks for a site's address
 - api/claude-plugin-folder-tried.md: What was tried with the Pinegrap plugin bundle (2026-12-08): plugin validate, loading in Claude Code, every skill's tool on a sandbox with the plugin scope set, and the policy 3F facts
 - api/claude-plugin-listing-pages.md: The Claude plugin's public pages, live since 2026-12-08: all on pinegrap.com, /claude for setup, /claude-privacy for the privacy policy, /contact for support; what each holds and what is still missing
+- api/claude-plugin-overview.md: The Claude plugin "Pinegrap CMS" as a whole (2026-12-08): what it is, the decisions that bind it, its parts, which memory file holds what, how a skill or a later version is added
 - api/claude-plugin-tool-check.md: The site's MCP tools checked against Claude's directory rules (2026-11-14): name length, annotations, and the routes that move money or issue stored value, by route id and scope
 - api/connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (92 + 12 MCP connectors), the difference from the census's 79, adding a service
 - api/design-replace-text.md: The proposal operation replace_text: an agent changes a page's words without the element's whole text; what it reads, letter case, whole word, the refusal design_text_not_found, the dry run's steps

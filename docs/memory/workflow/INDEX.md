@@ -924,6 +924,7 @@
 - decisions-made-product-190.md: Decisions made, product part 190 (2026-12-08): the Claude plugin is named pinegrap-cms, shown as "Pinegrap CMS", because the directory refuses a name close to a listed connector
 - decisions-made-product-191.md: Decisions made, product part 191 (2026-12-08): proposals of a job handed to the assistant that is also the second pair of eyes wait for a person, never applied by themselves
 - decisions-made-product-192.md: Decisions made, product part 192 (2026-12-08): ws_scheduled_actions gets one column marking when the conversion to a flow last refused a row, so refused rows stop starving later ones
+- decisions-made-product-193.md: Decisions made, product part 193 (2026-12-08): the Claude plugin's directory form was confirmed and submitted by the architect on the owner's direct word, where before only the owner submitted
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers
 - decisions-made-product-20.md: Decisions list, product part 20 (2026-11-02 on): voice to assistants, transactional campaigns and opt-in, converted regions, event copies, till dates, country names, bank statements, untracked scans
 - decisions-made-product-21.md: Decisions list, product part 21 (2026-11-03 on): clearing the performance log, the Migration screen, panel transitions, the panel back/forward cache, WebP behind an unconfirmed CDN

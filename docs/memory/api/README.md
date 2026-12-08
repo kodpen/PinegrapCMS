@@ -29,7 +29,7 @@ External API (integration.php, includes/api/): endpoints, scopes, device and OAu
 - `api-store-*`: 6 files.
 - `api-webhook-*`: 8 files.
 - `application-access-*`: 8 files; start at `application-access-overview.md`.
-- `claude-plugin-*`: 9 files.
+- `claude-plugin-*`: 11 files; start at `claude-plugin-overview.md`.
 - `figma-api-*`: 6 files.
 
 ## Files
