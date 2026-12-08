@@ -297,6 +297,33 @@ function pg_catalog_filters_offcanvas_inner_html($off_id, $filter_chips_html, $p
           . '</div>';
 }
 
+// The site feature a system widget kind needs, when it is switched off now:
+// 'calendars' (Calendars in Features) for the calendar widgets, 'ecommerce'
+// (the shop) for the catalog listing and Favourites; '' when the widget may
+// draw. A widget whose feature is off draws nothing on the site, so a visitor
+// never meets a calendar picker or an "Add to cart" button that leads
+// nowhere; the canvas fades the widget instead (_sdWidgetFeatureOff() in
+// style_designer.src.js, the twin to keep in step). $features overrides the
+// site's switches: array('calendars' => bool, 'ecommerce' => bool).
+function pg_sw_feature_off($region_type, $features = null)
+{
+    $needs = array(
+        'calendar_view'       => 'calendars',
+        'calendar_event_view' => 'calendars',
+        'catalog_listing'     => 'ecommerce',
+        'wishlist'            => 'ecommerce',
+    );
+    if (!is_string($region_type) || !isset($needs[$region_type])) return '';
+    if (!is_array($features)) {
+        $features = array(
+            'calendars' => defined('CALENDARS') && CALENDARS,
+            'ecommerce' => defined('ECOMMERCE') && ECOMMERCE,
+        );
+    }
+    $feature = $needs[$region_type];
+    return empty($features[$feature]) ? $feature : '';
+}
+
 // ============================================================================
 // Walk a catalog_listing widget tree and convert section / action / value
 // bindings on the designer's nodes into the concrete render-time HTML.
