@@ -399,6 +399,7 @@ function test_carrental_assembly_desks_map()
 	pg_assert_true(strpos($json, '"templateWidget":"desk_places"') !== false, 'the page places the desks list');
 	pg_assert_contains('"id":"cr-desk-map"', $json, 'the map section is the anchor the links name');
 	pg_assert_contains('#cr-desk-map', $json, 'the page header links the map');
+	_test_cr_asm_labels_named($pages['locations']['tree']);
 
 	$w = $tpl['widgets']['desk_places'];
 	pg_assert_same('form_list_view', $w['config']['regionType']);
@@ -427,4 +428,26 @@ function test_carrental_assembly_desks_map()
 	$styles = json_decode($tpl['assets']['css'], true);
 	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
 	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
+}
+
+// Every label's "for" names a node's id prop: an id given in _attrs is never
+// printed on the site (_render_extra_attrs()), so a label pointing at it
+// names nothing.
+function _test_cr_asm_labels_named($tree)
+{
+	$for = array();
+	$ids = array();
+	$walk = function ($n) use (&$walk, &$for, &$ids) {
+		if (!is_array($n)) return;
+		$p = isset($n['props']) && is_array($n['props']) ? $n['props'] : array();
+		if (!empty($p['id'])) $ids[] = (string)$p['id'];
+		foreach (isset($p['_attrs']) && is_array($p['_attrs']) ? $p['_attrs'] : array() as $a) {
+			if (is_array($a) && isset($a['name']) && strtolower($a['name']) === 'for') $for[] = (string)$a['value'];
+		}
+		foreach (isset($n['children']) && is_array($n['children']) ? $n['children'] : array() as $c) $walk($c);
+		if (!isset($n['props']) && !isset($n['children'])) foreach ($n as $c) $walk($c);
+	};
+	$walk($tree);
+	pg_assert_true(count($for) > 0, 'the page has labels');
+	foreach ($for as $f) pg_assert_true(in_array($f, $ids, true), "the label for \"$f\" names a printed id");
 }
