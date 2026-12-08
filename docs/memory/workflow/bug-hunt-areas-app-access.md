@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-app-access
-description: The bug hunt of a connected app's access (Application Access permissions, owner rights, states), 2026-12-08, #PRNUM: two faults fixed, what read clean, what was left and why
+description: The bug hunt of a connected app's access (Application Access permissions, owner rights, states), 2026-12-08, #14548: two faults fixed, what read clean, what was left and why
 ---
 
 ## What was the area?

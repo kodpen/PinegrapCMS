@@ -10,7 +10,7 @@ description: The state an Application Access row shows (Active, Disabled, Expire
 
 ## When is a row "Owner unavailable"?
 - An active, unexpired key (`kind` server) whose owner account is disabled (`user_disabled_at`) or deleted (the LEFT JOIN gives a NULL username).
-- `auth.php` refuses every call of such a key: a disabled owner answers 401 like a wrong key, a deleted one 403 `owner_unavailable`. Before #PRNUM the screen listed it as Active and counted it so; the operator saw only failing calls.
+- `auth.php` refuses every call of such a key: a disabled owner answers 401 like a wrong key, a deleted one 403 `owner_unavailable`. Before #14548 the screen listed it as Active and counted it so; the operator saw only failing calls.
 - A team devices or OAuth application calls as the person who signs in, so its owner is never looked at.
 - A switched-off or expired row keeps saying Disabled or Expired; the owner is the last reason.
 
