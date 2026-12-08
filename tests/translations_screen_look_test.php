@@ -90,3 +90,21 @@ function test_translations_refused_glossary_save_reopens_its_dialog()
 	pg_assert_true(strpos($js, "if (reopening) {\n            pgUI.dialog.show(glossaryModal);\n        }") === false, 'not opened before Bootstrap is ready');
 	pg_assert_contains("if (reopening) {\n            pgUI.ready(function () {\n                pgUI.dialog.show(glossaryModal);\n            });\n        }", $js, 'opened once it is');
 }
+
+// A save moves the count of the page or group chosen in the rail as it moves
+// "All texts": the chosen row kept its old "0/9" beside a list that showed
+// the text translated. A page counts its own texts only (its body, title and
+// description), so only a row of those moves it; every row of a group does.
+// The phone's scope button repeats the chosen row's count and moves with it.
+function test_translations_save_moves_the_chosen_scope_count()
+{
+	$screen = translations_look_test_screen();
+	$js = translations_look_test_js();
+
+	pg_assert_contains('<span class="pg-tr-scope-done">', $screen, 'the chosen row marks its translated count');
+	pg_assert_contains("owner_type IN ('page', 'page_seo')", $screen, 'a page reads which of its rows are its own texts');
+	pg_assert_contains('data-scope-own="1"', $screen, 'and marks them');
+	pg_assert_contains("row.getAttribute('data-scope-own') === '1'", $js, 'a save of such a row');
+	pg_assert_contains("bumpAll('.pg-tr-scope-done'", $js, 'moves the chosen row and the scope button');
+	pg_assert_contains("bumpAll('.pg-tr-all-done'", $js, '"All texts" in the rail and on the phone\'s button alike');
+}

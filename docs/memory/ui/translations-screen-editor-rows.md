@@ -9,7 +9,7 @@ description: Translations screen (translations.php, translations.js): engine wai
 ## How does a row follow its state after a save?
 `rowState()` stores the state on the row (`data-state`); every row keeps its tick whatever its state (`translations-screen-selection.md`).
 
-`countState()` moves every server-drawn count with each change of state: the filter tiles (`.pg-tr-chip-count[data-state]`, "Suspicious" included), the pending count of "Translate pending" (`.pg-tr-pending-count`), "All texts" in the rail (`.pg-tr-all-done`), the rail's reviewed total (`.pg-tr-reviewed-total`).
+`countState()` moves every server-drawn count with each change of state: the filter tiles (`.pg-tr-chip-count[data-state]`, "Suspicious" included), the pending count of "Translate pending" (`.pg-tr-pending-count`), "All texts" in the rail (`.pg-tr-all-done`), the rail's reviewed total (`.pg-tr-reviewed-total`); the chosen page's or group's count: `translations-screen-scope-count.md`.
 
 It also moves "Approve all" (`data-plain`/`data-flagged` on `.pg-tr-review-all-go`, read when the dialog opens; the button is always printed and hidden with `d-none` at 0) and "Clear translations" (`data-all`, `data-machine` on `.pg-tr-clear`).
 

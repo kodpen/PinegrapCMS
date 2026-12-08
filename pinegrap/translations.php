@@ -374,6 +374,24 @@ if ($language !== '') {
     }
 }
 
+// The rows whose save moves the count of the page or group chosen in the
+// rail: every row of a group, and of a page only its own texts (its body,
+// title and description, as pg_tr_page_stats() counts them), not those of
+// the shared components and menus it places.
+$scope_own = array();
+
+if ($rows && ($group !== '')) {
+    $scope_own = array_fill_keys(array_map('intval', array_column($rows, 'id')), true);
+} elseif ($rows && ($page_id > 0)) {
+    $own_rows = db_items("SELECT DISTINCT string_id FROM translation_uses
+                          WHERE owner_type IN ('page', 'page_seo') AND owner_id = '" . (int) $page_id . "'
+                            AND string_id IN (" . implode(',', array_map('intval', array_column($rows, 'id'))) . ")");
+
+    foreach ((is_array($own_rows) ? $own_rows : array()) as $own_row) {
+        $scope_own[(int) $own_row['string_id']] = true;
+    }
+}
+
 // The counts of the two tiles the language's figures do not hold: the
 // suspicious texts of the scope, and the ones that keep its pages out of
 // search (only while that tile is shown).
@@ -595,7 +613,7 @@ foreach ($pages as $row) {
     }
 
     $output_pages .= $rail_row($url(array('page_id' => $pid, 'group' => '', 'p' => 0)), $pid === $page_id, ($row['page_home'] === 'yes') ? 'bi-house-door' : '', h($row['page_name']),
-        ($stat['total'] > 0) ? (int) $stat['translated'] . '/' . (int) $stat['total'] : h(lang('Not scanned')), pg_tr_screen_share($stat['translated'], $stat['total']), $output_verdict, $title, true);
+        ($stat['total'] > 0) ? (($pid === $page_id) ? '<span class="pg-tr-scope-done">' . (int) $stat['translated'] . '</span>' : (int) $stat['translated']) . '/' . (int) $stat['total'] : h(lang('Not scanned')), pg_tr_screen_share($stat['translated'], $stat['total']), $output_verdict, $title, true);
 }
 
 if (!$pages) {
@@ -617,7 +635,7 @@ if ($language !== '') {
         $group_done = is_array($group_stat) ? (int) $group_stat['translated'] : 0;
 
         $output_groups .= $rail_row($url(array('group' => $group_key, 'page_id' => 0, 'p' => 0)), $group_key === $group, (string) $group_spec['icon'], h($group_spec['label']),
-            ($group_total > 0) ? number_format($group_done) . '/' . number_format($group_total) : h(in_array($group_key, array('ui', 'pictures'), true) ? lang('None yet') : lang('Not scanned')), pg_tr_screen_share($group_done, $group_total));
+            ($group_total > 0) ? (($group_key === $group) ? '<span class="pg-tr-scope-done">' . number_format($group_done) . '</span>' : number_format($group_done)) . '/' . number_format($group_total) : h(in_array($group_key, array('ui', 'pictures'), true) ? lang('None yet') : lang('Not scanned')), pg_tr_screen_share($group_done, $group_total));
     }
 }
 
@@ -654,7 +672,7 @@ foreach ($rows as $row) {
     // Save, the eye and the "Details" caret). "Details" opens under the
     // source and the translation and is read when first opened.
     $output_rows .= '
-            <div class="pg-tr-row" data-string-id="' . $row_id . '" data-format="' . h($row['format']) . '" data-state="' . h($state) . '">
+            <div class="pg-tr-row" data-string-id="' . $row_id . '" data-format="' . h($row['format']) . '" data-state="' . h($state) . '"' . (isset($scope_own[$row_id]) ? ' data-scope-own="1"' : '') . '>
                 <div class="pg-tr-tick">
                     <input class="check pg-tr-pick" type="checkbox" value="' . $row_id . '" aria-label="' . h(lang('Select this text')) . '"/>
                 </div>

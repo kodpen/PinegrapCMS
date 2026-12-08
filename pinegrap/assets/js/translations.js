@@ -183,6 +183,13 @@
         }
     }
 
+    // Every copy of a count: the rail's row and the phone's scope button.
+    function bumpAll(selector, delta) {
+        Array.prototype.forEach.call(document.querySelectorAll(selector), function (el) {
+            bump(el, delta);
+        });
+    }
+
     // The counts drawn on the server follow a row's change of state (a
     // translation written or emptied, one turned reviewed or machine, one
     // flagged suspicious or no longer): the filter chips, the translated and
@@ -193,7 +200,7 @@
                 bump(document.querySelector('.pg-tr-chip-count[data-state="' + key + '"]'), ((after === key) ? 1 : 0) - ((before === key) ? 1 : 0));
             });
             bump(document.querySelector('.pg-tr-pending-count'), ((after === 'pending') ? 1 : 0) - ((before === 'pending') ? 1 : 0));
-            bump(document.querySelector('.pg-tr-all-done'), ((after !== 'pending') ? 1 : 0) - ((before !== 'pending') ? 1 : 0));
+            bumpAll('.pg-tr-all-done', ((after !== 'pending') ? 1 : 0) - ((before !== 'pending') ? 1 : 0));
             bump(document.querySelector('.pg-tr-reviewed-total'), ((after === 'reviewed') ? 1 : 0) - ((before === 'reviewed') ? 1 : 0));
         }
         bump(document.querySelector('.pg-tr-chip-count[data-state="suspicious"]'), (flagged ? 1 : 0) - (wasFlagged ? 1 : 0));
@@ -256,6 +263,11 @@
         var warn = row.querySelector('.pg-tr-suspicious');
         row.setAttribute('data-state', state);
         countState(before, state, !!(warn && !warn.classList.contains('d-none')), !!suspicious);
+
+        // The page or group chosen in the rail counts this row among its own.
+        if ((row.getAttribute('data-scope-own') === '1') && (before !== state)) {
+            bumpAll('.pg-tr-scope-done', ((state !== 'pending') ? 1 : 0) - ((before !== 'pending') ? 1 : 0));
+        }
 
         if (badge) {
             badge.className = 'pg-pill pg-tr-state-badge ' + ((state === 'reviewed') ? 'pg-tone-teal' : ((state === 'machine') ? 'pg-tone-amber' : 'pg-tone-gray'));
