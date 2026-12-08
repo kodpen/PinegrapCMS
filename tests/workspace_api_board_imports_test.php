@@ -177,3 +177,20 @@ function test_ws_api_board_import_handlers_order()
 	pg_assert_true(strpos(ws_api_board_imports_test_body($file, 'ws_api_board_import_or_404'), "\$stage['app']") !== false, 'a stage of the panel or another application is not found');
 	pg_assert_true(strpos(ws_api_board_imports_test_body('includes/workspace/board_import.php', 'ws_board_import_stage'), 'ws_board_import_stage_board(') !== false, 'the panel\'s upload stages the same way');
 }
+
+// The run's first call checks the name the channel will get before its dry
+// run: a rehearsal answered "begins" while the call itself answered 409.
+function test_ws_api_board_import_run_checks_the_name_before_the_dry_run()
+{
+	$stage = array('board' => array('name' => '  Road map '), 'request' => array('channel' => array('name' => '')));
+
+	pg_assert_same('Road map', ws_api_board_import_channel_name($stage), 'no name kept: the board\'s');
+
+	$stage['request']['channel']['name'] = '#Launch';
+	pg_assert_same('Launch', ws_api_board_import_channel_name($stage), 'the name the create call kept');
+
+	$run = ws_api_board_imports_test_body('includes/workspace/api_board_imports.php', 'ws_api_board_imports_run');
+	$taken = strpos($run, 'ws_channel_name_taken(');
+
+	pg_assert_true(($taken !== false) && ($taken < strpos($run, 'api_dry_run_stop(')), 'the name is checked before the dry run');
+}

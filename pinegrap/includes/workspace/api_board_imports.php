@@ -396,6 +396,22 @@ function ws_api_board_import_or_404($viewer, $id)
 }
 
 /**
+ * The name the first run gives the channel, as ws_board_import_begin()
+ * hands it to ws_channel_create(): the one the create call kept, else the
+ * board's. Pure.
+ *
+ * @param array $stage
+ * @return string
+ */
+function ws_api_board_import_channel_name($stage)
+{
+    $channel = is_array($stage['request']['channel'] ?? null) ? $stage['request']['channel'] : array();
+    $name = is_scalar($channel['name'] ?? null) ? trim((string) $channel['name']) : '';
+
+    return ws_channel_clean_name(($name !== '') ? $name : (string) ($stage['board']['name'] ?? ''));
+}
+
+/**
  * How far an import is, as the run answers it. Pure.
  *
  * @param string     $id
@@ -427,6 +443,12 @@ function ws_api_board_imports_run($params)
     $id = (string) $params['id'];
     $stage = ws_api_board_import_or_404($viewer, $id);
     $progress = ws_board_import_progress($stage);
+
+    // The first call makes the channel: a name another channel took since
+    // the import was staged is refused here, so a dry run meets it too.
+    if (($progress === null) && ws_channel_name_taken(ws_api_board_import_channel_name($stage))) {
+        api_fail(409, 'name_taken', lang('There is already a channel with this name.'), 'name');
+    }
 
     api_dry_run_stop($progress === null ? 'created' : 'updated', 'workspace_board_import', array(
         'id'     => $id,
