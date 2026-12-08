@@ -17,6 +17,7 @@ description: Translations screen "Glossary" tab (TS5): the table of terms, "Sear
 
 ## What stayed?
 - The term dialog `#pg_tr_glossary_modal`: its fields, labels, the kept term hiding the translation, the refused save reopening it, the duplicate check (`translations-screen-editor-rows.md`). Edit reads the row's `data-*` values as before.
+- A refused save reopens the dialog inside `pgUI.ready()`: Bootstrap 6 is a deferred module, and `pgUI.dialog.show()` called while `translations.js` loads opened nothing, so the notice showed and the dialog with the typed term stayed shut (fixed 2026-12-08, `tests/translations_screen_look_test.php`).
 - The plan's drawing (board H) switches the translation field off instead of hiding it; the plan says "the dialog as today", so it still hides.
 
 Related: docs/memory/ui/translations-screen-frame.md, docs/memory/ui/translations-screen-drawing.md, docs/memory/ui/look-translations-screen.md

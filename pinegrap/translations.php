@@ -374,6 +374,24 @@ if ($language !== '') {
     }
 }
 
+// The rows whose save moves the count of the page or group chosen in the
+// rail: every row of a group, and of a page only its own texts (its body,
+// title and description, as pg_tr_page_stats() counts them), not those of
+// the shared components and menus it places.
+$scope_own = array();
+
+if ($rows && ($group !== '')) {
+    $scope_own = array_fill_keys(array_map('intval', array_column($rows, 'id')), true);
+} elseif ($rows && ($page_id > 0)) {
+    $own_rows = db_items("SELECT DISTINCT string_id FROM translation_uses
+                          WHERE owner_type IN ('page', 'page_seo') AND owner_id = '" . (int) $page_id . "'
+                            AND string_id IN (" . implode(',', array_map('intval', array_column($rows, 'id'))) . ")");
+
+    foreach ((is_array($own_rows) ? $own_rows : array()) as $own_row) {
+        $scope_own[(int) $own_row['string_id']] = true;
+    }
+}
+
 // The counts of the two tiles the language's figures do not hold: the
 // suspicious texts of the scope, and the ones that keep its pages out of
 // search (only while that tile is shown).
@@ -595,7 +613,7 @@ foreach ($pages as $row) {
     }
 
     $output_pages .= $rail_row($url(array('page_id' => $pid, 'group' => '', 'p' => 0)), $pid === $page_id, ($row['page_home'] === 'yes') ? 'bi-house-door' : '', h($row['page_name']),
-        ($stat['total'] > 0) ? (int) $stat['translated'] . '/' . (int) $stat['total'] : h(lang('Not scanned')), pg_tr_screen_share($stat['translated'], $stat['total']), $output_verdict, $title, true);
+        ($stat['total'] > 0) ? (($pid === $page_id) ? '<span class="pg-tr-scope-done">' . (int) $stat['translated'] . '</span>' : (int) $stat['translated']) . '/' . (int) $stat['total'] : h(lang('Not scanned')), pg_tr_screen_share($stat['translated'], $stat['total']), $output_verdict, $title, true);
 }
 
 if (!$pages) {
@@ -617,7 +635,7 @@ if ($language !== '') {
         $group_done = is_array($group_stat) ? (int) $group_stat['translated'] : 0;
 
         $output_groups .= $rail_row($url(array('group' => $group_key, 'page_id' => 0, 'p' => 0)), $group_key === $group, (string) $group_spec['icon'], h($group_spec['label']),
-            ($group_total > 0) ? number_format($group_done) . '/' . number_format($group_total) : h(in_array($group_key, array('ui', 'pictures'), true) ? lang('None yet') : lang('Not scanned')), pg_tr_screen_share($group_done, $group_total));
+            ($group_total > 0) ? (($group_key === $group) ? '<span class="pg-tr-scope-done">' . number_format($group_done) . '</span>' : number_format($group_done)) . '/' . number_format($group_total) : h(in_array($group_key, array('ui', 'pictures'), true) ? lang('None yet') : lang('Not scanned')), pg_tr_screen_share($group_done, $group_total));
     }
 }
 
@@ -645,6 +663,7 @@ foreach ($rows as $row) {
     $row_owner_name = $row_owner ? (isset($index_owner_names[$row_owner['kind'] . ':' . $row_owner['id']]) ? $index_owner_names[$row_owner['kind'] . ':' . $row_owner['id']] : '') : '';
 
     $row_id = (int) $row['id'];
+    $row_markup = pg_tr_screen_shows_markup($row['format'], (string) $row['source_text']);
     $flagged = ($has && ((int) $row['suspicious'] === 1));
     $flag_reason = $flagged ? pg_tr_screen_suspicious_reason((string) $row['source_text'], (string) $row['text']) : '';
 
@@ -653,12 +672,12 @@ foreach ($rows as $row) {
     // Save, the eye and the "Details" caret). "Details" opens under the
     // source and the translation and is read when first opened.
     $output_rows .= '
-            <div class="pg-tr-row" data-string-id="' . $row_id . '" data-format="' . h($row['format']) . '" data-state="' . h($state) . '">
+            <div class="pg-tr-row" data-string-id="' . $row_id . '" data-format="' . h($row['format']) . '" data-state="' . h($state) . '"' . (isset($scope_own[$row_id]) ? ' data-scope-own="1"' : '') . '>
                 <div class="pg-tr-tick">
                     <input class="check pg-tr-pick" type="checkbox" value="' . $row_id . '" aria-label="' . h(lang('Select this text')) . '"/>
                 </div>
                 <div class="pg-tr-src min-w-0">
-                    <div class="pg-tr-source pg-tr-clamp' . (($row['format'] === 'inline') ? ' pg-tr-inline' : '') . '" id="pg_tr_source_' . $row_id . '"' . $text_lang($source) . '>' . h($row['source_text']) . '</div>
+                    <div class="pg-tr-source pg-tr-clamp' . ($row_markup ? ' pg-tr-inline' : '') . '" id="pg_tr_source_' . $row_id . '"' . $text_lang($source) . '>' . h($row['source_text']) . '</div>
                     <button type="button" class="pg-tr-show-all d-none" aria-controls="pg_tr_source_' . $row_id . '" aria-expanded="false">' . lang('Show all') . '</button>
                     <div class="pg-tr-marks">'
                         . ($row_owner ? '<span class="pg-pill pg-tone-gray">' . h($index_owner_label($row_owner['kind'], $row_owner_name)) . '</span>' : '')
@@ -666,7 +685,7 @@ foreach ($rows as $row) {
                             return '<button type="button" class="badge badge-subtle theme-secondary border pg-tr-picture" data-pg-image-edit="' . h($picture['name']) . '" title="' . h($open_picture_label) . '"><i class="bi bi-image me-1" aria-hidden="true"></i>' . h($picture['name']) . '<span class="visually-hidden"> · ' . h($open_picture_label) . '</span></button>';
                         }, isset($row_pictures[$row_id]) ? $row_pictures[$row_id] : array()))
                         . (($row['kind'] === 'seo') ? '<span class="pg-pill pg-tone-gray">SEO</span>' : '')
-                        . (($row['format'] === 'inline') ? '<span class="pg-pill pg-tone-gray">HTML</span>' : '')
+                        . ($row_markup ? '<span class="pg-pill pg-tone-gray">HTML</span>' : '')
                         . '<span class="font-monospace pg-tr-hash">' . h(substr($row['hash'], 0, 8)) . '</span>'
                     . '</div>
                 </div>
@@ -772,7 +791,7 @@ foreach (array('all' => lang('All'), 'running' => lang('Running'), 'failed' => l
 if ($output_jobs !== '') {
     $activity_from = (($activity_page - 1) * PG_TR_ACTIVITY_PER_PAGE) + 1;
     $activity_to = min($activity['total'], $activity_page * PG_TR_ACTIVITY_PER_PAGE);
-    $output_jobs = '<div class="table-responsive"><table class="table table-hover align-middle mb-0 pg-tr-jobs">'
+    $output_jobs = '<div class="table-responsive"><table class="table table-hover align-middle mt-0 mb-0 pg-tr-jobs">'
         . '<thead class="pg-table-light"><tr><th scope="col">' . lang('Status') . '</th><th scope="col">' . lang('What') . '</th><th scope="col">' . lang('Engine') . '</th><th scope="col">' . lang('Progress') . '</th><th scope="col">' . lang('By') . '</th><th scope="col">' . lang('Started') . '</th><th scope="col">' . lang('Took') . '</th></tr></thead>'
         . '<tbody>' . $output_jobs . '</tbody></table></div>'
         . '<div class="d-flex align-items-center justify-content-end gap-3 p-3 border-top"><span class="pg-text-2">' . h(lang(array('string' => '{var:1}–{var:2} of {var:3}', 'vars' => array($activity_from, $activity_to, $activity['total'])))) . '</span>'
@@ -810,7 +829,7 @@ foreach ($glossary as $term) {
 }
 
 if ($output_glossary !== '') {
-    $output_glossary = '<div class="table-responsive"><table class="table align-middle mb-0 pg-tr-terms">'
+    $output_glossary = '<div class="table-responsive"><table class="table align-middle mt-0 mb-0 pg-tr-terms">'
         . '<thead class="pg-table-light"><tr><th scope="col">' . lang('Term') . '</th><th scope="col">' . lang('Translation to use') . '</th><th scope="col">' . lang('Language') . '</th><th scope="col">' . lang('Note for the translator') . '</th><th scope="col"><span class="visually-hidden">' . lang('Actions') . '</span></th></tr></thead>'
         . '<tbody>' . $output_glossary . '</tbody></table></div>'
         . '<p class="pg-text-meta px-3 py-3 mb-0" id="pg_tr_term_none" hidden>' . lang('No term matches the search.') . '</p>'
@@ -872,25 +891,26 @@ foreach ($engine_notes as $note_key => $note_text) {
 // The automation line: the engine, the fallback and "Translate on save" to
 // read, "Change" to open the dialog. Amber with what is missing while the
 // engine is not ready; "By hand" has no fallback and says how texts come in.
-$automation_value = function ($label, $value, $tone = 'pg-tone-gray') {
-    return '<span class="pg-pill ' . $tone . ' pg-tr-automation-value"><span class="fg-2">' . h($label) . '</span> <b>' . h($value) . '</b></span>';
+// A phone keeps the engine only ($more marks the others).
+$automation_value = function ($label, $value, $tone = 'pg-tone-gray', $more = false) {
+    return '<span class="pg-pill ' . $tone . ' pg-tr-automation-value' . ($more ? ' pg-tr-automation-more' : '') . '"><span class="fg-2">' . h($label) . '</span> <b>' . h($value) . '</b></span>';
 };
 $automation_warn = ($language_row && !$engine['ready']);
 $automation_values = $automation_value(lang('Engine'), $engine['label'], $automation_warn ? 'pg-tone-amber' : 'pg-tone-gray');
 
 if ($engine_key !== 'manual') {
-    $automation_values .= $automation_value(lang('Fallback'), (($fallback_key !== '') && isset($engines[$fallback_key])) ? $engines[$fallback_key]['label'] : lang('None'));
+    $automation_values .= $automation_value(lang('Fallback'), ((($fallback_key !== '') && isset($engines[$fallback_key])) ? $engines[$fallback_key]['label'] : lang('None')), 'pg-tone-gray', true);
 }
 
 if ($auto_update_known) {
-    $automation_values .= $automation_value(lang('Translate on save'), $auto_update_on ? lang('On') : lang('Off'));
+    $automation_values .= $automation_value(lang('Translate on save'), $auto_update_on ? lang('On') : lang('Off'), 'pg-tone-gray', true);
 }
 
 $output_automation = $language_row ? '<div class="pg-card pg-tr-automation' . ($automation_warn ? ' pg-tr-automation-warn' : '') . '" id="pg_tr_automation">'
     . '<i class="bi ' . ($automation_warn ? 'bi-exclamation-triangle' : (($engine_key === 'manual') ? 'bi-pencil' : 'bi-lightning-charge')) . '" aria-hidden="true"></i>'
     . '<span class="fw-medium">' . lang('Automation') . '</span>' . $automation_values
     . ($automation_warn ? '<span class="pg-tr-automation-reason">' . h($engine['reason']) . '</span>' : '')
-    . (($engine_key === 'manual') ? '<span class="pg-text-2 small">' . $engine_notes['manual'] . '</span>' : '')
+    . (($engine_key === 'manual') ? '<span class="pg-text-2 small pg-tr-automation-note">' . $engine_notes['manual'] . '</span>' : '')
     . '<span class="pg-toolbar-grow"></span>'
     . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="dialog" data-bs-target="#pg_tr_automation_modal">' . lang('Change') . '</button>'
     . '</div>' : '';
@@ -1090,6 +1110,10 @@ echo pg_page_shell(array(
     .pg-tr-src { padding-top: 8px; }
     .pg-tr-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; min-height: 20px; }
     .pg-tr-hash { font-size: var(--pg-text-meta); color: var(--pg-fg-3); }
+    /* An empty box of a right-to-left language shows its placeholder, in
+       the panel language, in the panel direction; the text typed in it runs
+       right to left. */
+    .pg-tr-target[dir="rtl"]:placeholder-shown { direction: inherit; }
     textarea.pg-input.pg-tr-target { min-height: 39px; max-height: 24rem; padding: 8px 12px; resize: none; field-sizing: content; }
     .pg-tr-why { display: flex; gap: 6px; align-items: baseline; }
     .pg-tr-why[hidden] { display: none; }
@@ -1137,12 +1161,20 @@ echo pg_page_shell(array(
     /* The head: the language menu lists each language with its share. */
     .pg-tr-language-menu { min-width: 18rem; }
     .pg-tr-share { min-width: 2.5rem; text-align: end; }
+    /* A right-to-left name keeps its letters right to left but starts where
+       the other names of the menu do. */
+    .pg-tr-language-menu .menu-item > [dir="rtl"] { direction: inherit; unicode-bidi: isolate; }
     /* The automation line, and the progress card that takes its place while
        an update runs: one line of 46 px, radius 14. */
     .pg-tr-automation, .pg-tr-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 46px; margin-bottom: 1rem; padding: 8px 9px 8px 14px; border-radius: 14px; }
     .pg-tr-automation > .bi { color: var(--pg-fg-2); }
     .pg-tr-automation-warn { background: color-mix(in srgb, var(--pg-tone-amber) 7%, var(--pg-surface-1)); border-color: color-mix(in srgb, var(--pg-tone-amber) 28%, transparent); }
     .pg-tr-automation-warn > .bi, .pg-tr-automation-reason { color: color-mix(in srgb, var(--pg-tone-amber) 80%, var(--pg-fg-emphasis)); font-size: var(--pg-text-2); }
+    /* The spacers of the head and the line take only the room left (the
+       toolbar spacer is sized for a search box), and the sentence of the line
+       wraps in its room, so "Change" stays at the end of the line. */
+    .pg-tr-head > .pg-toolbar-grow, .pg-tr-automation > .pg-toolbar-grow { flex: 1 1 0; min-width: 0; }
+    .pg-tr-automation > .pg-tr-automation-reason, .pg-tr-automation > .pg-tr-automation-note { flex: 1 1 14rem; min-width: 0; }
     .pg-tr-automation[hidden], .pg-tr-progress { display: none; }
     .pg-tr-progress.show { display: flex; }
     .pg-tr-progress-meter { flex: 1 1 60px; min-width: 60px; height: 4px; }
@@ -1201,6 +1233,8 @@ echo pg_page_shell(array(
     @media (max-width: 767.98px) {
         .pg-tr-head { gap: 10px; }
         .pg-tr-head > .pg-toolbar-grow, .pg-tr-head > .pg-tr-more { order: 1; }
+        .pg-tr-automation > .pg-tr-automation-more, .pg-tr-automation > .pg-tr-automation-note { display: none; }
+        .pg-tr-automation > .pg-button:last-child { margin-inline-start: auto; }
         .pg-tr-head > .pg-seg { order: 2; display: flex; flex: 1 1 100%; }
         .pg-tr-head > .pg-seg > .pg-seg-item { flex: 1 1 0; justify-content: center; }
         .pg-tr-head > #pg_tr_update, .pg-tr-head > #pg_tr_scan { order: 3; flex: 1 1 100%; justify-content: center; }

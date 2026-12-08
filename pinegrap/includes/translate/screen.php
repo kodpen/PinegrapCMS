@@ -706,6 +706,24 @@ function pg_tr_glossary_duplicate($rows, $id, $term, $case_sensitive)
 }
 
 /**
+ * Whether a row shows its source as code with the "HTML" mark. A design's
+ * heading or paragraph is stored as inline markup whether or not it holds a
+ * tag; one with no tag and no entity reads as the plain text it is.
+ *
+ * @param string $format 'text' or 'inline'
+ * @param string $text   the source text
+ * @return bool
+ */
+function pg_tr_screen_shows_markup($format, $text)
+{
+    if ((string) $format !== 'inline') {
+        return false;
+    }
+
+    return (bool) preg_match('~<[a-z/!]|&(?:[a-z][a-z0-9]*|#[0-9]+|#x[0-9a-f]+);~i', (string) $text);
+}
+
+/**
  * The rows a translation box opens with: enough for its text at about 50
  * characters a row (the box shares the row with the source), at least 1 and
  * at most 12 (the box scrolls past that). Browsers that size a box to its
