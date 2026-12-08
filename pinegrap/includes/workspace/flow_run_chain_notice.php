@@ -166,6 +166,37 @@ function ws_flow_chain_notice_plan($line, $state)
 }
 
 /**
+ * Whether the unread line had turned to failure before this run ended. The
+ * line opens a run, and its status is read as the line is looked up; the run
+ * ending now is already failed by then, so a line that opens it (the root,
+ * whose runs it started told first) had not failed yet, and its turn to
+ * failure is still to be told and pushed. Pure.
+ *
+ * @param array|null $line   ws_flow_chain_notice_line(): action_id, failed
+ * @param int        $run_id the run ending now
+ * @return bool
+ */
+function ws_flow_chain_line_failed($line, $run_id)
+{
+    return is_array($line) && !empty($line['failed']) && ((int) ($line['action_id'] ?? 0) !== (int) $run_id);
+}
+
+/**
+ * The moment a new line begins: when the run that writes it ended, so that
+ * run is counted by its finished_at on every later update of the line even
+ * when the second turned while it was told; now when no end was read, and
+ * never later than now. Pure.
+ *
+ * @param int $finished_at the run's end, 0 when not read
+ * @param int $now
+ * @return int
+ */
+function ws_flow_chain_line_since($finished_at, $now)
+{
+    return ((int) $finished_at > 0) ? min((int) $finished_at, (int) $now) : (int) $now;
+}
+
+/**
  * The sentence of a chain's line. With no run of the chain counted it is
  * the root's own sentence, as a run's line always said. Pure.
  *
@@ -338,16 +369,20 @@ function ws_flow_run_tell_chain($run, $state, $flow, $owner_id)
     }
 
     $root_name = (string) $root_flow['name'];
+    // The run's end as written just before it is told: a new line begins
+    // there (ws_flow_chain_line_since()).
+    $ended = (int) db_value("SELECT finished_at FROM ws_flow_runs WHERE id = '" . $run_id . "'");
 
-    $compose = function ($line) use ($run, $state, $flow, $owner_id, $root_run, $root_id, $root_name, $run_id) {
-        $plan = ws_flow_chain_notice_plan($line ? array('failed' => $line['failed']) : null, $state);
+    $compose = function ($line) use ($run, $state, $flow, $owner_id, $root_run, $root_id, $root_name, $run_id, $ended) {
+        $line_failed = ws_flow_chain_line_failed($line, $run_id);
+        $plan = ws_flow_chain_notice_plan($line ? array('failed' => $line_failed) : null, $state);
         $point = ($plan['point'] === 'root') ? $root_id : (($plan['point'] === 'this') ? $run_id : (int) $line['action_id']);
-        $since = $line ? (int) $line['since'] : time();
+        $since = $line ? (int) $line['since'] : ws_flow_chain_line_since($ended, time());
 
         if ($point === $run_id) {
             $failure = ($state === 'failed') ? ws_flow_run_failure($run, $flow) : null;
         } else {
-            $failed_run = ($line && $line['failed']) ? ws_flow_run($point) : null;
+            $failed_run = $line_failed ? ws_flow_run($point) : null;
             $failure = $failed_run ? ws_flow_run_failure($failed_run, ws_flow($failed_run['flow_id'])) : null;
         }
 
