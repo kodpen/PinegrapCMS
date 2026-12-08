@@ -13,7 +13,7 @@ description: File Manager and Catalogue Manager below 1024 px: the details sheet
 ## What happens when the crumbs do not fit?
 - `renderBreadcrumb()` draws, then `fitBreadcrumb()` folds the leading crumbs one by one under a "..." menu until the rest fits; the last crumb always stays. A deep path's own "..." menu takes them too (crumbs left of it go first), so there is never two.
 - Folded crumbs stay in the markup (`crumb-folded d-none`); a menu entry clicks the hidden crumb, so every mode keeps its own action (folder id, catalog group, backup path, ERP folder).
-- Only after that does `showBreadcrumbEnd()` scroll and fade, now only when the last crumb alone is too long. The ResizeObserver calls `refitBreadcrumb()`, which refolds only when the bar's width changed.
+- The open folder's name gives way last: `fitBreadcrumb()` folds with `crumb-measure` on the list (the name at full width), then the name is cut at its end with an ellipsis, its whole text in the tooltip. Before #14320 the bar was scrolled to its end, so a phone showed "m Sayfalar ve Dosyalar" with "..." out of sight; `showBreadcrumbEnd()` now rarely has anything to scroll.
 - Before (#5225) the bar was only scrolled to its end, so its fade showed a crumb cut mid-word ("erim / Tüm Sayfalar ve Dosyalar").
 
 ## What is the toolbar on a phone?

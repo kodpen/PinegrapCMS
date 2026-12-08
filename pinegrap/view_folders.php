@@ -1076,6 +1076,11 @@ echo
 #explorer_breadcrumb .breadcrumb { margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 #explorer_breadcrumb .breadcrumb::-webkit-scrollbar { display: none; }
 #explorer_breadcrumb .breadcrumb-item { white-space: nowrap; }
+/* The open folder's name gives way last, cut at its end. Scrolled to the end
+   instead, a phone's bar showed it cut at its start ("m Sayfalar ve
+   Dosyalar") with the "..." menu out of sight. fitBreadcrumb() folds the
+   crumbs with crumb-measure on, while the name keeps its full width. */
+#explorer_breadcrumb .breadcrumb:not(.crumb-measure) > .breadcrumb-item.active:last-child { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #explorer_breadcrumb .breadcrumb-item > a { cursor: pointer; text-decoration: none; padding: .15rem .45rem; border-radius: .5rem; }
 #explorer_breadcrumb .breadcrumb-item > a:hover { background: var(--pg-bg-2); }
 #explorer_breadcrumb .breadcrumb-item > a.drop-target { outline: 2px dashed var(--pg-primary); outline-offset: -2px; }
@@ -4622,6 +4627,21 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (!list) { return; }
 
+        // Measured with the open folder's name at its full width, so the
+        // crumbs before it fold first; the name is cut at its end only when
+        // nothing is left to fold, and its title then holds the whole of it.
+        list.classList.add('crumb-measure');
+        foldBreadcrumb(list);
+        list.classList.remove('crumb-measure');
+
+        var last = list.querySelector('.breadcrumb-item.active:last-child');
+
+        if (last) {
+            last.title = (last.scrollWidth > last.clientWidth) ? (last.textContent || '').trim() : '';
+        }
+    }
+
+    function foldBreadcrumb(list) {
         list.querySelectorAll('.crumb-overflow-entry').forEach(function (entry) { entry.remove(); });
         list.querySelectorAll('.crumb-overflow').forEach(function (entry) { entry.remove(); });
         list.querySelectorAll('.breadcrumb-item.crumb-folded').forEach(function (crumb) { crumb.classList.remove('crumb-folded', 'd-none'); });

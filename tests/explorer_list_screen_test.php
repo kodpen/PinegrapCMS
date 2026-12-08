@@ -1,0 +1,64 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Source checks for the File Manager's list screen (view_folders.php) on a
+ * phone and in the Recycle Bin: the open folder's name in the location bar,
+ * the count badges of the tools row, the bin's Empty button and its empty
+ * note. A unit test cannot measure the layout, so these pin the source.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function explorer_list_screen_source()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+}
+
+// The body of one function in the screen's script, from its declaration to
+// the next function declared at the same indent.
+function explorer_list_screen_function($name)
+{
+	$source = explorer_list_screen_source();
+	$start = strpos($source, "\n    function " . $name . '(');
+	if ($start === false) {
+		return '';
+	}
+	$end = strpos($source, "\n    function ", $start + 1);
+
+	return $end === false ? substr($source, $start) : substr($source, $start, $end - $start);
+}
+
+// On a phone the bar is about 180 px wide: the open folder's name did not fit
+// beside "...", so the bar was scrolled to its end, cutting the name at its
+// start ("m Sayfalar ve Dosyalar") and the "..." menu out of sight.
+function test_explorer_list_screen_open_folder_name_is_cut_at_its_end()
+{
+	$source = explorer_list_screen_source();
+
+	pg_assert_contains(
+		'#explorer_breadcrumb .breadcrumb:not(.crumb-measure) > .breadcrumb-item.active:last-child { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }',
+		$source,
+		'the open folder\'s name shrinks with an ellipsis at its end'
+	);
+
+	$fit = explorer_list_screen_function('fitBreadcrumb');
+
+	pg_assert_true($fit !== '', 'fitBreadcrumb() is found');
+
+	$on = strpos($fit, "list.classList.add('crumb-measure');");
+	$fold = strpos($fit, 'foldBreadcrumb(list);');
+	$off = strpos($fit, "list.classList.remove('crumb-measure');");
+
+	pg_assert_true(($on !== false) && ($fold !== false) && ($off !== false) && ($on < $fold) && ($fold < $off),
+		'the crumbs are folded while the name keeps its full width, so they fold before the name is cut');
+	pg_assert_contains('last.title = ', $fit, 'a cut name carries its whole text as its title');
+	pg_assert_true(explorer_list_screen_function('foldBreadcrumb') !== '', 'foldBreadcrumb() is found');
+}
