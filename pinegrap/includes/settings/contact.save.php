@@ -80,12 +80,17 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
                 "chat_allow_audio = '" . escape(post_value('chat_allow_audio') ? 1 : 0) . "',";
         }
 
-        // The visitor image limit arrives with 2026.4.2; clamped to 1-20.
-        if (waf_table_has_column('config', 'chat_visitor_image_limit')) {
-            $chat_post_image_limit = max(1, min(20, (int) post_value('chat_visitor_image_limit')));
+        // The visitor image limit arrives with 2026.4.2: 1 to 20, refused
+        // otherwise, so an emptied box is not saved as 1 without a word.
+        if (waf_table_has_column('config', 'chat_visitor_image_limit') && array_key_exists('chat_visitor_image_limit', $_POST)) {
+            $chat_post_image_limit = pg_whole_number_in_range(post_value('chat_visitor_image_limit'), 1, 20);
 
-            $sql_chat_settings .=
-                "chat_visitor_image_limit = " . $chat_post_image_limit . ",";
+            if ($chat_post_image_limit === null) {
+                $liveform->mark_error('chat_visitor_image_limit', lang(array('string' => '{var:1} must be a whole number from {var:2} to {var:3}.', 'vars' => array(lang('Images per conversation'), 1, 20))));
+            } else {
+                $sql_chat_settings .=
+                    "chat_visitor_image_limit = " . $chat_post_image_limit . ",";
+            }
         }
 
         // The widget label arrives with 2026.4.2; empty = language file

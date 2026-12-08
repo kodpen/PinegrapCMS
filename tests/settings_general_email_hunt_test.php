@@ -99,3 +99,20 @@ function test_settings_mail_domain_card_intro_without_a_domain()
 	$health['domain'] = 'example.com';
 	pg_assert_contains('The DNS records of example.com that tell', pg_mail_domain_health_card($health, false), 'a domain is named');
 }
+
+// Chat on the site's "Images per conversation" was clamped to 1-20: an
+// emptied box saved 1 and 50 saved 20 while the pane said saved. It is
+// refused as the other whole-number boxes of Site Settings are.
+function test_settings_chat_image_limit_refused_not_clamped()
+{
+	$save = settings_general_email_hunt_test_source('includes/settings/contact.save.php');
+
+	pg_assert_contains("pg_whole_number_in_range(post_value('chat_visitor_image_limit'), 1, 20)", $save, 'the box is read as a whole number in range');
+	pg_assert_contains("\$liveform->mark_error('chat_visitor_image_limit'", $save, 'a figure outside it marks the box');
+	pg_assert_true(strpos($save, "max(1, min(20, (int) post_value('chat_visitor_image_limit')))") === false, 'no silent clamp');
+	pg_assert_true(strpos($save, "mark_error('chat_visitor_image_limit'") < strpos($save, 'check_form_errors()'), 'refused before anything is written');
+
+	pg_assert_same(null, pg_whole_number_in_range('', 1, 20), 'blank');
+	pg_assert_same(null, pg_whole_number_in_range('50', 1, 20), 'too many');
+	pg_assert_same(5, pg_whole_number_in_range('5', 1, 20));
+}
