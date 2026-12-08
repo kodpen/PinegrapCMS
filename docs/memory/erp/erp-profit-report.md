@@ -24,7 +24,7 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 - By this report's order rule: `total + gift_card_discount − tax` (`erp_order_profit_revenue()`), less a refund by its part without tax, which this report does not subtract (`erp-order-profit-rates-revenue.md`).
 
 ## How is a negative margin written?
-- With `erp_profit_margin_text()`: "-%12,5". `erp_percent_text()` puts the percent sign first in Turkish, so a negative number passed to it reads "%-12,5". No revenue gives a dash.
+- With `erp_profit_margin_text()`: "-%12,5". `erp_percent_text()` puts the percent sign first in Turkish, so a negative number passed to it reads "%-12,5". No revenue, or a revenue below zero, gives a dash (`erp-profit-report-rows.md`, with the By account row of an order and a bundle's cost).
 
 ## Why do the top cards stack up to 1536 px?
 - "Income statement" and "By month" sit side by side only from `2xl` (`2xl:col-5` / `2xl:col-7`, like the row below them). With `xl:` the 13-month table (760 px) overflowed its 644 px card at 1280 px and scrolled inside it (#4529, from #4440).
