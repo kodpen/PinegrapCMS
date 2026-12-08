@@ -4206,6 +4206,7 @@
     "A webhook delivery to {var:1} was given up after {var:2} attempts: {var:3}": "{var:1} adresine webhook gönderimi {var:2} denemeden sonra bırakıldı: {var:3}",
     "A webhook is already registered for this account. Remove it first.": "Bu hesap için zaten bir webhook kayıtlı. Önce onu kaldırın.",
     "A website design shown on a laptop and a phone": "Dizüstü bilgisayarda ve telefonda gösterilen bir web sitesi tasarımı",
+    "A website open on a laptop and a phone": "Bir dizüstü bilgisayarda ve telefonda açık bir web sitesi",
     "A website or an online folder with your work, if you have one.": "Varsa işlerinizin olduğu bir web sitesi ya da çevrim içi klasör.",
     "A wedding at the estate: the couple's story, the photos, the space, the season and the suppliers.": "Çiftlikte bir düğün: çiftin hikâyesi, fotoğraflar, alan, mevsim ve tedarikçiler.",
     "A wedding ceremony at the city's wedding hall.": "Belediyenin nikâh salonunda nikâh töreni.",
