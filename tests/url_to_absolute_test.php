@@ -182,3 +182,68 @@ function test_url_to_absolute_remove_dot_segments_keeps_trailing_slash()
 	pg_assert_same('/a/c', url_remove_dot_segments('/a/b/../c'));
 	pg_assert_same('/', url_remove_dot_segments('/'));
 }
+
+// Characters outside RFC 3986 that browsers still accept in a path, query
+// or fragment ("|" in a font address, "[]" in a PHP query or an archive
+// entry name such as "photo[1].jpg") resolve instead of returning false.
+function test_url_to_absolute_accepts_characters_browsers_accept()
+{
+	$base = 'http://example.com/a/b.html';
+
+	pg_assert_same('https://fonts.googleapis.com/css?family=Roboto|Lato',
+		url_to_absolute($base, 'https://fonts.googleapis.com/css?family=Roboto|Lato'));
+	pg_assert_same('http://example.com/a/img.php?a[]=1', url_to_absolute($base, 'img.php?a[]=1'));
+	pg_assert_same('http://example.com/a/photo[1].jpg', url_to_absolute($base, 'photo[1].jpg'));
+	pg_assert_same('http://example.com/a/c.png', url_to_absolute('http://example.com/a/index[1].html', 'c.png'));
+	pg_assert_same('http://example.com/a/{x}^`<y>"z".png', url_to_absolute($base, '{x}^`<y>"z".png'));
+	pg_assert_same('http://example.com/a/b.html#a|b', url_to_absolute($base, '#a|b'));
+}
+
+// An unencoded international host name is read as a host, not as a
+// relative path on the base ("http://example.com/a/https:/örnek.com/x").
+function test_url_to_absolute_reads_unencoded_international_host()
+{
+	pg_assert_same('https://örnek.com/x', url_to_absolute('http://example.com/a/b.html', 'https://örnek.com/x'));
+	pg_assert_same('https://örnek.com/a/c', url_to_absolute('https://örnek.com/a/b', 'c'));
+	pg_assert_same('http://örnek.com/y', url_to_absolute('http://example.com/', '//örnek.com/x/../y'));
+}
+
+// White space around a reference is dropped and tabs or line breaks inside
+// it are removed, as a browser does with an attribute value.
+function test_url_to_absolute_strips_white_space_like_a_browser()
+{
+	$base = 'http://example.com/a/b.html';
+
+	pg_assert_same('http://example.com/a/img/a.png', url_to_absolute($base, " img/a.png \n"));
+	pg_assert_same('http://example.com/a/img/a.png', url_to_absolute($base, "img/\n\ta.png"));
+	pg_assert_same('http://example.com/a/c', url_to_absolute(' http://example.com/a/b.html ', 'c'));
+	pg_assert_same('http://example.com/a/x y.png', url_to_absolute($base, 'x y.png'));
+}
+
+// A base path that is not valid UTF-8 keeps its bytes when a relative
+// path is merged onto it instead of turning them into "?".
+function test_url_to_absolute_keeps_non_utf8_bytes_in_base_path()
+{
+	pg_assert_same("http://example.com/g\xf6/c", url_to_absolute("http://example.com/g\xf6/b.html", 'c'));
+}
+
+// Empty segments are part of the path (RFC 3986 5.2.4): "a//b" stays.
+function test_url_to_absolute_keeps_empty_path_segments()
+{
+	pg_assert_same('http://example.com/a/x//y.png', url_to_absolute('http://example.com/a/b.html', 'x//y.png'));
+	pg_assert_same('http://h.com/a//c', url_to_absolute('http://example.com/', 'http://h.com/a//b/../c'));
+	pg_assert_same('/a//', url_remove_dot_segments('/a//b/..'));
+	pg_assert_same('/', url_remove_dot_segments('/a/..'));
+	pg_assert_same('/g', url_remove_dot_segments('/b/c/../../../g'));
+	pg_assert_same('', url_remove_dot_segments(''));
+}
+
+// Import ZIP File keeps the entry's own URL as the base when a page's
+// <base href> cannot be resolved, so its references are still rewritten.
+function test_url_to_absolute_import_zip_falls_back_to_entry_url()
+{
+	$src = file_get_contents(PG_FUNCTIONS_DIR . '/import_zip.php');
+
+	pg_assert_contains("\$base_url = url_to_absolute(\$url, trim(\$match[1]));", $src);
+	pg_assert_contains("if (!is_string(\$base_url)) {\n                    \$base_url = \$url;", $src);
+}
