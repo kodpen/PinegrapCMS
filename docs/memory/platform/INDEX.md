@@ -78,7 +78,7 @@
 - editor-image-upload-refusals.md: The rich text editor's Image > Upload (editor_add_file.php): a discarded body, a missing file, an upload error code or a failed copy() is refused in the dialog, never inserted as a picture.
 - encryption-key-config-write.md: How Reset Encryption Key writes the new key into data/config.php: only the ENCRYPTION_KEY define changes, and a file where it is not found for sure is not written
 - encryption-key-reseal-registry.md: Reset Encryption Key re-seals what pg_reseal_registry() lists, last in the same save; the entries, kinds and JSON fields, done/skipped/failed counts, the $key parameters of the sealing helpers [decision: decisions-made-product-25.md]
-- encryption-key-reseal-wrong-key.md: Reset Encryption Key's reseal and AES-CBC without a MAC: how a value under the new key, or garbage from the wrong key, is told apart and skipped (pg_reseal_is_text(), #14039)
+- encryption-key-reseal-wrong-key.md: Reset Encryption Key's reseal and AES-CBC without a MAC: how a value under the new key, or wrong-key garbage, is told apart and skipped (#14039, #14556)
 - erp-documents-in-file-manager.md: Why a file the ERP module keeps (erp_doc_type set, no folder) is read-only in the file manager, the five doors that refuse it by name, and the Artifact Canvas's save that used to write over it
 - feedback-answer.md: Satisfaction survey's message and answer page (FD4a): pg_feedback_message_send(), e-mail buttons, SMS kind, feedback.php, the page-side score write, 7-day change, review invitation, Don't ask me again
 - feedback-escalation.md: The 48-hour escalation of a low survey score's follow-up task: which tasks, to which escalation user, claimed once

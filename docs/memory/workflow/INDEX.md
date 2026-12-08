@@ -270,6 +270,7 @@
 - bug-hunt-areas-duplicate-calendar-event.md: Bug hunt of Duplicate Calendar Event (duplicate_calendar_event.php, PR #14026): two faults fixed, what read clean
 - bug-hunt-areas-duplicate-folder.md: Bug hunt of the Duplicate Folder screen (duplicate_folder.php, duplicate_folder_f.php, 2026-12-06, PR #14002): the bin refused, folder and page names after Find & Replace fixed, what read clean
 - bug-hunt-areas-duplicate-menu.md: Bug hunt of Duplicate Menu (duplicate_menu.php, includes/fn/menu_duplicate.php), 2026-12-06, #14025: two faults fixed, what read clean, what was left
+- bug-hunt-areas-earlier-designs.md: Bug hunt of the "Designs moved earlier" card on Move to the Page Design Studio (legacy_earlier_designs.php): what was read, the layout-file drops fix, what was left and why
 - bug-hunt-areas-ebay-etsy.md: Bug hunt of the eBay and Etsy marketplace connectors (2026-12-01): what was read, the two faults fixed, issue #12742, the screens opened on a sandbox, what read clean and what was left open
 - bug-hunt-areas-ecommerce-settings-rows.md: Bug hunt of Site Settings › Ecommerce rows (2026-12-06, #13889): Payment methods line, Turkish group filter, gateway rows with the store off fixed; what read clean; #13893
 - bug-hunt-areas-edit-file.md: Bug hunt of the File Manager's Edit File screen (2026-12-06, PR #14019): rename, replace, folder, description, design flag, access, audit, links; six faults fixed, what read clean
@@ -367,6 +368,7 @@
 - bug-hunt-areas-guest-shipment-lookup.md: Bug hunt of the guest parcel lookup (track_shipment.php, 2026-12-06, PR #13861): what was read, the invisible-mark fix, what read clean, issue #13862 (limit per address only)
 - bug-hunt-areas-health-gauge.md: Bug hunt of the dashboard's System Status gauge and check chips (2026-12-05): score band, readout, one chip per check and where it links; what was fixed and what read clean
 - bug-hunt-areas-help-centre.md: Bug hunt of the help centre (HC1–HC9, architect 2026-11-28): faults fixed, what was read clean, what was left [decision: here]
+- bug-hunt-areas-help-url.md: Bug hunt of the panel help links (get_help_url.php, 2026-12-08): no fault a user meets, the topic check tightened, guard tests added, what was read clean, what was left
 - bug-hunt-areas-image-draw-data.md: The second bug hunt of the server's canvas data layer (image_draw_data.php, 2026-12-06): three port faults fixed (a final line break, non-ASCII digits, Math.round), what was left and why
 - bug-hunt-areas-image-pipeline.md: The bug hunt of the image pipeline (2026-11-24, #11449): the two faults fixed, the finding left for a decision, what was read clean
 - bug-hunt-areas-image-vary-check.md: Bug hunt of the WebP-through-a-CDN self-test (2026-12-06): the private address on a confirmed site, Age 0 as a hit, the Check through Cloudflare message; what read clean, what was left
@@ -678,6 +680,7 @@
 - bug-hunt-areas-supplier-feed-drafts.md: The bug hunt in supplier feed drafts (2026-12-06, #13875): match again before drafting, a set made in part, a failed draft after a cut, a trailing separator; what is left
 - bug-hunt-areas-supplier-feed.md: The bug hunt in supplier feeds SF1 to SF7 (k1, 2026-11-26, #11784): the pull, the readers, the amounts, the sync, several feeds, rights; six faults fixed, what was read clean, what is left
 - bug-hunt-areas-svg-sanitize.md: The bug hunt of the SVG allowlist sanitizer (pg_svg_sanitize, its callers, the editor's SVG part), 2026-12-06, #13860: what it fixed, the issue it opened, what read clean
+- bug-hunt-areas-system-theme-css.md: The bug hunt of building a system theme's CSS (generate_system_theme_css.php, 2026-12-08): px fields typed with a unit, ad region rules leaking between regions, button hover selectors, what read clean
 - bug-hunt-areas-table-shares.md: Bug hunt of Workspace table shares (wtable_shares.php, 2026-12-05): what was fixed, what read clean, what was left
 - bug-hunt-areas-table-where.md: Bug hunt of the conditions over a workflow table's rows (wtable_where.php, 2026-12-05, PR #13682): what was fixed, what read clean, what was left
 - bug-hunt-areas-table-window.md: Bug hunt of the "Add a table" window of Insert › Table (workspace_table_window.js), 2026-12-08, #14444: three faults fixed, what read clean
@@ -695,6 +698,7 @@
 - bug-hunt-areas-template-refresh-1.md: Bug hunt of the template-refresh features TR1, TR3-TR8 (2026-12-08, PR #14233): the booking widget's focus on load fixed, what read clean on a sandbox install of the seven templates
 - bug-hunt-areas-template-refresh-2.md: Bug hunt of template refresh TR23–TR46 (eight sector templates), 2026-12-08, #14234: three faults fixed, issues #14245 and #14247, what read clean on a sandbox
 - bug-hunt-areas-theme-css.md: The bug hunt of Edit CSS (edit_theme_css.php, 2026-12-06, PR #14044): the stale-save refusal, the list-valued link fields, the unreadable file, what read clean
+- bug-hunt-areas-theme-designer-module.md: Bug hunt of the Theme Designer's module loader (get_theme_designer_module.php): what was read, the five faults fixed, the pure helpers in includes/fn/theme_designer_module.php, what was left
 - bug-hunt-areas-theme-picker.md: Bug hunt of the theme picker (plan theme-picker TP3-TP6) on 2026-12-08: four faults fixed, the installer, New design window and theme drawer opened on a sandbox, what read clean, what was left
 - bug-hunt-areas-threads.md: Bug hunt of Workspace message discussions (includes/workspace/threads.php, PR #13611): four faults fixed, what read clean
 - bug-hunt-areas-tiktok-events.md: The bug hunt in the TikTok Events API sender (2026-12-06): what was read, the two faults fixed, what was left and why
@@ -706,6 +710,7 @@
 - bug-hunt-areas-trendyol-returns-label-invoice.md: The bug hunt of Trendyol returns, common label and the invoiced push (area 58, 2026-12-04): no fault in the connector, two in the screen opened as issues #13298 and #13299, what was read clean
 - bug-hunt-areas-two-step-sign-in.md: Bug hunt area 45, two-step sign-in (2026-11-24, PR #11452): the two faults fixed, what read clean, issue #11454, two questions for the architect
 - bug-hunt-areas-update-backup-repair.md: Bug hunt of the backup taken before an update and before a repair, and the Repair Software rollback (architect, 2026-12-01, area 5): two faults fixed in PR #12622, one bug issue (#12631) [decision: here]
+- bug-hunt-areas-url-to-absolute.md: Bug hunt of url_to_absolute.php (third-party RFC 3986 resolver) and its callers: what was read, the six faults fixed, what was changed in the library, what was left
 - bug-hunt-areas-users.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later [decision: here]
 - bug-hunt-areas-vat-number-checkout.md: Bug hunt of the EU VAT number at checkout (2026-12-04): VIES check, reverse charge, billing and express forms, the order's VAT columns; three faults fixed, one issue, what read clean
 - bug-hunt-areas-vendor-api.md: Bug hunt of the Kodpen API client (includes/fn/vendor_api.php, 2026-12-06): what was read, the local-name warning it widened (.localhost, 0.0.0.0/8), what read clean and why
