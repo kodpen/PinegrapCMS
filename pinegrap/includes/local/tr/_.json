@@ -1531,6 +1531,7 @@
     "{var:1} is already used by another contact, so nothing was changed. The e-mails sent to {var:1} can be managed through the link below.": "{var:1} başka bir kişi tarafından kullanılıyor, bu yüzden hiçbir şey değiştirilmedi. {var:1} adresine gönderilen e-postalar aşağıdaki bağlantıdan yönetilebilir.",
     "{var:1} is already wide enough": "{var:1} zaten yeterince geniş",
     "{var:1} is already {var:2}.": "{var:1} zaten {var:2}.",
+    "{var:1} is also the second pair of eyes and did the job itself; a person decides on its proposals.": "{var:1} aynı zamanda ikinci göz ve işi kendisi yaptı; önerilerine bir kişi karar verir.",
     "{var:1} is at or below its minimum stock.": "{var:1} minimum stoğunda ya da altında.",
     "{var:1} is away on {var:2}.": "{var:1}, {var:2} günü izinde.",
     "{var:1} is back at its place.": "{var:1} yerine geri döndü.",
