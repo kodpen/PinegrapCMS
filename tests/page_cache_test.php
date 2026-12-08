@@ -523,6 +523,26 @@ function test_page_cache_panel_action_dirties()
 	pg_assert_false(pg_page_cache_panel_dirties('x', null));
 }
 
+// A crawler joins no experiment, so its draw of a page under a running
+// experiment came out without a variant and went out public: a CDN kept
+// the live page for every visitor until the lifetime ran out.
+function test_page_cache_experiment_page_never_shared()
+{
+	pg_assert_false(pg_page_cache_shared_private(null, false, array()), 'a plain page');
+	pg_assert_true(pg_page_cache_shared_private(array('experiment_id' => 3), false, array()), 'a variant served');
+	pg_assert_true(pg_page_cache_shared_private(null, true, array()), 'running, this request served none');
+	pg_assert_true(pg_page_cache_shared_private(null, false, array('country')), 'kept per country');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
+	$apply = substr($source, (int) strpos($source, 'function pg_page_cache_apply('), 6000);
+	pg_assert_contains('pg_page_cache_shared_private(', $apply, 'the gate asks the rule');
+	pg_assert_contains('pg_experiment_for_page(', $apply, 'the gate asks whether the page runs one');
+
+	$get_page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+	$call = substr($get_page, (int) strpos($get_page, 'pg_page_cache_apply($content'), 400);
+	pg_assert_contains("'page_id' => \$page_id", $call, 'get_page.php names the page');
+}
+
 // A visitor's action on a public page (the express order's tax totals,
 // asked again on every address change) emptied every stored page of the
 // site: no visitor action changes what a stored page shows.
