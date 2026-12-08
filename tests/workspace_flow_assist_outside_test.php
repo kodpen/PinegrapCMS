@@ -269,3 +269,13 @@ function test_workspace_flow_assist_outside_page_text_meta_charset()
 
 	pg_assert_contains('Ağaç', ws_assist_outside_page_text($body, 'text/html'));
 }
+
+function test_workspace_flow_assist_outside_page_text_cells_apart()
+{
+	// A table's cells and a list's terms are not run together.
+	$text = ws_assist_outside_page_text('<table><tr><th>Desi</th><th>Fiyat</th></tr><tr><td>1</td><td>120 TL</td></tr></table><dl><dt>Teslim</dt><dd>2 gün</dd></dl>', 'text/html');
+
+	pg_assert_contains('Desi Fiyat', $text);
+	pg_assert_contains('1 120 TL', $text);
+	pg_assert_false(strpos($text, 'Teslim2') !== false, 'a term and its meaning apart');
+}

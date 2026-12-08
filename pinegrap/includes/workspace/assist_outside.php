@@ -277,7 +277,9 @@ function ws_assist_outside_page_text($body, $type)
 
     $body = (string) preg_replace('#<(script|style|noscript|template|svg|iframe|object)\b.*?</\1\s*>#is', ' ', $body);
     $body = (string) preg_replace('#<!--.*?-->#s', ' ', $body);
-    $body = (string) preg_replace('#<(br|/p|/div|/li|/tr|/h[1-6]|/title|/section|/article|/header|/footer|/blockquote|/pre|/table)\b[^>]*>#i', "\n", $body);
+    $body = (string) preg_replace('#<(br|/p|/div|/li|/tr|/h[1-6]|/title|/section|/article|/header|/footer|/blockquote|/pre|/table|/dt|/dd|/ul|/ol|/caption)\b[^>]*>#i', "\n", $body);
+    // A table's cells stand apart on their row.
+    $body = (string) preg_replace('#</t[dh]\s*>#i', ' ', $body);
     $text = html_entity_decode(strip_tags($body), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $lines = array();
 
