@@ -22,6 +22,7 @@ if (!validate_erp_access($user, 'cash')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_cash');
 
@@ -45,6 +46,10 @@ $total = 0;
 // the browser (browser mode) and keeps a heading's sort.
 $list_rows = array();
 
+// Balances are typed in the file only while every till is shown in the home
+// currency: with foreign tills the column has no sum and keeps its text.
+$money_typed = !erp_fx_enabled() || erp_list_one_currency(array_column($cash_accounts, 'currency'), erp_base_currency());
+
 foreach ($cash_accounts as $till) {
     $id = (int) $till['id'];
     $balance = (int) $till['balance'];
@@ -63,7 +68,7 @@ foreach ($cash_accounts as $till) {
 
     $list_rows[] = array(
         'id' => $id,
-        'cells' => array(
+        'cells' => erp_list_export_till(array(
             'name' => pg_list_cell('<a href="edit_erp_till.php?id=' . $id . '" class="' . trim('pg-link-body-emphasis' . $name_class) . '" data-pg-open>' . h($till['name']) . '</a>', 'align-middle text-wrap text-break', array('data-pg-sort-value' => (string) $till['name'])),
             'kind' => pg_list_cell(h($kind_labels[$till['kind']] ?? $till['kind'])),
             'bank' => pg_list_cell(h($till['bank_name'])),
@@ -71,7 +76,7 @@ foreach ($cash_accounts as $till) {
             'currency' => pg_list_cell(h($till['currency'])),
             'movements' => pg_list_cell(pg_format_number($movements, 0), 'align-middle', array('data-pg-sort-value' => $movements)),
             'balance' => pg_list_cell(h(erp_fx_enabled() ? erp_money_out_currency($balance, $till_currency) : erp_money_out($balance)), 'align-middle fw-bold' . (($balance < 0) ? ' fg-danger' : ''), array('data-pg-sort-value' => $balance)),
-        ),
+        ), $till, $movements, $money_typed),
     );
 }
 
