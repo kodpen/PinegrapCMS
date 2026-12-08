@@ -46,6 +46,26 @@ function test_workspace_status_checkin_question_is_one_trimmed_line()
 	pg_assert_same(WS_CHECKIN_QUESTION_MAX, mb_strlen(ws_checkin_question(str_repeat('ğ', 400))));
 }
 
+// A check-in in an earlier version of a cleared conversation takes no
+// answer (ws_checkin_answer_check()), so its card and the API's can_answer
+// do not offer one.
+function test_workspace_status_checkin_in_earlier_version_cannot_be_answered()
+{
+	pg_assert_true(ws_checkin_can_answer(true, 50, 0), 'never cleared');
+	pg_assert_true(ws_checkin_can_answer(true, 50, 49), 'asked after the clear');
+	pg_assert_false(ws_checkin_can_answer(true, 50, 50), 'the last message before the clear');
+	pg_assert_false(ws_checkin_can_answer(true, 50, 80), 'asked before the clear');
+	pg_assert_false(ws_checkin_can_answer(false, 50, 0), 'may not post');
+}
+
+// The answer box of the card follows the server's can_answer.
+function test_workspace_status_checkin_card_reads_the_floor()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/status.php');
+
+	pg_assert_true(strpos($source, "ws_checkin_can_answer(\$can_post[\$channel_id], (int) \$checkin['message_id'], ws_channel_floor(\$channel_id))") !== false, 'ws_status_cards_map() asks the channel floor');
+}
+
 // The AI draft of a status update asks through pg_ai_chat(): a direct
 // gateway call skipped the hold after a failed call (a 429 or a 5xx) and
 // left a licence refusal and the hold unrecorded for every other caller.
