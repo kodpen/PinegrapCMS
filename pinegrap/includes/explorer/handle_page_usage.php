@@ -98,6 +98,46 @@ function pg_explorer_page_usage_take($rows, $keep, $item, $cap)
     return array('items' => $items, 'truncated' => $truncated);
 }
 
+// Rows read window by window ($fetch($offset, $limit), in a fixed order)
+// until the cap is filled, the rows run out or $max_rows were read. A LIKE
+// on "/<name>" also matches every longer address ("/en" in "/engine",
+// "/en-us"), so on a large site the first window could be all such rows
+// while the real links sat past it, and the answer said "not used".
+// 'truncated' when more passed than the cap, or rows were left unread.
+function pg_explorer_page_usage_take_paged($fetch, $keep, $item, $cap, $window, $max_rows)
+{
+    $items = array();
+    $offset = 0;
+    $window = max(1, (int) $window);
+
+    while ($offset < $max_rows) {
+        $rows = $fetch($offset, $window);
+        $rows = is_array($rows) ? $rows : array();
+
+        foreach ($rows as $row) {
+            if (!$keep($row)) {
+                continue;
+            }
+
+            if (count($items) >= $cap) {
+                return array('items' => $items, 'truncated' => true);
+            }
+
+            $items[] = $item($row);
+        }
+
+        if (count($rows) < $window) {
+            return array('items' => $items, 'truncated' => false);
+        }
+
+        $offset += $window;
+    }
+
+    $rest = $fetch($offset, 1);
+
+    return array('items' => $items, 'truncated' => is_array($rest) && (count($rest) > 0));
+}
+
 // "Can I delete, move or rename this page?" Menus, short links and settings
 // keep the page by id, so deleting it leaves them pointing nowhere; content
 // keeps its address, so renaming or moving it under another name breaks
@@ -120,12 +160,13 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
     }
 
     $usage_page_id = (int) $usage_page['page_id'];
-    $usage_name = (string) $usage_page['page_name'];
+    $usage_name = pg_explorer_usage_search_name($usage_page['page_name'], $usage_page_id);
     $usage_like = '%/' . escape_like($usage_name) . '%';
     $usage_groups = array();
     $usage_total = 0;
     $usage_cap = 40;
     $usage_window = 200;
+    $usage_max_rows = 5000;
     $usage_truncated = false;
     $usage_role = (int) $user['role'];
     $usage_commerce = defined('USER_MANAGE_ECOMMERCE') && USER_MANAGE_ECOMMERCE;
@@ -160,11 +201,34 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
         return $usage_folder_answers[$folder_id];
     };
 
+    // A kind of record found both by id and by address (a product that
+    // sends to the page and links to it) is one group, each record once:
+    // an item another source already listed is not added again.
     $usage_add = function ($label, $taken) use (&$usage_groups, &$usage_total, &$usage_truncated) {
 
         if ($taken['items']) {
-            $usage_total += count($taken['items']);
-            $usage_groups[] = array('label' => $label, 'items' => $taken['items']);
+            $at = null;
+
+            foreach ($usage_groups as $index => $group) {
+                if ($group['label'] === $label) {
+                    $at = $index;
+                    break;
+                }
+            }
+
+            if ($at === null) {
+                $usage_groups[] = array('label' => $label, 'items' => array());
+                $at = count($usage_groups) - 1;
+            }
+
+            $listed = $usage_groups[$at]['items'];
+
+            foreach ($taken['items'] as $taken_item) {
+                if (!in_array($taken_item, $listed, true)) {
+                    $usage_groups[$at]['items'][] = $taken_item;
+                    $usage_total++;
+                }
+            }
         }
 
         if ($taken['truncated']) {
@@ -183,15 +247,17 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
     if (count($usage_columns('menu_items', array('link_page_id', 'link_url'))) == 2) {
         $usage_menus = ($usage_role == 3) ? array_map('intval', (array) get_items_user_can_edit('menus', $user['id'])) : array();
 
-        $usage_add(lang('Menu Items'), pg_explorer_page_usage_take(
-            db_items(
-                "SELECT menu_items.id, menu_items.name, menu_items.menu_id, menu_items.link_page_id, menu_items.link_url, menus.name AS menu_name
-                FROM menu_items
-                LEFT JOIN menus ON menus.id = menu_items.menu_id
-                WHERE menu_items.link_page_id = '" . $usage_page_id . "'
-                OR menu_items.link_url LIKE '" . e($usage_like) . "'
-                ORDER BY menus.name, menu_items.sort_order
-                LIMIT " . $usage_window),
+        $usage_add(lang('Menu Items'), pg_explorer_page_usage_take_paged(
+            function ($offset, $limit) use ($usage_page_id, $usage_like) {
+                return db_items(
+                    "SELECT menu_items.id, menu_items.name, menu_items.menu_id, menu_items.link_page_id, menu_items.link_url, menus.name AS menu_name
+                    FROM menu_items
+                    LEFT JOIN menus ON menus.id = menu_items.menu_id
+                    WHERE menu_items.link_page_id = '" . $usage_page_id . "'
+                    OR menu_items.link_url LIKE '" . e($usage_like) . "'
+                    ORDER BY menus.name, menu_items.sort_order, menu_items.id
+                    LIMIT " . (int) $offset . ", " . (int) $limit);
+            },
             function ($row) use ($usage_page_id, $usage_name) {
                 return ((int) $row['link_page_id'] === $usage_page_id) || pg_explorer_page_link_found($row['link_url'], $usage_name);
             },
@@ -201,7 +267,9 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
                     'note' => (string) $row['menu_name'],
                     'url' => (($usage_role < 3) || in_array((int) $row['menu_id'], $usage_menus, true)) ? ('edit_menu_item.php?id=' . (int) $row['id']) : '');
             },
-            $usage_cap));
+            $usage_cap,
+            $usage_window,
+            $usage_max_rows));
     }
 
     // Short links whose destination is this page (a page, a catalog or a
@@ -228,7 +296,7 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
 
     // Content that links to the page's address. LIKE narrows the rows, the
     // address test drops "/about-us" for "/about".
-    $usage_scan = function ($table, $columns, $select, $label, $item) use ($usage_like, $usage_name, $usage_window, $usage_cap, $usage_add) {
+    $usage_scan = function ($table, $columns, $select, $label, $item, $order) use ($usage_like, $usage_name, $usage_window, $usage_max_rows, $usage_cap, $usage_add) {
 
         if (count($columns) == 0) {
             return;
@@ -240,8 +308,10 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
             $where[] = $column . " LIKE '" . e($usage_like) . "'";
         }
 
-        $usage_add($label, pg_explorer_page_usage_take(
-            db_items("SELECT " . $select . ", " . implode(', ', $columns) . " FROM " . $table . " WHERE (" . implode(' OR ', $where) . ") LIMIT " . $usage_window),
+        $usage_add($label, pg_explorer_page_usage_take_paged(
+            function ($offset, $limit) use ($select, $columns, $table, $where, $order) {
+                return db_items("SELECT " . $select . ", " . implode(', ', $columns) . " FROM " . $table . " WHERE (" . implode(' OR ', $where) . ") ORDER BY " . $order . " LIMIT " . (int) $offset . ", " . (int) $limit);
+            },
             function ($row) use ($columns, $usage_name) {
                 foreach ($columns as $column) {
                     $key = (($dot = strrpos($column, '.')) !== false) ? substr($column, $dot + 1) : $column;
@@ -254,7 +324,9 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
                 return false;
             },
             $item,
-            $usage_cap));
+            $usage_cap,
+            $usage_window,
+            $usage_max_rows));
     };
 
     $usage_scan(
@@ -267,14 +339,16 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
                 'name' => ($row['page_name'] !== null) ? (string) $row['page_name'] : (string) $row['pregion_name'],
                 'note' => (string) $row['pregion_name'],
                 'url' => (($row['page_id'] > 0) && $usage_folder_editable($row['page_folder'])) ? ('edit_page.php?id=' . (int) $row['page_id']) : '');
-        });
+        },
+        'pregion.pregion_id');
 
     $usage_scan(
         'page',
         $usage_columns('page', array('page_tree_code', 'page_tree_json')),
         'page_id, page_name, page_folder, page_type',
         lang('Pages'),
-        $usage_page_item);
+        $usage_page_item,
+        'page_id');
 
     $usage_scan(
         'cregion',
@@ -286,7 +360,8 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
                 'name' => (string) $row['cregion_name'],
                 'note' => '',
                 'url' => ($usage_role <= 1) ? ((($row['cregion_designer_type'] == 'yes') ? 'edit_designer_region.php?id=' : 'edit_common_region.php?id=') . (int) $row['cregion_id']) : '');
-        });
+        },
+        'cregion_id');
 
     $usage_scan(
         'style',
@@ -301,7 +376,8 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
             }
 
             return array('name' => (string) $row['style_name'], 'note' => '', 'url' => $url);
-        });
+        },
+        'style_id');
 
     // Edited inside whichever design uses them: named without a link.
     $usage_scan(
@@ -311,7 +387,8 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
         lang('Shared Components'),
         function ($row) {
             return array('name' => (string) $row['name'], 'note' => '', 'url' => '');
-        });
+        },
+        'id');
 
     // Ads link to pages in their content and caption. A role-3 user opens an
     // ad only in a region they edit (edit_ad.php).
@@ -328,8 +405,50 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
                     'name' => (string) $row['name'],
                     'note' => '',
                     'url' => (($usage_role < 3) || in_array((int) $row['ad_region_id'], $usage_ad_regions, true)) ? ('edit_ad.php?id=' . (int) $row['id']) : '');
-            });
+            },
+            'id');
     }
+
+    // Product, product group and calendar event descriptions and e-mail
+    // campaign bodies are rich text that links to pages too.
+    $usage_calendars = (bool) validate_calendars_access($user, true);
+
+    $usage_event_item = function ($row) use ($usage_role, $usage_calendars, $user) {
+        $open = pg_explorer_usage_event_open($usage_role, $usage_calendars, ($usage_role < 3) || ($usage_calendars && validate_calendar_event_access((int) $row['id'])), !empty($user['publish_calendar_events']), !empty($row['published']));
+
+        return array(
+            'name' => ((string) $row['name'] !== '') ? (string) $row['name'] : ('#' . (int) $row['id']),
+            'note' => '',
+            'url' => $open ? ('edit_calendar_event.php?id=' . (int) $row['id']) : '');
+    };
+
+    if (defined('ECOMMERCE') && ECOMMERCE === true) {
+        $usage_commerce_item = function ($url) use ($usage_role, $usage_commerce) {
+            return function ($row) use ($url, $usage_role, $usage_commerce) {
+                return array(
+                    'name' => ((string) $row['name'] !== '') ? (string) $row['name'] : ('#' . (int) $row['id']),
+                    'note' => '',
+                    'url' => ($usage_commerce || ($usage_role < 3)) ? ($url . (int) $row['id']) : '');
+            };
+        };
+
+        $usage_scan('products', $usage_columns('products', array('full_description', 'details', 'short_description')), 'id, name', lang('Products'), $usage_commerce_item('edit_product.php?id='), 'id');
+        $usage_scan('product_groups', $usage_columns('product_groups', array('description', 'short_description')), 'id, name', lang('Product Groups'), $usage_commerce_item('edit_product_group.php?id='), 'id');
+    }
+
+    $usage_scan('calendar_events', $usage_columns('calendar_events', array('full_description')), 'id, name, published', lang('Calendar Events'), $usage_event_item, 'id');
+
+    $usage_scan(
+        'email_campaigns',
+        $usage_columns('email_campaigns', array('body')),
+        'id, subject, created_user_id',
+        lang('Email Campaigns'),
+        function ($row) use ($usage_role, $user) {
+            $open = pg_explorer_usage_campaign_open($usage_role, !empty($user['manage_emails']), $row['created_user_id'], $user['id']);
+
+            return array('name' => ((string) $row['subject'] !== '') ? (string) $row['subject'] : ('#' . (int) $row['id']), 'note' => '', 'url' => $open ? ('edit_email_campaign.php?id=' . (int) $row['id']) : '');
+        },
+        'id');
 
     // Pages whose settings send visitors or e-mails to this page: a form's
     // next or confirmation page, a cart's next page, a catalog's detail page.
@@ -384,14 +503,16 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
     $usage_records = array();
 
     if (defined('ECOMMERCE') && ECOMMERCE === true) {
-        $usage_records[] = array('products', 'name', lang('Products'), 'edit_product.php?id=', $usage_commerce || ($usage_role < 3));
-        $usage_records[] = array('offers', 'code', lang('Offers'), 'edit_offer.php?id=', $usage_commerce || ($usage_role < 3));
+        $usage_records[] = array('products', 'name', lang('Products'), $usage_commerce_item('edit_product.php?id='), '');
+        $usage_records[] = array('offers', 'code', lang('Offers'), $usage_commerce_item('edit_offer.php?id='), '');
     }
 
-    $usage_records[] = array('calendar_events', 'name', lang('Calendar Events'), 'edit_calendar_event.php?id=', (bool) validate_calendars_access($user, true));
+    // An event is opened by the rule of its own screen, its calendars and
+    // its published state included.
+    $usage_records[] = array('calendar_events', 'name', lang('Calendar Events'), $usage_event_item, ', published');
 
     foreach ($usage_records as $usage_record) {
-        list($usage_table, $usage_name_column, $usage_label, $usage_url, $usage_open) = $usage_record;
+        list($usage_table, $usage_name_column, $usage_label, $usage_record_item, $usage_extra) = $usage_record;
 
         $usage_pointers = pg_explorer_page_usage_pointer_columns($usage_columns($usage_table));
 
@@ -407,7 +528,7 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
 
         $usage_add($usage_label, pg_explorer_page_usage_take(
             db_items(
-                "SELECT id, " . $usage_name_column . " AS record_name
+                "SELECT id, " . $usage_name_column . " AS name" . $usage_extra . "
                 FROM " . $usage_table . "
                 WHERE (" . implode(' OR ', $usage_where) . ")
                 ORDER BY " . $usage_name_column . "
@@ -415,12 +536,7 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
             function ($row) {
                 return true;
             },
-            function ($row) use ($usage_url, $usage_open) {
-                return array(
-                    'name' => ((string) $row['record_name'] !== '') ? (string) $row['record_name'] : ('#' . (int) $row['id']),
-                    'note' => '',
-                    'url' => $usage_open ? ($usage_url . (int) $row['id']) : '');
-            },
+            $usage_record_item,
             $usage_cap));
     }
 
