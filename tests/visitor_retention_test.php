@@ -577,3 +577,23 @@ function test_visitor_inside_period_text()
 	pg_assert_true(strpos($split, '90') !== false, 'names the period');
 	pg_assert_true(($split !== $whole) && ($whole !== $myisam) && ($split !== $myisam), 'one text for each');
 }
+
+// While the move to InnoDB copies the table, a row the cleanup removed after
+// it was copied came back with the copy at the swap: the move copies again
+// only the visits whose stop_timestamp moved. The removal now goes to the
+// copy too, and whole months go a chunk at a time meanwhile.
+function test_visitor_cleanup_copy_table()
+{
+	pg_assert_same(PG_VISITOR_MOVE_COPY, pg_visitor_cleanup_copy_table(array('visitors' => 'myisam', PG_VISITOR_MOVE_COPY => 'innodb', PG_VISITOR_MOVE_OLD => '')), 'a copy under way');
+	pg_assert_same('', pg_visitor_cleanup_copy_table(array('visitors' => 'myisam', PG_VISITOR_MOVE_COPY => '', PG_VISITOR_MOVE_OLD => '')), 'no copy');
+	pg_assert_same('', pg_visitor_cleanup_copy_table(array('visitors' => 'innodb', PG_VISITOR_MOVE_COPY => 'myisam', PG_VISITOR_MOVE_OLD => '')), 'not a copy the move made');
+	pg_assert_same('', pg_visitor_cleanup_copy_table(array()), 'nothing read');
+
+	$reflection = new ReflectionFunction('pg_visitor_cleanup_run');
+	$lines = file($reflection->getFileName());
+	$body = implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+
+	pg_assert_contains('pg_visitor_cleanup_copy_table(pg_visitor_move_engines())', $body, 'the run looks for a copy');
+	pg_assert_contains('($copy_table === \'\')', $body, 'no month is dropped while a copy is under way');
+	pg_assert_contains('"DELETE FROM `" . $copy_table . "`', $body, 'each chunk is removed from the copy too');
+}
