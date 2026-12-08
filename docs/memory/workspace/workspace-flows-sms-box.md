@@ -14,6 +14,7 @@ description: Flows' Send an SMS box (kind sms, #9290): the record's person's mob
 ## How does it send?
 - Only queued: `pg_sms_enqueue()` (`platform/sms-outbox-queue.md`), never `pg_sms_send()`. Reference `flow:<run>:<pass>:<box>` so a box run again does not queue twice.
 - info goes as SMS kind `flow` (transactional, no İYS check, label Automation flow on the queue tab). marketing goes as kind `marketing`: `pg_sms_marketing_permission()` first (the campaigns' rule, `platform/sms-marketing-kind.md`); a refusal leaves the box done with sent 0. It expires 6 hours after queueing, as a campaign's message.
+- The filled text drops the word joiners (U+2060) a value with a brace carries (`ws_step_sms_body()`): one left in sent the whole message as UCS-2, 70 characters a part instead of 160.
 - Output `sent` (1 queued, 0 not). The run's sentence shows only the number's last four digits.
 
 ## Where is it offered?
