@@ -45,6 +45,7 @@ function pg_waiting_place_defaults()
         'move_back'        => 0,
         'staff'            => array(),
         'keep_days'        => PG_WAITING_KEEP_DAYS,
+        'key_top'          => array('s' => 0, 'p' => 0),
     );
 }
 
@@ -83,20 +84,23 @@ function pg_waiting_text($value, $length)
  * A list of keyed rows (services, priority groups) cleaned: a row keeps its
  * key when it has the prefix and is not taken yet, else gets the next free
  * one, so a key named by numbers already taken never moves to another row.
- * Rows without a name are dropped. Pure.
+ * Rows without a name are dropped. A new key is above $floor too, the
+ * highest number given before, so a removed row's key is never given to
+ * another row. Pure.
  *
  * @param mixed  $rows   list of array(key, name, …)
  * @param string $prefix 's' for services, 'p' for priority groups
  * @param int    $max    rows kept at most
  * @param int    $length a name's length at most
+ * @param int    $floor  the highest key number given before
  * @return array list of array(key, name) plus the row's other fields
  */
-function pg_waiting_keyed_rows($rows, $prefix, $max, $length)
+function pg_waiting_keyed_rows($rows, $prefix, $max, $length, $floor = 0)
 {
     $rows = is_array($rows) ? array_values($rows) : array();
     $kept = array();
     $taken = array();
-    $top = 0;
+    $top = max(0, (int) $floor);
 
     foreach ($rows as $row) {
         $key = (is_array($row) && isset($row['key'])) ? (string) $row['key'] : '';
@@ -127,13 +131,35 @@ function pg_waiting_keyed_rows($rows, $prefix, $max, $length)
 }
 
 /**
+ * The highest key number among keyed rows of a prefix: 3 for s1 and s3, 0
+ * for none. Pure.
+ *
+ * @param mixed  $rows
+ * @param string $prefix
+ * @return int
+ */
+function pg_waiting_key_top($rows, $prefix)
+{
+    $top = 0;
+
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        if (is_array($row) && isset($row['key']) && is_scalar($row['key']) && (preg_match('/^' . $prefix . '(\d{1,5})$/', (string) $row['key'], $match) === 1)) {
+            $top = max($top, (int) $match[1]);
+        }
+    }
+
+    return $top;
+}
+
+/**
  * A place's services cleaned: key, name, letter (one Latin capital) and the
  * minutes the estimate starts with (1 to 240, 10 when not given). Pure.
  *
  * @param mixed $services JSON text or list
+ * @param int   $floor    the highest service key number given before
  * @return array list of array(key, name, letter, minutes)
  */
-function pg_waiting_services_clean($services)
+function pg_waiting_services_clean($services, $floor = 0)
 {
     if (is_string($services)) {
         $services = json_decode($services, true);
@@ -141,7 +167,7 @@ function pg_waiting_services_clean($services)
 
     $clean = array();
 
-    foreach (pg_waiting_keyed_rows($services, 's', PG_WAITING_SERVICES_MAX, 60) as $service) {
+    foreach (pg_waiting_keyed_rows($services, 's', PG_WAITING_SERVICES_MAX, 60, $floor) as $service) {
         $clean[] = array(
             'key'     => $service['key'],
             'name'    => $service['name'],
@@ -216,9 +242,15 @@ function pg_waiting_place_settings($settings)
         $out['notices']['texts'][$text] = pg_waiting_text($notices['texts'][$text] ?? '', 500);
     }
 
+    // The highest keys ever given, so a removed service's or group's key
+    // never names another one: numbers keep the key they were taken with.
+    $tops = (isset($in['key_top']) && is_array($in['key_top'])) ? $in['key_top'] : array();
+    $out['key_top']['s'] = pg_waiting_int($tops['s'] ?? '', 0, 99999, 0);
+    $out['key_top']['p'] = pg_waiting_int($tops['p'] ?? '', 0, 99999, 0);
     $out['priority'] = array_map(function ($group) {
         return array('key' => $group['key'], 'name' => $group['name']);
-    }, pg_waiting_keyed_rows($in['priority'] ?? array(), 'p', PG_WAITING_PRIORITY_MAX, 60));
+    }, pg_waiting_keyed_rows($in['priority'] ?? array(), 'p', PG_WAITING_PRIORITY_MAX, 60, $out['key_top']['p']));
+    $out['key_top']['p'] = max($out['key_top']['p'], pg_waiting_key_top($out['priority'], 'p'));
     $out['booking_staff'] = array_values(array_unique(array_filter(array_map('intval', (array) ($in['booking_staff'] ?? array())))));
     $out['grace_minutes'] = pg_waiting_int($in['grace_minutes'] ?? '', 0, 60, 10);
     $out['not_here_minutes'] = pg_waiting_int($in['not_here_minutes'] ?? '', 1, 60, 3);
@@ -253,7 +285,11 @@ function pg_waiting_place_input($post, $place, $today)
         $services[] = array('key' => $column('service_key', $i), 'name' => $column('service_name', $i), 'letter' => $column('service_letter', $i), 'minutes' => $column('service_minutes', $i));
     }
 
-    $services = pg_waiting_services_clean($services);
+    // The keys given before: the stored rows' and the highest kept, so a
+    // row removed in this save or an earlier one never lends its key.
+    $stored = pg_waiting_place_settings($place['settings'] ?? null);
+    $service_top = max($stored['key_top']['s'], pg_waiting_key_top($place['services'] ?? array(), 's'));
+    $services = pg_waiting_services_clean($services, $service_top);
     $letters = array();
 
     foreach ($services as $service) {
@@ -283,7 +319,6 @@ function pg_waiting_place_input($post, $place, $today)
         $priority[] = array('key' => $column('priority_key', $i), 'name' => $column('priority_name', $i));
     }
 
-    $stored = pg_waiting_place_settings($place['settings'] ?? null);
     $settings = pg_waiting_place_settings(array(
         'cap'              => ($post['cap'] ?? '') === '' ? 0 : $post['cap'],
         'closed_text'      => $post['closed_text'] ?? '',
@@ -303,6 +338,7 @@ function pg_waiting_place_input($post, $place, $today)
         'move_back'        => !empty($post['move_back']),
         'staff'            => $stored['staff'],
         'keep_days'        => $post['keep_days'] ?? '',
+        'key_top'          => array('s' => max($service_top, pg_waiting_key_top($services, 's')), 'p' => $stored['key_top']['p']),
     ));
 
     $name = pg_waiting_text($post['name'] ?? '', 150);
@@ -537,6 +573,7 @@ function pg_waiting_place_create($name, $service, $user_id)
         array('key' => 'p2', 'name' => lang('Disabled person')),
         array('key' => 'p3', 'name' => lang('Pregnant')),
     );
+    $settings['key_top'] = array('s' => 1, 'p' => 3);
     $services = array(array('key' => 's1', 'name' => $service, 'letter' => 'A', 'minutes' => 10));
     $now = time();
 
