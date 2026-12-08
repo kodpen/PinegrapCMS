@@ -175,3 +175,49 @@ function test_api_cors_file_answer_headers_readable()
 
 	pg_assert_contains('api_with_exposed_headers(api_extra_headers())', $file, 'api_send_file() exposes');
 }
+
+// A page on the site's own address signs in as it did before the list
+// existed: a browser sends Origin on every POST, a same-origin one included,
+// so with the list empty the site's own pages were refused. The own origin is
+// the site's configured scheme and host name, a default port left out as a
+// browser does; never the Host header, which a rebinding page names.
+function test_api_cors_own_origin_passes_token_routes()
+{
+	pg_assert_same('https://shop.example.com', api_cors_own_origin(true, 'Shop.Example.com'), 'https');
+	pg_assert_same('https://shop.example.com', api_cors_own_origin(true, 'shop.example.com:443'), 'https default port');
+	pg_assert_same('http://intranet', api_cors_own_origin(false, 'intranet:80'), 'http default port');
+	pg_assert_same('http://intranet:8080', api_cors_own_origin(false, 'intranet:8080'), 'http own port');
+	pg_assert_same('', api_cors_own_origin(true, ''), 'no host');
+	pg_assert_same('', api_cors_own_origin(true, "a.example\r\nX: y"), 'not a host');
+
+	$token = array('id' => 'auth.login', 'public' => true);
+	$own = 'https://shop.example.com';
+
+	pg_assert_true(!api_cors_token_route_refused($token, 'https://shop.example.com', array(), $own), 'own origin, empty list');
+	pg_assert_true(!api_cors_token_route_refused($token, 'http://intranet', array(), 'http://intranet'), 'own http origin');
+	pg_assert_true(api_cors_token_route_refused($token, 'https://evil.example', array(), $own), 'another origin');
+	pg_assert_true(api_cors_token_route_refused($token, 'https://shop.example.com.evil.test', array(), $own), 'suffix');
+	pg_assert_true(api_cors_token_route_refused($token, 'null', array(), $own), 'null origin');
+	pg_assert_true(api_cors_token_route_refused($token, 'https://shop.example.com', array(), ''), 'no own origin known');
+
+	$bootstrap = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/bootstrap.php');
+
+	pg_assert_contains('api_cors_token_route_refused($route, $cors_origin, $cors_list, api_cors_own_origin(', $bootstrap, 'the API passes its own origin');
+	pg_assert_contains("api_cors_own_origin(defined('URL_SCHEME') && (URL_SCHEME === 'https://'), defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '')", $bootstrap, 'from the configured address, not the Host header');
+}
+
+// A host typed in its own letters is the origin a browser sends in its
+// ASCII form: https://bücher.example is sent as https://xn--bcher-kva.example,
+// so the save took it, and the request matched it, only in that form.
+function test_api_cors_origin_normalize_idn()
+{
+	if (!function_exists('idn_to_ascii')) {
+		return;
+	}
+
+	pg_assert_same('https://xn--bcher-kva.example', api_cors_origin_normalize('https://bücher.example'), 'idn host');
+	pg_assert_same('https://xn--bcher-kva.example:8443', api_cors_origin_normalize('HTTPS://BÜCHER.example:8443'), 'idn host, case and port');
+	pg_assert_same('https://xn--bcher-kva.example', api_cors_origin_match('https://xn--bcher-kva.example', array(api_cors_origin_normalize('https://bücher.example'))), 'matches the sent form');
+	pg_assert_same('', api_cors_origin_normalize('https://bücher.example/path'), 'still no path');
+	pg_assert_same('', api_cors_origin_normalize('https://*.bücher.example'), 'still no wildcard');
+}

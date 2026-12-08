@@ -61,6 +61,15 @@ function api_cors_origin_normalize($origin) {
 
 	}
 
+	// A host typed in its own letters is sent by a browser in its ASCII
+	// (punycode) form, so it is kept in that form; without the intl
+	// extension such a host stays refused.
+	if (preg_match('~[^\x00-\x7f]~', $origin)) {
+
+		$origin = api_cors_idn_ascii($origin);
+
+	}
+
 	if (in_array($origin, api_cors_native_origins(), true)) {
 
 		return $origin;
@@ -98,6 +107,55 @@ function api_cors_origin_normalize($origin) {
 	}
 
 	return 'https://' . $host;
+
+}
+
+// An https origin whose host holds non-ASCII letters, with that host in its
+// ASCII form, or '' when it is no such origin or cannot be converted.
+function api_cors_idn_ascii($origin) {
+
+	if (!function_exists('idn_to_ascii') || !defined('INTL_IDNA_VARIANT_UTS46')) {
+
+		return '';
+
+	}
+
+	if (!preg_match('~^https://([^/?#@:\[\]\s*]+)((?::[0-9]{1,5})?)$~u', $origin, $match)) {
+
+		return '';
+
+	}
+
+	$host = @idn_to_ascii(mb_strtolower($match[1], 'UTF-8'), defined('IDNA_NONTRANSITIONAL_TO_ASCII') ? IDNA_NONTRANSITIONAL_TO_ASCII : 0, INTL_IDNA_VARIANT_UTS46);
+
+	return (is_string($host) && ($host !== '')) ? 'https://' . strtolower($host) . $match[2] : '';
+
+}
+
+// The origin a page on this site itself sends: the site's scheme and host
+// name (its configured address), a default port left out as a browser leaves
+// it out. '' when the host is no host name.
+function api_cors_own_origin($https, $host) {
+
+	$host = strtolower(trim((string)$host));
+
+	if (!preg_match('~^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*|\[[0-9a-f:.]+\])(?::([0-9]{1,5}))?$~D', $host, $match)) {
+
+		return '';
+
+	}
+
+	$scheme = $https ? 'https' : 'http';
+
+	$port = isset($match[2]) ? (int)$match[2] : 0;
+
+	if ($port === 0 || $port === ($https ? 443 : 80)) {
+
+		return $scheme . '://' . $match[1];
+
+	}
+
+	return $scheme . '://' . $match[1] . ':' . $port;
 
 }
 
@@ -188,8 +246,10 @@ function api_cors_headers($origin, $list, $preflight) {
 // Whether a token route (a 'public' row of api_schema(): POST /auth/login,
 // /auth/pair, /auth/refresh, /auth/logout) refuses this call: it came from a
 // browser - it carries an Origin - that is not listed. A server or a native
-// client that sends no Origin passes as before.
-function api_cors_token_route_refused($route, $origin, $list) {
+// client that sends no Origin passes as before, and so does a page on the
+// site's own origin ($own, api_cors_own_origin()): a browser sends Origin on a
+// same-origin POST too, and such a page is no page elsewhere.
+function api_cors_token_route_refused($route, $origin, $list, $own = '') {
 
 	if (!is_array($route) || empty($route['public'])) {
 
@@ -198,6 +258,12 @@ function api_cors_token_route_refused($route, $origin, $list) {
 	}
 
 	if (!is_string($origin) || trim($origin) === '') {
+
+		return false;
+
+	}
+
+	if (((string)$own !== '') && (strtolower(trim($origin)) === (string)$own)) {
 
 		return false;
 
