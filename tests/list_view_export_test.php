@@ -55,6 +55,29 @@ function test_list_view_export_columns_without_a_usable_key()
 	pg_assert_same(array(), pg_list_view_export_columns(array(), array('name')), 'a list with no column');
 }
 
+// A list whose first column is a picture (Contacts, Duplicate Products):
+// the picture is never written, so it is not put in front either.
+function test_list_view_export_columns_first_column_a_picture()
+{
+	$columns = pg_list_table_columns(array(
+		'picture' => array('heading' => 'Image', 'kind' => 'image'),
+		'name' => array('heading' => 'Name'),
+		'email' => array('heading' => 'Email'),
+	));
+
+	pg_assert_same(array('name', 'email'), array_keys(pg_list_view_export_columns($columns, array('picture', 'name', 'email'))), 'the picture the browser shows is not written');
+	pg_assert_same(array('email'), array_keys(pg_list_view_export_columns($columns, array('email'))), 'the picture is not put in front');
+}
+
+// Badges and chips drawn side by side are separate words in the file.
+function test_list_view_export_text_of_side_by_side_elements()
+{
+	pg_assert_same('Red Blue', pg_list_view_export_text('<span class="badge me-1">Red</span><span class="badge me-1">Blue</span>'), 'two badges');
+	pg_assert_same('Cart over 100 → Free shipping', pg_list_view_export_text('<span class="badge"><i class="bi bi-funnel" aria-hidden="true"></i> Cart over 100</span><span class="small">→</span><span class="badge"><i class="bi bi-truck" aria-hidden="true"></i> Free shipping</span>'), 'chips and an arrow');
+	pg_assert_same('m2', pg_list_view_export_text('m<sup>2</sup>'), 'a raised figure stays on its word');
+	pg_assert_same('Blue shirt', pg_list_view_export_text('<strong>Blue</strong> shirt'), 'text after an element as it is');
+}
+
 function test_list_view_export_text_of_html()
 {
 	pg_assert_same('Blue shirt (XL)', pg_list_view_export_text('<a href="#"><strong>Blue</strong> shirt</a> <span class="text-muted">(XL)</span>'), 'nested tags');
