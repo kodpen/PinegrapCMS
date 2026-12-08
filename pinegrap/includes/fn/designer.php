@@ -4563,6 +4563,70 @@ function pg_designer_sync_asset_files($custom_css_json, $custom_js_json, $user_i
     }
 }
 
+/**
+ * A CSS or JS asset list with each inline file asset (type css, js or json,
+ * a plain file name, content) under a name this site does not use yet.
+ * pg_designer_sync_asset_files() writes every such asset into the files
+ * directory under its name, which would overwrite a file of this site with
+ * the same name. A taken name becomes "<base>-<n>" with its extension; the
+ * page prints an inline asset from the list, so the name is only the
+ * file's. Two assets of the list never share a name either (case is
+ * ignored). Managed file entries (`_file`) name this site's own files and
+ * are left alone. $is_taken(name) says whether this site uses a name. The
+ * list is returned as it came when no name changes.
+ *
+ * @param mixed    $json
+ * @param callable $is_taken
+ * @return mixed
+ */
+function pg_designer_asset_free_names($json, $is_taken)
+{
+    if (!is_string($json) || $json === '') return $json;
+    $list = json_decode($json, true);
+    if (!is_array($list)) return $json;
+    $used = array();
+    $changed = false;
+    foreach ($list as $i => $asset) {
+        if (!is_array($asset) || !empty($asset['_file']) || !isset($asset['type'], $asset['name'], $asset['content'])
+            || !in_array($asset['type'], array('css', 'js', 'json'), true)
+            || !pg_migration_design_file_name_valid($asset['name'])) {
+            continue;
+        }
+        $name = (string)$asset['name'];
+        $dot = strrpos($name, '.');
+        $base = substr($name, 0, $dot);
+        $ext = substr($name, $dot);
+        $candidate = $name;
+        for ($n = 2; isset($used[strtolower($candidate)]) || call_user_func($is_taken, $candidate); $n++) {
+            $candidate = $base . '-' . $n . $ext;
+            if ($n > 999) {
+                $candidate = $base . '-' . substr(md5(uniqid('', true)), 0, 8) . $ext;
+                break;
+            }
+        }
+        $used[strtolower($candidate)] = true;
+        if ($candidate !== $name) {
+            $list[$i]['name'] = $candidate;
+            $changed = true;
+        }
+    }
+    return $changed ? json_encode($list, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : $json;
+}
+
+/**
+ * Whether this site already uses a name an inline asset would be written
+ * under: a file, page or folder of the same name (get_unique_name()), or a
+ * file in the files directory the `files` table does not list.
+ *
+ * @param string $name
+ * @return bool
+ */
+function pg_designer_asset_name_taken($name)
+{
+    if (get_unique_name(array('name' => $name, 'type' => 'file')) !== $name) return true;
+    return defined('FILE_DIRECTORY_PATH') && file_exists(FILE_DIRECTORY_PATH . '/' . $name);
+}
+
 // Recursive function to render a single tree node and its children as HTML.
 // $depth tracks shared_ref nesting to prevent infinite recursion (legacy — now unused since
 // shared_ref emits a marker instead of recursing; kept for backward-compat signature).
@@ -10295,6 +10359,13 @@ function pg_design_template_install($template_id, $user, $opts = array())
     // User Styles and fonts (pg_design_template_user_styles()). A template
     // without them gives the design none. A list without the framework rows
     // gets them, so User Styles print after Bootstrap and the look.
+    // The inline assets are written into the files directory under their
+    // names: one this site already uses (another design's file, an upload,
+    // the file of an earlier install of this template) gets a free name in
+    // the new design's list, so no file of the site is overwritten.
+    foreach (array('css', 'js') as $asset_key) {
+        $tp['assets'][$asset_key] = (string)pg_designer_asset_free_names((string)$tp['assets'][$asset_key], 'pg_designer_asset_name_taken');
+    }
     $style_data = array(
         'style_id'                          => 0,
         'name'                              => (string)$tp['style_name'],
