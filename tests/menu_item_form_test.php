@@ -241,3 +241,51 @@ function test_menu_item_sort_action_uses_plan()
 	pg_assert_true(strpos($body, 'pg_menu_item_sort_plan(') !== false, 'the sort action checks the plan');
 	pg_assert_true(strpos($body, 'pg_menu_item_sort_plan(') < strpos($body, 'UPDATE menu_items'), 'before writing');
 }
+
+// The Position field names the sibling printed just above the item, in the
+// site's order (sort order, then id), so items that share a sort order keep
+// their place when the form is saved unchanged.
+function test_menu_item_form_id_above()
+{
+	pg_assert_same('', pg_menu_item_form_id_above(array(4, 7, 9), 4), 'the first item is at the top');
+	pg_assert_same('7', pg_menu_item_form_id_above(array(4, 7, 9), 9), 'the sibling just above');
+	pg_assert_same('4', pg_menu_item_form_id_above(array('4', '7'), '7'), 'ids as the database gives them');
+	pg_assert_same('', pg_menu_item_form_id_above(array(4, 7), 12), 'an item not on the level goes to the top');
+	pg_assert_same('', pg_menu_item_form_id_above(array(), 3), 'an empty level');
+
+	// Saved with that position, the level keeps its order.
+	pg_assert_same(array('4', '7', 9), pg_menu_item_form_level_order(array('4', '7'), 9, pg_menu_item_form_id_above(array(4, 7, 9), 9), false), 'a tied last item stays last');
+}
+
+// The screen reads the level in the site's order and asks the pure function.
+function test_menu_item_form_edit_screen_orders_ties_by_id()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
+
+	pg_assert_contains('pg_menu_item_form_id_above(', $source, 'the position comes from the level order');
+	pg_assert_same(0, preg_match('/AND \(sort_order < \?\)/', $source), 'no sort order comparison, which skips tied siblings');
+	pg_assert_same(0, preg_match('/ORDER BY sort_order\s*"/', $source), 'every level read breaks ties by id');
+}
+
+// The id the access check passes is the id saved and deleted: never
+// $_REQUEST (a cookie named id can feed it) nor a second read of the post.
+function test_menu_item_form_edit_screen_acts_on_checked_id()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
+
+	pg_assert_same(0, substr_count($source, "\$_REQUEST['id']"), 'no $_REQUEST id');
+	pg_assert_same(1, substr_count($source, "\$_POST['id']"), 'the post id is read once, in the gate');
+	pg_assert_same(1, substr_count($source, "\$_GET['id']"), 'the query id is read once, in the gate');
+	pg_assert_contains('delete_menu_items($id);', $source, 'delete removes the checked item');
+}
+
+// A fresh Create Menu Item reads the parent once the kept form is cleared:
+// the parent of the item created last no longer preselects itself.
+function test_menu_item_form_create_screen_reads_parent_after_clearing()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_menu_item.php');
+	$remove = strpos($source, '$liveform->remove_form();');
+	$options = strpos($source, 'get_menu_item_options(');
+
+	pg_assert_true(($remove !== false) && ($options !== false) && ($remove < $options), 'the parent options are built after the form is cleared');
+}

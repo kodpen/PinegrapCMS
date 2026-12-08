@@ -4,7 +4,7 @@
  *
  * Tests for pg_request_refuse_lists() (includes/fn/core.php) and the create
  * and edit screens of ads, ad regions, auto dialogs, contact groups,
- * containers, key codes, login regions, menus and product attributes. Their
+ * containers, key codes, login regions, menus, menu items and product attributes. Their
  * forms draw no list; a field posted as one (name[]=x) logged "Array to
  * string conversion" and saved "Array", so the save is now refused before
  * the fields reach the session.
@@ -28,7 +28,7 @@ function pg_test_refuse_lists_screens()
 {
 	$screens = array();
 
-	foreach (array('ad', 'ad_region', 'auto_dialog', 'contact_group', 'container', 'key_code', 'login_region', 'menu', 'product_attribute') as $record) {
+	foreach (array('ad', 'ad_region', 'auto_dialog', 'contact_group', 'container', 'key_code', 'login_region', 'menu', 'menu_item', 'product_attribute') as $record) {
 		foreach (array('add_', 'edit_') as $prefix) {
 			$screens[$prefix . $record . '.php'] = 'includes/forms/' . $record . '_form.php';
 		}

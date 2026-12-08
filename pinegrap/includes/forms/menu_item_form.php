@@ -333,6 +333,31 @@ function pg_menu_item_form_level_order($sibling_ids, $item_id, $position, $paren
 }
 
 /**
+ * The Position value of an item: the id of the sibling printed just above
+ * it, or '' (Top) when it is first or not on the level. The level is read
+ * in the site's order (sort order, then id), so items that share a sort
+ * order keep their place when the form is saved unchanged. Pure.
+ *
+ * @param array $level_ids  The level's ids, the item's included, in order
+ * @param int|string $item_id
+ * @return string
+ */
+function pg_menu_item_form_id_above($level_ids, $item_id)
+{
+    $above = '';
+
+    foreach ($level_ids as $level_id) {
+        if ((string) $level_id === (string) $item_id) {
+            return $above;
+        }
+
+        $above = (string) $level_id;
+    }
+
+    return '';
+}
+
+/**
  * Stamps the menu as modified now by the user.
  *
  * @param int|string $menu_id
