@@ -1,6 +1,6 @@
 ---
 name: workspace-api-flow-draft-patch
-description: A flow's draft through the API (GF6): boxes sent without a place laid out (ws_flow_draft_place()), POST /workspace/flows/{id}/patch, a proposed flow's frames and leave rules
+description: A flow's draft through the API (GF6, #14398): boxes sent without a place laid out (ws_flow_draft_place()), POST /workspace/flows/{id}/patch, a proposed flow's frames and leave rules
 ---
 
 ## Where do boxes sent without x and y go?
