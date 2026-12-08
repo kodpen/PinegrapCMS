@@ -295,3 +295,16 @@ function test_theme_picker_js_own_item_worn_shows_yours()
 	pg_assert_same(array('yours', 'yours'), $out['builtIn'], 'a built-in look worn later leaves the chips as they are');
 	pg_assert_true($out['on'], 'the worn palette of one\'s own is drawn and marked');
 }
+
+// A template's pair card too narrow for both names on one line (the
+// installer's two a row on a phone) puts the look's name under the
+// palette's instead of cutting both ("Boots… Modern …").
+function test_theme_picker_css_narrow_pair_card_wraps_names()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_theme_picker.src.css');
+	$at = strpos($css, '.pgtp-grid-tpl .pgtp-name {');
+	pg_assert_true($at !== false, 'the template group has its own name rule');
+	$rule = substr($css, (int) $at, 120);
+	pg_assert_contains('flex-wrap: wrap;', $rule);
+	pg_assert_contains('row-gap: 0;', $rule);
+}
