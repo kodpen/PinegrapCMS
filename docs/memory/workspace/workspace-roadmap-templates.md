@@ -8,7 +8,7 @@ description: Team roadmap templates (PC12, #9562): Save as team template, the tw
 - It names no plan table: it reads a plan only through `ws_personal_plan()` and `ws_personal_plan_step_rows()` (`tests/workspace_roadmap_templates_test.php`). A template is never a plan: no plan reader, the gate or the API sees it. Why own tables: a template has no days, customer, reminder or people, and its rule (the team uses, the maker changes) is not the gate's.
 
 ## What does a template keep?
-- The plan's title, `all_day`, `start_minute` (time of day of a timed plan), `length_minutes` (an all-day plan in whole days × 1440), and each step with a title: `position`, `title`, `day_offset` (calendar days after the earliest dated step), `has_day` (a step with no day keeps none). Pure: `ws_roadmap_template_from_plan()`.
+- The plan's title, `all_day`, `start_minute` (time of day of a timed plan), `length_minutes` (an all-day plan in whole days × 1440; timed: calendar days × 1440 + end clock − start clock), and each step with a title: `position`, `title`, `day_offset` (calendar days after the earliest dated step), `has_day` (a step with no day keeps none). Pure: `ws_roadmap_template_from_plan()`.
 - No note, customer, people, done mark or task: a template names nobody but its maker (`user_id`).
 - At most 200 per person (`WS_ROADMAP_TEMPLATE_MAX`); a roadmap with no titled step is refused ("Add a step to the roadmap first.").
 
