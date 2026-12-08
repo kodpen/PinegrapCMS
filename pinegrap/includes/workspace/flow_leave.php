@@ -321,6 +321,13 @@ function ws_flow_run_leave($run, $label, $event = '')
 
     ws_flow_anchor_run_ended($run, 'left');
 
+    // The assistants' jobs of the run end with it, as for a cancelled run:
+    // their cards stop working and the box takes the next run's job
+    // instead of turning it away until the hourly look.
+    if (function_exists('ws_assist_jobs_end_with_run')) {
+        ws_assist_jobs_end_with_run((int) $run['id']);
+    }
+
     $kinds = array();
 
     foreach (ws_flow_run_steps($run['id']) as $step) {
