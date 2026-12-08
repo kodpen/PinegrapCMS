@@ -21,7 +21,7 @@ description: How a shipped design template gets a later feature (booking, calend
 
 ## What do the feature words mean?
 - "Booking": a `book_online` page with the booking widget and the template's `booking` key (sample services, hours). "Queue": a link to the walk-in queue's page; none was placed, as `queue.php` needs a place id a template cannot name (`design-template-salon-shop-map.md`).
-- "Calendar": a page with `calendar_view` and its event page; no template key makes sample calendars or events, so it opens empty. "Tickets": event tickets on those events.
+- "Calendar": a page with `calendar_view` and its event page, and the template's `events` key: Publish makes a sample calendar and events dated from that day while the site has none to come (`design-template-events.md`). "Tickets": event tickets on those events.
 - "Ratings": `'rating' => true` on the product page's comments. "Map": the "Map of places" block on the contact page.
 
 ## Which templates carry which lists?
