@@ -925,7 +925,9 @@ function pg_ups_rate_request($shipper, $ship_to, $package, $account)
         $shipper_address['StateProvinceCode'] = $shipper['state'];
     }
 
-    $shipper_address['PostalCode'] = $shipper['zip_code'];
+    // UPS takes nine characters at most, so a ZIP+4 with its hyphen is
+    // refused; the five digits rate the same.
+    $shipper_address['PostalCode'] = pg_usps_zip($shipper['zip_code']);
     $shipper_address['CountryCode'] = 'US';
 
     $shipper_block = array();
