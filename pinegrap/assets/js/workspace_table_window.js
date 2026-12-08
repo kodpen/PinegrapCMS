@@ -99,6 +99,22 @@
         return (field === 'starter') ? 'starter' : 'name';
     }
 
+    // A function that runs on its first call only; a later call does
+    // nothing and answers undefined. Pure.
+    function firstOnly(fn) {
+        var done = false;
+
+        return function () {
+            if (done) {
+                return undefined;
+            }
+
+            done = true;
+
+            return fn.apply(this, arguments);
+        };
+    }
+
     // A look A button: kind fill or ghost.
     function lookButton(kit, kind, label) {
         var node = kit.el('button', 'pg-button pg-button-' + kind + ' pg-button-sm');
@@ -360,10 +376,12 @@
         }
 
         // The result reaches the writing box only once the window has
-        // closed: an open dialog keeps the page inert.
-        function closeThen(next) {
+        // closed: an open dialog keeps the page inert. Only the first close
+        // runs its result: a double click on a size, Insert or "Create the
+        // file" would put two tables in the message or post two files.
+        var closeThen = firstOnly(function (next) {
             pgUI[win.kind].hide(win.node).then(next);
-        }
+        });
 
         function insertSmall(rows, columns) {
             closeThen(function () { hooks.insertTable(rows, columns); });
@@ -448,6 +466,7 @@
         mainWord: mainWord,
         samplesShown: samplesShown,
         nameAfterStarter: nameAfterStarter,
-        refusalField: refusalField
+        refusalField: refusalField,
+        firstOnly: firstOnly
     };
 }());

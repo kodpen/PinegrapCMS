@@ -175,3 +175,27 @@ function test_workspace_table_window_js_create_once_while_busy()
 	pg_assert_true(preg_match('/function createTable\(\) \{\n(\s+\/\/[^\n]*\n)*\s+if \(main\.disabled\) \{\n\s+return;\n\s+\}/', $create) === 1, 'a create already on its way is not sent again (Enter in Name, the button)');
 	pg_assert_true(strpos($create, 'busy(main, true);') !== false, 'the button is busy while the action runs');
 }
+
+// A double click on a size, on Insert or on "Create the file" closed the
+// window twice and ran its result twice: two tables in the message, two
+// .xlsx files posted.
+function test_workspace_table_window_js_result_once()
+{
+	$code = workspace_table_window_js_test_function('firstOnly');
+	pg_assert_true($code !== '', 'firstOnly() is in the window\'s script');
+
+	$result = workspace_table_window_js_test_node($code . '
+var runs = [];
+var once = firstOnly(function (a, b) { runs.push(a + "x" + b); return "ran"; });
+var first = once(2, 3);
+var second = once(4, 5);
+console.log(JSON.stringify({ runs: runs, first: first, second: second === undefined }));');
+
+	if ($result !== null) {
+		pg_assert_same(array('2x3'), $result['runs'], 'the wrapped function runs on the first call only, with its arguments');
+		pg_assert_true($result['first'] === 'ran' && $result['second'], 'the first call answers what it answered, a later one nothing');
+	}
+
+	$open = workspace_table_window_js_test_function('open');
+	pg_assert_true(strpos($open, 'var closeThen = firstOnly(function (next) {') !== false, 'the window is closed, and its result run, once');
+}
