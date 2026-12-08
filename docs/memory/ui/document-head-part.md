@@ -7,7 +7,7 @@ module: doc_head
 ## What is the document head?
 - The code of the head whose rule, order and windows are in `document-head.md`. Built by #12284; every window of that file builds it.
 - `assets/js/pg_doc_head.js`, served as written, and inside the canvas's bundle: `window.pgDocHead`. It and `includes/fn/doc_head.php` are Pinegrap Artifacts files under `license-editors.txt` (proprietary header), not MIT. A page prints `pg_doc_head_includes()` (once per page): the words as `window.pgDocHeadWords`, then the script.
-- No Bootstrap script: the more menu is the head's own (`.pg-doc-head-menu`, closed by Escape, an outside press, a row, or Tab once the focus has left it). A key on a row stops at the menu, Tab aside (#12485: the canvas took Delete). Styles: block "Look A: document head" at the end of `backend.src.css`. The canvas repeats the look in its own stylesheet.
+- No Bootstrap script: the more menu is the head's own (`.pg-doc-head-menu`, closed by Escape, heard on ⋯ too (#14386), an outside press, a row, or Tab once the focus has left it). A row's key stops at the menu, Tab aside (#12485). Styles: block "Look A: document head" at the end of `backend.src.css`. The canvas repeats the look in its own stylesheet.
 
 ## What does pgDocHead.build(options) take?
 - Each part is drawn only when given, left to right: `back`, `kind` {icon, tone, label} (the tile), `name` with `rename(name)` (renamable; a rejected promise or `false` puts the old name back) and `nameMax` (the field's length limit, #12485), `meta`, `state` + `stateInfo` {time, ago, reason}, `undo` {onUndo, onRedo, canUndo, canRedo}, `slot` (an element), `faces`, `share`, `download`, `main`, `menu`, `grow` {icon, label}, `close`, `words` (the caller's words over the page's).
