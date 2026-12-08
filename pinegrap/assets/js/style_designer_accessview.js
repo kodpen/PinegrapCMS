@@ -577,7 +577,9 @@ StyleDesigner.definePart('accessview', function (K) {
             V.pill.className = 'sd-av-pill';
             V.pill.setAttribute('role', 'status');
             V.pill.addEventListener('click', function (e) {
-                if (e.target.closest('[data-av="see-off"]')) setSee('');
+                // The pill goes with the filter: the focus moves to the
+                // card's "See as" rather than falling to the editor's page.
+                if (e.target.closest('[data-av="see-off"]')) { setSee(''); focusSeeButton(); }
             });
         }
         var text = _avSeePill(V.see);
@@ -633,8 +635,9 @@ StyleDesigner.definePart('accessview', function (K) {
         if (focusBack) focusSeeButton();
     }
 
+    // The card's "See as": the menu's button, or the narrow bar's select.
     function focusSeeButton() {
-        var b = V && V.card && V.card.querySelector('[data-av="see-menu"]');
+        var b = V && V.card && V.card.querySelector('[data-av="see-menu"], [data-av="see"]');
         if (b) b.focus();
     }
 
