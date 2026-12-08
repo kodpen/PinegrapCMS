@@ -1,6 +1,6 @@
 ---
 name: workspace-note-lock-gate
-description: Notes lock gate: ws_note_behind_lock(), code note_locked on the screen's note actions, list and presenter while closed, locking notes and groups, shares refused
+description: Notes lock gate: ws_note_behind_lock(), code note_locked on the screen's note actions and a locked group's delete, list and presenter while closed, locking notes and groups, shares refused
 ---
 
 ## Which notes are behind the lock?
@@ -14,8 +14,9 @@ description: Notes lock gate: ws_note_behind_lock(), code note_locked on the scr
 ## How are notes and groups locked?
 - Actions `ws_note_lock_note` (note_id, locked, confirm, pin) and `ws_note_group_lock` (group_id, …), owner only, after a PIN is set. Locking a shared one answers code `confirm` with `shares` until asked with confirm, then takes back direct shares (`ws_note_unshare()` each) and lets G5's sync drop group rows (`ws_note_group_shares_note_changed()`, `ws_note_group_shares_forget()` for a group, which also sends others' notes out). Unlocking needs the lock open (for the note; for a group the list) or `pin`.
 - Sharing is refused by `ws_note_lock_share_refusal()` inside `ws_note_share_people()`, `ws_note_share_channel()` and `ws_note_to_channel()`; a locked group by `ws_note_group_share_check()`.
+- Deleting an own locked group (`ws_note_group_delete()`, action `ws_note_group_delete`) while the person has a PIN and the lock is closed for the list (`ws_note_group_delete_needs_pin()`) is refused with code `note_locked` unless `pin` is sent and right; the group menu's Delete the group then asks for the PIN (`PGWsNoteLock.withPin()`) and sends it again. Why: the group's notes come out from behind the lock with it (#14329, fixed by PR #14349).
 - `ws_note_place`: an own shared note going into an own locked group answers `confirm`, then loses its shares (`ws_note_lock_place_check()` / `_after()`). A note shared with the person may go into their locked group; its owner's shares stay.
 
 ## Where are the tests?
-- `tests/workspace_note_lock_test.php`: `ws_note_lock_behind()`, `ws_note_lock_present()` (closed keeps the title only), `ws_note_lock_list_filter()`, `ws_note_lock_groups_redact()`. Locking with shares and the action gates are not unit-tested.
+- `tests/workspace_note_group_lock_delete_test.php`: the locked group's delete. `tests/workspace_note_lock_test.php`: `ws_note_lock_behind()`, `ws_note_lock_present()` (closed keeps the title only), `ws_note_lock_list_filter()`, `ws_note_lock_groups_redact()`. Locking with shares and the action gates are not unit-tested.
 - Every other reader (API 423, assistants, files, export, blocks, history): `workspace-note-lock-readers.md`.
