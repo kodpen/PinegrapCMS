@@ -20,7 +20,7 @@ description: Leaving a flow (FE14, flow_leave.php): leave rules in the graph, ev
 ## How does a run leave?
 - `ws_events_process()` calls `ws_flow_leave($event, $payload)` after `ws_flow_wake()`. It reads the open runs about each thing the event names (`ws_flow_leave_subjects()`: the contact, then the record) by `idx_subject`, at most 200 each, and ends those whose version has a rule for the event (`ws_flow_leave_rule()`).
 - An event a box caused (payload `_depth` > 0) ends no run, so a run never ends itself.
-- `ws_flow_run_leave()`: one conditional UPDATE to `left` with `finished_at`; open boxes skipped with "The run left the flow: <event's label>." (a task stays, an approval request stays open, `ws_flow_leave_result()`). A converted action's run is written back as skipped. No inbox line and no webhook: the owner is not told as for a failure.
+- `ws_flow_run_leave()`: one conditional UPDATE to `left` with `finished_at`; open boxes skipped with "The run left the flow: <event's label>." (a task stays, an approval request stays open, `ws_flow_leave_result()`). A converted action's run is written back as skipped. Its assistant jobs end (`ws_assist_jobs_end_with_run()`). No inbox line and no webhook: the owner is not told as for a failure.
 
 ## Where is left shown?
 - `ws_flow_run_statuses()` has `left` ("Left the flow"); the canvas's `RUN_STATES` and the flag's `FLAG_STATES` (`bi-box-arrow-right`, the secondary tone) cover the runs list, run view and run card. Swept at 30 days as other ended runs. Retry and skip are not offered on a left run.
