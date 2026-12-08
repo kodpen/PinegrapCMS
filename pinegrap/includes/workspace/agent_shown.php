@@ -138,11 +138,35 @@ function ws_agent_assistants()
  */
 function ws_agent_tags()
 {
+    return ws_agent_tags_of(ws_agents_shown());
+}
+
+/**
+ * The tags of a set of agents by their application. An application two
+ * agents work through reads as the one its key resolves to (the first app
+ * agent in id order, ws_agent_apps_taken()); a model agent only when no app
+ * agent is on it, the first in id order too. Pure.
+ *
+ * @param array[] $rows ws_agents rows: id, kind, app_id, handle, name
+ * @return array app_id => handle, name
+ */
+function ws_agent_tags_of($rows)
+{
+    $rows = array_values((array) $rows);
+
+    usort($rows, function ($a, $b) {
+        $kind = (int) (($a['kind'] ?? '') !== 'app') - (int) (($b['kind'] ?? '') !== 'app');
+
+        return ($kind !== 0) ? $kind : ((int) $a['id'] - (int) $b['id']);
+    });
+
     $tags = array();
 
-    foreach (ws_agents_shown() as $row) {
-        if (!isset($tags[(int) $row['app_id']])) {
-            $tags[(int) $row['app_id']] = array('handle' => (string) $row['handle'], 'name' => (string) $row['name']);
+    foreach ($rows as $row) {
+        $app_id = (int) ($row['app_id'] ?? 0);
+
+        if (($app_id > 0) && !isset($tags[$app_id])) {
+            $tags[$app_id] = array('handle' => (string) $row['handle'], 'name' => (string) $row['name']);
         }
     }
 
@@ -355,6 +379,23 @@ function ws_agent_request_progress_line($row)
 }
 
 /**
+ * The agent value a request's state is read by: an older app:<id> on a
+ * message as agent:<id> (ws_agent_request_line_value()), so the Activity
+ * list names the agent as the line under its message does; on no message
+ * the value stays, as an application's proposal carries app:<api app id>
+ * there. Pure.
+ *
+ * @param array $row ws_ai_requests: agent, message_id
+ * @return string
+ */
+function ws_agent_request_state_value($row)
+{
+    $value = (string) ($row['agent'] ?? '');
+
+    return ((int) ($row['message_id'] ?? 0) > 0) ? ws_agent_request_line_value($value) : $value;
+}
+
+/**
  * Where an agent's request stands, as the line under its message says it
  * (ws_claude_request_state()'s shape). A push door or a model that failed
  * says when it is tried again.
@@ -364,7 +405,7 @@ function ws_agent_request_progress_line($row)
  */
 function ws_agent_request_state($row)
 {
-    $parsed = ws_agent_request_parse((string) $row['agent']);
+    $parsed = ws_agent_request_parse(ws_agent_request_state_value($row));
     $agent = ($parsed && function_exists('ws_agents_ready') && ws_agents_ready())
         ? db_item("SELECT handle, kind, door_kind, door_failures, door_last_knock FROM ws_agents WHERE id = '" . (int) $parsed['id'] . "'")
         : null;
@@ -409,7 +450,8 @@ function ws_agent_requests_by_message($rows)
     $out = array();
 
     foreach ($rows as $row) {
-        $agent = (string) ($row['agent'] ?? 'claude');
+        // An app agent's older app:<id> row is the same agent as agent:<id>.
+        $agent = ws_agent_request_line_value((string) ($row['agent'] ?? 'claude'));
         $key = ($agent === 'mcp') ? 'mcp:' . (int) ($row['mcp_server_id'] ?? 0) : $agent;
 
         // A newer request replaces the agent's earlier one in place, so the
