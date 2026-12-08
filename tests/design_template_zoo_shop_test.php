@@ -152,6 +152,8 @@ function test_zoo_shop_widgets_point_at_each_other()
 		$tree = json_encode($w[$wk]['tree']);
 		foreach (array('"catalog_add_to_cart"', '"__detail_url"', '"__price_formatted"', '"__short_description"') as $t) pg_assert_contains($t, $tree, "$wk card: $t");
 		pg_assert_contains(json_encode(call_user_func($d['money'], $price)), $tree, "$wk: the sample card's price");
+		// Each card shows its own product's text, not the sample's words on every card.
+		pg_assert_contains('{"text":"__description"}', $tree, "$wk card: the product's own description");
 	}
 	pg_assert_same('{{tab:buy_tickets}}', $w['product_detail']['config']['catalog_listing_page_id'], 'the breadcrumb starts at the buy tickets page');
 	pg_assert_same('{{tab:checkout}}', $w['cart']['config']['next_page_id_without_shipping']);

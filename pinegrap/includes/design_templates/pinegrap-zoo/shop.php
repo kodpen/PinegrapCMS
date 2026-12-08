@@ -354,7 +354,10 @@ $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $
                     $link($title, '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $para($who, 'small text-body-secondary mb-0'),
+                // The product's own description (rich text, raw token); the
+                // sample's words show only on the canvas.
+                $el('div', 'small text-body-secondary', lang('Description'), array(),
+                    array('text' => $who, '_bindings' => array('text' => '__description'))),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3 border-top border-2 border-success-subtle', lang('Buy Line'), array(
                     $span($price, 'pzo-price fw-bold fs-5 text-success-emphasis', lang('Price'), $bind('__price_formatted')),
                     $shop_button(lang('Add to cart'), 'success', 'position-relative z-2 rounded-pill text-nowrap',
