@@ -157,3 +157,62 @@ function test_workspace_canvas_write_fonts_and_rows()
 		pg_assert_true(strpos($tools[2]['description'], $word) !== false, 'edit_canvas names ' . $word);
 	}
 }
+
+function test_workspace_canvas_write_box_not_a_number()
+{
+	// A place that is no number is refused before any sum is made of it.
+	foreach (array('abc', array(1), null, true) as $value) {
+		foreach (array(array('type' => 'text', 'text' => 'a'), array('type' => 'icon', 'icon' => 'star'), array('type' => 'shape', 'shape' => 'ellipse')) as $add) {
+			pg_assert_same('box', workspace_canvas_write_apply(array($add + array('op' => 'add', 'x' => $value)))['error'], json_encode($add) . ' x ' . json_encode($value));
+			pg_assert_same('box', workspace_canvas_write_apply(array($add + array('op' => 'add', 'y' => $value)))['error'], json_encode($add) . ' y ' . json_encode($value));
+		}
+	}
+}
+
+function test_workspace_canvas_write_svg_add_named()
+{
+	$svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>';
+	$done = workspace_canvas_write_apply(array(array('op' => 'add', 'svg' => $svg, 'name' => 'logo'), array('op' => 'box', 'layer' => 'logo', 'x' => 5)));
+	pg_assert_same(array('', 'logo', 5), array($done['error'], $done['doc']['layers'][1]['name'] ?? null, $done['doc']['layers'][1]['x']), 'an svg add takes a name a later operation finds');
+
+	$locked = workspace_canvas_write_apply(array(array('op' => 'add', 'svg' => $svg, 'lock' => true)));
+	pg_assert_same(true, $locked['doc']['layers'][1]['locked'] ?? null, 'and a lock');
+	pg_assert_same('name', workspace_canvas_write_apply(array(array('op' => 'add', 'svg' => $svg, 'name' => 'l0')))['error'], 'a name taken is refused');
+	pg_assert_same('lock', workspace_canvas_write_apply(array(array('op' => 'add', 'svg' => $svg, 'lock' => 'yes')))['error'], 'a lock is true or false');
+}
+
+function test_workspace_canvas_write_line_stroke_refit()
+{
+	$doc = workspace_canvas_write_apply(array(array('op' => 'add', 'type' => 'shape', 'shape' => 'line', 'x1' => 0, 'y1' => 100, 'x2' => 200, 'y2' => 100)))['doc'];
+	$line = ws_canvas_edit_apply($doc, array(array('op' => 'style', 'layer' => 'l1', 'stroke' => 20)))['doc']['layers'][1];
+	pg_assert_same(array(0, 90, 200, 20, 0), array($line['x'], $line['y'], $line['w'], $line['h'], $line['rot']), 'the box as thick as the new stroke, around the same middle (refitLine())');
+
+	$arrow = array('id' => 'a', 'type' => 'arrow', 'color' => '#000000', 'stroke' => 2, 'x' => 0, 'y' => 99, 'w' => 200, 'h' => 2, 'rot' => 0, 'opacity' => 1);
+	$doc['layers'][] = $arrow;
+	$arrow = ws_canvas_edit_apply($doc, array(array('op' => 'style', 'layer' => 'a', 'stroke' => 4)))['doc']['layers'][2];
+	// The head: 3.4 times the stroke long, 0.62 of that wide.
+	pg_assert_same(array(95.78, 8.43), array($arrow['y'], $arrow['h']), 'an arrow as thick as its head');
+}
+
+function test_workspace_canvas_write_add_opacity()
+{
+	$files = function () {
+		return array('id' => 9, 'url' => '/logo.png', 'width' => 400, 'height' => 200);
+	};
+	$done = workspace_canvas_write_apply(array(
+		array('op' => 'add', 'type' => 'icon', 'icon' => 'star', 'opacity' => 0.5),
+		array('op' => 'add', 'type' => 'picture', 'file_id' => 9, 'opacity' => 0.25),
+	), $files);
+	pg_assert_same(array('', 0.5, 0.25), array($done['error'], $done['doc']['layers'][1]['opacity'], $done['doc']['layers'][2]['opacity']), 'an icon and a picture take their opacity');
+	pg_assert_same('style', workspace_canvas_write_apply(array(array('op' => 'add', 'type' => 'icon', 'icon' => 'star', 'opacity' => 2)))['error'], 'out of range');
+	pg_assert_same('style', workspace_canvas_write_apply(array(array('op' => 'add', 'type' => 'picture', 'file_id' => 9, 'opacity' => 'half')), $files)['error'], 'no number');
+}
+
+function test_workspace_canvas_write_text_refit()
+{
+	$doc = workspace_canvas_write_apply(array(array('op' => 'add', 'type' => 'text', 'text' => 'Q1', 'size' => 20, 'align' => 'center', 'x' => 100, 'y' => 0)))['doc'];
+	pg_assert_same(array(100, 20), array($doc['layers'][1]['x'], $doc['layers'][1]['w']), 'the text before');
+
+	$text = ws_canvas_edit_apply($doc, array(array('op' => 'text', 'layer' => 'l1', 'text' => 'Q1 to Q4')))['doc']['layers'][1];
+	pg_assert_same(array(70, 80, 25), array($text['x'], $text['w'], $text['h']), 'new words refit the box, its middle kept, as the editor and the server draw it');
+}
