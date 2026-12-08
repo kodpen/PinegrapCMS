@@ -15,10 +15,10 @@ module: walk_in_queue_places
 - Desks: a row each (name, its services, Closed / Paused / "Open · <person>"), Remove (danger, confirm; only on a Closed desk, `pg_waiting_desk_removable()`: a paused one may have a number called to it, #11352). "Add desk" asks the name and the services (all ticked; at least one).
 
 ## What does a place's JSON hold?
-- `services`: list of `{key, name, letter, minutes}`; keys `s1`, `s2`… stay across saves and a removed key is never given again while a higher one exists (`pg_waiting_keyed_rows()`); letters unique per place, A-Z; minutes 1-240 (the estimate's start until 20 served).
+- `services`: list of `{key, name, letter, minutes}`; keys `s1`, `s2`… stay across saves, new ones above `settings.key_top` (`pg_waiting_keyed_rows()`); letters unique per place, A-Z; minutes 1-240 (the estimate's start until 20 served).
 - `hours` / `exceptions`: the bookings' shapes, read with the bookings grid helpers: two ranges a day, rows of days off or special hours.
-- `settings` (`pg_waiting_place_settings()`, defaults `pg_waiting_place_defaults()`): `cap` 0-9999 (0 none), `closed_text`, `ways` {qr 1, site 1, kiosk 0}, `party_size`, `staff` (user ids, set on the Desks tab), `keep_days` 1-365 (30).
-- `notices`: sms 1, whatsapp 0, email 1, `ahead` 1-20 (3), `texts` {taken, ahead, called}, 500 characters each, '' for the standard text; WQ3 fills `{number}`, `{desk}`, `{link}`.
+- `settings` (`pg_waiting_place_settings()`, defaults `pg_waiting_place_defaults()`): `cap` 0-9999 (0 none), `closed_text`, `ways` {qr 1, site 1, kiosk 0}, `party_size`, `staff` (user ids, set on the Desks tab), `keep_days` 1-365 (30), `key_top` {s, p}: the highest service and priority key numbers given: a removed key is never given again (#14341).
+- `notices`: sms 1, whatsapp 0, email 1, `ahead` 1-20 (3), `texts` {taken, ahead, called}, 500 characters each, '' for the standard one (`walk-in-queue-notices.md`).
 - Order: `priority` list of `{key p1…, name}` (10 at most; a number's `priority` holds the key), `booking_staff` (booking_staff ids whose bookings join, WQ5), `grace_minutes` 0-60 (10), `not_here_minutes` 1-60 (3), `move_back` 0.
 
 ## When does a place open?
