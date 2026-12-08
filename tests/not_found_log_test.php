@@ -392,3 +392,13 @@ function test_not_found_log_search_keeps_a_long_pasted_address_whole()
 	pg_assert_contains("\$search = pg_not_found_log_search_input(\$_GET['q'] ?? null);", $screen, 'the screen reads the search whole');
 	pg_assert_contains('maxlength="\' . (int) PG_NOT_FOUND_LOG_SEARCH_INPUT_MAX . \'"', $screen, 'and the box takes a pasted address whole');
 }
+
+function test_not_found_log_export_writes_the_address_and_referrer_as_they_are()
+{
+	$screen = not_found_log_test_source('view_not_found_log.php');
+
+	// The cell shows the state beside the address and cuts a long referrer;
+	// the Excel file writes the address alone and the whole referrer.
+	pg_assert_contains("'text', PATH . \$path)", $screen, 'the address without its state note');
+	pg_assert_contains("'text', \$referrer)", $screen, 'the whole referrer');
+}
