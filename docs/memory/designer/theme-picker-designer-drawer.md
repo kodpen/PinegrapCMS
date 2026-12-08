@@ -23,7 +23,7 @@ module: design_themes
 - A change made in Settings › Theme while the drawer is open moves the picker's ring through the same event.
 
 ## What do "Undo", "Done" and the switch do?
-- "Undo" drops an open builder and wears the pair worn when the drawer opened; it is disabled until the worn pair differs from it. "Done", the close button and Escape only close the drawer.
+- "Undo" drops an open builder and wears the pair worn when the drawer opened; it is disabled until the worn pair differs from it. Both are set only on an opening from closed (#14240). "Done", the close button and Escape only close the drawer.
 - "Light | Dark" redraws the cards only (`picker.mode()`), never the canvas; each opening starts from the design's colour mode (`_sdColorModeDark()`).
 
 ## What opens it besides the button?

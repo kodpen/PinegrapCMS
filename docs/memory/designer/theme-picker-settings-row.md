@@ -15,6 +15,7 @@ module: design_themes
 ## How do the builders open in the drawer?
 - The drawer mounts the picker with `own: true` on `#sd-theme-drawer-lists`; "Yours" chips and the dashed tiles show. A tile sends `pg-theme-picker-new` (`kind` look or palette) and runs `_sdThemeAction('look-new' | 'pal-new')`.
 - `_sdThemeBuilderRender()` hides the lists and draws the builder in `#sd-theme-drawer-builder` under a quiet "Back to the themes" (`bi-arrow-left`); back and "Cancel" both run `look-cancel` / `pal-cancel`. One builder at a time.
+- Closing a builder with the focus in it puts the focus on the worn card of its kind, else on its dashed tile (`data-sd-kind` on the builder box; before #14240 it fell to the page).
 - `_sdThemeBuilderClose()` drops the builder's state and its try on the canvas; closing the drawer and "Undo" run it too, so the canvas wears the chosen pair again.
 - "Save the look" / "Save the palette" save the file as before, wear it (`_sdThemeChoose()`) and go back to the lists; the picker is updated so the new item shows under "Yours".
 - The builders' buttons are look A's (`pg-button-ghost` "Cancel", `pg-button-fill` save); in the drawer their fields stand one a row.
