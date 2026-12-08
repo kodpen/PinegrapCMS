@@ -405,6 +405,7 @@ function ws_openapi_objects()
         'WorkspaceFlowVersionDetail' => 'ws_api_flow_version_detail_schema',
         'WorkspaceFlowKind'         => 'ws_api_flow_kind_schema',
         'WorkspaceFlowValidation'   => 'ws_api_flow_validation_schema',
+        'WorkspaceFlowChoices'      => 'ws_api_flow_choices_schema',
         'WorkspaceFlowGraph'        => 'ws_api_flow_graph_schema',
         'WorkspaceFlowProblem'      => 'ws_api_flow_problem_schema',
         'WorkspaceFlowTemplate'     => 'ws_api_flow_template_schema',
@@ -2986,6 +2987,19 @@ function ws_api_routes()
             'summary'     => 'The kinds of box a flow is built from',
             'description' => 'Every kind of box the nodes of a flow (POST /workspace/flows) may have, in one page. starts: it starts the flow (a flow has exactly one). outcomes: the values the on of an arrow leaving it may take. outputs: the values it gives later boxes, read in their texts as {{node.ID.KEY}}. texts: the settings that take those values. settings: the keys of its config, each with type, blank and values (the words it takes; any other is kept as the first). A setting not sent is kept empty; a key not listed is dropped.',
             'details'     => 'step says it is a step a scheduled action could take too. outcomes: next for a start box; an end has none. outputs carry key, type (number or text) and label; a web check\'s carry mode, the one of its modes they belong to, and a report gives one more number per count it is set to send. settings come in order as a save keeps them: type is text, integer, boolean, list (of says of what: integer ids, or objects) or object; blank says an integer may be left empty for none. What each setting means is said in the details of POST /workspace/flows.',
+        ),
+
+        array(
+            'id'          => 'workspace.flow_choices.get',
+            'method'      => 'GET',
+            'path'        => '/workspace/flow-choices',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_flow_choices_get',
+            'params'      => array(),
+            'returns'     => 'WorkspaceFlowChoices',
+            'summary'     => 'What a flow\'s boxes may choose from',
+            'description' => 'The lists the flow canvas offers the owner of the application, cut to their rights: the kinds of box they may add, the events an event start waits for with their filter and {{trigger.KEY}} values, channels with board columns and task fields, the fields a condition or change box reads, report counts, leave events and limits. Draft with it and GET /workspace/flow-kinds.',
+            'details'     => 'events: filter is the config key it fills (page_id, one of options; status, one of options, or for per_channel a column id of channels[].columns with channel_id set); channel says channel_id narrows it; outputs are the {{trigger.KEY}} values, and a workspace.task.* event narrowed to a channel also gives {{trigger.task_field_ID}} for that channel\'s task fields. start_outputs: the values each other start kind gives. records: what a condition looks at; changes: what a change box changes, with actions. build is false for someone who may not build flows, and the lists are then empty. member: a role-3 member, whose own flows hold only the kinds listed. workspace false: the Workspace is off, and boxes and events that need it are left out. A field\'s values are the words an enum field takes; column says it is stored on the record. operators compare a field, count_operators a count. counts: what a report or a count condition counts. subjects are the kinds of record a manual start may be about. leave: the events a run may leave on. retry lists the kinds that may try again, up to max times, after_max minutes apart at most; hours_kinds those that take sending hours. limits: boxes (nodes), notes, frames, leave rules, the largest coordinate, constants and a web start\'s fields.',
         ),
 
         array(

@@ -996,6 +996,53 @@ function ws_api_flow_kinds_list($params)
     api_ok_list($kinds, count($kinds));
 }
 
+// What GET /workspace/flow-choices returns (ws_flow_choices()).
+function ws_api_flow_choices_schema()
+{
+    $pair = array(array('key' => 'string', 'label' => 'string'));
+    $value = array(array('key' => 'string', 'type' => 'string', 'label' => 'string'));
+    $fields = array(array('name' => 'string', 'kind' => 'string', 'label' => 'string', 'values' => $pair, 'column' => 'boolean'));
+
+    return array(
+        'build'           => 'boolean',
+        'member'          => 'boolean',
+        'workspace'       => 'boolean',
+        'kinds'           => 'string[]',
+        'events'          => array(array('event' => 'string', 'label' => 'string', 'filter' => 'string?', 'filter_label' => 'string?', 'options' => $pair,
+            'per_channel' => 'boolean', 'channel' => 'boolean', 'task_fields' => 'boolean', 'outputs' => $value)),
+        'channels'        => array(array('id' => 'integer', 'name' => 'string', 'columns' => array(array('id' => 'integer', 'name' => 'string', 'status' => 'string')),
+            'task_fields' => array(array('id' => 'integer', 'name' => 'string', 'type' => 'string', 'options' => 'object')))),
+        'start_outputs'   => array(array('kind' => 'string', 'outputs' => $value)),
+        'subjects'        => $pair,
+        'records'         => array(array('type' => 'string', 'label' => 'string', 'tag' => 'string', 'fields' => $fields)),
+        'changes'         => array(array('type' => 'string', 'label' => 'string', 'tag' => 'string', 'actions' => 'string[]', 'fields' => $fields)),
+        'operators'       => $pair,
+        'count_operators' => 'string[]',
+        'counts'          => array(array('key' => 'string', 'label' => 'string', 'scope' => 'string')),
+        'repeats'         => $pair,
+        'leave'           => array(array('event' => 'string', 'label' => 'string')),
+        'retry'           => array('kinds' => 'string[]', 'max' => 'integer', 'after_max' => 'integer'),
+        'hours_kinds'     => 'string[]',
+        'limits'          => array('nodes' => 'integer', 'notes' => 'integer', 'frames' => 'integer', 'leave' => 'integer', 'coord' => 'integer',
+            'constants' => 'integer', 'web_fields' => 'integer'),
+    );
+}
+
+// The lists of the owner's canvas, cut to their rights as the panel cuts
+// them: the channels, forms and counts they read, the records they change.
+function ws_api_flow_choices_get($params)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_flows_ready();
+
+    $config = ws_api_as_owner(function () use ($viewer) {
+        return ws_flow_js_config($viewer, 'flows');
+    });
+
+    api_ok(ws_flow_choices($config, array_keys(ws_flow_kinds())));
+}
+
 // A draft looked at as publishing would look at it, as GET
 // /workspace/flows/{id}/validate answers it.
 function ws_api_flow_validation_present($flow, $result)
