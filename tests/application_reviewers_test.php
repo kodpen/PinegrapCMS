@@ -170,3 +170,26 @@ function test_application_reviewers_tab_markup_follows_the_description()
 	pg_assert_contains('<div class="pg-gather">', $tab, 'conflicts gathered');
 	pg_assert_true(strpos($tab, 'aprog_reviewers_title') < strpos($tab, 'aprog_conflicts_title'), 'conflicts under the list');
 }
+
+function test_application_reviewers_plan_keeps_a_conflict_from_an_earlier_round()
+{
+	// Entry 1 moved on to round 2. Reviewer 10 declared a conflict on it in
+	// round 1 and reviewer 11 sent a round 1 review: in round 2 the conflict
+	// still holds, while the old review neither counts nor is dropped.
+	$entries = array(array('id' => 1, 'category' => ''));
+	$reviewers = array(
+		array('id' => 10, 'categories' => null, 'revoked_at' => 0),
+		array('id' => 11, 'categories' => null, 'revoked_at' => 0),
+		array('id' => 12, 'categories' => null, 'revoked_at' => 0),
+	);
+	$reviews = array(
+		array('id' => 100, 'entry_id' => 1, 'reviewer_id' => 10, 'status' => 3, 'round' => 1),
+		array('id' => 101, 'entry_id' => 1, 'reviewer_id' => 11, 'status' => 2, 'round' => 1),
+		array('id' => 102, 'entry_id' => 1, 'reviewer_id' => 12, 'status' => 0, 'round' => 1),
+	);
+
+	$plan = pg_application_assignment_plan($entries, $reviewers, $reviews, 2, false, false, 2);
+	pg_assert_same(array(array(1, 11), array(1, 12)), $plan['inserts']);
+	pg_assert_same(array(), $plan['deletes']);
+	pg_assert_same(array(), $plan['short']);
+}

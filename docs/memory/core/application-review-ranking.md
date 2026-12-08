@@ -22,7 +22,7 @@ module: application_ranking
 
 ## How does the shortlist cut work?
 - "Apply the cut": a cut-off score (1 to 10) or a top N per category; a tie at the cut is never split (`pg_application_shortlist()`). The cut is kept on the round, `shortlisted` set to 1 for the entries it takes and 0 for the round's other undecided entries; an `audit_log` line `shortlist` on the programme.
-- The screen redraws the cut line from fresh scores and says so when the stored shortlist no longer matches: the cut is applied again by a press, never by itself.
+- The screen redraws the cut line from fresh scores and says so when a new press would change the shortlist (`pg_application_cut_stale()`; a decided entry out of the cut keeps its flag and does not raise the notice): the cut is applied again by a press, never by itself.
 
 ## What does Settle do?
 - Needs a note (1000 chars): `consensus` 2, the scores stay as sent; the note is only in the entry's `audit_log` line `consensus`.
