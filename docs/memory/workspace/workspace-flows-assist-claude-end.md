@@ -6,7 +6,7 @@ description: How a Claude job of the "Complete with an assistant" box ends (answ
 ## How does a Claude job end?
 - `answer`: text only (`ws_assist_claude_answer_refusal()`: no tasks, changes or `no_answer`, 422); the request is answered with the card as its reply and `ws_assist_answered($row, $text, true)` moves the job on, without logging the changes again (the route logged them).
 - `fail`: `ws_ai_finish_fail()`, nothing posted in the channel; the card shows it.
-- Not answered: Claude's watchdog (15 min silent, or a day queued) and the hourly look past the job's Longest time log `stopped` (time), so the job ends "Left unfinished" (`partial`), never `failed`. A Pinegrap AI day used up never stops Claude's job (`ws_assist_request_failed()` reads the quota for `agent = 'ai'` only).
+- Not answered: Claude's watchdog (15 min silent, or a day queued) and the hourly look past the job's Longest time log `stopped` (time), so the job ends "Left unfinished" (`partial`), never `failed`. A further request (an answer on the card, a reply) or a review that times out logs no `stopped`: it fails alone and the job keeps its outcome (`ws_assist_claude_unfinished()`). A Pinegrap AI day used up never stops Claude's job (`ws_assist_request_failed()` reads the quota for `agent = 'ai'` only).
 
 ## Who writes the card?
 - `ws_assist_card_writer()` hands Claude's job to `ws_assist_claude_card_writer()`: Claude's application, through its owner or the person the flow runs for. The job record names it "Claude".
