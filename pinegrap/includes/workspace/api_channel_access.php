@@ -336,7 +336,7 @@ function ws_api_channel_era_rename($params)
     }
 
     if (!ws_can_clear_channel($viewer, $channel)) {
-        api_fail(403, 'forbidden', lang('Only staff who are in the channel can clear its conversation.'));
+        api_fail(403, 'forbidden', lang('Only staff who are in the channel can rename a version of its conversation.'));
     }
 
     $title = mb_substr(trim((string) ($params['title'] ?? '')), 0, 160);

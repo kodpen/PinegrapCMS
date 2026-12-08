@@ -11,7 +11,8 @@ description: The message tag <#message:N> (#9816, message_refs.php): a reference
 
 ## What does each reader see?
 - `ws_message_refs_resolve()` (called by `ws_refs_resolve()`): one query for the messages, then the channel's right `ws_can_read_channel()`; a discussion's message is named after the channel it is about.
-- Shown (reader of the channel): label `Message #N`, url `workspace.php?channel=C&message=N` (Copy link's address), meta sender · #channel · time, and `message` {id, channel_id, channel, sender, time, timestamp, kind, file_kind, poll, text} with the text cut to `WS_MESSAGE_REF_TEXT` (140).
+- Shown (reader of the channel): label `Message #N`, url `workspace.php?channel=C&message=N` (Copy link's address), meta sender · place · time, and `message` {id, channel_id, channel, place, sender, time, timestamp, kind, file_kind, poll, text} with the text cut to `WS_MESSAGE_REF_TEXT` (140).
+- The place (`ws_message_ref_place()`): `#name`; a discussion by its channel; "Direct message" (its row has no name); a mailbox's name without the sign. The sender as the pinned bar names it (`ws_message_row_sender()`), an e-mail's sender included.
 - Hidden (anybody else, deleted or not): known false, "You cannot see this message.", no url, nothing of channel, sender or words.
 - Gone (deleted, deleted by the reader for themselves, or never there, in a channel they read): gone true, "This message was deleted.".
 - A message tag inside the referenced words is read as its number only, so two messages pointing at each other stop there.
@@ -21,12 +22,12 @@ description: The message tag <#message:N> (#9816, message_refs.php): a reference
 - Exports (`ws_note_export_tokens()`, notes and channel export) link the number and keep the rest of `plain` after it.
 - The API's `POST /workspace/channels/{id}/messages` names the token in its description and its `text` param.
 
+## What about a text kept for other readers?
+- A discussion's title and a task made of a reply turn each message tag into its number first (`ws_message_refs_as_numbers()`): their readers may not read the referenced channel. Open: the `workspace.message.created` webhook (#14405).
+
 ## Where does the popup's data come from?
 - Panel action `ws_message_ref` (message_id) → `ws_message_ref_popup()`: the tag's right first, then the message's own `ws_message_payloads()` row; null message for a reader without the right or a deleted one.
 - A lone message tag gets no tag card (`ws_tag_card_html()` skips form and message): it stays a chip that opens its card (`message-reference-card.md`).
-
-## Tests?
-- `tests/workspace_message_ref_test.php`.
 
 ## Tests?
 - `tests/workspace_message_ref_test.php`.

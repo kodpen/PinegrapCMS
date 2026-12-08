@@ -70,14 +70,57 @@ function ws_message_ref_cut($text, $length = WS_MESSAGE_REF_TEXT)
 }
 
 /**
+ * Where a message was written, as its tag names it: a channel with its sign,
+ * a discussion by the channel it is about, a direct message (whose row has
+ * no name) and a mailbox as the inbox names them (ws_inbox_place()). Pure.
+ *
+ * @param array      $channel ws_channels row (kind, name)
+ * @param array|null $parent  a discussion's channel (ws_thread_parent_channel())
+ * @return string
+ */
+function ws_message_ref_place($channel, $parent = null)
+{
+    if (((string) ($channel['kind'] ?? '') === 'thread') && is_array($parent)) {
+        $channel = $parent;
+    }
+
+    switch ((string) ($channel['kind'] ?? '')) {
+        case 'direct':
+            return lang('Direct message');
+        case 'mailbox':
+            return (string) ($channel['name'] ?? '');
+    }
+
+    return '#' . (string) ($channel['name'] ?? '');
+}
+
+/**
+ * A text kept for other readers (a discussion's title, a task made of a
+ * message) with each message tag replaced by its number: ws_plain_text()
+ * would give the referenced words as its writer may read them, and the
+ * readers of what is kept may not read that channel. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_message_refs_as_numbers($text)
+{
+    return (string) preg_replace_callback('/<#message:([0-9]{1,10})>/', function ($match) {
+        return ws_message_ref_label((int) $match[1]);
+    }, (string) $text);
+}
+
+/**
  * What a message tag looks like to one reader, built from what was read for
  * them. Pure: the reader's right is decided before (ws_message_refs_resolve()).
  *
  * @param int    $id
  * @param string $state shown (the reader reads its channel), hidden (they do
  *                      not), gone (deleted, or never there)
- * @param array  $info  for shown: channel_id, channel (its name), sender,
- *                      timestamp, kind, file_kind, poll, text
+ * @param array  $info  for shown: channel_id, channel (its name), place
+ *                      (ws_message_ref_place(), '#' and the name when
+ *                      left out), sender, timestamp, kind, file_kind, poll,
+ *                      text
  * @param string $base  the software directory's address, with its slash
  * @return array a ws_refs_resolve() entry; shown also carries message (what
  *               the popup heads with) and every state plain (the words of
@@ -114,7 +157,7 @@ function ws_message_ref($id, $state, $info = array(), $base = '')
         return $ref;
     }
 
-    $channel = '#' . (string) ($info['channel'] ?? '');
+    $channel = isset($info['place']) ? (string) $info['place'] : '#' . (string) ($info['channel'] ?? '');
     $sender = (string) ($info['sender'] ?? '');
     $timestamp = (int) ($info['timestamp'] ?? 0);
     $time = ($timestamp > 0) ? ws_time_label($timestamp) : '';
@@ -127,6 +170,8 @@ function ws_message_ref($id, $state, $info = array(), $base = '')
         'id'         => $id,
         'channel_id' => (int) ($info['channel_id'] ?? 0),
         'channel'    => (string) ($info['channel'] ?? ''),
+        // Where it was written, as the meta line and the plain words say it.
+        'place'      => $channel,
         'sender'     => $sender,
         'time'       => $time,
         'timestamp'  => $timestamp,
@@ -197,9 +242,9 @@ function ws_message_refs_resolve($viewer, $ids)
         unset($shown[$id]);
     }
 
-    $people = ws_people(array_map(function ($row) {
-        return ($row['sender_kind'] === 'user') ? (int) $row['sender_id'] : 0;
-    }, $shown));
+    // Its writer as the pinned bar names it: a person, an application, a
+    // guest or the sender of an e-mail.
+    list($people, $mail) = ws_message_rows_senders(array_values($shown));
 
     $polls = array();
 
@@ -247,13 +292,14 @@ function ws_message_refs_resolve($viewer, $ids)
 
         $channel = $channels[(int) $row['channel_id']];
         $parent = ws_channel_is_thread($channel) ? ws_thread_parent_channel($channel) : null;
-        $sender = ($row['sender_kind'] === 'mail') ? array('name' => lang('E-mail')) : ws_forward_sender($row['sender_kind'], $row['sender_id'], $people);
+        $sender = ws_message_row_sender($row, $people, $mail);
         $text = ws_plain_line($viewer, (string) $row['body'], $refs);
         $file_kind = ((int) $row['file_id'] > 0) ? ws_file_kind($row['file_name']) : '';
 
         $out['message:' . $id] = ws_message_ref($id, 'shown', array(
             'channel_id' => (int) $row['channel_id'],
             'channel'    => (string) ($parent ? $parent['name'] : $channel['name']),
+            'place'      => ws_message_ref_place($channel, $parent),
             'sender'     => $sender ? (string) $sender['name'] : '',
             'timestamp'  => (int) $row['created_at'],
             'kind'       => (string) $row['kind'],

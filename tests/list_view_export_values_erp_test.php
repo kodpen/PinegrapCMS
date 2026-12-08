@@ -1,0 +1,158 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests the typed cells the ERP lists give "Export this view to Excel"
+ * (includes/erp/list_export.php): a row built from a made-up record carries
+ * its amounts, counts and dates as values, money only while the list is in
+ * one currency; and every ERP list screen hands its row to the helper.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_ERP_ENTRY')) {
+	define('PG_ERP_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_view_export.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
+
+// The cells a row of the screen builds: shown text only, as the screens do.
+function list_view_export_values_erp_cells(array $keys)
+{
+	$cells = array();
+
+	foreach ($keys as $key) {
+		$cells[$key] = pg_list_cell('shown ' . $key);
+	}
+
+	return $cells;
+}
+
+function list_view_export_values_erp_export(array $cell)
+{
+	return $cell['export'] ?? null;
+}
+
+function test_list_view_export_values_erp_one_currency()
+{
+	pg_assert_true(erp_list_one_currency(array('TRY', 'try ', ''), 'TRY'), 'home currency and empty codes are one currency');
+	pg_assert_false(erp_list_one_currency(array('TRY', 'EUR'), 'TRY'), 'a foreign row makes the list mixed');
+	pg_assert_true(erp_list_one_currency(array(), 'TRY'), 'an empty list is one currency');
+}
+
+function test_list_view_export_values_erp_account_balance_keeps_its_sign()
+{
+	$cells = erp_list_export_account(list_view_export_values_erp_cells(array('name', 'balance', 'direction')), array('balance' => '-125050'));
+
+	pg_assert_same(array('type' => 'money', 'value' => -125050), list_view_export_values_erp_export($cells['balance']), 'balance owed by the shop is negative');
+	pg_assert_same(null, list_view_export_values_erp_export($cells['name']), 'the name stays text');
+	pg_assert_same('shown balance', $cells['balance']['html'], 'the shown HTML is untouched');
+
+	$written = pg_list_view_export_cell($cells['balance'], array('kind' => 'money'));
+	pg_assert_same('-1250.50', $written['v'] ?? null, 'written as -1250.50');
+}
+
+function test_list_view_export_values_erp_invoice()
+{
+	$keys = array('number', 'date', 'due', 'account', 'tax', 'total', 'outstanding', 'actions');
+	$invoice = array(
+		'status' => 'issued',
+		'doc_type' => 'invoice',
+		'issue_date' => '2026-12-01',
+		'effective_due' => '2026-12-31',
+		'tax_total' => '20000',
+		'grand_total' => '120000',
+	);
+
+	$cells = erp_list_export_invoice(list_view_export_values_erp_cells($keys), $invoice, 45000, true);
+	pg_assert_same(array('type' => 'date', 'value' => '2026-12-01'), list_view_export_values_erp_export($cells['date']), 'issue date');
+	pg_assert_same(array('type' => 'date', 'value' => '2026-12-31'), list_view_export_values_erp_export($cells['due']), 'due date');
+	pg_assert_same(array('type' => 'money', 'value' => 20000), list_view_export_values_erp_export($cells['tax']), 'tax');
+	pg_assert_same(array('type' => 'money', 'value' => 120000), list_view_export_values_erp_export($cells['total']), 'total');
+	pg_assert_same(array('type' => 'money', 'value' => 45000), list_view_export_values_erp_export($cells['outstanding']), 'outstanding');
+
+	// A list holding a foreign document keeps its amounts as shown text.
+	$mixed = erp_list_export_invoice(list_view_export_values_erp_cells($keys), $invoice, 45000, false);
+	pg_assert_same(null, list_view_export_values_erp_export($mixed['total']), 'mixed currencies: total stays text');
+	pg_assert_same(null, list_view_export_values_erp_export($mixed['outstanding']), 'mixed currencies: outstanding stays text');
+	pg_assert_same(array('type' => 'date', 'value' => '2026-12-01'), list_view_export_values_erp_export($mixed['date']), 'mixed currencies: the date is still a date');
+
+	// A draft and a return show no due date: the file holds none either.
+	$draft = erp_list_export_invoice(list_view_export_values_erp_cells($keys), array('status' => 'draft') + $invoice, 0, true);
+	pg_assert_same(array('type' => 'text', 'value' => ''), list_view_export_values_erp_export($draft['due']), 'a draft has no due date');
+	$return = erp_list_export_invoice(list_view_export_values_erp_cells($keys), array('doc_type' => 'return') + $invoice, 0, true);
+	pg_assert_same(array('type' => 'text', 'value' => ''), list_view_export_values_erp_export($return['due']), 'a return has no due date');
+
+	// The e-document column is printed only with a provider: a missing cell is not made up.
+	pg_assert_false(isset($cells['edoc']), 'no cell added for a column the row lacks');
+}
+
+function test_list_view_export_values_erp_waybill()
+{
+	$cells = erp_list_export_waybill(list_view_export_values_erp_cells(array('number', 'date', 'ship_date', 'lines')), array(
+		'issue_date' => '2026-11-30',
+		'ship_date' => '2026-12-02',
+		'line_count' => '7',
+	));
+
+	pg_assert_same(array('type' => 'date', 'value' => '2026-11-30'), list_view_export_values_erp_export($cells['date']), 'issue date');
+	pg_assert_same(array('type' => 'date', 'value' => '2026-12-02'), list_view_export_values_erp_export($cells['ship_date']), 'shipment date');
+	pg_assert_same(array('type' => 'number', 'value' => 7), list_view_export_values_erp_export($cells['lines']), 'line count');
+
+	$no_ship = erp_list_export_waybill(list_view_export_values_erp_cells(array('ship_date')), array('ship_date' => null));
+	pg_assert_same(array('type' => 'text', 'value' => ''), list_view_export_values_erp_export($no_ship['ship_date']), 'no shipment date is an empty cell');
+}
+
+function test_list_view_export_values_erp_till()
+{
+	$cells = erp_list_export_till(list_view_export_values_erp_cells(array('name', 'movements', 'balance')), array('balance' => '-5025'), 12, true);
+	pg_assert_same(array('type' => 'number', 'value' => 12), list_view_export_values_erp_export($cells['movements']), 'movements');
+	pg_assert_same(array('type' => 'money', 'value' => -5025), list_view_export_values_erp_export($cells['balance']), 'an overdrawn till is negative');
+
+	$mixed = erp_list_export_till(list_view_export_values_erp_cells(array('movements', 'balance')), array('balance' => '5025'), 3, false);
+	pg_assert_same(null, list_view_export_values_erp_export($mixed['balance']), 'tills in several currencies: balance stays text');
+	pg_assert_same(array('type' => 'number', 'value' => 3), list_view_export_values_erp_export($mixed['movements']), 'movements stay a number');
+}
+
+function test_list_view_export_values_erp_inbox()
+{
+	$row = array('issue_date' => '2026-12-05', 'total' => '99990', 'currency' => 'TRY');
+
+	$cells = erp_list_export_inbox(list_view_export_values_erp_cells(array('number', 'date', 'total')), $row, true);
+	pg_assert_same(array('type' => 'date', 'value' => '2026-12-05'), list_view_export_values_erp_export($cells['date']), 'document date');
+	pg_assert_same(array('type' => 'money', 'value' => 99990), list_view_export_values_erp_export($cells['total']), 'total');
+
+	$mixed = erp_list_export_inbox(list_view_export_values_erp_cells(array('total')), $row, false);
+	pg_assert_same(null, list_view_export_values_erp_export($mixed['total']), 'mixed currencies: total stays text');
+}
+
+// Every ERP list screen with an amount, count or date column hands its row to
+// the helper; the account sync views have none of those columns.
+function test_list_view_export_values_erp_screens_use_the_helpers()
+{
+	$screens = array(
+		'erp_accounts.php' => 'erp_list_export_account(',
+		'erp_invoices.php' => 'erp_list_export_invoice(',
+		'erp_waybills.php' => 'erp_list_export_waybill(',
+		'erp_cash.php' => 'erp_list_export_till(',
+		'erp_inbox.php' => 'erp_list_export_inbox(',
+	);
+
+	foreach ($screens as $file => $call) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains("/includes/erp/list_export.php'", $source, $file . ' loads the helpers');
+		pg_assert_contains($call, $source, $file . ' gives its row the export values');
+	}
+
+	$sync = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_account_sync.php');
+	pg_assert_false((bool) preg_match("/'kind' => '(money|number|date|datetime)'/", $sync), 'account sync has no typed column');
+}

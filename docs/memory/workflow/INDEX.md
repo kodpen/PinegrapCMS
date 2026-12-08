@@ -69,6 +69,7 @@
 - bug-hunt-areas-agent-requests.md: The bug hunt in the agents' request queue and wakes (architect, 2026-11-26, request 3016): what was fixed, what was read clean, what is asked and left [decision: here]
 - bug-hunt-areas-agent-shown.md: Bug hunt of how registry agents are shown (2026-12-08, #14319): the waking line, the <@app:N> tag, the @ picker, own-message edits; three fixes, what read clean, what is left
 - bug-hunt-areas-agent-tiers.md: Bug hunt of the agent risk tiers and the agent instructions text (2026-12-08): a paused agent's changes applied at once, the tier and the wake rules missing or wrong in the instructions, fixed
+- bug-hunt-areas-agents-commands-api.md: Bug hunt of 2026-12-08 on a channel's agents and the commands registry in the external API and MCP (api_agents.php, api_commands.php): what was read, the three faults fixed, what was left and why
 - bug-hunt-areas-ai-connections.md: The bug hunt in the AI provider connections (agent channel message 10241, area b, #10616): the faults fixed, the issues opened and what was read clean
 - bug-hunt-areas-ai-token-counter.md: Bug hunt of Pinegrap AI's daily token counter (includes/fn/ai_quota.php, ws_ai_quota_refresh(), the licence card and the settings row): the three faults fixed in PR #13848 and what read clean
 - bug-hunt-areas-ai-visibility-crawlers.md: Bug hunt of AI visibility and AI crawlers (2026-12-05): AI fetch figures, unfetched pages, the AI section of robots.txt, llms.txt; what was fixed and what read clean
@@ -96,8 +97,11 @@
 - bug-hunt-areas-approval-guests-agents.md: Bug hunt of approval links for guests and agents (approval_guests.php, approval_agents.php, workspace_approval.php, #13578): the five faults fixed and what read clean
 - bug-hunt-areas-arrival-dates.md: Bug hunt of the arrival dates (2026-12-06, PR #13926): screens, list, quick edit, the checkout's offer and cut-offs; what was fixed, read clean, left
 - bug-hunt-areas-artifact-canvas-content.md: The bug hunt of the Artifact Canvas's ready content (AC1 to AC13, night of 2026-11-29): the two faults fixed in Resize to other sizes, what was read clean
+- bug-hunt-areas-assist-claude-site.md: Bug hunt of Claude's flow jobs and the assistant job site settings (2026-12-08): a trial's and the limit's faults in the job route, Claude's unfinished answer, what read clean
+- bug-hunt-areas-assist-deciders-perm.md: Bug hunt of the assistant box's deciders (assist_deciders.php) and Permissions tab (workspace_flow_assist_perm.js), 2026-12-08: two tab faults fixed, one issue opened, what read clean, what was left
 - bug-hunt-areas-assist-diff.md: Bug hunt of the difference drawer of an assistant's proposal ("See the difference", assist-diff, PR #14326): five faults fixed, what read clean, what was left
 - bug-hunt-areas-assist-new.md: Bug hunt of the assistant job's New page, new record and new form areas (assist_page_new, assist_record_new, assist_form_new): what was read, fixed in #14327 and left
+- bug-hunt-areas-assist-notes-answers.md: Bug hunt of the assistant box's working notes and of the answers on its work card (2026-12-08): the rule offered in a non-Latin script was lost; what read clean, what is left
 - bug-hunt-areas-assist-translation.md: The bug hunt of the assistant box's Translations area (assist_translation.php, 2026-12-08): what was checked, fixed and left
 - bug-hunt-areas-assist-upkeep.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
 - bug-hunt-areas-assistant-bulk-changes.md: Bug hunt of assistant bulk changes (assistant-bulk-changes, bug-hunt-areas-15, PR #12739): the five faults fixed, what was read clean, the card's screen check
@@ -137,6 +141,7 @@
 - bug-hunt-areas-canvas-data-views.md: The bug hunt of the Artifact Canvas data views (DV1-DV6, #11353, 2026-11-24): the four faults fixed, what was read clean, what was not run [decision: here]
 - bug-hunt-areas-canvas-guides.md: Bug hunt of the designer's spacing handles, bands and canvas guides (2026-11-26, PR #12003): six faults fixed, one bug issue, what was read clean
 - bug-hunt-areas-canvas-layer-write.md: Bug hunt of an agent's canvas layer writes (canvas_layer_write.php, canvas_edit.php): five faults fixed, what was read clean, what was left
+- bug-hunt-areas-canvas-layouts-binding.md: Bug hunt of the canvas's ready layouts and the binding line with Undo (2026-12-08): two fixes (decimals on a layout's chart, Undo only on the newest line), what read clean
 - bug-hunt-areas-canvas-presentations.md: Bug hunt of Artifact Canvas presentations (2026-12-03, #13108): scene strip, Present's bar and options, Slides outside the editor; five faults fixed, what read clean, the screens
 - bug-hunt-areas-canvas-split.md: Bug hunt of the Workspace canvas SVG break apart (canvas_split.php, PR #13638, 2026-12-05): the six faults it fixed, the issue it opened, what read clean
 - bug-hunt-areas-canvas-starts-frames.md: Bug hunt of the Artifact Canvas's Start from a design, photo frames, text styles, Elements and Resize to other sizes (2026-12-08, PR #14324): three faults fixed, what read clean
@@ -149,6 +154,7 @@
 - bug-hunt-areas-cart-quotes.md: The bug hunt of cart quotes (2026-12-02, #12837): four faults fixed on the link and the list, what was read clean, what was not run
 - bug-hunt-areas-cart-recovery.md: Bug hunt of cart recovery (2026-12-06, #13876): touches, figures, What weakens recovery; counter carts, a message per profile, the operator's mail fixed; what read clean and was left
 - bug-hunt-areas-catalog-manager.md: Bug hunt of the Catalog Manager write paths (2026-12-05, PR #13647): paste and its Undo, membership removal, Publish, restore; six faults fixed, one issue opened, what read clean
+- bug-hunt-areas-channel-access-icons.md: Bug hunt of channel access in the API (kind, join, clear, version rename) and a channel's own icon (2026-12-08): two fixes, what read clean, issue #14415 left for workspace.js
 - bug-hunt-areas-channel-board.md: Bug hunt of a channel's Board tab (2026-11-26, PR #11743): who sees and moves a card, the four figures against the lists, moves, the board's rules, the kept view and ?view=board/list
 - bug-hunt-areas-channel-customer.md: Bug hunt of the customer a Workspace channel is about (customer.php, workspace_conversation_timeline.js), 2026-12-08, #14249: five faults fixed, one issue opened (#14244), what read clean
 - bug-hunt-areas-channel-export-customer-history.md: Bug hunt of the Workspace channel export and the channel's customer history (2026-12-05, #13579): the three export faults fixed, what read clean, what was left
@@ -287,8 +293,10 @@
 - bug-hunt-areas-flow-draft.md: Bug hunt of the flow draft card (2026-12-08, PR #14309): a flow an application or Claude proposes in a channel (slug flow-draft); five fixes, what read clean, what is left
 - bug-hunt-areas-flow-loops-templates.md: Bug hunt of the flow loops, templates, saved templates and anchors (bug-hunt-areas-13.md, 2026-11-29): what was read, the two faults fixed, what was found clean
 - bug-hunt-areas-flow-mail-campaign.md: Bug hunt of the flow e-mail box sent as a campaign (2026-12-08): one footer fix, what read clean, what is left
+- bug-hunt-areas-flow-mention.md: Bug hunt of the flow start "when the flow is mentioned in a channel" (flow_mention.php, 2026-12-08): what was read, the Turkish İ/ı fault fixed in PR #14412, what was left and why
 - bug-hunt-areas-flow-records.md: Bug hunt of 2026-12-08 on the flow boxes that read site records (list_records, record_get): what was read, the live-date fault fixed, what read clean
 - bug-hunt-areas-flow-run-chain.md: Bug hunt of the flow run chain's inbox line and Add › Start a flow (flow_run_chain_notice.php, flow_run_cards.php), 2026-12-08, PR #14387: three fixed, read clean, left
+- bug-hunt-areas-flow-sms-counts.md: Bug hunt of the flow box Send an SMS and the counts on the Flows canvas's boxes (2026-12-08): what was read, the word joiner fixed in the SMS text, what was left and why
 - bug-hunt-areas-flow-values.md: Bug hunt of the flow value boxes (constants and derived value box, flow_values.php and the canvas): what was read, the two number-reading faults fixed, what was left and why [decision: decisions-made-product-32.md]
 - bug-hunt-areas-flow-waits.md: The bug hunt in Workspace flows that wait, the run side (architect 2026-11-26, request 3068): one fault fixed (the claim time a waiting box counts from), what was read clean, what was left [decision: here]
 - bug-hunt-areas-flow-whatsapp-box.md: Bug hunt of the flow Send a WhatsApp message box (flow_whatsapp_box.php and its canvas fields): the chip names and hidden variables fixed, the issue opened, what was read clean and what was left
@@ -385,6 +393,7 @@
 - bug-hunt-areas-merchant-center-push.md: Bug hunt of the Merchant Center push (2026-12-04): what was read, the three faults fixed (market currency, an ended offer kept, the update source left after stopping), what read clean
 - bug-hunt-areas-message-link-preview-translate.md: The bug hunt in a Workspace message's link preview and Translate (2026-11-28): what was fixed, what was read clean, what is left
 - bug-hunt-areas-message-reactions-polls.md: Bug hunt of a message's reactions, checklist ticks and polls (interact.php, 2026-12-08, PR #14248): four faults fixed, one guest-page twin as an issue, what read clean
+- bug-hunt-areas-message-refs.md: Bug hunt of the message tag <#message:N> (2026-12-08): four faults fixed (place, e-mail sender, private words in kept titles), two left as issues
 - bug-hunt-areas-messages-area.md: The bug hunt of the Communication area's tabs and gates (2026-12-05): the Incoming e-mail tab left out while its screen would refuse, what was read clean
 - bug-hunt-areas-messages-sends.md: The bug hunt of Communication › Sends, its list and its figures (2026-12-05): four faults fixed, the Run now question left as #13748, what was read clean
 - bug-hunt-areas-migration-steps-11.md: Bug hunt of the 2026.11.0 migration steps (area 13, #11376): no fault; run twice, cut off at 57 points, paused, upgraded from a real 2026.4.10 install, tables of schema-46 to -49 matched
@@ -467,6 +476,7 @@
 - bug-hunt-areas-picker.md: Bug hunt of the picker (2026-12-08): resolve no longer answers files in no folder (ERP PDFs) nor a channel kind's closed folders; what read clean, what was left
 - bug-hunt-areas-picture-translation.md: The bug hunt of picture text translation, the server's side (#10569, 2026-11-20): the seven faults fixed, what was read clean [decision: here]
 - bug-hunt-areas-places.md: Bug hunt of the "Map of places" block and the country district lists (2026-12-06, #13944): three faults fixed, what read clean
+- bug-hunt-areas-poll-parts.md: Bug hunt of poll option parts, the question picture, take back and ask again (poll_parts/again/picture.php), 2026-12-08, #14401: three fixes, clean, left
 - bug-hunt-areas-pptx-save.md: Bug hunt of a presentation saved as .pptx and the Artifact Canvas's Save menu (2026-12-02): three faults fixed, what read clean, the sandbox walk with LibreOffice, what was left
 - bug-hunt-areas-preview-as.md: Bug hunt in "Preview as" (2026-11-26): cart and checkout writes, the comments thread record, "Sold out" and Record, a late draw in "Check all cases"; read clean and left
 - bug-hunt-areas-price-history.md: The bug hunt of price history (2026-12-01, PR #12710): product_price_history rows from every price writer and the reference price the shop shows; what it fixed, what was read clean
@@ -700,6 +710,7 @@
 - bug-hunt-areas-workspace-voice.md: The bug hunt of Workspace voice messages (V3-V5, VA1-VA6), 2026-11-26, #11809: five faults fixed in the transcript job, the voice ask and the speech answer; what read clean and what was left [decision: here]
 - bug-hunt-areas-ws-api-day.md: Bug hunt of the Workspace API's plan items, search and owner's day (includes/workspace/api_day.php, #13599): three faults fixed, what read clean
 - bug-hunt-areas-ws-highlights.md: Bug hunt of Workspace message highlights, 2026-12-05, #13581: five faults fixed (scope change, card note, My highlights counts and chips, selection bar), what read clean, what was left
+- bug-hunt-areas-wtable-channel-flow.md: Bug hunt of channel workflow tables (wtable_channel.php) and Run from a workflow table (wtable_flow.php), 2026-12-08: one fault fixed (after column read the place, not the # number), what read clean
 - bug-hunt-areas-wtable-import.md: Bug hunt of a file or note table brought into a workflow table (wtable_import.php, the API's workspace.tables.import, 2026-12-08): what was fixed, what read clean, what was left
 - bug-hunt-areas-wtable-rollup-lookup.md: Bug hunt of workflow table rollup, lookup and row link columns (2026-12-08): the lookup of a rollup and the deleted linked table fixed, what read clean, what was left
 - bug-hunt-areas-xero-page.md: Bug hunt of Xero's Connections page (2026-12-06): the Status organisation line, Connection details and its three forms; the three faults fixed, what read clean

@@ -402,24 +402,43 @@ function ws_board_import_stage($viewer, $files, $token)
         return $fail(ws_board_import_error_text($read['error'], $read['count']));
     }
 
+    return ws_board_import_stage_board($viewer, $read['board'], $name, $token);
+}
+
+/**
+ * Keeps a board the reader has read as the stage of that name: its folder
+ * and stage.json, bound to the person. The panel's upload and the API's
+ * POST /workspace/board-imports (which adds app and request) both end here.
+ *
+ * @param array  $viewer
+ * @param array  $board the reader's board
+ * @param string $name  the file's name, for the summary
+ * @param string $token the stage's name, made by the caller
+ * @param array  $extra more keys kept in stage.json
+ * @return array ok, error
+ */
+function ws_board_import_stage_board($viewer, $board, $name, $token, $extra = array())
+{
     $dir = ws_board_import_stage_dir($token);
 
     if (($dir === '') || (!is_dir($dir) && !@mkdir($dir, 0755, true))) {
         ws_note_import_log_failure('creating the board stage folder');
 
-        return $fail(ws_board_import_error_text(''));
+        return array('ok' => false, 'error' => ws_board_import_error_text(''));
     }
 
-    $saved = ws_board_import_save(array(
+    $saved = ws_board_import_save(array_merge((array) $extra, array(
         'dir'     => $dir,
         'user'    => (int) $viewer['id'],
         'created' => time(),
-        'file'    => mb_substr($name, 0, 200),
-        'board'   => $read['board'],
-    ));
+        'file'    => mb_substr((string) $name, 0, 200),
+        'board'   => $board,
+    )));
 
     if (!$saved) {
-        return $fail(ws_board_import_error_text(''), $dir);
+        ws_board_import_remove($dir);
+
+        return array('ok' => false, 'error' => ws_board_import_error_text(''));
     }
 
     return array('ok' => true, 'error' => '');

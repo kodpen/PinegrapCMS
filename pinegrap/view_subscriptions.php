@@ -265,21 +265,34 @@ if ($subscription_id > 0) {
     // and cancel are moves with their own checks and mails on the
     // subscription's page, so nothing changes in place here.
     $list_rows = array();
+    // An Excel export writes the amounts as numbers only while every
+    // subscription is charged in the base currency; else each keeps its
+    // shown text with its currency.
+    $base = strtoupper(defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+    $one_currency = true;
+
+    foreach ($rows as $row) {
+        $currency = strtoupper(trim((string) $row['currency']));
+        $one_currency = $one_currency && (($currency === '') || ($currency === $base));
+    }
 
     foreach ($rows as $row) {
         $id = (int) $row['id'];
         $status = (string) $row['status'];
         $next = in_array($status, array('active', 'past_due', 'paused'), true) ? (int) $row['next_charge_at'] : 0;
+        $amount = pg_list_cell($output_amount($row['amount'], $row['currency']), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['amount']));
+        $amount = $one_currency ? pg_list_cell_export($amount, 'money', (int) $row['amount']) : $amount;
         $list_rows[] = array(
             'id' => $id,
             'cells' => array(
                 'subscription' => pg_list_cell('<a href="view_subscriptions.php?id=' . $id . '" data-pg-open aria-label="' . h(lang('Subscription') . ' #' . $id) . '">#' . $id . '</a>', 'align-middle', array('data-pg-sort-value' => $id)),
                 'customer' => pg_list_cell($output_customer($row)),
                 'product' => pg_list_cell(h((string) $row['product_name'])),
-                'amount' => pg_list_cell($output_amount($row['amount'], $row['currency']), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['amount'])),
+                'amount' => $amount,
                 'period' => pg_list_cell(h(pg_subscription_operator_period_label((string) $row['period']))),
                 'status' => pg_list_cell($output_status($status)),
-                'next_charge' => pg_list_cell($output_date($next), 'align-middle', array('data-pg-sort-value' => $next)),
+                // The day of the next charge, as the screen shows it.
+                'next_charge' => pg_list_cell_export(pg_list_cell($output_date($next), 'align-middle', array('data-pg-sort-value' => $next)), 'date', $next ?: null),
                 'card' => pg_list_cell(h((string) $row['card_last4'])),
             ),
         );

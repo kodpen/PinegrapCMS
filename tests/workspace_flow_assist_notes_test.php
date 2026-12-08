@@ -116,6 +116,17 @@ function test_workspace_flow_assist_notes_rule_offer()
 	pg_assert_same('', ws_assist_notes_rule_text('  '));
 }
 
+function test_workspace_flow_assist_notes_rule_text_keeps_other_scripts()
+{
+	// The quotes are taken off as characters, not as bytes: a rule whose
+	// last letter shares a byte with a curly quote (Cyrillic р, л) is kept
+	// whole instead of being cut to invalid text and lost.
+	pg_assert_same('Не меняй цену товар', ws_assist_notes_rule_text('Не меняй цену товар'));
+	pg_assert_same('Не пиши то, что он сказал', ws_assist_notes_rule_text('«Не пиши то, что он сказал»'));
+	pg_assert_same('Keep the brand’s name', ws_assist_notes_rule_text('“Keep the brand’s name”'));
+	pg_assert_same('', ws_assist_notes_rule_text('"NONE."'));
+}
+
 function test_workspace_flow_assist_notes_rule_only_by_a_decider()
 {
 	$owner = array('kind' => 'owner', 'ids' => array(), 'need' => 'one');

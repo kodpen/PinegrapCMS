@@ -79,6 +79,21 @@ function test_workspace_canvas_binding_line_current()
 	pg_assert_true(!ws_canvas_binding_line_current(array('undone' => 2) + $line, $binding), 'undone already');
 }
 
+// A newer line of the same canvas and table holds Undo: the older line's
+// Undo would put back a state older than the newer change.
+function test_workspace_canvas_binding_line_latest()
+{
+	$first = array('canvas' => 40, 'table' => 3, 'now' => 'read', 'was' => '', 'app' => 7, 'undone' => 0);
+	$later = array('canvas' => 40, 'table' => 3, 'now' => 'read', 'was' => 'write', 'app' => 7, 'undone' => 0);
+	$other = array('canvas' => 40, 'table' => 4, 'now' => 'read', 'was' => '', 'app' => 7, 'undone' => 0);
+	$lines = array(10 => $first, 12 => $later, 15 => $other);
+
+	pg_assert_true(!ws_canvas_binding_line_latest(10, $first, $lines), 'an older line of the same table');
+	pg_assert_true(ws_canvas_binding_line_latest(12, $later, $lines), 'the newest line of the table');
+	pg_assert_true(ws_canvas_binding_line_latest(15, $other, $lines), 'another table\'s line is no newer change');
+	pg_assert_true(ws_canvas_binding_line_latest(10, $first, array(10 => $first, 20 => array('canvas' => 41) + $first)), 'another canvas\'s line is no newer change');
+}
+
 function test_workspace_canvas_binding_hooks()
 {
 	$root = dirname(__DIR__) . '/pinegrap';

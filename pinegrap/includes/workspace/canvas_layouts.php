@@ -113,15 +113,19 @@ function ws_canvas_layout_axis($values)
 }
 
 /**
- * A number as an axis or a value label writes it: whole, thousands
- * grouped with a dot. Pure.
+ * A number as an axis or a value label writes it: thousands grouped with a
+ * dot, and up to three decimals after a comma when it has them, so an axis
+ * of 0,25 steps or a value of 1,4 is not rounded to whole numbers. Pure.
  *
  * @param float $n
  * @return string
  */
 function ws_canvas_layout_number($n)
 {
-    return number_format(round($n), 0, ',', '.');
+    $text = number_format(round((float) $n, 3), 3, ',', '.');
+
+    // The comma is only ever the decimal separator here.
+    return rtrim(rtrim($text, '0'), ',');
 }
 
 /**

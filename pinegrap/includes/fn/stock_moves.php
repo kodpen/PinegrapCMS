@@ -566,7 +566,8 @@ function pg_stock_move_list_source($user, $params)
 }
 
 /**
- * One line of the history.
+ * One line of the history. The date, the change and the quantity after
+ * carry their values for "Export this view to Excel".
  *
  * @param array $record a record of pg_stock_move_list_source()'s read
  * @param array $labels pg_stock_move_reason_labels()
@@ -586,12 +587,12 @@ function pg_stock_move_row(array $record, array $labels, array $names)
         'id' => (int) $record['pg_lt_id'],
         'class' => '',
         'cells' => array(
-            'created' => pg_list_cell(get_absolute_time(array('timestamp' => (int) $record['created_at']))),
+            'created' => pg_list_cell_export(pg_list_cell(get_absolute_time(array('timestamp' => (int) $record['created_at']))), 'datetime', (int) $record['created_at'] ?: null),
             'product' => pg_list_cell($product),
             'location' => pg_list_cell(isset($names[$location_id]) ? h($names[$location_id]) : '#' . $location_id),
             'reason' => pg_list_cell(h(isset($labels[$record['reason']]) ? $labels[$record['reason']] : (string) $record['reason'])),
-            'delta' => pg_list_cell('<span class="' . (($delta < 0) ? 'fg-danger' : 'fg-success') . '">' . (($delta > 0) ? '+' : '') . $delta . '</span>'),
-            'after' => pg_list_cell((string) (int) $record['quantity_after']),
+            'delta' => pg_list_cell_export(pg_list_cell('<span class="' . (($delta < 0) ? 'fg-danger' : 'fg-success') . '">' . (($delta > 0) ? '+' : '') . $delta . '</span>'), 'number', $delta),
+            'after' => pg_list_cell_export(pg_list_cell((string) (int) $record['quantity_after']), 'number', (int) $record['quantity_after']),
             'ref' => pg_list_cell(h($record['ref'])),
             'note' => pg_list_cell(h($record['note'])),
             'who' => pg_list_cell(h((string) $record['username'])),

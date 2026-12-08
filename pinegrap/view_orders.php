@@ -2695,6 +2695,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
 
     $filter_totals = 0;
     $filter_totals_minor = 0;
+    // The amounts are written to an Excel export as numbers only while
+    // every order is in the base currency; else each keeps its shown text.
+    $orders_one_currency = pg_order_list_one_currency($order_rows, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
     foreach ($order_rows as $row) {
         $id = $row['id'];
         $billing_first_name = $row['billing_first_name'];
@@ -2845,8 +2848,20 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             ),
         );
 
+        $last = count($list_rows) - 1;
+        $list_rows[$last]['cells']['order_date'] = pg_list_cell_export($list_rows[$last]['cells']['order_date'], 'datetime', (int) $row['order_date'] ?: null);
+
+        if ($orders_one_currency) {
+            $list_rows[$last]['cells']['total'] = pg_list_cell_export($list_rows[$last]['cells']['total'], 'money', pg_order_list_amount_minor($status, $row['total'], $cart_totals[(int) $id] ?? null));
+        }
+
         if ($order_profit_on) {
-            $list_rows[count($list_rows) - 1]['cells']['profit'] = pg_list_cell(erp_order_profit_list_cell($order_profits[(int) $id] ?? null), 'align-middle', array('data-pg-sort-value' => isset($order_profits[(int) $id]) ? (string) (int) $order_profits[(int) $id]['net'] : ''));
+            // The profit is counted in the base currency whatever the order's.
+            $list_rows[$last]['cells']['profit'] = pg_list_cell(erp_order_profit_list_cell($order_profits[(int) $id] ?? null), 'align-middle', array('data-pg-sort-value' => isset($order_profits[(int) $id]) ? (string) (int) $order_profits[(int) $id]['net'] : ''));
+
+            if (isset($order_profits[(int) $id])) {
+                $list_rows[$last]['cells']['profit'] = pg_list_cell_export($list_rows[$last]['cells']['profit'], 'money', (int) $order_profits[(int) $id]['net']);
+            }
         }
     }
 

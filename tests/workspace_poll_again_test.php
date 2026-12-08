@@ -113,7 +113,7 @@ function test_ws_poll_ask_again_order()
 	$source = ws_poll_again_test_source('ws_poll_ask_again');
 	pg_assert_true(strpos($source, 'ws_poll_create(') < strpos($source, 'ws_poll_withdraw_write('), 'nothing changes when the new poll is refused');
 	pg_assert_contains("again_of = '", $source);
-	pg_assert_contains("(int) \$poll['closed_at'] === 0", $source, 'an answered or closed poll stays');
+	pg_assert_contains('ws_poll_open_now($poll)', $source, 'an answered or closed poll stays');
 }
 
 // The API: the routes, the asker's application, the dry runs, the answer.
@@ -155,4 +155,48 @@ function test_ws_api_poll_present_again_fields()
 	pg_assert_same(12, $present['asked_again']);
 	pg_assert_same(340, $present['asked_again_message_id']);
 	pg_assert_false($present['can_withdraw'], 'false unless the screen says so');
+}
+
+// A poll whose closing time has passed is closed, though nothing has
+// written closed_at yet: taking it back would lose its result.
+function test_ws_poll_open_now()
+{
+	$now = 1000000;
+
+	pg_assert_true(ws_poll_open_now(array('closed_at' => 0, 'closes_at' => 0, 'withdrawn_at' => 0), $now), 'open until closed');
+	pg_assert_true(ws_poll_open_now(array('closed_at' => 0, 'closes_at' => $now + 60, 'withdrawn_at' => 0), $now), 'closes later');
+	pg_assert_false(ws_poll_open_now(array('closed_at' => 0, 'closes_at' => $now, 'withdrawn_at' => 0), $now), 'its time came');
+	pg_assert_false(ws_poll_open_now(array('closed_at' => 0, 'closes_at' => $now - 3600, 'withdrawn_at' => 0), $now), 'its time passed, not closed yet');
+	pg_assert_false(ws_poll_open_now(array('closed_at' => $now - 5, 'closes_at' => 0, 'withdrawn_at' => 0), $now), 'closed');
+	pg_assert_false(ws_poll_open_now(array('closed_at' => 0, 'closes_at' => 0, 'withdrawn_at' => $now - 5), $now), 'taken back');
+
+	pg_assert_true(ws_poll_expired(array('closed_at' => 0, 'closes_at' => $now - 1, 'withdrawn_at' => 0), $now), 'past its time, waiting for its result');
+	pg_assert_false(ws_poll_expired(array('closed_at' => $now - 1, 'closes_at' => $now - 1, 'withdrawn_at' => 0), $now), 'already closed');
+	pg_assert_false(ws_poll_expired(array('closed_at' => 0, 'closes_at' => $now - 1, 'withdrawn_at' => 5), $now), 'taken back writes no result');
+
+	pg_assert_contains('ws_poll_open_now(', ws_poll_again_test_source('ws_poll_withdraw_check'), 'the take-back refuses a poll past its time');
+	pg_assert_contains('closes_at = 0 OR closes_at >', ws_poll_again_test_source('ws_poll_withdraw_write'), 'the write keeps the rule too');
+
+	$again = ws_poll_again_test_source('ws_poll_ask_again');
+	pg_assert_contains('ws_poll_expired(', $again, 'asking again closes a poll past its time with its result');
+	pg_assert_contains('ws_poll_close(null', $again, 'asking again closes a poll past its time with its result');
+}
+
+// Asking again carries an option's picture only while a message of the
+// channel still shows it; a lost one would refuse the whole ask-again.
+function test_ws_poll_parts_keep_pictures()
+{
+	$parts = array(
+		array('label' => 'A', 'file_id' => 7),
+		array('label' => 'B', 'file_id' => 9),
+		array('label' => 'C', 'file_id' => 0),
+	);
+	$kept = ws_poll_parts_keep_pictures($parts, array(7));
+
+	pg_assert_same(7, $kept[0]['file_id'], 'a picture still posted stays');
+	pg_assert_same(0, $kept[1]['file_id'], 'a lost picture is left out');
+	pg_assert_same('B', $kept[1]['label'], 'the option stays');
+	pg_assert_same(0, $kept[2]['file_id']);
+
+	pg_assert_contains('ws_poll_parts_keep_pictures(', ws_poll_again_test_source('ws_poll_again_check'), 'the ask-again carries only the pictures still posted');
 }

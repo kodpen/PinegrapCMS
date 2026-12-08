@@ -24,6 +24,7 @@ if (!validate_erp_access($user)) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_inbox');
 
@@ -109,6 +110,10 @@ $fetch_to = $is_date($liveform->get_field_value('to')) ? $liveform->get_field_va
 // searches them in the browser (browser mode) and keeps a heading's sort.
 $list_rows = array();
 
+// A supplier's document may be in any currency: the totals are typed in the
+// file only while every document of the view is in the home currency.
+$money_typed = erp_list_one_currency(array_column($rows, 'currency'), erp_base_currency());
+
 foreach ($rows as $row) {
     $id = (int) $row['id'];
     $row_state = erp_edoc_inbox_state($row);
@@ -125,7 +130,7 @@ foreach ($rows as $row) {
     $list_rows[] = array(
         'id' => $id,
         'class' => ($row_state === 'ignored') ? 'fg-secondary' : '',
-        'cells' => array(
+        'cells' => erp_list_export_inbox(array(
             'number' => pg_list_cell('<a href="erp_inbox_document.php?id=' . $id . '" class="pg-link-body-emphasis" data-pg-open>' . h(((string) $row['gib_number'] !== '') ? $row['gib_number'] : $row['gib_uuid']) . '</a>', 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $row['gib_number'])),
             'date' => pg_list_cell(h(prepare_form_data_for_output($row['issue_date'], 'date')), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $row['issue_date'])),
             'supplier' => pg_list_cell('<div class="text-break">' . h($row['supplier_title']) . '</div><div class="small fg-secondary">' . h($row['supplier_tax_number']) . '</div>', 'align-middle text-wrap text-break', array('data-pg-sort-value' => (string) $row['supplier_title'])),
@@ -133,7 +138,7 @@ foreach ($rows as $row) {
             'total' => pg_list_cell(h(erp_money_out_currency((int) $row['total'], $row['currency'])), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['total'])),
             'provider_status' => pg_list_cell(h($row['provider_status'])),
             'status' => pg_list_cell($output_state),
-        ),
+        ), $row, $money_typed),
     );
 }
 

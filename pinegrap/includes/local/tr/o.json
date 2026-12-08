@@ -1342,6 +1342,7 @@
     "Only staff see what a scheduled action does.": "Programlanmış işlemin ne yaptığını yalnız yöneticiler görür.",
     "Only staff who are in the channel can clear its conversation.": "Bir kanalın konuşmasını yalnız o kanalda olan yöneticiler temizleyebilir.",
     "Only staff who are in the channel can make it public or private.": "Bir kanalı genel ya da özel yapabilmek için kanalda olan bir yönetici olmak gerekir.",
+    "Only staff who are in the channel can rename a version of its conversation.": "Konuşmanın bir sürümünü yalnızca kanaldaki personel yeniden adlandırabilir.",
     "Only staff who manage this form's submissions can reply to one.": "Bu formun gönderimlerine yalnızca bu gönderimleri yöneten personel yanıt verebilir.",
     "Only staff who may manage this channel can share it.": "Bu kanalı yalnız onu yönetebilen yöneticiler paylaşabilir.",
     "Only staff who read its channel can join a discussion.": "Tartışmaya yalnız kanalını okuyabilen personel katılabilir.",
