@@ -645,3 +645,19 @@ function test_picker_resolve_files_where()
 	pg_assert_contains("(files.name IN ('logo.png'))", pg_picker_resolve_files_where('name', "'logo.png'"));
 	pg_assert_contains('pg_picker_resolve_files_where($column, $list)', picker_test_source('includes/fn/picker.php'), 'resolve reads with it');
 }
+
+// Whether a resolved value is the user's to see: a role 3 user's folders
+// (a binned item in the folder it came from), and never a folder the kind
+// closes beyond the Recycle Bin (a channel kind's Workspace and archived
+// folders), so Recently used drops what the lists no longer offer.
+function test_picker_value_visible()
+{
+	pg_assert_true(pg_picker_value_visible(7, false, null, null, array()), 'a higher role sees every folder');
+	pg_assert_false(pg_picker_value_visible(7, false, null, array(3), array()), 'a User outside their folders');
+	pg_assert_true(pg_picker_value_visible(40, true, 3, array(3), array()), 'a binned item checked in the folder it came from');
+	pg_assert_false(pg_picker_value_visible(12, false, null, null, array(12, 13)), 'a folder the kind closes');
+	pg_assert_false(pg_picker_value_visible(12, false, null, array(12), array('12')), 'closed for a User too, ids as numbers');
+	pg_assert_true(pg_picker_value_visible(40, true, 3, null, array(12)), 'a binned item is still told as binned');
+
+	pg_assert_contains('pg_picker_value_visible($folder, $binned, $row[\'original_parent_id\'] ?? null, $granted, $closed)', picker_test_source('includes/fn/picker.php'), 'resolve asks it');
+}
