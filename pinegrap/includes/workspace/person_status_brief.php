@@ -443,5 +443,10 @@ function ws_agent_question_away_for($asked_ids, $viewer, $now)
         );
     }
 
-    return ws_agent_question_away_line($asked, $now, (string) date_default_timezone_get());
+    // The times are the reader's: their own zone (user.timezone), else the
+    // site's.
+    $viewer_id = (int) ($viewer['id'] ?? 0);
+    $zone = ws_person_status_zone_name(($viewer_id > 0) ? (string) db_value("SELECT timezone FROM user WHERE user_id = '" . $viewer_id . "'") : '');
+
+    return ws_agent_question_away_line($asked, $now, $zone);
 }
