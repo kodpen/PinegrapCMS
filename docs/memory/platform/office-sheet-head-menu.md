@@ -11,6 +11,9 @@ description: The sheet grid's row and column head menu (pg_office_view.js): inse
 - Below row N is put in as an insert at N+1, right of column C as an insert at D: the server inserts before the line it gets.
 - Offered on a sheet whose cells may be edited, not protected, not sorted or filtered (`sheetShiftable()`).
 
+## How is an item drawn?
+- `openMenu()` builds every menu of the sheet editor (a head, a cell, a tab, sort and filter, Borders, the colours) as `.office-head-menu`: its items keep `gap: .625rem` and a 1rem glyph column, as the panel's other menus. Before #14396 the kit's menu item had no gap and the glyph touched the words.
+
 ## How does a change look while it waits?
 - Since PR #11964 it goes into the one list of changes beside cells, formats and sheet changes, any number of them (`office-sheet-change-list.md`). The grid is drawn again as the list leaves it at once: an inserted row or column is there, empty, its head in the accent colour, and is typed into before the save; a deleted one is gone and the rest moved. Undo takes it back (`office-sheet-undo.md`).
 - Before PR #11964 one row or column change was a save of its own, drawn as a line or struck through, with "Undo the row or column change".

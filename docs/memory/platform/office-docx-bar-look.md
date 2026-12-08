@@ -10,6 +10,8 @@ module: office_docx_format
 - Text color: the workbook bar's `TEXT_COLOURS`. Highlight color: Word's highlight names in Word's menu order (`DOC_HIGHLIGHTS`, white left out as Word does), named Yellow, Bright green, Turquoise, Pink, Blue, Red, Dark blue, Teal, Green, Violet, Dark red, Dark yellow, Dark grey, Light grey, Black. Each opens a menu: "None" first, then the swatches, the chosen one ringed.
 - The colours, the size and Bold act on the selected text (`selectedParts()`); the alignment on every paragraph the selection reaches, else the one open or picked. Each press is one change of Undo. Choosing the alignment the file has takes the change off.
 
+- Justify's label is the key `Justify text` ("İki yana yasla"): `Justify` is the designer's flex row setting, "Yatay Hizalama", which the bar showed until #14396.
+
 ## What state do they show?
 - The colour bar under each glyph and the size: what all the selected text has; with only a caret, the character before it (what typed text takes). The alignment pressed: the one all the paragraphs share.
 
