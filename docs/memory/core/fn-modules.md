@@ -183,6 +183,7 @@ description: Generated from the module field of the memory files: each includes/
 - `designer_messages`: [[messages-node-settings]]
 - `designer_preview_as`: [[designer-preview-as-cases]]
 - `designer_preview_render`: [[designer-preview-as-readers]], [[designer-preview-as-server]], [[designer-preview-as-viewer]], [[designer-preview-as-visitor]]
+- `designer_theme_vars`: [[bug-hunt-areas-designer-theme-vars]], [[designer-theme-blocks-not-the-panels]]
 - `designer_vocab`: [[bug-hunt-areas-designer-vocab]], [[designer-bootstrap-vocabulary]]
 - `development_mode`: [[development-mode]]
 - `doc_head`: [[document-head-part]]

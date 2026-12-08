@@ -203,6 +203,7 @@
 - bug-hunt-areas-designer-shared-components.md: Bug hunt of the designer's shared components, server side (area 54, 2026-11-24): four faults fixed in the hunt's PR #11498, two issues, what was read clean [decision: decisions-made-product-109.md]
 - bug-hunt-areas-designer-sketch.md: Hunt of designer-sketch (bug-hunt-areas-12, 2026-11-29): the sketch reader, builder, details, sketch_ai.php and the "Describe it" run; what it fixed, what read clean
 - bug-hunt-areas-designer-states.md: The bug hunt in the designer's states, interactions, collection window and Google Fonts browser (agent channel 15408, 2026-11-28): what was fixed, what was read clean, what is left
+- bug-hunt-areas-designer-theme-vars.md: Bug hunt of the designer theme variable blocks (2026-12-08): the PHP twin of the Themes panel helpers and the 11.0.32 split; four faults fixed in both twins, what read clean, what is left
 - bug-hunt-areas-designer-tour.md: The bug hunt of the designer's first tour (2026-11-28, area of bug-hunt-areas-7.md): the four faults fixed in style_designer_tour.js, what was read clean
 - bug-hunt-areas-designer-variables.md: Second bug hunt in design variables (2026-12-04, PR #13126): five faults fixed in Clean up, reset, paste and new keys; what was read clean and left
 - bug-hunt-areas-designer-vocab.md: Bug hunt of the designer's Bootstrap vocabulary (2026-12-06): two faults in the JavaScript reader fixed (lost options behind comments, refused data attributes offered); what read clean
@@ -266,7 +267,9 @@
 - bug-hunt-areas-firewall-settings-fold.md: Bug hunt of Site Settings › Firewall and HTTPS folded rows (firewall_settings_fold.php, 2026-12-06): four faults fixed in the rows' lines and attention, what read clean, what was left
 - bug-hunt-areas-first-sign-in.md: Code hunt of a new site's first day (2026-11-29): the "Set up your site" sign-in request and the first-day module read clean; the one fault was #12421's
 - bug-hunt-areas-first-use-dead-ends.md: Bug hunt of first-use-dead-ends FU2, FU3 (2026-12-03, #13119): New menu, close question, single Delete in the panel dialog; two faults fixed, issue #13121
+- bug-hunt-areas-flow-draft.md: Bug hunt of the flow draft card (2026-12-08, PR #14309): a flow an application or Claude proposes in a channel (slug flow-draft); five fixes, what read clean, what is left
 - bug-hunt-areas-flow-loops-templates.md: Bug hunt of the flow loops, templates, saved templates and anchors (bug-hunt-areas-13.md, 2026-11-29): what was read, the two faults fixed, what was found clean
+- bug-hunt-areas-flow-values.md: Bug hunt of the flow value boxes (constants and derived value box, flow_values.php and the canvas): what was read, the two number-reading faults fixed, what was left and why [decision: decisions-made-product-32.md]
 - bug-hunt-areas-flow-waits.md: The bug hunt in Workspace flows that wait, the run side (architect 2026-11-26, request 3068): one fault fixed (the claim time a waiting box counts from), what was read clean, what was left [decision: here]
 - bug-hunt-areas-flows-assist-box.md: Bug hunt of the flow box "Complete with an assistant" (AB1-AB6), 2026-12-04: four faults fixed in its jobs and card; what read clean and what was left
 - bug-hunt-areas-flows-outside-doors.md: The bug hunt in Workspace flows reached from outside and by another hand (web address start, shares, a role-3 member's flows; architect 2026-11-26, request 3045): fixed, read clean, left [decision: here]
@@ -523,6 +526,7 @@
 - bug-hunt-areas-short-link-quick-edit.md: The bug hunt of the Short Links list quick edit (2026-12-06, #14068): the two faults fixed, what was read clean, what was left open
 - bug-hunt-areas-short-links.md: The bug hunt of short links (2026-12-02, #12919): the four faults fixed, what was read and opened on a sandbox and found clean, what was left open
 - bug-hunt-areas-signature-fields.md: The bug hunt in signature fields (signature-fields, 2026-12-01, #12726): five faults fixed, one issue (#12728), what was read clean, what is left
+- bug-hunt-areas-site-chat.md: Bug hunt of the site chat (area site-chat, #14307): the bubble's and the panel's composers, a visitor's text, "Make a support request"; the three faults fixed and what read clean
 - bug-hunt-areas-site-datetime.md: Bug hunt of the site date-and-time control (2026-12-08): required date marks and focus, other languages' week start, the booking week fixed; what read clean
 - bug-hunt-areas-site-forms-builder.md: The bug hunt of building a form in the panel (area 44, 2026-11-24, #11453): the five faults fixed, what was read clean, what was not run
 - bug-hunt-areas-site-icon.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left

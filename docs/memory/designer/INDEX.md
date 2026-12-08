@@ -828,6 +828,7 @@
 - designer-tab-groups.md: Page tab order and named coloured groups in the designer (style.style_tab_layout): shape, own endpoint apart from Save, twin normalisers, colours, the open group, the fitting strip, drag.
 - designer-tab-states.md: A designer page tab's states beside its name (D49): changed dot, lock of a page another person edits, home icon, draft pill, end mark; order, tip, narrow form
 - designer-tab-suggested-groups.md: The page strip's suggested groups (DP21, D53): which pages a design without groups is offered as groups, the "Suggested groups" button, accepting through designer/tab_layout, refusing per browser
+- designer-theme-blocks-not-the-panels.md: Which variable blocks the Themes panel and the 11.0.32 split leave alone (in a comment, inside @media), how comments between declarations and a missing last `;` are read and written
 - designer-theme-light-selector-upgrade.md: Upgrade step 11.0.32 splits the Themes panel's old combined light block in designs, page copies, templates and old theme files with a PHP twin of the editor's split.
 - designer-theme-panel-light-selector.md: Which blocks the designer's Themes panel writes light and dark variables into, why colours and fonts/radii use different light selectors, and how old designs are split.
 - designer-theme-panel-value-check.md: What the Themes panel's text boxes write: one CSS value only (no ; { } < > comment, backslash or open bracket or quote), a colour row also a colour by CSS.supports; a refused box stays marked.
