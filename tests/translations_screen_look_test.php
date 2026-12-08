@@ -65,3 +65,15 @@ function test_translations_head_and_automation_keep_one_line()
 	pg_assert_contains('.pg-tr-automation > .pg-button:last-child { margin-inline-start: auto; }', $screen, 'Change at the end of the phone\'s line, where the toolbar spacer is hidden');
 	pg_assert_contains("\$automation_value(lang('Fallback'), (((\$fallback_key !== '') && isset(\$engines[\$fallback_key])) ? \$engines[\$fallback_key]['label'] : lang('None')), 'pg-tone-gray', true)", $screen, 'the fallback is one of the values a phone leaves out');
 }
+
+// The tables of "Activity" and "Glossary" start at the card's top edge: the
+// panel's .table keeps 3rem above a table on the page and takes it back only
+// inside a .card, so in the look's .pg-card an empty band stood above the
+// header row.
+function test_translations_tables_start_at_the_card_edge()
+{
+	$screen = translations_look_test_screen();
+
+	pg_assert_contains('<table class="table table-hover align-middle mt-0 mb-0 pg-tr-jobs">', $screen, 'Activity');
+	pg_assert_contains('<table class="table align-middle mt-0 mb-0 pg-tr-terms">', $screen, 'Glossary');
+}

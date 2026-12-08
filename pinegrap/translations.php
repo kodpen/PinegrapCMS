@@ -773,7 +773,7 @@ foreach (array('all' => lang('All'), 'running' => lang('Running'), 'failed' => l
 if ($output_jobs !== '') {
     $activity_from = (($activity_page - 1) * PG_TR_ACTIVITY_PER_PAGE) + 1;
     $activity_to = min($activity['total'], $activity_page * PG_TR_ACTIVITY_PER_PAGE);
-    $output_jobs = '<div class="table-responsive"><table class="table table-hover align-middle mb-0 pg-tr-jobs">'
+    $output_jobs = '<div class="table-responsive"><table class="table table-hover align-middle mt-0 mb-0 pg-tr-jobs">'
         . '<thead class="pg-table-light"><tr><th scope="col">' . lang('Status') . '</th><th scope="col">' . lang('What') . '</th><th scope="col">' . lang('Engine') . '</th><th scope="col">' . lang('Progress') . '</th><th scope="col">' . lang('By') . '</th><th scope="col">' . lang('Started') . '</th><th scope="col">' . lang('Took') . '</th></tr></thead>'
         . '<tbody>' . $output_jobs . '</tbody></table></div>'
         . '<div class="d-flex align-items-center justify-content-end gap-3 p-3 border-top"><span class="pg-text-2">' . h(lang(array('string' => '{var:1}–{var:2} of {var:3}', 'vars' => array($activity_from, $activity_to, $activity['total'])))) . '</span>'
@@ -811,7 +811,7 @@ foreach ($glossary as $term) {
 }
 
 if ($output_glossary !== '') {
-    $output_glossary = '<div class="table-responsive"><table class="table align-middle mb-0 pg-tr-terms">'
+    $output_glossary = '<div class="table-responsive"><table class="table align-middle mt-0 mb-0 pg-tr-terms">'
         . '<thead class="pg-table-light"><tr><th scope="col">' . lang('Term') . '</th><th scope="col">' . lang('Translation to use') . '</th><th scope="col">' . lang('Language') . '</th><th scope="col">' . lang('Note for the translator') . '</th><th scope="col"><span class="visually-hidden">' . lang('Actions') . '</span></th></tr></thead>'
         . '<tbody>' . $output_glossary . '</tbody></table></div>'
         . '<p class="pg-text-meta px-3 py-3 mb-0" id="pg_tr_term_none" hidden>' . lang('No term matches the search.') . '</p>'
