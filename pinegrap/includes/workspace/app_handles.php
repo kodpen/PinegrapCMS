@@ -113,7 +113,7 @@ function ws_app_tag($app_id, $app, $claude_app_id, $ai_app_id, $taken = array(),
  * in, a key that hears mentions and an owner who reads the channel. Claude's
  * and Pinegrap AI's applications are left out: the picker offers them as
  * themselves. Each entry is drawn with ws_app_tag(), so the picked text is
- * the tag as it will read.
+ * the tag as it will read: a registry agent's application as the agent.
  *
  * @param array    $apps          api_apps rows (id, name) by id
  * @param array    $hooks         subscriptions: app_id, events (JSON as stored), channel_group_id (missing for 0)
@@ -123,9 +123,10 @@ function ws_app_tag($app_id, $app, $claude_app_id, $ai_app_id, $taken = array(),
  * @param string[] $taken         handles held already (MCP servers' aliases)
  * @param bool[]   $hears         by app id: ws_app_hears_mentions()
  * @param bool[]   $reads         by app id: ws_app_reads_channel() for its owner
+ * @param array    $agents        registry agents by their application: handle, name (ws_agent_tags())
  * @return array[] label, meta, icon, token, shown; by label
  */
-function ws_app_picker_entries($apps, $hooks, $chain, $claude_app_id, $ai_app_id, $taken, $hears, $reads)
+function ws_app_picker_entries($apps, $hooks, $chain, $claude_app_id, $ai_app_id, $taken, $hears, $reads, $agents = array())
 {
     $chain = array_map('intval', (array) $chain);
     $entries = array();
@@ -151,12 +152,12 @@ function ws_app_picker_entries($apps, $hooks, $chain, $claude_app_id, $ai_app_id
             continue;
         }
 
-        $tag = ws_app_tag($app_id, $apps[$app_id], $claude_app_id, $ai_app_id, $taken);
+        $tag = ws_app_tag($app_id, $apps[$app_id], $claude_app_id, $ai_app_id, $taken, $agents);
 
         $entries[$app_id] = array(
             'label' => $tag['label'],
             'meta'  => $tag['meta'],
-            'icon'  => 'bi-plug',
+            'icon'  => $tag['icon'],
             'token' => '<@app:' . $app_id . '>',
             'shown' => $tag['label'],
         );
@@ -258,6 +259,9 @@ function ws_channel_app_hook_picker($channel)
     }
 
     $taken = function_exists('ws_mcp_servers') ? array_column(ws_mcp_servers(), 'alias') : array();
+    // The tag of a registry agent's application reads as the agent
+    // (ws_refs_resolve()), so its entry is named the same way.
+    $agents = function_exists('ws_agent_tags') ? ws_agent_tags() : array();
 
-    return ws_app_picker_entries($apps, $hooks, (array) $chain, $claude_app_id, $ai_app_id, $taken, $hears, $reads);
+    return ws_app_picker_entries($apps, $hooks, (array) $chain, $claude_app_id, $ai_app_id, $taken, $hears, $reads, $agents);
 }
