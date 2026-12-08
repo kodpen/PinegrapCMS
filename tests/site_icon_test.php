@@ -252,3 +252,20 @@ function test_image_engine_no_gain_exemptions()
 	pg_assert_false(pg_image_engine_no_gain(5000, 3500, false, 90, false), 'a rotation is exempt');
 	pg_assert_false(pg_image_engine_no_gain(5000, 3500, false, 0, true), 'an exact-size resize is exempt');
 }
+
+// Two requests drawing the same replaced picture at once (a cached page's
+// favicon and apple-touch-icon asked together) each write their own
+// half-drawn copy: one shared name let a request move or overwrite the
+// other's copy, and that request answered 404 or stored a cut-short icon.
+function test_site_icon_draw_temp_names_differ()
+{
+	$first = pg_site_icon_draw_temp('/data/site_icon', 48);
+	$second = pg_site_icon_draw_temp('/data/site_icon', 48);
+
+	pg_assert_true($first !== $second, 'each draw has its own half-drawn copy');
+	pg_assert_same(0, strpos($first, '/data/site_icon/icon-48.'), 'kept in the folder, named after the size');
+	pg_assert_same(1, preg_match('/\.draw\.png$/', $first), 'still a .draw.png, so a left-over copy is recognised');
+
+	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_icon.php');
+	pg_assert_contains('$temporary = pg_site_icon_draw_temp($directory, $size);', $php);
+}

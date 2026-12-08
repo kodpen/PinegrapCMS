@@ -84,9 +84,17 @@ if (!is_dir($cache_directory)) {
 	@mkdir($cache_directory, 0755, true);
 }
 
-if (pg_app_icon_render($source, $cache_file, $size, $maskable)) {
+// Drawn into a copy of its own and moved into place when complete: a
+// request arriving while another draws the same size would otherwise find
+// the file half written and send it, cached for a week.
+// It ends in .png: Imagick picks the format from the name.
+$cache_temporary = substr($cache_file, 0, -4) . '.' . getmypid() . '-' . bin2hex(random_bytes(4)) . '.tmp.png';
+
+if (pg_app_icon_render($source, $cache_temporary, $size, $maskable) && @rename($cache_temporary, $cache_file)) {
 	pg_app_icon_send($cache_file, 'image/png');
 }
+
+@unlink($cache_temporary);
 
 // Drawing was refused - no image library, or a file that is not really an
 // image. The shipped icon is still an icon.
@@ -178,17 +186,10 @@ function pg_app_icon_render($source, $target, $size, $maskable)
 		return false;
 	}
 
-	$loaders = array(
-		IMAGETYPE_JPEG => 'imagecreatefromjpeg',
-		IMAGETYPE_PNG  => 'imagecreatefrompng',
-		IMAGETYPE_GIF  => 'imagecreatefromgif',
-		IMAGETYPE_WEBP => 'imagecreatefromwebp',
-		IMAGETYPE_BMP  => 'imagecreatefrombmp'
-	);
-
 	$type = isset($details[2]) ? (int) $details[2] : 0;
+	$loader = pg_app_icon_gd_loader($type);
 
-	if ((!isset($loaders[$type])) || (!function_exists($loaders[$type]))) {
+	if (($loader === '') || (!function_exists($loader))) {
 		return false;
 	}
 
@@ -200,7 +201,6 @@ function pg_app_icon_render($source, $target, $size, $maskable)
 		return false;
 	}
 
-	$loader = $loaders[$type];
 	$image = @$loader($source);
 
 	if (!$image) {

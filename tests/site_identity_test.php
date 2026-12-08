@@ -100,3 +100,33 @@ function test_file_rename_setting_changes()
 		pg_assert_contains('pg_file_rename_follow_settings(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $door), $door . ' keeps the settings');
 	}
 }
+
+// An Application Icon may be any public picture the picker offers, AVIF
+// included: GD's AVIF reader is asked where PHP has it, or the installed
+// panel silently wore the shipped icon.
+function test_app_icon_gd_loader()
+{
+	pg_assert_same('imagecreatefrompng', pg_app_icon_gd_loader(IMAGETYPE_PNG));
+	pg_assert_same('imagecreatefromjpeg', pg_app_icon_gd_loader(IMAGETYPE_JPEG));
+	pg_assert_same('imagecreatefromwebp', pg_app_icon_gd_loader(IMAGETYPE_WEBP));
+	pg_assert_same('', pg_app_icon_gd_loader(IMAGETYPE_TIFF_II), 'a type GD cannot read');
+
+	if (defined('IMAGETYPE_AVIF')) {
+		pg_assert_same('imagecreatefromavif', pg_app_icon_gd_loader(constant('IMAGETYPE_AVIF')));
+	}
+
+	pg_assert_true(in_array('avif', pg_public_image_file_types(), true), 'the picker offers AVIF');
+
+	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/manifest_icon.php');
+	pg_assert_contains('pg_app_icon_gd_loader($type)', $php);
+}
+
+// manifest_icon.php draws into a copy of its own and moves it into the
+// cache when complete: a request arriving while another drew the same size
+// found the file half written and sent it, cached for a week.
+function test_app_icon_cache_written_whole()
+{
+	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/manifest_icon.php');
+	pg_assert_contains('pg_app_icon_render($source, $cache_temporary, $size, $maskable)', $php);
+	pg_assert_contains('@rename($cache_temporary, $cache_file)', $php);
+}
