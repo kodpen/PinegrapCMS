@@ -245,16 +245,23 @@ $account_bar = function () use ($shared) {
     return $shared('account_bar');
 };
 
+// The guest parcel lookup (track_shipment.php in the software folder):
+// the order number and the billing e-mail show an order's parcels without
+// signing in.
+$track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
+
 // The footer every page closes with. With the shop on it links the
 // Favourites page: a visitor who is not signed in has no My Account link,
-// and their list is kept in this browser until they sign in.
-$footer = function () use ($el, $para, $link, $shop) {
+// and their list is kept in this browser until they sign in; and the guest
+// parcel lookup.
+$footer = function () use ($el, $para, $link, $shop, $track_url) {
     $links = array(
         $link(lang('About Us'), '{{page:about}}', 'link-body-emphasis text-decoration-none'),
         $link(lang('Our Services'), '{{page:services}}', 'link-body-emphasis text-decoration-none'),
         $link(lang('Blog'), '{{page:blog}}', 'link-body-emphasis text-decoration-none'),
     );
     if ($shop) $links[] = $link(lang('Favourites'), '{{page:favourites}}', 'link-body-emphasis text-decoration-none');
+    if ($shop) $links[] = $link(lang('Track Your Shipment'), $track_url, 'link-body-emphasis text-decoration-none');
     $links[] = $link(lang('Contact us'), '{{page:contact}}', 'link-body-emphasis text-decoration-none');
     $links[] = $link(lang('Support Center'), '{{page:search}}', 'link-body-emphasis text-decoration-none');
     return $el('footer', 'mt-auto border-top py-4', lang('Footer'), array(
@@ -2930,7 +2937,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Say hello to Pinegrap'),
-    'version'     => '2.7.0',
+    'version'     => '2.8.0',
     'framework'   => 'bootstrap5',
     'order'       => 10,
     'icon'        => 'bi-hand-thumbs-up',

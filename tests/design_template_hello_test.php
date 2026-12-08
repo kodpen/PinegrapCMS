@@ -105,6 +105,7 @@ function test_design_template_hello_favourites_need_the_shop()
 		return;
 	}
 	pg_assert_false(strpos(json_encode($plain['shared']['footer']['tree']), '{{page:favourites}}') !== false, 'no footer link without the shop');
+	pg_assert_false(strpos(json_encode($plain['shared']['footer']['tree']), 'track_shipment.php') !== false, 'no parcel lookup link without the shop');
 	pg_assert_false(strpos(json_encode($plain['widgets']['my_account']['tree']), '__my_account_wishlist_url') !== false, 'no My Account card without the shop');
 	pg_assert_contains('"href":"{{page:favourites}}"', json_encode($tpl['shared']['footer']['tree']), 'the footer link with the shop');
 }

@@ -308,8 +308,13 @@ $header = function () use ($el, $link, $icon, $span, $image, $categories, $categ
     ));
 };
 
+// The guest parcel lookup (track_shipment.php in the software folder):
+// the order number and the billing e-mail show an order's parcels without
+// signing in.
+$track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
+
 // The footer: about the store, the categories, help and the account.
-$footer = function () use ($el, $para, $link, $icon, $heading, $categories, $category_url, $attr) {
+$footer = function () use ($el, $para, $link, $icon, $heading, $categories, $category_url, $attr, $track_url) {
     $list = function ($title, $links) use ($el, $heading) {
         $items = array();
         foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
@@ -321,6 +326,7 @@ $footer = function () use ($el, $para, $link, $icon, $heading, $categories, $cat
     $plain = 'link-body-emphasis text-decoration-none';
     $shop_links = array();
     foreach ($categories as $key => $c) $shop_links[] = $link($c['title'], $category_url($key), $plain);
+    $shop_links[] = $link(lang('Gift Cards'), $category_url('gift_cards'), $plain);
     $shop_links[] = $link(lang('All Products'), '{{page:shop}}', $plain);
     $social = function ($name, $label) use ($el, $icon, $attr) {
         return $el('a', 'link-body-emphasis fs-5', $label, array($icon($name, '')), array('href' => '#', '_attrs' => array($attr('aria-label', $label))));
@@ -343,6 +349,7 @@ $footer = function () use ($el, $para, $link, $icon, $heading, $categories, $cat
                 $list(lang('Help'), array(
                     $link(lang('Support Center'), '{{page:search}}', $plain),
                     $link(lang('Shipping & Returns'), '{{page:help}}', $plain),
+                    $link(lang('Track Your Shipment'), $track_url, $plain),
                     $link(lang('Contact us'), '{{page:contact}}', $plain),
                     $link(lang('Blog'), '{{page:blog}}', $plain),
                     $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
@@ -491,8 +498,18 @@ $product_picture = function ($frame, $class = 'object-fit-cover') use ($el, $ima
         )),
     ));
 };
-$price = function ($class) use ($span, $bind) {
-    return $span(lang('$89.00'), $class, lang('Price'), $bind('__price_formatted'));
+// The price, and under it the reference price the shop's rule names (the
+// lowest price of the last days while an offer lowers the price, or the
+// regular price): its label and amount are empty for a product without
+// one, and Hide when empty then leaves the line out.
+$price = function ($class) use ($el, $span, $bind) {
+    return $el('div', $class, lang('Price'), array(
+        $span(lang('$89.00'), '', lang('Price'), $bind('__price_formatted')),
+        $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+            $span(lang('$89.00'), '', lang('Price'), $bind('__reference_price')),
+        )),
+    ));
 };
 
 // Grid: a picture, the category, the name, the price and the button.
@@ -3041,6 +3058,20 @@ $product = function ($sku, $image, $title, $description, $usd, $try, $flags = ar
         'price'       => array('USD' => $usd, 'EUR' => $usd, 'GBP' => $usd, 'TRY' => $try),
     ), $flags);
 };
+// The gift cards: a gift card product ('gift_card') sends the recipient an
+// e-mail with its code when the order completes; ^^amount^^ is the bare
+// figure, so the e-mail writes the currency sign itself, as a character, not
+// the entity the setting may hold (&#8378;): the e-mail is plain text.
+$card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for the store'), $card_symbol . '^^amount^^'),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone thought of you: a %s gift card for the store.'), $card_symbol . '^^amount^^'),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Enter the code at the checkout of our online store.'),
+    )),
+);
 $catalog = array(
     'folder'  => 'pinegrap_store_catalog',
     // The Details tab of every product page.
@@ -3099,6 +3130,18 @@ $catalog = array(
                 $product('PGS-4002', 'sports-cup-straw.jpg', lang('Sports Bottle'), lang('Keeps drinks cold for 24 hours, with a leak-proof lid and a straw.'), 22, 799, array('new' => true)),
                 $product('PGS-4003', 'sports-compass.jpg', lang('Hiking Compass'), lang('A reliable compass with a sighting mirror and a lanyard.'), 29, 1099),
                 $product('PGS-4004', 'sports-stopwatch.jpg', lang('Digital Stopwatch'), lang('Lap times to the hundredth of a second, on a large display.'), 19, 699),
+            ),
+        ),
+        // Not one of the menus' categories: the footer links it.
+        'gift_cards' => array(
+            'parent' => 'store', 'sort_order' => 5,
+            'title' => lang('Gift Cards'), 'description' => lang('A gift card for anything in the store, sent by e-mail with its code.'),
+            'image' => 'gift-card.jpg',
+            'products' => array(
+                $product('PGS-5001', 'gift-card.jpg', lang('Store Gift Card'), lang('A gift card for anything in the store, sent by e-mail with its code on the day you choose.'), 25, 1000,
+                    array('gift_card' => $card_email, 'keywords' => lang('gift card, gift, voucher, present'))),
+                $product('PGS-5002', 'gift-card.jpg', lang('Large Gift Card'), lang('A larger gift card for a birthday or a big day, sent by e-mail with its code on the day you choose.'), 100, 4000,
+                    array('gift_card' => $card_email, 'keywords' => lang('gift card, gift, voucher, present, birthday'))),
             ),
         ),
     ),
@@ -3201,7 +3244,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.4.0',
+    'version'     => '1.5.0',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.
@@ -3226,6 +3269,7 @@ return array(
     // every template shares.
     'highlights'  => array(
         lang('A catalog to start from: four categories and their products, with pictures.'),
+        lang('Gift cards on sale, sent by e-mail with their code.'),
         lang('A newsletter form on the pages: every address joins one contact group, ready for e-mail campaigns.'),
         lang('A blog with sample posts, an inbox for the conversations with customers and a staff area come ready.'),
         lang('The store\'s Google reviews on the home page, and an affiliate sign-up page for the customers who recommend it.'),

@@ -522,6 +522,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $cafes, $a
                         $link(lang('Book a Table Online'), '{{page:book_online}}', $plain),
                         $link(lang('My Reservations'), '{{page:my_reservations}}', $plain),
                         $link(lang('Events & Workshops'), '{{page:events}}', $plain),
+                        $link(lang('Calendar'), '{{page:calendar}}', $plain),
                         $link(lang('Blog'), '{{page:blog}}', $plain),
                         $link(lang('Help Center'), '{{page:search}}', $plain),
                     )),
@@ -1978,7 +1979,12 @@ $pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Events & Workshops'), lang('Live music on Friday evenings, tastings at the roastery and workshops for grown-ups and children. Book a table to join.')),
         $el('section', 'py-5', lang('Coming Events'), array(
-            $container(array($widget('events_list'))),
+            $container(array(
+                $widget('events_list'),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('See the month in the calendar'), '{{page:calendar}}', 'fw-semibold link-primary'),
+                )),
+            )),
         )),
         $el('section', 'py-5 bg-body-tertiary', lang('Private Events'), array(
             $container(array(
@@ -2006,6 +2012,46 @@ $pages[] = array(
             )),
         )),
         $shared('table_band'),
+    )),
+);
+
+// The month of concerts, tastings and workshops, read from the site's
+// Calendars: what the cafés add there is laid out by day, each event
+// opening the calendar's event page. The events list above stays the
+// Events form's records; the calendar does not read them.
+$pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Events Calendar'),
+    'meta_description' => lang('The month at our cafés at a glance: live music, coffee tastings and workshops by day.'),
+    'tree'             => $page(array(
+        $page_header(lang('Events Calendar'), lang('The month at our cafés at a glance. Choose an event to see when it starts and where it takes place.')),
+        $el('section', 'py-5', lang('Calendar'), array(
+            $container(array(
+                $fx($el('div', '', lang('Month'), array($widget('calendar'))), $fade_in),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('See the events as a list'), '{{page:events}}', 'fw-semibold link-primary'),
+                )),
+            )),
+        ), $searchable('cf-calendar', lang('calendar, dates, this month, live music, tasting, workshop'))),
+    )),
+);
+
+// One event of the calendar, the page its days link to.
+$pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Calendar Event'),
+    'meta_description' => lang('An event at our cafés: the date, the time, where and what is on.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $el('section', 'py-5', lang('Calendar Event'), array(
+            $container(array(
+                $fx($el('div', '', lang('Event Details'), array($widget('calendar_event'))), $fade_in),
+            )),
+        )),
     )),
 );
 
@@ -3674,6 +3720,31 @@ $widgets = array(
         )),
     ),
 
+    // The calendar: the month of every calendar of the site, a day's
+    // events linking the calendar event page.
+    'calendar' => array(
+        'page'   => 'calendar',
+        'slug'   => lang('calendar'),
+        'config' => array(
+            'regionType'    => 'calendar_view',
+            'default_view'  => 'monthly',
+            'week_start'    => 'monday',
+            'event_page_id' => '{{tab:calendar_event}}',
+            'empty_message' => lang('Nothing is in the calendar this month yet. Subscribe to the café\'s letter to hear about the next events.'),
+        ),
+        'tree'   => 'starter',
+    ),
+    // One event of the calendar.
+    'calendar_event' => array(
+        'page'   => 'calendar_event',
+        'slug'   => lang('calendar-event'),
+        'config' => array(
+            'regionType'        => 'calendar_event_view',
+            'not_found_message' => lang('This event could not be found. It may have been moved or called off.'),
+        ),
+        'tree'   => 'starter',
+    ),
+
     // The table booking: the fields are the page's form. The Status is the
     // staff's (office use only): a visitor never sees it, and every booking
     // starts as Requested.
@@ -4895,10 +4966,27 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.4.1',
+    'version'     => '1.5.0',
     // Switched on at the first Publish where they are off: the forms the
-    // booking, catering and contact pages are, and the contact page's map.
-    'features'    => array('forms', 'maps'),
+    // booking, catering and contact pages are, the contact page's map and
+    // the calendars the calendar page shows.
+    'features'    => array('forms', 'maps', 'calendars'),
+    // Sample events Publish makes while the site has no calendar event to
+    // come (includes/fn/design_template_events.php): days after the day of
+    // publishing, local start times within the cafés' hours.
+    'events'      => array(
+        'calendar' => lang('Café Events'),
+        'items'    => array(
+            array('name' => lang('Live Music Evening'), 'day' => 4, 'start' => '19:30', 'minutes' => 120,
+                'description' => lang('Acoustic sets on the Riverside terrace. Book a table to be sure of a seat.')),
+            array('name' => lang('Coffee Tasting at the Roastery'), 'day' => 9, 'start' => '10:00', 'minutes' => 90,
+                'description' => lang('Three single-origin coffees, brewed three ways, with the head roaster.')),
+            array('name' => lang('Latte Art Workshop'), 'day' => 16, 'start' => '14:00', 'minutes' => 120,
+                'description' => lang('Steam milk and pour a heart, a tulip and a rosetta with our baristas.')),
+            array('name' => lang('Children\'s Baking Workshop'), 'day' => 23, 'start' => '11:00', 'minutes' => 90,
+                'description' => lang('Cookies and small cakes for bakers from six to twelve, with an apron to take home.')),
+        ),
+    ),
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member, within the hours

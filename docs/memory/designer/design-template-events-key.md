@@ -8,7 +8,7 @@ module: design_template_events
 - `'events' => array('calendar' => lang('Events'), 'items' => array(array('name' => lang('Open day'), 'day' => 7, 'start' => '18:00', 'minutes' => 120, 'description' => lang('…')), …))` in `includes/design_templates/<id>.php`.
 - `day`: calendar days after the day of publishing, 0 to 365. `start`: local time `HH:MM`. `minutes`: 15 to 1440. `description`: optional, at most 255 characters, written as the short description and as one paragraph of the full one.
 - A template with the key lists `calendars` in `features`, so the Features set-up switches Calendars on first (`tests/design_template_events_key_test.php`).
-- No shipped template carries it yet: the TF2 to TF16 steps of `plans/template-second-round.md` add it to each calendar template.
+- Shipped in the Café ([[design-template-cafe-calendar]]); the other calendar templates get it in the TF2 to TF15 steps of `plans/template-second-round.md`.
 
 ## When does Publish make them?
 - One set-up of `pg_design_template_publish_setups()` ('events', after 'booking'); the Publish sheet lists the calendar with the number of events, then each event with its date and time, under the note "Sample events for the calendar page, dated from today: …". A site installed with a template gets them too (`includes/install_design_template.php` runs the set-ups).
