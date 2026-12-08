@@ -37,6 +37,8 @@ function test_workspace_personal_plan_mail_title()
 	pg_assert_same('Project kick-off', ws_personal_plan_mail_title('Re: Fwd: Project kick-off'));
 	pg_assert_same('Toplantı', ws_personal_plan_mail_title('YNT:  ilt: Toplantı'));
 	pg_assert_same('Review', ws_personal_plan_mail_title("RE[2]: \n Review"));
+	pg_assert_same('Toplantı', ws_personal_plan_mail_title('İLT: YNT: Toplantı'), 'Turkish Outlook\'s forward mark with its dotted capital I');
+	pg_assert_same('Bütçe', ws_personal_plan_mail_title('İlt: Bütçe'));
 	pg_assert_same('Reports due', ws_personal_plan_mail_title('Reports due'), 'a word starting like a mark stays');
 	pg_assert_same(255, mb_strlen(ws_personal_plan_mail_title(str_repeat('ş', 300))), 'cut to the title\'s length');
 }
@@ -149,6 +151,18 @@ function test_workspace_mail_invitation_fill_and_card()
 		'start' => strtotime('2026-11-24 00:00:00'), 'end' => strtotime('2026-11-26 00:00:00'))))));
 	pg_assert_same(array('2026-11-24', '2026-11-25'), array($all_day['start'], $all_day['end']), 'an all-day event\'s last day');
 
+	// A one-day event without an end on the spring clock change: its end is
+	// a day of seconds later, one hour past the next midnight.
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+	$spring = ws_mail_invitation_read(array(array('content_type' => 'text/calendar', 'filename' => '',
+		'content' => "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:s\r\nSUMMARY:Spring\r\nDTSTART;VALUE=DATE:20270328\r\nEND:VEVENT\r\nEND:VCALENDAR")));
+	$spring_fill = ws_personal_plan_mail_fill(array('id' => 1, 'invitation' => json_encode($spring)));
+	$spring_when = ws_mail_invitation_when($spring, '2027');
+	date_default_timezone_set($zone);
+	pg_assert_same(array('2027-03-28', '2027-03-28'), array($spring_fill['start'], $spring_fill['end']), 'one day on the clock change');
+	pg_assert_false(strpos($spring_when, '–') !== false, 'the card names one day');
+
 	$card = ws_mail_invitation_card_html($item, ws_mail_invitation_tools_html(12, 'add'));
 	pg_assert_contains('data-ws-mail-calendar="12"', $card);
 	pg_assert_contains('Room &lt;4&gt;', $card, 'escaped');
@@ -191,6 +205,12 @@ function test_workspace_mail_invitation_states_and_words()
 	pg_assert_same('in', ws_personal_plan_mail_state($changed, array_merge($plan, array('starts_at' => $changed['start'], 'ends_at' => $changed['end']))), 'the plan follows it already');
 	pg_assert_same('', ws_personal_plan_mail_state($changed, null), 'nothing to change');
 	pg_assert_same('remove', ws_personal_plan_mail_state($cancel, $plan));
+
+	// A changed invitation without a title of its own: the plan took its
+	// title from the mail, so only the times are compared.
+	$untitled = array_merge($changed, array('summary' => ''));
+	pg_assert_same('in', ws_personal_plan_mail_state($untitled, array_merge($plan, array('title' => 'From the subject', 'starts_at' => $changed['start'], 'ends_at' => $changed['end']))), 'an untitled change the plan follows');
+	pg_assert_same('update', ws_personal_plan_mail_state($untitled, array_merge($plan, array('title' => 'From the subject'))), 'an untitled change the plan does not follow');
 	pg_assert_same('', ws_personal_plan_mail_state($cancel, null), 'nothing to remove');
 
 	pg_assert_contains(h(lang('In your calendar')), ws_mail_invitation_tools_html(3, 'in'));

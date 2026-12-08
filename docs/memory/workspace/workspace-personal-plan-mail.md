@@ -9,7 +9,8 @@ description: Add to my calendar on a mail (PC7): the button, the filled New plan
 
 ## What does it open?
 - Action `ws_personal_plan_mail` (`ws_personal_plan_mail_draft()`, modes '', open, update, remove, tools): the mail is read again (`ws_personal_plan_mail_item()`) and My calendar's drawer opens on the same screen (`PGWsMyCalendar.fromMail()`).
-- Fill (`ws_personal_plan_mail_fill()`): an invitation's title, days, times, place as the note; else the subject without "Re:"/"Fwd:" and the mail's day, all day.
+- Fill (`ws_personal_plan_mail_fill()`): an invitation's title, days, times, place as the note; else the subject without "Re:"/"Fwd:" (also Turkish Outlook's "YNT:" and "İLT:", dotted capital I) and the mail's day, all day.
+- An all-day event's last day is the day half a day before its end, so one read without an end keeps one day on a clock change.
 - One plan a person for a conversation (`ws_personal_plan_mail_plans()`, `ws_personal_plan_of_mail()`): the save refuses a second ("This e-mail is already in your calendar."); the menu then opens the plan.
 - A saved plan shows a quiet line with the conversation's subject opening it (`plan.mail`, `ws_personal_plan_mail_line()`), only to a reader who may read that channel.
 
@@ -21,7 +22,7 @@ description: Add to my calendar on a mail (PC7): the button, the filled New plan
 ## What does the card show?
 - `ws_mail_invitation_card_html()`: Invitation / Changed invitation / Cancelled invitation, title, when, place, "Organiser: name <address>" (address only when not the sender's), the reader's buttons and "No answer is sent to the organiser." All plain escaped text; nothing is a link.
 - When (`ws_mail_invitation_when()`), site time zone: weekday d.m, the year when not this year; all-day or many-day as days without hours.
-- Buttons (`ws_personal_plan_mail_state()`): add (no plan); in ("In your calendar", "Open the plan"); update ("Update my plan": a changed one the plan does not follow; opens the plan filled); remove ("Remove from my calendar": cancelled, deletes after the confirmation). Changed or cancelled without a plan: none. After a change every card on the screen reads its buttons again.
+- Buttons (`ws_personal_plan_mail_state()`): add (no plan); in ("In your calendar", "Open the plan"); update ("Update my plan": a changed one the plan does not follow, by times and title, by times alone when the invitation has no title; opens the plan filled); remove ("Remove from my calendar": cancelled, deletes after the confirmation). Changed or cancelled without a plan: none. After a change every card on the screen reads its buttons again.
 - Owner (2026-11-14, channel 3219-3220): mail never changes a plan by itself; no answer to the organiser. Architect (2026-11-14, 3271): the look and these four points.
 
 ## What about a contact's erasure?
