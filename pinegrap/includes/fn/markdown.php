@@ -315,14 +315,15 @@ function pg_markdown_inline($text)
             return $html[(int) $m[1]];
         }, $s);
     };
+    // A mark may span the lines of its paragraph.
     $marks = function ($s) {
-        $s = preg_replace('/\*\*([^ \t\n*](?:[^\n]*?[^ \t\n*])?)\*\*/u', '<strong>$1</strong>', $s);
+        $s = preg_replace('/\*\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])?)\*\*/u', '<strong>$1</strong>', $s);
         // An underscore between letters or digits of any language stays.
-        $s = preg_replace('/(^|[^\p{L}\p{N}_])__([^ \t\n_](?:[^\n]*?[^ \t\n_])?)__(?![\p{L}\p{N}_])/u', '$1<strong>$2</strong>', $s);
-        $s = preg_replace('/~~([^ \t\n~](?:[^\n]*?[^ \t\n~])?)~~/u', '<del>$1</del>', $s);
-        $s = preg_replace('/\*([^ \t\n*](?:[^\n]*?[^ \t\n*])?)\*/u', '<em>$1</em>', $s);
+        $s = preg_replace('/(^|[^\p{L}\p{N}_])__([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)__(?![\p{L}\p{N}_])/u', '$1<strong>$2</strong>', $s);
+        $s = preg_replace('/~~([^ \t\n~](?:[\s\S]*?[^ \t\n~])?)~~/u', '<del>$1</del>', $s);
+        $s = preg_replace('/\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])?)\*/u', '<em>$1</em>', $s);
 
-        return preg_replace('/(^|[^\p{L}\p{N}_])_([^ \t\n_](?:[^\n]*?[^ \t\n_])?)_(?![\p{L}\p{N}_])/u', '$1<em>$2</em>', $s);
+        return preg_replace('/(^|[^\p{L}\p{N}_])_([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)_(?![\p{L}\p{N}_])/u', '$1<em>$2</em>', $s);
     };
     // \x01 and \x02 are allowed in an address: an escape put aside there
     // ("foo\_bar", "\(") is part of it.

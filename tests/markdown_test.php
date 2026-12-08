@@ -68,6 +68,7 @@ function markdown_test_samples()
 		"a\\\\\nb\\\nc",
 		"kullanıcı_adı_şifre and şu_an_ and _italik_ and Çok__güzel__ş",
 		"- # Title\n- > quote\n- ```js\n  a\n\n  b\n  ```\n- - nested\n- \n- text",
+		"Some **bold\ntext**, *it\nalic*, __strong\nwords__, _em\nhere_ and ~~gone\nnow~~.",
 	);
 }
 
@@ -175,6 +176,8 @@ function test_markdown_second_reading()
 	pg_assert_same("<ul>\n<li><h1>Title</h1></li>\n<li><blockquote class=\"blockquote\">\n<p>quote</p>\n</blockquote></li>\n"
 		. "<li><pre><code class=\"language-js\">a\n\nb</code></pre></li>\n<li><ul>\n<li>nested</li>\n</ul></li>\n<li></li>\n<li>text</li>\n</ul>",
 		pg_markdown_html(markdown_test_samples()[32]), 'a list item may open with a heading, a quote, code or a list');
+	pg_assert_same("<p>Some <strong>bold\ntext</strong>, <em>it\nalic</em>, <strong>strong\nwords</strong>, <em>em\nhere</em> and <del>gone\nnow</del>.</p>",
+		pg_markdown_html(markdown_test_samples()[33]), 'a mark spans the lines of its paragraph');
 }
 
 // The browser twin answers the same markup for every sample.
