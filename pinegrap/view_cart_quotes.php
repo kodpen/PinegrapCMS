@@ -104,6 +104,11 @@ foreach ($rows as $row) {
         ? '<div class="small"><a href="view_order.php?id=' . (int) $row['order_id'] . '">' . h(lang('Open the order')) . '</a></div>'
         : '';
 
+    // The last day the link works, as the screen shows it, is a date in an
+    // Excel export; a quote with no end keeps its words.
+    $valid_until = pg_list_cell(h(((int) $row['valid_until'] > 0) ? date('d.m.Y', (int) $row['valid_until']) : lang('No end')), 'align-middle', array('data-pg-sort-value' => (int) $row['valid_until']));
+    $valid_until = ((int) $row['valid_until'] > 0) ? pg_list_cell_export($valid_until, 'date', (int) $row['valid_until']) : $valid_until;
+
     // The quote's number opens it; Cancel and New link post the page's form.
     $list_rows[] = array(
         'id' => $id,
@@ -112,8 +117,10 @@ foreach ($rows as $row) {
             'customer' => pg_list_cell($output_contact),
             'items' => pg_list_cell(h(lang(array('string' => '{var:1} product(s)', 'vars' => array($products)))) . (($names !== '') ? '<br><span class="small fg-secondary">' . h($names) . '</span>' : ''), 'align-middle', array('data-pg-sort-value' => $products)),
             'status' => pg_list_cell('<span class="' . h($badges[$state] ?? 'badge theme-secondary') . '">' . h(pg_cart_quote_state_label($state)) . '</span>' . $output_order),
-            'valid_until' => pg_list_cell(h(((int) $row['valid_until'] > 0) ? date('d.m.Y', (int) $row['valid_until']) : lang('No end')), 'align-middle', array('data-pg-sort-value' => (int) $row['valid_until'])),
-            'created' => pg_list_cell(h(date('d.m.Y H:i', (int) $row['created_at'])) . '<div class="small fg-secondary">' . h((string) $row['creator']) . '</div>', 'align-middle', array('data-pg-sort-value' => (int) $row['created_at'])),
+            'valid_until' => $valid_until,
+            // The moment the quote was made carries its value for "Export
+            // this view to Excel"; the maker's name is a column's subline.
+            'created' => pg_list_cell_export(pg_list_cell(h(date('d.m.Y H:i', (int) $row['created_at'])) . '<div class="small fg-secondary">' . h((string) $row['creator']) . '</div>', 'align-middle', array('data-pg-sort-value' => (int) $row['created_at'])), 'datetime', (int) $row['created_at'] ?: null),
             'actions' => pg_list_cell($actions, 'align-middle text-end'),
         ),
     );

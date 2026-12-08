@@ -130,11 +130,61 @@ function pg_order_list_amount_html($status, $total, $cart_total = null, $order =
         return $own ? h(pg_order_money((array) $order, (int) $minor)) : prepare_amount((int) $minor / 100);
     };
 
-    if (($status === 'incomplete') && ((int) $total === 0) && ($cart_total !== null)) {
+    if (pg_order_list_shows_cart_total($status, $total, $cart_total)) {
         return '<span class="fg-secondary fst-italic" title="' . h(lang('Cart total')) . '">' . $money($cart_total) . '</span>';
     }
 
     return $money($total);
+}
+
+/**
+ * Whether the amount cell shows the cart's total instead of the order's: an
+ * incomplete order with no total yet and a known cart total.
+ *
+ * @param string   $status     orders.status
+ * @param int      $total      orders.total in minor units
+ * @param int|null $cart_total the cart's total in minor units, null when unknown
+ * @return bool
+ */
+function pg_order_list_shows_cart_total($status, $total, $cart_total)
+{
+    return ($status === 'incomplete') && ((int) $total === 0) && ($cart_total !== null);
+}
+
+/**
+ * The amount the cell shows, in minor units: the order's total, or the
+ * cart's total where the cell shows that (pg_order_list_amount_html()).
+ *
+ * @param string   $status
+ * @param int      $total
+ * @param int|null $cart_total
+ * @return int
+ */
+function pg_order_list_amount_minor($status, $total, $cart_total = null)
+{
+    return pg_order_list_shows_cart_total($status, $total, $cart_total) ? (int) $cart_total : (int) $total;
+}
+
+/**
+ * Whether every order of a list is kept in the base currency, so its
+ * amounts may be written to "Export this view to Excel" as numbers that add
+ * up. One order in another currency (a market's, a marketplace's) keeps the
+ * whole column as the shown text, the currency beside each figure.
+ *
+ * @param array  $orders the list's order rows, with charged_currency where
+ *                       the column exists
+ * @param string $base   BASE_CURRENCY_CODE
+ * @return bool
+ */
+function pg_order_list_one_currency(array $orders, $base)
+{
+    foreach ($orders as $order) {
+        if (pg_order_display_for((array) $order, $base, array()) !== null) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**

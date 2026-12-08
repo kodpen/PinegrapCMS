@@ -276,6 +276,16 @@ function pg_offer_list_row($offer, $quick_edit)
         $cells[$key] = pg_list_cell($drawn[$key]['html'], $drawn[$key]['class'], $attributes);
     }
 
+    // What "Export this view to Excel" writes: the start and end days as
+    // dates (an open end keeps its word) and the moment of the last change.
+    $cells['start_date'] = pg_list_cell_export($cells['start_date'], 'date', (string) $offer['start_date']);
+
+    if ($offer['end_date'] != PG_OFFER_OPEN_END_DATE) {
+        $cells['end_date'] = pg_list_cell_export($cells['end_date'], 'date', (string) $offer['end_date']);
+    }
+
+    $cells['modified'] = pg_list_cell_export($cells['modified'], 'datetime', (int) ($offer['timestamp'] ?? 0) ?: null);
+
     return array('id' => (int) $offer['id'], 'cells' => $cells);
 }
 
