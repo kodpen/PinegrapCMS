@@ -171,3 +171,16 @@ function test_workspace_flow_assist_page_new_binned_page()
 	pg_assert_same('', ws_assist_pn_check($viewer, 'page_new', 'delete', $draft, array()));
 	pg_assert_same('This page is on the site already.', ws_assist_pn_check($viewer, 'page_publish', 'update', array('__pn_live' => true), array('published' => true)));
 }
+
+function test_workspace_flow_assist_page_new_address_without_letters()
+{
+	$config = ws_step_assist_normalize(array('template' => 5));
+	$places = ws_assist_pn_places(ws_test_pn_tree());
+	$args = array('title' => 'Spring workshop', 'texts' => array('sd_2:text' => 'Spring workshop'), 'address' => '!!!');
+
+	// An address with no plain letters names a page, never "form".
+	$values = array_column(ws_assist_pn_tool_args($args, $config, $places, 3, array()), 'value', 'field');
+	pg_assert_same('page', $values['name']);
+	pg_assert_same('page', ws_assist_fn_address('—', 'page'));
+	pg_assert_same('form', ws_assist_fn_address('—'));
+}

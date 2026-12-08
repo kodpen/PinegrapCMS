@@ -536,7 +536,7 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     }
 
     // Another page or address holding the name moves it on to the next free one.
-    $base = ws_assist_fn_address(((string) ($values['name'] ?? '') !== '') ? (string) $values['name'] : (string) ($values['title'] ?? ''));
+    $base = ws_assist_fn_address(((string) ($values['name'] ?? '') !== '') ? (string) $values['name'] : (string) ($values['title'] ?? ''), 'page');
     $address = $base;
 
     for ($n = 2; pg_coll_pages_taken(array($address)) && ($n < 50); $n++) {
@@ -781,7 +781,7 @@ function ws_assist_pn_tool_args($args, $config, $places, $folder, $reach)
     $address = is_scalar($args['address'] ?? null) ? trim((string) $args['address']) : '';
 
     if ($address !== '') {
-        $values['name'] = ws_assist_fn_address($address);
+        $values['name'] = ws_assist_fn_address($address, 'page');
     }
 
     $description = is_scalar($args['description'] ?? null) ? trim((string) $args['description']) : '';
@@ -900,7 +900,7 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
 
     $title = trim((string) ($values['title'] ?? ''));
     $description = trim((string) ($values['description'] ?? ''));
-    $address = '/' . (((string) ($names['address'] ?? '') !== '') ? (string) $names['address'] : ws_assist_fn_address(((string) ($values['name'] ?? '') !== '') ? (string) $values['name'] : $title));
+    $address = '/' . (((string) ($names['address'] ?? '') !== '') ? (string) $names['address'] : ws_assist_fn_address(((string) ($values['name'] ?? '') !== '') ? (string) $values['name'] : $title, 'page'));
     $made = ((int) $change['record_id'] > 0) && in_array((string) $change['status'], array('applied', 'undone'), true);
     $state = $made ? lang('made as a draft') : (((string) $change['status'] === 'pending') ? lang('opens as a draft') : ws_assist_diff_status_text((string) $change['status']));
     $edit = !empty($data['may_edit']);
