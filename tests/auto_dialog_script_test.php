@@ -283,3 +283,51 @@ JS;
 		pg_assert_same('https://example.test/offer?pg_popup=1', $out['framed'], $script . ': the frame gets it');
 	}
 }
+
+function test_a_designed_popup_binds_its_interactions_once_it_is_in_the_page()
+{
+	// pg_fx.src.js binds only the nodes it finds at DOMContentLoaded; a
+	// designed pop-up's template is copied into the dialog later, so its
+	// entrance, Count up and Play by itself stayed still until the dialog
+	// called pgFxBind() on itself (#14524). Bound under the dialog (it binds
+	// nodes under root), after the dialog is in the page, for a preview too;
+	// an address pop-up is an iframe with nothing to bind.
+	$code = <<<'JS'
+var bound = [];
+window.pgFxBind = function (root) { bound.push({root: root, in_page: root.parentNode === document.body, open: root.open}); };
+var template = {content: {querySelector: function () { return null; }}};
+document.getElementById = function (id) { return (id === 'pg-popup-5') ? template : null; };
+document.importNode = function (node) { return {copy: true, querySelector: node.querySelector}; };
+software.show_auto_dialog({id: 5, url: '', place: 'centre', content: 'component'}, false, memory);
+var first = document.body.children[0];
+first.close();
+software.show_auto_dialog({id: 5, url: '', place: 'corner', content: 'component'}, true, memory);
+var second = document.body.children[0];
+software.show_auto_dialog({id: 6, url: '/offer', place: 'centre', content: 'url'}, false, memory);
+out = {
+    count: bound.length,
+    first: bound[0] ? (bound[0].root === first) : null,
+    second: bound[1] ? (bound[1].root === second) : null,
+    in_page: bound.map(function (b) { return b.in_page; }),
+    open: bound.map(function (b) { return b.open; })
+};
+delete window.pgFxBind;
+software.show_auto_dialog({id: 5, url: '', place: 'centre', content: 'component'}, true, memory);
+out.without_script = document.body.children.length;
+JS;
+
+	foreach (array('frontend.src.js', 'frontend.min.js') as $script) {
+		$out = auto_dialog_script_test_run($script, array('open_dialog', 'show_auto_dialog', 'popup_frame_url'), $code);
+
+		if ($out === null) {
+			continue;
+		}
+
+		pg_assert_same(2, $out['count'], $script . ': each designed pop-up binds once, an address pop-up never');
+		pg_assert_true($out['first'] === true, $script . ': the dialog element is the root, not the component');
+		pg_assert_true($out['second'] === true, $script . ': a preview binds too');
+		pg_assert_same(array(true, true), $out['in_page'], $script . ': bound once the dialog is in the page');
+		pg_assert_same(array('modal', 'plain'), $out['open'], $script . ': and shown');
+		pg_assert_same(3, $out['without_script'], $script . ': a page without the interactions file still opens it');
+	}
+}

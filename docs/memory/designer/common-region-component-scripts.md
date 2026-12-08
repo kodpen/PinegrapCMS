@@ -13,8 +13,11 @@ description: The block scripts (theme switcher, scroller, back to top, Listen, m
 - The rich-text editor of designed forms has no such check (`pg_cf_rich_text_inject()` adds the editor for every area each time): the second run skips it when the first run met a `data-pg-rich-text` area (`$pg_block_scripts_rich_text`).
 - Colour mode (`pg_design_color_mode_apply()`) is not a block script: it stays outside the closure and runs once, after the first run.
 
-## What is not verified?
+## Do the scripts bind a pop-up's blocks?
 - A pop-up's blocks are copied into the dialog after the page loaded; whether each script binds blocks added later depends on that script. The file is on the page either way.
+- Interactions: `software.open_dialog()` calls `window.pgFxBind(<dialog>)` once designed content is shown, preview too, when `pg_fx.src.js` is on the page (fix of issue #14524). Before it an entrance stayed hidden 3 s then just appeared (head style, fail-safe), a Play by itself video stood still and a Count up did not count: `pg_fx` binds only what it finds at DOMContentLoaded.
+- The root is the dialog, not the component's top node: `pgFxBind` binds the not-yet-bound nodes under root, so every open is safe. Pinned in `tests/auto_dialog_script_test.php` for both `frontend` twins.
+- The other block scripts are not checked one by one.
 
 ## Tests?
 - `tests/common_region_component_scripts_test.php` (PR #11510, issue #11500) pins the closure, the flag and the order by source.
