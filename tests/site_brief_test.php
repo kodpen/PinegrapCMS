@@ -51,6 +51,11 @@ function _site_brief_cases()
 		'no colour'   => array($with(array('colour' => '  ')), array()),
 		'odd kind'    => array($with(array('kind' => 'castle', 'tone' => 'loud')), array()),
 		'proto page'  => array($with(array('pages' => array('home', '__proto__', '__PROTO__', 'constructor'))), array()),
+		// The browser's trim() takes these spaces off; a colour pasted with
+		// one is the same colour on both sides.
+		'colour nbsp' => array($with(array('colour' => "\u{00A0}#2563EB\u{FEFF}")), array()),
+		'colour line' => array($with(array('colour' => "#2563eb\u{2028}")), array()),
+		'colour nul'  => array($with(array('colour' => "#2563eb\0")), array('colour' => 'colour')),
 	);
 }
 
@@ -88,6 +93,8 @@ function test_site_brief_colour()
 	pg_assert_same('#2563eb', pg_site_brief_colour(' 2563eb '), 'the # may be left out');
 	pg_assert_same('', pg_site_brief_colour('#fff'), 'three digits are not taken');
 	pg_assert_same('', pg_site_brief_colour(array('#2563eb')), 'not text');
+	pg_assert_same('#2563eb', pg_site_brief_colour("\u{00A0}2563eb\u{3000}"), 'the spaces the browser trims');
+	pg_assert_same('', pg_site_brief_colour("#2563eb\0"), 'a NUL is not a space');
 }
 
 // Every kind starts with Home and Contact-like pages from the chips' list.
