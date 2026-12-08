@@ -40,7 +40,8 @@ function pg_page_bulk_sitemap_types()
  * What a bulk edit does to one page.
  *
  * @param array $page  The page as stored: page_type, page_folder,
- *                     page_search, sitemap, noindex, nofollow (0 while the
+ *                     page_search, sitemap, comments (when read), noindex,
+ *                     nofollow (0 while the
  *                     columns are missing), is_visual (1 when the visual
  *                     editor opens the page), is_draft (1 for a page in the
  *                     Drafts folder), stored_styles ('desktop'/'mobile' =>
@@ -91,8 +92,10 @@ function pg_page_bulk_decide($page, $set, $role)
         $columns['page_search'] = $search;
     }
 
+    // Compared with the stored switch when the caller read it
+    // (pg_page_bulk_fetch()), so an equal value is no change.
     $comments = $flag('comments');
-    if ($comments !== null) {
+    if (($comments !== null) && (!isset($page['comments']) || ($comments != (int) $page['comments']))) {
         $columns['comments'] = $comments;
     }
 
@@ -243,6 +246,45 @@ function pg_page_bulk_tally($tally, $page, $set, $decision)
 }
 
 /**
+ * The sentences a bulk edit adds for what it left alone, one per reason
+ * that met at least one page: a draft kept in the Drafts folder, a style
+ * kept on a page the Page Design Studio opens, and the sitemap switch asked
+ * on for a noindex page or a type the site map does not list (the reasons
+ * the Pages list's quick edit gives, pg_page_quick_decide()).
+ *
+ * @param array $tally pg_page_bulk_tally()
+ * @return string[]
+ */
+function pg_page_bulk_left_alone($tally)
+{
+    $tally = array_merge(pg_page_bulk_tally_start(), (array) $tally);
+    $notes = array();
+
+    if ($tally['folder_draft'] > 0) {
+        $notes[] = lang(array(
+            'string' => 'The folder was left alone on {var:1} of them, because a draft leaves the Drafts folder only when it is published in the Page Design Studio.',
+            'vars' => $tally['folder_draft']));
+    }
+
+    if ($tally['style_skipped'] > 0) {
+        $notes[] = lang(array(
+            'string' => 'The style was left alone on {var:1} of them, because a page the Page Design Studio opens carries its own layout.',
+            'vars' => $tally['style_skipped']));
+    }
+
+    foreach (array(
+        'sitemap_noindex' => lang('A page closed to search engines is not listed in the site map. Open it to search engines on the page screen first.'),
+        'sitemap_type' => lang('Pages of this type are not listed in the site map.'),
+    ) as $key => $reason) {
+        if ($tally[$key] > 0) {
+            $notes[] = lang(array('string' => 'sitemap.xml was left alone on {var:1} of the selected pages.', 'vars' => $tally[$key])) . ' ' . $reason;
+        }
+    }
+
+    return $notes;
+}
+
+/**
  * Whether pages may be moved into a folder: it exists, and it is neither in
  * the Recycle Bin (a page moved there would have no restore record) nor the
  * Workspace's folder or below it, which the page folder picker leaves out
@@ -383,6 +425,7 @@ function pg_page_bulk_fetch($page_id, $style_target = null)
             page_style,
             mobile_style_id,
             sitemap,
+            comments,
             " . $noindex . ",
             (" . pg_page_visual_design_sql('page.') . ") AS is_visual
         FROM page

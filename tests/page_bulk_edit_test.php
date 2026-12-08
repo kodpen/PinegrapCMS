@@ -234,3 +234,35 @@ function test_page_bulk_same_style_is_no_change()
 	$unread = pg_page_bulk_decide(page_bulk_test_page(), $set, 1);
 	pg_assert_same(array('desktop' => 7, 'mobile' => 0), $unread['styles'], 'without the stored styles every asked style is written');
 }
+
+// Comments the page already has are no change: the File Manager panel's
+// Comments switch set to the stored value writes nothing, so the page is
+// not counted, audited or given a new Last Modified.
+function test_page_bulk_same_comments_is_no_change()
+{
+	$page = page_bulk_test_page(array('comments' => '1'));
+
+	pg_assert_same(array(), pg_page_bulk_decide($page, array('comments' => '1'), 2)['columns'], 'already on');
+	pg_assert_same(array('comments' => 0), pg_page_bulk_decide($page, array('comments' => '0'), 2)['columns'], 'turned off');
+
+	$tally = pg_page_bulk_tally(array(), $page, array('comments' => '1'), pg_page_bulk_decide($page, array('comments' => '1'), 2));
+	pg_assert_same(0, $tally['pages'], 'not counted as changed');
+}
+
+// The sentences both bulk edits add for what they left alone, one per
+// reason that met at least one page.
+function test_page_bulk_left_alone_names_each_reason()
+{
+	pg_assert_same(array(), pg_page_bulk_left_alone(pg_page_bulk_tally_start()), 'nothing left alone');
+
+	$tally = array_merge(pg_page_bulk_tally_start(), array('style_skipped' => 2, 'sitemap_noindex' => 1));
+	$notes = pg_page_bulk_left_alone($tally);
+
+	pg_assert_same(2, count($notes));
+	pg_assert_contains('The style was left alone on 2 of them', $notes[0]);
+	pg_assert_contains('sitemap.xml was left alone on 1 of the selected pages.', $notes[1]);
+	pg_assert_contains('closed to search engines', $notes[1]);
+
+	$all = array_merge(pg_page_bulk_tally_start(), array('folder_draft' => 1, 'style_skipped' => 1, 'sitemap_noindex' => 1, 'sitemap_type' => 3));
+	pg_assert_same(4, count(pg_page_bulk_left_alone($all)), 'one sentence a reason');
+}

@@ -29,13 +29,15 @@ function pg_explorer_sentence_end($text)
     return $text;
 }
 
-// A bulk page edit's answer: a page refused, or a style left alone on a page
-// the visual editor opens, makes it partial; error when nothing was let
-// through and something was refused.
-function pg_explorer_bulk_pages_status($updated, $errors, $style_skipped)
+// A bulk page edit's answer: a page refused, or a value left alone
+// (pg_page_bulk_left_alone(): a style on a page the visual editor opens, the
+// sitemap switch on a noindex page or a type the site map does not list),
+// makes it partial; error when nothing was let through and something was
+// refused.
+function pg_explorer_bulk_pages_status($updated, $errors, $left_alone)
 {
     if (count($errors) == 0) {
-        return ($style_skipped > 0) ? 'partial' : 'success';
+        return ($left_alone > 0) ? 'partial' : 'success';
     }
 
     return ($updated > 0) ? 'partial' : 'error';
@@ -115,7 +117,9 @@ function pg_explorer_handle_pages_bulk_edit($type, $request, $user)
             continue;
         }
 
-        $page = pg_page_bulk_fetch($item_id);
+        // With the page's own styles: the panel writes them to the page,
+        // and a style the page already has is no change.
+        $page = pg_page_bulk_fetch($item_id, 0);
 
         if (!$page) {
             continue;
@@ -130,7 +134,6 @@ function pg_explorer_handle_pages_bulk_edit($type, $request, $user)
     }
 
     $allowed = array_keys($pages);
-    $style_skipped = 0;
 
     $audit_before = (count($allowed) > 0) ? pg_audit_fetch_many('page', $allowed) : array();
 
@@ -138,11 +141,19 @@ function pg_explorer_handle_pages_bulk_edit($type, $request, $user)
     // carries its own layout tree, and the style it points at owns the
     // assets that tree was built against, so pointing it at another style
     // breaks it rather than restyling it.
-    // A page whose write failed is named, not counted: it was not changed.
+    // Only a page that gets a value it did not have is written, counted and
+    // audited; a page whose write failed is named, not counted.
+    $tally = pg_page_bulk_tally_start();
     $written = 0;
 
     foreach ($pages as $page) {
         $decision = pg_page_bulk_decide($page, $decide_set, $user['role']);
+        $tally = pg_page_bulk_tally($tally, $page, $decide_set, $decision);
+
+        if ((count($decision['columns']) == 0) && (count($decision['styles']) == 0)) {
+            unset($audit_before[(int) $page['page_id']]);
+            continue;
+        }
 
         if (!pg_page_bulk_apply($page, $decision, USER_ID)) {
             $errors[] = lang(array('string' => 'The page {var:1} could not be saved.', 'vars' => $page['page_name']));
@@ -151,10 +162,6 @@ function pg_explorer_handle_pages_bulk_edit($type, $request, $user)
         }
 
         $written++;
-
-        if ($decision['style_skipped']) {
-            $style_skipped++;
-        }
     }
 
     pg_audit_record_many('update', 'page', $audit_before);
@@ -163,26 +170,32 @@ function pg_explorer_handle_pages_bulk_edit($type, $request, $user)
         log_activity((($written == 1) ? lang(array('string' => '{var:1} page was updated', 'vars' => 1)) : lang(array('string' => '{var:1} pages were updated', 'vars' => $written))), $_SESSION['sessionusername']);
     }
 
-    // The skip note below is appended as its own sentence, so the
-    // count has to end like one.
-    $bulk_pages_message = pg_explorer_sentence_end((($written == 1) ? lang(array('string' => '{var:1} page was updated', 'vars' => 1)) : lang(array('string' => '{var:1} pages were updated', 'vars' => $written))));
-
     // Said rather than left to be noticed: an operator who picked a
-    // style and saw nothing change on half the list would go looking
-    // for a bug.
-    if ($style_skipped > 0) {
-        $bulk_pages_message .= ' ' . lang(array(
-            'string' => 'The style was left alone on {var:1} of them, because a page the Page Design Studio opens carries its own layout.',
-            'vars' => $style_skipped));
+    // style or the sitemap switch and saw nothing change on half the list
+    // would go looking for a bug.
+    $left_alone = pg_page_bulk_left_alone($tally);
+
+    // The skip notes below are appended as their own sentences, so the
+    // count has to end like one.
+    if ($written > 0) {
+        $bulk_pages_message = pg_explorer_sentence_end((($written == 1) ? lang(array('string' => '{var:1} page was updated', 'vars' => 1)) : lang(array('string' => '{var:1} pages were updated', 'vars' => $written))));
+    } elseif ((count($left_alone) == 0) && (count($errors) == 0)) {
+        $bulk_pages_message = lang('No change detected.');
+    } else {
+        $bulk_pages_message = '';
     }
 
+    // The refusals come after what was done, so a partial answer still says
+    // how many pages were updated.
+    $message = trim($bulk_pages_message . ' ' . implode(' ', $left_alone) . ' ' . implode(' ', $errors));
+
     respond(array(
-        'status' => pg_explorer_bulk_pages_status($written, $errors, $style_skipped),
+        'status' => pg_explorer_bulk_pages_status($written, $errors, count($left_alone)),
         'request' => $type,
         'updated' => $written,
-        'style_skipped' => $style_skipped,
+        'style_skipped' => $tally['style_skipped'],
         'errors' => $errors,
-        'message' => (count($errors) > 0) ? implode(' ', $errors) : $bulk_pages_message));
+        'message' => $message));
 }
 
 // The folder list is not here: explorer_folder_options already builds

@@ -208,30 +208,7 @@ if (!$_POST) {
 
                 // Said rather than left to be noticed: a change that did
                 // nothing on part of the selection would look like a bug.
-                $left_alone = array();
-
-                if ($tally['folder_draft'] > 0) {
-                    $left_alone[] = lang(array(
-                        'string' => 'The folder was left alone on {var:1} of them, because a draft leaves the Drafts folder only when it is published in the Page Design Studio.',
-                        'vars' => $tally['folder_draft']));
-                }
-
-                if ($tally['style_skipped'] > 0) {
-                    $left_alone[] = lang(array(
-                        'string' => 'The style was left alone on {var:1} of them, because a page the Page Design Studio opens carries its own layout.',
-                        'vars' => $tally['style_skipped']));
-                }
-
-                // The two reasons the list's quick edit gives
-                // (pg_page_quick_decide()).
-                foreach (array(
-                    'sitemap_noindex' => lang('A page closed to search engines is not listed in the site map. Open it to search engines on the page screen first.'),
-                    'sitemap_type' => lang('Pages of this type are not listed in the site map.'),
-                ) as $key => $reason) {
-                    if ($tally[$key] > 0) {
-                        $left_alone[] = lang(array('string' => 'sitemap.xml was left alone on {var:1} of the selected pages.', 'vars' => $tally[$key])) . ' ' . $reason;
-                    }
-                }
+                $left_alone = pg_page_bulk_left_alone($tally);
 
                 if (($message === '') && !$left_alone) {
                     $message = lang('No change detected.');
