@@ -673,6 +673,22 @@ function ws_api_office_paragraph_changes($paragraphs)
             return array('ok' => false, 'error' => lang('Each paragraph change names one paragraph by p or after, with text, delete, kind or align.'), 'at' => $at);
         }
 
+        // What the saver would misread: any delete that is not false
+        // deletes, a delete beside after adds an empty paragraph, a change
+        // of p with nothing else empties it; a kind or an alignment it does
+        // not know is refused as a failed save, a server error here.
+        $delete = $change['delete'] ?? false;
+
+        if (!is_bool($delete) || (isset($change['text']) && !is_string($change['text']))
+            || (isset($change['kind']) && (pg_office_docx_kind_request($change['kind']) === null))
+            || (isset($change['align']) && (pg_office_docx_align_request($change['align']) === null))) {
+            return array('ok' => false, 'error' => lang('A paragraph change takes text as text, delete as true or false, kind as normal, heading1 to heading3, bullet or number, and align as start, center, end or justify.'), 'at' => $at);
+        }
+
+        if (($delete && isset($change['after'])) || (isset($change['p']) && !$delete && !isset($change['text']) && !isset($change['kind']) && !isset($change['align']))) {
+            return array('ok' => false, 'error' => lang('Each paragraph change names one paragraph by p or after, with text, delete, kind or align.'), 'at' => $at);
+        }
+
         $changes[] = $change;
     }
 
