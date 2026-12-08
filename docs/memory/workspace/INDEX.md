@@ -603,6 +603,7 @@
 - workspace-flows-email-campaign.md: Send an e-mail box as a campaign (MA9b, #9435, flow_mail_campaign.php): Sender (From, Reply-to, BCC), ^^fields^^, page body with base tag and data, marketing ?t= codes, footer, group opt-out
 - workspace-flows-email-group-canvas.md: Flow e-mail box to a contact group on the canvas: the "A contact group" fields, and no BCC (field not drawn, writes refuse group + BCC, run time sends without it) [decision: here]
 - workspace-flows-email-group.md: Flow e-mail box to a contact group (post-digest DG2): one campaign through the campaigns' create path, the records block, nothing at count 0, Try mails only the trier [decision: here]
+- workspace-flows-email-page-body.md: Flow e-mail box's "Body of the e-mail" Text / Page choice on the canvas and in the List view: the page row, its states, the picker, a contact group's page (#14217)
 - workspace-flows-email-record-person.md: Flow e-mail box to the person of the run's record (B8): recipient record_person, purpose info or marketing, campaign consent, unsubscribe link, nothing sent with its reason
 - workspace-flows-empty-fallback.md: The per-thread "When empty, write" fallback of a Flows value (T6, PR #3729, #2415 2a): token syntax, where it is filled, which references take it, the warning rule, the chip [decision: decisions-made-workspace-4.md]
 - workspace-flows-erp-start-events.md: ERP events a flow can start on (PR #7428): invoices, receipts, incoming e-documents, quote decisions; the new erp.invoice.overdue and erp.edoc.received

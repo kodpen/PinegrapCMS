@@ -9752,18 +9752,213 @@
             config.subject = value;
             refreshNode(node);
         }, false));
-        box.appendChild(valueField(node, t('fl_email_body'), config.body, 20000, function (value) {
-            config.body = value;
-            refreshNode(node);
-        }, true));
+        // The body: a text of its own, or a page filled as a campaign fills
+        // one (a converted campaign profile, the API, or chosen here). A
+        // contact group is written to with a text only
+        // (ws_flow_mail_group_problems()), so it gets no choice; a page it
+        // still holds is shown, to be seen and taken away.
+        var hasPage = (parseInt(config.page_id, 10) || 0) > 0;
+        var asPage = !group && (hasPage || !!emailAsPage[node.id]);
 
-        // A box that sends a page (a converted campaign profile, the API)
-        // says so: its text is not sent.
-        if ((parseInt(config.page_id, 10) || 0) > 0) {
-            box.appendChild(el('div', 'pg-field-help mb-5', t('fl_email_page', config.page_id)));
+        if (!group) {
+            box.appendChild(emailBodyChoice(node, asPage));
+        }
+
+        if (asPage || hasPage) {
+            box.appendChild(emailPageField(node, group));
+        }
+
+        if (!asPage) {
+            box.appendChild(valueField(node, t('fl_email_body'), config.body, 20000, function (value) {
+                config.body = value;
+                refreshNode(node);
+            }, true));
         }
 
         emailSenderFields(box, node, group);
+    }
+
+    // Boxes switched to "Page" before a page is chosen, and the page a box
+    // last held before it was switched to "Text", by box id: the choice
+    // survives a redraw and switching back brings the page back.
+    var emailAsPage = {};
+    var emailLastPage = {};
+
+    // Text or Page, as the look's segmented control.
+    function emailBodyChoice(node, asPage) {
+        var config = node.config;
+        var wrap = el('div', 'mb-5');
+        var label = el('div', 'pg-field-label', t('fl_email_body_as'));
+        var seg = el('div', 'pg-seg');
+
+        label.id = 'wsf-f' + (++uid);
+        seg.setAttribute('role', 'group');
+        seg.setAttribute('aria-labelledby', label.id);
+
+        [['text', t('fl_email_body_text')], ['page', t('fl_email_body_page')]].forEach(function (way) {
+            var item = K.lookButton('pg-seg-item', way[1], '');
+            var on = (way[0] === 'page') === asPage;
+
+            item.setAttribute('aria-pressed', on ? 'true' : 'false');
+            item.setAttribute('data-refocus', 'email-body-' + way[0] + '-' + node.id);
+            item.disabled = !state.edit;
+            item.addEventListener('click', function () {
+                if (on) {
+                    return;
+                }
+
+                if (way[0] === 'page') {
+                    emailAsPage[node.id] = true;
+                    config.page_id = emailLastPage[node.id] || 0;
+                } else {
+                    emailAsPage[node.id] = false;
+                    emailLastPage[node.id] = parseInt(config.page_id, 10) || 0;
+                    config.page_id = 0;
+                }
+
+                refreshNode(node);
+                drawSettings();
+            });
+            seg.appendChild(item);
+        });
+
+        wrap.appendChild(label);
+        wrap.appendChild(seg);
+
+        return wrap;
+    }
+
+    // The page a box sends: its name opening the page in a new tab, a pill
+    // when it is not there to send, and Choose or Change through the
+    // panel's picker (pg_picker.js, kind page); nothing chosen yet says so.
+    function emailPageField(node, group) {
+        var config = node.config;
+        var id = parseInt(config.page_id, 10) || 0;
+        var wrap = el('div', 'mb-5');
+        var label = el('div', 'pg-field-label', t('fl_email_body_page'));
+        var row = el('div', 'wsf-link-row');
+        var go = el(id > 0 ? 'a' : 'span', 'wsf-link-go text-decoration-none');
+        var tile = el('span', 'pg-icon-tile wsf-palette-tile wsf-group-message');
+        var name = el('span', 'wsf-palette-name text-truncate', id > 0 ? '#' + id : t('fl_email_page_none'));
+
+        tile.appendChild(K.icon('bi-file-earmark-text', ''));
+        go.appendChild(tile);
+        go.appendChild(name);
+
+        if (id <= 0) {
+            name.classList.add('fg-secondary');
+        }
+
+        row.appendChild(go);
+
+        label.id = 'wsf-f' + (++uid);
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-labelledby', label.id);
+
+        // A group's page can only be taken away.
+        if (state.edit && group) {
+            var drop = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_email_page_remove'), '');
+
+            drop.setAttribute('data-refocus', 'email-page-' + node.id);
+            drop.addEventListener('click', function () {
+                config.page_id = 0;
+                refreshNode(node);
+                drawSettings();
+            });
+            row.appendChild(drop);
+        }
+
+        if (state.edit && window.pgPicker && window.pgPicker.open && !group) {
+            var choose = K.lookButton('pg-button pg-button-quiet pg-button-sm', t(id > 0 ? 'fl_email_page_change' : 'fl_email_page_choose'), '');
+
+            choose.setAttribute('data-refocus', 'email-page-' + node.id);
+            choose.addEventListener('click', function () {
+                window.pgPicker.open({ kind: 'page', value: id > 0 ? id : '', title: t('fl_email_page_choose') }).then(function (item) {
+                    var picked = item ? (parseInt(item.value, 10) || 0) : 0;
+
+                    if (picked <= 0) {
+                        return;
+                    }
+
+                    pageInfos[picked] = { text: String(item.text || ''), state: 'ok' };
+                    emailAsPage[node.id] = true;
+                    config.page_id = picked;
+                    refreshNode(node);
+                    drawSettings();
+                });
+            });
+            row.appendChild(choose);
+        }
+
+        wrap.appendChild(label);
+        wrap.appendChild(row);
+        wrap.appendChild(el('div', 'pg-field-help', t(group ? 'fl_email_page_group' : 'fl_email_page_help')));
+
+        if (id > 0) {
+            pageInfo(id, function (info) {
+                var shown = (info.state === 'ok') || (info.state === 'binned') || (info.state === 'offline');
+                var pill = {
+                    missing: ['rose', t('fl_email_page_missing')],
+                    hidden: ['gray', t('fl_email_page_hidden')],
+                    binned: ['amber', t('fl_email_page_binned')],
+                    offline: ['amber', t('fl_email_page_offline')]
+                }[info.state];
+
+                if (shown && info.text) {
+                    name.textContent = info.text;
+                    go.href = String((CFG.urls || {}).files || '/') + encodeURIComponent(info.text);
+                    go.target = '_blank';
+                    go.rel = 'noopener';
+                    go.title = t('fl_email_page_open');
+                    go.appendChild(K.icon('bi-box-arrow-up-right', 'fg-secondary'));
+                }
+
+                if (pill) {
+                    go.appendChild(el('span', 'pg-pill pg-tone-' + pill[0] + ' ms-auto flex-shrink-0', pill[1]));
+                }
+            });
+        }
+
+        return wrap;
+    }
+
+    // What the picker endpoint tells of a page id (picker.php, request
+    // resolve): {text, state}, asked once a page and kept; done runs when it
+    // is known, at once when it already is. Nothing is told when the
+    // endpoint is not on this screen or does not answer.
+    var pageInfos = {};
+
+    function pageInfo(id, done) {
+        if (pageInfos[id] && pageInfos[id].state) {
+            done(pageInfos[id]);
+
+            return;
+        }
+
+        var holder = document.getElementById('pg_picker_config');
+        var endpoint = '';
+
+        try {
+            endpoint = String((JSON.parse(holder ? holder.textContent : '{}') || {}).endpoint || '');
+        } catch (error) {
+            endpoint = '';
+        }
+
+        if (!endpoint || !window.fetch) {
+            return;
+        }
+
+        window.fetch(endpoint + '?kind=page&request=resolve&values%5B%5D=' + encodeURIComponent(String(id)), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (body) {
+                var item = (body && body.items && body.items[0]) || null;
+
+                if (item && item.state) {
+                    pageInfos[id] = { text: String(item.text || ''), state: String(item.state) };
+                    done(pageInfos[id]);
+                }
+            })
+            .catch(function () {});
     }
 
     // What a folded Sender row shows while closed: the box's own From name,
