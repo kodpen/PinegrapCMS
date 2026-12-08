@@ -304,6 +304,14 @@
                     var roadmap = entry.kind === 'plan';
 
                     row.appendChild(named(h, 'text-truncate' + (roadmap ? ' flex-grow-1' : ''), entry.title, entry.url));
+
+                    // A task's labels after its title, as a task row shows them.
+                    var labelChips = (entry.labels && window.PGWsTaskLabels) ? window.PGWsTaskLabels.chips(entry.labels, 3) : null;
+
+                    if (labelChips) {
+                        labelChips.classList.add('flex-shrink-0');
+                        row.appendChild(labelChips);
+                    }
                     row.appendChild(h.el('span', 'fg-secondary ' + (roadmap ? 'text-nowrap flex-shrink-0' : 'text-truncate flex-grow-1'), [entry.status_label, entry.detail].filter(Boolean).join(' · ')));
 
                     if (entry.amount_text) {

@@ -164,6 +164,15 @@
         name.title = task.title;
         head.appendChild(name);
 
+        // Its labels as tone dots after the title, three at most; the names
+        // show on hover (workspace_task_labels.js).
+        var labelDots = window.PGWsTaskLabels ? window.PGWsTaskLabels.dots(task.labels) : null;
+
+        if (labelDots) {
+            labelDots.classList.add('flex-shrink-0');
+            head.appendChild(labelDots);
+        }
+
         // A notification about it: the look's unread dot after the title,
         // named with the number of its lines; it goes when it is opened.
         if (notice) {

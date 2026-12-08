@@ -8,7 +8,7 @@ description: Task labels on the task screens (BD5 first PR): the drawer's "Label
 - A task row (`taskRows()` in workspace.js: the Board tab's List view, the Tasks tab, a record's window): the same chips under the title.
 - The channel's task card message (`ws_task_card_html()`): `ws_task_label_chips_html()` after the title.
 - Task drawer: the value row "Labels" after "Task priority", every label as a chip, "None" when empty.
-- Planning Board, calendar, `/task`, Flows, templates, export: `workspace-task-labels-places.md`.
+- My Tasks' row, Planning Board, calendar, `/task`, the customer's history: `workspace-task-labels-places.md`; templates, export: `workspace-task-labels-templates.md`. Flows: plan `workspace-task-labels-rest` TL2.
 
 ## How are the chips drawn?
 - `PGWsTaskLabels.chips(labels, max, title)` in `assets/js/workspace_task_labels.js` (in workspace.min.js); the server's twin is `ws_task_label_chips_html()` with `ws_label_chips_cut()` and `ws_label_chip_name()` (16 characters, then "…").

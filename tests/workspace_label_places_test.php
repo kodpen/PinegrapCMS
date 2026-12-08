@@ -142,3 +142,20 @@ function test_workspace_label_places_dots_cut()
 	pg_assert_same(array(), ws_label_dots(array()), 'no labels, no dots');
 	pg_assert_same(2, count(ws_label_dots(array_slice($labels, 0, 2))), 'two stay two');
 }
+
+function test_workspace_label_places_customer_history()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/customer_history.php');
+
+	pg_assert_same(array(array('name' => 'Design', 'tone' => 'blue')), ws_customer_history_task_labels(array(
+		array('id' => 3, 'name' => 'Design', 'tone' => 'blue', 'archived' => false),
+		array('id' => 4, 'name' => ''),
+		'junk',
+	)), 'name and tone of each label');
+	pg_assert_same(array(), ws_customer_history_task_labels(array()), 'no labels, none');
+
+	$built = ws_customer_history_build(array('workspace' => true), array(
+		'tasks' => array(array('id' => 9, 'title' => 'Call back', 'status_label' => 'To do', 'created_at' => 100, 'labels' => array(array('name' => 'Legal', 'tone' => 'rose')))),
+	), function ($minor, $currency) { return (string) $minor; }, '/', 10);
+	pg_assert_same(array(array('name' => 'Legal', 'tone' => 'rose')), $built['entries'][0]['labels'], 'a task\'s entry carries its labels');
+}
