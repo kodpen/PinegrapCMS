@@ -107,8 +107,24 @@ function ws_canvas_consent($message_id, $user_id, $version)
 }
 
 /**
+ * What a page may do to a bound table for the person looking: write only
+ * when the canvas binds it for writing and the reader may write the table
+ * (ws_wtable_may()), else read. Pure.
+ *
+ * @param string $binding the binding's read | write
+ * @param string $table   the reader's access to the table (view, edit,
+ *                        owner; '' for none)
+ * @return string read | write
+ */
+function ws_canvas_reader_access($binding, $table)
+{
+    return (((string) $binding === 'write') && ws_wtable_may((string) $table, 'write')) ? 'write' : 'read';
+}
+
+/**
  * The tables the question lists for the reader: each bound table they
- * reach, with what the page does to it.
+ * reach, with what the page does to it in their name (a write binding of a
+ * table they only view reads, and is not asked about).
  *
  * @param array $viewer
  * @param array $message
@@ -122,7 +138,8 @@ function ws_canvas_consent_tables($viewer, $message)
         $table = ws_wtable_for($viewer, $binding['table_id'], 'view');
 
         if ($table) {
-            $out[] = array('id' => (int) $table['id'], 'name' => (string) $table['name'], 'access' => (string) $binding['access']);
+            $out[] = array('id' => (int) $table['id'], 'name' => (string) $table['name'],
+                'access' => ws_canvas_reader_access($binding['access'], (string) $table['access']));
         }
     }
 

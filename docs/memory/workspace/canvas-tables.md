@@ -19,7 +19,7 @@ description: The tables bound to a canvas (ws_canvas_tables, 11.0.190, #8960): w
 - "Bind a table" for whoever may write in the channel: a drawer of the tables they may change (`ws_page_tables`), each with Read only / Read and write and Remove (`ws_page_bind`, `ws_page_unbind`); the card is drawn again from the message sent back.
 
 ## What does a page read?
-- Through the bridge (`canvas-bridge.md`): `tables` lists the bound tables the reader reaches with their columns (id, name, type) and the binding's access; `rows` {table (id), where, join, sort, dir, limit, from, totals}.
+- Through the bridge (`canvas-bridge.md`): `tables` lists the bound tables the reader reaches with their columns (id, name, type) and the access for the reader (`write` only for a write binding they may write, else `read`); `rows` {table (id), where, join, sort, dir, limit, from, totals}.
 - `rows` answers `not_bound` for a table the canvas does not bind, `forbidden` when the reader may not read it (`ws_wtable_for(…, 'view')`), `invalid` with the query's words (`ws_wtable_query_refusal()`, `workspace/workflow-tables-query.md`).
 - It reads every row (5000 at most), keeps the query's, pages by offset (100 by default, 500 at most), works lookups and rollups out for the reader (`ws_wtable_joined_fill()`) and gives `total`, `next` and, asked, `totals` (`ws_wtable_rows_totals()` over the rows kept).
 
