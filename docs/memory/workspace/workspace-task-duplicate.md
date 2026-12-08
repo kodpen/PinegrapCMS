@@ -6,6 +6,7 @@ description: "Duplicate" in a task's menu (BD9): opens New task filled from the 
 ## What does "Duplicate" do?
 - A row "Duplicate" (`bi-copy`) in `taskMenu()` (`assets/js/workspace.js`), so it shows wherever that menu opens: the channel's Board and List, My Tasks, the planning board, the calendar, the task page's menu.
 - It asks the panel action `ws_task_duplicate` (read-only, `task_id`, `ws_can_see_task()`), then opens "New task" with the answer's `defaults`. Nothing is written until "Create the task" (`ws_task_save`).
+- Over the API: `POST /workspace/tasks/{id}/duplicate` makes the copy at once from the same defaults (`api/workspace-task-files-cover-duplicate-api.md`).
 - The form shows a note at its top: "A copy of T-128. Its dates, notes and time spent are not copied." (`task_copy_note`).
 
 ## What is copied?
