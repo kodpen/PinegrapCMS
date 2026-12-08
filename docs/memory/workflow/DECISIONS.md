@@ -457,6 +457,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-187.md: Is the discussion over?
 - decisions-made-product-188.md: Where are the rules and the earlier parts?
 - decisions-made-product-188.md: When is the Claude plugin bundle written? (owner, 2026-12-08, said to the architect)
+- decisions-made-product-189.md: Where are the rules and the earlier parts?
+- decisions-made-product-189.md: What is submitted to Claude's directory first? (owner, 2026-12-08, said to the architect)
+- decisions-made-product-189.md: What else did he decide on the way to the form?
 - decisions-made-product-19.md: Where are the rules and the earlier parts?
 - decisions-made-product-19.md: Appointment booking: no account needed (2026-11-02, #5032)
 - decisions-made-product-19.md: Content importers: imported authors become disabled panel users (2026-11-02, #5034)
@@ -1408,12 +1411,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/application-access-overview.md: Application Access (api_settings.php) as a whole after its redraw (#10745 to #11203): who may reach the site, the decisions that bind it, its parts by label, which file holds what, how a part is added
 - api/channel-api-not-built.md: What of channels and their agents has no API route, on purpose or by its nature (comparison 2026-11-15): private channel opened by an admin, templates, guest links, settings cards
 - api/claude-connect-button.md: The "Connect to Claude" button on the panel's OAuth connection guide: Claude's install link with the site's name and MCP file address, who sees it, the https rule
-- api/claude-connector-listing.md: A connector listing in Claude's directory for a server whose address is each customer's own, as Anthropic's pages state it (read 2026-11-17): the URL pattern, Verified only, sign-in, the install link
+- api/claude-connector-listing.md: A connector listing in Claude's directory for a server whose address is each customer's own: Anthropic's pages (2026-11-17), the form (2026-12-08), the URL pattern, sign-in, what is asked of Anthropic
 - api/claude-console-agents.md: Claude Console's agents (Claude Managed Agents) as Anthropic's pages state them (read 2026-11-20): MCP and vault credentials, the sandbox, waking a session, long runs; what was not found
 - api/claude-plugin-census.md: Claude plugin bundle as Anthropic's pages state it (re-read 2026-12-08): folder and manifest, directory checks, publishing, which Claude app loads what, how a bundle asks for a site's address
 - api/claude-plugin-folder-tried.md: What was tried with the Pinegrap plugin bundle (2026-12-08): plugin validate, loading in Claude Code, every skill's tool on a sandbox with the plugin scope set, and the policy 3F facts
-- api/claude-plugin-folder.md: The Pinegrap plugin bundle for Claude: its repository and commit, its files, each skill and the tools it calls, what each Claude app loads
-- api/claude-plugin-listing-pages.md: The Claude plugin's public pages (architect 2026-12-08): all on pinegrap.com, /claude for setup, /claude-privacy for the privacy policy, /contact for support; what the directory's form asks
+- api/claude-plugin-listing-pages.md: The Claude plugin's public pages, live since 2026-12-08: all on pinegrap.com, /claude for setup, /claude-privacy for the privacy policy, /contact for support; what each holds and what is still missing
 - api/claude-plugin-tool-check.md: The site's MCP tools checked against Claude's directory rules (2026-11-14): name length, annotations, and the routes that move money or issue stored value, by route id and scope
 - api/connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (92 + 12 MCP connectors), the difference from the census's 79, adding a service
 - api/design-replace-text.md: The proposal operation replace_text: an agent changes a page's words without the element's whole text; what it reads, letter case, whole word, the refusal design_text_not_found, the dry run's steps
@@ -2214,6 +2216,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/pr-text-generated-footer.md: A cloud session's GitHub path appends a generated-by footer to a PR text on every REST write; one update through the GitHub MCP tool stores the text clean; the label is never held for it
 - workflow/queue-limit.md: The queue limit: nobody starts a new task while more than 25 PRs are open; no new bug hunt above 20; the raises of 2026-12-05 were for that day only; where the number is written
 - workflow/quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open
+- workflow/ready-pr-stuck-on-conflict.md: A finished PR that conflicts with development gets no CI run and no ready label; a worker of its coordinator, or of the one that took its queue, continues the branch (architect 2026-12-08)
 - workflow/sandbox-and-environment.md: Cloud sandbox (PHP 8.3, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, what the owner's dev machine dev.pinegrap.com is and where its checkout's update is written
 - workflow/schema-step-prs-one-at-a-time.md: Working rule (2026-12-05): tasks whose PR adds a step to the open version's migration file are given out one at a time, across every coordinator; the measurement behind it
 - workflow/screen-described-in-plan.md: No step sends a picture of its screen for approval (owner 2026-11-19) or waits for a drawing; a plan describes each screen in words, its parts from Design examples (owner 2026-11-20)

@@ -909,6 +909,7 @@
 - decisions-made-product-186.md: Decisions made, product part 186 (2026-12-08): every panel list exports its view to Excel (shown columns, filter, sort, selection); the export is built first, the import is its own plan after it
 - decisions-made-product-187.md: Decisions made, product part 187 (2026-12-08): add-ons, discussion unfinished: the PHP add-on line first, written by AI; by folder and from the panel; a Manager enables, disables, removes only
 - decisions-made-product-188.md: Decisions made, product part 188 (2026-12-08): the Claude plugin bundle (CB3) is written before the launch, as the test site runs the published beta; the listing still waits for the release
+- decisions-made-product-189.md: Decisions made, product part 189 (2026-12-08): the Claude plugin is first submitted as skills only, the site's server as a connector beside it; the plan stays open for a second, fuller submission
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers
 - decisions-made-product-20.md: Decisions list, product part 20 (2026-11-02 on): voice to assistants, transactional campaigns and opt-in, converted regions, event copies, till dates, country names, bank statements, untracked scans
@@ -1198,6 +1199,7 @@
 - queue-limit.md: The queue limit: nobody starts a new task while more than 25 PRs are open; no new bug hunt above 20; the raises of 2026-12-05 were for that day only; where the number is written [decision: here]
 - quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open [decision: here]
 - readme-screenshots.md: The README's screenshots in .github/readme/: which files, light and dark, why not docs/, how they are taken again before a release
+- ready-pr-stuck-on-conflict.md: A finished PR that conflicts with development gets no CI run and no ready label; a worker of its coordinator, or of the one that took its queue, continues the branch (architect 2026-12-08) [decision: here]
 - sandbox-and-environment.md: Cloud sandbox (PHP 8.3, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, what the owner's dev machine dev.pinegrap.com is and where its checkout's update is written [decision: here]
 - sandbox-on-windows.md: A throwaway Pinegrap install on the owner's Windows machine without touching dev: a private mysqld on its own port, a git archive export, php -S, the installer by curl, CLI scripts, the API over HTTP [decision: decisions-made-workspace-31.md]
 - schema-step-prs-one-at-a-time.md: Working rule (2026-12-05): tasks whose PR adds a step to the open version's migration file are given out one at a time, across every coordinator; the measurement behind it [decision: here]
@@ -1225,7 +1227,8 @@
 - user-docs-coverage-modules.md: pinegrap.com documentation pages for visitors, SEO, design, languages, commerce, ERP, Workspace, API and security: what each page covers and the memory folders and clusters it is written from
 - user-docs-developers.md: Outside developers of the API (owner 2026-11-26): their pages sit in the documentation on pinegrap.com, no developers subdomain, no staging run by us, no central client registry [decision: here]
 - user-docs-help-anchors.md: Help anchors of get_help_url.php on pinegrap.com: commerce-cont#markets to write, the Artifact Canvas anchors waiting for a help button (#11185), two rows corrected, how to recheck
-- user-docs-pages.md: User documentation on pinegrap.com: the 31 pages by address, the PR each is written up to (#500 plus the 2026.11.0 round), how a mark moves, the site pages, where coverage is listed
+- user-docs-pages.md: User documentation on pinegrap.com: the 32 pages by address, the PR each is written up to (#500 plus the 2026.11.0 round), how a mark moves, the site pages, where coverage is listed
+- user-docs-publish-sheet.md: Publishing pinegrap.com documentation pages with the editor's Save and Publish sheet (2026-12-08): rows never ticked, the check that takes an example address in a code sample for a dead link
 - user-docs-writing.md: How a pinegrap.com documentation page is written and published: English only, the page's structure (sections, anchors, tables, notes), the editor route, Publish is live, release notes on /changelog [decision: here]
 - workflow-lint-and-dependabot.md: The actionlint job (pinned, SHA-256, shellcheck, what its data lacks) and Dependabot for github-actions (read from main, PRs to development, one per major bump)
 - working-mode.md: Working rules (2026-10-25) for every session: why, one open PR, no stacked branches, issues for decisions and bugs, PR size, queue limit, changelog through the PR body, docs-only PRs alone
