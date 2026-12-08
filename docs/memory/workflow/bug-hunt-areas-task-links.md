@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-task-links
-description: Hunt of Workspace task links (2026-12-08): stale "Start anyway?" after a drawer link change, a half-written blocked_by over the limit, the self-link text; what was left
+description: Hunt of Workspace task links (#14354, 2026-12-08): stale "Start anyway?" after a drawer link change, a half-written blocked_by over the limit, the self-link text; what was left
 ---
 
 ## What was the area?
