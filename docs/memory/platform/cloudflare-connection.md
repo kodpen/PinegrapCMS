@@ -5,7 +5,7 @@ module: cloudflare_connection
 ---
 
 ## Where is the connection kept?
-- In the `connect_apps` row of provider `cloudflare` (`includes/fn/cloudflare_connection.php`): the token sealed in `secret` (`pg_connect_app_save()`), `options` = `zone_id`, `zone_name`, `account_id`, `saved` (Unix time). No schema step; it needs the site's encryption key.
+- In the `connect_apps` row of provider `cloudflare` (`includes/fn/cloudflare_connection.php`): the token sealed in `secret` (`pg_connect_app_save()`), `options` = `zone_id`, `zone_name`, `account_id`, `saved` (Unix time), and `purge_together` once the switch of Cloudflare Tools is touched (`cloudflare-purge-together.md`; a new token or zone keeps it). No schema step; it needs the site's encryption key.
 - Since CK2 (plan config-keys-to-settings, `workflow/decisions-made-product-181.md`, `-183.md`): `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_ACCOUNT_ID` are read nowhere and left `data/config(default).php`. No site defined them, so nothing was carried over; a site that still has the lines keeps them unread.
 
 ## Who reads it?

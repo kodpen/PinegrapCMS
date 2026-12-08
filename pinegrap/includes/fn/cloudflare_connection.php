@@ -249,6 +249,7 @@ function pg_cloudflare_connection($fresh = false)
         'zone_name'  => isset($app['options']['zone_name']) ? (string) $app['options']['zone_name'] : '',
         'account_id' => pg_cloudflare_id_clean(isset($app['options']['account_id']) ? $app['options']['account_id'] : ''),
         'saved'      => isset($app['options']['saved']) ? (int) $app['options']['saved'] : 0,
+        'purge_together' => pg_cloudflare_purge_together($app['options']),
     );
 
     return $connection;
@@ -455,6 +456,13 @@ function pg_cloudflare_connection_save($token, $zone, $user_id)
         'saved'      => time(),
     );
 
+    // A new token or zone keeps the switch of Cloudflare Tools as it was set.
+    $existing = pg_connect_app(pg_cloudflare_provider());
+
+    if (is_array($existing) && isset($existing['options']['purge_together'])) {
+        $options['purge_together'] = pg_cloudflare_purge_together($existing['options']) ? 1 : 0;
+    }
+
     $done = pg_connect_app_save(pg_cloudflare_provider(), '', $token, $options, true, (int) $user_id);
 
     pg_cloudflare_connection(true);
@@ -475,4 +483,103 @@ function pg_cloudflare_connection_remove()
     }
 
     pg_cloudflare_connection(true);
+}
+
+/**
+ * Whether the switch "Clear it together with Pinegrap's cache" of Cloudflare
+ * Tools is on, from the connection row's options (purge_together). On until
+ * it is switched off, so a row saved before the switch existed clears too.
+ *
+ * @param mixed $options the row's options
+ * @return bool
+ */
+function pg_cloudflare_purge_together($options)
+{
+    if (!is_array($options) || !array_key_exists('purge_together', $options)) {
+        return true;
+    }
+
+    return !empty($options['purge_together']);
+}
+
+/**
+ * Whether Purge cache in the panel and the end of an upgrade ask Cloudflare
+ * to purge everything: a connection with a token and a zone, and the switch
+ * on.
+ *
+ * @param array|null $connection pg_cloudflare_connection()
+ * @return bool
+ */
+function pg_cloudflare_purge_due($connection)
+{
+    return is_array($connection)
+        && !empty($connection['token'])
+        && !empty($connection['zone_id'])
+        && !empty($connection['purge_together']);
+}
+
+/**
+ * Turns the switch "Clear it together with Pinegrap's cache" on or off. Only
+ * the row's options change; the sealed token is not touched.
+ *
+ * @param bool $on
+ * @return bool false when there is no row or the write failed
+ */
+function pg_cloudflare_purge_together_save($on)
+{
+    if (!pg_connect_schema_ready()) {
+        return false;
+    }
+
+    $app = pg_connect_app(pg_cloudflare_provider());
+
+    if (!is_array($app) || (($app['source'] ?? '') !== 'connect')) {
+        return false;
+    }
+
+    $options = $app['options'];
+    $options['purge_together'] = $on ? 1 : 0;
+
+    $done = db("UPDATE connect_apps
+        SET options = '" . e(json_encode($options)) . "', updated_timestamp = UNIX_TIMESTAMP()
+        WHERE provider = '" . e(pg_cloudflare_provider()) . "'") !== false;
+
+    pg_cloudflare_connection(true);
+
+    return $done;
+}
+
+/**
+ * Asks Cloudflare to purge everything it keeps for the zone, after Purge
+ * cache in the panel or at the end of an upgrade, when pg_cloudflare_purge_due()
+ * says so. The time limit is short: the operator is waiting on the purge,
+ * and a Cloudflare that does not answer stops nothing else.
+ *
+ * @return array|null null when not due; else ok (bool) and reason (string,
+ *                    not escaped, '' when ok)
+ */
+function pg_cloudflare_purge_with_pinegrap()
+{
+    $connection = pg_cloudflare_connection();
+
+    if (!pg_cloudflare_purge_due($connection) || !function_exists('pg_curl_run')) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cloudflare_tools.php');
+
+    $answer = pg_curl_run('POST', pg_cloudflare_api_base() . 'zones/' . rawurlencode($connection['zone_id']) . '/purge_cache', array(
+        'body'            => json_encode(array('purge_everything' => true)),
+        'headers'         => array('Authorization: Bearer ' . $connection['token'], 'Content-Type: application/json'),
+        'timeout'         => 8,
+        'connect_timeout' => 4,
+    ));
+
+    $answer = array('status' => (int) $answer['status'], 'json' => json_decode((string) $answer['body'], true));
+
+    if (pg_cloudflare_answer_failed($answer)) {
+        return array('ok' => false, 'reason' => pg_cloudflare_answer_reason($answer));
+    }
+
+    return array('ok' => true, 'reason' => '');
 }

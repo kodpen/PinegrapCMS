@@ -69,6 +69,13 @@ function test_cloudflare_screen_traffic_card()
 	pg_assert_contains('<span class="pg-btn-label">\' . lang(\'Clear Cloudflare\\\'s cache\') . \'</span>', $source, 'the clear button names what it clears');
 	pg_assert_contains("lang('Cloudflare development mode'), lang('Cloudflare serves nothing from its cache for three hours.')", $source, 'development mode is named Cloudflare\'s, with its line');
 	pg_assert_true(strpos($source, "lang('Development Mode')") === false, 'no bare Development Mode');
+
+	// The switch that clears Cloudflare with Pinegrap's cache comes first in
+	// the card, before Cloudflare development mode.
+	$together = strpos($source, "\$switch_row('cf_purge_together', 'toggle_purge_together'");
+	pg_assert_true($together !== false, 'the purge-together switch is drawn');
+	pg_assert_true($together < (int) strpos($source, "\$switch_row('cf_dev'"), 'it comes before development mode');
+	pg_assert_contains("lang('Clear it together with Pinegrap\\'s cache'), lang('When Purge Cache runs in the panel or an upgrade finishes.')", $source, 'its name and line');
 }
 
 function test_cloudflare_screen_dns_card_folds()

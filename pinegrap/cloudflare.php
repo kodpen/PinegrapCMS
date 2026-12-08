@@ -250,6 +250,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
 
+    // "Clear it together with Pinegrap's cache": kept in the connection's
+    // options; Purge cache and the end of an upgrade read it.
+    if ($action === 'toggle_purge_together') {
+        $purge_together_on = (isset($_POST['value']) ? $_POST['value'] : '') === 'on';
+        if (!pg_cloudflare_purge_together_save($purge_together_on)) {
+            $liveform->mark_error('error', lang('The setting could not be saved.'));
+        } else {
+            $purge_together_note = $purge_together_on
+                ? lang('Cloudflare\'s cache is now cleared together with Pinegrap\'s.')
+                : lang('Cloudflare\'s cache is no longer cleared together with Pinegrap\'s.');
+            $liveform->add_notice(h($purge_together_note));
+            log_activity($purge_together_note, $_SESSION['sessionusername']);
+        }
+    }
+
     // Cloudflare development mode toggle
     if ($action === 'toggle_dev') {
         $value = isset($_POST['value']) ? $_POST['value'] : 'off';
@@ -389,7 +404,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // PRG pattern: redirect after POST so a refresh does not repeat the action.
     // A toggled switch gets focus back on the new page.
     $redirect_query = [];
-    $switch_ids = ['toggle_dev' => 'cf_dev', 'toggle_uam' => 'cf_uam', 'toggle_always_https' => 'cf_https'];
+    $switch_ids = ['toggle_purge_together' => 'cf_purge_together', 'toggle_dev' => 'cf_dev', 'toggle_uam' => 'cf_uam', 'toggle_always_https' => 'cf_https'];
     if (isset($switch_ids[$action])) {
         $redirect_query['focus'] = $switch_ids[$action];
     }
@@ -468,6 +483,8 @@ foreach ($zone_settings as $setting => $setting_info) {
     }
 }
 $dev_mode     = $setting_values['development_mode'];
+// Read from the row, not from Cloudflare: never "could not be read".
+$purge_together = !empty($cloudflare_connection['purge_together']);
 $uam_mode     = $setting_values['security_level'];
 $always_https = $setting_values['always_use_https'];
 
@@ -863,7 +880,8 @@ print pg_page_shell([
         <input type="hidden" name="action" value="clear_cache">
         <button type="submit" class="pg-button pg-button-danger"><i class="bi bi-trash" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Clear Cloudflare\'s cache') . '</span></button>
       </form>
-      <div class="pg-card-inner">' . $switch_row('cf_dev', 'toggle_dev', ($dev_mode === 'on') ? 'off' : 'on', $dev_mode === 'on', 'bi-cone-striped', 'pg-tone-amber', lang('Cloudflare development mode'), lang('Cloudflare serves nothing from its cache for three hours.')) . '
+      <div class="pg-card-inner">' . $switch_row('cf_purge_together', 'toggle_purge_together', $purge_together ? 'off' : 'on', $purge_together, 'bi-arrow-repeat', 'pg-tone-blue', lang('Clear it together with Pinegrap\'s cache'), lang('When Purge Cache runs in the panel or an upgrade finishes.'))
+        . $switch_row('cf_dev', 'toggle_dev', ($dev_mode === 'on') ? 'off' : 'on', $dev_mode === 'on', 'bi-cone-striped', 'pg-tone-amber', lang('Cloudflare development mode'), lang('Cloudflare serves nothing from its cache for three hours.')) . '
       </div>
     </section>
 
