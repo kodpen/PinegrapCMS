@@ -10,6 +10,8 @@
  *   PGOptionStates.STATES                       // ['hover', 'focus', 'pressed']
  *   PGOptionStates.selector(cls, st)            // '.pgs-abc123:hover'
  *   PGOptionStates.decls(cls)                   // [[prop, value], ...] or null
+ *   PGOptionStates.lineIn(map)                  // whether a state's declarations draw a line
+ *   PGOptionStates.fillCss(sels)                // the line's width and colour fallbacks on sels
  *   PGOptionStates.read(text, cls, st)          // { prop: value }
  *   PGOptionStates.match(map, group)            // the group's class the map holds, or ''
  *   PGOptionStates.holds(map, group)            // true when the map sets a prop of the group
@@ -59,7 +61,8 @@
         { sect: 'colors', props: ['background-color'] },
         { sect: 'colors', props: ['background-image'] },
         { sect: 'colors', props: ['opacity'] },
-        { sect: 'border', props: ['border', 'border-top', 'border-bottom', 'border-inline-start', 'border-inline-end'] },
+        { sect: 'border', props: ['border', 'border-top', 'border-bottom', 'border-inline-start', 'border-inline-end',
+            'border-style', 'border-top-style', 'border-bottom-style', 'border-inline-start-style', 'border-inline-end-style'] },
         { sect: 'border', props: ['border-color'] },
         { sect: 'border', props: ['border-width'] },
         { sect: 'border', props: ['border-radius'] },
@@ -93,6 +96,7 @@
     var ORDER = [
         'color', 'background-color', 'background-image', 'opacity',
         'border', 'border-top', 'border-bottom', 'border-inline-start', 'border-inline-end',
+        'border-style', 'border-top-style', 'border-bottom-style', 'border-inline-start-style', 'border-inline-end-style',
         'border-color', 'border-width',
         'border-radius', 'border-top-left-radius', 'border-top-right-radius',
         'border-bottom-right-radius', 'border-bottom-left-radius',
@@ -100,7 +104,15 @@
     ];
 
     var CORE = { primary: 1, secondary: 1, success: 1, danger: 1, warning: 1, info: 1, light: 1, dark: 1, white: 1, black: 1 };
+    // A state's Border row only says which sides have a line: it writes
+    // the side's style, never the `border` shorthand, which in the state's
+    // rule (0,2,0) would reset Normal's `.border-primary` / `.border-3`
+    // (0,1,0). The width and colour stay Normal's; where Normal sets none,
+    // FILLS gives Bootstrap's (#14359).
     var BORDER_LINE = 'var(--bs-border-width) var(--bs-border-style) var(--bs-border-color)';
+    var LINE_STYLE = 'var(--bs-border-style)';
+    var LINE_SIDES = { border: '', 'border-top': 'top', 'border-bottom': 'bottom', 'border-start': 'inline-start', 'border-end': 'inline-end' };
+    var SUBTLE = ['primary', 'secondary', 'success', 'danger', 'warning', 'info', 'light', 'dark'];
     var RADIUS = ['0', 'var(--bs-border-radius-sm)', 'var(--bs-border-radius)', 'var(--bs-border-radius-lg)',
         'var(--bs-border-radius-xl)', 'var(--bs-border-radius-xxl)'];
     var CORNERS = {
@@ -111,6 +123,16 @@
     };
 
     function U() { return root.PgUserStyles; }
+
+    // The fallbacks of a state's line: Bootstrap's width and colour, each
+    // on the element only while Normal has no class of that row, so
+    // Normal's value is read live and never copied into the state.
+    var FILLS = [
+        { prop: 'border-width', value: 'var(--bs-border-width)', not: ['border-1', 'border-2', 'border-3', 'border-4', 'border-5'] },
+        { prop: 'border-color', value: 'var(--bs-border-color)',
+            not: Object.keys(CORE).map(function (c) { return 'border-' + c; })
+                .concat(SUBTLE.map(function (c) { return 'border-' + c + '-subtle'; })) }
+    ];
 
     function selector(cls, st) {
         return '.' + cls + (PSEUDO[st] || '');
@@ -151,11 +173,10 @@
         if (c === 'bg-gradient') return [['background-image', 'var(--bs-gradient)']];
         if ((m = /^bg-(.+)$/.exec(c)) && (v = bgColor(m[1]))) return [['background-color', v]];
         if ((m = /^opacity-(0|25|50|75|100)$/.exec(c))) return [['opacity', String(Number(m[1]) / 100)]];
-        if (c === 'border') return [['border', BORDER_LINE]];
-        if (c === 'border-0') return [['border', '0']];
-        if ((m = /^border-(top|bottom|start|end)$/.exec(c))) {
-            return [[m[1] === 'start' ? 'border-inline-start' : m[1] === 'end' ? 'border-inline-end' : 'border-' + m[1], BORDER_LINE]];
+        if (Object.prototype.hasOwnProperty.call(LINE_SIDES, c)) {
+            return [[LINE_SIDES[c] ? 'border-' + LINE_SIDES[c] + '-style' : 'border-style', LINE_STYLE]];
         }
+        if (c === 'border-0') return [['border', '0']];
         if ((m = /^border-([1-5])$/.exec(c))) return [['border-width', m[1] + 'px']];
         if ((m = /^border-(.+)$/.exec(c)) && (v = borderColor(m[1]))) return [['border-color', v]];
         if ((m = /^rounded-([0-5])$/.exec(c))) return [['border-radius', RADIUS[Number(m[1])]]];
@@ -171,13 +192,57 @@
         return null;
     }
 
-    // Every property a group's classes set.
+    // The shorthand a line class was written as before #14359, read back
+    // and replaced the next time the row is written.
+    function legacy(cls) {
+        if (!Object.prototype.hasOwnProperty.call(LINE_SIDES, cls)) return null;
+        return [[LINE_SIDES[cls] ? 'border-' + LINE_SIDES[cls] : 'border', BORDER_LINE]];
+    }
+
+    // Every property a group's classes set, in the old form too.
     function propsOf(group) {
         var out = {};
         (group || []).forEach(function (c) {
-            (decls(c) || []).forEach(function (d) { out[d[0]] = true; });
+            (decls(c) || []).concat(legacy(c) || []).forEach(function (d) { out[d[0]] = true; });
         });
         return out;
+    }
+
+    // Whether a state's declarations draw a line in the side-style form.
+    function lineIn(map) {
+        return Object.keys(LINE_SIDES).some(function (c) {
+            var d = decls(c)[0];
+            return Object.prototype.hasOwnProperty.call(map, d[0]) && String(map[d[0]]).trim().toLowerCase() !== 'none';
+        });
+    }
+
+    // The fallback rules of a line, on each of `sels` (the state's
+    // selector, or the canvas's): `:where()` keeps their weight that of
+    // the selector, so the state's own Width and Color rows, written after
+    // them at the same weight, win; and above Normal's `.border-0`.
+    function fillCss(sels) {
+        return FILLS.map(function (f) {
+            var not = ':where(:not(' + f.not.map(function (c) { return '.' + c; }).join(', ') + '))';
+            return sels.map(function (s) { return s + not; }).join(',\n') + ' {\n  ' + f.prop + ': ' + f.value + ' !important;\n}\n';
+        }).join('\n');
+    }
+
+    // The fallback rules of a state's line now in the text.
+    function fillRules(text, cls, st) {
+        var pre = selector(cls, st) + ':where(';
+        return U().parse(String(text || '')).filter(function (r) {
+            return !r.media && r.selector.replace(/\s+/g, '').indexOf(pre) === 0;
+        });
+    }
+
+    // The text with the state's fallback rules right before its rule while
+    // it draws a line in the side-style form, and without them otherwise.
+    function syncFills(text, cls, st) {
+        var list;
+        while ((list = fillRules(text, cls, st)).length) text = U().removeRule(text, list[0]);
+        var rule = ruleOf(text, cls, st);
+        if (!rule || !lineIn(read(text, cls, st))) return text;
+        return text.slice(0, rule.from) + fillCss([selector(cls, st)]) + '\n' + text.slice(rule.from);
     }
 
     // Where the outermost at-rule holding offset `pos` starts, -1 when pos
@@ -247,8 +312,10 @@
 
     function match(map, group) {
         for (var i = 0; i < (group || []).length; i++) {
-            var d = decls(group[i]);
-            if (d && d.every(function (x) { return map[x[0]] === x[1]; })) return group[i];
+            var hit = [decls(group[i]), legacy(group[i])].some(function (d) {
+                return d && d.every(function (x) { return map[x[0]] === x[1]; });
+            });
+            if (hit) return group[i];
         }
         return '';
     }
@@ -286,14 +353,16 @@
         ORDER.forEach(function (p) {
             if (Object.prototype.hasOwnProperty.call(known, p)) keep.push([p, known[p] + ' !important']);
         });
-        if (!keep.length) return rule ? U().removeRule(text, rule) : text;
-        if (rule) return text.slice(0, rule.bodyFrom) + body(keep) + text.slice(rule.bodyTo);
-        return addRule(text, cls, selector(cls, st), body(keep));
+        if (!keep.length) text = rule ? U().removeRule(text, rule) : text;
+        else if (rule) text = text.slice(0, rule.bodyFrom) + body(keep) + text.slice(rule.bodyTo);
+        else text = addRule(text, cls, selector(cls, st), body(keep));
+        return syncFills(text, cls, st);
     }
 
     function clear(text, cls, st) {
         var rule = ruleOf(text, cls, st);
-        return rule ? U().removeRule(String(text), rule) : String(text || '');
+        text = rule ? U().removeRule(String(text), rule) : String(text || '');
+        return U() && CLASS_RE.test(cls) && PSEUDO[st] ? syncFills(text, cls, st) : text;
     }
 
     function famHeld(map, f) {
@@ -964,6 +1033,8 @@
         PSEUDO: PSEUDO,
         selector: selector,
         decls: decls,
+        lineIn: lineIn,
+        fillCss: fillCss,
         read: read,
         match: match,
         holds: holds,
