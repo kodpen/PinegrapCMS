@@ -510,8 +510,8 @@ $map_block = $el('div', '', lang('Map of Places'), array(
     $el('div', 'mb-4', lang('Search'), array(
         $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
             array('_attrs' => array($attr('for', 'mn-map-q')))),
-        $el('input', 'form-control', lang('Search Box'), array(), array('_attrs' => array(
-            $attr('type', 'search'), $attr('id', 'mn-map-q'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+        $el('input', 'form-control', lang('Search Box'), array(), array('id' => 'mn-map-q', '_attrs' => array(
+            $attr('type', 'search'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
         ))),
     )),
     $row(array(

@@ -245,9 +245,10 @@ function test_appstudio_home_on_the_app_studio_blocks()
 			pg_assert_true(is_array($norm), 'a known interaction: ' . json_encode($p['_fx']));
 			foreach ($p['_fx'] as $k => $v) pg_assert_same($v, $norm[$k], 'the normalizer keeps ' . $k . ' of ' . $p['_fx']['effect']);
 		}
+		// A choice's id is its id prop: an id in _attrs is never printed.
+		if (!empty($p['id']) && isset($p['tag']) && $p['tag'] === 'input') $ids[] = $p['id'];
 		if (isset($p['_attrs'])) {
 			foreach ($p['_attrs'] as $a) {
-				if ($a['name'] === 'id' && isset($p['tag']) && $p['tag'] === 'input') $ids[] = $a['value'];
 				if ($a['name'] === 'for') $fors[] = $a['value'];
 			}
 		}

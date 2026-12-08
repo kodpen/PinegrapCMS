@@ -203,7 +203,7 @@ $cityhall_css = implode("\n", array(
 
 return array(
     'name'        => lang('City Hall'),
-    'version'     => '2.1.0',
+    'version'     => '2.1.1',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the notices, the events and the contact page are, the city
     // calendar and the contact page's map.
