@@ -314,8 +314,10 @@ function api_run() {
 	}
 
 	// The token routes sign a person in: a page on another origin must not
-	// drive them through a visitor's browser unless the site listed it.
-	if (api_cors_token_route_refused($route, $cors_origin, $cors_list)) {
+	// drive them through a visitor's browser unless the site listed it; a
+	// page on the site's own address is no other origin. The address is the
+	// configured one, not the Host header, which a rebinding page names.
+	if (api_cors_token_route_refused($route, $cors_origin, $cors_list, api_cors_own_origin(defined('URL_SCHEME') && (URL_SCHEME === 'https://'), defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : ''))) {
 
 		api_fail(403, 'forbidden', lang('This browser origin may not call this endpoint. Add it to the allowed browser origins on Application Access.'));
 
