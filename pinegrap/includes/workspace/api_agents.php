@@ -441,7 +441,12 @@ function ws_api_channel_agents_set($params)
 
     foreach (ws_channel_agents($channel['id']) as $row) {
         if ((int) $row['agent']['id'] === (int) $agent['id']) {
-            api_ok(ws_api_channel_agent_present($channel['id'], $row));
+            // The requests queued for it and in hand, as the list reads
+            // them: without them a working or waiting agent reads idle.
+            $now = time();
+            $counts = ws_agent_request_counts(array($row['agent']), $now);
+
+            api_ok(ws_api_channel_agent_present($channel['id'], $row, $counts, $now));
         }
     }
 

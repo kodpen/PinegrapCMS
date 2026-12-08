@@ -181,3 +181,27 @@ function test_workspace_channel_agents_api_wake_handler_order()
 	pg_assert_contains('ws_agent_wake_system_line(', workspace_channel_agents_api_test_source('ws_command_wake'), '/wake leaves the same line');
 	pg_assert_contains('ws_api_agent_wake_parsed(', workspace_channel_agents_api_test_source('ws_api_agent_wake_set'), 'the agent\'s own route reads its input the same way');
 }
+
+// The answer of an add or change reads the agent's requests as the list
+// does: without them waiting is 0 and a working or waiting agent reads idle.
+function test_workspace_channel_agents_api_set_answer_counts_requests()
+{
+	$source = workspace_channel_agents_api_test_source('ws_api_channel_agents_set');
+	$save = strpos($source, 'ws_channel_agent_save(');
+	$counts = strpos($source, 'ws_agent_request_counts(');
+
+	pg_assert_true(($save !== false) && ($counts !== false) && ($save < $counts), 'the requests are counted after the write');
+	pg_assert_true((bool) preg_match('~ws_api_channel_agent_present\(\s*\$channel\[\'id\'\],\s*\$row,\s*\$counts,\s*\$now\s*\)~', $source), 'the row is presented with the counts and the same now');
+
+	$now = 1700000000;
+	$row = ws_channel_agent_shape(
+		array('wake_rule' => 'mention', 'tier' => 1, 'loop_guard' => 1, 'added_by' => 3, 'added_at' => $now - 60),
+		ws_agent_shape(array('id' => 7, 'kind' => 'model', 'handle' => 'helper', 'name' => 'Helper', 'status' => 'active'))
+	);
+	$agent = $row['agent'];
+	$counts = array(ws_agent_request_value($agent) => array('queued' => 2, 'working' => 0));
+	$out = ws_api_channel_agent_present(25, $row, $counts, $now);
+
+	pg_assert_same(2, $out['waiting'], 'the requests queued for it');
+	pg_assert_same('waiting', $out['state']);
+}
