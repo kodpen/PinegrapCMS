@@ -182,3 +182,27 @@ function test_ws_api_agent_key_proposes()
 	pg_assert_false(ws_api_agent_key_proposes($assistants, 99, false), 'no assistant: the ordinary application path');
 	pg_assert_false(ws_api_agent_key_proposes($assistants, 0, false));
 }
+
+// A row's tier as the code reads it: 1 to 3, anything else (no row, a
+// value out of range) is 1.
+function test_workspace_agent_tier_clean()
+{
+	pg_assert_same(1, ws_agent_tier_clean(0), 'no row reads as 1');
+	pg_assert_same(1, ws_agent_tier_clean(null), 'NULL from MAX() reads as 1');
+	pg_assert_same(1, ws_agent_tier_clean(7), 'out of range reads as 1');
+	pg_assert_same(2, ws_agent_tier_clean('2'), 'a stored tier');
+	pg_assert_same(3, ws_agent_tier_clean(3), 'the highest tier');
+}
+
+// The tier of an application's agent in a channel counts only an active
+// agent: a paused or switched-off one has its changes kept as proposals.
+function test_workspace_channel_agent_tier_sql()
+{
+	$sql = ws_channel_agent_tier_sql(25, 13);
+
+	pg_assert_contains("a.status = 'active'", $sql, 'only an active agent');
+	pg_assert_contains("ca.channel_id = '25'", $sql, 'the channel');
+	pg_assert_contains("a.app_id = '13'", $sql, 'the application');
+	pg_assert_contains('ca.allowed = 1', $sql, 'an allowed row');
+	pg_assert_contains("a.kind = 'app'", $sql, 'an application agent');
+}
