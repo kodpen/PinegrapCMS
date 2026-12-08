@@ -99,6 +99,18 @@ function test_workspace_mail_rules_match_the_first_that_fits()
 	pg_assert_same(null, ws_mail_rule_match(array(), 'a@b.test', 'invoice'), 'no rules');
 }
 
+function test_workspace_mail_rules_subject_folds_the_turkish_i_letters()
+{
+	$rule = function ($words) {
+		return array(array('id' => '00000005', 'field' => 'subject', 'value' => ws_mail_rule_value('subject', $words), 'action' => 'close', 'user_id' => 0));
+	};
+
+	pg_assert_same('00000005', ws_mail_rule_match($rule('ışık'), 'a@b.test', 'IŞIK ARIZASI')['id'], 'a dotless ı matches its capital I');
+	pg_assert_same('00000005', ws_mail_rule_match($rule('AYDIN'), 'a@b.test', 'Aydın şubesi')['id'], 'a capital I matches a dotless ı');
+	pg_assert_same('00000005', ws_mail_rule_match($rule('iptal'), 'a@b.test', 'SİPARİŞ İPTAL')['id'], 'a small i still matches a capital İ');
+	pg_assert_same(null, ws_mail_rule_match($rule('kargo'), 'a@b.test', 'Fatura'), 'other words still do not fit');
+}
+
 function test_workspace_mail_rules_text_and_log_lines()
 {
 	$close = array('field' => 'domain', 'value' => 'news.test', 'action' => 'close', 'user_id' => 0);
