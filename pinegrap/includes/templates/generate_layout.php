@@ -54,7 +54,7 @@ if (!defined('PG_INIT_LOADED')) {
                             </div>
                             <div class="d-flex justify-content-between gap-3 py-2 border-bottom">
                                 <dt class="fw-normal"><?=h(lang('Layout Type'))?></dt>
-                                <dd class="mb-0 fw-bold text-end text-break"><?=h(($page['layout_type'] === 'custom') ? lang('Custom') : lang('System'))?></dd>
+                                <dd class="mb-0 fw-bold text-end text-break"><?=h($drawn_custom ? lang('Custom') : lang('System'))?></dd>
                             </div>
                             <div class="d-flex justify-content-between gap-3 py-2">
                                 <dt class="fw-normal"><?=h(lang('Lines of Code'))?></dt>
