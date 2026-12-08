@@ -399,6 +399,11 @@ function ws_assist_fn_tool_args($args)
     foreach (array('message', 'notify_email') as $key) {
         $value = is_scalar($submit[$key] ?? null) ? trim((string) $submit[$key]) : '';
 
+        // The message is shown on the site as markup (custom_form.php).
+        if (($key === 'message') && preg_match('/[<>]/', $value)) {
+            return array('error' => 'on_submit.message: the message cannot hold < or >.');
+        }
+
         if ($value !== '') {
             $values[$key] = $value;
         }
@@ -509,7 +514,8 @@ function ws_assist_fn_allowed($viewer, $type, $record_id)
 
 /**
  * Why a new form cannot be made or taken back, '' when it can: a new one
- * has fields, a name no other form holds and a design to stand in.
+ * has fields, a message without markup, a name no other form holds and a
+ * design to stand in.
  *
  * @param string     $action create or delete
  * @param array|null $record
@@ -524,6 +530,11 @@ function ws_assist_fn_check($action, $record, $values)
 
     if (empty($values['fields'])) {
         return lang(array('string' => '{var:1} is required', 'vars' => array('fields')));
+    }
+
+    // The form shows its message as markup: words only, as in a label.
+    if (preg_match('/[<>]/', (string) ($values['message'] ?? ''))) {
+        return lang('The message after sending cannot hold < or >.');
     }
 
     $name = trim((string) ($values['name'] ?? ''));

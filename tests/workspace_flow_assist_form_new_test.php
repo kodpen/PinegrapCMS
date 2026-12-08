@@ -297,3 +297,16 @@ function test_workspace_flow_assist_form_new_drawer_made()
 	pg_assert_true(strpos($html['foot'], 'Open the page') !== false);
 	pg_assert_true(strpos($html['body'], 'an e-mail goes to team@example.com') !== false);
 }
+
+function test_workspace_flow_assist_form_new_message_no_markup()
+{
+	// The message is shown on the site as markup, so the assistant's words
+	// may not carry any: refused from the tool and from the check.
+	pg_assert_same(array('error' => 'on_submit.message: the message cannot hold < or >.'), ws_assist_fn_tool_args(array(
+		'name' => 'A', 'fields' => array(array('label' => 'Name', 'type' => 'text box')),
+		'on_submit' => array('message' => 'Thanks <img src=x onerror=alert(1)>'),
+	)));
+	pg_assert_same('The message after sending cannot hold < or >.', ws_assist_fn_check('create', null, array(
+		'name' => '', 'fields' => array(1), 'message' => '<script>alert(1)</script>',
+	)));
+}

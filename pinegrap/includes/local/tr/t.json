@@ -5981,6 +5981,7 @@
     "The merch table is open at every show, before and after the set. Order online and say so in the order notes, and we bring it to the show of your choice.": "Grup ürünleri standı her konserde, setten önce ve sonra açık. Çevrimiçi sipariş verip sipariş notunda belirtin, seçtiğiniz konsere getirelim.",
     "The merchant country must be a two-letter country code, for example TR or DE.": "Satıcı ülkesi iki harfli bir ülke kodu olmalıdır, örneğin TR veya DE.",
     "The merged cells or the array formula {var:1} on sheet {var:2} lie across this row or column, so it is not inserted or deleted here.": "{var:2} sayfasındaki {var:1} birleştirilmiş hücreleri ya da dizi formülü bu satırın veya sütunun üzerinden geçiyor; bu yüzden burada eklenip silinmez.",
+    "The message after sending cannot hold < or >.": "Gönderimden sonraki mesaj < veya > içeremez.",
     "The message already carries a file.": "Mesaj zaten bir dosya taşıyor.",
     "The message can be at most 255 characters long.": "Mesaj en fazla 255 karakter olabilir.",
     "The message cannot be read.": "Mesaj okunamıyor.",
