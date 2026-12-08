@@ -17,7 +17,17 @@
  */
 
 include('init.php');
+
+// A body over post_max_size arrives empty: without this the editor was drawn
+// again with the file as it was and the typed code was lost without a word.
+pg_upload_refuse_discarded_body();
+
 $user = validate_user();
+
+// The way back is printed into the page and the redirects; sent as an array
+// it ended in a fatal error, on Save after the file was already written.
+pg_request_single_values(array('send_to'));
+
 include_once('liveform.class.php');
 $liveform = new liveform('edit_javascript');
 validate_area_access($user, 'designer');
@@ -46,6 +56,7 @@ if (!$_POST) {
     // A file recorded here but missing from the disk opens empty with a
     // note instead of a PHP warning; Save writes it again.
     $output_file_missing = '';
+    $output_text_not_utf8 = '';
 
     // A save that could not be written comes back with the typed code, so
     // the editor shows it instead of the file as it still is on the disk.
@@ -53,6 +64,11 @@ if (!$_POST) {
 
     if (is_string($kept_code)) {
         $code = $kept_code;
+    } elseif (!pg_design_file_text_editable(FILE_DIRECTORY_PATH . '/' . $file_name)) {
+        // Text that is not UTF-8 would print as an empty editor and Save
+        // would empty the file: it is not shown, and saving is refused.
+        $code = '';
+        $output_text_not_utf8 = '<div class="alert theme-warning">' . lang('The text of this file is not saved as UTF-8, so it is not shown here and cannot be saved from this screen.') . '</div>';
     } elseif (is_file(FILE_DIRECTORY_PATH . '/' . $file_name)) {
         $code = file_get_contents(FILE_DIRECTORY_PATH . '/' . $file_name);
     } else {
@@ -99,7 +115,7 @@ if (!$_POST) {
 <main id="content" class="container-fluid">
     ' . pg_screen_toolbar(array('grow' => '<span class="fw-semibold text-break">' . h($file_name) . '</span>')) . '
                 ' . $liveform->output_errors() . '
-                ' . $liveform->output_notices() . $output_file_missing . '
+                ' . $liveform->output_notices() . $output_file_missing . $output_text_not_utf8 . '
                 <form name="form" action="edit_javascript.php" method="post">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . h($_REQUEST['id']) . '">
@@ -113,7 +129,7 @@ if (!$_POST) {
                             <div class="card-body pt-0">
                                 <label class="form-label" for="code">' . lang('JS File') . '</label>
                                 <div id="edit_custom">
-                                    <textarea name="code" id="code" rows="25" cols="60" wrap="off">' . h($code) . '</textarea>
+                                    <textarea name="code" id="code" rows="25" cols="60" wrap="off">' . "\n" . h($code) . '</textarea>
                                     ' . pg_code_editor_attach(array('id' => 'code', 'code_type' => 'javascript')) . '
                                 </div>
                             </div>
@@ -154,6 +170,14 @@ if (!$_POST) {
         exit();
     }
     
+    // A stored file whose text is not UTF-8 was shown as an empty editor:
+    // neither Save nor Duplicate writes what came back from it, and the
+    // screen opens again with its note saying why.
+    if (!pg_design_file_text_editable(FILE_DIRECTORY_PATH . '/' . $file_name)) {
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_javascript.php?id=' . $id . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
+        exit();
+    }
+
     // if save new copy was selected, then save a new copy of the file
     if (($_POST['submit_duplicate'] ?? '') == 'Duplicate') {
         // The copy is named after the stored file, never the posted name,
