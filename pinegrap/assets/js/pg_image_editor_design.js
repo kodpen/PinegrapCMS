@@ -152,12 +152,29 @@
         return doc;
     }
 
+    // What the reader and the mapper count as left out, each with its label
+    // (designLeft_<kind>); any other kind reads as other.
+    var LEFT_KINDS = ['chart', 'table', 'diagram', 'object', 'media', 'ink', 'gradient', 'pattern', 'picture', 'mask', 'other'];
+
     // The report line's numbers: fonts as [family, stand-in], what was left
-    // out as [kind, count] and their sum.
+    // out as [kind, count], the kinds without a label added up into one
+    // other row (last), and their sum.
     function designReport(rep) {
         rep = rep || {};
 
-        var left = designPairs(rep.left);
+        var other = 0, left = designPairs(rep.left).filter(function (p) {
+            if ((p[0] !== 'other') && (LEFT_KINDS.indexOf(p[0]) >= 0)) {
+                return true;
+            }
+
+            other += Number(p[1]) || 0;
+
+            return false;
+        });
+
+        if (other > 0) {
+            left.push(['other', other]);
+        }
 
         return {
             texts: Number(rep.texts) || 0,
@@ -195,10 +212,6 @@
     var X = root.PgImageEditor.parts, Editor = X.Editor, M = X.M, t = X.t, el = X.el;
 
     var SVGNS = 'http://www.w3.org/2000/svg';
-
-    // What the reader and the mapper count as left out, each with its label
-    // (designLeft_<kind>); any other kind reads as other.
-    var LEFT_KINDS = ['chart', 'table', 'diagram', 'object', 'media', 'ink', 'gradient', 'pattern', 'picture', 'mask', 'other'];
 
     // The file picker: from Import (one page joins the open canvas) or the
     // New image dialog (from 'new', with say() writing in that dialog and
@@ -555,7 +568,7 @@
             rep.fonts.map(function (f) {
                 return el('li', { text: t('designFontSwap').replace('{from}', f[0]).replace('{to}', f[1]) });
             }).concat(rep.left.map(function (p) {
-                return el('li', { text: t('designLeftKind').replace('{kind}', t('designLeft_' + ((LEFT_KINDS.indexOf(p[0]) >= 0) ? p[0] : 'other'))).replace('{n}', p[1]) });
+                return el('li', { text: t('designLeftKind').replace('{kind}', t('designLeft_' + p[0])).replace('{n}', p[1]) });
             }), rep.simplified ? [el('li', { text: t('designSimplified').replace('{n}', rep.simplified) })] : []));
 
         more = (rep.fonts.length || rep.leftCount || rep.simplified) ? el('button', { type: 'button', class: 'pgie-btn pgie-dmore', 'aria-expanded': 'false',

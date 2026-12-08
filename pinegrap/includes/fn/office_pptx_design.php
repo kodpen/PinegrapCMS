@@ -290,6 +290,36 @@ function pg_pptx_design_theme(&$state, $master)
 }
 
 /**
+ * The theme with the colour map a slide or its layout swaps in
+ * (p:clrMapOvr a:overrideClrMapping, a dark layout's light text): the
+ * nearest that overrides it wins; a:masterClrMapping keeps the one above.
+ *
+ * @param array $theme   pg_pptx_design_theme()
+ * @param array $entries the slide's and its layout's parts, nearest first
+ * @return array
+ */
+function pg_pptx_design_map_override($theme, $entries)
+{
+    foreach ($entries as $entry) {
+        if ($entry === null) {
+            continue;
+        }
+
+        foreach (pg_office_pptx_children($entry['dom']->documentElement, 'clrMapOvr') as $override) {
+            foreach (pg_office_pptx_children($override, 'overrideClrMapping') as $map) {
+                foreach ($map->attributes as $attribute) {
+                    $theme['map'][$attribute->localName] = (string) $attribute->value;
+                }
+
+                return $theme;
+            }
+        }
+    }
+
+    return $theme;
+}
+
+/**
  * One slide: its background (its own, else its layout's, else its
  * master's) and its elements in paint order.
  *
@@ -318,7 +348,7 @@ function pg_pptx_design_slide(&$state, $part, $n)
         'entry'   => $entry,
         'chain'   => array_values(array_filter(array($layout, $master))),
         'master'    => $master,
-        'theme'     => pg_pptx_design_theme($state, $master),
+        'theme'     => pg_pptx_design_map_override(pg_pptx_design_theme($state, $master), array($entry, $layout)),
         'groups'    => array(),
         'state_zip' => $state['zip'],
     );
@@ -1344,7 +1374,8 @@ function pg_pptx_design_ends($base)
  *
  * @param array           $theme
  * @param DOMElement|null $run       a:rPr
- * @param DOMElement[]    $fallbacks the level's a:defRPr, the farthest first
+ * @param array           $fallbacks the level's a:defRPr, the farthest first;
+ *                                   an array is a shape style's colour
  * @return array font, size, bold, italic, underline, color, spacing
  */
 function pg_pptx_design_run_style($theme, $run, $fallbacks)
@@ -1355,6 +1386,12 @@ function pg_pptx_design_run_style($theme, $run, $fallbacks)
 
     foreach ($sources as $source) {
         if ($source === null) {
+            continue;
+        }
+
+        // A shape style's text colour (pg_pptx_design_font_ref()).
+        if (is_array($source)) {
+            $style['color'] = $source['color'];
             continue;
         }
 
@@ -1441,6 +1478,8 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
     }
 
     $lists = pg_pptx_design_text_lists($state, $context, $shape, $body);
+    $own_lists = count(pg_office_pptx_children($body, 'lstStyle'));
+    $font_ref = pg_pptx_design_font_ref($context['theme'], $shape);
 
     $paragraphs = array();
     $styles = array();
@@ -1461,6 +1500,13 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
         }
 
         $level = pg_pptx_design_text_level($lists, $entry['level']);
+
+        // The shape style's text colour lies over the inherited list styles
+        // and under the body's own (the last of the level's runs).
+        if ($font_ref !== null) {
+            $own = count(pg_pptx_design_text_level(array_slice($lists, 0, $own_lists), $entry['level'])['runs']);
+            array_splice($level['runs'], count($level['runs']) - $own, 0, array($font_ref));
+        }
 
         if ($entry['align'] === '') {
             $entry['align'] = ($level['align'] !== '') ? $level['align'] : 'l';
@@ -1497,10 +1543,20 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
     }
 
     $simplified = count(array_unique(array_map('serialize', $styles))) > 1;
-    $body_pr = null;
+    // The body's own properties, then (for a placeholder) its layout's and
+    // master's placeholder's: each attribute and the autofit from the
+    // nearest that writes it.
+    $body_prs = pg_office_pptx_children($body, 'bodyPr');
 
-    foreach (pg_office_pptx_children($body, 'bodyPr') as $element) {
-        $body_pr = $element;
+    foreach ($shape->getElementsByTagNameNS('*', 'ph') as $placeholder) {
+        foreach (pg_pptx_design_placeholder_holders($context, $placeholder) as $holder) {
+            foreach (pg_office_pptx_children($holder, 'txBody') as $text) {
+                foreach (pg_office_pptx_children($text, 'bodyPr') as $element) {
+                    $body_prs[] = $element;
+                }
+            }
+        }
+        break;
     }
 
     $inset = array('l' => 91440, 't' => 45720, 'r' => 91440, 'b' => 45720);
@@ -1510,22 +1566,29 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
     $scale = 1.0;
     $line_reduce = 0.0;
 
-    if ($body_pr !== null) {
+    foreach (array_reverse($body_prs) as $body_pr) {
         foreach (array('l' => 'lIns', 't' => 'tIns', 'r' => 'rIns', 'b' => 'bIns') as $side => $local) {
             if (pg_office_attr($body_pr, $local) !== '') {
                 $inset[$side] = max(0, (int) pg_office_attr($body_pr, $local));
             }
         }
 
-        $anchor = (pg_office_attr($body_pr, 'anchor') !== '') ? pg_office_attr($body_pr, 'anchor') : 't';
-        $wrap = pg_office_attr($body_pr, 'wrap') !== 'none';
+        if (pg_office_attr($body_pr, 'anchor') !== '') {
+            $anchor = pg_office_attr($body_pr, 'anchor');
+        }
+
+        if (pg_office_attr($body_pr, 'wrap') !== '') {
+            $wrap = pg_office_attr($body_pr, 'wrap') !== 'none';
+        }
 
         if (pg_office_pptx_children($body_pr, 'spAutoFit')) {
-            $autofit = 'shape';
+            list($autofit, $scale, $line_reduce) = array('shape', 1.0, 0.0);
+        } elseif (pg_office_pptx_children($body_pr, 'noAutofit')) {
+            list($autofit, $scale, $line_reduce) = array('none', 1.0, 0.0);
         } else {
             foreach (pg_office_pptx_children($body_pr, 'normAutofit') as $fit) {
                 // PowerPoint keeps the share it shrank the text to.
-                $autofit = 'text';
+                list($autofit, $scale, $line_reduce) = array('text', 1.0, 0.0);
 
                 if (pg_office_attr($fit, 'fontScale') !== '') {
                     $scale = round(min(1.0, max(0.01, (int) pg_office_attr($fit, 'fontScale') / 100000)), 4);
@@ -1551,6 +1614,27 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
     if (pg_pptx_design_add($state, $slide, $element) && $simplified) {
         $slide['simplified']++;
     }
+}
+
+/**
+ * The text colour a shape's style gives (p:style a:fontRef), as PowerPoint
+ * writes a shape's white text on its accent fill; null when it gives none.
+ *
+ * @param array      $theme
+ * @param DOMElement $shape
+ * @return array|null color, opacity
+ */
+function pg_pptx_design_font_ref($theme, $shape)
+{
+    foreach (pg_office_pptx_children($shape, 'style') as $style) {
+        foreach (pg_office_pptx_children($style, 'fontRef') as $reference) {
+            $color = pg_pptx_design_color($theme, $reference);
+
+            return ($color === null) ? null : array('color' => $color);
+        }
+    }
+
+    return null;
 }
 
 /**
@@ -1600,9 +1684,44 @@ function pg_pptx_design_text_lists($state, $context, $shape, $body)
         return $lists;
     }
 
-    $raw = pg_office_attr($placeholder, 'type');
-    $type = pg_pptx_design_placeholder_type($raw);
+    $type = pg_pptx_design_placeholder_type(pg_office_attr($placeholder, 'type'));
+
+    foreach (pg_pptx_design_placeholder_holders($context, $placeholder) as $holder) {
+        foreach (pg_office_pptx_children($holder, 'txBody') as $text) {
+            foreach (pg_office_pptx_children($text, 'lstStyle') as $list) {
+                $lists[] = $list;
+            }
+        }
+    }
+
+    if (!empty($context['master'])) {
+        $style = ($type === 'title') ? 'titleStyle' : (($type === 'body') ? 'bodyStyle' : 'otherStyle');
+
+        foreach ($context['master']['dom']->getElementsByTagNameNS('*', 'txStyles') as $styles) {
+            foreach (pg_office_pptx_children($styles, $style) as $list) {
+                $lists[] = $list;
+            }
+            break;
+        }
+    }
+
+    return $lists;
+}
+
+/**
+ * The layout's and the master's placeholders a slide's placeholder takes
+ * what it does not write from, the nearest first: in each, the one of the
+ * same index (any type for a body), else the first of the same type.
+ *
+ * @param array      $context
+ * @param DOMElement $placeholder the slide's p:ph
+ * @return DOMElement[] the placeholders' shapes
+ */
+function pg_pptx_design_placeholder_holders($context, $placeholder)
+{
+    $type = pg_pptx_design_placeholder_type(pg_office_attr($placeholder, 'type'));
     $idx = pg_office_attr($placeholder, 'idx');
+    $out = array();
 
     foreach ($context['chain'] as $source) {
         $by_idx = null;
@@ -1629,25 +1748,12 @@ function pg_pptx_design_text_lists($state, $context, $shape, $body)
 
         $holder = ($by_idx !== null) ? $by_idx : $by_type;
 
-        foreach (($holder === null) ? array() : pg_office_pptx_children($holder, 'txBody') as $text) {
-            foreach (pg_office_pptx_children($text, 'lstStyle') as $list) {
-                $lists[] = $list;
-            }
+        if ($holder !== null) {
+            $out[] = $holder;
         }
     }
 
-    if (!empty($context['master'])) {
-        $style = ($type === 'title') ? 'titleStyle' : (($type === 'body') ? 'bodyStyle' : 'otherStyle');
-
-        foreach ($context['master']['dom']->getElementsByTagNameNS('*', 'txStyles') as $styles) {
-            foreach (pg_office_pptx_children($styles, $style) as $list) {
-                $lists[] = $list;
-            }
-            break;
-        }
-    }
-
-    return $lists;
+    return $out;
 }
 
 /**

@@ -362,3 +362,20 @@ function test_image_editor_design_chooser()
 	pg_assert_same(array('texts' => 0, 'pictures' => 0, 'fonts' => array(), 'left' => array(), 'leftCount' => 0, 'simplified' => 0), $r['empty'], 'PHP\'s empty arrays read as none');
 	pg_assert_same(array('', '', 'scenes', 'none'), $r['cap'], 'at most 50 scenes in one canvas; nothing ticked opens nothing');
 }
+
+// The kinds the report has no label for (a shape the canvas cannot draw,
+// an effect) are one "Other elements" row under Details: each was a row of
+// its own, the same label twice with different counts.
+function test_image_editor_design_report_other_once()
+{
+	$r = image_editor_design_node('console.log(JSON.stringify(D.designReport({ texts: 1, pictures: 0, fonts: [], left: { chart: 1, effect: 2, other: 1, shape: 3 }, simplified: 0 })));');
+
+	if ($r === null) {
+		pg_assert_true(true, 'no Node here');
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(array('chart', 1), array('other', 6)), $r['left'] ?? null, 'the unlabelled kinds added up into one other row, last');
+	pg_assert_same(7, $r['leftCount'] ?? null, 'the sum is unchanged');
+}

@@ -592,3 +592,126 @@ function test_office_pptx_design_master_shapes()
 	@unlink($path);
 	pg_assert_same(array('Own'), array_column($read['slides'][0]['elements'], 'name'), 'a slide hiding them all');
 }
+
+// A placeholder's text body writes no anchor, insets, wrap or autofit of its
+// own: they come from its layout's placeholder, then its master's. The
+// title of PowerPoint's Title Slide sits at the bottom of its box and a
+// title on the other layouts in its middle; read as top, every title was
+// drawn too high.
+function test_office_pptx_design_placeholder_body_inherited()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$master = office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr lIns="0" tIns="0" anchor="ctr" wrap="none"><a:normAutofit/></a:bodyPr><a:p><a:r><a:t>Title</a:t></a:r></a:p>', 'Title', '<p:ph type="title"/>')
+		. office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr anchor="b"/><a:p><a:r><a:t>Body</a:t></a:r></a:p>', 'Body', '<p:ph type="body" idx="1"/>');
+	$layout = office_pptx_design_test_sp('', '<a:bodyPr anchor="b" rIns="5000"/><a:p><a:r><a:t>Title</a:t></a:r></a:p>', 'Title', '<p:ph type="ctrTitle"/>');
+	$slide = office_pptx_design_test_sp('', '<a:bodyPr/><a:p><a:r><a:t>Hello</a:t></a:r></a:p>', 'Title 1', '<p:ph type="ctrTitle"/>')
+		. office_pptx_design_test_sp('', '<a:bodyPr anchor="t"/><a:p><a:r><a:t>Point</a:t></a:r></a:p>', 'Content 2', '<p:ph idx="1"/>')
+		. office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr/><a:p><a:r><a:t>Note</a:t></a:r></a:p>', 'TextBox 3');
+	$path = office_pptx_design_test_file(
+		array('ppt/slides/slide1.xml' => office_pptx_design_test_slide($slide)),
+		array('ppt/slides/slide1.xml' => array('rId1' => array('slideLayout', '../slideLayouts/slideLayout1.xml'))),
+		array(
+			'ppt/slideLayouts/slideLayout1.xml'            => office_pptx_design_test_slide($layout, '', 'p:sldLayout'),
+			'ppt/slideLayouts/_rels/slideLayout1.xml.rels' => office_pptx_design_test_rels(array('rId1' => array('slideMaster', '../slideMasters/slideMaster1.xml'))),
+			'ppt/slideMasters/slideMaster1.xml'            => office_pptx_design_test_slide($master, '', 'p:sldMaster'),
+		)
+	);
+	$read = pg_pptx_design_read($path);
+	@unlink($path);
+	pg_assert_true($read['ok'], 'read: ' . $read['error']);
+	list($title, $content, $note) = $read['slides'][0]['elements'];
+
+	pg_assert_same('b', $title['anchor'], 'the layout\'s anchor over the master\'s');
+	pg_assert_same(array('l' => 0, 't' => 0, 'r' => 5000, 'b' => 45720), $title['inset'], 'each inset from the nearest that writes it, else the default');
+	pg_assert_same(array(false, 'text'), array($title['wrap'], $title['autofit']), 'wrap and autofit from the master');
+	pg_assert_same('t', $content['anchor'], 'the slide\'s own anchor wins');
+	pg_assert_same(array('t', true, 'none'), array($note['anchor'], $note['wrap'], $note['autofit']), 'a shape that is no placeholder inherits nothing');
+}
+
+// A shape inserted in PowerPoint writes its text colour only in its style
+// (p:style a:fontRef, light 1 on an accent fill): it was not read, and the
+// white text was drawn in the default text style's black. A colour the
+// body's own list style or the run writes still wins over it.
+function test_office_pptx_design_shape_style_text_colour()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$style = '<p:style><a:lnRef idx="2"><a:schemeClr val="accent1"/></a:lnRef><a:fillRef idx="1"><a:schemeClr val="accent1"/></a:fillRef>'
+		. '<a:effectRef idx="0"><a:schemeClr val="accent1"/></a:effectRef><a:fontRef idx="minor"><a:schemeClr val="lt1"/></a:fontRef></p:style>';
+	$shape = function ($body, $name) use ($style) {
+		return str_replace('</p:spPr>', '</p:spPr>' . $style, office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100) . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>', $body, $name));
+	};
+	$shapes = $shape('<a:bodyPr/><a:p><a:r><a:t>Plain</a:t></a:r></a:p>', 'Plain')
+		. $shape('<a:bodyPr/><a:lstStyle><a:lvl1pPr><a:defRPr><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill></a:defRPr></a:lvl1pPr></a:lstStyle><a:p><a:r><a:t>Listed</a:t></a:r></a:p>', 'Listed')
+		. $shape('<a:bodyPr/><a:p><a:r><a:rPr><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:rPr><a:t>Own</a:t></a:r></a:p>', 'Own');
+	$path = office_pptx_design_test_file(
+		array('ppt/slides/slide1.xml' => office_pptx_design_test_slide($shapes)),
+		array('ppt/slides/slide1.xml' => array('rId1' => array('slideLayout', '../slideLayouts/slideLayout1.xml'))),
+		array(
+			'ppt/slideLayouts/slideLayout1.xml'            => office_pptx_design_test_slide('', '', 'p:sldLayout'),
+			'ppt/slideLayouts/_rels/slideLayout1.xml.rels' => office_pptx_design_test_rels(array('rId1' => array('slideMaster', '../slideMasters/slideMaster1.xml'))),
+			'ppt/slideMasters/slideMaster1.xml'            => str_replace('</p:sldMaster>', '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1"/></p:sldMaster>', office_pptx_design_test_slide('', '', 'p:sldMaster')),
+			'ppt/slideMasters/_rels/slideMaster1.xml.rels' => office_pptx_design_test_rels(array('rId1' => array('theme', '../theme/theme1.xml'))),
+			'ppt/theme/theme1.xml'                         => office_pptx_design_test_theme(),
+		),
+		'<p:sldSz cx="18288000" cy="10287000"/><p:defaultTextStyle><a:lvl1pPr><a:defRPr sz="1800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill></a:defRPr></a:lvl1pPr></p:defaultTextStyle>'
+	);
+	$read = pg_pptx_design_read($path);
+	@unlink($path);
+	pg_assert_true($read['ok'], 'read: ' . $read['error']);
+	$texts = array();
+
+	foreach ($read['slides'][0]['elements'] as $element) {
+		if ($element['type'] === 'text') {
+			$texts[$element['name']] = $element['style']['color']['color'];
+		}
+	}
+
+	pg_assert_same(array('Plain' => '#ffffff', 'Listed' => '#00ff00', 'Own' => '#ff0000'), $texts, 'the style\'s light 1 over the default text style; the body\'s list style and the run over the style');
+}
+
+// A dark layout or slide swaps the colour map (p:clrMapOvr): text 1 is then
+// light 1 and background 1 dark 1. Only the master's map was read, and the
+// text of a dark section slide was drawn black on its dark background.
+function test_office_pptx_design_colour_map_override()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$dark = '<p:clrMapOvr><a:overrideClrMapping bg1="dk1" tx1="lt1" bg2="dk2" tx2="lt2" accent1="accent1"/></p:clrMapOvr>';
+	$keep = '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>';
+	$text = office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr/><a:p><a:r><a:rPr><a:solidFill><a:schemeClr val="tx1"/></a:solidFill></a:rPr><a:t>Hi</a:t></a:r></a:p>', 'Text');
+	$background = '<p:bg><p:bgPr><a:solidFill><a:schemeClr val="bg1"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>';
+	$colours = function ($slide_map, $layout_map) use ($text, $background) {
+		$path = office_pptx_design_test_file(
+			array('ppt/slides/slide1.xml' => str_replace('</p:sld>', $slide_map . '</p:sld>', office_pptx_design_test_slide($text, $background))),
+			array('ppt/slides/slide1.xml' => array('rId1' => array('slideLayout', '../slideLayouts/slideLayout1.xml'))),
+			array(
+				'ppt/slideLayouts/slideLayout1.xml'            => str_replace('</p:sldLayout>', $layout_map . '</p:sldLayout>', office_pptx_design_test_slide('', '', 'p:sldLayout')),
+				'ppt/slideLayouts/_rels/slideLayout1.xml.rels' => office_pptx_design_test_rels(array('rId1' => array('slideMaster', '../slideMasters/slideMaster1.xml'))),
+				'ppt/slideMasters/slideMaster1.xml'            => str_replace('</p:sldMaster>', '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1"/></p:sldMaster>', office_pptx_design_test_slide('', '', 'p:sldMaster')),
+				'ppt/slideMasters/_rels/slideMaster1.xml.rels' => office_pptx_design_test_rels(array('rId1' => array('theme', '../theme/theme1.xml'))),
+				'ppt/theme/theme1.xml'                         => office_pptx_design_test_theme(),
+			)
+		);
+		$read = pg_pptx_design_read($path);
+		@unlink($path);
+		$slide = $read['slides'][0];
+
+		return array($slide['elements'][0]['style']['color']['color'], $slide['background']['color']);
+	};
+
+	pg_assert_same(array('#000000', '#ffffff'), $colours('', ''), 'the master\'s map: black text on white');
+	pg_assert_same(array('#ffffff', '#000000'), $colours('', $dark), 'a dark layout\'s map: white text on black');
+	pg_assert_same(array('#ffffff', '#000000'), $colours($keep, $dark), 'a slide keeping the map above it follows its dark layout');
+	pg_assert_same(array('#ffffff', '#000000'), $colours($dark, ''), 'a slide\'s own swapped map');
+}

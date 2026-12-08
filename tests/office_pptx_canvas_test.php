@@ -115,6 +115,20 @@ function test_office_pptx_canvas_font()
 	pg_assert_same(array('font' => 'g:Roboto', 'weight' => 400, 'italic' => false, 'replaced' => ''), pg_pptx_canvas_font(null, false, false, $catalogue), 'no family written: Roboto, nothing named');
 }
 
+// A catalogue family whose name ends in a style word (Archivo Black,
+// Shadows Into Light) is found whole: cutting the word off first named a
+// family the catalogue lacks, and the text was drawn in a stand-in.
+function test_office_pptx_canvas_font_whole_name_first()
+{
+	$catalogue = array('Roboto', 'Caveat', 'Archivo Black', 'Shadows Into Light', 'Inter');
+
+	pg_assert_same(array('font' => 'g:Archivo Black', 'weight' => 400, 'italic' => false, 'replaced' => ''), pg_pptx_canvas_font('Archivo Black', false, false, $catalogue), 'Archivo Black is the catalogue\'s own family');
+	pg_assert_same(array('font' => 'g:Shadows Into Light', 'weight' => 400, 'italic' => false, 'replaced' => ''), pg_pptx_canvas_font('Shadows Into Light', false, false, $catalogue), 'Shadows Into Light is the catalogue\'s own family');
+	pg_assert_same(array('font' => 'g:Shadows Into Light', 'weight' => 700, 'italic' => true, 'replaced' => ''), pg_pptx_canvas_font('Shadows Into Light Bold Italic', false, false, $catalogue), 'its style words after it are still cut into weight and italic');
+	pg_assert_same(array('font' => 'g:Inter', 'weight' => 900, 'italic' => false, 'replaced' => ''), pg_pptx_canvas_font('Inter Black', false, false, $catalogue), 'a family not in the catalogue whole is still cut');
+	pg_assert_same(array('font' => 'g:Roboto', 'weight' => 300, 'italic' => false, 'replaced' => 'Aileron'), pg_pptx_canvas_font('Aileron Light', false, false, $catalogue), 'a missing family is still replaced and named');
+}
+
 // A long paragraph in a wide box is measured a word at a time: measuring
 // the whole line again for every word kept a slide of very long small text
 // (500 KB at 1 pt on the largest board) past the request's time limit, and
