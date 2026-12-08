@@ -10,8 +10,12 @@ description: The card of an agent's live page (#8851): Open, Full screen, View s
 
 ## When does a page run?
 - Only on Open: the frame (`PATH . SOFTWARE_DIRECTORY . '/live_page.php?message=<id>'`; until #8960 the folder was missing and a site framed its own 404 page, sandbox from `pg_guarded_frame_panel_sandbox('script')`, `allow-scripts` only) is made then. Close removes it; `app.open()` calls `PGWsPageCard.stopAll()`, so leaving the channel stops every page. A message drawn again while open (an edit, Undo) opens again with the newest version.
-- The agent's line sits above the frame, outside it, in the card and in Full screen (the box with the line goes full screen, `requestFullscreen()`); nothing in the page can cover it.
-- The panel posts the frame's size to the shell on load and resize; it takes a height only when `event.source` is a frame the card made, bounded to 120-640 px in the card.
+- The agent's line sits above the frame, outside it, in the card and in Full screen; nothing in the page can cover it.
+- The panel posts the frame's size to the shell on load and resize; it takes a height only when `event.source` is a frame the card made, bounded in the card to 120-640 px and to 60% of the window's height (`cardHeight()`, #14264), so on a phone the whole frame fits in the conversation, the page's sticky bar stays on screen and the channel can be scrolled beside it.
+
+## How does Full screen work?
+- Since #14264 the box (line and frame) becomes a fixed layer over the window (`enterFull()`), with an Exit full screen button in the line; where the browser has full screen, `document.documentElement.requestFullscreen()` puts the document in it behind the layer. Leaving the browser's full screen (Escape, back gesture) closes the layer; Escape closes a layer alone.
+- Why not `box.requestFullscreen()` as before: on a phone the box came out narrower than the screen, and an iPhone has no element full screen, so the button was hidden there. The frame is never moved in the document, so the page keeps its state.
 
 ## View source and versions?
 - Panel action `ws_page_source` {message_id, version (0 newest)}: any reader of the channel; answers the version's HTML as the agent wrote it (without the site's libraries) and the versions (`ws_page_versions_read()`, created_at as Unix time). The drawer shows it as text with a version picker and Copy.

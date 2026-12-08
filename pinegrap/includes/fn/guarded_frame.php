@@ -318,17 +318,31 @@ function pg_guarded_frame_inner_sandbox($mode)
  * page in it: a srcdoc document resolves "#name" against the shell's
  * address, whose load frame-src 'none' blocks into an error page in place
  * of the page, so a click on one the page left alone goes to
- * about:srcdoc#name, a jump within the page. Pure.
+ * about:srcdoc#name, a jump within the page.
+ *
+ * Two lines of style go with them, for a touch screen. A page that listens
+ * for click on its document (delegation) never hears a tap on an element
+ * that is not a link or a control in iOS Safari unless something above it
+ * shows a pointer cursor, so the body does there; no cursor is drawn on a
+ * touch screen. And a page taller than its frame keeps its scroll
+ * (overscroll-behavior: contain on its root): at its top or end the finger
+ * does not start scrolling the channel under it; a page that fits its frame
+ * does not hold the scroll, so the channel still scrolls over it. Pure.
  *
  * @return string
  */
 function pg_guarded_frame_reporter()
 {
-    return '<script>(function(){var l=-1;function s(){var e=document.documentElement;'
-        . 'var h=e?Math.ceil(e.getBoundingClientRect().height):0;if(h!==l){l=h;'
-        . 'window.parent.postMessage({pg:"guarded-frame",height:h},"*");}}'
+    return '<script>(function(){var l=-1,c=document.createElement?document.createElement("style"):null,'
+        . 'k="@media (pointer:coarse){body{cursor:pointer}}",o=null;'
+        . 'if(c){c.textContent=k;(document.head||document.documentElement).appendChild(c);}'
+        . 'function s(){var e=document.documentElement;'
+        . 'var h=e?Math.ceil(e.getBoundingClientRect().height):0;'
+        . 'var t=!!e&&(e.scrollHeight>(window.innerHeight||0)+1);'
+        . 'if(c&&t!==o){o=t;c.textContent=k+(t?"html{overscroll-behavior:contain}":"");}'
+        . 'if(h!==l){l=h;window.parent.postMessage({pg:"guarded-frame",height:h},"*");}}'
         . 'if(window.ResizeObserver&&document.documentElement){new ResizeObserver(s).observe(document.documentElement);}'
-        . 'window.addEventListener("load",s);s();'
+        . 'window.addEventListener("load",s);window.addEventListener("resize",s);s();'
         . 'window.addEventListener("click",function(e){if(e.defaultPrevented||!e.target||!e.target.closest){return;}'
         . 'var a=e.target.closest("a[href]"),h=a?(a.getAttribute("href")||""):"";'
         . 'if(h.charAt(0)!=="#"||((a.getAttribute("target")||"_self").toLowerCase()!=="_self")){return;}'

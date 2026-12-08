@@ -83,3 +83,38 @@ function test_workspace_agent_page_card_frame_and_script()
 	$card = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/page_card.php');
 	pg_assert_true(strpos($card, "PATH . SOFTWARE_DIRECTORY . '/live_page.php?message='") !== false, 'the frame is live_page.php beside the panel');
 }
+
+// The frame's height in the card: the page's, within 120-640 px and at most
+// 60% of the window, so on a phone the whole frame fits in the conversation.
+// Under Node, with the script loaded against stand-in window and document.
+function test_workspace_agent_page_card_frame_height()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$script = "'use strict';\nvar noop = function () {};\n"
+		. "var window = {addEventListener: noop};\nvar document = {addEventListener: noop};\n"
+		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_page_card.js') . "\n"
+		. "var f = window.PGWsPageCard.cardHeight;\n"
+		. "console.log(JSON.stringify([f(2056, 0), f(2056, 1200), f(2056, 844), f(2056, 664), f(300, 844), f(40, 844), f(2056, 150), f(NaN, 844), f(450.6, 0)]));\n";
+	$file = tempnam(sys_get_temp_dir(), 'pgpagecard');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	$answer = json_decode(implode("\n", $out), true);
+
+	pg_assert_true(is_array($answer), 'Node printed JSON: ' . implode("\n", $out));
+	pg_assert_same(array(640, 640, 506, 398, 300, 120, 120, 120, 451), $answer,
+		'a tall page: 640 px on a tall window, 60% of a phone\'s; a short page its own height; never under 120 px');
+
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_page_card.js');
+	pg_assert_true(strpos($js, 'box.requestFullscreen') === false, 'full screen is the layer and the root, never the box');
+	pg_assert_true(strpos($js, 'root.requestFullscreen()') !== false, 'the document goes full screen behind the layer where it can');
+	pg_assert_true(strpos($js, "style.position = 'fixed'") !== false, 'the layer covers the window where there is no full screen');
+}

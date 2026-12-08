@@ -340,3 +340,37 @@ function test_guarded_frame_reporter_keeps_anchor_links_in_the_page()
 	pg_assert_same(array(false, 'about:srcdoc'), $answer[6], 'a click the page handled is left alone');
 	pg_assert_same(array(false, 'about:srcdoc'), $answer[7], 'not a link');
 }
+
+// For a touch screen the reporter adds a style: the body shows a pointer
+// cursor (iOS Safari sends a page's document click listener no tap on a
+// plain element otherwise) and a page taller than its frame keeps its
+// scroll. Under Node, with stand-in windows.
+function test_guarded_frame_reporter_touch_style()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$reporter = preg_replace('#^<script>|</script>$#', '', pg_guarded_frame_reporter());
+	$script = "'use strict';\nvar resize = [], style = null, tall = 2000;\n"
+		. "var window = {innerHeight: 500, parent: {postMessage: function () {}}, addEventListener: function (t, f) { if (t === 'resize') { resize.push(f); } }};\n"
+		. "var document = {head: {appendChild: function (n) { style = n; }}, createElement: function () { return {textContent: ''}; },"
+		. " documentElement: {getBoundingClientRect: function () { return {height: tall}; }, get scrollHeight() { return tall; }}};\n"
+		. $reporter . "\n"
+		. "var first = style.textContent; tall = 400; resize.forEach(function (f) { f(); });\n"
+		. "console.log(JSON.stringify([first, style.textContent]));\n";
+	$file = tempnam(sys_get_temp_dir(), 'pgguardedtouch');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	$answer = json_decode(implode("\n", $out), true);
+
+	pg_assert_true(is_array($answer), 'Node printed JSON: ' . implode("\n", $out));
+	pg_assert_same('@media (pointer:coarse){body{cursor:pointer}}html{overscroll-behavior:contain}', $answer[0], 'a page taller than its frame keeps its scroll');
+	pg_assert_same('@media (pointer:coarse){body{cursor:pointer}}', $answer[1], 'a page that fits lets the channel scroll over it');
+}

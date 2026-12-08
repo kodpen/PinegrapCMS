@@ -24,7 +24,7 @@ function test_workspace_canvas_phone_card()
 	pg_assert_true(strpos($js, "'d-none sm:d-flex flex-wrap gap-1 ms-auto'") !== false, 'chips beside the name from 576 px');
 	pg_assert_true(strpos($js, "'d-flex sm:d-none flex-wrap gap-1 mt-2'") !== false, 'chips under the name on a phone');
 	pg_assert_true(strpos($js, "fullButton.dataset.pageFull = '1'") !== false && strpos($js, "stage.querySelector('[data-page-full]')") !== false, 'the foot presses the page card\'s own Full screen');
-	pg_assert_true(strpos($js, "if (opts.bare && !fullButton.hidden)") !== false, 'the phone classes only where the button shows: a display class beats hidden');
+	pg_assert_true(strpos($js, "if (opts.bare) {\n            fullButton.classList.add('d-none', 'sm:d-inline-flex');") !== false, 'inside the joined card the page\'s own Full screen gives way to the foot\'s on a phone');
 	pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.min.js'), 'data-page-full') !== false, 'the bundle is built');
 	pg_assert_true(strpos($js, "h.el('div', 'pg-seg pg-seg-icons mt-2')") !== false && strpos($js, "h.el('div', 'pg-seg pg-seg-icons mb-3')") !== false, 'the Drawing / Page switch and the Versions filter are icon segments');
 	pg_assert_true(strpos($js, 'btn-group') === false, 'no button group left on the card');
