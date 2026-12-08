@@ -62587,9 +62587,10 @@ const StyleDesigner = (function () {
             live: function (values) {
                 if (pic && pic.isConnected) pic.style[cssProp] = _sdFocusForScreen(values, screen);
             },
+            // A refused write draws the element again: live() moved it.
             commit: function (values) {
-                if (!_collab.mayEdit) { _sdReadOnlyNudge(); renderProperties(); return; }
-                if (_sdPanelLockReason([node])) return;
+                if (!_collab.mayEdit) { _sdReadOnlyNudge(); _sdRenderNode(node, render); renderProperties(); return; }
+                if (_sdPanelLockReason([node])) { _sdRenderNode(node, render); return; }
                 saveState();
                 if (kind === 'image') {
                     var next = _sdFocusImageProps(node.props, values);

@@ -291,3 +291,17 @@ function test_image_focus_control_background_none_is_top_left()
 	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("none: kind === 'background' ? [0, 0] : [50, 50]", $core, 'the host gives the background\'s none');
 }
+
+// A move shows on the canvas before it is written (live()). When the write
+// is refused (the page went read-only or the element was locked while the
+// point was dragged), the canvas element is drawn again from the stored
+// tree, so it no longer shows a focus that was never kept.
+function test_image_focus_control_refused_write_redraws_the_canvas()
+{
+	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($core, '            commit: function (values) {', (int) strpos($core, 'function _sdFocusHost('));
+	pg_assert_true($from !== false, 'the host has its commit');
+	$body = substr($core, $from, 400);
+	pg_assert_contains("if (!_collab.mayEdit) { _sdReadOnlyNudge(); _sdRenderNode(node, render); renderProperties(); return; }", $body, 'read-only: the canvas drawn again');
+	pg_assert_contains("if (_sdPanelLockReason([node])) { _sdRenderNode(node, render); return; }", $body, 'locked: the canvas drawn again');
+}
