@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Workspace: the # list of the writing boxes, its Message kind, and find and replace as a bar</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../../ui/look-sheet/sheet.css">
+<link rel="stylesheet" href="../../ui/look-sheet/boards.css">
+<style>
+body { padding: 30px 36px 40px; width: max-content; background: radial-gradient(900px 480px at 14% -6%, var(--glow1), transparent 62%), radial-gradient(800px 420px at 92% -4%, var(--glow2), transparent 60%), var(--page); }
+.boards { grid-auto-flow: row; grid-template-columns: repeat(4, 760px); gap: 44px 34px; align-items: start; }
+.cap { min-height: 58px; }
+
+/* the channel a board stands in: placeholders but for the writing box and what opens on it */
+.frame { position: relative; height: 580px; display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; border: 1px solid var(--line); box-shadow: var(--shadow);
+  background: radial-gradient(700px 360px at 20% -10%, var(--glow1), transparent 62%), var(--page); }
+.frame.phone { width: 360px; height: 640px; margin: 0 auto; border-radius: 30px; }
+.msgs { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding: 20px 22px 0; overflow: hidden; }
+.m { display: flex; gap: 11px; }
+.m .av { width: 28px; height: 28px; font-size: 10.5px; margin-top: 1px; }
+.m .n { font-size: 13px; font-weight: 600; }
+.m .n span { margin-left: 7px; font-weight: 400; font-size: 12px; color: var(--fg3); }
+.m p { margin: 2px 0 0; font-size: 13.5px; color: var(--fg2); }
+.comp { position: relative; flex: none; margin: 14px 16px 16px; border-radius: 16px; background: var(--field); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: var(--field-shadow), 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent); }
+.comp .txt { min-height: 42px; padding: 12px 14px 4px; font-size: 14px; }
+.comp .txt .q { color: var(--accent); }
+.comp .txt .ph { color: var(--fg3); }
+.caret { display: inline-block; width: 1.5px; height: 17px; margin-left: 1px; vertical-align: -3px; background: var(--accent); }
+.comp .tools { display: flex; align-items: center; gap: 2px; padding: 2px 8px 8px; }
+.comp .tools .ib { color: var(--fg3); }
+.send { margin-left: auto; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; color: var(--on-accent); background: linear-gradient(180deg, var(--a1), var(--a2)); }
+.phone .msgs { padding: 16px 14px 0; }
+.phone .comp { margin: 12px 10px 12px; }
+
+/* the list */
+.pick { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 3; width: 416px; max-height: 392px; display: flex; flex-direction: column; overflow: hidden; border-radius: 16px;
+  background: var(--float); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); border: 1px solid var(--line); box-shadow: var(--shadow-float); }
+.phone .pick { left: 0; right: 0; width: auto; max-height: 420px; }
+.pbody { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 6px 0; }
+.pbody.more::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 26px; background: linear-gradient(180deg, transparent, var(--surf1)); opacity: .9; pointer-events: none; }
+.vbar { position: absolute; right: 4px; top: 10px; width: 4px; height: 96px; border-radius: 2px; background: var(--sk); }
+.pgl { display: flex; align-items: center; gap: 7px; padding: 9px 16px 4px; font-size: 12px; font-weight: 600; color: var(--fg3); position: relative; }
+.pgl .c { font-weight: 500; }
+.pgl .all { margin-left: auto; font-weight: 500; color: var(--fg2); display: inline-flex; align-items: center; gap: 4px; }
+.pr { position: relative; display: flex; align-items: center; gap: 11px; height: 40px; margin: 0 6px; padding: 0 10px; border-radius: 10px; }
+.phone .pr { height: 44px; }
+.pr.on, .kd.on { background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
+.pr .av { width: 28px; height: 28px; font-size: 10.5px; }
+.pb { flex: 1; min-width: 0; line-height: 1.25; }
+.pl { font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl b { font-weight: 700; }
+.pm { font-size: 12px; color: var(--fg3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm b { font-weight: 600; color: var(--fg2); }
+.go { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: var(--fg2); background: var(--quiet); box-shadow: inset 0 0 0 1px var(--line); }
+.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; padding: 0 6px; }
+.kd { position: relative; display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border-radius: 9px; font-size: 13.5px; white-space: nowrap; }
+.kd .tile { width: 24px; height: 24px; border-radius: 8px; font-size: 12.5px; }
+.kd em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--fg3); }
+.phd { display: flex; align-items: center; gap: 8px; padding: 10px 12px 2px; position: relative; }
+.kchip { --c: var(--gray); display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 5px 0 9px; border-radius: 9px; font-size: 12.5px; font-weight: 550; color: var(--c);
+  background: color-mix(in srgb, var(--c) var(--t2), transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) var(--tl), transparent); }
+.kchip .x { width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: var(--fg2); background: var(--quiet); }
+.phd .hint { margin-left: auto; }
+.pft { display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--fg3); white-space: nowrap; position: relative; }
+.pft span { display: inline-flex; align-items: center; gap: 5px; }
+.pempty { padding: 22px 16px 18px; text-align: center; font-size: 13px; color: var(--fg2); }
+.pempty .btn { margin-top: 10px; }
+
+/* today's list and today's find tip, for the difference */
+.pick.old { border-radius: 8px; background: var(--surf1); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.otypes { display: flex; gap: 4px; padding: 7px 7px 3px; overflow: hidden; white-space: nowrap; }
+.otypes span { flex: none; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--field-line); font-size: 12px; }
+.otypes span.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.hbar { position: relative; height: 12px; margin: 0 4px 2px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; font-size: 8px; color: var(--fg3); }
+.hbar i { font-style: normal; }
+.hbar::after { content: ""; position: absolute; left: 12px; top: 3px; width: 108px; height: 5px; border-radius: 3px; background: var(--fg3); opacity: .6; }
+.ohint { padding: 16px 14px 18px; font-size: 13px; color: var(--fg2); }
+.ftip { position: absolute; left: 296px; bottom: calc(100% + 6px); z-index: 3; width: 384px; padding: 8px; border-radius: 10px; background: var(--surf1); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.3); font-size: 13px; }
+.ftip .r { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.ftip .in { height: 30px; flex: 1; border-radius: 8px; font-size: 13px; }
+.ftip .no { color: var(--fg3); white-space: nowrap; }
+.ftip .ob { height: 28px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; font-weight: 600; color: var(--fg3); background: var(--quiet); white-space: nowrap; }
+.ftip .cb { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+
+/* find and replace as a bar of the box */
+.fbar { position: relative; display: flex; align-items: center; gap: 2px; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+.fin { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 9px; font-size: 13.5px; background: var(--quiet); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
+.fin.focus { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.fin i { font-size: 13px; color: var(--fg3); }
+.fin .end { margin-left: auto; font-size: 12px; color: var(--fg3); font-variant-numeric: tabular-nums; }
+.fin .ph { color: var(--fg3); }
+.fbar .ib { margin-left: 2px; }
+.frow { position: relative; display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+.hl { padding: 1px 0; border-radius: 3px; color: inherit; background: color-mix(in srgb, var(--amber) 30%, transparent); }
+.hl.cur { background: var(--amber); color: #15130c; }
+.stack { display: flex; flex-direction: column; gap: 14px; padding: 18px 0 4px; height: 580px; overflow: hidden; border-radius: 20px; border: 1px solid var(--line); box-shadow: var(--shadow); background: radial-gradient(700px 360px at 20% -10%, var(--glow1), transparent 62%), var(--page); }
+.stack .comp { margin: 0 16px; }
+.stack .lbl { margin: 2px 20px -6px; font-size: 12px; font-weight: 600; color: var(--fg3); }
+
+/* pins and the numbered list of changes under a board */
+.pin { position: absolute; z-index: 5; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; font: 700 10.5px/1 Inter, sans-serif; color: #fff; background: #d81b60; box-shadow: 0 0 0 2px var(--page); }
+.chg { margin-top: 14px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--card); font-size: 12.6px; }
+.chg > div { display: grid; grid-template-columns: 26px 128px 1fr 1.7fr 40px; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); align-items: start; }
+.chg > div:first-child { border-top: 0; font-weight: 650; font-size: 11.5px; color: var(--fg2); background: var(--quiet); }
+.chg b { font-weight: 640; }
+.chg .was { color: var(--fg2); }
+.chg .stp { color: var(--violet); font-weight: 640; }
+.chg .n { position: static; box-shadow: none; }
+</style>
+</head>
+<body>
+<p class="sheet-title">The # list of the writing boxes, its Message kind, and find and replace as a bar</p>
+<p class="sheet-sub">The screens of plan <b>workspace-hash-list</b> (HP1 to HP3). Board A and board G are today's state, for the difference. Every board has a numbered list of its changes, one change a line; a red pin on the board names the line. The channel around the writing box is a placeholder. Where this sheet and the plan's words differ, the sheet wins.</p>
+<div class="boards" id="boards"></div>
+<script>
+function pin(n, css) { return '<span class="pin" style="' + css + '">' + n + '</span>'; }
+function tile(tone, icon) { return '<span class="tile t-' + tone + '"><i class="bi bi-' + icon + '"></i></span>'; }
+function av(cls, t) { return '<span class="av ' + cls + '">' + t + '</span>'; }
+function msg(a, cls, who, time, text) { return '<div class="m">' + av(cls, a) + '<div><div class="n">' + who + '<span>' + time + '</span></div><p>' + text + '</p></div></div>'; }
+var MSGS = msg('AD', '', 'Ayşe Demir', '10:42', 'Kupa siparişlerinin kargosu bugün çıkıyor mu?')
+  + msg('MK', 'b', 'Mehmet Kaya', '10:44', 'Öğleden sonra çıkar, iki sipariş hâlâ paketleniyor.')
+  + msg('EŞ', 'c', 'Elif Şahin', '10:51', 'Fiyat listesini yarına hazırlıyorum.');
+var TOOLS = '<div class="tools">' + ['paperclip', 'at', 'hash', 'emoji-smile', 'plus-circle', 'pencil-square', 'type', 'stars'].map(function (i) { return '<span class="ib sm"><i class="bi bi-' + i + '"></i></span>'; }).join('') + '<span class="send"><i class="bi bi-arrow-up"></i></span></div>';
+function comp(text, over, inside) { return '<div class="comp">' + (over || '') + (inside || '') + '<div class="txt">' + text + '</div>' + TOOLS + '</div>'; }
+function frame(text, over, cls) { return '<div class="frame ' + (cls || '') + '"><div class="msgs">' + MSGS + '</div>' + comp(text, over) + '</div>'; }
+function row(lead, label, meta, extra, on) { return '<div class="pr' + (on ? ' on' : '') + '">' + lead + '<div class="pb"><div class="pl">' + label + '</div><div class="pm">' + meta + '</div></div>' + (extra || '') + '</div>'; }
+function kd(tone, icon, name, word, on, p) { return '<div class="kd' + (on ? ' on' : '') + '">' + tile(tone, icon) + name + '<em>' + word + '</em>' + (p || '') + '</div>'; }
+function gl(name, count, all) { return '<div class="pgl">' + name + (count ? '<span class="c">· ' + count + '</span>' : '') + (all ? '<span class="all">Tümünü göster <i class="bi bi-chevron-right"></i></span>' : '') + '</div>'; }
+function foot(extra, p, picked) { return '<div class="pft"><span><kbd>↑</kbd><kbd>↓</kbd> gez</span><span><kbd>Enter</kbd> seç</span>' + (picked ? '' : '<span><kbd>Tab</kbd> daralt</span>') + (extra || '') + '<span style="margin-left:auto"><kbd>Esc</kbd></span>' + (p || '') + '</div>'; }
+function chip(tone, icon, name, p) { return '<div class="phd"><span class="kchip t-' + tone + '"><i class="bi bi-' + icon + '"></i>' + name + '<span class="x"><i class="bi bi-x"></i></span></span><span class="hint"><kbd>⌫</kbd> türlere dön</span>' + (p || '') + '</div>'; }
+function chg(rows) {
+  return '<div class="chg"><div><span>#</span><span>Part</span><span>Today</span><span>Becomes</span><span>Step</span></div>' + rows.map(function (r, i) {
+    return '<div><span class="pin n">' + (i + 1) + '</span><b>' + r[0] + '</b><span class="was">' + r[1] + '</span><span>' + r[2] + '</span><span class="stp">' + r[3] + '</span></div>';
+  }).join('') + '</div>';
+}
+function board(letter, title, sub, body, rows) {
+  return '<section class="board"><p class="cap"><b><i>' + letter + '</i>' + title + '</b>' + sub + '</p>' + body + chg(rows) + '</section>';
+}
+
+var KINDS = ['Tümü', 'Sipariş', 'Ürün', 'Ürün Grubu', 'Teklif', 'Sepet teklifi', 'Kişi', 'Kullanıcı'];
+var oldPick = '<div class="pick old"><div class="otypes">' + KINDS.map(function (k, i) { return '<span' + (i ? '' : ' class="on"') + '>' + k + '</span>'; }).join('') + '</div><div class="hbar"><i>◀</i><i>▶</i></div><div class="ohint">Tüm kayıt türlerinde aramak için yazın ya da bir tür seçin.</div>'
+  + pin(1, 'right:8px;top:6px') + pin(2, 'left:150px;top:34px') + pin(3, 'right:60px;top:66px') + '</div>';
+
+var kindsBody = gl('Son kullanılanlar') + pin(1, 'left:140px;top:10px')
+  + row(tile('teal', 'bag-check'), '#SP-1044 · Mehmet Kaya', 'Sipariş · Ödendi · 8 Ara · 2.015,50 ₺')
+  + row(tile('amber', 'box-seam'), 'Seramik Kupa (Mavi)', 'Ürün · KUP-12 · 389,00 ₺ · stokta 14')
+  + row(av('c', 'EŞ'), 'Fiyat listesini yarına hazırlıyorum.', 'Mesaj · #1196 · #satis · dün 16:20')
+  + gl('Workspace') + '<div class="kinds">' + kd('blue', 'chat-left-text', 'Mesaj', 'mesaj', 1, pin(2, 'right:-26px;top:6px')) + '</div>'
+  + gl('Satış') + '<div class="kinds">' + kd('teal', 'bag-check', 'Sipariş', 'sip', 0, pin(3, 'right:36px;top:-7px')) + kd('teal', 'tag', 'Teklif', 'teklif') + kd('teal', 'cart3', 'Sepet teklifi', 'sepet') + kd('teal', 'file-earmark-text', 'Satış teklifi', 'satis') + '</div>'
+  + gl('Katalog') + '<div class="kinds">' + kd('amber', 'box-seam', 'Ürün', 'urun') + kd('amber', 'collection', 'Ürün Grubu', 'grup') + '</div>'
+  + gl('Kişiler') + '<div class="kinds">' + kd('violet', 'person-vcard', 'Kişi', 'kisi') + kd('violet', 'person-badge', 'Kullanıcı', 'kul') + '</div>';
+var newPick = '<div class="pick"><div class="pbody more">' + kindsBody + '<span class="vbar"></span>' + pin(4, 'right:12px;top:120px') + '</div>' + foot('', pin(5, 'left:276px;top:8px')) + '</div>';
+
+var orderPick = '<div class="pick">' + chip('teal', 'bag-check', 'Sipariş', pin(1, 'left:118px;top:13px') + pin(2, 'right:116px;top:13px')) + '<div class="pbody">'
+  + row(tile('teal', 'bag-check'), '#SP-<b>10</b>44 · Mehmet Kaya', 'Ödendi · 8 Ara · 2.015,50 ₺', pin(3, 'left:-5px;top:-7px') + pin(4, 'right:10px;top:-7px'), 1)
+  + row(tile('teal', 'bag-check'), '#SP-<b>10</b>43 · Elif Şahin', 'Ödendi · 8 Ara · 389,00 ₺')
+  + row(tile('teal', 'bag-check'), '#SP-<b>10</b>41 · Deniz Aksoy', 'Hazırlanıyor · 7 Ara · 1.240,00 ₺')
+  + row(tile('teal', 'bag-check'), '#SP-<b>10</b>38 · Kaya Yapı Ltd.', 'Kargoda · 6 Ara · 8.760,00 ₺')
+  + row(tile('teal', 'bag-check'), '#SP-<b>10</b>30 · Zeynep Arı', 'Teslim edildi · 4 Ara · 512,00 ₺')
+  + '</div>' + foot('', '', 1) + '</div>';
+
+var wordPick = '<div class="pick"><div class="pbody">'
+  + gl('Ürün', '7', 1) + pin(1, 'left:86px;top:10px') + pin(2, 'right:134px;top:10px')
+  + row(tile('amber', 'box-seam'), 'Seramik <b>Kupa</b> (Mavi)', 'KUP-12 · 389,00 ₺ · stokta 14', '', 1)
+  + row(tile('amber', 'box-seam'), 'Seramik <b>Kupa</b> (Beyaz)', 'KUP-11 · 389,00 ₺ · stokta 3')
+  + row(tile('amber', 'box-seam'), 'Termos <b>Kupa</b> 350 ml', 'KUP-20 · 540,00 ₺ · tükendi')
+  + gl('Sipariş', '2')
+  + row(tile('teal', 'bag-check'), '#SP-1044 · Mehmet Kaya', 'Seramik <b>Kupa</b> (Mavi) × 3 · 2.015,50 ₺', pin(3, 'left:-5px;top:-7px'))
+  + row(tile('teal', 'bag-check'), '#SP-1031 · <b>Kupa</b> Dünyası A.Ş.', 'Teslim edildi · 4 Ara · 4.120,00 ₺')
+  + gl('Kişi', '1')
+  + row(tile('violet', 'person-vcard'), '<b>Kupa</b> Dünyası A.Ş.', 'Müşteri · İzmir · 6 sipariş')
+  + '</div>' + foot() + '</div>';
+
+function goBtn(p) { return '<span class="go"><i class="bi bi-arrow-up-right"></i>' + (p || '') + '</span>'; }
+var msgPick = '<div class="pick">' + chip('blue', 'chat-left-text', 'Mesaj', pin(1, 'left:112px;top:13px')) + '<div class="pbody">'
+  + row(av('b', 'MK'), 'Kargo firmasının yeni fiyat tablosu ekte.', '<b>#120</b> · #satis · 3 Mar 09:14', '<span style="position:relative;display:flex">' + goBtn() + pin(3, 'right:-6px;top:-8px') + '</span>' + pin(2, 'left:216px;top:19px'), 1)
+  + row(av('', 'AD'), 'Kupa siparişlerinin kargosu bugün çıkıyor mu?', '<b>#1209</b> · #satis · bugün 10:42')
+  + row(tile('violet', 'bar-chart-line'), 'Oylama: Kampanyayı pazartesi başlatalım mı?', '<b>#1208</b> · #satis · dün 17:05', pin(4, 'left:-5px;top:-7px'))
+  + row(av('c', 'EŞ'), 'fiyat-listesi.pdf', '<b>#1207</b> · #satis · dün 16:20')
+  + row(av('b', 'MK'), 'Depo sayımı bitti, fark yok.', '<b>#1206</b> · #satis · dün 15:48')
+  + '</div>' + foot('<span><kbd>Shift</kbd><kbd>Enter</kbd> mesaja git</span>', pin(5, 'left:332px;top:8px'), 1) + '</div>';
+
+var phonePick = '<div class="pick">' + chip('blue', 'chat-left-text', 'Mesaj') + '<div class="pbody">'
+  + row(av('b', 'MK'), 'Kargo firmasının yeni fiyat tablosu ekte.', '<b>#120</b> · 3 Mar 09:14', goBtn(pin(2, 'right:-6px;top:-8px')) + pin(1, 'left:-5px;top:-7px'), 1)
+  + row(av('', 'AD'), 'Kupa siparişlerinin kargosu bugün çıkıyor mu?', '<b>#1209</b> · bugün 10:42', goBtn())
+  + row(tile('violet', 'bar-chart-line'), 'Oylama: Kampanyayı pazartesi başlatalım mı?', '<b>#1208</b> · dün 17:05', goBtn())
+  + row(av('c', 'EŞ'), 'fiyat-listesi.pdf', '<b>#1207</b> · dün 16:20', goBtn())
+  + '</div>' + pin(3, 'left:206px;bottom:3px') + '</div>';
+
+var oldFind = '<div class="ftip"><div class="r"><span class="in">mimar</span><span class="no">Eşleşme yok</span><span class="ib sm"><i class="bi bi-chevron-down"></i></span><span class="ib sm"><i class="bi bi-x-lg"></i></span></div>'
+  + '<div class="r"><span class="in"><span class="ph">Bununla değiştir</span></span><span class="ob">Değiştir</span><span class="ob">Tümünü değiştir</span></div>'
+  + '<div class="cb"><span class="ck"></span>Büyük/küçük harf eşleşsin</div>' + pin(1, 'left:-8px;top:-8px') + pin(2, 'right:164px;top:14px') + pin(3, 'left:214px;bottom:7px') + '</div>';
+
+function fbar(q, end, extra, focus) {
+  return '<div class="fbar"><span class="fin' + (focus ? ' focus' : '') + '"><i class="bi bi-search"></i>' + q + '<span class="end">' + end + '</span></span>'
+    + '<span class="ib sm"><i class="bi bi-chevron-up"></i></span><span class="ib sm"><i class="bi bi-chevron-down"></i></span><span class="ib sm on" title="Büyük/küçük harf eşleşsin">Aa</span>' + (extra || '') + '</div>';
+}
+var foldBtn = '<span class="ib sm"><i class="bi bi-arrow-left-right"></i></span><span class="ib sm"><i class="bi bi-x-lg"></i></span>';
+var foldOn = '<span class="ib sm on"><i class="bi bi-arrow-left-right"></i></span><span class="ib sm"><i class="bi bi-x-lg"></i></span>';
+var TEXT = 'Bu konuyu <mark class="hl">mimar</mark> karara bağlasın; <mark class="hl cur">mimar</mark> yanıt verene kadar adımı bekletiyorum.<span class="caret"></span>';
+var newFind = '<div class="stack">'
+  + '<div class="lbl">Opened: one row</div>'
+  + comp(TEXT, '', fbar('mimar', '2 / 2', foldBtn, 1) + pin(1, 'left:-8px;top:-8px') + pin(2, 'right:216px;top:14px') + pin(3, 'right:92px;top:-8px') + pin(4, 'right:58px;top:-8px'))
+  + '<div class="lbl">The Replace row unfolded</div>'
+  + comp(TEXT, '', fbar('mimar', '2 / 2', foldOn) + '<div class="frow"><span class="fin focus"><i class="bi bi-pencil"></i><span class="ph">Bununla değiştir</span></span><span class="btn sm quiet">Değiştir</span><span class="btn sm quiet">Tümünü değiştir</span>' + pin(5, 'left:-8px;top:14px') + '</div>')
+  + '<div class="lbl">No match in a message box: the word can be searched in the channel</div>'
+  + comp('Yarınki toplantı notlarını buraya yazıyorum.<span class="caret"></span>', '', fbar('mimar', 'Eşleşme yok', '<span class="btn sm quiet" style="margin-left:4px"><i class="bi bi-search"></i>#satis içinde ara</span>' + foldBtn) + pin(6, 'right:150px;top:-8px'))
+  + '</div>';
+
+document.getElementById('boards').innerHTML =
+  board('A', 'Today: the # list', 'For the difference. 22 kinds as chips in one row that scrolls sideways, and one line of help.', frame('<span class="q">#</span><span class="caret"></span>', oldPick), [
+    ['Kind chips', '22 chips in one row; most are out of view', 'Go. The kinds become rows (board B)', 'HP1'],
+    ['Sideways scrollbar', 'A scrollbar under the chips', 'Goes. Nothing in the list scrolls sideways', 'HP1'],
+    ['Help line', '"Type to search every kind of record, or pick one."', 'Goes. The list opens with Recent and the kinds', 'HP1']
+  ])
+  + board('B', 'New: nothing typed after #', 'Recent records, then the kinds as rows under group labels. Message is the first kind.', frame('<span class="q">#</span><span class="caret"></span>', newPick), [
+    ['Recent', 'Not there', 'Group "Son kullanılanlar": up to three records the person picked last, as result rows with the kind named first in the meta. Left out while there is none. Kept in the browser', 'HP1'],
+    ['Message kind', 'Not there', 'First kind, alone under "Workspace". Current row when the list opens: tinted fill with a hairline', 'HP2'],
+    ['Kind row', 'A chip', 'Two columns of 32 px rows: a 24 px tile in the area\'s tone, the name, the shortest typing word at the right in small muted text. Group labels by area', 'HP1'],
+    ['Scrolling', 'Sideways', 'Down only: a 4 px bar and a fade at the foot. The list is at most 392 px high (288 px today)', 'HP1'],
+    ['Key line', 'Not there', 'Foot: ↑↓ gez · Enter seç · Tab daralt · Esc. "Tab daralt" is left out once a kind is picked. Not on a touch screen', 'HP1']
+  ])
+  + board('C', 'New: a kind picked, then typed in', 'Typed "#sip 10", or the Sipariş row picked and "10" typed. The kind is one chip in the head.', frame('<span class="q">#sip 10</span><span class="caret"></span>', orderPick), [
+    ['Picked kind', 'The filled chip in the row', 'One chip in the head, in the kind\'s tone, with × to take it off', 'HP1'],
+    ['Way back', 'Another chip is pressed', '× or Backspace in an empty query goes back to the kinds; the hint says so', 'HP1'],
+    ['Row', 'Icon, label, meta on one line', '40 px: a 28 px tile, the label with the matched part bold, the meta under it in small muted text, cut with an ellipsis', 'HP1'],
+    ['Current row', 'Tinted fill', 'The same tint with a hairline; Enter puts the tag into the text', 'HP1']
+  ])
+  + board('D', 'New: words typed, no kind picked', 'Typed "#kupa". The matches of every record kind under one group label a kind, three rows each. Messages are searched only inside the Message kind.', frame('<span class="q">#kupa</span><span class="caret"></span>', wordPick), [
+    ['Group label', 'One flat list', 'The kind\'s name and the count of its matches', 'HP1'],
+    ['Show all', 'Not there', '"Tümünü göster" at the right of a group with more than three matches: narrows the list to that kind (board C)', 'HP1'],
+    ['Match in the meta', 'Not marked', 'The matched part is bold wherever it stands, label or meta', 'HP1']
+  ])
+  + board('E', 'New: the Message kind', 'Typed "#mesaj 120". Message 120 first, then the channel\'s messages whose number starts with 120.', frame('<span class="q">#mesaj 120</span><span class="caret"></span>', msgPick), [
+    ['Message kind', 'A message is referenced only by Copy as reference', 'A kind of the list. Digits: the message with that number first, then the channel\'s messages whose number starts with them, latest first. Words search the channel. Nothing typed: the channel\'s ten latest', 'HP2'],
+    ['Message row', 'Not there', 'The sender\'s avatar, the first words on one line, meta: the number bold, the place, the time', 'HP2'],
+    ['Go to the message', 'Not there', 'A 28 px round quiet button with an arrow on the current row: opens the message and puts nothing into the text. Enter puts the Message tag', 'HP2'],
+    ['A poll or a file', 'Not there', 'A poll: the poll tile and "Oylama: " with its question. A file: the file\'s name', 'HP2'],
+    ['Key line', 'Not there', '"Shift Enter mesaja git" is added while a Message row is current', 'HP2']
+  ])
+  + board('F', 'New: on a phone, 360 px', 'The list takes the box\'s width; rows are 44 px; no key line.', frame('<span class="q">#mesaj 120</span><span class="caret"></span>', phonePick, 'phone'), [
+    ['Row height', '—', '44 px rows; the meta drops the place when the list is this narrow', 'HP1'],
+    ['Go to the message', '—', 'On every Message row, not only the current one', 'HP2'],
+    ['Key line', '—', 'Not drawn on a touch screen', 'HP1']
+  ])
+  + board('G', 'Today: find and replace', 'For the difference. Ctrl+F in a message box opens a tip that floats over the messages and reads only the box.', frame('<span class="ph">Mesaj yazın…</span>', oldFind), [
+    ['Place', 'A tip floating over the messages, off the box', 'A bar inside the box (board H)', 'HP3'],
+    ['Count', 'Text beside the field', 'Inside the field\'s right end', 'HP3'],
+    ['Replace and Match case', 'Always shown: a second row and a checkbox line', 'Replace folded until asked; Match case a toggle button', 'HP3']
+  ])
+  + board('H', 'New: find and replace as a bar of the box', 'Opened with Ctrl+H in a message box; with Ctrl+F in a note and the expanded box. Ctrl+F in a message box searches the channel (the search palette, "Only in #channel").', newFind, [
+    ['The bar', 'A floating tip', 'Along the box\'s top edge, as wide as the box, a hairline under it. In a note and the expanded box along the top of the text, in view while the text scrolls', 'HP3'],
+    ['Find field', 'A field and a text', '32 px, a search icon, the count inside its right end ("2 / 2", "Eşleşme yok")', 'HP3'],
+    ['Match case', 'A checkbox on its own line', 'A toggle button "Aa" after previous and next, filled while on', 'HP3'],
+    ['Replace', 'Always shown', 'A button with two arrows unfolds the Replace row; Close after it', 'HP3'],
+    ['Replace row', 'Second row of the tip', 'The field "Bununla değiştir", then Değiştir and Tümünü değiştir as small quiet buttons. Ctrl+H opens the bar with it unfolded when the box has text selected', 'HP3'],
+    ['No match in a message box', '"Eşleşme yok"', 'The same, and a small quiet button "#kanal içinde ara" that opens the search palette with the word', 'HP3']
+  ]);
+</script>
+</body>
+</html>

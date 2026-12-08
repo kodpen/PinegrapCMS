@@ -11,7 +11,7 @@ description: Plan (owner 2026-12-09): the # list of Workspace writing boxes in a
 
 ## HP1 (M): the list's new make-up
 - The `#` list as `workspace-hash-list-screen.md` describes it, in every box that uses `drawPicker()`; the `@`, `:`, `;` and `/` lists keep their content and take the new row and foot.
-- "Recent": the last five records the person picked, kept in the browser (`localStorage`, per site and person); no table.
+- "Recent": the last three records the person picked, kept in the browser (`localStorage`, per site and person); no table.
 - Tests: the pure parts under Node (grouping results by kind, the recent list's order and cap, the kind word typed with a space), `tests/workspace_picker_place_test.php` still green.
 
 ## HP2 (M): the Message kind
