@@ -340,7 +340,8 @@ function ws_assist_fn_value($field, $value)
 function ws_assist_fn_show($value, $limit = 300)
 {
     $labels = array_column(array_filter((array) $value, 'is_array'), 'label');
-    $text = lang(array('string' => '{var:1} fields', 'vars' => count($labels))) . (empty($labels) ? '' : ': ' . implode(', ', $labels));
+    $count = (count($labels) === 1) ? lang('1 field') : lang(array('string' => '{var:1} fields', 'vars' => count($labels)));
+    $text = $count . (empty($labels) ? '' : ': ' . implode(', ', $labels));
 
     return (mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text;
 }
@@ -398,6 +399,11 @@ function ws_assist_fn_tool_args($args)
 
     foreach (array('message', 'notify_email') as $key) {
         $value = is_scalar($submit[$key] ?? null) ? trim((string) $submit[$key]) : '';
+
+        // The message is shown on the site as markup (custom_form.php).
+        if (($key === 'message') && preg_match('/[<>]/', $value)) {
+            return array('error' => 'on_submit.message: the message cannot hold < or >.');
+        }
 
         if ($value !== '') {
             $values[$key] = $value;
@@ -509,7 +515,8 @@ function ws_assist_fn_allowed($viewer, $type, $record_id)
 
 /**
  * Why a new form cannot be made or taken back, '' when it can: a new one
- * has fields, a name no other form holds and a design to stand in.
+ * has fields, a message without markup, a name no other form holds and a
+ * design to stand in.
  *
  * @param string     $action create or delete
  * @param array|null $record
@@ -524,6 +531,11 @@ function ws_assist_fn_check($action, $record, $values)
 
     if (empty($values['fields'])) {
         return lang(array('string' => '{var:1} is required', 'vars' => array('fields')));
+    }
+
+    // The form shows its message as markup: words only, as in a label.
+    if (preg_match('/[<>]/', (string) ($values['message'] ?? ''))) {
+        return lang('The message after sending cannot hold < or >.');
     }
 
     $name = trim((string) ($values['name'] ?? ''));
@@ -779,7 +791,8 @@ function ws_assist_fn_diff_html($data, $change, $url)
 
     $fields = array_filter((array) ($values['fields'] ?? array()), 'is_array');
     $name = trim((string) ($values['name'] ?? ''));
-    $made = ((int) $change['record_id'] > 0) && in_array((string) $change['status'], array('applied', 'undone'), true);
+    // Undone, the page is in the Recycle Bin: no draft to open.
+    $made = ((int) $change['record_id'] > 0) && ((string) $change['status'] === 'applied');
     $count = (count($fields) === 1) ? lang('1 field') : lang(array('string' => '{var:1} fields', 'vars' => count($fields)));
     $state = $made ? lang('made as a draft') : (((string) $change['status'] === 'pending') ? lang('not made yet') : ws_assist_diff_status_text((string) $change['status']));
     $edit = !empty($data['may_edit']);
