@@ -2168,6 +2168,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/designer-faults-first.md: Owner 2026-11-26: the Page Design Studio's faults come first; its open bug issues are given out ahead of plan steps
 - workflow/dev-site-reset.md: The dev site was reset on 2026-11-30: the agent channel, its messages, polls and application keys are gone; what a session does until the owner sets a channel up again
 - workflow/drawing-is-real.md: A drawing is made of the product's own parts, one to one, kept in the repo with every part told; a canvas of invented colours is never a drawing (owner, 2026-12-05)
+- workflow/drawing-shown-as-pictures.md: A drawing is shown to the owner in the agent channel as picture files, today and new each its own picture in one message, never as a live page with a switch (owner, 2026-12-08)
 - workflow/git-branches-and-shared-files.md: Branch policy (development vs main), who does git, commit author, the PR footer (pointer), shared files without conflicts, generated files a PR leaves out, API vs ERP files
 - workflow/held-file-allowed-2.md: Held files, what the architect allowed from 2026-11-20 on: auth.php, image_editor.php and custom_form.php beside their holders; one call line in a root script's top-level code
 - workflow/held-file-bundled-sources.md: A script or stylesheet under assets/ (backend.src.js, backend.src.css, style_designer.src.js, style_designer.css) is held by the functions and rule blocks a PR changes, not as a whole file
