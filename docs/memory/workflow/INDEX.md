@@ -288,6 +288,7 @@
 - bug-hunt-areas-erp-expense-categories.md: The bug hunt of the ERP Expense Categories screen (2026-12-06, PR #14045): name clash and blank names fixed, what read clean, the repeat left for a decision
 - bug-hunt-areas-erp-expenses.md: The bug hunt of ERP expenses and repeating expenses (2026-11-26, PR #11843): three races fixed, what was read clean and what was left [decision: here]
 - bug-hunt-areas-erp-fx-rates.md: The ERP exchange rates bug hunt (2026-12-04): fetching, keeping and using a rate on a document; what it fixed, read clean and left
+- bug-hunt-areas-erp-invoice-form.md: The bug hunt of the ERP invoice form shared by a draft, a quote and a purchase order (2026-12-08): two faults fixed in invoice_form.php, what was read clean and what was left
 - bug-hunt-areas-erp-invoice-recurring-late-fee.md: The bug hunt of ERP repeating invoices and the late payment fee (2026-12-04, PR #13162): two faults fixed, what was read clean and what was left
 - bug-hunt-areas-erp-manual-invoice.md: The bug hunt of the ERP invoice typed in by hand (2026-12-05, PR #13671): four faults fixed in invoice_manual.php, what was read clean and what was left
 - bug-hunt-areas-erp-period-lock.md: The bug hunt of the ERP period lock and the accountant pack (architect, 2026-11-26, request 3141): what it fixed, what was read clean, what was left [decision: here]
@@ -313,6 +314,7 @@
 - bug-hunt-areas-file-manager-permissions.md: Bug hunt 53, File Manager permissions (2026-11-24, PR #11492): who sees, moves, renames and deletes a file or folder, the Recycle Bin, design files, path checks; three faults fixed
 - bug-hunt-areas-file-manager.md: Bug hunt of the File Manager screen (2026-12-01): toolbar and New menu, right-click menu and its New submenu, list and grid, selection, search, preview; three faults fixed, what read clean
 - bug-hunt-areas-file-object-storage.md: Bug hunt of file and object storage (file_storage.php, object_storage.php, the Storage card): what it read, fixed and left
+- bug-hunt-areas-file-page-usage.md: The bug hunt of the File Manager's "Where used" for files and pages (2026-12-08, PR #14536): what was fixed, what was read clean, what is left
 - bug-hunt-areas-find-and-replace.md: Bug hunt of the panel's Find & Replace screen (find_and_replace.php, 2026-12-06, PR #13975): five faults fixed, what was read clean, what was left
 - bug-hunt-areas-firewall-settings-fold.md: Bug hunt of Site Settings › Firewall and HTTPS folded rows (firewall_settings_fold.php, 2026-12-06): four faults fixed in the rows' lines and attention, what read clean, what was left
 - bug-hunt-areas-first-sign-in.md: Code hunt of a new site's first day (2026-11-29): the "Set up your site" sign-in request and the first-day module read clean; the one fault was #12421's
@@ -425,6 +427,7 @@
 - bug-hunt-areas-meetings-ical.md: The bug hunt of meetings on the plan (Meeting link, Meeting note, Bring to a channel) and the zone an iCalendar TZID names (ical_zone.php), 2026-12-08: four faults fixed, what read clean
 - bug-hunt-areas-member-accounts.md: Bug hunt area 21, member accounts (2026-11-24): sign-up, sign-in, reset, e-mail change, blocked and deleted members; the four faults fixed, what read clean, what was left
 - bug-hunt-areas-membership-job.md: Bug hunt of the membership expiry job (membership_job.php, #14003): the three faults fixed, what read clean, what was left as a question
+- bug-hunt-areas-menu-item-form.md: Bug hunt of the menu item form (Create Menu Item, Edit Menu Item, includes/forms/menu_item_form.php, 2026-12-08): the four faults fixed, what was read clean, what was left
 - bug-hunt-areas-menu-list-edit.md: Bug hunt of the All Menus list and its quick edit (2026-12-06, #14151): the three faults fixed, what was read clean, what was left
 - bug-hunt-areas-menus-navigation.md: The bug hunt of site menus and navigation (2026-11-24, hunt 36): the faults fixed, what was left for a decision, what was read clean
 - bug-hunt-areas-merchant-center-push.md: Bug hunt of the Merchant Center push (2026-12-04): what was read, the three faults fixed (market currency, an ended offer kept, the update source left after stopping), what read clean
@@ -438,6 +441,7 @@
 - bug-hunt-areas-minimum-order.md: Bug hunt of a contact group's minimum order (2026-12-06, #13836): what was read, the two faults fixed (market cart currency, deleted group), what was left and why
 - bug-hunt-areas-model-assistants.md: Bug hunt of Workspace model assistants (2026-12-05, #13654): model_agents.php, its calls to OpenAI-compatible and Anthropic APIs, settings and replies; four fixes, what read clean, what is left
 - bug-hunt-areas-multi-language-pages.md: Bug hunt 32, multi-language pages (#11423): the language lost on a payment's return and in the form sender's subject, what was read clean, what needs an order language column
+- bug-hunt-areas-my-account-system.md: Bug hunt of the built-in My Account screen (my_account_system.php, get_my_account.php), 2026-12-08: cancelled orders listed, a deleted start page's empty link; what read clean, what was left
 - bug-hunt-areas-my-library.md: Bug hunt of the designer's My library (2026-11-26): an item saved, inserted as a copy, managed, exported and imported as a file; what was fixed, what read clean, what was left [decision: here]
 - bug-hunt-areas-my-notes.md: The bug hunt in My Notes after its redraw (NR1 to NR3, night of 2026-11-29): the two folder faults fixed during a search, what was read clean
 - bug-hunt-areas-my-reviews.md: Bug hunt of the application programmes' "My reviews" code (application_my_reviews.php, 2026-12-05): three faults fixed, what read clean
