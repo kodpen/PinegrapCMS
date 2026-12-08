@@ -83,6 +83,7 @@ function test_contact_group_form_screens_use_shared_form()
 		pg_assert_contains('pg_contact_group_form_cards($liveform', $source, $file . ' prints the shared cards');
 		pg_assert_contains('pg_contact_group_form_layout(', $source, $file . ' uses the shared layout');
 		pg_assert_contains('pg_contact_group_form_validate_name($liveform, ', $source, $file . ' checks the name the shared way');
+		pg_assert_contains('pg_contact_group_form_validate_description($liveform);', $source, $file . ' checks the description');
 		pg_assert_contains('pg_contact_group_form_values($liveform)', $source, $file . ' saves the shared values');
 		pg_assert_contains('validate_token_field()', $source, $file . ' checks the token');
 		pg_assert_contains('get_token_field()', $source, $file . ' prints the token');
@@ -120,4 +121,32 @@ function test_contact_group_form_members_status()
 	pg_assert_contains(lang('Rules'), $row, 'a group filled by rules says so');
 	pg_assert_contains(lang('By Hand'), pg_contact_group_form_members_status(3, 'static'), 'a static group is filled by hand');
 	pg_assert_same(array('on', 'off'), array_keys(pg_contact_group_form_subscription_labels()), 'one label per switch state');
+}
+
+// The description column holds 255 characters and the browser's maxlength
+// counts a line break once, but posts it as CRLF: a full description with
+// line breaks was cut at the end on save.
+function test_contact_group_form_description_line_breaks_and_length()
+{
+	$saved = isset($_SESSION) ? $_SESSION : null;
+	$_SESSION = array();
+
+	$form = new liveform('contact_group_form_test_description');
+	$typed = str_repeat('a', 50) . "\r\n" . str_repeat('b', 50) . "\r\n" . str_repeat('c', 153);
+	$form->set('description', $typed);
+	pg_contact_group_form_validate_description($form);
+	pg_assert_false($form->check_field_error('description'), '255 characters as the browser counts them pass');
+	pg_assert_same(str_replace("\r\n", "\n", $typed), pg_contact_group_form_values($form)[3], 'line breaks are saved as one character');
+	pg_assert_same(255, mb_strlen(pg_contact_group_form_values($form)[3], 'UTF-8'), 'the whole description fits the column');
+
+	$form = new liveform('contact_group_form_test_description_long');
+	$form->set('description', str_repeat('ş', 256));
+	pg_contact_group_form_validate_description($form);
+	pg_assert_true($form->check_field_error('description'), 'a longer description is refused, not cut');
+
+	if ($saved === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $saved;
+	}
 }

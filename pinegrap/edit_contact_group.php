@@ -240,6 +240,7 @@ if (!$_POST) {
     } else {
         $liveform->add_fields_to_session();
         pg_contact_group_form_validate_name($liveform, (string) $id);
+        pg_contact_group_form_validate_description($liveform);
         $posted_rules = $may_edit_rules ? pg_audience_editor_posted($_POST) : null;
 
         if ($posted_rules && ($posted_rules['kind'] === 'dynamic') && ($posted_rules['count'] === 0)) {
