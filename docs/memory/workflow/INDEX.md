@@ -395,6 +395,7 @@
 - bug-hunt-areas-lead-journey-store.md: Bug hunt of the visitor journey's store, ties and first touch (LJ1a, LJ1b, LJ5): what was read, the eight faults fixed (#11806), what was found clean, what was left for the owner [decision: here]
 - bug-hunt-areas-lead-scoring.md: Bug hunt of lead scoring (LJ1 to LJ4c), named by the architect in the agent channel: what was read, the three faults fixed, what was found clean
 - bug-hunt-areas-legacy-bootstrap.md: The bug hunt in the Bootstrap 3 to 5.3.8 converter of a Legacy design (2026-12-05): what was fixed, what was read clean, what is left
+- bug-hunt-areas-legacy-design-theme.md: Bug hunt of the theme file of a design moved from a classic style and the style source viewer (2026-12-08): one fix (a site file name decoded to a path), what read clean, what is left
 - bug-hunt-areas-legacy-to-designer.md: The bug hunts in the move to the visual designer (2026-11-27, with Back to classic; 2026-12-05, #13817, planning and run): what was fixed, what was read clean, what is left [decision: decisions-made-product-171.md]
 - bug-hunt-areas-link-resolver.md: The bug hunt of the link resolver (2026-12-04, area 88): the four faults fixed in #13373, the two bug issues opened, what was read clean
 - bug-hunt-areas-list-export-core.md: Bug hunt of "Export this view to Excel" core (2026-12-08): request, scope, ticket, columns, cell text, row limit, file; a picture first column and glued badges fixed
@@ -578,6 +579,7 @@
 - bug-hunt-areas-record-old-address.md: Bug hunt of renamed records' old addresses (form_old_address, the 301 from an old name, 2026-12-04): what was fixed, what read clean, what was left
 - bug-hunt-areas-record-pages-measured.md: Bug hunt of record pages measured (plan steps RP1 to RP5, PR #13473): the four faults fixed, what was read clean, what was left to the architect
 - bug-hunt-areas-record-revisions.md: The bug hunt of collection record revisions (2026-12-02): three faults fixed (non-UTF-8 item stored as {}, erasure missing older revisions, the sweep's pick), what was read clean
+- bug-hunt-areas-record-site-link.md: Bug hunt of the site's "Edit record" link into the designer (record_site_link.php): what was read, the binned collection fixed, what reads clean
 - bug-hunt-areas-record-write-on-page.md: Bug hunt of writing a record on its page (the Content tab, New post, Fields not on this page, 2026-12-05): what was fixed, what read clean, what was left
 - bug-hunt-areas-recurring-payment-job.md: The bug hunt of the recurring payment job script (2026-12-08): the run lock, the PayPal Payments Pro branch ending iyzico lines, the answer read; what read clean
 - bug-hunt-areas-redirects-urls.md: The bug hunt of redirects and URL handling (2026-11-24, hunt 22): the three faults fixed, the findings left for a decision, what was read clean
@@ -758,6 +760,7 @@
 - bug-hunt-areas-widget-parts.md: Bug hunt of system widget default parts (includes/fn/widgets_parts.php), 2026-12-05, #13612: no fault found; what read clean and what was looked at and left
 - bug-hunt-areas-widgets-billing-information.md: Bug hunt of the Billing Information system widget (2026-12-06): tax number box width, a guest's tax number on a return visit, the opt-in mark; three faults fixed, what read clean
 - bug-hunt-areas-widgets-error.md: Bug hunt of the error page widget (2026-12-08): canonical and language links, long address on phones, IIS back link fixed; what read clean, what is left
+- bug-hunt-areas-widgets-fill.md: Bug hunt of the typed fill and attribute bindings of system widget tokens (widgets_fill.php, widgets_attrs.php), 2026-12-08, #14580: three faults fixed, what read clean, what was left
 - bug-hunt-areas-widgets-lists-cart.md: Bug hunt of the cart list widget (widgets_lists_cart.php, 2026-12-06): the cart link's subtotal and mini cart converted twice in a market cart, fixed; what read clean and what was left
 - bug-hunt-areas-widgets-lists-checkout.md: Bug hunt of the express order's designer lists (widgets_lists_checkout.php, 2026-12-06): no fix in its file, the recipients list's stored-address fault opened as #14113, what read clean
 - bug-hunt-areas-widgets-placement.md: Bug hunt of a system widget's per-placement content (widgets_placement.php, 2026-12-08): what was read, the three faults fixed in pg_sw_placement_clean(), what was left and why
