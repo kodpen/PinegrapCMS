@@ -189,13 +189,6 @@ if ((ECOMMERCE == true) && (ECOMMERCE_MULTICURRENCY == true)) {
     $output_currency_row = $output_fact(lang('Currency'), h($currency_name_and_code ? $currency_name_and_code : '-'));
 }
 
-// if http referer is too long, then shorten
-if (mb_strlen($http_referer) > 100) {
-    $output_http_referer = mb_substr($http_referer, 0, 100) . '...';
-} else {
-    $output_http_referer = $http_referer;
-}
-
 // if referring host name is too long, then shorten
 if (mb_strlen($referring_host_name) > 100) {
     $output_referring_host_name = mb_substr($referring_host_name, 0, 100) . '...';
@@ -256,8 +249,8 @@ $output_order_checked_out = ($order_checked_out) ? lang('Yes') : lang('No');
 $output_order_completed = ($order_completed) ? lang('Yes') : lang('No');
 
 $output_referral = $output_card(lang('Referral Information'),
-    $output_tile(lang('URL'), $output_http_referer ? '<a class="pg-link-secondary text-break" href="' . h(escape_url($http_referer)) . '" target="_blank">' . h($output_http_referer) . '</a>' : '-', 'h6')
-    . $output_tile(lang('Host Name'), $output_referring_host_name ? '<a class="pg-link-secondary text-break" href="http://' . h($referring_host_name) . '" target="_blank">' . h($output_referring_host_name) . '</a>' : '-', 'h6')
+    $output_tile(lang('URL'), pg_visitor_referer_html($http_referer), 'h6')
+    . $output_tile(lang('Host Name'), $output_referring_host_name ? '<a class="pg-link-secondary text-break" href="http://' . h($referring_host_name) . '" target="_blank" rel="noopener noreferrer">' . h($output_referring_host_name) . '</a>' : '-', 'h6')
     . $output_tile(lang('Search Engine'), h($referring_search_engine ? $referring_search_engine : '-'))
     . $output_tile(lang('Search Terms'), h($referring_search_terms ? $referring_search_terms : '-'))
     . $output_tile(lang('Pay Per Click / Organic'), h($output_pay_per_click_organic ? $output_pay_per_click_organic : '-'))

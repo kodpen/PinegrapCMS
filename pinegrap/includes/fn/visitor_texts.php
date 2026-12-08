@@ -213,6 +213,40 @@ function pg_visitor_text_joins($sql, $table = 'visitors')
 }
 
 /**
+ * A visit's referring address as the visitor screen shows it: '-' when there
+ * is none, cut to $limit characters, and a link only for an http or https
+ * address with no space, control character or backslash in it.
+ *
+ * The address is whatever the visitor's browser (or a script) sent. An app's
+ * referrer (android-app://…) once gave an empty href, which opened the panel
+ * screen itself again; a path ("/pinegrap/…") or "//host" made a link into
+ * the panel or to any host. The link opens without window.opener and without
+ * sending the panel's address to the other site.
+ *
+ * @param mixed $referer
+ * @param int   $limit Characters of the shown text
+ * @return string HTML
+ */
+function pg_visitor_referer_html($referer, $limit = 100)
+{
+    $referer = is_scalar($referer) ? (string) $referer : '';
+
+    if ($referer === '') {
+        return '-';
+    }
+
+    $label = (mb_strlen($referer, 'UTF-8') > $limit)
+        ? mb_substr($referer, 0, $limit, 'UTF-8') . '...'
+        : $referer;
+
+    if (!preg_match('~^https?://[^\s\\\\/?#][^\s\\\\]*$~iu', $referer)) {
+        return h($label);
+    }
+
+    return '<a class="pg-link-secondary text-break" href="' . h($referer) . '" target="_blank" rel="noopener noreferrer">' . h($label) . '</a>';
+}
+
+/**
  * The last moment a value may have been used and still be removed: two days
  * before the oldest visit left (a value can lag a day behind its visits), or
  * two days ago when no visit is left.
