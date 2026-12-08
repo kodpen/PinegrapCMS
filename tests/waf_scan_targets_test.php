@@ -106,3 +106,20 @@ function test_waf_collect_targets_budget_per_source()
 
 	pg_assert_same(WAF_MAX_VALUES, $args, 'the query parameters still stop at the cap');
 }
+
+// On IIS with REQUEST_URI the router's own script (the ISAPI_Rewrite shape)
+// the router serves X-Rewrite-URL's address, so the header is scanned as a
+// REQUEST_URI target; when REQUEST_URI is an address of its own it is not.
+function test_waf_collect_targets_scans_the_rewrite_header_the_router_serves()
+{
+	$iis = array('SERVER_SOFTWARE' => 'Microsoft-IIS/10.0', 'SCRIPT_NAME' => '/router.php', 'HTTP_X_REWRITE_URL' => '/x?id=1 union select 1');
+
+	$targets = waf_scan_targets_test_collect(array(), array(), $iis + array('REQUEST_URI' => '/Router.php?a=1'));
+	pg_assert_same('/x?id=1 union select 1', $targets['REQUEST_URI:X-Rewrite-URL'] ?? null, 'the ISAPI_Rewrite shape');
+
+	$targets = waf_scan_targets_test_collect(array(), array(), $iis + array('REQUEST_URI' => '/'));
+	pg_assert_same(null, $targets['REQUEST_URI:X-Rewrite-URL'] ?? null, 'an address of its own');
+
+	$targets = waf_scan_targets_test_collect(array(), array(), array('SERVER_SOFTWARE' => 'Apache') + $iis + array('REQUEST_URI' => '/router.php'));
+	pg_assert_same(null, $targets['REQUEST_URI:X-Rewrite-URL'] ?? null, 'not IIS');
+}

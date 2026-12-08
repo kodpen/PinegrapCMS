@@ -2604,6 +2604,28 @@ function waf_collect_targets()
         $targets['REQUEST_URI'] = (string) $_SERVER['REQUEST_URI'];
     }
 
+    // On IIS the router serves X-Rewrite-URL's address when REQUEST_URI is
+    // the running script itself (the ISAPI_Rewrite shape), so the header is
+    // scanned as a REQUEST_URI target too. The test mirrors
+    // pg_request_uri_rewrite_header_counts() (includes/fn/request_scheme.php),
+    // repeated here because waf.php loads no functions.php code.
+    $rewrite = isset($_SERVER['HTTP_X_REWRITE_URL']) ? (string) $_SERVER['HTTP_X_REWRITE_URL'] : '';
+    $script = isset($_SERVER['SCRIPT_NAME']) ? (string) $_SERVER['SCRIPT_NAME'] : '';
+
+    if (($rewrite !== '') && ($script !== '') && !empty($_SERVER['REQUEST_URI'])
+        && (stripos(isset($_SERVER['SERVER_SOFTWARE']) ? (string) $_SERVER['SERVER_SOFTWARE'] : '', 'IIS') !== false)) {
+        $path = (string) $_SERVER['REQUEST_URI'];
+        $query = strpos($path, '?');
+
+        if ($query !== false) {
+            $path = substr($path, 0, $query);
+        }
+
+        if (strcasecmp($path, $script) === 0) {
+            $targets['REQUEST_URI:X-Rewrite-URL'] = $rewrite;
+        }
+    }
+
     if (!empty($_SERVER['HTTP_USER_AGENT'])) {
         $targets['USER_AGENT'] = (string) $_SERVER['HTTP_USER_AGENT'];
     }

@@ -242,12 +242,15 @@ function pg_https_peer_offer($remote)
 
 /**
  * The request's address (path and query string) as the visitor asked for
- * it. X-Rewrite-URL carries the original address only on IIS, where
- * ISAPI_Rewrite sets it and REQUEST_URI holds the rewritten one; on any
- * other server nothing sets it but the client, whose header would replace
- * the address the router serves and the firewall checks, so it is honoured
- * on IIS only. Without REQUEST_URI (IIS with no rewriting) the address is
- * PHP_SELF with the query string.
+ * it. X-Rewrite-URL is read only for the shape ISAPI_Rewrite leaves: IIS,
+ * a header that is not empty, and a REQUEST_URI whose path is the running
+ * script itself (SCRIPT_NAME, compared without case), the rewritten target,
+ * while the header holds the pretty address. The IIS URL Rewrite module,
+ * which the product's web.config uses, leaves the pretty address in
+ * REQUEST_URI, and on any other server nothing sets the header but the
+ * client: there it would replace the address the router serves and the
+ * firewall checks. Without REQUEST_URI (IIS with no rewriting) the address
+ * is PHP_SELF with the query string.
  *
  * Pure: reads only the array it is given. Loaded on its own by router.php,
  * get_file.php and prototype.php, which read the address before
@@ -258,8 +261,7 @@ function pg_https_peer_offer($remote)
  */
 function pg_request_uri_from_server($server)
 {
-    if (isset($server['HTTP_X_REWRITE_URL']) && ((string) $server['HTTP_X_REWRITE_URL'] !== '')
-        && (stripos(isset($server['SERVER_SOFTWARE']) ? (string) $server['SERVER_SOFTWARE'] : '', 'IIS') !== false)) {
+    if (pg_request_uri_rewrite_header_counts($server)) {
         return pg_request_uri_utf8((string) $server['HTTP_X_REWRITE_URL']);
     }
 
@@ -270,6 +272,36 @@ function pg_request_uri_from_server($server)
     $self = isset($server['PHP_SELF']) ? (string) $server['PHP_SELF'] : '';
 
     return pg_request_uri_utf8((isset($server['QUERY_STRING']) && ((string) $server['QUERY_STRING'] !== '')) ? $self . '?' . $server['QUERY_STRING'] : $self);
+}
+
+/**
+ * Whether X-Rewrite-URL names the request's address: SERVER_SOFTWARE
+ * contains IIS, the header is not empty, and the request carries no address
+ * of its own, that is the path of REQUEST_URI (query cut off) equals
+ * SCRIPT_NAME without regard to case. waf.php repeats this test in place
+ * (waf_collect_targets()), as it loads no functions.php code.
+ *
+ * Pure.
+ *
+ * @param array $server $_SERVER, or an array shaped like it
+ * @return bool
+ */
+function pg_request_uri_rewrite_header_counts($server)
+{
+    if (!isset($server['HTTP_X_REWRITE_URL']) || ((string) $server['HTTP_X_REWRITE_URL'] === '')
+        || (stripos(isset($server['SERVER_SOFTWARE']) ? (string) $server['SERVER_SOFTWARE'] : '', 'IIS') === false)
+        || !isset($server['REQUEST_URI'], $server['SCRIPT_NAME']) || ((string) $server['SCRIPT_NAME'] === '')) {
+        return false;
+    }
+
+    $path = (string) $server['REQUEST_URI'];
+    $query = strpos($path, '?');
+
+    if ($query !== false) {
+        $path = substr($path, 0, $query);
+    }
+
+    return strcasecmp($path, (string) $server['SCRIPT_NAME']) === 0;
 }
 
 /**
