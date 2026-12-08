@@ -200,7 +200,7 @@ description: Generated from the module field of the memory files: each includes/
 - `email_campaign_recipients`: [[email-campaign-recipients-by-purpose]]
 - `email_campaign_schedule`: [[email-campaign-schedule-label]]
 - `email_campaign_send`: [[email-campaign-send]], [[email-campaign-send-claims]], [[email-campaign-send-opt-out]]
-- `email_design_copies`: [[email-designs-copies]]
+- `email_design_copies`: [[bug-hunt-areas-email-design-copies]], [[email-designs-copies]]
 - `email_designs`: [[bug-hunt-areas-email-designs]], [[email-designs]]
 - `email_designs_ready`: [[bug-hunt-areas-email-designs-ready]], [[email-designs-ready]]
 - `email_settings_tabs`: [[settings-email-save-parts]], [[settings-email-tabs]]

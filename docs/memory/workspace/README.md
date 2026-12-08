@@ -28,7 +28,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 
 ## Clusters
 
-- `agent-canvas-*`: 17 files; start at `agent-canvas-overview.md`.
+- `agent-canvas-*`: 18 files; start at `agent-canvas-overview.md`.
 - `automation-flows-*`: 6 files.
 - `channel-memory-*`: 6 files; start at `channel-memory.md`.
 - `channel-note-*`: 6 files.
