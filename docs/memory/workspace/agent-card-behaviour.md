@@ -22,3 +22,6 @@ description: The agent card in a channel: an agent's mention tag opens it (#1001
 
 ## Why does leaving not close a card opened by a tap? (#9846)
 - A tap brings mouse events with it; when the layout then moved the anchor (a message's tool bar opening under it) the card got a mouseleave and closed 250 ms later. `cardHook()` remembers whether the anchor's last pointer was a finger and then leaves the card open: it closes on a tap outside, Escape or the reader's scroll. Seen on the message chip's card in a 390 px browser (`message-reference-card.md`).
+
+## Where do Mention and "Last answer here" act in a discussion?
+- In the panel the card was opened for: `agentCardView(main, channel)` gives the discussion's view when the card's channel is the discussion open beside the channel, else the channel screen; Mention writes into that view's composer and "Last answer here" jumps there (`tests/workspace_agent_card_js_test.php`). Before, both acted on the channel behind the panel.
