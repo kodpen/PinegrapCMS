@@ -23,7 +23,9 @@ description: The message tag <#message:N> (#9816, message_refs.php): a reference
 - The API's `POST /workspace/channels/{id}/messages` names the token in its description and its `text` param.
 
 ## What about a text kept for other readers?
-- A discussion's title and a task made of a reply turn each message tag into its number first (`ws_message_refs_as_numbers()`): their readers may not read the referenced channel. Open: the `workspace.message.created` webhook (#14405).
+- A discussion's title and a task made of a reply turn each message tag into its number first (`ws_message_refs_as_numbers()`): their readers may not read the referenced channel.
+- Webhooks too (#14405): the `text` of `workspace.message.created` (`ws_message_send()`) and of `workspace.task.note_added` (`ws_task_note_add()`) reads a message tag as `Message #N` alone (PR #14449). Before, it was resolved with the writer's right and a public message pointing at a private one sent its sender, channel and first words to every subscriber.
+- Left as is: `workspace.app.mentioned` resolves with the app owner's right and goes only where the app reads the channel; mention notices carry ids and are drawn per reader.
 
 ## Where does the popup's data come from?
 - Panel action `ws_message_ref` (message_id) → `ws_message_ref_popup()`: the tag's right first, then the message's own `ws_message_payloads()` row; null message for a reader without the right or a deleted one.
