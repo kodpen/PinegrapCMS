@@ -1,6 +1,6 @@
 ---
 name: claude-plugin-folder-submission
-description: The facts in the Pinegrap bundle that each data-handling answer of the directory's plugin form rests on, what only the owner gives, what is still open before the submission
+description: The facts in the Pinegrap bundle that each data-handling answer of the directory's plugin form rests on, what only the owner gives, what is still open after the submission of 2026-12-08
 ---
 
 ## Where is the form itself described?
@@ -20,11 +20,11 @@ description: The facts in the Pinegrap bundle that each data-handling answer of 
 - The bundle is for people who run or work on a Pinegrap site with an account there; nothing is aimed at children.
 
 ## What does only the owner give?
-- A contact e-mail; the four Compliance confirmations (terms and policy, the privacy policy describes the data, no credential exfiltration or code outside the declared MCP servers, contact about the submission); the four Data handling answers.
+- A contact e-mail; the four Compliance confirmations (terms and policy, the privacy policy describes the data, no credential exfiltration or code outside the declared MCP servers, contact about the submission); the four Data handling answers. On 2026-12-08 the architect gave them on his direct word (`workflow/decisions-made-product-193.md`).
 
-## What is still open before the submission?
+## What is still open after the submission?
 - Done on 2026-12-08: the icon (the mascot), the pages `/claude` and `/claude-privacy` (`claude-plugin-listing-pages.md`), the test site with sample data (`claude-plugin-test-site.md`), the repository public.
-- The owner's: the fresh `admin` password, the form's answers and confirmations, the submission; the connector submission after Anthropic's answer (`claude-connector-listing.md`).
+- Submitted on 2026-12-08 (`claude-plugin-submission.md`). The owner's: the fresh `admin` password; the connector submission after Anthropic's answer (`claude-connector-listing.md`).
 - `termsOfServiceUrl`: no address was chosen; the form shows it as not set and does not require it.
 - An install line (`/plugin install pinegrap --marketplace <owner>/<repo>`) needs a `marketplace.json`; the directory does not ask for one, so the README has none.
 
