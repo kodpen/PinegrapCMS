@@ -10,7 +10,7 @@ module: languages_settings_fold
 - The registry's section labels ("Site Languages" and the rest) are unchanged; the rows' names are in sentence case.
 
 ## What does each closed row say?
-- Site languages: the source language by its panel-language name, then "also in English and German" (`pg_languages_fold_names()`: three names, then "and 2 more"); pill "1 not served" (gray) when a target is off; "Only Turkish: no other language yet" with no target.
+- Site languages: the source language by its panel-language name, then "also in English and German" (`pg_languages_fold_names()`: up to four names, then "A, B, C and 2 more languages"; its own key, as the shared "{var:1} and {var:2} more" counts people in Turkish, PR #14343); pill "1 not served" (gray) when a target is off; "Only Turkish: no other language yet" with no target.
 - Automatic language redirect: "By browser language, then location" (or "only" / "By location only"), then "the home page only" or "every page", pill On; "Off" with no pill. On with no served target: "On, but no language is served", amber On pill, attention: the pane opens on it.
 - Translation engines: "<ready engines> ready", from `pg_tr_engine_options()` minus By hand, then "Google Cloud Translation not connected" when no key is stored; no pill and no attention, as Google is one engine among several.
 - A part whose upgrade has not run: "Waits for the database upgrade", attention.
