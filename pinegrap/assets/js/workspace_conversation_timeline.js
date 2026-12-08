@@ -457,15 +457,19 @@
             return t('ctl_sec', value);
         }
 
-        if (value < 3600) {
-            return t('ctl_min', Math.round(value / 60));
+        // Counted in whole minutes, so 59 min 40 s reads 1 h 0 min, never
+        // 60 min, and the hours and days carry on from that count.
+        var minutes = Math.round(value / 60);
+
+        if (minutes < 60) {
+            return t('ctl_min', minutes);
         }
 
-        if (value < 86400) {
-            return t('ctl_hour', Math.floor(value / 3600), Math.floor((value % 3600) / 60));
+        if (minutes < 1440) {
+            return t('ctl_hour', Math.floor(minutes / 60), minutes % 60);
         }
 
-        return t('ctl_day', Math.floor(value / 86400), Math.floor((value % 86400) / 3600));
+        return t('ctl_day', Math.floor(minutes / 1440), Math.floor((minutes % 1440) / 60));
     }
 
     // The index of the message with this id or the nearest before it; -1

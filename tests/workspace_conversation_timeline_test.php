@@ -463,7 +463,7 @@ function test_workspace_conversation_timeline_js_words()
 
 	$result = workspace_conversation_timeline_test_node('function t(key) { var rest = Array.prototype.slice.call(arguments, 1); return key + "(" + rest.join(",") + ")"; }' . "\n" . $source . '
 console.log(JSON.stringify({
-	waits: [timelineWait(40, t), timelineWait(600, t), timelineWait(3900, t), timelineWait(90000, t)],
+	waits: [timelineWait(40, t), timelineWait(600, t), timelineWait(3900, t), timelineWait(90000, t), timelineWait(3580, t), timelineWait(86390, t)],
 	initials: [timelineInitials("Mert Kaya"), timelineInitials("mert.kaya"), timelineInitials("Koordinatör console (uygulama)"), timelineInitials(""), timelineInitials("ışık")]
 }));
 ');
@@ -472,7 +472,7 @@ console.log(JSON.stringify({
 		return;
 	}
 
-	pg_assert_same(array('ctl_sec(40)', 'ctl_min(10)', 'ctl_hour(1,5)', 'ctl_day(1,1)'), $result['waits'], 'waits in seconds, minutes, hours and days');
+	pg_assert_same(array('ctl_sec(40)', 'ctl_min(10)', 'ctl_hour(1,5)', 'ctl_day(1,1)', 'ctl_hour(1,0)', 'ctl_day(1,0)'), $result['waits'], 'waits in seconds, minutes, hours and days; 59 min 40 s is an hour, never 60 min');
 	pg_assert_same(array('MK', 'MK', 'KC', '?', 'IŞ'), $result['initials'], 'two letters, a one-word name its first two, an application\'s mark left out');
 }
 
