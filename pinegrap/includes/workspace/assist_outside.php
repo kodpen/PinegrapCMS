@@ -244,6 +244,33 @@ function ws_assist_outside_utf8_whole($text)
 }
 
 /**
+ * The charset a page names, as mbstring knows it: by its own name or any
+ * other name of it (latin5, cp1254, utf8), ISO-8859-1 when mbstring knows
+ * it by none. Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function ws_assist_outside_charset($name)
+{
+    $name = strtoupper(trim((string) $name));
+
+    if ($name === 'UTF8') {
+        return 'UTF-8';
+    }
+
+    foreach (mb_list_encodings() as $encoding) {
+        $names = array_merge(array($encoding), (array) @mb_encoding_aliases($encoding));
+
+        if (in_array($name, array_map('strtoupper', $names), true)) {
+            return $encoding;
+        }
+    }
+
+    return 'ISO-8859-1';
+}
+
+/**
  * A page's text: scripts, styles and the like left out, a line for each
  * block, entities read, runs of white space made one. A body that is not
  * UTF-8 is read in the charset its type names (else Latin-1). Pure.
@@ -270,7 +297,7 @@ function ws_assist_outside_page_text($body, $type)
         // The answer's type names the charset, else the page's <meta>.
         $charset = preg_match('/charset=["\']?([a-z0-9_-]+)/i', (string) $type, $match) ? $match[1]
             : (preg_match('/<meta\b[^>]*\bcharset\s*=\s*["\']?([a-z0-9_-]+)/i', substr($body, 0, 4096), $match) ? $match[1] : 'ISO-8859-1');
-        $converted = @mb_convert_encoding($body, 'UTF-8', in_array(strtoupper($charset), array_map('strtoupper', mb_list_encodings()), true) ? $charset : 'ISO-8859-1');
+        $converted = @mb_convert_encoding($body, 'UTF-8', ws_assist_outside_charset($charset));
         $body = is_string($converted) ? $converted : '';
     }
 
@@ -322,7 +349,10 @@ function ws_assist_outside_type_read($type)
  * list, WS_ASSIST_OUTSIDE_REDIRECTS at most; only a text answer is read,
  * WS_ASSIST_OUTSIDE_READ_MAX bytes at most.
  *
- * refused: not_listed, private, redirect_out, redirect_bad, status, type,
+ * An address on a port of its own is refused too: only 80 and 443 are
+ * read (ws_link_preview_url_allowed()).
+ *
+ * refused: not_listed, port, private, redirect_out, redirect_bad, status, type,
  * failed (nothing came back), '' for a read.
  *
  * @param string        $url
@@ -361,6 +391,13 @@ function ws_assist_outside_fetch($url, $list, $request = null)
 
         if (($address === '') || (ws_assist_outside_address_match($address, $list) === '')) {
             $out['refused'] = ($hop === 0) ? 'not_listed' : 'redirect_out';
+
+            return $out;
+        }
+
+        // ws_assist_outside_address() leaves the scheme's own port out.
+        if (parse_url($address, PHP_URL_PORT) !== null) {
+            $out['refused'] = 'port';
 
             return $out;
         }
@@ -436,6 +473,7 @@ function ws_assist_outside_refusal_text($refused, $error = '')
 {
     $texts = array(
         'not_listed'   => 'Outside the job\'s permission: this address is not on the job\'s list of web addresses. Read only an address of the list (source list names them).',
+        'port'         => 'Refused: only an address on the usual web ports (80 and 443) is read; this one names a port of its own.',
         'private'      => 'Refused: an address of a local or private network is never read.',
         'redirect_out' => 'Refused: the address redirects to an address that is not on the list.',
         'redirect_bad' => 'Refused: the address redirects too many times, or to nowhere.',
@@ -686,6 +724,21 @@ function ws_assist_outside_run($job, &$state, $args)
 }
 
 /**
+ * Did a tool's text stop at the read limit? pg_mcp_client_result_text()
+ * cuts by letters and ends the cut with "…", so letters are counted, not
+ * bytes: a whole answer in letters of two bytes is not cut. Pure.
+ *
+ * @param string $text
+ * @return bool
+ */
+function ws_assist_outside_mcp_cut($text)
+{
+    $text = (string) $text;
+
+    return (mb_strlen($text) >= WS_ASSIST_OUTSIDE_READ_MAX) && (mb_substr($text, -1) === '…');
+}
+
+/**
  * Calls a reading tool of a job's server with the account of the run's
  * actor where the server signs people in, else the site's.
  *
@@ -741,19 +794,22 @@ function ws_assist_outside_mcp_run($job, $servers, $args, $item)
     }
 
     if (!empty($out['task'])) {
+        // The service was called: the call keeps its line.
+        ws_assist_log((int) $job['id'], 'source_read', array('source' => 'mcp', 'name' => $name, 'refused' => 'later'), $item);
+
         return array('error' => 'The service would answer later; a job cannot wait for it. Go on without it.');
     }
 
     db("UPDATE ws_mcp_servers SET last_used = '" . time() . "' WHERE id = '" . (int) $server['id'] . "'");
 
     $text = pg_mcp_client_result_text($out['result'], WS_ASSIST_OUTSIDE_READ_MAX);
-    $bytes = strlen($text);
+    $cut = ws_assist_outside_mcp_cut($text);
 
-    ws_assist_log((int) $job['id'], 'source_read', array('source' => 'mcp', 'name' => $name, 'bytes' => $bytes, 'cut' => ($bytes >= WS_ASSIST_OUTSIDE_READ_MAX)), $item);
+    ws_assist_log((int) $job['id'], 'source_read', array('source' => 'mcp', 'name' => $name, 'bytes' => strlen($text), 'cut' => $cut), $item);
 
     if ($out['is_error']) {
         return array('error' => 'The tool answered with an error.') + ws_assist_outside_data('mcp', $wanted, $text, false);
     }
 
-    return ws_assist_outside_data('mcp', $wanted, ($text !== '') ? $text : '(empty)', $bytes >= WS_ASSIST_OUTSIDE_READ_MAX);
+    return ws_assist_outside_data('mcp', $wanted, ($text !== '') ? $text : '(empty)', $cut);
 }
