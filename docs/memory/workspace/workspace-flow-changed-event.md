@@ -11,6 +11,7 @@ description: Webhook event workspace.flow.changed (GF5): a flow made, published,
 ## What is not announced?
 - A draft saved again, a version brought back into the draft, a share: the flow's draft has no event.
 - The flows the site makes of old scheduled actions (`scheduled_convert.php`): a conversion, not a person's move.
+- The e-mail campaign profile switch (cron, `pg_profile_flow_switch_chain()` in `includes/fn/campaign_profile_switch.php`): a conversion too. Its writes run under `ws_events_hush()`, so no made, published or paused goes out. Before (#14487), made and published went out with the profile's owner as `by`, and a refused publish deleted the draft with no deleted after made, so a receiver kept a flow that never existed. PR #PRNUM.
 - The runs a deleted flow cancels (`workspace-flows-run-events.md`).
 - A move of a flow another request deleted meanwhile: `ws_flow_change_told()` (pure) lets a binned row tell only `deleted`. A publish racing a delete wrote its version, found the row binned in its UPDATE and still announced `published` after `deleted` (bug hunt 2026-12-08).
 
@@ -21,3 +22,4 @@ description: Webhook event workspace.flow.changed (GF5): a flow made, published,
 
 ## How is it tested?
 - `tests/workspace_flow_change_events_test.php`: the body against the catalogue's fields, the words rule, the catalogue line and scope, each move once after its write, only this file announces it.
+- `tests/campaign_profile_switch_test.php`: the switch's flow moves run inside its hush, released afterwards.

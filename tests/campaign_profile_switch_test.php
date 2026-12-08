@@ -28,6 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_anchors.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_conditions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_person.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_campaign.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_events.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_flow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 
@@ -435,4 +436,36 @@ function test_campaign_profile_switch_head_left_on()
 	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
 
 	pg_assert_contains('pg_profile_flow_heads_left_on(', $tick, 'the tick turns them off');
+}
+
+// The switch is a conversion, not a person's move: its flow's made,
+// published and paused went out as workspace.flow.changed with the owner as
+// by, and a refused publish deleted the draft with no deleted after made, so
+// a receiver kept a flow that never existed. The whole switch runs under
+// ws_events_hush(), released afterwards whatever happened.
+function test_campaign_profile_switch_announces_nothing()
+{
+	$chain = (new ReflectionFunction('pg_profile_flow_switch_chain'));
+	$lines = file($chain->getFileName());
+	$chain = implode('', array_slice($lines, $chain->getStartLine() - 1, $chain->getEndLine() - $chain->getStartLine() + 1));
+	$write = (new ReflectionFunction('pg_profile_flow_switch_chain_write'));
+	$write = implode('', array_slice($lines, $write->getStartLine() - 1, $write->getEndLine() - $write->getStartLine() + 1));
+
+	$hush = strpos($chain, 'ws_events_hush(true);');
+	$call = strpos($chain, 'pg_profile_flow_switch_chain_write(');
+	pg_assert_true(($hush !== false) && ($call > $hush), 'the switch writes under the hush');
+	pg_assert_true(strpos($chain, 'finally') > $call, 'the hush is released afterwards');
+	pg_assert_contains('ws_events_hush($held);', $chain, 'as it was before');
+
+	foreach (array('ws_flow_save(', 'ws_flow_publish(', 'ws_flow_pause(', 'DELETE FROM ws_flows') as $move) {
+		pg_assert_contains($move, $write, $move . ' inside the hushed write');
+		pg_assert_same(false, strpos($chain, $move), $move . ' not outside it');
+	}
+
+	// Under the hush nothing is recorded or queued.
+	pg_assert_false(ws_events_hush(), 'not held before');
+	ws_events_hush(true);
+	pg_assert_same(0, pg_announce('workspace.flow.changed', array('id' => 1, 'change' => 'made')), 'made is not queued');
+	pg_assert_same(0, pg_announce('workspace.flow.changed', array('id' => 1, 'change' => 'published')), 'published is not queued');
+	ws_events_hush(false);
 }
