@@ -78,6 +78,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             'form_limit_domain_hour'   => array(lang('Per e-mail domain'), 0, 10000),
         );
     }
+    // The device limit is refused the same way: an emptied box was floored
+    // to 1, so with the limit on every member kept a single device.
+    if (function_exists('pg_schema_has') && pg_schema_has('config', 'remember_me_device_limit')) {
+        $zero_off_boxes += array(
+            'remember_me_device_limit' => array(lang('Max devices per account'), 1, 1000),
+        );
+    }
     foreach ($zero_off_boxes as $zero_off_field => $zero_off_rule) {
         if (array_key_exists($zero_off_field, $_POST) && (pg_whole_number_in_range(post_value($zero_off_field), $zero_off_rule[1], $zero_off_rule[2]) === null)) {
             $liveform->mark_error($zero_off_field, lang(array('string' => '{var:1} must be a whole number from {var:2} to {var:3}.', 'vars' => $zero_off_rule)));
@@ -269,7 +276,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // yet (migration 4.14). Save it on its own, only when the column exists, so
     // the rest of Settings still saves either way.
     if (function_exists('pg_schema_has') && pg_schema_has('config', 'remember_me_device_limit')) {
-        db("UPDATE config SET remember_me_device_limit_enabled = '" . ((post_value('remember_me_device_limit_enabled') == '1') ? 1 : 0) . "', remember_me_device_limit = '" . max(1, (int) post_value('remember_me_device_limit')) . "'");
+        db("UPDATE config SET remember_me_device_limit_enabled = '" . ((post_value('remember_me_device_limit_enabled') == '1') ? 1 : 0) . "', remember_me_device_limit = '" . max(1, pg_parse_whole_number(post_value('remember_me_device_limit'), 1000)) . "'");
 
         // Strict mode arrives with migration 4.16, one release later than the
         // limit itself, so it gets its own column check.

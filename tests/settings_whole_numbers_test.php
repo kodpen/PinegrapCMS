@@ -133,3 +133,16 @@ function test_settings_whole_numbers_limits_are_refused_before_the_write()
 		pg_assert_true(($at !== false) && ($at < $seo_write), $name . ' refused before the config row is written');
 	}
 }
+
+function test_settings_whole_numbers_device_limit_is_refused_not_floored()
+{
+	// An emptied "Max devices per account" box was read as 0 and floored to
+	// 1: with the limit on, every member kept one remembered device.
+	$security = settings_whole_numbers_test_source('includes/settings/security.save.php');
+	pg_assert_contains("'remember_me_device_limit' => array(lang('Max devices per account'), 1, 1000)", $security, 'the device limit is range checked');
+	$at = strpos($security, "'remember_me_device_limit' => array(");
+	$stop = ($at === false) ? false : strpos($security, '$liveform->check_form_errors()', $at);
+	pg_assert_true(($stop !== false) && ($stop < strpos($security, 'db("UPDATE config')), 'refused before anything is written');
+	pg_assert_true(strpos($security, "max(1, (int) post_value('remember_me_device_limit'))") === false, 'no floor of the posted box is left');
+	pg_assert_contains("pg_parse_whole_number(post_value('remember_me_device_limit'), 1000)", $security, 'stored through the reader');
+}
