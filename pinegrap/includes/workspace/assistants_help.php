@@ -117,13 +117,14 @@ function ws_assistants_guide_steps($key)
         case 'ws-agents':
             return array(
                 array(
-                    'title' => lang('Make its application'),
-                    'text'  => lang('In Application Access, make an application for the agent: the agent reads and writes with that application\'s permissions.'),
+                    'title' => lang('Choose its kind'),
+                    'text'  => lang('An agent that works through an application reads and writes with the permissions of an application made in Application Access. One that runs on a model answers through the provider and model you choose.'),
                     'link'  => $access,
                 ),
                 array(
                     'title' => lang('Add the agent'),
-                    'text'  => lang('Press Add an agent, give it a handle and choose its application. Poll suits a session that stays open; push starts a new run on each knock.'),
+                    'text'  => lang('Press Add an agent, choose Works through an application or Runs on a model, and give it a handle.')
+                        . ' ' . lang('An application agent waits on its queue or is knocked at an address: poll suits a session that stays open; push starts a new run on each knock.'),
                 ),
                 array(
                     'title' => lang('Add it to a channel'),
@@ -141,7 +142,8 @@ function ws_assistants_guide_steps($key)
             return array(
                 array(
                     'title' => lang('Add a server'),
-                    'text'  => lang('Press Add a server: a ready-made connector takes one click, any other is added by its address.'),
+                    'text'  => lang('Press Add a server and give its address. The ready-made connectors are added, with their sign-in, on their pages in Connections.'),
+                    'link'  => array('connections.php', 'bi-plug', lang('Connections')),
                 ),
                 array(
                     'title' => lang('Turn its tools on'),
@@ -159,11 +161,19 @@ function ws_assistants_guide_steps($key)
             );
 
         case 'ws-voice':
+            // OpenAI's key is kept on its connection (CX9b), not on the card.
+            $openai = function_exists('pg_ai_connection_page_url') ? pg_ai_connection_page_url('openai') : '';
+
+            if ($openai === '') {
+                $openai = 'connections.php';
+            }
+
             return array(
                 array(
                     'title' => lang('Choose the service'),
-                    'text'  => lang('Choose OpenAI, or the address of any service that answers like OpenAI\'s /audio/transcriptions, and give its key.')
+                    'text'  => lang('Choose OpenAI and connect it in Connections, or Custom address with the address and key of any service that answers like OpenAI\'s /audio/transcriptions.')
                         . ' ' . lang('The site\'s own account at the service pays for the transcripts.'),
+                    'link'  => array($openai, 'bi-plug', lang('Connections')),
                 ),
                 array(
                     'title' => lang('Switch it on'),
@@ -275,7 +285,9 @@ function ws_settings_assistants_guide_drawer($key, $in_dialog, $missing = array(
 
     $list = '';
 
-    foreach ((array) $missing as $sentence) {
+    // Voice hands over the transcripts' and the speech's lists together: a
+    // sentence both name (the database, cURL) stands once.
+    foreach (array_unique(array_map('strval', (array) $missing)) as $sentence) {
         $list .= '<li>' . h($sentence) . '</li>';
     }
 

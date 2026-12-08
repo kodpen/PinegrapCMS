@@ -108,3 +108,37 @@ function test_settings_assistants_help_cards()
 	pg_assert_contains('ws_settings_assistants_guide_drawer(', settings_assistants_help_test_source('includes/settings/workspace_assistants.php'), 'the pane draws the guides');
 	pg_assert_contains("lang('Start from an application')", settings_assistants_help_test_source('includes/workspace/agents_settings.php'), 'Add an agent offers an application');
 }
+
+function test_settings_assistants_help_missing_once()
+{
+	// Voice's drawer gets the transcripts' and the speech's lists together:
+	// a sentence both name (the database, cURL) stands once.
+	$db = lang('The database has not been upgraded yet.');
+	$drawer = ws_settings_assistants_guide_drawer('ws-voice', true, array($db, $db));
+	pg_assert_same(1, substr_count($drawer, '<li>' . h($db) . '</li>'), 'a sentence named twice is listed once');
+}
+
+function test_settings_assistants_help_steps_match_forms()
+{
+	$text = function ($key) {
+		$out = '';
+
+		foreach (ws_assistants_guide_steps($key) as $step) {
+			$out .= $step['text'] . ' ' . (isset($step['link']) ? $step['link'][0] : '') . "\n";
+		}
+
+		return $out;
+	};
+
+	// Site Settings' Add a server takes an address; the ready-made
+	// connectors are added on their pages in Connections.
+	pg_assert_true(strpos($text('ws-mcp'), 'one click') === false, 'MCP: no one-click connector in Add a server');
+	pg_assert_contains('connections.php', $text('ws-mcp'), 'MCP: a step leads to Connections');
+
+	// An agent may run on a model, with no application.
+	pg_assert_contains(lang('Runs on a model'), $text('ws-agents'), 'agents: the model kind is named');
+
+	// OpenAI's key is kept on its connection, not typed on the card.
+	pg_assert_contains('connections.php', $text('ws-voice'), 'voice: a step leads to Connections');
+	pg_assert_contains(lang('Custom address'), $text('ws-voice'), 'voice: the custom address takes the key');
+}
