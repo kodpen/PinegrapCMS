@@ -6,8 +6,9 @@
  * and the card a run started there leaves in the channel.
  *
  * The composer lists the flows the member may start in the channel: live,
- * started by hand, run or edit access, and an owner still on the staff who
- * may write in the channel (the run's tasks carry the owner's name). The
+ * started by hand, run or edit access, and an owner whose flows may run (on
+ * the staff, or a role-3 member listing their own) who may write in the
+ * channel (the run's tasks carry the owner's name). The
  * start itself is the flow canvas's own (ws_flow_run_start() with the
  * channel named, ws_flow_run_channel_check()), so the list and the start
  * cannot disagree for long.
@@ -32,11 +33,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * May this flow be started from the channel's composer? Live with a
  * published version, started by hand, run or edit access for the person,
- * and an owner on the staff who may write in the channel.
+ * and an owner whose flows the person may start who may write in the
+ * channel (ws_flow_runnable_owner_ok()).
  *
  * @param array  $row      ws_flows row with access
  * @param string $start    ws_flow_start_kind() of its live version
- * @param bool   $owner_ok the owner is on the staff and may write in the channel
+ * @param bool   $owner_ok the person may start the owner's flows and the owner may write in the channel
  * @return bool
  */
 function ws_flow_runnable_here($row, $start, $owner_ok)
@@ -46,6 +48,21 @@ function ws_flow_runnable_here($row, $start, $owner_ok)
         && in_array((string) ($row['access'] ?? ''), array('run', 'edit'), true)
         && ((string) $start === 'manual')
         && $owner_ok;
+}
+
+/**
+ * May the person start a flow of this owner, by the owner's kind
+ * (ws_flow_builder_kind()): any staff member's flow, and a role-3 member's
+ * own flow by its owner alone (ws_flow_member_starter_refusal()). Pure.
+ *
+ * @param string $builder   staff | member | '' (off the team)
+ * @param int    $owner_id
+ * @param int    $viewer_id
+ * @return bool
+ */
+function ws_flow_runnable_owner_ok($builder, $owner_id, $viewer_id)
+{
+    return ((string) $builder === 'staff') || (((string) $builder === 'member') && ((int) $owner_id === (int) $viewer_id));
 }
 
 /**
@@ -78,9 +95,14 @@ function ws_flows_runnable_in($viewer, $channel_id)
     foreach ($rows as $row) {
         $owner_id = (int) $row['owner_id'];
 
+        // The owner's flows may run (staff, or a role-3 member building
+        // their own), the person may start them (ws_flow_run_start_check()
+        // asks the same) and the owner may write in the channel.
         if (!isset($owners[$owner_id])) {
             $owner = ws_change_viewer_for_id($owner_id);
-            $owners[$owner_id] = is_array($owner) && ws_can_schedule($owner) && ws_can_post_channel($owner, $channel);
+            $owners[$owner_id] = is_array($owner) && ws_flow_builder($owner)
+                && ws_flow_runnable_owner_ok(ws_flow_builder_kind($owner), $owner_id, $viewer['id'])
+                && ws_can_post_channel($owner, $channel);
         }
 
         if (ws_flow_runnable_here($row, $starts[(int) $row['id']] ?? '', $owners[$owner_id])) {
