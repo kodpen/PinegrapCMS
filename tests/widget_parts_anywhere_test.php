@@ -203,3 +203,32 @@ function test_widget_parts_anywhere_page_fact_condition_wraps_marker()
 	$found = pg_sw_away_collect($html);
 	pg_assert_same('__in_stock', $found[0]['node']['props']['_bindings']['show_if']);
 }
+
+// A product view whose Cross-sell was moved out as a part: the part is
+// handed to the widget before the default parts are given, so the widget
+// does not add its default Cross-sell again and the block shows once.
+function test_widget_parts_anywhere_moved_cross_sell_is_not_added_again()
+{
+	$cross = pg_sw_part_catalog_cross_sell(array());
+	$part = _wpa_part($cross[0], 7);
+	$page = _render_tree_node(_wpa_root(array(_wpa_el('div', 'col', array($part)))), 0, 0);
+	$configs = array(
+		7 => array('regionType' => 'catalog_item_view', '_tree_json' => json_encode(_wpa_widget_tree(array(_wpa_bound('h1', 'h3', '__name'))))),
+		8 => array('regionType' => 'catalog_listing', '_tree_json' => json_encode(_wpa_widget_tree(array()))),
+	);
+	$away = pg_sw_away_hand($page, $configs, 'q1.');
+	pg_assert_same(array(7), array_keys($away));
+	pg_assert_same(array('q1.0'), array_keys($away[7]));
+	$tree_json = pg_sw_default_parts_apply($configs[7]['_tree_json'], 'catalog_item_view', $configs[7]);
+	pg_assert_same(1, substr_count($tree_json, '"product.related"'));
+	pg_assert_contains('<!--pg-wpart-s:q1.0-->', $tree_json);
+	// A widget that is no detail view takes no part.
+	pg_assert_same(json_encode(_wpa_widget_tree(array())), $configs[8]['_tree_json']);
+
+	// _expand_system_widgets() hands the parts over before the default parts.
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$from = strpos($src, 'function _expand_system_widgets(');
+	$hand = strpos($src, 'pg_sw_away_hand(', $from);
+	$defaults = strpos($src, 'pg_sw_default_parts_apply(', $from);
+	pg_assert_true($hand !== false && $defaults !== false && $hand < $defaults);
+}

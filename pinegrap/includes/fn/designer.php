@@ -961,6 +961,17 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
                               : (isset($configs[$ov_sid]['_tree_json']) ? $configs[$ov_sid]['_tree_json'] : '');
         $configs[(int)$ov_sid] = $ov_cfg;
     }
+    // The parts of a detail widget placed elsewhere on the page go to the
+    // end of its main loop, so its renderer draws them from its record; each
+    // is cut out of the widget's output and put where its marker stands
+    // (widgets_parts_anywhere.php). Before the default parts below: a block
+    // moved out as a part is placed, so its default is not added again.
+    // Keys are unique to this pass: a nested pass has its own.
+    static $away_pass = 0;
+    $away_prefix = 'p' . (++$away_pass) . '.';
+    $away = pg_sw_away_hand($html, $configs, $away_prefix);
+    $away_spans = array();
+
     // A saved tree still binding a token a default part now draws gets the
     // part here, the one door every render passes (widgets_parts.php).
     foreach ($configs as $c_sid => $c_cfg) {
@@ -968,27 +979,6 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             $c_cfg['_tree_json'], isset($c_cfg['regionType']) ? (string)$c_cfg['regionType'] : '', $c_cfg, $email
         );
     }
-
-    // The parts of a detail widget placed elsewhere on the page go to the
-    // end of its main loop, so its renderer draws them from its record; each
-    // is cut out of the widget's output and put where its marker stands
-    // (widgets_parts_anywhere.php). Keys are unique to this pass: a nested
-    // pass has its own.
-    static $away_pass = 0;
-    $away_prefix = 'p' . (++$away_pass) . '.';
-    $away = array();
-    foreach (pg_sw_away_collect($html) as $away_i => $away_part) {
-        $away_sid = $away_part['sid'];
-        if ($away_part['node'] === null || !isset($configs[$away_sid])
-            || !in_array(isset($configs[$away_sid]['regionType']) ? $configs[$away_sid]['regionType'] : '', pg_sw_away_kinds(), true)) {
-            continue;
-        }
-        $away[$away_sid][$away_prefix . $away_i] = $away_part['node'];
-    }
-    foreach ($away as $away_sid => $away_nodes) {
-        $configs[$away_sid]['_tree_json'] = pg_sw_away_inject($configs[$away_sid]['_tree_json'], $away_nodes);
-    }
-    $away_spans = array();
 
     // A widget's records show their pictures through bound ^^tokens^^, so
     // their srcset is written on each widget's finished output

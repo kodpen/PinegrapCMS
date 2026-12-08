@@ -136,6 +136,30 @@ function pg_sw_away_inject($tree_json, $parts)
     return json_encode($tree);
 }
 
+// Hands each part marker of $html to its widget in $configs (sid =>
+// settings with '_tree_json'): a detail view drawn in this pass gets the
+// subtrees added to its tree (pg_sw_away_inject()). Returns sid => (key =>
+// subtree), keys being $prefix and the marker's place in $html. Called
+// before the default parts are given (pg_sw_default_parts_apply()), so a
+// block moved out as a part counts as placed and the widget does not add
+// its default block again.
+function pg_sw_away_hand($html, &$configs, $prefix)
+{
+    $away = array();
+    foreach (pg_sw_away_collect($html) as $i => $part) {
+        $sid = $part['sid'];
+        if ($part['node'] === null || !isset($configs[$sid])
+            || !in_array(isset($configs[$sid]['regionType']) ? $configs[$sid]['regionType'] : '', pg_sw_away_kinds(), true)) {
+            continue;
+        }
+        $away[$sid][$prefix . $i] = $part['node'];
+    }
+    foreach ($away as $sid => $nodes) {
+        $configs[$sid]['_tree_json'] = pg_sw_away_inject(isset($configs[$sid]['_tree_json']) ? $configs[$sid]['_tree_json'] : '', $nodes);
+    }
+    return $away;
+}
+
 // The spans of $keys cut out of the widget output $html: key => the part
 // as drawn. A key the widget did not draw (no record, a condition cut it)
 // is missing.
