@@ -326,3 +326,14 @@ function test_workspace_task_fields_choices_keep_held_keys()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/task_fields.php');
 	pg_assert_true(strpos($source, 'ws_task_field_request_data($request, $field, ws_task_field_held_values($field))') !== false, 'the window passes the keys the channel\'s tasks hold');
 }
+
+// Esc in the window's "Rename" gives the name up: the window draws its rows
+// again, and the browser's blur of the removed name field must not save it.
+function test_workspace_task_fields_rename_escape_gives_up()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$rename = substr($source, strpos($source, 'function rename(field, row)'), 1600);
+
+	pg_assert_true(strpos($rename, 'state.renameStop = function () {') !== false, 'Rename leaves a way to give it up');
+	pg_assert_true(preg_match('/if \(state\.renameStop\) \{\s*state\.renameStop\(\);/', $source) === 1, 'Esc gives the name up before the rows are drawn again');
+}
