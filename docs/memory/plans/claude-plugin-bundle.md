@@ -12,12 +12,12 @@ description: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's dire
 - Anthropic's rules for bundles and connectors, and our tools checked against them: `api/claude-plugin-census.md`, `api/claude-plugin-tool-check.md`.
 
 ## Which steps?
-- Owner (2026-11-24): the rest (CB3, CB5) waits until after the launch, as the directory asks for a demo (`workflow/after-launch-roadmap.md`).
+- Owner (2026-12-08, `workflow/decisions-made-product-188.md`): CB3 is written now, before the launch, as his test site runs the published beta. One worker has it; no coordinator gives it out again. The listing (CB4, CB4b) waits for the release, and CB5 comes after CB4.
 - The steps CB1 to CB5 and what waits for the release of 2026.11.0: `claude-plugin-bundle-steps.md`. CB1 and CB2 are done; the "Connect to Claude" button (CB4a) goes now.
 
 ## What is asked of the owner along the way?
-- Before CB3: he opens the public repository (a session creates none, as step A8 of `agent-channel-steps-2.md`) and names it.
-- Before CB3: policy 3F (the developer controls every endpoint) against sites that are their owners'; the architect asks him.
+- He opens the public repository (a session creates none, as step A8 of `agent-channel-steps-2.md`) and names it; until then CB3 keeps the bundle as a folder of its own with no remote.
+- Before CB4: policy 3F (the developer controls every endpoint) against sites that are their owners'; the architect asks him with what CB3 reads on Anthropic's pages.
 - Before CB4: the privacy policy address, the support contact, the icon, and the filled test site reviewers sign in to. He submits from his own account; a session accepts no terms.
 - The setup page the listing links to is user documentation: written on pinegrap.com, never in this repository (`workflow/owner-rules.md`).
 

@@ -15,7 +15,7 @@ description: Decisions made, product part 104 (2026-11-24 on): launch aimed at 1
 
 ## Does the Claude plugin bundle come before the launch? (owner, 2026-11-24, agent channel)
 - No. His words: "claude eklenti paketi lansman sonrasına kalıyor çünkü demo istiyorlar." The directory asks for a demo, which needs the launched product.
-- CB3 and CB5 of `plans/claude-plugin-bundle.md` are not given out before the launch.
+- CB3 of `plans/claude-plugin-bundle.md` was opened before the launch on 2026-12-08 (`decisions-made-product-188.md`); its listing steps still wait for the release.
 
 ## Does the mobile API work go on? (owner, 2026-11-24, agent channel)
 - Yes. His words: "mobil uygulama bir taraftan geliştiriliyor o yüzden mobil uygulama api devam etmeli".

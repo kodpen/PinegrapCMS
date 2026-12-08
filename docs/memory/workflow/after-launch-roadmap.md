@@ -1,6 +1,6 @@
 ---
 name: after-launch-roadmap
-description: Roadmap: the work the owner put after the launch (aimed at 1 January 2027), not given out before it: the addons table with AH4 to AH8, the Claude plugin bundle CB3 and CB5
+description: Roadmap: the work the owner put after the launch (aimed at 1 January 2027), not given out before it: the addons table with AH4 to AH8, GitHub acting from a channel, the own rich text editor, the designer core split
 ---
 
 ## What is this list?
@@ -13,7 +13,6 @@ description: Roadmap: the work the owner put after the launch (aimed at 1 Januar
 - GitHub in a channel, the acting part: a comment written from the channel, a check run again, an issue opened from a message. Owner (2026-11-29, `decisions-made-product-128.md`); the tracking part comes first.
 - The house's own rich text editor, which follows CKEditor 4: its plan is written by the architect after the launch (`ui/rich-text-editor-own.md`). Owner (2026-11-30, `decisions-made-product-129.md`).
 - The split of the designer's core (`assets/js/style_designer.src.js`): the architect's proposal, which the owner agreed with on 2026-11-30 (`workflow/large-files-proposal.md`).
-- Claude plugin bundle: CB3 (the bundle in the plugin's repository) and CB5 (close-out) of `plans/claude-plugin-bundle.md`. Owner (2026-11-24): the directory asks for a demo.
 
 ## What is held for another reason?
 - Design template plans: paused (`coordinator-no-plans.md`).
