@@ -340,7 +340,8 @@ function ws_assist_fn_value($field, $value)
 function ws_assist_fn_show($value, $limit = 300)
 {
     $labels = array_column(array_filter((array) $value, 'is_array'), 'label');
-    $text = lang(array('string' => '{var:1} fields', 'vars' => count($labels))) . (empty($labels) ? '' : ': ' . implode(', ', $labels));
+    $count = (count($labels) === 1) ? lang('1 field') : lang(array('string' => '{var:1} fields', 'vars' => count($labels)));
+    $text = $count . (empty($labels) ? '' : ': ' . implode(', ', $labels));
 
     return (mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text;
 }

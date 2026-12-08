@@ -310,3 +310,9 @@ function test_workspace_flow_assist_form_new_message_no_markup()
 		'name' => '', 'fields' => array(1), 'message' => '<script>alert(1)</script>',
 	)));
 }
+
+function test_workspace_flow_assist_form_new_show_one_field()
+{
+	pg_assert_same('1 field: Name', ws_assist_fn_show(array(array('label' => 'Name'))));
+	pg_assert_same('2 fields: Name, Day', ws_assist_fn_show(array(array('label' => 'Name'), array('label' => 'Day'))));
+}
