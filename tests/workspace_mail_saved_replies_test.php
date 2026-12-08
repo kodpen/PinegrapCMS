@@ -67,6 +67,7 @@ function test_ws_mail_saved_reply_wiring()
 	pg_assert_contains('R.cached(channelId, h.api, check)', $js, 'the list filled for the channel');
 	pg_assert_contains('R.match(replies || [], semi.word, 8)', $js, 'the same order as the composer');
 	pg_assert_contains("setSelectionRange(start, caret)", $js, 'the pick replaces ;word');
+	pg_assert_contains("'ws-picker-meta', R.meta(item, h.t)", $js, 'a team reply is marked as in the composer');
 
 	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('.ws-mail-reply-box .ws-picker', $css, 'the list opens under the answer');

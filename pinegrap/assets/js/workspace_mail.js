@@ -679,7 +679,8 @@
                 row.type = 'button';
                 row.appendChild(h.icon('bi-chat-square-quote'));
                 row.appendChild(h.el('span', 'ws-picker-label', item.title));
-                row.appendChild(h.el('span', 'ws-picker-meta', ';' + item.shortcut));
+                // ";shortcut · Team" for a team reply, as the composer's list.
+                row.appendChild(h.el('span', 'ws-picker-meta', R.meta(item, h.t)));
                 row.title = R.preview(item, 160);
                 // Keep the caret in the answer until the pick.
                 row.addEventListener('mousedown', function (event) {
