@@ -10,7 +10,9 @@
 
 // HTML fragment of a record's SEO analysis: the heading, the score checklist
 // and an edit link, or with fragment=checklist the checklist alone (a list's
-// Details panel and the run buttons). It renders no page frame.
+// Details panel and the run buttons). It renders no page frame. A page or
+// product is recalculated first, unless read=stored asks for the stored
+// analysis (a list's Details panel).
 
 include('init.php');
 require_once(dirname(__FILE__) . '/seo.php');
@@ -126,7 +128,14 @@ if (($_GET['action'] ?? '') === 'structure') {
 // one record, a handful of queries, and the operator is explicitly asking
 // for its current state. This is also the whole of what action=score does -
 // the button asks for the panel, and building the panel recomputes.
-if (pg_seo_schema_ready()) {
+//
+// read=stored answers from the stored analysis without recomputing: a list's
+// Details panel asks for it with every row it shows, and a walk down the
+// list with the arrow keys would otherwise recalculate each row it passes.
+// A button's action always recomputes.
+$seo_read_stored = (($_GET['read'] ?? '') === 'stored') && !isset($_GET['action']);
+
+if (pg_seo_schema_ready() && !$seo_read_stored) {
     pg_seo_recalculate($type, array($id));
 }
 

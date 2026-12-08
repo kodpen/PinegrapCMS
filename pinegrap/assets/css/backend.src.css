@@ -35520,6 +35520,9 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   display: flex;
   flex-direction: column;
   min-height: 16rem;
+  /* The whole list reads at the look's text size: rows, the phone card and
+     the details panel; a part with a size of its own keeps it. */
+  font-size: var(--pg-text-base);
   max-height: calc(100dvh - var(--pg-list-table-top, 12rem) - 1rem);
   overflow: hidden;
 }
@@ -35570,11 +35573,26 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   border-bottom: 1px solid var(--pg-list-table-line);
   background: linear-gradient(var(--pg-list-table-row-tint), var(--pg-list-table-row-tint));
   box-shadow: none;
-  color: var(--pg-fg-body);
+  color: var(--pg-fg-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: middle;
+}
+/* The record's name leads the row; the other cells read in the second text
+   colour, figures keep the text colour. The last row closes on the frame
+   without a line of its own. */
+.pg-list-table-grid > tbody > tr > td:first-child,
+.pg-list-table-grid > tbody > tr > td.text-end {
+  color: var(--pg-fg-body);
+}
+.pg-list-table-grid > tbody > tr > td a[data-pg-open] {
+  color: var(--pg-fg-body);
+  font-weight: var(--pg-weight-strong);
+  text-decoration: none;
+}
+.pg-list-table-grid > tbody > tr:last-child > td {
+  border-bottom-color: transparent;
 }
 /* A thumbnail is a 32 px square with the icon tile's corners; the details
    panel and the phone card show the picture whole. The cells print their
@@ -35614,19 +35632,16 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   .pg-list-table-grid > tbody > tr > [data-pg-col="actions"] {
     background: linear-gradient(var(--pg-list-table-row-tint), var(--pg-list-table-row-tint)), var(--pg-list-table-bg);
   }
+  /* No standing line beside the sticky columns: the columns between
+     slide under them. The shown row carries the accent at its left edge. */
   .pg-list-table-grid > * > tr > :first-child {
     inset-inline-start: 0;
-    box-shadow: inset -1px 0 0 var(--pg-list-table-line);
   }
   .pg-list-table-grid > * > tr > [data-pg-col="actions"] {
     inset-inline-end: 0;
-    box-shadow: inset 1px 0 0 var(--pg-list-table-line);
   }
-  .pg-list-table-grid > thead > tr > :first-child {
-    box-shadow: inset -1px 0 0 var(--pg-list-table-line), inset 0 -1px 0 var(--pg-list-table-line);
-  }
-  .pg-list-table-grid > thead > tr > [data-pg-col="actions"] {
-    box-shadow: inset 1px 0 0 var(--pg-list-table-line), inset 0 -1px 0 var(--pg-list-table-line);
+  .pg-list-table-grid > tbody > tr.pg-list-table-selected > :first-child {
+    box-shadow: inset 3px 0 0 var(--pg-accent);
   }
   .pg-list-table-grid > thead > tr > :first-child,
   .pg-list-table-grid > thead > tr > [data-pg-col="actions"] {
@@ -35656,10 +35671,22 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
     text-overflow: ellipsis;
   }
 }
-/* The row's own buttons: small, at the row's right end. */
+/* The row's own buttons (pg_list_table.js lookButtons()): small icon
+   buttons 2 px apart at the row's right end, quiet until the row is
+   pointed at, holds the focus or is shown. */
 .pg-list-table-grid > tbody > tr > td[data-pg-col="actions"] {
   padding-inline: 10px;
   text-align: end;
+}
+.pg-list-table-grid > tbody > tr > td[data-pg-col="actions"] :is(.pg-icon-button, .pg-button) {
+  vertical-align: middle;
+  color: var(--pg-fg-3);
+}
+.pg-list-table-grid > tbody > tr > td[data-pg-col="actions"] :is(.pg-icon-button, .pg-button) + :is(.pg-icon-button, .pg-button) {
+  margin-inline-start: 2px;
+}
+.pg-list-table-grid > tbody > tr:is(:hover, :focus-within, .pg-list-table-selected) > td[data-pg-col="actions"] :is(.pg-icon-button, .pg-button) {
+  color: var(--pg-fg-body);
 }
 .pg-list-table-grid > tbody > tr > td[data-pg-col="actions"] .btn {
   --bs-btn-min-height: 28px;
@@ -35745,7 +35772,15 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   margin-inline-end: 6px;
   border-inline-end: 1px solid var(--pg-list-table-line);
 }
-/* A screen's bulk buttons, sized as the bar's small buttons. */
+/* A screen's bulk buttons (pg_list_table.js lookButtons()): small ghost
+   buttons in the text colour, a deleting one in the rose text tone. A
+   button the driver has not drawn keeps the bar's small size. */
+.pg-list-table-actions .pg-button-ghost {
+  color: var(--pg-fg-body);
+}
+.pg-list-table-actions .pg-button-ghost.is-deleting {
+  color: var(--pg-tone-rose-text);
+}
 .pg-list-table-actions .btn {
   --bs-btn-min-height: 28px;
   --bs-btn-padding-y: 0;
@@ -35894,10 +35929,11 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
 }
 /* The details panel, one rule for every list (ui/details-panel-rule.md):
    a header strip (title and close), then in this order the record's name
-   as the heading, its pictures, one line per other column (a fixed label
-   column at the left, the value at the right, a hairline between lines,
-   the same spacing everywhere), and the row's buttons last. A column with
-   nothing in its cell is left out (pg_list_table.js detailsSections()). */
+   as the heading, the row's buttons with their names, its pictures, one
+   line per other column (a fixed label column at the left, the value at
+   the right, no line between them), and the fragment a cell names (the
+   SEO analysis) last. A column with nothing or only a dash in its cell is
+   left out (pg_list_table.js detailsSections()). */
 .pg-list-table-details {
   display: flex;
   flex-direction: column;
@@ -35949,13 +35985,11 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   display: grid;
   grid-template-columns: var(--pg-list-table-label) minmax(0, 1fr);
   margin: 0;
-  border-bottom: 1px solid var(--pg-list-table-line);
 }
 .pg-list-table-details dt,
 .pg-list-table-details dd {
   margin: 0;
-  padding-block: 0.5rem;
-  border-top: 1px solid var(--pg-list-table-line);
+  padding-block: 0.3125rem;
 }
 .pg-list-table-details dt {
   padding-inline-end: 0.75rem;
@@ -35970,12 +36004,14 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   line-height: 1.5rem;
   overflow-wrap: anywhere;
 }
-/* A fragment a cell's link loaded (the SEO analysis) spans the panel
-   under its column's line, part of that line. */
-.pg-list-table-details dd.pg-list-table-details-more {
-  grid-column: 1 / -1;
-  padding-top: 0;
-  border-top: 0;
+/* The fragment a cell names (the SEO analysis): the last section, under
+   the column's heading as a group label. */
+.pg-list-table-details-load {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--pg-list-table-line);
+}
+.pg-list-table-details-load > .pg-group-label {
+  margin: 0 0 0.5rem;
 }
 /* A cell that names the first few of many (All Tax Zones' Countries): the
    row shows the few, the details panel the whole list. */
@@ -35992,9 +36028,8 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem;
-}
-.pg-list-table-details-actions .btn {
-  margin: 0 !important;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--pg-list-table-line);
 }
 /* Below 1024 px the details panel is a sheet over the list's right side. */
 @media (max-width: 1023.98px) {

@@ -506,22 +506,26 @@
         return next;
     }
 
-    /** The model's columns again; the details panel keeps its state. */
     /**
      * The details panel's sections, one rule for every list: the first
-     * column (the record's name) as the title, then the pictures, then a
-     * label/value line per other column, then the row's buttons; a column
-     * whose cell holds nothing is left out. columns: in the user's order;
-     * hasValue(key): whether the row's cell shows anything.
+     * column (the record's name) as the title, then the row's buttons, the
+     * pictures, a label/value line per other column, and last the section a
+     * cell's link loads (the SEO analysis); a column whose cell holds
+     * nothing is left out. columns: in the user's order; hasValue(key):
+     * whether the row's cell shows anything; loads(key): whether the cell
+     * names a fragment for the panel (data-pg-details-load), the first one
+     * taken.
      */
-    function detailsSections(columns, hasValue) {
-        var sections = { title: null, pictures: [], fields: [], actions: [] };
+    function detailsSections(columns, hasValue, loads) {
+        var sections = { title: null, actions: [], pictures: [], fields: [], load: null };
 
         columns.forEach(function (column, index) {
             if (index === 0) {
                 sections.title = column.key;
             } else if (!hasValue(column.key)) {
                 return;
+            } else if ((sections.load === null) && loads && loads(column.key)) {
+                sections.load = column.key;
             } else if (column.kind === 'image') {
                 sections.pictures.push(column.key);
             } else if (column.kind === 'actions') {
@@ -534,6 +538,53 @@
         return sections;
     }
 
+    /**
+     * Whether a cell shows only a dash (a list's mark for "none"), which the
+     * details panel leaves out like an empty cell. A dash beside a picture,
+     * an icon, a field or a link is a value.
+     */
+    function cellDash(cell) {
+        return /^[-\u2013\u2014]$/.test((cell.textContent || '').trim()) && !cell.querySelector('img, svg, i, input, select, textarea, button, a[href]');
+    }
+
+    /** The classes that draw a Bootstrap button, replaced by the look's. */
+    var BUTTON_DRAW = /^(btn|btn-(sm|lg|solid|outline|ghost|text|link|subtle)|theme-[a-z-]+|pg-button(-[a-z]+)?|pg-icon-button(-[a-z]+)?|is-deleting|m[setbxy]?-([0-9]|auto))$/;
+
+    /**
+     * A button's classes in the look: the drawing classes (btn, its sizes
+     * and variants, theme-*, the look's own, an outer margin) go, the
+     * hooks a screen's script reads stay, then look's classes follow.
+     */
+    function buttonLook(className, look) {
+        return String(className || '').split(/\s+/).filter(function (name) {
+            return name && !BUTTON_DRAW.test(name);
+        }).concat(look).join(' ');
+    }
+
+    /**
+     * A button's visible words: its text without the icons, badges and the
+     * words only a screen reader hears.
+     */
+    function buttonWords(button) {
+        var words = '';
+
+        Array.prototype.forEach.call(button.childNodes, function (node) {
+            if (node.nodeType === 3) {
+                words += node.textContent;
+            } else if ((node.nodeType === 1) && !node.matches('i, svg, img, .bi, .badge, .visually-hidden')) {
+                words += node.textContent;
+            }
+        });
+
+        return words.trim();
+    }
+
+    /** A button's name: its aria-label, else its tooltip or title. */
+    function buttonName(button) {
+        return button.getAttribute('aria-label') || button.getAttribute('data-bs-title') || button.getAttribute('data-bs-original-title') || button.getAttribute('title') || '';
+    }
+
+    /** The model's columns again; the details panel keeps its state. */
     function columnsReset(state) {
         return { order: [], hidden: {}, details: prefsClean(state).details };
     }
@@ -677,7 +728,7 @@
         this.prefs = prefsClean(this.readPrefs());
         this.columns = columnsView(this.model, this.prefs);
         this.current = null;
-        // The fragment a cell's link loaded into the details: { id, key, box }.
+        // The fragment a row's cell names, loaded into the details: { id, key, box }.
         this.loaded = null;
         // The details sheet below 1024 px: pressed on this page, never kept.
         this.sheet = false;
@@ -730,6 +781,7 @@
         this.fit();
         this.paint();
         this.markEmpty(this.tbody.rows);
+        this.lookButtons(this.tbody, this.bar);
         this.watch();
         this.watchThumbs(this.tbody);
         this.watchPhone();
@@ -741,6 +793,32 @@
             this.quickInit();
         }
     }
+
+    /**
+     * The row buttons and the bar's bulk buttons in the look, one way for
+     * every list: a button of an actions column is a small icon button, a
+     * small ghost button when it shows words; a bulk button is a small
+     * ghost button, a deleting one (theme-danger) in the rose text tone.
+     * Its name (aria-label, tooltip), its hooks and a badge stay. scope:
+     * the table body or a row; the bar once, when the list is built.
+     */
+    Driver.prototype.lookButtons = function (scope, bar) {
+        var selector = this.model.filter(actionsColumn).map(function (column) {
+            return 'td[data-pg-col="' + String(column.key).replace(/["\\]/g, '') + '"] .btn';
+        }).join(', ');
+
+        if (selector && scope && scope.querySelectorAll) {
+            Array.prototype.forEach.call(scope.querySelectorAll(selector), function (button) {
+                button.className = buttonLook(button.className, buttonWords(button) ? 'pg-button pg-button-ghost pg-button-sm' : 'pg-icon-button pg-icon-button-sm');
+            });
+        }
+
+        if (bar) {
+            Array.prototype.forEach.call(bar.querySelectorAll('.pg-list-table-actions .btn'), function (button) {
+                button.className = buttonLook(button.className, 'pg-button pg-button-ghost pg-button-sm' + (button.classList.contains('theme-danger') ? ' is-deleting' : ''));
+            });
+        }
+    };
 
     Driver.prototype.build = function () {
         var self = this;
@@ -1143,11 +1221,10 @@
         }
 
         var body = this.detailsBody;
-        var loaded = this.loaded;
 
         // A fragment loaded for one row goes once another row is shown.
-        if (loaded && (!row || (loaded.id !== row.getAttribute('data-pg-id')))) {
-            loaded = this.loaded = null;
+        if (this.loaded && (!row || (this.loaded.id !== row.getAttribute('data-pg-id')))) {
+            this.loaded = null;
         }
 
         body.textContent = '';
@@ -1175,11 +1252,13 @@
             return (typeof cells[key].pgQuickHtml === 'string') ? cells[key].pgQuickHtml : cells[key].innerHTML;
         };
         var sections = detailsSections(this.columns.filter(function (column) { return !!cells[column.key]; }), function (key) {
-            return cellShows(cells[key]);
+            return cellShows(cells[key]) && !cellDash(cells[key]);
+        }, function (key) {
+            return !!cells[key].querySelector('[data-pg-details-load]');
         });
         var block = function (className, keys) {
             if (!keys.length) {
-                return;
+                return null;
             }
 
             var div = document.createElement('div');
@@ -1187,6 +1266,7 @@
             div.className = className;
             div.innerHTML = keys.map(markup).join('');
             body.appendChild(div);
+            return div;
         };
 
         if (sections.title) {
@@ -1195,6 +1275,25 @@
             title.className = 'pg-list-table-details-title';
             title.innerHTML = markup(sections.title);
             body.appendChild(title);
+        }
+
+        // The row's buttons under the name, each with its icon and its name.
+        var actions = block('pg-list-table-details-actions', sections.actions);
+
+        if (actions) {
+            Array.prototype.forEach.call(actions.querySelectorAll('.pg-icon-button, .pg-button, .btn'), function (button) {
+                var name = buttonName(button);
+
+                button.className = buttonLook(button.className, 'pg-button pg-button-sm');
+
+                if (name && !buttonWords(button)) {
+                    var label = document.createElement('span');
+
+                    label.className = 'pg-btn-label';
+                    label.textContent = name;
+                    button.appendChild(label);
+                }
+            });
         }
 
         block('pg-list-table-details-pictures', sections.pictures);
@@ -1210,55 +1309,50 @@
                 value.innerHTML = markup(key);
                 list.appendChild(term);
                 list.appendChild(value);
-
-                // The fragment a cell's link loaded, the width of the panel,
-                // right under its column's line.
-                if (loaded && (loaded.key === key)) {
-                    list.appendChild(loaded.box);
-                }
             });
 
             body.appendChild(list);
         }
 
-        block('pg-list-table-details-actions', sections.actions);
+        // The fragment a cell names (the SEO analysis) as the last section,
+        // under the column's heading, loaded with the row.
+        if (sections.load) {
+            var section = document.createElement('section');
+            var heading = document.createElement('div');
+            var trigger = cells[sections.load].querySelector('[data-pg-details-load]');
+
+            section.className = 'pg-list-table-details-load';
+            heading.className = 'pg-group-label';
+            heading.textContent = headings[sections.load];
+            section.appendChild(heading);
+            section.appendChild(this.detailsLoad(row, sections.load, trigger.getAttribute('data-pg-details-load')));
+            body.appendChild(section);
+        }
     };
 
     /**
-     * A cell's link with data-pg-details-load (the SEO score): the row is
-     * selected, the details panel opens and the URL's HTML fragment is
-     * loaded under that column's line. Only an answer that is ok and not a
-     * followed redirect (the sign-in page) is put in; anything else is a
-     * translated alert. The box keeps its content while the panel is
-     * redrawn for the same row; the event pg-details-loaded tells the page
-     * that a fragment arrived.
+     * The box of the fragment a row's cell names (data-pg-details-load,
+     * the SEO analysis): the one already asked for while the same row is
+     * shown, else a new one, asked for at once. Only an answer that is ok
+     * and not a followed redirect (the sign-in page) is put in; anything
+     * else is a translated alert in the box. The event pg-details-loaded
+     * tells the page that the shown row's fragment arrived.
      */
-    Driver.prototype.detailsFrom = function (row, trigger) {
-        var cell = trigger.closest('td[data-pg-col]');
-        var box = document.createElement('dd');
+    Driver.prototype.detailsLoad = function (row, key, url) {
+        var id = row.getAttribute('data-pg-id');
         var texts = this.texts;
         var self = this;
 
-        if (!cell || !this.details) {
-            return;
+        if (this.loaded && (this.loaded.id === id) && (this.loaded.key === key)) {
+            return this.loaded.box;
         }
+
+        var box = document.createElement('div');
 
         box.className = 'pg-list-table-details-more';
         box.setAttribute('aria-busy', 'true');
         box.innerHTML = '<div class="text-center py-3"><span class="spinner-border spinner-border-sm fg-secondary" role="status"></span></div>';
-
-        this.pick(row, {});
-        this.loaded = { id: row.getAttribute('data-pg-id'), key: cell.getAttribute('data-pg-col'), box: box };
-
-        if (this.detailsPressed()) {
-            this.showDetails();
-        } else {
-            this.setDetails(true);
-        }
-
-        if (typeof box.scrollIntoView === 'function') {
-            box.scrollIntoView({ block: 'nearest' });
-        }
+        this.loaded = { id: id, key: key, box: box };
 
         var failed = function (error) {
             var alert = document.createElement('div');
@@ -1272,10 +1366,10 @@
 
         if (!window.fetch) {
             failed(null);
-            return;
+            return box;
         }
 
-        window.fetch(trigger.getAttribute('data-pg-details-load'), { credentials: 'same-origin' })
+        window.fetch(url, { credentials: 'same-origin' })
             .then(function (response) {
                 if (!response.ok || response.redirected) {
                     throw response;
@@ -1291,6 +1385,35 @@
                 }
             })
             .catch(failed);
+
+        return box;
+    };
+
+    /**
+     * A cell's link with data-pg-details-load (the SEO score): the row is
+     * selected and the details panel opens with its fragment, which is
+     * brought into sight.
+     */
+    Driver.prototype.detailsFrom = function (row, trigger) {
+        var cell = trigger.closest('td[data-pg-col]');
+
+        if (!cell || !this.details) {
+            return;
+        }
+
+        this.pick(row, {});
+
+        if (this.detailsPressed()) {
+            this.showDetails();
+        } else {
+            this.setDetails(true);
+        }
+
+        var box = this.detailsLoad(row, cell.getAttribute('data-pg-col'), trigger.getAttribute('data-pg-details-load'));
+
+        if (typeof box.scrollIntoView === 'function') {
+            box.scrollIntoView({ block: 'nearest' });
+        }
     };
 
     /**
@@ -1912,8 +2035,10 @@
         this.root.removeAttribute('aria-busy');
         this.setStatus('', false);
 
-        // Lazy pictures, then hints and menus of the new rows.
+        // The look's buttons, lazy pictures, then hints and menus of the
+        // new rows.
         rows.forEach(function (row) {
+            self.lookButtons(row);
             self.watchThumbs(row);
         });
 
@@ -2482,6 +2607,8 @@
         columnsMove: columnsMove,
         columnsReset: columnsReset,
         detailsSections: detailsSections,
+        cellDash: cellDash,
+        buttonLook: buttonLook,
         detailsOpen: detailsOpen,
         cellEmpty: cellEmpty,
         CARD_COLUMNS: CARD_COLUMNS,
