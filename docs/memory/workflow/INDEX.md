@@ -171,6 +171,7 @@
 - bug-hunt-areas-channel-memory.md: Bug hunt of the channel memory (2026-11-26, PR #11790): who reads and writes, Claude's application and the general memory, a Turkish tag, the brief's size bound; what read clean and what is asked [decision: decisions-made-workspace-9.md]
 - bug-hunt-areas-channel-notes-share.md: Bug hunt of channel notes (CN1-CN3) and the share door (SL1-SL6): six faults fixed, what was read clean, what was left
 - bug-hunt-areas-channel-stages.md: Bug hunt of a channel's own board columns (2026-12-08): what was read, the two faults fixed (doubled default columns, a typed work limit lost), what was left and why
+- bug-hunt-areas-channel-status.md: Bug hunt of a channel's status updates and check-ins (2026-12-08): the check-in card's can_answer in an earlier version of a cleared conversation, what read clean, what was left
 - bug-hunt-areas-channel-task-fields.md: The bug hunt in a channel's own task fields (2026-12-08, #14232; BD10a, BD10b, BD10c): five faults fixed, the screens opened on a sandbox, what read clean, what was left
 - bug-hunt-areas-checkout-next-page.md: The bug hunt of the next page of a classic checkout step (2026-12-05): no fault found, what was read clean, what is no fault [decision: here]
 - bug-hunt-areas-checkout-shipping-address.md: Bug hunt of the checkout's Shipping Address and Arrival step (2026-12-02): widget and handler; what was fixed, the issue opened, what read clean
@@ -299,6 +300,7 @@
 - bug-hunt-areas-first-sign-in.md: Code hunt of a new site's first day (2026-11-29): the "Set up your site" sign-in request and the first-day module read clean; the one fault was #12421's
 - bug-hunt-areas-first-use-dead-ends.md: Bug hunt of first-use-dead-ends FU2, FU3 (2026-12-03, #13119): New menu, close question, single Delete in the panel dialog; two faults fixed, issue #13121
 - bug-hunt-areas-flow-agent-box.md: Bug hunt of the flow's Ask an agent box (2026-12-08): what was read, the two faults fixed (message cut before its tags grew, "@The agent" in a run's history), what was left and why
+- bug-hunt-areas-flow-contact-mail-person.md: Bug hunt of the flow's contact group box and the e-mail box to the record's person (2026-12-08): two contact group faults fixed, the e-mail box read clean
 - bug-hunt-areas-flow-draft.md: Bug hunt of the flow draft card (2026-12-08, PR #14309): a flow an application or Claude proposes in a channel (slug flow-draft); five fixes, what read clean, what is left
 - bug-hunt-areas-flow-loops-templates.md: Bug hunt of the flow loops, templates, saved templates and anchors (bug-hunt-areas-13.md, 2026-11-29): what was read, the two faults fixed, what was found clean
 - bug-hunt-areas-flow-mail-campaign.md: Bug hunt of the flow e-mail box sent as a campaign (2026-12-08): one footer fix, what read clean, what is left
