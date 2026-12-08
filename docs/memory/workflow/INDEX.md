@@ -512,7 +512,9 @@
 - bug-hunt-areas-short-link-quick-edit.md: The bug hunt of the Short Links list quick edit (2026-12-06, #14068): the two faults fixed, what was read clean, what was left open
 - bug-hunt-areas-short-links.md: The bug hunt of short links (2026-12-02, #12919): the four faults fixed, what was read and opened on a sandbox and found clean, what was left open
 - bug-hunt-areas-signature-fields.md: The bug hunt in signature fields (signature-fields, 2026-12-01, #12726): five faults fixed, one issue (#12728), what was read clean, what is left
+- bug-hunt-areas-site-datetime.md: Bug hunt of the site date-and-time control (2026-12-08): required date marks and focus, other languages' week start, the booking week fixed; what read clean
 - bug-hunt-areas-site-forms-builder.md: The bug hunt of building a form in the panel (area 44, 2026-11-24, #11453): the five faults fixed, what was read clean, what was not run
+- bug-hunt-areas-site-icon.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left
 - bug-hunt-areas-site-identity.md: Bug hunt of the site's identity (2026-12-02): site name, logo, site icon, app icon, default share image, from Settings to every page's head; what it fixed, what read clean
 - bug-hunt-areas-site-imports.md: Bug hunt of the site-builder imports (2026-11-28, IB1 to IB3): Squarespace, Webflow, Wix and collection readers and their writers; what was fixed, what read clean, what was left
 - bug-hunt-areas-site-page-toolbar.md: Bug hunt of the editor toolbar over a site page (2026-12-01): open bar shut on slow pages, cookie notice over it, bar inserted twice, Ctrl+E, touch targets; what read clean
