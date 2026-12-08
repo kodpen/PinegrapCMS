@@ -156,9 +156,10 @@ function ws_test_app_picker_entries($change = array())
 		'taken' => array(),
 		'hears' => array(4 => true, 5 => true, 9 => true, 12 => true, 20 => true),
 		'reads' => array(4 => true, 5 => true, 9 => true, 12 => true, 20 => true),
+		'agents' => array(),
 	), $change);
 
-	return ws_app_picker_entries($in['apps'], $in['hooks'], $in['chain'], 9, 5, $in['taken'], $in['hears'], $in['reads']);
+	return ws_app_picker_entries($in['apps'], $in['hooks'], $in['chain'], 9, 5, $in['taken'], $in['hears'], $in['reads'], $in['agents']);
 }
 
 function test_app_picker_lists_the_apps_that_hear_their_mentions()
@@ -206,4 +207,16 @@ function test_app_picker_handles_avoid_reserved_words_and_mcp_aliases()
 function test_app_picker_skips_a_deleted_application()
 {
 	pg_assert_same(array('@order-bot'), array_column(ws_test_app_picker_entries(array('apps' => array(4 => array('id' => 4, 'name' => 'Order Bot')))), 'label'));
+}
+
+// A registry agent's application offered through its own subscription (the
+// channel does not allow the agent) is picked as the tag reads once sent:
+// the agent's handle, its name and the robot, not a handle from the key's name.
+function test_app_picker_names_a_registry_agent_as_its_tag_reads()
+{
+	$entries = ws_test_app_picker_entries(array('agents' => array(12 => array('handle' => 'reviewer', 'name' => 'Code reviewer'))));
+	$tag = ws_app_tag(12, array('id' => 12, 'name' => 'GitHub'), 9, 5, array(), array(12 => array('handle' => 'reviewer', 'name' => 'Code reviewer')));
+
+	pg_assert_same(array('@order-bot', '@reviewer'), array_column($entries, 'label'));
+	pg_assert_same(array('label' => $tag['label'], 'meta' => $tag['meta'], 'icon' => $tag['icon'], 'token' => '<@app:12>', 'shown' => $tag['label']), $entries[1]);
 }
