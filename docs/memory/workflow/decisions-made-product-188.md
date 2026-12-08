@@ -13,7 +13,8 @@ description: Decisions made, product part 188 (2026-12-08): the Claude plugin bu
 - Owner (2026-12-08): "test ortamında yayınlanmış beta var", "işçi çalıştır eklenti paketine girelim", then "claude eklentisine girelim."
 - Decided: CB3 is open and is written now. It is one worker's task and no coordinator gives it out a second time.
 - Unchanged: CB4 (the listing) and CB4b (the URL pattern listing and the registry entry) wait for the release of 2026.11.0; he submits (`decisions-made-product-69.md`).
-- Unchanged: he opens the plugin's public repository and names it; until then the bundle is a folder of its own with no remote. No session creates the repository.
+- The repository: before, he was to open and name it himself. Owner (2026-12-08): "3. sekmede de github açık oradan depoyu açma işini de sana veya işçine bırakıyorum". The architect opened `kodpen/pinegrap-claude-plugin`, private and empty; the name is the architect's pick, his to change. CB3 commits the bundle there.
+- It turns public on his word, before CB4; no session changes its visibility. This is for this repository only: a session still creates no other (step A8 of `plans/agent-channel-steps-2.md`).
 - Still his to answer before the listing: policy 3F, the developer controls every endpoint, against sites that are their owners' (`api/claude-plugin-tool-check.md`). The architect asks him with what Anthropic's pages say on the day CB3 reads them.
 - For running sites: nothing changes; the bundle is outside the product.
 
