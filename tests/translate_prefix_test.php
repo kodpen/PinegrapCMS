@@ -40,3 +40,23 @@ function test_translate_prefix_reports_a_conflict()
 	pg_assert_same(array(array('en' => 'de'), array('de')), pg_tr_prefixes_settle(array('en' => 'de', 'de' => '')), 'code taken by another language');
 	pg_assert_same(array(array('en' => 'pt-br'), array('pt-BR')), pg_tr_prefixes_settle(array('en' => 'pt-br', 'pt-BR' => '')), 'lower-cased code taken');
 }
+
+// A language that keeps the prefix it was saved with settles first: another
+// language asking for that prefix falls back to its own code, and the
+// language nobody touched is not reported as the conflict.
+function test_translate_prefix_kept_prefix_settles_first()
+{
+	pg_assert_same(array(array('fr' => 'fr', 'de' => 'de'), array()), pg_tr_prefixes_settle(array('fr' => 'de', 'de' => 'de'), array('fr' => 'fr', 'de' => 'de')), 'the asking language falls back');
+	pg_assert_same(array(array('en' => 'en', 'de' => 'de'), array()), pg_tr_prefixes_settle(array('en' => 'de', 'de' => ''), array('en' => 'en', 'de' => '')), 'an empty saved prefix is the code');
+	pg_assert_same(array(array('fr' => 'ja'), array('ja')), pg_tr_prefixes_settle(array('fr' => 'ja', 'ja' => ''), array('fr' => 'ja')), 'a language being added does not take a kept prefix');
+}
+
+// The prefixes a save changes: only these are checked against the names of
+// pages, files and short links, so a site whose prefix already shadows one
+// can still save its other settings.
+function test_translate_prefix_changed()
+{
+	pg_assert_same(array('fr' => 'news'), pg_tr_prefixes_changed(array('en' => 'en', 'fr' => 'news', 'pt-BR' => 'pt-br'), array('en' => 'en', 'fr' => 'fr', 'pt-BR' => '')), 'only the changed one');
+	pg_assert_same(array(), pg_tr_prefixes_changed(array('pt-BR' => 'pt-br'), array('pt-BR' => 'PT-BR')), 'the case alone is no change');
+	pg_assert_same(array(), pg_tr_prefixes_changed(array('ja' => 'ja'), array()), 'a language being added is checked by its own refusal');
+}

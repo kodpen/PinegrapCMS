@@ -47,13 +47,16 @@ function pg_languages_fold_face($key)
 }
 
 /**
- * Names joined for a line: "A", "A and B", "A, B and C", and past the
- * first three "A, B, C and 2 more".
+ * Names joined for a line: "A", "A and B", "A, B and C", "A, B, C and D",
+ * and past four "A, B, C and 2 more languages" (or engines). The count has
+ * its own words: the shared "{var:1} and {var:2} more" counts people in
+ * Turkish ("kişi daha").
  *
  * @param string[] $names
+ * @param string   $kind  languages or engines: what the count counts
  * @return string '' for none
  */
-function pg_languages_fold_names($names)
+function pg_languages_fold_names($names, $kind = 'languages')
 {
     $names = array_values(array_filter(array_map('strval', (array) $names), 'strlen'));
     $count = count($names);
@@ -66,8 +69,13 @@ function pg_languages_fold_names($names)
         return $names[0];
     }
 
-    if ($count > 3) {
-        return lang(array('string' => '{var:1} and {var:2} more', 'vars' => array(implode(', ', array_slice($names, 0, 3)), $count - 3)));
+    // Four names are shown whole, so the count is never "1 more".
+    if ($count > 4) {
+        $vars = array(implode(', ', array_slice($names, 0, 3)), $count - 3);
+
+        return ($kind === 'engines')
+            ? lang(array('string' => '{var:1} and {var:2} more engines', 'vars' => $vars))
+            : lang(array('string' => '{var:1} and {var:2} more languages', 'vars' => $vars));
     }
 
     return lang(array('string' => '{var:1} and {var:2}', 'vars' => array(implode(', ', array_slice($names, 0, -1)), $names[$count - 1])));
@@ -178,7 +186,7 @@ function pg_languages_fold_redirect($on, $mode, $scope, $served, $home_designed 
 function pg_languages_fold_engines($ready, $google)
 {
     $parts = array();
-    $names = pg_languages_fold_names($ready);
+    $names = pg_languages_fold_names($ready, 'engines');
 
     if ($names !== '') {
         $parts[] = lang(array('string' => '{var:1} ready', 'vars' => array($names)));

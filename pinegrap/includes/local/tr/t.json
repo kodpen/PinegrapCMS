@@ -2286,6 +2286,7 @@
     "The address of {var:1} is {var:2} - note it now: this site has no key to show it again.": "{var:1} adresi: {var:2} — şimdi not edin: bu sitenin onu yeniden gösterecek anahtarı yok.",
     "The address of {var:1}'s MCP server and how the site signs in to it. Its tools are turned on under Site Settings › Assistants and agents › MCP servers.": "{var:1} MCP sunucusunun adresi ve sitenin ona nasıl giriş yaptığı. Araçları Site Ayarları › Asistanlar ve ajanlar › MCP sunucuları altında açılır.",
     "The address or token of this target is not valid.": "Bu hedefin adresi ya da jetonu geçerli değil.",
+    "The address prefix \"{var:1}\" of {var:2} was not saved: a page, file or short link carries that name and the language directory would shadow it. Choose another prefix or rename these first: {var:3}": "{var:2} dilinin \"{var:1}\" adres öneki kaydedilmedi: bir sayfa, dosya ya da kısa bağlantı bu adı taşıyor ve dil dizini onu gölgelerdi. Başka bir önek seçin ya da önce bunları yeniden adlandırın: {var:3}",
     "The address prefix of {var:1} is used by another language. Give it a prefix of its own.": "{var:1} dilinin adres öneki başka bir dilde kullanılıyor. Bu dile kendine ait bir önek verin.",
     "The address service asks to wait. Try again in a minute.": "Adres hizmeti beklemenizi istiyor. Bir dakika sonra yeniden deneyin.",
     "The address service did not answer.": "Adres hizmeti yanıt vermedi.",
