@@ -55,7 +55,8 @@ function ws_flows_alone_pick_routes($routes)
 }
 
 /**
- * The run events among webhook events (pure): workspace.flow.run.*.
+ * The flow events among webhook events (pure): workspace.flow.*, the
+ * runs' and the flow's own.
  *
  * @param array $events name => line
  * @return array
@@ -65,7 +66,7 @@ function ws_flows_alone_pick_events($events)
     $out = array();
 
     foreach ($events as $name => $line) {
-        if (strpos((string) $name, 'workspace.flow.run.') === 0) {
+        if (strpos((string) $name, 'workspace.flow.') === 0) {
             $out[$name] = $line;
         }
     }

@@ -371,6 +371,7 @@ function ws_flow_web_start($flow, $body)
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was started by its web address, run {var:2}', 'vars' => array($flow['name'], $run_id))), '');
 
+    ws_flow_run_announce_started($run_id, (string) $trigger['id']);
     ws_flow_run_refresh($run_id);
     ws_flow_advance(WS_FLOW_BUDGET_TICK, $run_id);
 

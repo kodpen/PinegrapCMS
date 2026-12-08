@@ -5,17 +5,19 @@
  * Workspace - what a flow's run tells the webhooks: that it ended done
  * (workspace.flow.run.finished) or failed (workspace.flow.run.failed), with
  * the box its result comes from, that somebody cancelled it
- * (workspace.flow.run.cancelled), and that one of its boxes started to wait
- * (workspace.flow.run.waiting) for a task, an approval, a moment or its
- * next try.
+ * (workspace.flow.run.cancelled), that one of its boxes started to wait
+ * (workspace.flow.run.waiting) for a task, an approval, a moment, its next
+ * try or an assistant, that it started (workspace.flow.run.started) and that
+ * a leave rule took it out of its flow (workspace.flow.run.left).
  *
  * Each is announced by the request whose conditional write made the move
- * (flow_runs.php): the UPDATE that ended or cancelled the run, or the one
- * that put a running box to waiting, counted by its affected rows. A request
- * that lost the race, a look at a box that keeps waiting, a box that stopped
- * half way and waits again for what it began, and the runs ended with a
- * deleted flow announce nothing, so every move is told once. A run reopened by trying a failed box
- * again ends again, and that end is a move of its own.
+ * (flow_runs.php): the UPDATE that ended, cancelled or left the run, or the
+ * one that put a running box to waiting, counted by its affected rows; a
+ * start by the INSERT that made the run. A request that lost the race, a
+ * look at a box that keeps waiting, a box that stopped half way and waits
+ * again for what it began, and the runs ended with a deleted flow announce
+ * nothing, so every move is told once. A run reopened by trying a failed
+ * box again ends again, and that end is a move of its own.
  *
  * The run goes out as the API's run answer gives it without its boxes
  * (ws_api_flow_run_present()), less what is the reader's own (access,
@@ -229,15 +231,34 @@ function ws_flow_run_step_later($a, $b)
 /**
  * What a waiting box waits for, read from the key it waits on: a task, an
  * approval request, a moment (a delay box) or its next try (a step box that
- * failed and has tries left) or its sending hours (flow_send_hours.php).
+ * failed and has tries left) or its sending hours (flow_send_hours.php), an
+ * assistant's job (flow_assist_box.php), an agent's answer
+ * (flow_agent_box.php) or Pinegrap AI's answer (flow_ai_box.php). Pure.
  *
  * @param array $step ws_flow_run_steps row, waiting
- * @return array for (task | approval | delay | retry | hours | ''), task_id, approval_id, until
+ * @return array for (task | approval | delay | retry | hours | assistant | agent | ai | ''), task_id, approval_id, until, job_id, request_id
  */
 function ws_flow_run_waiting_for($step)
 {
     $key = (string) ($step['wait_key'] ?? '');
-    $out = array('for' => '', 'task_id' => null, 'approval_id' => null, 'until' => null);
+    $out = array('for' => '', 'task_id' => null, 'approval_id' => null, 'until' => null, 'job_id' => null, 'request_id' => null);
+
+    // The keys of the boxes that wait on an assistant, read by the patterns
+    // their own files write (ws_step_assist_key(), ws_step_agent_key(),
+    // ws_step_ai_key()), so this stays pure without loading them.
+    if (preg_match('/^(assist|agent|ai):([1-9][0-9]{0,9})$/', $key, $match)) {
+        if ($match[1] === 'assist') {
+            $out['for'] = 'assistant';
+            $out['job_id'] = (int) $match[2];
+        } elseif ($match[1] === 'agent') {
+            $out['for'] = 'agent';
+            $out['request_id'] = (int) $match[2];
+        } else {
+            $out['for'] = 'ai';
+        }
+
+        return $out;
+    }
 
     if (ws_flow_effect_task_id($key) > 0) {
         $out['for'] = 'task';
@@ -474,6 +495,81 @@ function ws_flow_run_announce_waiting($step_id, $wait_key)
 
     pg_announce('workspace.flow.run.waiting', ws_flow_run_event_body($read['fields'], $read['context'], $read['words'], array(
         'waiting' => $box + ws_flow_run_waiting_for($step),
+    )));
+
+    return true;
+}
+
+/**
+ * The start box a run began at, as its start event names it. Pure.
+ *
+ * @param array  $graph   the version the run follows
+ * @param string $node_id its start box
+ * @return array node_id, kind ('' for a box the version no longer holds)
+ */
+function ws_flow_run_started_box($graph, $node_id)
+{
+    $node = ws_flow_graph_node($graph, (string) $node_id);
+
+    return array('node_id' => (string) $node_id, 'kind' => $node ? (string) $node['kind'] : '');
+}
+
+/**
+ * Announces that a run started. Called by each request whose INSERT made
+ * the run (by hand, its start box on its own, its web address, a customer
+ * who stopped ordering, another run's start-a-flow box), after its start box
+ * was written and before the run is walked, so the start goes out ahead of
+ * whatever the run does next. A start key met twice inserts no row and
+ * announces nothing.
+ *
+ * @param int    $run_id
+ * @param string $node_id       the start box
+ * @param int    $source_run_id the run whose box started it, 0 for none
+ * @return bool whether it was announced
+ */
+function ws_flow_run_announce_started($run_id, $node_id, $source_run_id = 0)
+{
+    if (!function_exists('pg_announce')) {
+        return false;
+    }
+
+    $read = ws_flow_run_event_read($run_id);
+
+    if (!$read || !ws_flow_run_open($read['run']['status'])) {
+        return false;
+    }
+
+    pg_announce('workspace.flow.run.started', ws_flow_run_event_body($read['fields'], $read['context'], $read['words'], array(
+        'start'         => ws_flow_run_started_box($read['graph'], $node_id),
+        'source_run_id' => ((int) $source_run_id > 0) ? (int) $source_run_id : null,
+    )));
+
+    return true;
+}
+
+/**
+ * Announces that a leave rule took a run out of its flow. Called only by
+ * the request whose UPDATE set it to left (ws_flow_run_leave()), after its
+ * open boxes were skipped.
+ *
+ * @param int    $run_id
+ * @param string $event the event the leave rule names
+ * @return bool whether it was announced
+ */
+function ws_flow_run_announce_left($run_id, $event)
+{
+    if (!function_exists('pg_announce')) {
+        return false;
+    }
+
+    $read = ws_flow_run_event_read($run_id);
+
+    if (!$read || ((string) $read['run']['status'] !== 'left')) {
+        return false;
+    }
+
+    pg_announce('workspace.flow.run.left', ws_flow_run_event_body($read['fields'], $read['context'], $read['words'], array(
+        'left_on' => (string) $event,
     )));
 
     return true;

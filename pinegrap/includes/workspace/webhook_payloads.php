@@ -331,8 +331,35 @@ function ws_webhook_event_payloads()
 		),
 
 		'workspace.flow.run.waiting' => array(
-			'fields' => $run + array('waiting' => array('object', 'The box that waits (node_id, kind, name, status, attempt, outputs, result) and what for: for (task, approval, delay or retry), task_id, approval_id, until.')),
-			'sample' => $run_sample('waiting', null) + array('waiting' => array('node_id' => 'n4', 'kind' => 'task', 'name' => 'Check the parcel', 'status' => 'waiting', 'attempt' => 1, 'outputs' => array(), 'result' => '', 'for' => 'task', 'task_id' => 735, 'approval_id' => null, 'until' => null))
+			'fields' => $run + array('waiting' => array('object', 'The box that waits (node_id, kind, name, status, attempt, outputs, result) and what for: for (task, approval, delay, retry, hours, assistant, agent or ai), task_id, approval_id, until, job_id (an assistant\'s job, GET /workspace/assist-jobs/{id}), request_id (an agent\'s request).')),
+			'sample' => $run_sample('waiting', null) + array('waiting' => array('node_id' => 'n4', 'kind' => 'task', 'name' => 'Check the parcel', 'status' => 'waiting', 'attempt' => 1, 'outputs' => array(), 'result' => '', 'for' => 'task', 'task_id' => 735, 'approval_id' => null, 'until' => null, 'job_id' => null, 'request_id' => null))
+		),
+
+		'workspace.flow.run.started' => array(
+			'fields' => $run + array(
+				'start'         => array('object', 'The start box the run began at: node_id and kind (manual, schedule, web, an event\'s start, ...).'),
+				'source_run_id' => array('integer?', 'The run whose start-a-flow box started it, null for none.')
+			),
+			'sample' => $run_sample('running', null) + array('start' => array('node_id' => 'n1', 'kind' => 'order_created'), 'source_run_id' => null)
+		),
+
+		'workspace.flow.run.left' => array(
+			'fields' => $run + array('left_on' => array('string', 'The event the leave rule that ended it names, such as order.cancelled.')),
+			'sample' => $run_sample('left', '2026-11-18T14:20:00Z') + array('left_on' => 'order.cancelled')
+		),
+
+		'workspace.flow.changed' => array(
+			'fields' => array(
+				'id'         => array('integer', 'The flow (GET /workspace/flows/{id}).'),
+				'channel_id' => array('integer?', 'Its home channel, null for none: what a subscription narrowed to a group of channels is matched by.'),
+				'name'       => array('string?', 'Its name; null unless it was published once and its home channel is public.'),
+				'change'     => array('string', 'What happened: made, published, paused, resumed or deleted.'),
+				'status'     => array('string', 'Its status after it: draft, live, paused or binned.'),
+				'version'    => array('integer?', 'The number of its live version, null before the first publish.'),
+				'owner_id'   => array('integer', 'Its owner.'),
+				'by'         => array('integer', 'Who did it.')
+			),
+			'sample' => array('id' => 9, 'channel_id' => 14, 'name' => 'New order follow-up', 'change' => 'published', 'status' => 'live', 'version' => 5, 'owner_id' => 12, 'by' => 12)
 		),
 
 		'workspace.wtable.row.created'  => array('fields' => $row, 'sample' => $row_sample),
