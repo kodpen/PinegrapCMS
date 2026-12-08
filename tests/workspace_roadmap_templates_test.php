@@ -86,6 +86,32 @@ function test_workspace_roadmap_template_shift_puts_the_first_step_on_the_day()
 	pg_assert_same($template, $again['template']);
 }
 
+// A timed plan over several days keeps its end's time of day when a template
+// of it is used across a clock change: the length counts calendar days.
+function test_workspace_roadmap_template_timed_end_keeps_its_clock_across_a_clock_change()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+
+	// Saved in summer, Friday 09:00 to Monday 17:00, used on the weekend
+	// the clocks go back (25 October 2026).
+	$made = ws_roadmap_template_from_plan(array('title' => 'Visit', 'all_day' => 0,
+		'starts_at' => strtotime('2026-07-03 09:00:00'), 'ends_at' => strtotime('2026-07-06 17:00:00')), array());
+	$used = ws_roadmap_template_shift($made['template'], array(), '2026-10-23');
+	$end = date('Y-m-d H:i', $used['plan']['ends_at']);
+
+	// Saved across the change, used in summer.
+	$across = ws_roadmap_template_from_plan(array('title' => 'Visit', 'all_day' => 0,
+		'starts_at' => strtotime('2026-10-23 09:00:00'), 'ends_at' => strtotime('2026-10-26 17:00:00')), array());
+	$summer = ws_roadmap_template_shift($across['template'], array(), '2026-07-03');
+	$summer_end = date('Y-m-d H:i', $summer['plan']['ends_at']);
+
+	date_default_timezone_set($zone);
+
+	pg_assert_same('2026-10-26 17:00', $end, 'the end stays at 17:00 after the clocks go back');
+	pg_assert_same('2026-07-06 17:00', $summer_end, 'and a template saved across the change ends at 17:00 in summer');
+}
+
 // Only the maker changes a template; once the maker's account is gone a
 // manager (roles 0 to 2) may delete it, nobody changes it.
 function test_workspace_roadmap_template_rights()
