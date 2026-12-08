@@ -1,11 +1,12 @@
 ---
 name: bug-hunt-areas-widgets-region-starters
-description: Bug hunt of the server's starter trees for region widgets (2026-12-08): pg_ltd_widget_tree() against _buildStarterTree(), ids, texts, Bootstrap 5 classes; read clean, nothing fixed
+description: Bug hunt of the server's starter trees for region widgets (2026-12-08, #14586): pg_ltd_widget_tree() against _buildStarterTree(), ids, texts, Bootstrap 5 classes; read clean, nothing fixed
 ---
 
 ## Which area was it?
 - `includes/fn/widgets_region_starters.php`: `pg_ltd_widget_tree($kind)`, the starter layout the bulk move to the visual designer gives a widget it makes from a classic region node (menu, menu sequence, ad, tag cloud, login, cart link, comments block). Its twin is the `menu_region`, `menu_sequence_region`, `ad_region`, `tag_cloud_region`, `login_region`, `cart_link` and `comments` cases of `_buildStarterTree()` in `assets/js/style_designer.src.js`.
 - The caller is `pg_ltd_widget_row()` in `legacy_to_designer_run.php` (`designer/legacy-page-parts.md`).
+- PR #14586.
 
 ## What was fixed?
 - Nothing. No fault a user meets was found.
