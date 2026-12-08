@@ -82,32 +82,73 @@ function ws_mail_sent_plan($box, $selected)
 }
 
 /**
- * What a sent mail changes on its conversation, without writing it: it is
- * an answer, so the newest answer's time, the first answer's time when
- * there was none, and "waiting" when it is newer than the customer's last
- * mail; a closed conversation stays closed. Pure.
+ * What a sent mail changes on its conversation, without writing it. A mail
+ * that reached the customer is an answer: the newest answer's time, the
+ * first answer's time when there was none, and "waiting" when it is newer
+ * than the customer's last mail; a closed conversation stays closed. A mail
+ * the customer did not get (a forward to a colleague keeps the thread's
+ * headers) answers nothing. Pure.
+ *
+ * The customer's last mail is timed by its own Date where known: the
+ * conversation's last_in_at is when the mail job read it, and an answer
+ * written in a mail program before that read is still newer than the mail
+ * it answers. Such an answer is then kept just past last_in_at, so the card
+ * reads "Answered".
  *
  * @param array $conversation ws_mail_conversations row
  * @param int   $sent_at      the mail's Date, 0 when it had none
  * @param int   $now
+ * @param bool  $to_customer  the customer is among its recipients
+ * @param int   $customer_at  the Date of the customer's newest mail, 0 when unknown
  * @return array column => value
  */
-function ws_mail_sent_conversation_changes($conversation, $sent_at, $now)
+function ws_mail_sent_conversation_changes($conversation, $sent_at, $now, $to_customer = true, $customer_at = 0)
 {
+    if (!$to_customer) {
+        return array('updated_at' => (int) $now);
+    }
+
     $at = (((int) $sent_at > 0) && ((int) $sent_at <= (int) $now)) ? (int) $sent_at : (int) $now;
+    $last_in = (int) ($conversation['last_in_at'] ?? 0);
+    $customer_last = ((int) $customer_at > 0) ? min((int) $customer_at, $last_in) : $last_in;
+    $answers_last = ($at >= $customer_last);
+
+    if ($answers_last && ($at <= $last_in)) {
+        $at = $last_in + 1;
+    }
+
     $set = array('last_out_at' => max((int) $conversation['last_out_at'], $at));
 
     if ((int) $conversation['first_reply_at'] === 0) {
-        $set['first_reply_at'] = $at;
+        $set['first_reply_at'] = max($at, (int) ($conversation['first_in_at'] ?? 0));
     }
 
-    if (((string) $conversation['status'] === 'open') && ($at >= (int) $conversation['last_in_at'])) {
+    if (((string) $conversation['status'] === 'open') && $answers_last) {
         $set['status'] = 'waiting';
     }
 
     $set['updated_at'] = (int) $now;
 
     return $set;
+}
+
+/**
+ * The Bcc of a sent mail. pg_mail_parse() reads no Bcc (an incoming mail
+ * carries none), but a mail program keeps it in its sent copy, so it is read
+ * from the header here. Pure.
+ *
+ * @param array $parsed pg_mail_parse()
+ * @return array list of array('email' => , 'name' => )
+ */
+function ws_mail_sent_bcc($parsed)
+{
+    if (isset($parsed['bcc']) && is_array($parsed['bcc'])) {
+        return $parsed['bcc'];
+    }
+
+    $values = (array) ($parsed['headers']['bcc'] ?? array());
+
+    return $values ? pg_mail_address_list(implode(', ', $values)) : array();
 }
 
 /**
@@ -125,6 +166,8 @@ function ws_mail_sent_to_customer($customer_email, $parsed)
     if ($customer === '') {
         return false;
     }
+
+    $parsed['bcc'] = ws_mail_sent_bcc($parsed);
 
     foreach (array('to', 'cc', 'bcc') as $field) {
         foreach ((array) ($parsed[$field] ?? array()) as $address) {
@@ -195,6 +238,7 @@ function ws_mail_sent_store($raw, $box)
     $raw = (string) $raw;
     $box_id = (int) $box['id'];
     $parsed = pg_mail_parse($raw, array('with_content' => true));
+    $parsed['bcc'] = ws_mail_sent_bcc($parsed);
 
     if (in_array('too_large', $parsed['errors'], true)) {
         return array_merge($result, array('reason' => 'too_large'));
@@ -234,7 +278,7 @@ function ws_mail_sent_store($raw, $box)
         VALUES ('" . $box_id . "', '" . (int) $conversation['id'] . "', 'out', '" . e(mb_substr((string) $parsed['message_id'], 0, 255)) . "', '" . e($hash) . "',
             '" . e(mb_substr((string) ($parsed['in_reply_to'][0] ?? ''), 0, 255)) . "', '" . e(implode(' ', (array) $parsed['references'])) . "',
             '" . e(($from_email !== '') ? $from_email : (string) $box['address']) . "', '" . e(mb_substr((string) ($parsed['from']['name'] ?? ''), 0, 255)) . "',
-            '" . e($list($parsed['to'])) . "', '" . e($list($parsed['cc'])) . "', '" . e($list($parsed['bcc'] ?? array())) . "',
+            '" . e($list($parsed['to'])) . "', '" . e($list($parsed['cc'])) . "', '" . e($list($parsed['bcc'])) . "',
             '" . e(mb_substr((string) $parsed['subject'], 0, 255)) . "', '" . e($text) . "', 'pass', 0, 'external',
             '" . max(0, (int) $parsed['date']) . "', '" . $now . "')");
 
@@ -252,9 +296,14 @@ function ws_mail_sent_store($raw, $box)
     db("UPDATE ws_mail_items SET message_id = '" . (int) $message_id . "', raw_path = '" . e($raw_path) . "'"
         . (($html !== '') ? ", body_html = '" . e($html) . "'" : '') . " WHERE id = '" . $item_id . "'");
 
+    // Only a mail the customer got answers; its time is laid against the
+    // customer's newest mail by that mail's own Date.
+    $to_customer = ws_mail_sent_to_customer((string) $conversation['customer_email'], $parsed);
+    $customer_at = (int) db_value("SELECT sent_at FROM ws_mail_items
+        WHERE conversation_id = '" . (int) $conversation['id'] . "' AND direction = 'in' ORDER BY id DESC LIMIT 1");
     $sets = array();
 
-    foreach (ws_mail_sent_conversation_changes($conversation, (int) $parsed['date'], $now) as $column => $value) {
+    foreach (ws_mail_sent_conversation_changes($conversation, (int) $parsed['date'], $now, $to_customer, $customer_at) as $column => $value) {
         $sets[] = $column . " = '" . e((string) $value) . "'";
     }
 
