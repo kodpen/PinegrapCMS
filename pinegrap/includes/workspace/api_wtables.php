@@ -1382,6 +1382,7 @@ function ws_api_wtables_import($params)
         'table_id'      => $table ? (int) $table['id'] : null,
         'columns'       => $checked['columns'],
         'rows'          => $checked['rows'],
+        'updated'       => $checked['updated'],
         'refused_count' => $checked['refused_count'],
         'refused'       => ws_api_wtable_import_refused($checked['refused']),
         'more'          => !empty($read['more']),

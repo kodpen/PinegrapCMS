@@ -121,6 +121,15 @@ function test_workspace_wtable_import_money()
 	pg_assert_same(array('amount' => '7', 'currency' => ''), ws_wtable_import_money('7'), 'a bare number is an amount without a currency');
 	pg_assert_same(null, ws_wtable_import_money('ABC'));
 	pg_assert_same(null, ws_wtable_import_money('twelve'));
+
+	// A refund or a debt as spreadsheets write it: the sign before the currency.
+	pg_assert_same(array('amount' => '-12.50', 'currency' => 'USD'), ws_wtable_import_money('-$12.50'));
+	pg_assert_same(array('amount' => '-12.50', 'currency' => 'TRY'), ws_wtable_import_money('-₺12,50'));
+	pg_assert_same(array('amount' => '-5', 'currency' => 'EUR'), ws_wtable_import_money('- EUR 5'));
+	pg_assert_same(array('amount' => '-12.50', 'currency' => 'USD'), ws_wtable_import_money('$-12.50'), 'the sign after it as before');
+	pg_assert_same(null, ws_wtable_import_money('-$-5'));
+	pg_assert_same('money', ws_wtable_import_guess(array('$5.00', '-$3.00', '$7.00'))['type'], 'a column with a refund is still money');
+	pg_assert_same(-1250, ws_wtable_import_cell(array('type' => 'money', 'options' => array('decimals' => 2)), '-₺12,50'));
 }
 
 function test_workspace_wtable_import_date()
@@ -306,6 +315,21 @@ function test_workspace_wtable_import_file_table()
 
 	pg_assert_same(array(array('Ad', 'Şehir'), array('Ayşe', 'İzmir'), array('Gül', 'Muğla')), $read['table'], 'a file not in UTF-8 is read as the Turkish code page');
 	pg_assert_true(ws_wtable_import_keep_json($read['table']) !== '', 'the read table can be kept');
+
+	// Excel's "CSV UTF-8" and many exporters write a BOM, then quote the header.
+	file_put_contents($path, "\xEF\xBB\xBF\"Name\",\"Price\"\n\"Ada\",\"12\"\n");
+	pg_assert_same(array(array('Name', 'Price'), array('Ada', '12')), ws_wtable_import_file_table($path, 'list.csv', 10)['table'], 'a quoted first name after a BOM loses its quotes');
+
+	// A separator inside a quoted name does not count: a spreadsheet reaches
+	// the reader as a CSV with every cell quoted (pg_sheet_import_csv_line()).
+	file_put_contents($path, "\"Sizes (S; M; L)\",\"Price\"\n\"S\",\"3\"\n");
+	pg_assert_same(array(array('Sizes (S; M; L)', 'Price'), array('S', '3')), ws_wtable_import_file_table($path, 'list.csv', 10)['table'], 'the separator outside the quotes');
+	file_put_contents($path, "\"Last, first, middle\";Age\nAda;36\n");
+	pg_assert_same(array(array('Last, first, middle', 'Age'), array('Ada', '36')), ws_wtable_import_file_table($path, 'list.csv', 10)['table']);
+
+	// A report exported with blank lines above its header.
+	file_put_contents($path, "\n \r\nName,Price\nAda,3\n");
+	pg_assert_same(array(array('Name', 'Price'), array('Ada', '3')), ws_wtable_import_file_table($path, 'list.csv', 10)['table'], 'the separator from the first line with values');
 
 	file_put_contents($path, "\n\n");
 	pg_assert_true(!ws_wtable_import_file_table($path, 'list.csv', 10)['ok'], 'an empty file');

@@ -64,6 +64,39 @@ function test_workspace_wtable_import_rows_check_stops_at_the_room_left()
 	pg_assert_same(array(array('line' => 3, 'error' => 'too_many_rows', 'errors' => array())), $report['refused']);
 }
 
+function test_workspace_wtable_import_rows_check_changes_rows_by_key()
+{
+	$columns = array(
+		1 => array('id' => 1, 'name' => 'Code', 'type' => 'text', 'options' => array('key' => true)),
+		2 => array('id' => 2, 'name' => 'Count', 'type' => 'number', 'options' => array('decimals' => 0)),
+	);
+	$rows = array(
+		array('A1', '3'),
+		array('B2', '4'),
+		array('C3', '5'),
+		array('C3', '6'),
+		array('', '7'),
+	);
+	$keys = array('column' => $columns[1], 'values' => array('a1' => true, 'b2' => true));
+
+	// The table is full: only the new key C3 needs room, A1 and B2 change
+	// their rows, the second C3 changes the row the first one adds.
+	$report = ws_wtable_import_rows_check($columns, array(0 => 1, 1 => 2), array_slice($rows, 0, 4), 1, array(), $keys);
+
+	pg_assert_same(1, $report['rows'], 'one row added');
+	pg_assert_same(3, $report['updated'], 'rows whose key the table holds are changed, not added');
+	pg_assert_same(0, $report['refused_count'], 'a change takes no room');
+
+	$report = ws_wtable_import_rows_check($columns, array(0 => 1, 1 => 2), $rows, 10, array(), $keys);
+
+	pg_assert_same(1, $report['refused_count'], 'a new row without its key is refused');
+	pg_assert_same(array('line' => 6, 'error' => 'cells_invalid', 'errors' => array('Code' => 'key_empty')), $report['refused'][0]);
+
+	$report = ws_wtable_import_rows_check($columns, array(1 => 2), array(array('', '1')), 10, array(), $keys);
+	pg_assert_same(array('Code' => 'key_empty'), $report['refused'][0]['errors'], 'the key left out of the pairing');
+	pg_assert_same(0, ws_wtable_import_rows_check($columns, array(0 => 1), array(array('x')), 10)['updated'], 'a table without a key changes nothing');
+}
+
 function test_workspace_wtable_import_plan_guesses_or_takes_the_types()
 {
 	$names = array('Item', 'Price', 'Done', 'Note');
