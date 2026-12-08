@@ -195,6 +195,29 @@ function test_launch_journey_facts_bookings_not_set_up()
 	pg_assert_same('no_hours', pg_launch_journey_rule('booking_hours', array('booking_setup' => true, 'booking_hours' => false), 'clinic')['reason']);
 }
 
+function test_launch_journey_facts_legal_do_it_by_reason()
+{
+	$facts = array('kvkk_text' => false, 'consent_enabled' => false, 'legal_documents' => false);
+
+	$rule = pg_launch_journey_rule('legal', $facts, 'shop');
+	pg_assert_same('no_personal_data_text', $rule['reason']);
+	pg_assert_same('#settings/privacy/pgset-kvkk', pg_launch_journey_step_url(array('key' => 'legal') + $rule), 'the KVKK notice card clears it');
+
+	$rule = pg_launch_journey_rule('legal', array('kvkk_text' => true) + $facts, 'shop');
+	pg_assert_same('no_consent', $rule['reason']);
+	pg_assert_same('#settings/privacy/pgset-cookies', pg_launch_journey_step_url(array('key' => 'legal') + $rule), 'the cookie consent card clears it');
+
+	$rule = pg_launch_journey_rule('legal', array('kvkk_text' => true, 'consent_enabled' => true) + $facts, 'shop');
+	pg_assert_same('no_legal_documents', $rule['reason']);
+	pg_assert_same('#settings/privacy/pgset-legal', pg_launch_journey_step_url(array('key' => 'legal') + $rule), 'Legal documents clears it');
+
+	pg_assert_same(pg_launch_journey_step_face('legal')['url'], '#settings/privacy/pgset-legal', 'the face stays Legal documents');
+
+	$card = pg_launch_journey_card('shop', $facts, array());
+	$urls = array_column($card['rows'], 'url', 'key');
+	pg_assert_same('#settings/privacy/pgset-kvkk', $urls['legal'], 'the card row uses the same link');
+}
+
 // The mail line names each record with keys of its own: the shared
 // "{var:1} found" is the search results' "{var:1} sonuç bulundu".
 function test_launch_journey_mail_line_words()
