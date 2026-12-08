@@ -939,6 +939,12 @@ function ws_poll_edit_check($viewer, $poll, $data, $as_app = 0)
     $voted = (array_sum($votes) > 0);
     $items = array();
 
+    // Each option once: sent twice, the later words would be written over
+    // the earlier, past the check below that keeps a voted option's text.
+    if (ws_poll_option_id_repeated($data['options'] ?? array())) {
+        return $fail(lang('Invalid request.'), 'options');
+    }
+
     foreach ((array) ($data['options'] ?? array()) as $option) {
         $option = is_array($option) ? $option : array('label' => $option);
         $option_id = (int) ($option['id'] ?? 0);
@@ -1008,6 +1014,34 @@ function ws_poll_edit_check($viewer, $poll, $data, $as_app = 0)
 
     return array('ok' => true, 'error' => '', 'field' => '', 'message' => $message, 'question' => $question, 'options' => $options,
         'multiple' => $multiple, 'anonymous' => $anonymous, 'closes_at' => $closes_at);
+}
+
+/**
+ * Does a poll's change list one of its options more than once? New options
+ * (id 0, or a plain text) may be many. Pure.
+ *
+ * @param array $options texts, or rows with an id
+ * @return bool
+ */
+function ws_poll_option_id_repeated($options)
+{
+    $seen = array();
+
+    foreach ((array) $options as $option) {
+        $option_id = is_array($option) ? (int) ($option['id'] ?? 0) : 0;
+
+        if ($option_id <= 0) {
+            continue;
+        }
+
+        if (isset($seen[$option_id])) {
+            return true;
+        }
+
+        $seen[$option_id] = true;
+    }
+
+    return false;
 }
 
 /**

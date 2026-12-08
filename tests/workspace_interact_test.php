@@ -121,3 +121,16 @@ function test_ws_polls_autoclose_skips_past()
 	pg_assert_contains('ws_channel_floor', $source, 'the polls at or below the floor are left alone');
 	pg_assert_contains('message_id >', $source, 'only the polls of the conversation of now close by time');
 }
+
+// One option sent twice in a change would be written twice, the later words
+// over the earlier: a voted option renamed past the check, or two options
+// counted where one stays.
+function test_ws_poll_option_id_repeated()
+{
+	pg_assert_same(false, ws_poll_option_id_repeated(array(array('id' => 5, 'label' => 'A'), array('id' => 6, 'label' => 'B'), array('id' => 0, 'label' => 'C'), array('id' => 0, 'label' => 'D'))), 'new options all have id 0');
+	pg_assert_same(true, ws_poll_option_id_repeated(array(array('id' => 5, 'label' => 'A'), array('id' => 6, 'label' => 'B'), array('id' => 5, 'label' => 'Z'))), 'an option sent twice');
+	pg_assert_same(true, ws_poll_option_id_repeated(array(array('id' => '5', 'label' => 'A'), array('id' => 5, 'label' => 'Z'))), 'compared as numbers');
+	pg_assert_same(false, ws_poll_option_id_repeated(array('A', 'B')), 'plain texts are new options');
+	pg_assert_contains('ws_poll_option_id_repeated', ws_interact_test_source('ws_poll_edit_check'), 'the change refuses it');
+}
+
