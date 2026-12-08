@@ -653,7 +653,9 @@ StyleDesigner.definePart('accessview', function (K) {
             e.stopPropagation();
             closeMenu(true);
         } else if (e.key === 'Tab') {
-            closeMenu(false);
+            // The menu stands outside the card: the focus goes back to its
+            // button first, so Tab moves on from there inside the card.
+            closeMenu(true);
         }
     }
 

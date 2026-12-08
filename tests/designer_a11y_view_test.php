@@ -416,3 +416,22 @@ function test_designer_a11y_view_outline_keeps_its_place()
 
 	pg_assert_same(array(240, true), $res, 'the outline\'s scroll and the focused row survive a redraw');
 }
+
+// Tab in the "See as" menu closes it and gives the focus back to its
+// button first, so the key goes on to the card's next control, not past
+// the card to whatever follows the canvas.
+function test_designer_a11y_view_tab_in_the_see_menu_stays_in_the_card()
+{
+	$res = designer_a11y_view_run('style_designer_accessview.js', array('onMenuKey'),
+		'var document = { activeElement: null }; var closed = [];' . "\n"
+		. 'function closeMenu(back) { closed.push(back); V.menu = null; }' . "\n"
+		. 'var V = { menu: { querySelectorAll: function () { return []; } } };' . "\n"
+		. 'var prevented = false; onMenuKey({ key: "Tab", preventDefault: function () { prevented = true; } });' . "\n"
+		. 'console.log(JSON.stringify([closed, prevented]));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(true), false), $res, 'Tab closes the menu with the focus back on its button and keeps its own move');
+}
