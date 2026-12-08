@@ -23,6 +23,7 @@ description: The read-only share link of a channel's board (BD12): the board row
 - `workspace_share.php` with the share links' headers: a slim head (the channel's name, "Read only", "Ends on <date>") and the columns "by status" in the board's order, each with its dot, name and count. Phone width: one column at a time, picked by a pill (`<details>` of anchors, CSS `:target`), no script.
 - A card: number, title, labels (three, then "+n"), due chip, steps bar. Faces only with `show_people`, as initials with the name in `title`, never the picture's address.
 - Never: description, notes or their count, files or their count, cover, priority, a field's value, tagged records, a task's or person's id. `ws_share_link_board_card()` is a whitelist; tests lay the page's HTML against those words.
+- The body takes the page's colour, or the scrollbar gutter shows a grey band.
 - The board is read with a channel member's eyes (`ws_share_link_board_reader()`, its owner first): a channel's tasks are seen by whoever reads the channel. No member reads it: the 404.
 
 ## What does a fault answer?
