@@ -44,6 +44,7 @@
         if (!node.getAttribute('data-ws-diff-bound')) {
             node.setAttribute('data-ws-diff-bound', '1');
             node.addEventListener('click', diffClick);
+            node.addEventListener('keydown', diffKey);
         }
 
         loadDiff();
@@ -141,6 +142,10 @@
 
         button.disabled = true;
 
+        // A refused value keeps the boxes open with what was typed, so it
+        // can be put right; reading the drawer again would drop it.
+        var kept = false;
+
         edits.reduce(function (chain, edit) {
             return chain.then(function () {
                 return shown.h.api('ws_assist_change_edit', { change_id: shown.change, field: edit.field, value: edit.value });
@@ -148,12 +153,13 @@
         }, Promise.resolve()).then(function () {
             shown.h.toast(shown.h.t('assist_edited'), 'success');
         }).catch(function (error) {
+            kept = true;
             shown.h.fail(error);
         }).then(function () {
             button.disabled = false;
             shown.view.sync();
 
-            if (diff === shown) {
+            if ((diff === shown) && !kept) {
                 loadDiff();
             }
         });
@@ -207,6 +213,38 @@
             saveEdits(button);
         } else if (what === 'correct') {
             correct(button);
+        }
+    }
+
+    // The field tabs keep one stop in the Tab order: arrow keys, Home and
+    // End move between them and show the tab reached.
+    function diffKey(event) {
+        var tab = event.target.closest ? event.target.closest('[data-ws-diff="tab"]') : null;
+
+        if (!diff || !tab) {
+            return;
+        }
+
+        var all = Array.prototype.slice.call(tab.parentNode.querySelectorAll('[data-ws-diff="tab"]'));
+        var at = all.indexOf(tab);
+        var back = (document.dir === 'rtl') ? 'ArrowRight' : 'ArrowLeft';
+        var on = (back === 'ArrowLeft') ? 'ArrowRight' : 'ArrowLeft';
+        var to = -1;
+
+        if (event.key === on) {
+            to = (at + 1) % all.length;
+        } else if (event.key === back) {
+            to = (at - 1 + all.length) % all.length;
+        } else if (event.key === 'Home') {
+            to = 0;
+        } else if (event.key === 'End') {
+            to = all.length - 1;
+        }
+
+        if (to >= 0) {
+            event.preventDefault();
+            all[to].click();
+            all[to].focus();
         }
     }
 

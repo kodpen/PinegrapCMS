@@ -305,18 +305,90 @@
 
     // See the difference: the proposal's drawer as the work card opens it,
     // drawn on the server (assist_diff.php), with no button to decide it.
+    // Its field tabs turn and its arrows go to the trial's other proposals.
     function difference(h, labels, changeId) {
         var K = h.K;
         var drawer = K.drawer.make('ws-assist-trial-diff', '');
-        var body = drawer.querySelector('.drawer-body');
 
         drawer.style.width = 'min(60rem, 100vw)';
-        body.setAttribute('aria-busy', 'true');
+
+        if (!drawer.getAttribute('data-ws-diff-bound')) {
+            drawer.setAttribute('data-ws-diff-bound', '1');
+            drawer.addEventListener('click', function (event) {
+                var button = event.target.closest('button[data-ws-diff]');
+
+                if (!button || button.disabled) {
+                    return;
+                }
+
+                if (button.getAttribute('data-ws-diff') === 'tab') {
+                    differenceTab(button);
+                } else if (button.getAttribute('data-ws-diff') === 'go') {
+                    differenceLoad(K, labels, drawer, parseInt(button.getAttribute('data-change') || '0', 10));
+                }
+            });
+            drawer.addEventListener('keydown', function (event) {
+                var tab = event.target.closest ? event.target.closest('[data-ws-diff="tab"]') : null;
+                var all = tab ? Array.prototype.slice.call(tab.parentNode.querySelectorAll('[data-ws-diff="tab"]')) : [];
+                var at = all.indexOf(tab);
+                var back = (document.dir === 'rtl') ? 'ArrowRight' : 'ArrowLeft';
+                var to = -1;
+
+                if (at < 0) {
+                    return;
+                }
+
+                if (event.key === back) {
+                    to = (at - 1 + all.length) % all.length;
+                } else if ((event.key === 'ArrowLeft') || (event.key === 'ArrowRight')) {
+                    to = (at + 1) % all.length;
+                } else if (event.key === 'Home') {
+                    to = 0;
+                } else if (event.key === 'End') {
+                    to = all.length - 1;
+                }
+
+                if (to >= 0) {
+                    event.preventDefault();
+                    differenceTab(all[to]);
+                    all[to].focus();
+                }
+            });
+        }
+
         K.drawer.show(drawer);
+        differenceLoad(K, labels, drawer, changeId);
+    }
+
+    // One field tab of the drawer shown, the others hidden.
+    function differenceTab(button) {
+        button.parentNode.querySelectorAll('[role="tab"]').forEach(function (tab) {
+            var on = (tab === button);
+            var pane = document.getElementById(tab.getAttribute('aria-controls'));
+
+            tab.setAttribute('aria-selected', on ? 'true' : 'false');
+            tab.tabIndex = on ? 0 : -1;
+
+            if (pane) {
+                pane.hidden = !on;
+            }
+        });
+    }
+
+    function differenceLoad(K, labels, drawer, changeId) {
+        var body = drawer.querySelector('.drawer-body');
+
+        drawer.setAttribute('data-change', String(changeId));
+        body.setAttribute('aria-busy', 'true');
         K.api('ws_assist_diff', { change_id: changeId }).then(function (answer) {
             var header = drawer.querySelector('.drawer-header');
             var close = header.querySelector('.btn-close');
             var foot = drawer.querySelector('.drawer-footer');
+
+            // An answer for a proposal left meanwhile is not drawn.
+            if (drawer.getAttribute('data-change') !== String(changeId)) {
+                return;
+            }
 
             Array.prototype.slice.call(header.children).forEach(function (child) {
                 if (child !== close) {
@@ -334,6 +406,10 @@
                 foot.classList.toggle('d-none', !answer.foot);
             }
         }).catch(function () {
+            if (drawer.getAttribute('data-change') !== String(changeId)) {
+                return;
+            }
+
             body.removeAttribute('aria-busy');
             K.clear(body);
             body.appendChild(K.el('p', 'pg-text-2', labels.gone));
