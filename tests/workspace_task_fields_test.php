@@ -306,3 +306,23 @@ function test_workspace_task_fields_routes_and_write_path()
 	pg_assert_true(strpos($tasks, '$fields = ws_task_fields_check($target, $data[\'fields\']);') !== false, 'values are checked on the task\'s own update check');
 	pg_assert_true(strpos($tasks, 'ws_task_fields_write(ws_task($task[\'id\']), $clean[\'fields\']);') !== false, 'and written by ws_task_update()');
 }
+
+// A status choice dropped from the window's "Choices" while tasks still hold
+// its key: a choice added later gets a fresh key, so those tasks never read
+// as the new choice (the workflow tables' held keys, passed along).
+function test_workspace_task_fields_choices_keep_held_keys()
+{
+	$field = array('id' => 6, 'channel_id' => 5, 'name' => 'Stage', 'type' => 'status', 'options' => array('choices' => array(
+		array('key' => 's1', 'label' => 'Open', 'color' => ''),
+		array('key' => 's2', 'label' => 'Won', 'color' => ''),
+	)), 'position' => 6);
+	$data = ws_task_field_request_data(array('options' => '1', 'choices' => "Open\nWon\nLost"), $field, array('s3'));
+	$keys = array_column($data['options']['choices'], 'key');
+
+	pg_assert_same(array('s1', 's2'), array_slice($keys, 0, 2), 'the kept choices keep their keys');
+	pg_assert_true(!in_array('s3', $keys, true), 'a key tasks still hold is not given to the new choice');
+	pg_assert_same(array('s3', 'x'), ws_task_field_held_keys(array('{"6":"s3"}', '{"6":"s3","2":4}', '{"6":"x"}', '{"6":true}', '{"7":"s9"}', 'nope'), 6), 'the held keys, each once');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/task_fields.php');
+	pg_assert_true(strpos($source, 'ws_task_field_request_data($request, $field, ws_task_field_held_values($field))') !== false, 'the window passes the keys the channel\'s tasks hold');
+}
