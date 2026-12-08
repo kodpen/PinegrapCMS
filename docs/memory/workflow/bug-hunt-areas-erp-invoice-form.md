@@ -22,6 +22,7 @@ description: The bug hunt of the ERP invoice form shared by a draft, a quote and
 ## What was left?
 - A rate typed for one currency stays when the Currency box is changed to another, by the editor's rule that a typed rate is never overwritten. A behaviour choice, not changed.
 - Picking another product on a line keeps the discount the previous product's account terms put in the box. It may be the operator's own discount; not changed.
+- With foreign currencies off, a foreign draft's line totals and totals preview read in the home currency (the editor names the base when the Currency box is not drawn); its save is now refused, so nothing is written in it. Left as display.
 - Add Invoice's Copy of an invoice in a currency off the list opens on the home currency; it is a new document the operator checks, so it was left.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/erp/erp-manual-invoice-form-and-snapshot.md
