@@ -1446,6 +1446,7 @@
     "That column is not in the table.": "Bu sütun tabloda yok.",
     "That column is not on the board of the channel chosen.": "Bu sütun seçilen kanalın panosunda yok.",
     "That column is not on this board.": "Bu sütun bu panoda yok.",
+    "That column stands for another status than the one sent.": "Bu sütun gönderilen durumdan başka bir durumu karşılıyor.",
     "That command name is already taken.": "Bu komut adı zaten alınmış.",
     "That comparison is for a date.": "Bu karşılaştırma tarih alanları içindir.",
     "That connector could not be found.": "Bu bağlayıcı bulunamadı.",

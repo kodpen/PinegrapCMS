@@ -805,6 +805,12 @@ function ws_task_create($viewer, $data)
         return array('ok' => false, 'error' => lang('The task could not be saved.'), 'field' => '', 'task_id' => 0);
     }
 
+    // A column of its channel's own board it is made in (channel_stages.php),
+    // written before the task is announced so the event names it.
+    if (((int) ($data['stage_id'] ?? 0) > 0) && ws_channel_stages_ready()) {
+        db("UPDATE ws_tasks SET stage_id = '" . (int) $data['stage_id'] . "' WHERE id = '" . $task_id . "'");
+    }
+
     // The application that created it (an API key, an OAuth connection, a
     // flow run one started, an assistant's proposal), 0 for a person.
     $app_id = ws_task_app_of($data, ws_task_request_app());
@@ -838,6 +844,22 @@ function ws_task_create($viewer, $data)
     pg_announce('workspace.task.created', ws_task_event_payload($task, $assignees));
 
     return array('ok' => true, 'error' => '', 'field' => '', 'task_id' => $task_id);
+}
+
+/**
+ * The status a new task made in a column takes: the column's, when no
+ * status was sent or the one sent is the column's; empty when they differ.
+ * Pure.
+ *
+ * @param array  $stage  a column (status)
+ * @param string $status the status sent, '' for none
+ * @return string
+ */
+function ws_task_create_stage_status($stage, $status)
+{
+    $column = (string) $stage['status'];
+
+    return (($status === '') || ($status === $column)) ? $column : '';
 }
 
 /**
@@ -1684,11 +1706,19 @@ function ws_tasks_for_person($tasks, $person)
  *                       made_by ('' | people | apps: ws_task_made_by_sql()),
  *                       today (Y-m-d: the reader's day the due labels and
  *                       "overdue" read; the site's day when left out),
- *                       ids (int[]: these tasks alone; none when empty)
+ *                       ids (int[]: these tasks alone; none when empty),
+ *                       search (words of the title), priority (a priority
+ *                       or hot), label (a label id; -1 none), stage (a
+ *                       column row with its board's stages: ws_tasks_stage_sql()),
+ *                       parent (the task whose item it was made of),
+ *                       after (a place in the list: ws_tasks_after_sql())
+ * @param array|null $more set to the place of the last row read when more
+ *                         rows may follow it (ws_tasks_place()), else null
  * @return array[] briefs
  */
-function ws_tasks_list($viewer, $filters)
+function ws_tasks_list($viewer, $filters, &$more = null)
 {
+    $more = null;
     $where = array();
     $join = '';
     $me = (int) $viewer['id'];
@@ -1769,6 +1799,28 @@ function ws_tasks_list($viewer, $filters)
         $where[] = "t.priority = '" . e($priority) . "'";
     }
 
+    // Carrying a label, or none (labels.php).
+    $label = (int) ($filters['label'] ?? 0);
+
+    if ($label !== 0) {
+        $where[] = ws_labels_ready() ? ws_tasks_label_sql($label) : (($label > 0) ? '0 = 1' : '1 = 1');
+    }
+
+    // Standing in one column of a channel's own board (channel_stages.php).
+    if (!empty($filters['stage'])) {
+        $where[] = ws_tasks_stage_sql($filters['stage'], (array) ($filters['stages'] ?? array()));
+    }
+
+    // Made of an item of one task's checklist (subtasks.php).
+    if ((int) ($filters['parent'] ?? 0) > 0) {
+        $where[] = ws_subtasks_ready() ? "t.parent_task_id = '" . (int) $filters['parent'] . "'" : '0 = 1';
+    }
+
+    // After the place the previous page ended on, in the list's order.
+    if (!empty($filters['after'])) {
+        $where[] = ws_tasks_after_sql($filters['after']);
+    }
+
     // Handed to an assistant (delegation.php): to any, to none, or to one.
     $delegate = (string) ($filters['delegate'] ?? '');
 
@@ -1810,10 +1862,13 @@ function ws_tasks_list($viewer, $filters)
 
     $limit = max(1, min(500, (int) ($filters['limit'] ?? 200)));
 
+    // One row past the rows read tells whether more follow them.
     $rows = (array) db_items("SELECT DISTINCT t.* FROM ws_tasks t" . $join
         . (empty($where) ? '' : ' WHERE ' . implode(' AND ', $where))
         . " ORDER BY (t.status IN ('done', 'cancelled')), t.due_date IS NULL, t.due_date, FIELD(t.priority, 'urgent', 'high', 'normal', 'low'), t.id DESC
-        LIMIT " . ($limit * 2));
+        LIMIT " . ($limit * 2 + 1));
+    $beyond = (count($rows) > $limit * 2);
+    $rows = array_slice($rows, 0, $limit * 2);
 
     $ids = array();
 
@@ -1829,9 +1884,11 @@ function ws_tasks_list($viewer, $filters)
     ws_task_app_names(array_column($rows, 'app_id'));
     $files = ws_task_files_count_map($ids);
     $out = array();
+    $read = 0;
 
     foreach ($rows as $row) {
         $task_id = (int) $row['id'];
+        $read++;
 
         if (!ws_can_see_task($viewer, $row, $assignees[$task_id] ?? array())) {
             continue;
@@ -1853,7 +1910,146 @@ function ws_tasks_list($viewer, $filters)
         }
     }
 
+    // Rows past the last one read, hidden ones included, are the next page.
+    if (($read > 0) && (($read < count($rows)) || $beyond)) {
+        $more = ws_tasks_place($rows[$read - 1]);
+    }
+
     return $out;
+}
+
+/**
+ * Where a task row stands in ws_tasks_list()'s order: finished last, no due
+ * date after a due date, the due date, the priority, the newest first. Pure.
+ *
+ * @param array $row a ws_tasks row
+ * @return array c (finished), n (no due date), d (the due date), p (the
+ *               priority's rank, 0 for one not known), i (the id)
+ */
+function ws_tasks_place($row)
+{
+    $rank = array_search((string) ($row['priority'] ?? ''), array('urgent', 'high', 'normal', 'low'), true);
+    $due = (string) ($row['due_date'] ?? '');
+
+    return array(
+        'c' => in_array((string) ($row['status'] ?? ''), array('done', 'cancelled'), true) ? 1 : 0,
+        'n' => ($row['due_date'] ?? null) === null ? 1 : 0,
+        'd' => ($row['due_date'] ?? null) === null ? '' : $due,
+        'p' => ($rank === false) ? 0 : $rank + 1,
+        'i' => (int) ($row['id'] ?? 0),
+    );
+}
+
+/**
+ * A place as a cursor a client hands back, and back again: null for one
+ * that is not readable. Pure.
+ *
+ * @param array $place ws_tasks_place()
+ * @return string
+ */
+function ws_tasks_cursor_encode($place)
+{
+    return rtrim(strtr(base64_encode(json_encode(array_values(array(
+        (int) $place['c'], (int) $place['n'], (string) $place['d'], (int) $place['p'], (int) $place['i'],
+    )))), '+/', '-_'), '=');
+}
+
+/**
+ * @param string $cursor
+ * @return array|null ws_tasks_place()'s shape
+ */
+function ws_tasks_cursor_decode($cursor)
+{
+    $raw = base64_decode(strtr((string) $cursor, '-_', '+/'), true);
+    $parts = ($raw === false) ? null : json_decode($raw, true);
+
+    if (!is_array($parts) || (count($parts) !== 5) || !is_int($parts[0]) || !is_int($parts[1]) || !is_string($parts[2]) || !is_int($parts[3]) || !is_int($parts[4])) {
+        return null;
+    }
+
+    $date = $parts[2];
+
+    if (!in_array($parts[0], array(0, 1), true) || !in_array($parts[1], array(0, 1), true) || ($parts[3] < 0) || ($parts[3] > 4) || ($parts[4] <= 0)
+        || (($parts[1] === 0) && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) || (($parts[1] === 1) && ($date !== ''))) {
+        return null;
+    }
+
+    return array('c' => $parts[0], 'n' => $parts[1], 'd' => $date, 'p' => $parts[3], 'i' => $parts[4]);
+}
+
+/**
+ * The rows after a place in ws_tasks_list()'s order, as SQL on t. Pure.
+ *
+ * @param array $place ws_tasks_place()
+ * @return string
+ */
+function ws_tasks_after_sql($place)
+{
+    $finished = "(t.status IN ('done', 'cancelled'))";
+    $undated = '(t.due_date IS NULL)';
+    $rank = "FIELD(t.priority, 'urgent', 'high', 'normal', 'low')";
+    $p = (int) $place['p'];
+    $tail = '(' . $rank . ' > ' . $p . ' OR (' . $rank . ' = ' . $p . " AND t.id < '" . (int) $place['i'] . "'))";
+
+    if ((int) $place['n'] === 1) {
+        $dated = '(' . $undated . ' = 1 AND ' . $tail . ')';
+    } else {
+        $d = "'" . e((string) $place['d']) . "'";
+        $dated = '(' . $undated . ' = 1 OR (' . $undated . ' = 0 AND (t.due_date > ' . $d . ' OR (t.due_date = ' . $d . ' AND ' . $tail . '))))';
+    }
+
+    $c = (int) $place['c'];
+
+    return '(' . $finished . ' > ' . $c . ' OR (' . $finished . ' = ' . $c . ' AND ' . $dated . '))';
+}
+
+/**
+ * The tasks carrying a label, or none for -1, as SQL on t. Pure.
+ *
+ * @param int $label
+ * @return string
+ */
+function ws_tasks_label_sql($label)
+{
+    $label = (int) $label;
+
+    if ($label < 0) {
+        return 'NOT EXISTS (SELECT 1 FROM ws_task_labels tl WHERE tl.task_id = t.id)';
+    }
+
+    return "EXISTS (SELECT 1 FROM ws_task_labels tl WHERE tl.task_id = t.id AND tl.label_id = '" . $label . "')";
+}
+
+/**
+ * The tasks standing in a column of a channel's own board, as SQL on t:
+ * those of its channel and status that name it, and for the first column of
+ * a status those that name no other column of that status, as
+ * ws_channel_stage_of_task() places them. Pure.
+ *
+ * @param array   $stage  id, channel_id, status
+ * @param array[] $stages the channel's columns in the board's order
+ * @return string
+ */
+function ws_tasks_stage_sql($stage, $stages)
+{
+    $id = (int) $stage['id'];
+    $status = (string) $stage['status'];
+    $sql = "t.channel_id = '" . (int) $stage['channel_id'] . "' AND t.status = '" . e($status) . "'";
+    $first = ws_channel_stage_first($stages, $status);
+
+    if (($first === null) || ((int) $first['id'] !== $id)) {
+        return '(' . $sql . " AND t.stage_id = '" . $id . "')";
+    }
+
+    $others = array();
+
+    foreach ((array) $stages as $row) {
+        if (((string) $row['status'] === $status) && ((int) $row['id'] !== $id)) {
+            $others[] = (int) $row['id'];
+        }
+    }
+
+    return '(' . $sql . (empty($others) ? '' : ' AND t.stage_id NOT IN (' . implode(',', $others) . ')') . ')';
 }
 
 /**

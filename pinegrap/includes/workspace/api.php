@@ -2149,8 +2149,8 @@ function ws_api_routes()
             'handler'     => 'ws_api_tasks_list',
             'returns'     => array('list' => 'WorkspaceTask'),
             'summary'     => 'List tasks',
-            'description' => 'Tasks the owner may see. scope mine: the owner\'s own; created: those they gave out; department or channel: of one; all: every task (team board holders only). ref_type and ref_id: tasks about one record; updated_since: only what changed; delegate: handed to an assistant or none. Agent channels\' tasks are left out unless agent_channels says include or only, or channel_id names the channel; scope mine keeps a task assigned to the owner whatever its channel. scope created lists the tasks an application created with the owner\'s key only with made_by apps.',
-            'details'     => 'Agent channels are those with agent_channel on GET /workspace/channels. made_by people lists the tasks people created, apps those an application created (created_by_app is set). Before the site\'s database is updated every task reads as a person\'s.',
+            'description' => 'Tasks the owner may see, unfinished first, then by due date, priority and newest. scope mine: the owner\'s own; created: those they gave out; department or channel: of one; all: every task (team board holders only). Agent channels\' tasks are left out unless agent_channels says include or only, or channel_id names the channel. The other parameters narrow it as the Board\'s filters do. To read past one page, send cursor first, then each next_cursor until it is null.',
+            'details'     => 'ref_type and ref_id: tasks about one record; updated_since: only what changed; delegate: handed to an assistant or none. scope mine keeps a task assigned to the owner whatever its channel; scope created lists the tasks an application created with the owner\'s key only with made_by apps. Agent channels are those with agent_channel on GET /workspace/channels. made_by people lists the tasks people created, apps those an application created (created_by_app is set). Before the site\'s database is updated every task reads as a person\'s. Without cursor the answer is one page of at most limit tasks and has_more is false whether more are there or not. A page may hold fewer than limit tasks while next_cursor is set: the tasks the owner may not see are left out after they are read.',
             'params'      => array(
                 array('name' => 'scope', 'in' => 'query', 'type' => 'enum', 'values' => array('mine', 'created', 'department', 'channel', 'all'), 'default' => 'mine'),
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'closed', 'all', 'todo', 'doing', 'waiting', 'done', 'cancelled'), 'default' => 'open'),
@@ -2162,6 +2162,14 @@ function ws_api_routes()
                 array('name' => 'delegate', 'in' => 'query', 'type' => 'string', 'max_length' => 32, 'description' => 'Handed to an assistant: any, none, ai, claude, or mcp:<server id> for an MCP server\'s alias.'),
                 array('name' => 'agent_channels', 'in' => 'query', 'type' => 'enum', 'values' => array('include', 'only'), 'description' => 'include adds the tasks of agent channels; only lists theirs alone.'),
                 array('name' => 'made_by', 'in' => 'query', 'type' => 'enum', 'values' => array('people', 'apps'), 'description' => 'people lists the tasks people created; apps those an application created.'),
+                array('name' => 'label', 'in' => 'query', 'type' => 'int', 'min' => -1, 'description' => 'Only the tasks carrying this label (GET /workspace/labels); -1 the tasks with no label.'),
+                array('name' => 'column', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the tasks standing in this column of a channel\'s own board (GET /workspace/channels/{id}/columns); a task that names no column stands in the first column of its status.'),
+                array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Words of the title, case ignored.'),
+                array('name' => 'priority', 'in' => 'query', 'type' => 'enum', 'values' => array('low', 'normal', 'high', 'urgent', 'hot'), 'description' => 'One priority; hot for urgent and high together.'),
+                array('name' => 'parent', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the sub-tasks made of this task\'s checklist items.'),
+                array('name' => 'from', 'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD: only the tasks due on this day or later.'),
+                array('name' => 'to', 'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD: only the tasks due on this day or earlier.'),
+                array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'first to read the list page by page, then next_cursor from the previous page.'),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 100),
             ),
         ),
@@ -2192,9 +2200,14 @@ function ws_api_routes()
             'status'      => 201,
             'summary'     => 'Create a task',
             'description' => 'Creates a task. channel_id posts its card into that channel, written as POST /workspace/channels/{id}/messages writes: as the application with an application key or an OAuth connection, as the person from a team devices session. warnings says what the assignment does to the people\'s days (over their capacity, not in the department); a clash with somebody\'s leave is refused with 422 unless force is sent by an owner who may override. Send an Idempotency-Key so a retried call does not create two tasks.',
+            'details'     => 'column, labels and fields put the new task in a column of its channel\'s board, give it labels and its values of the channel\'s own fields, all checked before anything is written: column by its id from GET /workspace/channels/{id}/columns, needs channel_id; labels from GET /workspace/labels?channel_id=, an archived one refused; fields by GET /workspace/channels/{id}/task-fields. A refused value answers 422 on its parameter. column without status gives the task the column\'s status; a status sent beside a column of another status is refused (422 on column). The task is announced as workspace.task.created with its column, then workspace.task.labels_changed and workspace.task.fields_changed for the labels and values it was given.',
             'params'      => array_merge(array(
                 array('name' => 'channel_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'The channel the task belongs to; its card is posted there.'),
-            ), $task_fields),
+            ), $task_fields, array(
+                array('name' => 'column', 'in' => 'body', 'type' => 'string', 'max_length' => 12, 'description' => 'A column id of the channel\'s board, or a status key for its first column.'),
+                array('name' => 'labels', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'description' => 'Label ids, the team\'s or the channel\'s own, ' . WS_TASK_LABELS_MAX . ' at most.'),
+                array('name' => 'fields', 'in' => 'body', 'type' => 'object', 'description' => 'Values of the channel\'s own task fields by field id, as POST /workspace/tasks/{id} takes them.'),
+            )),
         ),
 
         array(
