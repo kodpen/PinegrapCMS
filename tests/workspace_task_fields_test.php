@@ -353,6 +353,7 @@ function test_workspace_task_fields_long_value_stays_on_its_line()
 	pg_assert_true(strpos($js, "h.el('span', 'pg-pill ws-tf-pill')") !== false, 'the drawer\'s status pill has its own class');
 	pg_assert_true(strpos($js, "h.el('span', 'ws-tf-ellipsis', row.text)") !== false, 'the pill\'s words are cut with an ellipsis');
 	pg_assert_true(strpos($js, "k.el('span', 'ws-tf-ellipsis', part.text)") !== false, 'the card\'s value is cut with an ellipsis');
+	pg_assert_true(strpos($js, "k.el('span', 'ws-tf-part-name ws-tf-ellipsis', part.name)") !== false, 'a long field name is cut on the card too');
 	pg_assert_true(strpos($rule('.ws-tf-ellipsis'), 'text-overflow: ellipsis') !== false, 'the ellipsis rule');
 	pg_assert_true(strpos($rule('.ws-tf-pill'), 'max-width: 100%') !== false, 'the pill never runs past its row');
 	pg_assert_true(strpos($rule('.ws-tf-part'), 'max-width: 100%') !== false, 'a card part never runs past the card');

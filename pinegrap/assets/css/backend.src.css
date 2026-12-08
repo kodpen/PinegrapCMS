@@ -23060,9 +23060,12 @@ a.ws-tr-file-name:hover {
   min-width: 0;
   max-width: 100%;
 }
-.ws-tf-part-name,
 .ws-tf-sep {
   flex: none;
+}
+.ws-tf-part > .ws-tf-part-name {
+  flex-shrink: 0;
+  max-width: 60%;
 }
 .ws-tf-part-name,
 .ws-tf-sep {

@@ -847,7 +847,7 @@
                 item.appendChild(k.el('span', 'ws-tf-sep', '\u00b7'));
             }
 
-            item.appendChild(k.el('span', 'ws-tf-part-name', part.name));
+            item.appendChild(k.el('span', 'ws-tf-part-name ws-tf-ellipsis', part.name));
 
             if (part.tick) {
                 item.appendChild(k.icon('bi-check2', 'ws-tf-tick'));
