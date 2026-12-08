@@ -75,6 +75,20 @@ function test_workspace_flow_sms_box_phone_of_a_record()
 	pg_assert_same('', ws_step_sms_phone_of('task', array('phone' => '05321112233')));
 }
 
+// A value with a brace carries a word joiner after it so the run's fill
+// does not read it as a placeholder (ws_step_fill_value()); an SMS sends
+// none: the joiner is outside GSM 7-bit, so the whole message would go as
+// UCS-2, 70 characters a part instead of 160.
+function test_workspace_flow_sms_box_body_drops_word_joiners()
+{
+	$filled = 'Your code: ' . ws_step_fill_value('{A1}', 'text');
+
+	pg_assert_contains("\u{2060}", $filled, 'the fill marks the brace');
+	pg_assert_same('Your code: {A1}', ws_step_sms_body($filled));
+	pg_assert_same("Line one\nLine two", ws_step_sms_body("Line one\nLine two"), 'the rest is kept');
+	pg_assert_contains('ws_step_sms_body(', pg_test_function_source('ws_step_sms_do'));
+}
+
 // Queued only, through the layer, with the campaigns' consent rule; the
 // run's texts filled where it is queued.
 function test_workspace_flow_sms_box_queues_through_the_layer()

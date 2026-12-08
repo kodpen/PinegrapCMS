@@ -316,7 +316,7 @@ function ws_step_sms_do($action, $context, $reference)
         }
     }
 
-    $text = function_exists('ws_scheduled_fill') ? ws_scheduled_fill((string) $action['text'], $context) : (string) $action['text'];
+    $text = ws_step_sms_body(function_exists('ws_scheduled_fill') ? ws_scheduled_fill((string) $action['text'], $context) : (string) $action['text']);
     $queued = pg_sms_enqueue(pg_sms_dial($number), $text, ws_step_sms_kind($action['purpose']), ws_step_sms_queue_options($action['purpose'], $reference, time()));
 
     if (!$queued['ok']) {
@@ -324,6 +324,21 @@ function ws_step_sms_do($action, $context, $reference)
     }
 
     return array('ok' => true, 'text' => lang(array('string' => 'SMS queued to {var:1}.', 'vars' => ws_step_sms_number_shown($number))), 'data' => array('sent' => 1));
+}
+
+/**
+ * The text as the SMS goes, once its placeholders are filled: without the
+ * word joiners (U+2060) a value with a brace carries so the fill does not
+ * read it as a placeholder (ws_step_fill_value()). A joiner is outside the
+ * GSM 7-bit alphabet, so one left in sends the whole message as UCS-2, 70
+ * characters a part instead of 160. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_step_sms_body($text)
+{
+    return str_replace("\u{2060}", '', (string) $text);
 }
 
 /**
