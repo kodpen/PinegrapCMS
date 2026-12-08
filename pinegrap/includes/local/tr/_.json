@@ -898,6 +898,7 @@
     "{var:1} an hour from one visitor address": "bir ziyaretçi adresinden saatte {var:1}",
     "{var:1} and {var:2}": "{var:1} ve {var:2}",
     "{var:1} and {var:2} more": "{var:1} ve {var:2} kişi daha",
+    "{var:1} and {var:2} more countries": "{var:1} ve {var:2} ülke daha",
     "{var:1} and {var:2} more engines": "{var:1} ve {var:2} motor daha",
     "{var:1} and {var:2} more languages": "{var:1} ve {var:2} dil daha",
     "{var:1} and {var:2} stop leaving through it": "{var:1} ve {var:2} bu hesaptan gönderilmez",

@@ -433,7 +433,9 @@ function pg_market_pill($enabled)
 }
 
 /**
- * The countries cell of the list: the first names, then "and N more".
+ * The countries cell of the list: the first names, then "and N more
+ * countries". The key is its own: the shared "{var:1} and {var:2} more"
+ * counts people in Turkish.
  *
  * @param array $country_ids
  * @param array $names id => name (pg_market_country_options())
@@ -454,7 +456,7 @@ function pg_market_country_summary(array $country_ids, array $names, $shown = 3)
         return implode(', ', $labels);
     }
 
-    return lang(array('string' => '{var:1} and {var:2} more', 'vars' => array(implode(', ', array_slice($labels, 0, $shown)), count($labels) - $shown)));
+    return lang(array('string' => '{var:1} and {var:2} more countries', 'vars' => array(implode(', ', array_slice($labels, 0, $shown)), count($labels) - $shown)));
 }
 
 /**
