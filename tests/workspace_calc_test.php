@@ -402,3 +402,98 @@ function test_workspace_calc_range_of_cells_is_no_number()
 	pg_assert_same('value', $grid[5][1]['error'], 'IF answering a range');
 	pg_assert_same(1.0, $grid[6][1]['value'], 'COUNT counts its numbers');
 }
+
+// A cell named alone in SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, MEDIAN, AND
+// or OR is read as a range of that cell, as the sheet's engine reads it: an
+// empty cell or words are left out. AVERAGE(A2; A3) with A3 empty gave half
+// of A2, SUM(A2; A4) with A4 holding words #VALUE!.
+function test_workspace_calc_lone_cell_in_a_list_function_reads_as_a_range()
+{
+	$grid = ws_calc_grid(array(
+		array('a', 'b'),
+		array('10', '=AVERAGE(A2; A3)'),
+		array('', '=SUM(A2; A4)'),
+		array('x', '=MIN(A2; A3)'),
+		array('', '=COUNT(A2; A3; A4)'),
+		array('', '=A2 + A3'),
+		array('', '=SUM(A2 + A3; 1)'),
+		array('', '=SUM(B8; 1)'),
+		array('', '=SUM(A300)'),
+		array('', '=ROUND(A2; 0)'),
+	));
+
+	pg_assert_same(10.0, $grid[1][1]['value'], 'AVERAGE leaves an empty cell out');
+	pg_assert_same(10.0, $grid[2][1]['value'], 'SUM leaves words out');
+	pg_assert_same(10.0, $grid[3][1]['value'], 'MIN leaves an empty cell out');
+	pg_assert_same(1.0, $grid[4][1]['value'], 'COUNT counts the numbers only');
+	pg_assert_same(10.0, $grid[5][1]['value'], 'outside a function an empty cell is nought');
+	pg_assert_same(11.0, $grid[6][1]['value'], 'a cell inside a sum is a number');
+	pg_assert_same('cycle', $grid[7][1]['error'], 'a lone cell that is the formula itself');
+	pg_assert_same('ref', $grid[8][1]['error'], 'a lone cell past the table limit');
+	pg_assert_same(10.0, $grid[9][1]['value'], 'a function of single numbers reads the cell');
+}
+
+// A name is the same name in either case, also with the Turkish dotted and
+// dotless I: "İndirim" written "indirim" or "İNDİRİM", "Iğdır" written
+// "ığdır" was #REF!, as PCRE's caseless match keeps İ/i and I/ı apart.
+function test_workspace_calc_names_match_turkish_i_in_either_case()
+{
+	$values = ws_calc_test_values(array(
+		'İndirim = 5',
+		'Fiyat = 100',
+		'A = FİYAT - indirim',
+		'B = İNDİRİM * 2',
+		'Iğdır = 3',
+		'C = ığdır + IĞDIR',
+		'indirim = 7',
+		'D = İndirim',
+	));
+
+	pg_assert_same(95.0, $values['A'], 'lower and upper case of i');
+	pg_assert_same(10.0, $values['B'], 'İ for i');
+	pg_assert_same(6.0, $values['C'], 'ı and I');
+	pg_assert_same(7.0, $values['D'], 'a later line of the same name in the other case takes its place');
+}
+
+// Brackets that hold only words are left out with the words: "Rent
+// (monthly) 15000 + 750 =" kept "( )" and showed #ERROR!.
+function test_workspace_calc_inline_leaves_out_brackets_of_words()
+{
+	ws_calc_decimal_comma(false);
+	ws_calc_turkish(false);
+
+	$cases = array(
+		'Rent (monthly) 15000 + 750 =' => 15750.0,
+		'Total (incl. VAT): 100 + 20 =' => 120.0,
+		'Rent 15000 + dues (approx.) 750 =' => 15750.0,
+		'Rent ((net)) 100 * 2 =' => 200.0,
+		'2 * (3 + 4) =' => 14.0,
+	);
+
+	foreach ($cases as $line => $expected) {
+		$inline = ws_calc_inline($line);
+		pg_assert_same($expected, $inline['value'] ?? null, $line);
+	}
+}
+
+// A figure written inside a word is part of the word: "Q4 sales 100 + 200 ="
+// read "4 100 + 200" and showed #ERROR!.
+function test_workspace_calc_inline_leaves_out_figures_inside_words()
+{
+	ws_calc_decimal_comma(false);
+	ws_calc_turkish(false);
+
+	$cases = array(
+		'Q4 sales 100 + 200 =' => 300.0,
+		'v2 price 100 + 50 =' => 150.0,
+		'Room B12: 40 * 3 =' => 120.0,
+		'3x450 =' => 1350.0,
+		'3 x450 =' => 1350.0,
+		'5kg x 3 =' => 15.0,
+	);
+
+	foreach ($cases as $line => $expected) {
+		$inline = ws_calc_inline($line);
+		pg_assert_same($expected, $inline['value'] ?? null, $line);
+	}
+}

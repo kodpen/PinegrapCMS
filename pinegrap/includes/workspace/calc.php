@@ -695,7 +695,9 @@ function ws_calc_scalar($value)
  *
  * @param string   $formula  without the leading =
  * @param callable $resolve  function (array $token) returning a number, an
- *                           array of numbers (a range), or an error code string
+ *                           array of numbers (a range), or an error code string;
+ *                           a range token with true as its fourth item is a
+ *                           lone cell a function over lists reads as a range
  * @return array ok (bool), value (float|null), error (code|'')
  */
 function ws_calc_evaluate($formula, $resolve)
@@ -916,6 +918,7 @@ function ws_calc_evaluate($formula, $resolve)
             case 'func':
                 $position++; // the opening bracket
                 $args = array();
+                $listed = in_array($functions[$token[1]] ?? '', array('SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'PRODUCT', 'MEDIAN', 'AND', 'OR'), true);
 
                 if ($peek() !== ')') {
                     while (!$broken) {
@@ -925,7 +928,16 @@ function ws_calc_evaluate($formula, $resolve)
                             break;
                         }
 
-                        $args[] = $compare();
+                        // A cell named alone in a function over lists is
+                        // read as a range of that cell, so an empty cell or
+                        // words are left out as a range leaves them out.
+                        if ($listed && ($peek() === 'ref') && in_array($tokens[$position + 1][0] ?? null, array(';', ')'), true)) {
+                            $at = $tokens[$position][1];
+                            $position++;
+                            $args[] = $resolve(array('range', $at, $at, true));
+                        } else {
+                            $args[] = $compare();
+                        }
 
                         if ($peek() === ';') {
                             $position++;
@@ -1196,6 +1208,18 @@ function ws_calc_call($name, $args)
 }
 
 /**
+ * A name as one key whatever its case, the Turkish I's four letters (I, ı,
+ * İ, i) being one: "İndirim", "indirim" and "İNDİRİM" are one name.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_calc_name_key($text)
+{
+    return mb_strtolower(strtr((string) $text, array('İ' => 'i', 'I' => 'i', 'ı' => 'i')));
+}
+
+/**
  * Where the names a formula may use are written in it: each place a name
  * stands, longest names first so that "Net total" is not read as "Net". A
  * name followed by a bracket is a function, not the name. A place taken is
@@ -1224,11 +1248,14 @@ function ws_calc_bind_spans($expression, $known)
     $masked = $expression;
 
     foreach ($names as $name) {
-        if (($name['text'] === '') || (mb_stripos($masked, $name['text']) === false)) {
+        if (($name['text'] === '') || (mb_strpos(ws_calc_name_key($masked), ws_calc_name_key($name['text'])) === false)) {
             continue;
         }
 
-        $pattern = '/(?<![\p{L}\p{N}_@])' . preg_quote($name['text'], '/') . '(?![\p{L}\p{N}_])(?!\s*\()/iu';
+        // Caseless, with the Turkish I's four letters as one: PCRE's
+        // caseless match keeps İ from i and ı from I.
+        $text = preg_replace('/[iIİı]/u', '[iIİı]', preg_quote($name['text'], '/'));
+        $pattern = '/(?<![\p{L}\p{N}_@])' . $text . '(?![\p{L}\p{N}_])(?!\s*\()/iu';
 
         if (!preg_match_all($pattern, $masked, $matches, PREG_OFFSET_CAPTURE)) {
             continue;
@@ -1437,6 +1464,18 @@ function ws_calc_grid($rows, $scope = array())
                     return 'ref';
                 }
 
+                // A lone cell read as a range (a function's argument) keeps
+                // the rules of a cell: past the limits or the formula itself.
+                if (!empty($token[3])) {
+                    if (($row_a >= WS_CALC_MAX_ROWS) || ($col_a >= WS_CALC_MAX_COLUMNS)) {
+                        return 'ref';
+                    }
+
+                    if (($row_a === $r) && ($col_a === $c)) {
+                        return 'cycle';
+                    }
+                }
+
                 $values = array();
 
                 for ($row = min($row_a, $row_b); $row <= min(WS_CALC_MAX_ROWS - 1, max($row_a, $row_b)); $row++) {
@@ -1623,10 +1662,10 @@ function ws_calc_block($lines, $seed = array(), $options = array(), &$scope = nu
             return;
         }
 
-        $known[mb_strtolower($label)] = array('text' => $label, 'slot' => $slot);
+        $known[ws_calc_name_key($label)] = array('text' => $label, 'slot' => $slot);
 
         if ($hidden) {
-            $known[mb_strtolower('_' . $label)] = array('text' => '_' . $label, 'slot' => $slot);
+            $known[ws_calc_name_key('_' . $label)] = array('text' => '_' . $label, 'slot' => $slot);
         }
     };
 
@@ -2191,7 +2230,8 @@ function ws_calc_inline($line)
         $text = substr($text, $at + 1);
     }
 
-    if (!preg_match_all('/%?[0-9][0-9.,]*%?|(?<=[0-9\s)])[xX:](?=\s*[0-9(])|[+\-*\/^()×÷−–]|\p{L}+|\S/u', $text, $match)) {
+    // A word takes the figures written inside it (Q4, v2, B12).
+    if (!preg_match_all('/%?[0-9][0-9.,]*%?|(?<=[0-9\s)])[xX:](?=\s*[0-9(])|[+\-*\/^()×÷−–]|[\p{L}_][\p{L}\p{N}_]*|\S/u', $text, $match, PREG_OFFSET_CAPTURE)) {
         return null;
     }
 
@@ -2199,8 +2239,21 @@ function ws_calc_inline($line)
     $figures = 0;
     $operators = 0;
     $unread = false;
+    $word_end = -1;
 
-    foreach ($match[0] as $piece) {
+    foreach ($match[0] as $found) {
+        list($piece, $offset) = $found;
+
+        if (preg_match('/^[\p{L}_]/u', $piece) && !in_array($piece, array('x', 'X'), true)) {
+            $word_end = $offset + strlen($piece);
+            continue;
+        }
+
+        // A colon right after such a word is the word's ("Room B12:").
+        if (($piece === ':') && ($offset === $word_end)) {
+            continue;
+        }
+
         if (preg_match('/^%?[0-9]/', $piece)) {
             $value = ws_calc_number($piece);
             $figures++;
@@ -2240,8 +2293,15 @@ function ws_calc_inline($line)
         return null;
     }
 
+    // Brackets that held only words go with the words ("Rent (monthly)").
+    $expression = implode(' ', $parts);
+
+    while (preg_match('/\(\s*\)/', $expression)) {
+        $expression = preg_replace('/\(\s*\)/', ' ', $expression);
+    }
+
     // Signs left at either end by the words taken out.
-    $expression = trim(preg_replace('/^[\s*\/^+]+|[\s*\/^+\-]+$/', '', implode(' ', $parts)));
+    $expression = trim(preg_replace('/^[\s*\/^+]+|[\s*\/^+\-]+$/', '', preg_replace('/\s+/', ' ', $expression)));
 
     if ($expression === '') {
         return null;
