@@ -99,6 +99,33 @@
         return (field === 'starter') ? 'starter' : 'name';
     }
 
+    // Where a failure of the create action is told: under its field while
+    // the window is open, else '' for the page's message (the window was
+    // closed while the action ran, or the failure has no words). Pure.
+    function refusalPlace(open, error) {
+        if (!open || !error || !error.message) {
+            return '';
+        }
+
+        return refusalField(error.field);
+    }
+
+    // A function that runs on its first call only; a later call does
+    // nothing and answers undefined. Pure.
+    function firstOnly(fn) {
+        var done = false;
+
+        return function () {
+            if (done) {
+                return undefined;
+            }
+
+            done = true;
+
+            return fn.apply(this, arguments);
+        };
+    }
+
     // A look A button: kind fill or ghost.
     function lookButton(kit, kind, label) {
         var node = kit.el('button', 'pg-button pg-button-' + kind + ' pg-button-sm');
@@ -360,16 +387,30 @@
         }
 
         // The result reaches the writing box only once the window has
-        // closed: an open dialog keeps the page inert.
-        function closeThen(next) {
+        // closed: an open dialog keeps the page inert. Only the first close
+        // runs its result: a double click on a size, Insert or "Create the
+        // file" would put two tables in the message or post two files.
+        var closeThen = firstOnly(function (next) {
             pgUI[win.kind].hide(win.node).then(next);
-        }
+        });
+
+        // Cancel, Escape or the close button while the create action runs:
+        // its refusal then goes to the page's message.
+        var shown = true;
+
+        pgUI[win.kind].on(win.node, 'hide', function () { shown = false; });
 
         function insertSmall(rows, columns) {
             closeThen(function () { hooks.insertTable(rows, columns); });
         }
 
         function createTable() {
+            // Enter in Name reaches here while the button is busy: a create
+            // on its way is never sent twice (two tables, two cards).
+            if (main.disabled) {
+                return;
+            }
+
             if (name.value.trim() === '') {
                 refuse('name', kit.t('tw_name_needed'), controls);
                 return;
@@ -394,8 +435,10 @@
             }).catch(function (error) {
                 busy(main, false);
 
-                if (error && error.message) {
-                    refuse(refusalField(error.field), error.message, controls);
+                var place = refusalPlace(shown, error);
+
+                if (place !== '') {
+                    refuse(place, error.message, controls);
                 } else {
                     kit.fail(error);
                 }
@@ -442,6 +485,8 @@
         mainWord: mainWord,
         samplesShown: samplesShown,
         nameAfterStarter: nameAfterStarter,
-        refusalField: refusalField
+        refusalField: refusalField,
+        firstOnly: firstOnly,
+        refusalPlace: refusalPlace
     };
 }());

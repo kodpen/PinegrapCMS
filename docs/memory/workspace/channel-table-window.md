@@ -18,9 +18,11 @@ description: The "Add a table" window of Insert › Table (OT3, workspace_table_
 - Small table: today's 6 × 6 size picker inside the window, 3 × 3 marked; a click on a size, or "Insert" with the marked size, closes the window, then `insertTable()` (the rich box then opens its table designer, as before).
 - Excel file: "Create the file" closes the window, then `newOfficeFile('xlsx')` (posted and opened in the preview).
 - Every result reaches the writing box only after the window has closed (`ui/dialog-result-after-close.md`).
+- A result runs once: a double click on a size, "Insert" or "Create the file" closes the window and runs it once (`firstOnly()`), and Enter in Name while the create runs sends nothing (#14444).
 
 ## Where does a refusal go?
 - Under its field, the window staying open (`refusalField()`): `starter` under Start with; a name refusal, the channel's table limit (`channel_id`) and anything else under Name.
+- Once the window has begun to close (Cancel, Escape, the close button while the create ran), the page's message instead (`refusalPlace()`, #14444).
 - The store does not refuse a name another table of the channel already has (OT3 sandbox, 2026-12-05): two "Sandbox leads" were made; the drawing's "taken name" refusal has no server rule behind it.
 
 Related: docs/memory/workspace/channel-table-card-drawing.md, docs/memory/workspace/channel-table-card.md, docs/memory/workspace/channel-table-card-look.md, docs/memory/workspace/workflow-table-starters.md
