@@ -112,9 +112,11 @@
 - bug-hunt-areas-assist-claude-site.md: Bug hunt of Claude's flow jobs and the assistant job site settings (2026-12-08): a trial's and the limit's faults in the job route, Claude's unfinished answer, what read clean
 - bug-hunt-areas-assist-deciders-perm.md: Bug hunt of the assistant box's deciders (assist_deciders.php) and Permissions tab (workspace_flow_assist_perm.js), 2026-12-08: two tab faults fixed, one issue opened, what read clean, what was left
 - bug-hunt-areas-assist-diff.md: Bug hunt of the difference drawer of an assistant's proposal ("See the difference", assist-diff, PR #14326): five faults fixed, what read clean, what was left
+- bug-hunt-areas-assist-form-new.md: Second bug hunt of the assistant job's "Creating forms and fields" area (form_new, propose_form, the new form's drawer): what was read, fixed and left
 - bug-hunt-areas-assist-new.md: Bug hunt of the assistant job's New page, new record and new form areas (assist_page_new, assist_record_new, assist_form_new): what was read, fixed in #14327 and left
 - bug-hunt-areas-assist-notes-answers.md: Bug hunt of the assistant box's working notes and of the answers on its work card (2026-12-08): the rule offered in a non-Latin script was lost; what read clean, what is left
 - bug-hunt-areas-assist-outside-page-text.md: Bug hunt in the assistant box's outside sources and Page text (2026-12-08, PR #14439): six read and match faults, a whole text taken away, what read clean
+- bug-hunt-areas-assist-outside-sources.md: Second bug hunt of an assistant job's outside sources (2026-12-08): port refusal, charset names, MCP cut by letters, a deferred MCP call's line; the record's refusal text left as #14512
 - bug-hunt-areas-assist-review-site-card.md: Bug hunt of 2026-12-08 over review dates set by an assistant's job and the Site Settings card "Assistant jobs in flows": what was read, the one fault fixed, what was left
 - bug-hunt-areas-assist-site-upkeep.md: Second bug hunt of the assistant's site upkeep (assist-site-upkeep, 2026-12-08): an assistant's reply or answer now mails and notifies as the panel's does; what read clean, what was left
 - bug-hunt-areas-assist-translation.md: The bug hunt of the assistant box's Translations area (assist_translation.php, 2026-12-08): what was checked, fixed and left
