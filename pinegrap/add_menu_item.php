@@ -54,13 +54,15 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php');
 $liveform = new liveform('add_menu_item');
 
 if (!$_POST) {
-    // Setup picklist option variables
-    // After a refused save the form shows the parent that was posted.
-    $parent_id_options = get_menu_item_options($menu_id, 0, 0, 1, (int) $liveform->get_field_value('parent_id'));
-
     if (!$liveform->output_errors()) {
         $liveform->remove_form();
     }
+
+    // After a refused save the form shows the parent that was posted. Read
+    // once the form is cleared, so the parent of the item created last (kept
+    // in the session by its save) does not preselect itself on the next
+    // Create Menu Item.
+    $parent_id_options = get_menu_item_options($menu_id, 0, 0, 1, (int) $liveform->get_field_value('parent_id'));
 
     $items_url = 'view_menu_items.php?id=' . (int) $menu_id . '&from=' . urlencode((string) ($_GET['from'] ?? '')) . '&send_to=' . urlencode((string) ($_GET['send_to'] ?? ''));
     
@@ -110,6 +112,9 @@ if (!$_POST) {
 
 } else {
     validate_token_field();
+
+    // A field posted as a list (name[]=x) would be saved as "Array".
+    pg_request_refuse_lists($liveform, 'add_menu_item.php?menu_id=' . $menu_id . '&from=' . urlencode((string) ($_POST['from'] ?? '')) . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
     
     $liveform->add_fields_to_session();
     

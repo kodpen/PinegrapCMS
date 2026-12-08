@@ -51,7 +51,7 @@ function test_panel_id_gate_on_formerly_ungated_screens()
 		'edit_calendar_event_location', 'edit_comment', 'edit_commission', 'edit_common_region',
 		'edit_custom_style', 'edit_design_file', 'edit_designer_region', 'edit_dynamic_region',
 		'edit_email_campaign_profile', 'edit_field', 'edit_file', 'edit_javascript', 'edit_login_region', 'edit_menu',
-		'edit_menu_item', 'edit_recurring_commission_profile', 'edit_ship_date_adjustment', 'edit_submitted_form',
+		'edit_recurring_commission_profile', 'edit_ship_date_adjustment', 'edit_submitted_form',
 		'edit_system_style', 'edit_theme_css', 'edit_theme_file', 'edit_verified_shipping_address', 'editor_edit_file',
 		'view_email_campaign', 'view_menu_items', 'view_order', 'view_system_style_source',
 	);
@@ -64,6 +64,11 @@ function test_panel_id_gate_on_formerly_ungated_screens()
 
 	// edit_page.php checks the id its handler reads, never a cookie of the same name.
 	pg_assert_contains('is_scalar($requested_page_id) ? (int) $requested_page_id : 0', file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php'), 'edit_page');
+
+	// edit_menu_item.php too (test_menu_item_form_edit_screen_acts_on_checked_id).
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
+	pg_assert_contains('is_scalar($requested_menu_item_id) ? (int) $requested_menu_item_id : 0', $source, 'edit_menu_item');
+	pg_assert_contains("output_error(lang('Record not found.')", $source, 'edit_menu_item');
 
 	// edit_contact_group.php too (test_panel_id_gate_edit_contact_group_checks_handler_id).
 	pg_assert_contains("output_error(lang('Record not found.')", file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php'), 'edit_contact_group');

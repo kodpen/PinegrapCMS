@@ -23,8 +23,12 @@ validate_area_access($user, 'user');
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
-// an error page.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// an error page. The id is the one the handlers act on (POST on a submit,
+// GET on the form), never $_REQUEST, which a cookie named id can feed: the
+// access check below would pass on one item while another was saved or
+// deleted.
+$requested_menu_item_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_menu_item_id) ? (int) $requested_menu_item_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM menu_items WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
@@ -40,12 +44,11 @@ $query =
     FROM menus
     LEFT JOIN menu_items ON menus.id = menu_items.menu_id
     WHERE menu_items.id = ?";
-$result = db_q($query, array((string) ($_REQUEST['id'] ?? ''))) or output_error('Query failed.');
+$result = db_q($query, array((string) $id)) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
 
-// Without a row every value below is empty and the "menu item above" query
-// further down is built with an empty sort_order comparison, which fails and
-// echoes the SQL text to the screen. Stop here instead.
+// Without a row every value below is empty and the queries further down read
+// no menu. Stop here instead.
 if (!$row) {
     output_error(lang('Sorry, the item could not be found.'), 404);
 }
@@ -63,11 +66,11 @@ if (($user['role'] == 3) && (in_array($menu_id, get_items_user_can_edit('menus',
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php');
-$liveform = new liveform('edit_menu_item', $_REQUEST['id']);
+$liveform = new liveform('edit_menu_item', $id);
 
 if (!$_POST) {
     // if edit menu item screen has not been submitted already, pre-populate fields with data
-    if (isset($_SESSION['software']['liveforms']['edit_menu_item'][$_GET['id']]) == false) {
+    if (isset($_SESSION['software']['liveforms']['edit_menu_item'][$id]) == false) {
         // get menu item information
         $query =
             "SELECT
@@ -80,7 +83,7 @@ if (!$_POST) {
                 class
             FROM menu_items
             WHERE id = ?";
-        $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         
         // Assign the values to the fields.
@@ -91,28 +94,30 @@ if (!$_POST) {
         $liveform->assign_field_value('security', $row['security']);
         $liveform->set('class', $row['class']);
         
-        $sort_order = $row['sort_order'];
-        
-        // get menu item id for menu item directly above this menu item, because this will be the position value
+        // The position is the item printed just above this one, in the
+        // site's order: items sharing a sort order print by id, and a
+        // sort order comparison would skip them and move the item on Save.
         $query =
             "SELECT id
             FROM menu_items
-            WHERE 
+            WHERE
                 (menu_id = ?)
-                AND (sort_order < ?)
                 AND (parent_id = ?)
-            ORDER BY sort_order DESC
-            LIMIT 1";
-        $result = db_q($query, array((string) $menu_id, (int) $sort_order, (string) $parent_id)) or output_error('Query failed. ' . $query);
-        $row = mysqli_fetch_assoc($result);
-        
+            ORDER BY sort_order, id";
+        $result = db_q($query, array((string) $menu_id, (string) $parent_id)) or output_error('Query failed.');
+        $level_ids = array();
+
+        while ($row = mysqli_fetch_assoc($result)) {
+            $level_ids[] = $row['id'];
+        }
+
         // The first item on its level has nothing above it.
-        $liveform->assign_field_value('sort_order', $row['id'] ?? '');
+        $liveform->assign_field_value('sort_order', pg_menu_item_form_id_above($level_ids, $id));
     }
     
     // After a refused save the form shows the parent that was posted.
     $selected_parent_id = $liveform->field_in_session('parent_id') ? (int) $liveform->get_field_value('parent_id') : (int) $parent_id;
-    $parent_id_options = get_menu_item_options($menu_id, $_GET['id'], 0, 1, $selected_parent_id);
+    $parent_id_options = get_menu_item_options($menu_id, $id, 0, 1, $selected_parent_id);
     
     // get sort order options
     $sort_order_options = array();
@@ -128,8 +133,8 @@ if (!$_POST) {
             (id != ?)
             AND (menu_id = ?)
             AND (parent_id = ?)
-        ORDER BY sort_order";
-    $result = db_q($query, array((string) $_GET['id'], (string) $menu_id, (string) $parent_id)) or output_error('Query failed.');
+        ORDER BY sort_order, id";
+    $result = db_q($query, array((string) $id, (string) $menu_id, (string) $parent_id)) or output_error('Query failed.');
     
     // loop through all menu items in order to add them to sort order options
     while ($row = mysqli_fetch_assoc($result)) {
@@ -164,7 +169,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     <input type="hidden" name="from" value="' . h(($_GET['from'] ?? '')) . '" />
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
-                    <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
+                    <input type="hidden" name="id" value="' . $id . '" />
                     <input type="hidden" id="menu_id" name="menu_id" value="' . h($menu_id) . '" />
                     ' . pg_menu_item_form_layout(
                         pg_menu_item_form_cards($liveform, array(
@@ -208,6 +213,9 @@ if (!$_POST) {
 
 } else {
     validate_token_field();
+
+    // A field posted as a list (name[]=x) would be saved as "Array".
+    pg_request_refuse_lists($liveform, 'edit_menu_item.php?id=' . $id . '&from=' . urlencode((string) ($_POST['from'] ?? '')) . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
     
     // if menu_item was selected for deletion
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
@@ -238,7 +246,7 @@ if (!$_POST) {
         }
         
         // delete menu item and all sub menu items
-        delete_menu_items($_POST['id']);
+        delete_menu_items($id);
 
         pg_menu_item_form_touch_menu($menu_id, $user['id']);
 
@@ -281,7 +289,7 @@ if (!$_POST) {
 
         // if there is an error, forward user back to edit menu screen
         if ($liveform->check_form_errors() == true) {
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_menu_item.php?id=' . $_POST['id'] . '&from=' . urlencode($_POST['from']) . '&send_to=' . urlencode($_POST['send_to']));
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_menu_item.php?id=' . $id . '&from=' . urlencode($_POST['from']) . '&send_to=' . urlencode($_POST['send_to']));
             exit();
         }
         
@@ -309,7 +317,7 @@ if (!$_POST) {
                 last_modified_user_id = ?,
                 last_modified_timestamp = UNIX_TIMESTAMP()
             WHERE id = ?";
-        $result = db_q($query, array((string) ($_POST['name'] ?? ''), (string) $new_parent_id, (string) $link_page_id, (string) $link_url, pg_menu_item_form_link_target($_POST['link_target'] ?? ''), (string) ($_POST['security'] ?? ''), (string) ($_POST['class'] ?? ''), (string) $user['id'], (string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) ($_POST['name'] ?? ''), (string) $new_parent_id, (string) $link_page_id, (string) $link_url, pg_menu_item_form_link_target($_POST['link_target'] ?? ''), (string) ($_POST['security'] ?? ''), (string) ($_POST['class'] ?? ''), (string) $user['id'], (string) $id)) or output_error('Query failed.');
         
         pg_menu_item_form_touch_menu($menu_id, $user['id']);
         
@@ -324,8 +332,8 @@ if (!$_POST) {
                 (menu_id = ?)
                 AND (parent_id = ?)
                 AND (id != ?)
-            ORDER BY sort_order";
-        $result = db_q($query, array((string) $menu_id, (string) $new_parent_id, (string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+            ORDER BY sort_order, id";
+        $result = db_q($query, array((string) $menu_id, (string) $new_parent_id, (string) $id)) or output_error('Query failed.');
         
         while ($row = mysqli_fetch_assoc($result)) {
             $sibling_ids[] = $row['id'];
