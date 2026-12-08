@@ -1050,7 +1050,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
     // Otherwise if this is an error, then use the URL that the visitor requested, so that we
     // don't use the same canonical to the error page (e.g. /site-error) for all errors.
-    } else if ($page_type == 'error') {
+    // A designed page drawn as the error screen (pg_sw_error_context()) is one too: the
+    // language pass builds the language links and the alternates from this address.
+    } else if (($page_type == 'error')
+        || (function_exists('pg_sw_error_context') && (pg_sw_error_context() !== null))) {
         
         $path = REQUEST_URL;
 
