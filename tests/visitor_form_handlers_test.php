@@ -102,7 +102,7 @@ function test_custom_form_guest_rows_bind_numbers()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
 
 	pg_assert_contains("(string) \$complete,\n        (int) \$user_id,", $source, 'submission user');
-	pg_assert_contains("(string) \$_SERVER['REMOTE_ADDR'],\n        (int) \$user_id))", $source, 'submission last modified by');
+	pg_assert_contains("(string) pg_auth_request_address(),\n        (int) \$user_id))", $source, 'submission last modified by');
 	pg_assert_contains("(string) \$_FILES[\$field['id']]['size'],\n            (int) \$user_id))", $source, 'uploaded file owner');
 	pg_assert_contains("(int) \$file_id,", $source, 'field row file id');
 	pg_assert_contains("user = '\" . (int) \$user_id . \"',", $source, 'contact update');

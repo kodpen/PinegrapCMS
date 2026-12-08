@@ -428,7 +428,7 @@ function pg_booking_pay_charge($method, $token, $now)
         'lines'         => $lines,
         'ship_to'       => array(),
         'customer_id'   => (int) $order['user_id'],
-        'ip'            => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+        'ip'            => pg_auth_request_address(),
         'basket_id'     => 'booking-' . (int) $pending['booking_id'],
         'return_url'    => ($return_mode !== '') ? URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/booking_slots.php?mode=' . $return_mode) : '',
     )));

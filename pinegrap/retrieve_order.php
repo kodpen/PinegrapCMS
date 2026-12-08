@@ -123,7 +123,7 @@ function retrieve_order($request) {
             referral_source_code = '',
             $sql_tracking_code
             $sql_utm
-            ip_address = IFNULL(INET_ATON('" . e($_SERVER['REMOTE_ADDR']) . "'), 0)
+            ip_address = IFNULL(INET_ATON('" . e(pg_auth_request_address()) . "'), 0)
         WHERE id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'");
 
     // If visitor tracking is on, update visitor record with order information, if visitor has not

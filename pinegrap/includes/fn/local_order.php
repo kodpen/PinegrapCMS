@@ -459,7 +459,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             billing_company = '" . e($billing['company']) . "',
             order_date = '" . $now . "',
             last_modified_timestamp = '" . $now . "',
-            ip_address = IFNULL(INET_ATON('" . escape($_SERVER['REMOTE_ADDR'] ?? '') . "'), 0)
+            ip_address = IFNULL(INET_ATON('" . escape(pg_auth_request_address()) . "'), 0)
         WHERE id = '" . $order_id . "'");
 
     // A counter sale is handed over at the till: the recipient the cart

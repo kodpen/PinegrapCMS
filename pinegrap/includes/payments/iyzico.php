@@ -263,13 +263,17 @@ function pg_payment_iyzico_conversation_id()
 }
 
 /**
- * The address of whoever is making the request, for a refund or a cancel.
+ * The address of whoever is making the request, for a refund or a cancel:
+ * the visitor behind a trusted proxy or Cloudflare, not the edge
+ * (pg_auth_request_address()); the loopback address outside a request.
  *
  * @return string
  */
 function pg_payment_iyzico_request_ip()
 {
-    return isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '127.0.0.1';
+    $ip = pg_auth_request_address();
+
+    return ($ip !== '') ? $ip : '127.0.0.1';
 }
 
 /**

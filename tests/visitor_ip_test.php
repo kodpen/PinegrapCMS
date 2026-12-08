@@ -124,3 +124,32 @@ function test_visitor_ip_clear_sql()
 	pg_assert_contains('(ip_address <> 0)', $sql);
 	pg_assert_false(stripos($sql, 'ORDER BY') !== false, 'no ORDER BY on the statement itself');
 }
+
+// The records that keep where a request came from (the order, a form
+// submission, the ERP audit log) and the buyer address handed to a payment
+// provider take the visitor the firewall resolves behind a trusted proxy or
+// Cloudflare (pg_auth_request_address()), never the socket peer: behind a CDN
+// that is the edge, the same for every customer.
+function test_visitor_ip_records_and_payments_read_the_resolved_visitor()
+{
+	$files = array(
+		'submit_order.php',
+		'retrieve_order.php',
+		'order_history_retrieve_order.php',
+		'order_history_reorder.php',
+		'custom_form.php',
+		'includes/fn/ecommerce.php',
+		'includes/fn/local_order.php',
+		'includes/fn/form_payment_step.php',
+		'includes/fn/booking_deposit_pay.php',
+		'includes/payments/iyzico.php',
+		'includes/erp/audit.php',
+	);
+
+	foreach ($files as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_same(false, strpos($source, 'REMOTE_ADDR'), $file . ' reads no REMOTE_ADDR');
+		pg_assert_contains('pg_auth_request_address()', $source, $file);
+	}
+}

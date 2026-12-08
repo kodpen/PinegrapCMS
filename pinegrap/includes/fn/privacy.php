@@ -1129,6 +1129,11 @@ function pg_privacy_erase_tables()
             'custom_field_2'           => '',
             'http_referer'             => '',
             'ip_address'               => 0,
+            // The address and browser the legal documents were accepted
+            // with (step 11.0.121). NULL is what an order from before the
+            // column holds; a payment message that completes the order
+            // later reads it as the two required documents accepted.
+            'legal_acceptance'         => null,
             'user_id'                  => 0,
             'contact_id'               => 0,
         )),
