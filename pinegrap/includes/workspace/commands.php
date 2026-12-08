@@ -2342,7 +2342,9 @@ function ws_command_task($viewer, $channel, $text, $options)
             return array('type' => 'error', 'error' => lang('That message could not be found.'));
         }
 
-        $parsed['title'] = mb_substr(ws_plain_line($viewer, (string) $message['body']), 0, 200, 'UTF-8');
+        // A message tag in its words reads as its number: the task's readers
+        // may not read the referenced message's channel.
+        $parsed['title'] = mb_substr(ws_plain_line($viewer, ws_message_refs_as_numbers((string) $message['body'])), 0, 200, 'UTF-8');
 
         // The menu fills the description only from the writer's own message.
         if (((string) $message['sender_kind'] === 'user') && ((int) $message['sender_id'] === (int) $viewer['id'])) {
