@@ -206,6 +206,9 @@ function pg_lte_plan($design)
     if ($own_system) {
         $hosted = pg_hosted();
         foreach (pg_classic_type_facts(array_keys($own_system), pg_layout_style_override((int)$design['id'])) as $page_id => $facts) {
+            // As the run reads it: a page drawn by its own layout file is
+            // 'convert' only when the file drops no piece.
+            if (!empty($facts['modified']) && !$hosted) $facts['dropped'] = pg_ltd_type_file_dropped($page_id, $facts);
             $types[] = pg_ltd_type_target($own_system[$page_id], $facts, $hosted);
         }
     }
