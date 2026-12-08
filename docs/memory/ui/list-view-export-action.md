@@ -6,8 +6,9 @@ module: list_view_export
 
 ## Where is the button?
 - `pg_list_table_html()` prints it in `.pg-list-table-tools` after "Quick edit" and before "Columns": `pg-icon-button pg-icon-button-sm pg-list-table-export`, `bi-file-earmark-excel`, its name in `aria-label` and `title`.
-- Only where `pg_list_table_exports($source)` holds: a server list (not `all`), a list in `pg_list_table_definitions()`, and PHP with `ZipArchive`. A list printed whole gets it in VX3.
+- Only where `pg_list_table_exports($source)` holds: a server list (not `all`) in `pg_list_table_definitions()`, or a named list printed whole (`list-view-export-printed.md`), and PHP with `ZipArchive`.
 - `assets/js/pg_list_table.js` (`paintExport()`): the name reads "Export the selected rows to Excel" while rows are selected, else "Export this view to Excel"; disabled on an empty list and while a file is made.
+- The hover name goes through `nameTip()`: the panel's title popover moved `title` to `data-bs-original-title` when bound, so the name is written there (and into an open popover); setting `title` alone left the hover saying "Export this view to Excel" with rows selected (fixed in VX3).
 
 ## What does the browser send?
 - `exportView()` posts a hidden multipart form (api.php reads multipart fields as the request) into a hidden iframe, so the list stays: `action=list_table_export`, `token`, `list`, `params` (JSON, the filters included), `search`, `sort`, `columns` (JSON, the shown keys in their shown order, `exportColumns()`), `selection` (the payload as JSON, or empty) and `title` (the table's `aria-label`, the sheet's name).
@@ -25,8 +26,8 @@ module: list_view_export
 - A failed batch, a cursor that restarts, the view growing past the limit, a failed write, or rows written not equal to rows read: the temporary file is deleted and 500 "The Excel file could not be written.".
 
 ## What is sent and logged?
-- The workbook is written to `data/temp/view_*` and sent as `<list>-<YYYY-MM-DD>.xlsx` (`pg_list_view_export_file_name()`), then deleted.
-- One Site Log line through `log_activity()`: "exported the {list} list to Excel ({n} rows)".
+- The workbook is written to `data/temp/view_*` (`pg_list_view_export_temp_path()`) and sent as `<list>-<YYYY-MM-DD>.xlsx` (`pg_list_view_export_file_name()`) by `pg_list_view_export_send()`, then deleted.
+- One Site Log line through `log_activity()` (in `pg_list_view_export_send()`): "exported the {list} list to Excel ({n} rows)".
 - Tests: `tests/list_view_export_action_test.php` (request, selection, scope, limit, walk of one batch, button, action row).
 
 Related: docs/memory/ui/list-view-export-core.md, docs/memory/ui/list-table-driver.md, docs/memory/ui/loading-curtain.md, docs/memory/plans/list-view-excel-export-file.md

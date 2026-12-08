@@ -18,6 +18,11 @@
  *                              view (shown columns, filter, search, sort,
  *                              selection) as an .xlsx download, posted by
  *                              a hidden form (assets/js/pg_list_table.js)
+ *   list_table_export_ticket   the same for a list printed whole: keeps the
+ *                              shown columns and the ids of the rows in
+ *                              their shown order under a ticket in the
+ *                              session; the screen's second GET writes the
+ *                              file (pg_list_view_export_printed())
  *
  * Each action answers behind the gate of the screen it pages.
  *
@@ -202,8 +207,7 @@ function pg_panel_list_table_export($request, $action)
     }
 
     $columns = pg_list_view_export_columns($source['columns'], $asked['columns']);
-    $directory = PG_FUNCTIONS_DIR . '/data/temp';
-    $path = (is_dir($directory) || @mkdir($directory, 0755, true)) ? @tempnam($directory, 'view_') : false;
+    $path = pg_list_view_export_temp_path();
     $read = 0;
     $written = false;
 
@@ -224,18 +228,42 @@ function pg_panel_list_table_export($request, $action)
         respond(array('status' => 'error', 'message' => lang('The Excel file could not be written.')));
     }
 
-    log_activity(lang(array('string' => 'exported the {var:1} list to Excel ({var:2} rows)', 'vars' => array($source['list'], $written))));
+    pg_list_view_export_send($path, $source['list'], $written);
+}
 
-    while (ob_get_level() > 0) {
-        ob_end_clean();
+function pg_panel_list_table_export_ticket($request, $action)
+{
+    // The general gate has checked the session (any_role). Nothing is read
+    // here: the ticket only keeps what the browser shows, and the list's
+    // screen, run again by a GET with its own gate and rights, writes the
+    // rows it prints (pg_list_view_export_printed()).
+    validate_user();
+    validate_token();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_view_export.php');
+
+    $asked = pg_list_view_export_ticket_request(is_array($request) ? $request : array());
+
+    if (($asked === null) || !class_exists('ZipArchive')) {
+        http_response_code(400);
+        respond(array('status' => 'error', 'message' => lang('Invalid action.')));
     }
 
-    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    header('Content-Disposition: attachment; filename="' . pg_list_view_export_file_name($source['list'], time()) . '"');
-    header('Content-Length: ' . (int) filesize($path));
-    header('Cache-Control: private, no-store');
-    header('X-Content-Type-Options: nosniff');
-    readfile($path);
-    @unlink($path);
-    exit;
+    $too_many = pg_list_view_export_too_many(count($asked['ids']), pg_list_view_export_max_ids());
+
+    if ($too_many !== null) {
+        http_response_code(413);
+        respond(array('status' => 'error', 'code' => 'too_many', 'message' => $too_many));
+    }
+
+    if (!$asked['ids']) {
+        http_response_code(400);
+        respond(array('status' => 'error', 'message' => lang('Invalid action.')));
+    }
+
+    $ticket = bin2hex(random_bytes(16));
+    $_SESSION['software']['list_view_export'] = pg_list_view_export_ticket_make($asked, $ticket, time());
+
+    return array('status' => 'success', 'ticket' => $ticket);
 }

@@ -66,6 +66,9 @@ function test_list_view_export_text_of_html()
 	pg_assert_same('Published', pg_list_view_export_text('<i class="bi bi-check" aria-label="Published"></i>'), 'an empty icon reads as its aria-label');
 	pg_assert_same('Draft & more', pg_list_view_export_text('<i class="bi" title="Draft &amp; more"></i><i aria-label="Second"></i>'), 'the first aria-label or title');
 	pg_assert_same('', pg_list_view_export_text('<img src="x.png" alt="">'), 'nothing at all');
+	pg_assert_same('4059-4366-4285-0475', pg_list_view_export_text('<a href="#"><span class="badge">4059-4366-4285-0475</span></a><span hidden>4059436642850475</span>'), 'a part the screen hides (a search aid) is not written');
+	pg_assert_same('Shown', pg_list_view_export_text('Shown<div class="small d-none">kept for the phone</div>'), 'd-none hides too');
+	pg_assert_same('Shown kept', pg_list_view_export_text('Shown <span class="visually-hidden">kept</span><span data-hidden="1"></span>'), 'text for assistive technology is kept');
 }
 
 function test_list_view_export_cell_export_value()

@@ -34,11 +34,15 @@
  * window there (watchRoot()). Pictures
  * named by img[data-pg-thumb] load as they come into sight, six at a time.
  *
- * The bar's "Export this view to Excel" (a server list) posts a hidden
+ * The bar's "Export this view to Excel" on a server list posts a hidden
  * form into a hidden frame (the list_table_export action): the shown
  * columns in their order, the parameters, search, sort and selection. A
- * file comes with the pg_download cookie, which ends the wait; a refusal
- * loads into the frame as JSON and is shown as the list's other failures.
+ * list printed whole asks a ticket for the shown columns and the ids of
+ * its rows in their shown order (list_table_export_ticket), then loads its
+ * own address with pg_list_view_export=<ticket> into the frame, and the
+ * screen sends the file. A file comes with the pg_download cookie, which
+ * ends the wait; a refusal loads into the frame as JSON and is shown as the
+ * list's other failures.
  *
  * Served minified as assets/js/pg_list_table.min.js (pg_js_bundles(),
  * includes/fn/output.php); after editing run `php tools/build_js.php`.
@@ -1918,6 +1922,31 @@
     };
 
     /**
+     * A control's hover name. The panel's title popover (pgBindTitlePopovers()
+     * in backend.js) moved the title to data-bs-original-title when it was
+     * bound and reads it from there: it is changed there, and in an open
+     * popover too.
+     */
+    function nameTip(control, name) {
+        var tip = (window.pgUI && window.pgUI.popover) ? window.pgUI.popover.find(control) : null;
+
+        if (!control.hasAttribute('data-bs-original-title')) {
+            control.title = name;
+            return;
+        }
+
+        control.setAttribute('data-bs-original-title', name);
+
+        if (tip && tip.setContent) {
+            try {
+                tip.setContent({ '.popover-header': name });
+            } catch (e) {
+                // A popover not drawn yet reads the attribute when it opens.
+            }
+        }
+    }
+
+    /**
      * The export button's name follows the selection; it rests while a
      * file is made and on an empty list.
      */
@@ -1930,9 +1959,43 @@
 
         name = ((count > 0) ? this.texts.exportSelected : this.texts.export) || '';
         this.exportButton.setAttribute('aria-label', name);
-        this.exportButton.title = name;
-        this.exportButton.disabled = this.exporting || (this.total === 0);
+        nameTip(this.exportButton, name);
+        this.exportButton.disabled = this.exporting || this.exportEmpty(count);
     };
+
+    /** Nothing to write: no rows, or (printed whole) none shown or picked. */
+    Driver.prototype.exportEmpty = function (count) {
+        return this.browser ? ((count === 0) && (this.order().length === 0)) : (this.total === 0);
+    };
+
+    /**
+     * The ids a list printed whole writes, in their shown order: the
+     * selected rows (a row the search hid stays selected), or else the rows
+     * the search shows.
+     */
+    Driver.prototype.exportIds = function () {
+        var self = this;
+
+        if (this.selection.count(this.total) === 0) {
+            return this.order();
+        }
+
+        return Array.prototype.map.call(this.tbody.rows, function (row) {
+            return row.getAttribute('data-pg-id');
+        }).filter(function (id) {
+            return self.selection.has(id);
+        });
+    };
+
+    /** The address of the screen's second GET: this one with the ticket. */
+    function exportAddress(href, ticket) {
+        var url = new URL(href);
+
+        url.searchParams.set('pg_list_view_export', ticket);
+        url.hash = '';
+
+        return url.toString();
+    }
 
     /**
      * The fields of the export's form: what the rows action reads, the
@@ -1968,11 +2031,11 @@
         var timer = 0;
         var cookie = /(?:^|;\s*)pg_download=/;
 
-        if (!this.exportButton || this.exporting || (this.total === 0)) {
+        if (!this.exportButton || this.exporting || this.exportEmpty(this.selection.count(this.total))) {
             return;
         }
 
-        fields = this.exportFields();
+        fields = this.browser ? null : this.exportFields();
         frame = document.createElement('iframe');
         frame.name = 'pg-list-export-' + Date.now();
         frame.hidden = true;
@@ -1987,7 +2050,7 @@
         form.hidden = true;
         form.setAttribute('data-pg-no-curtain', '');
 
-        keys(fields).forEach(function (name) {
+        keys(fields || {}).forEach(function (name) {
             var input = document.createElement('input');
 
             input.type = 'hidden';
@@ -2058,9 +2121,41 @@
             }
         }, 400);
 
-        document.body.appendChild(frame);
-        document.body.appendChild(form);
-        form.submit();
+        if (!this.browser) {
+            document.body.appendChild(frame);
+            document.body.appendChild(form);
+            form.submit();
+            return;
+        }
+
+        // A list printed whole: the ticket first, then the screen again.
+        window.fetch('api.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'list_table_export_ticket',
+                token: window.software_token || '',
+                list: this.name,
+                columns: exportColumns(this.columns),
+                ids: this.exportIds(),
+                title: this.table.getAttribute('aria-label') || ''
+            })
+        }).then(function (response) {
+            return response.json().catch(function () {
+                return null;
+            });
+        }).then(function (answer) {
+            if (!answer || (answer.status !== 'success') || !answer.ticket) {
+                finish((answer && answer.message) || self.texts.failed || '', true);
+                return;
+            }
+
+            frame.src = exportAddress(window.location.href, answer.ticket);
+            document.body.appendChild(frame);
+        }).catch(function () {
+            finish(self.texts.failed || '', true);
+        });
     };
 
     Driver.prototype.condition = function () {
@@ -2805,6 +2900,7 @@
         watchRoot: watchRoot,
         fitTop: fitTop,
         exportColumns: exportColumns,
+        exportAddress: exportAddress,
         init: init
     };
 
