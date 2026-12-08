@@ -1,0 +1,46 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Site Settings › General, Communication and E-mail: a Hostname pasted with
+ * a path, a Support E-mail Address typed with blanks, Send a test and the
+ * Sending domain with no address, and the visitor image limit of Chat on
+ * the site refused instead of clamped.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_SETTINGS_ENTRY')) {
+	define('PG_SETTINGS_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+
+function settings_general_email_hunt_test_source($file)
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+}
+
+// A Hostname copied from the browser's address bar keeps only the host and
+// its port: a trailing slash or a path in the column doubles the slash of
+// every link built from HOSTNAME_SETTING.
+function test_settings_general_hostname_posted()
+{
+	pg_assert_same('example.com', pg_general_hostname_posted('https://example.com/'), 'a scheme and a trailing slash');
+	pg_assert_same('example.com', pg_general_hostname_posted('  HTTP://example.com/shop/?a=1#top '), 'a path, a query and a fragment');
+	pg_assert_same('127.0.0.1:8000', pg_general_hostname_posted('127.0.0.1:8000/pinegrap/'), 'the port stays');
+	pg_assert_same('www.örnek.com.tr', pg_general_hostname_posted('www.örnek.com.tr'), 'a plain name as it is');
+	pg_assert_same('example.com', pg_general_hostname_posted('example.com?x'), 'a query alone');
+	pg_assert_same('', pg_general_hostname_posted(''), 'blank stays blank');
+	pg_assert_same('', pg_general_hostname_posted(null), 'a missing field is blank');
+
+	$save = settings_general_email_hunt_test_source('includes/settings/general.save.php');
+	pg_assert_true(strpos($save, "pg_general_hostname_posted(post_value('hostname'))") !== false, 'the save writes the cleaned Hostname');
+}
