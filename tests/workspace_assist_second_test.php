@@ -141,3 +141,17 @@ function test_workspace_assist_second_handover_text()
 	pg_assert_true(strpos($text, 'Change nothing') !== false, 'read only');
 	pg_assert_true(strpos($text, '/answer') !== false, 'the answer route');
 }
+
+function test_workspace_assist_second_verdicts_never_overturned()
+{
+	// A proposal found not suitable stays set aside, whatever a later line
+	// says of it: two answers for one proposal are no clear answer.
+	$verdicts = ws_assist_second_verdicts("#12 not suitable: the price is made up\n#13 suitable\n\n#12 suitable", array(12, 13));
+	pg_assert_false($verdicts[12]['ok'], 'a later suitable does not overturn not suitable');
+	pg_assert_same('the price is made up', $verdicts[12]['reason'], 'its reason is kept');
+	pg_assert_true($verdicts[13]['ok'], 'another proposal is read as given');
+
+	$verdicts = ws_assist_second_verdicts("#12 suitable\n#12 not suitable: too long", array(12));
+	pg_assert_false($verdicts[12]['ok'], 'a later not suitable sets it aside');
+	pg_assert_same('too long', $verdicts[12]['reason'], 'with its reason');
+}
