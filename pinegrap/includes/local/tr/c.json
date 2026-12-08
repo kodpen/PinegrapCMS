@@ -2016,6 +2016,7 @@
     "Choose a table you read whose rows link to this table.": "Satırları bu tabloya bağlanan, okuduğunuz bir tablo seçin.",
     "Choose a tag": "Bir etiket seçin",
     "Choose a team": "Bir takım seçin",
+    "Choose a team member the owner of the application may give tasks to, or 0 for nobody.": "Uygulamanın sahibinin görev verebileceği bir ekip üyesi seçin ya da kimse için 0 gönderin.",
     "Choose a team member.": "Bir ekip üyesi seçin.",
     "Choose a team…": "Bir ekip seçin…",
     "Choose a template": "Bir şablon seçin",

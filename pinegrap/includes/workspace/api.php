@@ -61,6 +61,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_labels.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_checklist.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_board_imports.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_stages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_note_groups.php');
@@ -369,6 +370,8 @@ function ws_openapi_objects()
         'WorkspaceShareLinkMade'       => 'ws_api_share_link_made_schema',
         'WorkspaceTaskTime'       => 'ws_api_task_time_schema',
         'WorkspaceTaskTimer'      => 'ws_api_task_timer_schema',
+        'WorkspaceBoardImport'    => 'ws_api_board_import_schema',
+        'WorkspaceBoardImportRun' => 'ws_api_board_import_run_schema',
         'WorkspaceTaskApproval'   => 'ws_api_task_approval_schema',
         'WorkspaceTimeEntry'      => 'ws_api_task_time_range_schema',
         'WorkspaceTimeTask'       => 'ws_api_task_time_task_schema',
@@ -3572,6 +3575,9 @@ function ws_api_routes()
 
     // A task's cover and Duplicate (api_task_files.php).
     $routes = array_merge($routes, ws_task_files_api_routes());
+
+    // A Trello board brought in as a new channel (api_board_imports.php).
+    $routes = array_merge($routes, ws_board_import_api_routes());
 
     // Asking Claude in a channel (api_claude.php), the changes an
     // application proposes (api_proposals.php), workflow tables
