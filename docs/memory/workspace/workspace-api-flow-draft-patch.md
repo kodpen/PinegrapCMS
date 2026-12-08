@@ -14,7 +14,7 @@ description: A flow's draft through the API (GF6, #14398): boxes sent without a 
 - A change that does not fit: 422 `validation_failed` on `changes`, the text naming `changes[i]`. Access edit as the update (403 otherwise).
 - `draft_rev` optional: sent, a save since is 409 `changed_meanwhile`; left out, the patch is saved with the draft_rev it was made on, so a save in between is still a 409, never overwritten.
 - Checked with `ws_flow_save_check()`, then `api_dry_run_stop()` (detail: changes, touched, boxes, arrows, problems), then `ws_flow_save()`. A draft save is not announced (`workspace.flow.changed` tells made, published, paused, resumed, deleted), so no new event.
-- The flows module with the Workspace off picks it by its id: 31 flow routes (`automation-flows-api.md`).
+- The flows module with the Workspace off picks it by its id (`automation-flows-api.md`).
 
 ## Does a proposed flow keep its frames and leave rules?
 - Yes: `ws_flow_draft_proposal_input()` reads frames and leave beside nodes, edges, notes; the snapshot keeps them, and `ws_flow_draft_flow_input()` hands them to the flow its card opens as.

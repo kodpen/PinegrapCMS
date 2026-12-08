@@ -1193,8 +1193,29 @@ function ws_assist_undo_run_text($done, $reasons)
 }
 
 /**
- * Stop on the card: who may edit the flow or cancel its run stops the job;
- * the record in hand finishes, the rest wait for the next run.
+ * Whether the person may stop the job now: who may edit the flow or cancel
+ * its run, while the job is queued or running. The record in hand finishes,
+ * the rest wait for the next run.
+ *
+ * @param array      $viewer
+ * @param array|null $job ws_assist_job()
+ * @return array ok, error, status (403 or 422 when refused)
+ */
+function ws_assist_card_stop_check($viewer, $job)
+{
+    if (!$job || !ws_assist_card_reader($viewer, $job)['may_stop']) {
+        return array('ok' => false, 'error' => lang('Only the owner of the flow or the person who started the run can stop the job.'), 'status' => 403);
+    }
+
+    if (!in_array((string) $job['status'], array('queued', 'running'), true)) {
+        return array('ok' => false, 'error' => lang('The job is no longer working.'), 'status' => 422);
+    }
+
+    return array('ok' => true, 'error' => '', 'status' => 200);
+}
+
+/**
+ * Stop on the work card: the job ends once the record in hand is done.
  *
  * @param array $viewer
  * @param int   $job_id
@@ -1203,13 +1224,10 @@ function ws_assist_undo_run_text($done, $reasons)
 function ws_assist_card_stop($viewer, $job_id)
 {
     $job = ws_assist_job($job_id);
+    $checked = ws_assist_card_stop_check($viewer, $job);
 
-    if (!$job || !ws_assist_card_reader($viewer, $job)['may_stop']) {
-        return array('ok' => false, 'error' => lang('Only the owner of the flow or the person who started the run can stop the job.'));
-    }
-
-    if (!in_array((string) $job['status'], array('queued', 'running'), true)) {
-        return array('ok' => false, 'error' => lang('The job is no longer working.'));
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => $checked['error']);
     }
 
     ws_assist_job_stop($job, 'person', (int) $viewer['id']);

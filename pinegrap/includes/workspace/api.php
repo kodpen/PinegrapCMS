@@ -341,6 +341,7 @@ function ws_openapi_objects()
         'WorkspaceChange'         => 'ws_api_change_schema',
         'WorkspaceProposal'       => 'ws_api_proposal_schema',
         'WorkspaceAssistJob'        => 'ws_assist_api_job_schema',
+        'WorkspaceAssistJobUndo'    => 'ws_assist_api_job_undo_schema',
         'WorkspaceFlowRunAssistJob' => 'ws_assist_api_step_job_schema',
         'WorkspaceAssistJobChanges' => 'ws_assist_api_changes_schema',
         'WorkspaceAssistJobChange'  => 'ws_assist_api_change_schema',
@@ -2000,6 +2001,23 @@ function ws_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.changes.undo',
+            'method'      => 'POST',
+            'path'        => '/workspace/changes/{id}/undo',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_changes_undo',
+            // Putting a record back is the person's decision on the card.
+            'mcp'         => false,
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceChange',
+            'summary'     => 'Undo a change an agent or an assistant\'s job applied',
+            'description' => 'Puts the record back as it was before a change applied at once within an agent\'s tier or by a job of a flow box "Complete with an assistant", as Undo on its card does: status becomes undone and a locked decision under the change says who undid it. Within 7 days, by a member who may post in its channel and change that kind of record (403 otherwise), from their own team devices session (POST /auth/login) only: an application key or an OAuth connection is refused with 403 forbidden, and no MCP client is offered it as a tool. A change past its 7 days, with no way back or not applied is 422; a record changed since is 409 stale. Every change a job applied at once: POST /workspace/assist-jobs/{id}/undo.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.assistant_requests.list',
             'method'      => 'GET',
             'path'        => '/workspace/assistant-requests',
@@ -3119,6 +3137,77 @@ function ws_api_routes()
             'details'     => 'As the flow canvas\'s gallery offers them. Filled for them: a text a template sends goes to their own e-mail address or inbox, a schedule starts on the next fitting day of the site\'s calendar. A template that needs a count the owner may not read is left out. category is team, site or sales; start the kind of the box that starts it; boxes and threads how many boxes it has and how many of their texts read a value of an earlier box ({{node.ID.FIELD}}); settings types: channel, person, time, url, address, text, table, page, group, subject, day.',
         ),
 
+        // A flow's draft kept as a template of the site, which the gallery
+        // offers under "Saved on this site" (flow_templates_saved.php). It
+        // holds no secret and never runs, so these are tools.
+        array(
+            'id'          => 'workspace.flow_templates.create',
+            'method'      => 'POST',
+            'path'        => '/workspace/flows/{id}/template',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_flow_templates_create',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceFlowTemplate',
+            'status'      => 201,
+            'summary'     => 'Save a flow\'s draft as a template of the site',
+            'description' => 'Keeps the draft of a flow the owner of the application may change (access edit) as a template the gallery offers everyone who builds flows, as Save as template on the canvas does: GET /workspace/flow-templates lists it with saved true, and POST /workspace/flows takes its key as template. A webhook\'s address and the user and password of any other address are dropped; the values the setup asks are taken from the boxes, their values the defaults. The site keeps at most ' . WS_FLOW_TEMPLATES_SAVED_MAX . ' (422 beyond). The activity log gets a line.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The flow whose draft is kept.'),
+                array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 160, 'required' => true, 'description' => 'One line.'),
+                array('name' => 'help', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'One line saying what it does.'),
+                array('name' => 'category', 'in' => 'body', 'type' => 'enum', 'values' => array('team', 'site', 'sales', 'assist'), 'default' => 'team', 'description' => 'The group it is shown in beside the built-in ones, as saved_category.'),
+            ),
+        ),
+
+        array(
+            'id'           => 'workspace.flow_templates.update',
+            'method'       => 'POST',
+            'also_accepts' => array('PATCH'),
+            'path'         => '/workspace/flow-templates/{key}',
+            'scope'        => 'workspace:write',
+            'handler'      => 'ws_api_flow_templates_update',
+            'dry_run'      => true,
+            'returns'      => 'WorkspaceFlowTemplate',
+            'summary'      => 'Rename a template saved on the site',
+            'description'  => 'Changes the title, help or group of a saved template (key site_<id>), only the fields sent; its boxes stay. Its saver, or a staff member at Manager and above, may (may_change); anybody else, or a built-in key, is a 404. PATCH is accepted beside POST.',
+            'params'       => array(
+                array('name' => 'key', 'in' => 'path', 'type' => 'string', 'max_length' => 32, 'required' => true),
+                array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 160),
+                array('name' => 'help', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+                array('name' => 'category', 'in' => 'body', 'type' => 'enum', 'values' => array('team', 'site', 'sales', 'assist')),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.flow_templates.delete',
+            'method'      => 'DELETE',
+            'path'        => '/workspace/flow-templates/{key}',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_flow_templates_delete',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceFlowTemplate',
+            'summary'     => 'Bin a template saved on the site',
+            'description' => 'The gallery no longer offers it; flows made from it keep their boxes. Who may rename it may bin it (404 otherwise). The answer is the template as it was. The activity log gets a line. POST /workspace/flow-templates/{key}/delete does the same for servers that refuse DELETE.',
+            'params'      => array(
+                array('name' => 'key', 'in' => 'path', 'type' => 'string', 'max_length' => 32, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.flow_templates.delete_post',
+            'method'      => 'POST',
+            'path'        => '/workspace/flow-templates/{key}/delete',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_flow_templates_delete',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceFlowTemplate',
+            'summary'     => 'Bin a saved template, addressed as a POST',
+            'description' => 'The same as DELETE /workspace/flow-templates/{key}, for clients and servers that cannot send DELETE.',
+            'params'      => array(
+                array('name' => 'key', 'in' => 'path', 'type' => 'string', 'max_length' => 32, 'required' => true),
+            ),
+        ),
+
         array(
             'id'          => 'workspace.flow_kinds.list',
             'method'      => 'GET',
@@ -3362,6 +3451,27 @@ function ws_api_routes()
                 array('name' => 'token', 'in' => 'body', 'type' => 'string', 'max_length' => WS_FLOW_TOKEN_MAX, 'description' => 'A token of the client\'s own, 1-' . WS_FLOW_TOKEN_MAX . ' letters, digits and . _ : - characters, such as a UUID: one run per token and flow. Left out, every call starts a run.'),
                 array('name' => 'channel_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The channel the run opens its tasks in and is read through instead of the flow\'s home: a public or private channel the owner of the application reads and the flow\'s owner may write in, else 403 forbidden. Left out, the flow\'s home channel as the run starts (none for a flow without one). A retry with a token answers the run the token started, in its own channel.'),
                 array('name' => 'contact_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer the run is about: each task it opens carries their name after its title, and the flow keeps one open run per customer. A contact the owner of the application may read with the contacts right, else 422 validation_failed on contact_id, whether or not the contact exists. While the flow has an open run about them, that run is answered with 200 when the owner of the application may read it (GET /workspace/flow-runs/{id}), else 409 run_open; both before a paused flow or the limits are refused. The run read names it as contact_id. Left out, the run is about nobody.'),
+            ),
+        ),
+
+        // Run now of a flow that starts at a time, as on its canvas: a run in
+        // the owner's name off its schedule, so the person's own, as a
+        // publish is (ws_flow_run_now(), flow_anchors.php).
+        array(
+            'id'          => 'workspace.flow_runs.now',
+            'method'      => 'POST',
+            'path'        => '/workspace/flows/{id}/run-now',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_flow_runs_now',
+            'dry_run'     => true,
+            'mcp'         => false,
+            'returns'     => 'WorkspaceFlowRun',
+            'status'      => array(201, 200),
+            'summary'     => 'Run a flow that starts at a time now',
+            'description' => 'Run now on the canvas of a live flow whose start box is a time: the run starts at once, off its schedule, as on its time, and its start box says it was started by hand. A flow that repeats keeps its next time; one that starts once has had its run. Only who may change the flow (access edit, else 403), from their own team devices session (POST /auth/login): an application key or an OAuth connection is refused with 403 forbidden, and no MCP client is offered it as a tool. A flow not live, not started by a time, or whose schedule has ended or is running at this moment is refused with 409 not_runnable. Send token so the same Run now sent twice starts one run: the second call answers 200 with the run the first one started, the first 201. A flow started by hand is run with POST /workspace/flows/{id}/runs.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'token', 'in' => 'body', 'type' => 'string', 'max_length' => WS_FLOW_TOKEN_MAX, 'description' => 'A token of the client\'s own, 1-' . WS_FLOW_TOKEN_MAX . ' letters, digits and . _ : - characters: one run per token and flow.'),
             ),
         ),
 

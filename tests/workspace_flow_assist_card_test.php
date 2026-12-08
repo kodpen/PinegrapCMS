@@ -336,7 +336,8 @@ function test_workspace_flow_assist_card_stop_keeps_what_is_done()
 	pg_assert_contains("status IN ('question', 'proposed')", workspace_flow_assist_card_test_source('ws_assist_item_done'), 'the record in hand keeps what it got');
 
 	$card = workspace_flow_assist_card_test_source('ws_assist_card_stop');
-	pg_assert_contains("ws_assist_card_reader(\$viewer, \$job)['may_stop']", $card);
+	pg_assert_contains("ws_assist_card_reader(\$viewer, \$job)['may_stop']", workspace_flow_assist_card_test_source('ws_assist_card_stop_check'));
+	pg_assert_contains('ws_assist_card_stop_check($viewer, $job)', $card);
 	pg_assert_contains("ws_assist_job_stop(\$job, 'person', (int) \$viewer['id'])", $card);
 	pg_assert_contains('ws_flow_run_cancel_allowed($access', workspace_flow_assist_card_test_source('ws_assist_card_reader'), 'who may cancel the run, or edit the flow');
 

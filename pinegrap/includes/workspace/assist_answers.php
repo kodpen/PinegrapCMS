@@ -274,6 +274,46 @@ function ws_assist_followup_add($job, $message_id, $text, $by)
 }
 
 /**
+ * The checks of answering a job's question, made before anything is
+ * written: an open question of the job, a person who decides on it, an
+ * answer, tokens left for a further request.
+ *
+ * @param array  $viewer
+ * @param int    $job_id
+ * @param int    $item_id
+ * @param string $answer
+ * @param bool   $leave
+ * @return array ok, error, status, field, job, item, input
+ */
+function ws_assist_answer_check($viewer, $job_id, $item_id, $answer, $leave)
+{
+    $refuse = function ($error, $status, $field = '') {
+        return array('ok' => false, 'error' => $error, 'status' => $status, 'field' => $field, 'job' => null, 'item' => null, 'input' => null);
+    };
+    $job = ws_assist_ready() ? ws_assist_job($job_id) : null;
+    $item = $job ? db_item("SELECT * FROM ws_assist_items WHERE id = '" . (int) $item_id . "' AND job_id = '" . (int) $job['id'] . "'") : null;
+    $input = ws_assist_answer_input($leave ? lang('Leave it') : $answer, $leave);
+
+    if (!is_array($item) || ((string) $item['status'] !== 'question') || !in_array((string) $job['status'], array('waiting', 'running'), true) || ((int) $job['decide_until'] <= 0)) {
+        return $refuse(lang('This question is no longer open.'), 422, 'item_id');
+    }
+
+    if (!ws_assist_reply_may($viewer, $job, $item)) {
+        return $refuse(lang('Only the people who decide on this job answer its questions.'), 403);
+    }
+
+    if ($input['answer'] === '') {
+        return $refuse(lang('Write an answer.'), 422, 'answer');
+    }
+
+    if (!$input['leave'] && (ws_assist_reply_refusal(0, (int) $job['tokens_in'] + (int) $job['tokens_out'], (int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0)) !== '')) {
+        return $refuse(lang('The job\'s token budget is spent.'), 422);
+    }
+
+    return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'job' => $job, 'item' => $item, 'input' => $input);
+}
+
+/**
  * A question answered on the card: the answer kept on its item; but for
  * "Leave it" a further request for the record starts, the question and the
  * answer as data.
@@ -287,25 +327,15 @@ function ws_assist_followup_add($job, $message_id, $text, $by)
  */
 function ws_assist_answer($viewer, $job_id, $item_id, $answer, $leave)
 {
-    $job = ws_assist_ready() ? ws_assist_job($job_id) : null;
-    $item = $job ? db_item("SELECT * FROM ws_assist_items WHERE id = '" . (int) $item_id . "' AND job_id = '" . (int) $job['id'] . "'") : null;
-    $input = ws_assist_answer_input($leave ? lang('Leave it') : $answer, $leave);
+    $checked = ws_assist_answer_check($viewer, $job_id, $item_id, $answer, $leave);
 
-    if (!is_array($item) || ((string) $item['status'] !== 'question') || !in_array((string) $job['status'], array('waiting', 'running'), true) || ((int) $job['decide_until'] <= 0)) {
-        return array('ok' => false, 'error' => lang('This question is no longer open.'));
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => $checked['error']);
     }
 
-    if (!ws_assist_reply_may($viewer, $job, $item)) {
-        return array('ok' => false, 'error' => lang('Only the people who decide on this job answer its questions.'));
-    }
-
-    if ($input['answer'] === '') {
-        return array('ok' => false, 'error' => lang('Write an answer.'));
-    }
-
-    if (!$input['leave'] && (ws_assist_reply_refusal(0, (int) $job['tokens_in'] + (int) $job['tokens_out'], (int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0)) !== '')) {
-        return array('ok' => false, 'error' => lang('The job\'s token budget is spent.'));
-    }
+    $job = $checked['job'];
+    $item = $checked['item'];
+    $input = $checked['input'];
 
     db_q("UPDATE ws_assist_items SET answer = ?, status = ? WHERE id = ? AND status = 'question'",
         array($input['answer'], $input['leave'] ? 'nothing' : 'answered', (int) $item['id']));
