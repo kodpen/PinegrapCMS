@@ -100,7 +100,9 @@ function ws_mail_status_html($conversation, $assignee, $hours = 0, $now = 0, $re
         $html .= '<span class="ms-1"><i class="bi bi-person-check me-1" aria-hidden="true"></i>' . h($assignee) . '</span>';
     }
 
-    return $html . ws_mail_first_reply_html($conversation, $hours, $now) . ws_mail_resolve_html($conversation, $resolve_hours, $now);
+    // Status and holder in one part, which a channel's card leaves out once
+    // its status pill shows both (workspace_mail.js).
+    return '<span class="ws-mail-card-state">' . $html . '</span>' . ws_mail_first_reply_html($conversation, $hours, $now) . ws_mail_resolve_html($conversation, $resolve_hours, $now);
 }
 
 /**

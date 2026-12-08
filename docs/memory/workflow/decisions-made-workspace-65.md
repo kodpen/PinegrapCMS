@@ -16,6 +16,6 @@ description: Decisions made, workspace part 65 (2026-12-08): a channel's e-mail,
 - The architect's proposal inside the drawing, not his words: the assignee is seen only in the status pill's menu.
 - Not drawn, so unchanged: the file, voice, form, page and change cards; the cards on a wide screen keep the same rules.
 - For running sites: the cards look different after the update; no action, status or right changes.
-- The work: `plans/workspace-channel-cards.md`.
+- The work: WC1, `workspace/workspace-channel-cards.md`.
 
-Related: docs/memory/workspace/workspace-channel-cards-drawing.md, docs/memory/plans/workspace-channel-cards.md, docs/memory/workspace/workspace-channel-drawing.md
+Related: docs/memory/workspace/workspace-channel-cards-drawing.md, docs/memory/workspace/workspace-channel-cards.md, docs/memory/workspace/workspace-channel-drawing.md

@@ -386,6 +386,7 @@ function ws_js_strings()
         'poll_anonymous_help'    => lang('Everyone sees the counts; nobody sees who voted for what.'),
         'poll_anonymous_label'   => lang('Anonymous voting'),
         'poll_close'             => lang('Close the poll'),
+        'poll_close_short'       => lang('Close'),
         'poll_close_confirm'     => lang('Close the poll now? The result is written into the channel.'),
         'poll_closed_on'         => ws_js_template('Closed {var:1}', 1),
         'poll_closes'            => ws_js_template('Closes {var:1}', 1),

@@ -21,7 +21,7 @@ function test_workspace_task_card_title_breaks_a_long_word()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
 
-	pg_assert_contains('<div class="ws-task-card-title text-break">\' . h($brief[\'title\']) . \'</div>', $source, 'the title breaks a word wider than the card');
+	pg_assert_contains('<span class="ws-task-card-title text-break">\' . h($brief[\'title\']) . \'</span>', $source, 'the title breaks a word wider than the card');
 
 	// The panel's Bootstrap 6 still ships the utility the title relies on.
 	$bootstrap = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/lib/bootstrap-6/css/bootstrap.min.css');

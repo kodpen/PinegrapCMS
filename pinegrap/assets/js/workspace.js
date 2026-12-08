@@ -16011,15 +16011,6 @@
                 self.shareTextMarks(body, message);
             }
 
-            // A mail stands as its own card and names its kind ("E-mail",
-            // "Sender not verified") after the time; other words stand on
-            // the conversation's surface, with no bubble around them.
-            var mailKind = body.querySelector('.ws-mail-card > .ws-mail-card-head > .ws-mail-card-kind');
-
-            if (mailKind) {
-                metaTime.parentNode.insertBefore(mailKind, metaTime.nextSibling);
-            }
-
             // Changed after it was sent: said at its end, where it shows
             // also under a run of messages that hides the name and time.
             if (message.edited && !message.deleted) {
@@ -16224,10 +16215,10 @@
 
             // A form's card under the text is drawn from the submission
             // (includes/workspace/watch.php); it is not part of what was written.
-            // Neither are a mail card's head (sender check, address, status),
-            // its whole text again behind Show all, and the files not taken
-            // in (ws_mail_card_html() in includes/workspace/mail.php).
-            Array.prototype.forEach.call(box.querySelectorAll('.ws-form-card, .ws-mail-card-head, .ws-mail-card details, .ws-mail-card-refused, .ws-mail-card-open, .ws-mail-card-answered'), function (part) {
+            // Neither are a mail card's quiet line (address, status), its
+            // warning line, its whole text again behind Show all, and the
+            // files not taken in (ws_mail_card_html() in includes/workspace/mail.php).
+            Array.prototype.forEach.call(box.querySelectorAll('.ws-form-card, .ws-mail-card-head, .ws-card-warn, .ws-mail-card details, .ws-mail-card-refused, .ws-mail-card-open, .ws-mail-card-answered'), function (part) {
                 if (part.parentNode) {
                     part.parentNode.removeChild(part);
                 }
@@ -20230,8 +20221,33 @@
         },
 
         // The three-dot button that opens the asker's actions.
+        // The head the channel's cards share: a round tile in the card's
+        // tone, the title, and a quiet line of parts parted by a dot.
+        cardHead: function (iconName, title, parts) {
+            var head = el('div', 'ws-card-head');
+            var tile = el('span', 'ws-card-tile');
+            var heading = el('div', 'ws-card-heading');
+            var sub = el('div', 'ws-card-sub');
+
+            tile.appendChild(icon(iconName));
+            head.appendChild(tile);
+            heading.appendChild(el('div', 'ws-card-title', title));
+
+            (parts || []).forEach(function (part) {
+                sub.appendChild(el('span', '', part));
+            });
+
+            if (sub.firstChild) {
+                heading.appendChild(sub);
+            }
+
+            head.appendChild(heading);
+
+            return head;
+        },
+
         pollAskerMenu: function (items) {
-            var more = menuButton(button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots', t('more')));
+            var more = menuButton(button('pg-icon-button pg-icon-button-sm ws-card-push', '', 'bi-three-dots', t('more')));
 
             more.addEventListener('click', function (event) {
                 var box = more.getBoundingClientRect();
@@ -20257,31 +20273,23 @@
             var question = picture ? self.pollQuestionView(message, picture) : null;
             var layout = self.pollLayout(poll, picture);
             var shape = layout.shape;
-            var card = el('div', 'ws-poll ws-poll-shape-' + shape + (poll.closed ? ' ws-poll-closed' : '') + (poll.withdrawn ? ' ws-poll-withdrawn' : ''));
-            var head = el('div', 'ws-poll-head');
+            var card = el('div', 'ws-poll ws-card ws-poll-shape-' + shape + (poll.closed ? ' ws-poll-closed' : '') + (poll.withdrawn ? ' ws-poll-withdrawn' : ''));
+            var tags = [];
             // Shares are of the people who voted, so a multiple-choice poll
             // reads "3 of 4 people", not a share of every tick.
             var voters = poll.voters || 0;
 
-            head.appendChild(icon('bi-bar-chart-line'));
-            head.appendChild(el('span', 'fw-semibold', t('poll_title')));
-
             if (poll.multiple) {
-                head.appendChild(el('span', 'ws-poll-tag', t('poll_multiple')));
+                tags.push(t('poll_multiple'));
             }
 
             if (poll.anonymous) {
-                head.appendChild(el('span', 'ws-poll-tag', t('poll_anonymous')));
+                tags.push(t('poll_anonymous'));
             }
 
-            if (poll.withdrawn) {
-                head.appendChild(el('span', 'ws-poll-when', t('poll_taken_back')));
-            } else {
-                head.appendChild(el('span', 'ws-poll-when', poll.closed ? t('poll_closed_on', poll.closed_on)
-                    : (poll.closes ? t('poll_closes', poll.closes) : t('poll_open'))));
-            }
-
-            card.appendChild(head);
+            tags.push(poll.withdrawn ? t('poll_taken_back') : (poll.closed ? t('poll_closed_on', poll.closed_on)
+                : (poll.closes ? t('poll_closes', poll.closes) : t('poll_open'))));
+            card.appendChild(self.cardHead('bi-bar-chart-line', t('poll_title'), tags));
 
             var list = el('div', 'ws-poll-options');
             var group = nextId('ws-poll-' + poll.id + '-');
@@ -20405,6 +20413,9 @@
                 }
 
                 meta.appendChild(el('span', 'ws-poll-count', voters ? t('poll_share', option.count, share) : '0'));
+                // Beside the count alone the row keeps one line on a phone;
+                // a pill or faces take the row's last line.
+                meta.classList.toggle('ws-poll-meta-rich', meta.childNodes.length > 1);
                 row.appendChild(meta);
 
                 if (figure) {
@@ -20438,7 +20449,7 @@
                 }
             });
 
-            var foot = el('div', 'ws-poll-foot');
+            var foot = el('div', 'ws-card-foot ws-poll-foot');
 
             // A plain foot button: on a phone beside the asker's buttons its
             // label hides and the icon keeps it as its name, so the foot
@@ -20451,7 +20462,7 @@
                 return node;
             }
 
-            foot.appendChild(el('span', 'ws-grow', poll.withdrawn ? t('poll_taken_back_note') : t('poll_voters', poll.voters)));
+            foot.appendChild(el('span', 'ws-card-count', poll.withdrawn ? t('poll_taken_back_note') : t('poll_voters', poll.voters)));
 
             if (poll.voted && poll.can_vote) {
                 var undo = footButton(t('poll_withdraw'), 'bi-arrow-counterclockwise');
@@ -20481,7 +20492,7 @@
             var asker = self.pollAskerItems(message);
 
             if (poll.can_close) {
-                var shut = button('pg-button pg-button-quiet pg-button-sm', t('poll_close'), 'bi-lock');
+                var shut = button('pg-button pg-button-ghost pg-button-sm', t('poll_close_short'), 'bi-lock', t('poll_close'));
                 shut.addEventListener('click', function () {
                     ask(t('poll_close_confirm'), t('poll_close')).then(function (yes) {
                         if (!yes) {
@@ -20522,25 +20533,22 @@
             var layout = self.pollLayout(poll, picture);
             var shape = layout.shape;
             var answered = layout.answered;
-            var card = el('div', 'ws-poll ws-poll-agent ws-poll-shape-' + shape + (answered ? ' ws-poll-answered' : '') + (poll.withdrawn ? ' ws-poll-withdrawn' : ''));
-            var head = el('div', 'ws-poll-head');
+            var card = el('div', 'ws-poll ws-card ws-poll-agent ws-poll-shape-' + shape + (answered ? ' ws-poll-answered' : '') + (poll.withdrawn ? ' ws-poll-withdrawn' : ''));
             var names = (poll.asked || []).map(function (person) { return person.name; }).join(', ');
-
-            head.appendChild(icon('bi-question-circle'));
-            head.appendChild(el('span', 'fw-semibold', t('aq_title')));
+            var tags = [];
 
             if (names) {
-                head.appendChild(el('span', 'ws-poll-asks', t('aq_asks', names)));
+                tags.push(t('aq_asks', names));
             }
 
             if (poll.multiple) {
-                head.appendChild(el('span', 'ws-poll-tag', t('poll_multiple')));
+                tags.push(t('poll_multiple'));
             }
 
-            head.appendChild(el('span', 'ws-poll-when', poll.withdrawn ? t('poll_taken_back') : (answered ? t('aq_answered') : t('aq_waiting'))));
-            card.appendChild(head);
+            tags.push(poll.withdrawn ? t('poll_taken_back') : (answered ? t('aq_answered') : t('aq_waiting')));
+            card.appendChild(self.cardHead('bi-question-circle', t('aq_title'), tags));
 
-            var foot = el('div', 'ws-poll-foot');
+            var foot = el('div', 'ws-card-foot ws-poll-foot');
             var asker = self.pollAskerItems(message);
 
             function finish() {
@@ -20613,7 +20621,7 @@
                     card.appendChild(chosen);
                 }
 
-                foot.appendChild(el('span', 'ws-grow', t('aq_answered_by', poll.answered_by ? poll.answered_by.name : '', poll.closed_on || '')));
+                foot.appendChild(el('span', 'ws-card-count', t('aq_answered_by', poll.answered_by ? poll.answered_by.name : '', poll.closed_on || '')));
 
                 return finish();
             }
@@ -20790,7 +20798,7 @@
                 note += (note ? ' · ' : '') + t('aq_click_answers');
             }
 
-            foot.appendChild(el('span', 'ws-grow', note));
+            foot.appendChild(el('span', 'ws-card-count', note));
 
             // Everyone asked is away or in quiet hours: when an answer can
             // be expected, as the server worded it; gone with the next

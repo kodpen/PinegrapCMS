@@ -10,16 +10,17 @@ description: The poll box (pollNode(), AQ3 #9647): three shapes and their rule, 
 - The viewer holds each picture once; two or more put the count mark on the figure, fixed as the rows change (#10023, `poll-question-picture-box.md`).
 
 ## What does a row show?
-- Label, description and links (new tab, `noopener noreferrer`); the "Recommended" pill (`pg-pill pg-tone-blue`), voter faces and the count in `.ws-poll-meta` at the row's end. Under 576 px every row, in every shape, moves that meta to its own last line, so the title takes the width (messages 4045, 4093). The bar stays as before.
+- A soft bar (`--pg-quiet`) the result fills; choice and winner an inset line (WC1). Label, description, links (new tab, noopener); "Recommended" (`pg-pill pg-tone-blue`), faces and count in `.ws-poll-meta` at its end. Under 576 px or 30 rem a meta with a pill or faces (`.ws-poll-meta-rich`) takes its own last line (messages 4045, 4093).
 - The "Other" row lists the voters' words with their names (none in an anonymous poll). Ticking it opens a words field ("Write your own answer") with Send under it; it is not sent without words. The reader's own words (`my_text`) fill it again.
 - A poll made before has no parts: it draws as the `text` shape, counted and closed as before.
 
 ## Which states and actions does the box draw?
 - Edited: the question message's own "edited" mark.
+- Head and foot are the channel cards' (`cardHead()`, `.ws-card-foot`, [[workspace-channel-cards]]); the agent question's too.
 - Taken back (`withdrawn`): head and options greyed (`.ws-poll-withdrawn`), "Taken back" in place of the closing time, the foot "The asker took this poll back."; no vote.
 - "The earlier poll" (`again_of_message`) and "Asked again" (`asked_again_message`) buttons jump between the polls of one question.
-- Under 576 px, where the asker's Close or menu shares the foot's line (`.ws-poll-foot-tight`), plain foot buttons show only their icon, the label as their name (message 4093).
-- The foot's sentence is never cut: it wraps, and the buttons take the next line when the two do not fit (message 4139). The voter's "Take back my vote", "See the result", the poll links and the asker's Close stay in the open; the asker's Edit (`can_edit`), Ask again (`can_ask_again`, only on the newest box: not once `asked_again_message` is set) and Take back the poll (`can_withdraw`, asked first) are one three-dot menu at its end. Architect, message 4045.
+- Under 576 px beside the asker's Close or menu (`.ws-poll-foot-tight`), plain foot buttons show only their icon, the label their name (message 4093).
+- The foot is one line. The voter's "Take back my vote", "See the result", the poll links and the asker's Close stay in the open; the asker's Edit (`can_edit`), Ask again (`can_ask_again`, only on the newest box: not once `asked_again_message` is set) and Take back the poll (`can_withdraw`, asked first) are one three-dot menu at its end. Architect, message 4045.
 - Ask again opens the form filled from the poll (`ws_poll_again`), without a closing time since none is carried.
 
 ## What does the New poll form offer?

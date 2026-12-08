@@ -17443,115 +17443,170 @@ html[data-bs-theme="dark"] .ws-group-icon {
   font-style: italic;
   color: var(--pg-fg-2);
 }
-/* A mail in a channel: one card with the card's corners, wide enough for
-   its foot's five controls on one line. Its kind chip stands after the
-   message's time (workspace.js moves it there). */
-.ws-pane-messages .ws-mail-card {
-  max-width: 50rem;
-  padding: .75rem .9rem;
-  border: 1px solid var(--pg-border-color);
+/* A channel's message cards (e-mail, poll, approval request, task) share
+   one shell: the look's raised surface with an inset hairline, no side bar
+   and no frame of their own; a head of a round tile in the card's tone, the
+   title and a quiet line; one foot line under a hairline. Each card sets
+   only its tone and width. */
+.ws-card {
+  margin-top: .5rem;
+  border: 0;
   border-radius: var(--pg-radius-card);
-  background: var(--pg-bg-body);
+  padding: .875rem;
+  background: var(--pg-surface-1);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent), var(--pg-shadow-card);
+  font-size: var(--pg-text-base);
+  overflow-wrap: anywhere;
 }
-.ws-mail-card-head {
+.ws-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: .625rem;
+  margin: 0 0 .625rem;
+}
+.ws-card-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--pg-radius-round);
+  background: color-mix(in srgb, var(--ws-card-tone, var(--pg-tone-gray)) var(--pg-tint-from), transparent);
+  color: color-mix(in srgb, var(--ws-card-tone, var(--pg-tone-gray)) 75%, var(--pg-fg-emphasis));
+  font-size: var(--pg-text-base);
+}
+.ws-card-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-card-title {
+  margin: 0;
+  font-size: var(--pg-text-status-title);
+  font-weight: var(--pg-weight-title);
+  line-height: 1.35;
+  color: var(--pg-fg-body);
+  overflow-wrap: anywhere;
+}
+.ws-card-num {
+  margin-inline-end: .375rem;
+  font-weight: var(--pg-weight-regular);
+  color: var(--pg-fg-3);
+}
+.ws-card-sub {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: .25rem .5rem;
+  align-items: center;
+  gap: .125rem .375rem;
+  margin: .0625rem 0 0;
+  font-size: var(--pg-text-2);
+  line-height: 1.45;
+  color: var(--pg-fg-3);
 }
-.ws-mail-card-head .badge,
-.ws-msg-meta .ws-mail-card-kind .badge {
+.ws-card-sub > * {
+  margin: 0;
+  font-size: inherit;
+}
+.ws-card-sub > * + *::before {
+  content: "\00b7";
+  margin-inline-end: .375rem;
+}
+.ws-card-sub > .ws-mail-card-state > .badge {
+  margin: 0;
+}
+.ws-card-warn {
+  display: flex;
+  align-items: center;
+  gap: .3125rem;
+  margin: .125rem 0 0;
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  color: color-mix(in srgb, var(--pg-tone-amber) 70%, var(--pg-fg-emphasis));
+}
+.ws-card-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+  margin: .625rem 0 0;
+}
+/* The foot: one line from edge to edge; small buttons that never wrap,
+   the menu last. A button's full name is its aria-label and title. */
+.ws-card-foot {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: .25rem;
+  margin: .75rem -.875rem -.875rem;
+  padding: .375rem .5rem;
+  border-top: 1px solid var(--pg-list-table-line);
+}
+.ws-card-foot > .pg-button {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-inline: .5625rem;
+  white-space: nowrap;
+}
+.ws-card-foot > .pg-icon-button,
+.ws-card-foot > .pg-pill {
+  flex: none;
+}
+.ws-card-foot > .ws-card-push {
+  margin-inline-start: auto;
+}
+.ws-card-foot > .ws-card-push ~ .ws-card-push {
+  margin-inline-start: 0;
+}
+.ws-card-count {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline-start: .375rem;
+  font-size: var(--pg-text-2);
+  color: var(--pg-fg-3);
+}
+.ws-card-foot-even > .pg-button {
+  flex: 1 1 0;
+  justify-content: center;
+}
+button.pg-pill {
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+button.pg-pill > .bi {
+  font-size: var(--pg-text-count);
+}
+/* Busy while its change is sent: the pill keeps its contrast. */
+button.pg-pill:disabled {
+  cursor: progress;
+}
+/* E-mail: reads as a letter, its subject and sender the head, three lines
+   of the words on the conversation's card. */
+.ws-mail-card {
+  --ws-card-tone: var(--pg-tone-blue);
+  max-width: 50rem;
+}
+.ws-mail-card-head .badge {
   border-radius: var(--pg-radius-chip);
 }
 .ws-mail-card-from {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* The conversation's card shows two lines of the mail. */
+.ws-mail-card-text {
+  color: var(--pg-fg-body);
+  line-height: 1.55;
+}
 .ws-mail-card-clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
 }
-/* The card's foot: the status and holder as pill selects, then the actions
-   as pill buttons. A card narrower than 32 rem (a phone, a narrow column)
-   puts them on two lines, the selects sharing the first and the buttons of
-   equal width on the second, Forward in the "⋯" menu; a wider one holds
-   them on one line, the selects at its start, the buttons at its end. */
-.ws-mail-card-conversation {
-  container: ws-mail-card / inline-size;
-}
-.ws-mail-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .5rem;
-  margin-top: .65rem;
-}
-.ws-mail-foot-state,
-.ws-mail-foot-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .5rem;
-  min-width: 0;
-}
-.ws-mail-foot-actions {
-  margin-left: auto;
-}
-.ws-mail-foot .ws-mail-foot-select {
-  flex: 0 1 auto;
-  width: auto;
-  max-width: 12rem;
-}
-.ws-mail-foot .ws-mail-foot-more {
-  display: none;
-}
-.ws-mail-foot-short {
-  display: none;
-}
-/* Why Reply cannot send stands on its own line under the buttons. */
-.ws-mail-foot-actions > .small {
-  flex: 1 0 100%;
-  order: 1;
-}
-@container ws-mail-card (max-width: 32rem) {
-  .ws-mail-foot,
-  .ws-mail-foot-state {
-    flex-wrap: nowrap;
-  }
-  .ws-mail-foot {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .ws-mail-foot-actions {
-    margin-left: 0;
-  }
-  .ws-mail-foot .ws-mail-foot-select,
-  .ws-mail-foot-actions > .pg-button {
-    flex: 1 1 0;
-    min-width: 0;
-    max-width: none;
-  }
-  .ws-mail-foot-actions > .pg-button {
-    justify-content: center;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .ws-mail-foot .ws-mail-foot-wide,
-  .ws-mail-foot .ws-mail-foot-long {
-    display: none;
-  }
-  .ws-mail-foot .ws-mail-foot-short {
-    display: inline;
-  }
-  .ws-mail-foot .ws-mail-foot-more {
-    display: inline-flex;
-    flex: none;
-  }
+/* Why an answer cannot go: a line above the foot. */
+.ws-mail-card-note {
+  margin-top: .5rem;
+  font-size: var(--pg-text-2);
+  color: var(--pg-fg-3);
 }
 .ws-msg-system {
   display: block;
@@ -18123,6 +18178,20 @@ html[data-bs-theme="dark"] .ws-group-icon {
   margin: 0;
   cursor: pointer;
 }
+/* In a message a line and its "make a task" button stay on one line; the
+   line's words wrap beside the button. */
+.ws-msg-body .ws-check {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: .25rem;
+}
+.ws-msg-body .ws-check > label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-msg-body .ws-check > :not(label) {
+  flex: none;
+}
 .ws-check :is(.check, .radio) {
   flex-shrink: 0;
   margin: 0;
@@ -18246,41 +18315,14 @@ html[data-bs-theme="dark"] .ws-group-icon {
 /* The box is the container its narrow layout is read from (below), so it
    follows the column it stands in, never the window. */
 .ws-poll {
+  --ws-card-tone: var(--pg-tone-violet);
   container: ws-poll / inline-size;
   max-width: 34rem;
-  margin-top: .4rem;
-  padding: .55rem .65rem .45rem;
-  border: 1px solid var(--pg-border-color);
-  border-radius: var(--ws-radius-sm);
-  background: var(--pg-bg-body);
 }
-.ws-poll-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .4rem;
-  margin-bottom: .45rem;
-  font-size: .8rem;
-}
-.ws-poll-head > .bi {
-  color: rgb(var(--ws-accent-rgb));
-}
-.ws-poll-tag {
-  padding: 0 .4rem;
-  border-radius: var(--ws-radius-xs);
-  font-size: .68rem;
-  font-weight: 600;
-  background: var(--pg-bg-2);
-  color: var(--pg-fg-2);
-}
-.ws-poll-when {
-  margin-left: auto;
-  font-size: .75rem;
-  color: var(--pg-fg-2);
-}
+/* Each option a soft bar the result fills, its count at the end. */
 .ws-poll-options {
   display: grid;
-  gap: .3rem;
+  gap: .3125rem;
 }
 .ws-poll-option {
   position: relative;
@@ -18288,11 +18330,12 @@ html[data-bs-theme="dark"] .ws-group-icon {
   align-items: center;
   gap: .5rem;
   margin: 0;
-  padding: .4rem .55rem;
-  border: 1px solid var(--pg-border-color);
-  border-radius: var(--ws-radius-xs);
+  padding: .5625rem .75rem;
+  border: 0;
+  border-radius: var(--pg-radius-field);
+  background: var(--pg-quiet);
   overflow: hidden;
-  font-size: .88rem;
+  font-size: var(--pg-text-base);
   cursor: pointer;
 }
 .ws-poll-option > * {
@@ -18321,25 +18364,16 @@ html[data-bs-theme="dark"] .ws-group-icon {
   white-space: nowrap;
 }
 .ws-poll-option.ws-poll-mine {
-  border-color: rgba(var(--ws-accent-rgb), .55);
+  box-shadow: inset 0 0 0 1px rgba(var(--ws-accent-rgb), .55);
 }
 .ws-poll-option.ws-poll-winner {
-  border-color: var(--pg-success);
+  box-shadow: inset 0 0 0 1px var(--pg-success);
 }
 .ws-poll-option.ws-poll-winner > .ws-poll-bar {
   background: color-mix(in srgb, var(--pg-success) 16%, transparent);
 }
 .ws-poll-closed .ws-poll-option {
   cursor: default;
-}
-.ws-poll-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .25rem;
-  margin-top: .4rem;
-  font-size: .78rem;
-  color: var(--pg-fg-2);
 }
 .ws-poll-note {
   padding: .5rem .6rem;
@@ -18415,19 +18449,12 @@ html[data-bs-theme="dark"] .ws-group-icon {
   flex: 0 0 auto;
   align-items: center;
   gap: .4rem;
-}
-/* The foot's sentence is never cut: it wraps, and the buttons take the
-   next line when the two do not fit. */
-.ws-poll-foot > .ws-grow {
-  flex: 1 1 auto;
+  font-size: var(--pg-text-2);
+  color: var(--pg-fg-3);
+  font-variant-numeric: tabular-nums;
 }
 .ws-poll-foot-label {
   margin-left: .25rem;
-}
-.ws-poll-foot > .btn,
-.ws-poll-foot > .pg-button {
-  flex: 0 0 auto;
-  white-space: nowrap;
 }
 /* On a phone the title takes the row's width: the pill, the voters and
    the count go to the row's last line. A foot shared with the asker's
@@ -18439,13 +18466,9 @@ html[data-bs-theme="dark"] .ws-group-icon {
   .ws-poll-text {
     flex: 1 1 0;
   }
-  .ws-poll-meta {
+  .ws-poll-meta-rich {
     flex-basis: 100%;
     padding-left: 1.5rem;
-  }
-  .ws-poll-foot > .btn,
-  .ws-poll-foot > .pg-button {
-    padding-inline: .35rem;
   }
   .ws-poll-foot-tight .ws-poll-foot-label {
     display: none;
@@ -18462,13 +18485,9 @@ html[data-bs-theme="dark"] .ws-group-icon {
   .ws-poll-text {
     flex: 1 1 0;
   }
-  .ws-poll-meta {
+  .ws-poll-meta-rich {
     flex-basis: 100%;
     padding-left: 1.5rem;
-  }
-  .ws-poll-foot > .btn,
-  .ws-poll-foot > .pg-button {
-    padding-inline: .35rem;
   }
   .ws-poll-foot-tight .ws-poll-foot-label {
     display: none;
@@ -18582,7 +18601,7 @@ html[data-bs-theme="dark"] .ws-group-icon {
   }
 }
 /* Taken back: the box stays, greyed, and takes no vote. */
-.ws-poll-withdrawn :is(.ws-poll-head, .ws-poll-options, .ws-poll-split) {
+.ws-poll-withdrawn :is(.ws-card-head, .ws-poll-options, .ws-poll-split) {
   opacity: .55;
   filter: grayscale(1);
 }
@@ -19759,67 +19778,20 @@ a.ws-chip-message:hover,
 .ws-msgref-go {
   margin-top: .75rem;
 }
+/* A task in a channel: the cards' shell (.ws-card) in the task's tone.
+   Done and cancelled fade; done strikes its title. */
 .ws-task-card {
-  margin-top: .35rem;
+  --ws-card-tone: var(--pg-tone-teal);
   max-width: 36rem;
-  /* A long word or link in the title wraps inside the card. */
-  overflow-wrap: anywhere;
-  border: 1px solid var(--pg-border-color-translucent);
-  border-left: 4px solid var(--ws-accent);
-  border-radius: var(--ws-radius-sm);
-  padding: .6rem .85rem;
-  background: var(--pg-bg-1);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
 }
 .ws-task-card.ws-task-done {
-  border-left-color: var(--pg-success);
   opacity: .8;
 }
 .ws-task-card.ws-task-done .ws-task-card-title {
   text-decoration: line-through;
 }
 .ws-task-card.ws-task-cancelled {
-  border-left-color: var(--pg-secondary);
   opacity: .7;
-}
-.ws-task-card.ws-task-waiting {
-  border-left-color: var(--pg-warning);
-}
-.ws-task-card-head {
-  display: flex;
-  gap: .4rem;
-  align-items: center;
-  font-size: .75rem;
-}
-.ws-task-number {
-  font-weight: 700;
-  color: var(--pg-fg-2);
-}
-.ws-task-status {
-  background: var(--pg-bg-2);
-  color: var(--pg-fg-body);
-  font-weight: 600;
-}
-.ws-task-priority {
-  background: var(--pg-danger);
-}
-.ws-task-card-title {
-  font-weight: 600;
-  margin: .15rem 0;
-}
-.ws-task-card-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .75rem;
-  font-size: .8rem;
-  color: var(--pg-fg-2);
-}
-.ws-task-card-people {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .4rem;
-  margin-top: .35rem;
-  font-size: .8rem;
 }
 .ws-task-person {
   display: inline-flex;
@@ -19827,13 +19799,7 @@ a.ws-chip-message:hover,
   gap: .25rem;
 }
 .ws-task-person .avatar {
-  --bs-avatar-size: 1.2rem;
-}
-.ws-task-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .25rem;
-  margin-top: .45rem;
+  --bs-avatar-size: 1.125rem;
 }
 .ws-composer-wrap {
   position: relative;
@@ -32028,50 +31994,8 @@ a.ws-tag-card-head:hover span {
 }
 /* ── Workspace: approval requests (assets/js/workspace_approvals.js) ── */
 .ws-approval {
+  --ws-card-tone: var(--pg-tone-amber);
   max-width: 34rem;
-  margin-top: .4rem;
-  padding: .55rem .65rem .45rem;
-  border: 1px solid var(--pg-border-color);
-  border-left: 3px solid rgb(var(--ws-accent-rgb));
-  border-radius: var(--ws-radius-sm);
-  background: var(--pg-bg-body);
-}
-.ws-approval-approved {
-  border-left-color: var(--pg-success);
-}
-.ws-approval-rejected {
-  border-left-color: var(--pg-danger);
-}
-.ws-approval-expired,
-.ws-approval-withdrawn {
-  border-left-color: var(--pg-fg-2);
-}
-.ws-approval-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .4rem;
-  margin-bottom: .45rem;
-  font-size: .8rem;
-}
-.ws-approval-head > .bi {
-  color: rgb(var(--ws-accent-rgb));
-}
-.ws-approval-tag {
-  padding: 0 .4rem;
-  border-radius: var(--ws-radius-xs);
-  font-size: .68rem;
-  font-weight: 600;
-  background: var(--pg-bg-2);
-  color: var(--pg-fg-2);
-}
-.ws-approval-asker,
-.ws-approval-when {
-  font-size: .75rem;
-  color: var(--pg-fg-2);
-}
-.ws-approval-when {
-  margin-left: auto;
 }
 .ws-approval-record {
   display: inline-flex;
@@ -32102,7 +32026,7 @@ a.ws-tag-card-head:hover span {
 .ws-approval-people {
   display: grid;
   gap: .25rem;
-  margin: 0 0 .4rem;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -32111,7 +32035,7 @@ a.ws-tag-card-head:hover span {
   flex-wrap: wrap;
   align-items: center;
   gap: .45rem;
-  font-size: .85rem;
+  font-size: var(--pg-text-base);
 }
 .ws-approval-face {
   --bs-avatar-size: 1.5rem;
@@ -32120,8 +32044,9 @@ a.ws-tag-card-head:hover span {
   font-weight: 600;
 }
 .ws-approval-state {
-  font-size: .75rem;
-  color: var(--pg-fg-2);
+  margin-inline-start: auto;
+  font-size: var(--pg-text-2);
+  color: var(--pg-fg-3);
 }
 .ws-approval-person.ws-approval-approved .ws-approval-state {
   color: var(--pg-success-fg-emphasis);
@@ -32134,14 +32059,6 @@ a.ws-tag-card-head:hover span {
   padding-left: 1.95rem;
   font-size: .78rem;
   font-style: italic;
-  color: var(--pg-fg-2);
-}
-.ws-approval-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .25rem;
-  font-size: .78rem;
   color: var(--pg-fg-2);
 }
 .ws-approval-guest {

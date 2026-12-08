@@ -1381,8 +1381,8 @@ function ws_mail_card_answered_html($conversation, $who)
  * · time" and an "Open e-mail" link to the conversation in Communication ›
  * Incoming e-mail, where the whole mail and its files are read. A message
  * that only carries an attachment shows nothing of its own. A reply's quote
- * of the card (plain() in workspace.js) leaves out the head
- * (.ws-mail-card-head), the mark and the link.
+ * of the card (plain() in workspace.js) leaves out the quiet line
+ * (.ws-mail-card-head), the warning line, the mark and the link.
  *
  * @param array      $row  ws_messages row
  * @param array|null $item ws_mail_items_map() entry
@@ -1406,7 +1406,7 @@ function ws_mail_card_html($row, $item)
     // A delivery failure of an answer: whom it did not reach and the
     // receiving server's words.
     if (ws_mail_item_is_bounce($item)) {
-        return '<div class="ws-mail-card">'
+        return '<div class="ws-mail-card ws-card">'
             . '<div class="ws-mail-card-head small fg-secondary mb-1"><span class="badge theme-danger"><i class="bi bi-envelope-x me-1" aria-hidden="true"></i>' . h(lang('Not delivered')) . '</span>'
             . ' <span class="ms-1">' . h(lang(array('string' => 'To {var:1}', 'vars' => (string) $item['to_list']))) . '</span></div>'
             . '<div>' . h(lang('The answer did not reach the customer; the receiving server said:')) . '</div>'
@@ -1421,35 +1421,45 @@ function ws_mail_card_html($row, $item)
     // number it came from.
     $phone = !$out && function_exists('ws_mail_item_is_phone') && ws_mail_item_is_phone($item);
     $sms = $phone && ((string) ($item['transport'] ?? '') === 'sms');
-    $badge = $sms
-        ? '<span class="badge theme-warning"><i class="bi bi-chat-dots me-1" aria-hidden="true"></i>' . h(lang('SMS')) . '</span>'
-        : ($phone
-        ? '<span class="badge theme-success"><i class="bi bi-whatsapp me-1" aria-hidden="true"></i>' . h(lang('WhatsApp')) . '</span>'
-        : ($out
-        ? (function_exists('ws_mail_item_is_auto_reply') && ws_mail_item_is_auto_reply($item)
-            ? '<span class="badge theme-secondary"><i class="bi bi-robot me-1" aria-hidden="true"></i>' . h(lang('Automatic answer')) . '</span>'
-            : ws_mail_send_badge_html($item))
-        : (((string) $item['auth'] === 'pass')
-        ? '<span class="badge theme-info"><i class="bi bi-envelope me-1" aria-hidden="true"></i>' . h(lang('E-mail')) . '</span>'
-        : '<span class="badge theme-warning"><i class="bi bi-envelope-exclamation me-1" aria-hidden="true"></i>' . h(lang('Sender not verified')) . '</span>')));
+    // The card's head: a tile in the e-mail's tone whose sign names the
+    // kind, the subject on the conversation's card, then a quiet line with
+    // the address (an answer: whom it went to), the kind's word where it is
+    // not a plain e-mail, and the status. "Sender not verified" is a line of
+    // its own under it; nothing goes into the message's head.
+    $kind = '';
+    $sign = 'bi-envelope';
+    $warn = '';
 
-    // The conversation's card: the subject in bold first, then the head
-    // (the kind chip, which the channel's script moves after the message's
-    // time, the address muted, the status), then the text. An answer names
-    // whom it went to; a mail, who sent it.
-    $html = '<div class="ws-mail-card' . ($card ? ' ws-mail-card-conversation' : '') . '">';
-
-    if ($card && ((string) $item['subject'] !== '')) {
-        $html .= '<div class="ws-mail-card-subject fw-semibold mb-1">' . h((string) $item['subject']) . '</div>';
+    if ($sms) {
+        $sign = 'bi-chat-dots';
+        $kind = '<span>' . h(lang('SMS')) . '</span>';
+    } elseif ($phone) {
+        $sign = 'bi-whatsapp';
+        $kind = '<span>' . h(lang('WhatsApp')) . '</span>';
+    } elseif ($out && function_exists('ws_mail_item_is_auto_reply') && ws_mail_item_is_auto_reply($item)) {
+        $sign = 'bi-robot';
+        $kind = '<span>' . h(lang('Automatic answer')) . '</span>';
+    } elseif ($out) {
+        $sign = 'bi-envelope-arrow-up';
+        $kind = '<span class="ws-mail-card-sent">' . ws_mail_send_badge_html($item) . '</span>';
+    } elseif ((string) $item['auth'] !== 'pass') {
+        $warn = '<div class="ws-card-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>' . h(lang('Sender not verified')) . '</div>';
     }
 
-    $html .= '<div class="ws-mail-card-head small fg-secondary mb-1"><span class="ws-mail-card-kind">' . $badge . '</span> <span class="ws-mail-card-from">'
-        . h($out ? lang(array('string' => 'To {var:1}', 'vars' => (string) $item['to_list'])) : (string) $item['from_email']) . '</span>'
+    $html = '<div class="ws-mail-card ws-card' . ($card ? ' ws-mail-card-conversation' : '') . '">'
+        . '<div class="ws-card-head"><span class="ws-card-tile"><i class="bi ' . $sign . '" aria-hidden="true"></i></span><div class="ws-card-heading">';
+
+    if ($card && ((string) $item['subject'] !== '')) {
+        $html .= '<div class="ws-card-title ws-mail-card-subject">' . h((string) $item['subject']) . '</div>';
+    }
+
+    $html .= '<div class="ws-card-sub ws-mail-card-head"><span class="ws-mail-card-from">'
+        . h($out ? lang(array('string' => 'To {var:1}', 'vars' => (string) $item['to_list'])) : (string) $item['from_email']) . '</span>' . $kind
         . (($card && ($item['support'] ?? true) && function_exists('ws_mail_status_html'))
             ? ws_mail_status_html($conversation, ((int) ($conversation['assignee_id'] ?? 0) > 0) ? ws_person_name((int) $conversation['assignee_id']) : '',
                 (int) ($item['first_reply_hours'] ?? 0), time())
             : '')
-        . '</div>';
+        . '</div>' . $warn . '</div></div>';
 
     // A customer's mail shows its first lines, on the conversation's card
     // two of them (the whole mail is read behind Open e-mail); the team's
@@ -1467,7 +1477,7 @@ function ws_mail_card_html($row, $item)
         $base = (defined('OUTPUT_PATH') && defined('OUTPUT_SOFTWARE_DIRECTORY')) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' : '';
 
         $html .= ws_mail_card_answered_html($conversation, (string) ($item['answered_by'] ?? ''))
-            . '<div class="ws-mail-card-open mt-2"><a class="pg-button pg-button-quiet pg-button-sm" href="' . h(ws_mail_room_url($base, (int) $conversation['id'])) . '">'
+            . '<div class="ws-mail-card-open mt-2"><a class="pg-button pg-button-ghost pg-button-sm" href="' . h(ws_mail_room_url($base, (int) $conversation['id'])) . '">'
             . '<i class="bi bi-envelope-open me-1" aria-hidden="true"></i>' . h(lang('Open e-mail')) . '</a></div>';
     }
 

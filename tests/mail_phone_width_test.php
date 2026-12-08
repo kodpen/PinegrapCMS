@@ -60,7 +60,7 @@ function test_mail_phone_pane_status_and_holder_height()
 	// pane's buttons beside them are 31 px. A channel's card keeps it.
 	$script = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js'));
 
-	pg_assert_contains('function state(row, message, view, h, roomy, bare) {', $script, 'the pane asks for the full height');
+	pg_assert_contains('function state(row, message, view, h, roomy) {', $script, 'the pane asks for the full height');
 	pg_assert_contains("var tight = roomy ? ['d-inline-block', 'w-auto', 'ms-2'] : ['d-inline-block', 'w-auto', 'ms-2', 'py-0'];", $script, 'py-0 only on a card');
 	pg_assert_contains("status.classList.add.apply(status.classList, tight);", $script, 'the status');
 	pg_assert_contains("hold.classList.add.apply(hold.classList, tight);", $script, 'the holder');

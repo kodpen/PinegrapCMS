@@ -2117,17 +2117,20 @@ function ws_task_card_html($viewer, $task, $assignees)
         $progress .= '<div class="ws-task-card-blocked"><i class="bi bi-lock me-1"></i>' . h(lang(array('string' => 'Waiting for {var:1}', 'vars' => $waits))) . '</div>';
     }
 
+    // The foot: Start and Done follow the status; Open always. Each shows a
+    // short word, its full name in aria-label and title.
+    $foot_parts = array(
+        'start' => array('pg-button-quiet', ' data-ws-task-status="doing" data-ws-task="' . (int) $task['id'] . '"' . (($waits !== '') ? ' data-ws-blocked="' . h($waits) . '"' : ''), 'bi-play-circle', lang('Begin'), lang('Start work')),
+        'done'  => array('pg-button-ghost', ' data-ws-task-status="done" data-ws-task="' . (int) $task['id'] . '"', 'bi-check2-circle', lang('Done'), lang('Mark done')),
+        'open'  => array('pg-button-ghost ws-card-push', ' data-ws-task-open="' . (int) $task['id'] . '"', 'bi-box-arrow-up-right', lang('Open it'), lang('Open task')),
+    );
     $buttons = '';
 
-    if ($can_edit && $brief['open']) {
-        if ($task['status'] === 'todo') {
-            $buttons .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-task-status="doing" data-ws-task="' . (int) $task['id'] . '"' . (($waits !== '') ? ' data-ws-blocked="' . h($waits) . '"' : '') . '><i class="bi bi-play-circle" aria-hidden="true"></i>' . h(lang('Start work')) . '</button>';
-        }
-
-        $buttons .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-task-status="done" data-ws-task="' . (int) $task['id'] . '"><i class="bi bi-check2-circle" aria-hidden="true"></i>' . h(lang('Mark done')) . '</button>';
+    foreach (ws_task_card_foot_buttons((string) $task['status'], $can_edit, (bool) $brief['open']) as $key) {
+        $part = $foot_parts[$key];
+        $buttons .= '<button type="button" class="pg-button pg-button-sm ' . $part[0] . '"' . $part[1] . ' title="' . h($part[4]) . '" aria-label="' . h($part[4]) . '">'
+            . '<i class="bi ' . $part[2] . '" aria-hidden="true"></i>' . h($part[3]) . '</button>';
     }
-
-    $buttons .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-task-open="' . (int) $task['id'] . '"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>' . h(lang('Open task')) . '</button>';
 
     // The cover the Board shows (ws_task_files.php); hidden where the
     // browser turned the Board's "Show covers" off.
@@ -2136,26 +2139,57 @@ function ws_task_card_html($viewer, $task, $assignees)
 
     // The status pill reads the channel's own column where it is named apart
     // from its status (channel_stages.php), the status in its title.
+    $status_pill = '<span class="pg-pill pg-tone-gray ws-task-status"' . ((($brief['stage_chip'] ?? '') !== '') ? ' title="' . h($brief['status_label']) . '">' . h($brief['stage_chip']) : '>' . h($brief['status_label'])) . '</span>';
+    $priority_pill = ($task['priority'] === 'urgent' || $task['priority'] === 'high') ? '<span class="pg-pill pg-tone-rose ws-task-priority">' . h(ws_task_priorities()[$task['priority']]) . '</span>' : '';
 
-    return '<div class="ws-task-card ws-task-' . h($task['status']) . ' ws-priority-' . h($task['priority']) . '" data-ws-task-card="' . (int) $task['id'] . '" data-ws-status="' . h($task['status']) . '" data-ws-due="' . h((string) $brief['due_date']) . '" data-ws-updated="' . (int) $task['updated_at'] . '">
+    // One shell with the channel's other cards: the tile, the number before
+    // the title, due date and people in the quiet line, the pills, the foot.
+    return '<div class="ws-task-card ws-card ws-task-' . h($task['status']) . ' ws-priority-' . h($task['priority']) . '" data-ws-task-card="' . (int) $task['id'] . '" data-ws-status="' . h($task['status']) . '" data-ws-due="' . h((string) $brief['due_date']) . '" data-ws-updated="' . (int) $task['updated_at'] . '">
             ' . $cover . '
-            <div class="ws-task-card-head">
-                <span class="ws-task-number">' . h($brief['number']) . '</span>
-                ' . ((($brief['stage_chip'] ?? '') !== '') ? '<span class="ws-task-status badge" title="' . h($brief['status_label']) . '">' . h($brief['stage_chip']) . '</span>' : '<span class="ws-task-status badge">' . h($brief['status_label']) . '</span>') . '
-                ' . (($task['priority'] === 'urgent' || $task['priority'] === 'high') ? '<span class="ws-task-priority badge">' . h(ws_task_priorities()[$task['priority']]) . '</span>' : '') . '
+            <div class="ws-card-head">
+                <span class="ws-card-tile"><i class="bi bi-check2-square" aria-hidden="true"></i></span>
+                <div class="ws-card-heading">
+                    <div class="ws-card-title"><span class="ws-card-num ws-task-number">' . h($brief['number']) . '</span><span class="ws-task-card-title text-break">' . h($brief['title']) . '</span></div>
+                    <div class="ws-card-sub ws-task-card-meta">
+                        <span class="' . ($brief['overdue'] ? 'fg-danger' : '') . '"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i>' . h($brief['due_label']) . '</span>
+                        ' . (($brief['estimate_label'] !== '') ? '<span><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>' . h($brief['estimate_label']) . '</span>' : '') . '
+                        ' . (($brief['time_label'] !== '') ? '<span class="ws-task-time-tag" title="' . h(lang('Time spent')) . '"><i class="bi bi-stopwatch me-1" aria-hidden="true"></i>' . h($brief['time_label']) . '</span>' : '') . '
+                        ' . ($brief['recurring'] ? '<span title="' . h(lang('Repeating task')) . '"><i class="bi bi-arrow-repeat"></i></span>' : '') . '
+                        ' . $people . '
+                    </div>
+                </div>
             </div>
-            <div class="ws-task-card-title text-break">' . h($brief['title']) . '</div>
             ' . ws_task_label_chips_html($brief['labels']) . '
-            <div class="ws-task-card-meta">
-                <span class="' . ($brief['overdue'] ? 'fg-danger' : '') . '"><i class="bi bi-calendar-event me-1"></i>' . h($brief['due_label']) . '</span>
-                ' . (($brief['estimate_label'] !== '') ? '<span><i class="bi bi-hourglass-split me-1"></i>' . h($brief['estimate_label']) . '</span>' : '') . '
-                ' . (($brief['time_label'] !== '') ? '<span class="ws-task-time-tag" title="' . h(lang('Time spent')) . '"><i class="bi bi-stopwatch me-1"></i>' . h($brief['time_label']) . '</span>' : '') . '
-                ' . ($brief['recurring'] ? '<span title="' . h(lang('Repeating task')) . '"><i class="bi bi-arrow-repeat"></i></span>' : '') . '
-            </div>
             ' . $progress . '
-            <div class="ws-task-card-people">' . $people . '</div>
-            <div class="ws-task-card-actions">' . $buttons . '</div>
+            <div class="ws-card-pills">' . $status_pill . $priority_pill . '</div>
+            <div class="ws-card-foot">' . $buttons . '</div>
         </div>';
+}
+
+/**
+ * Which buttons a task card's foot gets: Start while it is to do, Done
+ * while it is open, both only for a reader who may change it; Open always.
+ *
+ * @param string $status   the task's status
+ * @param bool   $can_edit whether the reader may change it
+ * @param bool   $open     whether the task is still open
+ * @return string[] start, done, open in their order
+ */
+function ws_task_card_foot_buttons($status, $can_edit, $open)
+{
+    $keys = array();
+
+    if ($can_edit && $open) {
+        if ($status === 'todo') {
+            $keys[] = 'start';
+        }
+
+        $keys[] = 'done';
+    }
+
+    $keys[] = 'open';
+
+    return $keys;
 }
 
 /**
