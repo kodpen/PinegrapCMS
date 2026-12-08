@@ -177,3 +177,17 @@ function test_product_attribute_form_help_lines()
 	pg_assert_contains("placeholder=\"' + h(label['Option']) + '\"", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js'), 'the form\'s option box reads Option');
 	pg_assert_contains("placeholder=\"' + esc(label('Option')) + '\"", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js'), 'the dialog\'s option box reads Option');
 }
+
+// The edit screen's gate checks the id its load, delete and save act on: a
+// cookie "id" fed $_REQUEST while the posted id was the one changed, so a
+// save could unlink another attribute's options from its products.
+function test_product_attribute_edit_screen_checks_handler_id()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_attribute.php');
+
+	pg_assert_contains('$requested_product_attribute_id = $_POST ? ($_POST[\'id\'] ?? \'\') : ($_GET[\'id\'] ?? \'\');', $source, 'the id comes from the post on a submit, the address on the form');
+	pg_assert_same(false, strpos($source, "\$_REQUEST['id']"), 'no $_REQUEST id is read');
+	pg_assert_same(false, strpos($source, "get_field_value('id')"), 'delete and save act on the gated id');
+	pg_assert_same(1, substr_count($source, "\$_POST['id']"), 'no other posted id is read');
+	pg_assert_same(1, substr_count($source, "\$_GET['id']"), 'no other address id is read');
+}
