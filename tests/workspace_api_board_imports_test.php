@@ -258,3 +258,14 @@ function test_ws_api_board_import_drop_unrun_spares_a_running_stage()
 	}
 }
 
+// The create route's description names the status a client meets: a board
+// over the size limit answers 413 file_too_large, not 422.
+function test_ws_api_board_import_description_names_413()
+{
+	foreach (ws_board_import_api_routes() as $route) {
+		if ($route['id'] === 'workspace.board_imports.create') {
+			pg_assert_true(strpos($route['description'], '413 file_too_large') !== false, 'the size refusal is 413');
+			pg_assert_true(strpos($route['description'], 'larger than the upload limit;') === false, 'not among the 422 refusals');
+		}
+	}
+}
