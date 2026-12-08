@@ -366,3 +366,18 @@ function test_workspace_board_timeline_short_bar_keeps_its_width()
 	pg_assert_true(preg_match('/\.ws-btl-bar \{[^}]*padding: 0;/', $css) === 1, 'a bar has no side padding, which would widen a short bar past its days');
 	pg_assert_true(strpos($css, ".ws-btl-bar.is-movable.has-title {\n  padding: 0 16px;") !== false, 'the padding is for a title inside the bar');
 }
+
+function test_workspace_board_timeline_no_date_folds_in_the_empty_view()
+{
+	$code = "var s = T.freshState();\n"
+		. "var first = [T.noDateShown(s, true), T.noDateShown(s, false)];\n"
+		. "s.noDateOpen = !T.noDateShown(s, true);\n"
+		. "out = first.concat([T.noDateShown(s, true)]);";
+	$out = workspace_board_timeline_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, false), $out, '"No date" is open at first in the empty view, closed beside the grid, and its fold closes it in the empty view too');
+}

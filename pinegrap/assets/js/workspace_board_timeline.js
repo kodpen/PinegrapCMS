@@ -280,6 +280,12 @@
         return !!item && ((item.kind || 'task') === 'task') && !!item.can_edit;
     }
 
+    // Whether "No date" shows its rows: as its fold left it, else open in
+    // the empty view (emptyView) and closed beside the grid.
+    function noDateShown(state, emptyView) {
+        return (state.noDateOpen === null) ? !!emptyView : !!state.noDateOpen;
+    }
+
     // A day number as Y-m-d.
     function dayDate(day) {
         return new Date(day * DAY_MS).toISOString().slice(0, 10);
@@ -315,9 +321,10 @@
     // ── Drawing ──
 
     // What stays across redraws of one board: folded groups, "No date"
-    // open and how many of its rows show, the day at the grid's left edge.
+    // open (null until its fold is used) and how many of its rows show, the
+    // day at the grid's left edge.
     function freshState() {
-        return { folded: {}, noDateOpen: false, noDateShown: NO_DATE_PAGE, leftDay: null, leftScale: '', focusId: 0 };
+        return { folded: {}, noDateOpen: null, noDateShown: NO_DATE_PAGE, leftDay: null, leftScale: '', focusId: 0 };
     }
 
     function locale() {
@@ -1184,7 +1191,7 @@
             return;
         }
 
-        var shown = open || ctx.state.noDateOpen;
+        var shown = noDateShown(ctx.state, open);
         var fold = k.button('ws-btl-nodate');
 
         fold.setAttribute('aria-expanded', shown ? 'true' : 'false');
@@ -1256,6 +1263,7 @@
         steer: steer,
         barNode: barNode,
         freshState: freshState,
+        noDateShown: noDateShown,
         draw: draw
     };
 }());
