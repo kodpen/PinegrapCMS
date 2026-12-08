@@ -20,8 +20,9 @@ module: office_pptx_canvas
 
 ## How is a font looked up?
 - `pg_pptx_canvas_font_name()` cuts style words from the end of the family ("Aileron Bold", "Cormorant Garamond Italics", "Extra Bold" as one word) into weight and italic; a run's bold raises the weight to 700; weights stay 300-900.
+- A catalogue family ending in a style word (Archivo Black) is taken whole first (PR #14331).
 - The family is found case-blind in `$options['fonts']`, by default the Google Fonts catalogue read from `assets/js/pg_google_fonts.js` (`pg_pptx_canvas_catalogue()`, `ui/image-editor-fonts.md`), and set as `g:<family>`.
-- A missing family is replaced (`pg_pptx_canvas_font_stand_in()`): Roboto Mono, Caveat (script), Noto Serif (serif-like names), else Roboto. The report names it (`fonts`: family => stand-in). No font is taken from the package.
+- A missing family is replaced (`pg_pptx_canvas_font_stand_in()`): Roboto Mono, Caveat (script), Noto Serif (serif-like), else Roboto, named in the report (`fonts`). No font is taken from the package.
 
 ## How are pictures, lines and shapes mapped?
 - A picture is an `image` layer with `src` `pptx:<part>` and `fileName`; `design_file` makes the part a file and points the layer at it (`ui/image-editor-design-file.md`). A positive crop is kept in `pictures` for the caller to cut from the pixels; the room of a negative crop is taken off the layer's box. Flips go to the caller too: a picture layer has none. A picture with a non-rectangle mask is counted as `mask`.
@@ -33,4 +34,4 @@ module: office_pptx_canvas
 - `texts`, `pictures`, `shapes` (elements, not layers), `fonts`, `left` (the reader's kinds plus `mask`), `simplified`. `pg_pptx_canvas_report()` adds up several pages' reports.
 
 ## How is it tested?
-- `tests/office_pptx_canvas_test.php`: the parts on arrays, and a presentation the test writes read and mapped end to end.
+- `tests/office_pptx_canvas_test.php`: the parts, and a presentation the test writes, end to end.

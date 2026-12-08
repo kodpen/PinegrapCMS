@@ -10,7 +10,13 @@ module: office_pptx_design
 ## Where does a run's unwritten style come from?
 - `pg_pptx_design_text_lists()` lists the list styles, the nearest first: the body's own `a:lstStyle`; for a placeholder the layout's and then the master's placeholder of the same idx (any type for a body) or else the same type, then the master's `p:txStyles` (`titleStyle` for title/ctrTitle, `bodyStyle` for body, subTitle, obj and no type, `otherStyle` for the rest); for any other shape the presentation's `p:defaultTextStyle`.
 - `pg_pptx_design_text_level()` gives a level's `algn` from the nearest list that writes one and its `defRPr` the farthest first; `pg_pptx_design_run_style()` lays them under the run's `a:rPr`. A paragraph's own `algn` still wins.
-- Not read: bodyPr insets or anchor from the layout or master, a slide's `clrMapOvr`, a shape style's `fontRef`.
+- A shape style's `fontRef` colour (PowerPoint's white text on an accent shape) lies over the inherited list styles and under the body's own list style and the run (`pg_pptx_design_font_ref()`, PR #14331); its font is not read.
+
+## Where do a placeholder's anchor, insets, wrap and autofit come from?
+- Since PR #14331: each `bodyPr` attribute (`anchor`, `lIns`..`bIns`, `wrap`) and the autofit element from the nearest that writes it: the slide's own body, the layout's placeholder, the master's (`pg_pptx_design_placeholder_holders()`, the same match as the list styles). Before, an empty slide `bodyPr` read as top, and every title was drawn too high. A shape that is no placeholder inherits none.
+
+## Which colour map is used?
+- The master's `p:clrMap`, replaced by the nearest `p:clrMapOvr` `a:overrideClrMapping` of the slide, then its layout (`pg_pptx_design_map_override()`, PR #14331); `a:masterClrMapping` keeps the one above. A dark section layout's text is then light.
 
 ## Which master and layout shapes are drawn?
 - Their own spTree shapes, under the slide's: the master's, then the layout's. Their placeholders never (they are prompts). Pictures are found through that part's relationships.
