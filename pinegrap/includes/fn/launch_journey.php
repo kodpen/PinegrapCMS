@@ -886,8 +886,9 @@ function pg_launch_journey_describe_line($problem)
 }
 
 /**
- * Where a row's "Do it" or "Fix" goes: the step's screen, or the switch the
- * row's reason names (the shop's switch, the bookable services). Pure.
+ * Where a row's "Do it" or "Fix" goes: the step's screen, or the card that
+ * clears the row's reason (the shop's switch, the bookable services, the
+ * KVKK notice, cookie consent). Pure.
  *
  * @param array $row a row of pg_launch_journey_state()
  * @return string
@@ -902,6 +903,16 @@ function pg_launch_journey_step_url($row)
 
     if (($row['key'] === 'booking_hours') && ($reason === 'not_set_up')) {
         return '#settings/bookings/pgset-booking-services';
+    }
+
+    // The legal step's face is Legal documents; its first two reasons are
+    // cleared on other cards of the same Privacy category.
+    if (($row['key'] === 'legal') && ($reason === 'no_personal_data_text')) {
+        return '#settings/privacy/pgset-kvkk';
+    }
+
+    if (($row['key'] === 'legal') && ($reason === 'no_consent')) {
+        return '#settings/privacy/pgset-cookies';
     }
 
     return pg_launch_journey_step_face($row['key'])['url'];
