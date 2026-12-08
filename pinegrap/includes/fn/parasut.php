@@ -1672,7 +1672,23 @@ function parasut_company_id_for_save($posted, $stored)
 {
     $posted = is_string($posted) ? trim($posted) : '';
 
-    return ($posted !== '') ? $posted : trim((string) $stored);
+    // Paraşüt's company number is digits; anything else keeps the saved one
+    // (parasut_company_id_refused() tells the page).
+    return (preg_match('/^[0-9]+$/', $posted) === 1) ? $posted : trim((string) $stored);
+}
+
+/**
+ * Whether the company box holds something that is no company number: the
+ * saved number is kept and the page says so. An empty box is no refusal.
+ *
+ * @param mixed $posted The box as posted
+ * @return bool
+ */
+function parasut_company_id_refused($posted)
+{
+    $posted = is_string($posted) ? trim($posted) : '';
+
+    return ($posted !== '') && (preg_match('/^[0-9]+$/', $posted) !== 1);
 }
 
 /**
@@ -1770,6 +1786,10 @@ function parasut_page_save($post)
 
     if ($secrets && !_parasut_credentials_store($secrets)) {
         $answer['warnings'][] = lang('The Paraşüt secrets could not be stored.');
+    }
+
+    if (parasut_company_id_refused($text('parasut_company_id'))) {
+        $answer['warnings'][] = lang('The Company ID is a number; the saved one was kept.');
     }
 
     db("UPDATE config
