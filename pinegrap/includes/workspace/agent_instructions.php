@@ -36,11 +36,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_tools.php');
  * and the other agents allowed there (ws_agent_instructions_peers()).
  *
  * @param int $agent_id
- * @return array[] id, name, wake_rule, wake_prefix, agents
+ * @return array[] id, name, wake_rule, wake_prefix, tier, agents
  */
 function ws_agent_instructions_channels($agent_id)
 {
-    $channels = (array) db_items("SELECT c.id, c.name, ca.wake_rule, ca.wake_prefix FROM ws_channel_agents ca
+    $channels = (array) db_items("SELECT c.id, c.name, ca.wake_rule, ca.wake_prefix, ca.tier FROM ws_channel_agents ca
         INNER JOIN ws_channels c ON c.id = ca.channel_id
         WHERE ca.agent_id = '" . (int) $agent_id . "' AND ca.allowed = 1 AND c.archived_at = 0
         ORDER BY c.name LIMIT 50");
@@ -164,7 +164,9 @@ function ws_agent_instructions_mcp($base)
 }
 
 /**
- * What wakes the agent in one channel, as a sentence part. Pure.
+ * What wakes the agent in one channel, as a sentence part. Under "all" and
+ * "prefix" only a person's message wakes it (ws_agent_wake_matches()); a
+ * name or a reply to its own message wakes it whoever wrote it. Pure.
  *
  * @param array  $channel id, name, wake_rule, wake_prefix
  * @param string $handle
@@ -176,16 +178,39 @@ function ws_agent_instructions_wake($channel, $handle)
 
     switch ((string) ($channel['wake_rule'] ?? 'mention')) {
         case 'all':
-            return 'every message';
+            return 'every message a person writes';
         case 'prefix':
             $prefix = ws_agent_instructions_line((string) ($channel['wake_prefix'] ?? ''));
 
-            return ($prefix !== '') ? $named . ', or a message that starts with "' . $prefix . '" (any case)' : $named;
+            return ($prefix !== '') ? $named . ', or a message a person starts with "' . $prefix . '" (any case)' : $named;
         case 'replies':
             return $named . ', or a reply to one of your own messages';
     }
 
     return $named;
+}
+
+/**
+ * What the channel's tier means for the changes the agent proposes there
+ * (agent_tiers.php): '' at tier 1, where every change stays a proposal a
+ * person decides. Pure.
+ *
+ * @param array $channel tier (the channel-agent row's)
+ * @return string
+ */
+function ws_agent_instructions_tier($channel)
+{
+    $tier = ws_agent_tier_clean($channel['tier'] ?? WS_TIER_READ);
+
+    if ($tier === WS_TIER_IRREVERSIBLE) {
+        return 'Tier 3: every record change you propose here is applied at once, a deletion, money and an order\'s status too.';
+    }
+
+    if ($tier === WS_TIER_REVERSIBLE) {
+        return 'Tier 2: a reversible record change you propose here is applied at once; a deletion, money, an order\'s status, accounting or a user account stays a proposal.';
+    }
+
+    return '';
 }
 
 /**
@@ -234,7 +259,9 @@ function ws_agent_instructions_who_lines($agent, $channels, $base)
     $lines[] = 'Your channels, and what wakes you in each (a message you wrote yourself never does):';
 
     foreach ($channels as $channel) {
-        $lines[] = '- #' . ws_agent_instructions_line((string) $channel['name']) . ' (id ' . (int) $channel['id'] . '): ' . ws_agent_instructions_wake($channel, $handle) . '.';
+        $tier = ws_agent_instructions_tier($channel);
+        $lines[] = '- #' . ws_agent_instructions_line((string) $channel['name']) . ' (id ' . (int) $channel['id'] . '): ' . ws_agent_instructions_wake($channel, $handle) . '.'
+            . (($tier !== '') ? ' ' . $tier : '');
 
         foreach ((array) ($channel['agents'] ?? array()) as $peer) {
             $lines[] = '  ' . ws_agent_instructions_peer_line($peer);
@@ -356,7 +383,7 @@ function ws_agent_instructions_make_lines()
 {
     return array_merge(
         array(
-            'What you make in a channel: when a request needs more than words, make it yourself, under the message that asked (parent_id or reply_to: the request\'s message.id) and in the request\'s channel only (channel.id; in a discussion that is the discussion). Making it is done, not proposed: then close the request with an answer that points at what you made. A change to a record (a task, an order, a file, a flow, a page\'s design) stays a proposal a person decides.',
+            'What you make in a channel: when a request needs more than words, make it yourself, under the message that asked (parent_id or reply_to: the request\'s message.id) and in the request\'s channel only (channel.id; in a discussion that is the discussion). Making it is done, not proposed: then close the request with an answer that points at what you made. A change to a record (a task, an order, a file, a flow, a page\'s design) stays a proposal a person decides, unless your channel\'s line above names a tier that covers it: then the site applies it at once, the proposal\'s answer gives its changes as applied, and your answer says it is done, not proposed. A member may undo a reversible one for 7 days.',
         ),
         ws_channel_tools_agents_lines()
     );

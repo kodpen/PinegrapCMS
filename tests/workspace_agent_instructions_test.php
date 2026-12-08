@@ -123,8 +123,8 @@ function test_workspace_agent_instructions_parts_in_order()
 	pg_assert_contains('You are Site architect (@mimar), an application agent in the Workspace of a Pinegrap site. Your role: Architect.', $text, 'who it is, the name on one line');
 	pg_assert_contains('Site API: https://shop.example/pinegrap/integration.php', $text, 'the site');
 	pg_assert_contains('- #dev (id 25): a message that names @mimar.', $text, 'mention');
-	pg_assert_contains('- #ops (id 31): a message that names @mimar, or a message that starts with "deploy:" (any case).', $text, 'prefix');
-	pg_assert_contains('- #all-talk (id 40): every message.', $text, 'all');
+	pg_assert_contains('- #ops (id 31): a message that names @mimar, or a message a person starts with "deploy:" (any case).', $text, 'prefix');
+	pg_assert_contains('- #all-talk (id 40): every message a person writes.', $text, 'all');
 	pg_assert_contains('- #review (id 41): a message that names @mimar, or a reply to one of your own messages.', $text, 'replies');
 
 	$order = array('You are ', 'Your channels', 'How you wait', '1. POST /workspace/agent-requests/{id}/claim', '/brief', '{"no_answer": true}', '/fail', '409 edited', 'A wake request', 'What you make in a channel:', 'Never:', 'two sessions on one key', 'GET /workspace/agent-instructions', 'Rules:');
@@ -273,4 +273,32 @@ function test_workspace_agent_instructions_note_lines()
 
 	pg_assert_true($before !== $text, 'the block comes out whole');
 	pg_assert_false(ws_agent_instructions_version($before) === ws_agent_instructions_version($text), 'the version changes');
+}
+
+// Under "all" and "prefix" only a person's message wakes the agent
+// (ws_agent_wake_matches()): the text must not promise another agent's.
+function test_workspace_agent_instructions_wake_by_person_only()
+{
+	pg_assert_same('every message a person writes', ws_agent_instructions_wake(array('wake_rule' => 'all'), 'mimar'));
+	pg_assert_same('a message that names @mimar, or a message a person starts with "deploy:" (any case)', ws_agent_instructions_wake(array('wake_rule' => 'prefix', 'wake_prefix' => 'deploy:'), 'mimar'));
+	pg_assert_same('a message that names @mimar, or a reply to one of your own messages', ws_agent_instructions_wake(array('wake_rule' => 'replies'), 'mimar'));
+}
+
+// A channel that allows the agent tier 2 or 3 applies its changes at once:
+// the channel's line says so, and the make lines no longer say every record
+// change stays a proposal.
+function test_workspace_agent_instructions_tier_lines()
+{
+	pg_assert_same('', ws_agent_instructions_tier(array('tier' => 1)), 'tier 1: nothing to say');
+	pg_assert_same('', ws_agent_instructions_tier(array()), 'no tier read: nothing to say');
+	pg_assert_contains('Tier 2: a reversible record change you propose here is applied at once', ws_agent_instructions_tier(array('tier' => 2)), 'tier 2');
+	pg_assert_contains('every record change you propose here is applied at once', ws_agent_instructions_tier(array('tier' => 3)), 'tier 3');
+
+	$channels = workspace_agent_instructions_test_channels();
+	$channels[0]['tier'] = 2;
+	$text = ws_agent_instructions_text(workspace_agent_instructions_test_agent('poll'), $channels, workspace_agent_instructions_test_base());
+
+	pg_assert_contains('- #dev (id 25): a message that names @mimar. ' . ws_agent_instructions_tier(array('tier' => 2)), $text, 'the tier on its channel line');
+	pg_assert_false(strpos($text, 'stays a proposal a person decides.') !== false, 'no promise that every change is a proposal');
+	pg_assert_contains('then the site applies it at once', implode("\n", ws_agent_instructions_make_lines()), 'the make lines name the exception');
 }
