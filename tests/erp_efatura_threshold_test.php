@@ -215,3 +215,30 @@ function test_erp_efatura_threshold_day_rows_missing_and_off()
 	$rows = erp_efatura_threshold_day_rows(erp_efatura_threshold_test_two_years(), array('web' => 0, 'general' => 0), '2027-03-01');
 	pg_assert_same(array(), $rows);
 }
+
+// A year's cached sums serve for a day, but last year's sums read before the
+// year was over miss its last hours: on 1 January they are read again, so a
+// threshold crossed on the evening of 31 December turns the tile red at once.
+function test_erp_efatura_threshold_cache_fresh()
+{
+	$entry = function ($at) {
+		return array('at' => $at, 'sales' => array('web' => 1, 'all' => 1));
+	};
+	$dec31 = mktime(18, 0, 0, 12, 31, 2026);
+	$jan1 = mktime(9, 0, 0, 1, 1, 2027);
+
+	// This year, read a few hours ago: kept; a day old: read again.
+	pg_assert_true(erp_efatura_threshold_cache_fresh($entry($dec31 - 3600), 2026, 2026, $dec31));
+	pg_assert_false(erp_efatura_threshold_cache_fresh($entry($dec31 - 86400), 2026, 2026, $dec31));
+
+	// Last year read on its last evening: stale on 1 January.
+	pg_assert_false(erp_efatura_threshold_cache_fresh($entry($dec31), 2026, 2027, $jan1));
+
+	// Last year read after it ended: kept for the day.
+	pg_assert_true(erp_efatura_threshold_cache_fresh($entry($jan1 - 60), 2026, 2027, $jan1));
+
+	// No sums, or a read stamped in the future (a clock set back): read again.
+	pg_assert_false(erp_efatura_threshold_cache_fresh(array('at' => $jan1), 2027, 2027, $jan1));
+	pg_assert_false(erp_efatura_threshold_cache_fresh(null, 2027, 2027, $jan1));
+	pg_assert_false(erp_efatura_threshold_cache_fresh($entry($jan1 + 7200), 2027, 2027, $jan1));
+}

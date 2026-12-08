@@ -291,6 +291,36 @@ function erp_efatura_threshold_sales($year)
 }
 
 /**
+ * Whether a year's cached sums still serve: read less than a day ago, and,
+ * for a year that is over, read after it ended. Sums of last year read on its
+ * last day lack the sales made after the read, and on 1 January they decide
+ * whether last year reached a threshold. A read stamped in the future (a
+ * clock set back) is read again. Pure but for the site time zone.
+ *
+ * @param mixed $entry         at, sales from the cache file
+ * @param int   $year          the year the sums belong to
+ * @param int   $current_year  this year
+ * @param int   $now           Unix time
+ *
+ * @return bool
+ */
+function erp_efatura_threshold_cache_fresh($entry, $year, $current_year, $now)
+{
+    if (!is_array($entry) || !is_array($entry['sales'] ?? null)) {
+        return false;
+    }
+
+    $at = (int) ($entry['at'] ?? 0);
+    $age = (int) $now - $at;
+
+    if (($age < 0) || ($age >= 86400)) {
+        return false;
+    }
+
+    return ((int) $year >= (int) $current_year) || ((int) date('Y', $at) > (int) $year);
+}
+
+/**
  * The thresholds weighed on today's date (erp_efatura_threshold_day_rows()):
  * this year so far and, until 1 July, the year before. The sums are kept for
  * a day per year in data/temp (a cache the cleanup may delete): they move
@@ -327,8 +357,7 @@ function erp_efatura_threshold_report($fresh = false)
     foreach ($years as $each) {
         $entry = $cached[$each] ?? null;
 
-        if (is_array($entry) && is_array($entry['sales'] ?? null)
-            && ((time() - (int) ($entry['at'] ?? 0)) < 86400)) {
+        if (erp_efatura_threshold_cache_fresh($entry, $each, $year, time())) {
             $keep[$each] = array('at' => (int) $entry['at'], 'sales' => $entry['sales']);
         } else {
             $sales = erp_efatura_threshold_sales($each);
