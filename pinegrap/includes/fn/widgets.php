@@ -10513,7 +10513,7 @@ function _pg_sw_calendar_grid_html($range_start, $range_end, $focus_month, $even
     }
     $html .= '</tr></thead><tbody>';
     $today = date('Y-m-d');
-    for ($ts = $range_start, $i = 0; $ts <= $range_end; $ts = strtotime('+1 day', $ts), $i++) {
+    foreach (pg_sw_calendar_grid_days($range_start, $range_end, 42) as $i => $ts) {
         if ($i % 7 === 0) $html .= '<tr>';
         $key     = date('Y-m-d', $ts);
         $outside = ($focus_month !== null && (int)date('n', $ts) !== $focus_month);
@@ -10621,14 +10621,19 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         if ($view === 'upcoming') {
             $events = (array)get_calendar($calendar_id ?: '', $calendars, 'upcoming', 'published', '', '', '', $limit, 'array');
         } else {
+            // Compared as dates: a week stepped back from a day that starts
+            // at 01:00 (clocks forward at midnight) starts at 01:00 too, and
+            // its first day's midnight would fall before it.
             $seen_months = array();
-            for ($ts = $range_start; $ts <= $range_end; $ts = strtotime('+1 day', $ts)) {
+            $first_day   = date('Y-m-d', $range_start);
+            $last_day    = date('Y-m-d', $range_end);
+            foreach (pg_sw_calendar_grid_days($range_start, $range_end, 42) as $ts) {
                 $mk = date('m-01-Y', $ts);
                 if (isset($seen_months[$mk])) continue;
                 $seen_months[$mk] = true;
                 foreach ((array)get_calendar($calendar_id ?: '', $calendars, 'monthly', 'published', '', $mk, '', '', 'array') as $ev) {
-                    $d = strtotime($ev['event_start_date']);
-                    if ($d >= $range_start && $d <= $range_end) $events[] = $ev;
+                    $d = date('Y-m-d', strtotime($ev['event_start_date']));
+                    if ($d >= $first_day && $d <= $last_day) $events[] = $ev;
                 }
             }
         }
@@ -10702,7 +10707,7 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
             if (date('H:i:s', $end_ts) === '00:00:00') $end_ts--;
             $last = max($first, strtotime(date('Y-m-d', $end_ts)));
         }
-        for ($d = $first, $n = 0; $d <= $last && $n < 62; $d = strtotime('+1 day', $d), $n++) {
+        foreach (pg_sw_calendar_grid_days($first, $last, 62) as $d) {
             $by_day[date('Y-m-d', $d)][] = $vals;
         }
     }

@@ -240,3 +240,61 @@ function test_widget_lists_calendar_nothing_published()
 	pg_assert_same(array(), _widget_cal_texts($out, 'head'));
 	pg_assert_same(false, strpos($out, 'pg-l'));
 }
+
+// Where clocks jump forward at midnight (America/Santiago, Sunday
+// 6 September 2026), that day starts at 01:00: stepping a day at a time
+// from it kept the hour, so the grid's last midnight was passed and its
+// last day lost (a 34-day September, a six-day last week).
+function test_widget_lists_calendar_dst_midnight()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('America/Santiago');
+	try {
+		$days = pg_sw_calendar_grid_days(mktime(0, 0, 0, 8, 31, 2026), mktime(0, 0, 0, 10, 4, 2026), 42);
+		pg_assert_same(35, count($days), 'every day of the grid');
+		pg_assert_same('2026-09-06', date('Y-m-d', $days[6]));
+		pg_assert_same('2026-10-04', date('Y-m-d', $days[34]));
+		pg_assert_same(42, count(pg_sw_calendar_grid_days(mktime(0, 0, 0, 8, 1, 2026), mktime(0, 0, 0, 12, 31, 2026), 42)), 'cut at the cap');
+		pg_assert_same(array('2026-09-05', '2026-09-06', '2026-09-07'), array_map(function ($t) { return date('Y-m-d', $t); },
+			pg_sw_calendar_grid_days(strtotime('2026-09-05'), strtotime('2026-09-07'), 62)), 'an event over the jump keeps its last day');
+
+		$rows = pg_sw_list_calendar_rows(mktime(0, 0, 0, 8, 31, 2026), mktime(0, 0, 0, 10, 4, 2026), 9,
+			array('2026-09-30' => array(_widget_cal_event('Last'))), 'monday', 'd.m.Y', '2026-09-06');
+		pg_assert_same(35, count($rows['calendar.days'][0]));
+		pg_assert_same(7, count($rows['calendar.days'][5]), 'the last week is whole');
+		pg_assert_same('20261004', $rows['calendar.days'][5][6]['__day_key']);
+		pg_assert_same('1', $rows['calendar.days'][1][6]['__day_is_today']);
+		pg_assert_same('Last', $rows['calendar.events'][20260930][0]['__event_title']);
+
+		$html = _pg_sw_calendar_grid_html(mktime(0, 0, 0, 8, 31, 2026), mktime(0, 0, 0, 10, 4, 2026), 9, array(), 'monday', '');
+		pg_assert_same(35, substr_count($html, '<td '), 'the classic grid draws every day');
+		pg_assert_same(6, substr_count($html, '<tr>'), 'the heads and five weeks');
+		pg_assert_same(substr_count($html, '<tr>'), substr_count($html, '</tr>'), 'every row closed');
+	} finally {
+		date_default_timezone_set($zone);
+	}
+}
+
+// Leap years and months on every weekday: a month padded to whole weeks
+// gives four to six of them, each of seven days.
+function test_widget_lists_calendar_month_shapes()
+{
+	foreach (array(array(2, 2027, 'monday', 4), array(2, 2028, 'monday', 5), array(2, 2026, 'sunday', 4), array(3, 2026, 'monday', 6), array(8, 2026, 'sunday', 6)) as $case) {
+		list($m, $y, $ws, $weeks) = $case;
+		$first = mktime(0, 0, 0, $m, 1, $y);
+		$last  = mktime(0, 0, 0, $m, (int)date('t', $first), $y);
+		$lead  = ($ws === 'sunday') ? (int)date('w', $first) : ((int)date('N', $first) - 1);
+		$trail = ($ws === 'sunday') ? (6 - (int)date('w', $last)) : (7 - (int)date('N', $last));
+		$rows  = pg_sw_list_calendar_rows(strtotime('-' . $lead . ' days', $first), strtotime('+' . $trail . ' days', $last), $m, array(), $ws, 'Y-m-d', '');
+		pg_assert_same($weeks, count($rows['calendar.weeks'][0]), $y . '-' . $m . ' ' . $ws);
+		foreach ($rows['calendar.weeks'][0] as $w) pg_assert_same(7, count($rows['calendar.days'][(int)$w['__week_key']]));
+		$inside = 0;
+		foreach ($rows['calendar.days'][0] as $d) if ($d['__day_is_outside'] === '') $inside++;
+		pg_assert_same((int)date('t', $first), $inside, 'the month\'s own days');
+	}
+	// A week over the new year: ISO week 53 of 2026.
+	$rows = pg_sw_list_calendar_rows(mktime(0, 0, 0, 12, 27, 2026), mktime(0, 0, 0, 1, 2, 2027), null, array(), 'sunday', 'Y-m-d', '2027-01-01');
+	pg_assert_same('53', $rows['calendar.weeks'][0][0]['__week_number']);
+	pg_assert_same(array('20261227', '20270102'), array($rows['calendar.days'][1][0]['__day_key'], $rows['calendar.days'][1][6]['__day_key']));
+	pg_assert_same('1', $rows['calendar.days'][1][5]['__day_is_today']);
+}

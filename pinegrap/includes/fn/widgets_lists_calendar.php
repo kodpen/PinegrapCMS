@@ -114,6 +114,26 @@ function _pg_sw_list_calendar_day_names($week_start)
         : array('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday');
 }
 
+// The midnights of the calendar days from $start's day to $end's, at most
+// $max of them. Each day is made from its date, not by adding a day to the
+// one before: where clocks jump forward at midnight (America/Santiago,
+// Asia/Beirut) that day starts at 01:00, a step of a day keeps the hour,
+// and every later day would pass the closing midnight, losing the last.
+function pg_sw_calendar_grid_days($start, $end, $max)
+{
+    $last = date('Ymd', (int)$end);
+    $y = (int)date('Y', (int)$start);
+    $m = (int)date('n', (int)$start);
+    $d = (int)date('j', (int)$start);
+    $days = array();
+    for ($i = 0; $i < (int)$max; $i++) {
+        $ts = mktime(0, 0, 0, $m, $d + $i, $y);
+        if (date('Ymd', $ts) > $last) break;
+        $days[] = $ts;
+    }
+    return $days;
+}
+
 // The rows of the calendar lists, as pg_sw_list_publish('calendar') files
 // them: source => key => rows (raw values; the pass escapes them once).
 // $grid_start and $grid_end are midnights of the first and last day drawn,
@@ -135,9 +155,7 @@ function pg_sw_list_calendar_rows($grid_start, $grid_end, $focus_month, $events_
     $weeks  = array();
     $days   = array(0 => array());
     $events = array();
-    $start  = (int)$grid_start;
-    $end    = (int)$grid_end;
-    for ($ts = $start, $i = 0; $ts <= $end && $i < 42; $ts = strtotime('+1 day', $ts), $i++) {
+    foreach (pg_sw_calendar_grid_days($grid_start, $grid_end, 42) as $i => $ts) {
         $week = intdiv($i, 7) + 1;
         if ($i % 7 === 0) {
             // The ISO week of the week's Monday: a Sunday-first week's
