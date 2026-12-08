@@ -126,8 +126,58 @@ function test_workspace_flow_catalogue_setting_types()
 	foreach (array_keys(ws_flow_setting_overrides()) as $name) {
 		list($kind, $key) = explode('.', $name, 2);
 
+		if ($kind === '*') {
+			continue;
+		}
+
 		pg_assert_true($setting($kind, $key) !== null, $name . ' is a setting');
 	}
+}
+
+// A number left empty for none is listed as one on every box that keeps
+// it so (a step's retry_after, the change box's closes_in), and the rows of
+// a constants box as objects, as their normalizers keep them.
+function test_workspace_flow_catalogue_types_of_kept_numbers_and_rows()
+{
+	foreach (ws_flow_kind_catalogue() as $kind) {
+		foreach ($kind['settings'] as $setting) {
+			if (in_array($setting['key'], array('retry_after', 'closes_in'), true) && (ws_flow_config_normalize($kind['kind'], array())[$setting['key']] === '')) {
+				pg_assert_same(array('integer', true), array($setting['type'], $setting['blank']), $kind['kind'] . '.' . $setting['key'] . ' is a number left empty for none');
+				pg_assert_same(15, ws_flow_config_normalize($kind['kind'], array($setting['key'] => 15))[$setting['key']], $kind['kind'] . '.' . $setting['key'] . ' keeps a number');
+			}
+
+			if ($setting['key'] === 'rows') {
+				pg_assert_same(array('list', 'object'), array($setting['type'], $setting['of']), $kind['kind'] . '.rows holds objects');
+			}
+		}
+	}
+
+	$row = array('key' => 'vat', 'type' => 'number', 'value' => '18');
+
+	pg_assert_same(array($row), ws_flow_config_normalize('constants', array('rows' => array($row)))['rows']);
+}
+
+// A text setting its normalizer turns into another word when the word is
+// unknown takes a few words: the catalogue lists them, the default first.
+function test_workspace_flow_catalogue_lists_every_fixed_word_setting()
+{
+	foreach (ws_flow_kind_catalogue() as $kind) {
+		foreach ($kind['settings'] as $setting) {
+			if (($setting['type'] !== 'text') || ($setting['key'] === 'tell')) {
+				continue;
+			}
+
+			$kept = ws_flow_config_normalize($kind['kind'], array($setting['key'] => 'zzqq'))[$setting['key']] ?? '';
+
+			if (($kept !== 'zzqq') && ($kept !== '')) {
+				pg_assert_true(is_array($setting['values']), $kind['kind'] . '.' . $setting['key'] . ' lists its words');
+			}
+		}
+	}
+
+	pg_assert_same(array('none', 'text', 'number'), ws_flow_setting_values()['approval.answer']);
+	pg_assert_same(array('dismiss', 'apply'), ws_flow_setting_values()['assist.on_close']);
+	pg_assert_same(array('go', 'none'), ws_flow_setting_values()['assist.partial']);
 }
 
 // Each listed word is kept as sent; any other one becomes the first.
@@ -170,7 +220,7 @@ function test_workspace_flow_catalogue_hints_give_shapes()
 		return null;
 	};
 
-	foreach (array('condition.rule', 'split.arms', 'change.fields', 'report.metrics', 'web.fields', 'post.hours', 'assist.areas', 'assist.scope', 'assist.never', 'assist.memory', 'assist.filters', 'assist.tokens', 'assist.deciders', 'assist.fallback', 'assist.second', 'assist.hours', 'assist.checks', 'manual.tell', 'web.tell', 'task.timeout') as $name) {
+	foreach (array('condition.rule', 'split.arms', 'change.fields', 'report.metrics', 'web.fields', 'post.hours', 'assist.areas', 'assist.scope', 'assist.never', 'assist.memory', 'assist.filters', 'assist.tokens', 'assist.deciders', 'assist.fallback', 'assist.second', 'assist.hours', 'assist.checks', 'manual.tell', 'web.tell', 'task.timeout', 'constants.rows') as $name) {
 		list($kind, $key) = explode('.', $name, 2);
 
 		pg_assert_true((string) $hint($kind, $key) !== '', $name . ' has a shape');

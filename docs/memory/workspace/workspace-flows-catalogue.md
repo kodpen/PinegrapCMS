@@ -11,6 +11,7 @@ description: The box catalogue GET /workspace/flow-kinds (settings read from the
 - Settings come from `ws_flow_config_normalize($kind, array())`, so a new key in a normalizer is in the API at once: type read from the empty value (text, integer, boolean, list, object); `ws_flow_setting_overrides()` sets what the empty value hides (an integer kept as '' for none: `blank`; `change.fields`, `condition.rule` objects; `report.metrics` a list of objects); `ws_flow_setting_values()` the fixed words.
 - A new fixed-word setting goes into `ws_flow_setting_values()` with its normalizer's default first: the test sends every word and an unknown one through the normalizer. `schedule.repeat` alone keeps an unknown word, which `ws_scheduled_rule_input()` refuses.
 - A start box also lists `tell` (every, failures, never), last: the graph's normalizer keeps it, not the box's (GF1).
+- `*.key` overrides a setting on every box that keeps it (`*.retry_after`, blank integer). A text setting whose normalizer swaps an unknown word must list its words (tested).
 - Typed by hand since GF1: `change.id` text (a number or one value), `assist.scope` object, `assist.never` list of objects, `assist.web` and `assist.checks` lists of text (checks are read from the instruction; sent ones are dropped).
 
 ## What does a setting's hint say?

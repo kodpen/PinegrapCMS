@@ -22,7 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * The settings whose type a box's empty settings do not show: a number left
  * empty for none (kept as ''), a set of named values, and the lists of
- * objects rather than of ids.
+ * objects rather than of ids. "*.key" stands for the same setting on every
+ * box that keeps it.
  *
  * @return array "kind.key" => type, blank, of
  */
@@ -37,12 +38,16 @@ function ws_flow_setting_overrides()
         'delay.amount'      => $blank_integer,
         'approval.closes_in' => $blank_integer,
         'mcp.closes_in'     => $blank_integer,
+        'change.closes_in'  => $blank_integer,
+        // The minutes a step box waits before it tries again (ws_flow_retry_normalize()).
+        '*.retry_after'     => $blank_integer,
         'change.fields'     => array('type' => 'object'),
         // A record's number, or one value alone such as {{trigger.record_id}}.
         'change.id'         => array('type' => 'text'),
         'condition.rule'    => array('type' => 'object'),
         'report.metrics'    => array('of' => 'object'),
         'for_each.fields'   => array('of' => 'text'),
+        'constants.rows'    => array('of' => 'object'),
         'ai.classes'        => array('of' => 'text'),
         'split.arms'        => array('of' => 'object'),
         'web.fields'        => array('of' => 'object'),
@@ -102,6 +107,11 @@ function ws_flow_setting_values()
         'assist.mode'        => ws_step_assist_modes(),
         'assist.overlap'     => array('skip', 'queue'),
         'contact_group.way'  => ws_step_contact_group_ways(),
+        // What Approve asks for; what a job does with its proposals at its
+        // deadline; whether it goes on when some proposals were turned down.
+        'approval.answer'    => array('none', 'text', 'number'),
+        'assist.on_close'    => array('dismiss', 'apply'),
+        'assist.partial'     => array('go', 'none'),
         // An unknown repeat is kept and refused by the time rule's check
         // (ws_scheduled_rule_input()), never turned into once in silence.
         'schedule.repeat'    => array_keys(ws_scheduled_repeats()),
@@ -135,7 +145,7 @@ function ws_flow_kind_settings($kind, $empty)
             $type = 'text';
         }
 
-        $setting = (array) ($overrides[$kind . '.' . $key] ?? array()) + array('type' => $type, 'blank' => false);
+        $setting = (array) ($overrides[$kind . '.' . $key] ?? $overrides['*.' . $key] ?? array()) + array('type' => $type, 'blank' => false);
 
         $out[] = array(
             'key'    => (string) $key,
@@ -224,6 +234,7 @@ function ws_flow_setting_shapes()
         'task.stage_id'   => 'the board column of the channel the task opens in, 0 for the first',
         'change.fields'   => 'an object of field => new value for the kind of record in record, as workspace.changes.propose takes fields (money in minor units, dates YYYY-MM-DD), values allowed, such as {"status":"complete","notes":"{{node.ID.answer}}"}; none with action delete',
         'report.metrics'  => 'up to 20 counts, each {"key":"stock_low","param":5}: key a count the flow\'s owner may read (the same key as {{count:KEY}} in a text), param the number it takes (the stock level of stock_low), else 0',
+        'constants.rows'  => 'up to ' . WS_FLOW_CONSTANTS_MAX . ' values, each {"key":"vat_rate","type":"number","value":"18"}: key lower case letters, digits and _, not starting with a digit, once; type ' . implode(' or ', ws_flow_constant_types()) . '; value up to ' . WS_FLOW_CONSTANT_LENGTH . ' characters; read as {{node.ID.KEY}}',
         'web.fields'      => 'up to ' . WS_FLOW_WEB_FIELDS_MAX . ' fields of the posted body, each {"key":"order_no","type":"text"}: key lower case letters, digits and _, not starting with a digit, once; type text or number; read as {{trigger.KEY}}',
         'assist.areas'    => 'the level of each area, {"page_info":"propose","products":"read"}: areas ' . implode(', ', array_keys($areas)) . '; levels ' . implode(', ', ws_assist_levels()) . '; an area left out keeps its level',
         'assist.scope'    => 'what an area is narrowed to, {"page_info":{"folder":12},"records":{"forms":[34]},"translations":{"languages":["de"]}}: '
