@@ -125,10 +125,12 @@
 - bug-hunt-areas-canvas-data-layers.md: The bug hunt of the canvas data layers drawn by the server (image_draw_data.php, 2026-12-05): three port faults fixed, the label sort issue, what read clean
 - bug-hunt-areas-canvas-data-views.md: The bug hunt of the Artifact Canvas data views (DV1-DV6, #11353, 2026-11-24): the four faults fixed, what was read clean, what was not run [decision: here]
 - bug-hunt-areas-canvas-guides.md: Bug hunt of the designer's spacing handles, bands and canvas guides (2026-11-26, PR #12003): six faults fixed, one bug issue, what was read clean
+- bug-hunt-areas-canvas-layer-write.md: Bug hunt of an agent's canvas layer writes (canvas_layer_write.php, canvas_edit.php): five faults fixed, what was read clean, what was left
 - bug-hunt-areas-canvas-presentations.md: Bug hunt of Artifact Canvas presentations (2026-12-03, #13108): scene strip, Present's bar and options, Slides outside the editor; five faults fixed, what read clean, the screens
 - bug-hunt-areas-canvas-split.md: Bug hunt of the Workspace canvas SVG break apart (canvas_split.php, PR #13638, 2026-12-05): the six faults it fixed, the issue it opened, what read clean
 - bug-hunt-areas-canvas-video.md: Bug hunt of the Artifact Canvas's video, clips, sound, timeline and export (area 76, 2026-12-04, #13341): the six faults fixed, the issue opened, what read clean, what was not tried
 - bug-hunt-areas-captcha-providers.md: The bug hunt of the CAPTCHA providers (2026-12-01): three faults fixed on the Connections pages and the log, what was read clean
+- bug-hunt-areas-carrier-api.md: The third carrier API bug hunt (2026-12-08): UPS, FedEx and USPS tokens and requests in carrier_api.php; one fault fixed (the UPS shipper ZIP+4), what read clean and what was left
 - bug-hunt-areas-carrier-labels.md: Bug hunt of the carrier label driver layer (2026-12-05, #13787): two faults fixed (Aras delivery hour, label fetched again in PDF for a ZPL account), what read clean
 - bug-hunt-areas-carrier-pickup.md: Bug hunt of carrier pickup requests from the panel (2026-12-02, #12952): six faults fixed, what was read clean, the screens opened on a sandbox, what was left
 - bug-hunt-areas-carrier-webhook.md: Bug hunt of the shared carrier webhook (2026-12-05): no fault found, what was read clean, what was left and why
@@ -327,6 +329,7 @@
 - bug-hunt-areas-mail-imap.md: Bug hunt of Workspace mail reading and answering (IMAP client, fetch, reply, settings), 2026-12-05, #13744: four faults fixed; what read clean, what was left
 - bug-hunt-areas-mail-phone.md: Bug hunt of Workspace phone conversations (mail_phone.php, 2026-12-05, PR #13626): three ingest faults fixed (answer window time, twin delivery, archived channel), what read clean, issue #13630
 - bug-hunt-areas-mail-remind.md: Bug hunt of Workspace e-mail reminders (Remind me later, Remind me if no answer comes; mail_remind.php, 2026-12-08): the fault it fixed and what read clean
+- bug-hunt-areas-mail-rules.md: Bug hunt of the incoming mail rules (mail_rules.php, the Mailboxes card, the ingest call), 2026-12-08: the ı/i subject fold fixed, what read clean, what was left
 - bug-hunt-areas-mail-sending-rows.md: Bug hunt of Site Settings › E-mail sending's folded rows (PR #13888): the campaign job switch read as the job reads it, an account way beside a service that cannot send, what read clean
 - bug-hunt-areas-mail-transport-webhooks.md: Bug hunt of the mail transport webhooks (2026-12-06, #13910): mail_webhook.php, its key and signature checks, the five readers; four faults fixed, what read clean, what was left
 - bug-hunt-areas-mailbox-add.md: Bug hunt of Site Settings › E-mail › Mailboxes › Add a mailbox, the three-step sheet (2026-12-05, #13655): five faults fixed, what read clean
@@ -415,6 +418,7 @@
 - bug-hunt-areas-payment-order-currency.md: Bug hunt of the payment drivers charging and refunding in the order's currency (area 49, 2026-12-04, PR #13262): three faults fixed, one issue, what read clean
 - bug-hunt-areas-paypal-driver.md: Bug hunt of the PayPal Checkout driver (2026-12-05): two faults fixed (refund answer read as unclear, ORDER_ALREADY_CAPTURED), one issue (#13660), what read clean
 - bug-hunt-areas-pdf-merge.md: Bug hunt of the PDF merger behind Print Labels (2026-12-06): three faults fixed (nested keys read as a dictionary's own, /Kids as a reference, tree nodes without /Type), what read clean, what was left
+- bug-hunt-areas-people.md: Bug hunt of the Workspace team (2026-12-08, PR #14296): disabled accounts left the team, a department save keeps the rows of people taken out of it, what read clean
 - bug-hunt-areas-performance-log.md: Bug hunt of the Performance Log screen (2026-12-06, #13945): five faults fixed, no issue opened, what was read clean and what was left
 - bug-hunt-areas-personal-ical.md: Bug hunt of the Workspace personal iCal feed (includes/workspace/personal_ical.php, workspace_calendar_feed.php), PR #13576: what it fixed and what read clean
 - bug-hunt-areas-personal-plan-mail.md: The bug hunt of Workspace Add to my calendar on a mail (2026-12-08): three faults fixed in the drawer's fill and the card's state, what read clean, what was left
@@ -573,6 +577,7 @@
 - bug-hunt-areas-tiktok-events.md: The bug hunt in the TikTok Events API sender (2026-12-06): what was read, the two faults fixed, what was left and why
 - bug-hunt-areas-tiktok-shop-connector.md: Second bug hunt of the TikTok Shop connector, TT1 to TT5b (2026-12-03, PR #13094): orders, shipment and the privacy rule read; two faults fixed, issue #13096 opened, what read clean [decision: decisions-made-product-181.md]
 - bug-hunt-areas-tiktok-shop.md: Bug hunt of the TikTok Shop connector as landed in TT1 to TT4 (2026-12-02): what was read, the two faults fixed, the screens opened on a sandbox, what read clean, what was left open
+- bug-hunt-areas-timeline.md: Bug hunt of the Decision Timeline (timeline.php, workspace_timeline.php, startTimeline(), GET /workspace/decisions), 2026-12-08: one fault fixed, what read clean, what was left and why
 - bug-hunt-areas-toolbar-side-menu.md: Bug hunt of the panel's top bar and main menu (2026-12-01): menus opening by themselves, the phone at 390 px; the drawer's scroll and cut-off panel entries fixed, what read clean
 - bug-hunt-areas-translations-screen.md: The bug hunt of the Translations screen (night of 2026-11-29, area 5): the faults fixed in the Activity drawer, the issues opened, what was read clean
 - bug-hunt-areas-trendyol-returns-label-invoice.md: The bug hunt of Trendyol returns, common label and the invoiced push (area 58, 2026-12-04): no fault in the connector, two in the screen opened as issues #13298 and #13299, what was read clean
@@ -593,6 +598,7 @@
 - bug-hunt-areas-visitor-report.md: Visitor report screen hunt (#13966): what was read, the four faults fixed (detail page, empty shares, Currency with commerce off, export links), what was left
 - bug-hunt-areas-visitor-retention.md: The bug hunt of visitor row retention (2026-12-05): the retention boundary, the daily summary's day, the pruning run and the rows it keeps; three faults fixed, one left for a bug issue
 - bug-hunt-areas-visitor-statistics.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
+- bug-hunt-areas-visitors-table-retention.md: The bug hunt of the visitors table retention (2026-12-08, #14301): which rows and tables visitor_retention.php removes and which never; one fault fixed, what read clean
 - bug-hunt-areas-volunteer-hours.md: Bug hunt of volunteer check-in and hours (2026-12-06, PR #13879): what it fixed in volunteer_hours.php, the issues it opened, what read clean [decision: decisions-made-product-172.md]
 - bug-hunt-areas-volunteer-shifts-tab.md: Bug hunt of a volunteer programme's Shifts tab (2026-12-06, PR #14146): the board, the place filter, Add shift, a shift's drawer; four faults fixed, what read clean
 - bug-hunt-areas-volunteer-shifts.md: The bug hunt of volunteer shifts (VS1 to VS8, 2026-11-24): sign-up, waitlist, swaps, calls and reminders, organiser screens, erasure and export, the signed page; what it fixed and what read clean
@@ -617,6 +623,7 @@
 - bug-hunt-areas-widgets-lists-checkout.md: Bug hunt of the express order's designer lists (widgets_lists_checkout.php, 2026-12-06): no fix in its file, the recipients list's stored-address fault opened as #14113, what read clean
 - bug-hunt-areas-widgets-starters.md: Bug hunt of the designer widget starters (#13815): the layout gallery's Starters of seven widget kinds, four faults fixed, one bug issue, what read clean
 - bug-hunt-areas-wishlist-2.md: Second wishlist (Favourites) bug hunt, 2026-12-01 (PR #12762): the parts the first left and the Favourites page on a sandbox; what it fixed and read clean
+- bug-hunt-areas-working-calendar.md: Bug hunt of the working calendar (workdays.php: the week, days off, the next working day, holiday calendar addresses), 2026-12-08, #14306: two faults fixed, what read clean
 - bug-hunt-areas-workload-plan.md: Bug hunt of the Workspace workload plan (includes/workspace/schedule.php, 2026-12-05, #13637): four faults fixed, what read clean
 - bug-hunt-areas-workspace-briefing.md: The bug hunt of the Workspace channel greeting (includes/workspace/briefing.php, #13639): the four faults it fixed and what read clean
 - bug-hunt-areas-workspace-calc.md: Bug hunt of the Workspace formulas (includes/workspace/calc.php, 2026-12-05, PR #13602): four faults fixed, what read clean, issue #13604 for the flow canvas twin
