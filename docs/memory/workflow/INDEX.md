@@ -84,6 +84,7 @@
 - bug-hunt-areas-api-canvases.md: The bug hunt of the Workspace canvases in the external API and MCP (includes/workspace/api_canvases.php, #13656): what it fixed and what read clean
 - bug-hunt-areas-api-console-guides.md: Bug hunt of API Documentation (includes/api/console_view.php) and the Application Access connection guides (app_guides.php): what it fixed, what read clean, what was left
 - bug-hunt-areas-api-contact-groups.md: Bug hunt of the external API contact groups resource (includes/api/resources/contact_groups.php, #13643): the delete of a group filled by rules fixed, what read clean
+- bug-hunt-areas-api-cors.md: Bug hunt area api-cors (2026-12-08): includes/api/cors.php and its callers read; the site's own pages refused at POST /auth/* and non-ASCII hosts refused on save fixed, the rest read clean
 - bug-hunt-areas-api-customers.md: Bug hunt of the external API customers resource, 2026-12-05, #13610: zip limit, search by every word with Turkish folding, opt-in for the whole address; what read clean, what was left [decision: here]
 - bug-hunt-areas-api-device-switch-store-credit.md: Bug hunt of the API's Team devices switch and a customer's store credit over the API (2026-12-08): what was read, nothing found to fix, what is left and why
 - bug-hunt-areas-api-direct.md: Bug hunt of direct messages in the API (2026-12-08): a line deleted for me shown as last_message, fixed; issues #14470 (inbox mark and counts), #14471 (file group unread)
@@ -196,6 +197,7 @@
 - bug-hunt-areas-click-scroll-map.md: The bug hunt of the click and scroll map (architect 2026-11-20, channel message 10776): the three faults fixed, what was read clean, what is no fault [decision: here]
 - bug-hunt-areas-cloud-file-picker.md: Bug hunt of Upload File's cloud picker (2026-12-05): name extension from the MIME type and the Drive shortcut refusal fixed; what read clean, what was left
 - bug-hunt-areas-cloudflare-tools.md: Bug hunt of Cloudflare Tools (2026-12-06): answer checks, analytics cards, DNS dialog, WebP Cache Rule; what was fixed, what read clean, what was left
+- bug-hunt-areas-code-editor-files.md: Bug hunt of Edit JS and editor_edit_file.php (2026-12-08): non-UTF-8 file emptied by Save, code over post_max_size lost, send_to array fatal, leading line break dropped; what read clean
 - bug-hunt-areas-code-view.md: The bug hunt of the visual designer's Code view (style_designer_code.js, 2026-11-26, #12006): the five faults fixed, what was read clean, what was not run
 - bug-hunt-areas-collection-pages.md: Bug hunt of "New collection with pages" (2026-12-01, #12750) on a sandbox at 1,440 and 390 px; a card's second link and the phone sheet fixed, issue #12751 for the folder name
 - bug-hunt-areas-collection-rows.md: Bug hunt of collection rows (2026-12-05): the Record rows list, writer, site form, delete and History, outside writes; three fixes, what read clean, what is left
@@ -758,6 +760,7 @@
 - bug-hunt-areas-widgets-error.md: Bug hunt of the error page widget (2026-12-08): canonical and language links, long address on phones, IIS back link fixed; what read clean, what is left
 - bug-hunt-areas-widgets-lists-cart.md: Bug hunt of the cart list widget (widgets_lists_cart.php, 2026-12-06): the cart link's subtotal and mini cart converted twice in a market cart, fixed; what read clean and what was left
 - bug-hunt-areas-widgets-lists-checkout.md: Bug hunt of the express order's designer lists (widgets_lists_checkout.php, 2026-12-06): no fix in its file, the recipients list's stored-address fault opened as #14113, what read clean
+- bug-hunt-areas-widgets-placement.md: Bug hunt of a system widget's per-placement content (widgets_placement.php, 2026-12-08): what was read, the three faults fixed in pg_sw_placement_clean(), what was left and why
 - bug-hunt-areas-widgets-region-starters.md: Bug hunt of the server's starter trees for region widgets (2026-12-08, #14586): pg_ltd_widget_tree() against _buildStarterTree(), ids, texts, Bootstrap 5 classes; read clean, nothing fixed
 - bug-hunt-areas-widgets-starters.md: Bug hunt of the designer widget starters (#13815): the layout gallery's Starters of seven widget kinds, four faults fixed, one bug issue, what read clean
 - bug-hunt-areas-wishlist-2.md: Second wishlist (Favourites) bug hunt, 2026-12-01 (PR #12762): the parts the first left and the Favourites page on a sandbox; what it fixed and read clean
