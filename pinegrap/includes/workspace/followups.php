@@ -53,7 +53,9 @@ function ws_followup_task_data($viewer_id, $input, $now)
     $refs = array();
 
     foreach (ws_task_ref_tokens($input['refs'] ?? array()) as $token) {
-        if (in_array($token['type'], ws_record_type_keys(), true)) {
+        // A tag without an id is never kept (ws_refs_store()): the task
+        // would carry no record and could not be found again.
+        if (in_array($token['type'], ws_record_type_keys(), true) && ((int) $token['id'] > 0)) {
             $key = '<#' . $token['type'] . ':' . (int) $token['id'] . '>';
             $refs[$key] = $key;
         }

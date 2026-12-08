@@ -291,3 +291,19 @@ function test_ws_contact_followup()
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_hot_contacts.js');
 	pg_assert_contains("action: 'ws_contact_followup'", $script, 'the dialog asks the action');
 }
+
+// A record tag without an id is never kept (ws_refs_store() skips it): the
+// task would carry no record, and a job asking for one open follow-up would
+// never find it again and open another each run.
+function test_ws_followup_task_data_record_needs_an_id()
+{
+	$zero = ws_followup_task_data(7, workspace_followup_test_input(array('refs' => array(array('type' => 'contact', 'id' => 0)))), workspace_followup_test_now());
+
+	pg_assert_false($zero['ok'], 'a record without an id');
+	pg_assert_same('refs', $zero['field'], 'the record is the field');
+
+	$text = ws_followup_task_data(7, workspace_followup_test_input(array('refs' => array('<#contact:0>', '<#erp_quote:5>'))), workspace_followup_test_now());
+
+	pg_assert_true($text['ok'], 'one record with an id is enough');
+	pg_assert_same(array('<#erp_quote:5>'), $text['data']['refs'], 'the tag without an id left out');
+}
