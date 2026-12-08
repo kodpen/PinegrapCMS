@@ -11,7 +11,7 @@ description: Bug hunt of the customer a Workspace channel is about (customer.php
 - A customer deleted since it was chosen showed as a "Deleted record" chip in the channel's head, its settings form and New task's tag: `ws_customer_present()` kept a tag `ws_refs_resolve()` marks `gone`. The pure `ws_customer_present_build()` now answers null for it, as `ws_customer_identity_build()` already did for the Summary card.
 - With Accounting off, listing a channel about a current account wrote `contact_id = 0` (`ws_customer_contact_of()` answers 0 then), so the address book, mail routing and the lead step lost the channel until it was opened again with Accounting on. `ws_customer_tie_readable()` keeps the sync to kinds whose contact can be read.
 - A lead whose first name (or company) is only `#` and spaces got an empty channel name, which `ws_channel_create()` refuses, so the lead step failed. `ws_lead_channel_name()` now strips first and moves on to the next candidate.
-- The conversation timeline card's wait read "60 min" for 59 min 30 s to 59 min 59 s, and "0 h 59 min"-style counts could follow; `timelineWait()` now counts in whole minutes first (1 h 0 min).
+- The conversation timeline card's wait read "60 min" for 59 min 30 s to 59 min 59 s; `timelineWait()` now counts in whole minutes first (1 h 0 min).
 
 ## What became an issue?
 - #14244: the panel's channel create and update take a contact outside a user-role reader's contact groups; only the API refuses it. The fix in `ws_customer_input()` would also change the lead step for a role-3 flow owner, and the panel path is outside this area.
