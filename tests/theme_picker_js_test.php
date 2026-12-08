@@ -262,3 +262,36 @@ function test_theme_picker_js_cards_only()
 	pg_assert_same(0, $out['onlyFold'], 'no fold');
 	pg_assert_same(1, $out['onlyOn'], 'the worn card is marked');
 }
+
+// A look or palette of one's own newly worn (saved by a builder in the
+// designer's drawer) only shows under "Yours": its chip is chosen, so the
+// worn card is in sight; a built-in one worn keeps the chip chosen.
+function test_theme_picker_js_own_item_worn_shows_yours()
+{
+	$out = theme_picker_js_test_run(
+		"var fake = function () { return { innerHTML: '', className: '', addEventListener: function () {}, querySelectorAll: function () { return []; }, appendChild: function () {} }; };\n"
+		. "var doc = { createElement: fake };\n"
+		. "var host = fake(); host.ownerDocument = doc;\n"
+		. "var p = window.PGThemePicker.mount(host, { catalog: C, look: 'elegant', palette: 'terracotta', width: 'drawer', open: true, own: true, head: false });\n"
+		. "var chip = function (kind) { var m = new RegExp('aria-selected=\"true\"[^>]*data-pgtp-chip=\"' + kind + '\" data-key=\"([a-z]+)\"').exec(p.element.innerHTML); return m ? m[1] : null; };\n"
+		. "var start = [chip('look'), chip('palette')];\n"
+		. "p.set('elegant', 'file-8');\n"
+		. "var setPal = [chip('look'), chip('palette')];\n"
+		. "p.update({ look: 'file-7', palette: 'file-8' });\n"
+		. "var updLook = [chip('look'), chip('palette')];\n"
+		. "p.set('minimal', 'file-8');\n"
+		. "var builtIn = [chip('look'), chip('palette')];\n"
+		. "var on = (p.element.innerHTML.match(/pgtp-grid-pals[\\s\\S]*/) || [''])[0].indexOf('aria-checked=\"true\" data-pgtp-palette=\"file-8\"') >= 0;\n"
+		. "return { start: start, setPal: setPal, updLook: updLook, builtIn: builtIn, on: on };"
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('all', 'all'), $out['start'], 'built-in pair worn: "All" chosen');
+	pg_assert_same(array('all', 'yours'), $out['setPal'], 'own palette worn: its tone chip is "Yours"');
+	pg_assert_same(array('yours', 'yours'), $out['updLook'], 'own look worn through update(): its family chip is "Yours"');
+	pg_assert_same(array('yours', 'yours'), $out['builtIn'], 'a built-in look worn later leaves the chips as they are');
+	pg_assert_true($out['on'], 'the worn palette of one\'s own is drawn and marked');
+}
