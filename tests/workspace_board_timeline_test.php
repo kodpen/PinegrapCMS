@@ -381,3 +381,20 @@ function test_workspace_board_timeline_no_date_folds_in_the_empty_view()
 
 	pg_assert_same(array(true, false, false), $out, '"No date" is open at first in the empty view, closed beside the grid, and its fold closes it in the empty view too');
 }
+
+function test_workspace_board_timeline_same_day_reads_one_date()
+{
+	$code = workspace_board_timeline_fake_dom() . "\n"
+		. "function text(start, due) { var item = { start_date: start, due_date: due }; return T.daysText(ctx, item, T.span(item)); }\n"
+		. "out = [text('2026-12-16', '2026-12-16'), text('2026-12-14', '2026-12-15'), text(null, '2026-12-13'), text('2026-12-18', null)];";
+	$out = workspace_board_timeline_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('cb_tl_due:2026-12-16', $out[0], 'a task starting the day it is due reads its due day once, not "16 Dec – 16 Dec"');
+	pg_assert_same('2026-12-14 – 2026-12-15', $out[1], 'two days read as a span');
+	pg_assert_same('cb_tl_due:2026-12-13', $out[2], 'a lone due date reads "Due"');
+	pg_assert_same('2026-12-18', $out[3], 'a lone start date reads its day');
+}

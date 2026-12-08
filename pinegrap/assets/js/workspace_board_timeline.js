@@ -343,11 +343,12 @@
         return new Date(day * DAY_MS);
     }
 
-    // The words of a task's days: "25 Nov – 28 Nov", "Due 30 Nov", "25 Nov".
+    // The words of a task's days: "25 Nov – 28 Nov", "Due 30 Nov", "25 Nov";
+    // a task starting the day it is due reads that day once, as due.
     function daysText(ctx, item, days) {
         var short = ctx.fmt.short;
 
-        if (!days.one) {
+        if (!days.one && (days.start !== days.end)) {
             return short.format(dateOf(days.start)) + ' – ' + short.format(dateOf(days.end));
         }
 
@@ -772,7 +773,7 @@
             return ctx.t('cb_tl_start', short.format(dateOf(next.start)));
         }
 
-        return short.format(dateOf(next.start)) + ' – ' + short.format(dateOf(next.end));
+        return daysText(ctx, item, next);
     }
 
     // Moving a mark of a task the reader may change: by its body (both
@@ -1262,6 +1263,7 @@
         moveRequest: moveRequest,
         steer: steer,
         barNode: barNode,
+        daysText: daysText,
         freshState: freshState,
         noDateShown: noDateShown,
         draw: draw
