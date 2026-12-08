@@ -368,6 +368,8 @@ function ws_openapi_objects()
         'WorkspaceShareLink'           => 'ws_api_share_link_schema',
         'WorkspaceShareLinkMade'       => 'ws_api_share_link_made_schema',
         'WorkspaceTaskTime'       => 'ws_api_task_time_schema',
+        'WorkspaceTaskTimer'      => 'ws_api_task_timer_schema',
+        'WorkspaceTaskApproval'   => 'ws_api_task_approval_schema',
         'WorkspaceTimeEntry'      => 'ws_api_task_time_range_schema',
         'WorkspaceTimeTask'       => 'ws_api_task_time_task_schema',
         'WorkspaceApproval'       => 'ws_api_approval_schema',
@@ -1864,10 +1866,11 @@ function ws_api_routes()
             'returns'     => array('list' => 'WorkspaceApproval'),
             'summary'     => 'List the approval requests of a channel',
             'description' => 'The approval requests of a channel the owner of the application may read, newest first: the people asked and each one\'s answer, the rule, the deadline and, once settled, the outcome and the decision it wrote. answer says what an approval must bring while the request is open: none, or text or number when a flow\'s approval box asks for one, which POST /workspace/approvals/{id}/decide takes in note; answer_label is the box\'s question, or null. A closed request\'s answer is none.',
-            'details'     => 'When answer_label is null the box set no question, so a client shows a field of its own wording. A closed request asks for nothing.',
+            'details'     => 'When answer_label is null the box set no question, so a client shows a field of its own wording. A closed request asks for nothing. task_id is the task a request is about (record of type task), null otherwise; GET /workspace/tasks/{id} names the newest one still waiting in waiting_approval.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'state', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'closed', 'all'), 'default' => 'all'),
+                array('name' => 'task_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the requests about this task (task_id on each request), as the task\'s drawer lists them.'),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 100, 'default' => 50),
             ),
         ),
@@ -2191,7 +2194,7 @@ function ws_api_routes()
             'returns'     => 'WorkspaceTaskDetail',
             'summary'     => 'One task',
             'description' => 'created_by_app is the application that created the task (id and name; name is null once it is deleted), null when a person did. delegate is the assistant the task was handed to (ai or claude; the people on it stay responsible), assistant_working the one on a run on it now, and waiting_changes how many changes the assistants proposed on it wait to be applied or set aside. links draws the tasks it waits for (blocked_by) and those waiting for it (blocks) with their number, status and open mark.',
-            'details'     => 'In links, title is empty for a task the owner cannot see, status for one that no longer exists. links is null on a site whose links table is not there yet. parent is the task whose checklist item it was made of, children the ids of the sub-tasks made of its own items. items is its own checklist item by item (text, checked, by and at for who ticked or cleared it last, task_id for the sub-task made of it; POST /workspace/tasks/{id}/check ticks one, POST /workspace/tasks/{id}/items adds one); checklist_message_id the channel message whose list it carries too, null when none or the owner cannot read it. stage is the column of its channel\'s board it stands in (id, name, status, tone; see GET /workspace/channels/{id}/columns), null when the channel made no column of its own; POST /workspace/tasks/{id}/column moves it. files are the files it tags in tag order, a deleted one left out (id, name, kind, size, picture, cover; message_id the channel message carrying it and api_url its address for the same token, both null when the owner reads no such message); cover is the picture its Board card shows (POST /workspace/tasks/{id}/cover chooses it). POST /workspace/tasks/{id}/duplicate makes a copy.',
+            'details'     => 'In links, title is empty for a task the owner cannot see, status for one that no longer exists. links is null on a site whose links table is not there yet. parent is the task whose checklist item it was made of, children the ids of the sub-tasks made of its own items. items is its own checklist item by item (text, checked, by and at for who ticked or cleared it last, task_id for the sub-task made of it; POST /workspace/tasks/{id}/check ticks one, POST /workspace/tasks/{id}/items adds one); checklist_message_id the channel message whose list it carries too, null when none or the owner cannot read it. stage is the column of its channel\'s board it stands in (id, name, status, tone; see GET /workspace/channels/{id}/columns), null when the channel made no column of its own; POST /workspace/tasks/{id}/column moves it. files are the files it tags in tag order, a deleted one left out (id, name, kind, size, picture, cover; message_id the channel message carrying it and api_url its address for the same token, both null when the owner reads no such message); cover is the picture its Board card shows (POST /workspace/tasks/{id}/cover chooses it). POST /workspace/tasks/{id}/duplicate makes a copy. waiting_approval is the newest approval request about it that still waits for an answer, in a channel the owner may read (id, channel_id, message_id, title, closes_at), null when none; GET /workspace/channels/{id}/approvals?task_id= lists them all.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -2269,6 +2272,7 @@ function ws_api_routes()
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ), $task_fields, array(
                 array('name' => 'fields', 'in' => 'body', 'type' => 'object', 'description' => 'Values of the channel\'s own task fields by field id (GET /workspace/channels/{id}/task-fields), laid over the task\'s: money in minor units, a date YYYY-MM-DD, a person a team member\'s user id, a status its key, a checkbox true or false; null or empty clears one. Checked against the channel the task stands in after the change; a refused value answers 422 on fields. A change is announced as workspace.task.fields_changed.'),
+                array('name' => 'series', 'in' => 'body', 'type' => 'enum', 'values' => array('this', 'following'), 'default' => 'this', 'description' => 'A copy of a repeating task given another due or start date: this moves only the copy, which keeps standing for its day of the rule; following moves the copies after it too, when it is the newest copy of a running series (an earlier copy only ever moves itself). As dragging a copy on the board asks.'),
             )),
         ),
 
@@ -2354,6 +2358,59 @@ function ws_api_routes()
         ),
 
         array(
+            'id'           => 'workspace.tasks.notes.update',
+            'method'       => 'POST',
+            'also_accepts' => array('PATCH'),
+            'path'         => '/workspace/tasks/{id}/notes/{note_id}',
+            'scope'        => 'tasks:write',
+            'handler'      => 'ws_api_task_notes_update',
+            'dry_run'      => true,
+            'mcp'          => false,
+            'returns'      => 'WorkspaceTaskNote',
+            'summary'      => 'Change a note of a task',
+            'description'  => 'The person\'s own note, from their team devices session (POST /auth/login) only: an application key or an OAuth connection gets 403, and so does a note somebody else or an application wrote. Only the people the new text newly mentions are told; edited turns true. Not announced as an event. PATCH is accepted beside POST.',
+            'params'       => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 4000, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id'           => 'workspace.tasks.notes.delete',
+            'method'       => 'DELETE',
+            'path'         => '/workspace/tasks/{id}/notes/{note_id}',
+            'scope'        => 'tasks:write',
+            'handler'      => 'ws_api_task_notes_delete',
+            'dry_run'      => true,
+            'mcp'          => false,
+            'returns'      => 'WorkspaceTaskNote',
+            'summary'      => 'Delete a note of a task',
+            'description'  => 'From the person\'s team devices session (POST /auth/login) only: their own note, or any note for staff (roles 0-2), an application\'s among them; 403 otherwise. Answers with the note as it was. A client that cannot send DELETE, or talks to an IIS server, uses POST /workspace/tasks/{id}/notes/{note_id}/delete.',
+            'params'       => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id'           => 'workspace.tasks.notes.delete_post',
+            'method'       => 'POST',
+            'path'         => '/workspace/tasks/{id}/notes/{note_id}/delete',
+            'scope'        => 'tasks:write',
+            'handler'      => 'ws_api_task_notes_delete',
+            'dry_run'      => true,
+            'mcp'          => false,
+            'returns'      => 'WorkspaceTaskNote',
+            'summary'      => 'Delete a note of a task, addressed as a POST',
+            'description'  => 'The same as DELETE /workspace/tasks/{id}/notes/{note_id}, for clients and servers that cannot send DELETE.',
+            'params'       => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.tasks.time.list',
             'method'      => 'GET',
             'path'        => '/workspace/tasks/{id}/time',
@@ -2361,7 +2418,7 @@ function ws_api_routes()
             'handler'     => 'ws_api_task_time_list',
             'returns'     => array('list' => 'WorkspaceTaskTime'),
             'summary'     => 'The time spent on a task',
-            'description' => 'Every entry of time written on the task, newest day first: a stopped timer or minutes written by hand. A timer still running is listed with running true and minutes 0. invoice_id is the ERP invoice draft the entry went on.',
+            'description' => 'Every entry of time written on the task, newest day first: a stopped timer or minutes written by hand. A timer still running is listed with running true and minutes 0 (POST /workspace/tasks/{id}/timer/start and /stop). invoice_id is the ERP invoice draft the entry went on.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -2437,6 +2494,36 @@ function ws_api_routes()
                 array('name' => 'worked_on', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD, today or earlier.'),
                 array('name' => 'note', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'nullable' => true, 'description' => 'null or an empty text clears it.'),
                 array('name' => 'billable', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether the time may go on an invoice of the channel\'s customer.'),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.tasks.timer.start',
+            'method'      => 'POST',
+            'path'        => '/workspace/tasks/{id}/timer/start',
+            'scope'       => 'tasks:write',
+            'handler'     => 'ws_api_task_timer_start',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceTaskTimer',
+            'summary'     => 'Start the timer on a task',
+            'description' => 'Starts the owner\'s timer on the task, as Start in the task\'s drawer: the owner must be on the task, have created it, or be staff. A person has one running timer: one running on another task is stopped and kept first (stopped, announced as workspace.task.time_logged); one already running here keeps running. running is the entry counting now (running true, minutes 0).',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.tasks.timer.stop',
+            'method'      => 'POST',
+            'path'        => '/workspace/tasks/{id}/timer/stop',
+            'scope'       => 'tasks:write',
+            'handler'     => 'ws_api_task_timer_stop',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceTaskTimer',
+            'summary'     => 'Stop the timer on a task',
+            'description' => 'Stops the owner\'s timer while it runs on this task and keeps what it counted, at least a minute (stopped; announced as workspace.task.time_logged). 409 timer_not_running when no timer of the owner runs, 409 timer_elsewhere when it runs on another task: GET /workspace/time shows where.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
         ),
 

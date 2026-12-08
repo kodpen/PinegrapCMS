@@ -7,7 +7,7 @@ description: Task time over the Workspace API (PR #2288): GET /workspace/time (o
 - Per task: `GET/POST /workspace/tasks/{id}/time` and the delete `DELETE /workspace/tasks/{id}/time/{entry_id}`, its twin `POST …/{entry_id}/delete` (since AM10), and a plain POST on the entry, kept for older clients.
 - Across tasks: `GET /workspace/time?from=&to=` (`tasks:read`, since #2288), the owner's own rows as My time reads them.
 - Changing one entry: `POST /workspace/tasks/{id}/time/{entry_id}/update` (`tasks:write`, dry run, since #2288). It has its own path because a POST on the entry deletes it, as `POST /webhooks/{id}/update` beside `POST /webhooks/{id}`.
-- Starting and stopping a timer is not in the API.
+- The timer: `POST /workspace/tasks/{id}/timer/start` and `/timer/stop` (GB6, `api/workspace-task-timer-notes-approvals-api.md`).
 
 ## What does GET /workspace/time answer?
 - Only the caller's rows, newest day first (`worked_on DESC, id DESC`), stopped entries and the running timer alike (`running: true`, `minutes: 0`, on the day it started).

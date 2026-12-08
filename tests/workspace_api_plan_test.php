@@ -163,7 +163,7 @@ function test_ws_api_task_get_carries_the_drawer_links()
 
 	$detail = ws_api_task_detail_schema();
 
-	pg_assert_same(array_merge(array_keys(ws_api_task_schema()), array('links', 'children', 'items', 'checklist_message_id')), array_keys($detail));
+	pg_assert_same(array_merge(array_keys(ws_api_task_schema()), array('links', 'children', 'items', 'checklist_message_id', 'waiting_approval')), array_keys($detail));
 	pg_assert_same('WorkspaceTaskLinks?', $detail['links'], 'null without the links table');
 
 	$objects = ws_openapi_objects();
