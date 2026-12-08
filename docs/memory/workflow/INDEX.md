@@ -120,6 +120,7 @@
 - bug-hunt-areas-assist-trial-second.md: Bug hunt of the assistant box trial and second assistants (2026-12-08, #14440): three fixes, what read clean, issues #14442 and #14443
 - bug-hunt-areas-assist-upkeep.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
 - bug-hunt-areas-assistant-bulk-changes.md: Bug hunt of assistant bulk changes (assistant-bulk-changes, bug-hunt-areas-15, PR #12739): the five faults fixed, what was read clean, the card's screen check
+- bug-hunt-areas-assistants-fold-help.md: Bug hunt of the folded rows and help of Site Settings › Assistants and agents (2026-12-08): three stale guide steps and doubled Still missing lines fixed, what read clean, what was left
 - bug-hunt-areas-audiences.md: Bug hunt of contact groups filled by rules (#6158 to #6418), named by the architect (2026-11-26, request 3055): what was read, the four faults fixed in #11789, what was found clean and what was asked [decision: here]
 - bug-hunt-areas-audit-log-screen.md: Bug hunt of the audit log screen (view_audit_log.php, includes/fn/audit_view.php, 2026-12-05, PR #13778): three faults fixed, what read clean
 - bug-hunt-areas-auto-dialogs.md: The bug hunt of the auto dialogs (pop-ups, 2026-12-04): the three faults fixed, what was read clean, what is no fault
