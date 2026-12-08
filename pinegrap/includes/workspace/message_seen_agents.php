@@ -53,7 +53,12 @@ function ws_message_seen_agents_of($channel)
             'name' => 'Pinegrap AI', 'handle' => '', 'tone' => 1, 'assistant' => true);
     }
 
-    foreach (ws_channel_agents($channel['id']) as $row) {
+    // A discussion is reached by its channel's agents too (by name), as the
+    // wake reads it (ws_agent_reach_rows()).
+    $parent = (function_exists('ws_thread_parent_channel') && ws_channel_is_thread($channel)) ? ws_thread_parent_channel($channel) : null;
+    $rows = ws_message_seen_agents_reach(ws_channel_agents($channel['id']), $parent, $parent ? ws_channel_agents($parent['id']) : array());
+
+    foreach ($rows as $row) {
         $agent = (array) $row['agent'];
 
         if (empty($row['allowed']) || !in_array($agent['kind'] ?? '', array('app', 'model'), true)) {
@@ -70,6 +75,36 @@ function ws_message_seen_agents_of($channel)
 }
 
 /**
+ * The channel-agent rows that reach a channel: its own; in a discussion,
+ * also the allowed rows of the channel it is about for every agent with no
+ * row of the discussion's own (allowed or not), unless that channel is
+ * archived, as ws_agent_reach_merge() merges them for the wake. Pure.
+ *
+ * @param array[]    $own         ws_channel_agents() of the channel
+ * @param array|null $parent      the channel a discussion is about, null otherwise
+ * @param array[]    $parent_rows ws_channel_agents() of that channel
+ * @return array[]
+ */
+function ws_message_seen_agents_reach($own, $parent, $parent_rows)
+{
+    $rows = array_values((array) $own);
+
+    if (!is_array($parent) || ((int) ($parent['archived_at'] ?? 0) > 0)) {
+        return $rows;
+    }
+
+    $own_ids = array_map(function ($row) { return (int) $row['agent']['id']; }, $rows);
+
+    foreach ((array) $parent_rows as $row) {
+        if (!empty($row['allowed']) && !in_array((int) $row['agent']['id'], $own_ids, true)) {
+            $rows[] = $row;
+        }
+    }
+
+    return $rows;
+}
+
+/**
  * Sorts a channel's agents for one message into seen, woken but not taken
  * yet, and not woken. Pure.
  *
@@ -77,7 +112,10 @@ function ws_message_seen_agents_of($channel)
  * running, failed after it was taken) or answered, or the agent answered
  * or reacted under the message. Waiting: a request it has not taken (a
  * queued, sent, or cancelled or failed before it was taken). Not woken:
- * the rest. The agent that wrote the message is left out.
+ * the rest. The agent that wrote the message is left out. An answer or a
+ * reaction under the message counts only for an agent that writes through
+ * an application of its own: one several agents share (model agents may)
+ * cannot tell which of them it was, so their requests alone decide.
  *
  * @param array[] $agents   ws_message_seen_agents_of()
  * @param array[] $requests ws_ai_requests rows of the message (agent, status, created_at, claimed_at, answered_at), oldest first
@@ -95,6 +133,7 @@ function ws_message_seen_agents_sort($agents, $requests, $marks, $writer = 0)
 
     $rank = array('answered' => 3, 'took' => 2, 'reacted' => 1);
     $out = array('seen' => array(), 'waiting' => array(), 'quiet' => array());
+    $apps = array_count_values(array_map(function ($agent) { return (int) ($agent['app_id'] ?? 0); }, (array) $agents));
 
     foreach ((array) $agents as $agent) {
         $app = (int) ($agent['app_id'] ?? 0);
@@ -126,7 +165,7 @@ function ws_message_seen_agents_sort($agents, $requests, $marks, $writer = 0)
             }
         }
 
-        if (($app > 0) && isset($marks[$app]) && (($state === '') || ($rank[$marks[$app]['state']] > $rank[$state]))) {
+        if (($app > 0) && ($apps[$app] === 1) && isset($marks[$app]) && (($state === '') || ($rank[$marks[$app]['state']] > $rank[$state]))) {
             $state = (string) $marks[$app]['state'];
             $at = (int) $marks[$app]['at'];
         }

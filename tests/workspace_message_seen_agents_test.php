@@ -160,3 +160,38 @@ function test_workspace_message_seen_agents_texts()
 		pg_assert_contains("'" . $key . "'", $texts, $key . ' has its text');
 	}
 }
+
+// A ws_channel_agents() row of one registry agent.
+function workspace_message_seen_agents_test_row($id, $allowed = true)
+{
+	return array('agent' => array('id' => $id, 'kind' => 'app', 'app_id' => $id * 10, 'name' => 'A' . $id, 'handle' => 'a' . $id), 'allowed' => $allowed);
+}
+
+function test_workspace_message_seen_agents_discussion_reach()
+{
+	$ids = function ($rows) {
+		return array_map(function ($row) { return (int) $row['agent']['id'] . ($row['allowed'] ? '' : '-'); }, $rows);
+	};
+	$own = array(workspace_message_seen_agents_test_row(7, false));
+	$parent_rows = array(workspace_message_seen_agents_test_row(7), workspace_message_seen_agents_test_row(8), workspace_message_seen_agents_test_row(9, false));
+
+	pg_assert_same(array('7-', '8'), $ids(ws_message_seen_agents_reach($own, array('id' => 5, 'archived_at' => 0), $parent_rows)),
+		'the channel\'s allowed agents reach its discussion unless the discussion has a row of its own');
+	pg_assert_same(array('7-'), $ids(ws_message_seen_agents_reach($own, array('id' => 5, 'archived_at' => 99), $parent_rows)), 'an archived channel gives none');
+	pg_assert_same(array('7-'), $ids(ws_message_seen_agents_reach($own, null, $parent_rows)), 'not a discussion: its own rows alone');
+}
+
+function test_workspace_message_seen_agents_shared_application()
+{
+	// Two model agents writing through one application: an answer under the
+	// message cannot tell which of them wrote it, so only their requests count.
+	$agents = array(
+		array('key' => 'agent-7', 'keys' => array('agent:7', 'model:7'), 'app_id' => 70, 'name' => 'A', 'handle' => 'a', 'tone' => 7, 'assistant' => true),
+		array('key' => 'agent-8', 'keys' => array('agent:8', 'model:8'), 'app_id' => 70, 'name' => 'B', 'handle' => 'b', 'tone' => 8, 'assistant' => true),
+	);
+	$out = ws_message_seen_agents_sort($agents, array(workspace_message_seen_agents_test_request('model:7', 'answered', 110, 120)),
+		array(70 => array('state' => 'answered', 'at' => 120)));
+
+	pg_assert_same(array('agent-7:answered:120'), workspace_message_seen_agents_test_keys($out['seen']), 'the agent whose request was answered is seen');
+	pg_assert_same(array('agent-8:quiet:0'), workspace_message_seen_agents_test_keys($out['quiet']), 'the other agent on the application is not woken');
+}
