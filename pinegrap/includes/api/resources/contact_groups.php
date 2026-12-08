@@ -595,6 +595,9 @@ function api_contact_groups_delete($params) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
 	pg_minimum_order_save($id, 0);
 
+	// The settings, forms and products that named it are set to no group.
+	pg_contact_group_release_references($id);
+
 	log_activity(lang(array(
 		'string' => 'Contact group ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($row['name'], $app['name'], $app['api_key'])

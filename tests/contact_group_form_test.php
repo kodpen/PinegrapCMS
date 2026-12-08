@@ -83,6 +83,7 @@ function test_contact_group_form_screens_use_shared_form()
 		pg_assert_contains('pg_contact_group_form_cards($liveform', $source, $file . ' prints the shared cards');
 		pg_assert_contains('pg_contact_group_form_layout(', $source, $file . ' uses the shared layout');
 		pg_assert_contains('pg_contact_group_form_validate_name($liveform, ', $source, $file . ' checks the name the shared way');
+		pg_assert_contains('pg_contact_group_form_validate_description($liveform);', $source, $file . ' checks the description');
 		pg_assert_contains('pg_contact_group_form_values($liveform)', $source, $file . ' saves the shared values');
 		pg_assert_contains('validate_token_field()', $source, $file . ' checks the token');
 		pg_assert_contains('get_token_field()', $source, $file . ' prints the token');
@@ -120,4 +121,90 @@ function test_contact_group_form_members_status()
 	pg_assert_contains(lang('Rules'), $row, 'a group filled by rules says so');
 	pg_assert_contains(lang('By Hand'), pg_contact_group_form_members_status(3, 'static'), 'a static group is filled by hand');
 	pg_assert_same(array('on', 'off'), array_keys(pg_contact_group_form_subscription_labels()), 'one label per switch state');
+}
+
+// The description column holds 255 characters and the browser's maxlength
+// counts a line break once, but posts it as CRLF: a full description with
+// line breaks was cut at the end on save.
+function test_contact_group_form_description_line_breaks_and_length()
+{
+	$saved = isset($_SESSION) ? $_SESSION : null;
+	$_SESSION = array();
+
+	$form = new liveform('contact_group_form_test_description');
+	$typed = str_repeat('a', 50) . "\r\n" . str_repeat('b', 50) . "\r\n" . str_repeat('c', 153);
+	$form->set('description', $typed);
+	pg_contact_group_form_validate_description($form);
+	pg_assert_false($form->check_field_error('description'), '255 characters as the browser counts them pass');
+	pg_assert_same(str_replace("\r\n", "\n", $typed), pg_contact_group_form_values($form)[3], 'line breaks are saved as one character');
+	pg_assert_same(255, mb_strlen(pg_contact_group_form_values($form)[3], 'UTF-8'), 'the whole description fits the column');
+
+	$form = new liveform('contact_group_form_test_description_long');
+	$form->set('description', str_repeat('ş', 256));
+	pg_contact_group_form_validate_description($form);
+	pg_assert_true($form->check_field_error('description'), 'a longer description is refused, not cut');
+
+	if ($saved === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $saved;
+	}
+}
+
+// A deleted group stayed named by the site settings, custom forms and
+// products: their screens showed no group, sign-ups were linked to an id no
+// group has, and a server that hands the freed id to the next group gave
+// that new group the old group's sign-ups and buyers.
+function test_contact_group_references_cover_the_schema()
+{
+	$sources = array_merge(
+		array(PG_FUNCTIONS_DIR . '/data/backups/english_default/sql.sql'),
+		glob(PG_FUNCTIONS_DIR . '/includes/migrations/*.php'));
+	$in_schema = array();
+
+	foreach ($sources as $file) {
+		$source = (string) file_get_contents($file);
+
+		preg_match_all('/CREATE TABLE (?:IF NOT EXISTS )?`?([a-z0-9_]+)`? \((.*?)\n\s*\)\s*(?:ENGINE|;|")/s', $source, $tables, PREG_SET_ORDER);
+
+		foreach ($tables as $table) {
+			preg_match_all('/^\s*`?([a-z0-9_]*contact_group_id)`?\s+int/mi', $table[2], $columns);
+
+			foreach ($columns[1] as $column) {
+				$in_schema[$table[1] . '.' . $column] = true;
+			}
+		}
+
+		preg_match_all("/install_add_column\(\s*'([a-z0-9_]+)'\s*,\s*'([a-z0-9_]*contact_group_id)'/", $source, $added, PREG_SET_ORDER);
+
+		foreach ($added as $column) {
+			$in_schema[$column[1] . '.' . $column[2]] = true;
+		}
+	}
+
+	pg_assert_true(isset($in_schema['config.registration_contact_group_id']), 'the schema reader finds the settings column');
+
+	// Rows of the group itself go with it on delete, not cleared.
+	$deleted_with_group = array('contacts_contact_groups_xref', 'users_contact_groups_xref', 'opt_in', 'contact_groups_email_campaigns_xref', 'contact_groups_sms_campaigns_xref');
+	$listed = array();
+
+	foreach (pg_contact_group_reference_columns() as $table => $columns) {
+		foreach ($columns as $column) {
+			$listed[] = $table . '.' . $column;
+			pg_assert_true(isset($in_schema[$table . '.' . $column]), $table . '.' . $column . ' is a column of the schema');
+		}
+	}
+
+	foreach (array_keys($in_schema) as $name) {
+		if (in_array(strstr($name, '.', true), $deleted_with_group, true)) {
+			continue;
+		}
+
+		pg_assert_true(in_array($name, $listed, true), $name . ' is cleared when its group is deleted');
+	}
+
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/contact_groups.php');
+	pg_assert_contains('pg_contact_group_release_references($id)', $edit, 'the screen clears them on delete');
+	pg_assert_contains('pg_contact_group_release_references($id)', $api, 'the API clears them on delete');
 }

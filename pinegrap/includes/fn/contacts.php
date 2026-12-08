@@ -2171,3 +2171,49 @@ function pg_affiliate_approve($contact_id, $user_id)
 
     return array('affiliate_code' => $affiliate_code, 'email_address' => (string) $contact['email_address']);
 }
+
+/**
+ * The columns outside a contact group's own rows that name it: the site
+ * settings' registration, membership and affiliate group, a custom form's
+ * group and its two alternative pages' group, a product's group. 0 means
+ * none in each. tests/contact_group_form_test.php lays the list against
+ * every *contact_group_id column of the install schema.
+ *
+ * @return array table => columns
+ */
+function pg_contact_group_reference_columns()
+{
+    return array(
+        'config' => array('registration_contact_group_id', 'membership_contact_group_id', 'affiliate_contact_group_id'),
+        'custom_form_pages' => array('contact_group_id', 'confirmation_alternative_page_contact_group_id', 'return_alternative_page_contact_group_id'),
+        'products' => array('contact_group_id'),
+    );
+}
+
+/**
+ * Sets every reference to a deleted contact group back to none. Left in
+ * place, sign-ups and purchases were linked to an id no group has, and a
+ * server that hands the freed id to the next group (InnoDB before MySQL 8)
+ * gave that new group the old group's sign-ups, buyers and settings.
+ *
+ * @param int $id  The deleted group
+ * @return bool  false when a query failed
+ */
+function pg_contact_group_release_references($id)
+{
+    $id = (int) $id;
+
+    if ($id < 1) {
+        return true;
+    }
+
+    foreach (pg_contact_group_reference_columns() as $table => $columns) {
+        foreach ($columns as $column) {
+            if (db_q('UPDATE `' . $table . '` SET `' . $column . '` = 0 WHERE `' . $column . '` = ?', array($id)) === false) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}

@@ -227,6 +227,25 @@ function pg_contact_group_form_validate_name($liveform, $id)
 }
 
 /**
+ * Checks the posted description against its 255-character column. The
+ * browser's maxlength counts a line break once but posts it as CRLF, which
+ * the column counts twice: a full description with line breaks lost its end
+ * on save. Line breaks are kept as LF, then a longer text (sent past the
+ * browser) is refused instead of cut. Errors are marked on the form.
+ *
+ * @param liveform $liveform
+ */
+function pg_contact_group_form_validate_description($liveform)
+{
+    $description = str_replace("\r\n", "\n", (string) $liveform->get_field_value('description'));
+    $liveform->assign_field_value('description', $description);
+
+    if (mb_strlen($description, 'UTF-8') > 255) {
+        $liveform->mark_error('description', lang(array('string' => 'The description can be at most {var:1} characters long.', 'vars' => array(255))));
+    }
+}
+
+/**
  * The four values a save writes, in INSERT/UPDATE order: name, e-mail
  * subscription, subscription type, description.
  *

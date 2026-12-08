@@ -79,6 +79,7 @@ if (!$_POST) {
     $liveform->add_fields_to_session();
     
     pg_contact_group_form_validate_name($liveform, null);
+    pg_contact_group_form_validate_description($liveform);
     
     // if there is an error, forward user back to add contact group screen
     if ($liveform->check_form_errors() == true) {
