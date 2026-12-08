@@ -9,6 +9,7 @@ description: Calculate rule of a flow's derived value box (#7016, PR #7260): one
 
 ## How are the values read?
 - `ws_flow_derived_bind()` puts each `{{node.*}}` / `{{trigger.*}}` reference as a calculator name `@L<n>`; `ws_flow_derived_calculate()` reads each value with `ws_step_value_of()` (a `|fallback` too) and `ws_calc_number()` (1.250,50, 18% as 0.18, 450 ₺), and the resolver hands the number for that slot. The value is never pasted into the formula, so "2 + 3" or "A1" in a value is no number, not an operator.
+- A constants or derived box's number is read as a machine number (workspace-flows-derived-numbers.md).
 - A formula holding `@` by hand is unreadable (a slot is never written by hand); a cell (`A1`) or an unknown word resolves to `ref`.
 - An empty or unreadable value, a calculator error (division by zero, syntax) or a non-finite result gives '' like the other rules; `IFERROR()` can step around an error.
 - `ws_flow_pure_values()` hands calculate the unfilled `a` (date words filled first) and the known values; the other rules still get `ws_flow_derived_fill()` text. `ws_flow_derived_value()` takes the values as a 4th argument for calculate.
