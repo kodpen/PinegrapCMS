@@ -5,7 +5,7 @@ description: Forward as e-mail in the Workspace (WM6): the buttons, the filled N
 
 ## Where is Forward as e-mail?
 - Channel screen: "Forward as e-mail" on the bar of messages chosen together (beside Forward) and in a message's menu; a mail's own text offers it on its card beside "Reply by e-mail". E-mails screen: "Forward" under each mail in the reading pane (`data-ws-mail-forward`).
-- Shown to a team member with a mailbox to send from (`ws_mail_forward_may()`, config `mail_forward` on the channel screen; the pane marks each mail by `ws_mail_forward_pane()`). Never for a delivery failure, a deleted message or a guest.
+- Shown to a team member with a mailbox to send from (`ws_mail_forward_may()`, config `mail_forward` on the channel screen; the pane marks each mail by `ws_mail_forward_pane()`). Never for a delivery failure, a deleted message, a guest or a phone (WhatsApp, SMS) conversation.
 
 ## What opens?
 - The New e-mail drawer (`newForm()` in `assets/js/workspace_mail.js`, `mail-compose.md`), titled "Forward as e-mail", filled by `ws_mail_forward` (`ws_mail_forward_fill()`): the subject, the text with two empty lines above the quote and the caret there, the files carried (each can be taken out) and an alert naming files left out. Focus is on To.
@@ -29,4 +29,4 @@ description: Forward as e-mail in the Workspace (WM6): the buttons, the filled N
 - WM5 (#8719) added New e-mail's `compose(h, options)` in the same scope as the reply drawer's `compose(message, view, h, draft)`; the later one won, so "Reply by e-mail" (card, pane, Pinegrap AI's draft) failed. WM6 renamed the drawer; a test keeps one `function compose(`.
 
 ## Tests?
-- `tests/workspace_mail_forward_test.php` (pure parts, Node, wiring by source).
+- `tests/workspace_mail_forward_test.php`.
