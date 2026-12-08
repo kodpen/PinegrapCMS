@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-api-templates-thread-close
-description: Bug hunt of channel templates and of concluding/renaming a discussion and closing an approval request in the external API (2026-12-08): the one fault fixed and what read clean
+description: Bug hunt of channel templates and of concluding/renaming a discussion and closing an approval request in the external API (2026-12-08, PR #14469): the one fault fixed and what read clean
 ---
 
 ## Which area did this hunt read?
