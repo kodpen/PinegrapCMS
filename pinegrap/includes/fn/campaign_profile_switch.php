@@ -305,11 +305,35 @@ function pg_profile_flow_graph_switched($graph, $profile_id, $switched_at)
  * paused flow) or was turned off meanwhile. Nothing is written when the
  * owner may not build or publish it: the chain then stays, with the reason.
  *
+ * The switch is a conversion, not a person's move, as the flows made of
+ * old scheduled actions are: it runs with Workspace events held back
+ * (ws_events_hush()), so no workspace.flow.changed tells made, published or
+ * paused, nor a made for a refused draft deleted again.
+ *
  * @param int   $head the head profile id
  * @param array $flow a flow of pg_profile_flow_convert()
  * @return array ok, flow_id, paused, reason ('' when switched)
  */
 function pg_profile_flow_switch_chain($head, $flow)
+{
+    $held = ws_events_hush();
+    ws_events_hush(true);
+
+    try {
+        return pg_profile_flow_switch_chain_write($head, $flow);
+    } finally {
+        ws_events_hush($held);
+    }
+}
+
+/**
+ * The writes of pg_profile_flow_switch_chain(), run under its hush.
+ *
+ * @param int   $head the head profile id
+ * @param array $flow a flow of pg_profile_flow_convert()
+ * @return array ok, flow_id, paused, reason ('' when switched)
+ */
+function pg_profile_flow_switch_chain_write($head, $flow)
 {
     $owner = ws_change_viewer_for_id((int) $flow['owner']['id']);
 
