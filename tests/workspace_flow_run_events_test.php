@@ -213,6 +213,15 @@ function test_workspace_flow_run_events_box()
 	pg_assert_same(ws_step_result_shown('change', 'done', 'Product 4 price set to 10.', false), $change['result'], 'as a reader without edit reads it');
 	pg_assert_same(array(), (array) $change['outputs']);
 	pg_assert_same('write', ws_flow_run_event_box(ws_flow_run_events_test_step(31, 'write', 'done', 110), $graph, true)['node_id']);
+
+	// A box that failed on an empty value: the sentence that names it, as
+	// the API's run answer; the row box's own sentence stays back.
+	$entries = array(array('node_id' => 'ask', 'token' => '{{node.ask.cell_7}}', 'key' => 'cell_7', 'box' => 'Read a row', 'name' => 'Message', 'said' => 'The table “Leads” has no row 4.'));
+	$failed = ws_flow_run_event_box(ws_flow_run_events_test_step(32, 'ask', 'failed', 120, array('result' => ws_flow_result_pack('The message is empty.', array('empty_values' => $entries)))), $graph, true);
+
+	pg_assert_same('The message is empty. The value “Message” from the box “Read a row” was empty.', $failed['result']);
+	pg_assert_same(array(), (array) $failed['outputs'], 'the list is no output');
+	pg_assert_same(null, ws_flow_run_event_box(ws_flow_run_events_test_step(32, 'ask', 'failed', 120, array('result' => ws_flow_result_pack('The message is empty.', array('empty_values' => $entries)))), $graph, false)['result'], 'no words, no reason');
 }
 
 // A failed run's result is the box that failed first; a done run's, the box
