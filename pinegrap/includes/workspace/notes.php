@@ -2277,9 +2277,41 @@ function ws_note_cards_touch($note_id)
 }
 
 /**
+ * Whether the note's owner may set the "posters may edit" switch of a
+ * channel it is shared in, and the share it sets: the owner's own note (not
+ * a channel's), not locked, the channel's own share (a share a shared group
+ * wrote is the group's). Shared by the card's switch and the API's dry run.
+ *
+ * @param array $viewer
+ * @param array $note
+ * @param int   $channel_id
+ * @return array ok, error, share (ws_note_shares row)
+ */
+function ws_note_channel_edit_check($viewer, $note, $channel_id)
+{
+    if (!is_array($note) || ((int) $note['user_id'] !== (int) $viewer['id']) || (ws_note_channel_of($note) > 0)) {
+        return array('ok' => false, 'error' => lang('Only the one who wrote a note can share it.'), 'share' => null);
+    }
+
+    $locked = function_exists('ws_note_lock_share_refusal') ? ws_note_lock_share_refusal($note) : '';
+
+    if ($locked !== '') {
+        return array('ok' => false, 'error' => $locked, 'share' => null);
+    }
+
+    $share = ((int) $channel_id > 0) ? db_item("SELECT * FROM ws_note_shares WHERE note_id = '" . (int) $note['id'] . "' AND channel_id = '" . (int) $channel_id . "'"
+        . (ws_note_groups_ready() ? " AND via_group = 0" : '') . " LIMIT 1") : null;
+
+    if (!is_array($share)) {
+        return array('ok' => false, 'error' => lang('That share could not be found.'), 'share' => null);
+    }
+
+    return array('ok' => true, 'error' => '', 'share' => $share);
+}
+
+/**
  * The note's owner lets the posters of a channel it is shared in change it,
- * or takes that back: the card's switch. A share a shared group wrote is the
- * group's, and a locked note is refused.
+ * or takes that back: the card's switch (ws_note_channel_edit_check()).
  *
  * @param array $viewer
  * @param array $note
@@ -2289,23 +2321,13 @@ function ws_note_cards_touch($note_id)
  */
 function ws_note_channel_edit_set($viewer, $note, $channel_id, $can_edit)
 {
-    if (!is_array($note) || ((int) $note['user_id'] !== (int) $viewer['id']) || (ws_note_channel_of($note) > 0)) {
-        return array('ok' => false, 'error' => lang('Only the one who wrote a note can share it.'), 'message_id' => 0);
+    $checked = ws_note_channel_edit_check($viewer, $note, $channel_id);
+
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => $checked['error'], 'message_id' => 0);
     }
 
-    $locked = function_exists('ws_note_lock_share_refusal') ? ws_note_lock_share_refusal($note) : '';
-
-    if ($locked !== '') {
-        return array('ok' => false, 'error' => $locked, 'message_id' => 0);
-    }
-
-    $share = db_item("SELECT * FROM ws_note_shares WHERE note_id = '" . (int) $note['id'] . "' AND channel_id = '" . (int) $channel_id . "'"
-        . (ws_note_groups_ready() ? " AND via_group = 0" : '') . " LIMIT 1");
-
-    if (!is_array($share) || ((int) $channel_id <= 0)) {
-        return array('ok' => false, 'error' => lang('That share could not be found.'), 'message_id' => 0);
-    }
-
+    $share = $checked['share'];
     db("UPDATE ws_note_shares SET can_edit = '" . ($can_edit ? 1 : 0) . "' WHERE id = '" . (int) $share['id'] . "'");
 
     if ((int) $share['message_id'] > 0) {
@@ -2492,73 +2514,154 @@ function ws_note_word_send_name($title, $id)
 }
 
 /**
- * "Send as Word" of a channel's note window: the title and text written as
- * a Word file (includes/fn/note_docx.php) and posted as the person's file
- * message, with the upload checks of any file. No note is kept. The text is
- * read as a note's Word file reads it: tags written out for the writer, a
- * picture by its name (a note not yet written has no files of its own).
+ * Whether a file of "Send as Word" may be posted in a channel, and what it
+ * would be: the right to post, the message check and the upload checks of
+ * any file (ws_upload_check()). Shared by both "Send as Word" writes and the
+ * API's dry run, so both meet the same refusals.
+ *
+ * @param array  $viewer
+ * @param array  $channel
+ * @param string $name    the file's name
+ * @param string $bytes   the Word file
+ * @param array  $options app_id, via_client_id (the API's writer)
+ * @return array ok, error, name, bytes
+ */
+function ws_note_word_post_check($viewer, $channel, $name, $bytes, $options = array())
+{
+    $fail = function ($error) {
+        return array('ok' => false, 'error' => $error, 'name' => '', 'bytes' => '');
+    };
+
+    if ($bytes === '') {
+        return $fail(lang('The Word file could not be made.'));
+    }
+
+    $upload = ws_upload_check($viewer, $channel, $name, $bytes);
+
+    if (empty($upload['ok'])) {
+        return $fail((string) $upload['error']);
+    }
+
+    $message = ws_message_send_check($viewer, $channel, '', array_merge($options, array('file_id' => PHP_INT_MAX)));
+
+    if (empty($message['ok'])) {
+        return $fail((string) $message['error']);
+    }
+
+    return array('ok' => true, 'error' => '', 'name' => $name, 'bytes' => $bytes);
+}
+
+/**
+ * The checks of "Send as Word" of a channel's note window, and the file it
+ * would post: the title and text written as a Word file
+ * (includes/fn/note_docx.php), read as a note's Word file reads it: tags
+ * written out for the writer, a picture by its name (a note not yet written
+ * has no files of its own).
  *
  * @param array $viewer
  * @param array $channel
- * @param array $data title, body
- * @return array ok, error, field, message_id
+ * @param array $data    title, body
+ * @param array $options app_id, via_client_id
+ * @return array ok, error, field, title, name, bytes
  */
-function ws_note_channel_word($viewer, $channel, $data)
+function ws_note_channel_word_check($viewer, $channel, $data, $options = array())
 {
+    $fail = function ($error, $field) {
+        return array('ok' => false, 'error' => $error, 'field' => $field, 'title' => '', 'name' => '', 'bytes' => '');
+    };
+
     if (!is_array($channel) || !ws_can_post_channel($viewer, $channel)) {
-        return array('ok' => false, 'error' => lang('You cannot post in that channel.'), 'field' => '', 'message_id' => 0);
+        return $fail(lang('You cannot post in that channel.'), '');
     }
 
     $fields = ws_note_word_fields($data['title'] ?? '', $data['body'] ?? '');
 
     if (!$fields['ok']) {
-        return array('ok' => false, 'error' => $fields['error'], 'field' => $fields['field'], 'message_id' => 0);
+        return $fail($fields['error'], $fields['field']);
     }
 
     $host = (defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING : '';
     $text = ws_note_export_tokens($fields['body'], ws_refs_resolve($viewer, ws_tokens($fields['body'])), $host);
-    $bytes = pg_note_docx_document($fields['title'], $text, array());
+    $post = ws_note_word_post_check($viewer, $channel, ws_note_word_send_name($fields['title'], 0), pg_note_docx_document($fields['title'], $text, array()), $options);
 
-    if ($bytes === '') {
-        return array('ok' => false, 'error' => lang('The Word file could not be made.'), 'field' => '', 'message_id' => 0);
+    if (!$post['ok']) {
+        return $fail($post['error'], '');
     }
 
-    $sent = ws_message_send_file_bytes($viewer, $channel, '', ws_note_word_send_name($fields['title'], 0), $bytes);
+    return array('ok' => true, 'error' => '', 'field' => '', 'title' => $fields['title'], 'name' => $post['name'], 'bytes' => $post['bytes']);
+}
+
+/**
+ * "Send as Word" of a channel's note window: the file of
+ * ws_note_channel_word_check() posted as the person's file message (or the
+ * API writer's). No note is kept.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @param array $data    title, body
+ * @param array $options app_id, via_client_id
+ * @return array ok, error, field, message_id
+ */
+function ws_note_channel_word($viewer, $channel, $data, $options = array())
+{
+    $checked = ws_note_channel_word_check($viewer, $channel, $data, $options);
+
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => $checked['error'], 'field' => $checked['field'], 'message_id' => 0);
+    }
+
+    $sent = ws_message_send_file_bytes($viewer, $channel, '', $checked['name'], $checked['bytes'], $options);
 
     return array('ok' => !empty($sent['ok']), 'error' => (string) ($sent['error'] ?? ''), 'field' => '', 'message_id' => (int) ($sent['message_id'] ?? 0));
 }
 
 /**
- * "Send as Word" of a note's card in a channel: the note's newest text
- * written as a Word file (includes/fn/note_docx.php, read for the sender as
- * the download is) and posted as the person's file message in the channel,
- * with the upload checks of any file. The note is only read.
+ * The checks of "Send as Word" of a note's card in a channel, and the file
+ * it would post: the note's newest text written as a Word file
+ * (includes/fn/note_docx.php, read for the sender as the download is).
  *
  * @param array $viewer
  * @param array $channel a channel the person may post in
  * @param int   $note_id
- * @return array ok, error, message_id
+ * @param array $options app_id, via_client_id
+ * @return array ok, error, name, bytes
  */
-function ws_note_card_word($viewer, $channel, $note_id)
+function ws_note_card_word_check($viewer, $channel, $note_id, $options = array())
 {
     if (!is_array($channel) || !ws_can_post_channel($viewer, $channel)) {
-        return array('ok' => false, 'error' => lang('You cannot post in that channel.'), 'message_id' => 0);
+        return array('ok' => false, 'error' => lang('You cannot post in that channel.'), 'name' => '', 'bytes' => '');
     }
 
     $note = ws_note_for($viewer, (int) $note_id, 'view');
 
     if ($note === null) {
-        return array('ok' => false, 'error' => lang('That note could not be found.'), 'message_id' => 0);
+        return array('ok' => false, 'error' => lang('That note could not be found.'), 'name' => '', 'bytes' => '');
     }
 
     // Empty for a note behind the person's closed notes lock too.
-    $bytes = pg_note_docx_bytes($viewer, $note);
+    return ws_note_word_post_check($viewer, $channel, ws_note_word_send_name(ws_note_title($viewer, $note), (int) $note['id']), pg_note_docx_bytes($viewer, $note), $options);
+}
 
-    if ($bytes === '') {
-        return array('ok' => false, 'error' => lang('The Word file could not be made.'), 'message_id' => 0);
+/**
+ * "Send as Word" of a note's card in a channel: the file of
+ * ws_note_card_word_check() posted as the person's file message (or the API
+ * writer's), with the upload checks of any file. The note is only read.
+ *
+ * @param array $viewer
+ * @param array $channel a channel the person may post in
+ * @param int   $note_id
+ * @param array $options app_id, via_client_id
+ * @return array ok, error, message_id
+ */
+function ws_note_card_word($viewer, $channel, $note_id, $options = array())
+{
+    $checked = ws_note_card_word_check($viewer, $channel, $note_id, $options);
+
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => $checked['error'], 'message_id' => 0);
     }
 
-    $sent = ws_message_send_file_bytes($viewer, $channel, '', ws_note_word_send_name(ws_note_title($viewer, $note), (int) $note['id']), $bytes);
+    $sent = ws_message_send_file_bytes($viewer, $channel, '', $checked['name'], $checked['bytes'], $options);
 
     return array('ok' => !empty($sent['ok']), 'error' => (string) ($sent['error'] ?? ''), 'message_id' => (int) ($sent['message_id'] ?? 0));
 }
@@ -2741,22 +2844,49 @@ function ws_note_move($viewer, $note, $channel, $options = array())
 }
 
 /**
+ * Whether a channel's note may be copied into the person's own notes: a
+ * channel's note only, and the checks of a new note of theirs
+ * (ws_note_save_check(): their WS_NOTE_LIMIT). Shared by the panel's
+ * "Copy to my notes" and the API's dry run.
+ *
+ * @param array $viewer
+ * @param array $note a channel's note they may read (ws_note_for() view)
+ * @return array ok, error, data (what ws_note_save() is given)
+ */
+function ws_note_copy_mine_check($viewer, $note)
+{
+    if (!is_array($note) || (ws_note_channel_of($note) <= 0)) {
+        return array('ok' => false, 'error' => lang('Only a channel\'s note is copied to your notes.'), 'data' => array());
+    }
+
+    $data = array('note_id' => 0, 'title' => (string) $note['title'], 'body' => (string) $note['body']);
+    $checked = ws_note_save_check($viewer, $data);
+
+    return $checked['ok']
+        ? array('ok' => true, 'error' => '', 'data' => $data)
+        : array('ok' => false, 'error' => $checked['error'], 'data' => array());
+}
+
+/**
  * Copies a channel's note into the person's own notes: a new note of
  * theirs with its title and text, counted in their WS_NOTE_LIMIT. The
  * channel's note stays as it is. The files it shows stay in the channel
  * note's folder.
  *
  * @param array $viewer
- * @param array $note a channel's note they may read (ws_note_for() view)
+ * @param array $note    a channel's note they may read (ws_note_for() view)
+ * @param array $options app_id (the application whose key writes it)
  * @return array ok, error, note_id (the copy)
  */
-function ws_note_copy_mine($viewer, $note)
+function ws_note_copy_mine($viewer, $note, $options = array())
 {
-    if (!is_array($note) || (ws_note_channel_of($note) <= 0)) {
-        return array('ok' => false, 'error' => lang('Only a channel\'s note is copied to your notes.'), 'note_id' => 0);
+    $checked = ws_note_copy_mine_check($viewer, $note);
+
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => $checked['error'], 'note_id' => 0);
     }
 
-    $saved = ws_note_save($viewer, array('note_id' => 0, 'title' => (string) $note['title'], 'body' => (string) $note['body']));
+    $saved = ws_note_save($viewer, $checked['data'] + array('app_id' => (int) ($options['app_id'] ?? 0)));
 
     return $saved['ok']
         ? array('ok' => true, 'error' => '', 'note_id' => (int) $saved['note_id'])

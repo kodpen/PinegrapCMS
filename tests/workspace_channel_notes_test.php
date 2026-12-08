@@ -148,9 +148,10 @@ function test_ws_channel_notes_save_touches_the_cards()
 // leaves a group's share to the group.
 function test_ws_channel_notes_edit_switch()
 {
-	$body = ws_channel_notes_test_source('ws_note_channel_edit_set');
+	$body = ws_channel_notes_test_source('ws_note_channel_edit_check') . ws_channel_notes_test_source('ws_note_channel_edit_set');
 
 	pg_assert_contains('(int) $note[\'user_id\'] !== (int) $viewer[\'id\']', $body, 'the owner only');
+	pg_assert_contains('ws_note_channel_edit_check(', ws_channel_notes_test_source('ws_note_channel_edit_set'), 'the switch runs the check the API\'s dry run runs');
 	pg_assert_contains('ws_note_lock_share_refusal($note)', $body, 'a locked note refused');
 	pg_assert_true(strpos($body, 'ws_note_lock_share_refusal') < strpos($body, 'UPDATE ws_note_shares'), 'refused before the write');
 	pg_assert_contains('via_group = 0', $body, 'a group\'s share is the group\'s');
@@ -304,10 +305,14 @@ function test_ws_note_move_checks()
 		pg_assert_contains($part, $move, 'the move does ' . $part);
 	}
 
+	$check = ws_channel_notes_test_source('ws_note_copy_mine_check');
 	$copy = ws_channel_notes_test_source('ws_note_copy_mine');
 
-	pg_assert_contains('ws_note_channel_of($note) <= 0', $copy, 'the copy takes a channel\'s note only');
-	pg_assert_contains("ws_note_save(\$viewer, array('note_id' => 0,", $copy, 'and writes a new note of the reader\'s, in their limit');
+	pg_assert_contains('ws_note_channel_of($note) <= 0', $check, 'the copy takes a channel\'s note only');
+	pg_assert_contains("array('note_id' => 0,", $check, 'a new note of the reader\'s');
+	pg_assert_contains('ws_note_save_check($viewer, $data)', $check, 'in their limit, checked before the dry run stops');
+	pg_assert_contains('ws_note_copy_mine_check(', $copy, 'the copy runs the check');
+	pg_assert_contains("ws_note_save(\$viewer, \$checked['data']", $copy, 'and writes what was checked');
 }
 
 // A channel's note keeps its card: its writer owns nothing, so taking the
@@ -421,8 +426,8 @@ function test_workspace_channel_notes_word_send_name()
 	pg_assert_same('config_php.docx', ws_note_word_send_name('config.php', 5), 'the dot of the title becomes an underscore');
 	pg_assert_same('v2.3 plan.docx', ws_note_word_send_name('v2.3 plan', 5), 'a name the channel takes is kept as it is');
 	pg_assert_same('note-5.docx', ws_note_word_send_name('///', 5), 'an empty name is the note\'s');
-	pg_assert_contains('ws_note_word_send_name(', ws_channel_notes_test_source('ws_note_card_word'), 'the card\'s Send as Word names the file so');
-	pg_assert_contains('ws_note_word_send_name(', ws_channel_notes_test_source('ws_note_channel_word'), 'the window\'s too');
+	pg_assert_contains('ws_note_word_send_name(', ws_channel_notes_test_source('ws_note_card_word_check'), 'the card\'s Send as Word names the file so');
+	pg_assert_contains('ws_note_word_send_name(', ws_channel_notes_test_source('ws_note_channel_word_check'), 'the window\'s too');
 }
 
 // The action, the screen and direct messages know Send as Word.
@@ -431,7 +436,7 @@ function test_workspace_channel_notes_word_action()
 	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 	$direct = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/direct.php');
-	$source = ws_channel_notes_test_source('ws_note_channel_word');
+	$source = ws_channel_notes_test_source('ws_note_channel_word_check') . ws_channel_notes_test_source('ws_note_channel_word');
 
 	pg_assert_contains("case 'ws_note_channel_word':\n            \$channel = ws_action_channel(\$viewer, \$request, 'post');", $actions, 'the action needs the right to post');
 	pg_assert_contains("'ws_note_channel_word'", $panel, 'the panel routes it to the workspace');
@@ -448,7 +453,7 @@ function test_workspace_channel_notes_card_word_action()
 	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 	$direct = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/direct.php');
-	$source = ws_channel_notes_test_source('ws_note_card_word');
+	$source = ws_channel_notes_test_source('ws_note_card_word_check') . ws_channel_notes_test_source('ws_note_card_word');
 
 	pg_assert_contains("case 'ws_note_card_word':\n            \$channel = ws_action_channel(\$viewer, \$request, 'post');", $actions, 'the action needs the right to post');
 	pg_assert_contains("'ws_note_card_word'", $panel, 'the panel routes it to the workspace');
@@ -461,4 +466,105 @@ function test_workspace_channel_notes_card_word_action()
 	$refused = ws_note_card_word(array('id' => 1), null, 5);
 
 	pg_assert_true(!$refused['ok'] && $refused['message_id'] === 0, 'no channel, nothing posted');
+}
+
+// The source of an API handler of the channel notes' area.
+function ws_channel_notes_test_api_source($function)
+{
+	$reflection = new ReflectionFunction($function);
+	$lines = file($reflection->getFileName());
+
+	return implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+}
+
+// The card's other lines in the API and MCP: Copy to my notes, Send and
+// Download as Word, the window's Send as Word, the posters may edit switch.
+function test_ws_channel_notes_card_lines_api_routes()
+{
+	$routes = array();
+
+	foreach (ws_channel_note_api_routes() as $route) {
+		$routes[$route['id']] = $route;
+	}
+
+	$want = array(
+		'workspace.notes.copy_mine'     => array('POST', '/workspace/notes/{id}/copy', 'ws_api_notes_copy_mine'),
+		'workspace.notes.word'          => array('GET', '/workspace/notes/{id}/word', 'ws_api_notes_word'),
+		'workspace.notes.word.send'     => array('POST', '/workspace/notes/{id}/word', 'ws_api_notes_word_send'),
+		'workspace.channels.notes.word' => array('POST', '/workspace/channels/{id}/notes/word', 'ws_api_channel_notes_word'),
+		'workspace.notes.channel_edit'  => array('POST', '/workspace/notes/{id}/channel-edit', 'ws_api_notes_channel_edit'),
+	);
+
+	foreach ($want as $id => $shape) {
+		pg_assert_true(isset($routes[$id]), $id . ' is a route');
+		pg_assert_same($shape, array($routes[$id]['method'], $routes[$id]['path'], $routes[$id]['handler']), $id . ' method, path, handler');
+		pg_assert_true(function_exists($shape[2]), $shape[2] . ' exists');
+	}
+
+	// Writes an assistant may make for the owner are tools; the download
+	// (bytes) and the owner's own access switch are not.
+	foreach (array('workspace.notes.copy_mine', 'workspace.notes.word.send', 'workspace.channels.notes.word') as $id) {
+		pg_assert_true(!empty($routes[$id]['dry_run']), $id . ' rehearses');
+		pg_assert_true(!isset($routes[$id]['mcp']), $id . ' is an MCP tool');
+	}
+
+	pg_assert_true(!empty($routes['workspace.notes.word']['binary']) && ($routes['workspace.notes.word']['mcp'] === false), 'the download is bytes, no tool');
+	pg_assert_true(!empty($routes['workspace.notes.channel_edit']['dry_run']) && ($routes['workspace.notes.channel_edit']['mcp'] === false), 'the switch rehearses and is no tool');
+}
+
+// Each write runs the panel's own check, stops a dry run after it and only
+// then writes through the panel's function.
+function test_ws_channel_notes_card_lines_api_handlers()
+{
+	$order = array(
+		'ws_api_notes_copy_mine'    => array('ws_note_copy_mine_check(', 'ws_note_copy_mine('),
+		'ws_api_notes_word_send'    => array('ws_note_card_word_check(', 'ws_note_card_word('),
+		'ws_api_channel_notes_word' => array('ws_note_channel_word_check(', 'ws_note_channel_word('),
+		'ws_api_notes_channel_edit' => array('ws_note_channel_edit_check(', 'ws_note_channel_edit_set('),
+	);
+
+	foreach ($order as $handler => $calls) {
+		$source = ws_channel_notes_test_api_source($handler);
+		$check = strpos($source, $calls[0]);
+		$stop = strpos($source, 'api_dry_run_stop(');
+		$write = strpos($source, '= ' . $calls[1]);
+
+		pg_assert_true(($check !== false) && ($stop !== false) && ($write !== false), $handler . ' checks, stops and writes');
+		pg_assert_true(($check < $stop) && ($stop < $write), $handler . ': the check, then the dry run, then the write');
+	}
+
+	foreach (array('ws_api_notes_word_send', 'ws_api_channel_notes_word', 'ws_api_notes_copy_mine') as $handler) {
+		pg_assert_contains('ws_api_message_writer()', ws_channel_notes_test_api_source($handler), $handler . ' writes as the caller\'s writer');
+	}
+
+	$switch = ws_channel_notes_test_api_source('ws_api_notes_channel_edit');
+
+	pg_assert_true(strpos($switch, 'ws_api_own_words_only(') < strpos($switch, 'ws_api_viewer()'), 'the switch is the person\'s own word, refused first');
+
+	$download = ws_channel_notes_test_api_source('ws_api_notes_word');
+
+	foreach (array('ws_api_note_or_404(', 'ws_api_note_locked_stop(', 'pg_note_docx_file(', '@unlink($path)', 'api_send_file(') as $part) {
+		pg_assert_contains($part, $download, 'the download: ' . $part);
+	}
+}
+
+// The shared checks refuse before they read the database.
+function test_ws_channel_notes_card_lines_checks_refuse()
+{
+	$viewer = array('id' => 7);
+
+	$copy = ws_note_copy_mine_check($viewer, array('id' => 5, 'user_id' => 7, 'owner_channel_id' => 0, 'title' => 'a', 'body' => 'b'));
+	pg_assert_true(!$copy['ok'] && ($copy['data'] === array()), 'a person\'s own note is not copied');
+
+	$switch = ws_note_channel_edit_check($viewer, array('id' => 5, 'user_id' => 8, 'owner_channel_id' => 0), 10);
+	pg_assert_true(!$switch['ok'] && ($switch['share'] === null), 'somebody else\'s note has no switch for them');
+
+	$switch = ws_note_channel_edit_check($viewer, array('id' => 5, 'user_id' => 7, 'owner_channel_id' => 10), 10);
+	pg_assert_true(!$switch['ok'], 'a channel\'s note has no switch');
+
+	$window = ws_note_channel_word_check($viewer, null, array('title' => 'a', 'body' => 'b'));
+	pg_assert_true(!$window['ok'] && ($window['bytes'] === ''), 'no channel, no file');
+
+	$card = ws_note_card_word_check($viewer, null, 5);
+	pg_assert_true(!$card['ok'] && ($card['bytes'] === ''), 'no channel, no file for the card');
 }

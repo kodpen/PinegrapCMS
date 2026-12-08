@@ -25,6 +25,7 @@ description: A channel's document as Word: Insert's "Document", the note window'
 - "Send as Word" right after Edit, for who may post in the channel, not in an earlier era (`hooks.canPost`): action `ws_note_card_word` (channel_id, note_id), the right to post (`ws_action_channel(…, 'post')`), the note by `ws_note_for(…, 'view')`, the file by DN1's `pg_note_docx_bytes()` read for the sender (its own pictures in; empty behind the notes lock), named by `ws_note_word_send_name()`, posted by `ws_message_send_file_bytes()`. The note is only read. An item in a direct message.
 - "Download as Word" next, for any reader: DN1's route `workspace_notes_export.php?note=N&docx=1` through `PGWsChannelNotes.downloadWord()`, the one fetch My notes uses too.
 - Both lines are `wait: true` (busy, menu open while the file is made); a failure is a toast. Board B2, PR #13384 (DN3).
+- Over the API and MCP: `api/workspace-api-channel-note-card-lines.md`.
 
 ## How is it tested?
 - `tests/workspace_channel_notes_test.php` (the fields, the file read back with `pg_office_docx_read()`, the action's gate and routes) and `tests/workspace_channel_notes_js_test.php` (`emptyField()`, `sendChoices()`, the Insert item after Table, the card's Word lines `test_workspace_channel_notes_js_card_word_lines`; the card's action `test_workspace_channel_notes_card_word_action`).

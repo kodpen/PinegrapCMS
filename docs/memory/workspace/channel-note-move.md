@@ -12,7 +12,7 @@ description: Move to this channel (ws_note_move(), POST /workspace/notes/{id}/mo
 - `ws_note_move()`: `owner_channel_id` set, pinned 0, revision moved on; the channel's own share stays as the card (can_edit 0), a card is posted when there is none; every other share goes and its card is retired; group places and inbox lines go. The pure `ws_note_move_plan()` picks the card, the shares that go and the `ws_note_deletions` rows (owner, people, other channels) so sync clients drop it. PR #11272.
 
 ## How is it copied back?
-- "Copy to my notes" on a channel's note (its card and the Notes tab's row menu), for whoever reads it: `ws_note_copy_mine()` writes a new note of the reader's with its title and text, in their `WS_NOTE_LIMIT`; files stay in the channel note's folder. No API route: a client reads the note and writes it with `POST /workspace/notes`.
+- "Copy to my notes" on a channel's note (its card and the Notes tab's row menu), for whoever reads it: `ws_note_copy_mine()` writes a new note of the reader's with its title and text, in their `WS_NOTE_LIMIT`; files stay in the channel note's folder. API: `POST /workspace/notes/{id}/copy` (`workspace.notes.copy_mine`), an MCP tool, through `ws_note_copy_mine_check()` (`api/workspace-api-channel-note-card-lines.md`).
 
 ## Where are the tests?
 - `tests/workspace_channel_notes_test.php` (the plan, the checks), `tests/workspace_channel_notes_js_test.php` (the menus, the actions).
