@@ -179,14 +179,33 @@ function pg_application_ranking(array $entries, $rank_by, $mode, $value)
 }
 
 /**
+ * Whether an entry's stored shortlist flag differs from what applying the
+ * cut again would write (pg_application_cut_apply()): an entry in the cut is
+ * shortlisted; one outside it is taken off unless it already has a decision.
+ *
+ * @param int  $shortlisted application_entries.shortlisted
+ * @param bool $in_cut      the entry is in the cut drawn from fresh scores
+ * @param int  $decision    application_entries.decision
+ * @return bool
+ */
+function pg_application_cut_stale($shortlisted, $in_cut, $decision)
+{
+    if ($in_cut) {
+        return (int) $shortlisted !== 1;
+    }
+
+    return ((int) $shortlisted === 1) && ((int) $decision === 0);
+}
+
+/**
  * Combines the current round's sent reviews and writes each entry's mean,
  * corrected mean, spread (all times 100) and consensus state where they
  * changed.
  *
  * @param array $program decoded
  * @return array Entry id => the entry row (form_id, reference_code, category,
- *               eligible, consensus, shortlisted) with pg_application_combine()'s
- *               values added.
+ *               eligible, consensus, shortlisted, decision) with
+ *               pg_application_combine()'s values added.
  */
 function pg_application_scores_refresh(array $program)
 {
@@ -196,7 +215,7 @@ function pg_application_scores_refresh(array $program)
 
     foreach (_pg_application_rows("SELECT application_entries.id, application_entries.form_id, application_entries.category, application_entries.eligible,
             application_entries.score_raw, application_entries.score_adjusted, application_entries.spread, application_entries.consensus, application_entries.shortlisted,
-            forms.reference_code
+            application_entries.decision, forms.reference_code
         FROM application_entries LEFT JOIN forms ON forms.id = application_entries.form_id
         WHERE application_entries.program_id = ? AND application_entries.round = ? ORDER BY application_entries.id", array((int) $program['id'], $round)) as $row) {
         $entries[(int) $row['id']] = $row;
