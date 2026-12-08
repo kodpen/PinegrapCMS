@@ -1,10 +1,10 @@
 ---
 name: bug-hunt-areas-mail-room
-description: Bug hunt of a mailbox kept in no channel, its room and the box form's readers (2026-12-08): two faults fixed, what read clean, what was left
+description: Bug hunt of a mailbox kept in no channel, its room and the box form's readers (2026-12-08, #14316): two faults fixed, what read clean, what was left
 ---
 
 ## Which area and files?
-- A mailbox kept in the mailbox itself (`workspace/mail-room.md`): `includes/workspace/mail_room.php`, the box form's Kept in and readers (`ws_mail_box_save_check()`, `ws_mail_box_form_parts()` in `mail_settings.php`), the save in `includes/settings/mailboxes.save.php`, the department hook in `team_settings.php`; tests `tests/workspace_mail_room_test.php`, `tests/workspace_mail_room_hidden_test.php`.
+- Hunted in PR #14316 `[iş] Bug hunt — mailbox room`. A mailbox kept in the mailbox itself (`workspace/mail-room.md`): `includes/workspace/mail_room.php`, the box form's Kept in and readers (`ws_mail_box_save_check()`, `ws_mail_box_form_parts()` in `mail_settings.php`), the save in `includes/settings/mailboxes.save.php`, the department hook in `team_settings.php`; tests `tests/workspace_mail_room_test.php`, `tests/workspace_mail_room_hidden_test.php`.
 
 ## What was fixed?
 - A person taken out of the team and brought back (Site Settings › Team and working hours, the member's drawer, "Not in the team") stayed out of the rooms that name them or their department when a box or department save had dropped them meanwhile: their mailbox's mail was gone from the E-mails screen until somebody saved the box again. The Team card's save now puts every room in step when somebody leaves or comes back (`ws_mail_room_team_after()`, `ws_mail_rooms_follow_team()`).

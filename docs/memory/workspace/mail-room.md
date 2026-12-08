@@ -11,7 +11,7 @@ description: A mailbox kept in no channel (WM13, #8985): its room of kind mailbo
 - `kept_in` ("mailbox"; absent for a channel box, `ws_mail_box_kept_in()`), `room_id` (kept when the box moves to a channel, so it gets the same room back), `room_people`, `room_departments` (at most 200 and 50). Refused: the mailbox with nobody chosen, and before 11.0.188 ("The database has not been upgraded yet.").
 
 ## Who is in the room?
-- The people chosen plus the members of the departments chosen, team accounts only (`ws_mail_room_wanted()`), put in step on every box save (`ws_mail_room_save()`) and every department save (`ws_mail_rooms_follow_department()`), with the room's folder and inbox reach following.
+- The people chosen plus the members of the departments chosen, team accounts only (`ws_mail_room_wanted()`), put in step on every box save (`ws_mail_room_save()`), every department save (`ws_mail_rooms_follow_department()`) and a Team members save taking somebody out or back (`ws_mail_rooms_follow_team()`, #14316), folder and inbox reach following.
 - An archived department named on the box keeps bringing its people until it is taken off the box, as its tasks keep it; the form lists it marked "(archived)". Nobody leaves the room by hand ("The people of a mailbox are chosen in its settings.").
 
 ## Who reads and answers?
@@ -23,7 +23,7 @@ description: A mailbox kept in no channel (WM13, #8985): its room of kind mailbo
 - `tests/workspace_mail_room_hidden_test.php` lists every reader of `FROM|JOIN ws_channels` (file::function) with how it treats the kind, and the kind `direct` too (`direct-messages.md`): a new reader fails the test until it is classed.
 
 ## What is its face?
-- The E-mails screen. `workspace.php?channel=<room>` redirects there (`ws_mail_room_redirect()`); notices lead to the conversation (`ws_mail_notice_url()`); the settings line says "Kept in the mailbox itself" and opens the box's list (`ws_mail_room_url()`). MA10b moves the list: change those two helpers.
+- The E-mails screen. `workspace.php?channel=<room>` redirects there (`ws_mail_room_redirect()`), to its box's list (`ws_mail_room_box_id()`, #14316); notices lead to the conversation (`ws_mail_notice_url()`); the settings line says "Kept in the mailbox itself" and opens the box's list (`ws_mail_room_url()`). MA10b: change those two helpers.
 - The pane shows no `#channel` and no Open in channel; New e-mail's Kept in names "The mailbox itself"; a known customer's line names the box, not a channel tag (`mail-routing.md`). Routes into channels stay.
 
 ## What else was chosen, and why? (worker, 2026-11-12, #8985)
