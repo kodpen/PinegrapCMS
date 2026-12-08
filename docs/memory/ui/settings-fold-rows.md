@@ -5,7 +5,7 @@ description: Folded rows of a Site Settings pane (Assistants and agents, AT1): p
 
 ## What is a folded row?
 - A part of a settings pane drawn as one row: icon tile, name, one line of state, a state pill, a chevron; its card opens under it. One row is open at a time. First user: Site Settings › Assistants and agents (AT1, #10807).
-- Why: owner (2026-11-20) asked the tab gathered, its parts seen at a glance and Claude's long guide out of the pane (`workflow/decisions-made-panel-11.md`); he said yes to the drawing in poll 190 (`workflow/decisions-made-panel-12.md`).
+- Why: owner (2026-11-20) asked the tab gathered and Claude's guide out of the pane (`workflow/decisions-made-panel-11.md`); poll 190 said yes to the drawing (`workflow/decisions-made-panel-12.md`).
 - Helper: `pg_settings_fold($rows)` in `includes/settings/fold.php`; a row is key, name, icon, tone, line, pill, attention, html. Row ids start with `pg-fold-`, never `pgset-`: a `pgset-` id ends the card before it in the search index (`pg_settings_card_labels()`).
 - Style: the "Folded rows of a settings pane" block of `backend.src.css`, after `.pg-set-drawer`. Inside a row a card loses its frame and its heading; a heading holding a button or link (Add an agent, Add a server) keeps the button.
 - The card's body loses its inner-card look too (`.pg-set-fold-body > .pg-set-card > .card > .card-body`): no background, no inset line, as the line sat flush against the fields (owner 2026-11-21).
@@ -21,7 +21,8 @@ description: Folded rows of a Site Settings pane (Assistants and agents, AT1): p
 ## What does each row of Assistants and agents say?
 - Order: Claude, Pinegrap AI, Workspace agents, MCP servers, Voice, Canvas templates, Bulk changes, Assistant jobs in flows (`ws_assistants_fold_order()`).
 - Claude: "Ready · last run 14:05" (the date too when not today), "no run yet", the first missing sentence (pill Not ready, attention), or "Switched off" (pill Off). Pinegrap AI and Voice: the same three states with their own ready and off lines.
-- Workspace agents: "3 agents · 1 not seen yet", pill "N waiting" (no attention: a waiting request is work, not a fault). MCP servers: "2 servers · 1 asks for a sign-in", pill Sign-in needed or Cannot be reached (attention), Ready when all are. Canvas templates: how many. Bulk changes: whether bulk deletes may be proposed. Assistant jobs in flows: the day's line, pill Off or "N open".
+- Workspace agents: "3 agents · 1 not seen yet", pill "N waiting" (no attention: a waiting request is work, not a fault).
+- MCP servers: "2 servers · 1 asks for a sign-in · 1 with no tool on", pill Cannot be reached, Sign-in needed or No tool on, first that fits (attention); Ready when all are. Canvas templates: how many. Bulk changes: whether bulk deletes may be proposed. Assistant jobs in flows: the day's line, pill Off or "N open".
 
 ## Where are the opened rows described?
 - `ui/settings-claude-row.md`: its grid as drawn, the fold "Key and secret" and its two drawers. Pinegrap AI's and Voice's: `ui/settings-ai-voice-rows.md`. The lists capped at five rows: `ui/settings-assistants-long-lists.md`; the help lines: `ui/settings-assistants-help-lines.md`.

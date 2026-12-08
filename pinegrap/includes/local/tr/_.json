@@ -2706,6 +2706,7 @@
     "{var:1} will send parcel status changes to this site as they happen.": "{var:1}, kargo durum değişikliklerini gerçekleştikçe bu siteye gönderecek.",
     "{var:1} with images missing alt text": "{var:1} sayfada alt metni eksik görsel var",
     "{var:1} with no e-mail address": "{var:1} kişinin e-posta adresi yok",
+    "{var:1} with no tool on": "{var:1} sunucuda açık araç yok",
     "{var:1} with recurring payments": "{var:1} yinelenen ödemeli ürün",
     "{var:1} with two orders or more": "iki veya daha fazla siparişi olan {var:1} müşteri",
     "{var:1} with weak or missing keywords": "{var:1} tanesinde anahtar kelime zayıf veya boş",
