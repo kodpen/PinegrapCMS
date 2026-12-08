@@ -383,13 +383,80 @@ function ws_api_office_node_text($node)
         return "\t";
     }
 
+    // A table inside a table cell: its rows as lines, its cells parted by a tab.
+    if ($tag === 'table') {
+        $lines = array();
+
+        foreach (ws_api_office_table_rows($node) as $row) {
+            $lines[] = rtrim(implode("\t", ws_api_office_row_cells($row)));
+        }
+
+        return implode("\n", $lines) . "\n";
+    }
+
     $text = '';
 
     foreach ($node->childNodes as $child) {
         $text .= ws_api_office_node_text($child);
     }
 
+    // A block ends its line: the paragraphs of a table cell stay apart.
+    if (($tag === 'p') || ($tag === 'li') || preg_match('/^h[1-6]$/', $tag)) {
+        $text .= "\n";
+    }
+
     return $text;
+}
+
+/**
+ * The rows of a table of the document reader's HTML, its own only: a table
+ * inside one of its cells keeps its rows to that cell. Pure.
+ *
+ * @param DOMElement $table
+ * @return DOMElement[]
+ */
+function ws_api_office_table_rows($table)
+{
+    $rows = array();
+
+    foreach ($table->childNodes as $child) {
+        if ($child->nodeType !== XML_ELEMENT_NODE) {
+            continue;
+        }
+
+        $tag = strtolower($child->nodeName);
+
+        if ($tag === 'tr') {
+            $rows[] = $child;
+        } elseif (in_array($tag, array('thead', 'tbody', 'tfoot'), true)) {
+            foreach ($child->childNodes as $row) {
+                if (($row->nodeType === XML_ELEMENT_NODE) && (strtolower($row->nodeName) === 'tr')) {
+                    $rows[] = $row;
+                }
+            }
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The plain text of each cell of a table row. Pure.
+ *
+ * @param DOMElement $row
+ * @return string[]
+ */
+function ws_api_office_row_cells($row)
+{
+    $cells = array();
+
+    foreach ($row->childNodes as $cell) {
+        if (($cell->nodeType === XML_ELEMENT_NODE) && in_array(strtolower($cell->nodeName), array('td', 'th'), true)) {
+            $cells[] = trim(ws_api_office_node_text($cell));
+        }
+    }
+
+    return $cells;
 }
 
 /**
@@ -451,15 +518,8 @@ function ws_api_office_paragraph_walk($node, $list, &$out)
             $level = preg_match('/office-lvl-(\d)/', $child->getAttribute('class'), $match) ? (int) $match[1] : 0;
             $out[] = ws_api_office_paragraph($p, 'list_item', $level, $list, ws_api_office_node_text($child));
         } elseif ($tag === 'table') {
-            foreach ($child->getElementsByTagName('tr') as $row) {
-                $cells = array();
-
-                foreach ($row->childNodes as $cell) {
-                    if (($cell->nodeType === XML_ELEMENT_NODE) && in_array(strtolower($cell->nodeName), array('td', 'th'), true)) {
-                        $cells[] = trim(ws_api_office_node_text($cell));
-                    }
-                }
-
+            foreach (ws_api_office_table_rows($child) as $row) {
+                $cells = ws_api_office_row_cells($row);
                 $entry = ws_api_office_paragraph(-1, 'table_row', 0, '', rtrim(implode("\t", $cells)));
                 $entry['cells'] = $cells;
                 $out[] = $entry;

@@ -144,6 +144,46 @@ function test_ws_office_file_api_paragraphs_from_reader()
 	pg_assert_same(array(), ws_api_office_paragraphs(''), 'an empty document');
 }
 
+// A table cell's paragraphs read as lines of their own, and a table inside
+// a cell is read in that cell, its rows listed once: they ran together as
+// one word, and the inner rows came again as rows of the outer table.
+function test_ws_office_file_api_table_cells_from_reader()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+	$cell = function ($inner) {
+		return '<w:tc>' . $inner . '</w:tc>';
+	};
+	$p = function ($text) {
+		return '<w:p><w:r><w:t>' . $text . '</w:t></w:r></w:p>';
+	};
+	$inner = '<w:tbl><w:tr>' . $cell($p('i1')) . $cell($p('i2')) . '</w:tr><w:tr>' . $cell($p('i3')) . $cell($p('i4')) . '</w:tr></w:tbl>';
+	$path = tempnam(sys_get_temp_dir(), 'pg_ws_office_api_');
+	$zip = new ZipArchive();
+	$zip->open($path, ZipArchive::OVERWRITE);
+	$zip->addFromString('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
+	$zip->addFromString('word/document.xml', '<?xml version="1.0"?><w:document xmlns:w="' . $w . '"><w:body>'
+		. '<w:tbl><w:tr>' . $cell($p('Ad') . $p('Soyad')) . $cell($p('A') . $inner . $p('Z')) . '</w:tr><w:tr>' . $cell($p('C')) . $cell($p('D')) . '</w:tr></w:tbl>'
+		. $p('Son')
+		. '</w:body></w:document>');
+	$zip->close();
+
+	$read = pg_office_read($path, 'tablo.docx', true);
+	unlink($path);
+
+	pg_assert_true($read['ok'], 'read: ' . $read['error']);
+
+	$paragraphs = ws_api_office_paragraphs($read['html']);
+
+	pg_assert_same(array('table_row', 'table_row', 'paragraph'), array_column($paragraphs, 'kind'), 'the outer table\'s two rows, then the paragraph');
+	pg_assert_same(array("Ad\nSoyad", "A\ni1\ti2\ni3\ti4\nZ"), $paragraphs[0]['cells'], 'a cell\'s paragraphs and its table\'s rows as lines');
+	pg_assert_same(array('C', 'D'), $paragraphs[1]['cells'], 'the second row');
+}
+
 function test_ws_office_file_api_slides()
 {
 	$slides = ws_api_office_slides(array(
