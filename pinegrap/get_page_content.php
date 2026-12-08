@@ -258,6 +258,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         ? pg_design_theme_links($row['style_look'] ?? '', $row['style_palette'] ?? '', $row['style_framework'] ?? '',
             pg_design_variables_url($style_id))
         : '';
+    // The look's key for <html data-pg-look>: what belongs to one look in the
+    // design's User Styles is scoped under it; '' when it wears none.
+    $pg_look_worn = ($style_layout === 'visual_designer' && function_exists('pg_design_worn_look'))
+        ? pg_design_worn_look($row['style_look'] ?? '', $row['style_framework'] ?? '')
+        : null;
     // The design's colour mode (2026.11.0, 11.0.186): light, dark or the
     // visitor's system on <html>; '' (and a database before the column)
     // leaves the page as it was.
@@ -802,6 +807,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // in an e-mail.
     if (!$email && $pg_color_mode !== '') {
         $content = pg_design_color_mode_apply($content, $pg_color_mode);
+    }
+    // The look the design wears, on <html> (pg_design_look_attr_apply()).
+    if (!$email && $pg_look_worn !== null) {
+        $content = pg_design_look_attr_apply($content, $pg_look_worn);
     }
 
     // ── Search marking ──────────────────────────────────────────────────────────
