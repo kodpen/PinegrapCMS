@@ -90,7 +90,7 @@ function ws_task_updated_announce($task_id, $changed)
 
 /**
  * The parts of a board workspace.board.changed speaks of, and what may
- * happen to each.
+ * happen to each: a label is never moved or deleted, only archived.
  *
  * @return array part => actions
  */
@@ -98,7 +98,7 @@ function ws_board_changed_parts()
 {
     return array(
         'column' => array('created', 'updated', 'moved', 'deleted'),
-        'label'  => array('created', 'updated', 'moved', 'archived', 'restored', 'deleted'),
+        'label'  => array('created', 'updated', 'archived', 'restored'),
         'field'  => array('created', 'updated', 'moved', 'deleted'),
     );
 }
@@ -110,7 +110,7 @@ function ws_board_changed_parts()
  *
  * @param int    $channel_id
  * @param string $part   column, label or field
- * @param string $action created, updated, moved, deleted (a label: archived, restored too)
+ * @param string $action created, updated, moved, deleted; a label: created, updated, archived, restored
  * @param int    $id     the column, label or field
  * @param int    $by     who did it
  */

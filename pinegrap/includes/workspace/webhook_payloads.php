@@ -137,7 +137,7 @@ function ws_webhook_event_payloads()
 			'fields' => array(
 				'channel_id' => array('integer', 'The channel whose board changed; 0 for a label of the whole team, which every board offers.'),
 				'part'       => array('string', 'column, label or field (a task field of the channel).'),
-				'action'     => array('string', 'created, updated, moved or deleted; a label also archived or restored.'),
+				'action'     => array('string', 'A column or a field: created, updated, moved or deleted; a label: created, updated, archived or restored.'),
 				'id'         => array('integer', 'The column, label or field.'),
 				'by'         => array('integer', 'Who did it.')
 			),

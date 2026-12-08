@@ -89,10 +89,13 @@ function test_workspace_task_events_board_parts()
 	pg_assert_same(array('column', 'label', 'field'), array_keys($parts));
 
 	foreach ($parts as $part => $actions) {
-		foreach (array('created', 'updated', 'deleted') as $action) {
+		foreach (array('created', 'updated') as $action) {
 			pg_assert_true(in_array($action, $actions, true), $part . ' ' . $action);
 		}
 	}
+
+	pg_assert_same(array('created', 'updated', 'archived', 'restored'), $parts['label'], 'a label is archived, never deleted');
+	pg_assert_same(array('created', 'updated', 'moved', 'deleted'), $parts['field']);
 
 	$sample = ws_webhook_event_payloads()['workspace.board.changed']['sample'];
 	pg_assert_true(isset($parts[$sample['part']]) && in_array($sample['action'], $parts[$sample['part']], true), 'the sample is one of them');
