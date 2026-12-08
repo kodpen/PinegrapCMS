@@ -5,7 +5,7 @@ description: An agent edits any canvas of its channel in place (POST|PATCH messa
 
 ## What can an edit do?
 - `ws_canvas_edit_apply($doc, $operations)` (`includes/workspace/canvas_edit.php`, pure but for the sanitizer) applies at most 20 operations in order, all or none, to the newest version's document: `add` (svg; box optional: its own size made to fit the artboard and centred, `ws_canvas_fit_box()`), `replace` (an svg layer's drawing, its box kept, its view box the new root's).
-- Also `remove`, `text` (a text layer's words, `color` #rrggbb), `box` (any of x, y, w, h, rot; numbers only, w and h above 0, nothing beyond 100000).
+- Also `remove`, `text` (a text layer's words, `color` #rrggbb; the box refitted, its aligned side kept, `ws_canvas_edit_text_refit()`, since the server's picture draws from `x`), `box` (any of x, y, w, h, rot; numbers only, w and h above 0, nothing beyond 100000).
 - `svg`: the whole canvas anew through `ws_canvas_from_svg()`, the background kept unless given; on several scenes the open one alone (`agent-canvas-scenes.md`).
 - `chart`: the whole canvas (on several scenes the open one) drawn from data by the drawing guide (`agent-canvas-chart.md`). A data layer (add type data, the data operation) shows a Workspace table that follows its rows (`agent-canvas-data-layers.md`).
 - `add` and `svg` take `layers: "split"` for a layer per element (`agent-canvas-layers.md`). `add` with a `type`, and `style`, `order`, `name`, `lock`: `agent-canvas-layer-writes.md`.

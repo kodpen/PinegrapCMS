@@ -328,6 +328,15 @@ function ws_canvas_write_layer($doc, $op, $file, $catalog)
     $bw = max(1, (int) ($board['width'] ?? 1));
     $bh = max(1, (int) ($board['height'] ?? 1));
     $type = (string) $op['type'];
+
+    // A place that is no number is refused here, before the centring sums
+    // below would throw on it.
+    foreach (array('x', 'y') as $key) {
+        if (array_key_exists($key, $op) && !is_int($op[$key]) && !is_float($op[$key])) {
+            return 'box';
+        }
+    }
+
     $at = function ($layer) use ($op, $bw, $bh) {
         $layer['x'] = array_key_exists('x', $op) ? $op['x'] : ($bw - $layer['w']) / 2;
         $layer['y'] = array_key_exists('y', $op) ? $op['y'] : ($bh - $layer['h']) / 2;
@@ -365,6 +374,7 @@ function ws_canvas_write_layer($doc, $op, $file, $catalog)
     if ($type === 'icon') {
         $code = ws_canvas_write_icon($op['icon'] ?? null);
         $color = ws_canvas_write_colour($op, 'color', '#212529');
+        $opacity = ws_canvas_write_number($op, 'opacity', 0, 1, 1);
 
         if (!$code) {
             return 'icon';
@@ -374,9 +384,13 @@ function ws_canvas_write_layer($doc, $op, $file, $catalog)
             return 'color';
         }
 
+        if ($opacity === false) {
+            return 'style';
+        }
+
         $side = ws_canvas_split_round(floor(min($bw, $bh) / 5 * 100 + 0.5) / 100);
 
-        return $at(array('type' => 'glyph', 'set' => 'bi', 'code' => $code, 'color' => $color, 'w' => $side, 'h' => $side, 'rot' => 0, 'opacity' => 1));
+        return $at(array('type' => 'glyph', 'set' => 'bi', 'code' => $code, 'color' => $color, 'w' => $side, 'h' => $side, 'rot' => 0, 'opacity' => $opacity));
     }
 
     if ($type === 'picture') {
@@ -384,6 +398,12 @@ function ws_canvas_write_layer($doc, $op, $file, $catalog)
 
         if (!is_array($found)) {
             return 'picture';
+        }
+
+        $opacity = ws_canvas_write_number($op, 'opacity', 0, 1, 1);
+
+        if ($opacity === false) {
+            return 'style';
         }
 
         $fw = max(1, (int) $found['width']);
@@ -395,7 +415,7 @@ function ws_canvas_write_layer($doc, $op, $file, $catalog)
             $k = 0.4 * min($bw, $bh);
         }
 
-        return $at(array('type' => 'image', 'src' => (string) $found['url'], 'fileId' => (int) $found['id'], 'w' => $fw * $k, 'h' => $fh * $k, 'rot' => 0, 'opacity' => 1));
+        return $at(array('type' => 'image', 'src' => (string) $found['url'], 'fileId' => (int) $found['id'], 'w' => $fw * $k, 'h' => $fh * $k, 'rot' => 0, 'opacity' => $opacity));
     }
 
     if ($type === 'shape') {
@@ -460,6 +480,54 @@ function ws_canvas_write_layer($doc, $op, $file, $catalog)
     }
 
     return 'type';
+}
+
+/**
+ * A line or arrow layer's box again from its ends after its stroke changed:
+ * as thick as the stroke (an arrow as its head, when that is wider), around
+ * the same middle, as the editor's refitLine() leaves it. Any other layer as
+ * it is. Pure.
+ *
+ * @param array $layer
+ * @return array
+ */
+function ws_canvas_write_line_refit($layer)
+{
+    $type = (string) ($layer['type'] ?? '');
+
+    if (!in_array($type, array('line', 'arrow'), true)) {
+        return $layer;
+    }
+
+    $len = (float) ($layer['w'] ?? 0);
+    $stroke = (float) ($layer['stroke'] ?? 0);
+    $stroke = $stroke ?: 1;
+    $thick = $stroke;
+
+    if ($type === 'arrow') {
+        // M.arrowHead(): a dot head, else one at most 0.6 of the line long.
+        $head = (($layer['head'] ?? '') === 'dot') ? $stroke * 3.2 : min($len * 0.6, max($stroke * 3.4, 6)) * 0.62;
+        $thick = max($stroke, $head);
+    }
+
+    $cy = (float) ($layer['y'] ?? 0) + (float) ($layer['h'] ?? 0) / 2;
+    $round = function ($n) {
+        return ws_canvas_split_round(floor($n * 100 + 0.5) / 100);
+    };
+
+    // A mirrored line runs the other way: its ends swap, its angle turns
+    // half round.
+    if (!empty($layer['mirror'])) {
+        $rot = fmod((float) ($layer['rot'] ?? 0) + 180, 360);
+        $rot = ($rot > 180) ? $rot - 360 : (($rot <= -180) ? $rot + 360 : $rot);
+        $layer['rot'] = ws_canvas_split_round($rot);
+        unset($layer['mirror']);
+    }
+
+    $layer['y'] = $round($cy - $thick / 2);
+    $layer['h'] = $round($thick);
+
+    return $layer;
 }
 
 /**

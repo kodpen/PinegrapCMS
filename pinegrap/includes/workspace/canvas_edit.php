@@ -470,6 +470,12 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
                 return $fail('box', $i);
             }
 
+            $layer = ws_canvas_edit_named($layer, $doc, $op);
+
+            if (!is_array($layer)) {
+                return $fail($layer, $i);
+            }
+
             $doc['layers'][] = $layer;
             continue;
         }
@@ -530,7 +536,8 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
                 return $fail(is_array($fields) ? 'style' : $fields, $i);
             }
 
-            $doc['layers'][$at] = ws_canvas_edit_text_refit(array_merge($layer, $fields));
+            $styled = ws_canvas_edit_text_refit(array_merge($layer, $fields));
+            $doc['layers'][$at] = array_key_exists('stroke', $fields) ? ws_canvas_write_line_refit($styled) : $styled;
             continue;
         }
 
@@ -573,6 +580,10 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
             if ($color !== null) {
                 $layer['color'] = strtolower($color);
             }
+
+            // New words take a new box, the aligned side kept, as the editor
+            // and the server's picture lay them out.
+            $layer = ws_canvas_edit_text_refit($layer);
         } else {
             // replace: an svg layer's drawing, where it was.
             $svg = $op['svg'] ?? '';
