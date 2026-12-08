@@ -319,3 +319,49 @@ function test_image_editor_resize_text_of_scene()
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
 	pg_assert_same(array('New words', 'Old words', null, null), $r, 'each text from its own scene');
 }
+
+// A small text of the scene open at Make keeps that scene's id: once another
+// scene is opened (a duplicate keeps the ids), the line still names the
+// words of the scene they were found in, and Show does not pick a layer of
+// the scene now open.
+function test_image_editor_resize_line_after_scene_switch()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_artboard', '_resize') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_resize_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = { fileId: 7, fileName: "Poster.png" }; e.saveMode = "replace"; e.tools = { list: ["select"] };' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'e.doc = { artboard: { width: 1000, height: 1000, background: "#ffffff" }, scene: "s1", scenes: [{ id: "s1" }, { id: "s2", layers: [{ id: "t", type: "text", text: "Copy words", x: 400, y: 100, w: 200, h: 20, rot: 0, size: 40 }] }],'
+		. ' layers: [{ id: "t", type: "text", text: "Terms", x: 400, y: 600, w: 200, h: 20, rot: 0, size: 18 }] };' . "\n"
+		. 'e.layersReady = function () { return Promise.resolve(); }; e.renderPanel = e.hideMessage = e.showMessage = none;' . "\n"
+		. 'e.sendBody = function (mode) { return { action: "save", mode: mode, doc: this.doc }; };' . "\n"
+		. 'e.request = function () { return Promise.resolve({ status: "success", id: 1, name: "f1" }); };' . "\n"
+		. 'e.resizeState.ticks = ["banner"]; e.resizeMake();' . "\n"
+		. 'setTimeout(function () {' . "\n"
+		. '  M.sceneOpen(e.doc, "s2");' . "\n"
+		. '  var s = e.resizeState.result.small[0], l = e.resizeTextOf(s);' . "\n"
+		. '  console.log(JSON.stringify({ small: e.resizeState.result.small, name: l ? l.text : null, open: e.resizeOnOpen(s) }));' . "\n"
+		. '}, 50);'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(array('id' => 't', 'scene' => 's1')), $r['small'], 'the small text keeps the scene it was found in');
+	pg_assert_same('Terms', $r['name'], 'named from that scene once another is open');
+	pg_assert_false($r['open'], 'not on the scene now open, so Show does not pick it');
+}
