@@ -680,13 +680,25 @@ function pg_security_finding_act($id, $action, $note, $user_id)
 }
 
 /**
+ * What the run line adds when the last file pass ran without the release
+ * reference.
+ *
+ * @return string plain text
+ */
+function pg_security_files_unjudged_text()
+{
+    return lang('The release reference was not available, so unknown and retired PHP files still on disk were not checked again.');
+}
+
+/**
  * The last run's line: when it finished and what it read, or what a running
  * scan is doing.
  *
  * @param array $state From pg_security_scan_state()
+ * @param bool $unjudged The last file pass ran without the release reference (pg_security_files_last_unjudged())
  * @return string HTML
  */
-function pg_security_section_run_line(array $state)
+function pg_security_section_run_line(array $state, $unjudged = false)
 {
     if ((int) $state['started'] > 0) {
         return h(pg_security_scan_progress($state));
@@ -703,7 +715,7 @@ function pg_security_section_run_line(array $state)
             h(pg_format_number((int) $state['last_files'], 0)),
             h(pg_format_number((int) $state['last_records'], 0)),
         ),
-    ));
+    )) . ($unjudged ? ' ' . h(pg_security_files_unjudged_text()) : '');
 }
 
 /**

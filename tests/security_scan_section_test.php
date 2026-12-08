@@ -120,6 +120,19 @@ function test_security_scan_progress_line()
 	pg_assert_same(lang('Checking accounts and settings'), pg_security_scan_progress(pg_security_scan_state(array('started' => 5, 'phase' => 'accounts'))));
 }
 
+// A file pass without the release reference says so after the last run, so
+// the unknown and retired PHP rows left open are not read as judged.
+function test_security_section_run_line_says_files_were_not_judged()
+{
+	$note = h(pg_security_files_unjudged_text());
+	$done = pg_security_scan_state(array('last_finished' => time() - 60, 'last_files' => 10, 'last_records' => 2));
+
+	pg_assert_contains($note, pg_security_section_run_line($done, true));
+	pg_assert_false(strpos(pg_security_section_run_line($done), $note) !== false, 'judged run');
+	pg_assert_false(strpos(pg_security_section_run_line(pg_security_scan_state(array('started' => 5, 'phase' => 'files')), true), $note) !== false, 'a running scan');
+	pg_assert_false(strpos(pg_security_section_run_line(pg_security_scan_state(null), true), $note) !== false, 'no scan yet');
+}
+
 function test_security_rule_text_covers_every_kind()
 {
 	$kinds = array_merge(array_keys(pg_security_file_kinds()), array_keys(pg_security_content_kinds()), pg_security_accounts_kinds());

@@ -7552,6 +7552,7 @@
     "The release is published.": "Yayın yayımlandı.",
     "The release note is published.": "Sürüm notu yayımlandı.",
     "The release on a listening service. Leave empty to hide the button.": "Yayının bir dinleme hizmetindeki sayfası. Düğmeyi gizlemek için boş bırakın.",
+    "The release reference was not available, so unknown and retired PHP files still on disk were not checked again.": "Sürüm başvurusu alınamadı; diskte duran bilinmeyen ve eski sürüm PHP dosyaları yeniden denetlenmedi.",
     "The remainder of a division": "Bölümden kalan",
     "The remainder of a division, with the sign of the divisor.": "Bölümden kalan, bölenin işaretiyle.",
     "The remaining spots of this event changed while the screen was open: it is now {var:1}. Check them and save again.": "Bu etkinliğin kalan yerleri ekran açıkken değişti: şu an {var:1}. Kontrol edip yeniden kaydedin.",

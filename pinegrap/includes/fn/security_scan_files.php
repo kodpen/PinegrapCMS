@@ -686,9 +686,88 @@ function pg_security_files_judged_kinds($reference)
     return $kinds;
 }
 
+/**
+ * The findings of a run without the release reference that are gone all the
+ * same: the file at their place no longer exists. A file still there cannot
+ * be judged without the reference and keeps its finding; so does a place
+ * under a folder the walk could not list.
+ *
+ * @param array $rows Rows with id and place
+ * @param string[] $unread Folder places the walk could not list
+ * @param callable $exists function (string $place): bool, is the file still on disk
+ * @return int[]
+ */
+function pg_security_files_gone_ids(array $rows, array $unread, callable $exists)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        $place = (string) $row['place'];
+
+        if (!pg_security_place_unread($place, $unread) && !$exists($place)) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * Did the last finished file pass run without the release reference, so
+ * that unknown, retired and shell-marked PHP files still on disk were not
+ * judged?
+ *
+ * @param array $state From pg_security_files_state()
+ * @return bool
+ */
+function pg_security_files_unjudged(array $state)
+{
+    return ((int) $state['last_finished'] > 0) && ((string) $state['last_reference'] === '');
+}
+
 // ---------------------------------------------------------------------------
 // Disk and database
 // ---------------------------------------------------------------------------
+
+/**
+ * Is the file a finding's place names still on disk? A place that maps to no
+ * file, or a file in a folder that cannot be read, counts as there: only a
+ * file surely gone is judged without the reference.
+ *
+ * @param string $place
+ * @return bool
+ */
+function pg_security_place_on_disk($place)
+{
+    $path = pg_security_place_disk_path($place);
+
+    if (($path === '') || file_exists($path) || is_link($path)) {
+        return true;
+    }
+
+    $folder = dirname($path);
+
+    return is_dir($folder) && !is_readable($folder);
+}
+
+/**
+ * Is the last finished file pass one that ran without the release reference?
+ * The row is read from the table, not through pg_config_text(): that keeps
+ * the value it read first in the request, and the Scan now step that ends
+ * the file pass saved a new one since.
+ *
+ * @return bool
+ */
+function pg_security_files_last_unjudged()
+{
+    if (!pg_security_finding_ready() || !pg_schema_has('config_text')) {
+        return false;
+    }
+
+    $stored = db_value("SELECT value FROM config_text WHERE name = '" . e(PG_SECURITY_FILES_STATE) . "'");
+
+    return pg_security_files_unjudged(pg_security_files_state(json_decode((string) $stored, true)));
+}
 
 /**
  * The places the release reference lists, as place => true, and which
@@ -1079,6 +1158,24 @@ function pg_security_files_close($started, $reference, $now, array $unread = arr
 {
     pg_security_scan_close_kinds(pg_security_files_judged_kinds($reference), (int) $started, $unread);
 
+    // Without the reference a file still there is not judged, but one that is
+    // gone (Clean Up deleted it, a person removed it) needs no reference.
+    if ((string) $reference === '') {
+        $kinds = array('file_php_unknown', 'file_php_retired', 'file_shell_mark');
+        $rows = db_items(
+            (string) pg_db_bind(
+                "SELECT id, place FROM security_finding WHERE kind IN (?, ?, ?) AND state IN (?, ?) AND last_seen < ?",
+                array_merge($kinds, array(PG_SECURITY_STATE_OPEN, PG_SECURITY_STATE_IGNORED, (int) $started)),
+                'escape'
+            )
+        );
+        $ids = pg_security_files_gone_ids(is_array($rows) ? $rows : array(), $unread, 'pg_security_place_on_disk');
+
+        foreach (array_chunk($ids, 500) as $chunk) {
+            db_q("UPDATE security_finding SET state = '" . PG_SECURITY_STATE_GONE . "' WHERE id IN (" . implode(', ', $chunk) . ")");
+        }
+    }
+
     db_q(
         "DELETE FROM security_finding WHERE state = ? AND last_seen < ?",
         array(PG_SECURITY_STATE_GONE, (int) $now - PG_SECURITY_GONE_KEEP)
@@ -1119,8 +1216,8 @@ function pg_security_files_run($budget)
     }
 
     // A pass that started without a reference, or lost it on the way, does
-    // not judge by one: its unknown-PHP and shell findings are not marked
-    // gone either (pg_security_files_judged_kinds()).
+    // not judge by one: its unknown-PHP and shell findings are marked gone
+    // only when their file no longer exists (pg_security_files_close()).
     $has_reference = ($reference['source'] !== '') && ($state['reference'] !== '');
     $walk = pg_security_files_advance(
         $state,

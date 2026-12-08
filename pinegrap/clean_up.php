@@ -41,7 +41,7 @@ $file_list = pg_clean_up_file_list();
 //
 // The rest of what stays is data nothing writes again, listed with the
 // reason for each in pg_clean_up_temp_keep() (includes/fn/files.php): the
-// accountant packs, the firewall's CSP reports and queues, the PHP error log,
+// integrity references, the accountant packs, the firewall's CSP reports and queues, the PHP error log,
 // today's AI counter and the server rules repair's backups.
 $temp_directory = 'data/temp';
 $temp_keep = pg_clean_up_temp_keep();

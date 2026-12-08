@@ -182,7 +182,7 @@ $firewall_parts['scan'] = array('html' => '
                     </div>' . ($scan_ready ? '
                     <div class="col-12">
                         <div class="d-flex flex-wrap align-items-center gap-3">
-                            <span class="pg-text-2" id="pg_scan_run_line" role="status" aria-live="polite">' . pg_security_section_run_line($scan_state) . '</span>
+                            <span class="pg-text-2" id="pg_scan_run_line" role="status" aria-live="polite">' . pg_security_section_run_line($scan_state, pg_security_files_last_unjudged()) . '</span>
                             <button type="button" class="pg-button pg-button-quiet pg-button-sm" id="pg_scan_now" data-pg-scan-failed="' . h(lang('The scan could not go on. Reload the page and try again.')) . '"><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Scan now') . '</span></button>
                         </div>
                     </div>
