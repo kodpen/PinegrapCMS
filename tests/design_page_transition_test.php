@@ -170,3 +170,25 @@ function test_design_page_transition_script()
 	pg_assert_same('color: red;', $r['drop'], 'removed');
 	pg_assert_same(array('hero-picture', 'hero-picture-3', 'element'), $r['suggest'], 'suggested names');
 }
+
+// A body holding the declaration twice, or after a comment (typed in the
+// element's Custom style): switched off, no name is left behind, and the
+// name after a comment is read.
+function test_design_page_transition_name_every_declaration()
+{
+	$js = 'var P = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_page_transition.js') . ');' . "\n"
+		. 'console.log(JSON.stringify({'
+		. ' twice: P.withName("view-transition-name: a; view-transition-name: b;", ""),'
+		. ' twiceSwap: P.withName("color: red; view-transition-name: a; view-transition-name: b;", "c"),'
+		. ' comment: P.withName("color: red; /* kept */ view-transition-name: a;", ""),'
+		. ' commentOf: P.nameOf("color: red; /* kept */ view-transition-name: a;")'
+		. ' }));';
+	$r = _test_page_transition_node($js);
+	if ($r === null) {
+		return;
+	}
+	pg_assert_same('', $r['twice'], 'both declarations removed');
+	pg_assert_same("color: red;\nview-transition-name: c;", $r['twiceSwap'], 'one name left, the new one');
+	pg_assert_same('color: red; /* kept */', $r['comment'], 'a declaration after a comment is removed');
+	pg_assert_same('a', $r['commentOf'], 'a declaration after a comment is read');
+}
