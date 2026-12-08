@@ -67,6 +67,27 @@ function test_workspace_writing_rules_lines_say_what_is_drawn()
 	pg_assert_contains('<ol class="ws-list">', ws_render_body("Steps:\n1. one\n2. two\n\nDone.", array()), 'a numbered list with an empty line after it');
 }
 
+// Every tag the lines name keeps its place once sent: a message is saved
+// through ws_tokens_normalise(), which drops a tag whose sign does not fit
+// its kind (a person with "#"); a numbered list counts 1, 2, 3, so the lines
+// name the second number too, as "1. " twice stays text.
+function test_workspace_writing_rules_tags_and_numbers_survive()
+{
+	$lines = implode("\n", ws_writing_rules_lines());
+
+	pg_assert_true(preg_match_all('/<[@#][a-z_]+:ID>/', $lines, $tags) > 0, 'the lines name a tag');
+	pg_assert_contains('<@user:ID>', $lines, 'the lines name how a person is tagged');
+
+	foreach ($tags[0] as $tag) {
+		$sent = str_replace('ID', '5', $tag);
+
+		pg_assert_same($sent, ws_tokens_normalise($sent), 'kept once sent: ' . $tag);
+	}
+
+	pg_assert_contains('"2. "', $lines, 'the lines say the numbers count up');
+	pg_assert_false(strpos(ws_render_body("1. one\n1. two", array()), '<ol') !== false, 'a list numbered 1, 1 stays text');
+}
+
 function test_workspace_writing_rules_length()
 {
 	$length = strlen(implode("\n", ws_writing_rules_lines()));
