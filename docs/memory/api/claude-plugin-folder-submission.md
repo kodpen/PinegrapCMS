@@ -26,7 +26,7 @@ description: The directory's plugin submission form against the Pinegrap bundle:
 ## What does the owner still owe?
 - Confirm `icon.png` (the mascot) or give another square PNG/JPEG; `claude plugin validate` accepts it.
 - `termsOfServiceUrl`: no address was chosen; the pages do not say whether the directory needs one.
-- The pages `/claude` and `/claude-privacy` on pinegrap.com (written by another step); leave to push the bundle's commit; making the repository public.
+- The pages `/claude` and `/claude-privacy` on pinegrap.com (written by another step); making the repository public.
 - A test site with an account and sample data, at least three example prompts, the plugin submission and the separate connector submission, accepting the terms.
 - An install line (`/plugin install pinegrap --marketplace <owner>/<repo>`) needs a `marketplace.json`; the directory does not ask for one, so the README has none.
 
