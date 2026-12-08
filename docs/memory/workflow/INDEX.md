@@ -61,6 +61,7 @@
 - bug-hunt-areas-affiliates-points.md: Bug hunt of affiliates and reward points (2026-12-01): faults fixed, the recurring-commission issue, what read clean
 - bug-hunt-areas-agent-activity.md: Bug hunt of the Workspace Agents card activity (2026-12-05, #13598): four fixes to Ask again, Cancel and the counts, what read clean, what is left
 - bug-hunt-areas-agent-channel-tools.md: The bug hunt in the agent channel's tools (plan agents-channel-tools CT1-CT4), 2026-12-01: the fault fixed, the screen check, what was read clean
+- bug-hunt-areas-agent-feedback.md: Bug hunt of Right or Wrong on an agent's reply (includes/workspace/agent_feedback.php, its workspace.js part, GET /workspace/agent-feedback, 2026-12-08): the fault fixed, what was read clean
 - bug-hunt-areas-agent-guide.md: The bug hunt in the AI agent guide and the refused calls (built in #10709 to #11236), PR #11805: the faults fixed, what was read clean and what was seen and left [decision: here]
 - bug-hunt-areas-agent-memory-search.md: Bug hunt of the agent memory search and the channel reads (2026-12-08, #14363): one fix (a poll agent's not-seen line said "last knock"), the rest read clean
 - bug-hunt-areas-agent-page-words.md: Bug hunt of an agent changing a page's words without the canvas (2026-12-04): replace_text, an application applying its own words-only proposal, the guide; fixed and clean
@@ -121,6 +122,7 @@
 - bug-hunt-areas-booking-agenda.md: The second bug hunt of the booking agenda (2026-12-05, PR #13780): view_bookings.php, edit_booking.php, includes/fn/booking_agenda.php; what it fixed, what read clean, what was left
 - bug-hunt-areas-booking-settings.md: The bug hunt of Settings › Bookings (2026-12-05, PR #13667): services, staff, rules, weekly hours and exceptions in booking_settings.php; what it fixed, what read clean, what was left and why
 - bug-hunt-areas-booking-visitor.md: The bug hunt of bookings on the visitor's side (2026-11-20): the widget's endpoint, the slot engine, hold and confirm, the manage page, the deposit payment; what it fixed and what read clean
+- bug-hunt-areas-bulk-sources.md: Bug hunt of the bulk product draft sources (bulk_sources.php, PR #14388, 2026-12-08): what was read, the four faults fixed, what was left and why
 - bug-hunt-areas-calendar-event-form.md: Bug hunt of the calendar event form (2026-12-05): two faults of the repeating event's room check fixed, what was read clean, the repeat count left as a bug issue
 - bug-hunt-areas-calendar-event-locations.md: Bug hunt of calendar event locations (2026-12-06, #13956): two room check faults fixed, what was read clean, the Workspace move left as bug issue #13960
 - bug-hunt-areas-calendar-events.md: Bug hunt 29 of calendar events, repeats and the calendar feeds (.ics, Workspace subscription): four faults fixed, what was read clean, what was left
@@ -286,12 +288,14 @@
 - bug-hunt-areas-flow-loops-templates.md: Bug hunt of the flow loops, templates, saved templates and anchors (bug-hunt-areas-13.md, 2026-11-29): what was read, the two faults fixed, what was found clean
 - bug-hunt-areas-flow-mail-campaign.md: Bug hunt of the flow e-mail box sent as a campaign (2026-12-08): one footer fix, what read clean, what is left
 - bug-hunt-areas-flow-records.md: Bug hunt of 2026-12-08 on the flow boxes that read site records (list_records, record_get): what was read, the live-date fault fixed, what read clean
+- bug-hunt-areas-flow-run-chain.md: Bug hunt of the flow run chain's inbox line and Add › Start a flow (flow_run_chain_notice.php, flow_run_cards.php), 2026-12-08, PR #14387: three fixed, read clean, left
 - bug-hunt-areas-flow-values.md: Bug hunt of the flow value boxes (constants and derived value box, flow_values.php and the canvas): what was read, the two number-reading faults fixed, what was left and why [decision: decisions-made-product-32.md]
 - bug-hunt-areas-flow-waits.md: The bug hunt in Workspace flows that wait, the run side (architect 2026-11-26, request 3068): one fault fixed (the claim time a waiting box counts from), what was read clean, what was left [decision: here]
 - bug-hunt-areas-flow-whatsapp-box.md: Bug hunt of the flow Send a WhatsApp message box (flow_whatsapp_box.php and its canvas fields): the chip names and hidden variables fixed, the issue opened, what was read clean and what was left
 - bug-hunt-areas-flows-assist-box.md: Bug hunt of the flow box "Complete with an assistant" (AB1-AB6), 2026-12-04: four faults fixed in its jobs and card; what read clean and what was left
 - bug-hunt-areas-flows-outside-doors.md: The bug hunt in Workspace flows reached from outside and by another hand (web address start, shares, a role-3 member's flows; architect 2026-11-26, request 3045): fixed, read clean, left [decision: here]
 - bug-hunt-areas-folder-view-widget.md: Bug hunt of the Folder View system widget (includes/fn/widgets_folder_view.php, PR #14154): what was read, the three faults fixed, what read clean
+- bug-hunt-areas-followups.md: Bug hunt of Workspace follow-ups (includes/workspace/followups.php, 2026-12-08): a record tag without an id refused, the open follow-up found again in another channel; what was read clean
 - bug-hunt-areas-form-field-form.md: The bug hunt of the form field form shared by Create Field and Edit Field (2026-12-05): three faults fixed, what was read clean, what was left
 - bug-hunt-areas-form-item-view.md: Bug hunt of the classic form item view, its Edit Form Item View screen and the form view directory (2026-12-06): what was fixed, read clean and left
 - bug-hunt-areas-form-list-view-editor.md: Bug hunt of the Edit Form List View screen (2026-12-06): what was read, the three faults fixed (date filter values, Expand by Default, result limits) and what was left
@@ -520,6 +524,7 @@
 - bug-hunt-areas-screen-connections-accounting.md: The screen hunt of the accounting pages of Connections and the accounting sync's Events card (2026-12-08, #14347, bug-hunt-areas-11): two Paraşüt faults fixed, what was opened and read clean
 - bug-hunt-areas-screen-dashboard-first-day.md: Screen hunt of the dashboard's first day (2026-11-29, PR #12426): "Write a post", "Set up your site", "What is this site for?"; opened, fixed, read clean
 - bug-hunt-areas-screen-document-head-files.md: Hunt of screen-document-head-files (bug-hunt-areas-11, 2026-11-29): Artifact Canvas, file window, Quick Look, a channel's Preview under the document head; what it fixed, what read clean
+- bug-hunt-areas-screen-document-head-notes.md: Second hunt of screen-document-head-notes (bug-hunt-areas-11, 2026-12-08, #14386): My Notes' head, a channel note's Edit window, a Data table's head; what it fixed, what read clean
 - bug-hunt-areas-screen-file-manager.md: Hunt of screen-file-manager (bug-hunt-areas-13, 2026-12-08): the File Manager list, tree drawer, bin, Filters, longest name, phone; what it fixed, what read clean
 - bug-hunt-areas-screen-flows-first-use.md: Screen hunt of the Flows screens after plan flows-first-use FF1-FF4 (2026-12-03, PR #13120): List view, run card, Quick setup's Summary, untitled box names; four faults fixed
 - bug-hunt-areas-screen-help-centre.md: Bug hunt of the help centre's panel screens (screen-help-centre, 2026-11-29): faults fixed, what was read clean, what was left

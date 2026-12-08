@@ -623,7 +623,7 @@ description: Generated from the module field of the memory files: each includes/
 - `walk_in_queue`: [[walk-in-overview]], [[walk-in-queue]], [[walk-in-queue-rules]]
 - `walk_in_queue_arrivals`: [[walk-in-queue-arrivals]]
 - `walk_in_queue_desk`: [[bug-hunt-areas-walk-in-desk-report]], [[walk-in-queue-desk]]
-- `walk_in_queue_places`: [[walk-in-queue-places]]
+- `walk_in_queue_places`: [[walk-in-queue-desk-services]], [[walk-in-queue-places]]
 - `walk_in_queue_report`: [[walk-in-queue-report]]
 - `walk_in_queue_screens`: [[walk-in-queue-lobby-kiosk]]
 - `walk_in_queue_store`: [[walk-in-queue-store]]
