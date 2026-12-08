@@ -110,7 +110,7 @@ function test_ws_flow_run_values_outputs_kept_back()
 function test_ws_flow_run_values_wired()
 {
 	$present = (new ReflectionFunction('ws_api_flow_run_step_present'))->getNumberOfParameters();
-	pg_assert_same(4, $present);
+	pg_assert_same(5, $present);
 	pg_assert_same(array('from' => 'string', 'on' => 'string', 'taken' => 'boolean'), ws_api_flow_run_step_schema()['threads_in'][0]);
 	pg_assert_same('object', ws_api_flow_run_step_schema()['outputs']);
 }

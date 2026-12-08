@@ -1402,9 +1402,11 @@ function ws_api_flow_step_outputs($kind, $stored, $edit)
  * @param bool       $edit   the reader may change the flow
  * @param array|null $states ws_flow_step_states() of the run's boxes, for
  *                           threads_in (none: every arrow untaken)
+ * @param array      $jobs   ws_assist_api_run_jobs() of the run, for the
+ *                           job of an assist box
  * @return array
  */
-function ws_api_flow_run_step_present($step, $graph, $edit = false, $states = null)
+function ws_api_flow_run_step_present($step, $graph, $edit = false, $states = null, $jobs = array())
 {
     $node = ws_flow_graph_node($graph, $step['node_id']);
     $kind = $node ? (string) $node['kind'] : '';
@@ -1426,6 +1428,9 @@ function ws_api_flow_run_step_present($step, $graph, $edit = false, $states = nu
         'outputs'     => (object) ws_api_flow_step_outputs($kind, $step['result'], $edit),
         'result'      => mb_substr(ws_flow_text_with_reason(ws_step_result_shown($kind, (string) $step['outcome'], ws_flow_result_text($step['result']), $edit), (string) $step['status'], (string) $step['result'], $edit), 0, WS_API_FLOW_RESULT_CHARS),
         'empty_values' => ws_flow_empty_present((string) $step['status'], (string) $step['result']),
+        // The job a "Complete with an assistant" box started: GET
+        // /workspace/assist-jobs/{id}.
+        'assist'      => (($kind === 'assist') && function_exists('ws_assist_api_step_job')) ? ws_assist_api_step_job($jobs[(int) ($step['id'] ?? 0)] ?? null) : null,
     );
 }
 
@@ -1448,6 +1453,7 @@ function ws_api_flow_run_step_schema()
         'outputs'     => 'object',
         'result'      => 'string',
         'empty_values' => array(array('node_id' => 'string', 'token' => 'string', 'key' => 'string', 'box' => 'string', 'name' => 'string')),
+        'assist'      => 'WorkspaceFlowRunAssistJob?',
     );
 }
 
@@ -1489,6 +1495,7 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
     $full = ($steps !== null) && ($graph !== null);
     $edit = ((string) $run['access'] === 'edit');
     $states = $full ? ws_flow_step_states($steps) : array();
+    $jobs = ($full && function_exists('ws_assist_api_run_jobs')) ? ws_assist_api_run_jobs((int) $run['id']) : array();
 
     if ($result === null) {
         $result = $full ? ws_flow_run_result_of($run, $steps, $graph) : (string) ($run['result'] ?? '');
@@ -1511,8 +1518,8 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
         'updated_at'  => ws_flow_time($run['updated_at']),
         'finished_at' => ws_flow_time($run['finished_at']),
         'result'      => (string) $result,
-        'steps'       => $full ? array_map(function ($step) use ($graph, $edit, $states) {
-            return ws_api_flow_run_step_present($step, $graph, $edit, $states);
+        'steps'       => $full ? array_map(function ($step) use ($graph, $edit, $states, $jobs) {
+            return ws_api_flow_run_step_present($step, $graph, $edit, $states, $jobs);
         }, $steps) : null,
         'graph'       => $full ? ws_api_flow_graph_present($graph, $edit) : null,
     );
