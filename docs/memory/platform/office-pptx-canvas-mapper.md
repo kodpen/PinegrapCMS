@@ -13,15 +13,15 @@ module: office_pptx_canvas
 - Text size px = `sz` / 100 × 4 / 3; line height = `spcPts` / `sz`, a percent spacing × 1.2, none 1.2; letter spacing em = `spc` / `sz`.
 
 ## How is a text box mapped?
-- One text layer: the first run's style, the first paragraph's alignment (centre, right, else left); a paragraph is a new line, and a paragraph wider than its box's inner width is broken between words (the canvas's text has no wrap). A box with `wrap="none"` is not broken.
-- Widths come from `$options['measure']` (text, layer) => px; the default `pg_pptx_canvas_measure()` estimates by letter classes, a little short so a line that fits in the file is not broken.
-- Placed inside the insets and by the anchor, the offset turned with the box. Upside down adds 180°; a sideways flip is ignored (letters are not mirrored). The colour's alpha is the layer's opacity.
-- Simplified (once a box): differing runs or alignments, an underline.
+- One text layer: the first run's style, the first paragraph's alignment (centre, right, else left); a paragraph is a new line, a list's marker before its first line only (PR #14371, no indent), and a paragraph wider than its box's inner width is broken between words (the canvas's text has no wrap). A box with `wrap="none"` is not broken.
+- Widths come from `$options['measure']` (text, layer) => px, by default `pg_pptx_canvas_measure()` (letter classes, a little short).
+- Placed inside the insets and by the anchor, the offset turned with the box. Upside down adds 180°; a sideways flip is ignored. The colour's alpha is the layer's opacity.
+- Simplified (once a box): differing runs or alignments, an underline, a list.
 
 ## How is a font looked up?
 - `pg_pptx_canvas_font_name()` cuts style words from the end of the family ("Aileron Bold", "Cormorant Garamond Italics", "Extra Bold" as one word) into weight and italic; a run's bold raises the weight to 700; weights stay 300-900.
 - A catalogue family ending in a style word (Archivo Black) is taken whole first (PR #14331).
-- The family is found case-blind in `$options['fonts']`, by default the Google Fonts catalogue read from `assets/js/pg_google_fonts.js` (`pg_pptx_canvas_catalogue()`, `ui/image-editor-fonts.md`), and set as `g:<family>`.
+- The family is found case-blind in `$options['fonts']`, by default the Google Fonts catalogue of `assets/js/pg_google_fonts.js` (`pg_pptx_canvas_catalogue()`, `ui/image-editor-fonts.md`), and set as `g:<family>`.
 - A missing family is replaced (`pg_pptx_canvas_font_stand_in()`): Roboto Mono, Caveat (script), Noto Serif (serif-like), else Roboto, named in the report (`fonts`). No font is taken from the package.
 
 ## How are pictures, lines and shapes mapped?
@@ -34,4 +34,4 @@ module: office_pptx_canvas
 - `texts`, `pictures`, `shapes` (elements, not layers), `fonts`, `left` (the reader's kinds plus `mask`), `simplified`. `pg_pptx_canvas_report()` adds up several pages' reports.
 
 ## How is it tested?
-- `tests/office_pptx_canvas_test.php`: the parts, and a presentation the test writes, end to end.
+- `tests/office_pptx_canvas_test.php`: the parts, a written presentation end to end, a saved list read back.

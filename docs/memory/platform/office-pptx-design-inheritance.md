@@ -12,6 +12,12 @@ module: office_pptx_design
 - `pg_pptx_design_text_level()` gives a level's `algn` from the nearest list that writes one and its `defRPr` the farthest first; `pg_pptx_design_run_style()` lays them under the run's `a:rPr`. A paragraph's own `algn` still wins.
 - A shape style's `fontRef` colour (PowerPoint's white text on an accent shape) lies over the inherited list styles and under the body's own list style and the run (`pg_pptx_design_font_ref()`, PR #14331); its font is not read.
 
+## Where does a paragraph's list marker come from?
+- Since PR #14371 (a list had lost its bullets): `pg_pptx_design_bullet()` takes the first `a:buNone` (none), `a:buChar`, `a:buAutoNum` or `a:buBlip` of the paragraph's `a:pPr`, then of the level in the list styles above; the bullet font (`a:buFont`, `a:buFontTx`) likewise.
+- A title has none; a shape that is no placeholder only its own `a:pPr` / `a:lstStyle`'s, so a box the .pptx writer saved (marker in its text) gets no second one.
+- `pg_pptx_design_list_marker()`: a character as written; a symbol font's (Wingdings, Symbol…), a private-use one and a picture bullet are "•". Numbers count per level from `startAt`, anew after a shallower paragraph or a same-level one not numbered alike; an empty paragraph is skipped.
+- `pg_pptx_design_list_number()`: 1, a/A, i/I as "1.", "1)", "(1)" or "1"; another type "1.". `marL`/`indent` not read.
+
 ## Where do a placeholder's anchor, insets, wrap and autofit come from?
 - Since PR #14331: each `bodyPr` attribute (`anchor`, `lIns`..`bIns`, `wrap`) and the autofit element from the nearest that writes it: the slide's own body, the layout's placeholder, the master's (`pg_pptx_design_placeholder_holders()`, the same match as the list styles). Before, an empty slide `bodyPr` read as top, and every title was drawn too high. A shape that is no placeholder inherits none.
 
