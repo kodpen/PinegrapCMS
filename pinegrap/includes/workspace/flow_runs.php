@@ -1815,14 +1815,7 @@ define('WS_FLOW_LIST_SCAN', 500);
  */
 function ws_flow_runs_list($viewer, $flow, $filters = array(), $keep = null)
 {
-    $where = array("flow_id = '" . (int) $flow['id'] . "'");
-    $status = (string) ($filters['status'] ?? '');
-
-    if ($status === 'open') {
-        $where[] = "status IN ('running', 'waiting')";
-    } elseif (isset(ws_flow_run_statuses()[$status])) {
-        $where[] = "status = '" . e($status) . "'";
-    }
+    $where = array_merge(array("flow_id = '" . (int) $flow['id'] . "'"), ws_flow_runs_status_where((string) ($filters['status'] ?? '')));
 
     // The runs behind one count of a box (flow_counts.php).
     if (isset($filters['node'], $filters['state'])) {
@@ -1834,6 +1827,70 @@ function ws_flow_runs_list($viewer, $flow, $filters = array(), $keep = null)
         }
     }
 
+    return ws_flow_runs_scan($where, $filters, function ($run) use ($viewer, $flow, $keep) {
+        $access = ws_flow_run_access($viewer, $flow, $run);
+
+        return (($access !== '') && (($keep === null) || $keep($run + array('access' => $access)))) ? $access : '';
+    });
+}
+
+/**
+ * The runs of the flows given the person reaches, newest first, a page at a
+ * time, as ws_flow_runs_list() pages the runs of one flow: each with its
+ * access (ws_flow_run_access()) against its own flow.
+ *
+ * @param array         $viewer
+ * @param array         $flows   flow id => ws_flows row (ws_flows_list())
+ * @param array         $filters status (open, or a run status), before_id, limit
+ * @param callable|null $keep    a further test a run must pass to be listed
+ * @return array rows (each with access), next (the id to read on from, null on the last page)
+ */
+function ws_flow_runs_across($viewer, $flows, $filters = array(), $keep = null)
+{
+    $ids = array_values(array_filter(array_map('intval', array_keys((array) $flows))));
+
+    if (empty($ids)) {
+        return array('rows' => array(), 'next' => null);
+    }
+
+    $where = array_merge(array("flow_id IN (" . implode(',', $ids) . ")"), ws_flow_runs_status_where((string) ($filters['status'] ?? '')));
+
+    return ws_flow_runs_scan($where, $filters, function ($run) use ($viewer, $flows, $keep) {
+        $flow = $flows[(int) $run['flow_id']] ?? null;
+        $access = ws_flow_run_access($viewer, $flow, $run);
+
+        return (($access !== '') && (($keep === null) || $keep($run + array('access' => $access), $flow))) ? $access : '';
+    });
+}
+
+/**
+ * The condition a run status filter adds: open keeps the runs still going,
+ * a run status (ws_flow_run_statuses()) that one; anything else none. Pure.
+ *
+ * @param string $status
+ * @return string[]
+ */
+function ws_flow_runs_status_where($status)
+{
+    if ($status === 'open') {
+        return array("status IN ('running', 'waiting')");
+    }
+
+    return isset(ws_flow_run_statuses()[$status]) ? array("status = '" . e($status) . "'") : array();
+}
+
+/**
+ * One page of runs, newest first, read in batches until the page is full:
+ * a run $access_of answers '' for is passed over, at most WS_FLOW_LIST_SCAN
+ * a page, after which the page ends early with a cursor to read on from.
+ *
+ * @param string[] $where     the conditions, joined with AND
+ * @param array    $filters   before_id, limit
+ * @param callable $access_of the access the person has to a run, '' for none
+ * @return array rows (each with access), next
+ */
+function ws_flow_runs_scan($where, $filters, $access_of)
+{
     $limit = max(1, min(100, (int) ($filters['limit'] ?? 50)));
     $before = (int) ($filters['before_id'] ?? 0);
     $rows = array();
@@ -1850,9 +1907,9 @@ function ws_flow_runs_list($viewer, $flow, $filters = array(), $keep = null)
 
             $before = (int) $run['id'];
             $scanned++;
-            $access = ws_flow_run_access($viewer, $flow, $run);
+            $access = $access_of($run);
 
-            if (($access !== '') && (($keep === null) || $keep($run + array('access' => $access)))) {
+            if ($access !== '') {
                 $run['access'] = $access;
                 $rows[] = $run;
             }

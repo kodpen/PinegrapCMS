@@ -19,5 +19,5 @@ description: A flow run's flag (C1, #2903): state, duration, one-line result fol
 
 ## Which reads carry it?
 - `result` on every run answer (`ws_api_flow_run_present()`, REST and the panel): a single read works it out from its steps, a list passes `ws_flow_runs_results()` (one query for the page). Webhook run events leave it out (`ws_flow_run_event_run()` reads no boxes).
-- `ws_flow_list` (panel) gives each flow `last_run` from `ws_flow_last_runs()`: the newest run of the flow; when the person may not read that one, the flow shows none rather than an older run.
+- `ws_flow_list` (panel) gives each flow `last_run` from `ws_flow_last_runs()`: the newest run of the flow; when the person may not read that one, the flow shows none rather than an older run. The API says it the same way on `WorkspaceFlow` (`workspace-flows-api-supervising.md`).
 - The canvas keeps a flow's `last_run` current from every run it reads, starts or cancels (`noteLastRun()`); a later run started elsewhere shows after the list is read again.
