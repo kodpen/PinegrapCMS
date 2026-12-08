@@ -86,6 +86,25 @@ function test_workspace_wtable_lookup_shows()
 	pg_assert_false(ws_wtable_lookup_shows('nothing'));
 }
 
+// A rollup of the linked table is worked out only when that table is read
+// itself, never for the linked rows a lookup reads: a lookup of one would
+// stay empty for ever, so it is neither offered nor filled.
+function test_workspace_wtable_lookup_not_of_rollup()
+{
+	pg_assert_false(ws_wtable_lookup_shows('rollup'));
+
+	$orders = ws_wtable_lookup_test_orders();
+	$orders['7'] = ws_wtable_lookup_test_column(7, 'lookup', array('link' => 2, 'column' => 15), 'Orders made');
+	$customers = ws_wtable_lookup_test_customers();
+	$customers['15'] = ws_wtable_lookup_test_column(15, 'rollup', array('table' => 8, 'link' => 2, 'op' => 'count'), 'Orders made');
+	$rows = array(array('id' => 1, 'cells' => array('1' => 'Tea', '2' => 50)));
+	$linked = array(9 => array('columns' => $customers, 'cells' => array(50 => array('11' => '555', '15' => 3))));
+	$filled = ws_wtable_lookup_values($orders, $rows, $linked);
+
+	pg_assert_same('555', $filled[0]['cells']['3'] ?? null);
+	pg_assert_false(isset($filled[0]['cells']['7']));
+}
+
 // The store never keeps a lookup cell, even one sent by mistake.
 function test_workspace_wtable_lookup_not_stored()
 {
