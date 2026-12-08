@@ -206,6 +206,7 @@
 - bug-hunt-areas-development-mode.md: Bug hunt of development mode as a setting (2026-12-08, #14242, plan development-mode-setting DM1): one fault fixed on the switch row, what read clean, the screens on a sandbox
 - bug-hunt-areas-direct-messages.md: Bug hunt of Workspace direct messages (2026-12-02, plan chat-direct-messages CD1-CD6, FU1): five faults fixed, what was read clean, the screens opened on a sandbox with the Workspace on and off
 - bug-hunt-areas-discussions.md: The bug hunt in Workspace discussions after PL2b (2026-12-08): threads.php and its tests; the one fault fixed (a scheduled wake in the followed ask), what read clean
+- bug-hunt-areas-docker.md: Bug hunt of the Docker setup (2026-12-08, #14272): three fixes (API path in nginx, a checkout's local files in the images, log size), what read clean, what is left
 - bug-hunt-areas-document-family-slides.md: Bug hunt of a .pptx drawn as slides in the preview (DF1 measure, DF2 Slides tab) on 2026-12-04: what it fixed, what read clean, what was left
 - bug-hunt-areas-document-head.md: Hunt of document-head (bug-hunt-areas-10, 2026-11-29, #12485): pg_doc_head.js and what each window passes it; what it fixed, what read clean
 - bug-hunt-areas-document-to-page.md: Bug hunt "Page from a document" (2026-11-26, PR #11769): seven faults fixed (file pick, pictures, words, how much was read), what read clean, the two faults left built in PR #11792
@@ -388,6 +389,7 @@
 - bug-hunt-areas-orders-cart-screens.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left [decision: here]
 - bug-hunt-areas-oss-report.md: Bug hunt of area 78 (2026-12-04): the One-Stop Shop Report and the EU VAT rate change notice; two faults fixed in #13349, what read clean
 - bug-hunt-areas-overrides.md: Bug hunt of "Can change per place" (2026-11-28, PR #12241): the three faults fixed in style_designer_overrides.js and component_overrides.php, and what was read clean
+- bug-hunt-areas-page-cache.md: The bug hunt of the built-in page cache (2026-12-08): the gate, invalidation, background writers, router serving, purge and sweep; four faults fixed, what was read clean
 - bug-hunt-areas-page-custom-layout.md: Bug hunt of a page's custom layout (2026-12-05): includes/fn/layouts.php and render_layout(), generated while unmodified, edit and reset; what was fixed and what read clean [decision: decisions-made-product-171.md]
 - bug-hunt-areas-page-experiments.md: The bug hunt of page experiments (2026-12-01, page-experiments of bug-hunt-areas-15): the five faults fixed in #12745, what was read clean, the screens on a sandbox
 - bug-hunt-areas-page-facts.md: Bug hunt of page facts (area 106, 2026-12-05): elements shown by the visit's facts and the page's record; nothing to fix in page_facts.php, one issue (#13420), what was read clean

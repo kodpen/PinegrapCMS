@@ -309,6 +309,7 @@
 - design-template-library-pages.md: Public Library 2.0.0 (#8846): home, visit, Central Library and catalogue drawn on the Library blocks and the general hours and floor blocks; the data behind them, motion, browser fixes, tests
 - design-template-library-refresh.md: Public Library 2.1.0 (TR34): library calendar, Friends of the Library membership products, accessibility statement, volunteering page, branches on the contact page's map, features
 - design-template-library.md: Public Library template (pinegrap-library): branches as data, catalogue and events as collections, card, reservation, place and room requests, no shop, plb- look, tests.
+- design-template-look-wins.md: data-pg-look on <html> (site, canvas, preview); a design template's fonts only under [data-pg-look], no rounded-pill or rounded-0 on a btn; test and pending list [decision: here]
 - design-template-magazine-a11y.md: Magazine accessibility: ink focus rings on links, buttons, fields and the shelf, headings that never repeat, e-mail frames light in the dark theme, the core items left open.
 - design-template-magazine-issues.md: Magazine issues: office pick list with the stored default Online only, ?issue= contents, index of live Editor's letters, value links, plain names, launching one.
 - design-template-magazine-layout.md: Magazine look and shapes: pm- User Styles, fonts and serif body, color-mix() paper, rust accent, sticky pull quote, drop cap resets, vanishing bands, preview placeholders.
