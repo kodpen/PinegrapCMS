@@ -326,6 +326,7 @@
 - bug-hunt-areas-mail-domain-health.md: Bug hunt of the e-mail sending domain health card (2026-12-05, #13796): the SPF, DKIM and DMARC checks of Site Settings › E-mail sending › Sending domain; five fixes, what read clean, what is left
 - bug-hunt-areas-mail-imap.md: Bug hunt of Workspace mail reading and answering (IMAP client, fetch, reply, settings), 2026-12-05, #13744: four faults fixed; what read clean, what was left
 - bug-hunt-areas-mail-phone.md: Bug hunt of Workspace phone conversations (mail_phone.php, 2026-12-05, PR #13626): three ingest faults fixed (answer window time, twin delivery, archived channel), what read clean, issue #13630
+- bug-hunt-areas-mail-remind.md: Bug hunt of Workspace e-mail reminders (Remind me later, Remind me if no answer comes; mail_remind.php, 2026-12-08): the fault it fixed and what read clean
 - bug-hunt-areas-mail-sending-rows.md: Bug hunt of Site Settings › E-mail sending's folded rows (PR #13888): the campaign job switch read as the job reads it, an account way beside a service that cannot send, what read clean
 - bug-hunt-areas-mail-transport-webhooks.md: Bug hunt of the mail transport webhooks (2026-12-06, #13910): mail_webhook.php, its key and signature checks, the five readers; four faults fixed, what read clean, what was left
 - bug-hunt-areas-mailbox-add.md: Bug hunt of Site Settings › E-mail › Mailboxes › Add a mailbox, the three-step sheet (2026-12-05, #13655): five faults fixed, what read clean
@@ -416,6 +417,7 @@
 - bug-hunt-areas-pdf-merge.md: Bug hunt of the PDF merger behind Print Labels (2026-12-06): three faults fixed (nested keys read as a dictionary's own, /Kids as a reference, tree nodes without /Type), what read clean, what was left
 - bug-hunt-areas-performance-log.md: Bug hunt of the Performance Log screen (2026-12-06, #13945): five faults fixed, no issue opened, what was read clean and what was left
 - bug-hunt-areas-personal-ical.md: Bug hunt of the Workspace personal iCal feed (includes/workspace/personal_ical.php, workspace_calendar_feed.php), PR #13576: what it fixed and what read clean
+- bug-hunt-areas-personal-plan-mail.md: The bug hunt of Workspace Add to my calendar on a mail (2026-12-08): three faults fixed in the drawer's fill and the card's state, what read clean, what was left
 - bug-hunt-areas-personal-plan-repeat.md: The bug hunt of Workspace repeating personal plans (2026-12-05, PR #13673): three faults fixed around clock changes and empty series, what read clean
 - bug-hunt-areas-phone-dark-new-screens.md: Bug hunt 15 (2026-11-24): the 2026.11.0 screens at 390 px and in the dark theme on a sandbox; the five faults fixed in #11382, what read clean, what was not reached
 - bug-hunt-areas-phone-preview.md: Bug hunt in "Preview on a phone" (2026-11-26): failing asks that never stopped and a found link opening on the lock note, fixed; what was read clean and left [decision: here]
