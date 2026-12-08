@@ -42,8 +42,8 @@ function ws_task_files_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceTask',
             'summary'     => 'Choose or clear a task\'s cover',
-            'description' => 'Sets the picture its Board card shows, as "Use as cover" in the task drawer\'s Files does: file_id a picture the task tags (an id of its files), 0 back to the first picture it tags (or its first product\'s), -1 no cover. Answers with the task; cover says what shows now. Refused (422 on file_id): a file the task does not tag, one that is not a picture (jpg, png, gif, webp, avif), one the owner may not open; a site whose database is not upgraded yet. Whoever may change the task may (403 forbidden otherwise). A dry run makes the same checks; its detail.changes is false when the choice already is as asked.',
-            'details'     => 'Announced as workspace.task.updated with changed cover. A file stops being the cover when the task no longer tags it; the choice falls back to the first picture.',
+            'description' => 'Sets the picture its Board card shows, as "Use as cover" in the task drawer does: file_id a picture the task tags, 0 back to the first picture, -1 no cover. Answers with the task. Refused (422 on file_id): a file the task does not tag or that is no picture the owner may open. Whoever may change the task may (403 otherwise). A dry run makes the same checks; detail.changes is false when nothing changes.',
+            'details'     => 'A picture is jpg, png, gif, webp or avif. 0 falls back to the first picture the task tags, or its first product\'s. A site whose database is not upgraded yet answers 422. Announced as workspace.task.updated with changed cover. A file stops being the cover when the task no longer tags it; the choice falls back to the first picture.',
             'params'      => array(
                 $id,
                 array('name' => 'file_id', 'in' => 'body', 'type' => 'int', 'min' => -1, 'required' => true, 'description' => 'A picture of the task\'s files, 0 for the first picture, -1 for none.'),
@@ -60,8 +60,8 @@ function ws_task_files_api_routes()
             'returns'     => 'WorkspaceTask',
             'status'      => 201,
             'summary'     => 'Duplicate a task',
-            'description' => 'Makes a new task from one the owner may see, as "Duplicate" in the task menu fills New task: title, description (its checklist unticked), people, priority, department, channel, labels, its values of the channel\'s own fields and the chosen cover, in its column while that column is a to do one. Never copied: dates, repeat, reminder, estimate, notes, time spent, links, approvals, sub-tasks; the copy starts todo. It is made as POST /workspace/tasks makes a task (its card posted in the channel, workspace.task.created), with the same refusals. Send an Idempotency-Key so a retried call does not make two copies.',
-            'details'     => 'title replaces the copy\'s title. A dry run makes the same checks as POST /workspace/tasks and its detail adds copy_of, the task copied.',
+            'description' => 'Makes a new task from one the owner may see, as "Duplicate" in the task menu does: title, description (checklist unticked), people, priority, department, channel, labels, field values and the chosen cover; it starts todo. Dates, repeat, reminder, estimate, notes, time, links, approvals and sub-tasks are not copied. Made, refused and rehearsed as POST /workspace/tasks. Send an Idempotency-Key so a retry does not make two copies.',
+            'details'     => 'The copy stays in its column while that column is a to do one. A label moved to the archive is left out. Its card is posted in the channel and it is announced as workspace.task.created. title replaces the copy\'s title. A dry run\'s detail adds copy_of, the task copied.',
             'params'      => array(
                 $id,
                 array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The copy\'s title; left out, the task\'s own.'),
