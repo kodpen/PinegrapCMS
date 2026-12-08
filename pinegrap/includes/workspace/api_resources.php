@@ -4986,7 +4986,7 @@ function ws_api_polls_again($params)
     api_dry_run_stop('created', 'workspace_poll', array(
         'channel_id' => (int) $poll['channel_id'],
         'again_of'   => (int) $poll['id'],
-        'withdraws'  => !ws_poll_withdrawn($poll) && ((int) $poll['closed_at'] === 0),
+        'withdraws'  => ws_poll_open_now($poll),
         'file'       => ($carried === null) ? null : array(
             'name' => isset($carried['file_id']) ? $carried['file_name'] : mb_substr((string) $carried['name'], 0, 200),
             'kind' => 'image',

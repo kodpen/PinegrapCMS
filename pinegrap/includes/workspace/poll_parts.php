@@ -230,6 +230,64 @@ function ws_poll_parts_store_check($channel_id, $parts)
 }
 
 /**
+ * The options' pictures a message of the channel still shows: the file ids
+ * ws_poll_parts_store_check() would let pass.
+ *
+ * @param int   $channel_id
+ * @param array $parts
+ * @return int[]
+ */
+function ws_poll_parts_posted_pictures($channel_id, $parts)
+{
+    $ids = array();
+
+    foreach ((array) $parts as $part) {
+        if ((int) ($part['file_id'] ?? 0) > 0) {
+            $ids[] = (int) $part['file_id'];
+        }
+    }
+
+    if (empty($ids)) {
+        return array();
+    }
+
+    $posted = array();
+
+    foreach ((array) db_items("SELECT file_id, file_name FROM ws_messages
+        WHERE channel_id = '" . (int) $channel_id . "' AND file_id IN (" . implode(',', array_unique($ids)) . ") AND deleted_at = 0") as $row) {
+        if (ws_file_kind((string) $row['file_name']) === 'image') {
+            $posted[] = (int) $row['file_id'];
+        }
+    }
+
+    return array_values(array_unique($posted));
+}
+
+/**
+ * The options with the pictures no longer posted left out: the option
+ * stays, its picture is 0. Pure.
+ *
+ * @param array $parts
+ * @param int[] $posted file ids still shown in the channel
+ * @return array
+ */
+function ws_poll_parts_keep_pictures($parts, $posted)
+{
+    $posted = array_map('intval', (array) $posted);
+    $out = array();
+
+    foreach ((array) $parts as $part) {
+        if (((int) ($part['file_id'] ?? 0) > 0) && !in_array((int) $part['file_id'], $posted, true)) {
+            $part['file_id'] = 0;
+        }
+
+        $out[] = $part;
+    }
+
+    return $out;
+}
+
+/**
  * The SET list that writes an option's parts, '' before the upgrade.
  *
  * @param array $part
