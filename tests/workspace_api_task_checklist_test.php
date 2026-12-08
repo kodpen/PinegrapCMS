@@ -132,3 +132,30 @@ function test_ws_api_task_checklist_handlers_check_before_writing()
 
 	pg_assert_contains('ws_api_writer_app_id()', ws_api_task_checklist_test_body('ws_api_task_checklist_add'), 'the description is saved under the writer');
 }
+
+// A tick that asks for what the item already is writes nothing: before, the
+// write stored a new tick row and announced workspace.task.updated (ticks)
+// though nothing moved, and the route said no event was announced at all.
+function test_ws_api_task_checklist_tick_changes()
+{
+	$items = array(
+		array('item' => 0, 'checked' => true),
+		array('item' => 1, 'checked' => false),
+	);
+
+	pg_assert_false(ws_api_task_checklist_tick_changes($items, 0, true), 'already ticked');
+	pg_assert_true(ws_api_task_checklist_tick_changes($items, 0, false), 'cleared');
+	pg_assert_false(ws_api_task_checklist_tick_changes($items, 1, false), 'already clear');
+	pg_assert_true(ws_api_task_checklist_tick_changes($items, 1, true), 'ticked');
+	pg_assert_true(ws_api_task_checklist_tick_changes($items, 5, true), 'an item not listed is no "already"');
+
+	$body = ws_api_task_checklist_test_body('ws_api_task_checklist_tick');
+
+	pg_assert_contains('if ($changes)', $body, 'the write waits for a change');
+	pg_assert_true(strpos($body, 'if ($changes)') < strpos($body, 'ws_task_check_set($viewer'), 'the write is inside the guard');
+
+	$route = ws_api_task_checklist_test_route('workspace.tasks.check');
+
+	pg_assert_false(strpos($route['details'], 'Not announced') !== false, 'the tick is announced');
+	pg_assert_contains('workspace.task.updated', $route['details'] . $route['description'], 'the event it sends is named');
+}
