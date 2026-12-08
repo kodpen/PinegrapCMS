@@ -107,6 +107,7 @@
 - bug-hunt-areas-blog-feeds.md: Bug hunt of posts, categories, tags and RSS feeds (area 39, 2026-11-24): two faults fixed in the hunt's PR, two issues, what was read clean [decision: decisions-made-product-109.md, decisions-made-schema-52.md]
 - bug-hunt-areas-blog-writing.md: Bug hunt of the blog writing path (2026-12-02): Write a post, the blog form, posts with a cover, the templates' blog pages, the schema type; one fault fixed, what read clean
 - bug-hunt-areas-board-labels-subtasks.md: Hunt of Workspace board labels, Duplicate task, sub-tasks from a task's checklist, files and cover (plan workspace-board-depth BD4, BD5, BD7, BD8, BD9, PR #13476): what it fixed, what read clean
+- bug-hunt-areas-board-share-link.md: Bug hunt of the read-only share link of a channel's board (BD12, 2026-12-08): one look fault fixed on the shared page, what was read clean, the screens opened on a sandbox
 - bug-hunt-areas-board-trello-import.md: Hunt of the Workspace board's Trello import (plan workspace-board-depth BD6): what it fixed, what read clean, what was left
 - bug-hunt-areas-booking-agenda.md: The second bug hunt of the booking agenda (2026-12-05, PR #13780): view_bookings.php, edit_booking.php, includes/fn/booking_agenda.php; what it fixed, what read clean, what was left
 - bug-hunt-areas-booking-settings.md: The bug hunt of Settings › Bookings (2026-12-05, PR #13667): services, staff, rules, weekly hours and exceptions in booking_settings.php; what it fixed, what read clean, what was left and why
@@ -135,10 +136,12 @@
 - bug-hunt-areas-cart-recovery.md: Bug hunt of cart recovery (2026-12-06, #13876): touches, figures, What weakens recovery; counter carts, a message per profile, the operator's mail fixed; what read clean and was left
 - bug-hunt-areas-catalog-manager.md: Bug hunt of the Catalog Manager write paths (2026-12-05, PR #13647): paste and its Undo, membership removal, Publish, restore; six faults fixed, one issue opened, what read clean
 - bug-hunt-areas-channel-board.md: Bug hunt of a channel's Board tab (2026-11-26, PR #11743): who sees and moves a card, the four figures against the lists, moves, the board's rules, the kept view and ?view=board/list
+- bug-hunt-areas-channel-customer.md: Bug hunt of the customer a Workspace channel is about (customer.php, workspace_conversation_timeline.js), 2026-12-08, #14249: five faults fixed, one issue opened (#14244), what read clean
 - bug-hunt-areas-channel-export-customer-history.md: Bug hunt of the Workspace channel export and the channel's customer history (2026-12-05, #13579): the three export faults fixed, what read clean, what was left
 - bug-hunt-areas-channel-file-groups.md: Bug hunt of files sent together in a channel (area 9, 2026-11-29, PR #12370): six faults fixed, one issue opened for the guest page, what read clean
 - bug-hunt-areas-channel-memory.md: Bug hunt of the channel memory (2026-11-26, PR #11790): who reads and writes, Claude's application and the general memory, a Turkish tag, the brief's size bound; what read clean and what is asked [decision: decisions-made-workspace-9.md]
 - bug-hunt-areas-channel-notes-share.md: Bug hunt of channel notes (CN1-CN3) and the share door (SL1-SL6): six faults fixed, what was read clean, what was left
+- bug-hunt-areas-channel-task-fields.md: The bug hunt in a channel's own task fields (2026-12-08, #14232; BD10a, BD10b, BD10c): five faults fixed, the screens opened on a sandbox, what read clean, what was left
 - bug-hunt-areas-checkout-next-page.md: The bug hunt of the next page of a classic checkout step (2026-12-05): no fault found, what was read clean, what is no fault [decision: here]
 - bug-hunt-areas-checkout-shipping-address.md: Bug hunt of the checkout's Shipping Address and Arrival step (2026-12-02): widget and handler; what was fixed, the issue opened, what read clean
 - bug-hunt-areas-classic-style-design.md: The bug hunt of a classic style opened in the visual designer (classic_style_design.php and its callers, #13900): the three faults fixed and what read clean
@@ -154,6 +157,7 @@
 - bug-hunt-areas-comments-reviews.md: Bug hunt 23, page comments and product reviews (2026-11-24): links in a comment's text, a deleted page's comment notifications, the deleted product finding, what read clean
 - bug-hunt-areas-common-dynamic-regions.md: Bug hunt of the common and dynamic regions (2026-12-06, PR #13918): the inline region save's refusals, status codes and repeated page region saves fixed; one issue (#13924); what read clean [decision: decisions-made-product-175.md]
 - bug-hunt-areas-connections-merges.md: The bug hunt in Connections after the CX11 merges (area connections-merges): Claude's, the chat services' and the MCP connectors' pages; the faults fixed and what was read clean
+- bug-hunt-areas-connections-unsplash-cloudflare.md: The bug hunt of the Unsplash key and the Cloudflare token and zone on Connections (CK1, CK2), 2026-12-08, PR #14231: one text fault fixed, issue #14239, what read clean
 - bug-hunt-areas-contact-list.md: Bug hunt of the Contacts list (2026-12-05): filters, names, the view kept, groups and Hot Contacts; three faults fixed in #13754, what read clean, what was left and why
 - bug-hunt-areas-contacts-screens.md: Bug hunt of the Contacts list and Edit Contact (2026-12-02, PR #12961): what it fixed, what read clean, what was left
 - bug-hunt-areas-content-importers.md: Bug hunt of the WordPress, WooCommerce and Shopify content importers and their undo (2026-12-04, #13340): five faults fixed, what read clean, what was left
@@ -161,6 +165,7 @@
 - bug-hunt-areas-content-review.md: Bug hunt of Content review (content_review.php, content_review_list.php, 2026-12-05): two faults fixed, what read clean, what was left and why
 - bug-hunt-areas-cookie-consent.md: The bug hunt of the cookie notice (area 46, 2026-11-24): the four faults fixed, what was read clean, what is no fault, the embedded-video question left for the architect
 - bug-hunt-areas-counter-sale-2.md: Second bug hunt of the counter sale (Create Order, add_order.php, local_sale.php, local_order.php), 2026-12-01: four faults fixed in #12722, what was read clean
+- bug-hunt-areas-counter-sale.md: Third bug hunt of the counter sale (Create Order, add_order.php, includes/local_sale.php, includes/fn/local_order.php), 2026-12-08: two faults fixed in #14254, what was read clean
 - bug-hunt-areas-countries-states-list-edit.md: Bug hunt of the All Countries and All States lists and their quick edit (2026-12-06): two label faults fixed, what read clean, what was left
 - bug-hunt-areas-coupons-discounts.md: The bug hunt of coupons and discounts (area 31, 2026-11-24): offer dates, usage limits under two checkouts, a gift of a deleted product; what it fixed, what was read clean
 - bug-hunt-areas-course-certificate.md: Bug hunt of the course gate and certificate (2026-12-06, #13870): the completion owed after the last lesson left is removed; what read clean
@@ -198,7 +203,10 @@
 - bug-hunt-areas-designer-tour.md: The bug hunt of the designer's first tour (2026-11-28, area of bug-hunt-areas-7.md): the four faults fixed in style_designer_tour.js, what was read clean
 - bug-hunt-areas-designer-variables.md: Second bug hunt in design variables (2026-12-04, PR #13126): five faults fixed in Clean up, reset, paste and new keys; what was read clean and left
 - bug-hunt-areas-designer-vocab.md: Bug hunt of the designer's Bootstrap vocabulary (2026-12-06): two faults in the JavaScript reader fixed (lost options behind comments, refused data attributes offered); what read clean
+- bug-hunt-areas-development-mode.md: Bug hunt of development mode as a setting (2026-12-08, #14242, plan development-mode-setting DM1): one fault fixed on the switch row, what read clean, the screens on a sandbox
 - bug-hunt-areas-direct-messages.md: Bug hunt of Workspace direct messages (2026-12-02, plan chat-direct-messages CD1-CD6, FU1): five faults fixed, what was read clean, the screens opened on a sandbox with the Workspace on and off
+- bug-hunt-areas-discussions.md: The bug hunt in Workspace discussions after PL2b (2026-12-08): threads.php and its tests; the one fault fixed (a scheduled wake in the followed ask), what read clean
+- bug-hunt-areas-docker.md: Bug hunt of the Docker setup (2026-12-08, #14272): three fixes (API path in nginx, a checkout's local files in the images, log size), what read clean, what is left
 - bug-hunt-areas-document-family-slides.md: Bug hunt of a .pptx drawn as slides in the preview (DF1 measure, DF2 Slides tab) on 2026-12-04: what it fixed, what read clean, what was left
 - bug-hunt-areas-document-head.md: Hunt of document-head (bug-hunt-areas-10, 2026-11-29, #12485): pg_doc_head.js and what each window passes it; what it fixed, what read clean
 - bug-hunt-areas-document-to-page.md: Bug hunt "Page from a document" (2026-11-26, PR #11769): seven faults fixed (file pick, pictures, words, how much was read), what read clean, the two faults left built in PR #11792
@@ -341,6 +349,7 @@
 - bug-hunt-areas-menus-navigation.md: The bug hunt of site menus and navigation (2026-11-24, hunt 36): the faults fixed, what was left for a decision, what was read clean
 - bug-hunt-areas-merchant-center-push.md: Bug hunt of the Merchant Center push (2026-12-04): what was read, the three faults fixed (market currency, an ended offer kept, the update source left after stopping), what read clean
 - bug-hunt-areas-message-link-preview-translate.md: The bug hunt in a Workspace message's link preview and Translate (2026-11-28): what was fixed, what was read clean, what is left
+- bug-hunt-areas-message-reactions-polls.md: Bug hunt of a message's reactions, checklist ticks and polls (interact.php, 2026-12-08, PR #14248): four faults fixed, one guest-page twin as an issue, what read clean
 - bug-hunt-areas-messages-area.md: The bug hunt of the Communication area's tabs and gates (2026-12-05): the Incoming e-mail tab left out while its screen would refuse, what was read clean
 - bug-hunt-areas-messages-sends.md: The bug hunt of Communication › Sends, its list and its figures (2026-12-05): four faults fixed, the Run now question left as #13748, what was read clean
 - bug-hunt-areas-migration-steps-11.md: Bug hunt of the 2026.11.0 migration steps (area 13, #11376): no fault; run twice, cut off at 57 points, paused, upgraded from a real 2026.4.10 install, tables of schema-46 to -49 matched
@@ -380,6 +389,7 @@
 - bug-hunt-areas-orders-cart-screens.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left [decision: here]
 - bug-hunt-areas-oss-report.md: Bug hunt of area 78 (2026-12-04): the One-Stop Shop Report and the EU VAT rate change notice; two faults fixed in #13349, what read clean
 - bug-hunt-areas-overrides.md: Bug hunt of "Can change per place" (2026-11-28, PR #12241): the three faults fixed in style_designer_overrides.js and component_overrides.php, and what was read clean
+- bug-hunt-areas-page-cache.md: The bug hunt of the built-in page cache (2026-12-08): the gate, invalidation, background writers, router serving, purge and sweep; four faults fixed, what was read clean
 - bug-hunt-areas-page-custom-layout.md: Bug hunt of a page's custom layout (2026-12-05): includes/fn/layouts.php and render_layout(), generated while unmodified, edit and reset; what was fixed and what read clean [decision: decisions-made-product-171.md]
 - bug-hunt-areas-page-experiments.md: The bug hunt of page experiments (2026-12-01, page-experiments of bug-hunt-areas-15): the five faults fixed in #12745, what was read clean, the screens on a sandbox
 - bug-hunt-areas-page-facts.md: Bug hunt of page facts (area 106, 2026-12-05): elements shown by the visit's facts and the page's record; nothing to fix in page_facts.php, one issue (#13420), what was read clean
@@ -408,6 +418,7 @@
 - bug-hunt-areas-phone-width-fixes.md: Screen hunt of the phone-width fixes (PW1-PW5) at 390 and 1440 px, light and dark (2026-12-03, #13122): four faults fixed; what was opened and read clean
 - bug-hunt-areas-photo-gallery.md: Bug hunt of the Photo Gallery widget and the classic photo gallery page (2026-12-02, #12921): eight faults fixed, issue #12935, the screens opened on a sandbox, what read clean
 - bug-hunt-areas-pick-pack.md: The bug hunt of pick and pack (PP1-PP7, 2026-11-24, #11341): six faults fixed, two issues opened for a decision, what was read clean
+- bug-hunt-areas-picker.md: Bug hunt of the picker (2026-12-08): resolve no longer answers files in no folder (ERP PDFs) nor a channel kind's closed folders; what read clean, what was left
 - bug-hunt-areas-picture-translation.md: The bug hunt of picture text translation, the server's side (#10569, 2026-11-20): the seven faults fixed, what was read clean [decision: here]
 - bug-hunt-areas-places.md: Bug hunt of the "Map of places" block and the country district lists (2026-12-06, #13944): three faults fixed, what read clean
 - bug-hunt-areas-pptx-save.md: Bug hunt of a presentation saved as .pptx and the Artifact Canvas's Save menu (2026-12-02): three faults fixed, what read clean, the sandbox walk with LibreOffice, what was left
@@ -470,6 +481,7 @@
 - bug-hunt-areas-screen-my-library.md: Screen hunt of the designer's My library (2026-11-29): its group in Blocks, the save window, "Manage library", the file's toasts; opened, fixed, read clean, gaps left in the core
 - bug-hunt-areas-screen-order-shipment.md: The screen hunt of View Order's shipment card and the "Mark Shipped Selected" confirmation (2026-11-29, bug-hunt-areas-11): what was opened, the issue opened, what was read clean
 - bug-hunt-areas-screen-product-stock.md: The screen hunt of "All Out of Stock Products", "Running low" and the quick edit the dashboard's "Add stock" opens (2026-11-29, bug-hunt-areas-11): what was opened, found and read clean
+- bug-hunt-areas-screen-settings-general-email.md: Screen hunt of Site Settings › General, Communication and E-mail (E-mail sending, Mailboxes) on a sandbox (2026-12-08): five faults fixed, what read clean, what was left
 - bug-hunt-areas-screen-workspace-tasks.md: Hunt of the screen area screen-workspace-tasks (bug-hunt-areas-11, 2026-11-29, PR #12430): My Tasks on a sandbox at 1,440 and 390 px, light and dark; what it fixed, what read clean, issue #12436
 - bug-hunt-areas-search-console.md: Bug hunt of the Google Search Console connection (2026-12-02): what was fixed, what read clean, the issue it opened
 - bug-hunt-areas-security-scan.md: The bug hunt in the Security Scan (built in #11425 to #11672, SC1 to SC9), PR #11777: the faults fixed, what was read clean and what was seen and left [decision: here]
@@ -543,7 +555,10 @@
 - bug-hunt-areas-tax-rates-calculation.md: Bug hunt of tax rates calculation (area 50, 2026-11-24): zone and product rates, tax-inclusive prices, per-rate rounding; two cart widget faults fixed, what read clean
 - bug-hunt-areas-tax-zones-first-use.md: Bug hunt of tax zones after plan tax-zones-first-use TZ1-TZ3 (2026-12-03): the address lookup, the whole-country rule, the tax zone form, All Tax Zones, the ERP readers, the 11.0.301 notice
 - bug-hunt-areas-template-publish.md: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, a site with pages, palettes, a deleted design; four fixes, one issue, what read clean [decision: decisions-made-product-181.md]
+- bug-hunt-areas-template-refresh-1.md: Bug hunt of the template-refresh features TR1, TR3-TR8 (2026-12-08, PR #14233): the booking widget's focus on load fixed, what read clean on a sandbox install of the seven templates
+- bug-hunt-areas-template-refresh-2.md: Bug hunt of template refresh TR23–TR46 (eight sector templates), 2026-12-08, #14234: three faults fixed, issues #14245 and #14247, what read clean on a sandbox
 - bug-hunt-areas-theme-css.md: The bug hunt of Edit CSS (edit_theme_css.php, 2026-12-06, PR #14044): the stale-save refusal, the list-valued link fields, the unreadable file, what read clean
+- bug-hunt-areas-theme-picker.md: Bug hunt of the theme picker (plan theme-picker TP3-TP6) on 2026-12-08: four faults fixed, the installer, New design window and theme drawer opened on a sandbox, what read clean, what was left
 - bug-hunt-areas-threads.md: Bug hunt of Workspace message discussions (includes/workspace/threads.php, PR #13611): four faults fixed, what read clean
 - bug-hunt-areas-tiktok-events.md: The bug hunt in the TikTok Events API sender (2026-12-06): what was read, the two faults fixed, what was left and why
 - bug-hunt-areas-tiktok-shop-connector.md: Second bug hunt of the TikTok Shop connector, TT1 to TT5b (2026-12-03, PR #13094): orders, shipment and the privacy rule read; two faults fixed, issue #13096 opened, what read clean [decision: decisions-made-product-181.md]
@@ -773,6 +788,10 @@
 - decisions-made-product-181.md: Decisions made, product part 181 (2026-12-06): Unsplash and Cloudflare keys become database settings; the answers to #13096, #13097, #13488 and #13820
 - decisions-made-product-182.md: Decisions made, product part 182 (2026-12-06): a signed Signature field cannot be deleted; sending domain rates over 7 days; shop templates shown in the gallery of a shop-off site
 - decisions-made-product-183.md: Decisions made, product part 183 (2026-12-06): Unsplash and Cloudflare are connected on Connections as drawn; Cloudflare Tools is narrowed and keeps DNS Records as a card that folds
+- decisions-made-product-184.md: Decisions made, product part 184 (2026-12-08): in a shipped design template the chosen look gives the fonts and the button corner; a template's own fonts show only under its own first look
+- decisions-made-product-185.md: Decisions made, product part 185 (2026-12-08): lists and the Details panel take the drawn modern look; a row's SEO analysis shows in the panel whichever cell is clicked
+- decisions-made-product-186.md: Decisions made, product part 186 (2026-12-08): every panel list exports its view to Excel (shown columns, filter, sort, selection); the export is built first, the import is its own plan after it
+- decisions-made-product-187.md: Decisions made, product part 187 (2026-12-08): add-ons, discussion unfinished: the PHP add-on line first, written by AI; by folder and from the panel; a Manager enables, disables, removes only
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers
 - decisions-made-product-20.md: Decisions list, product part 20 (2026-11-02 on): voice to assistants, transactional campaigns and opt-in, converted regions, event copies, till dates, country names, bank statements, untracked scans
@@ -1013,6 +1032,7 @@
 - dev-site-reset.md: The dev site was reset on 2026-11-30: the agent channel, its messages, polls and application keys are gone; what a session does until the owner sets a channel up again [decision: decisions-made-product-128.md]
 - docs-only-pr-checks.md: A pull request whose every changed file is under docs/ runs only the memory check and the branch guards in php-checks.yml; its jobs keep their names and end green [decision: decisions-made-workspace-49.md]
 - drawing-is-real.md: A drawing is made of the product's own parts, one to one, kept in the repo with every part told; a canvas of invented colours is never a drawing (owner, 2026-12-05) [decision: here]
+- drawing-shown-as-pictures.md: A drawing is shown to the owner in the agent channel as picture files, today and new each its own picture in one message, never as a live page with a switch (owner, 2026-12-08) [decision: here]
 - git-branches-and-shared-files.md: Branch policy (development vs main), who does git, commit author, the PR footer (pointer), shared files without conflicts, generated files a PR leaves out, API vs ERP files [decision: here]
 - github-rest-without-gh.md: GitHub from the owner's machine, where gh is not installed: the token from git credential fill, a REST helper, GraphQL for draft and ready, the ready label, reading CI, mergeable_state unstable
 - held-file-allowed-2.md: Held files, what the architect allowed from 2026-11-20 on: auth.php, image_editor.php and custom_form.php beside their holders; one call line in a root script's top-level code [decision: here]

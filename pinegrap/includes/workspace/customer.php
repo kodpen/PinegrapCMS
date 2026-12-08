@@ -183,8 +183,23 @@ function ws_customer_present($viewer, $type, $id, $links = null)
         $links = ws_customer_link_tokens($type, $id);
     }
 
-    $refs = ws_refs_resolve($viewer, array_merge(array($own), $links));
-    $kinds = array('contact' => lang('Contact'), 'user_account' => lang('User'), 'erp_account' => lang('Current account'));
+    return ws_customer_present_build($type, $id, $links, ws_refs_resolve($viewer, array_merge(array($own), $links)));
+}
+
+/**
+ * A customer and its ties laid out from the tags resolved for the reader.
+ * A customer ws_refs_resolve() marks gone (deleted since it was chosen) is
+ * nobody: no "Deleted record" chip in the channel's head or form. Pure.
+ *
+ * @param string  $type
+ * @param int     $id
+ * @param array[] $links ws_customer_link_tokens() of the customer
+ * @param array   $refs  ws_refs_resolve() of the customer and its ties
+ * @return array|null see ws_customer_present()
+ */
+function ws_customer_present_build($type, $id, $links, $refs)
+{
+    $kinds = ws_customer_kind_labels();
 
     $item = function ($ref) use ($kinds) {
         $kind = $kinds[$ref['type']] ?? '';
@@ -211,13 +226,13 @@ function ws_customer_present($viewer, $type, $id, $links = null)
     $customer = $refs[$type . ':' . (int) $id] ?? null;
 
     // Gone since it was chosen: the channel is about nobody now.
-    if (!$customer) {
+    if (!is_array($customer) || !empty($customer['gone'])) {
         return null;
     }
 
     $out = array('customer' => $item($customer), 'links' => array());
 
-    foreach ($links as $token) {
+    foreach ((array) $links as $token) {
         $ref = $refs[$token['type'] . ':' . $token['id']] ?? null;
 
         if ($ref && $ref['known']) {
@@ -246,7 +261,7 @@ function ws_channel_customer_present($viewer, $channel, $links = null)
         return null;
     }
 
-    if (ws_customer_ready() && ($type !== 'contact')) {
+    if (ws_customer_ready() && ws_customer_tie_readable($type)) {
         $contact_id = ws_customer_contact_of($type, $id);
 
         if ($contact_id !== (int) $channel['contact_id']) {
@@ -255,6 +270,25 @@ function ws_channel_customer_present($viewer, $channel, $links = null)
     }
 
     return ws_customer_present($viewer, $type, $id, $links);
+}
+
+/**
+ * Can the contact a customer of this kind stands for be read now, so that a
+ * channel's contact_id may be brought in step with it? Not for a contact
+ * (it is its own), and not for a current account while the ERP is off:
+ * ws_customer_contact_of() then answers 0, and the channel would lose its
+ * contact until somebody opened it again with the ERP on.
+ *
+ * @param string $type
+ * @return bool
+ */
+function ws_customer_tie_readable($type)
+{
+    if ($type === 'user_account') {
+        return true;
+    }
+
+    return ($type === 'erp_account') && defined('ERP_ENABLED') && ERP_ENABLED;
 }
 
 /**
@@ -1573,9 +1607,13 @@ function ws_lead_channel_name($contact, $contact_id)
     };
     $name = $clean($clean($contact['first_name'] ?? '') . ' ' . $clean($contact['last_name'] ?? ''));
 
+    // A candidate that is only # and spaces leaves nothing once they are
+    // taken off the front: the next one is tried.
     foreach (array($name, $clean($contact['company'] ?? ''), $clean($contact['email_address'] ?? '')) as $candidate) {
+        $candidate = mb_substr(ltrim($candidate, '# '), 0, 80);
+
         if ($candidate !== '') {
-            return mb_substr(ltrim($candidate, '# '), 0, 80);
+            return $candidate;
         }
     }
 

@@ -2659,7 +2659,10 @@ body:not(.toolbar) .software-content > #footer {
    rounded corners and the panels' side padding. It sticks at the
    scroller's top edge: a sticky box stops inside the scroller's padding,
    so top takes back its 0.5rem. A list's own sticky head (the Workspace's
-   search) sticks under it. */
+   search) sticks under it. On the right the ring stops short of the rail's
+   border hairline (.software-sidebar::before, the pocket's left edge): at
+   the full 6px it painted the menu colour over that line beside the head,
+   and the head and its buttons seemed to run into the content pane. */
 /* An entry scrolled to stops clear of that head. */
 #menu .menu-body:has(.pg-menu-panel.is-open) {
   scroll-padding-top: 3rem;
@@ -2670,6 +2673,7 @@ body:not(.toolbar) .software-content > #footer {
   z-index: 3;
   background: linear-gradient(var(--pg-tint-strong), var(--pg-tint-strong)) var(--pg-navbar-bg);
   box-shadow: inset 0 -1px 0 var(--pg-border-color), 0 0 0 6px var(--pg-navbar-bg);
+  clip-path: inset(-6px calc(var(--pg-border-width) - 6px) -6px -6px);
 }
 #menu .pg-menu-back {
   flex: 0 0 auto;
@@ -16449,22 +16453,23 @@ html[data-bs-theme="dark"] .ws-group-icon {
   --ws-ctl-line: color-mix(in srgb, var(--pg-quiet) 50%, var(--pg-field-line));
   min-width: 0;
 }
-/* One writer, one colour, by the order they first wrote; grey for the
-   system's lines. The tone is the recipes' too (a legend pill, the card's
-   initials and kind). */
+/* One writer, one colour: the theme of their face and their message's
+   tint in the conversation (data-ws-tone of .ws-msg), sent by the server
+   as people[].theme; grey for the system's lines. The tone is the recipes'
+   too (a legend pill, the card's initials and kind). */
 .ws-ctl [data-tone],
 .ws-ctl-card {
   --ws-ctl-c: var(--pg-tone-gray);
   --pg-tone: var(--ws-ctl-c);
 }
-.ws-ctl [data-tone="0"], .ws-ctl-card[data-tone="0"] { --ws-ctl-c: var(--pg-tone-blue); }
-.ws-ctl [data-tone="1"], .ws-ctl-card[data-tone="1"] { --ws-ctl-c: var(--pg-tone-teal); }
-.ws-ctl [data-tone="2"], .ws-ctl-card[data-tone="2"] { --ws-ctl-c: var(--pg-tone-violet); }
-.ws-ctl [data-tone="3"], .ws-ctl-card[data-tone="3"] { --ws-ctl-c: var(--pg-tone-amber); }
-.ws-ctl [data-tone="4"], .ws-ctl-card[data-tone="4"] { --ws-ctl-c: var(--pg-tone-rose); }
-.ws-ctl [data-tone="5"], .ws-ctl-card[data-tone="5"] { --ws-ctl-c: color-mix(in srgb, var(--pg-tone-blue) 50%, var(--pg-tone-teal)); }
-.ws-ctl [data-tone="6"], .ws-ctl-card[data-tone="6"] { --ws-ctl-c: color-mix(in srgb, var(--pg-tone-violet) 50%, var(--pg-tone-rose)); }
-.ws-ctl [data-tone="7"], .ws-ctl-card[data-tone="7"] { --ws-ctl-c: color-mix(in srgb, var(--pg-tone-amber) 55%, var(--pg-tone-teal)); }
+.ws-ctl [data-tone="primary"], .ws-ctl-card[data-tone="primary"] { --ws-ctl-c: var(--pg-primary); }
+.ws-ctl [data-tone="info"], .ws-ctl-card[data-tone="info"] { --ws-ctl-c: var(--pg-info); }
+.ws-ctl [data-tone="warning"], .ws-ctl-card[data-tone="warning"] { --ws-ctl-c: var(--pg-warning); }
+.ws-ctl [data-tone="accent"], .ws-ctl-card[data-tone="accent"] { --ws-ctl-c: var(--pg-tone-violet); }
+.ws-ctl [data-tone="danger"], .ws-ctl-card[data-tone="danger"] { --ws-ctl-c: var(--pg-danger); }
+.ws-ctl [data-tone="secondary"], .ws-ctl-card[data-tone="secondary"] { --ws-ctl-c: var(--pg-secondary); }
+.ws-ctl [data-tone="success"], .ws-ctl-card[data-tone="success"] { --ws-ctl-c: var(--pg-success); }
+.ws-ctl [data-tone="inverse"], .ws-ctl-card[data-tone="inverse"] { --ws-ctl-c: var(--pg-fg-emphasis); }
 /* The well: 30px high, the card's tint with a hairline, no shadow. The
    port cuts the strip and shows no scrollbar; a cut end fades over 22px. */
 .ws-ctl-bar {
@@ -22809,6 +22814,13 @@ a.ws-tr-file-name:hover {
 .ws-lb-tone-rose { --ws-lb-tone: var(--pg-tone-rose); }
 .ws-lb-tone-violet { --ws-lb-tone: var(--pg-tone-violet); }
 /* One row, two lines at most. */
+/* A task's labels as tone dots where a chip has no room
+   (workspace_task_labels.js, dots()). */
+.ws-lb-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .ws-lb-chips {
   display: flex;
   flex-wrap: wrap;
@@ -22909,6 +22921,16 @@ a.ws-tr-file-name:hover {
   border-radius: var(--pg-radius-chip);
   background: color-mix(in srgb, var(--pg-tone-gray) 14%, transparent);
 }
+.ws-tf-pill {
+  max-width: 100%;
+  min-width: 0;
+}
+.ws-tf-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ws-tr-v .ws-tf-figure {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
@@ -22953,6 +22975,9 @@ a.ws-tr-file-name:hover {
 }
 .ws-tf-window .dialog-body {
   padding-top: 0;
+}
+.ws-tf-empty {
+  margin: 12px 0 0;
 }
 .ws-tf-head {
   padding: 0 44px 6px 0;
@@ -23048,6 +23073,14 @@ a.ws-tr-file-name:hover {
   align-items: center;
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
+}
+.ws-tf-sep {
+  flex: none;
+}
+.ws-tf-part > .ws-tf-part-name {
+  flex-shrink: 0;
+  max-width: 60%;
 }
 .ws-tf-part-name,
 .ws-tf-sep {
@@ -23056,6 +23089,7 @@ a.ws-tr-file-name:hover {
 .ws-tf-part-value {
   display: inline-flex;
   align-items: center;
+  min-width: 0;
   color: var(--pg-fg-body);
   font-weight: var(--pg-weight-medium);
 }
@@ -27291,7 +27325,9 @@ button.ws-cal-more {
   .ws-cal-channel {
     font-size: .62rem;
   }
-  .ws-cal-task .ws-avatars {
+  /* A phone's day cell has no room for the faces or the label dots. */
+  .ws-cal-task .ws-avatars,
+  .ws-cal-task .ws-lb-dots {
     display: none;
   }
   /* One thin line on a phone: the buttons keep their icons. */

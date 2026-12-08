@@ -557,6 +557,15 @@
             }
         }
 
+        // One's own look or palette the host has just worn (a builder's
+        // save in the designer's drawer) shows only under "Yours": that
+        // chip is chosen, so the worn card is in sight.
+        function showOwn(look, palette) {
+            if (!o.own) return;
+            if (look !== st.look && /^file-/.test(look)) st.family = 'yours';
+            if (palette !== st.palette && /^file-/.test(palette)) { st.tone = 'yours'; st.query = ''; }
+        }
+
         function pick(look, palette, kind) {
             st.look = look;
             st.palette = palette;
@@ -651,8 +660,11 @@
             element: el,
             // The host wore another pair (its own field, an undo).
             set: function (look, palette) {
-                st.look = typeof look === 'string' ? look : st.look;
-                st.palette = typeof palette === 'string' ? palette : st.palette;
+                look = typeof look === 'string' ? look : st.look;
+                palette = typeof palette === 'string' ? palette : st.palette;
+                showOwn(look, palette);
+                st.look = look;
+                st.palette = palette;
                 redraw();
             },
             mode: function (m) {
@@ -664,6 +676,7 @@
                 Object.keys(o).forEach(function (k) { next[k] = o[k]; });
                 Object.keys(opts || {}).forEach(function (k) { next[k] = opts[k]; });
                 setOptions(next);
+                showOwn(own(opts, 'look') ? String(opts.look || '') : st.look, own(opts, 'palette') ? String(opts.palette || '') : st.palette);
                 if (own(opts, 'look')) st.look = String(opts.look || '');
                 if (own(opts, 'palette')) st.palette = String(opts.palette || '');
                 if (own(opts, 'open')) st.open = !!opts.open;

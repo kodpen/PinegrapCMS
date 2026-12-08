@@ -535,8 +535,14 @@ function ws_api_channels_create($params)
     $color = ws_palette_place_of($params['color'] ?? '');
     $icon = ws_channel_icon_clean($params['icon'] ?? '');
     $customer = ws_api_channel_customer_write($viewer, $params);
+    $agent = !empty($params['agent_channel']);
+
+    if ($agent && !ws_agent_channel_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
 
     api_dry_run_stop('created', 'workspace_channel', array(
+        'agent_channel' => $agent,
         'name'          => $name,
         'kind'          => $kind,
         'members'       => count($members),
@@ -560,6 +566,12 @@ function ws_api_channels_create($params)
 
     if (!$result['ok']) {
         ws_api_channel_refused($result);
+    }
+
+    // The maker manages the new channel, so the switch is the same as
+    // /agent-channel on; a failure leaves the channel as it was made.
+    if ($agent) {
+        ws_agent_channel_set($viewer, ws_channel($result['channel_id']), true);
     }
 
     api_ok(ws_api_channel_present(ws_api_channel_brief($viewer, ws_channel($result['channel_id']))), 201);
@@ -628,10 +640,28 @@ function ws_api_channels_update($params)
         $data['watch'] = !empty($params['watch']);
     }
 
+    $agent = array_key_exists('agent_channel', $params) ? !empty($params['agent_channel']) : null;
+
+    // The switch's own refusals past the manager's, made before a
+    // dry run too.
+    if ($agent !== null) {
+        if (!ws_agent_channel_ready()) {
+            api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+        }
+
+        if ((string) $channel['kind'] === 'thread') {
+            api_fail_validation(lang('A discussion follows its channel; switch the channel itself.'), 'agent_channel');
+        }
+    }
+
     $changes = array_keys($data);
 
     if (($archive !== null) && ($archive !== $archived)) {
         $changes[] = 'archived';
+    }
+
+    if (($agent !== null) && ($agent !== ws_agent_channel_is($channel))) {
+        $changes[] = 'agent_channel';
     }
 
     api_dry_run_stop('updated', 'workspace_channel', array('id' => (int) $channel['id'], 'fields' => $changes));
@@ -651,6 +681,15 @@ function ws_api_channels_update($params)
 
         if (!$result['ok']) {
             ws_api_channel_refused($result);
+        }
+    }
+
+    // A system line names who switched it, so only on a real change.
+    if (($agent !== null) && ($agent !== ws_agent_channel_is($channel))) {
+        $switched = ws_agent_channel_set($viewer, ws_channel($channel['id']), $agent);
+
+        if (!$switched['ok']) {
+            api_fail_validation($switched['error'], 'agent_channel');
         }
     }
 
@@ -2032,6 +2071,7 @@ function ws_api_messages_present($viewer, $rows)
 
 function ws_api_messages_create($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $channel = ws_api_channel_or_404($viewer, $params['id']);
 
@@ -2041,6 +2081,13 @@ function ws_api_messages_create($params)
 
     $kind = (string) ($params['kind'] ?? 'message');
     $ack = !empty($params['ack']);
+
+    // A direct message takes plain lines only, as its composer in the
+    // panel: no decision or note for a tab, no read receipts.
+    if (ws_channel_is_direct($channel) && (($kind !== 'message') || $ack)) {
+        api_fail_validation(lang('A direct message takes messages only.'), $ack ? 'ack' : 'kind');
+    }
+
     $writer = ws_api_message_writer();
     $app_id = $writer['app_id'];
 
@@ -2748,6 +2795,7 @@ function ws_api_file_content_schema()
 
 function ws_api_messages_react($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $message = ws_message((int) $params['id']);
 
@@ -2980,6 +3028,7 @@ function ws_api_message_refused($error, $field = null)
 
 function ws_api_messages_update($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $message = ws_api_message_or_404($viewer, $params['id']);
 
@@ -3018,6 +3067,7 @@ function ws_api_messages_update($params)
 
 function ws_api_messages_delete($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $message = ws_api_message_or_404($viewer, $params['id']);
     $as_app = function_exists('ws_api_agent_own_app') ? ws_api_agent_own_app() : 0;
@@ -3095,6 +3145,7 @@ function ws_api_messages_hide($params)
  */
 function ws_api_channels_read($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $channel = ws_api_channel_or_404($viewer, $params['id']);
 
@@ -5897,6 +5948,10 @@ function ws_api_tasks_get($params)
     $out['links'] = ws_task_links_detail($viewer, $task, ws_can_edit_task($viewer, $task, $out['assignees']));
     // The tasks made of its checklist's items (subtasks.php).
     $out['children'] = ws_subtask_ids($task['id']);
+    // Its checklist item by item (api_task_checklist.php).
+    $checklist = ws_api_task_checklist($viewer, $task);
+    $out['items'] = $checklist['items'];
+    $out['checklist_message_id'] = $checklist['checklist_message_id'];
 
     // The person read it: what their inbox said about it is read, as when
     // the panel opens it; an assistant reading it reads nothing.
@@ -5910,7 +5965,7 @@ function ws_api_tasks_get($params)
 // What GET /workspace/tasks/{id} returns: the task and its links.
 function ws_api_task_detail_schema()
 {
-    return ws_api_task_schema() + array('links' => 'WorkspaceTaskLinks?', 'children' => array('integer'));
+    return ws_api_task_schema() + array('links' => 'WorkspaceTaskLinks?', 'children' => array('integer'), 'items' => array('WorkspaceTaskChecklistItem'), 'checklist_message_id' => 'integer?');
 }
 
 // The links of GET /workspace/tasks/{id}, as ws_task_links_detail() answers
@@ -7191,6 +7246,7 @@ function ws_api_change_present($row, $entry, $people)
         'channel_id'          => (int) $row['channel_id'],
         'message_id'          => (int) $row['message_id'],
         'task_id'             => ($task_id > 0) ? $task_id : null,
+        'job_id'              => ((int) ($row['assist_job_id'] ?? 0) > 0) ? (int) $row['assist_job_id'] : null,
         'action'              => (string) $entry['action'],
         'record'              => ws_api_change_record_present($row, $entry),
         'hidden'              => !empty($entry['hidden']),
@@ -7218,6 +7274,7 @@ function ws_api_change_schema()
         'channel_id'          => 'integer',
         'message_id'          => 'integer',
         'task_id'             => 'integer?',
+        'job_id'              => 'integer?',
         'action'              => 'string',
         'record'              => array('type' => 'string', 'type_label' => 'string', 'id' => 'integer?', 'tag' => 'string?', 'name' => 'string'),
         'hidden'              => 'boolean',
@@ -7458,6 +7515,15 @@ function ws_api_changes_list($params)
         }
 
         $where[] = "c.channel_id = 0 AND c.task_id = '" . (int) $task['id'] . "'";
+    }
+
+    // A job's changes (assist_jobs.php); no job exists without its tables.
+    if (!empty($params['job_id'])) {
+        if (!function_exists('ws_assist_ready') || !ws_assist_ready()) {
+            api_ok_list(array(), $limit);
+        }
+
+        $where[] = "c.assist_job_id = '" . (int) $params['job_id'] . "'";
     }
 
     if (!empty($params['status'])) {

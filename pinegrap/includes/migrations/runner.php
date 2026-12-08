@@ -1724,6 +1724,21 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 		}
 
+		// Cloudflare keeps the old version's scripts and styles until it is purged,
+		// when the site is connected and the switch of Cloudflare Tools is on. A
+		// refusal is written to the Site Log and stops nothing.
+		if (function_exists('pg_cloudflare_purge_with_pinegrap')) {
+
+			$cloudflare_purge = pg_cloudflare_purge_with_pinegrap();
+
+			if (is_array($cloudflare_purge) && !$cloudflare_purge['ok'] && function_exists('log_activity')) {
+
+				log_activity(lang(array('string' => 'Cloudflare cache could not be cleared: {var:1}', 'vars' => array($cloudflare_purge['reason']))), 'SYSTEM');
+
+			}
+
+		}
+
 		// the site no longer has to say that an update is waiting, and the next check
 		// starts from a clean slate so the messages for the new version arrive
 		db("UPDATE config SET software_update_available = '0'");

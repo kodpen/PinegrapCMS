@@ -232,6 +232,34 @@ function pg_mail_test_result_decode($stored)
 }
 
 /**
+ * Where the test e-mail goes, as the Send a test card says it: the Support
+ * E-mail Address, or, with none, the field to fill first. A blank address
+ * takes no test. Pure.
+ *
+ * @param string $address EMAIL_ADDRESS
+ * @return array ready (an address to send to), line (plain text), html (the
+ *               line with General linked to the field)
+ */
+function pg_mail_test_recipient($address)
+{
+    $address = trim((string) $address);
+
+    if ($address === '') {
+        $string = 'No test can be sent yet: the test goes to the Support E-mail Address, which is set under {var:1}.';
+
+        return array(
+            'ready' => false,
+            'line'  => lang(array('string' => $string, 'vars' => array(lang('General')))),
+            'html'  => lang(array('string' => $string, 'vars' => array('<a href="#settings/general/pgset-organization">' . h(lang('General')) . '</a>'))),
+        );
+    }
+
+    $line = lang(array('string' => 'The test goes to {var:1}.', 'vars' => array($address)));
+
+    return array('ready' => true, 'line' => $line, 'html' => h($line));
+}
+
+/**
  * The Send a test row's line and pill, and the opened row's result line.
  *
  * @param array|null $last pg_mail_test_result_decode()

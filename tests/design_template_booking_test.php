@@ -114,7 +114,7 @@ function test_design_template_booking_items_and_setup()
 	pg_assert_same(array(), pg_design_template_booking_items(array('services' => array(), 'hours' => array())), 'nothing to make');
 
 	$setups = pg_design_template_publish_setups();
-	pg_assert_same(array('features', 'booking'), array_keys($setups), 'bookings after the features');
+	pg_assert_same(array('features', 'booking', 'events'), array_keys($setups), 'bookings after the features, then the events');
 	pg_assert_same('', pg_design_template_publish_note(array()), 'no item, no note');
 	pg_assert_same($setups['booking']['note'], pg_design_template_publish_note($items), 'the bookings\' note');
 }

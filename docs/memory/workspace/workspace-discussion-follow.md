@@ -20,6 +20,7 @@ description: The assistant a discussion follows (ws_threads.follow_agent, step 1
 
 ## What stops a pile-up?
 - `ws_thread_follow_pending_plan()` (pure) over the agent's open requests in that discussion: one `sent` (a run took it, or an MCP request waits for approval) or one whose message asked the agent by name means no new request; queued follow-only requests are deleted once the new one is queued, so the request is always the latest message and the answer replies to it (answer 6a). Claude follows at once with this rule (2a, "with step 3").
+- Only requests a message asked count (`message_id > 0`): a registry agent's scheduled wake made in the discussion, its only channel, neither holds the new message back nor is dropped (bug hunt "discussions").
 - The brief (`ws_ai_briefing()`) adds `ws_ai_followed_sentence()` when the discussion follows that assistant; Claude's routine prompt says the same. The routine prompt is served by `/workspace/claude/instructions`, so `WS_CLAUDE_BOOTSTRAP_VERSION` (the pasted short prompt) stays.
 - Claude's settings card says a followed discussion costs runs (2a).
 

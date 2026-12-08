@@ -144,7 +144,9 @@ function ws_subtask_offered($task, $can_edit)
  * @param array $viewer
  * @param array $task the parent
  * @param int   $item
- * @return array ok, error, data (the fields ws_task_create() takes)
+ * @return array ok, error, data (the fields ws_task_create() takes), parsed
+ *               (ws_command_task_labels(): the labels its "#name" words put
+ *               on once the task is made)
  */
 function ws_subtask_check($viewer, $task, $item)
 {
@@ -175,7 +177,8 @@ function ws_subtask_check($viewer, $task, $item)
         return $fail(lang('A task was already made of that item.'));
     }
 
-    $parsed = ws_checklist_item_task_fields($items[$item]['text'], $viewer['id'], ws_team_members());
+    // "#name" words put on the labels they name, as in /task.
+    $parsed = ws_command_task_labels($viewer, array('id' => (int) $task['channel_id']), ws_checklist_item_task_fields($items[$item]['text'], $viewer['id'], ws_team_members()));
 
     if ($parsed['title'] === '') {
         return $fail(lang('The item gives the task no title.'));
@@ -212,7 +215,7 @@ function ws_subtask_check($viewer, $task, $item)
         return $fail($checked['error']);
     }
 
-    return array('ok' => true, 'error' => '', 'data' => $data);
+    return array('ok' => true, 'error' => '', 'data' => $data, 'parsed' => $parsed);
 }
 
 /**
@@ -239,6 +242,7 @@ function ws_subtask_create($viewer, $task, $item)
     }
 
     db("UPDATE ws_tasks SET parent_task_id = '" . (int) $task['id'] . "' WHERE id = '" . (int) $result['task_id'] . "'");
+    ws_command_task_labels_write($viewer, (int) $result['task_id'], $check['parsed']);
 
     // The item now follows the new task, open: the count moves with it.
     ws_task_progress_refresh($task['id']);

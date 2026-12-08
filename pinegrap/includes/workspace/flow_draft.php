@@ -1196,10 +1196,10 @@ function ws_flow_ai_setting_keys($catalogue)
 
 /**
  * The shape of a condition box's rule, as the model may write it: a value
- * of an earlier box compared, the days of the week, the hours or a working
- * day (ws_flow_condition_normalize()). A count or a record rule needs what
- * only the canvas offers (the counts the person may read, a record's id),
- * so neither is described. Pure.
+ * of an earlier box compared, a task's label, the days of the week, the
+ * hours or a working day (ws_flow_condition_normalize()). A count or a
+ * record rule needs what only the canvas offers (the counts the person may
+ * read, a record's id), so neither is described. Pure.
  *
  * @return string
  */
@@ -1208,6 +1208,7 @@ function ws_flow_ai_rule_shape()
     $operators = function_exists('ws_flow_condition_value_operators') ? ws_flow_condition_value_operators() : array('eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'empty', 'not_empty');
 
     return '{"type":"value","ref":"{{node.ID.VALUE}} or {{trigger.FIELD}}","op":"' . implode('|', $operators) . '","value":"..."}, '
+        . '{"type":"task_label","task":"{{node.ID.task_id}} or {{trigger.task_id}}","label":LABEL_ID} (a label is chosen on the canvas when its id is not known), '
         . '{"type":"weekdays","days":[1-7]}, {"type":"hours","from":"HH:MM","to":"HH:MM"} or {"type":"workday"}; a count or a record is chosen on the canvas';
 }
 

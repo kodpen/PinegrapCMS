@@ -7,7 +7,7 @@ description: Job record of the flow box "Complete with an assistant" in the run 
 - `includes/workspace/assist_record.php` (prefix `ws_assist_record_`, plus `ws_assist_records_of_run()`, `ws_assist_request_tokens()`), loaded after `assist_card.php`; drawn by `assistRecord()` in `assets/js/workspace_flow.js`; tests `tests/workspace_flow_assist_record_test.php` and `test_workspace_flows_canvas_run_draws_the_job_record`.
 
 ## What does the run's answer carry?
-- `ws_flow_run_get` (and Cancel's answer) adds `assist`: one `{node_id, pass, record}` for each run step of kind `assist` (`ws_action_flow_run_answer()`), read only after `ws_flow_run_for()` reached the run. Not in the API's run schema.
+- `ws_flow_run_get` (and Cancel's answer) adds `assist`: one `{node_id, pass, record}` for each run step of kind `assist` (`ws_action_flow_run_answer()`), read only after `ws_flow_run_for()` reached the run. API: `workspace-flows-assist-job-read.md`.
 - `record` (`ws_assist_record_data()`): `state` and `pill` as the work card's, `title` (the assistant), `figures` (looked at, skipped, applied, rejected, tokens, duration as `m:ss`), `lines`, `empty`, `card_url`.
 - An open job's tokens are its requests' sum now; its duration counts to `updated_at`, so a run read again with nothing moved is unchanged and the polling slows down.
 

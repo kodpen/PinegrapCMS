@@ -1945,6 +1945,7 @@ function ws_handle_action($action, $request)
                 'members'       => (array) ($request['members'] ?? array()),
                 'color'         => $request['color'] ?? 0,
                 'icon'          => $request['icon'] ?? '',
+                'contact_groups' => true,
             ));
 
             if (!$result['ok']) {
@@ -4411,6 +4412,7 @@ function ws_handle_action($action, $request)
                 'color'      => $request['color'] ?? 0,
                 'icon'       => $request['icon'] ?? '',
                 'group_id'   => $request['group_id'] ?? 0,
+                'contact_groups' => true,
             ));
 
             if (!$result['ok']) {

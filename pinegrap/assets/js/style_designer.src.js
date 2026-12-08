@@ -15092,6 +15092,21 @@ const StyleDesigner = (function () {
         return wrapper;
     }
 
+    // Twin of pg_sw_feature_off() (includes/fn/widgets_catalog.php): the
+    // badge text when the widget kind needs a site feature that is switched
+    // off (Site Settings › Features), '' when it draws.
+    var _SD_WIDGET_FEATURE = { calendar_view: 'calendars', calendar_event_view: 'calendars',
+                               catalog_listing: 'ecommerce', wishlist: 'ecommerce' };
+    function _sdWidgetFeatureOff(cfg) {
+        var feature = cfg ? _SD_WIDGET_FEATURE[cfg.regionType] : '';
+        if (!feature) return '';
+        var flags = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteFlags) ? sdDesign.siteFlags : null;
+        if (!flags || flags[feature] !== false) return '';
+        return feature === 'calendars'
+            ? _sdT('Off — turn Calendars on in Features')
+            : _sdT('Off — turn the shop on in Features');
+    }
+
     // Mirror of functions.php `_pg_catalog_binding_disabled()`. Keep the two in
     // sync: this decides what the designer sees greyed out, that one decides
     // what the visitor actually gets. Only meaningful inside a catalog_listing
@@ -16749,6 +16764,17 @@ const StyleDesigner = (function () {
         } else if (node.props && node.props._editable) {
             wrapper.classList.add('sd-editable-area', 'sd-editable-area-design');
             wrapper.setAttribute('data-sd-editable-label', _sdT('EDITABLE AREA'));
+        }
+
+        // A widget whose site feature is off (Calendars, the shop) draws
+        // nothing on the site: its root fades with the reason.
+        if (_sysWidgetRenderCfg && node === _sysWidgetRenderTreeRoot) {
+            var _featureOff = _sdWidgetFeatureOff(_sysWidgetRenderCfg);
+            if (_featureOff) {
+                wrapper.classList.add('sd-binding-off');
+                wrapper.setAttribute('data-sd-binding-off', '1');
+                wrapper.setAttribute('data-sd-off-reason', _featureOff);
+            }
         }
 
         // ── Catalog search / filter elements switched off in the options panel ──
@@ -81766,6 +81792,25 @@ const StyleDesigner = (function () {
         return out;
     }
 
+    // The look the design wears, as data-pg-look on <html> names it: its key
+    // when its stylesheet loads, '' when none does. Twin of
+    // pg_design_worn_look().
+    function _sdThemeWornLook() {
+        if (!_sdThemes() || !_sdUsesBootstrap()) return '';
+        var key = _sdThemeValue('look');
+        return (key && _sdThemeFind('look', key)) ? key : '';
+    }
+
+    // `html` with data-pg-look on its first <html>, replacing one already
+    // there. Twin of pg_design_look_attr_apply().
+    /* @pg-site-output */
+    function _sdSetLookAttr(html, look) {
+        return html.replace(/<html\b([^>]*)>/i, function (m, attrs) {
+            attrs = attrs.replace(/\s+data-pg-look\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, '');
+            return '<html data-pg-look="' + esc(look) + '"' + attrs + '>';
+        });
+    }
+
     /* @pg-site-output */
     function _sdThemeHeadHtml(indent) {
         return _sdThemeAssets().map(function (a) {
@@ -81786,6 +81831,9 @@ const StyleDesigner = (function () {
         doc = doc || canvasDoc;
         _sdThemeDrawerSync();
         if (!doc || !doc.head) return;
+        // The look's key on <html>, as the site writes it.
+        var worn = _sdThemeWornLook();
+        if (doc.documentElement.getAttribute('data-pg-look') !== worn) doc.documentElement.setAttribute('data-pg-look', worn);
         var want = _sdThemeAssets();
         var sig = want.map(function (a) { return a.id + '|' + (a.url || ('css:' + a.css.length + ':' + a.css.slice(-80))); }).join(';');
         var anchor = null;
@@ -81964,8 +82012,12 @@ const StyleDesigner = (function () {
     function _sdThemeDrawerOpen() {
         var el = _sdThemeDrawerEl();
         if (!el || !_sdThemes() || !_sdUsesBootstrap()) return;
-        _sdThemeDrawer.start = { look: _sdThemeValue('look'), palette: _sdThemeValue('palette') };
-        if (el.hidden) _sdThemeDrawer.mode = _sdColorModeDark() ? 'dark' : 'light';
+        // Opened again while open ("Change" in Settings or the Themes tab):
+        // "Undo" still goes back to the pair worn at the first opening.
+        if (el.hidden) {
+            _sdThemeDrawer.start = { look: _sdThemeValue('look'), palette: _sdThemeValue('palette') };
+            _sdThemeDrawer.mode = _sdColorModeDark() ? 'dark' : 'light';
+        }
         el.hidden = false;
         var btn = document.getElementById('sd-theme-btn');
         if (btn) btn.setAttribute('aria-expanded', 'true');
@@ -82526,13 +82578,24 @@ const StyleDesigner = (function () {
         var lists = document.getElementById('sd-theme-drawer-lists');
         if (!box || !lists) return;
         var kind = _sdThemeBuilderState.look ? 'look' : (_sdThemeBuilderState.palette ? 'palette' : '');
-        var was = !box.hidden;
+        var was = box.hidden ? '' : (box.getAttribute('data-sd-kind') || '');
+        // The focus in the builder, or fallen to the page from its Save
+        // button, disabled while the request runs.
+        var act = document.activeElement;
+        var had = !act || act === document.body || box.contains(act);
         box.hidden = !kind;
         lists.hidden = !!kind;
+        box.setAttribute('data-sd-kind', kind);
         if (!kind) {
             box.innerHTML = '';
             // The picker learns a look or palette saved meanwhile.
             if (was && _sdThemeDrawer.picker) _sdThemeDrawerMount();
+            // The builder's button the focus was on is gone: the focus goes
+            // to the worn card of its kind, else to its dashed tile.
+            if (was && had) {
+                var to = lists.querySelector('.pgtp-grid-' + (was === 'look' ? 'looks' : 'pals') + ' [aria-checked="true"]') || lists.querySelector('[data-pgtp-new="' + was + '"]');
+                if (to) to.focus();
+            }
             return;
         }
         box.innerHTML = '<button type="button" class="pg-button pg-button-sm pg-button-quiet mb-3" data-th-act="' + (kind === 'look' ? 'look-cancel' : 'pal-cancel') + '">' +
@@ -82646,6 +82709,7 @@ const StyleDesigner = (function () {
         });
 
         if (canvasDarkTheme) html = _sdPreviewDarkView(html);
+        html = _sdSetLookAttr(html, _sdThemeWornLook());
 
         // Compute absolute site base URL. OUTPUT_PATH is Pinegrap's URL path prefix
         // ("/" or "/subfolder/") — prepend scheme+host for a blob:-safe absolute base.

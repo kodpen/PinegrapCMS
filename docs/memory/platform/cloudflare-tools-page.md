@@ -1,6 +1,6 @@
 ---
 name: cloudflare-tools-page
-description: Cloudflare Tools (cloudflare.php) since CK3: one column of five cards, the zone in the head, DNS Records folded per person and then not read, what left the page
+description: Cloudflare Tools (cloudflare.php) since CK3 and CK4: one column of five cards, the zone in the head, DNS Records folded per person and then not read, what left the page
 module: cloudflare_tools
 ---
 
@@ -11,7 +11,7 @@ module: cloudflare_tools
 
 ## What does each card hold?
 - "Traffic": the five figures (Requests, Unique Visitors, Bandwidth, Percent Cached, Cached Data) and the period control in its head: 24 Hours, 7 Days, 30 Days (`pg_cloudflare_period()`; a session that kept "All Time" or "Custom" reads 30 days).
-- "Cache": the rose "Clear Cloudflare's cache" (purge everything), then the switch row "Cloudflare development mode" with its line "Cloudflare serves nothing from its cache for three hours." Named so it is not taken for Pinegrap's own development mode.
+- "Cache": the rose "Clear Cloudflare's cache" (purge everything), then the switch rows "Clear it together with Pinegrap's cache" (`cloudflare-purge-together.md`) and "Cloudflare development mode" with its line "Cloudflare serves nothing from its cache for three hours." Named so it is not taken for Pinegrap's own development mode.
 - "Images": the WebP cache rule card as it was, under the title (`cloudflare-image-vary-rule.md`); shown once the image delivery columns exist.
 - "Protection": switch rows "Under Attack Mode" and "Always Use HTTPS", each with one line.
 - A switch row is `$switch_row()`, Design examples' "Switch rows" (`.pg-set-switch-row`): icon tile, the name as the switch's label, the line as its description, the switch submitting its own `disable_shortcut` form; the switch toggled last gets focus back after the redirect.

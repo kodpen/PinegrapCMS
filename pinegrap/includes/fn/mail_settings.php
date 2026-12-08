@@ -523,6 +523,15 @@ function pg_mail_settings_send_test($liveform)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
 
+    // No Support E-mail Address: the test has nobody to go to.
+    if (!pg_mail_test_recipient(EMAIL_ADDRESS)['ready']) {
+        $reason = pg_mail_test_recipient(EMAIL_ADDRESS)['line'];
+        pg_config_text_save('mail_test_last', pg_mail_test_result_encode(time(), false, $reason));
+        $liveform->add_warning(h($reason));
+
+        return;
+    }
+
     if (!pg_mail_settings_ready()) {
         $reason = lang('No test email was sent: the saved settings name no sending service, SMTP account or connected account.');
         pg_config_text_save('mail_test_last', pg_mail_test_result_encode(time(), false, $reason));

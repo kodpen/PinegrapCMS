@@ -1,0 +1,23 @@
+---
+name: workspace-flows-assist-job-read
+description: GET /workspace/assist-jobs/{id}, an assistant box's job read (state, progress, log, questions, tokens); assist on a run step; job_id on WorkspaceChange and its list filter
+---
+
+## Where is it?
+- `includes/workspace/api_assist_jobs.php` (`ws_assist_api_job_*`, `ws_assist_api_step_job()`, `ws_assist_api_run_jobs()`); tests `tests/workspace_assist_job_read_test.php`. Added for the API to catch up with the box (plan workspace-api-catch-up, step GF3).
+
+## What does the read answer?
+- Route `workspace.assist_jobs.get`, workspace:read, object `WorkspaceAssistJob`; also an MCP tool. Built on the run view's record (`ws_assist_record_data()`), so the log's sentences are the record's.
+- Fields: ids (flow, run, node), `box` and `flow_name` from the job's config, `assistant` key and `assistant_name`, `mode`, `trial`, `status` (row), `state` (card's), `outcome` (null while open), `channel_id`, `card_message_id`.
+- `progress` from `ws_assist_counts()` plus `total` items; `tokens` input, output, total (an open job's total is its requests' sum now); `questions` one per item that asked (choices, answer, `open` while the item is still `question`); `log` rows {at, kind, text, detail, tokens}; `log_empty` when no started line; `summary`; `error` only for flow editors.
+
+## Who reaches a job?
+- `ws_assist_api_job_access()`: a reader of its run (`ws_flow_run_for()` + `ws_api_flow_run_reachable()`; edit access sees errors), else a reader of its card's channel (Claude's application only where Claude may be asked), else 404 "Job".
+- The job itself with its token (X-Pinegrap-Job): `ws_assist_api_scope()` lets `workspace.assist_jobs.get` through for its own id; any other job is a read of no kind, 403 `outside_permission`.
+
+## What else names the job?
+- A run read's step of kind `assist` carries `assist` (`WorkspaceFlowRunAssistJob`: job_id, status, outcome), null for other boxes or a box that started no job. Named `WorkspaceFlow…` so the flows-alone object list picks it.
+- `WorkspaceChange.job_id` (`ws_ai_changes.assist_job_id`, null for 0) and `GET /workspace/changes?job_id=` (an empty list without the jobs' tables); the reach rule of the list still holds.
+- No event: the Flows events are step GF5.
+
+Related: docs/memory/workspace/workspace-flows-assist-job-scope.md, docs/memory/workspace/workspace-flows-assist-record.md

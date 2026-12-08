@@ -26,6 +26,6 @@ include_once('liveform.class.php');
 // Back to the System tools screen the job is started from, which prints the
 // notice left for it.
 $liveform = new liveform('system_tools');
-$liveform->add_notice(lang(array('string' => 'Cache cleared: {var:1}', 'vars' => array($purge['message']))));
+$liveform->add_notice(lang(array('string' => 'Cache cleared: {var:1}', 'vars' => array(h($purge['message'])))));
 header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/system_tools.php');
 exit();

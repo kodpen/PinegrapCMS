@@ -24,10 +24,10 @@ description: Task labels: ws_labels and ws_task_labels, team and channel labels,
 ## Where do labels show?
 - `labels` on `ws_task_brief()` (so `ws_task_detail()` and the lists), read for a whole page in one query by `ws_task_labels_map()` (`_ws_labels` in `ws_tasks_list()`), team labels first, each by position.
 - API: `labels` on `WorkspaceTask` (`ws_api_tasks_known()` reads the page's at once). Routes in `includes/workspace/api_labels.php`: `GET /workspace/labels` (`?channel_id=` adds the channel's, `?archived=1`), `POST /workspace/labels`, `POST|PATCH /workspace/labels/{id}`, `POST /workspace/labels/{id}/archive` (`archived` false brings back), `POST|PUT /workspace/tasks/{id}/labels` (the whole set, `tasks:write`). All writes have `dry_run`; all are MCP tools.
-- Webhook `workspace.task.labels_changed` (`tasks:read`): the task payload with `channel_id`, `labels`, `added`, `removed`. A `pg_announce()` only: no `ws_event()`, so no flow start and no parity line yet; Flows' condition and box field are BD5's.
+- Webhook `workspace.task.labels_changed` (`tasks:read`): the task payload with `channel_id`, `labels`, `added`, `removed`. A `pg_announce()` only: no `ws_event()`, so no flow start and no parity line yet; Flows' condition and box field: `workspace-flows-task-labels.md`.
 - Site Settings > Team and working hours: the row "Labels" (`pgset-ws-labels`) lists the team's labels, a drawer each (`pgset-ws-label-<id>`, Name and Tone, `ws_label_save`), the archive button `ws_label_archive`. A channel's own labels are not listed there.
 
-## What is left for BD5?
-- The drawer's "Labels" row and picker, chips on cards and rows, "Filter" by label, "By label" grouping, `#name` in `/task`, Flows, templates, export (`workspace-task-labels-screens.md`).
+## Where else do labels show?
+- The task screens: `workspace-task-labels-screens.md`. Flows (the condition "The task's label is", the task boxes' "Labels" field): `workspace-flows-task-labels.md`. `/task`, tone dots, the customer's history: `workspace-task-labels-places.md`; templates and export: `workspace-task-labels-templates.md`.
 
 Related: docs/memory/workspace/workspace-task-labels-screens.md, docs/memory/workspace/workspace-team-settings.md

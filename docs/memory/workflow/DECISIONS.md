@@ -443,6 +443,18 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-183.md: Where are the rules and the earlier parts?
 - decisions-made-product-183.md: How are the Unsplash key and the Cloudflare token entered? (owner, 2026-12-06, agent channel poll 67, message 930)
 - decisions-made-product-183.md: What does Cloudflare Tools keep, drop and gain? (owner, 2026-12-06, agent channel poll 68, message 931)
+- decisions-made-product-184.md: Where are the rules and the earlier parts?
+- decisions-made-product-184.md: When another look is chosen, where do a template's fonts and button corners come from? (owner, 2026-12-08, agent channel poll 72, message 1055)
+- decisions-made-product-185.md: Where are the rules and the earlier parts?
+- decisions-made-product-185.md: How do the lists and the Details panel look? (owner, 2026-12-08, agent channel poll 74, message 1063)
+- decisions-made-product-185.md: Where does a row's SEO analysis show? (owner, 2026-12-08, the same polls)
+- decisions-made-product-186.md: Where are the rules and the earlier parts?
+- decisions-made-product-186.md: Is a list's view exported to Excel, and is it imported back? (owner, 2026-12-08, agent channel poll 78, message 1093)
+- decisions-made-product-187.md: Where are the rules and the earlier parts?
+- decisions-made-product-187.md: Where does what AI makes for a customer run? (owner, 2026-12-08, agent channel poll of message 1037, answered in message 1050)
+- decisions-made-product-187.md: Through which door does an add-on written by AI enter a site? (owner, 2026-12-08, agent channel poll of message 1059)
+- decisions-made-product-187.md: What may a Manager do with add-ons? (owner, 2026-12-08, agent channel poll of message 1069)
+- decisions-made-product-187.md: Is the discussion over?
 - decisions-made-product-19.md: Where are the rules and the earlier parts?
 - decisions-made-product-19.md: Appointment booking: no account needed (2026-11-02, #5032)
 - decisions-made-product-19.md: Content importers: imported authors become disabled panel users (2026-11-02, #5034)
@@ -1605,7 +1617,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/design-template-feature-requirements.md: A template part whose `requires` its own `features` switch on opens with the template for a role 0 to 2 user (shop pages on a shop-off site)
 - designer/design-template-forum-blog.md: Forum template 1.3.0: the standard blog pages in the forum's look (blog, blog_post, blog_new, home_posts), the Blog Posts form and its samples, the post comments thread
 - designer/design-template-forum-private-threads.md: Forum template 1.3.0: the conversation, guide-on-the-desk and report pages draw their messages and notes with two-sided Comments widgets instead of the fixed comments block
-- designer/design-template-hello.md: Hello template 2.6.0: threads and the reply e-mail card on the Comments widget, product reviews, the Favourites page and its shop-only links, Google Reviews beside the testimonials
+- designer/design-template-hello.md: Hello template 2.7.0: Comments widget threads, product reviews, Favourites page with shop-only links, Google Reviews beside the testimonials
+- designer/design-template-look-wins.md: data-pg-look on <html> (site, canvas, preview); a design template's fonts only under [data-pg-look], no rounded-pill or rounded-0 on a btn; test and pending list
 - designer/design-template-newsroom-comments.md: News and magazine templates (1.1.0) on the Comments widget: post_comments, conversation_replies, desk_messages, the e-mail card on both comment e-mails, why explicit trees, older sites
 - designer/design-template-overview.md: Start file for the design-template(s)-* files: the Choose a Template catalog, Use This Template, a template file, its own look rule, rows and standard pages, and each template's file
 - designer/design-template-own-look.md: Rule (owner, 2026-11-07): sector sections first as palette blocks, reused not duplicated, general ones in general groups; own composition and motion on home and signature pages
@@ -1952,6 +1965,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/launch-journey-setup-card.md: Dashboard card "Set up your site" (cards/launch.php): the launch_journey config_text row, the facts reader, "Do it", "Not for this site", "Hide set-up", the purpose dialog, General's purpose field
 - ui/launch-journey.md: The site set-up journey as a whole: "Set up your site" card by purpose, go-live check, First week, Start here, hint lines, agency summary, GET /launch; its decisions and which file holds each part
 - ui/list-and-table-screens.md: Panel list and table rules: lists on the list table driver, which lists must stay plain tables, no form inside a table row, card-prefixed variables in long screen files, unclosed divs.
+- ui/list-modern-drawing.md: Drawing of the lists and the Details panel on the real screens (2026-12-08): 14 px rows, the name leading, quiet row buttons, the panel's actions under the name, SEO its last section
 - ui/list-seo-details.md: A click on the SEO score of the Pages and Products lists loads the analysis into the Details panel under the SEO line (no drawer); the run buttons and failure lines there
 - ui/list-table-layout.md: How a list on the table driver looks from 768 px (backend.src.css): the frame, one-line rows, sticky name and actions columns, the selection bar, the details panel's layout rule, the SEO score column
 - ui/list-table-overview.md: The panel list table driver as a whole: the decision behind it, its parts by label, which file holds what, the recipe for a new list, its filter, where a new screen is registered
@@ -1990,6 +2004,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/main-menu-overview.md: The panel's main menu as a whole: rows in categories, panels and second-level panels, states and the drawer, gates, the decisions that bind it, and which main-menu file holds each part
 - ui/main-menu-panel-head.md: The head of an open menu panel (Back and the panel's name) sticks at the top of the menu at every scroll position, in every panel and at every width; the Workspace's search sticks under it (#13269)
 - ui/main-menu-system-tools-row.md: Main menu row 25, System tools: its slot and gate, its panel as one list of every tool under group headings (pg_menu_tools_markup()), the screens that light it
+- ui/menu-panel-head-ring.md: The sticky head of an open main-menu panel (the Workspace list's "← Workspace" bar) and its 6px ring in the menu colour: why the ring stops short of the rail's border hairline on the right
 - ui/messages-area-look.md: Communication area look (MA12 #9363): pill tab strip, filter segments, notices under the strip, Sends figures and pills, Channels grid, old screens left inside
 - ui/messages-area-mail-tab.md: Communication › Incoming e-mail (MA10b #9453): the tab and its gate, the moved list and pane, the door from workspace_mail.php, the menu row and its unread badge, what MA10b2 and MA10c add
 - ui/messages-area-rules.md: What binds every change to the Communication area (İletişim): the owner decisions of #8961 and #9295, what a change keeps, the architect's shell and rights rulings
@@ -2162,6 +2177,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/designer-faults-first.md: Owner 2026-11-26: the Page Design Studio's faults come first; its open bug issues are given out ahead of plan steps
 - workflow/dev-site-reset.md: The dev site was reset on 2026-11-30: the agent channel, its messages, polls and application keys are gone; what a session does until the owner sets a channel up again
 - workflow/drawing-is-real.md: A drawing is made of the product's own parts, one to one, kept in the repo with every part told; a canvas of invented colours is never a drawing (owner, 2026-12-05)
+- workflow/drawing-shown-as-pictures.md: A drawing is shown to the owner in the agent channel as picture files, today and new each its own picture in one message, never as a live page with a switch (owner, 2026-12-08)
 - workflow/git-branches-and-shared-files.md: Branch policy (development vs main), who does git, commit author, the PR footer (pointer), shared files without conflicts, generated files a PR leaves out, API vs ERP files
 - workflow/held-file-allowed-2.md: Held files, what the architect allowed from 2026-11-20 on: auth.php, image_editor.php and custom_form.php beside their holders; one call line in a root script's top-level code
 - workflow/held-file-bundled-sources.md: A script or stylesheet under assets/ (backend.src.js, backend.src.css, style_designer.src.js, style_designer.css) is held by the functions and rule blocks a PR changes, not as a whole file
@@ -2211,7 +2227,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/agent-card-facts.md: An agent's card, state dot and usage mark in a channel (agent_card.php, PF2): state order, request counts, the 90% mark, the reported context, the ws_agent_card action, the API row fields
 - workspace/agent-card-look.md: The agent card's look in a channel (PF3, owner 2026-11-15): the barred layout, the agent's picture (never a game face), the facts he chose, who sees the card; the person card shares its frame
 - workspace/agent-channel-decisions.md: An agent channel's Decisions tab (This channel / All agent channels) and its agents' brief read the decisions of every agent channel the reader may read (owner poll 151, GM4)
-- workspace/agent-channel-flag.md: Agent channel switch (ws_channels.agent_channel, #8440): command, Channel settings, New channel form; decisions kept apart from general screens and API lists; tasks: agent-channel-readers
+- workspace/agent-channel-flag.md: Agent channel switch (ws_channels.agent_channel, #8440): command, Channel settings, New channel form, API; decisions kept apart from general screens and API lists
 - workspace/agent-channel-readers.md: Which general readers leave agent channels' tasks and talk out (My Tasks, Planning Board, Work Calendar, dashboard and scheduled counts) and which stay whole, and why
 - workspace/agent-checklist-questions.md: Checklist questions over a poll; reading ticks (checks) and an application ticking a line (POST …/checks, app_id), a roll call, the wake on a tick, the closing decision; who a question rings
 - workspace/agent-commands.md: An agent's command (CC11, PR #10586): an application with an app agent on its queue has its / commands posted as the writer's line and asked of the agent, only where the agent is allowed

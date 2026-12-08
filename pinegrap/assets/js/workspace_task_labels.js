@@ -97,6 +97,29 @@
         return row;
     }
 
+    // A task's labels as tone dots, three at most (ws_label_dots()); the
+    // names are the title. Null without labels.
+    function dots(labels) {
+        labels = (labels || []).slice(0, 3);
+
+        if (!labels.length) {
+            return null;
+        }
+
+        var names = labels.map(function (label) { return label.name; }).join(', ');
+        var row = node('span', 'ws-lb-dots');
+
+        row.title = names;
+        row.setAttribute('role', 'img');
+        row.setAttribute('aria-label', names);
+
+        labels.forEach(function (label) {
+            row.appendChild(node('span', 'ws-lb-dot ' + toneClass(label.tone)));
+        });
+
+        return row;
+    }
+
     function ids(labels) {
         return (labels || []).map(function (label) { return label.id; });
     }
@@ -470,5 +493,5 @@
         return select;
     }
 
-    window.PGWsTaskLabels = { chips: chips, row: row, filter: filter, toneClass: toneClass, ids: ids };
+    window.PGWsTaskLabels = { chips: chips, dots: dots, row: row, filter: filter, toneClass: toneClass, ids: ids };
 }());

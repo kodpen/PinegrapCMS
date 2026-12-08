@@ -320,10 +320,19 @@ function pg_local_order_check($user, $order_id, $lines, $input)
 
     if (!empty($line_errors)) {
         $refusal = (string) current(array_filter(array_map('local_sale_product_refusal', $lines)));
+        $switched_off = lang('This product has been switched off; remove it from the cart.');
 
-        return local_sale_fail(in_array($refusal, $line_errors, true)
-            ? $refusal
-            : lang('Some lines no longer fit the stock. Correct them and complete the sale again.'), array('line_errors' => $line_errors));
+        if (in_array($refusal, $line_errors, true)) {
+            $message = $refusal;
+        } elseif (array_unique(array_values($line_errors)) === array($switched_off)) {
+            // Only products switched off or deleted: the stock is not what
+            // stands in the way.
+            $message = $switched_off;
+        } else {
+            $message = lang('Some lines no longer fit the stock. Correct them and complete the sale again.');
+        }
+
+        return local_sale_fail($message, array('line_errors' => $line_errors));
     }
 
     // Cash received short of the total is refused before the sale is

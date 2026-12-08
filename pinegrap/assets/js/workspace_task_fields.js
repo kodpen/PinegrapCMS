@@ -78,9 +78,13 @@
             return null;
         }
 
-        // A status is a pill in its choice's tone, its own dot first.
+        // A status is a pill in its choice's tone, its own dot first; a long
+        // choice ends in an ellipsis inside the row, its whole label the title.
         if (row.type === 'status') {
-            var pill = h.el('span', 'pg-pill', row.text);
+            var pill = h.el('span', 'pg-pill ws-tf-pill');
+
+            pill.appendChild(h.el('span', 'ws-tf-ellipsis', row.text));
+            pill.title = row.text;
 
             if (row.tone) {
                 pill.style.setProperty('--pg-tone', row.tone);
@@ -325,12 +329,31 @@
         field.setAttribute('aria-label', row.name);
         box.appendChild(field);
 
+        // The date is typed in the box pg_fields.js draws over the hidden
+        // field, which it writes only when the box is left: written here
+        // before the value is read.
+        function typed() {
+            var shownBox = field.pgParts && field.pgParts.box;
+
+            if (shownBox) {
+                shownBox.dispatchEvent(new Event('change'));
+            }
+
+            return field.value;
+        }
+
+        // In the drawer the calendar stands open under the box and closes
+        // when the box loses focus; a press on the foot keeps the focus, so
+        // its buttons stay under the pointer until the click.
+        foot.addEventListener('mousedown', function (event) {
+            event.preventDefault();
+        });
         clear.addEventListener('click', function () { choose(ctx, parts, row, ''); });
-        ok.addEventListener('click', function () { choose(ctx, parts, row, field.value); });
-        field.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter') {
+        ok.addEventListener('click', function () { choose(ctx, parts, row, typed()); });
+        box.addEventListener('keydown', function (event) {
+            if ((event.key === 'Enter') && (event.target.tagName === 'INPUT')) {
                 event.preventDefault();
-                choose(ctx, parts, row, field.value);
+                choose(ctx, parts, row, typed());
             }
         });
         foot.appendChild(clear);
@@ -443,7 +466,7 @@
         var count = k.el('span', 'pg-text-meta ws-tf-count');
         var close = k.el('button', 'btn-close');
         var body = k.el('div', 'dialog-body');
-        var state = { data: null, menu: null, dirty: false };
+        var state = { data: null, menu: null, dirty: false, renameStop: null };
 
         node.tabIndex = -1;
         title.appendChild(document.createTextNode(t('tf_title') + ' '));
@@ -478,6 +501,12 @@
                 if (state.menu) {
                     menuClose(true);
                 } else {
+                    // The browser blurs the name field as the rows are drawn
+                    // again; Rename must not take that blur for a save.
+                    if (state.renameStop) {
+                        state.renameStop();
+                    }
+
                     draw();
                 }
             }
@@ -632,6 +661,10 @@
             var name = k.form.input('text', field.name, true);
             var done = false;
 
+            state.renameStop = function () {
+                done = true;
+                state.renameStop = null;
+            };
             name.classList.add('ws-tf-rename');
             name.setAttribute('aria-label', t('tf_new_name'));
             words.replaceChild(name, words.firstChild);
@@ -644,6 +677,7 @@
                 }
 
                 done = true;
+                state.renameStop = null;
 
                 if (name.value.trim() === '' || name.value.trim() === field.name) {
                     draw();
@@ -813,7 +847,7 @@
                 item.appendChild(k.el('span', 'ws-tf-sep', '\u00b7'));
             }
 
-            item.appendChild(k.el('span', 'ws-tf-part-name', part.name));
+            item.appendChild(k.el('span', 'ws-tf-part-name ws-tf-ellipsis', part.name));
 
             if (part.tick) {
                 item.appendChild(k.icon('bi-check2', 'ws-tf-tick'));
@@ -824,7 +858,9 @@
                     value.appendChild(dot(k.el, part.tone));
                 }
 
-                value.appendChild(document.createTextNode(part.text));
+                // A long value ends in an ellipsis on the card's one line.
+                value.appendChild(k.el('span', 'ws-tf-ellipsis', part.text));
+                item.title = part.name + ' ' + part.text;
                 item.appendChild(value);
             }
 

@@ -306,7 +306,7 @@ function test_ws_wtable_channel_api()
 		$create[$param['name']] = $param;
 	}
 
-	pg_assert_same(array('name', 'description', 'channel_id'), array_keys($create));
+	pg_assert_same(array('name', 'description', 'channel_id', 'starter', 'samples', 'card'), array_keys($create));
 	pg_assert_true(empty($create['channel_id']['required']), 'left out: the owner\'s own table');
 
 	$home = $routes['workspace.tables.home'];

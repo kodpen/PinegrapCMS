@@ -932,6 +932,46 @@ function ws_label_chips_cut($labels, $max = 3)
 }
 
 /**
+ * A task's labels as the tone dots of a narrow place (My Tasks' row, the
+ * Planning Board, the Work Calendar): name and tone of the first three, in
+ * the order they are drawn. Pure.
+ *
+ * @param array[] $labels ws_task_labels_map() entries
+ * @param int     $max    how many dots at most
+ * @return array[] name, tone
+ */
+function ws_label_dots($labels, $max = 3)
+{
+    $out = array();
+
+    foreach (ws_label_chips_cut($labels, $max)['shown'] as $label) {
+        $out[] = array(
+            'name' => (string) ($label['name'] ?? ''),
+            'tone' => in_array((string) ($label['tone'] ?? ''), ws_label_tones(), true) ? (string) $label['tone'] : 'gray',
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * The tone dots of every task of a page, in one query.
+ *
+ * @param int[] $task_ids
+ * @return array task id => ws_label_dots()
+ */
+function ws_task_label_dots_map($task_ids)
+{
+    $out = array();
+
+    foreach (ws_task_labels_map($task_ids) as $task_id => $labels) {
+        $out[$task_id] = ws_label_dots($labels);
+    }
+
+    return $out;
+}
+
+/**
  * A label's name as a chip shows it: cut at 16 characters with three dots.
  * Pure.
  *

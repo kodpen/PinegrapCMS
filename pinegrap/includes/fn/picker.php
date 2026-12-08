@@ -990,6 +990,28 @@ function pg_picker_value_folder($folder, $binned, $original_parent)
 }
 
 /**
+ * Whether a stored value's folder is the user's to see in a kind: for a role
+ * 3 user one of their folders, checked where pg_picker_value_folder() says,
+ * and never a folder the kind closes beyond the Recycle Bin (a channel
+ * kind's Workspace and archived folders), as its lists leave those out. Pure.
+ *
+ * @param int        $folder          the folder the item is in
+ * @param bool       $binned          it is in the Recycle Bin
+ * @param mixed      $original_parent recycle_bin.original_parent_id, null without a record
+ * @param int[]|null $granted         pg_picker_granted_folders(); null for every folder
+ * @param int[]      $closed          the kind's closed folders, the Recycle Bin left out
+ * @return bool
+ */
+function pg_picker_value_visible($folder, $binned, $original_parent, $granted, $closed)
+{
+    if (in_array((int) $folder, pg_picker_ids($closed), true)) {
+        return false;
+    }
+
+    return ($granted === null) || in_array(pg_picker_value_folder($folder, $binned, $original_parent), pg_picker_ids($granted), true);
+}
+
+/**
  * Whether the dialog draws an item's own picture: a picture kind's raster
  * or vector file. Pure.
  *
@@ -1452,6 +1474,9 @@ function pg_picker_resolve_answer($request, $user)
 
     $bin_ids = pg_recycle_bin_folder_ids();
     $granted = pg_picker_granted_folders($user, $kind);
+    // The folders the kind closes beyond the Recycle Bin (a channel kind's
+    // Workspace and archived folders), whose files its lists never offer.
+    $closed = array_values(array_diff(pg_picker_closed_folder_ids($kind), pg_picker_ids($bin_ids)));
     $found = array();
 
     if ($kind['source'] === 'pages') {
@@ -1475,7 +1500,7 @@ function pg_picker_resolve_answer($request, $user)
             "SELECT files.id, files.name, files.type, files.folder, files.size, files.image_width, files.image_height, files.optimized, files.timestamp, recycle_bin.original_parent_id
             FROM files
             LEFT JOIN recycle_bin ON (recycle_bin.item_type = 'file') AND (recycle_bin.item_id = files.id)
-            WHERE (files." . $column . " IN (" . $list . ")) AND (files.attachment = 0) AND (files.name != '')");
+            WHERE " . pg_picker_resolve_files_where($column, $list));
         $public = !empty($kind['public']) ? pg_public_folder_ids() : array();
 
         foreach ((is_array($rows) ? $rows : array()) as $row) {
@@ -1492,7 +1517,7 @@ function pg_picker_resolve_answer($request, $user)
         $row = $found[($kind['source'] === 'pages') ? $value : pg_picker_value_key($value, $kind['value'])] ?? null;
         $folder = ($row === null) ? 0 : (int) (($kind['source'] === 'pages') ? $row['page_folder'] : $row['folder']);
         $binned = ($row !== null) && in_array($folder, array_map('intval', $bin_ids), true);
-        $visible = ($row !== null) && (($granted === null) || in_array(pg_picker_value_folder($folder, $binned, $row['original_parent_id'] ?? null), $granted, true));
+        $visible = ($row !== null) && pg_picker_value_visible($folder, $binned, $row['original_parent_id'] ?? null, $granted, $closed);
         $offline = ($row !== null) && (($kind['source'] === 'pages') ? ((string) ($row['folder_archived'] ?? '0') !== '0') : !empty($row['offline']));
         $state = pg_picker_value_state($row !== null, $visible, $binned, $offline);
 
@@ -1528,6 +1553,23 @@ function pg_picker_resolve_answer($request, $user)
     }
 
     return array('items' => $items);
+}
+
+/**
+ * The `files` condition a resolve reads stored values with: the files the
+ * lists offer, so a file in no folder (an ERP document's PDF, which
+ * get_file.php serves only with the ERP right) is answered as missing, as
+ * pg_picker_files_where() leaves it out. Pure.
+ *
+ * @param string $column 'id' or 'name'
+ * @param string $list   the values, already escaped and joined
+ * @return string
+ */
+function pg_picker_resolve_files_where($column, $list)
+{
+    $column = ($column === 'name') ? 'name' : 'id';
+
+    return "(files." . $column . " IN (" . $list . ")) AND (files.attachment = 0) AND (files.name != '') AND (files.folder > 0)";
 }
 
 /**

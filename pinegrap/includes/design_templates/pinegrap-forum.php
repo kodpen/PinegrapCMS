@@ -155,6 +155,24 @@ $widget = function ($key) {
 $shared = function ($key) {
     return array('type' => 'shared_ref', 'props' => array('templateShared' => $key), 'children' => array());
 };
+// Motion: a node's interaction (props._fx, played by pg_fx.src.js, which
+// honours reduced motion). $rise lets the items of a row slide up one after
+// another as they scroll in; $list_in fades a widget's list in on a plain
+// wrapper, as a widget's own tree is the widget's. The pages people read
+// (a topic, a guide, a post) and the forms stay still.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 80) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$fade_in = function ($node, $trigger = 'view') use ($fx) {
+    return $fx($node, array('effect' => 'fade', 'trigger' => $trigger, 'duration' => 600));
+};
+$list_in = function ($widget_node, $trigger = 'view') use ($fade_in) {
+    return $fade_in(array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => '', '_label' => lang('List')), 'children' => array($widget_node)), $trigger);
+};
 $bind = function ($token) {
     return array('_bindings' => array('text' => $token));
 };
@@ -518,6 +536,12 @@ $forum_css = implode("\n", array(
     '.pf-tag{display:inline-flex;align-items:center;min-height:2rem;padding:.25rem .75rem;border:1px solid var(--bs-border-color);border-radius:var(--pg-radius-badge,50rem);font-weight:500;font-size:.875rem;color:var(--bs-body-color);background-color:var(--bs-body-bg);text-decoration:none}',
     '.pf-tag:hover{color:var(--bs-emphasis-color);border-color:var(--pf-accent);text-decoration:underline}',
     '.pf-tag:focus-visible{outline:2px solid var(--bs-emphasis-color);outline-offset:2px}',
+    // The home's popular tags (the News: Trending Topics structure): one
+    // line that scrolls sideways, a named region a keyboard can scroll. A
+    // focused tag outside the middle of the strip is scrolled into view.
+    '.pf-strip{display:flex;gap:.5rem;overflow-x:auto;padding:.25rem .125rem;scrollbar-width:thin;scroll-padding-inline:40%}',
+    '.pf-strip:focus-visible{outline:2px solid var(--bs-emphasis-color);outline-offset:2px}',
+    '.pf-strip .pf-tag{flex:none;white-space:nowrap}',
     // An announcement: on the primary's own subtle pair.
     '.pf-announce{position:relative;display:flex;gap:.875rem;align-items:flex-start;padding:1rem 1.25rem;border:1px solid var(--bs-primary-border-subtle);border-radius:var(--pg-radius-card,var(--bs-border-radius-lg));color:var(--bs-primary-text-emphasis);background-color:var(--bs-primary-bg-subtle)}',
     '.pf-announce a{color:inherit;text-decoration:none}',
@@ -1042,6 +1066,30 @@ $tag_list = function ($class = 'pf-tags') use ($el, $link, $popular_tags, $tag_u
         $items[] = $el('li', '', lang('List Item'), array($link($tag, $tag_url($tag), 'pf-tag')));
     }
     return $el('ul', $class, lang('Tags'), $items);
+};
+// The home's popular tags, built as News: Trending Topics (news-trending):
+// a label, then the tags in one line that scrolls sideways, a named region
+// a keyboard can scroll. Each tag opens the topics that carry it. The tags
+// are the template's own pf-tag (an outlined button's words are too faint
+// in a dark scheme).
+$tag_strip = function () use ($el, $link, $span, $icon, $attr, $container, $popular_tags, $tag_url) {
+    $tags = array();
+    foreach ($popular_tags as $tag) {
+        $tags[] = $link($tag, $tag_url($tag), 'pf-tag', array(), array('_label' => lang('Link')));
+    }
+    return $el('section', 'border-bottom', lang('Popular tags'), array(
+        $container(array(
+            $el('div', 'd-flex align-items-center gap-3 py-2', lang('Popular tags'), array(
+                $el('div', 'd-flex align-items-center gap-1 flex-shrink-0 small fw-bold text-body-emphasis', lang('Label'), array(
+                    $icon('bi-hash'),
+                    $span(lang('Popular tags'), '', lang('Text')),
+                )),
+                $el('div', 'pf-strip flex-grow-1', lang('Tags'), $tags, array('_attrs' => array(
+                    $attr('role', 'region'), $attr('aria-label', lang('Popular tags')), $attr('tabindex', '0'),
+                ))),
+            )),
+        )),
+    ));
 };
 
 // The rows of the moderators' and the members' own lists. Each is a topic
@@ -2239,8 +2287,10 @@ $pages[] = array(
     'meta_description' => lang('Ask questions, share what you made and read the guides, with the people who use the app every day.'),
     'tree'             => $page(array(
         // The search first: most visitors come with a question.
+        // It fades in with the page; the bands below rise or fade in as they
+        // scroll into view.
         $el('section', 'pf-band pf-tint border-bottom', lang('Hero'), array(
-            $container(array(
+            $fade_in($container(array(
                 $row(array(
                     $col(array(
                         $para('{{site_name}}', 'pf-kicker mb-2'),
@@ -2272,8 +2322,9 @@ $pages[] = array(
                     $stat('home_count_solved'),
                     $stat('home_count_guides', 'col-12 col-sm-4'),
                 ), array('_attrs' => array($attr('aria-label', lang('The forum in numbers')), $attr('role', 'group')))),
-            )),
+            )), 'load'),
         ), array('_attrs' => array($attr('aria-labelledby', 'pf-welcome-title')))),
+        $tag_strip(),
         // The moderators' announcements; the band leaves the page while
         // there is none.
         $band(lang('Announcements'), array(
@@ -2282,15 +2333,15 @@ $pages[] = array(
         ), 'pf-band pb-0 pf-vanish'),
         $band(lang('Boards'), array(
             $sec_head(lang('Browse the boards'), lang('Every topic'), '{{page:forum}}'),
-            $board_tiles(),
+            $rise($board_tiles()),
         ), 'pf-band', array('id' => 'boards')),
         $band(lang('Latest Activity'), array(
             $row(array(
                 $col(array(
                     $sec_head(lang('Latest activity'), lang('Every topic'), '{{page:forum}}'),
-                    $widget('home_latest'),
+                    $list_in($widget('home_latest')),
                 ), '', '8'),
-                $col(array(
+                $rise($col(array(
                     $el('section', 'pf-card mb-4', lang('Unanswered'), array(
                         $sec_head(lang('Waiting for an answer'), lang('See all'), '{{page:unanswered}}'),
                         $widget('home_unanswered'),
@@ -2305,19 +2356,19 @@ $pages[] = array(
                         $sec_head(lang('Latest replies')),
                         $widget('home_latest_replies'),
                     )),
-                ), '', '4'),
+                ), '', '4'), 100),
             ), '4', '', 'g-lg-5'),
         ), 'pf-band pt-0'),
         // The featured guides; the band leaves the page while there is none.
         $band(lang('Featured guides'), array(
             $sec_head(lang('Featured guides'), lang('Browse the docs'), '{{page:docs}}'),
-            $widget('home_guides'),
+            $list_in($widget('home_guides')),
         ), 'pf-band pt-0 pf-vanish'),
         // The blog's three newest posts; the band leaves the page while
         // there is none.
         $band(lang('From the blog'), array(
             $sec_head(lang('From the blog'), lang('All posts'), '{{page:blog}}'),
-            $widget('home_posts'),
+            $list_in($widget('home_posts')),
         ), 'pf-band pt-0 pf-vanish'),
         $band(lang('Guidelines Call-out'), array(
             $el('div', 'pf-callout pf-tint', lang('Call-out'), array(
@@ -2355,7 +2406,7 @@ $pages[] = array(
                     $widget('forum_pinned'),
                     $el('section', '', lang('All topics'), array(
                         $sec_head(lang('All topics'), '', '', 'pf-all-topics'),
-                        $widget('forum_topics'),
+                        $list_in($widget('forum_topics'), 'load'),
                     ), array('_attrs' => array($attr('aria-labelledby', 'pf-all-topics')))),
                 ), '', '8'),
                 $col(array(
@@ -2406,7 +2457,7 @@ $pages[] = array(
             $row(array(
                 $col(array(
                     $widget('board_pinned'),
-                    $widget('board_topics'),
+                    $list_in($widget('board_topics'), 'load'),
                     // The newest replies of the board's topics, each opening
                     // at its post; every board's on the bare page.
                     $el('section', 'pf-card mt-4', lang('Latest replies'), array(
@@ -2418,7 +2469,7 @@ $pages[] = array(
         ), 'pf-band pt-0'),
         $band(lang('All boards'), array(
             $sec_head(lang('All boards'), lang('Every topic'), '{{page:forum}}'),
-            $board_tiles(),
+            $rise($board_tiles()),
         ), 'pf-band pt-0', array('id' => 'all-boards')),
     )),
 );
@@ -2475,7 +2526,7 @@ $pages[] = array(
         )),
         $band(lang('Content'), array(
             $row(array(
-                $col(array($widget('tag_topics')), '', '', '', '12', 'col-xl-10'),
+                $col(array($list_in($widget('tag_topics'), 'load')), '', '', '', '12', 'col-xl-10'),
             )),
         ), 'pf-band pt-0'),
     )),
@@ -2507,7 +2558,7 @@ $pages[] = array(
         )),
         $band(lang('Content'), array(
             $row(array(
-                $col(array($widget('member_topics')), '', '', '', '12', 'col-xl-10'),
+                $col(array($list_in($widget('member_topics'), 'load')), '', '', '', '12', 'col-xl-10'),
             )),
         ), 'pf-band pt-0'),
     )),
@@ -2528,7 +2579,7 @@ $pages[] = array(
         )),
         $band(lang('Content'), array(
             $row(array(
-                $col(array($widget('unanswered_topics')), '', '8'),
+                $col(array($list_in($widget('unanswered_topics'), 'load')), '', '8'),
                 $col(array(
                     $el('aside', '', lang('Side Column'), array(
                         $side_card(lang('How to Answer'), lang('How to answer well'), array(
@@ -2565,16 +2616,16 @@ $pages[] = array(
         )),
         $band(lang('Sections of the docs'), array(
             $sec_head(lang('Browse by section')),
-            $section_tiles(),
+            $rise($section_tiles()),
         ), 'pf-band pt-0', array('id' => 'doc-sections')),
         // The featured guides; the band leaves the page while there is none.
         $band(lang('Featured guides'), array(
             $sec_head(lang('Featured guides')),
-            $widget('docs_featured'),
+            $list_in($widget('docs_featured')),
         ), 'pf-band pt-0 pf-vanish'),
         $band(lang('Latest guides'), array(
             $sec_head(lang('Latest guides')),
-            $widget('docs_latest'),
+            $list_in($widget('docs_latest')),
         ), 'pf-band pt-0'),
         $band(lang('Every guide'), array(
             $row(array(
@@ -2619,12 +2670,12 @@ $pages[] = array(
         )),
         $band(lang('Section'), array(
             $row(array(
-                $col(array($widget('section_guides')), '', '', '', '12', 'col-xl-10'),
+                $col(array($list_in($widget('section_guides'), 'load')), '', '', '', '12', 'col-xl-10'),
             )),
         ), 'pf-band pt-0'),
         $band(lang('All sections'), array(
             $sec_head(lang('All sections'), lang('All guides'), '{{page:docs}}'),
-            $section_tiles(),
+            $rise($section_tiles()),
         ), 'pf-band pt-0', array('id' => 'all-sections')),
     )),
 );
@@ -2689,7 +2740,7 @@ $pages[] = array(
         $page_header(lang('Blog'), $blog_lead),
         $band(lang('Posts'), array(
             $row(array(
-                $col(array($widget('blog_list')), '', '8'),
+                $col(array($list_in($widget('blog_list'), 'load')), '', '8'),
                 $col(array($blog_aside()), '', '4'),
             ), '4', '', 'g-lg-5'),
         ), 'pf-band pt-0'),
@@ -6201,7 +6252,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Community Forum & Docs'),
-    'version'     => '1.3.4',
+    'version'     => '1.4.0',
     'framework'   => 'bootstrap5',
     'order'       => 90,
     'icon'        => 'bi-chat-square-text',

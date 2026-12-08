@@ -43,6 +43,23 @@ function docker_nginx_test_conf()
 	return is_file($path) ? (string) file_get_contents($path) : '';
 }
 
+// The index of the location that hands .php addresses to the app service, or
+// false: the regular expression location whose block carries fastcgi_pass.
+function docker_nginx_test_php_location($directives)
+{
+	$location = false;
+
+	foreach ($directives as $i => $line) {
+		if (strpos($line, 'location ') === 0) {
+			$location = $i;
+		} elseif (($line === 'fastcgi_pass $pinegrap_app;') && ($location !== false)) {
+			return $location;
+		}
+	}
+
+	return false;
+}
+
 // Every directive of the installer's nginx sample is in the image's server
 // block, in the same order (a location's order decides which one answers).
 function test_docker_nginx_carries_installer_rules()
@@ -84,11 +101,58 @@ function test_docker_nginx_php_after_deny_rules()
 	$directives = docker_nginx_test_directives(docker_nginx_test_conf());
 
 	$deny = array_search('location ~ ^/(pinegrap/)?(data|pinegrap/includes)/ {', $directives, true);
-	$php = array_search('location ~ \.php$ {', $directives, true);
+	$php = docker_nginx_test_php_location($directives);
 
 	pg_assert_true(is_int($deny), 'deny rule present');
 	pg_assert_true(is_int($php), 'PHP location present');
 	pg_assert_true(is_int($deny) && is_int($php) && ($deny < $php), 'deny rule before the PHP location');
 	pg_assert_contains('set $pinegrap_app app:9000;', $directives);
 	pg_assert_contains('fastcgi_pass $pinegrap_app;', $directives);
+}
+
+// The external API (integration.php/products) and OAuth (oauth.php/token)
+// carry the resource after the script name, in PATH_INFO. The PHP location has
+// to take those addresses, split them and pass the rest on: otherwise
+// location / sends them to the router and every API call answers the site's
+// 404 page.
+function test_docker_nginx_php_takes_path_info()
+{
+	$directives = docker_nginx_test_directives(docker_nginx_test_conf());
+	$php = docker_nginx_test_php_location($directives);
+
+	pg_assert_true(is_int($php), 'PHP location present');
+
+	if (!is_int($php)) {
+		return;
+	}
+
+	pg_assert_true(preg_match('/^location ~ (\S+) \{$/', $directives[$php], $match) == 1, 'PHP location is a regular expression');
+	$pattern = '#' . str_replace('#', '\\#', $match[1]) . '#';
+
+	foreach (array('/pinegrap/index.php', '/index.php', '/pinegrap/integration.php/products/12/inventory', '/pinegrap/oauth.php/token') as $address) {
+		pg_assert_true(preg_match($pattern, $address) == 1, 'PHP location takes ' . $address);
+	}
+
+	pg_assert_true(preg_match($pattern, '/pinegrap/assets/php/readme.txt') == 0, 'PHP location leaves a folder named php alone');
+
+	$split = '';
+
+	foreach ($directives as $line) {
+		if (preg_match('/^fastcgi_split_path_info (\S+);$/', $line, $found) == 1) {
+			$split = '#' . str_replace('#', '\\#', $found[1]) . '#';
+		}
+	}
+
+	pg_assert_true($split !== '', 'fastcgi_split_path_info present');
+
+	if ($split !== '') {
+		pg_assert_true((preg_match($split, '/pinegrap/integration.php/products/12', $parts) == 1) && ($parts[1] === '/pinegrap/integration.php') && ($parts[2] === '/products/12'), 'script and path split');
+	}
+
+	// try_files resets $fastcgi_path_info, so it is kept in a variable first.
+	$kept = array_search('set $pinegrap_path_info $fastcgi_path_info;', $directives, true);
+	$try = array_search('try_files $fastcgi_script_name /pinegrap/router.php;', $directives, true);
+
+	pg_assert_true(is_int($kept) && is_int($try) && ($kept < $try), 'path info kept before try_files');
+	pg_assert_contains('fastcgi_param PATH_INFO $pinegrap_path_info;', $directives);
 }

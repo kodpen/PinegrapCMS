@@ -91,6 +91,11 @@ services:
         condition: service_healthy
     volumes:
       - data:/var/www/html/pinegrap/data
+    # php-fpm logs every request; without a limit the log fills the disk.
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   cron:
     build:
@@ -157,6 +162,11 @@ services:
         condition: service_started
     ports:
       - "${PG_HTTP_PORT:-8080}:80"
+    # nginx logs every request; without a limit the log fills the disk.
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   data:

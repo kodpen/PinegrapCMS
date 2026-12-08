@@ -95,9 +95,30 @@ function ws_wtable_api_routes()
             'status'      => 201,
             'summary'     => 'Make a workflow table',
             'description' => 'Makes a new table of the owner of the application, with no columns yet: nobody else sees it until they share it. With channel_id it is the table of that channel instead, read and changed by the channel\'s people at once: a public or private channel the owner may write in (422 validation_failed channel_unwritable otherwise). A person or a channel keeps at most ' . $limits['tables'] . ' tables: one more is refused with 409 too_many_tables. A refused value answers 422 validation_failed naming the field.',
-            'details'     => 'channel_id: the application Claude works through may use it only where Claude may be asked.' . $errors,
-            'params'      => array(array_merge($table_fields[0], array('required' => true)), $table_fields[1],
-                array('name' => 'channel_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'default' => 0, 'description' => 'The channel the table belongs to; 0 or left out for the owner\'s own table.')),
+            'details'     => 'channel_id: the application Claude works through may use it only where Claude may be asked. starter makes the table with the columns of a ready layout, as the "Table" window of the composer and the Data list offer them (' . implode(', ', array_keys(ws_wtable_starters())) . '); name and description left empty take the starter\'s, and samples adds its sample rows. card posts the table\'s card in its channel as the owner, as the window does: a channel table only (422 validation_failed channel_unwritable without a public or private channel_id), and a channel the owner may not post in answers 422 validation_failed message_refused. A card that could not be posted takes the new table back. card_message_id names the card\'s message.' . $errors,
+            'params'      => array(array_merge($table_fields[0], array('description' => 'What the table is called. Required without starter; left empty with one, the starter\'s name.')), $table_fields[1],
+                array('name' => 'channel_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'default' => 0, 'description' => 'The channel the table belongs to; 0 or left out for the owner\'s own table.'),
+                array('name' => 'starter', 'in' => 'body', 'type' => 'enum', 'values' => array_keys(ws_wtable_starters()), 'nullable' => true, 'description' => 'A ready layout the table is made with: its columns, and its sample rows with samples. null or left out for a table with no columns.'),
+                array('name' => 'samples', 'in' => 'body', 'type' => 'bool', 'default' => false, 'description' => 'With starter: add the starter\'s sample rows.'),
+                array('name' => 'card', 'in' => 'body', 'type' => 'bool', 'default' => false, 'description' => 'Post the table\'s card in channel_id, as the composer\'s "Table" window does.')),
+        ),
+
+        // "Show in the channel" of a channel's table that has no card
+        // (wtable_card.php): a message in the owner's name, so a tool as
+        // posting a message is.
+        array(
+            'id'          => 'workspace.tables.card',
+            'method'      => 'POST',
+            'path'        => '/workspace/tables/{id}/card',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_wtables_card',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceTable',
+            'status'      => 201,
+            'summary'     => 'Post a channel table\'s card in its channel',
+            'description' => 'The table\'s "Show in the channel": posts the card of a channel\'s table that has none as a message in the owner\'s name, and card_message_id names it. Whoever may change the table posts it. A table of a person\'s own answers 422 validation_failed not_channel_table, a table whose card is still in its channel 409 card_exists, a channel the owner may not post in 422 validation_failed message_refused; a table in the bin or out of reach 404.',
+            'details'     => 'A table has one card, the newest; a card left in a channel the table was moved from does not count. The application Claude works through may use it only where Claude may be asked.',
+            'params'      => array($id),
         ),
 
         array(
@@ -234,9 +255,11 @@ function ws_wtable_api_routes()
             'dry_run'      => true,
             'returns'      => 'WorkspaceTableColumn',
             'summary'      => 'Change a column of a workflow table',
-            'description'  => 'Renames a column or changes its options; its type stays (type_fixed). A rename is written into every formula of the table that names the column (the dry run lists them in formulas, by id). A name that would make a formula work out something else is refused with 409 name_changes_formula, one that would make a formula longer than ' . $limits['formula'] . ' characters with 409 name_formula_too_long, both naming the formula columns. A refused value answers 422 validation_failed naming the field.',
-            'details'      => 'Cells already written that the new options no longer take are kept until their row is next written. A rename reaches formulas as a spreadsheet does. name_changes_formula: another column has the name, or it would take a figure the formula holds.' . $errors,
-            'params'       => array_merge(array($id, $column_id), $column_fields),
+            'description'  => 'Renames a column, changes its options or moves it (position); its type stays (type_fixed). A rename is written into every formula of the table that names the column (the dry run lists them in formulas, by id). A name that would make a formula work out something else is refused with 409 name_changes_formula, one that would make a formula longer than ' . $limits['formula'] . ' characters with 409 name_formula_too_long, both naming the formula columns. A refused value answers 422 validation_failed naming the field.',
+            'details'      => 'position: 1 for the first, a number past the end for the last, as "Move left" and "Move right" of the Data screen move it. Cells already written that the new options no longer take are kept until their row is next written. A rename reaches formulas as a spreadsheet does. name_changes_formula: another column has the name, or it would take a figure the formula holds.' . $errors,
+            'params'       => array_merge(array($id, $column_id), $column_fields, array(
+                array('name' => 'position', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Where the column stands among the table\'s columns, counted from 1; the others close up around it. Cells and formulas stay: they name columns by id and name.'),
+            )),
         ),
 
         array(
@@ -547,6 +570,8 @@ function ws_api_wtable_present($table, $columns = null)
         'channel_id'  => (ws_wtable_home($table) !== null) ? (int) $table['channel_id'] : 0,
         'row_count'   => (int) $table['row_count'],
         'revision'    => (int) $table['revision'],
+        // Only a card still standing in the table's channel counts.
+        'card_message_id' => (((int) ($table['card_message_id'] ?? 0) > 0) && ws_wtable_card_ready() && ws_wtable_card_live($table)) ? (int) $table['card_message_id'] : 0,
         'columns'     => ($columns === null) ? null : array_values(array_map('ws_api_wtable_column_present', $columns)),
         'created_at'  => api_time($table['created_at']),
         'updated_at'  => api_time($table['updated_at']),
@@ -565,6 +590,7 @@ function ws_api_wtable_schema()
         'channel_id'  => 'integer',
         'row_count'   => 'integer',
         'revision'    => 'integer',
+        'card_message_id' => 'integer',
         'columns'     => 'WorkspaceTableColumn[]?',
         'created_at'  => 'datetime?',
         'updated_at'  => 'datetime?',
@@ -1048,30 +1074,110 @@ function ws_api_wtables_create($params)
     ws_api_wtables_ready();
 
     $data = ws_api_wtable_input($params, array('name', 'description', 'channel_id'));
+    $channel_id = (int) ($data['channel_id'] ?? 0);
+    $starter = (string) ($params['starter'] ?? '');
+    $samples = ($starter !== '') && !empty($params['samples']);
+    $card = !empty($params['card']);
 
     // A channel's table is read by the channel at once: Claude makes one
     // only where it may be asked.
-    if (ws_api_is_claude() && ((int) ($data['channel_id'] ?? 0) > 0)) {
+    if (ws_api_is_claude() && ($channel_id > 0)) {
         ws_api_channel_or_404($viewer, (int) $data['channel_id']);
     }
 
-    $checked = ws_wtable_create_check($viewer, $data);
-
-    if (!$checked['ok']) {
-        ws_api_wtable_refused($checked, lang('Table'));
+    // A starter's table takes the starter's name when none is given.
+    if (($starter !== '') && (trim((string) ($data['name'] ?? '')) === '')) {
+        $data['name'] = ws_wtable_starters()[$starter]['name'];
     }
 
-    api_dry_run_stop('created', 'workspace_table', array('name' => $checked['sets']['name'], 'channel_id' => (int) $checked['channel_id']));
+    if ($card) {
+        $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
 
-    $result = ws_wtable_create($viewer, $data);
+        // A channel the owner does not read is refused as one they may not
+        // write in, as ws_wtable_create_check() words it.
+        if (!is_array($channel) || !ws_can_read_channel($viewer, $channel)) {
+            ws_api_wtable_refused(ws_wtable_refusal('channel_unwritable', 'channel_id'), lang('Table'));
+        }
+
+        $input = array('name' => (string) ($data['name'] ?? ''), 'description' => (string) ($data['description'] ?? ''), 'starter' => $starter, 'samples' => $samples);
+        $checked = ws_wtable_channel_new_check($viewer, $channel, $input);
+    } else {
+        $checked = ws_wtable_create_check($viewer, $data);
+    }
+
+    if (!$checked['ok']) {
+        ws_api_wtable_card_refused($checked);
+    }
+
+    api_dry_run_stop('created', 'workspace_table', array('name' => $checked['sets']['name'], 'channel_id' => (int) $checked['channel_id'], 'starter' => ($starter !== '') ? $starter : null, 'samples' => $samples, 'card' => $card));
+
+    if ($card) {
+        $result = ws_wtable_channel_new($viewer, $channel, $input);
+    } elseif ($starter !== '') {
+        $result = ws_wtable_starter_create($viewer, $starter, (string) $data['name'], (string) ($data['description'] ?? ''), $samples, $channel_id);
+    } else {
+        $result = ws_wtable_create($viewer, $data);
+    }
 
     if (!$result['ok']) {
-        ws_api_wtable_refused($result, lang('Table'));
+        ws_api_wtable_card_refused($result + array('status' => 422, 'field' => ''));
     }
 
     $table = ws_api_wtable_or_404($viewer, $result['table_id']);
 
-    api_ok(ws_api_wtable_present($table, array()), 201);
+    api_ok(ws_api_wtable_present($table, ws_wtable_columns((int) $table['id'])), 201);
+}
+
+/**
+ * POST /workspace/tables/{id}/card: the "Show in the channel" of a channel's
+ * table that has no card, as the Data screen's action.
+ *
+ * @param array $params
+ */
+function ws_api_wtables_card($params)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_wtables_ready();
+
+    $table = ws_api_wtable_or_404($viewer, $params['id']);
+    $home = ws_wtable_home($table);
+
+    // Claude posts in a channel only where it may be asked.
+    if (ws_api_is_claude() && ($home !== null)) {
+        ws_api_channel_or_404($viewer, (int) $home['id']);
+    }
+
+    $checked = ws_wtable_card_post_check($viewer, $table);
+
+    if (!$checked['ok']) {
+        ws_api_wtable_card_refused($checked);
+    }
+
+    api_dry_run_stop('created', 'workspace_table_card', array('table_id' => (int) $table['id'], 'channel_id' => (int) $checked['channel']['id']));
+
+    $result = ws_wtable_card_post($viewer, $table);
+
+    if (!$result['ok']) {
+        ws_api_wtable_card_refused($result);
+    }
+
+    api_ok(ws_api_wtable_present(ws_api_wtable_or_404($viewer, $table['id']), null), 201);
+}
+
+/**
+ * A refusal of the card's checks: a message the channel refused says why,
+ * the rest as the store's refusals answer.
+ *
+ * @param array $result
+ */
+function ws_api_wtable_card_refused($result)
+{
+    if ((string) ($result['error'] ?? '') === 'message_refused') {
+        api_fail_validation((string) ($result['message'] ?? lang('You cannot post in that channel.')) . ' (message_refused)', 'card');
+    }
+
+    ws_api_wtable_refused($result, lang('Table'));
 }
 
 /**
@@ -1495,18 +1601,43 @@ function ws_api_wtable_columns_update($params)
     $table = ws_api_wtable_writable($viewer, $params['id']);
     $column = ws_api_wtable_column_or_404($table, $params['column_id']);
     $data = ws_api_wtable_input($params, array('name', 'options'));
+    $move = array_key_exists('position', $params) ? array('position' => $params['position']) : null;
     $checked = ws_wtable_column_update_check($viewer, $table, $column, $data);
 
     if (!$checked['ok']) {
         ws_api_wtable_refused($checked, lang('Table column'));
     }
 
-    api_dry_run_stop('updated', 'workspace_table_column', array('id' => (int) $column['id'], 'fields' => array_keys($checked['sets']), 'formulas' => array_map('intval', array_keys($checked['formulas']))));
+    if ($move !== null) {
+        $moved = ws_wtable_column_move_check($viewer, $table, $column, $move);
 
-    $result = ws_wtable_column_update($viewer, $table, $column, $data);
+        if (!$moved['ok']) {
+            ws_api_wtable_refused($moved, lang('Table column'));
+        }
+    }
 
-    if (!$result['ok']) {
-        ws_api_wtable_refused($result, lang('Table column'));
+    $fields = array_keys($checked['sets']);
+
+    if ($move !== null) {
+        $fields[] = 'position';
+    }
+
+    api_dry_run_stop('updated', 'workspace_table_column', array('id' => (int) $column['id'], 'fields' => $fields, 'formulas' => array_map('intval', array_keys($checked['formulas']))));
+
+    if ($data || ($move === null)) {
+        $result = ws_wtable_column_update($viewer, $table, $column, $data);
+
+        if (!$result['ok']) {
+            ws_api_wtable_refused($result, lang('Table column'));
+        }
+    }
+
+    if ($move !== null) {
+        $result = ws_wtable_column_move($viewer, ws_wtable((int) $table['id']), $column, $move);
+
+        if (!$result['ok']) {
+            ws_api_wtable_refused($result, lang('Table column'));
+        }
     }
 
     api_ok(ws_api_wtable_column_present(ws_api_wtable_column_or_404($table, $column['id'])));

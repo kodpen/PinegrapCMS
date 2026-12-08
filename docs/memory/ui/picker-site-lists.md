@@ -20,6 +20,7 @@ module: picker, image_editor
 ## What does the Workspace paperclip open?
 - "From the file manager" opens kind `channel_file` (`attachFromLibrary()` in `workspace.js`; `screen.php` prints `pg_picker_script()` in the channels mode). The drawer `libraryPicker()`, the action `ws_library_browse` and `ws_library_file_payload()` are gone.
 - The kind: any type, no Upload (From this device uploads), files with a folder only. Closed with everything below them (`pg_picker_closed_folder_ids()`): the Recycle Bin, the Workspace folder, archived folders (`ws_library_closed_tops()`, which `ws_library_open()` uses too). Open only to the Workspace's members while it is on (`pg_picker_kind_open()`, 403 in `picker.php`).
+- Resolve keeps those folders closed too (`pg_picker_value_visible()`): a file moved into one after it was picked is `hidden`, so Recently used drops it. Before, it stayed choosable there and the channel refused it on send.
 - A file a channel refuses is listed with mark `refused` and the reason as `mark_text` (`ws_library_refusal()`: the signing key, a refused type, past `ws_upload_max_bytes()`); it cannot be chosen and the dialog notes "Marked files cannot be chosen.".
 - `ws_library_attach` checks the file again (`ws_library_file()`): the chat attachment refusal (`platform/file-copy-chat-attachments.md`) and the Workspace folder answer stay there.
 - Unlike the drawer, the picker never lists form and comment uploads (`attachment = 1`), as every picker kind.

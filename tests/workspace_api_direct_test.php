@@ -60,7 +60,7 @@ function test_workspace_api_direct_who_reads_over_the_api()
 	pg_assert_false(ws_api_direct_test_reads(false, true, true), 'a third person, an administrator too');
 	pg_assert_false(ws_api_direct_test_reads(true, true, false), 'an application key, even its owner\'s');
 	pg_assert_false(ws_api_direct_test_reads(true, true, false), 'an OAuth connection, an MCP client among them');
-	pg_assert_false(ws_api_direct_test_reads(true, true, true, false), 'a route that did not open the reads: every write until GD2');
+	pg_assert_false(ws_api_direct_test_reads(true, true, true, false), 'a route that did not open the reads: a task, a file upload, a pin');
 	pg_assert_true(ws_api_direct_test_reads(true, false, false, false), 'the panel, no application calling');
 }
 
@@ -77,13 +77,85 @@ function test_workspace_api_direct_reach_is_the_route_own()
 
 function test_workspace_api_direct_reads_open_where_the_step_names()
 {
-	foreach (array('ws_api_messages_list', 'ws_api_files_get', 'ws_api_files_content', 'ws_api_channel_files_list', 'ws_api_directs_open') as $handler) {
+	$open = array(
+		// Reads (GD1).
+		'ws_api_messages_list', 'ws_api_files_get', 'ws_api_files_content', 'ws_api_channel_files_list', 'ws_api_directs_open',
+		// Writes, sync and the inbox (GD2).
+		'ws_api_messages_create', 'ws_api_messages_update', 'ws_api_messages_delete', 'ws_api_messages_react', 'ws_api_channels_read',
+		'ws_api_sync', 'ws_api_direct_inbox_rows',
+	);
+
+	foreach ($open as $handler) {
 		pg_assert_contains('ws_api_direct_reads_open();', pg_test_function_source($handler), $handler);
 	}
 
-	foreach (array('ws_api_messages_create', 'ws_api_messages_update', 'ws_api_messages_delete', 'ws_api_files_create') as $handler) {
+	// Each opens before the channel or the message is looked up.
+	foreach (array('ws_api_messages_create', 'ws_api_messages_update', 'ws_api_messages_delete', 'ws_api_messages_react', 'ws_api_channels_read') as $handler) {
+		$source = pg_test_function_source($handler);
+
+		pg_assert_true(strpos($source, 'ws_api_direct_reads_open();') < strpos($source, 'ws_api_viewer()'), $handler . ' opens first');
+	}
+
+	// What a direct message does not take stays refused: an item, a pin, a
+	// highlight, a file uploaded as a new message, delete for me.
+	foreach (array('ws_api_files_create', 'ws_api_messages_pin', 'ws_api_messages_highlight', 'ws_api_messages_check', 'ws_api_messages_ack_request', 'ws_api_messages_hide') as $handler) {
 		pg_assert_false(strpos(pg_test_function_source($handler), 'ws_api_direct_reads_open') !== false, $handler . ' still answers 404 for a direct message');
 	}
+}
+
+function test_workspace_api_direct_post_takes_messages_only()
+{
+	$source = pg_test_function_source('ws_api_messages_create');
+
+	pg_assert_contains("ws_channel_is_direct(\$channel) && ((\$kind !== 'message') || \$ack)", $source, 'no decision, note or read receipts in a direct message');
+	pg_assert_true(strpos($source, 'ws_channel_is_direct(') < strpos($source, 'api_dry_run_stop('), 'refused before the dry run stops');
+
+	// Editing and deleting stay the person's own words: a key or a
+	// connection is refused there as in any channel.
+	pg_assert_contains('ws_api_own_words_only();', pg_test_function_source('ws_api_messages_update'));
+	pg_assert_contains('ws_api_own_words_only();', pg_test_function_source('ws_api_messages_delete'));
+	pg_assert_contains('ws_api_person_only();', pg_test_function_source('ws_api_channels_read'));
+}
+
+function test_workspace_api_direct_inbox_lines_kept()
+{
+	$rows = array(
+		array('id' => 1, 'channel_id' => 40),
+		array('id' => 2, 'channel_id' => 41),
+		array('id' => 3, 'channel_id' => 0),
+		array('id' => 4, 'channel_id' => 41),
+	);
+
+	pg_assert_same($rows, ws_api_direct_inbox_kept($rows, array(41), true), 'the person\'s own session hears of every line');
+	pg_assert_same(array($rows[0], $rows[2]), ws_api_direct_inbox_kept($rows, array(41), false), 'a key or a connection passes over the direct message\'s lines');
+	pg_assert_same($rows, ws_api_direct_inbox_kept($rows, array(), false), 'no direct message among them');
+	pg_assert_same(array(), ws_api_direct_inbox_kept(array(), array(41), false));
+
+	// Passed over before ws_inbox_visible_rows(), which would mark an
+	// unreadable line read and take it off the person's own count.
+	foreach (array('ws_api_inbox_reachable_rows', 'ws_api_inbox_changed_rows') as $reader) {
+		$source = pg_test_function_source($reader);
+
+		pg_assert_contains('ws_api_direct_inbox_rows($rows)', $source, $reader);
+		pg_assert_true(strpos($source, 'ws_api_direct_inbox_rows(') < strpos($source, 'ws_inbox_visible_rows('), $reader . ': before the visibility check');
+	}
+}
+
+function test_workspace_api_direct_sync_list()
+{
+	$source = pg_test_function_source('ws_api_sync');
+
+	pg_assert_contains('ws_api_directs_rows($viewer)', $source, 'the list GET /workspace/directs gives');
+	pg_assert_true(strpos($source, 'ws_api_direct_reads_open();') < strpos($source, 'ws_can_read_channel('), 'a direct message may be the open channel of the person\'s session');
+	pg_assert_true((bool) preg_match('/if \(\$person\) \{\s*\$directs = ws_api_directs_rows/', $source), 'only for the person\'s own session');
+	pg_assert_contains('ws_api_directs_rows(', pg_test_function_source('ws_api_directs_list'), 'one builder for both');
+	pg_assert_same('WorkspaceDirect[]?', ws_api_sync_schema()['directs']);
+
+	// An old cursor reads with an empty mark, so the list is sent once.
+	$before = rtrim(strtr(base64_encode('{"t":1,"c":0,"m":0,"ch":"00000000","th":"00000000"}'), '+/', '-_'), '=');
+
+	pg_assert_same('', ws_api_sync_cursor_read($before)['d']);
+	pg_assert_same($before, ws_api_sync_cursor_write(ws_api_sync_cursor_read($before)), 'a key\'s cursor stays as it was');
 }
 
 function test_workspace_api_direct_routes_are_the_person_own_and_no_tools()
@@ -100,7 +172,7 @@ function test_workspace_api_direct_routes_are_the_person_own_and_no_tools()
 	pg_assert_true(!empty(ws_api_direct_test_route('workspace.directs.open')['dry_run']), 'opening a talk rehearses');
 	pg_assert_contains('ws_api_own_words_only(', pg_test_function_source('ws_api_direct_person_only'));
 	pg_assert_contains('ws_direct_open(', pg_test_function_source('ws_api_directs_open'), 'the panel\'s own opening');
-	pg_assert_contains('ws_directs_for(', pg_test_function_source('ws_api_directs_list'), 'the panel\'s own list');
+	pg_assert_contains('ws_directs_for(', pg_test_function_source('ws_api_directs_rows'), 'the panel\'s own list');
 	pg_assert_contains('ws_direct_people(', pg_test_function_source('ws_api_directs_people'), 'the panel\'s own people');
 	pg_assert_true(strpos(pg_test_function_source('ws_api_directs_open'), 'api_dry_run_stop(') > strpos(pg_test_function_source('ws_api_directs_open'), 'ws_direct_can_pair('), 'the dry run stops after the checks');
 }

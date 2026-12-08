@@ -6532,6 +6532,24 @@ function pg_license_error_notice($error_code)
     return '';
 }
 
+/**
+ * The Hostname box as the column keeps it: the host and its port. A scheme,
+ * a path, a query and a fragment are cut, so an address copied from the
+ * browser ("https://example.com/") does not store a slash that doubles in
+ * every link built from HOSTNAME_SETTING. Pure.
+ *
+ * @param mixed $raw the posted box
+ * @return string
+ */
+function pg_general_hostname_posted($raw)
+{
+    $hostname = trim(is_scalar($raw) ? (string) $raw : '');
+    $hostname = preg_replace('#^https?://#i', '', $hostname);
+    $cut = strcspn($hostname, '/?#');
+
+    return trim(substr($hostname, 0, $cut));
+}
+
 // What the key field warns about the site name ($hostname, HOSTNAME_SETTING):
 // 'local' when only this machine or its network knows it (it still spends a
 // site right), 'none' when it is no site name at all (every check fails),

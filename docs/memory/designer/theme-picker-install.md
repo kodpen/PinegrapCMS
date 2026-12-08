@@ -14,6 +14,7 @@ module: install_first_day
 ## What does a press do?
 - A card sets the hidden fields `design_template_look` and `design_template_palette` and redraws the home page picture and the tour link (`pg_install_theme_wear()` in the page's script). Picking another template wears its own pair (`data-look`, `data-palette`) as before and redraws the cards with its four.
 - "All themes" builds a `pgUI` dialog (`#pg_design_theme_dialog`, size xl, title "Theme", foot "Done" filled) with the picker at `wide`, fold closed, `head: false`. A pick is worn at once behind it; the four cards follow. Closing it destroys the picker and gives the focus back to "All themes".
+- A card too narrow for both names (two a row on a phone) puts the look's name under the palette's (`.pgtp-grid-tpl .pgtp-name` wraps, #14240).
 - The cards follow the panel's colour mode (`data-bs-theme`, else the system's).
 
 ## Where does the data come from?

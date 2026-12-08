@@ -444,10 +444,41 @@ function ws_channel_add_members($viewer, $channel, $user_ids, $announce = true)
 }
 
 /**
+ * Why the person may not make a channel about the contact they picked: the
+ * user role (3) names only a contact filed in a contact group given to them
+ * (ws_viewer_contacts_open()), as their contact search offers them and the
+ * Workspace API asks (ws_api_channel_customer_write()). One outside reads
+ * as a missing one. A contact the channel already has may stay.
+ *
+ * @param array      $viewer
+ * @param array|null $customer from ws_customer_input()
+ * @param array|null $channel  the channel being changed
+ * @return string the error, '' when allowed or not a contact
+ */
+function ws_channel_customer_refusal($viewer, $customer, $channel = null)
+{
+    if (!is_array($customer) || !$customer['ok'] || ($customer['type'] !== 'contact') || ((int) $customer['id'] <= 0)) {
+        return '';
+    }
+
+    if (is_array($channel) && (ws_channel_customer_of($channel) === array('contact', (int) $customer['id']))) {
+        return '';
+    }
+
+    if (!empty(ws_viewer_contacts_open($viewer, array((int) $customer['id'])))) {
+        return '';
+    }
+
+    return lang('That contact could not be found.');
+}
+
+/**
  * Creates a channel.
  *
  * @param array $viewer
- * @param array $data name, kind, topic, contact_id, department_id, members (ids), color, icon
+ * @param array $data name, kind, topic, contact_id, department_id, members (ids), color, icon;
+ *                    contact_groups true when the person picked the customer
+ *                    (ws_channel_customer_refusal())
  * @return array ok, error, field, channel_id
  */
 function ws_channel_create($viewer, $data)
@@ -479,6 +510,14 @@ function ws_channel_create($viewer, $data)
 
     if (is_array($customer) && !$customer['ok']) {
         return array('ok' => false, 'error' => $customer['error'], 'field' => $customer['field'], 'channel_id' => 0);
+    }
+
+    // Only a customer the person picked meets the contact groups; a flow's
+    // lead step opens its channel as its owner without the flag.
+    $refused = !empty($data['contact_groups']) ? ws_channel_customer_refusal($viewer, $customer) : '';
+
+    if ($refused !== '') {
+        return array('ok' => false, 'error' => $refused, 'field' => 'customer', 'channel_id' => 0);
     }
 
     $contact_id = is_array($customer) ? (int) $customer['contact_id'] : 0;
@@ -586,6 +625,12 @@ function ws_channel_update($viewer, $channel, $data)
     if (is_array($customer)) {
         if (!$customer['ok']) {
             return array('ok' => false, 'error' => $customer['error'], 'field' => $customer['field']);
+        }
+
+        $refused = ws_channel_customer_refusal($viewer, $customer, $channel);
+
+        if ($refused !== '') {
+            return array('ok' => false, 'error' => $refused, 'field' => 'customer');
         }
 
         $set = array_merge($set, ws_customer_set($customer));

@@ -1007,6 +1007,10 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             }
             $tree_json   = isset($cfg['_tree_json']) ? $cfg['_tree_json'] : '';
 
+            // A widget whose site feature is switched off (Calendars, the
+            // shop) draws nothing (pg_sw_feature_off()).
+            if (pg_sw_feature_off($region_type) !== '') return '';
+
             // The widget points at a custom form via page.page_id. Field name evolved:
             //   custom_form_page_id  ← current (matches Pinegrap's existing convention)
             //   form_page_id         ← prior iteration

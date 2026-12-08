@@ -59,6 +59,7 @@ function test_ws_api_wtables_routes()
 		'workspace.tables.list'               => array('GET', '/workspace/tables', 'workspace:read'),
 		'workspace.tables.get'                => array('GET', '/workspace/tables/{id}', 'workspace:read'),
 		'workspace.tables.create'             => array('POST', '/workspace/tables', 'workspace:write'),
+		'workspace.tables.card'               => array('POST', '/workspace/tables/{id}/card', 'workspace:write'),
 		'workspace.tables.import'             => array('POST', '/workspace/tables/import', 'workspace:write'),
 		'workspace.tables.update'             => array('POST', '/workspace/tables/{id}', 'workspace:write'),
 		'workspace.tables.home'               => array('POST', '/workspace/tables/{id}/home', 'workspace:write'),
@@ -155,6 +156,7 @@ function test_ws_api_wtables_writes_check_before_the_rehearsal()
 {
 	$writes = array(
 		'ws_api_wtables_create'        => array('ws_wtable_create_check(', 'ws_wtable_create('),
+		'ws_api_wtables_card'          => array('ws_wtable_card_post_check(', 'ws_wtable_card_post('),
 		'ws_api_wtables_import'        => array('ws_wtable_import_check(', 'ws_wtable_import_rows('),
 		'ws_api_wtables_update'        => array('ws_wtable_update_check(', 'ws_wtable_update('),
 		'ws_api_wtables_home'          => array('ws_wtable_home_set_check(', 'ws_wtable_home_set('),
@@ -186,6 +188,52 @@ function test_ws_api_wtables_writes_check_before_the_rehearsal()
 
 	// The column delete the screen and the API share has a check of its own.
 	pg_assert_contains('ws_wtable_column_delete_check(', ws_api_wtables_test_source('ws_wtable_column_delete'));
+}
+
+// A table is made as the composer's "Table" window makes it: a starter with
+// its samples, and its card in the channel, the window's checks before the
+// rehearsal stops.
+function test_ws_api_wtables_create_takes_starter_and_card()
+{
+	$routes = ws_api_wtables_test_routes();
+	$params = array();
+
+	foreach ($routes['workspace.tables.create']['params'] as $param) {
+		$params[$param['name']] = $param;
+	}
+
+	pg_assert_same(array('name', 'description', 'channel_id', 'starter', 'samples', 'card'), array_keys($params));
+	pg_assert_false(!empty($params['name']['required']), 'a starter gives the name');
+	pg_assert_same(array_keys(ws_wtable_starters()), $params['starter']['values'], 'the starters offered');
+	pg_assert_same('bool', $params['samples']['type']);
+	pg_assert_same('bool', $params['card']['type']);
+
+	$source = ws_api_wtables_test_source('ws_api_wtables_create');
+	$stop = strpos($source, 'api_dry_run_stop(');
+
+	pg_assert_true(strpos($source, 'ws_wtable_channel_new_check(') < $stop, 'the window\'s check before the rehearsal');
+	pg_assert_true(strpos($source, 'ws_wtable_channel_new($viewer') > $stop, 'the table and its card after it');
+	pg_assert_true(strpos($source, 'ws_wtable_starter_create($viewer') > $stop, 'a starter\'s table after it');
+
+	// Posting a card is a message in the owner's name: a tool, as posting is.
+	pg_assert_true(pg_mcp_route_is_offered($routes['workspace.tables.card']), 'the card is a tool');
+	pg_assert_same(201, $routes['workspace.tables.card']['status']);
+	pg_assert_contains('card_message_id', implode(',', array_keys(ws_api_wtable_schema())));
+}
+
+// A column's place is a field of its update, the Data screen's move.
+function test_ws_api_wtables_column_update_takes_position()
+{
+	$routes = ws_api_wtables_test_routes();
+	$names = array_column($routes['workspace.table_columns.update']['params'], 'name');
+
+	pg_assert_true(in_array('position', $names, true), 'position is a field of the column update');
+
+	$source = ws_api_wtables_test_source('ws_api_wtable_columns_update');
+	$stop = strpos($source, 'api_dry_run_stop(');
+
+	pg_assert_true(strpos($source, 'ws_wtable_column_move_check(') < $stop, 'the move is checked before the rehearsal');
+	pg_assert_true(strpos($source, 'ws_wtable_column_move($viewer') > $stop, 'and made after it');
 }
 
 // Sharing widens who reads a table: from the person's team devices session

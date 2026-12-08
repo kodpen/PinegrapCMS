@@ -384,6 +384,11 @@ function pg_designer_screen_render($ctx)
             'payment_methods'      => function_exists('pg_civ_payment_method_rows') && pg_civ_payment_method_rows(_pg_civ_payment_settings(false)) !== array(),
             // The most installments the checkout offers (the iyzico
             // gateway's setting, _eo_render_installment_box()), 0 when off.
+            // Features the calendar, catalog listing and Favourites widgets
+            // need: the site draws none of them while theirs is off
+            // (pg_sw_feature_off()), the canvas fades them.
+            'calendars'            => (bool)(defined('CALENDARS') && CALENDARS),
+            'ecommerce'            => (bool)(defined('ECOMMERCE') && ECOMMERCE),
             'installments'         => (defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY === 'Iyzipay'
                 && defined('ECOMMERCE_IYZIPAY_INSTALLMENT') && (int)ECOMMERCE_IYZIPAY_INSTALLMENT >= 2) ? (int)ECOMMERCE_IYZIPAY_INSTALLMENT : 0,
         ),

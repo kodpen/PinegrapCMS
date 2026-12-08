@@ -57,7 +57,7 @@ function ws_task_work_ready()
  * Who ticked what on a set of tasks' own checklists.
  *
  * @param int[] $task_ids
- * @return array task id => item => [checked, user_id, name, at]
+ * @return array task id => item => [checked, user_id, name, at, updated_at]
  */
 function ws_task_checks_map($task_ids)
 {
@@ -83,6 +83,7 @@ function ws_task_checks_map($task_ids)
             'user_id' => (int) $row['user_id'],
             'name'    => $people[(int) $row['user_id']]['name'] ?? ws_person_name($row['user_id']),
             'at'      => ws_time_label($row['updated_at']),
+            'updated_at' => (int) $row['updated_at'],
         );
     }
 
@@ -238,6 +239,43 @@ function ws_task_progress($task)
 }
 
 /**
+ * The checks ws_task_check_set() makes, without writing, so that the API's
+ * dry run meets the same refusals.
+ *
+ * @param array $viewer
+ * @param array $task
+ * @param int   $item
+ * @return array ok, error, field
+ */
+function ws_task_check_set_check($viewer, $task, $item)
+{
+    $fail = function ($error) {
+        return array('ok' => false, 'error' => $error, 'field' => 'item');
+    };
+
+    if (!ws_task_work_ready()) {
+        return $fail(lang('Invalid request.'));
+    }
+
+    if (!ws_can_edit_task($viewer, $task)) {
+        return $fail(lang('You cannot change this task.'));
+    }
+
+    $items = ws_checklist_items($task['description']);
+    $item = (int) $item;
+
+    if (!isset($items[$item])) {
+        return $fail(lang('That item is no longer in the list.'));
+    }
+
+    if (isset(ws_subtask_items_of($task)[$item])) {
+        return $fail(lang('That item follows its sub-task.'));
+    }
+
+    return array('ok' => true, 'error' => '', 'field' => '');
+}
+
+/**
  * Ticks one item of a task's own checklist (a line of its description), or
  * clears it. Whoever may change the task may.
  *
@@ -245,36 +283,23 @@ function ws_task_progress($task)
  * @param array $task
  * @param int   $item
  * @param bool  $checked
- * @return array ok, error
+ * @return array ok, error, field
  */
 function ws_task_check_set($viewer, $task, $item, $checked)
 {
-    if (!ws_task_work_ready()) {
-        return array('ok' => false, 'error' => lang('Invalid request.'));
-    }
+    $check = ws_task_check_set_check($viewer, $task, $item);
 
-    if (!ws_can_edit_task($viewer, $task)) {
-        return array('ok' => false, 'error' => lang('You cannot change this task.'));
-    }
-
-    $items = ws_checklist_items($task['description']);
-    $item = (int) $item;
-
-    if (!isset($items[$item])) {
-        return array('ok' => false, 'error' => lang('That item is no longer in the list.'));
-    }
-
-    if (isset(ws_subtask_items_of($task)[$item])) {
-        return array('ok' => false, 'error' => lang('That item follows its sub-task.'));
+    if (!$check['ok']) {
+        return $check;
     }
 
     db("INSERT INTO ws_task_checks (task_id, item, checked, user_id, updated_at)
-        VALUES ('" . (int) $task['id'] . "', '" . $item . "', '" . ($checked ? 1 : 0) . "', '" . (int) $viewer['id'] . "', '" . time() . "')
+        VALUES ('" . (int) $task['id'] . "', '" . (int) $item . "', '" . ($checked ? 1 : 0) . "', '" . (int) $viewer['id'] . "', '" . time() . "')
         ON DUPLICATE KEY UPDATE checked = VALUES(checked), user_id = VALUES(user_id), updated_at = VALUES(updated_at)");
 
     ws_task_progress_refresh($task['id']);
 
-    return array('ok' => true, 'error' => '');
+    return array('ok' => true, 'error' => '', 'field' => '');
 }
 
 /**
@@ -573,7 +598,9 @@ function ws_checklist_item_tasks_map($rows)
  * @param array $viewer
  * @param array $message
  * @param int   $item
- * @return array ok, error, channel, data (the fields ws_task_create() takes)
+ * @return array ok, error, channel, data (the fields ws_task_create() takes),
+ *               parsed (ws_command_task_labels(): the labels its "#name"
+ *               words put on once the task is made)
  */
 function ws_checklist_item_task_check($viewer, $message, $item)
 {
@@ -606,7 +633,8 @@ function ws_checklist_item_task_check($viewer, $message, $item)
         return $fail(lang('A task was already made of that item.'));
     }
 
-    $parsed = ws_checklist_item_task_fields($items[$item]['text'], $viewer['id'], ws_team_members());
+    // "#name" words put on the labels they name, as in /task.
+    $parsed = ws_command_task_labels($viewer, $channel, ws_checklist_item_task_fields($items[$item]['text'], $viewer['id'], ws_team_members()));
 
     if ($parsed['title'] === '') {
         return $fail(lang('The item gives the task no title.'));
@@ -646,7 +674,7 @@ function ws_checklist_item_task_check($viewer, $message, $item)
         return $fail($checked['error']);
     }
 
-    return array('ok' => true, 'error' => '', 'channel' => $channel, 'data' => $data);
+    return array('ok' => true, 'error' => '', 'channel' => $channel, 'data' => $data, 'parsed' => $parsed);
 }
 
 /**
@@ -673,6 +701,7 @@ function ws_checklist_item_task($viewer, $message, $item)
         return array('ok' => false, 'error' => $result['error'], 'task_id' => 0);
     }
 
+    ws_command_task_labels_write($viewer, (int) $result['task_id'], $check['parsed']);
     ws_message_touch($message['id']);
 
     return array('ok' => true, 'error' => '', 'task_id' => (int) $result['task_id']);
@@ -924,22 +953,50 @@ function ws_task_note_clean($body)
  * @param array  $viewer
  * @param array  $task
  * @param string $text
+ * @param int    $app_id an application writing for its owner (0 = the person)
  * @return array ok, error
  */
-function ws_task_item_add($viewer, $task, $text)
+function ws_task_item_add($viewer, $task, $text, $app_id = 0)
 {
+    $check = ws_task_item_add_check($viewer, $task, $text);
+
+    if (!$check['ok']) {
+        return array('ok' => false, 'error' => $check['error']);
+    }
+
+    $result = ws_task_update($viewer, $task, array('description' => $check['description']), $app_id);
+
+    return array('ok' => (bool) $result['ok'], 'error' => (string) ($result['error'] ?? ''));
+}
+
+/**
+ * The checks ws_task_item_add() makes, without writing: the description the
+ * item would give the task, so that the API's dry run meets the same
+ * refusals.
+ *
+ * @param array  $viewer
+ * @param array  $task
+ * @param string $text
+ * @return array ok, error, description, item (the new item's index)
+ */
+function ws_task_item_add_check($viewer, $task, $text)
+{
+    $fail = function ($error) {
+        return array('ok' => false, 'error' => $error, 'description' => '', 'item' => -1);
+    };
+
     if (!ws_task_work_ready()) {
-        return array('ok' => false, 'error' => lang('Invalid request.'));
+        return $fail(lang('Invalid request.'));
     }
 
     if (!ws_can_edit_task($viewer, $task)) {
-        return array('ok' => false, 'error' => lang('You cannot change this task.'));
+        return $fail(lang('You cannot change this task.'));
     }
 
     $text = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $text)), 0, 500);
 
     if ($text === '') {
-        return array('ok' => false, 'error' => lang('Write the item first.'));
+        return $fail(lang('Write the item first.'));
     }
 
     $lines = preg_split('/\r\n|\r|\n/', (string) $task['description']);
@@ -981,12 +1038,16 @@ function ws_task_item_add($viewer, $task, $text)
     $description = implode("\n", $lines);
 
     if (mb_strlen($description) > 8000) {
-        return array('ok' => false, 'error' => lang('The description is full: the item does not fit.'));
+        return $fail(lang('The description is full: the item does not fit.'));
     }
 
-    $result = ws_task_update($viewer, $task, array('description' => $description));
+    $check = ws_task_update_check($viewer, $task, array('description' => $description));
 
-    return array('ok' => (bool) $result['ok'], 'error' => (string) ($result['error'] ?? ''));
+    if (!$check['ok']) {
+        return $fail($check['error']);
+    }
+
+    return array('ok' => true, 'error' => '', 'description' => $description, 'item' => count(ws_checklist_items($task['description'])));
 }
 
 /**

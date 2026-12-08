@@ -281,6 +281,7 @@
     "Up to 10 keys of an item, separated by commas: each becomes a value of this box inside the loop.": "Bir öğenin en çok 10 anahtarı, virgülle ayrılmış: her biri döngü içinde bu kutunun bir değeri olur.",
     "Up to 10 words, separated by commas.": "Virgülle ayrılmış en çok 10 kelime.",
     "Up to 10%": "%10'a kadar",
+    "Up to 10. A channel's own label goes only on a task in that channel; a label archived since is left out.": "En fazla 10. Bir kanalın kendi etiketi yalnızca o kanaldaki göreve konur; o zamandan beri arşivlenen etiket atlanır.",
     "Up to 100 products added": "100 ürüne kadar ekleme",
     "Up to 11 bar": "11 bara kadar",
     "Up to 12 places": "En çok 12 kişilik",

@@ -27,4 +27,4 @@ description: The counts of a flow's boxes (ws_flow_counts(), FE11a): runs waitin
 - The canvas draws them as pills over boxes: [[workspace-flows-counts-canvas]]; the panel's runs list of a count also carries `at` and `about` there.
 
 ## Where is it tested?
-- `tests/workspace_flow_counts_test.php`: days, the grouped read, the fold, the runs list narrowing, the rights from the source, the action and the route. `tests/automation_flows_api_test.php` counts 28 flow routes.
+- `tests/workspace_flow_counts_test.php`: days, the grouped read, the fold, the runs list narrowing, the rights from the source, the action and the route. `tests/automation_flows_api_test.php` counts 29 flow routes.

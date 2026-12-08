@@ -5,7 +5,8 @@
  * Tests for what people do to a message (interact.php): a poll's result
  * counted with the room's guests, ticks that follow their items through an
  * edit with who gave them, a deleted poll that takes no vote and writes no
- * result, and a tick refused in an earlier version of the conversation.
+ * result, a tick refused in an earlier version of the conversation, and a
+ * poll of an earlier version that its time does not close.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -109,4 +110,51 @@ function test_ws_poll_deleted_message_refused()
 function test_ws_check_check_refuses_past()
 {
 	pg_assert_contains('ws_message_in_past', ws_interact_test_source('ws_check_check'), 'the earlier version is kept as it was');
+}
+
+// A poll of an earlier version of a cleared conversation is kept as it was:
+// its time running out writes no result into the conversation of now.
+function test_ws_polls_autoclose_skips_past()
+{
+	$source = ws_interact_test_source('ws_polls_autoclose');
+
+	pg_assert_contains('ws_channel_floor', $source, 'the polls at or below the floor are left alone');
+	pg_assert_contains('message_id >', $source, 'only the polls of the conversation of now close by time');
+}
+
+// One option sent twice in a change would be written twice, the later words
+// over the earlier: a voted option renamed past the check, or two options
+// counted where one stays.
+function test_ws_poll_option_id_repeated()
+{
+	pg_assert_same(false, ws_poll_option_id_repeated(array(array('id' => 5, 'label' => 'A'), array('id' => 6, 'label' => 'B'), array('id' => 0, 'label' => 'C'), array('id' => 0, 'label' => 'D'))), 'new options all have id 0');
+	pg_assert_same(true, ws_poll_option_id_repeated(array(array('id' => 5, 'label' => 'A'), array('id' => 6, 'label' => 'B'), array('id' => 5, 'label' => 'Z'))), 'an option sent twice');
+	pg_assert_same(true, ws_poll_option_id_repeated(array(array('id' => '5', 'label' => 'A'), array('id' => 5, 'label' => 'Z'))), 'compared as numbers');
+	pg_assert_same(false, ws_poll_option_id_repeated(array('A', 'B')), 'plain texts are new options');
+	pg_assert_contains('ws_poll_option_id_repeated', ws_interact_test_source('ws_poll_edit_check'), 'the change refuses it');
+}
+
+// A choice of an option the asker has since left out is refused: it used to
+// leave nothing chosen, which took the voter's earlier vote back.
+function test_ws_poll_vote_choice()
+{
+	$valid = array(3, 4, 5);
+
+	pg_assert_same(array('ok' => true, 'chosen' => array(4)), ws_poll_vote_choice(array('4'), $valid, false), 'one option');
+	pg_assert_same(array('ok' => true, 'chosen' => array(4)), ws_poll_vote_choice(array(4, 5), $valid, false), 'the first of two in a single-answer poll');
+	pg_assert_same(array('ok' => true, 'chosen' => array(5, 3)), ws_poll_vote_choice(array(5, 3, 5), $valid, true), 'each once, in the order chosen');
+	pg_assert_same(array('ok' => true, 'chosen' => array()), ws_poll_vote_choice(array(), $valid, false), 'an empty choice takes the vote back');
+	pg_assert_same(false, ws_poll_vote_choice(array(9), $valid, false)['ok'], 'an option no longer listed');
+	pg_assert_same(false, ws_poll_vote_choice(array(4, 9), $valid, true)['ok'], 'one of the options no longer listed');
+	pg_assert_contains('ws_poll_vote_choice', ws_interact_test_source('ws_poll_vote'), 'the vote asks it');
+}
+
+// The cap counts different emoji: one already on the message takes more
+// people at the cap, a new one does not.
+function test_ws_reaction_over_cap()
+{
+	pg_assert_same(false, ws_reaction_over_cap(19, false), 'a twentieth emoji');
+	pg_assert_same(true, ws_reaction_over_cap(20, false), 'a twenty-first emoji');
+	pg_assert_same(false, ws_reaction_over_cap(20, true), 'one more person on an emoji already there');
+	pg_assert_contains('ws_reaction_over_cap', ws_interact_test_source('ws_reaction_check'), 'the reaction asks it');
 }

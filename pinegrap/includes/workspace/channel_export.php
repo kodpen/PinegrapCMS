@@ -258,16 +258,17 @@ function ws_channel_export_task_due($task)
 
 /**
  * A task posted to the channel as one line: its number, title and status,
- * then its due date and people when it has them. On a board with its own
- * columns the status reads as the column's name with the status after it,
- * as the card's pill names the column. A task the reader may not see is
- * only its number, as its card on the screen.
+ * then its due date, people, the channel's own task fields and labels when
+ * it has them. On a board with its own columns the status reads as the
+ * column's name with the status after it, as the card's pill names the
+ * column. A task the reader may not see is only its number, as its card on
+ * the screen.
  *
  * @param array $task number, title, status (its label), column (the
  *                    column's name, '' when it says no more than the
  *                    status: ws_channel_stage_chip()), due ('' for none),
  *                    people (names), fields ("name: value" texts of the
- *                    channel's own task fields), hidden
+ *                    channel's own task fields), labels (names), hidden
  * @return string
  */
 function ws_channel_export_task_line($task)
@@ -297,6 +298,10 @@ function ws_channel_export_task_line($task)
 
     foreach ((array) ($task['fields'] ?? array()) as $field) {
         $parts[] = (string) $field;
+    }
+
+    if (!empty($task['labels'])) {
+        $parts[] = lang(array('string' => 'Labels: {var:1}', 'vars' => implode(', ', (array) $task['labels'])));
     }
 
     return lang(array('string' => 'Task: {var:1}', 'vars' => implode(' · ', array_filter($parts, 'strlen'))));
@@ -633,8 +638,8 @@ function ws_channel_export_payloads($viewer, $rows)
  * The tasks posted in these messages (kind task), each given the parts of
  * its line (ws_channel_export_task_line()) as task, for this reader: the
  * same tasks the screen draws as cards (ws_message_payload()). A task the
- * reader may not see is its number only. Three queries in all: the tasks,
- * their people, the people's names.
+ * reader may not see is its number only. Four queries in all: the tasks,
+ * their people, the people's names, their labels.
  *
  * @param array   $viewer
  * @param array[] $messages payloads; a discussion's messages included
@@ -694,6 +699,7 @@ function ws_channel_export_tasks($viewer, $messages)
         $names_by_id[(int) $user_id] = (string) $person['name'];
     }
 
+    $labels = function_exists('ws_task_labels_map') ? ws_task_labels_map(array_keys($tasks)) : array();
     $lines = array();
 
     foreach ($tasks as $task_id => $task) {
@@ -720,6 +726,7 @@ function ws_channel_export_tasks($viewer, $messages)
             'due'    => ws_channel_export_task_due($task),
             'people' => $names,
             'fields' => ws_channel_export_task_fields($task, $names_by_id),
+            'labels' => array_column($labels[$task_id] ?? array(), 'name'),
         );
     }
 

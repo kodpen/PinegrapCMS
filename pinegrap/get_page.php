@@ -3395,6 +3395,7 @@ if (function_exists('pg_page_cache_apply')) {
 		'rendered_html_page' => $rendered_html_page,
 		'toolbar' => $toolbar,
 		'access_control_type' => $access_control_type,
+		'page_id' => $page_id,
 	));
 }
 

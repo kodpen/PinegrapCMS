@@ -4,7 +4,7 @@ description: Keeping a Workspace app current through the API: GET /workspace/syn
 ---
 
 ## How is a new part added to GET /workspace/sync?
-- A part sent "only when it changed" writes its mark into the cursor as an OPTIONAL key (`ws_api_sync_cursor_write()` in `api_sync.php`, like `p`): not written while empty, read as empty when missing. Otherwise the cursors apps already hold get 400, or everything comes once more.
+- A part sent "only when it changed" writes its mark into the cursor as an OPTIONAL key (`ws_api_sync_cursor_write()` in `api_sync.php`, like `p` and `d`): not written while empty, read as empty when missing. Otherwise the cursors apps already hold get 400, or everything comes once more.
 - A count that rests on another permission (the bell needs `account:read`) is `null` without it, not a refusal.
 
 ## How must code remove or change inbox lines?

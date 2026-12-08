@@ -884,10 +884,12 @@ function pg_mail_domain_health_card(array $health, $wrap_column = true, array $d
             <div class="card" id="mail_domain_card">
                 <div class="card-header bg-reset border-0 pg-title-section">' . lang('Sending domain') . '</div>
                 <div class="card-body">
-                    <p class="pg-card-sub mb-3">' . h(lang(array(
-                        'string' => 'The DNS records of {var:1} that tell mailbox providers the site may send for it. Changes to DNS can take hours to be seen.',
-                        'vars'   => array(($health['domain'] !== '') ? $health['domain'] : '-'),
-                    ))) . '</p>
+                    <p class="pg-card-sub mb-3">' . h(($health['domain'] !== '')
+                        ? lang(array(
+                            'string' => 'The DNS records of {var:1} that tell mailbox providers the site may send for it. Changes to DNS can take hours to be seen.',
+                            'vars'   => array($health['domain']),
+                        ))
+                        : lang('The DNS records of the sending domain that tell mailbox providers the site may send for it. Changes to DNS can take hours to be seen.')) . '</p>
                     <div class="d-flex flex-column gap-1">' . $rows . '
                     </div>
                 </div>

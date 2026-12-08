@@ -315,6 +315,8 @@ function local_sale_lines($order_id)
         return array();
     }
 
+    local_sale_reprice($order_id);
+
     $rows = db_items(
         "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer,
                 p.name, p.short_description, p.image_name, p.enabled,
@@ -326,6 +328,38 @@ function local_sale_lines($order_id)
     );
 
     return pg_local_order_lines((array) $rows);
+}
+
+/**
+ * Bring the counter cart's lines to their product's price now. A line is
+ * written with the price of the moment it was scanned, and a cart can stay
+ * open a long time; the site's cart reprices its lines on every view
+ * (update_order_item_prices()) and POST /orders writes the price of the
+ * call, so the till charges the same. The price is the base one: a counter
+ * sale is in the store's base currency. A donation keeps the amount given
+ * and a line an offer wrote or changed keeps the offer's price. Only while
+ * the order is still a cart.
+ *
+ * @param int $order_id
+ */
+function local_sale_reprice($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if ($order_id <= 0) {
+        return;
+    }
+
+    db("UPDATE order_items oi
+        INNER JOIN products p ON p.id = oi.product_id
+        INNER JOIN orders o ON o.id = oi.order_id
+        SET oi.price = p.price
+        WHERE oi.order_id = '" . $order_id . "'
+          AND o.status = 'incomplete'
+          AND oi.added_by_offer = '0'
+          AND oi.offer_id = '0'
+          AND p.selection_type <> 'donation'
+          AND oi.price <> p.price");
 }
 
 /**
