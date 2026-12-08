@@ -22,7 +22,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide.php');
 
 // The ids of the routes the caller's scopes cover, which decide the topics
-// listed beside start.
+// listed beside start and which tools a topic's text names as callable.
 function api_guide_route_ids() {
 
 	$scopes = api_current_scopes();
@@ -59,7 +59,9 @@ function api_guide_read($params) {
 
 	}
 
-	$answer = pg_agent_guide_answer($registry, pg_agent_guide_listed($registry, api_guide_route_ids(), $modules), $modules, $topic, $section);
+	$route_ids = api_guide_route_ids();
+
+	$answer = pg_agent_guide_answer($registry, pg_agent_guide_listed($registry, $route_ids, $modules), $modules, $topic, $section, $route_ids);
 
 	if ($answer['status'] === 404) {
 
