@@ -440,6 +440,7 @@
 - bug-hunt-areas-personal-ical.md: Bug hunt of the Workspace personal iCal feed (includes/workspace/personal_ical.php, workspace_calendar_feed.php), PR #13576: what it fixed and what read clean
 - bug-hunt-areas-personal-plan-mail.md: The bug hunt of Workspace Add to my calendar on a mail (2026-12-08): three faults fixed in the drawer's fill and the card's state, what read clean, what was left
 - bug-hunt-areas-personal-plan-repeat.md: The bug hunt of Workspace repeating personal plans (2026-12-05, PR #13673): three faults fixed around clock changes and empty series, what read clean
+- bug-hunt-areas-personal-plan-steps.md: The bug hunt of a personal plan's roadmap steps and customer (2026-12-08): a deleted task's step tick and the card and history losing plans to the limit fixed
 - bug-hunt-areas-phone-dark-new-screens.md: Bug hunt 15 (2026-11-24): the 2026.11.0 screens at 390 px and in the dark theme on a sandbox; the five faults fixed in #11382, what read clean, what was not reached
 - bug-hunt-areas-phone-preview.md: Bug hunt in "Preview on a phone" (2026-11-26): failing asks that never stopped and a found link opening on the lock note, fixed; what was read clean and left [decision: here]
 - bug-hunt-areas-phone-width-fixes.md: Screen hunt of the phone-width fixes (PW1-PW5) at 390 and 1440 px, light and dark (2026-12-03, #13122): four faults fixed; what was opened and read clean
@@ -478,6 +479,7 @@
 - bug-hunt-areas-publish-check-server.md: Bug hunt of the designer's Publish check, server side (2026-11-26): three faults fixed in seo_check and the weight measure, what was read clean
 - bug-hunt-areas-publish-new-version.md: The publish-new-version bug hunt (2026-11-29, #12490): a live page's new version and the Publish check's Content group, what it fixed and what read clean
 - bug-hunt-areas-push-broker.md: Bug hunt of native push through the Kodpen push broker (2026-12-06): what was read, the three faults fixed (a refused forget, the cut answer, the broker address's spelling), what read clean
+- bug-hunt-areas-queue-places.md: Bug hunt of Calendars › Queue places and desks (2026-12-08, #14341): one fault fixed (removed keys given again), one bug issue (#14342), what read clean
 - bug-hunt-areas-quickbooks-connection.md: Bug hunt of the QuickBooks connection and its Connections page (2026-12-06, PR #13892): the three faults fixed, what read clean
 - bug-hunt-areas-quiet-hours.md: The bug hunt of Workspace quiet hours (2026-12-06): three faults fixed, the banner leak on another wake left as issue #13837, what read clean
 - bug-hunt-areas-record-edit-in-place.md: Bug hunt of record edit in place ("Edit content here", "Edit this record's content", 2026-11-26): what was fixed, what read clean, what was left [decision: here]

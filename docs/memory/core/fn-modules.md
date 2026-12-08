@@ -686,7 +686,7 @@ description: Generated from the module field of the memory files: each includes/
 - `workspace_file_gate`: [[workspace-file-address-gate]]
 - `workspace_mail_gate`: [[mail-workspace-off]]
 - `ws_file_groups`: [[workspace-file-groups]], [[workspace-file-groups-agents]], [[workspace-file-groups-delete]], [[workspace-file-groups-guest]], [[workspace-file-groups-limits]], [[workspace-file-groups-screen]]
-- `ws_task_files`: [[workspace-task-files-card]], [[workspace-task-files-cover]]
+- `ws_task_files`: [[workspace-task-files-card]], [[workspace-task-files-cover]], [[workspace-task-files-cover-duplicate-api]]
 - `xero`: [[xero-connection]], [[xero-tax-rates]]
 - `xero_page`: [[bug-hunt-areas-xero-page]], [[xero-connection]], [[xero-tax-rates]]
 - `xlsx_write`: [[workflow-tables-export]], [[xlsx-sheet-names]]

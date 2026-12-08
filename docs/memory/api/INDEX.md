@@ -240,6 +240,7 @@
 - workspace-office-file-api.md: GET /workspace/messages/{id}/file/office (PR #14287): an Office file read as a sheet's cells, a document's paragraphs or slides, through the preview's reader
 - workspace-office-file-writes-api.md: Office files written over the API and MCP (GO4): cells and paragraphs as an edited copy or saved in place, an .xls copied as .xlsx, a new workbook or document in a channel
 - workspace-task-checklist-api.md: GB2 (#14228) a task's own checklist item by item in the API and MCP (api_task_checklist.php): items on GET /workspace/tasks/{id}, POST …/check ticks, POST …/items adds
+- workspace-task-files-cover-duplicate-api.md: GB5 task files as objects, POST /workspace/tasks/{id}/cover and POST /workspace/tasks/{id}/duplicate in the API/MCP (api_task_files.php): shapes, checks, what a copy keeps
 - workspace-task-list-create-api.md: GB4 (#14314) task list and create in the API/MCP: GET /workspace/tasks Board filters and cursor=first paging; POST /workspace/tasks with column, labels, fields
 - workspace-thread-approval-api.md: The API routes (#9794) that conclude or rename a discussion and take back or close an approval request: the panel function each runs, the check it shares for the dry run, who may and the refusals
 - xero-connection.md: Xero connected (#12069): the site's own app, provider and purpose, the organisation read from /connections, the three accounts, the sealed service entry, when Xero is called, Disconnect
