@@ -18,7 +18,7 @@ description: The roadmap of a person's own plan (PC5): dated steps in ws_persona
 
 ## How does a step follow a task?
 - "Make a task" (on a saved plan, a step with a title) saves the drawer, closes it and opens the task drawer filled: the step's title, its day as due date, the person as assignee. When the task is saved, `ws_personal_plan_step_task` ties it (the task must be one the owner may see) and the plan drawer opens again.
-- A tied step is done while its task's status is `done` (cancelled is not done), worked out on every read (`ws_personal_plan_steps_state()`, pure); its own mark is then not taken from the drawer. A deleted task leaves the step its own mark.
+- A tied step is done while its task's status is `done` (cancelled is not done), worked out on every read (`ws_personal_plan_steps_state()`, pure); its own mark is then not taken from the drawer. A deleted task leaves the step its own mark, ticked in the drawer and saved again (`ws_personal_plan_step_done_at()`, pure; before the hunt of 2026-12-08 the save dropped that tick).
 - The task stays the team's: its number and status (a pill that opens it) are shown only to a reader `ws_can_see_task()` lets through; another reader sees "Follows the task's state". The greyed done mark of a tied step says the same as its title and accessible description.
 
 Tests: `tests/workspace_personal_plan_steps_test.php`.
