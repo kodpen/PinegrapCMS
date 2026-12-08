@@ -450,12 +450,6 @@
         entry.frame.remove();
         entry.box.hidden = true;
         delete open[id];
-
-        // The card that opened it reads Open again, wherever it was closed
-        // from (another drawing of the same message opened it there).
-        if (entry.onClose) {
-            entry.onClose();
-        }
     }
 
     // Every open page stops: the channel is left.
@@ -479,7 +473,7 @@
 
         var entry = { frame: frame, box: box, message: message, h: h, onStop: onStop, reported: -1,
             full: false, screen: false, exit: exit,
-            onAsk: hooks && hooks.onAsk, onRefused: hooks && hooks.onRefused, onClose: hooks && hooks.onClose };
+            onAsk: hooks && hooks.onAsk, onRefused: hooks && hooks.onRefused };
 
         frame.addEventListener('load', function () { sendSize(entry); });
         open[message.id] = entry;
@@ -883,7 +877,7 @@
         function start() {
             stopped.hidden = true;
             close(message.id);
-            startFrame(message, box, h, onStop, { onAsk: onAsk, onRefused: onRefused, onClose: function () { setOpen(false); } });
+            startFrame(message, box, h, onStop, { onAsk: onAsk, onRefused: onRefused });
             setOpen(true);
         }
 
@@ -938,18 +932,10 @@
         root.appendChild(refused);
         root.appendChild(box);
 
-        // Drawn again while it was open (an edit, Undo): once the new card
-        // has taken the old one's place, the page opens again in it, with the
-        // newest version. A second drawing of the same message (the
-        // channel's Files list) leaves the page running where it is.
+        // Drawn again while it was open (an edit, Undo): open again, with
+        // the newest version.
         if (open[message.id]) {
-            setTimeout(function () {
-                var running = open[message.id];
-
-                if (running && !document.contains(running.box) && document.contains(root)) {
-                    start();
-                }
-            }, 0);
+            start();
         }
 
         return root;

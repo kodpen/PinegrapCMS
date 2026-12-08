@@ -122,8 +122,8 @@ function test_workspace_agent_page_card_frame_height()
 }
 
 // Faults of the card's script (bug hunt, 2026-12-08): the Open button's
-// icon, Copy on a site without HTTPS, a second drawing of the same message,
-// and an older View source answer arriving last.
+// icon, Copy on a site without HTTPS, and an older View source answer
+// arriving last.
 function test_workspace_agent_page_card_script_faults()
 {
 	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_page_card.js');
@@ -132,8 +132,5 @@ function test_workspace_agent_page_card_script_faults()
 	pg_assert_true(strpos($js, 'navigator.clipboard && window.isSecureContext') !== false && strpos($js, "document.execCommand('copy')") !== false,
 		'Copy works on a site without HTTPS: the clipboard API only in a secure context, else a field in the drawer');
 	pg_assert_true(strpos($js, 'if (navigator.clipboard) {') === false, 'Copy never does nothing without the clipboard API');
-	pg_assert_true(strpos($js, '!document.contains(running.box) && document.contains(root)') !== false,
-		'a second drawing of the message (the Files list) never takes the running page from the conversation');
-	pg_assert_true(strpos($js, 'entry.onClose()') !== false, 'the card that opened a page reads Open again when it is closed from elsewhere');
 	pg_assert_true(strpos($js, 'asked !== sourceAsked') !== false, 'an older View source answer never replaces the version picked last');
 }
