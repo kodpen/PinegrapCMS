@@ -116,7 +116,9 @@
 - bug-hunt-areas-assist-notes-answers.md: Bug hunt of the assistant box's working notes and of the answers on its work card (2026-12-08): the rule offered in a non-Latin script was lost; what read clean, what is left
 - bug-hunt-areas-assist-outside-page-text.md: Bug hunt in the assistant box's outside sources and Page text (2026-12-08, PR #14439): six read and match faults, a whole text taken away, what read clean
 - bug-hunt-areas-assist-review-site-card.md: Bug hunt of 2026-12-08 over review dates set by an assistant's job and the Site Settings card "Assistant jobs in flows": what was read, the one fault fixed, what was left
+- bug-hunt-areas-assist-site-upkeep.md: Second bug hunt of the assistant's site upkeep (assist-site-upkeep, 2026-12-08): an assistant's reply or answer now mails and notifies as the panel's does; what read clean, what was left
 - bug-hunt-areas-assist-translation.md: The bug hunt of the assistant box's Translations area (assist_translation.php, 2026-12-08): what was checked, fixed and left
+- bug-hunt-areas-assist-translations.md: The second bug hunt of the assistant box's Translations area (2026-12-08, after #14325): propose_change of a translation kind refused, the check's refusal in words, what was read clean and left
 - bug-hunt-areas-assist-trial-second.md: Bug hunt of the assistant box trial and second assistants (2026-12-08, #14440): three fixes, what read clean, issues #14442 and #14443
 - bug-hunt-areas-assist-upkeep.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
 - bug-hunt-areas-assistant-bulk-changes.md: Bug hunt of assistant bulk changes (assistant-bulk-changes, bug-hunt-areas-15, PR #12739): the five faults fixed, what was read clean, the card's screen check
