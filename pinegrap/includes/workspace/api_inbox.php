@@ -281,6 +281,10 @@ function ws_api_inbox_reachable_rows($viewer, $rows)
     $claude = ws_api_is_claude();
     $out = array();
 
+    // A direct message's lines are heard of by the person's own session
+    // only; any other caller passes over them.
+    $rows = ws_api_direct_inbox_rows($rows);
+
     foreach (ws_inbox_visible_rows($viewer, $rows) as $row) {
         if ($claude && !ws_api_inbox_claude_may_read($viewer, $row)) {
             continue;
@@ -495,6 +499,10 @@ function ws_api_inbox_changed_rows($viewer, $rows)
 {
     $claude = ws_api_is_claude();
     $seen = array();
+
+    // A direct message's lines are heard of by the person's own session
+    // only; any other caller passes over them, live or gone.
+    $rows = ws_api_direct_inbox_rows($rows);
 
     foreach (ws_inbox_visible_rows($viewer, $rows) as $row) {
         $seen[(int) $row['id']] = true;
