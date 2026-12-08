@@ -57,13 +57,25 @@ function pg_sw_placement_clean($values)
 {
     $out = array();
     if (!is_array($values)) return $out;
-    foreach (array('product_group_id', 'max_results', 'number_of_upcoming_events') as $k) {
-        if (isset($values[$k]) && is_numeric($values[$k]) && (int)$values[$k] > 0) {
-            $out[$k] = min(100000, (int)$values[$k]);
+    // Counts are capped; a product group's id is an id and kept as it is,
+    // within the column's range (an id cut to the cap named another group).
+    foreach (array('max_results' => 100000, 'number_of_upcoming_events' => 100000, 'product_group_id' => 4294967295) as $k => $max) {
+        if (!isset($values[$k]) || !is_numeric($values[$k])) continue;
+        $n = (float)$values[$k];
+        if ($n < 1) continue;
+        if ($k === 'product_group_id') {
+            if ($n > $max) continue;
+        } elseif ($n > $max) {
+            $n = $max;
         }
+        $out[$k] = (int)$n;
     }
+    // The order is a built-in token or a form field's name, which may hold
+    // spaces, hyphens and any letter (form_fields.name, 100 characters but
+    // for ^ & [ ] < > /). The renderer orders only by a field the form has.
     if (isset($values['order_by_field']) && is_string($values['order_by_field'])
-        && preg_match('/^[A-Za-z0-9_]{1,64}$/', $values['order_by_field'])) {
+        && trim($values['order_by_field']) !== ''
+        && preg_match('/^[^\x00-\x1F\x7F^&\[\]<>\/]{1,100}$/u', $values['order_by_field'])) {
         $out['order_by_field'] = $values['order_by_field'];
     }
     if (isset($values['order_by_direction']) && in_array($values['order_by_direction'], array('ASC', 'DESC'), true)) {
@@ -99,7 +111,10 @@ function pg_sw_placement_clean($values)
         if ($rows) $out['filters'] = $rows;
     }
     foreach (array('menu_name', 'ad_region_name') as $k) {
-        if (isset($values[$k]) && is_string($values[$k]) && trim($values[$k]) !== '' && strlen($values[$k]) <= 100) {
+        // 100 characters, as the names are stored: a byte count dropped a
+        // Turkish name.
+        if (isset($values[$k]) && is_string($values[$k]) && trim($values[$k]) !== ''
+            && preg_match('//u', $values[$k]) && mb_strlen($values[$k], 'UTF-8') <= 100) {
             $out[$k] = $values[$k];
         }
     }
