@@ -331,6 +331,35 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type)
 }
 
 /**
+ * A trial proposal's arguments as a real run's would be: write_translation
+ * adds a language's texts to those the job gave before by reading the
+ * answer's list, which in a trial is empty (its proposals are in the
+ * trial's own list), so the trial adds them up here. Translation kinds
+ * reach propose_change only through write_translation. Pure.
+ *
+ * @param array $trial the trial's proposals, by key
+ * @param array $args  propose_change's
+ * @return array
+ */
+function ws_assist_trial_args($trial, $args)
+{
+    $type = strtolower(trim((string) ($args['type'] ?? '')));
+
+    if (!function_exists('ws_assist_tr_kinds') || !isset(ws_assist_tr_kinds()[$type]) || !is_array($args['value'] ?? null)) {
+        return $args;
+    }
+
+    $field = strtolower(trim((string) ($args['field'] ?? '')));
+    $before = $trial[$type . ':update:' . (int) ($args['id'] ?? 0)]['fields'][$field] ?? null;
+
+    if (is_array($before)) {
+        $args['value'] = array_replace($before, $args['value']);
+    }
+
+    return $args;
+}
+
+/**
  * propose_change of a trial's job (from ws_assist_tool_run(), past the
  * gate): checked and limited as a real proposal is, but kept in the
  * conversation's own trial list, so the answer stores nothing, and written
@@ -347,7 +376,8 @@ function ws_assist_trial_propose($row, &$state, $job, $args)
     $type = strtolower(trim((string) ($args['type'] ?? '')));
     $action = strtolower(trim((string) ($args['action'] ?? 'update')));
     $trial = (array) ($state['trial_changes'] ?? array());
-    $over = ws_assist_change_refusal($trial, $type . ':' . $action . ':' . (int) ($args['id'] ?? 0), (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
+    $args = ws_assist_trial_args($trial, $args);
+    $over =ws_assist_change_refusal($trial, $type . ':' . $action . ':' . (int) ($args['id'] ?? 0), (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
 
     if ($over !== '') {
         if (empty($state['limit_logged'])) {

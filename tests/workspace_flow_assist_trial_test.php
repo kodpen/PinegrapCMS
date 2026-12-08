@@ -245,3 +245,20 @@ function test_workspace_flow_assist_trial_rows()
 	pg_assert_contains('No answer.', $rows[4]['text'], 'why it would fail');
 	pg_assert_same(1, ws_assist_trial_refused($lines), 'outside its permission');
 }
+
+function test_workspace_flow_assist_trial_translation_texts_add_up()
+{
+	// write_translation adds a language's texts to those given before it in
+	// the job; in a trial they are in the trial's own list.
+	$trial = array('translation:update:7' => array('type' => 'translation', 'action' => 'update', 'id' => 7,
+		'fields' => array('de' => array('t1' => 'Hallo')), 'product_ids' => array(), 'reason' => ''));
+	$args = array('type' => 'translation', 'action' => 'update', 'id' => 7, 'field' => 'de', 'value' => array('t2' => 'Welt'));
+
+	pg_assert_same(array('t1' => 'Hallo', 't2' => 'Welt'), ws_assist_trial_args($trial, $args)['value'], 'the texts of the call before are kept');
+	pg_assert_same(array('t2' => 'Welt'), ws_assist_trial_args(array(), $args)['value'], 'the first call stands alone');
+
+	// Another language, or a kind that is not a translation, is not merged.
+	pg_assert_same(array('t2' => 'Welt'), ws_assist_trial_args($trial, array('field' => 'fr') + $args)['value'], 'another language starts its own texts');
+	$page = array('type' => 'page', 'action' => 'update', 'id' => 7, 'field' => 'title', 'value' => 'New');
+	pg_assert_same($page, ws_assist_trial_args($trial, $page), 'a page change is passed on as it is');
+}
