@@ -16,10 +16,11 @@ description: İleti Merkezi SMS driver (includes/sms/iletimerkezi.php, PR #3623)
 ## How is an answer read?
 - `response.status.code` (int or string) mirrors the HTTP status; the body is read whatever the status. `JSON_BIGINT_AS_STRING` keeps a numeric order id. A bare 401/403 without JSON reads as 401.
 - 200 with `response.order.id` is success; 200 without an id is a failure marked `uncertain`.
-- Codes with their own sentence: 400/404/422 request, 401 credentials, 402 balance, 450/459/460 sender, 451 repeat (same text to the same number within minutes), 452/466 recipient, 453/454 text, 467-470 İYS, 503 out of service; others keep İleti Merkezi's message, stripped and cut.
+- Codes with their own sentence: 400/404/422 request, 401 credentials, 402 balance, 450/459/460 sender, 451 repeat (same text to the same number within minutes), 452/466 recipient, 453/454 text, 467-470 İYS, 429 limited for now, 503 out of service; others keep İleti Merkezi's message, stripped and cut.
 
 ## When may a send be retried?
-- Only code 503, a bare HTTP 429/503, or a transport error where `pg_sms_http_never_sent()` says nothing left. A timeout after the request, a 500/502/504 or an unreadable 2xx is `uncertain`, never resent (same rule as `sms-netgsm-driver.md`). 451 is a refusal, not retried: an earlier copy already went.
-- The sender check: `refused` for any code but 503; no answer or an unreadable one is "could not ask" (saved unchecked).
+- Only code 429 or 503 (`pg_sms_iletimerkezi_code_retries()`), a bare HTTP 429/503, or a transport error where `pg_sms_http_never_sent()` says nothing left. A timeout after the request, a 500/502/504 (bare or as a JSON code, `pg_sms_iletimerkezi_code_server_error()`) or an unreadable 2xx is `uncertain`, never resent (same rule as `sms-netgsm-driver.md`). 451 is a refusal, not retried: an earlier copy already went.
+- Until the 2026-12-08 hunt a JSON code 429 was a final refusal and a JSON code 500 a clean failure the operator could Retry into a second copy (`workflow/bug-hunt-areas-sms-iletimerkezi.md`).
+- The sender check: `refused` for a refusal code only; 429, any 5xx, no answer or an unreadable one is "could not ask" (saved unchecked).
 
 Related: docs/memory/platform/sms-provider-layer.md, docs/memory/platform/sms-netgsm-driver.md

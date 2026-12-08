@@ -3162,6 +3162,7 @@
     "İleti Merkezi answered with code {var:1}. {var:2}": "İleti Merkezi {var:1} koduyla yanıt verdi. {var:2}",
     "İleti Merkezi could not be reached: {var:1}": "İleti Merkezi'ne ulaşılamadı: {var:1}",
     "İleti Merkezi could not read the request.": "İleti Merkezi isteği okuyamadı.",
+    "İleti Merkezi is limiting the requests of this account for now. Try again later.": "İleti Merkezi bu hesabın isteklerini şimdilik sınırlıyor. Daha sonra yeniden deneyin.",
     "İleti Merkezi is temporarily out of service. Try again later.": "İleti Merkezi geçici olarak hizmet dışı. Daha sonra tekrar deneyin.",
     "İleti Merkezi refused the API key or API hash. Check also that API access is allowed in its panel (Settings › Security › Access Permissions) and, if the account is limited to certain IP addresses, that this server's address is among them.": "İleti Merkezi API anahtarını veya API hash değerini kabul etmedi. Panelinde API kullanımına izin verildiğini (Ayarlar › Güvenlik › Erişim İzinleri) ve hesap belirli IP adresleriyle sınırlıysa bu sunucunun adresinin aralarında olduğunu da kontrol edin.",
     "İleti Merkezi refused the message as a repeat: the same text went to the same number a few minutes ago.": "İleti Merkezi mesajı tekrar olarak reddetti: aynı metin birkaç dakika önce aynı numaraya gitti.",
