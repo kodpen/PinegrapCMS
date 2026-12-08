@@ -5892,8 +5892,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             columns.push({
                 id: 'folder', key: 'folder', label: L.folder, w: 150,
                 cell: function (item) {
-                    return '<span class="bi bi-folder me-1 ' + esc(item.access_control_type || '') + '"></span>' +
-                        '<span class="cell-clip" title="' + esc(item.folder_name || '') + '">' + esc(item.folder_name || '') + '</span>';
+                    // The icon goes inside the clip: the clip is a block, so
+                    // an icon before it stood on a line of its own.
+                    return '<span class="cell-clip" title="' + esc(item.folder_name || '') + '"><span class="bi bi-folder me-1 ' + esc(item.access_control_type || '') + '"></span>' +
+                        esc(item.folder_name || '') + '</span>';
                 }
             });
         }

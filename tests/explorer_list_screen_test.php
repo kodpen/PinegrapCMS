@@ -108,3 +108,19 @@ function test_explorer_list_screen_counts_sit_inside_the_phone_tools_row()
 	pg_assert_true(($rule !== false) && ($close !== false) && ($rule > $phone) && ($rule < $close),
 		'below 768 px the counts sit in their button\'s corner, inside the row');
 }
+
+// In the Files, Pictures and Pages views the list's Folder column drew its
+// icon on a line of its own above the name: the name's .cell-clip is a block,
+// so every row stood twice as tall. The icon now sits inside the clip.
+function test_explorer_list_screen_folder_cell_keeps_icon_and_name_on_one_line()
+{
+	$source = explorer_list_screen_source();
+
+	pg_assert_contains(
+		"return '<span class=\"cell-clip\" title=\"' + esc(item.folder_name || '') + '\"><span class=\"bi bi-folder me-1 ' + esc(item.access_control_type || '') + '\"></span>' +",
+		$source,
+		'the folder icon is inside the clipped line'
+	);
+	pg_assert_true(strpos($source, "return '<span class=\"bi bi-folder me-1 ' + esc(item.access_control_type || '') + '\"></span>' +\n                        '<span class=\"cell-clip\"") === false,
+		'no icon stands before the block that holds the name');
+}
