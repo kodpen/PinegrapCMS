@@ -494,6 +494,7 @@
 - bug-hunt-areas-sends-calendar.md: Bug hunt of Communication › Sends › Calendar (area 84, 2026-12-04): no fault found, what was read clean and why the pointers given were not faults
 - bug-hunt-areas-seo-links.md: Bug hunt of the SEO internal link graph (seo_links.php, link_resolve.php), 2026-12-06: the six faults it fixed and what read clean
 - bug-hunt-areas-seo-meta-output.md: Bug hunt of what a page puts in its head (area 47, 2026-11-24): six faults fixed in the hunt's PR (#11459), what was read clean, what is left as it is
+- bug-hunt-areas-server-drawn-canvas.md: Bug hunt of an agent's canvas drawn by the server (includes/fn/image_draw.php, includes/workspace/canvas_draw.php): no fault found, what was compared with the editor and read clean
 - bug-hunt-areas-settings-ecommerce-accounting.md: Bug hunt of Site Settings › Ecommerce and › Accounting after their tidy rounds (2026-11-27, PR #12037): what was read, the two faults fixed, what read clean
 - bug-hunt-areas-settings-layout.md: Bug hunt of the Site Settings layout (2026-12-01): every pane against the registry, a setting in two places, what a pane shows after a save; the three faults fixed, what read clean
 - bug-hunt-areas-settings-panes-after-tidy.md: Bug hunt of five Site Settings panes after their tidy rounds (2026-12-04, #13136): Team, Languages, SEO, Channels, Integrations; five faults fixed, what read clean, what was left
