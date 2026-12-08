@@ -171,12 +171,73 @@ function test_ws_flow_draft_wiring()
 
 	pg_assert_contains("'flow'", workspace_flow_draft_code('ws_change_apply_check'), 'applying a flow draft stays refused');
 	pg_assert_contains('ws_flow_draft_change_entry(', workspace_flow_draft_code('ws_changes_map'), 'the card draws it');
-	pg_assert_contains('ws_scheduled_draft_flow_open(', workspace_flow_draft_code('ws_flow_draft_open'), 'a scheduled draft still opens');
+	pg_assert_contains('ws_scheduled_draft_flow_open(', workspace_flow_draft_code('ws_flow_draft_open_held'), 'a scheduled draft still opens');
 	pg_assert_contains('ws_flow_draft_opened(', workspace_flow_draft_code('ws_scheduled_draft_flow_open'), 'and is written the same way');
 
 	$param = ws_api_changes_param('the person', true, true);
 	pg_assert_contains('{type: flow, action: draft, data, reason}', $param['description'], 'the flow draft is described');
 	pg_assert_contains('{type: scheduled', $param['description'], 'the older kind still is');
+}
+
+// A card is opened once at a time: the lock is taken before the card is
+// read, held while the flow is saved and the card marked, then let go;
+// each card has its own lock.
+function test_ws_flow_draft_open_holds_a_lock()
+{
+	$code = workspace_flow_draft_code('ws_flow_draft_open');
+	$take = strpos($code, 'GET_LOCK');
+	$held = strpos($code, 'ws_flow_draft_open_held(');
+	$free = strpos($code, 'RELEASE_LOCK');
+
+	pg_assert_true($take !== false, 'a lock is taken');
+	pg_assert_true(($held !== false) && ($take < $held), 'before the card is read and opened');
+	pg_assert_true(($free !== false) && ($held < $free), 'and let go after');
+	pg_assert_false(strpos($code, 'FROM ws_ai_changes') !== false, 'the card is not read before the lock');
+	pg_assert_contains('FROM ws_ai_changes', workspace_flow_draft_code('ws_flow_draft_open_held'), 'it is read under the lock');
+	pg_assert_true(ws_flow_draft_open_lock(7) !== ws_flow_draft_open_lock(8), 'one lock per card');
+	pg_assert_same(ws_flow_draft_open_lock(7), ws_flow_draft_open_lock('7'), 'by its id');
+}
+
+// A draft that changes a flow lists its changes; past the card's limit the
+// rest are counted as changes, under a name the card's picture does not
+// hide (workspace.js leaves out box_ and more lines beside it).
+function test_ws_flow_draft_outline_patch_more()
+{
+	$graph = ws_flow_graph_normalize(array('nodes' => array(array('id' => 'start', 'kind' => 'manual', 'x' => 96, 'y' => 96))));
+	$ops = array();
+
+	for ($n = 0; $n < WS_FLOW_DRAFT_CARD_BOXES + 3; $n++) {
+		$ops[] = array('op' => 'set', 'id' => 'start', 'label' => 'Step ' . $n);
+	}
+
+	$outline = ws_flow_draft_outline(array('id' => 1, 'role' => 1), $graph, $ops);
+	$last = end($outline['lines']);
+
+	pg_assert_same(WS_FLOW_DRAFT_CARD_BOXES + 1, count($outline['lines']), 'the limit, then one line for the rest');
+	pg_assert_same('patch_more', $last['name'], 'named as the changes are');
+	pg_assert_same('and 3 more changes', $last['text'], 'counted as changes');
+
+	$few = ws_flow_draft_outline(array('id' => 1, 'role' => 1), $graph, array_slice($ops, 0, 2));
+	pg_assert_same(2, count($few['lines']), 'no line for the rest when all are listed');
+}
+
+// Flow draft cards are headed as flows by who drafted them, never as
+// scheduled actions, and others read who opens the flow under one.
+function test_ws_flow_draft_card_heading()
+{
+	$strings = ws_flow_draft_js_strings();
+
+	foreach (array('fd_drafts_ai', 'fd_drafts_claude', 'fd_waiting') as $key) {
+		pg_assert_true(isset($strings[$key]) && ($strings[$key] !== ''), $key);
+	}
+
+	pg_assert_false(stripos($strings['fd_drafts_claude'], 'scheduled') !== false, 'Claude\'s flows are no scheduled actions');
+	pg_assert_contains('{1}', $strings['fd_waiting'], 'names who asked');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	pg_assert_contains("(byAi ? 'fd_drafts_ai' : 'fd_drafts_claude')", $js, 'heading by who drafted');
+	pg_assert_contains("change.type === 'flow'", $js, 'flow cards told apart');
+	pg_assert_contains("'fd_waiting'", $js, 'waiting line of a flow card');
 }
 
 // The settings each kind of box takes, from the catalogue.
@@ -604,7 +665,7 @@ function test_ws_flow_ai_wiring()
 	}
 
 	pg_assert_contains("\$proposals['flows']", workspace_flow_draft_code('ws_ai_deliver'), 'stored with the answer');
-	pg_assert_contains('ws_flow_draft_patch_open(', workspace_flow_draft_code('ws_flow_draft_open'), 'a patch card opens onto its flow');
+	pg_assert_contains('ws_flow_draft_patch_open(', workspace_flow_draft_code('ws_flow_draft_open_held'), 'a patch card opens onto its flow');
 
 	$open = workspace_flow_draft_code('ws_flow_draft_patch_open');
 	pg_assert_contains("'edit'", $open, 'only for an editor of the flow');

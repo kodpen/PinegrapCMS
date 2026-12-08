@@ -19069,14 +19069,21 @@
             // its name.
             var proposer = message.changes[0].proposer || '';
 
-            box.appendChild(el('div', 'ws-drafts-title', proposer ? t('proposal_changes', proposer) : t(agent ? 'mcp_agent_changes' : (drafts ? 'ai_scheduled' : ((message.sender && message.sender.ai) ? 'ai_changes' : 'claude_changes')))));
+            // Drafts are flows since scheduled actions became flows: headed
+            // by who drafted them; only an older scheduled card keeps its
+            // own heading.
+            var byAi = !!(message.sender && message.sender.ai);
+            var flows = drafts && message.changes.every(function (change) { return change.type === 'flow'; });
+            var heading = flows ? (byAi ? 'fd_drafts_ai' : 'fd_drafts_claude') : (drafts ? 'ai_scheduled' : (byAi ? 'ai_changes' : 'claude_changes'));
+
+            box.appendChild(el('div', 'ws-drafts-title', proposer ? t('proposal_changes', proposer) : t(agent ? 'mcp_agent_changes' : heading)));
 
             message.changes.forEach(function (change) {
                 var card = el('div', 'ws-draft ws-change ws-change-' + change.status + ' ws-change-do-' + change.action);
                 var head = el('div', 'ws-draft-head');
                 var icons = { create: 'bi-plus-square', 'delete': 'bi-trash3', add: 'bi-box-arrow-in-right', remove: 'bi-box-arrow-right', bulk: 'bi-collection', run: 'bi-play-circle', draft: 'bi-alarm' };
 
-                head.appendChild(icon(change.status === 'applied' ? 'bi-check2-circle' : (icons[change.action] || 'bi-pencil-square')));
+                head.appendChild(icon(change.status === 'applied' ? 'bi-check2-circle' : ((change.type === 'flow') ? 'bi-diagram-3' : (icons[change.action] || 'bi-pencil-square'))));
 
                 // A record that is not made yet, or is gone, is named by the
                 // proposal itself.
@@ -19319,7 +19326,7 @@
                 if (change.status === 'pending' && change.draft) {
                     // The one who asked has the form to open: nothing to wait for.
                 } else if (change.status === 'pending' && !change.can_apply) {
-                    card.appendChild(el('div', 'ws-draft-done', change.blocked || (change.no_right ? t('change_no_right') : (change.proposer ? t('proposal_change_waiting', change.asker, change.proposer) : t(change.action === 'draft' ? 'sa_draft_waiting' : 'change_waiting', change.asker)))));
+                    card.appendChild(el('div', 'ws-draft-done', change.blocked || (change.no_right ? t('change_no_right') : (change.proposer ? t('proposal_change_waiting', change.asker, change.proposer) : t(change.action === 'draft' ? ((change.type === 'flow') ? 'fd_waiting' : 'sa_draft_waiting') : 'change_waiting', change.asker)))));
                 } else if (change.status === 'pending' && change.account) {
                     var account = el('div', 'ws-draft-done', t('mcp_account', change.account.alias) + ' ');
                     var off = el('a', '', t('mcp_disconnect_me'));
