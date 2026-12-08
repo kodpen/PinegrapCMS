@@ -7,6 +7,7 @@ module: site_plan
 ## Where is it?
 - In the "Describe it" pane of the New design window, after "Plan my site" (`describe-start.md`). The server draws only its empty place `section.sd-sp` with its words, the theme's choices, the limits and the address (`pg_site_plan_screen()`, `includes/fn/site_plan.php`); `assets/js/designer_describe.js` draws the rest. Rules: `site-from-brief.md`.
 - "Plan my site" sends the checked brief to `designer/site_plan` (`site-plan-request.md`); the foot's line reads "Planning your pages…" and the button waits. A refusal's words, or "The connection was lost. Please try again.", stand in the foot's line and the brief stays.
+- The foot's line is the window's, shared by every start: `say()` writes it only while the foot's `data-part` is `describe`; an answer that arrives after the person moved to another start is kept and `show()` puts it back (`sayAgain()`). The rose of "too many" is a `span.sd-sp-over` inside the line, never a class on the line (PR "Bug hunt — site from a brief").
 - Back shows the brief again; "Plan my site" on the same brief shows the rows as they were left, with no second request (kept for the open window only).
 
 ## What does a page row hold?
