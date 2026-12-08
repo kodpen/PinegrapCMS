@@ -129,3 +129,138 @@ function test_help_url_connected_accounts_and_calendar_subscription_rows()
 		pg_assert_same('https://pinegrap.com/tr/' . $topic, get_help_url(array('screen' => $screen, 'languageinfo' => 'tr')), $screen . ' in Turkish');
 	}
 }
+
+// The documentation pages pinegrap.com serves (workflow/user-docs-pages.md).
+// A topic naming any other page opens a missing page, not the top of one.
+function help_url_test_pages()
+{
+	return array(
+		'introduction', 'installation', 'system', 'site-settings', 'folders', 'files',
+		'pages', 'pages-cont', 'calendars', 'forms', 'contacts', 'users', 'campaigns',
+		'ads', 'chat', 'visitors', 'seo', 'design', 'visual-page-editor',
+		'visual-page-editor-cont', 'templates', 'multilingual', 'commerce',
+		'commerce-cont', 'erp', 'erp-cont', 'workspace', 'workspace-cont', 'api',
+		'security', 'artifact-canvas', 'claude',
+	);
+}
+
+// Every "page#anchor" written in the table or passed as a literal topic by
+// a screen or a helper, as source file => topics.
+function help_url_test_written_topics()
+{
+	$topics = array();
+	$table = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_help_url.php');
+
+	preg_match_all('/=>\s*\'([a-z0-9_-]+(?:#[a-z0-9_-]+)?)\',?\s*$/m', $table, $rows);
+	$topics['get_help_url.php'] = $rows[1];
+
+	$files = array_merge(glob(PG_FUNCTIONS_DIR . '/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/*/*.php'));
+
+	foreach ($files as $file) {
+		$source = (string) file_get_contents($file);
+		$found = array();
+
+		if (preg_match('/\b(pg_page_shell|output_header)\s*\(/', $source)
+			&& preg_match_all('/[\'"]help[\'"]\s*=>\s*[\'"]([a-z0-9_-]+(?:#[a-z0-9_-]+)?)[\'"]/', $source, $help)) {
+			$found = array_merge($found, $help[1]);
+		}
+
+		if (preg_match_all('/pg_help_url\(array\(\'topic\'\s*=>\s*\'([a-z0-9_-]+(?:#[a-z0-9_-]+)?)\'/', $source, $calls)) {
+			$found = array_merge($found, $calls[1]);
+		}
+
+		if ($found) {
+			$topics[substr($file, strlen(PG_FUNCTIONS_DIR) + 1)] = $found;
+		}
+	}
+
+	return $topics;
+}
+
+function test_help_url_every_topic_names_a_documentation_page()
+{
+	$pages = array_flip(help_url_test_pages());
+	$topics = help_url_test_written_topics();
+
+	pg_assert_true(count($topics['get_help_url.php']) > 300, 'the sweep reads the table rows');
+	pg_assert_true(count($topics) > 10, 'the sweep finds the screens that name their own topic');
+
+	foreach ($topics as $file => $list) {
+		foreach ($list as $topic) {
+			$page = explode('#', $topic, 2)[0];
+			pg_assert_true(isset($pages[$page]), $file . ': ' . $topic . ' names a page pinegrap.com does not have');
+		}
+	}
+}
+
+// The prefix follows the panel language; a language with no pages of its
+// own, or no language at all, gets the English pages at the root.
+function test_help_url_language_prefix()
+{
+	$cases = array(
+		'en' => 'https://pinegrap.com/users#create-edit-user',
+		'tr' => 'https://pinegrap.com/tr/users#create-edit-user',
+		'de' => 'https://pinegrap.com/users#create-edit-user',
+		'pt-BR' => 'https://pinegrap.com/users#create-edit-user',
+		'' => 'https://pinegrap.com/users#create-edit-user',
+	);
+
+	foreach ($cases as $language => $expected) {
+		pg_assert_same($expected, get_help_url(array('screen' => 'add_user', 'languageinfo' => $language)), 'language ' . $language);
+	}
+
+	pg_assert_same('https://pinegrap.com/users#create-edit-user', get_help_url(array('screen' => 'add_user')), 'no language');
+	pg_assert_same('https://pinegrap.com/tr/installation', get_help_url(array('topic' => 'installation', 'languageinfo' => 'tr')), 'a topic keeps the prefix');
+}
+
+// A screen with no row, and a topic that is not "page#anchor", land on the
+// introduction; nothing from the topic reaches the address.
+function test_help_url_fallbacks_and_unsafe_topics()
+{
+	pg_assert_same('https://pinegrap.com/introduction', get_help_url(array('screen' => 'no_such_screen')));
+	pg_assert_same('https://pinegrap.com/tr/introduction', get_help_url(array('screen' => 'no_such_screen', 'languageinfo' => 'tr')));
+	pg_assert_same('https://pinegrap.com/introduction', get_help_url('not an array'));
+
+	foreach (array('"><script>', 'javascript:alert(1)', 'Pages#Edit', 'pages#a#b', '//evil.example', 'pages?x=1', "pages\n") as $topic) {
+		pg_assert_same('https://pinegrap.com/introduction', get_help_url(array('topic' => $topic)), 'topic ' . json_encode($topic));
+	}
+}
+
+// A list whose topic follows ?filter=: a known filter gets its section, an
+// unknown one or one that is not a string the list's own topic.
+function test_help_url_list_filters()
+{
+	$saved = $_GET;
+
+	$_GET = array('filter' => 'my_home_pages');
+	pg_assert_same('https://pinegrap.com/pages-cont#home-pages', get_help_url(array('screen' => 'view_pages')));
+
+	$_GET = array('filter' => 'no_such_filter');
+	pg_assert_same('https://pinegrap.com/pages', get_help_url(array('screen' => 'view_pages')));
+
+	$_GET = array('filter' => array('my_home_pages'));
+	pg_assert_same('https://pinegrap.com/pages', get_help_url(array('screen' => 'view_pages')));
+
+	$_GET = $saved;
+}
+
+// Every category of the settings dialog opens its own section: the dialog
+// asks for 'settings_<key>' (includes/settings/modal.php), and a category
+// without a row would open the introduction. The keys are read from the
+// source, as pg_settings_categories() needs the database.
+function test_help_url_every_settings_category_has_a_row()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+	$start = strpos($source, 'function pg_settings_categories()');
+	$end = strpos($source, "\n}\n", (int) $start);
+
+	pg_assert_true(($start !== false) && ($end !== false), 'pg_settings_categories() is found');
+
+	preg_match_all('/^ {8}\'([a-z_]+)\' => /m', substr($source, (int) $start, (int) $end - (int) $start), $keys);
+
+	pg_assert_true(count($keys[1]) > 15, 'the categories are read');
+
+	foreach ($keys[1] as $key) {
+		pg_assert_true(help_url_test_has_row('settings_' . $key), 'settings_' . $key . ' has a row');
+	}
+}

@@ -574,7 +574,8 @@ function get_help_url($properties = array())
 
     // A topic is a page name and an anchor and nothing else, which is also
     // what keeps it out of the way of the href and the script it lands in.
-    if (($topic === '') || !preg_match('/^[a-z0-9_-]+(#[a-z0-9_-]+)?$/', $topic)) {
+    // \z, not $: $ also matches before a final line break.
+    if (($topic === '') || !preg_match('/^[a-z0-9_-]+(#[a-z0-9_-]+)?\z/', $topic)) {
         $topic = 'introduction';
     }
 
