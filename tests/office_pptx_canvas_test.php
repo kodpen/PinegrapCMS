@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_pptx_canvas.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_pptx_write.php');
 
 // A design of the census's size: 1920 by 1080 pixels.
 function office_pptx_canvas_test_design()
@@ -460,4 +461,54 @@ function test_office_pptx_canvas_text_autofit_scale()
 	pg_assert_same(32.0, $layer['size'], '48 pt at 50 % is 24 pt, 32 px');
 	pg_assert_same(0.96, $layer['lineHeight'], 'single spacing 20 % closer: 1.2 x 0.8');
 	pg_assert_same(30.72, $layer['h'], 'one line of 32 px at 0.96');
+}
+
+// A list's markers are written on the first line of their paragraph, the
+// lines a long paragraph is broken into carry none, and a box with a list
+// is counted once as simplified (no indent is drawn).
+function test_office_pptx_canvas_text_list_markers()
+{
+	$measure = 'office_pptx_canvas_test_measure';
+	$element = office_pptx_canvas_test_text(array('aaaa bbbb' => 'l', 'cc' => 'l', 'dd' => 'l'), array('size' => 1500), array(), array(0, 0, 100, 100));
+	$element['paragraphs'][0]['marker'] = "\u{2022}";
+	$element['paragraphs'][1]['marker'] = '1.';
+	$out = pg_pptx_canvas_text($element, array('Inter'), $measure);
+
+	pg_assert_same("\u{2022} aaaa\nbbbb\n1. cc\ndd", $out['layer']['text'], 'the marker and a space before the paragraph\'s first line only; a paragraph without one unchanged');
+	pg_assert_true($out['simplified'], 'a box with a list is simplified');
+
+	$report = pg_pptx_canvas_slide(office_pptx_canvas_test_design(), office_pptx_canvas_test_slide(array($element)), array('fonts' => array('Inter'), 'measure' => $measure))['report'];
+	pg_assert_same(1, $report['simplified'], 'counted once in the report');
+
+	$plain = office_pptx_canvas_test_text(array('aaaa' => 'l'), array('size' => 1500));
+	$out = pg_pptx_canvas_text($plain, array('Inter'), $measure);
+	pg_assert_same(array('aaaa', false), array($out['layer']['text'], $out['simplified']), 'no marker: the text as it is, nothing simplified');
+}
+
+// The round trip: a text layer whose lines start with markers is saved as
+// a plain text box and read back with no second marker.
+function test_office_pptx_canvas_list_markers_round_trip()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$boxes = pg_pptx_write_boxes_clean(array('background' => '#ffffff', 'items' => array(
+		array('kind' => 'text', 'x' => 100, 'y' => 100, 'w' => 800, 'h' => 200, 'opacity' => 1, 'text' => "\u{2022} Point\n1. Step", 'font' => 'Inter',
+			'size' => 32, 'bold' => false, 'italic' => false, 'align' => 'left', 'lineHeight' => 1.2, 'spacing' => 0, 'color' => '#000000'),
+	)), 1920, 1080);
+	$path = tempnam(sys_get_temp_dir(), 'pg_pptx_canvas_');
+	@unlink($path);
+	$path .= '.pptx';
+
+	pg_assert_true(pg_pptx_write_slides($path, 1920, 1080, array(array('name' => 'List', 'boxes' => $boxes))), 'written');
+
+	$read = pg_pptx_design_read($path);
+	@unlink($path);
+	pg_assert_true($read['ok'], 'read: ' . $read['error']);
+	pg_assert_same(array('', ''), array_column($read['slides'][0]['elements'][0]['paragraphs'], 'marker'), 'a saved box gives no marker of its own');
+
+	$layers = pg_pptx_canvas_slide($read, $read['slides'][0], array('fonts' => array('Inter'), 'measure' => 'office_pptx_canvas_test_measure'))['doc']['layers'];
+	pg_assert_same("\u{2022} Point\n1. Step", $layers[0]['text'], 'the text as it was saved, one marker a line');
 }

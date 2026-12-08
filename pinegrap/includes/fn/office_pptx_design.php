@@ -1455,8 +1455,8 @@ function pg_pptx_design_spacing($holder)
 
 /**
  * A shape's text body as one text element in the shape's place: its
- * paragraphs (text, alignment, level, spacing), the first run's style, and
- * whether other runs differ from it (simplified, counted). A body without
+ * paragraphs (text, alignment, level, list marker, spacing), the first
+ * run's style, and whether other runs differ from it (simplified, counted). A body without
  * any text but spaces gives nothing.
  *
  * @param array      $state
@@ -1484,11 +1484,26 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
     $paragraphs = array();
     $styles = array();
     $all = '';
+    // A list's markers: a title has none; a box that is no placeholder
+    // takes them only from its own paragraphs and list style, never from
+    // the presentation's default text style.
+    $placeholder = null;
+
+    foreach ($shape->getElementsByTagNameNS('*', 'ph') as $element) {
+        $placeholder = $element;
+        break;
+    }
+
+    $is_title = ($placeholder !== null) && (pg_pptx_design_placeholder_type(pg_office_attr($placeholder, 'type')) === 'title');
+    $marker_lists = ($placeholder !== null) ? $lists : array_slice($lists, 0, $own_lists);
+    $counters = array();
 
     foreach (pg_office_pptx_children($body, 'p') as $paragraph) {
-        $entry = array('text' => pg_office_pptx_text($paragraph), 'align' => '', 'level' => 0, 'line' => null, 'before' => null, 'after' => null);
+        $entry = array('text' => pg_office_pptx_text($paragraph), 'align' => '', 'level' => 0, 'marker' => '', 'line' => null, 'before' => null, 'after' => null);
+        $own_properties = null;
 
         foreach (pg_office_pptx_children($paragraph, 'pPr') as $properties) {
+            $own_properties = $properties;
             $entry['align'] = pg_office_attr($properties, 'algn');
             $entry['level'] = min(8, max(0, (int) pg_office_attr($properties, 'lvl')));
 
@@ -1497,6 +1512,10 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
                     $entry[$key] = pg_pptx_design_spacing($spacing);
                 }
             }
+        }
+
+        if (!$is_title && (trim($entry['text']) !== '')) {
+            $entry['marker'] = pg_pptx_design_list_marker(pg_pptx_design_bullet($own_properties, $marker_lists, $entry['level']), $entry['level'], $counters);
         }
 
         $level = pg_pptx_design_text_level($lists, $entry['level']);
@@ -1783,4 +1802,157 @@ function pg_pptx_design_text_level($lists, $level)
     }
 
     return $out;
+}
+
+/**
+ * A paragraph's list bullet as its own properties and its list styles give
+ * it, the nearest first: the first that writes a:buNone, a:buChar,
+ * a:buAutoNum or a:buBlip decides it; the bullet's font (a:buFont, or
+ * a:buFontTx for the text's own) is looked up the same way on its own.
+ *
+ * @param DOMElement|null $properties the paragraph's a:pPr
+ * @param DOMElement[]    $lists      list styles, the nearest first
+ * @param int             $level      0-8
+ * @return array type (none, char, num), char, font, scheme, start
+ */
+function pg_pptx_design_bullet($properties, $lists, $level)
+{
+    $sources = ($properties !== null) ? array($properties) : array();
+    $local = 'lvl' . ($level + 1) . 'pPr';
+
+    foreach ($lists as $list) {
+        foreach (pg_office_pptx_children($list, $local) as $element) {
+            $sources[] = $element;
+        }
+    }
+
+    $out = array('type' => 'none', 'char' => '', 'font' => '', 'scheme' => '', 'start' => 1);
+    $kind_found = false;
+    $font_found = false;
+
+    foreach ($sources as $source) {
+        foreach ($source->childNodes as $child) {
+            if (!($child instanceof DOMElement)) {
+                continue;
+            }
+
+            $name = $child->localName;
+
+            if (!$font_found && (($name === 'buFont') || ($name === 'buFontTx'))) {
+                $font_found = true;
+                $out['font'] = ($name === 'buFont') ? pg_office_attr($child, 'typeface') : '';
+            }
+
+            if ($kind_found || !in_array($name, array('buNone', 'buChar', 'buAutoNum', 'buBlip'), true)) {
+                continue;
+            }
+
+            $kind_found = true;
+
+            if ($name === 'buChar') {
+                list($out['type'], $out['char']) = array('char', pg_office_attr($child, 'char'));
+            } elseif ($name === 'buBlip') {
+                list($out['type'], $out['char']) = array('char', '');
+            } elseif ($name === 'buAutoNum') {
+                $out['type'] = 'num';
+                $out['scheme'] = pg_office_attr($child, 'type');
+                $start = pg_office_attr($child, 'startAt');
+                $out['start'] = ($start !== '') ? min(32767, max(1, (int) $start)) : 1;
+            }
+        }
+
+        if ($kind_found && $font_found) {
+            break;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The marker written before a paragraph's text: a bullet's character (a
+ * picture bullet, a symbol font's character or one of the private use
+ * area as a plain bullet), or the paragraph's number in its list. Numbers
+ * are counted per level and start again after a shallower paragraph or a
+ * paragraph of the same level that is not numbered alike.
+ *
+ * @param array $bullet   pg_pptx_design_bullet()
+ * @param int   $level    0-8
+ * @param array $counters level => [scheme, number], carried across a body
+ * @return string '' for none
+ */
+function pg_pptx_design_list_marker($bullet, $level, &$counters)
+{
+    foreach (array_keys($counters) as $deeper) {
+        if ($deeper > $level) {
+            unset($counters[$deeper]);
+        }
+    }
+
+    if ($bullet['type'] !== 'num') {
+        unset($counters[$level]);
+    }
+
+    if ($bullet['type'] === 'char') {
+        $char = trim($bullet['char']);
+
+        if (($char === '') || preg_match('/^(wingdings|webdings|symbol|marlett)/i', trim($bullet['font'])) || preg_match('/^[\x{E000}-\x{F8FF}]/u', $char)) {
+            return "\u{2022}";
+        }
+
+        return $char;
+    }
+
+    if ($bullet['type'] !== 'num') {
+        return '';
+    }
+
+    $key = $bullet['scheme'] . '/' . $bullet['start'];
+    $number = (isset($counters[$level]) && ($counters[$level][0] === $key)) ? $counters[$level][1] + 1 : $bullet['start'];
+    $counters[$level] = array($key, $number);
+
+    return pg_pptx_design_list_number($bullet['scheme'], $number);
+}
+
+/**
+ * A list number in the form of its a:buAutoNum type: arabic, letters or
+ * Roman numerals, followed by a full stop or a bracket, in brackets or
+ * plain; a type of another form is written as "1.".
+ *
+ * @param string $scheme the type, e.g. arabicPeriod, alphaLcParenR
+ * @param int    $number 1 or more
+ * @return string
+ */
+function pg_pptx_design_list_number($scheme, $number)
+{
+    $number = max(1, (int) $number);
+
+    if (!preg_match('/^(arabic|alphaLc|alphaUc|romanLc|romanUc)(Period|ParenR|ParenBoth|Plain)$/', $scheme, $match)) {
+        $match = array('', 'arabic', 'Period');
+    }
+
+    if (($match[1] === 'alphaLc') || ($match[1] === 'alphaUc')) {
+        // a..z, then aa..zz, as PowerPoint counts on.
+        $value = str_repeat(chr(97 + (($number - 1) % 26)), intdiv($number - 1, 26) + 1);
+    } elseif (($match[1] === 'romanLc') || ($match[1] === 'romanUc')) {
+        $value = '';
+        $left = $number;
+
+        foreach (array('m' => 1000, 'cm' => 900, 'd' => 500, 'cd' => 400, 'c' => 100, 'xc' => 90, 'l' => 50, 'xl' => 40, 'x' => 10, 'ix' => 9, 'v' => 5, 'iv' => 4, 'i' => 1) as $digits => $worth) {
+            while ($left >= $worth) {
+                $value .= $digits;
+                $left -= $worth;
+            }
+        }
+    } else {
+        $value = (string) $number;
+    }
+
+    if (substr($match[1], -2) === 'Uc') {
+        $value = strtoupper($value);
+    }
+
+    $forms = array('Period' => '%s.', 'ParenR' => '%s)', 'ParenBoth' => '(%s)', 'Plain' => '%s');
+
+    return sprintf($forms[$match[2]], $value);
 }
