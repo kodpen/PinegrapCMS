@@ -134,6 +134,24 @@ function ws_ack_request($viewer, $message, $on)
     } else {
         db("DELETE FROM ws_ack_requests WHERE message_id = '" . (int) $message['id'] . "'");
         db("DELETE FROM ws_acks WHERE message_id = '" . (int) $message['id'] . "'");
+
+        // The reminders it sent ask for nothing any more: read, in the bell
+        // as well, so no unread line leads to a message without its button.
+        // Only the team is ever reminded; its ids keep the read on idx_user.
+        $team = array_map('intval', ws_team_ids());
+        $reminded = empty($team) ? array() : array_map('intval', (array) db_values("SELECT DISTINCT user_id FROM ws_inbox
+            WHERE user_id IN (" . implode(',', $team) . ") AND read_at = 0
+                AND kind = 'ack_reminder' AND message_id = '" . (int) $message['id'] . "'"));
+
+        if (!empty($reminded)) {
+            db("UPDATE ws_inbox SET read_at = '" . time() . "'
+                WHERE user_id IN (" . implode(',', $reminded) . ") AND read_at = 0
+                    AND kind = 'ack_reminder' AND message_id = '" . (int) $message['id'] . "'");
+
+            foreach ($reminded as $user_id) {
+                ws_bell_sync_read($user_id);
+            }
+        }
     }
 
     ws_message_touch($message['id']);
