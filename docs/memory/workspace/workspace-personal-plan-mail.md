@@ -7,6 +7,9 @@ description: Add to my calendar on a mail (PC7): the button, the filled New plan
 - Channel: the menu of a mail's own text (`mail_calendar`, `ws_personal_plan_mail_offer()`) and an invitation card's buttons (`mail_invite_tools`, filled per reader into `data-ws-mail-invite-tools`). E-mails pane: under a mail beside Forward, or on its card only (`ws_personal_plan_mail_pane()`).
 - A team member once the plan tables are there; never a bounce, a phone message, a file or a guest.
 
+## Why not on a WhatsApp or SMS conversation's pane?
+- A pane item has no transport: `ws_mail_pane_open()` reads the box (`ws_mail_box_is_phone()`) for `ws_personal_plan_mail_pane()` (4th argument) and `ws_mail_forward_pane()`; a phone one gets no button or invitation buttons. Fixed #14289 (PR #PRNUM): the pane offered it where the channel card refused it.
+
 ## What does it open?
 - Action `ws_personal_plan_mail` (`ws_personal_plan_mail_draft()`, modes '', open, update, remove, tools): the mail is read again (`ws_personal_plan_mail_item()`) and My calendar's drawer opens on the same screen (`PGWsMyCalendar.fromMail()`).
 - Fill (`ws_personal_plan_mail_fill()`): an invitation's title, days, times, place as the note; else the subject without "Re:"/"Fwd:" (also Turkish Outlook's "YNT:" and "İLT:", dotted capital I) and the mail's day, all day.
@@ -20,7 +23,7 @@ description: Add to my calendar on a mail (PC7): the button, the filled New plan
 - A nameless part read into the card is taken off "Not taken in"; it never becomes a channel file.
 
 ## What does the card show?
-- `ws_mail_invitation_card_html()`: Invitation / Changed invitation / Cancelled invitation, title, when, place, "Organiser: name <address>" (address only when not the sender's), the reader's buttons and "No answer is sent to the organiser." All plain escaped text; nothing is a link.
+- `ws_mail_invitation_card_html()`: Invitation / Changed invitation / Cancelled invitation, title, when, place, "Organiser: name <address>" (address only when not the sender's), the reader's buttons and "No answer is sent to the organiser." Plain escaped text, no links.
 - When (`ws_mail_invitation_when()`), site time zone: weekday d.m, the year when not this year; all-day or many-day as days without hours.
 - Buttons (`ws_personal_plan_mail_state()`): add (no plan); in ("In your calendar", "Open the plan"); update ("Update my plan": a changed one the plan does not follow, by times and title, by times alone when the invitation has no title; opens the plan filled); remove ("Remove from my calendar": cancelled, deletes after the confirmation). Changed or cancelled without a plan: none. After a change every card on the screen reads its buttons again.
 - Owner (2026-11-14, channel 3219-3220): mail never changes a plan by itself; no answer to the organiser. Architect (2026-11-14, 3271): the look and these four points.

@@ -270,7 +270,8 @@ function test_workspace_mail_forward_never_a_phone_conversation()
 	pg_assert_false(ws_mail_forward_pane($pane, true, true)['items'][0]['forward'], 'a WhatsApp or SMS conversation in the pane offers no Forward');
 
 	$pane_source = workspace_mail_forward_test_source('includes/workspace/mail_pane.php');
-	pg_assert_contains('ws_mail_forward_pane($pane, ws_mail_forward_may($viewer), ws_mail_box_is_phone(ws_mail_box((int) $pane[\'conversation\'][\'box_id\'])))', $pane_source, 'the pane names the box\'s transport');
+	pg_assert_contains('$phone = ws_mail_box_is_phone(ws_mail_box((int) $pane[\'conversation\'][\'box_id\']));', $pane_source, 'the pane reads the box\'s transport');
+	pg_assert_contains('ws_mail_forward_pane($pane, ws_mail_forward_may($viewer), $phone)', $pane_source, 'and names it to Forward');
 
 	$source = workspace_mail_forward_test_source('includes/workspace/mail_forward.php');
 	pg_assert_contains("|| ws_mail_box_is_phone(ws_mail_box((int) \$item['box_id']))", $source, 'the form and the send refuse a phone message');

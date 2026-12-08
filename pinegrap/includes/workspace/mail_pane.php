@@ -254,10 +254,14 @@ function ws_mail_pane_open($viewer, $conversation_id)
     foreach ($pane['items'] as $index => $item) {
         $pane['items'][$index]['later_can'] = !empty($pane['can_post']) && !empty($viewer['member']);
     }
-    // Add to my calendar on each mail (personal_plan_mail.php).
-    $pane = function_exists('ws_personal_plan_mail_pane') ? ws_personal_plan_mail_pane($pane, !empty($viewer['member']) && ws_personal_plans_ready(), ws_personal_plan_mail_plans((int) $viewer['id'])) : $pane;
+    // A WhatsApp or SMS conversation offers neither Add to my calendar nor
+    // Forward as e-mail, as its channel card does not.
+    $phone = ws_mail_box_is_phone(ws_mail_box((int) $pane['conversation']['box_id']));
 
-    return ws_mail_forward_pane($pane, ws_mail_forward_may($viewer), ws_mail_box_is_phone(ws_mail_box((int) $pane['conversation']['box_id'])));
+    // Add to my calendar on each mail (personal_plan_mail.php).
+    $pane = function_exists('ws_personal_plan_mail_pane') ? ws_personal_plan_mail_pane($pane, !empty($viewer['member']) && ws_personal_plans_ready(), ws_personal_plan_mail_plans((int) $viewer['id']), $phone) : $pane;
+
+    return ws_mail_forward_pane($pane, ws_mail_forward_may($viewer), $phone);
 }
 
 /**
