@@ -9,7 +9,9 @@ module: visitor_retention
 - An earlier hunt of the same file: `bug-hunt-areas-visitor-retention.md`; its fixes were not read again.
 
 ## What did it fix?
-- PR #14301: rows the cleanup removed while the move to InnoDB was filling its copy came back at the swap. The move copies again only the visits whose `stop_timestamp` moved, so a row removed after it was copied stayed in `visitors_innodb`; the hourly cleanup during a long copy, a month dropped meanwhile and "Clean up visitor records now" after "Move to InnoDB now" all brought rows back until the next pass removed them again. Each chunk is now removed from the copy too, and no month is dropped while a copy is there (`pg_visitor_cleanup_copy_table()`, `tests/visitor_retention_test.php`).
+- PR #14301: rows the cleanup removed while the move to InnoDB was filling its copy came back at the swap. The move copies again only the visits whose `stop_timestamp` moved, so a row removed after it was copied stayed in `visitors_innodb`.
+- It happened with the hourly cleanup during a long copy, a month dropped meanwhile, and "Clean up visitor records now" after "Move to InnoDB now"; the rows stayed until the next pass removed them again.
+- Each chunk is now removed from the copy too, and no month is dropped while a copy is there (`pg_visitor_cleanup_copy_table()`, `tests/visitor_retention_test.php`).
 
 ## Which issues did it open?
 - None.
