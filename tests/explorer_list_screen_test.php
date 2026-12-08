@@ -74,3 +74,20 @@ function test_explorer_list_screen_empty_bin_button_is_off_in_an_empty_bin()
 	pg_assert_contains("document.getElementById('empty_bin_button').disabled = (state.recycle.count === 0);", $chrome,
 		'the bin\'s Empty button is off while the bin holds nothing');
 }
+
+// The files' Recycle Bin, emptied, said "This folder is a bit quiet." under a
+// red folder (the bin's own private access colour), as if it were a folder
+// of the site; the store's bin already said what a bin is for.
+function test_explorer_list_screen_empty_files_bin_says_what_it_is_for()
+{
+	$source = explorer_list_screen_source();
+
+	pg_assert_contains("'bin_files_empty_note' => lang('Nothing here. Deleted folders, pages and files wait here before they are removed for good.'),", $source,
+		'the files\' bin has its own empty note');
+
+	$content = explorer_list_screen_function('renderContent');
+
+	pg_assert_contains("(insideBin() ? 'bi-trash3'", $content, 'an empty files\' bin shows the bin\'s icon');
+	pg_assert_contains('(insideBin() ? L.bin_files_empty_note', $content, 'an empty files\' bin shows its own note');
+	pg_assert_contains("(state.current && !insideCatalog() && !insideBin())", $content, 'the bin\'s icon takes no access colour');
+}

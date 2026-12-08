@@ -708,6 +708,7 @@ $explorer_lang = array(
     'export_excel' => lang('Excel file'),
     'remove_from_group_confirm' => lang('{var:1} will be taken out of this group. The product itself is not deleted and stays in its other groups.'),
     'bin_empty_note' => lang('Nothing here. Deleted groups and products wait here before they are removed for good.'),
+    'bin_files_empty_note' => lang('Nothing here. Deleted folders, pages and files wait here before they are removed for good.'),
     // The two values of product_groups.display_type, named the way the edit
     // screen names them. The raw enum was reaching the panel before this.
     'display_browse' => lang('Browse'),
@@ -5571,9 +5572,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // An empty bin is not an empty group and must not say it is: what
             // the operator needs to read there is what the bin is for.
             var emptyIcon = insideShortLinks() ? 'bi-link-45deg'
-                : (insideCatalogBin() ? 'bi-trash3' : (insideCatalog() ? 'bi-boxes' : 'bi-folder2-open'));
+                : (insideCatalogBin() ? 'bi-trash3' : (insideCatalog() ? 'bi-boxes' : (insideBin() ? 'bi-trash3' : 'bi-folder2-open')));
             var emptyText = insideShortLinks() ? L.short_links_empty
-                : (insideCatalogBin() ? L.bin_empty_note : (insideCatalog() ? L.catalog_empty : L.empty_folder));
+                : (insideCatalogBin() ? L.bin_empty_note : (insideCatalog() ? L.catalog_empty : (insideBin() ? L.bin_files_empty_note : L.empty_folder)));
 
             // An empty ERP folder says why when there is a reason (no
             // provider sends e-Delivery Notes yet); a search that found
@@ -5601,7 +5602,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             }
 
             html = '<div class="text-center my-12 empty-note"><span class="bi ' + emptyIcon + ' pg-display-4 d-block mb-3 ' +
-                esc((state.current && !insideCatalog()) ? state.current.access_control_type : '') + '"></span>' +
+                esc((state.current && !insideCatalog() && !insideBin()) ? state.current.access_control_type : '') + '"></span>' +
                 esc(emptyText) + '</div>';
         } else if (state.viewType === 'grid') {
             html = '<div id="explorer_grid">';
