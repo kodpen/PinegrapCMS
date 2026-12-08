@@ -584,6 +584,7 @@
 - workspace-flows-change-box-value.md: The change box's record named by one value of its run, such as {{trigger.record_id}} (QS1b, PR #9223): setting, publish check without the record, the value read as the box runs, try, refusal
 - workspace-flows-change-box.md: The change box of a flow (F4b3, PR #1957): the scheduled change step as a box, its settings, rights, what it writes, and why its record and values reach only the flow's editors
 - workspace-flows-channel-run-card.md: Add › Start a flow in a channel's composer and the run's card there (C2, #3048): which flows are listed, the start, the system line tied by ws_refs, the card following the run [decision: here]
+- workspace-flows-choices.md: GET /workspace/flow-choices (ws_flow_choices()): the start events, channels, record fields, counts, leave events, limits and box kinds a flow editor chooses from, read from the canvas's own config
 - workspace-flows-condition-box.md: The condition box of a flow (F4c, PR #1980, flow_conditions.php): one scheduled-action condition, yes/no outcomes, a no without an arrow ends the branch, owner rights, what non-editors read
 - workspace-flows-condition-task-fields.md: A condition box on a channel's own task field: the start that names a channel, {{trigger.task_field_<id>}}, compared as a workflow table column, checked on publish, a deleted field and a moved task
 - workspace-flows-condition-values.md: A condition box comparing a value of the run (data-passing D7): the value rule, its operators, reference check, how it holds at run time, masking, the canvas picker

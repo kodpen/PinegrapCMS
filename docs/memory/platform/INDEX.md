@@ -44,8 +44,9 @@
 - cloudflare-image-vary-rule-plan.md: How Cloudflare Tools writes the WebP Cache Rule: create, add, update, none or failed from the entrypoint read; a rule added by hand and one set to Bypass cache
 - cloudflare-image-vary-rule.md: WebP at the own address through a CDN: Cloudflare Tools Cache Rule (Vary Accept), the token-free self-test that sets bit 8 only on cache hits, or picks private or original (#5536, #6144, #6667) [decision: decisions-made-product-21.md]
 - cloudflare-keys-drawing.md: The drawing of the Unsplash and Cloudflare rows on Connections and of the narrowed Cloudflare Tools page (plan config-keys-to-settings, CK1 to CK4): one sheet of eight boards; what it settles [decision: decisions-made-product-183.md]
+- cloudflare-purge-together.md: Purge Cache in the panel and the end of an upgrade also purge Cloudflare's cache when the site is connected and the switch "Clear it together with Pinegrap's cache" is on (CK4)
 - cloudflare-tools-failed-reads.md: Cloudflare Tools says why a Cloudflare read or action failed: unread zone switches disabled, the analytics reason, Cloudflare's text on every failed action
-- cloudflare-tools-page.md: Cloudflare Tools (cloudflare.php) since CK3: one column of five cards, the zone in the head, DNS Records folded per person and then not read, what left the page
+- cloudflare-tools-page.md: Cloudflare Tools (cloudflare.php) since CK3 and CK4: one column of five cards, the zone in the head, DNS Records folded per person and then not read, what left the page
 - cloudflare-tools-read-dates.md: Which dates the Traffic figures of Cloudflare Tools ask for: UTC dates, N + 1 day groups for the periods 24 hours, 7 days and 30 days
 - cloudflare-tools-token-refused.md: Cloudflare Tools stops calling Cloudflare once the API token itself is refused (HTTP 401 or a token-unknown code) and shows one reason with a link to Cloudflare's API Tokens page (#13082)
 - comment-attachment-upload-refusal.md: The comment form's attachment (add_comment.php) refuses a file PHP did not take in whole before the comment is written, and writes a files row only after a successful copy.
