@@ -45395,7 +45395,9 @@ main#content.pg-install {
   top: 8px;
   z-index: 2;
   height: 24px;
-  padding: 0 10px;
+  /* Side padding only around a title inside: it would widen a short bar
+     past its days. */
+  padding: 0;
   overflow: hidden;
   border-radius: var(--pg-radius-round);
   background: color-mix(in srgb, var(--pg-tone, var(--pg-tone-gray)) var(--pg-tint-to), var(--pg-card-bg));
@@ -45407,6 +45409,9 @@ main#content.pg-install {
   line-height: 24px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ws-btl-bar.has-title {
+  padding: 0 10px;
 }
 .ws-btl-bar > .bi {
   margin-right: 5px;
@@ -45447,7 +45452,7 @@ main#content.pg-install {
   touch-action: none;
   user-select: none;
 }
-.ws-btl-bar.is-movable {
+.ws-btl-bar.is-movable.has-title {
   padding: 0 16px;
 }
 .ws-btl-bar.is-dragging,

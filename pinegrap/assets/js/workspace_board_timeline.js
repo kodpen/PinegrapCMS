@@ -51,6 +51,10 @@
     var ROW = 40;
     var GROUP = 36;
     var TITLE_INSIDE = 150;
+
+    // The narrowest bar that takes a grip at each end and keeps a body to
+    // drag between them.
+    var GRIPS_FIT = 24;
     var NO_DATE_PAGE = 50;
     var CARD_DELAY = 400;
 
@@ -678,6 +682,8 @@
             bar.style.width = box.width + 'px';
 
             if (inside) {
+                bar.classList.add('has-title');
+
                 if (item.status === 'done') {
                     bar.appendChild(k.icon('bi-check2', ''));
                 }
@@ -695,13 +701,14 @@
         bar.setAttribute('role', 'button');
         bar.setAttribute('aria-label', item.title + ', ' + daysText(ctx, item, row.span));
 
-        // Who may change the task gets a grip at each end of a bar; a
-        // diamond is moved whole.
+        // Who may change the task gets a grip at each end of a bar wide
+        // enough for them; a diamond and a narrower bar are moved whole
+        // (the keys still move one end).
         if (mayMove(item)) {
             bar.classList.add('is-movable');
             bar.setAttribute('aria-description', ctx.t(row.span.one ? 'cb_tl_keys_one' : 'cb_tl_keys'));
 
-            if (!row.span.one) {
+            if (!row.span.one && (box.width >= GRIPS_FIT)) {
                 bar.insertBefore(k.el('span', 'ws-btl-grip is-start'), bar.firstChild);
                 bar.appendChild(k.el('span', 'ws-btl-grip is-end'));
             }
@@ -1247,6 +1254,7 @@
         dayDate: dayDate,
         moveRequest: moveRequest,
         steer: steer,
+        barNode: barNode,
         freshState: freshState,
         draw: draw
     };

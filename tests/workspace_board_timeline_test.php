@@ -345,3 +345,24 @@ function test_workspace_board_timeline_move_waits_for_its_save()
 
 	pg_assert_same(array('2026-12-18'), $out, 'a key pressed while the move is being saved sends no second move from the old dates');
 }
+
+function test_workspace_board_timeline_short_bar_keeps_its_width()
+{
+	$code = workspace_board_timeline_fake_dom() . "\n"
+		. "function mark(start, due, w) { var item = { id: 1, kind: 'task', can_edit: true, status: 'todo', start_date: start, due_date: due, title: 'x' }; var row = { item: item, span: T.span(item), column: { title: 'To do' } }; var bar = T.barNode(ctx, row, row.span.start, w).bar; return [bar.style.width, bar.classList.contains('has-title'), bar.find('ws-btl-grip').length]; }\n"
+		. "out = [mark('2026-12-16', '2026-12-16', 80 / 7), mark('2026-12-14', '2026-12-15', 30), mark('2026-12-01', '2026-12-10', 30)];";
+	$out = workspace_board_timeline_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('8px', false, 0), $out[0], 'a day on Quarter: an 8 px bar with no title inside and no grips covering its body');
+	pg_assert_same(array('56px', false, 2), $out[1], 'two days on Month: the title stays after the bar, the grips fit');
+	pg_assert_same(array('296px', true, 2), $out[2], 'a long bar holds its title and its grips');
+
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_true(preg_match('/\.ws-btl-bar \{[^}]*padding: 0;/', $css) === 1, 'a bar has no side padding, which would widen a short bar past its days');
+	pg_assert_true(strpos($css, ".ws-btl-bar.is-movable.has-title {\n  padding: 0 16px;") !== false, 'the padding is for a title inside the bar');
+}
