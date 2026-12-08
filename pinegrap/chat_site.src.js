@@ -88,6 +88,7 @@
         peerReadId: 0,     // the peer's read cursor (single/double tick)
         closed: false,     // operator closed: compose stays hidden
         offlineLine: false, // the thread shows the offline note as a line
+        sending: false,    // a send is on its way: Enter waits for its answer
         pendingBody: ''
     };
 
@@ -587,6 +588,8 @@
     var textarea = el('textarea');
     textarea.placeholder = MEMBER ? STR.type_a_message : STR.placeholder;
     textarea.rows = 1;
+    // The server refuses a longer message whole; stop typing at its limit.
+    textarea.maxLength = config.max_length || 2000;
 
     var tools = el('div', 'pinegrap-chat-tools');
 
@@ -1834,6 +1837,14 @@
     // ── Sending ─────────────────────────────────────────────────────────
 
     function sendMessage(body) {
+        // A second Enter before the first answer came would send the same
+        // text again: the text area is emptied only by the answer.
+        if (state.sending) {
+            return;
+        }
+
+        state.sending = true;
+
         if (MEMBER) {
             memberSend(body);
             return;
@@ -1846,6 +1857,7 @@
             body: body,
             page_url: window.location.pathname + window.location.search
         }, function (response) {
+            state.sending = false;
             sendButton.disabled = false;
 
             if (response.status !== 'success') {
@@ -1902,6 +1914,12 @@
     });
 
     textarea.addEventListener('keydown', function (event) {
+        // Enter that confirms an IME composition (Japanese, Chinese,
+        // Korean input) only finishes the word; it must not send.
+        if (event.isComposing || event.keyCode === 229) {
+            return;
+        }
+
         if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
             sendCurrent();
@@ -2346,6 +2364,7 @@
         }
 
         api('chat_send', payload, function (response) {
+            state.sending = false;
             sendButton.disabled = false;
 
             if (response.status !== 'success') {

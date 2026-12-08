@@ -3115,6 +3115,8 @@ function pg_chat_render_site_widget()
         'member' => $identity['member'],
         'theme' => $theme,
         'unread' => $unread,
+        // The longest message pg_chat_check_body() takes.
+        'max_length' => pg_chat_max_length(),
         'attach' => array(
             'images' => $allow_images,
             'files' => $allow_files,
