@@ -132,6 +132,11 @@ function test_workspace_mail_customer_line_text()
 	pg_assert_same(lang(array('string' => 'An e-mail from {var:1} came into {var:2}: {var:3}', 'vars' => array('Ayşe @user:1', '<#channel:12>', 'Order #task:5 late'))), $text,
 		'the channel as a tag; tags a sender typed name nobody');
 	pg_assert_contains(lang('(no subject)'), ws_mail_customer_line_text('a@example.com', 12, ' '));
+
+	$nested = ws_mail_customer_line_text('<<@user:1>>', 12, 'Hi <<<#channel:7>>> there');
+
+	pg_assert_same(1, substr_count($nested, '<#channel:12>'), 'a tag nested in brackets is taken apart to the end; only the conversation\'s channel stays a tag');
+	pg_assert_same(0, preg_match('/<@user:1>|<#channel:7>/', $nested), 'no tag left once the outer brackets fall');
 }
 
 function test_workspace_mail_routing_wiring()

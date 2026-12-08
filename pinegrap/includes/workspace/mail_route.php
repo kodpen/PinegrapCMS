@@ -236,7 +236,16 @@ function ws_mail_route_channel($box, $parsed)
 function ws_mail_customer_line_text($name, $channel_id, $subject, $mailbox = '', $transport = 'mail')
 {
     $plain = function ($text) {
-        return trim(preg_replace('/<([@#][a-z_]+:[0-9]+)>/i', '$1', preg_replace('/\s+/u', ' ', (string) $text)));
+        $text = (string) preg_replace('/\s+/u', ' ', (string) $text);
+
+        // Taken apart until none is left: one pass turns "<<@user:5>>" into
+        // a live "<@user:5>".
+        do {
+            $before = $text;
+            $text = (string) preg_replace('/<([@#][a-z_]+:[0-9]+)>/i', '$1', $text);
+        } while ($text !== $before);
+
+        return trim($text);
     };
     $subject = mb_substr($plain($subject), 0, 200);
 
