@@ -24,9 +24,9 @@ description: Which blocks the designer's Themes panel writes light and dark vari
 ## How are designs saved with the old selector fixed?
 - In the editor: `_ensureBootstrapSentinels()` on load, `_writeThemeVar()` before every write. Colours move to the light block (the block is renamed when it held only colours; an existing light block takes the moved ones it lacks); the rest stay, moved before the dark block when after it (found again after the cut).
 - On the server: step 11.0.32 makes the same split for designs nobody opens, old page copies, design templates and old theme files (`designer-theme-light-selector-upgrade.md`).
-- A bare `:root` or `[data-bs-theme="light"]` block is hand-written and is left as written.
+- A bare `:root` or `[data-bs-theme="light"]` block is hand-written and is left as written. Blocks in comments or in `@media`: `designer-theme-blocks-not-the-panels.md`.
 - "Save these colours as a theme" (`_sdThemeCssFromUserStyles()`) writes the shared, light and dark blocks with these selectors.
 - Palette files (`pg_design_palette_css()`) keep `:root, [data-bs-theme=light]`: they set every variable they override in their dark block too.
 
 ## What keeps this from coming back?
-- `tests/designer_theme_light_selector_test.php` runs the helpers under Node: the selectors, `_themeDarkOwnVars()` against the shipped bootstrap 5.3.8 dark block, every read form with its offset, the split, panel writes, a small cascade check (dark page keeps font and radius, gets the dark background) and the call sites with comments stripped; `tests/designer_theme_vars_test.php` checks the PHP twin.
+- `tests/designer_theme_light_selector_test.php` runs the helpers under Node: the selectors, `_themeDarkOwnVars()` against the shipped bootstrap 5.3.8 dark block, every read form, the split, panel writes, a cascade check (a dark page keeps font and radius) and the call sites; `tests/designer_theme_vars_test.php` checks the PHP twin.
