@@ -1979,6 +1979,7 @@
     "design file ({var:1}) was created": "tasarım dosyası ({var:1}) oluşturuldu",
     "design file ({var:1}) was deleted": "tasarım dosyası ({var:1}) silindi",
     "design file ({var:1}) was modified": "tasarım dosyası ({var:1}) düzenlendi",
+    "design is a message of this channel that carries a design file (.pptx).": "design, bu kanalda bir tasarım dosyası (.pptx) taşıyan bir mesajdır.",
     "design template ({var:1}) was created": "tasarım şablonu ({var:1}) oluşturuldu",
     "design template ({var:1}) was deleted": "tasarım şablonu ({var:1}) silindi",
     "design turned off": "tasarım özelliği kapatıldı",

@@ -3762,6 +3762,7 @@
     "page-not-found": "sayfa-bulunamadi",
     "page_id and group only narrow all.": "page_id ve group yalnız all'ı daraltır.",
     "pages": "sayfalar",
+    "pages lists page numbers of the design file, from 1.": "pages, tasarım dosyasının sayfa numaralarını 1'den başlayarak listeler.",
     "pages of the moved designs": "taşınan tasarımların sayfaları",
     "pages of {var:1} folder{suffix:1}": "{var:1} klasörün sayfaları",
     "page{suffix:1}": "sayfa",

@@ -9,6 +9,7 @@ description: An agent writes a canvas's layers one by one (canvas_layer_write.ph
 - picture: `file_id` or `file` (the address), a file of the channel or with `files:read` a public one (`ws_canvas_split_file_row()`, `agent-canvas-split-parts.md`); 40 % of the board at most, centred, as the Sticker tool's "Picture from Files"; takes `opacity` 0-1.
 - shape: `rectangle` (type `rect`), `ellipse` (x, y, w, h; a third of the board by default) or `line` (`x1, y1, x2, y2`, the box along it as `M.lineBox()`); colour `#000000`, fill `solid`, the Draw tool's medium stroke (`M.strokeFor()`), dash `solid`, a radius cut to half the shorter side.
 - icon: a Bootstrap Icons name (with or without `bi-`) read from `assets/fonts/bootstrap-icons/bootstrap-icons.json`; a glyph layer (`set: 'bi'`, `code`, colour `#212529`), a fifth of the shorter side, square, `opacity` 0-1 (`ui/image-editor-glyph.md`).
+- icon `tabler:<name>`: a Tabler icon as an svg path layer, and text `preset` heading, subheading or body: `agent-canvas-ready-content.md`.
 
 ## What do style, order, name and lock change?
 - `style`: only the fields of the layer's type (`ws_canvas_write_style_fields()`): text font, size 2-4000, weight (snapped to 300, 400, 600, 700, 900), italic, align, color, bg, lineHeight, spacing; drawn kinds color, stroke, dash, fill (closed kinds), radius (rect, bubble); a glyph its color; any layer opacity. Another field is refused. A styled text is refitted, its aligned side kept (`M.textFit()`).

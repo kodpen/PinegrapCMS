@@ -4,7 +4,9 @@
  *
  * Workspace - canvases an agent draws by writing SVG, in the external API
  * and MCP: make one in a channel (POST /workspace/channels/{id}/canvases)
- * and read any canvas of a message (GET /workspace/messages/{id}/canvas).
+ * or open one from a design file (.pptx) of the channel, read any canvas of
+ * a message (GET /workspace/messages/{id}/canvas) and the site's look a
+ * canvas may take (GET /workspace/canvas/styles).
  * The document is the image editor's (canvas_svg.php builds it as Import
  * does), so people open it in the editor with its layers; its picture is
  * blank until a member's browser draws it.
@@ -33,6 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_template_fill.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layouts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_design.php');
 
 /**
  * The canvas routes, merged into ws_api_routes().
@@ -50,10 +53,10 @@ function ws_canvas_api_routes()
             'handler'     => 'ws_api_canvases_create',
             'dry_run'     => true,
             'status'      => 201,
-            'returns'     => array('message' => 'WorkspaceMessage', 'canvas' => ws_api_canvas_returns()),
+            'returns'     => array('message' => 'WorkspaceMessage', 'canvas' => ws_api_canvas_returns(), 'design' => array('pages' => 'integer[]', 'count' => 'integer', 'truncated' => 'boolean', 'texts' => 'integer', 'pictures' => 'integer', 'shapes' => 'integer', 'fonts' => array(array('family' => 'string', 'stand_in' => 'string')), 'left' => 'object')),
             'summary'     => 'Draw a canvas in a channel from SVG',
-            'description' => 'Posts a canvas into a channel as the application\'s message: a picture people open in the image editor, its layers editable. Give exactly one of svg (sanitized, at most 1 MB, each side 16 to 8000), template (GET /workspace/canvas/templates, with fill), layout (a ready layout, with fill and theme) or chart. Only an agent of the channel draws (403 forbidden). Refusals: 422 on svg, background, template, fill or chart. canvas.picture is pending until drawn. Draw by the drawing guide: GET /workspace/canvas/guide.',
-            'details'     => 'Posts a canvas into a channel as a message of the application: the SVG becomes a picture people see and open in the image editor, its layers editable. Only an agent of the channel draws one: an application with a row in GET /workspace/channels/{id}/agents (or Claude, where Claude may be asked), in a channel the owner may post in. The SVG is sanitized (scripts, outside addresses and events go), at most 1 MB; the artboard is its root\'s width and height (the view box when they are missing, 300 x 150 when both are), each side 16 to 8000 pixels, the drawing one layer covering it, or with layers split a layer per top-level element as the image editor\'s Break apart makes them (each where it was drawn, named by its element\'s id; a group stays one layer; definitions and style rules kept for the layers that use them): a text becomes a text layer when the editor can hold it (one colour, no outline, a font the editor offers, lines as tspans under one another), a picture whose address is a file of the site - one a message of the channel carries, or with files:read one any visitor may fetch - a picture layer; anything else stays an svg layer. A picture inside it must be an address, not data. The canvas\'s picture is blank in the background colour until a member\'s browser draws it: canvas.picture is pending until then. Where the server\'s ImageMagick draws the whole canvas as the image editor would (shapes, SVG through librsvg, pictures of the site\'s files, icons, text in a font the server holds), it is drawn at once and canvas.picture answers drawn; a member\'s browser that shows it draws it again. Or, instead of svg, template: a copy of a canvas template a person marked in Files (GET /workspace/canvas/templates), with fill giving the words and pictures of its named layers; background and layers are ignored then. Or layout: a ready layout shipped with Pinegrap (figures_chart, report_page, comparison, slide; listed under layouts of GET /workspace/canvas/templates) drawn by the drawing guide in theme light or dark, with fill giving the words of its named text layers and chart_values the numbers of its bars. Or chart: a chart drawn from data by the drawing guide (the chart parameter). Refusals: nothing left to draw, over 1 MB, a picture as data or a background that is no colour 422 validation_failed on svg or background; not exactly one of svg, template, layout and chart 422 on svg; a template that is not one 422 on template; a fill that does not fit 422 on fill; a chart that does not fit 422 on chart; not an agent of the channel 403 forbidden. Claude draws only in the channel or discussion of a request it is working on (403 forbidden elsewhere), under that request\'s message (422 on parent_id). ' . ws_canvas_guide_short()
+            'description' => 'Posts a canvas into a channel as the application\'s message: a picture people open in the image editor, its layers editable. Give exactly one of svg (sanitized, at most 1 MB, each side 16 to 8000), template (GET /workspace/canvas/templates, with fill), layout (a ready layout, with fill and theme), chart or design (a .pptx in the channel). Only an agent of the channel draws (403 forbidden). A refusal is 422 on the parameter at fault. canvas.picture is pending until drawn. Draw by the drawing guide: GET /workspace/canvas/guide.',
+            'details'     => 'Posts a canvas into a channel as a message of the application: the SVG becomes a picture people see and open in the image editor, its layers editable. Only an agent of the channel draws one: an application with a row in GET /workspace/channels/{id}/agents (or Claude, where Claude may be asked), in a channel the owner may post in. The SVG is sanitized (scripts, outside addresses and events go), at most 1 MB; the artboard is its root\'s width and height (the view box when they are missing, 300 x 150 when both are), each side 16 to 8000 pixels, the drawing one layer covering it, or with layers split a layer per top-level element as the image editor\'s Break apart makes them (each where it was drawn, named by its element\'s id; a group stays one layer; definitions and style rules kept for the layers that use them): a text becomes a text layer when the editor can hold it (one colour, no outline, a font the editor offers, lines as tspans under one another), a picture whose address is a file of the site - one a message of the channel carries, or with files:read one any visitor may fetch - a picture layer; anything else stays an svg layer. A picture inside it must be an address, not data. The canvas\'s picture is blank in the background colour until a member\'s browser draws it: canvas.picture is pending until then. Where the server\'s ImageMagick draws the whole canvas as the image editor would (shapes, SVG through librsvg, pictures of the site\'s files, icons, text in a font the server holds), it is drawn at once and canvas.picture answers drawn; a member\'s browser that shows it draws it again. Or, instead of svg, template: a copy of a canvas template a person marked in Files (GET /workspace/canvas/templates), with fill giving the words and pictures of its named layers; background and layers are ignored then. Or layout: a ready layout shipped with Pinegrap (figures_chart, report_page, comparison, slide; listed under layouts of GET /workspace/canvas/templates) drawn by the drawing guide in theme light or dark, with fill giving the words of its named text layers and chart_values the numbers of its bars. Or chart: a chart drawn from data by the drawing guide (the chart parameter). Or design: a design file (.pptx made in PowerPoint, Canva or Keynote) that a message of this channel carries, opened as the Artifact Canvas opens it: each page asked for in pages (every page when left out, at most 30) becomes a scene in page order, the first one open, a single page a canvas without scenes; the board is the slide size (1920 pixels wide), texts become text layers, pictures picture layers kept as files beside the canvas, shapes drawn layers, and a font the canvas lacks is replaced; the answer\'s design says what came in (pages, texts, pictures, shapes), which fonts were replaced (family, stand_in) and what was left out by kind (chart, table, diagram, media and the like). Refusals: nothing left to draw, over 1 MB, a picture as data or a background that is no colour 422 validation_failed on svg or background; not exactly one of svg, template, layout and chart 422 on svg; a template that is not one 422 on template; a fill that does not fit 422 on fill; a chart that does not fit 422 on chart; a message that carries no .pptx of this channel, or a file the reader cannot read, 422 on design; a page the file lacks or more than 30 pages 422 on pages; not an agent of the channel 403 forbidden. Claude draws only in the channel or discussion of a request it is working on (403 forbidden elsewhere), under that request\'s message (422 on parent_id). ' . ws_canvas_guide_short()
                 . ' chart: ' . ws_canvas_chart_op_text()
                 . ' layout: figures_chart is three figures over a bar chart, report_page two figures, a summary and a bar chart, comparison two things side by side, slide a title, three points and a bar chart.'
                 . ' fill: a picture\'s file is given by its id, its address, or {file_id} or {file}: a file of this channel, or with files:read a public file of the site. The 422 on fill names the template\'s layers. chart_values gives as many numbers as the layout\'s chart_values says: the bars, the value axis and the last value are drawn from them.',
@@ -70,6 +73,8 @@ function ws_canvas_api_routes()
                 array('name' => 'background', 'in' => 'body', 'type' => 'string', 'max_length' => 11, 'description' => 'The artboard\'s colour as #rrggbb, or transparent; white when left out.'),
                 array('name' => 'layers', 'in' => 'body', 'type' => 'enum', 'values' => array('split', 'one'), 'description' => 'split: a layer per top-level element (texts as text layers, pictures of the site\'s files as picture layers), so one part can be changed by its layer later; one (the default): the drawing as one layer.'),
                 array('name' => 'parent_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The message the canvas answers, of this channel.'),
+                array('name' => 'design', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Instead of svg: the id of a message of this channel that carries a design file (.pptx); its pages become the scenes of the canvas.'),
+                array('name' => 'pages', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 30, 'description' => 'With design: the page numbers to open, from 1; every page when left out (at most 30).'),
             ),
         ),
 
@@ -82,7 +87,7 @@ function ws_canvas_api_routes()
             'returns'     => ws_api_canvas_returns(),
             'summary'     => 'Read the canvas of a message',
             'description' => 'The canvas a message carries: its artboard, the address of its picture (pending until the server or a member\'s browser has drawn it), its newest version and who made each version kept, and its layers from the bottom up - id, kind, box, name (null when none), grp, a text layer\'s text and colour, an svg layer\'s markup, a data layer\'s description. A canvas of two scenes or more lists them in scenes in playing order; its layers are the open scene\'s. A message whose picture is no canvas, or was changed outside the editor since, answers 404 not_found.',
-            'details'     => 'A layer\'s grp lists the groups it is in, the outermost first ([] outside groups); a group\'s members lie next to each other. The canvas may be drawn by an agent or by a person in the image editor. An agent that sees pictures looks at the picture too. A canvas of two scenes or more is a presentation; each scene gives its id, name, whether it is open, its number of layers, background, duration in ms and the transition into the next one. scenes is empty for a canvas of one scene.',
+            'details'     => 'A Tabler icon\'s svg layer names it in tabler. A layer\'s grp lists the groups it is in, the outermost first ([] outside groups); a group\'s members lie next to each other. The canvas may be drawn by an agent or by a person in the image editor. An agent that sees pictures looks at the picture too. A canvas of two scenes or more is a presentation; each scene gives its id, name, whether it is open, its number of layers, background, duration in ms and the transition into the next one. scenes is empty for a canvas of one scene.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -99,7 +104,7 @@ function ws_canvas_api_routes()
             'returns'      => ws_api_canvas_returns(),
             'summary'      => 'Edit a canvas in place',
             'description'  => 'Changes a canvas of the channel (an agent\'s or a person\'s) with operations applied in order to its newest version, all or none. Layer ids and version come from GET /workspace/messages/{id}/canvas; when somebody saved since, 409 conflict: read again and redo. The edit is a new version; the message comes again in sync with file.canvas at the new version. Only an agent of the channel edits (403 forbidden). A refused operation answers 422 on operations, naming its place (from 0). Draw by the drawing guide: GET /workspace/canvas/guide.',
-            'details'      => 'Changes a canvas of the channel - an agent\'s or a person\'s - with operations applied in order to its newest version, all or none: add (svg; x, y, w, h, rot optional: a new layer on top, its own size made to fit and centred when no box is given; layers split: a layer per top-level element, placed where that one layer would have been), replace (layer, svg: an svg layer\'s drawing, its box kept), remove (layer), text (layer, text; color #rrggbb optional: a text layer\'s words), box (layer; any of x, y, w, h, rot: move, resize or turn a layer), svg (svg; background and layers optional: the whole canvas anew; on a canvas of two scenes or more only the open scene, the drawing fitted to the board it keeps and centred, the other scenes kept), style (layer and the look to change: a text\'s font, size, weight, italic, align, color, bg, lineHeight, spacing; a shape\'s color, fill none, solid or soft, stroke, dash solid, dashed or dotted, radius; an icon\'s color; any layer\'s opacity 0 to 1), order (layer, to front, back, above or below, target for above and below), name (layer, name: 1 to 80 letters no other layer has) and lock (layer, locked true or false; the only change a locked layer takes besides its name); size (preset square 1080 x 1080, portrait 1080 x 1350, story 1080 x 1920, share 1200 x 630 or banner 1920 x 600, or width and height of 16 to 8000: the board keeps its middle, every layer of every scene stays where it is on it), background (background #rrggbb or transparent: the open scene\'s) scene (action add with copy, name and duration optional: a new scene after the open one, empty or a copy of it, opened; choose (scene): open it; remove (scene), never the only one; transition (scene optional, the open one; kind none, fade, slide, zoom or wipe; ms 100 to 2000): the move into the next scene; duration (scene optional; duration 1000 to 60000 ms); rename (scene optional; name up to 80 letters no other scene has, \'\' for none); move (scene optional; position from 1 in playing order)), group (members: two layers or more named by id or name; the items they make in the group they share - a layer, or a whole group inside it - become one group on the place of the topmost, its id the first free g1, g2 ... as grp in the read shows) and ungroup (group: a group\'s id; its layers stay in place, in the groups around it); a group of one layer left ends, and order and remove keep a group\'s members next to each other, as the image editor does, and ' . ws_canvas_chart_op_text() . ' Also ' . ws_canvas_data_op_text() . ' A canvas holds at most 30 scenes; a scene is named by its id or its name; the layer operations work on the open scene. add also takes type: text (text; font from GET /workspace/canvas/fonts, size, weight, italic, align, color, bg, lineHeight, spacing), picture (file_id or file, the address of a file of this channel, or with files:read of a public file), shape (shape rectangle or ellipse with x, y, w, h, or line with x1, y1, x2, y2; color, fill, stroke, dash, radius) or icon (icon, a Bootstrap Icons name such as bar-chart; color); the look\'s defaults are the image editor\'s, a layer without x and y is centred; and name and lock for any type. A layer is named by its id, or by its name when one layer alone has it. Layer ids and the version come from GET /workspace/messages/{id}/canvas. version is the newest version you read: when somebody saved since, the call answers 409 conflict; read again and redo. The edit is a new version made by the agent, kept with the original and the last ten; its picture is pending again until a member\'s browser draws it, or drawn at once where the server draws it. The message counts as changed, so changed_since on GET /workspace/channels/{id}/messages and changed in GET /workspace/sync bring it again with file.canvas at the new version, and once more each time its picture is drawn. A person whose canvas an agent edited is told. Only an agent of the channel edits, as for POST /workspace/channels/{id}/canvases (403 forbidden). Claude edits only in the channel of a request it is working on. A refused operation answers 422 validation_failed on operations, its message naming the operation by its place (from 0); a locked layer is not changed. PATCH is accepted as well. ' . ws_canvas_guide_short(),
+            'details'      => 'Changes a canvas of the channel - an agent\'s or a person\'s - with operations applied in order to its newest version, all or none: add (svg; x, y, w, h, rot optional: a new layer on top, its own size made to fit and centred when no box is given; layers split: a layer per top-level element, placed where that one layer would have been), replace (layer, svg: an svg layer\'s drawing, its box kept), remove (layer), text (layer, text; color #rrggbb optional: a text layer\'s words), box (layer; any of x, y, w, h, rot: move, resize or turn a layer), svg (svg; background and layers optional: the whole canvas anew; on a canvas of two scenes or more only the open scene, the drawing fitted to the board it keeps and centred, the other scenes kept), style (layer and the look to change: a text\'s font, size, weight, italic, align, color, bg, lineHeight, spacing; a shape\'s color, fill none, solid or soft, stroke, dash solid, dashed or dotted, radius; an icon\'s color; any layer\'s opacity 0 to 1), order (layer, to front, back, above or below, target for above and below), name (layer, name: 1 to 80 letters no other layer has) and lock (layer, locked true or false; the only change a locked layer takes besides its name); size (preset square 1080 x 1080, portrait 1080 x 1350, story 1080 x 1920, share 1200 x 630 or banner 1920 x 600, or width and height of 16 to 8000: the board keeps its middle, every layer of every scene stays where it is on it), background (background #rrggbb or transparent: the open scene\'s) scene (action add with copy, name and duration optional: a new scene after the open one, empty or a copy of it, opened; choose (scene): open it; remove (scene), never the only one; transition (scene optional, the open one; kind none, fade, slide, zoom or wipe; ms 100 to 2000): the move into the next scene; duration (scene optional; duration 1000 to 60000 ms); rename (scene optional; name up to 80 letters no other scene has, \'\' for none); move (scene optional; position from 1 in playing order)), group (members: two layers or more named by id or name; the items they make in the group they share - a layer, or a whole group inside it - become one group on the place of the topmost, its id the first free g1, g2 ... as grp in the read shows) and ungroup (group: a group\'s id; its layers stay in place, in the groups around it); a group of one layer left ends, and order and remove keep a group\'s members next to each other, as the image editor does, and ' . ws_canvas_chart_op_text() . ' Also ' . ws_canvas_data_op_text() . ' A canvas holds at most 30 scenes; a scene is named by its id or its name; the layer operations work on the open scene. add also takes type: text (text; font from GET /workspace/canvas/fonts, size, weight, italic, align, color, bg, lineHeight, spacing), picture (file_id or file, the address of a file of this channel, or with files:read of a public file), shape (shape rectangle or ellipse with x, y, w, h, or line with x1, y1, x2, y2; color, fill, stroke, dash, radius) or icon (icon, a Bootstrap Icons name such as bar-chart, or a Tabler icon written tabler:<name> such as tabler:chart-bar; color; a Tabler icon also stroke, its line width 0.5 to 3, 2 when left out; a Tabler icon is an svg layer whose color and stroke a style changes); a text also takes preset heading, subheading or body, a text style of GET /workspace/canvas/styles sized to the board, under the look the operation gives; the look\'s defaults are the image editor\'s, a layer without x and y is centred; and name and lock for any type. A layer is named by its id, or by its name when one layer alone has it. Layer ids and the version come from GET /workspace/messages/{id}/canvas. version is the newest version you read: when somebody saved since, the call answers 409 conflict; read again and redo. The edit is a new version made by the agent, kept with the original and the last ten; its picture is pending again until a member\'s browser draws it, or drawn at once where the server draws it. The message counts as changed, so changed_since on GET /workspace/channels/{id}/messages and changed in GET /workspace/sync bring it again with file.canvas at the new version, and once more each time its picture is drawn. A person whose canvas an agent edited is told. Only an agent of the channel edits, as for POST /workspace/channels/{id}/canvases (403 forbidden). Claude edits only in the channel of a request it is working on. A refused operation answers 422 validation_failed on operations, its message naming the operation by its place (from 0); a locked layer is not changed. PATCH is accepted as well. ' . ws_canvas_guide_short(),
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'version', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The newest version you read.'),
@@ -108,7 +113,7 @@ function ws_canvas_api_routes()
                     'shape' => 'string', 'fill' => 'string', 'stroke' => 'number', 'dash' => 'string', 'radius' => 'number', 'x1' => 'number', 'y1' => 'number', 'x2' => 'number', 'y2' => 'number',
                     'icon' => 'string', 'file' => 'string', 'file_id' => 'integer', 'name' => 'string', 'lock' => 'boolean', 'locked' => 'boolean', 'to' => 'string', 'target' => 'string',
                     'preset' => 'string', 'width' => 'integer', 'height' => 'integer', 'action' => 'string', 'scene' => 'string', 'copy' => 'boolean', 'kind' => 'string', 'ms' => 'integer', 'duration' => 'integer', 'position' => 'integer', 'members' => 'string[]', 'group' => 'string',
-                    'theme' => 'string', 'board' => 'string', 'format' => 'string', 'title' => 'string', 'subtitle' => 'string', 'note' => 'string', 'labels' => 'string[]', 'values' => 'number[]', 'series' => array(array('name' => 'string', 'values' => 'number[]')), 'highlight' => 'integer', 'label' => 'string', 'value' => 'string', 'delta' => 'string', 'vs' => 'string', 'data' => 'object'), 'max_items' => 20, 'required' => true, 'description' => 'Objects of {op, ...}, applied in order. A layer is named by its id or its own name; layer operations work on the open scene. add (svg, or type text, picture with file_id or file, shape rectangle or ellipse, or line with x1, y1, x2, y2, or icon (a Bootstrap Icons name); x, y, w, h, rot; layers split; name, lock), replace (layer, svg), remove (layer), text (layer, text, color), box (layer; x, y, w, h, rot), svg (svg; background, layers), style (layer and the look\'s fields, as the details list them), order (layer, to front, back, above or below, target), name (layer, name), lock (layer, locked), size (preset, or width and height), background (#rrggbb or transparent), scene (action add, choose, remove, transition (kind, ms), duration, rename (name) or move (position); at most 30 scenes), group (members), ungroup (group), chart (the chart parameter of a new canvas: drawn anew), data (layer, data; add type data).'),
+                    'theme' => 'string', 'board' => 'string', 'format' => 'string', 'title' => 'string', 'subtitle' => 'string', 'note' => 'string', 'labels' => 'string[]', 'values' => 'number[]', 'series' => array(array('name' => 'string', 'values' => 'number[]')), 'highlight' => 'integer', 'label' => 'string', 'value' => 'string', 'delta' => 'string', 'vs' => 'string', 'data' => 'object'), 'max_items' => 20, 'required' => true, 'description' => 'Objects of {op, ...}, applied in order. A layer is named by its id or its own name; layer operations work on the open scene. add (svg, or type text, picture with file_id or file, shape rectangle or ellipse, or line with x1, y1, x2, y2, or icon (Bootstrap Icons or tabler:<name>); x, y, w, h, rot; layers split; name, lock), replace (layer, svg), remove (layer), text (layer, text, color), box (layer; x, y, w, h, rot), svg (svg; background, layers), style (layer and the look\'s fields, as the details list them), order (layer, to front, back, above or below, target), name (layer, name), lock (layer, locked), size (preset, or width and height), background (#rrggbb or transparent), scene (action add, choose, remove, transition (kind, ms), duration, rename (name) or move (position); at most 30 scenes), group (members), ungroup (group), chart (the chart parameter of a new canvas: drawn anew), data (layer, data; add type data).'),
             ),
         ),
 
@@ -173,6 +178,23 @@ function ws_canvas_api_routes()
             'description' => 'The fonts the image editor offers for a text layer, each with the value to give as font in a canvas edit: the editor\'s system stacks (sans, serif, hand, display, mono), then the families the site\'s styles load and the Google Fonts catalogue, as g:<family>. source is system, site or google.',
             'params'      => array(),
         ),
+
+        array(
+            'id'          => 'workspace.canvas.styles',
+            'method'      => 'GET',
+            'path'        => '/workspace/canvas/styles',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_canvas_styles',
+            'returns'     => array(
+                'colors'      => array(array('color' => 'string', 'name' => 'string')),
+                'text_styles' => array(array('preset' => 'string', 'label' => 'string', 'size_share' => 'number', 'weight' => 'integer', 'lineHeight' => 'number')),
+                'font_pairs'  => array(array('id' => 'string', 'head' => 'object', 'line' => 'object')),
+            ),
+            'summary'     => 'Read the site\'s colours and text styles for a canvas',
+            'description' => 'The site\'s look a canvas may take, as the image editor offers it: colors, the site colours (the palette colours of the site\'s visual designs, then their colour variables, at most twelve, each #rrggbb with its name); text_styles, the Text panel\'s heading, subheading and body, each given as preset to an add of type text; font_pairs, a heading font and a line font that go together, each part with its font (g:<family>), weight, size_share, lineHeight and sample words.',
+            'details'     => 'colors is empty when the designs set no colour. A text style\'s size is size_share of the board\'s shorter side, never under 12 pixels, centred, as the Text panel\'s "Add a heading", "Add a subheading" and "Add body text" make it. A font pair\'s parts are two text layers: give each part\'s font, weight and lineHeight, and size_share times the shorter side as size. The colours are the same for every caller of the site.',
+            'params'      => array(),
+        ),
     );
 }
 
@@ -207,6 +229,7 @@ function ws_api_canvas_returns()
             'text'   => 'string?',
             'color'  => 'string?',
             'markup' => 'string?',
+            'tabler' => 'string?',
             'data'   => 'object?',
         )),
         'scenes'     => array(array(
@@ -281,6 +304,7 @@ function ws_canvas_layer_read($layer)
         'text'   => (($type === 'text') && isset($layer['text'])) ? (string) $layer['text'] : null,
         'color'  => (($type === 'text') && isset($layer['color']) && is_string($layer['color'])) ? $layer['color'] : null,
         'markup' => (($type === 'svg') && isset($layer['markup'])) ? (string) $layer['markup'] : null,
+        'tabler' => (($type === 'svg') && isset($layer['tabler']) && is_string($layer['tabler'])) ? $layer['tabler'] : null,
         'data'   => (($type === 'data') && isset($layer['data']) && is_array($layer['data'])) ? $layer['data'] : null,
     );
 }
@@ -463,12 +487,18 @@ function ws_api_canvases_create($params)
 
     $chart = $params['chart'] ?? null;
     $given += (int) ($chart !== null);
+    $design = (int) ($params['design'] ?? 0);
+    $given += (int) ($design > 0);
+    $source = null;
 
     if ($given !== 1) {
-        api_fail_validation(lang('Give svg, template, layout or chart, one of them.'), 'svg');
+        api_fail_validation(lang('Give svg, template, layout, chart or design, one of them.'), 'svg');
     }
 
-    if ($chart !== null) {
+    if ($design > 0) {
+        list($source, $read) = ws_api_canvas_design_read($channel, $design, $params['pages'] ?? null);
+        $doc = ws_canvas_design_canvas($read, $source['path'], $source['name'], 0, $viewer);
+    } elseif ($chart !== null) {
         $checked = is_array($chart) ? ws_canvas_chart_check($chart) : array('error' => 'chart_kind');
 
         if ($checked['error'] !== '') {
@@ -505,7 +535,7 @@ function ws_api_canvases_create($params)
 
     $text = (string) ($params['text'] ?? '');
     $app_id = ws_api_writer_app_id();
-    $name = ws_canvas_file_name((($layout !== '') && ((string) ($params['name'] ?? '') === '')) ? ws_canvas_layout_words($layout)['title'] : ($params['name'] ?? ''));
+    $name = ws_canvas_file_name((($layout !== '') && ((string) ($params['name'] ?? '') === '')) ? ws_canvas_layout_words($layout)['title'] : ((($source !== null) && ((string) ($params['name'] ?? '') === '')) ? pg_file_name_stem($source['name']) : ($params['name'] ?? '')));
     $png = ws_canvas_blank_png($doc->artboard->width, $doc->artboard->height, $doc->artboard->background);
 
     // The checks ws_message_send_file_bytes() makes, made first so that a
@@ -553,16 +583,65 @@ function ws_api_canvases_create($params)
         ws_api_assistants_carry_on(ws_message_ask_written($viewer, $channel, $row['id'], (string) $row['body'], ws_message_by_app($app_id)));
     }
 
+    // A design file's pictures become files beside the canvas's file now
+    // that it has a folder; the document is made again pointing at them.
+    if ($source !== null) {
+        $doc = ws_api_as_owner(function () use (&$read, $source, $row, $viewer) {
+            return ws_canvas_design_canvas($read, $source['path'], $source['name'], (int) $row['file_id'], $viewer);
+        });
+        $doc->by = (object) $agent;
+    }
+
     // The version keeps the document beside the blank picture, which the
     // server draws at once where it can.
     if (pg_image_editor_canvas_keep((int) $row['file_id'], $doc, (int) $viewer['id'], 'agent')) {
         ws_canvas_draw_now($row);
     }
 
-    api_ok(array(
+    $answer = array(
         'message' => ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))),
         'canvas'  => ws_api_canvas_present($row, $doc),
-    ), 201);
+    );
+
+    if ($source !== null) {
+        $answer['design'] = ws_canvas_design_report($read);
+    }
+
+    api_ok($answer, 201);
+}
+
+/**
+ * The design file a canvas is opened from (design: a message of the
+ * channel carrying a .pptx) and its pages read, or the refusal.
+ *
+ * @param array $channel
+ * @param int   $design the message's id
+ * @param mixed $pages
+ * @return array array(source: name and path, read)
+ */
+function ws_api_canvas_design_read($channel, $design, $pages)
+{
+    $source = ws_canvas_design_source($channel, $design);
+
+    if ($source === null) {
+        api_fail_validation(lang('design is a message of this channel that carries a design file (.pptx).'), 'design');
+    }
+
+    $read = ws_canvas_design_read($source['path'], $pages);
+
+    if ($read['error'] === 'pages') {
+        api_fail_validation(lang('pages lists page numbers of the design file, from 1.'), 'pages');
+    }
+
+    if ($read['error'] === 'scenes') {
+        api_fail_validation(lang(array('string' => 'A canvas holds at most {var:1} scenes.', 'vars' => ws_canvas_board_scene_max())), 'pages');
+    }
+
+    if ($read['error'] !== '') {
+        api_fail_validation($read['error'], 'design');
+    }
+
+    return array($source, $read['read']);
 }
 
 /**
@@ -644,6 +723,13 @@ function ws_api_canvas_guide($params)
     ws_api_viewer();
 
     api_ok(array('text' => ws_canvas_guide_text(), 'values' => ws_canvas_guide_values()));
+}
+
+function ws_api_canvas_styles($params)
+{
+    ws_api_viewer();
+
+    api_ok(ws_canvas_styles_read());
 }
 
 function ws_api_canvas_fonts($params)
