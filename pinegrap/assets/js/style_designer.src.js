@@ -77789,7 +77789,7 @@ const StyleDesigner = (function () {
                             createNode('content', { contentType: 'paragraph',
                                 text: _sdT('The page you are looking for may have been moved, renamed or removed.'),
                                 cssClass: 'lead text-body-secondary mb-2' }),
-                            createNode('content', { contentType: 'paragraph', text: '/old-page', cssClass: 'small text-body-secondary font-monospace mb-4',
+                            createNode('content', { contentType: 'paragraph', text: '/old-page', cssClass: 'small text-body-secondary font-monospace text-break mb-4',
                                 _bindings: { text: '__requested_url' } }),
                             errLinks()
                         ]),

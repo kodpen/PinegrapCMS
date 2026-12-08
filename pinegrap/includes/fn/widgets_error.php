@@ -141,6 +141,25 @@ function pg_sw_error_back_url($referrer, $host, $here)
     return ($path === pg_uri_ascii((string)$here)) ? '' : $path;
 }
 
+// Let every element that prints the requested address break it anywhere
+// (Bootstrap's text-break): the address is one long word - a query string of
+// campaign parameters, a pasted link - that pushed the page wider than a
+// phone's screen. The element's own classes stay. Pure.
+function pg_sw_error_break_urls(&$node)
+{
+    if (!is_array($node)) return;
+    if (isset($node['props']['_bindings']['text']) && $node['props']['_bindings']['text'] === '__requested_url') {
+        $class = isset($node['props']['cssClass']) ? trim((string)$node['props']['cssClass']) : '';
+        if (!in_array('text-break', preg_split('/\s+/', $class), true)) {
+            $node['props']['cssClass'] = trim($class . ' text-break');
+        }
+    }
+    if (isset($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as &$child) pg_sw_error_break_urls($child);
+        unset($child);
+    }
+}
+
 // The address the error page names as the one asked for. A background
 // render (the editor's Preview, the search index pass) runs inside another
 // request - an api.php call, the editor's save - whose address is not the
@@ -210,6 +229,7 @@ function _render_system_widget_error_page($tree_json, $widget_id, $cfg = array()
     $flags = pg_sw_error_flags($code, pg_sw_error_tree_shows($tree, 'is_maintenance'));
     _eo_apply_visibility_bindings($tree, $flags);
     _pg_member_drop_empty_links($tree, array('__home_url' => $home_url, '__back_url' => $back_url));
+    pg_sw_error_break_urls($tree);
     pg_cf_link_labels($tree);
 
     $split    = _split_widget_tree($tree);

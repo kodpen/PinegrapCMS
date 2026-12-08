@@ -190,3 +190,38 @@ function test_error_page_back_url()
 	pg_assert_same('', pg_sw_error_back_url('https://example.com/%C3%BCr%C3%BCn', 'example.com', '/ürün'), 'the failing address, decoded by IIS');
 	pg_assert_same('/%C3%BCr%C3%BCn', pg_sw_error_back_url('https://example.com/%C3%BCr%C3%BCn', 'example.com', '/missing'), 'another page with letters outside ASCII');
 }
+
+// A designed error page drawn as the site's error screen names the address the
+// visitor asked for as its canonical address, as the legacy error page does:
+// the language pass builds the language switcher's links and the alternates
+// from it, and they led to the error page's own address instead.
+function test_error_page_canonical_is_the_requested_address()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+
+	pg_assert_true(preg_match('/\} else if \(\(\$page_type == \'error\'\)\s*\|\| \(function_exists\(\'pg_sw_error_context\'\) && \(pg_sw_error_context\(\) !== null\)\)\) \{\s*\$path = REQUEST_URL;/', $source) === 1, 'the requested address on every error screen');
+}
+
+// The requested address is one long word (/shop?utm_source=...&utm_campaign=...)
+// that pushed the page wider than a phone's screen: an element that prints it
+// may break it anywhere (Bootstrap's text-break), however deep it sits, and
+// its own classes stay.
+function test_error_page_requested_url_may_break()
+{
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array(), 'children' => array(
+			array('type' => 'content', 'props' => array('cssClass' => 'small font-monospace', '_bindings' => array('text' => '__requested_url')), 'children' => array()),
+			array('type' => 'content', 'props' => array('_bindings' => array('text' => '__requested_url'))),
+			array('type' => 'content', 'props' => array('cssClass' => 'text-break', '_bindings' => array('text' => '__requested_url')), 'children' => array()),
+			array('type' => 'content', 'props' => array('cssClass' => 'lead', '_bindings' => array('text' => '__error_message')), 'children' => array()),
+		)),
+	));
+
+	pg_sw_error_break_urls($tree);
+	$nodes = $tree['children'][0]['children'];
+
+	pg_assert_same('small font-monospace text-break', $nodes[0]['props']['cssClass'], 'added to its classes');
+	pg_assert_same('text-break', $nodes[1]['props']['cssClass'], 'an element without classes');
+	pg_assert_same('text-break', $nodes[2]['props']['cssClass'], 'not twice');
+	pg_assert_same('lead', $nodes[3]['props']['cssClass'], 'another token keeps its classes');
+}
