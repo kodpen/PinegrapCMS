@@ -14613,6 +14613,25 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
     max-width: 100%;
   }
 }
+/* An MCP server's row (mcp.php) has up to five buttons: they go under the
+   name where both do not fit, the name keeping 9rem, as .ws-settings-row
+   does, so a long name is never squeezed to a word a line. On a phone they
+   take a line of their own under the name, summary and pill. */
+.ws-mcp-row {
+  flex-wrap: wrap;
+}
+.ws-mcp-row > .ws-agset-main {
+  flex: 1 1 9rem;
+}
+.ws-mcp-row > .ws-agset-edit {
+  margin-left: auto;
+}
+@media (max-width: 575.98px) {
+  .ws-mcp-row > .ws-agset-edit {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
 /* The agent card (workspace.js agentCardShow()): a floating .pg-card on
    the float surface, placed by script; boxes of rows, one bar a usage
    window, amber from WS_AGENT_USAGE_HIGH. */

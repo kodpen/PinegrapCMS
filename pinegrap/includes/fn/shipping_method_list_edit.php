@@ -496,7 +496,7 @@ function pg_shipping_method_list_cells($method, array $zones = array(), array $q
     };
 
     $rate = function ($field) use ($method, $money, $attributes) {
-        return pg_list_cell($money($method[$field] ?? 0), 'align-middle text-end', $attributes($field, array('data-pg-sort-value' => (string) (int) ($method[$field] ?? 0))));
+        return pg_list_cell_export(pg_list_cell($money($method[$field] ?? 0), 'align-middle text-end', $attributes($field, array('data-pg-sort-value' => (string) (int) ($method[$field] ?? 0)))), 'money', (int) ($method[$field] ?? 0));
     };
 
     $check = function ($field, $column) use ($method, $yes, $attributes) {
@@ -538,23 +538,24 @@ function pg_shipping_method_list_cells($method, array $zones = array(), array $q
         'code' => pg_list_cell('<span class="badge fg-body fw-light">' . h((string) ($method['code'] ?? '')) . '</span>', 'align-middle', $attributes('code', array('data-pg-sort-value' => (string) ($method['code'] ?? '')))),
         'service' => pg_list_cell(h(($service !== '') ? get_shipping_service_name($service) : ''), 'align-middle', $attributes('service')),
         'realtime_rate' => $check('realtime_rate', 'realtime_rate'),
-        'base_rate' => pg_list_cell($base_rate, 'align-middle text-end', $attributes('base_rate', array('data-pg-sort-value' => (string) (int) ($method['base_rate'] ?? 0)))),
+        // A variable base rate lists every step with its subtotal: text.
+        'base_rate' => pg_list_cell_export(pg_list_cell($base_rate, 'align-middle text-end', $attributes('base_rate', array('data-pg-sort-value' => (string) (int) ($method['base_rate'] ?? 0)))), empty($method['variable_base_rate']) ? 'money' : '', (int) ($method['base_rate'] ?? 0)),
         'primary_weight_rate' => $rate('primary_weight_rate'),
         'secondary_weight_rate' => $rate('secondary_weight_rate'),
         'item_rate' => $rate('item_rate'),
         // Blank instead of zero handling days.
-        'handling' => pg_list_cell(!empty($method['handle_days']) ? h((string) $method['handle_days']) : '', 'align-middle', $attributes('handling', array('data-pg-sort-value' => (string) (int) ($method['handle_days'] ?? 0)))),
-        'transit' => pg_list_cell(h((string) ($method['base_transit_days'] ?? '')), 'align-middle', $attributes('transit', array('data-pg-sort-value' => (string) (int) ($method['base_transit_days'] ?? 0)))),
+        'handling' => pg_list_cell_export(pg_list_cell(!empty($method['handle_days']) ? h((string) $method['handle_days']) : '', 'align-middle', $attributes('handling', array('data-pg-sort-value' => (string) (int) ($method['handle_days'] ?? 0)))), 'number', !empty($method['handle_days']) ? (int) $method['handle_days'] : null),
+        'transit' => pg_list_cell_export(pg_list_cell(h((string) ($method['base_transit_days'] ?? '')), 'align-middle', $attributes('transit', array('data-pg-sort-value' => (string) (int) ($method['base_transit_days'] ?? 0)))), 'number', $method['base_transit_days'] ?? null),
         'street' => $check('street', 'street_address'),
         'po_box' => $check('po_box', 'po_box'),
         'zones' => pg_list_cell(implode(',<br>', array_map('h', $zones)), 'align-middle',
             isset($quick_edit['zones']) ? pg_list_edit_cell_attributes($quick_edit, 'zones', $id, pg_shipping_method_quick_zone_value($zones, $quick_edit['zones']['options'])) : array()),
         'protected' => $check('protected', 'protected'),
-        'last_modified' => pg_list_cell(
+        'last_modified' => pg_list_cell_export(pg_list_cell(
             get_relative_time(array('timestamp' => $method['timestamp'] ?? 0))
                 . (($username !== '') ? ' ' . lang(array('string' => 'by {var:1}', 'vars' => array(h($username)))) : ''),
             'align-middle',
-            array('data-pg-sort-value' => (string) (int) ($method['timestamp'] ?? 0))),
+            array('data-pg-sort-value' => (string) (int) ($method['timestamp'] ?? 0))), 'datetime', pg_list_export_time($method['timestamp'] ?? null)),
     );
 }
 

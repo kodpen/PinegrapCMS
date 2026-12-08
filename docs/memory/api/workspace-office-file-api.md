@@ -10,7 +10,9 @@ description: GET /workspace/messages/{id}/file/office (PR #14287): an Office fil
 
 ## Which reader does it use?
 - The channel preview's: `pg_office_read()` as `ws_file_office` calls it, a document with `edit` true so each paragraph carries its position. A presentation goes to `pg_office_pptx_read()` alone: `pg_office_read()` adds the Slides tab's design read, which no list here uses. No second parser: the module only shapes the reader's answer.
-- A document's paragraphs come from the reader's safe HTML (`ws_api_office_paragraphs()`, DOM over its own output): `heading` (level 1-6), `paragraph`, `list_item` (`list` bullet or numbered, level from `office-lvl-N`), `table_row` (`cells`, text joined by a tab, `p` -1), `picture` (its description). Text is plain: a tab `\t`, a line break `\n`. `p` is the position among all `w:p` that `ws_file_office_save` names (`platform/office-paragraph-edits.md`); -1 where the reader gave none.
+- A document's paragraphs come from the reader's safe HTML (`ws_api_office_paragraphs()`, DOM over its own output): `heading` (level 1-6), `paragraph`, `list_item` (`list` bullet or numbered, level from `office-lvl-N`), `table_row` (`cells`, text joined by a tab, `p` -1), `picture` (its description, before the block holding it).
+- Text is plain: a tab `\t`, a line break `\n`. `p` is the position among all `w:p` that `ws_file_office_save` names (`platform/office-paragraph-edits.md`); -1 where the reader gave none.
+- A table cell's paragraphs are lines (`\n`) of the cell; a table inside it is read there, rows as lines, cells parted by a tab, never as rows of the outer table (PR #14450).
 
 ## How is a sheet chosen and cut?
 - `sheet` by its exact name (422 on `sheet` otherwise); left out, the first shown sheet, else the first. `sheets` lists all, hidden ones flagged.

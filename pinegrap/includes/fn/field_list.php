@@ -151,7 +151,7 @@ function pg_field_list_cells(array $row, $position, $url, $designer, array $quic
     $rss = pg_field_list_rss_options();
     $cells = array(
         'name' => pg_list_cell('<a href="' . h($url) . '" data-pg-open>' . $name . '</a>', 'align-middle', pg_list_edit_cell_attributes($field_edit, 'name', $id, $row['name'])),
-        'position' => pg_list_cell(pg_format_number($position, 0), 'align-middle', array('data-pg-sort-value' => (int) $position)),
+        'position' => pg_list_cell_export(pg_list_cell(pg_format_number($position, 0), 'align-middle', array('data-pg-sort-value' => (int) $position)), 'number', (int) $position),
         'label' => pg_list_cell($label, 'align-middle', pg_list_edit_cell_attributes($field_edit, 'label', $id, $row['label'])),
         'rss_field' => pg_list_cell(h($rss[(string) $row['rss_field']] ?? ''), 'align-middle', pg_list_edit_cell_attributes($field_edit, 'rss_field', $id, $row['rss_field'])),
         'type' => pg_list_cell(h(get_field_type_name($row['type']))),

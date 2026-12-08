@@ -247,3 +247,63 @@ function test_workspace_flow_assist_outside_record_line()
 	pg_assert_same('Source read', $sentence['text']);
 	pg_assert_same('bi-link-45deg', ws_assist_record_tile('source_read', array())['icon']);
 }
+
+function test_workspace_flow_assist_outside_page_text_cut_inside_a_letter()
+{
+	// A UTF-8 page cut at the read limit inside a letter keeps its letters.
+	$body = '<p>Ağaç budaması ' . substr('şş', 0, 3);
+
+	pg_assert_same('Ağaç budaması ş', ws_assist_outside_page_text($body, 'text/html'));
+	pg_assert_same('Ağaç budaması ş', ws_assist_outside_page_text($body, 'text/html; charset=utf-8'));
+	pg_assert_same('Şişli', ws_assist_outside_page_text(mb_convert_encoding('Şişli', 'Windows-1254', 'UTF-8'), 'text/plain; charset=windows-1254'), 'a page in another charset is still read in it');
+}
+
+function test_workspace_flow_assist_outside_page_text_meta_charset()
+{
+	// A page whose answer names no charset says it in its <meta>.
+	$body = '<html><head><meta charset="windows-1254"><title>x</title></head><body><p>' . mb_convert_encoding('Şişli şubesi', 'Windows-1254', 'UTF-8') . '</p></body></html>';
+
+	pg_assert_contains('Şişli şubesi', ws_assist_outside_page_text($body, 'text/html'));
+
+	$body = '<html><head><meta http-equiv="Content-Type" content="text/html; charset=iso-8859-9"></head><body>' . mb_convert_encoding('Ağaç', 'ISO-8859-9', 'UTF-8') . '</body></html>';
+
+	pg_assert_contains('Ağaç', ws_assist_outside_page_text($body, 'text/html'));
+}
+
+function test_workspace_flow_assist_outside_page_text_cells_apart()
+{
+	// A table's cells and a list's terms are not run together.
+	$text = ws_assist_outside_page_text('<table><tr><th>Desi</th><th>Fiyat</th></tr><tr><td>1</td><td>120 TL</td></tr></table><dl><dt>Teslim</dt><dd>2 gün</dd></dl>', 'text/html');
+
+	pg_assert_contains('Desi Fiyat', $text);
+	pg_assert_contains('1 120 TL', $text);
+	pg_assert_false(strpos($text, 'Teslim2') !== false, 'a term and its meaning apart');
+}
+
+function test_workspace_flow_assist_outside_page_text_script_cut_open()
+{
+	// A read that stops inside a script or a style gives none of its code.
+	$text = ws_assist_outside_page_text('<title>Tarife</title><p>Desi</p><script>var token = "abc"; window.x = "', 'text/html');
+
+	pg_assert_same("Tarife\nDesi", $text);
+	pg_assert_same('Tarife', ws_assist_outside_page_text('<title>Tarife</title><style>p { color: red', 'text/html'));
+}
+
+function test_workspace_flow_assist_outside_match_encoded_backslash()
+{
+	// A server that reads "\" as "/" would climb out of the listed path.
+	$list = array('https://kargofirmasi.com/tarife');
+
+	pg_assert_same('', ws_assist_outside_address_match('https://kargofirmasi.com/tarife/..%5cadmin', $list));
+	pg_assert_same('', ws_assist_outside_address_match('https://kargofirmasi.com/tarife/..%5Cadmin', $list));
+	pg_assert_same('https://kargofirmasi.com/tarife', ws_assist_outside_address_match('https://kargofirmasi.com/tarife/2026', $list));
+}
+
+function test_workspace_flow_assist_outside_default_port()
+{
+	// The scheme's own port is the address without one.
+	pg_assert_same('https://kargofirmasi.com/tarife', ws_assist_outside_address('https://kargofirmasi.com:443/tarife'));
+	pg_assert_same('http://old.example.com/', ws_assist_outside_address('http://old.example.com:80/'));
+	pg_assert_same('https://a.com:8443/', ws_assist_outside_address('https://a.com:8443'));
+	pg_assert_same('https://kargofirmasi.com/tarife', ws_assist_outside_address_match('https://kargofirmasi.com:443/tarife/2026', array('https://kargofirmasi.com/tarife')), 'a redirect naming the port stays on the list');
+}

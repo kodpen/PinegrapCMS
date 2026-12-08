@@ -395,7 +395,7 @@ foreach ($vp_volunteers as $id => $person) {
         'state' => pg_list_cell(pg_volunteer_pill($person['state']), 'align-middle', array('data-pg-sort-value' => $person['state'])),
         'roles' => pg_list_cell(h(implode(', ', $fits))),
         'hours' => pg_list_cell(h($vp_hours_text($person['year_minutes'])), 'align-middle', array('data-pg-sort-value' => $person['year_minutes'])),
-        'show_up' => pg_list_cell(($person['show_up'] !== null) ? h($person['show_up'] . '%') : '<span class="pg-text-meta">' . h(lang('No shifts yet.')) . '</span>', 'align-middle', array('data-pg-sort-value' => (int) $person['show_up'])),
+        'show_up' => pg_list_cell_export(pg_list_cell(($person['show_up'] !== null) ? h($person['show_up'] . '%') : '<span class="pg-text-meta">' . h(lang('No shifts yet.')) . '</span>', 'align-middle', array('data-pg-sort-value' => (int) $person['show_up'])), 'number', ($person['show_up'] !== null) ? (int) $person['show_up'] : false),
     ));
 }
 

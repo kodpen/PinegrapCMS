@@ -194,7 +194,7 @@ function pg_site_log_list_row($entry)
     }
 
     return array('id' => (string) $entry['log_id'], 'class' => $class, 'cells' => array(
-        'time' => pg_list_cell(get_relative_time(array('timestamp' => $entry['log_timestamp'])), '', array('data-pg-sort-value' => (string) (int) $entry['log_timestamp'])),
+        'time' => pg_list_cell_export(pg_list_cell(get_relative_time(array('timestamp' => $entry['log_timestamp'])), '', array('data-pg-sort-value' => (string) (int) $entry['log_timestamp'])), 'datetime', pg_list_export_time($entry['log_timestamp'] ?? null)),
         'type' => pg_list_cell($badge, '', array('data-pg-filter' => $type)),
         'user' => pg_list_cell(h($user), ''),
         'description' => pg_list_cell(pg_site_log_list_description($entry['log_description'], $type !== 'site', $entry['log_id']), ''),

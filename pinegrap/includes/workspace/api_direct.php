@@ -44,7 +44,7 @@ function ws_direct_api_routes()
             'mcp'         => false,
             'returns'     => array('list' => 'WorkspaceDirect'),
             'summary'     => 'List your direct messages',
-            'description' => 'The person\'s direct messages that hold a line, newest line first, at most 200: channel_id, the other person, unread (lines the other person wrote after the person\'s read mark), read_only (the talk is archived or the other person left the team) and last_message, the newest line as plain text. Read the lines with GET /workspace/channels/{channel_id}/messages. Only the person\'s own team devices session (POST /auth/login) reads direct messages; an application key or an OAuth connection is refused with 403 forbidden. An empty list while direct messages are off (the chat is switched off).',
+            'description' => 'The person\'s direct messages that hold a line, newest line first, at most 200: channel_id, the other person, unread (lines the other person wrote after the person\'s read mark), read_only (the talk is archived or the other person left the team) and last_message, the newest line as plain text; a line deleted for everyone, or by the person for themselves (Delete for me), comes with deleted true and neither text nor file_name. Read the lines with GET /workspace/channels/{channel_id}/messages. Only the person\'s own team devices session (POST /auth/login) reads direct messages; an application key or an OAuth connection is refused with 403 forbidden. An empty list while direct messages are off (the chat is switched off).',
             'params'      => array(),
         ),
         array(
@@ -162,6 +162,32 @@ function ws_api_direct_row($entry, $line)
 }
 
 /**
+ * A talk's newest line as GET /workspace/directs shows it to one of its two
+ * people. A line deleted for everyone, or one the reader deleted for
+ * themselves ("Delete for me"), is named deleted without its words or its
+ * file, as the sync names a line hidden since. Pure.
+ *
+ * @param array  $row    ws_messages row: id, sender_kind, sender_id, file_name, deleted_at, created_at
+ * @param int    $me     the reader
+ * @param bool   $hidden the reader deleted it for themselves
+ * @param string $text   its plain words (ws_plain_excerpt())
+ * @return array WorkspaceDirectLine
+ */
+function ws_api_direct_line($row, $me, $hidden, $text)
+{
+    $deleted = ((int) ($row['deleted_at'] ?? 0) > 0) || $hidden;
+
+    return array(
+        'id'        => (int) ($row['id'] ?? 0),
+        'text'      => $deleted ? '' : (string) $text,
+        'mine'      => ((string) ($row['sender_kind'] ?? '') === 'user') && ((int) ($row['sender_id'] ?? 0) === (int) $me),
+        'file_name' => $deleted ? '' : (string) ($row['file_name'] ?? ''),
+        'deleted'   => $deleted,
+        'at'        => api_time((int) ($row['created_at'] ?? 0)),
+    );
+}
+
+/**
  * The newest line of each listed talk, as plain text, read in one query.
  *
  * @param array   $viewer
@@ -182,19 +208,14 @@ function ws_api_direct_lines($viewer, $entries)
         return array();
     }
 
+    $hidden = ws_message_hidden_ids((int) $viewer['id'], $ids);
     $lines = array();
 
     foreach ((array) db_items("SELECT id, sender_kind, sender_id, body, file_name, deleted_at, created_at FROM ws_messages WHERE id IN (" . implode(',', $ids) . ")") as $row) {
-        $deleted = (int) $row['deleted_at'] > 0;
+        $id = (int) $row['id'];
+        $shown = !isset($hidden[$id]) && ((int) $row['deleted_at'] === 0);
 
-        $lines[(int) $row['id']] = array(
-            'id'        => (int) $row['id'],
-            'text'      => $deleted ? '' : ws_plain_excerpt($viewer, (string) $row['body']),
-            'mine'      => ((string) $row['sender_kind'] === 'user') && ((int) $row['sender_id'] === (int) $viewer['id']),
-            'file_name' => $deleted ? '' : (string) $row['file_name'],
-            'deleted'   => $deleted,
-            'at'        => api_time((int) $row['created_at']),
-        );
+        $lines[$id] = ws_api_direct_line($row, (int) $viewer['id'], isset($hidden[$id]), $shown ? ws_plain_excerpt($viewer, (string) $row['body']) : '');
     }
 
     return $lines;

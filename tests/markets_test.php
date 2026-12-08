@@ -88,7 +88,19 @@ function test_markets_country_summary()
 	pg_assert_same('Austria, Belgium, France', pg_market_country_summary(array(9, 2, 5), $names));
 	pg_assert_same('', pg_market_country_summary(array(), $names));
 	pg_assert_true(strpos(pg_market_country_summary(array(1, 2, 4, 5, 9), $names), 'Austria, Belgium, France') === 0);
-	pg_assert_true(strpos(pg_market_country_summary(array(1, 2, 4, 5, 9), $names), '2') !== false, 'the rest counted');
+	pg_assert_same('Austria, Belgium, France and 2 more countries', pg_market_country_summary(array(1, 2, 4, 5, 9), $names), 'the rest counted as countries');
+}
+
+// The countries cell has a key of its own: the shared "{var:1} and {var:2}
+// more" counts people in Turkish ("kişi daha").
+function test_markets_country_summary_turkish_counts_countries()
+{
+	$tr = pg_lang_map('tr');
+	$key = '{var:1} and {var:2} more countries';
+
+	pg_assert_true(isset($tr[$key]), 'the Turkish key exists');
+	pg_assert_true(strpos($tr[$key], 'ülke') !== false, 'the Turkish counts countries');
+	pg_assert_true(strpos($tr[$key], 'kişi') === false, 'the Turkish does not count people');
 }
 
 // A changed currency is refused while the market holds fixed prices; the

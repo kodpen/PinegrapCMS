@@ -93,6 +93,9 @@ function test_workspace_channel_agents_api_card_present()
 		'state_words'  => 'Ready',
 		'waiting'      => 0,
 		'usage_high'   => true,
+		'duty'         => "Reviews the plans.\nAnswers the architecture questions.",
+		'context'      => array('used' => 412000, 'size' => 1000000, 'percent' => 41, 'words' => 'Context 412k of 1M tokens (41%)'),
+		'feedback'     => array('7 days: 3 right · 1 wrong', '30 days: 9 right · 2 wrong'),
 	);
 	$out = ws_api_agent_card_present(25, $card);
 
@@ -100,6 +103,9 @@ function test_workspace_channel_agents_api_card_present()
 	pg_assert_same(api_time($now + 3600), $out['windows'][0]['resets_at'], 'a reset time as an API time');
 	pg_assert_same(92, $out['windows'][0]['percent']);
 	pg_assert_same(array('id' => 90, 'when' => '2 min ago'), $out['last_message']);
+	pg_assert_same($card['duty'], $out['duty'], 'the duty the card shows under the name');
+	pg_assert_same($card['context'], $out['context'], 'the reported context');
+	pg_assert_same($card['feedback'], $out['feedback'], 'the Right or Wrong lines');
 	pg_assert_same(array_keys(ws_api_agent_card_schema()), array_keys(array_intersect_key(ws_api_agent_card_schema(), $out)), 'every declared field is given');
 
 	foreach (array_keys($out) as $field) {
@@ -110,11 +116,17 @@ function test_workspace_channel_agents_api_card_present()
 
 	$card['last_message'] = null;
 	$card['windows'] = array();
+	$card['duty'] = '';
+	$card['context'] = null;
+	$card['feedback'] = array();
 
 	$plain = ws_api_agent_card_present(25, $card);
 
 	pg_assert_same(null, $plain['last_message']);
 	pg_assert_same(array(), $plain['windows']);
+	pg_assert_same('', $plain['duty']);
+	pg_assert_same(null, $plain['context'], 'no context reported');
+	pg_assert_same(array(), $plain['feedback'], 'nothing marked in 30 days');
 }
 
 function workspace_channel_agents_api_test_source($function)
@@ -168,4 +180,44 @@ function test_workspace_channel_agents_api_wake_handler_order()
 
 	pg_assert_contains('ws_agent_wake_system_line(', workspace_channel_agents_api_test_source('ws_command_wake'), '/wake leaves the same line');
 	pg_assert_contains('ws_api_agent_wake_parsed(', workspace_channel_agents_api_test_source('ws_api_agent_wake_set'), 'the agent\'s own route reads its input the same way');
+}
+
+// The answer of an add or change reads the agent's requests as the list
+// does: without them waiting is 0 and a working or waiting agent reads idle.
+function test_workspace_channel_agents_api_set_answer_counts_requests()
+{
+	$source = workspace_channel_agents_api_test_source('ws_api_channel_agents_set');
+	$save = strpos($source, 'ws_channel_agent_save(');
+	$counts = strpos($source, 'ws_agent_request_counts(');
+
+	pg_assert_true(($save !== false) && ($counts !== false) && ($save < $counts), 'the requests are counted after the write');
+	pg_assert_true((bool) preg_match('~ws_api_channel_agent_present\(\s*\$channel\[\'id\'\],\s*\$row,\s*\$counts,\s*\$now\s*\)~', $source), 'the row is presented with the counts and the same now');
+
+	$now = 1700000000;
+	$row = ws_channel_agent_shape(
+		array('wake_rule' => 'mention', 'tier' => 1, 'loop_guard' => 1, 'added_by' => 3, 'added_at' => $now - 60),
+		ws_agent_shape(array('id' => 7, 'kind' => 'model', 'handle' => 'helper', 'name' => 'Helper', 'status' => 'active'))
+	);
+	$agent = $row['agent'];
+	$counts = array(ws_agent_request_value($agent) => array('queued' => 2, 'working' => 0));
+	$out = ws_api_channel_agent_present(25, $row, $counts, $now);
+
+	pg_assert_same(2, $out['waiting'], 'the requests queued for it');
+	pg_assert_same('waiting', $out['state']);
+}
+
+// The tier is changed by a manager of the channel (ws_can_manage_channel():
+// its owner and staff in it), as the route's refusals say.
+function test_workspace_channel_agents_api_tier_named_for_a_manager()
+{
+	$route = workspace_channel_agents_api_test_route('workspace.channels.agents.set');
+	$tier = null;
+
+	foreach ($route['params'] as $param) {
+		$tier = ($param['name'] === 'tier') ? $param : $tier;
+	}
+
+	pg_assert_true(is_array($tier), 'the tier field');
+	pg_assert_contains('a manager of the channel', $tier['description']);
+	pg_assert_true(strpos($tier['description'], 'owner') === false, 'not the owner alone');
 }

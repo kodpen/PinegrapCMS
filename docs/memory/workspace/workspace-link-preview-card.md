@@ -17,4 +17,6 @@ description: The link preview card under a Workspace message (#9900): payload fi
 ## What is left out?
 - The page's picture (fetched by the reader's browser it would give the reader's address to that site; a small copy kept on the site is a step of its own), more than one card on a message, and video players. Each waits for a later yes of the owner.
 
+API: `link_preview.can_remove` and `POST /workspace/messages/{id}/link-preview/delete` (`workspace-api-own-marks.md`).
+
 Record, reader and switch: `workspace-link-preview.md`. Tests: `tests/workspace_link_preview_test.php`.

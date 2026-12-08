@@ -15,6 +15,7 @@ description: Office files written over the API and MCP (GO4): cells and paragrap
 - `version` (required): the read's (`workspace-office-file-api.md`). A file changed since is `409 changed_meanwhile`, told before the file is opened.
 - `cells` for a workbook: `{sheet, cell, value}`. `sheet` by name, the first shown sheet when left out (`ws_api_office_sheet_index()`, as the read); `ws_api_office_cell_changes()` turns it into the saver's `{sheet: index, name, cell, value}` over `pg_office_xlsx_sheets()`, the list the save itself indexes. A value starting with `=` is a formula, `true`/`false` become TRUE/FALSE.
 - `paragraphs` for a document: `{p, text}`, `{p, delete: true}`, `{after: p, text}`, each with `kind` and `align`; `ws_api_office_paragraph_changes()` refuses any other key (`WS_API_OFFICE_PARAGRAPH_KEYS`): format stretches, tables and pictures stay with the preview window.
+- Checked before the saver, whose input refusal reads "could not be saved" (a 500), PR #14450: a cell within column GR (`PG_OFFICE_MAX_COLUMNS`); `delete` a boolean, not beside `after`; `kind`/`align` the editor's; a `p` change with text, kind, align or `delete: true`.
 - At most `WS_API_OFFICE_CHANGES_MAX` (5000, the window's `PG_OFFICE_EDIT_MAX_CHANGES`). All or none; a refusal says "Change N of M was not saved." on `cells` or `paragraphs`.
 - The bytes come from `ws_file_office_edited()`: copy in data/temp, the window's saver (`pg_office_xlsx_save()` / `pg_office_docx_save()`, its locks and refusals), the copy deleted. The message's file is never written to.
 

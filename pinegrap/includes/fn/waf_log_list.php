@@ -311,7 +311,9 @@ function pg_waf_log_list_row(array $event, $now)
 
     $match = '<span class="fg-secondary">' . h($event['target']) . '</span><div><code>' . h($event['matched']) . '</code></div>';
 
-    return array('id' => (string) (int) ($event['id'] ?? 0), 'class' => 'unselectable', 'cells' => array(
+    // What "Export this view to Excel" writes: the first hit's moment (the
+    // last hit and its age are not in the file), the counts as numbers.
+    return array('id' => (string) (int) ($event['id'] ?? 0), 'class' => 'unselectable', 'cells' => pg_list_cells_export(array(
         'time' => pg_list_cell($time, 'small text-nowrap'),
         'hits' => pg_list_cell($hits, 'small'),
         'action' => pg_list_cell('<span class="badge ' . h($badge[0]) . '">' . h($badge[1]) . '</span>', ''),
@@ -322,7 +324,11 @@ function pg_waf_log_list_row(array $event, $now)
         // width limit sits on an inner block that wraps.
         'request' => pg_list_cell('<div class="text-break" style="white-space:normal;min-width:10rem;max-width:22rem;">' . $request . '</div>', 'small'),
         'match' => pg_list_cell('<div class="text-break" style="white-space:normal;min-width:8rem;max-width:16rem;">' . $match . '</div>', 'small'),
-    ));
+    ), array(
+        'time' => array('datetime', pg_list_export_time($event['log_timestamp'] ?? null)),
+        'hits' => array('number', max(1, (int) ($event['hit_count'] ?? 1))),
+        'score' => array('number', (int) ($event['score'] ?? 0)),
+    )));
 }
 
 /**

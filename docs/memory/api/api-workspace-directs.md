@@ -4,7 +4,7 @@ description: Direct messages over the API for their two people (GD1, GD2): /work
 ---
 
 ## Which routes are there? (`includes/workspace/api_direct.php`)
-- `GET /workspace/directs` (`workspace.directs.list`): `ws_api_directs_rows()` (`ws_directs_for()`) as `WorkspaceDirect` rows: `channel_id`, `person`, `unread`, `read_only`, `last_message` {id, text (plain), mine, file_name, deleted, at}. A talk with no line is not listed; empty while direct messages are off.
+- `GET /workspace/directs` (`workspace.directs.list`): `ws_api_directs_rows()` (`ws_directs_for()`) as `WorkspaceDirect` rows: `channel_id`, `person`, `unread`, `read_only`, `last_message` {id, text (plain), mine, file_name, deleted, at}; a line deleted for everyone or by the person for themselves (Delete for me) comes `deleted` with no text or file (`ws_api_direct_line()`). A talk with no line is not listed; empty while direct messages are off.
 - `POST /workspace/directs` (`workspace.directs.open`, `dry_run`): `ws_direct_open()`; 403 while off, 422 on `user_id` when `ws_direct_can_pair()` refuses.
 - `GET /workspace/directs/people` (`workspace.directs.people`): `ws_direct_people()`.
 

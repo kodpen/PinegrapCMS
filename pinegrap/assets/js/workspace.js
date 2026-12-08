@@ -9542,6 +9542,29 @@
     // the swatches. Each list floats like a popover (floatBox()); neither
     // stands open in the drawer. Gives the row and the two pickers (null
     // where the site has no palette or no icon list).
+    // The icon a channel's kind gives it, as ws_channel_kind_icon() derives
+    // it on the server: a new channel's form shows the icon it will be saved
+    // with.
+    function channelKindIcon(kind, customerType, contactId) {
+        if (kind === 'private') {
+            return 'bi-lock';
+        }
+
+        if (kind === 'guest') {
+            return 'bi-door-open';
+        }
+
+        if (customerType === 'user_account') {
+            return 'bi-person-badge';
+        }
+
+        if (customerType === 'erp_account') {
+            return 'bi-building';
+        }
+
+        return ((parseInt(contactId, 10) > 0) || (customerType === 'contact')) ? 'bi-person-vcard' : 'bi-hash';
+    }
+
     function channelLook(name, color, iconName, kindIcon) {
         var row = el('div', 'ws-look-row');
         var colors = (CFG.palette || []).length ? colorPicker(color) : null;
@@ -9770,7 +9793,7 @@
         // same for everybody; whoever may rename the channel may choose them.
         var look = channelLook(name, channel ? channel.color : (defaults.color || 0),
             channel && channel.icon_chosen ? channel.icon : (defaults.icon || ''),
-            channel ? channel.kind_icon : ((defaults.kind === 'private') ? 'bi-lock' : 'bi-hash'));
+            channel ? channel.kind_icon : channelKindIcon(defaults.kind || 'public', defaults.customer_type || '', defaults.contact_id || 0));
         var colors = look.colors;
         var icons = look.icons;
         var nameRow = formRow(t('channel_name'), look.node, t('channel_name_help'));
@@ -9802,13 +9825,10 @@
 
             general.appendChild(kind);
 
-            // A new channel's "none" icon follows the kind picked.
+            // A new channel's "none" icon follows the kind and the customer
+            // picked.
             if (icons) {
-                kind.addEventListener('change', function () {
-                    var picked = kind.querySelector('input:checked');
-
-                    icons.setKindIcon((picked && (picked.value === 'private')) ? 'bi-lock' : 'bi-hash');
-                });
+                kind.addEventListener('change', newKindIcon);
             }
 
             // A conversation with somebody who has no account is a room of
@@ -9880,8 +9900,21 @@
             });
         }
 
+        // The kind icon a new channel would be saved with, from the kind
+        // radio and the customer as they stand.
+        function newKindIcon() {
+            if (channel || !icons || !kind) {
+                return;
+            }
+
+            var picked = kind.querySelector('input:checked');
+
+            icons.setKindIcon(channelKindIcon(picked ? picked.value : 'public', customerId ? customerType : '', 0));
+        }
+
         function drawContact() {
             clear(contactShown);
+            newKindIcon();
 
             if (customerId && customerRef) {
                 contactShown.appendChild(chipNode({ type: customerRef.type, label: customerRef.label, icon: customerRef.icon }, function () {

@@ -465,8 +465,23 @@ function pg_customer_rhythm_list_row($record, $names, $now, $may_name = false)
     }
 
     $interval = (int) $record['interval_days'];
+    $day = function ($time) {
+        return ((int) $time > 0) ? date('Y-m-d', (int) $time) : false;
+    };
 
-    return array('id' => (string) (int) $record['id'], 'class' => 'unselectable', 'cells' => $cells + array(
+    // What "Export this view to Excel" writes: the expected value in the
+    // site's currency, the chance in per cent, the counts, and the days as
+    // dates (the "days ago" line is not in the file). A dash stays text.
+    $figures = array(
+        'expected' => array('money', (int) $record['expected_value']),
+        'chance' => array('number', (int) $record['chance']),
+        'orders' => array('number', (int) $record['orders']),
+        'last' => array('date', $day($record['last_order_at'])),
+        'interval' => array('number', ($interval > 0) ? $interval : false),
+        'next_due' => array('date', $day($record['next_due_at'])),
+    );
+
+    return array('id' => (string) (int) $record['id'], 'class' => 'unselectable', 'cells' => pg_list_cells_export($cells + array(
         'stage' => pg_list_cell(($stage !== '') ? '<span class="pg-pill pg-tone-' . pg_customer_rhythm_stage_tone($stage) . '">' . h($labels[$stage]) . '</span>' : '<span class="fg-secondary">' . h(lang('Not yet known')) . '</span>'),
         'expected' => pg_list_cell(h(pg_report_view_money((int) $record['expected_value'], $symbol)), 'text-end'),
         'chance' => pg_list_cell(h(lang(array('string' => '{var:1}%', 'vars' => array((int) $record['chance'])))), 'text-end'),
@@ -474,7 +489,7 @@ function pg_customer_rhythm_list_row($record, $names, $now, $may_name = false)
         'last' => pg_list_cell($date($record['last_order_at']) . '<div class="fg-secondary small">' . h(lang(array('string' => '{var:1} days ago', 'vars' => array(pg_customer_rhythm_days_since($record, $now))))) . '</div>', 'text-nowrap', array('data-pg-sort-value' => (string) (int) $record['last_order_at'])),
         'interval' => pg_list_cell(($interval > 0) ? h(lang(array('string' => '{var:1} days', 'vars' => array($interval)))) : '<span class="fg-secondary">—</span>', 'text-end'),
         'next_due' => pg_list_cell($date($record['next_due_at']), 'text-nowrap', array('data-pg-sort-value' => (string) (int) $record['next_due_at'])),
-    ));
+    ), $figures));
 }
 
 /**

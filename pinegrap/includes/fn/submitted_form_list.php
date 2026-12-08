@@ -1354,8 +1354,9 @@ function pg_submitted_form_list_vote_cells($rows)
 
         foreach ($row['cells'] as $key => $cell) {
             if ($key === 'actions') {
-                $cells['helpful_yes'] = pg_list_cell(pg_kb_vote_count_cell($record, 'yes'));
-                $cells['helpful_no'] = pg_list_cell(pg_kb_vote_count_cell($record, 'no'));
+                // The file writes the count; none is an empty cell, as shown.
+                $cells['helpful_yes'] = pg_list_cell_export(pg_list_cell(pg_kb_vote_count_cell($record, 'yes')), 'number', ((int) ($record['yes'] ?? 0) > 0) ? (int) $record['yes'] : null);
+                $cells['helpful_no'] = pg_list_cell_export(pg_list_cell(pg_kb_vote_count_cell($record, 'no')), 'number', ((int) ($record['no'] ?? 0) > 0) ? (int) $record['no'] : null);
             }
 
             $cells[$key] = $cell;
@@ -1603,7 +1604,12 @@ function pg_submitted_form_list_row($row, $contacts_access)
 
     $cells['actions'] = pg_list_cell('<a class="btn-data-control m-1 btn btn-outline theme-primary border-2" title="' . h(lang('Edit')) . '" aria-label="' . h(lang(array('string' => 'Edit {var:1}', 'vars' => $name))) . '" href="' . h($edit_url) . '"><i class="bi bi-pencil" aria-hidden="true"></i></a>', 'align-middle text-nowrap action-buttons');
 
-    return array('id' => $id, 'class' => '', 'cells' => $cells);
+    // What "Export this view to Excel" writes: the moments from the record,
+    // without the "by <user>" beside them.
+    return array('id' => $id, 'class' => '', 'cells' => pg_list_cells_export($cells, array(
+        'submitted' => array('datetime', pg_list_export_time($row['submitted_timestamp'] ?? null)),
+        'last_modified' => array('datetime', pg_list_export_time($row['last_modified_timestamp'] ?? null)),
+    )));
 }
 
 /**

@@ -831,6 +831,8 @@ function ws_direct_unread_count($user_id)
     return (int) db_value("SELECT COUNT(*) FROM ws_channel_members m
         INNER JOIN ws_channels c ON c.id = m.channel_id AND c.kind = 'direct'
         INNER JOIN ws_messages msg ON msg.channel_id = c.id AND msg.id > m.last_read_id AND msg.deleted_at = 0
-            AND msg.sender_kind <> 'system' AND NOT (msg.sender_kind = 'user' AND msg.sender_id = '" . $user_id . "')
+            AND msg.sender_kind <> 'system' AND NOT (msg.sender_kind = 'user' AND msg.sender_id = '" . $user_id . "')"
+            // A group of files counts once, by its head, as in a channel.
+            . ws_file_group_counted_sql('msg') . "
         WHERE m.user_id = '" . $user_id . "'");
 }

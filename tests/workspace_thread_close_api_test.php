@@ -98,3 +98,17 @@ function test_ws_thread_close_api_writes_rehearse_after_the_shared_check()
 		pg_assert_contains($calls[0], ws_thread_close_api_test_source($calls[2]), $calls[2] . '() runs the same check');
 	}
 }
+
+// A request in an earlier version of a cleared conversation is kept as it
+// was: the panel's action guard refuses Take back and Close there, so the
+// route refuses it too, before its dry run stops.
+function test_ws_thread_close_api_approval_in_the_past_is_refused_before_the_stop()
+{
+	$source = ws_thread_close_api_test_source('ws_api_approvals_close');
+	$past = strpos($source, 'ws_message_in_past(');
+	$stop = strpos($source, 'api_dry_run_stop(');
+
+	pg_assert_true($past !== false, 'the route asks whether the request is in an earlier version of the conversation');
+	pg_assert_true(($past !== false) && ($stop !== false) && ($past < $stop), 'it asks before the dry run stops');
+	pg_assert_contains('earlier version of the conversation', $source, 'the refusal is the panel\'s sentence');
+}

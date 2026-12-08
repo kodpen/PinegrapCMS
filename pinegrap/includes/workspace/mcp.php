@@ -2675,7 +2675,7 @@ function ws_mcp_settings_card($self_url, $viewer, $liveform = null, $form = null
 
         // Site Settings: the form and the tools open in the server's drawer.
         if ($form !== null) {
-            $row = '<div class="ws-agset-row' . (($server['status'] !== 'active') ? ' opacity-75' : '') . '"';
+            $row = '<div class="ws-agset-row ws-mcp-row' . (($server['status'] !== 'active') ? ' opacity-75' : '') . '"';
             $inner = '>' . $line . '
                 ' . $end . '
             </div>';
@@ -2689,7 +2689,7 @@ function ws_mcp_settings_card($self_url, $viewer, $liveform = null, $form = null
         }
 
         $list .= '
-            <div class="ws-agset-row' . (($server['status'] !== 'active') ? ' opacity-75' : '') . '" id="ws-mcp-' . $id . '">' . $line . '
+            <div class="ws-agset-row ws-mcp-row' . (($server['status'] !== 'active') ? ' opacity-75' : '') . '" id="ws-mcp-' . $id . '">' . $line . '
                 ' . $end . '
             </div>
             <div class="collapse' . ($open ? ' show' : '') . '" id="ws-mcp-edit-' . $id . '">

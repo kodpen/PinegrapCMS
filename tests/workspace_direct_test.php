@@ -219,3 +219,17 @@ function test_workspace_direct_the_schema_step()
 	pg_assert_contains("ENUM('public','private','guest','thread','mailbox','direct') NOT NULL DEFAULT 'public'", $source);
 	pg_assert_contains("strpos((string) \$kind['Type'], \"'direct'\") === false", $source, 'widened only when the value is missing');
 }
+
+// A group of files sent at once is one unread line, as in a channel: both
+// unread counts of direct messages (the list's rows and GET /workspace/directs
+// through ws_directs_for(), the Workspace row through ws_direct_unread_count())
+// count a group by its head only.
+function test_workspace_direct_unread_counts_a_file_group_once()
+{
+	$directs = pg_test_function_source('ws_directs_for');
+	$subquery = substr($directs, (int) strpos($directs, '(SELECT COUNT(*) FROM ws_messages msg'));
+	$subquery = substr($subquery, 0, (int) strpos($subquery, ' AS unread'));
+
+	pg_assert_contains("ws_file_group_counted_sql('msg')", $subquery, 'the unread subquery of ws_directs_for()');
+	pg_assert_contains("ws_file_group_counted_sql('msg')", pg_test_function_source('ws_direct_unread_count'), 'the Workspace row\'s count');
+}

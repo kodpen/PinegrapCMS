@@ -43,6 +43,17 @@ function test_workspace_everyone_hint_by_name()
 	pg_assert_same(array(), ws_everyone_hint_by_name(array()), 'no rows, no names');
 }
 
+// "@herkes @coder": coder woke by its name in the same message, so the line
+// names only the channel's agents still asleep; none left, no line.
+function test_workspace_everyone_hint_by_name_leaves_out_the_woken()
+{
+	$rows = ws_everyone_hint_test_rows();
+
+	pg_assert_same(array('tester'), ws_everyone_hint_by_name($rows, array('agent:2')), 'an agent named beside the tag and woken is not named again');
+	pg_assert_same(array(), ws_everyone_hint_by_name($rows, array('agent:2', 'agent:5')), 'every channel agent woken by name: nothing to name');
+	pg_assert_false(ws_everyone_hint_due(true, true, '@herkes @coder @tester', false, ws_everyone_hint_by_name($rows, array('agent:2', 'agent:5'))), 'so no line says the tag woke nobody');
+}
+
 function test_workspace_everyone_hint_tag_woke()
 {
 	$rows = ws_everyone_hint_test_rows();

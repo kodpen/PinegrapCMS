@@ -98,7 +98,7 @@ function pg_referral_source_list_cells(array $source, array $quick_edit)
     return array(
         'name' => pg_list_cell('<a href="edit_referral_source.php?id=' . $id . '" data-pg-open>' . h($source['name']) . '</a>', 'align-middle', pg_list_edit_cell_attributes($quick_edit, 'name', $id, (string) $source['name'])),
         'code' => pg_list_cell(h($source['code']), 'align-middle', pg_list_edit_cell_attributes($quick_edit, 'code', $id, (string) $source['code'])),
-        'sort_order' => pg_list_cell($sort_order, 'align-middle', pg_list_edit_cell_attributes($quick_edit, 'sort_order', $id, $sort_order)),
+        'sort_order' => pg_list_cell_export(pg_list_cell($sort_order, 'align-middle', pg_list_edit_cell_attributes($quick_edit, 'sort_order', $id, $sort_order)), 'number', (int) $source['sort_order']),
         'last_modified' => pg_list_table_when_cell($source['timestamp'], (string) $source['user']),
     );
 }

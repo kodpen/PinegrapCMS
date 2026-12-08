@@ -72,7 +72,7 @@ function ws_thread_close_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceApproval',
             'summary'     => 'Take back or close an approval request',
-            'description' => 'Closes an open approval request with nothing decided, the way Take back (for the person who asked) and Close (for staff) on its card do: its outcome is withdrawn, the agents still to answer are asked no more, and the channel gets a line saying so. The owner of the application has to be the person who asked or staff (the User role closes only their own request), or 403 forbidden; a request already closed is refused with 422.',
+            'description' => 'Closes an open approval request with nothing decided, the way Take back (for the person who asked) and Close (for staff) on its card do: its outcome is withdrawn, the agents still to answer are asked no more, and the channel gets a line saying so. The owner of the application has to be the person who asked or staff (the User role closes only their own request), or 403 forbidden; a request already closed, or one in an earlier version of a cleared conversation, is refused with 422.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -148,6 +148,14 @@ function ws_api_approvals_close($params)
 {
     $viewer = ws_api_viewer();
     $approval = ws_api_approval_or_404($viewer, $params['id']);
+
+    // A request in an earlier version of a cleared conversation is kept as it
+    // was (eras.php): the panel's action guard refuses Take back and Close
+    // there before ws_approval_close() runs, so the route does the same.
+    if (function_exists('ws_message_in_past') && ws_message_in_past(ws_message((int) $approval['message_id']))) {
+        api_fail_validation(lang('This message is in an earlier version of the conversation, which is kept as it was.'));
+    }
+
     $checked = ws_approval_close_check($viewer, $approval);
 
     if ($checked['refusal'] === 'missing') {

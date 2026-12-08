@@ -46,9 +46,9 @@ define('WS_ASSIST_OUTSIDE_CALLS', 8);
 
 /**
  * An address as a box keeps it: http or https (https when none is
- * written), the host in small letters, no user name or password, no white
- * space, the fragment left out, the path '/' when empty; '' when it is no
- * such address. Pure.
+ * written), the host in small letters, the scheme's own port left out, no
+ * user name or password, no white space, the fragment left out, the path
+ * '/' when empty; '' when it is no such address. Pure.
  *
  * @param mixed $text
  * @return string
@@ -84,8 +84,11 @@ function ws_assist_outside_address($text)
     }
 
     $path = (string) ($parts['path'] ?? '');
+    // The scheme's own port is written as none, so both forms match.
+    $port = isset($parts['port']) ? (int) $parts['port'] : 0;
+    $port = ($port === (($scheme === 'https') ? 443 : 80)) ? 0 : $port;
 
-    return $scheme . '://' . $host . (isset($parts['port']) ? ':' . (int) $parts['port'] : '')
+    return $scheme . '://' . $host . (($port > 0) ? ':' . $port : '')
         . (($path === '') ? '/' : $path) . (isset($parts['query']) && ($parts['query'] !== '') ? '?' . $parts['query'] : '');
 }
 
@@ -157,7 +160,7 @@ function ws_assist_outside_mcp_normalize($ids)
  * covers "/tarife/2026", never "/tarifeler"), any query, unless the listed
  * address has one, which is matched whole. An address listed as http may be
  * read over https, never the other way round. A path that climbs ("..",
- * also written %2e%2e) matches nothing. Pure.
+ * also written %2e%2e, or with a "\" or %5c for "/") matches nothing. Pure.
  *
  * @param string   $url
  * @param string[] $list ws_assist_outside_web_normalize()
@@ -174,7 +177,7 @@ function ws_assist_outside_address_match($url, $list)
     $parts = parse_url($url);
     $path = (string) ($parts['path'] ?? '/');
 
-    if (preg_match('#(^|/)\.{1,2}(/|$)#', rawurldecode(str_replace('\\', '/', $path)))) {
+    if (preg_match('#(^|/)\.{1,2}(/|$)#', str_replace('\\', '/', rawurldecode($path)))) {
         return '';
     }
 
@@ -210,6 +213,37 @@ function ws_assist_outside_address_match($url, $list)
 }
 
 /**
+ * A text without the start of a UTF-8 letter its last bytes leave
+ * unfinished (one to three bytes); the text as it is when it ends whole.
+ * Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_assist_outside_utf8_whole($text)
+{
+    $text = (string) $text;
+    $length = strlen($text);
+
+    for ($back = 1; ($back <= 3) && ($back <= $length); $back++) {
+        $byte = ord($text[$length - $back]);
+
+        if ($byte < 0x80) {
+            return $text;
+        }
+
+        // The first byte of a letter of two, three or four bytes.
+        if ($byte >= 0xC0) {
+            $needs = ($byte >= 0xF0) ? 4 : (($byte >= 0xE0) ? 3 : 2);
+
+            return ($back < $needs) ? substr($text, 0, $length - $back) : $text;
+        }
+    }
+
+    return $text;
+}
+
+/**
  * A page's text: scripts, styles and the like left out, a line for each
  * block, entities read, runs of white space made one. A body that is not
  * UTF-8 is read in the charset its type names (else Latin-1). Pure.
@@ -222,8 +256,20 @@ function ws_assist_outside_page_text($body, $type)
 {
     $body = (string) $body;
 
+    // A read cut at its limit may end inside a letter: the broken tail is
+    // left out, so the page is not taken for one in another charset.
     if (!mb_check_encoding($body, 'UTF-8')) {
-        $charset = preg_match('/charset=["\']?([a-z0-9_-]+)/i', (string) $type, $match) ? $match[1] : 'ISO-8859-1';
+        $whole = ws_assist_outside_utf8_whole($body);
+
+        if (mb_check_encoding($whole, 'UTF-8')) {
+            $body = $whole;
+        }
+    }
+
+    if (!mb_check_encoding($body, 'UTF-8')) {
+        // The answer's type names the charset, else the page's <meta>.
+        $charset = preg_match('/charset=["\']?([a-z0-9_-]+)/i', (string) $type, $match) ? $match[1]
+            : (preg_match('/<meta\b[^>]*\bcharset\s*=\s*["\']?([a-z0-9_-]+)/i', substr($body, 0, 4096), $match) ? $match[1] : 'ISO-8859-1');
         $converted = @mb_convert_encoding($body, 'UTF-8', in_array(strtoupper($charset), array_map('strtoupper', mb_list_encodings()), true) ? $charset : 'ISO-8859-1');
         $body = is_string($converted) ? $converted : '';
     }
@@ -233,8 +279,13 @@ function ws_assist_outside_page_text($body, $type)
     }
 
     $body = (string) preg_replace('#<(script|style|noscript|template|svg|iframe|object)\b.*?</\1\s*>#is', ' ', $body);
+    // A read cut at its limit may stop inside one of them, or a comment.
+    $body = (string) preg_replace('#<(script|style|noscript|template|svg|iframe|object)\b.*$#is', ' ', $body);
     $body = (string) preg_replace('#<!--.*?-->#s', ' ', $body);
-    $body = (string) preg_replace('#<(br|/p|/div|/li|/tr|/h[1-6]|/title|/section|/article|/header|/footer|/blockquote|/pre|/table)\b[^>]*>#i', "\n", $body);
+    $body = (string) preg_replace('#<!--.*$#s', ' ', $body);
+    $body = (string) preg_replace('#<(br|/p|/div|/li|/tr|/h[1-6]|/title|/section|/article|/header|/footer|/blockquote|/pre|/table|/dt|/dd|/ul|/ol|/caption)\b[^>]*>#i', "\n", $body);
+    // A table's cells stand apart on their row.
+    $body = (string) preg_replace('#</t[dh]\s*>#i', ' ', $body);
     $text = html_entity_decode(strip_tags($body), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $lines = array();
 

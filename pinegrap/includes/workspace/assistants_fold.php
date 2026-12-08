@@ -161,10 +161,11 @@ function ws_assistants_fold_agents($facts)
 }
 
 /**
- * The MCP servers' line: how many, how many ask for a sign-in. A sign-in or
- * a server out of reach asks for attention.
+ * The MCP servers' line: how many, how many ask for a sign-in, how many have
+ * no tool on. A sign-in, a server out of reach or one with no tool on (the
+ * list's amber "No tool on": no assistant can use it) asks for attention.
  *
- * @param array $facts total, sign_in, unreachable, ready
+ * @param array $facts total, sign_in, unreachable, no_tool, ready
  * @return array line, pill, attention
  */
 function ws_assistants_fold_mcp($facts)
@@ -172,6 +173,7 @@ function ws_assistants_fold_mcp($facts)
     $total = (int) ($facts['total'] ?? 0);
     $sign_in = (int) ($facts['sign_in'] ?? 0);
     $unreachable = (int) ($facts['unreachable'] ?? 0);
+    $no_tool = (int) ($facts['no_tool'] ?? 0);
 
     if ($total === 0) {
         return array('line' => lang('No server yet'), 'pill' => null, 'attention' => false);
@@ -183,17 +185,23 @@ function ws_assistants_fold_mcp($facts)
         $line .= ' · ' . lang(array('string' => '{var:1} asks for a sign-in', 'vars' => $sign_in));
     }
 
+    if ($no_tool > 0) {
+        $line .= ' · ' . lang(array('string' => '{var:1} with no tool on', 'vars' => $no_tool));
+    }
+
     if ($unreachable > 0) {
         $pill = array(lang('Cannot be reached'), 'pg-tone-rose');
     } elseif ($sign_in > 0) {
         $pill = array(lang('Sign-in needed'), 'pg-tone-amber');
+    } elseif ($no_tool > 0) {
+        $pill = array(lang('No tool on'), 'pg-tone-amber');
     } elseif ((int) ($facts['ready'] ?? 0) === $total) {
         $pill = array(lang('Ready'), 'pg-tone-teal');
     } else {
         $pill = null;
     }
 
-    return array('line' => $line, 'pill' => $pill, 'attention' => ($sign_in + $unreachable) > 0);
+    return array('line' => $line, 'pill' => $pill, 'attention' => ($sign_in + $unreachable + $no_tool) > 0);
 }
 
 /**
@@ -290,11 +298,11 @@ function ws_assistants_fold_facts_agents($agents, $requests, $now)
 
 /**
  * @param array $servers ws_mcp_servers()
- * @return array total, sign_in, unreachable, ready
+ * @return array total, sign_in, unreachable, no_tool, ready
  */
 function ws_assistants_fold_facts_mcp($servers)
 {
-    $facts = array('total' => count($servers), 'sign_in' => 0, 'unreachable' => 0, 'ready' => 0);
+    $facts = array('total' => count($servers), 'sign_in' => 0, 'unreachable' => 0, 'no_tool' => 0, 'ready' => 0);
 
     foreach ($servers as $server) {
         $state = ws_mcp_server_state($server)['state'];
@@ -303,6 +311,8 @@ function ws_assistants_fold_facts_mcp($servers)
             $facts['sign_in']++;
         } elseif ($state === 'unreachable') {
             $facts['unreachable']++;
+        } elseif ($state === 'no_tool_on') {
+            $facts['no_tool']++;
         } elseif ($state === 'ready') {
             $facts['ready']++;
         }

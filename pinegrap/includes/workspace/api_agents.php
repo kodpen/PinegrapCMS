@@ -58,8 +58,8 @@ function ws_agent_api_routes()
             'handler'     => 'ws_api_channel_agent_card',
             'returns'     => 'WorkspaceAgentCard',
             'summary'     => 'The agent card of one agent of a channel',
-            'description' => 'The card the channel opens on an agent\'s name, for a channel the owner of the application may read: role, state and the requests waiting for it, last seen, its last self-report of model and usage (unchecked; stale when a day old), today\'s answered and failed requests, its last message here, the channels it is in that the owner reads, its tier and what wakes it here. A channel the owner may not read, or an agent not in it: 404 not_found; the database not updated yet: 503 service_unavailable.',
-            'details'     => 'The card opens on the agent\'s name or picture. state is paused, working, late for not seen, waiting or idle. The words fields (role, seen, wake, reported, state_words, a window\'s resets, last_message.when) are in the site\'s language.',
+            'description' => 'The card the channel opens on an agent\'s name, for a channel the owner of the application may read: role, duty, state and the requests waiting for it, last seen, its last self-report of model, usage and context (unchecked; stale when a day old), today\'s requests, Right or Wrong marks, its last message here, the channels it is in that the owner reads, its tier and what wakes it here. A channel the owner may not read, or an agent not in it: 404 not_found; the database not updated yet: 503 service_unavailable.',
+            'details'     => 'The card opens on the agent\'s name or picture. state is paused, working, late for not seen, waiting or idle. The words fields (role, seen, wake, reported, state_words, a window\'s resets, context.words, feedback, last_message.when) are in the site\'s language. today counts the answered and failed requests; feedback is the Right or Wrong marks of its answers over 7 and 30 days, empty while nothing was marked in 30 days; context is null when the last report named none.',
             'params'      => array(
                 $id,
                 array('name' => 'agent_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -82,7 +82,7 @@ function ws_agent_api_routes()
                 array('name' => 'agent_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'wake_rule', 'in' => 'body', 'type' => 'enum', 'values' => ws_agent_wake_rules(), 'description' => 'mention: its @handle; all: every message; prefix: a message starting with wake_prefix; replies: replies to its own messages.'),
                 array('name' => 'wake_prefix', 'in' => 'body', 'type' => 'string', 'max_length' => 32, 'description' => 'For wake_rule prefix, such as [ci].'),
-                array('name' => 'tier', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 3, 'description' => '1 reading and messages, 2 reversible record changes, 3 irreversible ones. Only the owner of the channel changes it.'),
+                array('name' => 'tier', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 3, 'description' => '1 reading and messages, 2 reversible record changes, 3 irreversible ones. Only a manager of the channel changes it.'),
                 array('name' => 'loop_guard', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether the loop-guard text goes into the agent\'s brief here.'),
             ),
         ),
@@ -191,6 +191,7 @@ function ws_api_agent_card_schema()
         'avatar'       => 'string',
         'role'         => 'string',
         'role_key'     => 'string',
+        'duty'         => 'string',
         'state'        => 'string',
         'state_words'  => 'string',
         'waiting'      => 'integer',
@@ -198,10 +199,14 @@ function ws_api_agent_card_schema()
         'seen_state'   => 'string',
         'model'        => 'string',
         'windows'      => array(array('name' => 'string', 'label' => 'string', 'percent' => 'integer', 'resets_at' => 'datetime?', 'resets' => 'string', 'high' => 'boolean')),
+        // used, size and percent (null without a size) and its words; null
+        // when the last report named no context.
+        'context'      => 'object?',
         'reported'     => 'string',
         'stale'        => 'boolean',
         'usage_high'   => 'boolean',
         'today'        => array('answered' => 'integer', 'failed' => 'integer'),
+        'feedback'     => array('string'),
         'last_message' => 'WorkspaceAgentCardMessage?',
         'channels'     => array(array('id' => 'integer', 'name' => 'string')),
         'tier'         => 'integer',
@@ -436,7 +441,12 @@ function ws_api_channel_agents_set($params)
 
     foreach (ws_channel_agents($channel['id']) as $row) {
         if ((int) $row['agent']['id'] === (int) $agent['id']) {
-            api_ok(ws_api_channel_agent_present($channel['id'], $row));
+            // The requests queued for it and in hand, as the list reads
+            // them: without them a working or waiting agent reads idle.
+            $now = time();
+            $counts = ws_agent_request_counts(array($row['agent']), $now);
+
+            api_ok(ws_api_channel_agent_present($channel['id'], $row, $counts, $now));
         }
     }
 

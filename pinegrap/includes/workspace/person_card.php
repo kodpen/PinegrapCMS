@@ -99,7 +99,10 @@ function ws_person_card_away($events, $user_id, $departments, $today, $mail_away
         $out[] = array('start' => $start, 'end' => $end, 'now' => ($start <= $today), 'source' => 'plan', 'title' => (string) ($event['title'] ?? ''));
     }
 
-    if (is_array($mail_away) && ((string) $mail_away['end'] >= $today) && !isset($seen[$mail_away['start'] . '|' . $mail_away['end']])) {
+    // The same days ahead as the plan is read for (ws_person_card()).
+    $last = gmdate('Y-m-d', strtotime($today . ' 12:00:00 UTC') + WS_PERSON_CARD_AWAY_DAYS * 86400);
+
+    if (is_array($mail_away) && ((string) $mail_away['end'] >= $today) && ((string) $mail_away['start'] <= $last) && !isset($seen[$mail_away['start'] . '|' . $mail_away['end']])) {
         $out[] = array('start' => (string) $mail_away['start'], 'end' => (string) $mail_away['end'], 'now' => ((string) $mail_away['start'] <= $today), 'source' => 'mail', 'title' => '');
     }
 
@@ -163,9 +166,24 @@ function ws_person_card_departments($user_id, $order, $departments, $names)
  */
 function ws_person_card_clock($timezone, $site, $now)
 {
-    $known = DateTimeZone::listIdentifiers();
-    $site = in_array((string) $site, $known, true) ? (string) $site : 'UTC';
-    $zone = in_array((string) $timezone, $known, true) ? (string) $timezone : $site;
+    // Any name DateTimeZone accepts, as sign-in and the pick list do:
+    // listIdentifiers() leaves out names such as Etc/Greenwich (the pick
+    // list's Dublin), Etc/UTC and old names PHP still knows.
+    $known = function ($name) {
+        if ($name === '') {
+            return false;
+        }
+
+        try {
+            new DateTimeZone($name);
+
+            return true;
+        } catch (Throwable $exception) {
+            return false;
+        }
+    };
+    $site = $known((string) $site) ? (string) $site : 'UTC';
+    $zone = $known((string) $timezone) ? (string) $timezone : $site;
     $date = new DateTime('@' . (int) $now);
     $date->setTimezone(new DateTimeZone($zone));
 

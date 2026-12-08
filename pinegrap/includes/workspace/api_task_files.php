@@ -43,7 +43,7 @@ function ws_task_files_api_routes()
             'returns'     => 'WorkspaceTask',
             'summary'     => 'Choose or clear a task\'s cover',
             'description' => 'Sets the picture its Board card shows, as "Use as cover" in the task drawer does: file_id a picture the task tags, 0 back to the first picture, -1 no cover. Answers with the task. Refused (422 on file_id): a file the task does not tag or that is no picture the owner may open. Whoever may change the task may (403 otherwise). A dry run makes the same checks; detail.changes is false when nothing changes.',
-            'details'     => 'A picture is jpg, png, gif, webp or avif. 0 falls back to the first picture the task tags, or its first product\'s. A site whose database is not upgraded yet answers 422. Announced as workspace.task.updated with changed cover. A file stops being the cover when the task no longer tags it; the choice falls back to the first picture.',
+            'details'     => 'A picture is jpg, png, gif, webp or avif. 0 falls back to the first picture the task tags, or its first product\'s. A site whose database is not upgraded yet answers 422. Announced as workspace.task.updated with changed cover when the choice changes; the cover already chosen writes nothing. A file stops being the cover when the task no longer tags it; the choice falls back to the first picture.',
             'params'      => array(
                 $id,
                 array('name' => 'file_id', 'in' => 'body', 'type' => 'int', 'min' => -1, 'required' => true, 'description' => 'A picture of the task\'s files, 0 for the first picture, -1 for none.'),
@@ -136,15 +136,34 @@ function ws_api_task_cover($params)
         api_fail_validation($check['error'], 'file_id');
     }
 
+    $changes = ws_api_task_cover_changes($task, $file_id);
+
     api_dry_run_stop('updated', 'workspace_task_cover', array(
         'task_id'       => (int) $task['id'],
         'cover_file_id' => $file_id,
-        'changes'       => ((int) ($task['cover_file_id'] ?? 0) !== $file_id),
+        'changes'       => $changes,
     ));
 
-    ws_task_cover_write($task, $file_id);
+    // The write moves the task's updated_at and announces
+    // workspace.task.updated (cover); the same choice again writes nothing.
+    if ($changes) {
+        ws_task_cover_write($task, $file_id);
+    }
 
     api_ok(ws_api_task_present($viewer, ws_task($task['id'])));
+}
+
+/**
+ * Whether a cover choice changes the task's: false when it is the stored
+ * one already. Pure.
+ *
+ * @param array $task    the ws_tasks row
+ * @param int   $file_id a tagged picture, 0 the first picture, -1 none
+ * @return bool
+ */
+function ws_api_task_cover_changes($task, $file_id)
+{
+    return ((int) ($task['cover_file_id'] ?? 0) !== (int) $file_id);
 }
 
 /**

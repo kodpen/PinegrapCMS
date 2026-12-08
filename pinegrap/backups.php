@@ -88,8 +88,8 @@ foreach ($directory as $backup_number => $backup_folder) {
 				<span class="badge rounded-pill theme-warning me-1" title="' . h(lang('This folder holds no complete backup and cannot be restored.')) . '">' . lang('Incomplete') . '</span>' : '') . '
 				' . h($backup_folder),
 				'align-middle', array('data-pg-sort-value' => $backup_folder)),
-			'last_modified' => pg_list_cell('<time datetime="' . date('c', $backup_time) . '">' . h(get_absolute_time(array('timestamp' => $backup_time, 'format' => 'plain_text'))) . '</time>',
-				'align-middle', array('data-pg-sort-value' => $backup_time)),
+			'last_modified' => pg_list_cell_export(pg_list_cell('<time datetime="' . date('c', $backup_time) . '">' . h(get_absolute_time(array('timestamp' => $backup_time, 'format' => 'plain_text'))) . '</time>',
+				'align-middle', array('data-pg-sort-value' => $backup_time)), 'datetime', pg_list_export_time($backup_time)),
 			'size' => pg_list_cell(h(convert_bytes_to_string($backup_size, 2)), 'align-middle', array('data-pg-sort-value' => $backup_size)),
 			'actions' => pg_list_cell(($backup_incomplete ? '' : '
 				<button type="submit" name="download_selected" value="Download '.h($backup_folder).'" class="m-1 btn-data-control btn btn-outline theme-primary border-2 " title="' . h(lang('Download')) . '" aria-label="' . h(lang(array('string' => 'Download {var:1}', 'vars' => array($backup_folder)))) . '"><i class="bi bi-download" aria-hidden="true"></i></button>') . '

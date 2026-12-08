@@ -1098,7 +1098,9 @@ function ws_message_send($viewer, $channel, $body, $options = array())
 
     // Announced for public channels only: a webhook receiver is not a member
     // of anything, and a private channel's words must not leave the site
-    // through a subscription its members never agreed to.
+    // through a subscription its members never agreed to. A message tag
+    // reads as its number alone: resolved with the writer's right it would
+    // carry the words of a private channel the writer reads.
     if ($channel['kind'] === 'public') {
         pg_announce('workspace.message.created', array(
             'id'          => $message_id,
@@ -1107,7 +1109,7 @@ function ws_message_send($viewer, $channel, $body, $options = array())
             'sender_id'   => ($app_id > 0) ? 0 : (int) $viewer['id'],
             'app_id'      => $app_id,
             'kind'        => $kind,
-            'text'        => ws_plain_text($viewer, $body),
+            'text'        => ws_plain_text($viewer, ws_message_refs_as_numbers($body)),
             'task_id'     => (int) ($options['task_id'] ?? 0),
             // The group of files it joins: the group's first message; 0 for
             // a message alone or a group's first file (ws_file_groups.php).

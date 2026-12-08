@@ -814,5 +814,21 @@ function pg_user_list_row($row, $view, $providers)
 
     $cells['last_online'] = pg_list_cell(($row['last_seen'] >= 1) ? get_relative_time(array('timestamp' => $row['last_seen'])) . ' ' : '[' . lang('Never') . ']');
 
-    return array('id' => $id, 'class' => '', 'cells' => $cells);
+    return array('id' => $id, 'class' => '', 'cells' => pg_list_cells_export($cells, pg_user_list_export_figures($row)));
+}
+
+/**
+ * What "Export this view to Excel" writes for a user's moments, from the
+ * record: the last change and the last time online. "[Never]" online stays
+ * its word. Pure.
+ *
+ * @param array $row a record of the users list
+ * @return array key => array(type, value), for pg_list_cells_export()
+ */
+function pg_user_list_export_figures($row)
+{
+    return array(
+        'last_modified' => array('datetime', pg_list_export_time($row['timestamp'] ?? null)),
+        'last_online' => array('datetime', (isset($row['last_seen']) && ($row['last_seen'] >= 1)) ? (int) $row['last_seen'] : false),
+    );
 }

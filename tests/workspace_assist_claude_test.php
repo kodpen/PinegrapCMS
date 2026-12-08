@@ -153,3 +153,16 @@ function test_workspace_assist_claude_job_ends()
 	pg_assert_contains('ws_assist_claude_kick()', pg_test_function_source('ws_ai_kick'), 'a job\'s request starts the routine');
 	pg_assert_contains('ws_assist_claude_readable($actor)', pg_test_function_source('ws_assist_gate'), 'the gate reads the kinds Claude\'s application reads, not Pinegrap AI\'s');
 }
+
+// a further request (an answer on the card, a reply) Claude never finished
+// fails alone, as the hourly look leaves it: no "stopped" line marks the
+// whole job unfinished
+function test_workspace_assist_claude_unfinished_followup_alone()
+{
+	$source = pg_test_function_source('ws_assist_claude_unfinished');
+	$log = strpos($source, "'stopped'");
+
+	pg_assert_true($log !== false);
+	pg_assert_true(strpos(substr($source, 0, $log), 'ws_assist_followup_of($row)') !== false, 'a further request logs no stop for its job');
+	pg_assert_true(strpos(substr($source, 0, $log), 'ws_assist_second_is($row)') !== false, 'nor does a review');
+}

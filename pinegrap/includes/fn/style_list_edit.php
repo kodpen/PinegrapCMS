@@ -187,8 +187,8 @@ function pg_style_list_cells(array $style, array $quick_edit, $folders, $pages, 
 
     return array(
         'name' => pg_list_cell('<a href="edit_' . $type . '_style.php?id=' . $id . '" data-pg-open>' . h($style['name']) . '</a>', 'align-middle text-nowrap', $attributes('name')),
-        'folders' => pg_list_cell(pg_format_number($folders, 0), 'align-middle', array('data-pg-sort-value' => (int) $folders)),
-        'pages' => pg_list_cell(pg_format_number($pages, 0), 'align-middle', array('data-pg-sort-value' => (int) $pages)),
+        'folders' => pg_list_cell_export(pg_list_cell(pg_format_number($folders, 0), 'align-middle', array('data-pg-sort-value' => (int) $folders)), 'number', (int) $folders),
+        'pages' => pg_list_cell_export(pg_list_cell(pg_format_number($pages, 0), 'align-middle', array('data-pg-sort-value' => (int) $pages)), 'number', (int) $pages),
         'theme' => pg_list_cell(h((string) $style['theme_name'])),
         // A collection left empty by an old save is A, as the site and the
         // edit screen read it.

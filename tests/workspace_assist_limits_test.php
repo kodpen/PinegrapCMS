@@ -134,9 +134,21 @@ function test_workspace_assist_limits_site_day()
 	pg_assert_same(2, ws_assist_changes_cap_of(20, 2, 0), 'the day is spent: nothing more');
 	pg_assert_same(2, ws_assist_changes_cap_of(20, 2, -4));
 	pg_assert_same(0, ws_assist_changes_cap_of(20, 0, 0));
-	pg_assert_contains('assist_job_id > 0 AND created_at >=', workspace_assist_limits_test_source('ws_assist_changes_cap'));
+	pg_assert_contains('ws_assist_changes_day_sql(', workspace_assist_limits_test_source('ws_assist_changes_cap'));
 	pg_assert_contains('ws_assist_changes_cap(', workspace_assist_limits_test_source('ws_assist_start'));
 	pg_assert_contains('ws_assist_changes_cap(', workspace_assist_limits_test_source('ws_assist_job_advance'));
+}
+
+function test_workspace_assist_limits_site_day_skips_trials()
+{
+	// A trial writes nothing, so its kept proposals use none of the day.
+	$sql = ws_assist_changes_day_sql(1765152000);
+	pg_assert_contains('FROM ws_ai_changes', $sql);
+	pg_assert_contains('LEFT JOIN ws_assist_jobs j ON j.id = c.assist_job_id', $sql, 'one query: the job is joined, not read per row');
+	pg_assert_contains('c.assist_job_id > 0', $sql);
+	pg_assert_contains('COALESCE(j.trial, 0) = 0', $sql, 'trial jobs are not counted; a deleted job still is');
+	pg_assert_contains("c.created_at >= '1765152000'", $sql, 'since midnight');
+	pg_assert_contains("c.created_at >= '0'", ws_assist_changes_day_sql('x'), 'the time is a number');
 }
 
 function test_workspace_assist_limits_hours()

@@ -54,7 +54,7 @@ foreach (pg_waiting_place_list() as $place) {
             'name' => pg_list_cell('<a href="' . $url . '" data-pg-open>' . h($place['name']) . '</a>'),
             'services' => pg_list_cell(($services !== '') ? h($services) : '<span class="pg-text-meta">' . h(lang('Not set')) . '</span>'),
             'desks' => pg_list_cell(h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array($place['desks_open'], $place['desks'])))), 'align-middle', array('data-pg-sort-value' => $place['desks_open'])),
-            'waiting' => pg_list_cell(h(pg_format_number($place['waiting'], 0)), 'align-middle', array('data-pg-sort-value' => $place['waiting'])),
+            'waiting' => pg_list_cell_export(pg_list_cell(h(pg_format_number($place['waiting'], 0)), 'align-middle', array('data-pg-sort-value' => $place['waiting'])), 'number', (int) $place['waiting']),
             'status' => pg_list_cell(pg_waiting_place_pill($place['status']), 'align-middle', array('data-pg-sort-value' => $place['status'])),
             // The menu opens on the body, above the rows that follow and
             // outside the list's clipping; Delete posts the list's form

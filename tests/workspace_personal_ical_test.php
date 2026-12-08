@@ -513,6 +513,32 @@ function test_workspace_personal_ical_windows_zone()
 	}
 }
 
+// Office 365 calendars name their zone tzone://Microsoft/<Windows name>;
+// Evolution and older Thunderbird put a path before the IANA name; Outlook
+// 2003-2007 wrote "(GMT+01.00) City" labels. Each is read as its zone, not
+// in the site's.
+function test_workspace_personal_ical_zone_prefixed_names()
+{
+	pg_assert_same('UTC', ws_ical_zone('tzone://Microsoft/Utc')->getName(), 'Office 365 UTC');
+	pg_assert_same('Europe/Istanbul', ws_ical_zone('tzone://Microsoft/Turkey Standard Time')->getName(), 'Office 365 with a Windows name');
+	pg_assert_same(null, ws_ical_zone('tzone://Microsoft/Custom'), 'a custom Office 365 zone stays unknown');
+	pg_assert_same('Europe/London', ws_ical_zone('/freeassociation.sourceforge.net/Tzfile/Europe/London')->getName(), 'Evolution, Tzfile path');
+	pg_assert_same('Europe/Berlin', ws_ical_zone('/freeassociation.sourceforge.net/Europe/Berlin')->getName(), 'Evolution, short path');
+	pg_assert_same('Europe/Berlin', ws_ical_zone('/mozilla.org/20050126_1/Europe/Berlin')->getName(), 'older Thunderbird');
+	pg_assert_same('America/Argentina/Buenos_Aires', ws_ical_zone('/citadel.org/20190914_1/America/Argentina/Buenos_Aires')->getName(), 'a three-part name after a path');
+	pg_assert_same(null, ws_ical_zone('/example.org/Nowhere/Land'), 'a path ending in no zone stays unknown');
+	pg_assert_same('Europe/London', ws_ical_zone('/Europe/London')->getName(), 'a bare path is its IANA name');
+	pg_assert_same('+01:00', ws_ical_zone('(GMT+01.00) Amsterdam / Berlin / Bern / Rome / Stockholm / Vienna')->getName(), 'an older Outlook label with a dot');
+	pg_assert_same('-05:00', ws_ical_zone('(GMT-05:00) Eastern Time (US & Canada)')->getName(), 'an older Outlook label with a colon');
+	pg_assert_same('UTC', ws_ical_zone('(GMT) Greenwich Mean Time : Dublin, Edinburgh, Lisbon, London')->getName(), 'an older Outlook label without an offset');
+	pg_assert_same(array('2026-11-04 13:00 -> 14:00 O365'), ws_personal_ical_test_read(array(
+		'BEGIN:VEVENT', 'UID:p1', 'SUMMARY:O365',
+		'DTSTART;TZID="tzone://Microsoft/Utc":20261104T100000',
+		'DTEND;TZID="tzone://Microsoft/Utc":20261104T110000',
+		'END:VEVENT',
+	)), 'an Office 365 event in UTC is shown at the site time');
+}
+
 // A calendar too large for the column keeps the events nearest to now, not
 // the oldest of the 62 past days: today's and the coming days' stay.
 function test_workspace_personal_ical_trim_keeps_nearest()

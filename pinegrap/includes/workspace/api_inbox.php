@@ -316,15 +316,38 @@ function ws_api_inbox_present_rows($viewer, $rows)
 }
 
 /**
+ * The condition on ws_inbox rows that keeps the lines a caller hears of, as
+ * ws_api_direct_inbox_rows() keeps them in a list: every line for a caller
+ * that reaches direct messages (the person's own team devices session), else
+ * the lines about no direct message. Pure.
+ *
+ * @param bool $reach ws_direct_api_reach()
+ * @return string '' or an " AND …" clause
+ */
+function ws_api_inbox_reach_where($reach)
+{
+    if ($reach) {
+        return '';
+    }
+
+    return " AND NOT EXISTS (SELECT 1 FROM ws_channels WHERE ws_channels.id = ws_inbox.channel_id AND ws_channels.kind = 'direct')";
+}
+
+/**
  * How many lines wait for a person, read now rather than from the badge's
- * cache: an answer after marking gives the count after it.
+ * cache: an answer after marking gives the count after it. A key or an OAuth
+ * connection, which can never open a direct message, does not count its
+ * lines.
  *
  * @param int $user_id
  * @return int
  */
 function ws_api_inbox_unread($user_id)
 {
-    return (int) db_value("SELECT COUNT(*) FROM ws_inbox WHERE user_id = '" . (int) $user_id . "' AND read_at = 0");
+    ws_api_direct_reads_open();
+
+    return (int) db_value("SELECT COUNT(*) FROM ws_inbox WHERE user_id = '" . (int) $user_id . "' AND read_at = 0"
+        . ws_api_inbox_reach_where(ws_direct_api_reach()));
 }
 
 /**
@@ -770,9 +793,27 @@ function ws_api_inbox_read($params)
     }
 
     // Somebody else's ids, and lines already read, are skipped rather than
-    // refused, as in the bell.
-    $updated = (int) db_value("SELECT COUNT(*) FROM ws_inbox WHERE user_id = '" . $user_id . "' AND read_at = 0"
-        . (($ids === 'all') ? '' : " AND id IN (" . implode(',', $ids) . ")"));
+    // refused, as in the bell. A direct message's lines are skipped too for
+    // a caller that can never list them (a key, an OAuth connection), so
+    // they stay unread on the person's own bell and Workspace count.
+    ws_api_direct_reads_open();
+
+    $where = "user_id = '" . $user_id . "' AND read_at = 0"
+        . (($ids === 'all') ? '' : " AND id IN (" . implode(',', $ids) . ")");
+    $reach_where = ws_api_inbox_reach_where(ws_direct_api_reach());
+
+    if ($reach_where !== '') {
+        // The rows are named one by one, as a person's unread rows are few.
+        $ids = array();
+
+        foreach ((array) db_items("SELECT id FROM ws_inbox WHERE " . $where . $reach_where) as $row) {
+            $ids[] = (int) $row['id'];
+        }
+
+        $updated = count($ids);
+    } else {
+        $updated = (int) db_value("SELECT COUNT(*) FROM ws_inbox WHERE " . $where);
+    }
 
     api_dry_run_stop('marked_read', 'workspace_inbox', array('count' => $updated));
 

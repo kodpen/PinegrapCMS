@@ -138,3 +138,59 @@ function test_workspace_note_lock_js_bundled_with_texts()
 		pg_assert_true(isset($strings[$key]), 'the text ' . $key . ' is sent to the screen');
 	}
 }
+
+function test_workspace_note_lock_js_asks_pin()
+{
+	$result = workspace_note_lock_js_test_node('return ["note_locked", "pin", "wait", "confirm", "", null, undefined].map(P.asksPin);');
+
+	if ($result === null) {
+		return;
+	}
+
+	// Unlock with the lock closed is refused with code note_locked
+	// (ws_note_lock_unlock_proof()); a wrong PIN typed with it with pin.
+	pg_assert_same(array(true, true, false, false, false, false, false), $result, 'Unlock asks for the PIN when the lock is closed');
+}
+
+function test_workspace_note_lock_js_open_after_new_pin()
+{
+	$result = workspace_note_lock_js_test_node('
+		return [
+			P.openAfterNewPin(P.EVERY_TIME, 12),
+			P.openAfterNewPin("0", 12),
+			P.openAfterNewPin(P.EVERY_TIME, 0),
+			P.openAfterNewPin(5, 12),
+			P.openAfterNewPin(P.UNTIL_SIGN_OUT, 12),
+			P.openAfterNewPin(undefined, 12)
+		];
+	');
+
+	if ($result === null) {
+		return;
+	}
+
+	// A new PIN opens the lock for the list (note 0); "every time" holds
+	// only for what it was opened for, so the note is opened with the PIN.
+	pg_assert_same(array(true, true, false, false, false, false), $result, 'a note asked for under "every time" is opened with the new PIN');
+}
+
+function test_workspace_note_lock_js_group_menu_offers_lock()
+{
+	$groups = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_note_groups.js');
+	$start = strpos($groups, 'function groupMenu(');
+	$menu = substr($groups, $start, strpos($groups, 'function folder(') - $start);
+
+	pg_assert_true(strpos($menu, 'ctx.groupMenuExtra') !== false, 'an own group\'s menu takes Lock / Unlock and Share the group (groupMenuExtra)');
+	pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'groupMenuExtra: function (group)') !== false, 'the screen hands groupMenuExtra over');
+}
+
+function test_workspace_note_lock_js_wait_said_in_dialogs()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_note_lock.js');
+	$start = strpos($script, 'function form(');
+	$form = substr($script, $start, strpos($script, 'function setUp(') - $start);
+
+	// The server's wait text always says 15 minutes; the dialogs say the
+	// minutes left, as the pane does.
+	pg_assert_true(strpos($form, 'reason(kit, error)') !== false, 'a refused dialog says the minutes of the pause left');
+}

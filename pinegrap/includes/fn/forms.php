@@ -1339,12 +1339,26 @@ function get_error_screen($content)
     return $output;
 }
 // Whether the sign-in screens of the software directory keep this visitor on
-// their built-in forms instead of the site's sign-in pages: the country
-// restriction refuses the site's pages to them but leaves the control panel
-// open, so a page of the site would turn them away. See
-// waf_country_keeps_to_panel().
-function pg_sign_in_kept_to_panel()
+// their built-in forms instead of the site's sign-in pages, because a page of
+// the site would turn them away:
+// - while maintenance mode holds (a new site held until its first design
+//   included), every page render gets the maintenance screen, so the site's
+//   login page would leave nobody a way to sign in and switch the mode off;
+// - the country restriction refuses the site's pages to them but leaves the
+//   control panel open (waf_country_keeps_to_panel()).
+// $maintenance and $now are pg_maintenance_settings() and the time, read
+// live when left out.
+function pg_sign_in_kept_to_panel($maintenance = null, $now = null)
 {
+    if (($maintenance === null) && function_exists('pg_maintenance_settings')) {
+        $maintenance = pg_maintenance_settings();
+    }
+
+    if (is_array($maintenance) && function_exists('pg_maintenance_holds')
+        && pg_maintenance_holds($maintenance['on'] ?? false, $maintenance['until'] ?? 0, ($now === null) ? time() : (int) $now)) {
+        return true;
+    }
+
     return function_exists('waf_country_keeps_to_panel') && waf_country_keeps_to_panel();
 }
 // The address of a sign-in screen for this visitor: the site's page of
@@ -1360,8 +1374,9 @@ function pg_sign_in_screen_url($page_type, $script)
 }
 function get_forgot_password_screen()
 {
-    // The site's forgot password page is a page of the site; a visitor the
-    // country restriction keeps to the panel gets the panel's own form.
+    // The site's forgot password page is a page of the site; a visitor kept
+    // to the panel (maintenance mode, the country restriction) gets the
+    // panel's own form.
     if (pg_sign_in_kept_to_panel()) {
         require_once(PG_FUNCTIONS_DIR . '/get_forgot_password.php');
         return output_header_secure() . get_forgot_password() . output_footer_secure();
@@ -1389,8 +1404,8 @@ function get_forgot_password_screen()
 function get_login_screen()
 {
     // The site's login page, legacy or designed, is a page of the site; a
-    // visitor the country restriction keeps to the panel gets the panel's own
-    // form, which posts to index.php like the others.
+    // visitor kept to the panel (maintenance mode, the country restriction)
+    // gets the panel's own form, which posts to index.php like the others.
     if (pg_sign_in_kept_to_panel()) {
         require_once(PG_FUNCTIONS_DIR . '/get_login.php');
         return output_header_secure(array('title' => lang('Login'))) . get_login() . output_footer_secure();

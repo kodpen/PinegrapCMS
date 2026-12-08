@@ -8,7 +8,7 @@ description: How every AI is told to write a Workspace message (bold, code, list
 
 ## Where is the text?
 - `includes/workspace/writing_rules.php` (#10774), pure, English, edited by no screen (as `includes/fn/ai_prompts.php`): `ws_writing_rules_lines()` (the lines, at most `WS_WRITING_RULES_MAX` = 800 characters together; 623 at #10774), `ws_writing_rules_short()` (one sentence), `ws_writing_rules_examples()` (the examples the lines quote) and `WS_WRITING_RULES_POINTER` (one sentence naming `GET /guide?topic=workspace&section=writing` and `guide_read`).
-- Only marks `includes/workspace/render.php` draws are named: bold, inline code, a list running to the paragraph's end then an empty line (`workspace-text-lists.md`), a table (header, row of dashes, rows), a "> " quote, a tag, a link. A heading stays text in a message (notes alone draw it).
+- Only marks `includes/workspace/render.php` draws are named: bold, inline code, a list running to the paragraph's end then an empty line (`workspace-text-lists.md`; numbered "1. ", "2. "), a table (header, row of dashes, rows), a "> " quote, a tag (a person `<@user:ID>`: `<#user:N>` is dropped when sent), a link. A heading stays text in a message (notes alone draw it).
 - The list rule itself was not changed for it: texts stored before lists were drawn keep their look.
 
 ## How is a pull request named?
@@ -25,4 +25,4 @@ description: How every AI is told to write a Workspace message (bold, code, list
 
 ## What do the tests hold?
 - `tests/workspace_writing_rules_test.php`: each example drawn through `ws_render_body()` as said (strong, code, ul, table, blockquote, a link), a heading and a bare `#12` left text, the length, the short form and the pointer one sentence each, the instructions carry the block before the rules and their version differs without it, the guide lists `(#writing)` within the topic's size, the three assistant prompt builders call the short form and keep no Markdown sentence of their own.
-- The same test: the four message routes' `text` descriptions end with the pointer, a sentence of its own.
+- Each tag the lines name is kept by `ws_tokens_normalise()`. The four message routes' `text` descriptions end with the pointer, a sentence of its own.

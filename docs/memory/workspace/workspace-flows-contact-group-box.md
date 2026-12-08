@@ -9,11 +9,13 @@ description: Flow box Add to or take out of a contact group (contact_group, #929
 - Added because the quick setup's drawn step "Kişiyi gruba ekle" had no box (`workspace-flows-quick-setup-rules.md`).
 
 ## Whose contact is it?
+- A contact named by a value that is filled in empty (an event or an earlier box with none) finds no contact and fails the box; it never falls back to the run's record (`ws_step_contact_group_from_run()`, the action's `named` flag). Before, it added the record's person, maybe another contact.
 - Empty contact: the run's record as the e-mail box reads its person (`ws_flow_mail_person_source()`): a contact run, an order's or a submitted form's `contact_id`, a received e-mail's conversation. A booking has no contact: the box fails.
 - The contact is read with the owner's rights (`ws_step_record_get_read($owner, 'contact', …)`), so a role-3 owner reaches only contacts of their groups.
 
 ## Which groups?
-- Groups filled by hand only (`pg_audience_hand_sql()`), every one from the manager role up, below it the groups given to the account (`ws_step_contact_group_choices()`, sent to the canvas as `steps.groups`; none, and the palette has no such box). A group switched to rules after publish is refused as the box runs (`pg_audience_group_is_dynamic()`), as every hand door is (`core/audiences-doors.md`).
+- Groups filled by hand only (`pg_audience_hand_sql()`), every one from the manager role up, below it the groups given to the account (`ws_step_contact_group_reach_where()`).
+- The canvas's list (`ws_step_contact_group_choices()`, `steps.groups`; none, and the palette has no such box) stops at 300 names; the check as the box runs reads its one group, so a group past them still runs (before, it failed with "Choose a contact group filled by hand…"). A group switched to rules after publish is refused as the box runs (`pg_audience_group_is_dynamic()`), as every hand door is (`core/audiences-doors.md`).
 - Owner needs the contacts right (`ws_change_allowed($viewer, 'contact')`).
 
 ## What does it never write?

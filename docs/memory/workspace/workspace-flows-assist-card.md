@@ -24,7 +24,7 @@ description: Work card of the flow box "Complete with an assistant": the one mes
 
 ## What do the buttons call?
 - Approve / Dismiss: today's `ws_ai_change_apply` / `ws_ai_change_dismiss`. Undo and Undo this run: `workspace-flows-assist-applies.md`. See the difference: `workspace-flows-assist-diff.md`.
-- Approve all / Dismiss all: one request `ws_assist_decide_all` (job_id, decision); decides only what the reader may, answers done/left/failed and a sentence naming what is left for others. Approve all asks first.
+- Approve all / Dismiss all: one request `ws_assist_decide_all` (job_id, decision); decides only what the reader may, answers done/waiting/left/failed and a sentence (waiting: `workspace-flows-assist-deciders.md`). Approve all asks first.
 - Stop: `ws_assist_stop` → `ws_assist_card_stop()` → `ws_assist_job_stop($job, 'person', $by)` then `ws_assist_job_advance()`; done work stays.
 
 ## How does it look?

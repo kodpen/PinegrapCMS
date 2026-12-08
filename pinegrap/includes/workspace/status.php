@@ -629,6 +629,21 @@ function ws_checkin_answer($viewer, $checkin_id, $text)
 }
 
 /**
+ * May the reader answer a check-in on its card? Only where they may post in
+ * its channel and the check-in is in the channel's current conversation,
+ * after the last message of an earlier version (ws_channel_floor()). Pure.
+ *
+ * @param bool $can_post   ws_can_post_channel() of the check-in's channel
+ * @param int  $message_id the check-in's message
+ * @param int  $floor      ws_channel_floor() of its channel, 0 when never cleared
+ * @return bool
+ */
+function ws_checkin_can_answer($can_post, $message_id, $floor)
+{
+    return $can_post && ((int) $message_id > (int) $floor);
+}
+
+/**
  * The cards under the messages of a page: a status update's state, or a
  * check-in with its answers and the people of the channel still to answer.
  *
@@ -730,7 +745,9 @@ function ws_status_cards_map($viewer, $message_ids)
             'count'      => count($list),
             'total'      => count($list) + count($waiting),
             'mine'       => $mine,
-            'can_answer' => $can_post[$channel_id],
+            // Not in an earlier version of a cleared conversation, which
+            // ws_checkin_answer_check() refuses.
+            'can_answer' => ws_checkin_can_answer($can_post[$channel_id], (int) $checkin['message_id'], ws_channel_floor($channel_id)),
         );
     }
 

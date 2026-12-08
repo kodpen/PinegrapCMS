@@ -41,6 +41,19 @@ function test_workspace_mail_check_due()
 	pg_assert_same(15, WS_MAIL_CHECK_GAP, 'the gap');
 }
 
+function test_workspace_mail_check_last_failure()
+{
+	pg_assert_same(null, ws_mail_check_last_failure(array('last_error' => '')), 'read well');
+	pg_assert_same(null, ws_mail_check_last_failure(array('last_error' => 'too_large|')), 'a mail over 25 MB left behind is no failure');
+	pg_assert_same(array('error' => 'auth', 'detail' => 'NO LOGIN failed'), ws_mail_check_last_failure(array('last_error' => 'auth|NO LOGIN failed')), 'the code and the server\'s words');
+	pg_assert_same(array('error' => 'timeout', 'detail' => ''), ws_mail_check_last_failure(array('last_error' => 'timeout')), 'no detail');
+
+	// A box that failed moments ago is told as failed on the next press,
+	// never counted as read ("No new e-mail").
+	$code = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_check.php');
+	pg_assert_contains('$failure = ws_mail_check_last_failure($box);', $code, 'the gap reads the last failure');
+}
+
 function test_workspace_mail_check_over_limit()
 {
 	pg_assert_false(ws_mail_check_over_limit(0), 'no counter (fails open)');

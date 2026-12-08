@@ -813,8 +813,24 @@ function pg_page_list_rows($view, $pages)
             . (($experiment_sheet > 0) ? '<a class="m-1 btn-data-control btn btn-outline theme-secondary border-2" title="' . h(lang('Experiments')) . '" aria-label="' . h(lang('Experiments')) . '" href="page_experiments.php?page_id=' . $experiment_sheet . '"><i class="bi bi-signpost-split" aria-hidden="true"></i></a>' : ''),
             'align-middle text-nowrap action-buttons');
 
-        $rows[] = array('id' => $id, 'class' => '', 'cells' => $cells);
+        $rows[] = array('id' => $id, 'class' => '', 'cells' => pg_list_cells_export($cells, pg_page_list_export_figures($page)));
     }
 
     return $rows;
+}
+
+/**
+ * What "Export this view to Excel" writes for a page's figures, from its
+ * record: the SEO impact (a dash when it is not measured stays text) and
+ * the last change's moment. Pure.
+ *
+ * @param array $page a record of pg_page_list_select()
+ * @return array key => array(type, value), for pg_list_cells_export()
+ */
+function pg_page_list_export_figures($page)
+{
+    return array(
+        'impact' => array('number', (isset($page['seo_impact']) && ($page['seo_impact'] !== null)) ? (int) $page['seo_impact'] : false),
+        'last_modified' => array('datetime', pg_list_export_time($page['page_timestamp'] ?? null)),
+    );
 }

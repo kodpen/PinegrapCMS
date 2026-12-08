@@ -1011,12 +1011,13 @@ function ws_assist_card_touch($job_id, $progress = false)
  * by one through today's route and its own check, so only what the reader
  * may decide is decided. What the check refuses is left for others; what
  * passes it but cannot be written (the record changed meanwhile) is
- * counted apart.
+ * counted apart, and so is an approval that only waits for the other
+ * deciders (assist_deciders.php).
  *
  * @param array  $viewer
  * @param int    $job_id
  * @param string $decision apply | dismiss
- * @return array ok, error, done, left, failed, text
+ * @return array ok, error, done, waiting, left, failed, text
  */
 function ws_assist_decide_all($viewer, $job_id, $decision)
 {
@@ -1024,7 +1025,7 @@ function ws_assist_decide_all($viewer, $job_id, $decision)
     $channel = $job ? ws_channel((int) $job['channel_id']) : null;
 
     if (!$job || !$channel || !ws_can_read_channel($viewer, $channel)) {
-        return array('ok' => false, 'error' => lang('That job could not be found.'), 'done' => 0, 'left' => 0, 'failed' => 0, 'text' => '');
+        return array('ok' => false, 'error' => lang('That job could not be found.'), 'done' => 0, 'waiting' => 0, 'left' => 0, 'failed' => 0, 'text' => '');
     }
 
     $apply = ($decision === 'apply');
@@ -1037,30 +1038,44 @@ function ws_assist_decide_all($viewer, $job_id, $decision)
     $counts = ws_assist_decide_each($ids, function ($id) use ($viewer, $apply) {
         return $apply ? ws_change_apply_check($viewer, $id)['ok'] : ws_change_dismiss_check($viewer, $id)['ok'];
     }, function ($id) use ($viewer, $apply) {
-        return $apply ? ws_change_apply($viewer, $id)['ok'] : ws_change_dismiss($viewer, $id)['ok'];
+        if (!$apply) {
+            return ws_change_dismiss($viewer, $id)['ok'];
+        }
+
+        $result = ws_change_apply($viewer, $id);
+
+        return ($result['ok'] && !empty($result['waiting'])) ? 'waiting' : $result['ok'];
     });
 
-    return array('ok' => true, 'error' => '') + $counts + array('text' => ws_assist_decide_all_text($apply, $counts['done'], $counts['left'], $counts['failed']));
+    return array('ok' => true, 'error' => '') + $counts + array('text' => ws_assist_decide_all_text($apply, $counts['done'], $counts['left'], $counts['failed'], $counts['waiting']));
 }
 
 /**
  * Decides each change in turn: one the check refuses is left for others,
  * one that passes it is decided, and counted apart when the decision
- * fails. Pure but for the callables.
+ * fails or only waits for the other deciders. Pure but for the callables.
  *
  * @param int[]    $ids
  * @param callable $may    id => bool, the route's own check
- * @param callable $decide id => bool, the route
- * @return array done, left, failed
+ * @param callable $decide id => bool|'waiting', the route; 'waiting' for an
+ *                         approval counted but not written yet
+ * @return array done, waiting, left, failed
  */
 function ws_assist_decide_each($ids, $may, $decide)
 {
-    $out = array('done' => 0, 'left' => 0, 'failed' => 0);
+    $out = array('done' => 0, 'waiting' => 0, 'left' => 0, 'failed' => 0);
 
     foreach ((array) $ids as $id) {
         if (!$may((int) $id)) {
             $out['left']++;
-        } elseif ($decide((int) $id)) {
+            continue;
+        }
+
+        $decided = $decide((int) $id);
+
+        if ($decided === 'waiting') {
+            $out['waiting']++;
+        } elseif ($decided) {
             $out['done']++;
         } else {
             $out['failed']++;
@@ -1075,15 +1090,25 @@ function ws_assist_decide_each($ids, $may, $decide)
  *
  * @param bool $apply
  * @param int  $done
- * @param int  $left   left for others
- * @param int  $failed could not be applied
+ * @param int  $left    left for others
+ * @param int  $failed  could not be applied
+ * @param int  $waiting approved, waiting for the other deciders
  * @return string
  */
-function ws_assist_decide_all_text($apply, $done, $left, $failed)
+function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0)
 {
-    $parts = array($apply
-        ? lang(array('string' => '{var:1} change{suffix:1} applied.', 'vars' => (int) $done, 'suffix' => ws_assist_card_plural((int) $done)))
-        : lang(array('string' => '{var:1} change{suffix:1} dismissed.', 'vars' => (int) $done, 'suffix' => ws_assist_card_plural((int) $done))));
+    $parts = array();
+
+    // "0 changes applied." is left out when the approvals only wait.
+    if (($done > 0) || ($waiting <= 0)) {
+        $parts[] = $apply
+            ? lang(array('string' => '{var:1} change{suffix:1} applied.', 'vars' => (int) $done, 'suffix' => ws_assist_card_plural((int) $done)))
+            : lang(array('string' => '{var:1} change{suffix:1} dismissed.', 'vars' => (int) $done, 'suffix' => ws_assist_card_plural((int) $done)));
+    }
+
+    if ($waiting > 0) {
+        $parts[] = lang(array('string' => '{var:1} approved, waiting for the other deciders.', 'vars' => (int) $waiting));
+    }
 
     if ($failed > 0) {
         $parts[] = lang(array('string' => '{var:1} could not be applied: the record changed meanwhile.', 'vars' => (int) $failed));

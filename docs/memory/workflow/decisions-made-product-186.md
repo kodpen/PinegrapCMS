@@ -12,8 +12,8 @@ description: Decisions made, product part 186 (2026-12-08): every panel list exp
 - The architect's answer: one export in the list driver, so every list gets it at once: the shown columns in their order, the current filter, search and sort, the selected rows or the whole list, built by the server with the user's rights. The CSV and today's full-column exports stay.
 - Asked: the export first and the import as its own plan after it (proposed); both in one plan; or the export only.
 - Owner: "Önce dışa aktarma, sonra içe aktarma".
-- Decided: the view export is built first (`plans/list-view-excel-export.md`). The import gets its own plan once the export has landed and been used.
+- Decided: the view export is built first (`ui/list-view-excel-export.md`). The import gets its own plan once the export has landed and been used.
 - The rules the architect gave for that import, to be asked again in its plan, not decided here: it only updates records, never adds or deletes; it writes only fields quick edit can change, through quick edit's own checks and rights; it shows a preview before it writes; a record changed on the site since the export is skipped and named.
 - For running sites: nothing existing changes; a list gains one button.
 
-Related: docs/memory/plans/list-view-excel-export.md, docs/memory/platform/list-excel-export.md, docs/memory/ui/list-table-overview.md
+Related: docs/memory/ui/list-view-excel-export.md, docs/memory/platform/list-excel-export.md, docs/memory/ui/list-table-overview.md

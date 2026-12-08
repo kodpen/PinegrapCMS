@@ -210,3 +210,19 @@ function test_short_link_form_one_time_hides_the_address()
 	pg_assert_true(strpos($form, 'id="short_link_summary_address_row"') !== false, 'the address row has an id');
 	pg_assert_true(strpos($add, "document.getElementById(\\'short_link_summary_address_row\\').style.display = (mode === \\'once\\') ? \\'none\\' : \\'\\';") !== false, 'one-time hides it');
 }
+
+// The name check the form and the meeting link route share: an empty name
+// is refused before anything is read.
+function test_short_link_name_check_requires_a_name()
+{
+	$checked = pg_short_link_name_check('', null);
+
+	pg_assert_same('', $checked['name'], 'no name');
+	pg_assert_same(lang('Name is required.'), $checked['error'], 'required');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
+	$start = strpos($source, 'function pg_short_link_form_validate_name(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_true(strpos($body, 'pg_short_link_name_check(') !== false, 'the form reads the name through the shared check');
+}

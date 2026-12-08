@@ -529,8 +529,23 @@ function ws_assist_changes_cap_of($box, $proposed, $day_left)
 }
 
 /**
+ * The query counting the site's day: every change a job proposed since
+ * $since, but a trial's. A trial writes nothing; its proposals are kept as
+ * stale rows only to show them, so they use none of the day. A change whose
+ * job is gone still counts. Pure.
+ *
+ * @param int $since unix time of the day's start
+ * @return string
+ */
+function ws_assist_changes_day_sql($since)
+{
+    return "SELECT COUNT(*) FROM ws_ai_changes c LEFT JOIN ws_assist_jobs j ON j.id = c.assist_job_id"
+        . " WHERE c.assist_job_id > 0 AND c.created_at >= '" . (int) $since . "' AND COALESCE(j.trial, 0) = 0";
+}
+
+/**
  * ws_assist_changes_cap_of() with the site's day counted now: every change
- * a job proposed since midnight in the site's zone.
+ * a job that is not a trial proposed since midnight in the site's zone.
  *
  * @param int $box
  * @param int $proposed
@@ -539,7 +554,7 @@ function ws_assist_changes_cap_of($box, $proposed, $day_left)
 function ws_assist_changes_cap($box, $proposed)
 {
     $day = (int) ws_assist_site_settings()['changes_day'];
-    $used = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id > 0 AND created_at >= '" . (int) strtotime('today') . "'");
+    $used = (int) db_value(ws_assist_changes_day_sql(strtotime('today')));
 
     return ws_assist_changes_cap_of($box, $proposed, $day - $used);
 }

@@ -70,6 +70,25 @@ function ws_mail_check_due($box, $now)
 }
 
 /**
+ * The failure a box's last read left (ws_mail_boxes.last_error, "error|detail"),
+ * null when it was read well. A mail over 25 MB left in the box is no
+ * failure: the box was read. Pure.
+ *
+ * @param array $box last_error
+ * @return array|null error, detail
+ */
+function ws_mail_check_last_failure($box)
+{
+    $parts = explode('|', (string) ($box['last_error'] ?? ''), 2);
+
+    if (($parts[0] === '') || ($parts[0] === 'too_large')) {
+        return null;
+    }
+
+    return array('error' => $parts[0], 'detail' => (string) ($parts[1] ?? ''));
+}
+
+/**
  * Whether a person pressed too often this minute. Pure.
  *
  * @param int $hits the count waf_rate_record() returned, this press included
@@ -206,9 +225,22 @@ function ws_mail_check_run($viewer, $box_id = 0)
     $until = microtime(true) + WS_MAIL_CHECK_BUDGET;
 
     foreach ($boxes as $box) {
-        // Read moments ago: its mail is already in.
+        // Read moments ago: its mail is already in, or the read failed and
+        // the list says so again rather than "No new e-mail".
         if (!ws_mail_check_due($box, time())) {
-            $out['read']++;
+            $failure = ws_mail_check_last_failure($box);
+
+            if ($failure) {
+                $out['failed'][] = array(
+                    'name'   => (string) $box['name'],
+                    'error'  => $failure['error'],
+                    'detail' => $failure['detail'],
+                    'host'   => (string) (ws_mail_box_settings($box)['host'] ?? ''),
+                );
+            } else {
+                $out['read']++;
+            }
+
             continue;
         }
 

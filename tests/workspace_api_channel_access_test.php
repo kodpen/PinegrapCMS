@@ -128,6 +128,11 @@ function test_ws_api_channel_access_uses_the_panel_checks()
 	foreach (array('ws_api_channel_clear', 'ws_api_channel_era_rename') as $handler) {
 		pg_assert_contains('ws_can_clear_channel($viewer, $channel)', ws_api_channel_access_test_source($handler), $handler . ' asks the panel\'s check');
 	}
+
+	// A rename refused names the rename, not a clear the caller never asked for.
+	$rename = ws_api_channel_access_test_source('ws_api_channel_era_rename');
+	pg_assert_contains('can rename a version of its conversation', $rename, 'the rename refusal names the rename');
+	pg_assert_false(strpos($rename, 'can clear its conversation') !== false, 'the rename refusal does not speak of clearing');
 }
 
 // Join is refused on a private channel, as the panel's own join is.

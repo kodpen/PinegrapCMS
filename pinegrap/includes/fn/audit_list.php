@@ -287,7 +287,7 @@ function pg_audit_list_row(array $line, array $live, array $query, $role = null)
         : '';
 
     return array('id' => (string) (int) $line['id'], 'class' => 'unselectable', 'cells' => array(
-        'date' => pg_list_cell(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $line['created_at']), 'date and time'), 'text-nowrap'),
+        'date' => pg_list_cell_export(pg_list_cell(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $line['created_at']), 'date and time'), 'text-nowrap'), 'datetime', pg_list_export_time($line['created_at'])),
         'who' => pg_list_cell($who, ''),
         'action' => pg_list_cell('<a href="' . h(pg_audit_list_link($query, array('action' => (string) $line['action']))) . '" class="pg-link-body-emphasis">' . h(pg_audit_view_label('action', $line['action'])) . '</a>', 'text-nowrap'),
         'record' => pg_list_cell('<div class="pg-audit-record">' . $record . '</div>', ''),

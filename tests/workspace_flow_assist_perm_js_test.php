@@ -131,3 +131,75 @@ function test_workspace_flow_assist_perm_js_wiring()
 	pg_assert_true(strpos($bundle, "assets/js/workspace_flow.js\nassets/js/workspace_flow_assist_perm.js") !== false, 'bundled after the canvas');
 	pg_assert_contains("'permissions' => ws_assist_areas_offer(\$viewer)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flow_assist_box.php'));
 }
+
+// A fake kit for drawing the tab in node: each element keeps its class,
+// text, children, attributes and click handlers; find() walks the tree.
+function workspace_flow_assist_perm_js_test_kit()
+{
+	return 'function El(tag, cls, text) { this.tag = tag; this.className = cls || ""; this.text = text || ""; this.children = []; this.attrs = {}; this.on = {}; this.disabled = false; }
+		El.prototype.appendChild = function (c) { this.children.push(c); return c; };
+		El.prototype.setAttribute = function (k, v) { this.attrs[k] = String(v); };
+		El.prototype.addEventListener = function (k, f) { this.on[k] = f; };
+		Object.defineProperty(El.prototype, "classList", { get: function () { var s = this; return { add: function (c) { s.className += " " + c; } }; } });
+		Object.defineProperty(El.prototype, "textContent", { get: function () { return this.text + this.children.map(function (c) { return c.textContent; }).join(""); }, set: function (v) { this.text = v; this.children = []; } });
+		function find(el, test, out) { out = out || []; if (test(el)) { out.push(el); } el.children.forEach(function (c) { find(c, test, out); }); return out; }
+		var K = {
+			el: function (tag, cls, text) { return new El(tag, cls, text); },
+			lookButton: function (cls, text) { return new El("button", cls, text); },
+			icon: function () { return new El("i", ""); },
+			select: function () { return new El("select", ""); },
+			form: { switchRow: function () { var row = new El("div", ""); var input = new El("input", ""); row.appendChild(input); return { row: row, input: input }; } },
+			t: function (key) { return key; },
+			api: function () { return { then: function () { return { catch: function () {} }; } }; }
+		};
+		function drawn(node, offer, edit) {
+			var box = new El("div", "");
+			var h = { K: K, offer: offer, forms: [{ id: 7, label: "Blog" }], edit: edit, changed: function () {}, redraw: function () { box = drawn(node, offer, edit); } };
+			window.PGWsFlowAssistPerm.draw(box, node, h);
+			h.box = function () { return box; };
+			return box;
+		}';
+}
+
+// Narrow names the page area each folder choice narrows: Page information,
+// Page text and New page are narrowed apart, and each select said only
+// "Pages · only this folder".
+function test_workspace_flow_assist_perm_js_narrow_names_page_areas()
+{
+	$out = workspace_flow_assist_perm_js_test_run(workspace_flow_assist_perm_js_test_kit() . '
+		var offer = Object.assign({}, O, { folders: [{ id: 3, label: "Blog" }] });
+		var node = { id: 1, config: { areas: P.presetLevels("editor", O), scope: { page_text: { folder: 3 } } } };
+		var box = drawn(node, offer, true);
+		find(box, function (el) { return el.attrs["data-refocus"] === "assist-narrow-1"; })[0].on.click();
+		box = drawn(node, offer, true);
+		var card = find(box, function (el) { return / wsf-assist-narrow|^pg-card-inner wsf-assist-narrow/.test(el.className); })[0];
+		var labels = find(card, function (el) { return el.tag === "label"; }).map(function (el) { return el.text; });
+		var chip = find(box, function (el) { return el.tag === "button" && / bi-folder|Blog/.test(el.textContent) && el.attrs["aria-disabled"] === "true"; })[0];
+		return [labels, chip ? chip.textContent : ""];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('page_info', 'page_text', 'page_new'), $out[0], 'each folder choice is labelled with its area');
+	pg_assert_contains('page_text', $out[1], 'the Scope chip names the area it narrows');
+}
+
+// Outside editing the Narrow card is not drawn, even when it was left
+// open: its chips and folder choices would change a flow nobody edits.
+function test_workspace_flow_assist_perm_js_narrow_closed_outside_edit()
+{
+	$out = workspace_flow_assist_perm_js_test_run(workspace_flow_assist_perm_js_test_kit() . '
+		var node = { id: 2, config: { areas: P.presetLevels("editor", O), scope: {} } };
+		var box = drawn(node, O, true);
+		find(box, function (el) { return el.attrs["data-refocus"] === "assist-narrow-2"; })[0].on.click();
+		var opened = find(drawn(node, O, true), function (el) { return /wsf-assist-narrow/.test(el.className); }).length;
+		var viewed = find(drawn(node, O, false), function (el) { return /wsf-assist-narrow/.test(el.className); }).length;
+		return [opened, viewed];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 0), $out);
+}

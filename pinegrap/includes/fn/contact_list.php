@@ -1198,7 +1198,7 @@ function pg_contact_list_hot_row($contact, $filter, $picture, $group_names, $rem
         $actions .= ' <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-remind="' . $id . '" data-pg-remind-name="' . h($name) . '"><i class="bi bi-alarm" aria-hidden="true"></i> ' . h(lang('Remind me')) . '</button>';
     }
 
-    return array('id' => (string) $id, 'class' => '', 'cells' => array(
+    return array('id' => (string) $id, 'class' => '', 'cells' => pg_list_cells_export(array(
         'picture' => pg_list_cell(pg_contact_list_edit_link($id, $name, $list_url, $picture), 'align-middle text-start'),
         'contact' => pg_list_cell('<a class="pg-link-secondary" href="' . $edit_url . '">' . h($name) . '</a>'
             . (($company !== '') ? '<div class="fg-secondary small">' . h($company) . '</div>' : ''), 'align-middle'),
@@ -1208,7 +1208,7 @@ function pg_contact_list_hot_row($contact, $filter, $picture, $group_names, $rem
         'followed_by' => pg_list_cell((string) ($contact['followed_by_cell'] ?? ''), 'align-middle'),
         'groups' => pg_list_cell($group_names),
         'actions' => pg_list_cell($actions, 'align-middle text-nowrap action-buttons'),
-    ));
+    ), pg_contact_list_export_figures($contact)));
 }
 
 /**
@@ -1851,7 +1851,26 @@ function pg_contact_list_row($contact, $user, $filter, $group_names, $file_name,
         }
     }
 
-    return array('id' => (string) $id, 'class' => '', 'cells' => $cells);
+    return array('id' => (string) $id, 'class' => '', 'cells' => pg_list_cells_export($cells, pg_contact_list_export_figures($contact)));
+}
+
+/**
+ * What "Export this view to Excel" writes for a contact's figures, from the
+ * record: the interest score (empty when not scored), the last change and
+ * the last visit. Pure.
+ *
+ * @param array $contact a record of pg_contact_list_select()
+ * @return array key => array(type, value), for pg_list_cells_export()
+ */
+function pg_contact_list_export_figures($contact)
+{
+    $interest = $contact['lead_interest'] ?? null;
+
+    return array(
+        'score' => array('number', (($interest === null) || ($interest === '')) ? null : (int) $interest),
+        'last_modified' => array('datetime', pg_list_export_time($contact['timestamp'] ?? null)),
+        'last_visit' => array('datetime', pg_list_export_time($contact['lead_last_visit'] ?? null)),
+    );
 }
 
 /**

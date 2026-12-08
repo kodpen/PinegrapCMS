@@ -110,7 +110,10 @@ function ws_flow_mention_at($text, $name)
         return -1;
     }
 
-    $pattern = '/(?<![\p{L}\p{N}_.@])@' . preg_quote($name, '/') . '(?![\p{L}\p{N}_])/iu';
+    // The caseless match pairs neither İ nor ı with an ASCII letter, so the
+    // four Turkish forms of i are one letter here: "@iade" names "İade".
+    $quoted = preg_replace('/[iIİı]/u', '[iIİı]', preg_quote($name, '/'));
+    $pattern = '/(?<![\p{L}\p{N}_.@])@' . $quoted . '(?![\p{L}\p{N}_])/iu';
 
     return preg_match($pattern, (string) $text, $match, PREG_OFFSET_CAPTURE) ? (int) $match[0][1] : -1;
 }

@@ -249,6 +249,19 @@ function ws_channel_icon_badge($channel)
 }
 
 /**
+ * The icon and corner mark of a channel chip (ws_refs_resolve()): the same
+ * as every list draws (ws_channel_icon()), so a guest's room or a customer's
+ * channel without a chosen icon keeps its kind's icon.
+ *
+ * @param array $channel a row of ws_channels
+ * @return array icon, badge
+ */
+function ws_channel_ref_icon($channel)
+{
+    return array('icon' => ws_channel_icon($channel), 'badge' => ws_channel_icon_badge($channel));
+}
+
+/**
  * An icon with a mark in its corner, as markup; the plain icon when there is
  * no mark. Both are hidden from screen readers: the name beside them is the
  * label.

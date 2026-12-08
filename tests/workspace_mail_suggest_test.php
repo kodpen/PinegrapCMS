@@ -64,6 +64,17 @@ function test_workspace_mail_suggest_merge()
 	pg_assert_same(array(), ws_mail_suggest_merge(array(array('address' => 'not an address', 'name' => 'X')), array(), array()), 'a contact without a usable address');
 }
 
+function test_workspace_mail_suggest_items_sql()
+{
+	$sql = ws_mail_suggest_items_sql(array(3, 5, 3), array(7, 9));
+
+	pg_assert_contains('box_id IN (3,5)', $sql, 'the boxes the person sends from');
+	pg_assert_contains('conversation_id IN (SELECT id FROM ws_mail_conversations WHERE channel_id IN (7,9))', $sql, 'only conversations in channels the person reads');
+	pg_assert_same('', ws_mail_suggest_items_sql(array(3), array()), 'no channel read: no address heard');
+	pg_assert_same('', ws_mail_suggest_items_sql(array(), array(7)), 'no box to send from');
+	pg_assert_false(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_suggest.php'), 'box_id IN (" . $in') !== false, 'no query reads a box\'s every item');
+}
+
 function test_workspace_mail_suggest_wiring()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');

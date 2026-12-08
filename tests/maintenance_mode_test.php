@@ -185,3 +185,17 @@ function test_database_errors_answer_500()
 	pg_assert_contains('http_response_code(500);', $section, 'router.php: every error page it prints is a 500');
 	pg_assert_false(strpos($router, 'mysqli_num_rows(mysqli_query(') !== false, 'router.php: no row count of a query that may have failed');
 }
+
+// While the mode holds, the sign-in screens keep everyone to the panel's own
+// forms: the site's login, forgot password and set password pages are page
+// renders the gate answers with the maintenance screen, so nobody could sign
+// in to switch the mode off. Off, or past its end, the site's pages serve.
+function test_maintenance_sign_in_kept_to_panel()
+{
+	$now = 2000000000;
+
+	pg_assert_true(pg_sign_in_kept_to_panel(array('on' => true, 'until' => 0, 'allow' => array()), $now));
+	pg_assert_true(pg_sign_in_kept_to_panel(array('on' => true, 'until' => $now + 600, 'allow' => array()), $now));
+	pg_assert_false(pg_sign_in_kept_to_panel(array('on' => false, 'until' => 0, 'allow' => array()), $now));
+	pg_assert_false(pg_sign_in_kept_to_panel(array('on' => true, 'until' => $now - 60, 'allow' => array()), $now));
+}

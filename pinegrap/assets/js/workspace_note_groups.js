@@ -453,6 +453,12 @@
             items.push({ icon: 'bi-arrow-down', label: kit.t('notes_group_down'), action: function () { orderGroups(ctx, group.id, groups[index + 1].id, true); } });
         }
 
+        // Lock / Unlock and Share the group (workspace_note_lock.js,
+        // workspace_note_group_shares.js), handed over by the screen.
+        if (ctx.groupMenuExtra) {
+            items = items.concat(ctx.groupMenuExtra(group) || []);
+        }
+
         return items.concat([
             '-',
             { icon: 'bi-trash', label: kit.t('notes_group_delete'), danger: true, action: function () { deleteGroup(ctx, group); } }

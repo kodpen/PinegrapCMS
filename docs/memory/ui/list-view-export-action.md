@@ -30,4 +30,4 @@ module: list_view_export
 - One Site Log line through `log_activity()` (in `pg_list_view_export_send()`): "exported the {list} list to Excel ({n} rows)".
 - Tests: `tests/list_view_export_action_test.php` (request, selection, scope, limit, walk of one batch, button, action row).
 
-Related: docs/memory/ui/list-view-export-core.md, docs/memory/ui/list-table-driver.md, docs/memory/ui/loading-curtain.md, docs/memory/plans/list-view-excel-export-file.md
+Related: docs/memory/ui/list-view-export-core.md, docs/memory/ui/list-table-driver.md, docs/memory/ui/loading-curtain.md

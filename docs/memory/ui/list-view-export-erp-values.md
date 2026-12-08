@@ -18,7 +18,7 @@ description: Typed cells of the ERP lists in the view export (VX5): which column
 
 ## When does an amount stay text?
 - Money is typed only while every row of the list is in the home currency (`erp_list_one_currency()`, an empty code counts as home): Invoices and Incoming e-invoices by each document's `currency`, Tills by each till's `currency` while foreign currency is on (off, every till is shown in the home currency).
-- One foreign row keeps the whole column as its shown text, as `list-view-excel-export-file.md` asks: a column of mixed currencies has no sum. Dates and counts are typed either way.
+- One foreign row keeps the whole column as its shown text, as `list-view-excel-export.md` says: a column of mixed currencies has no sum. Dates and counts are typed either way.
 - Accounts' Balance is the cached home-currency balance; the foreign-currency line under it is not exported apart.
 
 ## Why is an account's balance signed in the file?

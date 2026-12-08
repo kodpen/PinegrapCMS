@@ -13,4 +13,4 @@ description: The API routes (#9794) that conclude or rename a discussion and tak
 - The panel function's own rule, checked by a `*_check()` it shares: `ws_thread_close_check()`, `ws_thread_rename_check()`, `ws_approval_close_check()`. No person-only gate: an application key acts as its owner.
 - Conclude: the owner must be in the discussion, else 403; already concluded is no error (`concluded` in the dry run's detail).
 - Rename: the owner must be able to write in the discussion (in it, not concluded), else 403; an empty title 422 on `title`.
-- Approval: already closed 422; not the asker and of the User role (3) 403; the channel unread 404.
+- Approval: already closed 422; in an earlier version of a cleared conversation 422 (the panel's action guard; fixed by the hunt PR #14469, the API had closed such a frozen request); not the asker and of the User role (3) 403; the channel unread 404.

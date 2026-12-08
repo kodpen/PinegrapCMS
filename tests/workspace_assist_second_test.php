@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 // "If it does not answer": a second assistant other than the first, after 15 minutes unless set
 function test_workspace_assist_fallback_kept()
@@ -140,4 +141,33 @@ function test_workspace_assist_second_handover_text()
 	pg_assert_true(strpos($text, 'not suitable') !== false, 'how to answer');
 	pg_assert_true(strpos($text, 'Change nothing') !== false, 'read only');
 	pg_assert_true(strpos($text, '/answer') !== false, 'the answer route');
+}
+
+function test_workspace_assist_second_verdicts_never_overturned()
+{
+	// A proposal found not suitable stays set aside, whatever a later line
+	// says of it: two answers for one proposal are no clear answer.
+	$verdicts = ws_assist_second_verdicts("#12 not suitable: the price is made up\n#13 suitable\n\n#12 suitable", array(12, 13));
+	pg_assert_false($verdicts[12]['ok'], 'a later suitable does not overturn not suitable');
+	pg_assert_same('the price is made up', $verdicts[12]['reason'], 'its reason is kept');
+	pg_assert_true($verdicts[13]['ok'], 'another proposal is read as given');
+
+	$verdicts = ws_assist_second_verdicts("#12 suitable\n#12 not suitable: too long", array(12));
+	pg_assert_false($verdicts[12]['ok'], 'a later not suitable sets it aside');
+	pg_assert_same('too long', $verdicts[12]['reason'], 'with its reason');
+}
+
+function test_workspace_assist_second_review_reads_add_no_record()
+{
+	// A review reads records to check proposals against them; a record it
+	// reads is no record of the job: no item (a list's cursor and its
+	// counts are its items), its read line kept on the job.
+	$state = ws_assist_second_state('system', 'brief', array('form:4', 'product:9'));
+	pg_assert_true(array_key_exists('item', $state) && ($state['item'] === 0), 'the review works on no item of the job');
+	pg_assert_same(array(), $state['proposals']['changes'], 'it proposes nothing');
+	pg_assert_same(0, $state['changes_max'], 'and may propose nothing');
+	pg_assert_true(in_array('form:4', $state['seen'], true) && in_array('product:9', $state['seen'], true), 'the proposals\' records are known to it');
+
+	$read = pg_test_function_source('ws_assist_tool_run');
+	pg_assert_contains("isset(\$state['item']) ? (int) \$state['item']", $read, 'read_record takes the turn\'s item when the state names one');
 }

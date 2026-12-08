@@ -756,7 +756,7 @@ foreach ($records as $r) {
             'name' => pg_list_cell(h(truncate($r['name'], 50)), 'align-middle', array('data-pg-sort-value' => (string) $r['name'])),
             'type' => pg_list_cell('<span class="pg-pill pg-tone-blue">' . h((string) $r['type']) . '</span>', 'align-middle', array('data-pg-sort-value' => (string) $r['type'])),
             'content' => pg_list_cell(h(truncate($data_content, 50)), 'align-middle', array('data-pg-sort-value' => (string) $data_content)),
-            'ttl' => pg_list_cell(($r['ttl'] == 1) ? lang('Auto') : (string) (int) $r['ttl'], 'align-middle', array('data-pg-sort-value' => (int) $r['ttl'])),
+            'ttl' => pg_list_cell_export(pg_list_cell(($r['ttl'] == 1) ? lang('Auto') : (string) (int) $r['ttl'], 'align-middle', array('data-pg-sort-value' => (int) $r['ttl'])), 'number', ($r['ttl'] == 1) ? false : (int) $r['ttl']),
             'proxied' => pg_list_cell(!empty($r['proxied']) ? '<span class="pg-pill pg-tone-teal">' . lang('Yes') . '</span>' : '<span class="pg-pill">' . lang('No') . '</span>', 'align-middle', array('data-pg-sort-value' => !empty($r['proxied']) ? 1 : 0)),
             'actions' => pg_list_cell('<button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="dialog" data-bs-target="#editModal" aria-label="' . h(lang('Edit')) . '" ' . $attrs . '><i class="bi bi-pencil-square" aria-hidden="true"></i></button>'
                 . ' <button type="button" class="pg-icon-button pg-icon-button-sm pg-cf-delete" data-id="' . h((string) $r['id']) . '" aria-label="' . h(lang('Delete')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button>', 'align-middle text-nowrap'),

@@ -181,3 +181,21 @@ function test_ws_api_task_files_writes_use_the_panel_checks()
 
 	pg_assert_true(strpos($create, "copy_cover") > strpos($create, 'api_dry_run_stop('), 'the cover is written after the dry run');
 }
+
+// A cover call that asks for the cover the task already has writes nothing:
+// before, it moved the task's updated_at and announced
+// workspace.task.updated (cover) while its dry run said no change.
+function test_ws_api_task_cover_changes()
+{
+	pg_assert_false(ws_api_task_cover_changes(array('cover_file_id' => '12'), 12), 'the same picture');
+	pg_assert_false(ws_api_task_cover_changes(array('cover_file_id' => '0'), 0), 'automatic already');
+	pg_assert_false(ws_api_task_cover_changes(array(), 0), 'no column read is automatic');
+	pg_assert_false(ws_api_task_cover_changes(array('cover_file_id' => '-1'), -1), 'none already');
+	pg_assert_true(ws_api_task_cover_changes(array('cover_file_id' => '0'), -1), 'none asked');
+	pg_assert_true(ws_api_task_cover_changes(array('cover_file_id' => '12'), 14), 'another picture');
+
+	$cover = ws_api_task_files_test_body('/includes/workspace/api_task_files.php', 'ws_api_task_cover');
+
+	pg_assert_contains('if ($changes)', $cover, 'the write waits for a change');
+	pg_assert_true(strpos($cover, 'if ($changes)') < strpos($cover, 'ws_task_cover_write('), 'the write is inside the guard');
+}

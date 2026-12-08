@@ -26,4 +26,4 @@ module: list_view_export
 - `$rows_of()` gives the rows once, as an array or a generator; a throw stops the write.
 - `pg_xlsx_write_book()` takes a sheet option `heading`: the first row's text bold (style 5) and the row frozen. Cell key `f`: `money` (style 6) or `datetime`. Older callers write as before.
 
-Related: docs/memory/plans/list-view-excel-export.md, docs/memory/plans/list-view-excel-export-file.md, docs/memory/ui/list-table-driver.md, docs/memory/platform/list-excel-export-limits.md
+Related: docs/memory/ui/list-view-excel-export.md, docs/memory/ui/list-table-driver.md, docs/memory/platform/list-excel-export-limits.md
