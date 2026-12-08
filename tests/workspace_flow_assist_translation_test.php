@@ -204,6 +204,17 @@ function test_workspace_flow_assist_translation_texts_kept_as_stored()
 	pg_assert_same(array(1 => 'A  b'), ws_assist_tr_merge(array(1 => ''), array(1 => 'A  b'))['to'], 'no sources: kept as given');
 }
 
+function test_workspace_flow_assist_translation_tool_empty_texts()
+{
+	// The tool writes translations; an empty text would take an existing
+	// machine translation away on approval.
+	$languages = workspace_flow_assist_translation_test_languages();
+	$args = ws_assist_tr_tool_args(array('type' => 'page', 'id' => 9, 'language' => 'en', 'texts' => array(3 => 'Hello', 4 => '', 5 => '  ', 6 => null)), $languages);
+
+	pg_assert_same(array(3 => 'Hello'), $args['value'], 'empty texts left out');
+	pg_assert_contains('texts is an object', ws_assist_tr_tool_args(array('type' => 'page', 'id' => 9, 'language' => 'en', 'texts' => array(4 => '', 5 => ' ')), $languages)['error'], 'only empty texts');
+}
+
 function test_workspace_flow_assist_translation_drawer_and_card()
 {
 	$types = ws_assist_tr_types(array('en' => 'English'));

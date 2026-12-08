@@ -614,6 +614,14 @@ function ws_assist_tr_tool_args($args, $languages)
     $texts = $args['texts'] ?? array();
     $texts = is_string($texts) ? json_decode($texts, true) : $texts;
 
+    // An empty text would take the text's translation away on approval
+    // (the value an undo writes); the tool only writes translations.
+    if (is_array($texts)) {
+        $texts = array_filter($texts, function ($text) {
+            return !(($text === null) || (is_scalar($text) && (trim((string) $text) === '')));
+        });
+    }
+
     if (!is_array($texts) || empty($texts)) {
         return array('error' => 'texts is an object of text id => translation, the ids read_record gave.');
     }
