@@ -157,7 +157,7 @@ function ws_assist_outside_mcp_normalize($ids)
  * covers "/tarife/2026", never "/tarifeler"), any query, unless the listed
  * address has one, which is matched whole. An address listed as http may be
  * read over https, never the other way round. A path that climbs ("..",
- * also written %2e%2e) matches nothing. Pure.
+ * also written %2e%2e, or with a "\" or %5c for "/") matches nothing. Pure.
  *
  * @param string   $url
  * @param string[] $list ws_assist_outside_web_normalize()
@@ -174,7 +174,7 @@ function ws_assist_outside_address_match($url, $list)
     $parts = parse_url($url);
     $path = (string) ($parts['path'] ?? '/');
 
-    if (preg_match('#(^|/)\.{1,2}(/|$)#', rawurldecode(str_replace('\\', '/', $path)))) {
+    if (preg_match('#(^|/)\.{1,2}(/|$)#', str_replace('\\', '/', rawurldecode($path)))) {
         return '';
     }
 

@@ -288,3 +288,13 @@ function test_workspace_flow_assist_outside_page_text_script_cut_open()
 	pg_assert_same("Tarife\nDesi", $text);
 	pg_assert_same('Tarife', ws_assist_outside_page_text('<title>Tarife</title><style>p { color: red', 'text/html'));
 }
+
+function test_workspace_flow_assist_outside_match_encoded_backslash()
+{
+	// A server that reads "\" as "/" would climb out of the listed path.
+	$list = array('https://kargofirmasi.com/tarife');
+
+	pg_assert_same('', ws_assist_outside_address_match('https://kargofirmasi.com/tarife/..%5cadmin', $list));
+	pg_assert_same('', ws_assist_outside_address_match('https://kargofirmasi.com/tarife/..%5Cadmin', $list));
+	pg_assert_same('https://kargofirmasi.com/tarife', ws_assist_outside_address_match('https://kargofirmasi.com/tarife/2026', $list));
+}
