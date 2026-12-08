@@ -8373,6 +8373,7 @@
     "The site went live.": "Site yayına alındı.",
     "The site will no longer use {var:1}, and every feature that does stops until an account is connected again.": "Site artık {var:1} hesabını kullanmayacak; onu kullanan her özellik yeniden bir hesap bağlanana kadar durur.",
     "The site will no longer use {var:1}: {var:2} until an account is connected again.": "Site artık {var:1} hesabını kullanmaz: yeniden bir hesap bağlanana kadar {var:2}.",
+    "The site will no longer use {var:1}: {var:2}, and every other feature that uses it stops too, until an account is connected again.": "Site artık {var:1} hesabını kullanmayacak: {var:2}; onu kullanan diğer her özellik de durur, ta ki yeniden bir hesap bağlanana kadar.",
     "The site works on either engine; a table left on MyISAM is not an error.": "Site her iki motorla da çalışır; MyISAM'da kalan bir tablo hata değildir.",
     "The site's Fediverse account, what it publishes, its followers and blocks, and the delivery log.": "Sitenin Fediverse hesabı, yayımladıkları, takipçileri ve engelleri, teslimat günlüğü.",
     "The site's Givex account. Whether Givex cards are accepted is set on the Gift Cards & Rewards card of Site Settings › Ecommerce.": "Sitenin Givex hesabı. Givex kartlarının kabul edilip edilmeyeceği Site Ayarları › E-Ticaret'teki Hediye Kartı ve Ödüller kartında ayarlanır.",

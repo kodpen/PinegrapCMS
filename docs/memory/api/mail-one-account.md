@@ -6,7 +6,7 @@ module: mail_accounts
 
 ## What was decided?
 - Architect (2026-11-21, agent channel message 11313, plan mail-settings-one C2): one `connect_accounts` row per provider account, with the purposes it was granted. A box's account is offered for sending as it is, no new consent; a sending account chosen for a box asks the wider consent on the same row; removing a box never disconnects an account sending uses; Disconnect says both uses stop.
-- Before (#11045 and earlier) System's select listed only purpose `mail`, so a Gmail box's account had to be connected a second time for sending.
+- Before (#11045 and earlier) System's select listed only `mail`: a Gmail box's account was connected twice.
 
 ## Which accounts may send the site's e-mail?
 - A site account (user 0) holding `mail` or `mail_read` (`pg_mail_account_sends()`, `includes/fn/mail_accounts.php`): `mail_read` carries the send permission (Gmail's `https://mail.google.com/`, Microsoft Graph's `Mail.Send`, `workspace/mail-microsoft.md`).
@@ -20,6 +20,7 @@ module: mail_accounts
 
 ## What do Disconnect and Remove mailbox say?
 - Disconnect of an account (provider drawer and service page of Connections): `pg_mail_account_disconnect_confirm()` with `pg_mail_account_uses()` (system e-mail, campaigns, the boxes read with it): "The site will no longer use …: system e-mail stops leaving through it; the mailbox Support stops being read until …". No mail use: the sentence it had.
+- An account serving more than mail (e.g. Backups on the same row) adds ", and every other feature that uses it stops too," (`pg_mail_account_other_purposes()`); before, Backups went unnamed.
 - Campaigns set to "The same way as system e-mail" leave through system e-mail's account, so that account names campaigns too and a campaign account left from before names nothing (`pg_mail_account_kinds_of()`, #13435). Before, Disconnect said only "system e-mail stops leaving through it".
 - Remove mailbox deletes no account (`workspace/mail-box-remove.md`); when the box's account sends the site's e-mail its confirm adds "… stays connected: the site's e-mail is still sent through it." (`pg_mail_box_remove_kept()`).
 
