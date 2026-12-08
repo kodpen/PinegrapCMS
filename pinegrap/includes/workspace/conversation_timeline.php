@@ -43,7 +43,7 @@ define('WS_CONVERSATION_TIMELINE_TEXT', 100);
  * @param int|null $limit WS_CONVERSATION_TIMELINE_MAX when null
  * @return array items (id, at, s: index into people, text, mark: decision,
  *               note or '', by: who marked it, tools: the card's rows), people
- *               (name, kind, tone), total, cut, now
+ *               (name, kind, tone, theme), total, cut, now
  */
 function ws_conversation_timeline($viewer, $channel, $limit = null)
 {
@@ -123,6 +123,10 @@ function ws_conversation_timeline($viewer, $channel, $limit = null)
                 'kind' => $sender['kind'],
                 // The colour: the order of first words, grey for the system.
                 'tone' => ($sender['kind'] === 'system') ? -1 : count(array_filter($out['people'], function ($person) { return $person['kind'] !== 'system'; })),
+                // The writer's own colour, as their face and their message
+                // are drawn in it (senderTone() in workspace.js); '' for the
+                // system.
+                'theme' => $sender['theme'],
             );
         }
 
@@ -158,7 +162,8 @@ function ws_conversation_timeline($viewer, $channel, $limit = null)
  * @param array      $people ws_people()
  * @param array|null $agent  ws_mcp_agent_answer_view() for an MCP agent's answer
  * @param array      $mail   ws_mail_items_map()
- * @return array key, name, kind (person, agent, app, guest, mail, system)
+ * @return array key, name, kind (person, agent, app, guest, mail, system),
+ *               theme (ws_conversation_timeline_theme(), '' for the system)
  */
 function ws_conversation_timeline_sender($row, $people, $agent = null, $mail = array())
 {
@@ -167,31 +172,57 @@ function ws_conversation_timeline_sender($row, $people, $agent = null, $mail = a
     if ($agent) {
         $name = (string) ($agent['sender']['name'] ?? '');
 
-        return array('key' => 'x' . $name, 'name' => $name, 'kind' => 'agent');
+        return array('key' => 'x' . $name, 'name' => $name, 'kind' => 'agent', 'theme' => ws_conversation_timeline_theme($agent['sender'] ?? array()));
     }
 
     if ($row['sender_kind'] === 'user') {
-        return array('key' => 'u' . $id, 'name' => (string) ($people[$id]['name'] ?? lang('Former member')), 'kind' => 'person');
+        $person = $people[$id] ?? array('avatar_kind' => 'user');
+
+        return array('key' => 'u' . $id, 'name' => (string) ($person['name'] ?? lang('Former member')), 'kind' => 'person', 'theme' => ws_conversation_timeline_theme($person));
     }
 
     if ($row['sender_kind'] === 'app') {
         $app = ws_app_sender($id);
 
-        return array('key' => 'a' . $id, 'name' => (string) $app['name'], 'kind' => (!empty($app['agent']) || !empty($app['claude']) || !empty($app['ai'])) ? 'agent' : 'app');
+        return array('key' => 'a' . $id, 'name' => (string) $app['name'], 'kind' => (!empty($app['agent']) || !empty($app['claude']) || !empty($app['ai'])) ? 'agent' : 'app', 'theme' => ws_conversation_timeline_theme($app));
     }
 
     if (($row['sender_kind'] === 'guest') && function_exists('ws_guest_sender')) {
-        return array('key' => 'g' . $id, 'name' => (string) (ws_guest_sender($id)['name'] ?? lang('Guest')), 'kind' => 'guest');
+        $guest = ws_guest_sender($id);
+
+        return array('key' => 'g' . $id, 'name' => (string) ($guest['name'] ?? lang('Guest')), 'kind' => 'guest', 'theme' => ws_conversation_timeline_theme($guest));
     }
 
     if (($row['sender_kind'] === 'mail') && function_exists('ws_mail_sender')) {
         $sender = ws_mail_sender($mail[$id] ?? null);
         $name = (string) ($sender['name'] ?? lang('E-mail'));
 
-        return array('key' => 'm' . $name, 'name' => $name, 'kind' => 'mail');
+        return array('key' => 'm' . $name, 'name' => $name, 'kind' => 'mail', 'theme' => ws_conversation_timeline_theme($sender));
     }
 
-    return array('key' => 's', 'name' => lang('System'), 'kind' => 'system');
+    return array('key' => 's', 'name' => lang('System'), 'kind' => 'system', 'theme' => '');
+}
+
+/**
+ * The colour a writer is drawn in on the strip: the theme their face and
+ * their message's tint take in the conversation (senderTone() in
+ * workspace.js, pg_avatar_theme_class()), without its "theme-" prefix. A
+ * login without a name is grey (secondary), as its face is. Pure.
+ *
+ * @param array $sender a sender as the conversation gets it: tone, avatar_kind
+ * @return string primary, info, warning, accent, danger, secondary, success or inverse
+ */
+function ws_conversation_timeline_theme($sender)
+{
+    $sender = (array) $sender;
+
+    if ((string) ($sender['avatar_kind'] ?? '') === 'user') {
+        return 'secondary';
+    }
+
+    $themes = array('primary', 'info', 'warning', 'accent', 'danger', 'secondary', 'success', 'inverse');
+
+    return $themes[((int) ($sender['tone'] ?? 0) % 8 + 8) % 8];
 }
 
 /**

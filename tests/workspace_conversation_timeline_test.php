@@ -463,7 +463,7 @@ function test_workspace_conversation_timeline_js_words()
 
 	$result = workspace_conversation_timeline_test_node('function t(key) { var rest = Array.prototype.slice.call(arguments, 1); return key + "(" + rest.join(",") + ")"; }' . "\n" . $source . '
 console.log(JSON.stringify({
-	waits: [timelineWait(40, t), timelineWait(600, t), timelineWait(3900, t), timelineWait(90000, t)],
+	waits: [timelineWait(40, t), timelineWait(600, t), timelineWait(3900, t), timelineWait(90000, t), timelineWait(3580, t), timelineWait(86390, t)],
 	initials: [timelineInitials("Mert Kaya"), timelineInitials("mert.kaya"), timelineInitials("Koordinatör console (uygulama)"), timelineInitials(""), timelineInitials("ışık")]
 }));
 ');
@@ -472,7 +472,7 @@ console.log(JSON.stringify({
 		return;
 	}
 
-	pg_assert_same(array('ctl_sec(40)', 'ctl_min(10)', 'ctl_hour(1,5)', 'ctl_day(1,1)'), $result['waits'], 'waits in seconds, minutes, hours and days');
+	pg_assert_same(array('ctl_sec(40)', 'ctl_min(10)', 'ctl_hour(1,5)', 'ctl_day(1,1)', 'ctl_hour(1,0)', 'ctl_day(1,0)'), $result['waits'], 'waits in seconds, minutes, hours and days; 59 min 40 s is an hour, never 60 min');
 	pg_assert_same(array('MK', 'MK', 'KC', '?', 'IŞ'), $result['initials'], 'two letters, a one-word name its first two, an application\'s mark left out');
 }
 
@@ -648,4 +648,50 @@ function test_workspace_conversation_timeline_switch_and_whole()
 	pg_assert_contains('view.zoomIn.disabled = view.whole ||', $source, 'zoom in rests');
 	pg_assert_contains('if (view.whole || !view.layout ||', $source, 'keys, the wheel and a pinch neither zoom nor write the kept zoom');
 	pg_assert_contains('if (view.up && (wholeOnScreen(view) !== view.whole)) {', $source, 'it ends as soon as the conversation is longer than the screen');
+}
+
+// A writer's colour on the strip is the theme of their face and their
+// message's tint in the conversation (senderTone() in workspace.js), never
+// the order they first wrote in: a person whose face is red (danger) gets a
+// red turn whoever wrote before them.
+function test_workspace_conversation_timeline_writer_colour_is_their_own()
+{
+	pg_assert_same('danger', ws_conversation_timeline_theme(array('tone' => 4, 'avatar_kind' => 'contact')), 'the face\'s tone 4 is danger');
+	pg_assert_same('primary', ws_conversation_timeline_theme(array('tone' => 8, 'avatar_kind' => 'photo')), 'the tone wraps as pg_avatar_theme_class() does');
+	pg_assert_same('inverse', ws_conversation_timeline_theme(array('tone' => -1)), 'a negative tone too');
+	pg_assert_same('secondary', ws_conversation_timeline_theme(array('tone' => 4, 'avatar_kind' => 'user')), 'a login without a name is grey, as its face');
+
+	foreach (range(0, 7) as $tone) {
+		pg_assert_same(pg_avatar_theme_class($tone), 'theme-' . ws_conversation_timeline_theme(array('tone' => $tone, 'avatar_kind' => 'contact')), 'tone ' . $tone . ' is the face\'s theme');
+	}
+
+	$people = array(5 => array('name' => 'Ayşe', 'tone' => 4, 'avatar_kind' => 'contact'));
+
+	pg_assert_same('danger', ws_conversation_timeline_sender(array('sender_id' => 5, 'sender_kind' => 'user'), $people)['theme'], 'a person by their own tone');
+	pg_assert_same('warning', ws_conversation_timeline_sender(array('sender_id' => 0, 'sender_kind' => 'user'), $people, array('sender' => array('name' => '@wiki', 'tone' => 2)))['theme'], 'an agent by its face');
+	pg_assert_same('secondary', ws_conversation_timeline_sender(array('sender_id' => 9, 'sender_kind' => 'user'), $people)['theme'], 'a former member is grey');
+	pg_assert_same('', ws_conversation_timeline_sender(array('sender_id' => 0, 'sender_kind' => 'system'), $people)['theme'], 'the system has none');
+
+	$result = workspace_conversation_timeline_test_node('var THEMES = ["primary", "info", "warning", "accent", "danger", "secondary", "success", "inverse"];' . "\n" . workspace_conversation_timeline_test_function('timelineTone') . '
+console.log(JSON.stringify([
+	timelineTone({ name: "Ayşe", kind: "person", tone: 0, theme: "danger" }),
+	timelineTone({ name: "@wiki", kind: "agent", tone: 1, theme: "accent" }),
+	timelineTone({ name: "System", kind: "system", tone: -1, theme: "" }),
+	timelineTone({ name: "x", kind: "person", tone: 2, theme: "nope" }),
+	timelineTone(undefined)
+]));
+');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('danger', 'accent', 'sys', 'sys', 'sys'), $result, 'the strip takes the theme, not the order of first words');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_conversation_timeline.js');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_contains('return timelineTone(data.people[s]);', $source, 'every turn, pill and card is coloured by it');
+	pg_assert_contains('.ws-ctl [data-tone="danger"], .ws-ctl-card[data-tone="danger"] { --ws-ctl-c: var(--pg-danger); }', $css, 'red is the message tint\'s red');
+	pg_assert_false(strpos($css, '.ws-ctl [data-tone="0"]') !== false, 'no colour by order any more');
 }

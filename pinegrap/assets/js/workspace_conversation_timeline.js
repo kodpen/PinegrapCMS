@@ -117,8 +117,9 @@
         status: 'teal', checkin: 'blue', agent: 'violet', more: 'gray'
     };
 
-    // The colours a writer is drawn in, by the order they first wrote.
-    var TONES = 8;
+    // The colours a writer can be drawn in: the themes of their face in
+    // the conversation (senderTone() in workspace.js).
+    var THEMES = ['primary', 'info', 'warning', 'accent', 'danger', 'secondary', 'success', 'inverse'];
 
     var cache = { channelId: 0, data: null, readAt: 0, reading: null, braked: 0, fresh: {}, again: false, token: 0 };
     var views = {};
@@ -457,15 +458,19 @@
             return t('ctl_sec', value);
         }
 
-        if (value < 3600) {
-            return t('ctl_min', Math.round(value / 60));
+        // Counted in whole minutes, so 59 min 40 s reads 1 h 0 min, never
+        // 60 min, and the hours and days carry on from that count.
+        var minutes = Math.round(value / 60);
+
+        if (minutes < 60) {
+            return t('ctl_min', minutes);
         }
 
-        if (value < 86400) {
-            return t('ctl_hour', Math.floor(value / 3600), Math.floor((value % 3600) / 60));
+        if (minutes < 1440) {
+            return t('ctl_hour', Math.floor(minutes / 60), minutes % 60);
         }
 
-        return t('ctl_day', Math.floor(value / 86400), Math.floor((value % 86400) / 3600));
+        return t('ctl_day', Math.floor(minutes / 1440), Math.floor((minutes % 1440) / 60));
     }
 
     // The index of the message with this id or the nearest before it; -1
@@ -512,6 +517,17 @@
         var letters = (words.length === 1) ? words[0].slice(0, 2) : words.slice(0, 2).map(function (word) { return word.charAt(0); }).join('');
 
         return (letters || '?').toLocaleUpperCase();
+    }
+
+    // The colour a writer is drawn in: the theme the server gives them,
+    // the one their face and their message take in the conversation; grey
+    // (sys) for the system's lines and anyone not named. Pure.
+    function timelineTone(person) {
+        if (!person || (person.kind === 'system') || (Number(person.tone) < 0)) {
+            return 'sys';
+        }
+
+        return (THEMES.indexOf(person.theme) !== -1) ? person.theme : 'sys';
     }
 
     // ── Time ──
@@ -681,10 +697,7 @@
     // ── Drawing ──
 
     function toneOf(data, s) {
-        var person = data.people[s];
-        var tone = person ? Number(person.tone) : -1;
-
-        return (tone < 0) ? 'sys' : String(tone % TONES);
+        return timelineTone(data.people[s]);
     }
 
     // The words a screen reader says for a message: who, when, the first
