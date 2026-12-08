@@ -270,6 +270,7 @@
 - bug-hunt-areas-ecommerce-settings-rows.md: Bug hunt of Site Settings › Ecommerce rows (2026-12-06, #13889): Payment methods line, Turkish group filter, gateway rows with the store off fixed; what read clean; #13893
 - bug-hunt-areas-edit-file.md: Bug hunt of the File Manager's Edit File screen (2026-12-06, PR #14019): rename, replace, folder, description, design flag, access, audit, links; six faults fixed, what read clean
 - bug-hunt-areas-edit-hold.md: Bug hunt of the edit hold (an agent waits while its message is edited, edit_hold.php and its workspace.js calls): what was read, the two faults fixed, what was left and why
+- bug-hunt-areas-efatura-threshold.md: The bug hunt in the ERP e-Fatura threshold warning (2026-12-08): last year's day cache read before the year ended, fixed; what was read clean and what was left
 - bug-hunt-areas-email-a-friend.md: The bug hunt of Email a Friend (2026-12-06, PR #14015): five faults fixed in email_a_friend.php and its screen, what was read clean and what was left
 - bug-hunt-areas-email-designs.md: The bug hunt of e-mail designs (2026-12-06): includes/fn/email_designs.php read, two faults fixed (no unsubscribe link, a name the save refuses), what read clean
 - bug-hunt-areas-email-preferences-privacy-centre.md: Bug hunt of the e-mail preferences address proof (EP1) and the Privacy centre's first-use steps PC1-PC5 (2026-12-03): two faults fixed, one issue, what read clean
@@ -559,6 +560,7 @@
 - bug-hunt-areas-record-pages-measured.md: Bug hunt of record pages measured (plan steps RP1 to RP5, PR #13473): the four faults fixed, what was read clean, what was left to the architect
 - bug-hunt-areas-record-revisions.md: The bug hunt of collection record revisions (2026-12-02): three faults fixed (non-UTF-8 item stored as {}, erasure missing older revisions, the sweep's pick), what was read clean
 - bug-hunt-areas-record-write-on-page.md: Bug hunt of writing a record on its page (the Content tab, New post, Fields not on this page, 2026-12-05): what was fixed, what read clean, what was left
+- bug-hunt-areas-recurring-payment-job.md: The bug hunt of the recurring payment job script (2026-12-08): the run lock, the PayPal Payments Pro branch ending iyzico lines, the answer read; what read clean
 - bug-hunt-areas-redirects-urls.md: The bug hunt of redirects and URL handling (2026-11-24, hunt 22): the three faults fixed, the findings left for a decision, what was read clean
 - bug-hunt-areas-referral-programme.md: Bug hunt of the referral programme (2026-12-02): My Account part, link and arrival, take-back, referral sources and their routes; what was fixed, what read clean
 - bug-hunt-areas-referral-report.md: Bug hunt of the Referrals Report (2026-12-06): months, rewards, money, top referrers, time zone, access; top referrers named and linked by contact rights, one issue opened
@@ -566,6 +568,7 @@
 - bug-hunt-areas-registration-entrance.md: Bug hunt of the Registration Entrance (2026-12-06, #14095): send_to as a list, passwords printed back, a login field refusing usernames, the KVKK box of a custom layout
 - bug-hunt-areas-release-bundle.md: Bug hunt of publishing and taking back a release bundle (agent channel message 10241, area a, #10614): five faults fixed, what was read clean [decision: here]
 - bug-hunt-areas-request-scheme.md: Bug hunt of HTTPS behind a proxy (includes/fn/request_scheme.php, 2026-12-08): what read clean, issue #14520 for the IIS X-Rewrite-URL address, what was left and why
+- bug-hunt-areas-reserve-calendar-event.md: Bug hunt of reserving a calendar event from the site (reserve_calendar_event.php): what was read, the three faults fixed (line occurrence, disabled product, calendars off), what was read clean
 - bug-hunt-areas-rich-text-editor.md: Bug hunt of the panel's rich text editor after its update to CKEditor 4.22.1 (2026-12-01): three faults fixed, what was read and opened on a sandbox and found clean, what was not reached
 - bug-hunt-areas-rights-new-screens.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
 - bug-hunt-areas-roadmap-templates.md: Bug hunt of the team's roadmap templates (2026-12-08): Save as team template, the chooser, Team templates under New roadmap, delete, the draft; four fixes, what read clean, what is left
