@@ -51,3 +51,45 @@ function test_office_window_room_file_window()
 	pg_assert_contains("pg_sub_fold(lang('File details'), '', ob_get_clean(), 'file_edit_details', true)", $php, 'the file fields sit in a fold');
 	pg_assert_contains("document.getElementById('file_edit_details').open = !document.getElementById('file_edit_office');", $php, 'folded while a workbook or a document is open');
 }
+
+// A formula refused on a phone wrote the allowed functions under the hint,
+// the status line grew past the box, and its end was cut where nobody
+// could scroll to it: the line now shrinks and scrolls inside the editor.
+function test_office_window_room_status_line_scrolls()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$rule = office_window_room_rule($css, '.office-status');
+	pg_assert_contains('flex: 0 .001 auto;', $rule, 'the status line gives up room after the grid, before it is cut');
+	pg_assert_contains('min-height: 0;', $rule, 'the status line may shrink below its text');
+	pg_assert_contains('overflow-y: auto;', $rule, 'a long status line scrolls');
+	pg_assert_contains('max-height: 8em;', $rule, 'the help stops at about four lines');
+}
+
+// The sheet editor's menus (a row's or column's head, a sheet tab, sort and
+// filter) drew each item's glyph against its words ("↓A to Z"): the kit's
+// menu item has no gap of its own, the panel's menus give it one.
+function test_office_window_room_menu_glyph_has_room()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	pg_assert_contains('gap: .625rem;', office_window_room_rule($css, '.office-head-menu .menu-item'), 'a menu item keeps its glyph apart from its words');
+	pg_assert_contains('width: 1rem;', office_window_room_rule($css, '.office-head-menu .menu-item > .bi'), 'the glyphs stand in one column');
+}
+
+// The row numbers took their share of the grid's width with the data
+// columns: half the grid on a sheet of one column, about 130 px beside ten.
+function test_office_window_room_row_numbers_stay_narrow()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	pg_assert_contains('width: 1%;', office_window_room_rule($css, '.office-sheet tbody th'), 'the row number column is as wide as its numbers');
+}
+
+// A channel's preview window leaves focus to the dialog helper, which takes
+// an [autofocus] element, else the first field: the workbook's find box, or
+// the document bar's Size select, where the first key typed chose a size.
+// The editor names its grid's first cell and its typed page instead.
+function test_office_window_room_editor_named_for_first_focus()
+{
+	$js = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/pg_office_view.js');
+	pg_assert_contains("first.setAttribute('autofocus', '');", $js, 'the grid\'s first cell takes focus when a window opens on it');
+	pg_assert_contains("paper.setAttribute('autofocus', '');", $js, 'the typed page takes focus when a window opens on it');
+}

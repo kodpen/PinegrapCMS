@@ -3779,7 +3779,7 @@ function pg_office_view_strings()
         'doc_align_start'   => lang('Align left'),
         'doc_align_center'  => lang('Align center'),
         'doc_align_end'     => lang('Align right'),
-        'doc_align_justify' => lang('Justify'),
+        'doc_align_justify' => lang('Justify text'),
         'highlight_yellow'  => lang('Yellow'),
         'highlight_green'   => lang('Bright green'),
         'highlight_cyan'    => lang('Turquoise'),

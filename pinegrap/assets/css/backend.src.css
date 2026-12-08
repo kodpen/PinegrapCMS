@@ -24882,10 +24882,13 @@ button.ws-file-name {
   color: var(--pg-fg-2);
   background: var(--pg-bg-1);
 }
+/* The row numbers are as wide as they are (1% in an automatic table), or
+   they take a share of the width the grid is stretched to with the data. */
 .office-sheet tbody th {
   position: sticky;
   left: 0;
   z-index: 1;
+  width: 1%;
   text-align: right;
   font-weight: 500;
   color: var(--pg-fg-2);
@@ -25182,6 +25185,16 @@ button.ws-file-name {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The glyph of an item apart from its words, the glyphs in one column, as
+   the panel's other menus draw them. */
+.office-head-menu .menu-item {
+  gap: .625rem;
+}
+.office-head-menu .menu-item > .bi {
+  flex: 0 0 auto;
+  width: 1rem;
+  text-align: center;
+}
 .office-menu-check {
   visibility: hidden;
 }
@@ -25260,6 +25273,19 @@ button.ws-file-name {
 }
 .office-status:empty {
   display: none;
+}
+/* The line under the grid or the page grows with what it says (a refused
+   formula lists the functions allowed): it shrinks and scrolls instead of
+   running past the editor's box, where its end was cut, and stops at about
+   four lines, so on a phone the grid keeps rows rather than the help. Its
+   tiny shrink factor lets the grid or the page give up its room first (a
+   flex item shrinks by its factor times its size, and the grid is the
+   larger), the line only once they stand at their least height. */
+.office-status {
+  flex: 0 .001 auto;
+  min-height: 0;
+  max-height: 8em;
+  overflow-y: auto;
 }
 .office-tab-edited::after {
   content: "";
