@@ -402,3 +402,33 @@ function test_workspace_calc_range_of_cells_is_no_number()
 	pg_assert_same('value', $grid[5][1]['error'], 'IF answering a range');
 	pg_assert_same(1.0, $grid[6][1]['value'], 'COUNT counts its numbers');
 }
+
+// A cell named alone in SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, MEDIAN, AND
+// or OR is read as a range of that cell, as the sheet's engine reads it: an
+// empty cell or words are left out. AVERAGE(A2; A3) with A3 empty gave half
+// of A2, SUM(A2; A4) with A4 holding words #VALUE!.
+function test_workspace_calc_lone_cell_in_a_list_function_reads_as_a_range()
+{
+	$grid = ws_calc_grid(array(
+		array('a', 'b'),
+		array('10', '=AVERAGE(A2; A3)'),
+		array('', '=SUM(A2; A4)'),
+		array('x', '=MIN(A2; A3)'),
+		array('', '=COUNT(A2; A3; A4)'),
+		array('', '=A2 + A3'),
+		array('', '=SUM(A2 + A3; 1)'),
+		array('', '=SUM(B8; 1)'),
+		array('', '=SUM(A300)'),
+		array('', '=ROUND(A2; 0)'),
+	));
+
+	pg_assert_same(10.0, $grid[1][1]['value'], 'AVERAGE leaves an empty cell out');
+	pg_assert_same(10.0, $grid[2][1]['value'], 'SUM leaves words out');
+	pg_assert_same(10.0, $grid[3][1]['value'], 'MIN leaves an empty cell out');
+	pg_assert_same(1.0, $grid[4][1]['value'], 'COUNT counts the numbers only');
+	pg_assert_same(10.0, $grid[5][1]['value'], 'outside a function an empty cell is nought');
+	pg_assert_same(11.0, $grid[6][1]['value'], 'a cell inside a sum is a number');
+	pg_assert_same('cycle', $grid[7][1]['error'], 'a lone cell that is the formula itself');
+	pg_assert_same('ref', $grid[8][1]['error'], 'a lone cell past the table limit');
+	pg_assert_same(10.0, $grid[9][1]['value'], 'a function of single numbers reads the cell');
+}

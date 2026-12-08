@@ -695,7 +695,9 @@ function ws_calc_scalar($value)
  *
  * @param string   $formula  without the leading =
  * @param callable $resolve  function (array $token) returning a number, an
- *                           array of numbers (a range), or an error code string
+ *                           array of numbers (a range), or an error code string;
+ *                           a range token with true as its fourth item is a
+ *                           lone cell a function over lists reads as a range
  * @return array ok (bool), value (float|null), error (code|'')
  */
 function ws_calc_evaluate($formula, $resolve)
@@ -916,6 +918,7 @@ function ws_calc_evaluate($formula, $resolve)
             case 'func':
                 $position++; // the opening bracket
                 $args = array();
+                $listed = in_array($functions[$token[1]] ?? '', array('SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'PRODUCT', 'MEDIAN', 'AND', 'OR'), true);
 
                 if ($peek() !== ')') {
                     while (!$broken) {
@@ -925,7 +928,16 @@ function ws_calc_evaluate($formula, $resolve)
                             break;
                         }
 
-                        $args[] = $compare();
+                        // A cell named alone in a function over lists is
+                        // read as a range of that cell, so an empty cell or
+                        // words are left out as a range leaves them out.
+                        if ($listed && ($peek() === 'ref') && in_array($tokens[$position + 1][0] ?? null, array(';', ')'), true)) {
+                            $at = $tokens[$position][1];
+                            $position++;
+                            $args[] = $resolve(array('range', $at, $at, true));
+                        } else {
+                            $args[] = $compare();
+                        }
 
                         if ($peek() === ';') {
                             $position++;
@@ -1435,6 +1447,18 @@ function ws_calc_grid($rows, $scope = array())
 
                 if (min($col_a, $col_b, $row_a, $row_b) < 0) {
                     return 'ref';
+                }
+
+                // A lone cell read as a range (a function's argument) keeps
+                // the rules of a cell: past the limits or the formula itself.
+                if (!empty($token[3])) {
+                    if (($row_a >= WS_CALC_MAX_ROWS) || ($col_a >= WS_CALC_MAX_COLUMNS)) {
+                        return 'ref';
+                    }
+
+                    if (($row_a === $r) && ($col_a === $c)) {
+                        return 'cycle';
+                    }
                 }
 
                 $values = array();
