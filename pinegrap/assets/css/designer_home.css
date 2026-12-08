@@ -1832,7 +1832,7 @@ button.sdh-page:hover {
     cursor: pointer;
   }
 
-  .sd-ns-count.sd-sp-over {
+  .sd-ns-count .sd-sp-over {
     color: var(--pg-danger);
   }
 
