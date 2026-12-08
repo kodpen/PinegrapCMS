@@ -327,8 +327,11 @@ function ws_assist_record_sentence($line, $context)
 /**
  * The line of a read from outside (assist_outside.php): "Source read" with
  * the address or the server and tool, its size and that it was handed over
- * as untrusted data; a refused one "Outside its permission". Pure but for
- * lang().
+ * as untrusted data. A read the job's permission did not allow (off the
+ * list, a redirect off it, a private address, a port of its own) is
+ * "Outside its permission"; any other failed read (an error answer, no
+ * answer, not text, a service that answers later, an unknown reason) is
+ * "Source not read" with its reason. Pure but for lang().
  *
  * @param array $values source, name, bytes, cut, refused
  * @return array text, detail
@@ -337,8 +340,27 @@ function ws_assist_record_source_read($values)
 {
     $name = (string) ($values['name'] ?? '');
 
-    if ((string) ($values['refused'] ?? '') !== '') {
+    $refused = (string) ($values['refused'] ?? '');
+
+    if (in_array($refused, array('not_listed', 'redirect_out', 'private', 'port'), true)) {
         return array('text' => lang('Outside its permission'), 'detail' => array(lang(array('string' => 'wanted to read {var:1}', 'vars' => $name)), lang('not done')));
+    }
+
+    if ($refused !== '') {
+        $reasons = array(
+            'status'       => lang('answered with an error'),
+            'failed'       => lang('could not be reached'),
+            'type'         => lang('not text'),
+            'redirect_bad' => lang('redirects too many times or to nowhere'),
+            'later'        => lang('the service answers later'),
+        );
+        $detail = array($name);
+
+        if (isset($reasons[$refused])) {
+            $detail[] = $reasons[$refused];
+        }
+
+        return array('text' => lang('Source not read'), 'detail' => $detail);
     }
 
     $bytes = (int) ($values['bytes'] ?? 0);
