@@ -177,13 +177,14 @@ function generate_form_layout_content($properties) {
 
     $page_type = db_value("SELECT page_type FROM page WHERE page_id = '" . e($page_id) . "'");
 
-    $form_type_filter = "";
+    // Only the rows of the page's own form: an express order page holds a
+    // shipping and a billing form, and a page type change keeps the rows of
+    // the page's earlier form, which its screen neither labels nor saves.
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+    $form_type_filter = pg_field_form_page_type_filter((string) $page_type, $form_type);
 
-    // If this is an express order page then add filter to get just shipping or billing fields
-    if ($page_type == 'express order') {
-        $form_type_filter = "AND (form_type = '" . e($form_type) . "')";
-    }
-
+    // A list, not keyed by name: an older form can hold two fields with the
+    // same name, and both are on the visitor's form.
     $fields = db_items(
         "SELECT
             id,
@@ -196,10 +197,9 @@ function generate_form_layout_content($properties) {
             office_use_only
         FROM form_fields
         WHERE
-            (page_id = '" . e($page_id) . "')
+            (form_fields.page_id = '" . e($page_id) . "')
             $form_type_filter
-        ORDER BY sort_order",
-        'name');
+        ORDER BY sort_order");
 
     $content = '';
 
