@@ -204,6 +204,7 @@
 - bug-hunt-areas-design-file-list-edit.md: Bug hunt of the All Design Files list quick edit and the design file screen's shared name check and save (2026-12-06, #14156): five faults fixed, what read clean, what was left
 - bug-hunt-areas-design-leftovers.md: Bug hunt of what a deleted design takes to the Recycle Bin besides its pages (2026-12-06): a pop-up's component, the designs home reading every tree per design; what read clean
 - bug-hunt-areas-design-variables.md: The bug hunt in a design's variables (2026-11-26, PR #11770): the Variables tab, the start questions, "Ask me again", Export and Import; what was read, fixed, seen and left
+- bug-hunt-areas-designer-accessibility-style-guide.md: Bug hunt of the designer's Accessibility view part and the Style guide model (2026-12-08, #14382): four faults fixed, one issue opened, what read clean, what is left
 - bug-hunt-areas-designer-activity.md: Bug hunt of the designer's History "Activity" tab and its audit lines (2026-11-26, PR #11762): three faults fixed, what was read clean [decision: here]
 - bug-hunt-areas-designer-compare-live.md: Bug hunt of Compare with the live page in the visual designer (2026-12-04, #13148): the change reader, the Look tab's rules and the window; five faults fixed, what read clean, what is left
 - bug-hunt-areas-designer-home.md: Bug hunt of the Page Design Studio home and the New design window (2026-11-27): the four faults fixed, the one written as an issue, what was read clean
@@ -371,6 +372,7 @@
 - bug-hunt-areas-mcp-form-posting.md: Bug hunt of posting forms through MCP (plan mcp-form-posting FP1–FP5, #13102, 2026-12-03): picture field upload type, the update's taken Title; what read clean, what was left
 - bug-hunt-areas-mcp-job-order-shipped.md: The job hunt mcp-job-order-shipped (bug-hunt-areas-14, PR #12557): yesterday's paid orders found and one marked shipped over MCP; the calls in order, the four faults fixed, the gaps
 - bug-hunt-areas-mcp-job-product.md: Job hunt mcp-job-product (2026-11-29, #12556): a product with variants walked through the MCP tools; two faults fixed, the price in a second market is the gap
+- bug-hunt-areas-mcp-servers-api.md: Bug hunt of the MCP servers routes of the external API (api_mcp.php, 2026-12-08): approve that turned a tool on unasked, an OAuth add that hid a failed sign-in setup; what read clean
 - bug-hunt-areas-meeting-link.md: The bug hunt of the Workspace screen My meeting link (workspace_meeting_link.php, booking_link_screen.php), 2026-12-06, #13981: three faults fixed, what read clean
 - bug-hunt-areas-member-accounts.md: Bug hunt area 21, member accounts (2026-11-24): sign-up, sign-in, reset, e-mail change, blocked and deleted members; the four faults fixed, what read clean, what was left
 - bug-hunt-areas-membership-job.md: Bug hunt of the membership expiry job (membership_job.php, #14003): the three faults fixed, what read clean, what was left as a question
@@ -540,6 +542,7 @@
 - bug-hunt-areas-seo-meta-output.md: Bug hunt of what a page puts in its head (area 47, 2026-11-24): six faults fixed in the hunt's PR (#11459), what was read clean, what is left as it is
 - bug-hunt-areas-server-drawn-canvas.md: Bug hunt of an agent's canvas drawn by the server (includes/fn/image_draw.php, includes/workspace/canvas_draw.php): no fault found, what was compared with the editor and read clean
 - bug-hunt-areas-settings-ecommerce-accounting.md: Bug hunt of Site Settings › Ecommerce and › Accounting after their tidy rounds (2026-11-27, PR #12037): what was read, the two faults fixed, what read clean
+- bug-hunt-areas-settings-folds.md: Bug hunt of the Site Settings folded rows' modules (*_settings_fold.php, 2026-12-08): Maintenance times in the site's date order, two singulars; what read clean
 - bug-hunt-areas-settings-layout.md: Bug hunt of the Site Settings layout (2026-12-01): every pane against the registry, a setting in two places, what a pane shows after a save; the three faults fixed, what read clean
 - bug-hunt-areas-settings-panes-after-tidy.md: Bug hunt of five Site Settings panes after their tidy rounds (2026-12-04, #13136): Team, Languages, SEO, Channels, Integrations; five faults fixed, what read clean, what was left
 - bug-hunt-areas-settings-save.md: The owner's backend sweep of 2026-11-22: every Site Settings pane saved unchanged on the sandbox; what an unchanged save rewrites and why that is no fault; the one fault it found
@@ -564,6 +567,7 @@
 - bug-hunt-areas-site-chat.md: Bug hunt of the site chat (area site-chat, #14307): the bubble's and the panel's composers, a visitor's text, "Make a support request"; the three faults fixed and what read clean
 - bug-hunt-areas-site-datetime.md: Bug hunt of the site date-and-time control (2026-12-08): required date marks and focus, other languages' week start, the booking week fixed; what read clean
 - bug-hunt-areas-site-forms-builder.md: The bug hunt of building a form in the panel (area 44, 2026-11-24, #11453): the five faults fixed, what was read clean, what was not run
+- bug-hunt-areas-site-from-brief.md: Second hunt of code area site-from-brief (2026-12-08): the late plan answer on another start's footer line, the colour trimmed unlike the browser; what read clean
 - bug-hunt-areas-site-icon.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left
 - bug-hunt-areas-site-identity.md: Bug hunt of the site's identity (2026-12-02): site name, logo, site icon, app icon, default share image, from Settings to every page's head; what it fixed, what read clean
 - bug-hunt-areas-site-imports.md: Bug hunt of the site-builder imports (2026-11-28, IB1 to IB3): Squarespace, Webflow, Wix and collection readers and their writers; what was fixed, what read clean, what was left
