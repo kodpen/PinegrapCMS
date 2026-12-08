@@ -200,17 +200,26 @@ function ws_assist_second_is($row)
 function ws_assist_second_verdicts($text, $ids)
 {
     $out = array();
+    $refused = array();
 
     foreach (array_map('intval', (array) $ids) as $id) {
         $out[$id] = array('ok' => false, 'reason' => lang('The second assistant gave no clear answer.'));
     }
 
     foreach (preg_split('/\r\n|\r|\n/', (string) $text) as $line) {
-        if (!preg_match('/#([1-9][0-9]{0,9})\W*(not\s+suitable|suitable)\b[\s.:;,\-\x{2013}\x{2014}]*(.*)$/iu', $line, $match) || !isset($out[(int) $match[1]])) {
+        // A proposal once found not suitable is never turned suitable by a
+        // later line of the same answer.
+        if (!preg_match('/#([1-9][0-9]{0,9})\W*(not\s+suitable|suitable)\b[\s.:;,\-\x{2013}\x{2014}]*(.*)$/iu', $line, $match) || !isset($out[(int) $match[1]])
+            || isset($refused[(int) $match[1]])) {
             continue;
         }
 
         $ok = (strtolower($match[2]) === 'suitable');
+
+        if (!$ok) {
+            $refused[(int) $match[1]] = true;
+        }
+
         $reason = trim($match[3], " \t\"'.");
         $out[(int) $match[1]] = array('ok' => $ok, 'reason' => $ok ? '' : (($reason !== '') ? mb_substr($reason, 0, WS_ASSIST_SECOND_REASON_MAX) : lang('No reason given.')));
     }
@@ -602,22 +611,39 @@ function ws_assist_second_start($row, $asker)
         return array('ok' => false, 'error' => $brief['error'], 'state' => null);
     }
 
+    return array('ok' => true, 'error' => '', 'state' => ws_assist_second_state(ws_assist_second_system_prompt($asker), $brief['text'], $brief['records']));
+}
+
+/**
+ * A review's conversation: its prompt and hand-over, the proposals'
+ * records known to it, nothing to propose, and item 0, so a record it
+ * reads is not written as an item of the job (an item counts as looked at
+ * and moves a list's cursor). Pure.
+ *
+ * @param string   $system
+ * @param string   $brief
+ * @param string[] $records "type:id" of each proposal's record
+ * @return array
+ */
+function ws_assist_second_state($system, $brief, $records)
+{
     $state = array(
         'messages'    => array(
-            array('role' => 'system', 'content' => ws_assist_second_system_prompt($asker)),
-            array('role' => 'user', 'content' => $brief['text']),
+            array('role' => 'system', 'content' => (string) $system),
+            array('role' => 'user', 'content' => (string) $brief),
         ),
         'proposals'   => array('changes' => array()),
         'seen'        => array(),
         'request'     => '',
         'changes_max' => 0,
+        'item'        => 0,
     );
 
-    foreach ($brief['records'] as $key) {
+    foreach ((array) $records as $key) {
         ws_ai_seen_add($state, '<#' . $key . '>');
     }
 
-    return array('ok' => true, 'error' => '', 'state' => $state);
+    return $state;
 }
 
 /**
