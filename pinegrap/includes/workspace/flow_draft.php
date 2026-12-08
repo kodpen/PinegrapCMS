@@ -123,14 +123,9 @@ function ws_flow_draft_proposal_input($change)
             $graph[$part] = $sent[$part];
         }
 
-        // Boxes sent all in one place - none given, as an assistant writes
-        // them, or the same x and y - are laid out from the start, as Pinegrap
-        // AI's are; boxes with places of their own keep them.
-        if (ws_flow_draft_unplaced($graph['nodes'])) {
-            $graph = ws_flow_auto_layout(ws_flow_graph_normalize($graph), array());
-        }
-
-        $data['graph'] = $graph;
+        // Boxes sent without places, as an assistant writes them, are laid
+        // out; boxes with places of their own keep them.
+        $data['graph'] = ws_flow_draft_place($graph);
     }
 
     $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', is_scalar($change['reason'] ?? null) ? (string) $change['reason'] : ''), 0, 500));
@@ -161,6 +156,58 @@ function ws_flow_draft_unplaced($nodes)
     }
 
     return (count((array) $nodes) > 1) && (count($places) === 1);
+}
+
+/**
+ * Places for the boxes of a graph that were sent without one (pure), as the
+ * API, a proposed flow and Pinegrap AI's drafts take boxes: boxes all in one
+ * place (ws_flow_draft_unplaced(), none given or the same x and y) are laid
+ * out in columns from the start, as Tidy up does (ws_flow_tidy()); among
+ * boxes with places, one sent without x or y is put after the box it
+ * follows (ws_flow_auto_layout()). A graph whose boxes all came with places
+ * is given back as sent.
+ *
+ * @param array $graph the graph, as sent
+ * @return array the graph; normalized (ws_flow_graph_normalize()) when a box was placed
+ */
+function ws_flow_draft_place($graph)
+{
+    $nodes = is_array($graph['nodes'] ?? null) ? array_values($graph['nodes']) : array();
+    $placed = array();
+    $open = 0;
+
+    foreach ($nodes as $node) {
+        $node = is_array($node) ? $node : array();
+
+        if (is_numeric($node['x'] ?? null) && is_numeric($node['y'] ?? null)) {
+            $placed[] = ws_flow_token($node['id'] ?? '', 64);
+        } else {
+            $open++;
+        }
+    }
+
+    $all = ws_flow_draft_unplaced($nodes) || (empty($placed) && ($open > 0));
+
+    if (!$all && ($open === 0)) {
+        return $graph;
+    }
+
+    $graph = ws_flow_graph_normalize($graph);
+
+    if (!$all) {
+        return ws_flow_auto_layout($graph, $placed);
+    }
+
+    $places = ws_flow_tidy($graph, array());
+
+    foreach ($graph['nodes'] as $index => $node) {
+        if (isset($places[$node['id']])) {
+            $graph['nodes'][$index]['x'] = $places[$node['id']][0];
+            $graph['nodes'][$index]['y'] = $places[$node['id']][1];
+        }
+    }
+
+    return $graph;
 }
 
 /**
