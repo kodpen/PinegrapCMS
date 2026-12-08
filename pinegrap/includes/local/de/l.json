@@ -1816,6 +1816,7 @@
     "last run {var:1}": "letzter Lauf {var:1}",
     "last scan": "letzter Scan",
     "last seen on a previous request": "bei einer früheren Anfrage zuletzt gesehen",
+    "last seen {var:1}": "zuletzt gesehen {var:1}",
     "last {var:1}": "zuletzt: {var:1}",
     "last {var:1} days": "letzte {var:1} Tage",
     "late": "verspätet",

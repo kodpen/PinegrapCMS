@@ -1912,6 +1912,7 @@
     "last run {var:1}": "son çalışma {var:1}",
     "last scan": "son tarama",
     "last seen on a previous request": "önceki bir istekte görüldü",
+    "last seen {var:1}": "son görülme {var:1}",
     "last {var:1}": "son: {var:1}",
     "last {var:1} days": "son {var:1} gün",
     "late": "geciken",

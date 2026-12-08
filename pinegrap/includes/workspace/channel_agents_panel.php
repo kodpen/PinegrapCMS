@@ -606,8 +606,11 @@ function ws_channel_member_agent($row, $now, $counts = null)
     }
 
     // The last seen in running words, after the state's word on the second
-    // line of the agents block: "Not seen · last knock 3 h ago".
-    if ($kind === 'app') {
+    // line of the agents block: "Not seen · last knock 3 h ago". A poll
+    // agent is never knocked on: its moment is its last call.
+    if (($kind === 'app') && ((string) ($agent['door_kind'] ?? '') === 'poll')) {
+        $rest = ($at > 0) ? lang(array('string' => 'last seen {var:1}', 'vars' => ws_seen_ago_words($at, $now))) : lang('not seen yet');
+    } elseif ($kind === 'app') {
         $rest = ($at > 0) ? lang(array('string' => 'last knock {var:1}', 'vars' => ws_seen_ago_words($at, $now))) : lang('not knocked yet');
     }
 
