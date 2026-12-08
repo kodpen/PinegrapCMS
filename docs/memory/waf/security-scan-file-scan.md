@@ -14,7 +14,7 @@ module: security_scan_files
 
 ## Which reference does it judge by?
 - `pg_security_files_reference()` reads only what the integrity check keeps (`core/file-integrity-check.md`): the dev reference stamped for this host and version, else the cached GitHub tree of this version. It never fetches.
-- No reference: root and `includes/` PHP files are not judged, and a finished run marks none of `file_php_unknown`, `file_php_retired`, `file_shell_mark` gone (`pg_security_files_judged_kinds()`).
+- No reference: root and `includes/` PHP files are not judged; `file_php_unknown`, `file_php_retired`, `file_shell_mark` close only when the file is gone (`security-scan-no-reference.md`).
 
 ## How does the walk run and resume?
 - Roots in order: the software folder, `FILE_DIRECTORY_PATH` as `data/files`, `LAYOUT_DIRECTORY_PATH` as `data/layouts` (`pg_security_files_roots()`; `pg_security_place_disk_path()` maps a place back to disk).

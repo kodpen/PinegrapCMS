@@ -253,6 +253,32 @@ function test_security_files_state_and_judged_kinds()
 	}
 }
 
+// A run without the release reference cannot judge a file that is still
+// there, but a finding whose file is gone (Clean Up deleted it) is closed.
+function test_security_files_gone_ids_without_a_reference()
+{
+	$rows = array(
+		array('id' => '1', 'place' => 'assets/lib/tiny_mce_3_5_10/get_media_list.php'),
+		array('id' => '2', 'place' => 'includes/still_here.php'),
+		array('id' => '3', 'place' => 'unread/folder/gone.php'),
+		array('id' => '4', 'place' => 'gone_too.php'),
+	);
+	$present = array('includes/still_here.php' => true);
+	$exists = function ($place) use ($present) {
+		return isset($present[$place]);
+	};
+
+	pg_assert_same(array(1, 4), pg_security_files_gone_ids($rows, array('unread/folder'), $exists));
+	pg_assert_same(array(), pg_security_files_gone_ids(array(), array(), $exists));
+}
+
+function test_security_files_unjudged_line()
+{
+	pg_assert_false(pg_security_files_unjudged(pg_security_files_state(null)), 'no finished run yet');
+	pg_assert_true(pg_security_files_unjudged(pg_security_files_state(array('last_finished' => 5, 'last_reference' => ''))));
+	pg_assert_false(pg_security_files_unjudged(pg_security_files_state(array('last_finished' => 5, 'last_reference' => 'github'))));
+}
+
 function test_security_files_shipped_php_list_matches_the_repository()
 {
 	$software = dirname(__DIR__) . '/pinegrap/';

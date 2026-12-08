@@ -19,6 +19,7 @@ description: The hourly file-integrity check: which reference counts (dev machin
 ## Where does the check keep its state, and what may cleanup delete?
 - `data/temp/hash_reference_state.json`: last run, last result, last GitHub attempt. It is a cache and `clean_up.php` sweeps it. A changed reference (regenerated, fetched, replaced) resets the cached result through its stamp. The state used to live inside the reference itself.
 - `clean_up.php` and `pg_purge_caches()` never delete `data/temp/hash_reference.json`: on the dev machine it is the authoritative reference, and losing it turns every local difference into "tampered".
+- `clean_up.php` keeps `data/temp/hash_reference_github.json` too (#14216): the Security Scan judges unknown and retired PHP files by it, and without it the scan after Clean Up could not close the findings of the deleted files. A copy for another version is ignored; it is refetched every 12 hours.
 
 ## What does it answer?
 - `success`; `missing_or_tampered_files` (red, the files are logged); `unable_to_fetch_reference` (yellow: no tag for this version yet, or GitHub unreachable; that is not evidence of tampering, never turn it red); `unable_to_resolve_directory`; `version_not_defined`. With `ENVIRONMENT` set to `development` the widget does not run the check.

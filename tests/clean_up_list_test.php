@@ -42,7 +42,7 @@ function test_clean_up_temp_keep_holds_the_server_rules_backups()
 {
 	$keep = pg_clean_up_temp_keep();
 
-	foreach (array('.', '..', '.htaccess', 'hash_reference.json', 'erp_packages', 'server_config') as $name) {
+	foreach (array('.', '..', '.htaccess', 'hash_reference.json', 'hash_reference_github.json', 'erp_packages', 'server_config') as $name) {
 		pg_assert_true(in_array($name, $keep, true), $name . ' kept');
 	}
 }

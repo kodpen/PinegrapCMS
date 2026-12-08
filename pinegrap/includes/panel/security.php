@@ -56,7 +56,7 @@ function pg_panel_security_scan_user()
 function pg_panel_security_scan_view(array $state)
 {
     return array(
-        'line' => pg_security_section_run_line($state),
+        'line' => pg_security_section_run_line($state, pg_security_files_last_unjudged()),
         'list' => pg_security_section_list(pg_security_section_rows()),
     );
 }

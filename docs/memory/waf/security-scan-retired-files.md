@@ -12,7 +12,7 @@ module: security_scan_files
 - A PHP file the scan would call unknown, at a place on the list, is `file_php_retired` (medium), #11672. Reason "A file of an earlier version that this version no longer uses."; "What to do" names Clean Up, and `pg_security_rule_link()` adds an "Open Clean Up" link; Quarantine works as for any file finding.
 - It is reported, never passed over: a file left callable is a risk by itself, and a retired name can also be a planted file.
 - Its content is still read for shell marks as a file outside the reference: a mark gives `file_shell_mark` (critical) beside it.
-- Without a release reference root and `includes/` files are not judged, so a finished run does not mark it gone.
+- Without a release reference a retired file still on disk is not judged; one Clean Up deleted is closed all the same, and Clean Up keeps the cached reference (`security-scan-no-reference.md`, #14216).
 
 ## Where is the list?
 - `pg_clean_up_file_list()` in `includes/fn/files.php`, with its comment; `clean_up.php` and the scan both read it, never a second copy. `pg_clean_up_place_listed()` matches a listed place or a path inside a listed folder (`includes/phpexcel2/` is not inside `includes/phpexcel`).
