@@ -133,3 +133,17 @@ function test_lte_wiring()
 	$run = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
 	pg_assert_true(strpos($run, "lang('The design is not a Legacy design with pages any more.')") !== false, 'a design gone meanwhile is skipped');
 }
+
+function test_lte_plan_reads_layout_file_drops()
+{
+	// A page drawn by its own layout file that the converter takes whole is
+	// 'convert' in the run (pg_ltd_run_types() reads its drops first): the
+	// dry run reads them too, or the page shows as a custom layout and its
+	// kind gets no starter layout, so the run skips it.
+	$facts = array('kind' => 'catalog_listing', 'modified' => true, 'held' => array());
+	pg_assert_same('file', pg_ltd_type_target('Shop', $facts, false)['state'], 'drops not read');
+	pg_assert_same('convert', pg_ltd_type_target('Shop', array('dropped' => array()) + $facts, false)['state'], 'nothing dropped');
+	$module = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_earlier_designs.php');
+	$plan = substr($module, strpos($module, 'function pg_lte_plan('), 2000);
+	pg_assert_true(strpos($plan, 'pg_ltd_type_file_dropped(') !== false && strpos($plan, 'pg_ltd_type_file_dropped(') < strpos($plan, 'pg_ltd_type_target('), 'the dry run reads a layout file\'s drops before its target');
+}
