@@ -81742,7 +81742,11 @@ const StyleDesigner = (function () {
             easeHtml: _sdEaseHtml,
             easeWire: _sdEaseWire,
             easeClean: _sdEaseClean,
-            lookMs: _sdTransLookMs
+            lookMs: _sdTransLookMs,
+            // The look's easing on the canvas, '' when it sets none.
+            lookEase: function () {
+                try { return _sdEaseClean(canvasDoc.defaultView.getComputedStyle(canvasDoc.documentElement).getPropertyValue('--pg-ease').trim()); } catch (e) { return ''; }
+            }
         };
     }
     function _sdPageTransFill(host) {

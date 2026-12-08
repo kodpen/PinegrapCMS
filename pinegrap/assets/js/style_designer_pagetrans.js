@@ -124,12 +124,14 @@ StyleDesigner.definePart('pagetrans', function (K) {
     }
 
     // The figure: the old page leaves and the new one comes in, as the
-    // site will, with the transition's time and easing.
+    // site will, with the transition's time and easing; left out, both
+    // follow the look (var(--pg-duration), var(--pg-ease)).
     function play(host, page) {
         var fig = host.el.querySelector('.sd-pt-fig');
         if (!fig || !page || !fig.animate) return;
         var a = fig.querySelector('.sd-pt-a'), b = fig.querySelector('.sd-pt-b');
-        var opts = { duration: page.duration !== undefined ? page.duration : host.lookMs(), easing: page.easing || 'ease', fill: 'none' };
+        var ease = page.easing || (host.lookEase ? host.lookEase() : '') || 'ease';
+        var opts = { duration: page.duration !== undefined ? page.duration : host.lookMs(), easing: ease, fill: 'none' };
         var moves = { right: ['100%, 0', '-100%, 0'], left: ['-100%, 0', '100%, 0'], below: ['0, 100%', '0, -100%'] };
         var outFrames, inFrames;
         if (page.kind === 'slide') {
