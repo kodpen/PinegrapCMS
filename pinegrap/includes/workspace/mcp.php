@@ -1468,6 +1468,13 @@ function ws_mcp_tools_check($server, $wanted, $declare_all, $rules = array())
 
         $rule = ws_mcp_tool_rule_for($server, $tools[$name], (string) $on);
 
+        // Approval asked where nobody can approve a call: the tool the
+        // server says nothing about would be declared to read only and run
+        // unasked, the opposite of what was asked.
+        if (((string) $on === 'approve') && ($rule === 'auto_declared')) {
+            $rule = '';
+        }
+
         if ($rule !== '') {
             $out['rules'][$name] = $rule;
             continue;
