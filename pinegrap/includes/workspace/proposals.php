@@ -102,7 +102,9 @@ function ws_proposal_agent_parse($agent)
 
 /**
  * The proposals among the request rows, or every other row, as SQL over
- * ws_ai_requests.
+ * ws_ai_requests. A proposal sits on no message (message_id 0): a registry
+ * app agent's older requests carried app:<ws_agents.id> on the message that
+ * woke it (agent_queue.php), a number that names no API application.
  *
  * @param string $alias the table's alias in the query
  * @param bool   $is    true for the proposals, false for the rest
@@ -110,10 +112,26 @@ function ws_proposal_agent_parse($agent)
  */
 function ws_proposal_where($alias = '', $is = true)
 {
-    $column = (($alias !== '') ? $alias . '.' : '') . 'agent';
-    $sql = "(" . $column . " LIKE 'oauth:%' OR " . $column . " LIKE 'app:%')";
+    $prefix = ($alias !== '') ? $alias . '.' : '';
+    $sql = "((" . $prefix . "agent LIKE 'oauth:%' OR " . $prefix . "agent LIKE 'app:%') AND " . $prefix . "message_id = 0)";
 
     return $is ? $sql : 'NOT ' . $sql;
+}
+
+/**
+ * Is this request row an application's proposal: a proposal's agent, and no
+ * message that asked it (ws_proposal_where())? Pure.
+ *
+ * @param array|null $row ws_ai_requests: agent, message_id
+ * @return bool
+ */
+function ws_proposal_row_is($row)
+{
+    if (!is_array($row) || (ws_proposal_agent_parse((string) ($row['agent'] ?? '')) === null)) {
+        return false;
+    }
+
+    return (int) ($row['message_id'] ?? 0) === 0;
 }
 
 /**
@@ -323,8 +341,9 @@ function ws_proposal_app_id($agent)
         return 0;
     }
 
+    // A deleted key writes in no name: the person who applies the note does.
     if ($parsed['kind'] === 'app') {
-        return $parsed['id'];
+        return (int) db_value("SELECT id FROM api_apps WHERE id = '" . $parsed['id'] . "'");
     }
 
     return (int) db_value("SELECT id FROM api_apps WHERE kind = 'oauth' AND status = 'active' ORDER BY id ASC LIMIT 1");
@@ -347,8 +366,8 @@ function ws_change_proposal_agent($change)
     }
 
     if (!isset($cache[$request_id])) {
-        $agent = (string) db_value("SELECT agent FROM ws_ai_requests WHERE id = '" . $request_id . "'");
-        $cache[$request_id] = ws_proposal_agent_parse($agent) ? $agent : '';
+        $row = db_item("SELECT agent, message_id FROM ws_ai_requests WHERE id = '" . $request_id . "'");
+        $cache[$request_id] = ws_proposal_row_is($row) ? (string) $row['agent'] : '';
     }
 
     return $cache[$request_id];
