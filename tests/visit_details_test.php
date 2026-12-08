@@ -44,7 +44,9 @@ function test_visit_details_referral_links_wrap()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_visitor.php');
 
-	pg_assert_contains('<a class="pg-link-secondary text-break" href="\' . h(escape_url($http_referer))', $source, 'view_visitor.php: referrer URL wraps');
+	// The referrer's link is built by pg_visitor_referer_html(), whose class
+	// tests/visitor_texts_test.php checks.
+	pg_assert_contains('pg_visitor_referer_html($http_referer)', $source, 'view_visitor.php: referrer URL through its helper');
 	pg_assert_contains('<a class="pg-link-secondary text-break" href="http://\' . h($referring_host_name)', $source, 'view_visitor.php: host name wraps');
 	pg_assert_contains('<a class="pg-link-secondary text-break" href="\' . OUTPUT_PATH . h($landing_page_name)', $source, 'view_visitor.php: landing page wraps');
 	pg_assert_false((bool) preg_match('/<a class="pg-link-secondary" /', $source), 'view_visitor.php: every secondary link wraps');
