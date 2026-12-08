@@ -13,6 +13,7 @@ description: What issuing a typed ERP invoice draft checks again: the e-document
 
 ## Which currency may a draft be issued in?
 - Only one the ERP still works in (`erp_fx_currency_allowed()`), as the save asks: a draft saved in a currency taken off the list since is refused with "That currency is not enabled for the ERP." before a number is taken (PR #13671).
+- The editor of a draft, quote or purchase order keeps the stored code in the Currency list, marked "not enabled for the ERP" (`erp_invoice_form_keep_currency()`); with foreign currencies off the save keeps the stored code (`erp_invoice_form_currency()`). Before, the box fell to the home currency and a plain save rewrote 100 EUR as 100 TRY; now that save is refused.
 
 ## Where is the second tax limit?
 - A sale only: `erp-tax-names-zones-and-second-tax.md`.
