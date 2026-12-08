@@ -94,6 +94,31 @@ function pg_design_color_mode_script()
          . 'else if(t==="light"||t==="dark"){d.setAttribute("data-bs-theme",t);}})();</script>';
 }
 
+// The look a design wears, as data-pg-look on <html> names it: its key when
+// the look's stylesheet loads, '' when none does (no look, a framework other
+// than Bootstrap, a saved look whose file has gone). A design's User Styles
+// scope what belongs to one look under [data-pg-look="<key>"].
+function pg_design_worn_look($look, $framework = 'bootstrap5')
+{
+    foreach (pg_design_theme_assets($look, '', $framework) as $a) {
+        if ($a['id'] === 'pg-theme-look') return pg_design_look_key($look);
+    }
+    return '';
+}
+
+// Markup with data-pg-look on its first <html>, replacing one the design's
+// own markup put there; empty for a design that wears no look. Markup
+// without <html> comes back unchanged.
+function pg_design_look_attr_apply($content, $look)
+{
+    if (!is_string($content)) return $content;
+    if (!preg_match('~<html\b[^>]*>~i', $content, $m, PREG_OFFSET_CAPTURE)) return $content;
+    $tag = $m[0][0];
+    $new = preg_replace('~\s+data-pg-look\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)~i', '', $tag);
+    $new = preg_replace('~^<html\b~i', '<html data-pg-look="' . h((string)$look) . '"', $new);
+    return substr_replace($content, $new, $m[0][1], strlen($tag));
+}
+
 // A published page in the design's colour mode: the mode on the first
 // <html> (data-pg-color-mode, and data-bs-theme for light and dark, so the
 // page reads right without script) and the script above before </head>.

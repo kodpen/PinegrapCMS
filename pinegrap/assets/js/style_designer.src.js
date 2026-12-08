@@ -81766,6 +81766,25 @@ const StyleDesigner = (function () {
         return out;
     }
 
+    // The look the design wears, as data-pg-look on <html> names it: its key
+    // when its stylesheet loads, '' when none does. Twin of
+    // pg_design_worn_look().
+    function _sdThemeWornLook() {
+        if (!_sdThemes() || !_sdUsesBootstrap()) return '';
+        var key = _sdThemeValue('look');
+        return (key && _sdThemeFind('look', key)) ? key : '';
+    }
+
+    // `html` with data-pg-look on its first <html>, replacing one already
+    // there. Twin of pg_design_look_attr_apply().
+    /* @pg-site-output */
+    function _sdSetLookAttr(html, look) {
+        return html.replace(/<html\b([^>]*)>/i, function (m, attrs) {
+            attrs = attrs.replace(/\s+data-pg-look\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, '');
+            return '<html data-pg-look="' + esc(look) + '"' + attrs + '>';
+        });
+    }
+
     /* @pg-site-output */
     function _sdThemeHeadHtml(indent) {
         return _sdThemeAssets().map(function (a) {
@@ -81786,6 +81805,9 @@ const StyleDesigner = (function () {
         doc = doc || canvasDoc;
         _sdThemeDrawerSync();
         if (!doc || !doc.head) return;
+        // The look's key on <html>, as the site writes it.
+        var worn = _sdThemeWornLook();
+        if (doc.documentElement.getAttribute('data-pg-look') !== worn) doc.documentElement.setAttribute('data-pg-look', worn);
         var want = _sdThemeAssets();
         var sig = want.map(function (a) { return a.id + '|' + (a.url || ('css:' + a.css.length + ':' + a.css.slice(-80))); }).join(';');
         var anchor = null;
@@ -82646,6 +82668,7 @@ const StyleDesigner = (function () {
         });
 
         if (canvasDarkTheme) html = _sdPreviewDarkView(html);
+        html = _sdSetLookAttr(html, _sdThemeWornLook());
 
         // Compute absolute site base URL. OUTPUT_PATH is Pinegrap's URL path prefix
         // ("/" or "/subfolder/") — prepend scheme+host for a blob:-safe absolute base.
