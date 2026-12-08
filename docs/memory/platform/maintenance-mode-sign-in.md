@@ -10,7 +10,7 @@ module: forms
 - Switched off, or past its end time, the site's own sign-in pages serve again, as before.
 
 ## Why?
-- The site's sign-in is a page of the site: `get_login_screen()` sends to the page with the login widget (`pg_sw_screen_page_url('login')`), and `get_page.php` runs `pg_maintenance_gate()` before every page, so the person got the 503 "Down for Maintenance" screen and nobody could sign in to switch the mode off (issue #14426, PR #PRNUM). Only the database or a listed address got back in.
+- The site's sign-in is a page of the site: `get_login_screen()` sends to the page with the login widget (`pg_sw_screen_page_url('login')`), and `get_page.php` runs `pg_maintenance_gate()` before every page, so the person got the 503 "Down for Maintenance" screen and nobody could sign in to switch the mode off (issue #14426, PR #14460). Only the database or a listed address got back in.
 - The gate is not opened for any page; keeping sign-in to the panel is how the country restriction already solved the same lock-out.
 
 ## What stays held?
