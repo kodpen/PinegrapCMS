@@ -1,14 +1,14 @@
 ---
 name: bug-hunt-areas-flow-mention
-description: Bug hunt of the flow start "when the flow is mentioned in a channel" (flow_mention.php, 2026-12-08): what was read, the Turkish İ/ı fault fixed in PR #PRNUM, what was left and why
+description: Bug hunt of the flow start "when the flow is mentioned in a channel" (flow_mention.php, 2026-12-08): what was read, the Turkish İ/ı fault fixed in PR #14412, what was left and why
 ---
 
 ## What was read?
 - `includes/workspace/flow_mention.php` whole, `tests/workspace_flow_mention_test.php`; read only: the `ws_send` case of `actions.php`, `ws_event()`, `ws_events_awaited()`, `ws_events_start()`, `ws_events_rule_matches()` and `ws_events_record_of()` in `watch.php`, the mention check of `ws_flow_anchor_start()` in `flow_anchors.php`, `ws_plain_text()` in `render.php`, `ws_flow_line()` in `flows.php`.
-- `flows.php` and `flow_runs.php` were held by open PRs (#14390, #14404) and only read.
+- `flows.php` was held by open PRs (#14390, #14404) and only read; `flow_runs.php` was not needed.
 
 ## What was fixed?
-- PR #PRNUM: a flow named "İade talebi" was not started by "@iade talebi", nor "Sayım" by "@SAYIM": PHP's caseless match pairs neither İ nor ı with an ASCII letter. `ws_flow_mention_at()` now reads İ, I, i and ı as one letter of the name; test `test_workspace_flow_mention_turkish_i_in_any_case`.
+- PR #14412: a flow named "İade talebi" was not started by "@iade talebi", nor "Sayım" by "@SAYIM": PHP's caseless match pairs neither İ nor ı with an ASCII letter. `ws_flow_mention_at()` now reads İ, I, i and ı as one letter of the name; test `test_workspace_flow_mention_turkish_i_in_any_case`.
 
 ## What was checked and read clean?
 - Only the composer's send keeps a mention; a team member only; the one-start-a-minute check reads `{"author_id":N,` at the start of the JSON, and `ws_event()` adds `_depth` only at the end.
