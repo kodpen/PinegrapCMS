@@ -7207,6 +7207,7 @@ function ws_api_change_present($row, $entry, $people)
         'channel_id'          => (int) $row['channel_id'],
         'message_id'          => (int) $row['message_id'],
         'task_id'             => ($task_id > 0) ? $task_id : null,
+        'job_id'              => ((int) ($row['assist_job_id'] ?? 0) > 0) ? (int) $row['assist_job_id'] : null,
         'action'              => (string) $entry['action'],
         'record'              => ws_api_change_record_present($row, $entry),
         'hidden'              => !empty($entry['hidden']),
@@ -7234,6 +7235,7 @@ function ws_api_change_schema()
         'channel_id'          => 'integer',
         'message_id'          => 'integer',
         'task_id'             => 'integer?',
+        'job_id'              => 'integer?',
         'action'              => 'string',
         'record'              => array('type' => 'string', 'type_label' => 'string', 'id' => 'integer?', 'tag' => 'string?', 'name' => 'string'),
         'hidden'              => 'boolean',
@@ -7474,6 +7476,15 @@ function ws_api_changes_list($params)
         }
 
         $where[] = "c.channel_id = 0 AND c.task_id = '" . (int) $task['id'] . "'";
+    }
+
+    // A job's changes (assist_jobs.php); no job exists without its tables.
+    if (!empty($params['job_id'])) {
+        if (!function_exists('ws_assist_ready') || !ws_assist_ready()) {
+            api_ok_list(array(), $limit);
+        }
+
+        $where[] = "c.assist_job_id = '" . (int) $params['job_id'] . "'";
     }
 
     if (!empty($params['status'])) {

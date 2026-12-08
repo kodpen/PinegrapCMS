@@ -14,6 +14,11 @@
  * log. Less than a call needs answers 403 "Outside its permission". A call
  * without the token is not touched.
  *
+ * GET /workspace/assist-jobs/{id} reads a job as its run record and its
+ * work card show it: state, progress, the log as sentences, its questions
+ * and its tokens, for a reader of its run or of its card's channel, and for
+ * the job itself through its token.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -33,6 +38,9 @@ define('WS_ASSIST_JOB_HEADER', 'X-Pinegrap-Job');
 
 /** The route an outside assistant writes a job's changes through. */
 define('WS_ASSIST_API_PROPOSE_ROUTE', 'workspace.assist_jobs.changes.propose');
+
+/** The route a job is read through; its own token reads it too. */
+define('WS_ASSIST_API_GET_ROUTE', 'workspace.assist_jobs.get');
 
 // The kinds of change only a job writes, which the proposal route's changes
 // text does not name, with their fields (ws_change_types() and the assist
@@ -268,6 +276,14 @@ function ws_assist_api_scope($route, $params)
         return;
     }
 
+    // The job reads itself (a question answered, its proposals decided);
+    // any other job is a record of no kind and refused below.
+    $path = isset($route['path_values']) ? (array) $route['path_values'] : (array) $params;
+
+    if (($route_id === WS_ASSIST_API_GET_ROUTE) && ((int) ($path['id'] ?? 0) === (int) $job['id'])) {
+        return;
+    }
+
     $record = ws_assist_api_record($route_id, isset($route['path_values']) ? (array) $route['path_values'] : (array) $params);
 
     if (((string) ($route['method'] ?? '') !== 'GET') || ($record === null)) {
@@ -299,6 +315,20 @@ function ws_assist_api_routes()
 {
     return array(
         array(
+            'id'          => WS_ASSIST_API_GET_ROUTE,
+            'method'      => 'GET',
+            'path'        => '/workspace/assist-jobs/{id}',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_assist_api_job_get',
+            'returns'     => 'WorkspaceAssistJob',
+            'summary'     => 'One job of a flow box "Complete with an assistant"',
+            'description' => 'A job as its run record and its work card show it: state, progress, the log as sentences, the questions the assistant asked and their answers, tokens. For a reader of its flow run (GET /workspace/flow-runs/{id}, where a step of kind assist names its job) or of the channel its card is in; the job itself reads it with its token (header X-Pinegrap-Job). Anything else is 404.',
+            'details'     => 'status is the job\'s row: queued, running, waiting (proposals or questions wait for a person), done, stopped, failed; state is the card\'s: working, waiting, done, unfinished, failed, empty. outcome (null while open) is the arrow the box leaves by: changed, nothing, question, partial, rejected, failed. progress counts the records: total, looked (taken up), skipped (unchanged since the last look), left (for the next run), and the changes: proposed, applied, rejected, pending, undone. log is the job\'s record, one sentence a line, oldest first; records read or skipped beyond its size fold into one line (kind folded). A record of a kind the reader may not read is named "A record". error and a failure\'s reason in the log only for who edits the flow. The job\'s changes: GET /workspace/changes?job_id={id}.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+        array(
             'id'          => WS_ASSIST_API_PROPOSE_ROUTE,
             'method'      => 'POST',
             'path'        => '/workspace/assist-jobs/{id}/changes',
@@ -316,6 +346,281 @@ function ws_assist_api_routes()
             ),
         ),
     );
+}
+
+// What ws_assist_api_job_present() returns.
+function ws_assist_api_job_schema()
+{
+    return array(
+        'id'              => 'integer',
+        'flow_id'         => 'integer',
+        'run_id'          => 'integer',
+        'node_id'         => 'string',
+        'box'             => 'string',
+        'flow_name'       => 'string',
+        'assistant'       => 'string',
+        'assistant_name'  => 'string',
+        'mode'            => 'string',
+        'trial'           => 'boolean',
+        'status'          => 'string',
+        'state'           => 'string',
+        'outcome'         => 'string?',
+        'channel_id'      => 'integer?',
+        'card_message_id' => 'integer?',
+        'progress'        => array('total' => 'integer', 'looked' => 'integer', 'skipped' => 'integer', 'left' => 'integer', 'questions' => 'integer',
+            'proposed' => 'integer', 'applied' => 'integer', 'rejected' => 'integer', 'pending' => 'integer', 'undone' => 'integer'),
+        'tokens'          => array('input' => 'integer', 'output' => 'integer', 'total' => 'integer'),
+        'questions'       => array(array('item_id' => 'integer', 'position' => 'integer', 'record' => array('type' => 'string', 'id' => 'integer', 'name' => 'string'),
+            'question' => 'string', 'choices' => 'string[]', 'answer' => 'string', 'open' => 'boolean')),
+        'log'             => array(array('at' => 'datetime?', 'kind' => 'string', 'text' => 'string', 'detail' => 'string', 'tokens' => 'integer')),
+        'log_empty'       => 'string',
+        'summary'         => 'string',
+        'error'           => 'string',
+        'decide_until'    => 'datetime?',
+        'created_at'      => 'datetime?',
+        'started_at'      => 'datetime?',
+        'finished_at'     => 'datetime?',
+        'updated_at'      => 'datetime?',
+    );
+}
+
+// What ws_assist_api_step_job() returns: the job on a run's step.
+function ws_assist_api_step_job_schema()
+{
+    return array(
+        'job_id'  => 'integer',
+        'status'  => 'string',
+        'outcome' => 'string?',
+    );
+}
+
+/**
+ * The job of a run's assist step as the run read names it. Pure.
+ *
+ * @param array|null $job ws_assist_jobs (id, status, outcome), null for none
+ * @return array|null
+ */
+function ws_assist_api_step_job($job)
+{
+    if (!is_array($job) || ((int) ($job['id'] ?? 0) <= 0)) {
+        return null;
+    }
+
+    $outcome = (string) ($job['outcome'] ?? '');
+    $open = ws_assist_job_token_open((string) ($job['status'] ?? ''));
+
+    return array(
+        'job_id'  => (int) $job['id'],
+        'status'  => (string) ($job['status'] ?? ''),
+        'outcome' => (!$open && ($outcome !== '')) ? $outcome : null,
+    );
+}
+
+/**
+ * The jobs of a run's assist steps, by step id; empty without the tables.
+ *
+ * @param int $run_id
+ * @return array step id => ws_assist_jobs (id, step_id, status, outcome)
+ */
+function ws_assist_api_run_jobs($run_id)
+{
+    if (((int) $run_id <= 0) || !function_exists('ws_assist_ready') || !ws_assist_ready()) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach ((array) db_items("SELECT id, step_id, status, outcome FROM ws_assist_jobs WHERE run_id = '" . (int) $run_id . "' ORDER BY id") as $job) {
+        $out[(int) $job['step_id']] = $job;
+    }
+
+    return $out;
+}
+
+/**
+ * The questions a job's assistant asked, one for each record it asked
+ * about, with the answer given on the card. A record of a kind the reader
+ * may not read is named "A record". Pure but for lang().
+ *
+ * @param array[] $items ws_assist_items of the job
+ * @param array   $sees  record type => the reader may read it
+ * @return array[]
+ */
+function ws_assist_api_job_questions($items, $sees)
+{
+    $out = array();
+
+    foreach ((array) $items as $item) {
+        $question = json_decode((string) ($item['question'] ?? ''), true);
+        $text = is_array($question) ? trim((string) ($question['text'] ?? '')) : '';
+
+        if ($text === '') {
+            continue;
+        }
+
+        $type = (string) $item['record_type'];
+        $seen = !empty($sees[$type]);
+
+        $out[] = array(
+            'item_id'  => (int) $item['id'],
+            'position' => (int) $item['position'],
+            'record'   => array('type' => $type, 'id' => (int) $item['record_id'], 'name' => $seen ? (string) $item['title'] : lang('A record')),
+            'question' => $text,
+            'choices'  => array_values(array_map('strval', (array) ($question['choices'] ?? array()))),
+            'answer'   => (string) ($item['answer'] ?? ''),
+            'open'     => ((string) $item['status'] === 'question'),
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * A job as the API reads it for one reader: the run record's rows and
+ * figures (ws_assist_record_data()) with the job's own values. Pure but for
+ * lang().
+ *
+ * @param array   $job     ws_assist_jobs
+ * @param array[] $items   ws_assist_items of the job
+ * @param array[] $changes ws_ai_changes of the job (id, record_type, record_id, status)
+ * @param array   $reader  ws_assist_record_reader() with sees and tokens
+ * @param int     $now
+ * @param callable $time   unix time => the answer's datetime
+ * @return array
+ */
+function ws_assist_api_job_present($job, $items, $changes, $reader, $now, $time)
+{
+    $items = array_values((array) $items);
+    $record = ws_assist_record_data($job, $items, $changes, $reader, $now);
+    $counts = ws_assist_counts($items, $changes);
+    $config = json_decode((string) ($job['config'] ?? ''), true);
+    $config = is_array($config) ? $config : array();
+    $tokens_in = (int) ($job['tokens_in'] ?? 0);
+    $tokens_out = (int) ($job['tokens_out'] ?? 0);
+    $open = ws_assist_job_token_open((string) ($job['status'] ?? ''));
+    $stamp = function ($value) use ($time) {
+        return ((int) $value > 0) ? $time((int) $value) : null;
+    };
+    $log = array();
+
+    foreach ($record['lines'] as $line) {
+        $log[] = array('at' => $stamp($line['t']), 'kind' => (string) $line['kind'], 'text' => (string) $line['text'], 'detail' => (string) $line['detail'], 'tokens' => (int) $line['tokens']);
+    }
+
+    return array(
+        'id'              => (int) $job['id'],
+        'flow_id'         => (int) $job['flow_id'],
+        'run_id'          => (int) $job['run_id'],
+        'node_id'         => (string) $job['node_id'],
+        'box'             => (string) ($config['box_title'] ?? ''),
+        'flow_name'       => (string) ($config['flow_name'] ?? ''),
+        'assistant'       => (string) $job['assistant'],
+        'assistant_name'  => (string) ($reader['assistant'] ?? ''),
+        'mode'            => (string) $job['mode'],
+        'trial'           => !empty($job['trial']),
+        'status'          => (string) $job['status'],
+        'state'           => (string) $record['state'],
+        'outcome'         => (!$open && ((string) $job['outcome'] !== '')) ? (string) $job['outcome'] : null,
+        'channel_id'      => ((int) $job['channel_id'] > 0) ? (int) $job['channel_id'] : null,
+        'card_message_id' => ((int) $job['message_id'] > 0) ? (int) $job['message_id'] : null,
+        'progress'        => array(
+            'total'     => count($items),
+            'looked'    => (int) $counts['looked'],
+            'skipped'   => (int) $counts['skipped'],
+            'left'      => (int) $counts['left'],
+            'questions' => (int) $counts['questions'],
+            'proposed'  => (int) $counts['proposed'],
+            'applied'   => (int) $counts['applied'],
+            'rejected'  => (int) $counts['rejected'],
+            'pending'   => (int) $counts['pending'],
+            'undone'    => (int) $counts['undone'],
+        ),
+        // An open job's sum is its requests' as they stand (reader tokens).
+        'tokens'          => array('input' => $tokens_in, 'output' => $tokens_out, 'total' => isset($reader['tokens']) ? (int) $reader['tokens'] : $tokens_in + $tokens_out),
+        'questions'       => ws_assist_api_job_questions($items, (array) ($reader['sees'] ?? array())),
+        'log'             => $log,
+        'log_empty'       => (string) $record['empty'],
+        'summary'         => (string) ($job['summary'] ?? ''),
+        'error'           => !empty($reader['errors']) ? (string) ($job['error'] ?? '') : '',
+        'decide_until'    => $stamp($job['decide_until'] ?? 0),
+        'created_at'      => $stamp($job['created_at'] ?? 0),
+        'started_at'      => $stamp($job['started_at'] ?? 0),
+        'finished_at'     => $stamp($job['finished_at'] ?? 0),
+        'updated_at'      => $stamp($job['updated_at'] ?? 0),
+    );
+}
+
+/**
+ * How the owner of the application reaches a job: edit or read through its
+ * run, read through its card's channel or as the job itself; '' for not at
+ * all.
+ *
+ * @param array $viewer
+ * @param array $job
+ * @return string edit | read | ''
+ */
+function ws_assist_api_job_access($viewer, $job)
+{
+    $own = ws_assist_api_job();
+
+    if ($own && ((int) $own['id'] === (int) $job['id'])) {
+        return 'read';
+    }
+
+    $run = ((int) $job['run_id'] > 0) ? ws_flow_run_for($viewer, (int) $job['run_id']) : null;
+
+    if ($run && ws_api_flow_run_reachable($viewer, $run['flow'], $run)) {
+        return ((string) $run['access'] === 'edit') ? 'edit' : 'read';
+    }
+
+    // The card's readers see the job on it (ws_assist_card_reader()); the
+    // application Claude works through only where Claude may be asked.
+    $channel = ((int) $job['message_id'] > 0) ? ws_channel((int) $job['channel_id']) : null;
+
+    if ($channel && ws_can_read_channel($viewer, $channel) && (!ws_api_is_claude() || ws_claude_channel_allowed($channel))) {
+        return 'read';
+    }
+
+    return '';
+}
+
+/**
+ * GET /workspace/assist-jobs/{id}.
+ *
+ * @param array $params
+ */
+function ws_assist_api_job_get($params)
+{
+    $viewer = ws_api_viewer();
+    $job = ws_assist_ready() ? ws_assist_job((int) $params['id']) : null;
+    $access = $job ? ws_assist_api_job_access($viewer, $job) : '';
+
+    if ($access === '') {
+        api_fail_not_found(lang('Job'));
+    }
+
+    $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position, id");
+    $changes = (array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id");
+    $sees = array();
+
+    foreach (ws_change_types() as $type => $info) {
+        $sees[$type] = ((string) $info['right'] === '') || !empty($viewer[$info['right']]);
+    }
+
+    $reader = ws_assist_record_reader($viewer, $job, $access === 'edit');
+    $reader['sees'] = $sees;
+    $reader['tokens'] = null;
+
+    // An open job's tokens are its requests' as they stand.
+    if (ws_assist_job_token_open((string) $job['status']) && function_exists('ws_ai_tokens_ready') && ws_ai_tokens_ready()) {
+        $reader['tokens'] = (int) db_value("SELECT SUM(tokens_in + tokens_out) FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "'");
+    }
+
+    if ($reader['tokens'] === null) {
+        unset($reader['tokens']);
+    }
+
+    api_ok(ws_assist_api_job_present($job, $items, $changes, $reader, time(), 'api_time'));
 }
 
 /**

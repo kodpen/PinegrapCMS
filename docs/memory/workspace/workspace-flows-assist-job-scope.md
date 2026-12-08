@@ -18,7 +18,8 @@ description: A job of the "Complete with an assistant" box on the external API a
 ## What does a call with it reach?
 - `api_job_scope()` (api/bootstrap.php) runs after validation, before the handler, in `api_run()` and `pg_mcp_route_run()`; it calls `ws_assist_api_scope()`. Without the Workspace module a token is refused (403).
 - A GET route is read as a record by `ws_assist_api_record()`: its id's start names the kind (products, orders, customers → contact, pages, files, offers, erp.invoices → invoice…), its path `{id}` the record (a submitted form: `submission_id`). Gate `read`; off answers 403 `outside_permission` "Outside its permission" and logs `refused`. A read by id writes the item and a `record_read` line.
-- A GET route of no kind (webhooks, users, settings…) and every other write route answer 403 `outside_permission`: a job writes only through its own route, so every write is a change of the job with its journal line and undo.
+- The job reads itself: `workspace.assist_jobs.get` for its own id passes (`workspace-flows-assist-job-read.md`).
+- A GET route of no kind (webhooks, users, settings…, another job) and every other write route answer 403 `outside_permission`: a job writes only through its own route, so every write is a change of the job with its journal line and undo.
 
 ## What is the job's write route?
 - `workspace.assist_jobs.changes.propose`: POST /workspace/assist-jobs/{id}/changes, workspace:write, dry_run, 201 `WorkspaceAssistJobChanges` ({job_id, changes: [{id, type, action, record_id, status}]}). Body `changes` as the propose route takes them.
