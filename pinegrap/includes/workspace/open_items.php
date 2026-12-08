@@ -74,6 +74,49 @@ function ws_open_items_checkin_running($asked_at, $answered, $members, $now)
 }
 
 /**
+ * The members a check-in still waits for, as its card counts them: not
+ * answered and still on the team (ws_people() marks one who left "gone";
+ * an account with no brief is none). Pure.
+ *
+ * @param int[]   $members  the channel's members
+ * @param int[]   $answered who answered
+ * @param array[] $people   ws_people() of the members
+ * @return int[]
+ */
+function ws_open_items_checkin_waiting($members, $answered, $people)
+{
+    $answered = array_flip(array_map('intval', (array) $answered));
+    $out = array();
+
+    foreach ((array) $members as $user_id) {
+        $user_id = (int) $user_id;
+
+        if (!isset($answered[$user_id]) && isset($people[$user_id]) && empty($people[$user_id]['gone'])) {
+            $out[] = $user_id;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Does a poll or an agent question wait for the reader? Only where its card
+ * lets them answer: they may write in the channel, and a poll they have not
+ * voted in, or a question that asks them. Pure.
+ *
+ * @param bool $question it is an agent question
+ * @param bool $asks_me  the question is open and asks the reader
+ *                       (ws_agent_question_waits_for())
+ * @param bool $voted    the reader voted in the poll
+ * @param bool $can_post the reader may write in the channel
+ * @return bool
+ */
+function ws_open_items_poll_mine($question, $asks_me, $voted, $can_post)
+{
+    return $can_post && ($question ? $asks_me : !$voted);
+}
+
+/**
  * A short text for the line: one line, at most 120 characters. Pure.
  *
  * @param string $text
@@ -159,9 +202,12 @@ function ws_channel_open_items($viewer, $channel, $caller = null)
 
         foreach ($rows as $row) {
             $question = $question_ready && ws_agent_question_is($row);
-            $mine = $question
-                ? ws_agent_question_waits_for($row, ws_question_asked_ids($channel, ws_tokens($row['body'])), $me)
-                : ($can_post && !isset($voted[(int) $row['id']]));
+            $mine = ws_open_items_poll_mine(
+                $question,
+                $question && ws_agent_question_waits_for($row, ws_question_asked_ids($channel, ws_tokens($row['body'])), $me),
+                isset($voted[(int) $row['id']]),
+                $can_post
+            );
 
             $items[] = array(
                 'kind'       => $question ? 'question' : 'poll',
@@ -209,7 +255,10 @@ function ws_channel_open_items($viewer, $channel, $caller = null)
                 INNER JOIN ws_channel_members cm ON cm.channel_id = '" . $channel_id . "' AND cm.user_id = a.user_id
                 WHERE a.checkin_id = '" . (int) $checkin['id'] . "'"));
 
-            if (ws_open_items_checkin_running((int) $checkin['created_at'], count($answered), count($members), $now)) {
+            // Only members still on the team are waited for, as on the card.
+            $waiting = ws_open_items_checkin_waiting($members, $answered, ws_people($members));
+
+            if (ws_open_items_checkin_running((int) $checkin['created_at'], count($members) - count($waiting), count($members), $now)) {
                 $items[] = array(
                     'kind'       => 'checkin',
                     'message_id' => (int) $checkin['message_id'],

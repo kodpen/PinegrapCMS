@@ -55,10 +55,10 @@ function ws_writing_rules_lines()
     return array(
         'Bold a decision or a name to be found: ' . $e['bold'] . '.',
         'Code marks for a file, a function, a column, a command: ' . $e['code'] . '.',
-        'A list: lines that start "- " or "1. " and run to the paragraph\'s end, then an empty line; a line after the items in the same paragraph leaves them text.',
+        'A list: lines that start "- " or "1. ", "2. " and run to the paragraph\'s end, then an empty line; a line after them in the paragraph leaves them text.',
         'Columns, options and figures as a table: "' . strtok($e['table'], "\n") . '", a row "|---|---|", the rows, then an empty line.',
-        'A quote: a line that starts "> ".',
-        'A message, a record or a person by its tag: <#message:ID>.',
+        'A quote: a line starting "> ".',
+        'A message or record by its tag, <#message:ID>; a person <@user:ID>.',
         'A pull request by its address, as a link: ' . $e['link'] . '; a bare #12 stays text.',
         'No headings: "#" stays text in a message.',
     );
