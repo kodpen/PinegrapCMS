@@ -350,44 +350,64 @@ function pg_image_editor_design_keep($zip, $pictures, $folder, $user, $stem, &$k
             continue;
         }
 
-        $name = get_unique_name(array('name' => prepare_file_name((($stem !== '') ? $stem : lang('Picture')) . '.' . $taken[1]), 'type' => 'file'));
+        $file = pg_image_editor_keep_picture($taken[0], $taken[1], $folder, $user, $stem);
+        unset($taken);
 
-        if (pg_upload_name_blocked($name)) {
-            continue;
-        }
-
-        $path = FILE_DIRECTORY_PATH . '/' . $name;
-        $temporary = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
-
-        if (@file_put_contents($temporary, $taken[0]) !== strlen($taken[0])) {
-            @unlink($temporary);
-            continue;
-        }
-
-        unset($taken[0]);
-
-        // The site's upload cap, as a File Manager upload has it.
-        $settings = pg_image_settings();
-
-        if (!pg_image_upload_cap_apply($temporary, $settings['upload_max_dimension'], $settings['resize_quality'])) {
-            pg_process_image_file($temporary);
-        }
-
-        if (!@rename($temporary, $path)) {
-            @unlink($temporary);
-            continue;
-        }
-
-        $row = pg_image_editor_record('new', $name, $folder, $taken[1], null, $user);
-
-        if ($row[0]['status'] === 'success') {
-            $kept[$key] = array('id' => (int) $row[0]['id'], 'url' => PATH . encode_url_path($name));
-            $saved[$layer_id] = $kept[$key];
+        if ($file !== null) {
+            $kept[$key] = $file;
+            $saved[$layer_id] = $file;
             $room--;
         }
     }
 
     return $saved;
+}
+
+/**
+ * A picture's bytes kept as a new file of $folder under a free name made of
+ * $stem: written through a temporary file, held to the site's upload cap as
+ * a File Manager upload is, then recorded in the user's name. A design
+ * file's pictures and a stock photo an agent places on a canvas
+ * (includes/workspace/canvas_photos.php) are kept by it.
+ *
+ * @param string $bytes
+ * @param string $type   pg_image_editor_design_picture_type() of the bytes
+ * @param int    $folder
+ * @param array  $user
+ * @param string $stem   the name's start; "Picture" when empty
+ * @return array|null id, url; null when it could not be kept
+ */
+function pg_image_editor_keep_picture($bytes, $type, $folder, $user, $stem)
+{
+    $name = get_unique_name(array('name' => prepare_file_name((($stem !== '') ? $stem : lang('Picture')) . '.' . $type), 'type' => 'file'));
+
+    if (pg_upload_name_blocked($name)) {
+        return null;
+    }
+
+    $path = FILE_DIRECTORY_PATH . '/' . $name;
+    $temporary = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
+
+    if (@file_put_contents($temporary, $bytes) !== strlen($bytes)) {
+        @unlink($temporary);
+        return null;
+    }
+
+    // The site's upload cap, as a File Manager upload has it.
+    $settings = pg_image_settings();
+
+    if (!pg_image_upload_cap_apply($temporary, $settings['upload_max_dimension'], $settings['resize_quality'])) {
+        pg_process_image_file($temporary);
+    }
+
+    if (!@rename($temporary, $path)) {
+        @unlink($temporary);
+        return null;
+    }
+
+    $row = pg_image_editor_record('new', $name, $folder, $type, null, $user);
+
+    return ($row[0]['status'] === 'success') ? array('id' => (int) $row[0]['id'], 'url' => PATH . encode_url_path($name)) : null;
 }
 
 /**

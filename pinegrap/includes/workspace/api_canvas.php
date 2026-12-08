@@ -6,7 +6,8 @@
  * and MCP: make one in a channel (POST /workspace/channels/{id}/canvases)
  * or open one from a design file (.pptx) of the channel, read any canvas of
  * a message (GET /workspace/messages/{id}/canvas) and the site's look a
- * canvas may take (GET /workspace/canvas/styles).
+ * canvas may take (GET /workspace/canvas/styles), and search stock photos
+ * and place one with its credit (canvas_photos.php).
  * The document is the image editor's (canvas_svg.php builds it as Import
  * does), so people open it in the editor with its layers; its picture is
  * blank until a member's browser draws it.
@@ -36,6 +37,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layouts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_design.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
 
 /**
  * The canvas routes, merged into ws_api_routes().
@@ -195,6 +197,47 @@ function ws_canvas_api_routes()
             'details'     => 'colors is empty when the designs set no colour. A text style\'s size is size_share of the board\'s shorter side, never under 12 pixels, centred, as the Text panel\'s "Add a heading", "Add a subheading" and "Add body text" make it. A font pair\'s parts are two text layers: give each part\'s font, weight and lineHeight, and size_share times the shorter side as size. The colours are the same for every caller of the site.',
             'params'      => array(),
         ),
+
+        array(
+            'id'          => 'workspace.canvas.photos',
+            'method'      => 'GET',
+            'path'        => '/workspace/canvas/photos',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_canvas_photos',
+            'returns'     => array('source' => 'string', 'page' => 'integer', 'more' => 'boolean', 'photos' => array(array('id' => 'string', 'preview' => 'string', 'width' => 'integer', 'height' => 'integer', 'author' => 'string', 'license' => 'string', 'credit' => 'string'))),
+            'summary'     => 'Search stock photos for a canvas',
+            'description' => 'A page of twenty stock photos from a source the image editor\'s Import offers: openverse (Free photos: CC0 and public domain only) or unsplash (where the site has its Unsplash access key on Connections, else 422 on source). Each photo has its id (to place with POST /workspace/messages/{id}/canvas/photo), a preview address, its size, author, license (cc0, pdm or unsplash) and the credit line it keeps on the canvas; more says a next page is there.',
+            'details'     => 'Openverse is searched with words (q, else 422 on q); Unsplash without words lists its popular photos. The server asks the source itself, on its own host, with a timeout: a busy source (its rate limit) or one that does not answer is 503 service_unavailable. Openverse gives a keyless caller about 100 searches a minute per site.',
+            'params'      => array(
+                array('name' => 'source', 'in' => 'query', 'type' => 'enum', 'values' => ws_canvas_photo_sources(), 'required' => true, 'description' => 'openverse or unsplash.'),
+                array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'The words to search for; Unsplash lists its popular photos without them.'),
+                array('name' => 'page', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 50, 'default' => 1, 'description' => 'The page, from 1.'),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.messages.canvas.photo',
+            'method'      => 'POST',
+            'path'        => '/workspace/messages/{id}/canvas/photo',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_canvas_photo_place',
+            'dry_run'     => true,
+            'returns'     => ws_api_canvas_returns() + array('photo' => array('layer' => 'string', 'source' => 'string', 'id' => 'string', 'credit' => 'string')),
+            'summary'     => 'Place a stock photo on a canvas',
+            'description' => 'Puts a photo of GET /workspace/canvas/photos on a canvas of the channel as a picture layer with its credit line, a new version as an edit makes. An Openverse photo is downloaded and kept as a file beside the canvas\'s file; an Unsplash photo keeps Unsplash\'s address and is counted as a download. Answers the canvas and photo (the new layer\'s id and the credit). 409 conflict for a stale version.',
+            'details'     => 'The photo is read again from its source, so its licence and credit are the source\'s own; an id the source does not know, or an Openverse photo under another licence, is 422 on photo. The downloaded file is within the channel\'s upload size and checked as a picture (PNG, JPEG, GIF or WebP; the last two kept as PNG), then held to the site\'s upload cap as a File Manager upload is. The layer is sized as an added picture (at most 40 % of the board, centred) unless x, y, w, h are given; name names it. The read gives the credit on the layer as credit. Who may edit, the version and the refusals are those of POST /workspace/messages/{id}/canvas; a source that is busy or does not answer is 503.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'version', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The newest version you read.'),
+                array('name' => 'source', 'in' => 'body', 'type' => 'enum', 'values' => ws_canvas_photo_sources(), 'required' => true, 'description' => 'openverse or unsplash, as searched.'),
+                array('name' => 'photo', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'required' => true, 'description' => 'The photo\'s id from GET /workspace/canvas/photos.'),
+                array('name' => 'x', 'in' => 'body', 'type' => 'int', 'min' => -16000, 'max' => 16000, 'description' => 'Left edge on the board, in pixels.'),
+                array('name' => 'y', 'in' => 'body', 'type' => 'int', 'min' => -16000, 'max' => 16000, 'description' => 'Top edge on the board, in pixels.'),
+                array('name' => 'w', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 16000, 'description' => 'Width in pixels.'),
+                array('name' => 'h', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 16000, 'description' => 'Height in pixels.'),
+                array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 80, 'description' => 'The layer\'s name, one no other layer has.'),
+            ),
+        ),
     );
 }
 
@@ -231,6 +274,7 @@ function ws_api_canvas_returns()
             'markup' => 'string?',
             'tabler' => 'string?',
             'data'   => 'object?',
+            'credit' => 'string?',
         )),
         'scenes'     => array(array(
             'id'         => 'string',
@@ -273,7 +317,8 @@ function ws_canvas_doc_agent($doc)
 /**
  * A layer as an agent reads it: what it is, its box, the groups it is in
  * (grp, the outermost first), a text layer's text
- * and colour, an svg layer's markup, a data layer's description. Pure.
+ * and colour, an svg layer's markup, a data layer's description, a stock
+ * photo's credit line. Pure but for lang().
  *
  * @param mixed $layer decoded as arrays
  * @return array|null
@@ -306,6 +351,7 @@ function ws_canvas_layer_read($layer)
         'markup' => (($type === 'svg') && isset($layer['markup'])) ? (string) $layer['markup'] : null,
         'tabler' => (($type === 'svg') && isset($layer['tabler']) && is_string($layer['tabler'])) ? $layer['tabler'] : null,
         'data'   => (($type === 'data') && isset($layer['data']) && is_array($layer['data'])) ? $layer['data'] : null,
+        'credit' => (($type === 'image') && isset($layer['credit']) && function_exists('ws_canvas_photo_credit_line')) ? (ws_canvas_photo_credit_line($layer['credit']) ?: null) : null,
     );
 }
 
@@ -803,13 +849,7 @@ function ws_api_canvas_edit($params)
         api_fail_validation($where . ws_canvas_edit_error_text($edited['error']), 'operations');
     }
 
-    $doc = json_decode(json_encode($edited['doc']));
-    $doc->by = (object) $target['agent'];
-
-    if (ws_canvas_doc_json($doc) === '') {
-        api_fail_validation(ws_canvas_from_svg_error_text('not_kept'), 'operations');
-    }
-
+    $doc = ws_api_canvas_edited_doc($target, $edited['doc']);
     $message = $target['message'];
 
     api_dry_run_stop('updated', 'workspace_canvas', array(
@@ -817,6 +857,44 @@ function ws_api_canvas_edit($params)
         'version'    => $target['version'] + 1,
         'layers'     => count($doc->layers),
     ));
+
+    ws_api_canvas_edit_keep($viewer, $target, $doc);
+    api_ok(ws_api_canvas_present($message));
+}
+
+/**
+ * An edited document signed by the agent, or the refusal of one that
+ * cannot be kept. Never returns on a refusal.
+ *
+ * @param array $target ws_api_canvas_edit_target()
+ * @param array $edited the document, decoded as arrays
+ * @return object decoded as objects
+ */
+function ws_api_canvas_edited_doc($target, $edited)
+{
+    $doc = json_decode(json_encode($edited));
+    $doc->by = (object) $target['agent'];
+
+    if (ws_canvas_doc_json($doc) === '') {
+        api_fail_validation(ws_canvas_from_svg_error_text('not_kept'), 'operations');
+    }
+
+    return $doc;
+}
+
+/**
+ * An agent's edit kept as the canvas's new version: pruned, drawn where the
+ * server draws, its author told, the message touched. The edit and a
+ * placed stock photo share it.
+ *
+ * @param array  $viewer
+ * @param array  $target ws_api_canvas_edit_target()
+ * @param object $doc    ws_api_canvas_edited_doc()
+ * @return void
+ */
+function ws_api_canvas_edit_keep($viewer, $target, $doc)
+{
+    $message = $target['message'];
 
     if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $viewer['id'], 'agent')) {
         api_fail(503, 'service_unavailable', lang('The file could not be saved.'));
@@ -835,8 +913,159 @@ function ws_api_canvas_edit($params)
     // it again, as after Pinegrap AI's edit (canvas_ai.php). The server's
     // drawing touches it too, but only when it draws.
     ws_message_touch((int) $message['id']);
+}
 
-    api_ok(ws_api_canvas_present($message));
+/**
+ * The Unsplash access key a source needs: '' for Openverse; for Unsplash
+ * the site's key, or the refusal when it is not set up. Never returns on a
+ * refusal; the key itself is never in an answer.
+ *
+ * @param string $source
+ * @return string
+ */
+function ws_api_canvas_photo_key($source)
+{
+    if ($source !== 'unsplash') {
+        return '';
+    }
+
+    $key = pg_unsplash_key();
+
+    if ($key === '') {
+        api_fail_validation(lang('Unsplash is not set up on this site: its access key is typed on Connections, Unsplash.'), 'source');
+    }
+
+    return $key;
+}
+
+// The refusal of a source that is busy or did not answer; nothing for ''.
+function ws_api_canvas_photo_down($error)
+{
+    if ($error === 'busy') {
+        api_fail(503, 'service_unavailable', lang('The photo source is busy. Try again later.'));
+    }
+
+    if ($error !== '') {
+        api_fail(503, 'service_unavailable', lang('The photo source did not answer. Try again later.'));
+    }
+}
+
+function ws_api_canvas_photos($params)
+{
+    $source = (string) $params['source'];
+    $key = ws_api_canvas_photo_key($source);
+    $q = trim((string) ($params['q'] ?? ''));
+    $page = max(1, (int) ($params['page'] ?? 1));
+
+    if (($source === 'openverse') && ($q === '')) {
+        api_fail_validation(lang('q is the words to search Openverse for.'), 'q');
+    }
+
+    $found = ws_canvas_photo_search($source, $q, $page, $key);
+    ws_api_canvas_photo_down($found['error']);
+
+    $photos = array();
+
+    foreach ($found['photos'] as $record) {
+        $photos[] = ws_canvas_photo_answer($source, $record);
+    }
+
+    api_ok(array('source' => $source, 'page' => $page, 'more' => (bool) $found['more'], 'photos' => $photos));
+}
+
+/**
+ * A picture add operation on the target's document with the photo as its
+ * picture: the box and name given, the rest the editor's defaults. Pure.
+ *
+ * @param array $target  ws_api_canvas_edit_target()
+ * @param array $params
+ * @param array $picture ws_canvas_photo_picture()
+ * @return array ws_canvas_edit_apply()'s
+ */
+function ws_api_canvas_photo_apply($target, $params, $picture)
+{
+    $op = array('op' => 'add', 'type' => 'picture', 'file' => 'photo');
+
+    foreach (array('x', 'y', 'w', 'h', 'name') as $key) {
+        if (isset($params[$key])) {
+            $op[$key] = $params[$key];
+        }
+    }
+
+    return ws_canvas_edit_apply($target['doc'], array($op), null, function () use ($picture) {
+        return $picture;
+    });
+}
+
+function ws_api_canvas_photo_place($params)
+{
+    $viewer = ws_api_viewer();
+    $target = ws_api_canvas_edit_target($viewer, $params['id']);
+
+    if ((int) $params['version'] !== $target['version']) {
+        api_fail(409, 'conflict', lang(array('string' => 'The canvas changed since: its newest version is {var:1}. Read it again.', 'vars' => $target['version'])));
+    }
+
+    $source = (string) $params['source'];
+    $key = ws_api_canvas_photo_key($source);
+    $found = ws_canvas_photo_find($source, (string) $params['photo'], $key);
+
+    if ($found['error'] === 'missing') {
+        api_fail_validation(lang('photo is the id of a photo of that source, from GET /workspace/canvas/photos.'), 'photo');
+    }
+
+    ws_api_canvas_photo_down($found['error']);
+    $record = $found['record'];
+
+    // The box and the name are checked on the photo's own size before
+    // anything is downloaded or written.
+    $checked = ws_api_canvas_photo_apply($target, $params, ws_canvas_photo_picture($source, $record, array()));
+
+    if ($checked['error'] !== '') {
+        api_fail_validation(ws_canvas_edit_error_text($checked['error']), (strpos($checked['error'], 'name') === 0) ? 'name' : 'x');
+    }
+
+    $message = $target['message'];
+
+    api_dry_run_stop('updated', 'workspace_canvas', array(
+        'message_id' => (int) $message['id'],
+        'version'    => $target['version'] + 1,
+        'layers'     => count($checked['doc']['layers']),
+        'photo'      => array('source' => $source, 'id' => $record['id']),
+    ));
+
+    if ($source === 'openverse') {
+        $folder = (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $message['file_id'] . "'");
+        $file = ws_api_as_owner(function () use ($record, $folder, $viewer) {
+            return ws_canvas_photo_keep($record, $folder, $viewer);
+        });
+
+        if ($file === null) {
+            api_fail(503, 'service_unavailable', lang('The photo could not be downloaded and kept. Try again later.'));
+        }
+    } else {
+        ws_canvas_photo_unsplash_track($record, $key);
+        $file = array();
+    }
+
+    $picture = ws_canvas_photo_picture($source, $record, $file);
+    $edited = ws_api_canvas_photo_apply($target, $params, $picture);
+
+    if ($edited['error'] !== '') {
+        api_fail_validation(ws_canvas_edit_error_text($edited['error']), 'x');
+    }
+
+    ws_api_canvas_edit_keep($viewer, $target, ws_api_canvas_edited_doc($target, $edited['doc']));
+
+    $layers = $edited['doc']['layers'];
+    $layer = end($layers);
+
+    api_ok(ws_api_canvas_present($message) + array('photo' => array(
+        'layer'  => (string) $layer['id'],
+        'source' => $source,
+        'id'     => (string) $record['id'],
+        'credit' => ws_canvas_photo_credit_line($picture['credit']),
+    )));
 }
 
 /**
