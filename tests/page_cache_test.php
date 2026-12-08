@@ -523,6 +523,43 @@ function test_page_cache_panel_action_dirties()
 	pg_assert_false(pg_page_cache_panel_dirties('x', null));
 }
 
+// A crawler joins no experiment, so its draw of a page under a running
+// experiment came out without a variant and went out public: a CDN kept
+// the live page for every visitor until the lifetime ran out.
+function test_page_cache_experiment_page_never_shared()
+{
+	pg_assert_false(pg_page_cache_shared_private(null, false, array()), 'a plain page');
+	pg_assert_true(pg_page_cache_shared_private(array('experiment_id' => 3), false, array()), 'a variant served');
+	pg_assert_true(pg_page_cache_shared_private(null, true, array()), 'running, this request served none');
+	pg_assert_true(pg_page_cache_shared_private(null, false, array('country')), 'kept per country');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
+	$apply = substr($source, (int) strpos($source, 'function pg_page_cache_apply('), 6000);
+	pg_assert_contains('pg_page_cache_shared_private(', $apply, 'the gate asks the rule');
+	pg_assert_contains('pg_experiment_for_page(', $apply, 'the gate asks whether the page runs one');
+
+	$get_page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+	$call = substr($get_page, (int) strpos($get_page, 'pg_page_cache_apply($content'), 400);
+	pg_assert_contains("'page_id' => \$page_id", $call, 'get_page.php names the page');
+}
+
+// A visitor's action on a public page (the express order's tax totals,
+// asked again on every address change) emptied every stored page of the
+// site: no visitor action changes what a stored page shows.
+function test_page_cache_public_panel_action_never_dirties()
+{
+	pg_assert_false(pg_page_cache_panel_dirties('eo_tax_totals', array('file' => 'commerce.php', 'write' => true, 'public' => true)), 'tax totals');
+	pg_assert_false(pg_page_cache_panel_dirties('any_new_one', array('file' => 'content.php', 'write' => true, 'public' => true)), 'a later public row');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+
+	foreach (pg_panel_actions() as $action => $entry) {
+		if (!empty($entry['public'])) {
+			pg_assert_false(pg_page_cache_panel_dirties($action, $entry), 'public ' . $action);
+		}
+	}
+}
+
 // The editor, the shared components and the file explorer each carry reads,
 // polls and writes on one write row; only a sub-action that changes what a
 // visitor may see makes stored pages old. The presence heartbeat runs every
@@ -649,24 +686,41 @@ function test_page_cache_announce_dirties()
 // announcing nothing the cache hears: the deleted page stayed served.
 function test_page_cache_ws_change_dirties()
 {
-	foreach (array('page', 'file', 'product', 'product_group', 'variant_set', 'offer', 'form', 'calendar_event') as $type) {
+	// A comment published, hidden or answered by an assistant, and a form's
+	// page taken back to the bin, stayed as before on the stored pages: the
+	// writers of the assistant modules were sorted nowhere.
+	$dirty = array('page', 'file', 'product', 'product_group', 'variant_set', 'offer', 'form', 'calendar_event',
+		'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation');
+
+	foreach ($dirty as $type) {
 		pg_assert_true(pg_page_cache_ws_change_dirties($type, array('ok' => true, 'id' => 4)), $type);
 		pg_assert_false(pg_page_cache_ws_change_dirties($type, array('ok' => false, 'error' => 'x')), $type . ' refused');
 	}
 
-	foreach (array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'channel', 'user', 'task', 'task_note', 'note', '') as $type) {
+	// A new page or record is saved as a draft, a new product is not on
+	// sale, a review date is the panel's, a redirect stands on an address
+	// that answered 404 (never stored).
+	$clean = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'channel', 'user', 'task', 'task_note', 'note',
+		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect');
+
+	foreach (array_merge($clean, array('')) as $type) {
 		pg_assert_false(pg_page_cache_ws_change_dirties($type, array('ok' => true, 'id' => 4)), $type);
 	}
 
 	pg_assert_false(pg_page_cache_ws_change_dirties('page', null), 'no answer');
 
-	// Every kind the Workspace writes is sorted on purpose.
+	// Every kind the Workspace writes, in any of its modules, is sorted on purpose.
+	$writers = array();
+
+	foreach ((array) glob(dirname(__DIR__) . '/pinegrap/includes/workspace/*.php') as $file) {
+		preg_match_all('/^function ws_change_write_([a-z_]+)\(/m', (string) file_get_contents($file), $m);
+		$writers = array_merge($writers, $m[1]);
+	}
+
+	pg_assert_true(count($writers) > 20, 'writers found');
+	pg_assert_same(array(), array_values(array_diff($writers, $dirty, $clean)), 'a new Workspace writer is sorted in the test and the rule');
+
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/workspace/changes.php');
-	preg_match_all('/^function ws_change_write_([a-z_]+)\(/m', $source, $m);
-	$sorted = array('page', 'file', 'product', 'product_group', 'variant_set', 'offer', 'form', 'calendar_event',
-		'stock', 'order', 'contact', 'erp_account', 'erp_quote', 'channel', 'user', 'task', 'task_note', 'note');
-	pg_assert_true(count($m[1]) > 10, 'writers found');
-	pg_assert_same(array(), array_values(array_diff($m[1], $sorted)), 'a new Workspace writer is sorted in the test and the rule');
 
 	$write = substr($source, (int) strpos($source, 'function ws_change_write('), 4000);
 	pg_assert_true(strpos($write, 'pg_page_cache_ws_change_dirties($type, $done)') !== false, 'ws_change_write() asks the rule');

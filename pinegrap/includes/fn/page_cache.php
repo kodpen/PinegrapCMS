@@ -335,6 +335,23 @@ function pg_page_cache_headers($ttl, $experiment = false)
 }
 
 /**
+ * Whether a cacheable answer is kept from every shared cache (a CDN or proxy)
+ * and only the file cache, which keys its copies, keeps it: a page under a
+ * running experiment, whether this request was served a variant or joined
+ * none (a crawler, whose draw is the live page alone), and a page shown by
+ * country or device. A shared cache would keep one copy for everyone. Pure.
+ *
+ * @param array|null $served           pg_experiment_served()
+ * @param bool       $running_unserved the page runs an experiment this request was served none of
+ * @param array      $vary             pg_audience_cache_vary()
+ * @return bool
+ */
+function pg_page_cache_shared_private($served, $running_unserved, array $vary)
+{
+    return is_array($served) || (bool) $running_unserved || ($vary !== array());
+}
+
+/**
  * What to do with the marker cookie: 'set' for a personal session that does
  * not carry it yet, 'clear' for an anonymous one that still does, '' when it
  * is right already or the answer is going to a shared cache.
@@ -528,7 +545,7 @@ function pg_page_cache_marker_cookie($value, $expires)
  * page comes back untouched and no header changes.
  *
  * @param string $content
- * @param array  $context rendered_html_page, toolbar, access_control_type
+ * @param array  $context rendered_html_page, toolbar, access_control_type, page_id
  * @return string
  */
 function pg_page_cache_apply($content, array $context)
@@ -587,10 +604,10 @@ function pg_page_cache_apply($content, array $context)
     }
 
     $served = function_exists('pg_experiment_served') ? pg_experiment_served() : null;
+    $running_unserved = ($served === null) && !empty($context['page_id']) && function_exists('pg_experiment_for_page')
+        && (pg_experiment_for_page((int) $context['page_id']) !== null);
 
-    // A page shown by country or device is kept by the file cache alone,
-    // one copy per value: a shared cache would keep one for everyone.
-    foreach (pg_page_cache_headers($ttl, is_array($served) || pg_audience_cache_vary()) as $line) {
+    foreach (pg_page_cache_headers($ttl, pg_page_cache_shared_private($served, $running_unserved, pg_audience_cache_vary())) as $line) {
         header($line);
     }
 
@@ -1774,7 +1791,7 @@ function pg_page_cache_api_path_reads($path)
 /**
  * Whether an api.php action may change what pages show: a write of the
  * content, designer, commerce, shared component, file explorer or record
- * edit in place handlers, except the shop's visitor actions. Dashboard, notification and system
+ * edit in place handlers, except the visitor actions (a 'public' row). Dashboard, notification and system
  * polls are writes of their own and leave stored pages alone. The actions
  * that carry many sub-actions on one write row (pg_page_cache_panel_sub_actions())
  * count only for a sub-action that changes what a visitor may see: the
@@ -1788,6 +1805,13 @@ function pg_page_cache_api_path_reads($path)
 function pg_page_cache_panel_dirties($action, $entry, array $request = array())
 {
     if (!is_array($entry) || empty($entry['write'])) {
+        return false;
+    }
+
+    // A row a visitor reaches without signing in (the cart, the shipping
+    // lookups, the express order's tax totals) answers that visitor: none
+    // changes what a stored page shows, and each call would empty them all.
+    if (!empty($entry['public'])) {
         return false;
     }
 
@@ -1939,7 +1963,12 @@ function pg_page_cache_announce_dirties($event)
 /**
  * Whether a Workspace proposal the Workspace applied (ws_change_write())
  * changed what pages show: a page, a file, a product, a product group or a
- * variant set, an offer (prices), a form record or a calendar event. The
+ * variant set, an offer (prices), a form record, a calendar event, and the
+ * assistants' writes: a comment published, hidden or answered, a form's
+ * page (taken back to the bin), a draft published, a page's text, a
+ * translation. A new page or record (a draft), a new product (not on sale),
+ * a review date and a redirect over an address that answered 404 are on
+ * no stored page. The
  * workspace scripts are left out of pg_page_cache_request_dirties(), and
  * several of these writes announce nothing the cache hears (a page or file
  * put in the bin, a file edit, an offer, a record, an event). Stock waits
@@ -1956,7 +1985,8 @@ function pg_page_cache_ws_change_dirties($type, $done)
         return false;
     }
 
-    return in_array((string) $type, array('page', 'file', 'product', 'product_group', 'variant_set', 'offer', 'form', 'calendar_event'), true);
+    return in_array((string) $type, array('page', 'file', 'product', 'product_group', 'variant_set', 'offer', 'form', 'calendar_event',
+        'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation'), true);
 }
 
 /**

@@ -10,6 +10,7 @@ description: How the content import, the translation job and the bulk move to th
 - Content imports: `pg_import_write()` marks the cache after a made item whose kind `pg_import_kind_dirties_pages()` lists (record, page, file, comment, product, redirect). Contacts and authors show on no page. A new writer kind must be sorted there (`tests/page_cache_background_writers_test.php`).
 - Translations: `pg_tr_jobs_run_due()` (translation_job.php) marks it when a batch translated something.
 - Bulk move to the visual designer: `pg_ltd_run()` marks it when a step ran, from the screen or `pg_ltd_job_tick()`.
+- Scheduled comments: `job.php` marks it when it published one; before the page-cache hunt they showed after up to twice the TTL.
 
 ## Which job writes still wait for the TTL?
 - The ended pre-order flag (`pg_preorder_end_hourly()`): readers stop showing an ended pre-order on their own, so the stored page is already right.
