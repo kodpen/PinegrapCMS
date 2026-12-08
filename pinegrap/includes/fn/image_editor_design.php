@@ -391,6 +391,44 @@ function pg_image_editor_design_keep($zip, $pictures, $folder, $user, $stem, &$k
 }
 
 /**
+ * The pictures of a read's pages kept as files in $folder and their layers
+ * pointed at them (pg_image_editor_design_keep(), _point()); a picture that
+ * cannot be kept is taken out and counted as left (picture) in its page's
+ * report and in the read's. The panel's design_file action and the API's
+ * canvas made from a design file share it.
+ *
+ * @param ZipArchive $zip
+ * @param array      $read   pg_image_editor_design_read()'s; changed
+ * @param int        $folder
+ * @param array      $user
+ * @param string     $name   the design file's name, for the pictures' names
+ */
+function pg_image_editor_design_keep_pages($zip, &$read, $folder, $user, $name)
+{
+    $kept = array();
+    $room = PG_IMAGE_EDITOR_DESIGN_MAX_PICTURES;
+    $stem = trim(pg_file_name_stem($name));
+    $reports = array();
+
+    foreach ($read['pages'] as $index => $page) {
+        $saved = pg_image_editor_design_keep($zip, $page['pictures'], $folder, $user, ($stem !== '') ? $stem . ' ' . $page['n'] : '', $kept, $room);
+        $lost = pg_image_editor_design_point($read['pages'][$index]['doc'], $saved);
+
+        if ($lost > 0) {
+            $report = &$read['pages'][$index]['report'];
+            $report['pictures'] -= $lost;
+            $report['left']['picture'] = ($report['left']['picture'] ?? 0) + $lost;
+            ksort($report['left']);
+            unset($report);
+        }
+
+        $reports[] = $read['pages'][$index]['report'];
+    }
+
+    $read['report'] = pg_pptx_canvas_report($reports);
+}
+
+/**
  * The design file of a request, kept in the large files' folder under an
  * id of kind design so its pages are opened without sending it again: the
  * bytes after the request's line or a finished upload in parts (upload), or
@@ -547,29 +585,9 @@ function pg_image_editor_action_design_file($request, $user)
             return pg_image_editor_refusal($error);
         }
 
-        $kept = array();
-        $room = PG_IMAGE_EDITOR_DESIGN_MAX_PICTURES;
-        $stem = trim(pg_file_name_stem($name));
-        $reports = array();
-
-        foreach ($read['pages'] as $index => $page) {
-            $saved = pg_image_editor_design_keep($zip, $page['pictures'], $folder, $user, ($stem !== '') ? $stem . ' ' . $page['n'] : '', $kept, $room);
-            $lost = pg_image_editor_design_point($read['pages'][$index]['doc'], $saved);
-
-            if ($lost > 0) {
-                $report = &$read['pages'][$index]['report'];
-                $report['pictures'] -= $lost;
-                $report['left']['picture'] = ($report['left']['picture'] ?? 0) + $lost;
-                ksort($report['left']);
-                unset($report);
-            }
-
-            $reports[] = $read['pages'][$index]['report'];
-        }
-
+        pg_image_editor_design_keep_pages($zip, $read, $folder, $user, $name);
         $zip->close();
         pg_image_editor_upload_drop($id);
-        $read['report'] = pg_pptx_canvas_report($reports);
     }
 
     $out = array();

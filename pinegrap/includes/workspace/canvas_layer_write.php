@@ -4,8 +4,9 @@
  *
  * Workspace - an agent writes a canvas's layers one by one (canvas_edit.php):
  * a text, a picture of the site's files, a drawn shape (rectangle, ellipse,
- * line) or a Bootstrap icon added as the image editor's own layer kinds,
- * and a layer's style, order, name and lock changed. The layers are the
+ * line) or a Bootstrap or Tabler icon (canvas_tabler.php) added as the
+ * image editor's own layer kinds, a text in one of the Text panel's styles
+ * (canvas_styles.php), and a layer's style, order, name and lock changed. The layers are the
  * ones the editor's tools make (Text, Draw, Sticker's icons), so a person
  * opens them as if they had drawn them.
  *
@@ -20,6 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_tabler.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_styles.php');
 
 /**
  * The layer kinds an add makes besides svg.
@@ -178,6 +181,12 @@ function ws_canvas_write_colour($op, $key, $default = null)
 function ws_canvas_write_style_fields($layer, $op, $catalog)
 {
     $type = (string) ($layer['type'] ?? '');
+
+    // A Tabler icon's colour and stroke live in its markup.
+    if (ws_canvas_tabler_is($layer)) {
+        return ws_canvas_tabler_style($layer, $op);
+    }
+
     $drawn = array('rect', 'ellipse', 'line', 'arrow', 'triangle', 'polygon', 'star', 'bubble', 'pen');
     $allowed = array('opacity');
 
@@ -357,6 +366,19 @@ function ws_canvas_write_layer($doc, $op, $file, $catalog)
 
         $layer = array('type' => 'text', 'text' => $text, 'font' => 'sans', 'size' => max(12, (int) round(min($bw, $bh) / 12)), 'weight' => 700, 'italic' => false,
             'align' => 'left', 'lineHeight' => 1.25, 'spacing' => 0, 'color' => '#000000', 'bg' => '', 'pad' => 0.3, 'radius' => 0.16, 'outline' => null, 'shadow' => null);
+
+        // A text style of the Text panel ("Add a heading" and its siblings)
+        // under the operation's own look.
+        if (array_key_exists('preset', $op)) {
+            $preset = ws_canvas_styles_preset($op['preset'], $bw, $bh);
+
+            if ($preset === null) {
+                return 'preset';
+            }
+
+            $layer = array_merge($layer, $preset);
+        }
+
         $style = ws_canvas_write_style_fields($layer, $op, $catalog);
 
         if (!is_array($style)) {
@@ -372,6 +394,19 @@ function ws_canvas_write_layer($doc, $op, $file, $catalog)
     }
 
     if ($type === 'icon') {
+        $set = $op['set'] ?? 'bi';
+        $tabler = ws_canvas_tabler_name($op['icon'] ?? null, $set);
+
+        if (!in_array($set, array('bi', 'tabler'), true)) {
+            return 'icon';
+        }
+
+        if ($tabler !== '') {
+            $layer = ws_canvas_tabler_layer($tabler, $op, $bw, $bh);
+
+            return is_array($layer) ? $at($layer) : $layer;
+        }
+
         $code = ws_canvas_write_icon($op['icon'] ?? null);
         $color = ws_canvas_write_colour($op, 'color', '#212529');
         $opacity = ws_canvas_write_number($op, 'opacity', 0, 1, 1);

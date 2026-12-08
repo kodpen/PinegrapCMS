@@ -734,7 +734,9 @@ function ws_canvas_edit_error_text($error)
         case 'line':
             return lang('A line takes x1, y1, x2 and y2.');
         case 'icon':
-            return lang('There is no Bootstrap icon of that name.');
+            return lang('There is no Bootstrap or Tabler icon of that name; set is bi or tabler.');
+        case 'preset':
+            return lang('A text style is heading, subheading or body: see GET /workspace/canvas/styles.');
         case 'font':
             return lang('That font is not offered: see GET /workspace/canvas/fonts.');
         case 'style':

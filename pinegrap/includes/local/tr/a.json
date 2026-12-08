@@ -3991,6 +3991,7 @@
     "A text of this change is no longer on the page. Ask the assistant again.": "Bu değişikliğin bir metni artık sayfada yok. Asistana yeniden sorun.",
     "A text of this change is no longer on the template page. Ask the assistant again.": "Bu değişikliğin bir metni artık kalıp sayfada yok. Asistana yeniden sorun.",
     "A text or a Word file": "Bir metin veya Word dosyası",
+    "A text style is heading, subheading or body: see GET /workspace/canvas/styles.": "Bir metin stili heading, subheading ya da body olur: GET /workspace/canvas/styles'a bakın.",
     "A text takes pins once its letters are outlines.": "Bir metne, harfleri dış hatlara dönüştürüldükten sonra pim konabilir.",
     "A text that does not fit can be moved and sized for that language alone with \"Correct by hand\"; the source picture stays as it is.": "Sığmayan bir metin \"Elle düzelt\" ile yalnızca o dil için taşınıp boyutlandırılabilir; kaynak görsel olduğu gibi kalır.",
     "A text that stays the same in every language, such as a brand name, is translated by typing the same word.": "Her dilde aynı kalan bir metin (örneğin bir marka adı) aynı sözcük yazılarak çevrilir.",

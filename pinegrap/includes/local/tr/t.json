@@ -9962,6 +9962,7 @@
     "There is no API application Claude could work through yet: an administrator makes it by pressing Create Claude's key under Site Settings › Assistants and agents › Claude.": "Claude'un çalışabileceği bir API uygulaması henüz yok: bir yönetici bunu Site Ayarları › Asistanlar ve ajanlar › Claude altında Claude'un anahtarını oluştur düğmesine basarak yapar.",
     "There is no API application Claude could work through yet; an administrator creates one with read and write on Workspace and on Tasks:": "Claude'un çalışabileceği bir API uygulaması henüz yok; bir yönetici Çalışma Alanı ve Görevler için okuma ve yazma izinli bir uygulama oluşturur:",
     "There is no Bootstrap icon of that name.": "Bu adda bir Bootstrap simgesi yok.",
+    "There is no Bootstrap or Tabler icon of that name; set is bi or tabler.": "Bu adda bir Bootstrap ya da Tabler simgesi yok; set bi ya da tabler olur.",
     "There is no MCP server at that address.": "Bu adreste bir MCP sunucusu yok.",
     "There is no Online User right now.": "Şu anda Çevrimiçi Kullanıcı yok.",
     "There is no account here for that Google address, and new accounts cannot be created from this screen. Please sign in with your account details, or ask the site owner for access.": "Bu Google adresine ait bir hesap bulunmuyor ve bu ekrandan yeni hesap oluşturulamaz. Lütfen hesap bilgilerinizle giriş yapın ya da site sahibinden erişim isteyin.",
