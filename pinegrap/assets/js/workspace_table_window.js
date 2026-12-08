@@ -370,6 +370,12 @@
         }
 
         function createTable() {
+            // Enter in Name reaches here while the button is busy: a create
+            // on its way is never sent twice (two tables, two cards).
+            if (main.disabled) {
+                return;
+            }
+
             if (name.value.trim() === '') {
                 refuse('name', kit.t('tw_name_needed'), controls);
                 return;
