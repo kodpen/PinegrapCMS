@@ -5,8 +5,8 @@
  * Tests for pg_request_uri_from_server() (includes/fn/request_scheme.php):
  * the request's address as get_request_uri(), router_get_request_url() and
  * the prototype's Secure Mode redirect read it. X-Rewrite-URL counts only on
- * IIS, where ISAPI_Rewrite sets it; elsewhere it is a header any client may
- * send.
+ * IIS and only when REQUEST_URI is the running script itself, the shape
+ * ISAPI_Rewrite leaves; elsewhere it is a header any client may send.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,15 +18,37 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+// The IIS URL Rewrite module (the product's web.config) leaves the pretty
+// address in REQUEST_URI: a client-sent X-Rewrite-URL never replaces it.
+function test_request_uri_rewrite_header_ignored_when_request_uri_is_an_address()
+{
+	$iis = array('SERVER_SOFTWARE' => 'Microsoft-IIS/10.0', 'SCRIPT_NAME' => '/pinegrap/router.php', 'HTTP_X_REWRITE_URL' => '/other-page');
+
+	pg_assert_same('/', pg_request_uri_from_server($iis + array('REQUEST_URI' => '/')), 'the home page');
+	pg_assert_same('/about?x=1', pg_request_uri_from_server($iis + array('REQUEST_URI' => '/about?x=1')), 'a page');
+	pg_assert_same('/pinegrap/router.php/x', pg_request_uri_from_server($iis + array('REQUEST_URI' => '/pinegrap/router.php/x')), 'a path below the script is an address of its own');
+	pg_assert_same('/', pg_request_uri_from_server(array('SERVER_SOFTWARE' => 'Microsoft-IIS/10.0', 'HTTP_X_REWRITE_URL' => '/other-page', 'REQUEST_URI' => '/')), 'no SCRIPT_NAME');
+}
+
+// ISAPI_Rewrite leaves the rewritten target, the router's own script, in
+// REQUEST_URI and the pretty address in the header: there it is read.
+function test_request_uri_rewrite_header_read_for_the_isapi_rewrite_shape()
+{
+	$iis = array('SERVER_SOFTWARE' => 'Microsoft-IIS/10.0', 'SCRIPT_NAME' => '/pinegrap/router.php', 'HTTP_X_REWRITE_URL' => '/other-page');
+
+	pg_assert_same('/other-page', pg_request_uri_from_server($iis + array('REQUEST_URI' => '/pinegrap/router.php')), 'the script itself');
+	pg_assert_same('/other-page', pg_request_uri_from_server($iis + array('REQUEST_URI' => '/pinegrap/router.php?a=1')), 'with a query string');
+	pg_assert_same('/other-page', pg_request_uri_from_server($iis + array('REQUEST_URI' => '/Pinegrap/ROUTER.php?a=1')), 'in another case');
+}
+
 function test_request_uri_rewrite_header_only_on_iis()
 {
-	$header = array('HTTP_X_REWRITE_URL' => '/other-page', 'REQUEST_URI' => '/');
+	$header = array('HTTP_X_REWRITE_URL' => '/other-page', 'REQUEST_URI' => '/pinegrap/router.php', 'SCRIPT_NAME' => '/pinegrap/router.php');
 
-	pg_assert_same('/other-page', pg_request_uri_from_server($header + array('SERVER_SOFTWARE' => 'Microsoft-IIS/10.0')), 'IIS with ISAPI_Rewrite');
-	pg_assert_same('/', pg_request_uri_from_server($header + array('SERVER_SOFTWARE' => 'Apache/2.4.62 (Debian)')), 'Apache');
-	pg_assert_same('/', pg_request_uri_from_server($header + array('SERVER_SOFTWARE' => 'nginx/1.27.0')), 'nginx');
-	pg_assert_same('/', pg_request_uri_from_server($header), 'no server software');
-	pg_assert_same('/', pg_request_uri_from_server(array('HTTP_X_REWRITE_URL' => '', 'REQUEST_URI' => '/', 'SERVER_SOFTWARE' => 'Microsoft-IIS/10.0')), 'an empty header on IIS');
+	pg_assert_same('/pinegrap/router.php', pg_request_uri_from_server($header + array('SERVER_SOFTWARE' => 'Apache/2.4.62 (Debian)')), 'Apache');
+	pg_assert_same('/pinegrap/router.php', pg_request_uri_from_server($header + array('SERVER_SOFTWARE' => 'nginx/1.27.0')), 'nginx');
+	pg_assert_same('/pinegrap/router.php', pg_request_uri_from_server($header), 'no server software');
+	pg_assert_same('/pinegrap/router.php', pg_request_uri_from_server(array('HTTP_X_REWRITE_URL' => '', 'SERVER_SOFTWARE' => 'Microsoft-IIS/10.0') + $header), 'an empty header on IIS');
 }
 
 function test_request_uri_without_header()
@@ -49,7 +71,7 @@ function test_request_uri_ansi_path_read_as_utf8()
 	pg_assert_same('/pg-test_ÇĞİÖŞÜ_çğıöşü', pg_request_uri_from_server($iis + array('REQUEST_URI' => "/pg-test_\xC7\xD0\xDD\xD6\xDE\xDC_\xE7\xF0\xFD\xF6\xFE\xFC")));
 	pg_assert_same('/çay?x=%C4%9F&y=1', pg_request_uri_from_server($iis + array('REQUEST_URI' => "/\xE7ay?x=%C4%9F&y=1")), 'the query string is left as it came');
 	pg_assert_same('/ğ?q=ş', pg_request_uri_from_server($iis + array('REQUEST_URI' => "/\xF0?q=ş")), 'each part read on its own: UTF-8 in the query stays');
-	pg_assert_same('/çay', pg_request_uri_from_server($iis + array('HTTP_X_REWRITE_URL' => "/\xE7ay", 'REQUEST_URI' => '/')), 'the rewrite header too');
+	pg_assert_same('/çay', pg_request_uri_from_server($iis + array('HTTP_X_REWRITE_URL' => "/\xE7ay", 'REQUEST_URI' => '/router.php', 'SCRIPT_NAME' => '/router.php')), 'the rewrite header too');
 	pg_assert_same('/ğ.php?a=1', pg_request_uri_from_server(array('PHP_SELF' => "/\xF0.php", 'QUERY_STRING' => 'a=1')), 'PHP_SELF too');
 	pg_assert_same('%2Fpg-%C4%9F', urlencode(pg_request_uri_from_server($iis + array('REQUEST_URI' => "/pg-\xF0"))), 'a send_to names the page in UTF-8');
 }
