@@ -21,14 +21,34 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
 /**
  * The SQL condition that picks the team out of the user table: staff, and the
- * basic users holding the gate, minus anyone whose profile excludes them.
+ * basic users holding the gate, minus anyone whose profile excludes them and
+ * any disabled account (core/user-disabled.md: it signs nobody in, so it
+ * would be offered for work and mentions nobody can answer).
  * Expects the user table as "u" and the profile LEFT JOINed as "p".
  *
+ * @param bool|null $has_disabled whether user.user_disabled_at is there; null asks the schema
  * @return string
  */
-function ws_team_condition()
+function ws_team_condition($has_disabled = null)
 {
-    return "((u.user_role < 3) OR (u.manage_workspace = 1)) AND (p.excluded IS NULL OR p.excluded = 0)";
+    return ws_settings_candidates_condition($has_disabled) . " AND (p.excluded IS NULL OR p.excluded = 0)";
+}
+
+/**
+ * The SQL condition of everybody who could be in the team, the ones taken out
+ * of it on Team and working hours included: staff and the basic users holding
+ * the gate, of an enabled account. Expects the user table as "u".
+ *
+ * @param bool|null $has_disabled whether user.user_disabled_at is there; null asks the schema
+ * @return string
+ */
+function ws_settings_candidates_condition($has_disabled = null)
+{
+    if ($has_disabled === null) {
+        $has_disabled = function_exists('pg_user_has_disabled_at') && pg_user_has_disabled_at();
+    }
+
+    return "((u.user_role < 3) OR (u.manage_workspace = 1))" . ($has_disabled ? " AND (u.user_disabled_at = 0)" : '');
 }
 
 /**

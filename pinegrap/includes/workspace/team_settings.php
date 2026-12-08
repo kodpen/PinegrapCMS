@@ -30,7 +30,7 @@ function ws_settings_candidates()
     $candidates = array();
 
     foreach ((array) db_items(ws_people_select() . "
-        WHERE (u.user_role < 3 OR u.manage_workspace = 1)
+        WHERE " . ws_settings_candidates_condition() . "
         ORDER BY c.first_name, c.last_name, u.user_username
         LIMIT 1000") as $row) {
         $brief = ws_person_brief($row);
