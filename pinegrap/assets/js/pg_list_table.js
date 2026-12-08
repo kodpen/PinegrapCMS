@@ -34,6 +34,12 @@
  * window there (watchRoot()). Pictures
  * named by img[data-pg-thumb] load as they come into sight, six at a time.
  *
+ * The bar's "Export this view to Excel" (a server list) posts a hidden
+ * form into a hidden frame (the list_table_export action): the shown
+ * columns in their order, the parameters, search, sort and selection. A
+ * file comes with the pg_download cookie, which ends the wait; a refusal
+ * loads into the frame as JSON and is shown as the list's other failures.
+ *
  * Served minified as assets/js/pg_list_table.min.js (pg_js_bundles(),
  * includes/fn/output.php); after editing run `php tools/build_js.php`.
  *
@@ -720,6 +726,18 @@
     // The driver.
     // ------------------------------------------------------------------
 
+    /**
+     * The keys of the columns shown, in their shown order: what the export
+     * writes (pg_list_view_export_columns() keeps the ones the list has).
+     */
+    function exportColumns(columns) {
+        return columns.filter(function (column) {
+            return !column.hidden;
+        }).map(function (column) {
+            return column.key;
+        });
+    }
+
     function readJson(element, name, fallback) {
         try {
             var value = JSON.parse(element.getAttribute(name) || '');
@@ -903,6 +921,15 @@
         Array.prototype.forEach.call(this.tbody.rows, function (row) {
             row.tabIndex = -1;
         });
+
+        this.exportButton = this.bar.querySelector('.pg-list-table-export');
+        this.exporting = false;
+
+        if (this.exportButton) {
+            this.exportButton.addEventListener('click', function () {
+                self.exportView();
+            });
+        }
     };
 
     Driver.prototype.bind = function () {
@@ -1831,6 +1858,7 @@
 
         this.fillIds();
         this.headCount();
+        this.paintExport(count);
 
         this.root.dispatchEvent(new CustomEvent('pg-list-table:selection', {
             detail: { count: count, payload: this.selection.payload(this.condition()) }
@@ -1887,6 +1915,152 @@
             input.value = id;
             box.appendChild(input);
         });
+    };
+
+    /**
+     * The export button's name follows the selection; it rests while a
+     * file is made and on an empty list.
+     */
+    Driver.prototype.paintExport = function (count) {
+        var name;
+
+        if (!this.exportButton) {
+            return;
+        }
+
+        name = ((count > 0) ? this.texts.exportSelected : this.texts.export) || '';
+        this.exportButton.setAttribute('aria-label', name);
+        this.exportButton.title = name;
+        this.exportButton.disabled = this.exporting || (this.total === 0);
+    };
+
+    /**
+     * The fields of the export's form: what the rows action reads, the
+     * shown columns in their order, the selection and the list's name.
+     */
+    Driver.prototype.exportFields = function () {
+        var count = this.selection.count(this.total);
+
+        return {
+            action: 'list_table_export',
+            token: window.software_token || '',
+            list: this.name,
+            params: JSON.stringify(this.params || {}),
+            search: this.search,
+            sort: sortValue(this.levels),
+            columns: JSON.stringify(exportColumns(this.columns)),
+            selection: (count > 0) ? JSON.stringify(this.selection.payload(this.condition())) : '',
+            title: this.table.getAttribute('aria-label') || ''
+        };
+    };
+
+    /**
+     * Posts the view to the list_table_export action through a hidden
+     * frame, so the browser downloads the file and the list stays. The
+     * pg_download cookie (pg_download_marker_hook()) says the file went
+     * out; a refusal is JSON loaded in the frame.
+     */
+    Driver.prototype.exportView = function () {
+        var self = this;
+        var fields;
+        var frame;
+        var form;
+        var timer = 0;
+        var cookie = /(?:^|;\s*)pg_download=/;
+
+        if (!this.exportButton || this.exporting || (this.total === 0)) {
+            return;
+        }
+
+        fields = this.exportFields();
+        frame = document.createElement('iframe');
+        frame.name = 'pg-list-export-' + Date.now();
+        frame.hidden = true;
+        frame.tabIndex = -1;
+        frame.setAttribute('aria-hidden', 'true');
+
+        form = document.createElement('form');
+        form.method = 'post';
+        form.action = 'api.php';
+        form.enctype = 'multipart/form-data';
+        form.target = frame.name;
+        form.hidden = true;
+        form.setAttribute('data-pg-no-curtain', '');
+
+        keys(fields).forEach(function (name) {
+            var input = document.createElement('input');
+
+            input.type = 'hidden';
+            input.name = name;
+            input.value = fields[name];
+            form.appendChild(input);
+        });
+
+        var dropCookie = function () {
+            document.cookie = 'pg_download=; Max-Age=0; Path=/; SameSite=Lax';
+        };
+
+        var finish = function (message, failed) {
+            if (!self.exporting) {
+                return;
+            }
+
+            self.exporting = false;
+            window.clearInterval(timer);
+            self.root.removeAttribute('aria-busy');
+            self.setStatus(failed ? message : '', false);
+            self.say(message);
+            self.paint();
+
+            // Later: a frame removed at once may cancel its download.
+            window.setTimeout(function () {
+                frame.remove();
+                form.remove();
+            }, 1000);
+        };
+
+        frame.addEventListener('load', function () {
+            var body = '';
+            var answer = null;
+
+            if (cookie.test(document.cookie)) {
+                dropCookie();
+                finish(self.texts.exported || '', false);
+                return;
+            }
+
+            try {
+                body = frame.contentDocument ? String(frame.contentDocument.body ? frame.contentDocument.body.textContent : '') : '';
+                answer = body ? JSON.parse(body) : null;
+            } catch (e) {
+                answer = null;
+            }
+
+            // A download may load an empty frame before its cookie is read.
+            if (!body.trim()) {
+                return;
+            }
+
+            finish((answer && answer.message) || self.texts.failed || '', true);
+        });
+
+        dropCookie();
+        this.exporting = true;
+        this.root.setAttribute('aria-busy', 'true');
+        this.setStatus(this.texts.exporting || '', false);
+        this.say(this.texts.exporting || '');
+        this.paint();
+
+        timer = window.setInterval(function () {
+            if (cookie.test(document.cookie)) {
+                dropCookie();
+                finish(self.texts.exported || '', false);
+            }
+        }, 400);
+
+        document.body.appendChild(frame);
+        document.body.appendChild(form);
+        form.submit();
     };
 
     Driver.prototype.condition = function () {
@@ -2630,6 +2804,7 @@
         detailsReturn: detailsReturn,
         watchRoot: watchRoot,
         fitTop: fitTop,
+        exportColumns: exportColumns,
         init: init
     };
 

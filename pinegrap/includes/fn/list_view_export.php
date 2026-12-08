@@ -12,8 +12,11 @@
  * of its HTML. A number or a date is never guessed from shown text, so a
  * code like 00123 keeps its leading zero and "1.250,00" stays as shown.
  *
- * Nothing here reads the database or prints: the action that walks a list's
- * rows hands them to pg_list_view_export_write().
+ * The request's checks (pg_list_view_export_request(), the row limit, the
+ * selection's condition) are pure. pg_list_view_export_rows() is the one
+ * function that reads the database: the list_table_export action
+ * (includes/panel/lists.php) walks a list's keyset batches through it and
+ * hands the rows to pg_list_view_export_write().
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -241,4 +244,182 @@ function pg_list_view_export_write(array $source, array $columns, $rows_of, $pat
     }, $path);
 
     return $written ? $count : false;
+}
+
+/**
+ * The most rows one export of a server list holds.
+ *
+ * @return int
+ */
+function pg_list_view_export_max_rows()
+{
+    return 100000;
+}
+
+/**
+ * The rows one batch of the export reads; the screen's batches stay at
+ * pg_list_table_batch().
+ *
+ * @return int
+ */
+function pg_list_view_export_batch()
+{
+    return 1000;
+}
+
+/**
+ * The refusal of a view above the row limit, or null when it fits. Asked
+ * with the first batch's count, before anything is written.
+ *
+ * @param int $total the rows of the view
+ * @param int $max   pg_list_view_export_max_rows()
+ * @return string|null
+ */
+function pg_list_view_export_too_many($total, $max)
+{
+    if ((int) $total <= (int) $max) {
+        return null;
+    }
+
+    return lang(array(
+        'string' => 'This view has {var:1} rows; at most {var:2} can be exported at once. Narrow the list with a filter or the search.',
+        'vars' => array(number_format((int) $total), number_format((int) $max)),
+    ));
+}
+
+/**
+ * A value posted by the export's form: the form sends JSON text, a JSON
+ * body the value itself.
+ *
+ * @param mixed $value
+ * @return mixed the decoded value, or null when it is no JSON
+ */
+function pg_list_view_export_posted($value)
+{
+    if (!is_string($value)) {
+        return $value;
+    }
+
+    return ($value === '') ? null : json_decode($value, true);
+}
+
+/**
+ * The export's request, checked: the list's name, its parameters, sort,
+ * search, the shown columns, the selection and the sheet's title.
+ *
+ * A selection of the whole list carries the parameters and the search it
+ * was made with: the list is built from those, and the search box is not
+ * read again. Rows picked one by one are those rows, whatever the search.
+ *
+ * @param array $request the action's request
+ * @param int   $now     the current Unix time
+ * @return array|null array('list', 'params', 'sort', 'search', 'columns',
+ *                    'selection' => pg_list_table_selection_parse() or
+ *                    null, 'title'), or null when it cannot be read
+ */
+function pg_list_view_export_request(array $request, $now)
+{
+    $list = $request['list'] ?? '';
+    $params = pg_list_view_export_posted($request['params'] ?? array());
+    $columns = $request['columns'] ?? array();
+    $selection = null;
+
+    if (!is_string($list) || ($list === '') || (($params !== null) && !is_array($params))) {
+        return null;
+    }
+
+    if (is_string($columns) && (substr(ltrim($columns), 0, 1) === '[')) {
+        $columns = json_decode($columns, true);
+    }
+
+    if (isset($request['selection']) && ($request['selection'] !== '')) {
+        $selection = pg_list_table_selection_parse(pg_list_view_export_posted($request['selection']), $now);
+
+        if ($selection === null) {
+            return null;
+        }
+    }
+
+    $search = $request['search'] ?? '';
+    $sort = $request['sort'] ?? '';
+    $title = $request['title'] ?? '';
+
+    if (($selection !== null) && ($selection['mode'] === 'condition')) {
+        $params = $selection['params'];
+        $search = $selection['search'];
+    }
+
+    return array(
+        'list' => $list,
+        'params' => is_array($params) ? $params : array(),
+        'sort' => is_string($sort) ? $sort : '',
+        'search' => is_scalar($search) ? (string) $search : '',
+        'columns' => (is_array($columns) || is_string($columns)) ? $columns : array(),
+        'selection' => $selection,
+        'title' => is_string($title) ? mb_substr(pg_list_view_export_plain($title), 0, 100) : '',
+    );
+}
+
+/**
+ * A source narrowed to the selection, and the search words left to apply.
+ * The selection's condition joins the list's own WHERE (the user's rights
+ * stay first), so the count of the first batch is the count of the file.
+ *
+ * @param array      $source    pg_list_table_source()
+ * @param array|null $selection pg_list_table_selection_parse(), or null
+ * @param string     $search    the search box
+ * @return array array('source', 'terms')
+ */
+function pg_list_view_export_scope(array $source, $selection, $search)
+{
+    if (!is_array($selection)) {
+        return array('source' => $source, 'terms' => pg_list_search_terms($search));
+    }
+
+    $where = pg_list_table_selection_where($source, $selection);
+    $source['where'] = '(' . $source['where'] . ') AND ' . $where['sql'];
+    $source['params'] = array_merge($source['params'], $where['params']);
+
+    return array('source' => $source, 'terms' => array());
+}
+
+/**
+ * The rows of a view, batch after batch on the keyset until the last:
+ * the first batch as read, then the rest. A failed query, a cursor that
+ * could not be read or more rows than $max throws, so the file is not
+ * written short. $read counts the rows handed out.
+ *
+ * @param array $source pg_list_view_export_scope()'s source, sorted
+ * @param array $terms  pg_list_search_terms()
+ * @param array $first  pg_list_table_page() of the first batch
+ * @param int   $batch  pg_list_view_export_batch()
+ * @param int   $max    pg_list_view_export_max_rows()
+ * @param int   $read   set to the count of rows handed out
+ * @return Generator
+ * @throws RuntimeException
+ */
+function pg_list_view_export_rows(array $source, array $terms, array $first, $batch, $max, &$read)
+{
+    $read = 0;
+    $page = $first;
+
+    while (true) {
+        foreach ($page['rows'] as $row) {
+            if (++$read > $max) {
+                throw new RuntimeException('The view grew past the row limit.');
+            }
+
+            yield $row;
+        }
+
+        if (($page['next'] ?? null) === null) {
+            return;
+        }
+
+        $page = pg_list_table_page($source, $terms, $page['next'], $batch);
+
+        if (($page === false) || !empty($page['restarted'])) {
+            throw new RuntimeException('A batch of the view could not be read.');
+        }
+    }
 }

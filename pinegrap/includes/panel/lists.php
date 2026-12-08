@@ -14,6 +14,10 @@
  *                              (pg_list_table_definitions())
  *   list_table_sort            keeps the sort of a list the driver prints
  *                              whole (browser mode), set by a heading click
+ *   list_table_export          "Export this view to Excel": a server list's
+ *                              view (shown columns, filter, search, sort,
+ *                              selection) as an .xlsx download, posted by
+ *                              a hidden form (assets/js/pg_list_table.js)
  *
  * Each action answers behind the gate of the screen it pages.
  *
@@ -136,4 +140,102 @@ function pg_panel_list_table_sort($request, $action)
     }
 
     return array('status' => 'success');
+}
+
+function pg_panel_list_table_export($request, $action)
+{
+    // Kept global: helpers read the session user through `global $user`;
+    // see includes/panel/actions.php.
+    global $user;
+
+    // Built as list_table_rows: the general gate has checked the session
+    // (any_role), the list's source function is its screen's gate.
+    $user = validate_user();
+
+    validate_token();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_view_export.php');
+
+    $asked = pg_list_view_export_request(is_array($request) ? $request : array(), time());
+    $definition = ($asked === null) ? null : pg_list_table_definition($asked['list']);
+
+    if ($definition === null) {
+        http_response_code(400);
+        respond(array('status' => 'error', 'message' => lang('Invalid action.')));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/' . $definition['file']);
+
+    $source = call_user_func($definition['source'], $user, $asked['params']);
+
+    if (!is_array($source)) {
+        http_response_code(403);
+        respond(array('status' => 'error', 'message' => lang('Access denied')));
+    }
+
+    if (!pg_list_table_exports($source)) {
+        http_response_code(400);
+        respond(array('status' => 'error', 'message' => lang('Invalid action.')));
+    }
+
+    // The sort is applied, not kept: the export changes nothing on the screen.
+    $source = pg_list_table_apply_sort($source, $asked['sort']);
+    $scope = pg_list_view_export_scope($source, $asked['selection'], $asked['search']);
+    $batch = pg_list_view_export_batch();
+    $max = pg_list_view_export_max_rows();
+
+    @set_time_limit(0);
+
+    $first = pg_list_table_page($scope['source'], $scope['terms'], null, $batch);
+
+    if ($first === false) {
+        http_response_code(500);
+        respond(array('status' => 'error', 'message' => lang('Query failed.')));
+    }
+
+    $too_many = pg_list_view_export_too_many((int) $first['total'], $max);
+
+    if ($too_many !== null) {
+        http_response_code(413);
+        respond(array('status' => 'error', 'code' => 'too_many', 'message' => $too_many));
+    }
+
+    $columns = pg_list_view_export_columns($source['columns'], $asked['columns']);
+    $directory = PG_FUNCTIONS_DIR . '/data/temp';
+    $path = (is_dir($directory) || @mkdir($directory, 0755, true)) ? @tempnam($directory, 'view_') : false;
+    $read = 0;
+    $written = false;
+
+    if ($path !== false) {
+        $written = pg_list_view_export_write($scope['source'], $columns, function () use ($scope, $first, $batch, $max, &$read) {
+            return pg_list_view_export_rows($scope['source'], $scope['terms'], $first, $batch, $max, $read);
+        }, $path, $asked['title']);
+    }
+
+    // Never a short file: a failed walk or write, or a count that is not
+    // the count read, sends the refusal instead.
+    if (($written === false) || ($written !== $read)) {
+        if ($path !== false) {
+            @unlink($path);
+        }
+
+        http_response_code(500);
+        respond(array('status' => 'error', 'message' => lang('The Excel file could not be written.')));
+    }
+
+    log_activity(lang(array('string' => 'exported the {var:1} list to Excel ({var:2} rows)', 'vars' => array($source['list'], $written))));
+
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . pg_list_view_export_file_name($source['list'], time()) . '"');
+    header('Content-Length: ' . (int) filesize($path));
+    header('Cache-Control: private, no-store');
+    header('X-Content-Type-Options: nosniff');
+    readfile($path);
+    @unlink($path);
+    exit;
 }

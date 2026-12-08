@@ -5,7 +5,7 @@ module: list_view_export
 ---
 
 ## What does the module hold?
-- `includes/fn/list_view_export.php`, loaded by the export action, not by `functions.php`: no query, no output. Tests: `tests/list_view_export_test.php`.
+- `includes/fn/list_view_export.php`, loaded by the export action, not by `functions.php`; no output. Only `pg_list_view_export_rows()` reads the database (the action's walk, `list-view-export-action.md`). Tests: `tests/list_view_export_test.php`.
 - `pg_list_view_export_columns($columns, $asked)`: the asked keys the list has, in their order, once each; never kind `actions` or `image`; the first column put in front when not asked. No usable key: the columns not `hidden`.
 - `pg_list_view_export_text($html)`: scripts and styles dropped, a `<br>` or a block tag read as a space, tags stripped, entities decoded, white space collapsed; with no text, the first `aria-label` or `title`.
 - An icon font element (`material-icons`, `material-symbols`) reads as its `aria-label` or as nothing: its content is the icon's name (`task_alt`), not text.
