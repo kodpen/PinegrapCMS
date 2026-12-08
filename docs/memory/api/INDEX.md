@@ -177,6 +177,7 @@
 - application-access-new-sheet.md: Application Access's New application sheet: a drawer in three steps, the starting point cards of api_app_templates(), what each ticks, the sign-in card when OAuth is set up, the create branch's checks [decision: decisions-made-panel-12.md]
 - application-access-overview.md: Application Access (api_settings.php) as a whole after its redraw (#10745 to #11203): who may reach the site, the decisions that bind it, its parts by label, which file holds what, how a part is added [decision: decisions-made-product-88.md]
 - application-access-permission-picker.md: Application Access permission picker: areas with icons, a row per scope group, None / Read / Write, search, counts, the four bulk buttons and their rule, the money pill
+- application-access-row-state.md: The state an Application Access row shows (Active, Disabled, Expired, Not in use, Owner unavailable): api_app_state(), its order, the Summary, a key's owner
 - automation-contract.md: pg_automation_contract(), the triggers, actions and searches an automation platform app is written from; its scopes, the test that holds it, what was left out
 - canva-api-brand.md: Canva brand over the APIs (read 2026-11-24): no REST endpoint reads a Brand Kit's colours or fonts; brand templates exist; brand kit colours only in the Apps SDK
 - canva-api-designs-export.md: Canva Connect design reads and export (read 2026-11-24): list designs, Get design pages (preview), export job as png/jpg/pdf and more, its limits and 24-hour links; no layer or element read

@@ -99,6 +99,7 @@
 - bug-hunt-areas-api-templates-thread-close.md: Bug hunt of channel templates and of concluding/renaming a discussion and closing an approval request in the external API (2026-12-08, PR #14469): the one fault fixed and what read clean
 - bug-hunt-areas-api-threads.md: Bug hunt of the external API's Workspace discussions, scheduled messages and note versions (includes/workspace/api_threads.php, PR #13657): the two faults fixed and what read clean
 - bug-hunt-areas-api-users.md: The bug hunt of the External API users resource (includes/api/resources/users.php, PR #13627): the four faults fixed and what read clean
+- bug-hunt-areas-app-access.md: The bug hunt of a connected app's access (Application Access permissions, owner rights, states), 2026-12-08, #14548: two faults fixed, what read clean, what was left and why [decision: here]
 - bug-hunt-areas-app-answers-handles.md: Bug hunt of applications' writer-only command answers and <@app:N> tags (2026-12-08): answer box lost on a redraw or in the wrong channel, the @ picker's agent apps
 - bug-hunt-areas-app-key-mail-send.md: Third bug hunt of an application key sending e-mail under its own permission (2026-12-04, #13132): the row with the Workspace off and its Turkish label fixed, what read clean, the sandbox
 - bug-hunt-areas-app-key-mail.md: Bug hunt of Application Access's Advanced e-mail row (2026-12-02): two faults fixed, a finding left to #12896, what read clean, the screens on a sandbox
