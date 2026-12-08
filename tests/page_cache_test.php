@@ -523,6 +523,23 @@ function test_page_cache_panel_action_dirties()
 	pg_assert_false(pg_page_cache_panel_dirties('x', null));
 }
 
+// A visitor's action on a public page (the express order's tax totals,
+// asked again on every address change) emptied every stored page of the
+// site: no visitor action changes what a stored page shows.
+function test_page_cache_public_panel_action_never_dirties()
+{
+	pg_assert_false(pg_page_cache_panel_dirties('eo_tax_totals', array('file' => 'commerce.php', 'write' => true, 'public' => true)), 'tax totals');
+	pg_assert_false(pg_page_cache_panel_dirties('any_new_one', array('file' => 'content.php', 'write' => true, 'public' => true)), 'a later public row');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+
+	foreach (pg_panel_actions() as $action => $entry) {
+		if (!empty($entry['public'])) {
+			pg_assert_false(pg_page_cache_panel_dirties($action, $entry), 'public ' . $action);
+		}
+	}
+}
+
 // The editor, the shared components and the file explorer each carry reads,
 // polls and writes on one write row; only a sub-action that changes what a
 // visitor may see makes stored pages old. The presence heartbeat runs every

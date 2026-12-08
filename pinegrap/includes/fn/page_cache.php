@@ -1774,7 +1774,7 @@ function pg_page_cache_api_path_reads($path)
 /**
  * Whether an api.php action may change what pages show: a write of the
  * content, designer, commerce, shared component, file explorer or record
- * edit in place handlers, except the shop's visitor actions. Dashboard, notification and system
+ * edit in place handlers, except the visitor actions (a 'public' row). Dashboard, notification and system
  * polls are writes of their own and leave stored pages alone. The actions
  * that carry many sub-actions on one write row (pg_page_cache_panel_sub_actions())
  * count only for a sub-action that changes what a visitor may see: the
@@ -1788,6 +1788,13 @@ function pg_page_cache_api_path_reads($path)
 function pg_page_cache_panel_dirties($action, $entry, array $request = array())
 {
     if (!is_array($entry) || empty($entry['write'])) {
+        return false;
+    }
+
+    // A row a visitor reaches without signing in (the cart, the shipping
+    // lookups, the express order's tax totals) answers that visitor: none
+    // changes what a stored page shows, and each call would empty them all.
+    if (!empty($entry['public'])) {
         return false;
     }
 
