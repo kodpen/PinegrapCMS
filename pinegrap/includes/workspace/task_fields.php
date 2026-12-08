@@ -701,6 +701,50 @@ function ws_task_field_value_count($field)
 }
 
 /**
+ * The values the stored sets hold for a field, each once: the keys a status
+ * field's tasks still hold, so a choice added later never takes one of them
+ * (ws_wtable_screen_status_choices()). Pure.
+ *
+ * @param string[] $stored   ws_tasks.fields of the channel's tasks
+ * @param int      $field_id
+ * @return string[]
+ */
+function ws_task_field_held_keys($stored, $field_id)
+{
+    $key = (string) (int) $field_id;
+    $held = array();
+
+    foreach ((array) $stored as $json) {
+        $values = json_decode((string) $json, true);
+        $value = is_array($values) ? ($values[$key] ?? null) : null;
+
+        if (is_string($value) && ($value !== '')) {
+            $held[$value] = true;
+        }
+    }
+
+    return array_map('strval', array_keys($held));
+}
+
+/**
+ * The keys the tasks of a status field's channel hold for it, those of a
+ * choice dropped since included.
+ *
+ * @param array $field
+ * @return string[]
+ */
+function ws_task_field_held_values($field)
+{
+    if (!ws_task_fields_ready() || ((string) ($field['type'] ?? '') !== 'status')) {
+        return array();
+    }
+
+    $key = (string) (int) $field['id'];
+
+    return ws_task_field_held_keys((array) db_values("SELECT fields FROM ws_tasks WHERE channel_id = '" . (int) $field['channel_id'] . "' AND fields IS NOT NULL AND fields LIKE '%\"" . $key . "\"%'"), $key);
+}
+
+/**
  * Checks the values asked for a task against its channel's fields: called
  * by ws_task_update_check() when its data carries fields.
  *
@@ -1051,9 +1095,11 @@ function ws_task_field_board_lines($channel, $tasks)
  * @param array      $request name, type, on_card, options (1), decimals,
  *                            currency, time, choices
  * @param array|null $field   the field changed
+ * @param string[]   $held    a status field's keys its tasks hold
+ *                            (ws_task_field_held_values())
  * @return array
  */
-function ws_task_field_request_data($request, $field = null)
+function ws_task_field_request_data($request, $field = null, $held = array())
 {
     $data = array();
 
@@ -1071,7 +1117,7 @@ function ws_task_field_request_data($request, $field = null)
 
     if (!empty($request['options'])) {
         $type = ($field === null) ? $data['type'] : (string) $field['type'];
-        $data['options'] = ws_wtable_screen_options_from_form($type, $request, ($field === null) ? null : array('options' => ws_task_field_column($field)['options']));
+        $data['options'] = ws_wtable_screen_options_from_form($type, $request, ($field === null) ? null : array('options' => ws_task_field_column($field)['options']), $held);
         unset($data['options']['key']);
     }
 
@@ -1191,7 +1237,9 @@ function ws_task_field_panel_action($action, $request)
 
         $result = ws_task_field_write($viewer, $channel, 'move', $field, array('direction' => (string) ($request['direction'] ?? '')));
     } else {
-        $result = ws_task_field_write($viewer, $channel, $field ? 'change' : 'add', $field, ws_task_field_request_data($request, $field));
+        // A status field's keys its tasks still hold are never given to a
+        // new choice, or those tasks would read as it.
+        $result = ws_task_field_write($viewer, $channel, $field ? 'change' : 'add', $field, $field ? ws_task_field_request_data($request, $field, ws_task_field_held_values($field)) : ws_task_field_request_data($request));
     }
 
     if (!$result['ok']) {

@@ -11,6 +11,7 @@ description: A channel's own task fields (BD10a): tables, limits, fixed type, va
 ## Which rules hold?
 - `WS_TASK_FIELDS_MAX` fields a channel (409 `limit_reached`), `WS_TASK_FIELDS_ON_CARD_MAX` of them "On the card" (409 `card_full`); a name unique in the channel, case not counted (409 `name_taken`). Pure core: `ws_task_field_rules()`.
 - The type is chosen once: a change naming another type is 422 `type_fixed`. Options sent on a change are laid over the field's, then checked by `ws_wtable_column_options_check()` (called, never copied).
+- "Choices" never gives a new choice a key the tasks hold (`ws_task_field_held_values()`).
 - A value is checked by `ws_wtable_cell_check()` as a column of the type, a newly given person by `ws_wtable_person_cells_refusal()` (team only); empty or an unticked checkbox clears it (`ws_task_field_values_rules()`).
 
 ## Who may do what?
@@ -29,4 +30,4 @@ description: A channel's own task fields (BD10a): tables, limits, fixed type, va
 - Channel templates keep the definitions in `body.fields` (`ws_task_fields_template_clean()`, a field breaking a rule left out); applied only to a channel with no fields yet, on the terms of board columns. The template editor keeps them as they came.
 - Channel export: a task's line ends with "name: value" parts (`ws_channel_export_task_fields()`, `ws_task_field_value_text()`; a date as the site writes one since BD10b).
 
-Related: docs/memory/workspace/workspace-task-fields-screens.md, docs/memory/workspace/workspace-task-labels.md, docs/memory/workspace/workflow-tables.md, docs/memory/workspace/workspace-task-fields-screens.md
+Related: docs/memory/workspace/workspace-task-fields-screens.md, docs/memory/workspace/workspace-task-labels.md, docs/memory/workspace/workflow-tables.md
