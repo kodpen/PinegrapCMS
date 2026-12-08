@@ -168,7 +168,8 @@ function pg_proto_map_items($hrefs, $env)
 
 /**
  * A menu's items in printing order (pg_menu_tree()), each with the href it
- * opens: its page's address when it links a page, else its own URL. A page
+ * opens: its page's address (encoded as the site prints it) when it links a
+ * page, else its own URL. A page
  * the operator may not know about gives no address (hidden).
  *
  * @param array    $tree   pg_menu_tree(): children (parent id => rows)
@@ -190,7 +191,10 @@ function pg_proto_map_menu_links($tree, $env, $hidden)
             if ($page_id > 0) {
                 $is_hidden = (bool) call_user_func($hidden, $page_id, (int) $row['link_page_folder_id']);
                 $name = (string) $row['link_page_name'];
-                $href = ($is_hidden || ($name === '')) ? '' : $path . $name;
+                // Encoded as the site prints a menu's page link: a page name
+                // may hold ?, # or %, which would otherwise cut or change the
+                // name read back from the address.
+                $href = ($is_hidden || ($name === '')) ? '' : $path . encode_url_path($name);
             } else {
                 $href = (string) $row['link_url'];
             }
