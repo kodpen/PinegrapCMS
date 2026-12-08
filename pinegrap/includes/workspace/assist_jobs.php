@@ -1610,6 +1610,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             return $present;
 
         case 'propose_change':
+            $refusal = function_exists('ws_assist_tr_propose_refusal') ? ws_assist_tr_propose_refusal($type, !empty($state['tr_writing'])) : '';
+
+            if ($refusal !== '') {
+                return array('error' => $refusal);
+            }
+
             $action = strtolower(trim((string) ($args['action'] ?? 'update')));
 
             $field = strtolower(trim((string) ($args['field'] ?? '')));
@@ -1664,7 +1670,9 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 $state['record'] = $tr['type'] . ':' . $id;
             }
 
+            $state['tr_writing'] = 1;
             $proposed = ws_assist_tool_run($row, $state, 'propose_change', $tr);
+            unset($state['tr_writing']);
 
             if ($record !== null) {
                 $state['record'] = $record;
