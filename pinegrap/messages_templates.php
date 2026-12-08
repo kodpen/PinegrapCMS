@@ -29,8 +29,8 @@ $user = validate_user();
 validate_email_access($user);
 
 // A ready e-mail design's preview, drawn as it is sent in the site's
-// colours (a new design starts in them), for the frames of the E-mail
-// designs card (sandboxed there: no script runs).
+// colours and with its logo (a new design starts with them), for the frames
+// of the E-mail designs card (sandboxed there: no script runs).
 if (isset($_GET['preview']) && is_string($_GET['preview'])) {
     if (!pg_email_ready_design_valid($_GET['preview'])) {
         http_response_code(404);
@@ -38,7 +38,7 @@ if (isset($_GET['preview']) && is_string($_GET['preview'])) {
     }
 
     header('Content-Type: text/html; charset=utf-8');
-    echo pg_email_ready_design_html($_GET['preview'], pg_email_palette_vars(pg_email_site_palette()));
+    echo pg_email_ready_design_html($_GET['preview'], pg_email_palette_vars(pg_email_site_palette()), pg_email_site_logo());
     exit;
 }
 

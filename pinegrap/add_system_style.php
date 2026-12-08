@@ -163,13 +163,14 @@ if (!$_POST) {
         'start_action'   => pg_designer_start_action($user, 0),
         // ?start=email: an e-mail design, its folder made on first use.
         'email_folder_id' => ($start === 'email') ? pg_email_designs_folder_id(true) : 0,
-        // ?ready=<key>: the new e-mail design starts as that ready design;
+        // ?ready=<key>: the new e-mail design starts as that ready design,
+        // the site's logo in its header;
         // ?copy=<page_id> as a copy of that page (a template's e-mail page or
         // a campaign's), when it is offered as one.
         'email_tree'      => ($start === 'email')
             ? ((isset($_GET['copy']) && is_scalar($_GET['copy']) && (int) $_GET['copy'] > 0)
                 ? pg_email_design_copy_source((int) $_GET['copy'])
-                : pg_email_ready_design_tree(isset($_GET['ready']) ? $_GET['ready'] : ''))
+                : pg_email_ready_design_tree(isset($_GET['ready']) ? $_GET['ready'] : '', pg_email_site_logo()))
             : null,
     ));
 
