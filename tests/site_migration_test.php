@@ -89,6 +89,24 @@ function test_site_migration_design_entry()
 	pg_assert_same('Old', pg_migration_design_entry($noname)['name'], 'the template name when the entry has none');
 }
 
+// The target writes each received managed file into the files directory
+// under its own name (pg_migration_write_design_files()), so a name the
+// upload rule refuses ("shell.php.js", which some servers run as PHP) is
+// dropped with the entry check, as it is from the asset lists.
+function test_site_migration_design_entry_refused_file_names()
+{
+	$tree = array('type' => 'root', 'children' => array());
+	$entry = pg_migration_design_entry(array(
+		'template' => array('pages' => array(array('key' => 'home', 'tree' => $tree))),
+		'files' => array(
+			array('name' => 'shell.php.js', 'content' => '<?php echo 1;'),
+			array('name' => 'x.phtml.css', 'content' => 'a{}'),
+			array('name' => 'site.css', 'content' => 'a{}'),
+		),
+	));
+	pg_assert_same(array(array('name' => 'site.css', 'content' => 'a{}')), $entry['files'], 'a refused extension inside the name is dropped');
+}
+
 // The install writes every css/js/json asset of the template's lists to
 // FILE_DIRECTORY_PATH under its own name (pg_designer_sync_asset_files()), so
 // a name the source site sends with a folder in it, a leading dot or a
@@ -131,6 +149,93 @@ function test_site_migration_design_entry_asset_names()
 	)));
 	pg_assert_same('', $odd['template']['assets']['css']);
 	pg_assert_same('', $odd['template']['assets']['js']);
+}
+
+// Installing a design writes each inline css/js/json asset to the files
+// directory under its own name (pg_designer_sync_asset_files()): an asset
+// named like a file this site already has ("custom.css" of another design)
+// overwrote it. A taken name is renamed in the list first; the page prints
+// an inline asset from the list, so only the file's name changes.
+function test_site_migration_design_asset_free_names()
+{
+	$css = json_encode(array(
+		array('id' => 'a', 'type' => 'css', 'name' => 'custom.css', 'content' => 'a{}'),
+		array('id' => 'b', 'type' => 'css', 'name' => 'User Styles', 'content' => 'b{}'),
+		array('id' => 'c', 'type' => 'external-css', '_file' => true, 'name' => 'site.css', 'content' => '/site.css'),
+		array('id' => 'd', 'type' => 'css', 'name' => 'free.css', 'content' => 'd{}'),
+	));
+	$taken = array('custom.css' => true, 'custom-2.css' => true, 'site.css' => true);
+	$is_taken = function ($name) use ($taken) {
+		return isset($taken[strtolower($name)]);
+	};
+	$out = json_decode(pg_migration_design_asset_free_names($css, $is_taken), true);
+	pg_assert_same('custom-3.css', $out[0]['name'], 'a taken inline asset gets the next free name');
+	pg_assert_same('User Styles', $out[1]['name'], 'an entry without a file name is not a file');
+	pg_assert_same('site.css', $out[2]['name'], 'a managed file is written by its own rule');
+	pg_assert_same('free.css', $out[3]['name']);
+
+	// Two assets of one design with one name do not share a file either.
+	$twice = json_encode(array(
+		array('type' => 'js', 'name' => 'app.js', 'content' => 'a()'),
+		array('type' => 'js', 'name' => 'APP.js', 'content' => 'b()'),
+	));
+	$none = function ($name) { return false; };
+	$out = json_decode(pg_migration_design_asset_free_names($twice, $none), true);
+	pg_assert_same(array('app.js', 'APP-2.js'), array($out[0]['name'], $out[1]['name']));
+
+	pg_assert_same('', pg_migration_design_asset_free_names('', $none), 'no list');
+	pg_assert_same($css, pg_migration_design_asset_free_names($css, $none), 'nothing taken: the list is kept byte for byte');
+}
+
+// A design whose install fails takes back what it wrote; its managed files
+// were written before the install and stayed in the file manager. They are
+// written once the install has worked.
+function test_site_migration_design_files_written_after_install()
+{
+	$mig = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_migration.php');
+	$start = strpos($mig, 'function pg_migration_import_design(');
+	pg_assert_true($start !== false);
+	$body = substr($mig, $start);
+	$install = strpos($body, 'pg_design_template_install(');
+	$failed = strpos($body, "if (empty(\$installed['ok']))");
+	$write = strpos($body, 'pg_migration_write_design_files(');
+	pg_assert_true($install !== false && $failed !== false && $write !== false);
+	pg_assert_true($write > $failed, 'the files are written after a successful install');
+}
+
+// The classic copy writes each page's page type properties as the source
+// sent them: every key became a column of the INSERT (a newer source's
+// extra column stopped the run with "Query failed." after the pages were
+// written; a key is never escaped), and the ids in them named the source's
+// rows. Only this site's columns go in; a page id is the copied page's or 0,
+// any other id 0.
+function test_site_migration_page_type_properties()
+{
+	$props = array(
+		'id' => '7',
+		'page_id' => '15',
+		'next_page_id' => '16',
+		'form_item_view_page_id' => '99',
+		'contact_group_id' => '3',
+		'order_by_1_form_field_id' => '12',
+		'collection' => 'b',
+		'label' => 'Send',
+		'new_column' => 'x',
+		'label = 1, page_id' => '1',
+		'list' => array('a'),
+	);
+	$columns = array('id', 'page_id', 'next_page_id', 'form_item_view_page_id', 'contact_group_id', 'order_by_1_form_field_id', 'collection', 'label', 'list');
+	$out = pg_migration_page_type_properties($props, $columns, 40, array('15' => 40, '16' => 41));
+	pg_assert_same(array(
+		'page_id' => 40,
+		'next_page_id' => 41,
+		'form_item_view_page_id' => 0,
+		'contact_group_id' => 0,
+		'order_by_1_form_field_id' => 0,
+		'collection' => 'b',
+		'label' => 'Send',
+	), $out);
+	pg_assert_same(array('page_id' => 40), pg_migration_page_type_properties('x', $columns, 40, array()), 'no properties');
 }
 
 function test_site_migration_rows_carried_by_design()

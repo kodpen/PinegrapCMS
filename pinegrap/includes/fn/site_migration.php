@@ -122,6 +122,9 @@ function pg_migration_design_entry($entry)
     foreach ((isset($entry['files']) && is_array($entry['files'])) ? $entry['files'] : array() as $f) {
         if (!is_array($f) || !isset($f['name'], $f['content']) || !is_string($f['content'])) continue;
         if (!pg_migration_design_file_name_valid($f['name'])) continue;
+        // Written under this name into the files directory: a name the
+        // upload rule refuses ("shell.php.js") is never written.
+        if (function_exists('pg_upload_name_blocked') && pg_upload_name_blocked($f['name'])) continue;
         if (strlen($f['content']) > PG_MIGRATION_DESIGN_FILE_MAX) continue;
         $files[$f['name']] = array('name' => $f['name'], 'content' => $f['content']);
     }
@@ -165,6 +168,87 @@ function pg_migration_design_asset_list($json)
     }
     if (count($kept) === count($list)) return $json;
     return json_encode($kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+/**
+ * A received CSS or JS asset list with each inline file asset (type css, js
+ * or json, a file name, content) under a name this site does not use yet.
+ * Installing the design writes every such asset into the files directory
+ * under its name (pg_designer_sync_asset_files()), which would overwrite a
+ * file of this site with the same name. A taken name becomes "<base>-<n>"
+ * with its extension; the page prints an inline asset from the list, so the
+ * name is only the file's. Two assets of the list never share a name
+ * either. $is_taken(name) says whether this site uses a name. The list is
+ * returned as it came when no name changes.
+ *
+ * @param mixed    $json
+ * @param callable $is_taken
+ * @return mixed
+ */
+function pg_migration_design_asset_free_names($json, $is_taken)
+{
+    if (!is_string($json) || $json === '') return $json;
+    $list = json_decode($json, true);
+    if (!is_array($list)) return $json;
+    $used = array();
+    $changed = false;
+    foreach ($list as $i => $asset) {
+        if (!is_array($asset) || !empty($asset['_file']) || !isset($asset['type'], $asset['name'], $asset['content'])
+            || !in_array($asset['type'], array('css', 'js', 'json'), true)
+            || !pg_migration_design_file_name_valid($asset['name'])) {
+            continue;
+        }
+        $name = (string)$asset['name'];
+        $dot = strrpos($name, '.');
+        $base = substr($name, 0, $dot);
+        $ext = substr($name, $dot);
+        $candidate = $name;
+        for ($n = 2; isset($used[strtolower($candidate)]) || call_user_func($is_taken, $candidate); $n++) {
+            $candidate = $base . '-' . $n . $ext;
+            if ($n > 999) {
+                $candidate = $base . '-' . substr(md5(uniqid('', true)), 0, 8) . $ext;
+                break;
+            }
+        }
+        $used[strtolower($candidate)] = true;
+        if ($candidate !== $name) {
+            $list[$i]['name'] = $candidate;
+            $changed = true;
+        }
+    }
+    return $changed ? json_encode($list, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : $json;
+}
+
+/**
+ * A source page's page type properties as the classic copy writes them on
+ * this site: only the columns this site's table has ($columns; never 'id'),
+ * scalar values only, 'page_id' the copied page ($new_page_id). An id names
+ * a row of the source: a page id ('…page_id') becomes the copied page's id
+ * ($page_ids, source id => new id) or 0 when that page did not come, any
+ * other id ('…_id': a contact group, a form field, a product group) 0.
+ *
+ * @param mixed $props
+ * @param array $columns
+ * @param int   $new_page_id
+ * @param array $page_ids
+ * @return array
+ */
+function pg_migration_page_type_properties($props, $columns, $new_page_id, $page_ids)
+{
+    $out = array();
+    $columns = array_flip(array_map('strval', (array)$columns));
+    foreach (is_array($props) ? $props : array() as $key => $value) {
+        $key = (string)$key;
+        if ($key === 'id' || $key === 'page_id' || !isset($columns[$key])) continue;
+        if ($value !== null && !is_scalar($value)) continue;
+        if (substr($key, -7) === 'page_id') {
+            $value = isset($page_ids[(string)$value]) ? (int)$page_ids[(string)$value] : 0;
+        } elseif (substr($key, -3) === '_id') {
+            $value = 0;
+        }
+        $out[$key] = $value;
+    }
+    return array('page_id' => (int)$new_page_id) + $out;
 }
 
 /**
@@ -376,7 +460,23 @@ function pg_migration_write_design_files($files, $user_id)
  */
 function pg_migration_import_design($entry, $user)
 {
-    $files = pg_migration_write_design_files($entry['files'], (int)$user['id']);
+    // The install writes the inline assets into the files directory under
+    // their names: one this site already uses, or one of the design's own
+    // managed files written below, gets a free name instead.
+    $tpl = $entry['template'];
+    if (isset($tpl['assets']) && is_array($tpl['assets'])) {
+        $managed = array();
+        foreach ((array)$entry['files'] as $f) $managed[strtolower((string)$f['name'])] = true;
+        $is_taken = function ($name) use ($managed) {
+            return isset($managed[strtolower($name)])
+                || (get_unique_name(array('name' => $name, 'type' => 'file')) !== $name)
+                || (defined('FILE_DIRECTORY_PATH') && file_exists(FILE_DIRECTORY_PATH . '/' . $name));
+        };
+        foreach (array('css', 'js') as $k) {
+            if (isset($tpl['assets'][$k])) $tpl['assets'][$k] = pg_migration_design_asset_free_names($tpl['assets'][$k], $is_taken);
+        }
+        $entry['template'] = $tpl;
+    }
     $saved = pg_design_template_custom_save(array('template' => $entry['template'], 'source_style_id' => 0), $user);
     if (empty($saved['ok'])) return $saved;
 
@@ -389,6 +489,8 @@ function pg_migration_import_design($entry, $user)
     if (empty($installed['ok'])) {
         return array('ok' => false, 'error' => isset($installed['error']) ? (string)$installed['error'] : lang('An error occurred'));
     }
+    // Written once the install has worked: a failed design leaves nothing.
+    $files = pg_migration_write_design_files($entry['files'], (int)$user['id']);
     return array(
         'ok'         => true,
         'style_name' => (string)$installed['style_name'],
