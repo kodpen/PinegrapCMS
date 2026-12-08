@@ -307,7 +307,7 @@ function ws_canvas_group_break($layers, $gid)
  * layers or more named by id or name; the items they make in the group
  * they share become a new group, its id the first free g<n>) or ungroup
  * (group, the id of a group of the open scene). A locked member is
- * refused. Pure.
+ * refused, a locked layer of a whole group a member brings too. Pure.
  *
  * @param array $doc
  * @param array $op
@@ -358,10 +358,19 @@ function ws_canvas_group_op($doc, $op)
         return $doc;
     }
 
-    $made = ws_canvas_group_make($layers, array_values(array_unique($ids)), ws_canvas_group_new_id($doc));
+    $gid = ws_canvas_group_new_id($doc);
+    $made = ws_canvas_group_make($layers, array_values(array_unique($ids)), $gid);
 
     if ($made === null) {
         return 'group';
+    }
+
+    // A member names a whole group of its own: every layer of it joins the
+    // new group, so a locked one among them is refused as a named one is.
+    foreach ($made as $layer) {
+        if (!empty($layer['locked']) && in_array($gid, ws_canvas_group_path($layer), true)) {
+            return 'locked';
+        }
     }
 
     $doc['layers'] = $made;
