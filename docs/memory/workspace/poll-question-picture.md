@@ -17,7 +17,7 @@ description: A poll question's own picture (poll_picture.php, #9948): carried by
 ## Ask again, take back, change?
 - Ask again carries the old question's picture (`ws_poll_picture_of_message()`, an image file only) as the same kept file, unless a new one is sent; `picture` null (API `remove_picture`) leaves it out (pure `ws_poll_again_data()`).
 - Take back changes no file: the greyed question keeps it.
-- `ws_poll_picture_change()`: the asker replaces or removes it while the poll is open, not taken back and unanswered (pure `ws_poll_picture_change_refusal()`); the old file stays in the channel's folder, as a deleted message's does.
+- `ws_poll_picture_change()`: the asker replaces or removes it while the poll is open, not taken back, unanswered and not in an earlier version of a cleared conversation (pure `ws_poll_picture_change_refusal()`, #PR); the old file stays in the channel's folder, as a deleted message's does.
 
 ## Over the API?
 - `POST /workspace/channels/{id}/polls`, `POST /workspace/polls/{id}` and `…/again` take it as `workspace.files.create` takes a file (`form_file` file, or `content_base64` with `name`; `ws_api_poll_picture_input()` over `ws_api_upload_input()`). update and again also take `remove_picture`; both together are refused (422). A refusal names the parameter it came in.
