@@ -10,6 +10,7 @@ module: waf_rescue
 ## How is a ban lifted from the server?
 - `php waf_unban.php <address>` in the software directory removes every block row covering the address, automatic or manual (a manual range covering one's own address is a way to get shut out); `<range>` removes the row naming that range (compared as packed base and prefix, `pg_waf_unban_entry_key()`); `--all` removes the automatic bans in force only (`expires_at` 0 or in the future): an expired automatic row bans nobody and is the ban ladder's memory, so removing it reset every attacker's next ban to the base (#5862). Wrong arguments print the usage and exit 2.
 - `pg_waf_unban()` (`includes/fn/waf_rescue.php`) deletes the rows, clears their offence buckets (`waf_offence_clear()`, for the given address too), reloads `waf_ip_lists(true)` and rewrites the shield (`waf_ban_shield_refresh(true)`); the script prints each removed row and writes a `log_activity` line under the user name `waf_unban.php`.
+- Each row is deleted by its entry and its source (`pg_waf_unban_delete()`): a hand-written row and an automatic ban may name the same address, and `--all` deleting by the entry alone took the hand-written one too.
 - The script answers 404 to anything but `PHP_SAPI === 'cli'`, checked before `init.php` loads; unlike `waf_ranges_job.php` it is not reachable through the general job (`PG_CRON_DISPATCH`) or by a manager.
 - The single-ban e-mail names the command with the banned subject (`pg_waf_unban_command()`, `waf-ban-notice.md`).
 

@@ -167,6 +167,29 @@ function pg_waf_unban_command($target)
 }
 
 /**
+ * The statement that deletes one row pg_waf_unban_rows() picked: its entry
+ * and its source. The unique key is entry, list and source, so a
+ * hand-written block row and an automatic ban can name the same address;
+ * deleted by the entry alone, --all (automatic bans only) took the
+ * hand-written row with it.
+ *
+ * @param array $row        a block row with ip_address and source
+ * @param bool  $has_source whether the list columns exist
+ * @return array array(query, values) for db_q()
+ */
+function pg_waf_unban_delete(array $row, $has_source)
+{
+    if (!$has_source) {
+        return array("DELETE FROM banned_ip_addresses WHERE ip_address = ?", array((string) $row['ip_address']));
+    }
+
+    return array(
+        "DELETE FROM banned_ip_addresses WHERE ip_address = ? AND list_type = 'block' AND source = ?",
+        array((string) $row['ip_address'], (string) $row['source']),
+    );
+}
+
+/**
  * Lift the bans pg_waf_unban_rows() picks: the rows, the offence buckets
  * that earned them (or the next refusal puts the ban straight back) and the
  * ban shield's block lines, rewritten now rather than at its next refresh.
@@ -192,12 +215,9 @@ function pg_waf_unban(array $parsed)
     $removed = pg_waf_unban_rows(mysqli_fetch_items($result), $parsed);
 
     foreach ($removed as $row) {
-        db_q(
-            "DELETE FROM banned_ip_addresses
-             WHERE ip_address = ?"
-             . ($has_source ? " AND list_type = 'block'" : ''),
-            array((string) $row['ip_address'])
-        );
+        $delete = pg_waf_unban_delete($row, $has_source);
+
+        db_q($delete[0], $delete[1]);
 
         waf_offence_clear($row['ip_address']);
     }
