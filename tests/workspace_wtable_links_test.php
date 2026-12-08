@@ -193,3 +193,13 @@ function test_workspace_wtable_links_wired()
 	pg_assert_contains('ws_wtable_link_choices($viewer, $column)', $screen);
 	pg_assert_contains('ws_wtable_link_texts($viewer, $columns, ', $screen);
 }
+
+// A link into a table the reader does not read says so; a link into a
+// table that was deleted (in Deleted tables) reads as empty, for its owner
+// too, never as a table they do not read.
+function test_workspace_wtable_link_unread_texts()
+{
+	pg_assert_same(array(5 => ws_wtable_link_unread_text(), 6 => ws_wtable_link_unread_text()), ws_wtable_link_unread_texts(array(5, 6), true));
+	pg_assert_same(array(), ws_wtable_link_unread_texts(array(5, 6), false));
+	pg_assert_contains('ws_wtable_link_unread_texts(array_keys($ids), is_array(ws_wtable((int) $table_id)))', ws_wtable_links_test_source('ws_wtable_link_texts'));
+}
