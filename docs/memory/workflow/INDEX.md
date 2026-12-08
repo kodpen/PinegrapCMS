@@ -84,6 +84,7 @@
 - bug-hunt-areas-api-menus.md: Bug hunt of the external API's menus (2026-12-05, #13645): includes/api/resources/menus.php, rights, item order and nesting, links; no fault fixed, what read clean, what was left
 - bug-hunt-areas-api-new-routes.md: The bug hunt of the API routes and MCP tools new in 2026.11.0 (VS8, WQ8, LJ6, SJ6, DV6, share links; PR of 2026-11-24): the two queue faults fixed, what was read clean, what was not run [decision: here]
 - bug-hunt-areas-api-offers.md: Bug hunt of the External API offer read and update (2026-12-05): what was fixed, what read clean, what became an issue
+- bug-hunt-areas-api-office-files.md: Bug hunt of the Workspace API's Office file routes (includes/workspace/api_office_files.php, PR #14450): the four faults fixed, what read clean, what was left
 - bug-hunt-areas-api-shared-layer.md: The bug hunt of the external API's shared layer (fault, manners, response, router, preconditions, idempotency; channel message 10241, area c, PR #10615): three faults fixed, what was read clean
 - bug-hunt-areas-api-store.md: Bug hunt of the external API store reference data (includes/api/resources/store.php, PR #13613): four faults fixed, what read clean
 - bug-hunt-areas-api-threads.md: Bug hunt of the external API's Workspace discussions, scheduled messages and note versions (includes/workspace/api_threads.php, PR #13657): the two faults fixed and what read clean
@@ -362,6 +363,7 @@
 - bug-hunt-areas-mail-api-reading.md: Bug hunt of Workspace e-mail read and drafted over the API and MCP (MT1-MT6, #11367): the three faults fixed, what was read clean, what was left as it is
 - bug-hunt-areas-mail-away-forward.md: Bug hunt of Workspace e-mail "I am away" and Forward as e-mail (2026-12-08): three fixes (past Away plan moved, away dates not redrawn, Forward on phone conversations), what read clean, what is left
 - bug-hunt-areas-mail-campaigns.md: Bug hunt of bulk e-mail campaigns and their lists (area 25) (#11402): the three faults fixed, what was read clean, what was left as a decision question
+- bug-hunt-areas-mail-compose-check.md: Bug hunt of 2026-12-08 on a person's own e-mail signature, the recipient suggestions of New e-mail and Reply by e-mail, and Check e-mail: what was read, the two faults fixed, what was left
 - bug-hunt-areas-mail-domain-health.md: Bug hunt of the e-mail sending domain health card (2026-12-05, #13796): the SPF, DKIM and DMARC checks of Site Settings › E-mail sending › Sending domain; five fixes, what read clean, what is left
 - bug-hunt-areas-mail-imap.md: Bug hunt of Workspace mail reading and answering (IMAP client, fetch, reply, settings), 2026-12-05, #13744: four faults fixed; what read clean, what was left
 - bug-hunt-areas-mail-phone.md: Bug hunt of Workspace phone conversations (mail_phone.php, 2026-12-05, PR #13626): three ingest faults fixed (answer window time, twin delivery, archived channel), what read clean, issue #13630
