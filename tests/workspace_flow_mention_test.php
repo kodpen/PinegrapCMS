@@ -87,6 +87,18 @@ function test_workspace_flow_mention_found_in_text()
 	pg_assert_same(0, ws_flow_mention_at('@a.b (x)', 'a.b (x)'), 'a name with signs a pattern would read');
 }
 
+function test_workspace_flow_mention_turkish_i_in_any_case()
+{
+	// PCRE's caseless match pairs İ with nothing and ı with nothing, so a
+	// flow named "İade talebi" was not started by "@iade talebi".
+	pg_assert_same(0, ws_flow_mention_at('@iade talebi lütfen', 'İade talebi'), 'İ written as i');
+	pg_assert_same(0, ws_flow_mention_at('@İADE TALEBİ', 'iade talebi'), 'i written as İ');
+	pg_assert_same(0, ws_flow_mention_at('@SAYIM', 'sayım'), 'ı written as I');
+	pg_assert_same(0, ws_flow_mention_at('@sayım', 'SAYIM'), 'I written as ı');
+	pg_assert_same(-1, ws_flow_mention_at('@iadex', 'İade'), 'still a whole name');
+	pg_assert_same(9, ws_flow_mention_pick('Lütfen @iade talebi', array(2 => 'İade', 9 => 'İade talebi')), 'the longer name still wins');
+}
+
 function test_workspace_flow_mention_names_one_flow()
 {
 	$flows = array(3 => 'Order check', 5 => 'Order check report', 8 => 'Leave');
