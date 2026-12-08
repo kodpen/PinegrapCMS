@@ -126,3 +126,47 @@ function test_workspace_page_ai_tool_names()
 		}
 	}
 }
+
+// A find that stands twice, the two overlapping, is ambiguous too: counted
+// without overlap it read as once and the first was changed.
+function test_workspace_page_ai_apply_overlapping_find()
+{
+	$html = "<div><div><p>a</p></div>\n</div>\n</div>";
+	$done = ws_page_ai_apply($html, array(array('find' => "</div>\n</div>", 'replace' => '</div>')));
+	pg_assert_same('ambiguous', $done['error'], 'overlapping twice');
+	pg_assert_same('', $done['html'], 'nothing changed');
+	pg_assert_same('ambiguous', ws_page_ai_apply('---', array(array('find' => '--', 'replace' => '-')))['error'], 'dashes');
+	pg_assert_same('', ws_page_ai_apply('--', array(array('find' => '--', 'replace' => '-')))['error'], 'once');
+}
+
+// A part full of quotes and line breaks grows when the answer is written
+// as JSON; the model is cut at 12000 characters, so the part is made short
+// enough that all of it and next reach the model, and next is where the
+// part it read ends.
+function test_workspace_page_ai_present_fits_the_answer()
+{
+	$rows = array();
+
+	for ($i = 1; $i <= ws_page_versions_keep(); $i++) {
+		$rows[] = array('version_no' => $i, 'doc_json' => ws_page_version_doc(array('id' => 7, 'kind' => 'model', 'handle' => 'gpt'), array('chart_guide')), 'size' => 9000, 'user_id' => 3, 'source' => 'agent', 'created_at' => 1765000000);
+	}
+
+	$html = str_repeat("<a href=\"#\" class=\"x\">\"q\"</a>\n", 1200);
+	$read = ws_page_ai_present($html, $rows, 42);
+	$text = json_encode($read, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+	pg_assert_true(mb_strlen($text) <= ws_page_ai_answer_max(), 'the whole answer fits');
+	pg_assert_same(mb_strlen($read['html']), $read['next'], 'next follows what was read');
+	pg_assert_true(mb_strlen($read['html']) > 5000, 'still a long part');
+
+	$parts = $read['html'];
+	$from = $read['next'];
+
+	while ($from !== null) {
+		$more = ws_page_ai_present($html, $rows, 42, $from);
+		pg_assert_true(mb_strlen(json_encode($more, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) <= ws_page_ai_answer_max(), 'part from ' . $from . ' fits');
+		$parts .= $more['html'];
+		$from = $more['next'];
+	}
+
+	pg_assert_same($html, $parts, 'the parts make the page');
+}

@@ -17,11 +17,11 @@ description: Pinegrap AI and model assistants make, read and edit live pages as 
 - A live page tool that answers with an error holds back the answer of the same turn (`workspace-ai-turn-calls.md`).
 
 ## Why replacements, and how do they work?
-- A page may be longer than the model writes in one answer, so `edit_live_page` takes either `html` (the whole document) or `replacements`, a JSON list (at most 20) of `{find, replace}` (`ws_page_ai_replacements()`). Applied in order (`ws_page_ai_apply()`), each find must stand exactly once in the text the ones before left, else nothing changes. The result is kept as the whole new document, as on the API.
+- A page may be longer than the model writes in one answer, so `edit_live_page` takes either `html` (the whole document) or `replacements`, a JSON list (at most 20) of `{find, replace}` (`ws_page_ai_replacements()`). Applied in order (`ws_page_ai_apply()`), each find must stand exactly once in the text the ones before left (two overlapping places count as two), else nothing changes. The result is kept as the whole new document, as on the API.
 - `libraries`: names with commas or a JSON list (`ws_page_ai_libraries()`); left out or empty on an edit keeps the version before's, `none` drops them.
 
 ## What does the model read?
-- `ws_page_ai_present()`: message id, newest version, libraries, versions (maker without empty fields, UTC dates), `length`, and the HTML from `from` on, 10000 characters a part (`ws_page_ai_read_max()`, inside the 12000-character tool answer), with `next` where the following part starts or null.
+- `ws_page_ai_present()`: message id, newest version, libraries, versions (maker without empty fields, UTC dates), `length`, and the HTML from `from` on, at most 10000 characters a part (`ws_page_ai_read_max()`), with `next` where the following part starts or null. The answer reaches the model as JSON cut at 12000 characters (`ws_page_ai_answer_max()`, `ws_ai_tool_message()`), so a part full of quotes and line breaks is shortened until the whole answer fits.
 
 ## Tests?
 - `tests/workspace_page_ai_test.php`: libraries and replacements as written, the replacements applied, the read in parts, the names and flat arguments. The tool runs need a database and a model; not run live. Built in #8852.
