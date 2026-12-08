@@ -9,7 +9,7 @@ description: The Accessibility view's "See as" sight filters (AV3, board V5): th
 ## How does the row fit a long filter name?
 - The label ("See as", Turkish "Farklı gözle gör") stays on one line in the 32 px row; the filter button gives way and cuts its name with an ellipsis ("Kırmızıyı zayıf gören" needs about 146 px of the 200 px left beside the label). Its aria-label, the menu and the pill keep the full name.
 - The button is a block box with the chevron in its right padding (`.sd-av-seeb` in `assets/css/style_designer.css`), as a bare text node in a flex box takes no ellipsis. The row has `min-width: 0`: without it the card's one-column grid grows to the button's unwrapped text and the card cuts the button off.
-- Symptom it fixed: in Turkish, Red-, Green- and Blue-weak broke the label onto three lines that spilled over the rows beside it (#14385).
+- Symptom it fixed: in Turkish, Red-, Green- and Blue-weak broke the label onto three lines that spilled over the rows beside it (issue #14385, fixed by #14392).
 
 ## How is the filter laid?
 - The filter is `style.filter` on the editor's canvas `<iframe>` (`applySee()`): a feColorMatrix of an SVG the part puts in the editor's document (`#sd-av-see-defs`, sRGB, the drawing's matrices), `grayscale(1)` or `blur(1.6px)`. The page, the tree, the Preview and the saved design never have it; the marks, card and panels sit outside the frame and keep their colours.
