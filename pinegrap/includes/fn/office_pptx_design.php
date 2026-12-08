@@ -1344,7 +1344,8 @@ function pg_pptx_design_ends($base)
  *
  * @param array           $theme
  * @param DOMElement|null $run       a:rPr
- * @param DOMElement[]    $fallbacks the level's a:defRPr, the farthest first
+ * @param array           $fallbacks the level's a:defRPr, the farthest first;
+ *                                   an array is a shape style's colour
  * @return array font, size, bold, italic, underline, color, spacing
  */
 function pg_pptx_design_run_style($theme, $run, $fallbacks)
@@ -1355,6 +1356,12 @@ function pg_pptx_design_run_style($theme, $run, $fallbacks)
 
     foreach ($sources as $source) {
         if ($source === null) {
+            continue;
+        }
+
+        // A shape style's text colour (pg_pptx_design_font_ref()).
+        if (is_array($source)) {
+            $style['color'] = $source['color'];
             continue;
         }
 
@@ -1441,6 +1448,8 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
     }
 
     $lists = pg_pptx_design_text_lists($state, $context, $shape, $body);
+    $own_lists = count(pg_office_pptx_children($body, 'lstStyle'));
+    $font_ref = pg_pptx_design_font_ref($context['theme'], $shape);
 
     $paragraphs = array();
     $styles = array();
@@ -1461,6 +1470,13 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
         }
 
         $level = pg_pptx_design_text_level($lists, $entry['level']);
+
+        // The shape style's text colour lies over the inherited list styles
+        // and under the body's own (the last of the level's runs).
+        if ($font_ref !== null) {
+            $own = count(pg_pptx_design_text_level(array_slice($lists, 0, $own_lists), $entry['level'])['runs']);
+            array_splice($level['runs'], count($level['runs']) - $own, 0, array($font_ref));
+        }
 
         if ($entry['align'] === '') {
             $entry['align'] = ($level['align'] !== '') ? $level['align'] : 'l';
@@ -1568,6 +1584,27 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
     if (pg_pptx_design_add($state, $slide, $element) && $simplified) {
         $slide['simplified']++;
     }
+}
+
+/**
+ * The text colour a shape's style gives (p:style a:fontRef), as PowerPoint
+ * writes a shape's white text on its accent fill; null when it gives none.
+ *
+ * @param array      $theme
+ * @param DOMElement $shape
+ * @return array|null color, opacity
+ */
+function pg_pptx_design_font_ref($theme, $shape)
+{
+    foreach (pg_office_pptx_children($shape, 'style') as $style) {
+        foreach (pg_office_pptx_children($style, 'fontRef') as $reference) {
+            $color = pg_pptx_design_color($theme, $reference);
+
+            return ($color === null) ? null : array('color' => $color);
+        }
+    }
+
+    return null;
 }
 
 /**
