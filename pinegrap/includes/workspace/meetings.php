@@ -278,8 +278,12 @@ function ws_meeting_note_read($viewer, $note, $channel)
             continue;
         }
 
+        // Compared as ws_message_send() stores it: a hand-typed @name is kept
+        // as its person's tag, so the raw text would never match and the
+        // decision would be brought again.
         $done = is_array($channel) && (bool) db_value("SELECT id FROM ws_messages
-            WHERE channel_id = '" . (int) $channel['id'] . "' AND kind = 'decision' AND deleted_at = 0 AND body = '" . e($text) . "'
+            WHERE channel_id = '" . (int) $channel['id'] . "' AND kind = 'decision' AND deleted_at = 0
+                AND body = '" . e(ws_mentions_typed_channel(ws_tokens_normalise($text), $channel)) . "'
             LIMIT 1");
 
         $out['decisions'][] = array('index' => $index, 'text' => $text, 'plain' => ws_plain_text($viewer, $text), 'done' => $done);

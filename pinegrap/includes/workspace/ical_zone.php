@@ -181,9 +181,13 @@ function ws_ical_windows_zones()
 /**
  * The zone a TZID names: an IANA name as it is, a Windows name through
  * ws_ical_windows_zones(), a display label "(UTC+hh:mm) City" or "(UTC) City"
- * as its fixed offset (the label carries no clock-change rule); null for a
- * name that matches none or an offset beyond ±14:00, which the caller reads
- * in the site's zone.
+ * (older Outlook: "(GMT+hh.mm) City", "(GMT) City") as its fixed offset (the
+ * label carries no clock-change rule); null for a name that matches none or
+ * an offset beyond ±14:00, which the caller reads in the site's zone.
+ * Office 365 writes "tzone://Microsoft/<Windows name>" ("tzone://Microsoft/Utc"),
+ * read as the name after the prefix; Evolution and older Thunderbird put a
+ * path before the IANA name ("/freeassociation.sourceforge.net/Tzfile/Europe/London",
+ * "/mozilla.org/20050126_1/Europe/Berlin"), read as its longest tail PHP knows.
  *
  * @param string $tzid
  * @return DateTimeZone|null
@@ -193,6 +197,29 @@ function ws_ical_zone($tzid)
     $tzid = trim((string) $tzid);
 
     if ($tzid === '') {
+        return null;
+    }
+
+    if (stripos($tzid, 'tzone://Microsoft/') === 0) {
+        $tzid = trim(substr($tzid, strlen('tzone://Microsoft/')));
+
+        if ($tzid === '') {
+            return null;
+        }
+    }
+
+    if ($tzid[0] === '/') {
+        $parts = array_values(array_filter(explode('/', $tzid), 'strlen'));
+
+        // An IANA name has up to three parts (America/Argentina/Buenos_Aires).
+        for ($length = min(3, count($parts)); $length >= 1; $length--) {
+            try {
+                return new DateTimeZone(implode('/', array_slice($parts, -$length)));
+            } catch (Exception $e) {
+                continue;
+            }
+        }
+
         return null;
     }
 
@@ -211,7 +238,7 @@ function ws_ical_zone($tzid)
         return null;
     }
 
-    if (preg_match('/^\(UTC(?:([+-])(\d{1,2}):(\d{2}))?\)/i', $tzid, $label)) {
+    if (preg_match('/^\((?:UTC|GMT)(?:([+-])(\d{1,2})[:.](\d{2}))?\)/i', $tzid, $label)) {
         if (!isset($label[1])) {
             return new DateTimeZone('UTC');
         }
