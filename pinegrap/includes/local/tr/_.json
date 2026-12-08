@@ -1310,6 +1310,7 @@
     "{var:1} failed sign-ins in {var:2} minutes lock the address and the account out for {var:3} minutes.": "{var:2} dakikada {var:1} başarısız giriş, adresi ve hesabı {var:3} dakika kilitler.",
     "{var:1} failing": "{var:1} başarısız",
     "{var:1} failures in {var:2} minutes lock out for {var:3} minutes": "{var:2} dakikada {var:1} başarısız deneme {var:3} dakika kilitler",
+    "{var:1} failure{suffix:1} in {var:2} minute{suffix:2} lock{suffix:3} out for {var:3} minute{suffix:4}": "{var:2} dakikada {var:1} başarısız deneme {var:3} dakika kilitler",
     "{var:1} field ({var:2}) on {var:1} ({var:3}) was deleted": "{var:1} ({var:3}) üzerindeki {var:1} alanı ({var:2}) silindi",
     "{var:1} field ({var:2}) on {var:1} ({var:3}) was modified": "{var:1} ({var:3}) üzerindeki {var:1} alanı ({var:2}) düzenlendi",
     "{var:1} field ({var:2}) on {var:3} ({var:4}) was created": "{var:3} ({var:4}) üzerinde {var:1} alanı ({var:2}) oluşturuldu",

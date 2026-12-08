@@ -103,8 +103,16 @@ function pg_security_fold_throttle($ready, $on, $attempts, $minutes, $lockout)
         return array('line' => lang('Waits for the database upgrade'), 'pill' => null, 'attention' => false);
     }
 
+    $attempts = (int) $attempts;
+    $minutes = (int) $minutes;
+    $lockout = (int) $lockout;
     $line = $on
-        ? lang(array('string' => '{var:1} failures in {var:2} minutes lock out for {var:3} minutes', 'vars' => array((int) $attempts, (int) $minutes, (int) $lockout)))
+        ? lang(array(
+            'string' => '{var:1} failure{suffix:1} in {var:2} minute{suffix:2} lock{suffix:3} out for {var:3} minute{suffix:4}',
+            'vars'   => array($attempts, $minutes, $lockout),
+            // One failure "locks" out; several "lock".
+            'suffix' => array(($attempts === 1) ? '' : 's', ($minutes === 1) ? '' : 's', ($attempts === 1) ? 's' : '', ($lockout === 1) ? '' : 's'),
+        ))
         : lang('Failed sign-ins are not limited');
 
     return array('line' => $line, 'pill' => pg_security_fold_switch_pill($on), 'attention' => false);
