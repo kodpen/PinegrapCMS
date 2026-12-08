@@ -1922,6 +1922,31 @@
     };
 
     /**
+     * A control's hover name. The panel's title popover (pgBindTitlePopovers()
+     * in backend.js) moved the title to data-bs-original-title when it was
+     * bound and reads it from there: it is changed there, and in an open
+     * popover too.
+     */
+    function nameTip(control, name) {
+        var tip = (window.pgUI && window.pgUI.popover) ? window.pgUI.popover.find(control) : null;
+
+        if (!control.hasAttribute('data-bs-original-title')) {
+            control.title = name;
+            return;
+        }
+
+        control.setAttribute('data-bs-original-title', name);
+
+        if (tip && tip.setContent) {
+            try {
+                tip.setContent({ '.popover-header': name });
+            } catch (e) {
+                // A popover not drawn yet reads the attribute when it opens.
+            }
+        }
+    }
+
+    /**
      * The export button's name follows the selection; it rests while a
      * file is made and on an empty list.
      */
@@ -1934,7 +1959,7 @@
 
         name = ((count > 0) ? this.texts.exportSelected : this.texts.export) || '';
         this.exportButton.setAttribute('aria-label', name);
-        this.exportButton.title = name;
+        nameTip(this.exportButton, name);
         this.exportButton.disabled = this.exporting || this.exportEmpty(count);
     };
 

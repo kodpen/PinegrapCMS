@@ -96,7 +96,9 @@ function pg_list_view_export_columns(array $columns, $asked)
 
 /**
  * A cell's HTML as the text of a workbook cell: scripts and styles dropped,
- * a break or the end of a block read as a space, tags stripped, entities
+ * an element the screen does not show dropped (the hidden attribute or
+ * d-none, e.g. a code's digits kept for the search), a break or the end of
+ * a block read as a space, tags stripped, entities
  * decoded, white space collapsed. With no text left, the first aria-label
  * or title in the HTML (an icon that says Yes).
  *
@@ -106,6 +108,7 @@ function pg_list_view_export_columns(array $columns, $asked)
 function pg_list_view_export_text($html)
 {
     $html = preg_replace('#<(script|style)\b[^>]*>.*?</\1\s*>#is', '', (string) $html);
+    $html = preg_replace('#<(span|div|small|p|em|strong|b|i)\b(?=[^>]*(?:\shidden(?=[\s>=/])|\sclass\s*=\s*["\'][^"\']*\bd-none\b))[^>]*>.*?</\1\s*>#is', '', $html);
 
     // An icon font's element holds the icon's name (task_alt), not text: it
     // reads as its label, or as nothing.

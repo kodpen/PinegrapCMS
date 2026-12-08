@@ -8,6 +8,7 @@ module: list_view_export
 - `pg_list_table_html()` prints it in `.pg-list-table-tools` after "Quick edit" and before "Columns": `pg-icon-button pg-icon-button-sm pg-list-table-export`, `bi-file-earmark-excel`, its name in `aria-label` and `title`.
 - Only where `pg_list_table_exports($source)` holds: a server list (not `all`) in `pg_list_table_definitions()`, or a named list printed whole (`list-view-export-printed.md`), and PHP with `ZipArchive`.
 - `assets/js/pg_list_table.js` (`paintExport()`): the name reads "Export the selected rows to Excel" while rows are selected, else "Export this view to Excel"; disabled on an empty list and while a file is made.
+- The hover name goes through `nameTip()`: the panel's title popover moved `title` to `data-bs-original-title` when bound, so the name is written there (and into an open popover); setting `title` alone left the hover saying "Export this view to Excel" with rows selected (fixed in VX3).
 
 ## What does the browser send?
 - `exportView()` posts a hidden multipart form (api.php reads multipart fields as the request) into a hidden iframe, so the list stays: `action=list_table_export`, `token`, `list`, `params` (JSON, the filters included), `search`, `sort`, `columns` (JSON, the shown keys in their shown order, `exportColumns()`), `selection` (the payload as JSON, or empty) and `title` (the table's `aria-label`, the sheet's name).
