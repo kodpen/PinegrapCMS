@@ -1837,6 +1837,14 @@
         self.stageMenu = null;
         document.removeEventListener('mousedown', open.outside, true);
         document.removeEventListener('keydown', open.keys, true);
+
+        // A work limit typed but not yet saved is saved as the menu goes:
+        // Firefox and Safari fire no blur on a field taken out of the page,
+        // so a press outside the menu or Esc would drop it.
+        if (open.flush) {
+            open.flush();
+        }
+
         open.layer.remove();
         open.button.setAttribute('aria-expanded', 'false');
 
@@ -1986,6 +1994,7 @@
                 }
             });
             limit.addEventListener('blur', saveLimit);
+            open.flush = saveLimit;
             menu.appendChild(limitRow);
         }
 

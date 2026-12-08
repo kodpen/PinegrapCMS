@@ -144,6 +144,12 @@ function test_workspace_channel_board_stages_script()
 
 	pg_assert_contains("(column.stage.status === 'waiting') && column.stage.last", $js, '"Add a column" after the last column of Waiting');
 
+	// A typed work limit is saved when the menu closes by a press outside
+	// it or Esc: Firefox and Safari fire no blur on a removed field.
+	pg_assert_contains('open.flush = saveLimit;', $js, 'the limit field hands the menu its save');
+	$close = substr($js, strpos($js, 'function stageMenuClose('), 800);
+	pg_assert_true(strpos($close, 'open.flush()') !== false && strpos($close, 'open.flush()') < strpos($close, 'open.layer.remove()'), 'the menu saves the limit before it goes');
+
 	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 
 	pg_assert_contains("'ws_channel_stage_add', 'ws_channel_stage_change', 'ws_channel_stage_move', 'ws_channel_stage_delete', 'ws_task_stage'", $actions, 'the panel routes them');
