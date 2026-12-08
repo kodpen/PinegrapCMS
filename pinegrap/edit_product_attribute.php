@@ -22,8 +22,11 @@ validate_ecommerce_access($user);
 
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile): a "not found" screen instead
-// of a half-empty form and PHP notices from the unchecked row below.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// of a half-empty form and PHP notices from the unchecked row below. The
+// gate reads the id the handlers act on ($_POST on a submit, $_GET on the
+// form), never $_REQUEST, which a cookie of the same name can feed.
+$requested_product_attribute_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_product_attribute_id) ? (int) $requested_product_attribute_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM product_attributes WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
@@ -37,7 +40,7 @@ $product_attribute = db_item(
         name,
         label
     FROM product_attributes
-    WHERE id = '" . escape($_REQUEST['id']) . "'");
+    WHERE id = '" . $id . "'");
 
 $stored_options = db_items(
     "SELECT
@@ -45,7 +48,7 @@ $stored_options = db_items(
         label,
         no_value
     FROM product_attribute_options
-    WHERE product_attribute_id = '" . escape($_REQUEST['id']) . "'
+    WHERE product_attribute_id = '" . $id . "'
     ORDER BY sort_order");
 
 // If the form has not just been submitted, then output form.
@@ -81,7 +84,7 @@ if (!$_POST) {
                 
                 <form  method="post" class="product_attribute_form">
                     ' . get_token_field() . '
-                    ' . $liveform->output_field(array('type' => 'hidden', 'name' => 'id', 'value' => $_GET['id'])) . '
+                    ' . $liveform->output_field(array('type' => 'hidden', 'name' => 'id', 'value' => $id)) . '
                     ' . pg_product_attribute_form_layout(
                         pg_product_attribute_form_cards($liveform, $usage),
                         '
@@ -109,10 +112,10 @@ if (!$_POST) {
     
     // If the user selected to delete this product attribute, then delete it.
     if ($liveform->get_field_value('submit_delete') == 'Delete') {
-        db("DELETE FROM product_attributes WHERE id = '" . escape($liveform->get_field_value('id')) . "'");
-        db("DELETE FROM product_attribute_options WHERE product_attribute_id = '" . escape($liveform->get_field_value('id')) . "'");
-        db("DELETE FROM products_attributes_xref WHERE attribute_id = '" . escape($liveform->get_field_value('id')) . "'");
-        db("DELETE FROM product_groups_attributes_xref WHERE attribute_id = '" . escape($liveform->get_field_value('id')) . "'");
+        db("DELETE FROM product_attributes WHERE id = '" . $id . "'");
+        db("DELETE FROM product_attribute_options WHERE product_attribute_id = '" . $id . "'");
+        db("DELETE FROM products_attributes_xref WHERE attribute_id = '" . $id . "'");
+        db("DELETE FROM product_groups_attributes_xref WHERE attribute_id = '" . $id . "'");
         
         log_activity(lang(array('string' => '{var:1} ({var:2}) was deleted', 'vars' => array(lang('product attribute'), $product_attribute['name']))), $_SESSION['sessionusername']);
         
@@ -127,11 +130,11 @@ if (!$_POST) {
     } else {
         $liveform->validate_required_field('name', lang('Name is required.'));
 
-        $options = pg_product_attribute_form_check($liveform, (string) $liveform->get_field_value('id'));
+        $options = pg_product_attribute_form_check($liveform, (string) $id);
         
         // If there is an error, forward user back to previous screen.
         if ($liveform->check_form_errors() == true) {
-            go($_SERVER['PHP_SELF'] . '?id=' . $liveform->get_field_value('id'));
+            go($_SERVER['PHP_SELF'] . '?id=' . $id);
         }
         
         db(
@@ -141,12 +144,12 @@ if (!$_POST) {
                 label = '" . escape($liveform->get_field_value('label')) . "',
                 last_modified_user_id = '" . USER_ID . "',
                 last_modified_timestamp = UNIX_TIMESTAMP()
-            WHERE id = '" . escape($liveform->get_field_value('id')) . "'");
+            WHERE id = '" . $id . "'");
 
         // Update the options of this attribute and add the new ones. An id
         // that is not one of this attribute's options is added as a new
         // option, so a posted id never reaches another attribute's option.
-        $attribute_id = (int) $liveform->get_field_value('id');
+        $attribute_id = $id;
         $existing_ids = array();
 
         foreach ($stored_options as $stored_option) {

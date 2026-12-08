@@ -177,3 +177,55 @@ function test_product_attribute_form_help_lines()
 	pg_assert_contains("placeholder=\"' + h(label['Option']) + '\"", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js'), 'the form\'s option box reads Option');
 	pg_assert_contains("placeholder=\"' + esc(label('Option')) + '\"", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js'), 'the dialog\'s option box reads Option');
 }
+
+// The edit screen's gate checks the id its load, delete and save act on: a
+// cookie "id" fed $_REQUEST while the posted id was the one changed, so a
+// save could unlink another attribute's options from its products.
+function test_product_attribute_edit_screen_checks_handler_id()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_attribute.php');
+
+	pg_assert_contains('$requested_product_attribute_id = $_POST ? ($_POST[\'id\'] ?? \'\') : ($_GET[\'id\'] ?? \'\');', $source, 'the id comes from the post on a submit, the address on the form');
+	pg_assert_same(false, strpos($source, "\$_REQUEST['id']"), 'no $_REQUEST id is read');
+	pg_assert_same(false, strpos($source, "get_field_value('id')"), 'delete and save act on the gated id');
+	pg_assert_same(1, substr_count($source, "\$_POST['id']"), 'no other posted id is read');
+	pg_assert_same(1, substr_count($source, "\$_GET['id']"), 'no other address id is read');
+}
+
+// The JSON action (product_attribute_action.php) reads its posted texts and
+// checks their lengths with the form's helpers: a list posted as a text
+// threw a TypeError (an HTML page where JSON is read), and a longer text
+// was cut on save, so a name cut to an existing one passed the name check.
+function test_product_attribute_form_posted_text()
+{
+	pg_assert_same('Color', pg_product_attribute_form_posted_text('  Color '), 'a text is trimmed');
+	pg_assert_same('', pg_product_attribute_form_posted_text(array('x')), 'a list reads as nothing');
+	pg_assert_same('', pg_product_attribute_form_posted_text(null), 'nothing posted reads as nothing');
+	pg_assert_same('12', pg_product_attribute_form_posted_text(12), 'a number reads as its text');
+}
+
+function test_product_attribute_form_long_text()
+{
+	pg_assert_same('', pg_product_attribute_form_long_text('Color', 'Colour', array(array('label' => 'Red'))), 'short texts fit');
+	pg_assert_same('name', pg_product_attribute_form_long_text(str_repeat('ğ', 101), '', array()), 'a name over 100 characters');
+	pg_assert_same('', pg_product_attribute_form_long_text(str_repeat('ğ', 100), str_repeat('ğ', 255), array(array('label' => str_repeat('ğ', 255)))), 'the limits themselves fit, counted in characters');
+	pg_assert_same('label', pg_product_attribute_form_long_text('Color', str_repeat('a', 256), array()), 'a label over 255 characters');
+	pg_assert_same('option', pg_product_attribute_form_long_text('Color', '', array(array('label' => 'Red'), array('label' => str_repeat('a', 256)))), 'an option over 255 characters');
+
+	$action = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_attribute_action.php');
+	pg_assert_contains('pg_product_attribute_form_long_text(', $action, 'the action checks with the form helper');
+	pg_assert_same(4, substr_count($action, 'pg_paa_check_lengths('), 'the attribute, its options and a new option are checked');
+	pg_assert_false((bool) preg_match('/trim\(\$_POST|trim\(\$option_label\)/', $action), 'no posted value is trimmed unchecked');
+}
+
+// The catalog extraction offers every option label of an attribute for
+// translation. It asked for a column attribute_id the options table does not
+// have (it is product_attribute_id), so no option label was ever offered.
+function test_product_attribute_options_reach_translation()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
+
+	pg_assert_same(false, strpos($source, "pg_tr_has_column('product_attribute_options', 'attribute_id')"), 'no check for a column the table lacks');
+	pg_assert_contains("pg_tr_has_column('product_attribute_options', 'product_attribute_id')", $source, 'the options table is checked by its own column');
+	pg_assert_contains('SELECT id, product_attribute_id AS attribute_id, label FROM product_attribute_options', $source, 'the options are read by their attribute');
+}

@@ -157,6 +157,41 @@ function pg_product_attribute_form_long_label($options, $max = 255)
 }
 
 /**
+ * A posted text, trimmed; a list or nothing reads as ''. trim() of a list
+ * throws a TypeError on PHP 8.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_product_attribute_form_posted_text($value)
+{
+    return is_scalar($value) ? trim((string) $value) : '';
+}
+
+/**
+ * The first text longer than its column holds (name varchar(100), label and
+ * option label varchar(255)): a longer one would be cut on save without an
+ * error, and a name cut to an existing one would pass the name check.
+ *
+ * @param string $name
+ * @param string $label
+ * @param array  $options  Options, each with a label
+ * @return string  'name', 'label', 'option', or '' when every text fits
+ */
+function pg_product_attribute_form_long_text($name, $label, $options)
+{
+    if (pg_product_attribute_form_length($name) > 100) {
+        return 'name';
+    }
+
+    if (pg_product_attribute_form_length($label) > 255) {
+        return 'label';
+    }
+
+    return (pg_product_attribute_form_long_label($options) !== '') ? 'option' : '';
+}
+
+/**
  * Whether a new option label reads as one an attribute already has
  * (pg_product_attribute_form_label_keys()).
  *

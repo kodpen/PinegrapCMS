@@ -91,6 +91,32 @@ $action = isset($_POST['action']) ? $_POST['action'] : '';
 
 
 /**
+ * Send the error of a text longer than its column, if there is one.
+ *
+ * @param string $name
+ * @param string $label
+ * @param array  $options  Options, each with a label
+ * @return void
+ */
+function pg_paa_check_lengths($name, $label, $options)
+{
+    $long = pg_product_attribute_form_long_text($name, $label, $options);
+
+    if ($long === 'name') {
+        pg_paa_error(lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array(lang('Name'), 100))));
+    }
+
+    if ($long === 'label') {
+        pg_paa_error(lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array(lang('Label'), 255))));
+    }
+
+    if ($long === 'option') {
+        pg_paa_error(lang(array('string' => 'An option can be at most {var:1} characters long.', 'vars' => array(255))));
+    }
+}
+
+
+/**
  * Next sort order for an attribute's options.
  *
  * @param int $attribute_id
@@ -143,12 +169,16 @@ switch ($action) {
 
     case 'create_attribute':
 
-        $name  = isset($_POST['name'])  ? trim($_POST['name'])  : '';
-        $label = isset($_POST['label']) ? trim($_POST['label']) : '';
+        $name  = pg_product_attribute_form_posted_text($_POST['name'] ?? '');
+        $label = pg_product_attribute_form_posted_text($_POST['label'] ?? '');
 
         if ($name === '') {
             pg_paa_error(lang(array('string' => '{var:1} is required', 'vars' => array(lang('Name')))));
         }
+
+        // Checked before the name is looked up: a name cut to its column
+        // could match an existing one only after the save.
+        pg_paa_check_lengths($name, $label, array());
 
         if (db_value("SELECT COUNT(*) FROM product_attributes WHERE name = '" . e($name) . "'") != 0) {
             pg_paa_error(lang('Sorry, the name that you entered is already in use, so please enter a different name.'));
@@ -164,7 +194,7 @@ switch ($action) {
 
         foreach ($posted_labels as $index => $option_label) {
 
-            $option_label = trim($option_label);
+            $option_label = pg_product_attribute_form_posted_text($option_label);
 
             if ($option_label === '') {
                 continue;
@@ -179,6 +209,8 @@ switch ($action) {
         if (!$options) {
             pg_paa_error(lang('Please add an option.'));
         }
+
+        pg_paa_check_lengths($name, $label, $options);
 
         // Same rule as the attribute screens and the card's inline add: two
         // options with one label (case ignored) cannot be told apart. The
@@ -250,12 +282,16 @@ switch ($action) {
 
     case 'create_option':
 
-        $attribute_id = isset($_POST['attribute_id']) ? (int) $_POST['attribute_id'] : 0;
-        $label        = isset($_POST['label']) ? trim($_POST['label']) : '';
+        $attribute_id = (isset($_POST['attribute_id']) && is_scalar($_POST['attribute_id'])) ? (int) $_POST['attribute_id'] : 0;
+        $label        = pg_product_attribute_form_posted_text($_POST['label'] ?? '');
 
         if ($label === '') {
             pg_paa_error(lang(array('string' => '{var:1} is required', 'vars' => array(lang('Label')))));
         }
+
+        // A longer label would be cut on save and could then equal one the
+        // attribute already has.
+        pg_paa_check_lengths('', '', array(array('label' => $label)));
 
         $attribute_name = db_value("SELECT name FROM product_attributes WHERE id = '" . $attribute_id . "'");
 
