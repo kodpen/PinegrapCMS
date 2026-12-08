@@ -327,6 +327,10 @@ function test_workspace_wtable_import_file_table()
 	file_put_contents($path, "\"Last, first, middle\";Age\nAda;36\n");
 	pg_assert_same(array(array('Last, first, middle', 'Age'), array('Ada', '36')), ws_wtable_import_file_table($path, 'list.csv', 10)['table']);
 
+	// A report exported with blank lines above its header.
+	file_put_contents($path, "\n \r\nName,Price\nAda,3\n");
+	pg_assert_same(array(array('Name', 'Price'), array('Ada', '3')), ws_wtable_import_file_table($path, 'list.csv', 10)['table'], 'the separator from the first line with values');
+
 	file_put_contents($path, "\n\n");
 	pg_assert_true(!ws_wtable_import_file_table($path, 'list.csv', 10)['ok'], 'an empty file');
 

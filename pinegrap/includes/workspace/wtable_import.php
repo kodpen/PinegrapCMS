@@ -663,7 +663,13 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
         return $fail(lang('The file could not be read.'));
     }
 
-    $first = (string) fgets($handle);
+    // The first line with values names the separator: a blank one above the
+    // header (a report's export) would name none.
+    do {
+        $first = fgets($handle);
+    } while (($first !== false) && (trim($first, " \t\r\n\xEF\xBB\xBF") === ''));
+
+    $first = (string) $first;
     $first = (strpos($first, "\xEF\xBB\xBF") === 0) ? substr($first, 3) : $first;
     // Only the marks between the values count: a quoted name may hold any.
     $first = (string) preg_replace('/"(?:[^"]|"")*"/', '', $first);
