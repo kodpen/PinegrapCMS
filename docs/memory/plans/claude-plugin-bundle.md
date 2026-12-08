@@ -1,6 +1,6 @@
 ---
 name: claude-plugin-bundle
-description: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory: a site's MCP server connected by its address, skills for common site work, the listing; its own repository
+description: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory, in its own repository: first submitted as skills only with the site's server as a connector, a fuller version later
 ---
 
 ## What is asked?
@@ -12,14 +12,16 @@ description: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's dire
 - Anthropic's rules for bundles and connectors, and our tools checked against them: `api/claude-plugin-census.md`, `api/claude-plugin-tool-check.md`.
 
 ## Which steps?
-- Owner (2026-12-08, `workflow/decisions-made-product-188.md`): CB3 is written now, before the launch, as his test site runs the published beta. One worker has it; no coordinator gives it out again. The listing (CB4, CB4b) waits for the release, and CB5 comes after CB4.
-- The steps CB1 to CB5 and what waits for the release of 2026.11.0: `claude-plugin-bundle-steps.md`. CB1 and CB2 are done; the "Connect to Claude" button (CB4a) goes now.
+- The steps and their state: `claude-plugin-bundle-steps.md`. CB1, CB2, CB3 and CB4a are done.
+- Owner (2026-12-08, `workflow/decisions-made-product-189.md`): the first submission is the bundle with skills and commands only, no server; the site's server is submitted as a connector beside it once Anthropic answers on the URL pattern.
+- The plan stays open: some time after the approval a second, fuller version is submitted, and policy 3F (the developer controls every endpoint, against sites that are their owners') is taken up then. CB5 closes the plan after that.
 
 ## What is asked of the owner along the way?
-- The repository is `kodpen/pinegrap-claude-plugin`, opened private and empty by the architect on his word (2026-12-08, `workflow/decisions-made-product-188.md`); the name is his to change. CB3 commits the bundle there. He says when it turns public, before CB4.
-- Before CB4: policy 3F (the developer controls every endpoint) against sites that are their owners'; the architect asks him with what CB3 reads on Anthropic's pages.
-- Before CB4: he reads the privacy policy's text, confirms the icon, and has the filled test site reviewers sign in to. He submits from his own account; a session accepts no terms.
-- The pages are on pinegrap.com, never in this repository: `/claude` (setup), `/claude-privacy`, `/contact` for support; written after CB3 (`api/claude-plugin-listing-pages.md`, with what the directory's form asks).
+- The repository `kodpen/pinegrap-claude-plugin` is private; it turns public on his word (`workflow/decisions-made-product-188.md`), asked in the agent channel on 2026-12-08.
+- Done on 2026-12-08: he read and approved the privacy policy, chose the icon, had the pages published and the test site filled (`api/claude-plugin-listing-pages.md`, `api/claude-plugin-test-site.md`).
+- His: the form's answers, its confirmations and the submission, from his own account (`api/claude-plugin-directory-form.md`); a session accepts no terms and submits nothing.
+- His: the question to Anthropic on a connector whose address is each customer's own, sent from his mail (`api/claude-connector-listing.md`).
+- The pages are on pinegrap.com, never in this repository: `/claude` (setup), `/claude-privacy`, `/contact` for support.
 
 ## What does every step keep?
 - Nothing in the public repository tells of a session, a model or this repository's process (Fixed rules 2); no key, secret or customer data; English texts.

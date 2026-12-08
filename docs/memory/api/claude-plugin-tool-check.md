@@ -29,7 +29,7 @@ description: The site's MCP tools checked against Claude's directory rules (2026
 
 ## How is it settled?
 - Architect (2026-11-14, msg 2493): the plugin's scope set holds no route that moves money or makes a cost; such routes carry a mark a test reads; dry run alone is no wall. Built in CB2: `api-plugin-scopes.md` (it also marks cheques and `customers.subscriptions.resume`).
-- Policy 3F (the developer verifies they own or control every endpoint; a plugin may connect to any connector approved in the directory) against sites that are their owners': the owner's, asked before CB4 with what CB3 reads on Anthropic's pages (`workflow/decisions-made-product-188.md`); facts in claude-plugin-folder-tried.md.
+- Policy 3F (the developer verifies they own or control every endpoint; a plugin may connect to any connector approved in the directory) against sites that are their owners': Owner (2026-12-08, `workflow/decisions-made-product-189.md`): the first submission declares no server, and 3F is taken up with the second one. Facts: claude-plugin-folder-tried.md.
 
 ## Where were the rules read?
 - `claude.com/docs/directory/publish`, `/plugins/pre-submission-checklist`, `/plugins/platform-support`, `/plugins/build`, `/plugins/overview`; `code.claude.com/docs/en/plugins-reference`, `/mcp`; Anthropic Software Directory Policy (support article 13145358).

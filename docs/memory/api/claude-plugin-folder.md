@@ -1,16 +1,18 @@
 ---
 name: claude-plugin-folder
-description: The Pinegrap plugin bundle for Claude: its repository and commit, its files, each skill and the tools it calls, what each Claude app loads
+description: The Pinegrap plugin bundle for Claude: its repository, the skills-only `main` and the branch with the server reference, its files, each skill's tools, what each Claude app loads
 ---
 
 ## Where is the bundle?
-- Repository `https://github.com/kodpen/pinegrap-claude-plugin` (private until the owner says, branch `main`), opened by the architect (2026-12-08). The bundle stands at commit `c2e35d9` on `main` (2026-12-08); the repository turns public on the owner's word.
+- Repository `https://github.com/kodpen/pinegrap-claude-plugin`, opened private by the architect (2026-12-08); it turns public on the owner's word.
+- `main` is the version submitted first: skills and commands only, no server, at commit `52df5d6` (`workflow/decisions-made-product-189.md`). The branch `site-connection` keeps the version that carries the server reference, at `c2e35d9`.
 - Written as if public: no session, process, key, local path or customer data in any file or commit.
 
 ## Which files does it hold?
-- `.claude-plugin/plugin.json`: name `pinegrap`, version 1.0.0, author Kodpen, MIT, `homepage`, `repository`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl` (addresses: claude-plugin-listing-pages.md), `icon` `./icon.png`, `userConfig.site_mcp_url`. No `termsOfServiceUrl`.
-- `icon.png`: a copy of `assets/images/icon-512.png` (the mascot, 512x512 PNG), for the owner to confirm.
-- `.mcp.json` (server `pinegrap`, http, `${user_config.site_mcp_url}`), `README.md`, `LICENSE`, `PRIVACY.md` (the owner's approved text; its https and End connection sentences corrected in `c2e35d9`), eight `skills/<name>/SKILL.md`, `commands/my-day.md`, `commands/connect.md`. Nothing runs on the person's machine: no hooks, scripts, `bin/` or local server.
+- `.claude-plugin/plugin.json`: name `pinegrap`, `displayName` Pinegrap, version 1.0.0, author Kodpen, MIT, `homepage`, `repository`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl` (addresses: claude-plugin-listing-pages.md), `icon` `./icon.png`, `keywords`. No `termsOfServiceUrl`.
+- `icon.png`: a copy of `assets/images/icon-512.png` (the mascot, 512x512 PNG), the owner's choice.
+- `README.md`, `LICENSE`, `PRIVACY.md` (the owner's approved text), eight `skills/<name>/SKILL.md`, `commands/my-day.md`, `commands/connect.md`. Nothing runs on the person's machine: no hooks, scripts, `bin/` or local server.
+- `main` has no `.mcp.json` and no `userConfig`: it declares no server. `site-connection` has both: server `pinegrap`, http, `${user_config.site_mcp_url}`.
 
 ## What do all skills keep?
 - No fixed server: with no Pinegrap tools, ask for `https://<site>/mcp.php` as a custom connector, then stop. `guide_read` with the area's topic first; no guide text copied.
@@ -28,7 +30,7 @@ description: The Pinegrap plugin bundle for Claude: its repository and commit, i
 - `/pinegrap:my-day`, `/pinegrap:connect`: `workspace_my_day_get`, `meta_read`, `guide_read`.
 
 ## What does each Claude app load?
-- Claude Code: skills, commands and the server; it asks for the site address, then the site's OAuth sign-in opens in the browser.
-- Chat and Cowork: skills; the server is ignored (its URL holds `${user_config}`); the person adds the site as a custom connector.
+- From `main`, every app loads the skills and commands only. The person adds the site as a custom connector (in Claude Code `claude mcp add --transport http pinegrap <address>`), and the site's sign-in opens in the browser; `/pinegrap:connect` says how.
+- From `site-connection`, Claude Code also asks for the site address and starts the server; chat and Cowork ignore a server whose URL holds `${user_config}`.
 
 Related: docs/memory/api/claude-plugin-folder-tried.md, docs/memory/api/claude-plugin-folder-submission.md, docs/memory/api/claude-plugin-census.md

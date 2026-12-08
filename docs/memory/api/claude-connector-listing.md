@@ -1,6 +1,6 @@
 ---
 name: claude-connector-listing
-description: A connector listing in Claude's directory for a server whose address is each customer's own, as Anthropic's pages state it (read 2026-11-17): the URL pattern, Verified only, sign-in, the install link
+description: A connector listing in Claude's directory for a server whose address is each customer's own: Anthropic's pages (2026-11-17), the form (2026-12-08), the URL pattern, sign-in, what is asked of Anthropic
 ---
 
 ## Can the directory list a site's MCP server though every site has its own address?
@@ -18,8 +18,14 @@ description: A connector listing in Claude's directory for a server whose addres
 ## And the official MCP Registry?
 - An entry's URL may hold variables, the whole host among them ("enables multi-tenant deployments"); publishing proves a namespace by a DNS record or a GitHub login. It "doesn't surface your server in Claude".
 
+## What does the connector form show? (read 2026-12-08)
+- Seven steps; only the first was read. It takes the server from a custom connector of the organization and asks how its URL is set: one URL for everyone, several URLs, a URL pattern, or a URL for each customer; then whether sign-in is required and how Claude is known to the server (registering itself, a client-ID metadata document, credentials Anthropic holds, credentials the organization gives).
+- "URL pattern" is shown as open to partner servers only. A site's pattern would be `^https://[a-z0-9.-]+/mcp\.php$`.
+
 ## What is decided?
 - Owner (2026-11-14): a plugin bundle (`workflow/decisions-made-product-51.md`). That stays.
-- Architect (2026-11-17, agent channel message 7524): a "Connect to Claude" button built from the install link with the site's own address joins CB4 of `plans/claude-plugin-bundle.md` and goes to the owner on CB4's sheet. A listing with a URL pattern is a later step of that plan, waiting for Anthropic's answer on customer domains, which the owner asks from his account, and for his yes. The MCP Registry entry joins the same plan.
+- Architect (2026-11-17, agent channel message 7524): the "Connect to Claude" button built from the install link (done, CB4a); the MCP Registry entry joins the plan.
+- Owner (2026-12-08, `workflow/decisions-made-product-189.md`): the site's server is submitted as a connector beside the skills-only plugin, once Anthropic answers.
+- The question is written for him and he sends it to `directory@anthropic.com` from his own mail: whether a non-partner may use a URL pattern, whether a pattern may take any customer domain, and how policy 3F reads an address the person types.
 
-Related: docs/memory/api/claude-plugin-census.md, docs/memory/api/api-mcp-server.md
+Related: docs/memory/api/claude-plugin-census.md, docs/memory/api/api-mcp-server.md, docs/memory/api/claude-org-automatic-connection.md
