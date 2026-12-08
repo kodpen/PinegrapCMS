@@ -91,3 +91,20 @@ function test_explorer_list_screen_empty_files_bin_says_what_it_is_for()
 	pg_assert_contains('(insideBin() ? L.bin_files_empty_note', $content, 'an empty files\' bin shows its own note');
 	pg_assert_contains("(state.current && !insideCatalog() && !insideBin())", $content, 'the bin\'s icon takes no access colour');
 }
+
+// The phone's tools row scrolls sideways, so it clips what sticks out of it:
+// the Filters and Recycle Bin counts, hung half above their buttons, lost
+// their top, the bin's count its right side too, and the row scrolled by the
+// few pixels that count stuck out.
+function test_explorer_list_screen_counts_sit_inside_the_phone_tools_row()
+{
+	$source = explorer_list_screen_source();
+	$phone = strpos($source, '@media (max-width: 767.98px) {');
+	$rule = strpos($source, '#explorer_filter_count, #recycle_bin_count { inset: -.2rem -.2rem auto auto !important; transform: none !important; }');
+
+	pg_assert_true($phone !== false, 'the phone block is found');
+	$close = ($phone === false) ? false : strpos($source, "\n}\n", $phone);
+
+	pg_assert_true(($rule !== false) && ($close !== false) && ($rule > $phone) && ($rule < $close),
+		'below 768 px the counts sit in their button\'s corner, inside the row');
+}

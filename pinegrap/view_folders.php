@@ -1098,6 +1098,12 @@ echo
     #explorer_breadcrumb { display: block; flex: 1 1 auto; min-width: 8rem; position: static; }
     #explorer_breadcrumb.is-scrolled::before { display: none; }
     #explorer_breadcrumb.is-scrolled .breadcrumb { mask-image: linear-gradient(to right, transparent, #000 1.25rem); }
+    /* The tools row scrolls sideways and so clips what sticks out of it: the
+       Filters and Recycle Bin counts, hung half above their buttons, lost
+       their top (the bin's its right side too, and the row scrolled by it).
+       Here they sit in their button's corner; the utilities they carry
+       are unlayered, so only !important moves them from this layer. */
+    #explorer_filter_count, #recycle_bin_count { inset: -.2rem -.2rem auto auto !important; transform: none !important; }
 }
 #explorer_main { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; max-width: 100%; overflow: hidden; }
 #explorer_tree_pane { width: 250px; min-width: 250px; overflow: auto; border-right: 1px solid var(--pg-border-color-translucent); padding: .55rem .45rem; font-size: .8rem; }
