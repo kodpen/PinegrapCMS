@@ -71,7 +71,9 @@
         }
 
         if (fit) {
-            if (this.frameEdit === l.id) {
+            // Only the stage's own drawing: an SVG save or a scene's
+            // thumbnail made meanwhile holds the cut photo alone.
+            if (this.frameStage && (this.frameEdit === l.id)) {
                 g.appendChild(svg('image', { href: l.src, x: fit.x, y: fit.y, width: fit.w, height: fit.h, preserveAspectRatio: 'none', opacity: 0.35 }));
             }
 
@@ -151,6 +153,24 @@
             }
         }
     };
+
+    // The stage's drawing of the layers, marked while it runs (frameNode());
+    // the views list holds the drawing itself, so its entry is the mark's.
+    var renderLayers = Editor.prototype.renderLayers, at = Editor.views.indexOf(renderLayers);
+
+    Editor.prototype.renderLayers = function () {
+        this.frameStage = true;
+
+        try {
+            return renderLayers.apply(this, arguments);
+        } finally {
+            this.frameStage = false;
+        }
+    };
+
+    if (at >= 0) {
+        Editor.views[at] = Editor.prototype.renderLayers;
+    }
 
     // ---- placing and filling ----
 
@@ -524,5 +544,6 @@
         this.frameDrop = null;
         this.frameEdit = null;
         this.frameDrag = null;
+        this.frameStage = false;
     });
 }(window.PgImageEditor.parts));

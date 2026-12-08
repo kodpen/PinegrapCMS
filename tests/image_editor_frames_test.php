@@ -248,3 +248,54 @@ function test_image_editor_frames_editor()
 	pg_assert_true($r['esc'], 'Escape ends the moving');
 	pg_assert_same(array('src' => 'data:image/png;base64,AA', 'name' => 'drop.png', 'pw' => 800, 'count' => 2), $r['drop'], 'a picture dropped on a frame fills it');
 }
+
+// A fake SVG document: enough of createElementNS for the stage's layers.
+function image_editor_frames_dom()
+{
+	return 'global.document = { activeElement: null, addEventListener: function () {}, createElementNS: function (ns, name) {'
+		. ' var n = { localName: name, attrs: {}, childNodes: [], firstChild: null,'
+		. ' setAttribute: function (k, v) { this.attrs[k] = String(v); }, getAttribute: function (k) { return this.attrs[k]; },'
+		. ' appendChild: function (c) { this.childNodes.push(c); this.firstChild = this.childNodes[0]; return c; },'
+		. ' removeChild: function (c) { this.childNodes.splice(this.childNodes.indexOf(c), 1); this.firstChild = this.childNodes[0] || null; return c; } };'
+		. ' return n; } };' . "\n";
+}
+
+// While "Move the photo" is on, the faint rest of the photo shows round the
+// frame on the stage only: an SVG save or a scene's thumbnail drawn then
+// (layerNode() outside the stage's drawing) holds the photo cut to the
+// shape alone.
+function test_image_editor_frames_faint_photo_stage_only()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.navigator = { platform: "Linux" };' . "\n" . image_editor_frames_dom()
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_sticker', '_svg', '_glyph', '_elements', '_frames') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_frames_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor;' . "\n"
+		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["sticker", "image"] }; e.tool = "select";' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'var l = { id: "l0", type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 0, y: 0, w: 100, h: 100, rot: 0, opacity: 1, src: "/p.jpg", pw: 200, ph: 100, zoom: 1, fx: 0, fy: 0 };' . "\n"
+		. 'e.doc = { layers: [l] }; e.frameEdit = "l0"; e.layersDirty = true; e.layersSvg = document.createElementNS("", "svg");' . "\n"
+		. 'var images = function (n) { return (n.localName === "image" ? 1 : 0) + n.childNodes.reduce(function (s, c) { return s + images(c); }, 0); };' . "\n"
+		. 'Editor.views.filter(function (fn) { return fn === Editor.prototype.renderLayers; })[0].call(e); var stage = images(e.layersSvg);' . "\n"
+		. 'var saved = images(e.layerNode(l));' . "\n"
+		. 'console.log(JSON.stringify({ stage: stage, saved: saved }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(2, $r['stage'], 'the stage shows the faint photo and the cut one');
+	pg_assert_same(1, $r['saved'], 'a drawing outside the stage holds the cut photo only');
+}
