@@ -39,11 +39,12 @@
 .nx-ls-note { margin: 0; font-size: .88rem; opacity: .7; }
 .nx-ls-stage { position: relative; aspect-ratio: 1920 / 600; border-radius: .75rem; overflow: hidden; box-shadow: 0 1rem 2.5rem -1rem color-mix(in oklch, #000 45%, transparent); }
 .nx-ls-stage img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.nx-ls-stage img + img { position: absolute; inset: 0; opacity: 0; animation: nx-ls-img 12s infinite both; }
-.nx-ls-chips li:nth-child(2), .nx-ls-stage img:nth-child(2) { animation-delay: -9.6s; }
-.nx-ls-chips li:nth-child(3), .nx-ls-stage img:nth-child(3) { animation-delay: -7.2s; }
-.nx-ls-chips li:nth-child(4), .nx-ls-stage img:nth-child(4) { animation-delay: -4.8s; }
-.nx-ls-chips li:nth-child(5), .nx-ls-stage img:nth-child(5) { animation-delay: -2.4s; }
+/* The site wraps each img in a picture (display: contents): match both. */
+.nx-ls-stage > img + img, .nx-ls-stage > :not(:first-child) img { position: absolute; inset: 0; opacity: 0; animation: nx-ls-img 12s infinite both; }
+.nx-ls-chips li:nth-child(2), .nx-ls-stage > img:nth-child(2), .nx-ls-stage > :nth-child(2) img { animation-delay: -9.6s; }
+.nx-ls-chips li:nth-child(3), .nx-ls-stage > img:nth-child(3), .nx-ls-stage > :nth-child(3) img { animation-delay: -7.2s; }
+.nx-ls-chips li:nth-child(4), .nx-ls-stage > img:nth-child(4), .nx-ls-stage > :nth-child(4) img { animation-delay: -4.8s; }
+.nx-ls-chips li:nth-child(5), .nx-ls-stage > img:nth-child(5), .nx-ls-stage > :nth-child(5) img { animation-delay: -2.4s; }
 @keyframes nx-ls-chip { 0%, 19.5% { color: #fff; background: var(--pg-neon-1); border-color: transparent; } 20%, 100% { color: inherit; background: transparent; border-color: var(--pg-line); } }
 @keyframes nx-ls-img { 0% { opacity: 0; } 3%, 22% { opacity: 1; } 24%, 100% { opacity: 0; } }
 @media (max-width: 991.98px) {
