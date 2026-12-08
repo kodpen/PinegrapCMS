@@ -222,3 +222,39 @@ function test_ws_api_board_import_lock_states()
 	pg_assert_same('gone', $none['state'], 'the folder was removed');
 }
 
+// A new create drops the application's stages that were never run, but not
+// one whose first run holds the lock: the channel was being made, and its
+// stage went from under it, leaving a channel without its cards.
+function test_ws_api_board_import_drop_unrun_spares_a_running_stage()
+{
+	$app = 900000 + random_int(1, 99999);
+	$stages = array();
+
+	foreach (array('running', 'idle', 'begun', 'other') as $which) {
+		$dir = ws_board_import_stage_dir(bin2hex(random_bytes(16)));
+		@mkdir($dir, 0755, true);
+		file_put_contents($dir . '/stage.json', '{}');
+		file_put_contents($dir . '/app.txt', (string) (($which === 'other') ? $app + 1 : $app));
+		$stages[$which] = $dir;
+	}
+
+	file_put_contents($stages['begun'] . '/write.json', '{}');
+	$lock = ws_api_board_import_lock($stages['running']);
+	pg_assert_same('held', $lock['state']);
+
+	ws_api_board_import_drop_unrun($app);
+
+	pg_assert_true(is_file($stages['running'] . '/stage.json'), 'the stage being begun stays');
+	pg_assert_true(!is_dir($stages['idle']), 'a stage never run goes');
+	pg_assert_true(is_dir($stages['begun']), 'a stage with progress stays');
+	pg_assert_true(is_dir($stages['other']), 'another application\'s stage stays');
+
+	ws_api_board_import_unlock($lock);
+	ws_api_board_import_drop_unrun($app);
+	pg_assert_true(!is_dir($stages['running']), 'once free, it goes');
+
+	foreach ($stages as $dir) {
+		ws_board_import_remove($dir);
+	}
+}
+

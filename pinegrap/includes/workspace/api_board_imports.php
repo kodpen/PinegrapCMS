@@ -269,7 +269,27 @@ function ws_api_board_import_drop_unrun($app_id)
             continue;
         }
 
-        ws_board_import_remove($dir);
+        // A run that holds the lock is making the channel and has not kept
+        // its progress yet: removing its stage now leaves that channel
+        // without its cards.
+        $lock = ws_api_board_import_lock($dir);
+
+        if ($lock['state'] !== 'held') {
+            continue;
+        }
+
+        $begun = is_file($dir . '/write.json');
+
+        if (!$begun) {
+            ws_board_import_remove($dir);
+        }
+
+        ws_api_board_import_unlock($lock);
+
+        // The lock file, where an open file cannot be deleted.
+        if (!$begun) {
+            ws_board_import_remove($dir);
+        }
     }
 }
 
