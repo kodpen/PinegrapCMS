@@ -7,12 +7,14 @@ module: widgets_fill
 ## What can a bound value's format be?
 - `props._bindFormats[prop]`, written by `_apply_bindings()` after the token as `^^token^^%%format%%` (only `[A-Za-z0-9 /.:,-]` survive).
 - Text filters (`pg_sw_fill_filters()`, `includes/fn/widgets_fill.php`): `upper`, `lower`, `capitalize`, `number:N` (decimals 0-6), `truncate:N` (characters 1-1000), `yesno`, `nl2br`, `url`. Words are space separated and run left to right: `truncate:120 nl2br`.
+- `yesno` is No for '', 0, no, false, off, Hayır, Nein, the page's No, any case (`pg_sw_fill_no_words()`).
 - A date format (`d.m.Y`, `j F Y, H:i`, `relative`) for a date value.
 - The panel's Format row (`_sdFormatRows()`) writes one filter; a chain written by hand shows as "Written: …" and is kept. `url` is server only (addresses).
-- The canvas's first card shows the value unformatted; Preview, the page and the server-drawn ghost records show the format.
+- The canvas's first card shows the value unformatted; Preview, the page and server-drawn ghost records show the format.
 
 ## How is a filter chain told from a date format?
-- `pg_sw_fill_parse()`: every word is a known filter, with `:N` exactly when the filter takes a number. One other word makes the whole suffix a date format, as before filters existed, so stored trees keep their meaning. The editor's `_sdParseFilter()` reads one word the same way (`tests/widget_fill_test.php` runs both).
+- The suffix's entities are decoded (`&nbsp;` too) and a no-break space splits words.
+- `pg_sw_fill_parse()`: every word is a known filter, `:N` exactly when it takes a number; one other word makes the suffix a date format, so stored trees keep their meaning. The editor's `_sdParseFilter()` reads one word the same way (`tests/widget_fill_test.php` runs both).
 
 ## Which fills read it?
 - `pg_sw_apply_tokens()` (form views, my_account, the comment date): a filter works on the field's output (a date in its default format, a counter as a number) and on `$extra` values; a date format on a date field as before.
@@ -33,4 +35,4 @@ module: widgets_fill
 
 ## Which date tokens are typed?
 - `_pg_sw_calendar_event_times()`: `__event_date`, `__event_start_date`, `__event_end_date`. A timed event is a `date and time` (`Y-m-d H:i:s`), so `d.m.Y H:i` shows its start time; an all-day event is a `date`, whose time letters read 00:00. The order view's dates: [[widget-fill-shop]]. `SW_DATE_FIELD_TOKENS` lists them, so the calendar widgets draw a Date format row (the form views and my_account draw theirs in the binding rows).
-- `date()` month and day names (F, M, l, D) are English, as in the form views' date formats.
+- `date()` month and day names (F, M, l, D) are English, as in the form views.

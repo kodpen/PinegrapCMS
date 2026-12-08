@@ -372,3 +372,19 @@ function test_widget_attr_bindings_editor_rules()
 	pg_assert_same(array('__value_text', '__value_param'), $answer['nearest'], 'the nearest list');
 	pg_assert_same(array(), $answer['none'], 'outside a list');
 }
+
+// An SVG animation sets the attribute its attributeName names (an href
+// too) to its to, values, from or by: none takes a record's value, or a
+// visitor's text could become a javascript: address of a link.
+function test_widget_attr_bindings_refuse_svg_animation_values()
+{
+	foreach (array('to', 'values', 'from', 'by', 'attributeName', 'ATTRIBUTENAME') as $name) {
+		pg_assert_false(pg_sw_attr_name_ok($name), $name . ' takes none');
+	}
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		_attr_bind_el('set', array('attributeName' => 'href', 'to' => '{{title}}')),
+	));
+	$html = _attr_bind_finished($tree, array(7 => array('title' => 'javascript:alert(1)')));
+	_attr_bind_clean($html, 'animation');
+	pg_assert_true(strpos($html, 'javascript:') === false, 'the record value is not printed');
+}

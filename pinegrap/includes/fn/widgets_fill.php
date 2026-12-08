@@ -51,10 +51,11 @@ function pg_sw_fill_filters()
 // or null when the suffix is not a filter chain: then it is a date format
 // ('d.m.Y', 'j F Y, H:i', 'relative') or empty. Each word is a known filter,
 // written 'name' or 'name:N' as the filter requires; one word that is not
-// makes the whole suffix a date format.
+// makes the whole suffix a date format. A no-break space, which the
+// rich-text editor writes for a second space, separates words too.
 function pg_sw_fill_parse($mods)
 {
-    $mods = trim((string)$mods, ' ');
+    $mods = trim(str_replace("\xC2\xA0", ' ', (string)$mods), ' ');
     if ($mods === '') return null;
 
     $known   = pg_sw_fill_filters();
@@ -123,7 +124,8 @@ function pg_sw_fill_case($text, $mode, $lang)
 //             '1.234,56') written with the site's separators and N
 //             decimals; a text that shows no number stays as it is
 //   truncate  the first N characters and '…', only when it cut
-//   yesno     No for '', 0, no, false and off (any case), else Yes
+//   yesno     No for '', 0, no, false, off and the word for No of each
+//             language the site ships (pg_sw_fill_no_words()), else Yes
 //   url       the text encoded for an address (rawurlencode())
 function pg_sw_fill_apply($text, $filters, $lang)
 {
@@ -149,8 +151,7 @@ function pg_sw_fill_apply($text, $filters, $lang)
                 break;
 
             case 'yesno':
-                $folded = mb_strtolower(trim($text), 'UTF-8');
-                $text = in_array($folded, array('', '0', 'no', 'false', 'off'), true) ? lang('No') : lang('Yes');
+                $text = in_array(pg_sw_cond_fold(trim($text)), pg_sw_fill_no_words(), true) ? lang('No') : lang('Yes');
                 break;
 
             case 'url':
@@ -165,6 +166,19 @@ function pg_sw_fill_apply($text, $filters, $lang)
 
     $html = str_replace('^', '&#94;', h($text));
     return $nl2br ? nl2br($html) : $html;
+}
+
+// The values yesno reads as No, folded as pg_sw_cond_fold() folds them
+// (any case, the Turkish i pairs alike): the empty value, 0, the English
+// words a switch is stored as, and the word for No of each language the
+// site ships (includes/local: tr Hayır, de Nein) and of the page's, so a
+// choice a visitor answered in the site's language reads the same.
+function pg_sw_fill_no_words()
+{
+    $words = array('', '0', 'no', 'false', 'off', 'hayir', 'nein');
+    $page  = pg_sw_cond_fold(lang('No'));
+    if (!in_array($page, $words, true)) $words[] = $page;
+    return $words;
 }
 
 // The language a filter writes letters in: the page's, or the language the
@@ -233,8 +247,9 @@ function pg_sw_fill_typed($html, $values, $typed = array())
         if (!array_key_exists($key, $values)) return $m[0];
         $value = (string)$values[$key];
         if (!isset($m[2])) return $value;
-        // A format typed into the rich-text editor may carry entities.
-        return pg_sw_fill_value($value, unhtmlspecialchars($m[2]), isset($typed[$key]) ? $typed[$key] : null);
+        // A format typed into the rich-text editor may carry entities, a
+        // no-break space (&nbsp;) too: each is read as its character.
+        return pg_sw_fill_value($value, html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'), isset($typed[$key]) ? $typed[$key] : null);
     }, $html);
 
     return ($out === null) ? $html : $out;
