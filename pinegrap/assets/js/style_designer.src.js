@@ -67333,13 +67333,50 @@ const StyleDesigner = (function () {
             return /^:root:not\(/.test(blockText) ? 'light' : 'shared';
         }
 
-        // First block of `kind` ('light', 'shared' or 'dark'), or null.
+        // Where the `/* */` comment around offset `pos` ends, or -1 when
+        // `pos` is outside comments. An unclosed comment runs to the end.
+        function _themeCommentEnd(content, pos) {
+            var i = 0;
+            while (true) {
+                var open = content.indexOf('/*', i);
+                if (open === -1 || open >= pos) return -1;
+                var close = content.indexOf('*/', open + 2);
+                if (close === -1) return content.length;
+                if (close + 2 > pos) return close + 2;
+                i = close + 2;
+            }
+        }
+
+        // How many blocks (`@media`, `@supports`, a nesting rule) are open
+        // at offset `pos`, comments left out. The panel's blocks are at 0.
+        function _themeDepthAt(content, pos) {
+            var depth = 0, i = 0;
+            while (i < pos) {
+                if (content[i] === '/' && content[i + 1] === '*') {
+                    var close = content.indexOf('*/', i + 2);
+                    if (close === -1) break;
+                    i = close + 2;
+                    continue;
+                }
+                if (content[i] === '{') depth++;
+                else if (content[i] === '}' && depth > 0) depth--;
+                i++;
+            }
+            return depth;
+        }
+
+        // First block of `kind` ('light', 'shared' or 'dark'), or null. A
+        // block inside a comment or inside another block (`@media print`)
+        // is never the panel's: a value written there would not reach the
+        // page, or only at that width.
         function _themeFindBlock(content, kind) {
-            if (kind === 'dark') return _findRuleBlock(content, _themeSelectorRe('dark'));
-            var re = _themeSelectorRe('light');
-            var from = 0, blk;
+            var re = _themeSelectorRe(kind === 'dark' ? 'dark' : 'light');
+            var from = 0, blk, end;
             while ((blk = _findRuleBlock(content, re, from))) {
-                if (_themeLightKind(blk.full) === kind) return blk;
+                end = _themeCommentEnd(content, blk.selStart);
+                if (end !== -1) { from = end; continue; }
+                if (_themeDepthAt(content, blk.selStart) === 0
+                    && (kind === 'dark' || _themeLightKind(blk.full) === kind)) return blk;
                 from = blk.bodyEnd + 1;
             }
             return null;
@@ -67388,6 +67425,10 @@ const StyleDesigner = (function () {
             if (!hasDecl && !value) return content;
             if (!hasDecl) {
                 var trimmed = newBody.replace(/\s+$/, '');
+                // A hand-written last declaration without `;` would take
+                // the new one into its value and both would be lost.
+                var lastChar = trimmed.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+$/, '').slice(-1);
+                if (lastChar && lastChar !== ';' && lastChar !== '}') trimmed += ';';
                 newBody = (trimmed ? trimmed + '\n  ' : '\n  ') + varName + ': ' + value + ';\n';
             }
             // If we just emptied the block, drop the whole rule.
@@ -67414,8 +67455,15 @@ const StyleDesigner = (function () {
             var re = _themeSelectorRe('light');
             var from = 0, guard = 0, blk;
             while ((blk = _findRuleBlock(content, re, from)) && guard++ < 100) {
+                // A block commented out stays as written, colours included.
+                var commentEnd = _themeCommentEnd(content, blk.selStart);
+                if (commentEnd !== -1) { from = commentEnd; continue; }
                 from = blk.bodyEnd + 1;
                 if (!/^:root\s*,/.test(blk.full)) continue;
+                // A block inside `@media` or the like is split where it is:
+                // moved before the dark block or merged into the page's
+                // light block, its values would leave their condition.
+                var nested = _themeDepthAt(content, blk.selStart) > 0;
 
                 // Declarations are split on `;` as _parseThemeDecls() reads them.
                 var kept = [], taken = [];
@@ -67427,10 +67475,10 @@ const StyleDesigner = (function () {
                 var keptBody = kept.join(';');
                 var keptEmpty = !/[^\s;]/.test(keptBody.replace(/\/\*[\s\S]*?\*\//g, ''));
                 var dark = _themeFindBlock(content, 'dark');
-                var darkBefore = !!dark && dark.selStart < blk.selStart && !keptEmpty;
+                var darkBefore = !nested && !!dark && dark.selStart < blk.selStart && !keptEmpty;
                 if (!taken.length && !darkBefore) continue;
 
-                var light = _themeFindBlock(content, 'light');
+                var light = nested ? null : _themeFindBlock(content, 'light');
                 var selText = blk.full.slice(0, blk.openIdx - blk.selStart);
                 var sharedPart = keptEmpty ? '' : (taken.length ? selText + '{' + keptBody + '}' : blk.full);
                 var lightPart = '';
@@ -67485,7 +67533,9 @@ const StyleDesigner = (function () {
         function _parseThemeDecls(body) {
             var out = {};
             if (!body) return out;
-            body.split(';').forEach(function (line) {
+            // Comments out first: one between two declarations, or a `;`
+            // inside one, would hide the variable after it.
+            body.replace(/\/\*[\s\S]*?\*\//g, '').split(';').forEach(function (line) {
                 var c = line.indexOf(':');
                 if (c === -1) return;
                 var name = line.slice(0, c).trim();

@@ -30,4 +30,5 @@ description: Upgrade step 11.0.32 splits the Themes panel's old combined light b
 - Published designs (old block before and after the dark block, fonts-only block after a dark block with blank lines, an old theme file), logged out at 1280 and 375, light and dark OS: Dark rgb(253,246,227) before, rgb(33,37,41) after; Light, Georgia, radius 0 and a design's own dark values kept. A second run changed no byte; an editor save wrote the same JSON.
 
 ## What is left open?
-- Shared with the editor, both twins to change together: an old block inside `/* */` is split too; a `}` inside quotes counts as a brace; `_themeSetDecl()` appends after a hand-edited last declaration with no `;` without adding one.
+- Blocks in comments or in `@media`, comments between declarations, a missing last `;`: `designer-theme-blocks-not-the-panels.md`.
+- Shared with the editor, both twins to change together: a `}` or `/*` inside quotes counts as a brace or a comment.

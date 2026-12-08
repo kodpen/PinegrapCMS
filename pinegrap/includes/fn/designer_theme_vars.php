@@ -157,23 +157,90 @@ function pg_theme_vars_selector_re($mode)
         . '|:root)[' . $ws . ']*(?=\{)/u';
 }
 
-// The first block of $kind ('light', 'shared' or 'dark'), or null. A light
-// match is the light block when it starts with `:root:not(`, the shared
-// block otherwise. _themeFindBlock().
-function pg_theme_vars_find_block($content, $kind)
+// Where the `/* */` comment around byte $pos ends, or -1 when $pos is
+// outside comments. An unclosed comment runs to the end. _themeCommentEnd().
+function pg_theme_vars_comment_end($content, $pos)
 {
-    if ($kind === 'dark') {
-        return pg_theme_vars_find_rule_block($content, pg_theme_vars_selector_re('dark'));
+    $content = (string) $content;
+    $i = 0;
+
+    while (true) {
+        $open = strpos($content, '/*', $i);
+
+        if ($open === false || $open >= $pos) {
+            return -1;
+        }
+
+        $close = strpos($content, '*/', $open + 2);
+
+        if ($close === false) {
+            return strlen($content);
+        }
+
+        if ($close + 2 > $pos) {
+            return $close + 2;
+        }
+
+        $i = $close + 2;
+    }
+}
+
+// How many blocks (`@media`, `@supports`, a nesting rule) are open at byte
+// $pos, comments left out. The panel's blocks are at 0. _themeDepthAt().
+function pg_theme_vars_depth_at($content, $pos)
+{
+    $content = (string) $content;
+    $depth = 0;
+    $i = 0;
+
+    while ($i < $pos) {
+        if ($content[$i] === '/' && isset($content[$i + 1]) && $content[$i + 1] === '*') {
+            $close = strpos($content, '*/', $i + 2);
+
+            if ($close === false) {
+                break;
+            }
+
+            $i = $close + 2;
+            continue;
+        }
+
+        if ($content[$i] === '{') {
+            $depth++;
+        } elseif ($content[$i] === '}' && $depth > 0) {
+            $depth--;
+        }
+
+        $i++;
     }
 
-    $pattern = pg_theme_vars_selector_re('light');
+    return $depth;
+}
+
+// The first block of $kind ('light', 'shared' or 'dark'), or null. A light
+// match is the light block when it starts with `:root:not(`, the shared
+// block otherwise. A block inside a comment or inside another block
+// (`@media print`) is never the panel's: a value written there would not
+// reach the page, or only at that width. _themeFindBlock().
+function pg_theme_vars_find_block($content, $kind)
+{
+    $pattern = pg_theme_vars_selector_re(($kind === 'dark') ? 'dark' : 'light');
     $from = 0;
 
     while (($block = pg_theme_vars_find_rule_block($content, $pattern, $from)) !== null) {
-        $block_kind = preg_match('/^:root:not\(/', $block['full']) ? 'light' : 'shared';
+        $end = pg_theme_vars_comment_end($content, $block['sel_start']);
 
-        if ($block_kind === $kind) {
-            return $block;
+        if ($end !== -1) {
+            $from = $end;
+            continue;
+        }
+
+        if (pg_theme_vars_depth_at($content, $block['sel_start']) === 0) {
+            $block_kind = preg_match('/^:root:not\(/', $block['full']) ? 'light' : 'shared';
+
+            if ($kind === 'dark' || $block_kind === $kind) {
+                return $block;
+            }
         }
 
         $from = $block['body_end'] + 1;
@@ -206,6 +273,10 @@ function pg_theme_vars_parse_decls($body)
     if ($body === '') {
         return $out;
     }
+
+    // Comments out first: one between two declarations, or a `;` inside
+    // one, would hide the variable after it.
+    $body = (string) preg_replace('~/\*[\s\S]*?\*/~u', '', $body);
 
     foreach (explode(';', $body) as $line) {
         $colon = strpos($line, ':');
@@ -270,6 +341,14 @@ function pg_theme_vars_set_decl($content, $kind, $name, $value)
 
     if (!$has_decl) {
         $trimmed = pg_theme_vars_rtrim($new_body);
+        // A hand-written last declaration without `;` would take the new
+        // one into its value and both would be lost.
+        $last = substr(pg_theme_vars_rtrim((string) preg_replace('~/\*[\s\S]*?\*/~u', '', $trimmed)), -1);
+
+        if ($last !== false && $last !== '' && $last !== ';' && $last !== '}') {
+            $trimmed .= ';';
+        }
+
         $new_body = (($trimmed !== '') ? $trimmed . "\n  " : "\n  ") . $name . ': ' . $value . ";\n";
     }
 
@@ -302,11 +381,24 @@ function pg_theme_vars_upgrade_light_selector($content)
     $guard = 0;
 
     while (($block = pg_theme_vars_find_rule_block($content, $pattern, $from)) !== null && $guard++ < 100) {
+        // A block commented out stays as written, colours included.
+        $comment_end = pg_theme_vars_comment_end($content, $block['sel_start']);
+
+        if ($comment_end !== -1) {
+            $from = $comment_end;
+            continue;
+        }
+
         $from = $block['body_end'] + 1;
 
         if (!preg_match('/^:root[' . $ws . ']*,/u', $block['full'])) {
             continue;
         }
+
+        // A block inside `@media` or the like is split where it is: moved
+        // before the dark block or merged into the page's light block, its
+        // values would leave their condition.
+        $nested = pg_theme_vars_depth_at($content, $block['sel_start']) > 0;
 
         $kept = array();
         $taken = array();
@@ -323,13 +415,13 @@ function pg_theme_vars_upgrade_light_selector($content)
         $kept_body = implode(';', $kept);
         $kept_empty = !pg_theme_vars_has_decls($kept_body);
         $dark = pg_theme_vars_find_block($content, 'dark');
-        $dark_before = ($dark !== null) && ($dark['sel_start'] < $block['sel_start']) && !$kept_empty;
+        $dark_before = !$nested && ($dark !== null) && ($dark['sel_start'] < $block['sel_start']) && !$kept_empty;
 
         if (!$taken && !$dark_before) {
             continue;
         }
 
-        $light = pg_theme_vars_find_block($content, 'light');
+        $light = $nested ? null : pg_theme_vars_find_block($content, 'light');
         $selector_text = substr($block['full'], 0, $block['open'] - $block['sel_start']);
         $shared_part = $kept_empty ? '' : ($taken ? $selector_text . '{' . $kept_body . '}' : $block['full']);
         $light_part = '';
