@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Workspace channel: the message cards (e-mail, poll, approval request, task) on a phone</title>
+<link rel="stylesheet" href="../../ui/look-sheet/sheet.css">
+<link rel="stylesheet" href="../../ui/look-sheet/boards.css">
+<style>
+body { width: 1960px; padding: 30px 40px 40px; box-sizing: border-box; }
+.stage { width: auto; }
+.boards { display: flex; gap: 60px; align-items: flex-start; }
+.board { flex: none; width: 900px; }
+.board.wide { width: auto; margin-top: 46px; }
+.cap { max-width: 880px; }
+.shots { display: flex; gap: 30px; align-items: flex-start; }
+.lbl { margin: 0 0 6px; font-size: 11.5px; color: var(--fg3); }
+/* a picture of the real screen, 360 px wide, taken at twice the density */
+.shot { position: relative; flex: none; width: 360px; border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.shot.today { height: 2075px; }
+.shot.new { height: 2030px; }
+.shot .im { position: absolute; inset: 0; background-repeat: no-repeat; background-size: 360px auto; }
+.shot .im.dk { display: none; }
+[data-theme="dark"] .shot .im.dk { display: block; }
+[data-theme="dark"] .shot .im.lt { display: none; }
+.pin { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 11px; background: var(--rose); color: #fff; font: 700 12px/22px Inter, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--surf1); }
+.pin.st { position: static; display: inline-block; margin: 0 8px 0 0; box-shadow: none; vertical-align: 1px; }
+.says { display: grid; gap: 12px; width: 500px; }
+.say { margin: 0; font-size: 12.5px; color: var(--fg2); }
+.say b { color: var(--fg); font-weight: 600; font-size: 13px; margin-right: 6px; }
+.rules { border-collapse: collapse; width: 1860px; font-size: 12.5px; color: var(--fg2); }
+.rules th { text-align: left; font-weight: 600; color: var(--fg3); padding: 0 14px 8px 0; }
+.rules td { padding: 8px 14px 8px 0; vertical-align: top; border-top: 1px solid var(--line); }
+.rules td b { color: var(--fg); font-weight: 600; }
+.rules code { font-size: 11.5px; color: var(--fg3); }
+</style>
+</head>
+<body>
+<h1 class="sheet-title">Workspace channel: the message cards (e-mail, poll, approval request, task) on a phone</h1>
+<p class="cap">Both pictures are the real channel screen of the product at 360 px. The new one has only this folder&#039;s <code>cards.css</code> laid over it and the cards&#039; own parts put in a new order by <code>cards.js</code>. Each rule reads a token of the look; nothing here is a colour or a shape the panel does not already have.</p>
+<div class="boards">
+<div class="board"><p class="cap"><b><i>1</i>Today, for the difference</b>The cards as they stand on development, with what a person meets on them.</p>
+<div class="shots"><div><p class="lbl">Phone, 360 px</p><div class="shot today"><i class="im dk" style="background-image:url(today-phone-dark.png)"></i><i class="im lt" style="background-image:url(today-phone-light.png)"></i></div></div>
+<div class="says">
+<p class="say"><b>The warning sticks to the card.</b>&quot;Sender not verified&quot; is a yellow badge in the message&#039;s head, right above the card&#039;s edge, with no gap.</p>
+<p class="say"><b>The e-mail reads as a form.</b>Two select boxes (status, assignee) stand in the card&#039;s foot beside the buttons; the letter is the smaller part of its own card.</p>
+<p class="say"><b>Four cards, four shells.</b>E-mail, poll, approval and task each have a frame, padding and head of their own; the kind is told by a small line of text.</p>
+<p class="say"><b>Poll options are bare rows.</b>The count stands on a line of its own under each option.</p>
+<p class="say"><b>Buttons carry the same weight.</b>On the approval and the task every action looks alike; nothing says which one the card waits for.</p>
+<p class="say"><b>A checklist line wraps.</b>A line and its &quot;make a task&quot; button do not stay on one line.</p>
+</div></div></div>
+<div class="board"><p class="cap"><b><i>2</i>The new cards</b>One shell for every card, a round tile in the kind&#039;s tone, the title, a quiet line, the content, one foot line. The owner chose this drawing on 2026-12-08.</p>
+<div class="shots"><div><p class="lbl">Phone, 360 px</p><div class="shot new"><i class="im dk" style="background-image:url(new-phone-dark.png)"></i><i class="im lt" style="background-image:url(new-phone-light.png)"></i>
+<span class="pin" style="left:350px;top:304px">1</span><span class="pin" style="left:55px;top:352px">2</span><span class="pin" style="left:350px;top:389px">3</span><span class="pin" style="left:50px;top:505px">4</span><span class="pin" style="left:350px;top:505px">5</span><span class="pin" style="left:350px;top:1120px">6</span><span class="pin" style="left:350px;top:1289px">7</span><span class="pin" style="left:50px;top:1429px">8</span><span class="pin" style="left:50px;top:1668px">9</span><span class="pin" style="left:350px;top:1853px">10</span><span class="pin" style="left:50px;top:1896px">11</span></div></div>
+<div class="says">
+<p class="say"><span class="pin st">1</span><b>The shell.</b>Every card is the look&#039;s raised surface: <code>--pg-surface-1</code>, an inset hairline, <code>--pg-shadow-card</code>, <code>--pg-radius-card</code>, .875rem of padding, .5rem under the message&#039;s head. No side bar, no frame of its own.</p>
+<p class="say"><span class="pin st">2</span><b>The head.</b>A 1.75rem round tile in the kind&#039;s tone (e-mail blue, poll violet, approval amber, task teal), then the title and a quiet line under it. The tile replaces the line of text that named the kind.</p>
+<p class="say"><span class="pin st">3</span><b>The warning is a line of the card.</b>&quot;Sender not verified&quot; stands under the sender&#039;s address inside the e-mail card, amber, with its sign. The badge in the message&#039;s head is gone.</p>
+<p class="say"><span class="pin st">4</span><b>The e-mail&#039;s foot.</b>One line under a hairline: Reply (quiet), Open (ghost), the status pill, the menu. No select box. Subject, sender and three lines of the letter are the card.</p>
+<p class="say"><span class="pin st">5</span><b>The status pill.</b>A pill with a chevron showing the status (&quot;Open&quot;); pressing it opens the menu that sets status and assignee. The assignee is seen in that menu only (the architect&#039;s proposal).</p>
+<p class="say"><span class="pin st">6</span><b>Checklist.</b>A line and its &quot;make a task&quot; button stay on one line; the line&#039;s text wraps beside the button.</p>
+<p class="say"><span class="pin st">7</span><b>Poll options.</b>Each option is a soft bar (<code>--pg-quiet</code>, <code>--pg-radius-field</code>) the result fills; the count stands at its end in tabular figures.</p>
+<p class="say"><span class="pin st">8</span><b>The poll&#039;s foot.</b>The count of answers, Close (ghost), the menu.</p>
+<p class="say"><span class="pin st">9</span><b>Approval.</b>Approve is the one filled button on the channel&#039;s cards, since this card waits for a decision; Reject is quiet; the two share the line evenly, the menu at its end.</p>
+<p class="say"><span class="pin st">10</span><b>Task pills.</b>Status (gray) and priority (rose for high) as the look&#039;s pills under the head; the number stands before the title, due date and person in the quiet line.</p>
+<p class="say"><span class="pin st">11</span><b>The task&#039;s foot.</b>Start (quiet), Done (ghost), and Open (ghost) pushed to the end.</p>
+<p class="say"><b>Not drawn.</b>The file, voice, form, page and change cards keep today&#039;s shape. At 320 px the foot&#039;s buttons still stand on one line.</p>
+</div></div></div>
+</div>
+<div class="board wide"><p class="cap"><b><i>3</i>Each part and its rule</b>The table a step builds from. The classes on the left are the product&#039;s own; <code>pg-draw-*</code> names in <code>cards.css</code> are the drawing&#039;s and get their real names in the step.</p>
+<table class="rules">
+<tr><th>Part</th><th>What it is</th><th>Fill, line, shape</th><th>Size and order</th><th>States</th></tr>
+<tr><td><b>Shell</b><br><code>.ws-mail-card, .ws-poll, .ws-approval, .ws-task-card</code></td><td>The card of a message.</td><td><code>background: var(--pg-surface-1)</code>; <code>box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent), var(--pg-shadow-card)</code>; <code>border-radius: var(--pg-radius-card)</code>; no border.</td><td><code>padding: .875rem</code>; <code>margin-top: .5rem</code>; text <code>--pg-text-base</code>. The task card keeps <code>max-width: 36rem</code>.</td><td>None of its own.</td></tr>
+<tr><td><b>Tile</b></td><td>The kind&#039;s sign, first in the head.</td><td>Round (<code>--pg-radius-round</code>); fill the kind&#039;s tone mixed at <code>--pg-tint-from</code> into transparent; sign the tone mixed 75 % toward <code>--pg-fg-emphasis</code>.</td><td>1.75rem; signs <code>bi-envelope</code>, <code>bi-bar-chart-line</code>, <code>bi-patch-question</code>, <code>bi-check2-square</code>. Tones: <code>--pg-tone-blue</code>, <code>-violet</code>, <code>-amber</code>, <code>-teal</code>.</td><td>None.</td></tr>
+<tr><td><b>Title and quiet line</b></td><td>The subject, &quot;Poll&quot;, &quot;Approval request&quot;, the task&#039;s number and title; under it sender, time, or due date and person.</td><td>Title <code>--pg-fg-body</code>; quiet line <code>--pg-fg-3</code>; the task&#039;s number <code>--pg-fg-3</code>, regular weight.</td><td>Title <code>--pg-text-status-title</code>, <code>--pg-weight-title</code>; line <code>--pg-text-2</code>; parts of the line parted by a middle dot. Gap to the tile .625rem.</td><td>A long title wraps (<code>overflow-wrap: anywhere</code>).</td></tr>
+<tr><td><b>Warning line</b></td><td>&quot;Sender not verified&quot;, inside the e-mail card.</td><td>Text the amber tone mixed 70 % toward <code>--pg-fg-emphasis</code>; no fill.</td><td><code>--pg-text-meta</code>, <code>--pg-weight-strong</code>; sign <code>bi-exclamation-triangle</code> before it.</td><td>Shown only for an unverified sender; the head&#039;s badge (<code>.ws-msg-meta .ws-mail-card-kind</code>) is not printed.</td></tr>
+<tr><td><b>Letter</b><br><code>.ws-mail-card-text</code></td><td>The e-mail&#039;s words.</td><td><code>--pg-fg-body</code>.</td><td><code>--pg-text-base</code>, line height 1.55, three lines.</td><td>Open shows the whole letter, as today.</td></tr>
+<tr><td><b>Foot</b></td><td>The card&#039;s actions, one line.</td><td><code>border-top: 1px solid var(--pg-list-table-line)</code>, edge to edge of the card.</td><td>Buttons <code>pg-button pg-button-sm</code>, gap .25rem, never wrapping; the menu (<code>pg-icon-button pg-icon-button-sm</code>, <code>bi-three-dots</code>) last.</td><td>Each button&#039;s full name in <code>aria-label</code> and <code>title</code>.</td></tr>
+<tr><td><b>E-mail foot</b></td><td>Reply, Open, status, menu.</td><td>Reply <code>pg-button-quiet</code>; Open <code>pg-button-ghost</code>; status a <code>pg-pill</code> button, blue tone, with <code>bi-chevron-down</code>.</td><td>The pill and the menu pushed to the end.</td><td>The pill opens the status and assignee menu; the two select boxes are not printed.</td></tr>
+<tr><td><b>Poll option</b><br><code>.ws-poll-option</code></td><td>One answer and its count.</td><td><code>background: var(--pg-quiet)</code>; <code>border-radius: var(--pg-radius-field)</code>; no border; the result bar fills it as today.</td><td><code>padding: .5625rem .75rem</code>; gap between options .3125rem; count at the end, <code>--pg-text-2</code>, tabular figures.</td><td>Chosen, closed and result states keep today&#039;s marks.</td></tr>
+<tr><td><b>Approval foot</b></td><td>Approve, Reject, menu.</td><td>Approve <code>pg-button-fill</code>; Reject <code>pg-button-quiet</code>.</td><td>The two buttons share the line evenly.</td><td>Decided: the buttons are not printed, as today.</td></tr>
+<tr><td><b>Task pills and foot</b></td><td>Status and priority; Start, Done, Open.</td><td>Pills <code>pg-pill</code>: status gray tone, high priority rose tone. Start <code>pg-button-quiet</code>; Done and Open <code>pg-button-ghost</code>.</td><td>Pills under the head, gap .375rem; Open pushed to the end.</td><td>The buttons follow the task&#039;s status as today.</td></tr>
+<tr><td><b>Checklist line</b><br><code>.ws-checklist .ws-check</code></td><td>A line and its &quot;make a task&quot; button.</td><td>Unchanged.</td><td><code>display: flex; flex-wrap: nowrap</code>; the label takes the room, the button keeps its size.</td><td>Unchanged.</td></tr>
+</table></div>
+</body>
+</html>

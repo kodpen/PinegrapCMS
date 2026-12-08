@@ -1,0 +1,81 @@
+/* Drawing overlay, third round: the message cards of a channel. Every value reads a look token. */
+
+/* One shell for every card: the look's raised surface, a hairline, no side bar. A clear gap under the message's head. */
+.ws-mail-card, .ws-poll, .ws-approval, .ws-task-card {
+  margin-top: .5rem;
+  border: 0;
+  border-radius: var(--pg-radius-card);
+  padding: .875rem;
+  background: var(--pg-surface-1);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent), var(--pg-shadow-card);
+  font-size: var(--pg-text-base);
+}
+
+/* The card's head: a round tile in the kind's tone, the title, a quiet line under it. */
+.pg-draw-head { display: flex; align-items: flex-start; gap: .625rem; margin: 0 0 .625rem; }
+.pg-draw-tile {
+  flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: var(--pg-radius-round);
+  background: color-mix(in srgb, var(--pg-tone, var(--pg-tone-gray)) var(--pg-tint-from), transparent);
+  color: color-mix(in srgb, var(--pg-tone, var(--pg-tone-gray)) 75%, var(--pg-fg-emphasis));
+  font-size: var(--pg-text-base);
+}
+.pg-draw-heading { flex: 1 1 auto; min-width: 0; }
+.pg-draw-title { margin: 0; font-size: var(--pg-text-status-title); font-weight: var(--pg-weight-title); line-height: 1.35; color: var(--pg-fg-body); overflow-wrap: anywhere; }
+.pg-draw-title > .pg-draw-num { margin-inline-end: .375rem; font-weight: var(--pg-weight-regular); color: var(--pg-fg-3); }
+.pg-draw-sub { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .375rem; margin: .0625rem 0 0; font-size: var(--pg-text-2); line-height: 1.45; color: var(--pg-fg-3); }
+.pg-draw-sub > * { margin: 0 !important; font-size: inherit; }
+.pg-draw-sub > * + *::before { content: "·"; margin-inline-end: .375rem; }
+.pg-draw-warn { display: flex; align-items: center; gap: .3125rem; margin: .125rem 0 0; font-size: var(--pg-text-meta); font-weight: var(--pg-weight-strong); color: color-mix(in srgb, var(--pg-tone-amber) 70%, var(--pg-fg-emphasis)); }
+.pg-draw-end { flex: none; margin-inline-start: auto; align-self: center; }
+.pg-draw-pills { display: flex; flex-wrap: wrap; gap: .375rem; margin: 0 0 .625rem; }
+
+/* The foot: one line under a hairline; plain buttons, the menu at its end. */
+.pg-draw-foot {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: .25rem;
+  margin: .75rem -.875rem -.875rem; padding: .375rem .5rem;
+  border-top: 1px solid var(--pg-list-table-line);
+}
+.pg-draw-foot > .pg-button { flex: 0 1 auto; min-width: 0; padding-inline: .5625rem; white-space: nowrap; }
+.pg-draw-foot .pg-button > i { margin-inline-end: .3125rem; }
+.pg-draw-foot > .pg-draw-push { margin-inline-start: auto; }
+.pg-draw-foot > .pg-icon-button { flex: none; }
+.pg-draw-foot > .pg-draw-count { flex: 1 1 auto; min-width: 0; padding-inline-start: .375rem; font-size: var(--pg-text-2); color: var(--pg-fg-3); }
+.pg-draw-foot.pg-draw-foot-even > .pg-button { flex: 1 1 0; justify-content: center; }
+button.pg-pill { border: 0; cursor: pointer; font-family: inherit; }
+button.pg-pill > i { font-size: var(--pg-text-count); opacity: .7; }
+
+/* E-mail: reads as a letter. Subject, who wrote it, the words; no fields. */
+.ws-mail-card { --pg-tone: var(--pg-tone-blue); }
+.ws-mail-card .ws-mail-card-head, .ws-mail-card .ws-mail-foot { display: none; }
+.ws-mail-card .ws-mail-card-subject { margin: 0 !important; font-size: var(--pg-text-status-title); font-weight: var(--pg-weight-title); line-height: 1.35; }
+.ws-mail-card .ws-mail-card-text { color: var(--pg-fg-body); font-size: var(--pg-text-base); line-height: 1.55; -webkit-line-clamp: 3; }
+.ws-msg-meta .ws-mail-card-kind { display: none; }
+
+/* Poll: each option a soft bar that the result fills; the count at its end. */
+.ws-poll { --pg-tone: var(--pg-tone-violet); }
+.ws-poll .ws-poll-head, .ws-poll .ws-poll-foot { display: none; }
+.ws-poll .ws-poll-options { display: grid; gap: .3125rem; }
+.ws-poll .ws-poll-option { flex-wrap: nowrap; align-items: center; border: 0; border-radius: var(--pg-radius-field); padding: .5625rem .75rem; background: var(--pg-quiet); font-size: var(--pg-text-base); }
+.ws-poll .ws-poll-option :is(.check, .radio) { margin-top: 0; }
+.ws-poll .ws-poll-option .ws-poll-text { flex: 1 1 auto; }
+.ws-poll .ws-poll-option .ws-poll-meta { flex: none; width: auto; margin: 0; padding: 0; font-size: var(--pg-text-2); color: var(--pg-fg-3); font-variant-numeric: tabular-nums; }
+
+/* Approval request. */
+.ws-approval { --pg-tone: var(--pg-tone-amber); }
+.ws-approval .ws-approval-head, .ws-approval .ws-approval-foot { display: none; }
+.ws-approval .ws-approval-people { margin: 0; padding: 0; }
+.ws-approval .ws-approval-person { font-size: var(--pg-text-base); }
+.ws-approval .ws-approval-state { margin-inline-start: auto; font-size: var(--pg-text-2); color: var(--pg-fg-3); }
+
+/* Task. */
+.ws-task-card { --pg-tone: var(--pg-tone-teal); max-width: 36rem; }
+.ws-task-card .ws-task-card-head, .ws-task-card .ws-task-card-title, .ws-task-card .ws-task-card-actions { display: none; }
+.ws-task-card .ws-task-person .avatar { --bs-avatar-size: 1.125rem; margin-inline-end: .25rem; }
+.pg-pill.pg-draw-high { --pg-tone: var(--pg-tone-rose); }
+.pg-pill.pg-draw-plain { --pg-tone: var(--pg-tone-gray); }
+.pg-pill.pg-draw-open { --pg-tone: var(--pg-tone-blue); }
+
+/* Checklist: a line and its "make a task" button stay on one line. */
+.ws-checklist .ws-check { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: .25rem; }
+.ws-checklist .ws-check > label { flex: 1 1 auto; min-width: 0; }
+.ws-checklist .ws-check > .ws-check-make { flex: none; }
