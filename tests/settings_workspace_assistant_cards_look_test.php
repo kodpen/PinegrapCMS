@@ -84,7 +84,7 @@ function test_settings_workspace_assistant_cards_look_mcp_rows()
 {
 	$card = settings_workspace_assistant_cards_look_test_function('includes/workspace/mcp.php', 'ws_mcp_settings_card');
 
-	pg_assert_contains('<div class="ws-agset-row\'', $card, 'a server is a row by the agents\' recipe');
+	pg_assert_contains('<div class="ws-agset-row ws-mcp-row\'', $card, 'a server is a row by the agents\' recipe');
 	pg_assert_contains('<span class="pg-pill ws-agset-state \' . $badge[0] . \'">', $card, 'its state a pill');
 	// Tools and settings is the row's last part.
 	pg_assert_contains('. $sign_in . $admin_buttons . $tools_button . \'</div>\';', $card, 'Tools and settings at the row\'s end');
@@ -93,6 +93,24 @@ function test_settings_workspace_assistant_cards_look_mcp_rows()
 		pg_assert_contains("ws_mcp_settings_button(\$self_url, \$form, '" . $action . "', \$id,", $card, $action . ' keeps its named button');
 	}
 
+}
+
+// A server's row puts its buttons under the name where both do not fit, as
+// the Team pane's rows do: at 390 px a long name read one word a line and
+// the icon tile was clipped beside five buttons.
+function test_settings_workspace_assistant_cards_look_mcp_rows_wrap()
+{
+	$card = settings_workspace_assistant_cards_look_test_function('includes/workspace/mcp.php', 'ws_mcp_settings_card');
+
+	pg_assert_same(2, substr_count($card, '<div class="ws-agset-row ws-mcp-row\''), 'the drawer\'s and the old list\'s rows both carry the class');
+
+	$css = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	pg_assert_true((bool) preg_match('/\.ws-mcp-row \{\s*flex-wrap: wrap;\s*\}/', $css), 'the row wraps');
+	pg_assert_true((bool) preg_match('/\.ws-mcp-row > \.ws-agset-main \{\s*flex: 1 1 9rem;\s*\}/', $css), 'the name keeps 9rem');
+	pg_assert_true((bool) preg_match('/\.ws-mcp-row > \.ws-agset-edit \{\s*margin-left: auto;\s*\}/', $css), 'the buttons keep to the end');
+	pg_assert_true((bool) preg_match('/@media \(max-width: 575\.98px\) \{\s*\.ws-mcp-row > \.ws-agset-edit \{\s*grid-column: 1 \/ -1;\s*grid-row: auto;\s*\}/', $css), 'on a phone the buttons take a line of their own');
+	// The phone grid is drawn after the rule, or its first-row place wins.
+	pg_assert_true(strpos($css, ".ws-mcp-row > .ws-agset-edit {\n    grid-column") > strpos($css, "  .ws-agset-edit {\n    grid-column: 3;"), 'the phone rule comes after the agents\' grid');
 }
 
 function test_settings_workspace_assistant_cards_look_mcp_drawer_foot()
