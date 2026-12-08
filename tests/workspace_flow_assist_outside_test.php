@@ -279,3 +279,12 @@ function test_workspace_flow_assist_outside_page_text_cells_apart()
 	pg_assert_contains('1 120 TL', $text);
 	pg_assert_false(strpos($text, 'Teslim2') !== false, 'a term and its meaning apart');
 }
+
+function test_workspace_flow_assist_outside_page_text_script_cut_open()
+{
+	// A read that stops inside a script or a style gives none of its code.
+	$text = ws_assist_outside_page_text('<title>Tarife</title><p>Desi</p><script>var token = "abc"; window.x = "', 'text/html');
+
+	pg_assert_same("Tarife\nDesi", $text);
+	pg_assert_same('Tarife', ws_assist_outside_page_text('<title>Tarife</title><style>p { color: red', 'text/html'));
+}
