@@ -168,12 +168,13 @@ function ws_bulk_file_table($path, $file_name)
  * name alone is the short description too, as /product writes it.
  *
  * @param array[] $table
- * @return array ok, error, rows, ignored (header cells not read)
+ * @return array ok, error, rows, ignored (header cells not read), lines
+ *               (each row's number as the person counts it)
  */
 function ws_bulk_table_rows($table)
 {
     $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'rows' => array(), 'ignored' => array());
+        return array('ok' => false, 'error' => $error, 'rows' => array(), 'ignored' => array(), 'lines' => array());
     };
 
     $table = array_values(array_filter((array) $table, 'is_array'));
@@ -203,6 +204,8 @@ function ws_bulk_table_rows($table)
     }
 
     $rows = array();
+    $lines = array();
+    $seen = array();
 
     foreach ($data as $index => $cells) {
         $number = $index + ($header ? 2 : 1);
@@ -217,13 +220,17 @@ function ws_bulk_table_rows($table)
                 }
 
                 if ($field === 'price') {
-                    $cents = pg_products_import_price_cents($cell);
+                    $read = pg_products_import_price_read($cell);
 
-                    if ($cents === null) {
+                    if ($read['too_large']) {
+                        return $fail(lang(array('string' => 'Row {var:1}: {var:2} is too large for a price.', 'vars' => array($number, $cell))));
+                    }
+
+                    if ($read['cents'] === null) {
                         return $fail(lang(array('string' => 'Row {var:1}: {var:2} is not a price.', 'vars' => array($number, $cell))));
                     }
 
-                    $cell = $cents;
+                    $cell = $read['cents'];
                 }
 
                 $row[$field] = $cell;
@@ -237,12 +244,18 @@ function ws_bulk_table_rows($table)
             }
 
             foreach (array_slice($cells, 1) as $cell) {
-                $cents = (trim((string) $cell) === '') ? null : pg_products_import_price_cents($cell);
+                $read = ws_bulk_bare_price($cell);
 
-                if ($cents !== null) {
-                    $row['price'] = $cents;
-                    break;
+                if ($read === null) {
+                    continue;
                 }
+
+                if ($read['too_large']) {
+                    return $fail(lang(array('string' => 'Row {var:1}: {var:2} is too large for a price.', 'vars' => array($number, trim((string) $cell)))));
+                }
+
+                $row['price'] = $read['cents'];
+                break;
             }
         }
 
@@ -259,14 +272,76 @@ function ws_bulk_table_rows($table)
             return $fail(lang(array('string' => 'Row {var:1} has no name.', 'vars' => $number)));
         }
 
+        // The name is the product's code, folded as the card's check folds
+        // it (ws_change_value(), then lower case): refused here so that both
+        // rows are named by the numbers the person sees.
+        $key = mb_strtolower(trim(mb_substr((string) preg_replace('/\s+/u', ' ', (string) $row['name']), 0, 100)));
+
+        if (($key !== '') && isset($seen[$key])) {
+            return $fail(lang(array('string' => 'Row {var:1}: the name {var:2} is already on row {var:3}.', 'vars' => array($number, $row['name'], $seen[$key]))));
+        }
+
+        $seen[$key] = $number;
         $rows[] = $row;
+        $lines[] = $number;
     }
 
     if (empty($rows)) {
         return $fail(lang('There is no product row to make.'));
     }
 
-    return array('ok' => true, 'error' => '', 'rows' => $rows, 'ignored' => $ignored);
+    return array('ok' => true, 'error' => '', 'rows' => $rows, 'ignored' => $ignored, 'lines' => $lines);
+}
+
+/**
+ * A cell of a list with no header read as a price, if it is an amount: a
+ * figure with nothing around it but a currency symbol or code ("99 TL",
+ * "₺45", "10 USD"). A measure or a count ("350 ml", "12 adet") is no price,
+ * though the import's reader, which knows the cell is a price, would read
+ * one from it.
+ *
+ * @param string $cell
+ * @return array|null cents, too_large (pg_products_import_price_read());
+ *                    null when the cell is not an amount
+ */
+function ws_bulk_bare_price($cell)
+{
+    $cell = trim((string) $cell);
+
+    if (($cell === '') || !preg_match('/[0-9]/', $cell)) {
+        return null;
+    }
+
+    preg_match_all('/\p{L}+/u', $cell, $words);
+
+    foreach ($words[0] as $word) {
+        if (!in_array(mb_strtoupper($word), array('TL', 'TRY', 'USD', 'EUR', 'GBP'), true) && !preg_match('/^[A-Z]{3}$/', $word)) {
+            return null;
+        }
+    }
+
+    $read = pg_products_import_price_read($cell);
+
+    return (($read['cents'] === null) && !$read['too_large']) ? null : $read;
+}
+
+/**
+ * A refusal of the card's checks (ws_bulk_create_input()) with the row it
+ * names: those name a row by its place in the card ("rows[0]: "), which
+ * the person never sees; the row's own number takes its place.
+ *
+ * @param string $error
+ * @param int[]  $lines ws_bulk_table_rows() lines: the person's row number
+ *                      of each row of the card
+ * @return string
+ */
+function ws_bulk_row_error($error, $lines)
+{
+    if (!preg_match('/^rows\[(\d+)\]: (.*)$/s', (string) $error, $match) || !isset($lines[(int) $match[1]])) {
+        return (string) $error;
+    }
+
+    return lang(array('string' => 'Row {var:1}: {var:2}', 'vars' => array((int) $lines[(int) $match[1]], $match[2])));
 }
 
 /**
@@ -374,7 +449,7 @@ function ws_bulk_create_card($viewer, $channel_id, $laid, $body)
     $checked = ws_bulk_create_input($viewer, 'product', $laid['rows']);
 
     if (!$checked['ok']) {
-        return $fail($checked['error']);
+        return $fail(ws_bulk_row_error($checked['error'], $laid['lines'] ?? array()));
     }
 
     $body = ($body instanceof Closure) ? (string) $body($checked['matched']) : (string) $body;
