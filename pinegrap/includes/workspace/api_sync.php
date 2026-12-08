@@ -66,11 +66,12 @@ if (!defined('WS_API_SYNC_FIRST_PAGE')) {
  * moment of the call (changed messages are looked for from there), the
  * channel open then and the newest message of it sent, a mark of the
  * channel list and of the discussion list as they were sent, and a mark of
- * the open channel's state as it was sent. The last is left out while there
- * is none, so the cursor of a call that carries no channel state is written
- * as it was before there was one.
+ * the open channel's state as it was sent, and a mark of the person's direct
+ * messages as they were sent. The last two are left out while there is none,
+ * so the cursor of a call that carries neither is written as it was before
+ * there was one.
  *
- * @param array $mark t, c, m, ch, th, p
+ * @param array $mark t, c, m, ch, th, p, d
  * @return string
  */
 function ws_api_sync_cursor_write($mark)
@@ -87,6 +88,10 @@ function ws_api_sync_cursor_write($mark)
         $packed['p'] = (string) $mark['p'];
     }
 
+    if ((string) ($mark['d'] ?? '') !== '') {
+        $packed['d'] = (string) $mark['d'];
+    }
+
     return rtrim(strtr(base64_encode(json_encode($packed)), '+/', '-_'), '=');
 }
 
@@ -95,10 +100,11 @@ function ws_api_sync_cursor_write($mark)
  * else. Nothing in it opens a door - the channel is checked again, the
  * message id only bounds a read in it - so it is not signed. A cursor
  * without a channel state mark, an app's from before there was one among
- * them, reads with an empty one, so the state is sent once.
+ * them, reads with an empty one, so the state is sent once; so does one
+ * without a direct-message mark.
  *
  * @param string $cursor
- * @return array|null t, c, m, ch, th, p
+ * @return array|null t, c, m, ch, th, p, d
  */
 function ws_api_sync_cursor_read($cursor)
 {
@@ -133,11 +139,13 @@ function ws_api_sync_cursor_read($cursor)
         }
     }
 
-    if (isset($mark['p']) && (!is_string($mark['p']) || !preg_match('/^[0-9a-f]{8}$/', $mark['p']))) {
-        return null;
+    foreach (array('p', 'd') as $key) {
+        if (isset($mark[$key]) && (!is_string($mark[$key]) || !preg_match('/^[0-9a-f]{8}$/', $mark[$key]))) {
+            return null;
+        }
     }
 
-    return array('t' => $mark['t'], 'c' => $mark['c'], 'm' => $mark['m'], 'ch' => $mark['ch'], 'th' => $mark['th'], 'p' => (string) ($mark['p'] ?? ''));
+    return array('t' => $mark['t'], 'c' => $mark['c'], 'm' => $mark['m'], 'ch' => $mark['ch'], 'th' => $mark['th'], 'p' => (string) ($mark['p'] ?? ''), 'd' => (string) ($mark['d'] ?? ''));
 }
 
 /**
@@ -311,6 +319,7 @@ function ws_api_sync_present($sync)
         'cursor'       => (string) $sync['cursor'],
         'channels'     => ($sync['channels'] !== null) ? array_values($sync['channels']) : null,
         'threads'      => ($sync['threads'] !== null) ? array_values($sync['threads']) : null,
+        'directs'      => (($sync['directs'] ?? null) !== null) ? array_values($sync['directs']) : null,
         'inbox_unread' => (int) $sync['inbox_unread'],
         'inbox_changed_at' => ((int) $sync['inbox_changed_at'] > 0) ? api_time($sync['inbox_changed_at']) : null,
         'notifications_unread' => ($sync['notifications_unread'] !== null) ? (int) $sync['notifications_unread'] : null,
@@ -330,6 +339,7 @@ function ws_api_sync_schema()
         'cursor'       => 'string',
         'channels'     => 'WorkspaceChannel[]?',
         'threads'      => 'WorkspaceSyncThread[]?',
+        'directs'      => 'WorkspaceDirect[]?',
         'inbox_unread' => 'integer',
         'inbox_changed_at' => 'datetime?',
         'notifications_unread' => 'integer?',
@@ -373,7 +383,7 @@ function ws_api_sync($params)
     $viewer = ws_api_viewer();
     $claude = ws_api_is_claude();
 
-    $cursor = array('t' => 0, 'c' => 0, 'm' => 0, 'ch' => '', 'th' => '', 'p' => '');
+    $cursor = array('t' => 0, 'c' => 0, 'm' => 0, 'ch' => '', 'th' => '', 'p' => '', 'd' => '');
 
     if (isset($params['cursor']) && ($params['cursor'] !== '')) {
         $cursor = ws_api_sync_cursor_read($params['cursor']);
@@ -388,6 +398,11 @@ function ws_api_sync($params)
     // banners whose wait is over go out. An integration's poll is nobody
     // looking.
     $person = ws_api_device_writes_as_person(function_exists('api_current_device') ? api_current_device() : null);
+
+    // The person's direct messages are theirs alone: this session may open
+    // one as the channel on the screen and gets their list; a key or an
+    // OAuth connection neither (ws_api_direct_reads_open()).
+    ws_api_direct_reads_open();
 
     if ($person) {
         ws_sync_seen($viewer['id']);
@@ -415,6 +430,7 @@ function ws_api_sync($params)
         'cursor'       => '',
         'channels'     => null,
         'threads'      => null,
+        'directs'      => null,
         'inbox_unread' => ws_inbox_unread_count($viewer['id']),
         'inbox_changed_at' => ws_api_inbox_changed_at($viewer['id']),
         'notifications_unread' => ws_api_sync_bell(api_current_app()['owner'], api_current_scopes()),
@@ -454,7 +470,19 @@ function ws_api_sync($params)
         'ch' => ws_api_sync_mark($channels),
         'th' => ws_api_sync_mark($threads),
         'p'  => '',
+        'd'  => '',
     );
+
+    // The person's direct messages, as GET /workspace/directs lists them,
+    // for their own session only and sent again only when they changed.
+    if ($person) {
+        $directs = ws_api_directs_rows($viewer);
+        $mark['d'] = ws_api_sync_mark($directs);
+
+        if ($mark['d'] !== $cursor['d']) {
+            $sync['directs'] = $directs;
+        }
+    }
 
     if ($mark['ch'] !== $cursor['ch']) {
         $sync['channels'] = $channels;
@@ -509,7 +537,7 @@ function ws_api_sync($params)
     // sent; after a call that sent nothing the cursor stays as it was, so
     // the answer is the same and its ETag still matches.
     $moved = !empty($sync['messages']) || !empty($sync['changed'])
-        || ($sync['channels'] !== null) || ($sync['threads'] !== null)
+        || ($sync['channels'] !== null) || ($sync['threads'] !== null) || ($sync['directs'] !== null)
         || ($mark['c'] !== (int) $cursor['c']) || ($mark['m'] !== (int) $cursor['m'])
         || ($mark['p'] !== $cursor['p']);
 

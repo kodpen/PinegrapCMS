@@ -7,8 +7,10 @@
  * they may write to. A direct message is two people's private talk, so only
  * the person's own team devices session (POST /auth/login) reaches it: an
  * application key and an OAuth connection are refused, and no route here is
- * an MCP tool. Its lines are read through GET /workspace/channels/{id}/messages
- * and the file routes, which open the direct-message reads for that session
+ * an MCP tool. Its lines are read and written through the channel and
+ * message routes - the reads, the files, posting, editing and deleting one's
+ * own line, reactions, the read mark, GET /workspace/sync and the inbox -
+ * which open the direct messages for that session
  * (ws_api_direct_reads_open()); every other route keeps answering 404.
  *
  * @author      Erdal Güral (Kodpen)
@@ -113,9 +115,9 @@ function ws_api_direct_person_only()
 }
 
 /**
- * Opens the direct-message reads for this route (ws_direct_api_reach()):
- * for the person's own team devices session only; for any other caller the
- * route goes on refusing a direct message as before.
+ * Opens direct messages to this route (ws_direct_api_reach()), its reads
+ * and its writes alike: for the person's own team devices session only; for
+ * any other caller the route goes on refusing a direct message as before.
  */
 function ws_api_direct_reads_open()
 {
@@ -198,11 +200,15 @@ function ws_api_direct_lines($viewer, $entries)
     return $lines;
 }
 
-function ws_api_directs_list($params)
+/**
+ * The person's direct messages as GET /workspace/directs and the sync list
+ * them.
+ *
+ * @param array $viewer
+ * @return array[] WorkspaceDirect
+ */
+function ws_api_directs_rows($viewer)
 {
-    ws_api_direct_person_only();
-
-    $viewer = ws_api_viewer();
     $entries = ws_directs_for($viewer);
     $lines = ws_api_direct_lines($viewer, $entries);
     $out = array();
@@ -211,7 +217,78 @@ function ws_api_directs_list($params)
         $out[] = ws_api_direct_row($entry, $lines[(int) $entry['last_message_id']] ?? null);
     }
 
-    api_ok_list($out, WS_DIRECTS_MAX);
+    return $out;
+}
+
+function ws_api_directs_list($params)
+{
+    ws_api_direct_person_only();
+
+    api_ok_list(ws_api_directs_rows(ws_api_viewer()), WS_DIRECTS_MAX);
+}
+
+/**
+ * Which of a person's inbox rows a caller hears of: every row while direct
+ * messages are open to it, else the rows about no direct message. Pure.
+ *
+ * @param array[] $rows       ws_inbox rows
+ * @param int[]   $direct_ids ids of the direct messages among their channels
+ * @param bool    $reach      ws_direct_api_reach()
+ * @return array[] the rows kept, in the order given
+ */
+function ws_api_direct_inbox_kept($rows, $direct_ids, $reach)
+{
+    if ($reach || !$direct_ids) {
+        return array_values((array) $rows);
+    }
+
+    $direct = array_flip(array_map('intval', $direct_ids));
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        if (!isset($direct[(int) ($row['channel_id'] ?? 0)])) {
+            $out[] = $row;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The person's inbox rows a caller hears of (ws_api_direct_inbox_kept()):
+ * the person's own team devices session hears of their direct messages; a
+ * key or an OAuth connection passes over those lines before
+ * ws_inbox_visible_rows() reads them, which would mark them read as out of
+ * reach and empty the person's own count.
+ *
+ * @param array[] $rows ws_inbox rows
+ * @return array[]
+ */
+function ws_api_direct_inbox_rows($rows)
+{
+    ws_api_direct_reads_open();
+
+    if (ws_direct_api_reach()) {
+        return array_values((array) $rows);
+    }
+
+    $channel_ids = array();
+
+    foreach ((array) $rows as $row) {
+        if ((int) ($row['channel_id'] ?? 0) > 0) {
+            $channel_ids[(int) $row['channel_id']] = (int) $row['channel_id'];
+        }
+    }
+
+    $direct_ids = array();
+
+    if ($channel_ids) {
+        foreach ((array) db_items("SELECT id FROM ws_channels WHERE kind = 'direct' AND id IN (" . implode(',', $channel_ids) . ")") as $channel) {
+            $direct_ids[] = (int) $channel['id'];
+        }
+    }
+
+    return ws_api_direct_inbox_kept($rows, $direct_ids, false);
 }
 
 function ws_api_directs_people($params)

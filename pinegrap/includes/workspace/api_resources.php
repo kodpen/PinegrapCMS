@@ -2032,6 +2032,7 @@ function ws_api_messages_present($viewer, $rows)
 
 function ws_api_messages_create($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $channel = ws_api_channel_or_404($viewer, $params['id']);
 
@@ -2041,6 +2042,13 @@ function ws_api_messages_create($params)
 
     $kind = (string) ($params['kind'] ?? 'message');
     $ack = !empty($params['ack']);
+
+    // A direct message takes plain lines only, as its composer in the
+    // panel: no decision or note for a tab, no read receipts.
+    if (ws_channel_is_direct($channel) && (($kind !== 'message') || $ack)) {
+        api_fail_validation(lang('A direct message takes messages only.'), $ack ? 'ack' : 'kind');
+    }
+
     $writer = ws_api_message_writer();
     $app_id = $writer['app_id'];
 
@@ -2748,6 +2756,7 @@ function ws_api_file_content_schema()
 
 function ws_api_messages_react($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $message = ws_message((int) $params['id']);
 
@@ -2980,6 +2989,7 @@ function ws_api_message_refused($error, $field = null)
 
 function ws_api_messages_update($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $message = ws_api_message_or_404($viewer, $params['id']);
 
@@ -3018,6 +3028,7 @@ function ws_api_messages_update($params)
 
 function ws_api_messages_delete($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $message = ws_api_message_or_404($viewer, $params['id']);
     $as_app = function_exists('ws_api_agent_own_app') ? ws_api_agent_own_app() : 0;
@@ -3095,6 +3106,7 @@ function ws_api_messages_hide($params)
  */
 function ws_api_channels_read($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $channel = ws_api_channel_or_404($viewer, $params['id']);
 

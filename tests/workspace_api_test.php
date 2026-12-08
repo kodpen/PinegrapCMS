@@ -959,8 +959,8 @@ function test_ws_api_sync_is_a_read_and_no_tool()
 // so a damaged cursor is a 400 and not a silent fresh start.
 function test_ws_api_sync_cursor_round_trip()
 {
-	foreach (array('', '9f8e7d6c') as $state) {
-		$mark = array('t' => 1760414400, 'c' => 12, 'm' => 4815, 'ch' => '0a1b2c3d', 'th' => 'ffffffff', 'p' => $state);
+	foreach (array(array('', ''), array('9f8e7d6c', ''), array('', '1234abcd'), array('9f8e7d6c', '1234abcd')) as $state) {
+		$mark = array('t' => 1760414400, 'c' => 12, 'm' => 4815, 'ch' => '0a1b2c3d', 'th' => 'ffffffff', 'p' => $state[0], 'd' => $state[1]);
 		$cursor = ws_api_sync_cursor_write($mark);
 
 		pg_assert_true((bool) preg_match('/^[A-Za-z0-9_-]+$/', $cursor), 'the cursor is URL safe');
@@ -974,6 +974,7 @@ function test_ws_api_sync_cursor_round_trip()
 	foreach (array('', 'abc', 'not a cursor!', rtrim(strtr(base64_encode('{"t":1}'), '+/', '-_'), '='),
 		ws_api_sync_cursor_write(array('t' => 1, 'c' => 0, 'm' => 0, 'ch' => 'xyz', 'th' => '00000000')),
 		ws_api_sync_cursor_write(array('t' => 1, 'c' => 0, 'm' => 0, 'ch' => '00000000', 'th' => '00000000', 'p' => 'xyz')),
+		ws_api_sync_cursor_write(array('t' => 1, 'c' => 0, 'm' => 0, 'ch' => '00000000', 'th' => '00000000', 'd' => 'xyz')),
 		rtrim(strtr(base64_encode('{"t":1,"c":0,"m":0,"ch":"00000000","th":"00000000","p":7}'), '+/', '-_'), '='),
 		rtrim(strtr(base64_encode('{"t":-1,"c":0,"m":0,"ch":"00000000","th":"00000000"}'), '+/', '-_'), '=')) as $bad) {
 		pg_assert_same(null, ws_api_sync_cursor_read($bad), 'refused: ' . $bad);
@@ -987,7 +988,7 @@ function test_ws_api_sync_cursor_without_state_mark()
 {
 	$before = rtrim(strtr(base64_encode('{"t":1760414400,"c":12,"m":4815,"ch":"0a1b2c3d","th":"ffffffff"}'), '+/', '-_'), '=');
 
-	pg_assert_same(array('t' => 1760414400, 'c' => 12, 'm' => 4815, 'ch' => '0a1b2c3d', 'th' => 'ffffffff', 'p' => ''), ws_api_sync_cursor_read($before));
+	pg_assert_same(array('t' => 1760414400, 'c' => 12, 'm' => 4815, 'ch' => '0a1b2c3d', 'th' => 'ffffffff', 'p' => '', 'd' => ''), ws_api_sync_cursor_read($before));
 	pg_assert_same($before, ws_api_sync_cursor_write(ws_api_sync_cursor_read($before)));
 }
 
@@ -1037,7 +1038,7 @@ function test_ws_api_sync_channel_state_present()
 function test_ws_api_sync_present_nulls()
 {
 	$out = ws_api_sync_present(array(
-		'cursor' => 'abc', 'channels' => null, 'threads' => null, 'inbox_unread' => 0, 'inbox_changed_at' => 0,
+		'cursor' => 'abc', 'channels' => null, 'threads' => null, 'directs' => null, 'inbox_unread' => 0, 'inbox_changed_at' => 0,
 		'notifications_unread' => null, 'gone' => false, 'messages' => array(), 'more' => false,
 		'changed' => array(), 'reload' => false, 'channel_state' => null,
 	));
