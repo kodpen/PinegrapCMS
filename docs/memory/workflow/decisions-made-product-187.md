@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-187
-description: Decisions made, product part 187 (2026-12-08): add-ons, three decisions of an unfinished discussion: the PHP add-on line comes first and AI writes it; by folder and from the panel; a Manager enables, disables and removes only
+description: Decisions made, product part 187 (2026-12-08): add-ons, discussion unfinished: the PHP add-on line first, written by AI; by folder and from the panel; a Manager enables, disables, removes only
 ---
 
 ## Where are the rules and the earlier parts?
@@ -8,7 +8,8 @@ description: Decisions made, product part 187 (2026-12-08): add-ons, three decis
 
 ## Where does what AI makes for a customer run? (owner, 2026-12-08, agent channel poll of message 1037, answered in message 1050)
 - Asked: PHP included in a site cannot be restricted and no sandbox can be set up on a customer's server; the one limit that can be enforced is the Site API. Should what AI writes be a PHP add-on or stay behind the API?
-- Owner, in his own words: he is the first user. His customers' sites carry changes in core files (an order's invoice as a structured Excel file, the orders list printed with pair counts for shoes, a "pairs sold this month" figure), up to seven files, `backend.min.js` among them; at every update he puts them back by hand, and a forgotten Excel button had a customer call him. From 2027 he writes no code for these. "risklerin farkındayım ama riskleri minimize edecek bir yol bulana kadar eklenti paketi konusunda geliştirme devam edecek".
+- Owner, in his own words: he is the first user. His customers' sites carry changes in core files (an order's invoice as a structured Excel file, the orders list printed with pair counts for shoes, a "pairs sold this month" figure), up to seven files, `backend.min.js` among them; at every update he puts them back by hand, and a forgotten Excel button had a customer call him.
+- From 2027 he writes no code for these. His words: "risklerin farkındayım ama riskleri minimize edecek bir yol bulana kadar eklenti paketi konusunda geliştirme devam edecek".
 - Decided: the PHP add-on line comes first, and its code is written by AI. The first thing asked of add-ons: a site's own changes survive an update.
 
 ## Through which door does an add-on written by AI enter a site? (owner, 2026-12-08, agent channel poll of message 1059)
