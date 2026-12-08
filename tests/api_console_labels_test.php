@@ -54,6 +54,18 @@ function test_api_console_range_note()
 	pg_assert_same('', api_console_range_note(array('name' => 'q')), 'no range');
 }
 
+// A switch that is off unless sent read "default " with nothing after it: h()
+// of false is the empty string.
+function test_api_console_default_note()
+{
+	pg_assert_same('false', api_console_default_note(array('type' => 'bool', 'default' => false)), 'a switch off by default');
+	pg_assert_same('true', api_console_default_note(array('type' => 'bool', 'default' => true)), 'a switch on by default');
+	pg_assert_same('0', api_console_default_note(array('type' => 'int', 'default' => 0)), 'a zero default');
+	pg_assert_same('other', api_console_default_note(array('type' => 'enum', 'default' => 'other')), 'an enumeration');
+	pg_assert_same('', api_console_default_note(array('name' => 'q')), 'no default');
+	pg_assert_same('', api_console_default_note(array('default' => null)), 'a null default is none');
+}
+
 function test_api_console_try_closes_the_warning()
 {
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/console_view.php');

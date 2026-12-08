@@ -115,6 +115,19 @@ function api_console_range_note($param) {
 
 }
 
+// A parameter's default as the note prints it after "default", '' when none is
+// declared. A switch reads true or false: h() of false is the empty string, so
+// a switch that is off unless sent read "default" with nothing after it.
+function api_console_default_note($param) {
+
+	if (!isset($param['default'])) { return ''; }
+
+	if (is_bool($param['default'])) { return $param['default'] ? 'true' : 'false'; }
+
+	return (string)$param['default'];
+
+}
+
 // The rules every endpoint shares, in reading order, as the code answers them:
 // a list of array('id', 'title', 'text', optional 'example'). $base_url is the
 // API's address, used in the first call's example. Each sentence states what
@@ -294,7 +307,9 @@ function api_console_endpoints_html($try_hint = '') {
 
 				if ($range !== '') { $notes[] = h($range); }
 
-				if (isset($param['default'])) { $notes[] = lang('default') . ' ' . h($param['default']); }
+				$default = api_console_default_note($param);
+
+				if ($default !== '') { $notes[] = lang('default') . ' ' . h($default); }
 
 				if (isset($param['description'])) { $notes[] = h($param['description']); }
 
