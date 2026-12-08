@@ -64,6 +64,7 @@
 - bug-hunt-areas-agent-page-words.md: Bug hunt of an agent changing a page's words without the canvas (2026-12-04): replace_text, an application applying its own words-only proposal, the guide; fixed and clean
 - bug-hunt-areas-agent-report.md: Bug hunt of the Workspace application agent's report about itself (includes/workspace/agent_report.php, #13681): the two faults fixed and what read clean
 - bug-hunt-areas-agent-requests.md: The bug hunt in the agents' request queue and wakes (architect, 2026-11-26, request 3016): what was fixed, what was read clean, what is asked and left [decision: here]
+- bug-hunt-areas-agent-shown.md: Bug hunt of how registry agents are shown (2026-12-08, #14319): the waking line, the <@app:N> tag, the @ picker, own-message edits; three fixes, what read clean, what is left
 - bug-hunt-areas-ai-connections.md: The bug hunt in the AI provider connections (agent channel message 10241, area b, #10616): the faults fixed, the issues opened and what was read clean
 - bug-hunt-areas-ai-token-counter.md: Bug hunt of Pinegrap AI's daily token counter (includes/fn/ai_quota.php, ws_ai_quota_refresh(), the licence card and the settings row): the three faults fixed in PR #13848 and what read clean
 - bug-hunt-areas-ai-visibility-crawlers.md: Bug hunt of AI visibility and AI crawlers (2026-12-05): AI fetch figures, unfetched pages, the AI section of robots.txt, llms.txt; what was fixed and what read clean
@@ -332,6 +333,7 @@
 - bug-hunt-areas-mail-imap.md: Bug hunt of Workspace mail reading and answering (IMAP client, fetch, reply, settings), 2026-12-05, #13744: four faults fixed; what read clean, what was left
 - bug-hunt-areas-mail-phone.md: Bug hunt of Workspace phone conversations (mail_phone.php, 2026-12-05, PR #13626): three ingest faults fixed (answer window time, twin delivery, archived channel), what read clean, issue #13630
 - bug-hunt-areas-mail-remind.md: Bug hunt of Workspace e-mail reminders (Remind me later, Remind me if no answer comes; mail_remind.php, 2026-12-08): the fault it fixed and what read clean
+- bug-hunt-areas-mail-room.md: Bug hunt of a mailbox kept in no channel, its room and the box form's readers (2026-12-08, #14316): two faults fixed, what read clean, what was left
 - bug-hunt-areas-mail-rules.md: Bug hunt of the incoming mail rules (mail_rules.php, the Mailboxes card, the ingest call), 2026-12-08: the ı/i subject fold fixed, what read clean, what was left
 - bug-hunt-areas-mail-sending-rows.md: Bug hunt of Site Settings › E-mail sending's folded rows (PR #13888): the campaign job switch read as the job reads it, an account way beside a service that cannot send, what read clean
 - bug-hunt-areas-mail-transport-webhooks.md: Bug hunt of the mail transport webhooks (2026-12-06, #13910): mail_webhook.php, its key and signature checks, the five readers; four faults fixed, what read clean, what was left
@@ -342,6 +344,7 @@
 - bug-hunt-areas-maintenance-cron-list.md: Bug hunt of Site Settings › Updates and maintenance, the Scheduled jobs row (2026-12-06): the job rows, the steps drawers, the command; four faults fixed, what read clean
 - bug-hunt-areas-maintenance-health.md: The bug hunt of maintenance mode and health.php (2026-12-01): who passes the gate, the visitor's page and status, the health answer; what was fixed and read clean
 - bug-hunt-areas-maintenance-tools.md: Bug hunt of the maintenance tools home (2026-12-01): Site Settings' Tools row, its jobs, confirmations and answers, on a sandbox at 1440 and 390 px; two faults fixed, a third in a PR of its own
+- bug-hunt-areas-markdown-component.md: Second bug hunt of the Markdown component's reader (2026-12-08): pg_markdown_html() and its twin PGMarkdown; the six rules it fixed in both, what read clean, what was left
 - bug-hunt-areas-marketplace-orders-in.md: Bug hunt of the marketplace order import (orders.php, the order part of sync.php, 2026-12-05): three faults fixed in #13587, the order date opened as #13586, what read clean
 - bug-hunt-areas-marketplace-products.md: Bug hunt of the Marketplace products screen (marketplace_products.php and its script, PR #14051): what was read, fixed and left
 - bug-hunt-areas-marketplace-repricer.md: The bug hunt in the marketplace repricer RP1 to RP5 (architect, 2026-11-26, request 3034): what was fixed, what was read clean, what is left [decision: here]
