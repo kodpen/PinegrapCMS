@@ -10,7 +10,9 @@
  * - PGImageFocus(F) answers the helpers; F is the designer's focus twins
  *   (_sdFocusParse, _sdFocusFormat, _sdFocusForScreen, _sdFocusSet,
  *   _sdFocusSameEverywhere as parse, format, forScreen, set, same), so the
- *   control writes exactly what the site's writer reads.
+ *   control writes exactly what the site's writer reads; F.none is the
+ *   point the canvas draws with no value (the middle when not given; a
+ *   background's top left).
  * - values: { desktop, tablet, phone }, each '' or a position; screen:
  *   'phone', 'tablet' or 'desktop'.
  * - A value typed before (a pair of words, a decimal) is shown where it
@@ -31,16 +33,18 @@ window.PGImageFocus = function (F) {
     'use strict';
 
     var SCREENS = ['phone', 'tablet', 'desktop'];
+    var NONE = F.none && F.none.length === 2 ? [F.none[0], F.none[1]] : [50, 50];
 
     function clamp(v) {
         v = parseFloat(v);
         return isNaN(v) ? 50 : Math.max(0, Math.min(100, v));
     }
 
-    // The point of a value: its pair, or the middle for none or junk.
+    // The point of a value: its pair, or where the canvas draws a picture
+    // with none (NONE) for none or junk.
     function point(value) {
         var xy = value ? F.parse(value) : null;
-        return xy ? [xy[0], xy[1]] : [50, 50];
+        return xy ? [xy[0], xy[1]] : NONE.slice();
     }
 
     // What the control shows on `screen`: the value (its own or a larger
@@ -144,9 +148,9 @@ window.PGImageFocus = function (F) {
                 return { s: s, w: Math.max(1, Math.min(W, w)), h: h };
             });
         }
-        var p = frames && frames.phone ? frames.phone.xy : [50, 50];
+        var p = frames && frames.phone ? frames.phone.xy : NONE;
         var one = SCREENS.every(function (s) {
-            var xy = frames && frames[s] ? frames[s].xy : [50, 50];
+            var xy = frames && frames[s] ? frames[s].xy : NONE;
             if (frames && frames[s] && frames[s].own) return false;
             return Math.abs(shape[s] - shape.phone) < 1e-6 && xy[0] === p[0] && xy[1] === p[1];
         });
@@ -181,12 +185,12 @@ window.PGImageFocus = function (F) {
     }
 
     // Where the mode starts: the screen's value, else where the canvas
-    // draws the picture now (`now`, its computed position), else the middle.
+    // draws the picture now (`now`, its computed position), else NONE.
     function start(values, screen, now) {
         var v = view(values, screen);
         if (v.set) return v.xy;
         var xy = now ? F.parse(now) : null;
-        return xy ? [xy[0], xy[1]] : [50, 50];
+        return xy ? [xy[0], xy[1]] : NONE.slice();
     }
 
     // The point after the picture was dragged by (dx, dy) pixels from `xy`:

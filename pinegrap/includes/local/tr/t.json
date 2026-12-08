@@ -13800,6 +13800,7 @@
     "the time zone the times are given in": "saatlerin verildiği saat dilimi",
     "the tools of the MCP server @{var:1} that read only were turned on": "@{var:1} MCP sunucusunun yalnızca okuyan araçları açıldı",
     "the tools of the MCP server @{var:1} were changed": "@{var:1} MCP sunucusunun araçları değiştirildi",
+    "the top left corner": "sol üst köşe",
     "the translation does not keep the tags of the text": "çeviri, metnin etiketlerini korumuyor",
     "the translation drops or changes a placeholder of the text (a {var:N} or ^^field^^ token)": "çeviri, metnin bir yer tutucusunu ({var:N} veya ^^field^^) atıyor ya da değiştiriyor",
     "the translation engine of {var:1} was set to {var:2}": "{var:1} dilinin çeviri motoru {var:2} yapıldı",

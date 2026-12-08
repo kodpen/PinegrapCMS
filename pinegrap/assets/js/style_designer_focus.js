@@ -91,7 +91,8 @@ StyleDesigner.definePart('focus', function (K) {
             }).join('') + '</div>';
         var foot = '';
         if (v.own) {
-            var keep = v.wider ? valueText(v.wider) : _sdT('the middle');
+            // No wider value: the canvas draws a background at the top left.
+            var keep = v.wider ? valueText(v.wider) : (host.kind === 'background' ? _sdT('the top left corner') : _sdT('the middle'));
             foot += '<div class="sd-fc-foot">' + esc(v.screen === 'phone'
                     ? _sdT('This focus is the phone\'s own. Wider screens keep {var}.', keep)
                     : _sdT('This focus is the tablet\'s own. Wider screens keep {var}.', keep)) + '</div>' +

@@ -35075,13 +35075,14 @@ const StyleDesigner = (function () {
     // The declarations for the values (pg_focus_decls()): one value as it
     // was always written; with a smaller screen's own value the three custom
     // properties, read through --pg-focus, which the pg-focus rule
-    // (_SD_BLOCK_CSS) sets per media query.
+    // (_SD_BLOCK_CSS) sets per media query. A desktop with no value keeps
+    // where CSS draws it: the top left for a background, else the middle.
     function _sdFocusDecls(values, cssProp) {
         var d = values && values.desktop ? String(values.desktop).trim() : '';
         if (!_sdFocusHasScreens(values)) return d !== '' ? cssProp + ':' + d : '';
         var t = _sdFocusParse(values.tablet) !== null ? String(values.tablet).trim() : '';
         var p = _sdFocusParse(values.phone) !== null ? String(values.phone).trim() : '';
-        d = d || '50% 50%'; t = t || d; p = p || t;
+        d = d || (cssProp === 'background-position' ? '0% 0%' : '50% 50%'); t = t || d; p = p || t;
         return cssProp + ':var(--pg-focus,' + d + ');--pg-focus-d:' + d + ';--pg-focus-t:' + t + ';--pg-focus-p:' + p;
     }
     function _sdFocusImageStyle(p) { return _sdFocusDecls(_sdFocusValues(p), 'object-position'); }
@@ -62568,7 +62569,10 @@ const StyleDesigner = (function () {
             },
             bound: _sdFocusInLoop(node),
             locked: !!_sdPanelLockReason([node]),
-            F: { parse: _sdFocusParse, format: _sdFocusFormat, forScreen: _sdFocusForScreen, set: _sdFocusSet, same: _sdFocusSameEverywhere },
+            // `none`: where the canvas draws a picture with no value (CSS's
+            // initial position).
+            F: { parse: _sdFocusParse, format: _sdFocusFormat, forScreen: _sdFocusForScreen, set: _sdFocusSet, same: _sdFocusSameEverywhere,
+                none: kind === 'background' ? [0, 0] : [50, 50] },
             live: function (values) {
                 if (pic && pic.isConnected) pic.style[cssProp] = _sdFocusForScreen(values, screen);
             },

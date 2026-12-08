@@ -271,3 +271,23 @@ function test_image_focus_control_follows_the_canvas_width()
 	pg_assert_contains('_sdFocusBind: _sdFocusBind,', $core, 'the core hands its binder to the parts');
 	pg_assert_contains('var screen = _sdFocusCanvasScreen();', $core, 'each host reads the screen when it is made');
 }
+
+// A background picture's host gives `none` (the top left, where CSS draws a
+// background with no position): the control shows the point and the frames
+// there while nothing is set, and a key starts from there.
+function test_image_focus_control_background_none_is_top_left()
+{
+	$res = image_focus_control_test_node('var B = window.PGImageFocus({ parse: _sdFocusParse, format: _sdFocusFormat, forScreen: _sdFocusForScreen, set: _sdFocusSet, same: _sdFocusSameEverywhere, none: [0, 0] });'
+		. 'var v = B.view({ desktop: "", tablet: "", phone: "" }, "desktop");'
+		. 'var p = B.view({ desktop: "", tablet: "", phone: "30% 30%" }, "phone");'
+		. 'out = [v.set, v.xy, v.frames.phone.xy, p.frames.desktop.xy, B.start({}, "desktop", ""), M.view({}, "desktop").xy];');
+	if ($res === null) {
+		return;
+	}
+	pg_assert_same(array(false, array(0, 0), array(0, 0), array(0, 0), array(0, 0), array(50, 50)), $res);
+
+	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_focus.js');
+	pg_assert_contains("_sdT('the top left corner')", $part, 'the foot names the top left for a background');
+	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("none: kind === 'background' ? [0, 0] : [50, 50]", $core, 'the host gives the background\'s none');
+}

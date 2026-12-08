@@ -167,7 +167,8 @@ function pg_focus_has_screens($values)
  * it did. With a smaller screen's own value, the three custom properties,
  * each filled from the next larger screen, and the position reading
  * --pg-focus (set per media query by the pg-focus rule), the desktop's
- * value its fallback where the rule is missing.
+ * value its fallback where the rule is missing. A desktop with no value
+ * keeps where CSS draws it: the top left for a background, else the middle.
  *
  * @return string  declarations joined by ';', '' for none
  */
@@ -179,7 +180,7 @@ function pg_focus_decls($values, $css_prop)
     }
     $t = isset($values['tablet']) && pg_focus_parse($values['tablet']) !== null ? trim((string)$values['tablet']) : '';
     $p = isset($values['phone']) && pg_focus_parse($values['phone']) !== null ? trim((string)$values['phone']) : '';
-    $d = $d !== '' ? $d : '50% 50%';
+    $d = $d !== '' ? $d : ($css_prop === 'background-position' ? '0% 0%' : '50% 50%');
     $t = $t !== '' ? $t : $d;
     $p = $p !== '' ? $p : $t;
     return $css_prop . ':var(--pg-focus,' . $d . ');--pg-focus-d:' . $d . ';--pg-focus-t:' . $t . ';--pg-focus-p:' . $p;

@@ -230,3 +230,33 @@ function test_image_focus_editor_writers()
 	pg_assert_contains('_sdFocusImageClass(p)', $source, 'the class');
 	pg_assert_contains("_inlineBase = (_inlineBase ? _inlineBase + ';' : '') + _sdFocusImageStyle(node.props);", $source, 'the canvas style');
 }
+
+// A background picture with no position of its own is drawn at the top left
+// (CSS's initial background-position): a phone's or a tablet's own focus
+// leaves the wider screens there, on the site and in the editor's twin.
+function test_image_focus_background_without_position_keeps_top_left()
+{
+	$style = 'background-image:url("a.jpg");background-size:cover';
+	$v = array('desktop' => '', 'tablet' => '', 'phone' => '20% 80%');
+	$want = 'background-image:url("a.jpg");background-size:cover;background-position:var(--pg-focus,0% 0%);--pg-focus-d:0% 0%;--pg-focus-t:0% 0%;--pg-focus-p:20% 80%';
+	pg_assert_same($want, pg_focus_style_write($style, $v), 'the desktop keeps the top left');
+	pg_assert_same('object-position:var(--pg-focus,50% 50%);--pg-focus-d:50% 50%;--pg-focus-t:50% 50%;--pg-focus-p:20% 80%', pg_focus_decls($v, 'object-position'), 'a picture element keeps the middle');
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return;
+	}
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($source, '    function _sdFocusParse(');
+	$to = strpos($source, '    function _sdNoImageUrl(', (int) $from);
+	$file = tempnam(sys_get_temp_dir(), 'pgfocus');
+	file_put_contents($file, substr($source, $from, $to - $from)
+		. 'console.log(JSON.stringify(_sdFocusStyleWrite(' . json_encode($style) . ', ' . json_encode($v) . ')));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, implode("\n", $out));
+	pg_assert_same($want, json_decode(implode("\n", $out), true), 'twin: the desktop keeps the top left');
+}
