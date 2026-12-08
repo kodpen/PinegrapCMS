@@ -31,6 +31,14 @@ include_once('liveform.class.php');
 $liveform = new liveform('reserve_calendar_event', $_POST['calendar_event_id'] ?? 0);
 $liveform->add_fields_to_session();
 
+// With the calendars switched off the cart checks no reservation and a
+// completed order takes no place, so a Reserve form posted from a page opened
+// before is refused.
+if (!defined('CALENDARS') || (CALENDARS != true)) {
+    log_activity(pg_log_lang(array('string' => 'access denied to reserve calendar event because calendars are disabled')), $_SESSION['sessionusername'] ?? '');
+    output_error(lang('Reservations are not allowed for this calendar event.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+}
+
 // get values from form
 $send_to = $liveform->get_field_value('send_to');
 $page_id = $liveform->get_field_value('page_id');
@@ -129,6 +137,16 @@ if ($calendar_event['product_id'] == '') {
     output_error(lang('You do not have access to reserve this calendar event because the product for it no longer exists.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
+// A switched-off product hides the Reserve button; a page opened before it
+// was switched off goes back with the cart's message, not on to the next page
+// with nothing added.
+if ($calendar_event['product_enabled'] != 1) {
+    log_activity(pg_log_lang(array('string' => 'access denied to reserve calendar event ({var:1}) for page ({var:2}) because the product for it is disabled.', 'vars' => array($calendar_event['name'], $page_name))), $_SESSION['sessionusername'] ?? '');
+    $liveform->mark_error('', lang('Sorry, that product could not be added. The product might no longer exist or might have recently been disabled.'));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('send_to')));
+    exit();
+}
+
 // A recurring event takes only an occurrence it has that was not removed
 // from the calendar: the posted number dates the "event has ended" check
 // below, with shared spots as with separate ones.
@@ -204,16 +222,23 @@ if (
 // we have checked for all errors, so now we may proceed with adding order item to order
 initialize_order();
 
-// if this is not a recurring event or if separate reservations is disabled, then set recurrence number to 0 in preparation for adding order item
-if (
-    ($calendar_event['total_recurrence_number'] == 0)
-    || ($calendar_event['separate_reservations'] == 0)
-) {
-    $recurrence_number = 0;
-}
+// The line takes the occurrence its places are counted on, as
+// get_calendar_event() reads them: the posted one for a repeating event with
+// separate places, else 0. An event that no longer repeats but keeps an old
+// repeat count kept the posted number, so the completed order took the
+// places off a row nobody reads and the event never filled up.
+$recurrence_number = pg_stock_notify_event_date($calendar_event, $recurrence_number);
 
 // add order item to order
 $order_item_id = add_order_item($calendar_event['product_id'], 1, 0, '', '', $calendar_event_id, $recurrence_number);
+
+// A refused line (the product switched off meanwhile) goes back with the
+// cart's message instead of on to the next page as if it were added.
+if ($order_item_id === false) {
+    $liveform->mark_error('', lang('Sorry, that product could not be added. The product might no longer exist or might have recently been disabled.'));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('send_to')));
+    exit();
+}
 
 // An item has been added to the order, so offers for this order
 // need to be refreshed, so that the subtotal in a cart region is accurate.

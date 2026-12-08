@@ -105,3 +105,37 @@ function test_reserve_calendar_event_endpoint_checks_occurrence()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
 	pg_assert_contains('pg_calendar_reserve_occurrence_ok(', $source, 'the endpoint checks the occurrence');
 }
+
+// The cart line takes the occurrence the places are counted on. An event
+// that no longer repeats but keeps an old repeat count (or an unknown repeat
+// type) read its places on number 0, while the line kept the posted number:
+// the completed order took the places off another row and the event never
+// filled up.
+function test_reserve_calendar_event_line_uses_places_occurrence()
+{
+	pg_assert_same(0, pg_stock_notify_event_date(array('recurrence' => 0, 'separate_reservations' => 1, 'total_recurrence_number' => 4), '3'), 'a single event with an old repeat count books number 0');
+	pg_assert_same(0, pg_stock_notify_event_date(array('recurrence' => 1, 'separate_reservations' => 0), '3'), 'shared places book number 0');
+	pg_assert_same(3, pg_stock_notify_event_date(array('recurrence' => 1, 'separate_reservations' => 1), '3'), 'separate places book the occurrence');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
+	pg_assert_contains('$recurrence_number = pg_stock_notify_event_date($calendar_event, $recurrence_number);', $source, 'the line takes the occurrence the places are read on');
+	pg_assert_false(strpos($source, "(\$calendar_event['total_recurrence_number'] == 0)") !== false, 'the old repeat count no longer decides the line');
+}
+
+// A switched-off product hides the Reserve button, but a page opened before
+// was still posted: add_order_item() refused the line and the visitor was
+// sent on to the next page as if the place were in the cart.
+function test_reserve_calendar_event_refuses_disabled_product()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
+	pg_assert_contains("\$calendar_event['product_enabled'] != 1", $source, 'a disabled product is refused');
+	pg_assert_contains('$order_item_id === false', $source, 'a refused line does not send the visitor on');
+}
+
+// With the calendars switched off the cart no longer checks a reservation
+// and a completed order takes no place, so a posted Reserve form is refused.
+function test_reserve_calendar_event_refuses_calendars_off()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
+	pg_assert_contains("(!defined('CALENDARS') || (CALENDARS != true))", $source, 'calendars off refuses the reservation');
+}
