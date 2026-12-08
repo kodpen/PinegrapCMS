@@ -627,17 +627,7 @@ function ws_holiday_feed_sync($feed_id)
         return $fail($answer['error'] !== '' ? $answer['error'] : lang(array('string' => 'The address answered {var:1}.', 'vars' => (int) $answer['status'])));
     }
 
-    // Some servers send the file compressed whatever was asked for (Apple's
-    // public holiday calendars do).
-    $body = (string) $answer['body'];
-
-    if ((substr($body, 0, 2) === "\x1f\x8b") && function_exists('gzdecode')) {
-        $decoded = @gzdecode($body);
-
-        if (is_string($decoded)) {
-            $body = $decoded;
-        }
-    }
+    $body = ws_holiday_feed_unpack($answer['body']);
 
     if (strpos($body, 'BEGIN:VCALENDAR') === false) {
         return $fail(lang('That address did not answer with a calendar.'));
@@ -665,8 +655,7 @@ function ws_holiday_feed_sync($feed_id)
     }
 
     foreach ($events as $uid => $event) {
-        $starts_at = strtotime($event['start'] . ' 00:00:00');
-        $ends_at = strtotime($event['end'] . ' 23:59:59');
+        list($starts_at, $ends_at) = ws_holiday_feed_stored_times($event, $from);
         $fields = "kind = 'holiday', scope = '" . $scope . "', department_id = '" . (($scope === 'department') ? (int) $feed['department_id'] : 0) . "',
             title = '" . e(mb_substr($event['name'], 0, 255)) . "', starts_at = '" . (int) $starts_at . "', ends_at = '" . (int) $ends_at . "',
             all_day = 1, yearly = '" . ($event['yearly'] ? 1 : 0) . "'";
@@ -689,6 +678,59 @@ function ws_holiday_feed_sync($feed_id)
         WHERE id = '" . (int) $feed['id'] . "'");
 
     return array('ok' => true, 'error' => '', 'events' => count($events));
+}
+
+/**
+ * The first and last moment a day read from a calendar address is stored
+ * with. ws_events keeps unsigned times, so a yearly day the calendar starts
+ * before the first year read (many start them in 1900) is moved to that year,
+ * on its own date (29 February to the last leap year before it); the
+ * scheduled years are brought from there (ws_events_between()).
+ *
+ * @param array  $event start, end (Y-m-d), yearly (ws_ical_events())
+ * @param string $from  Y-m-d, the first day read
+ * @return int[] starts_at, ends_at
+ */
+function ws_holiday_feed_stored_times($event, $from)
+{
+    $start = (string) $event['start'];
+    $end = (string) $event['end'];
+    $year = (int) substr((string) $from, 0, 4);
+
+    if (!empty($event['yearly']) && ((int) substr($start, 0, 4) < $year)) {
+        $span = (int) round((strtotime($end . ' 12:00:00') - strtotime($start . ' 12:00:00')) / 86400);
+
+        while (!checkdate((int) substr($start, 5, 2), (int) substr($start, 8, 2), $year)) {
+            $year--;
+        }
+
+        $start = sprintf('%04d', $year) . substr($start, 4);
+        $end = date('Y-m-d', strtotime($start . ' 12:00:00 +' . max(0, $span) . ' days'));
+    }
+
+    return array((int) strtotime($start . ' 00:00:00'), (int) strtotime($end . ' 23:59:59'));
+}
+
+/**
+ * A calendar address's answer as text. Some servers send the file compressed
+ * whatever was asked for (Apple's public holiday calendars do); it unpacks to
+ * at most 8 MB, as a small file that unpacks to gigabytes would stop the
+ * scheduled run, and one that does not unpack is no calendar ('').
+ *
+ * @param string $body
+ * @return string
+ */
+function ws_holiday_feed_unpack($body)
+{
+    $body = (string) $body;
+
+    if ((substr($body, 0, 2) !== "\x1f\x8b") || !function_exists('gzdecode')) {
+        return $body;
+    }
+
+    $decoded = @gzdecode($body, 8 * 1024 * 1024);
+
+    return is_string($decoded) ? $decoded : '';
 }
 
 /**
