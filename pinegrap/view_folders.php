@@ -708,6 +708,7 @@ $explorer_lang = array(
     'export_excel' => lang('Excel file'),
     'remove_from_group_confirm' => lang('{var:1} will be taken out of this group. The product itself is not deleted and stays in its other groups.'),
     'bin_empty_note' => lang('Nothing here. Deleted groups and products wait here before they are removed for good.'),
+    'bin_files_empty_note' => lang('Nothing here. Deleted folders, pages and files wait here before they are removed for good.'),
     // The two values of product_groups.display_type, named the way the edit
     // screen names them. The raw enum was reaching the panel before this.
     'display_browse' => lang('Browse'),
@@ -1076,6 +1077,11 @@ echo
 #explorer_breadcrumb .breadcrumb { margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 #explorer_breadcrumb .breadcrumb::-webkit-scrollbar { display: none; }
 #explorer_breadcrumb .breadcrumb-item { white-space: nowrap; }
+/* The open folder's name gives way last, cut at its end. Scrolled to the end
+   instead, a phone's bar showed it cut at its start ("m Sayfalar ve
+   Dosyalar") with the "..." menu out of sight. fitBreadcrumb() folds the
+   crumbs with crumb-measure on, while the name keeps its full width. */
+#explorer_breadcrumb .breadcrumb:not(.crumb-measure) > .breadcrumb-item.active:last-child { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #explorer_breadcrumb .breadcrumb-item > a { cursor: pointer; text-decoration: none; padding: .15rem .45rem; border-radius: .5rem; }
 #explorer_breadcrumb .breadcrumb-item > a:hover { background: var(--pg-bg-2); }
 #explorer_breadcrumb .breadcrumb-item > a.drop-target { outline: 2px dashed var(--pg-primary); outline-offset: -2px; }
@@ -1092,6 +1098,12 @@ echo
     #explorer_breadcrumb { display: block; flex: 1 1 auto; min-width: 8rem; position: static; }
     #explorer_breadcrumb.is-scrolled::before { display: none; }
     #explorer_breadcrumb.is-scrolled .breadcrumb { mask-image: linear-gradient(to right, transparent, #000 1.25rem); }
+    /* The tools row scrolls sideways and so clips what sticks out of it: the
+       Filters and Recycle Bin counts, hung half above their buttons, lost
+       their top (the bin's its right side too, and the row scrolled by it).
+       Here they sit in their button's corner; the utilities they carry
+       are unlayered, so only !important moves them from this layer. */
+    #explorer_filter_count, #recycle_bin_count { inset: -.2rem -.2rem auto auto !important; transform: none !important; }
 }
 #explorer_main { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; max-width: 100%; overflow: hidden; }
 #explorer_tree_pane { width: 250px; min-width: 250px; overflow: auto; border-right: 1px solid var(--pg-border-color-translucent); padding: .55rem .45rem; font-size: .8rem; }
@@ -4473,6 +4485,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         banner.classList.toggle('d-none', !inBin);
         banner.classList.toggle('d-flex', inBin);
 
+        // Nothing to empty: left live, the button did nothing when pressed.
+        document.getElementById('empty_bin_button').disabled = (state.recycle.count === 0);
+
         if (inBin) {
             // Both bins empty themselves after the same number of days, so
             // both say the same sentence.
@@ -4622,6 +4637,21 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (!list) { return; }
 
+        // Measured with the open folder's name at its full width, so the
+        // crumbs before it fold first; the name is cut at its end only when
+        // nothing is left to fold, and its title then holds the whole of it.
+        list.classList.add('crumb-measure');
+        foldBreadcrumb(list);
+        list.classList.remove('crumb-measure');
+
+        var last = list.querySelector('.breadcrumb-item.active:last-child');
+
+        if (last) {
+            last.title = (last.scrollWidth > last.clientWidth) ? (last.textContent || '').trim() : '';
+        }
+    }
+
+    function foldBreadcrumb(list) {
         list.querySelectorAll('.crumb-overflow-entry').forEach(function (entry) { entry.remove(); });
         list.querySelectorAll('.crumb-overflow').forEach(function (entry) { entry.remove(); });
         list.querySelectorAll('.breadcrumb-item.crumb-folded').forEach(function (crumb) { crumb.classList.remove('crumb-folded', 'd-none'); });
@@ -5548,9 +5578,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // An empty bin is not an empty group and must not say it is: what
             // the operator needs to read there is what the bin is for.
             var emptyIcon = insideShortLinks() ? 'bi-link-45deg'
-                : (insideCatalogBin() ? 'bi-trash3' : (insideCatalog() ? 'bi-boxes' : 'bi-folder2-open'));
+                : (insideCatalogBin() ? 'bi-trash3' : (insideCatalog() ? 'bi-boxes' : (insideBin() ? 'bi-trash3' : 'bi-folder2-open')));
             var emptyText = insideShortLinks() ? L.short_links_empty
-                : (insideCatalogBin() ? L.bin_empty_note : (insideCatalog() ? L.catalog_empty : L.empty_folder));
+                : (insideCatalogBin() ? L.bin_empty_note : (insideCatalog() ? L.catalog_empty : (insideBin() ? L.bin_files_empty_note : L.empty_folder)));
 
             // An empty ERP folder says why when there is a reason (no
             // provider sends e-Delivery Notes yet); a search that found
@@ -5578,7 +5608,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             }
 
             html = '<div class="text-center my-12 empty-note"><span class="bi ' + emptyIcon + ' pg-display-4 d-block mb-3 ' +
-                esc((state.current && !insideCatalog()) ? state.current.access_control_type : '') + '"></span>' +
+                esc((state.current && !insideCatalog() && !insideBin()) ? state.current.access_control_type : '') + '"></span>' +
                 esc(emptyText) + '</div>';
         } else if (state.viewType === 'grid') {
             html = '<div id="explorer_grid">';
@@ -5862,8 +5892,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             columns.push({
                 id: 'folder', key: 'folder', label: L.folder, w: 150,
                 cell: function (item) {
-                    return '<span class="bi bi-folder me-1 ' + esc(item.access_control_type || '') + '"></span>' +
-                        '<span class="cell-clip" title="' + esc(item.folder_name || '') + '">' + esc(item.folder_name || '') + '</span>';
+                    // The icon goes inside the clip: the clip is a block, so
+                    // an icon before it stood on a line of its own.
+                    return '<span class="cell-clip" title="' + esc(item.folder_name || '') + '"><span class="bi bi-folder me-1 ' + esc(item.access_control_type || '') + '"></span>' +
+                        esc(item.folder_name || '') + '</span>';
                 }
             });
         }
