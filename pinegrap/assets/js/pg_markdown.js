@@ -122,10 +122,11 @@
 
     function marks(s) {
         s = s.replace(/\*\*([^ \t\n*](?:[^\n]*?[^ \t\n*])?)\*\*/g, '<strong>$1</strong>');
-        s = s.replace(/(^|[^A-Za-z0-9_])__([^ \t\n_](?:[^\n]*?[^ \t\n_])?)__(?![A-Za-z0-9_])/g, '$1<strong>$2</strong>');
+        // An underscore between letters or digits of any language stays.
+        s = s.replace(/(^|[^\p{L}\p{N}_])__([^ \t\n_](?:[^\n]*?[^ \t\n_])?)__(?![\p{L}\p{N}_])/gu, '$1<strong>$2</strong>');
         s = s.replace(/~~([^ \t\n~](?:[^\n]*?[^ \t\n~])?)~~/g, '<del>$1</del>');
         s = s.replace(/\*([^ \t\n*](?:[^\n]*?[^ \t\n*])?)\*/g, '<em>$1</em>');
-        return s.replace(/(^|[^A-Za-z0-9_])_([^ \t\n_](?:[^\n]*?[^ \t\n_])?)_(?![A-Za-z0-9_])/g, '$1<em>$2</em>');
+        return s.replace(/(^|[^\p{L}\p{N}_])_([^ \t\n_](?:[^\n]*?[^ \t\n_])?)_(?![\p{L}\p{N}_])/gu, '$1<em>$2</em>');
     }
 
     // Twin of pg_markdown_inline().

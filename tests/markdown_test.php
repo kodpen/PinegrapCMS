@@ -66,6 +66,7 @@ function markdown_test_samples()
 		"[x](https://a.com/foo\\_bar) [y](https://a.com/\\(1\\)) [z](javascript\\:alert(1)) [t](/a \"say \\\"hi\\\"\")",
 		"- a\n  ```\n  x\n\n\n  y\n  ```\n- b",
 		"a\\\\\nb\\\nc",
+		"kullanıcı_adı_şifre and şu_an_ and _italik_ and Çok__güzel__ş",
 	);
 }
 
@@ -159,6 +160,17 @@ function test_markdown_escapes_and_list_code()
 		pg_markdown_html(markdown_test_samples()[29]), 'a code block in a list item keeps its blank lines');
 	pg_assert_same("<p>a\\\nb<br>\nc</p>",
 		pg_markdown_html(markdown_test_samples()[30]), 'an escaped backslash at the end of a line breaks nothing');
+}
+
+// Faults found by the second reading of the reader.
+function test_markdown_second_reading()
+{
+	if (!markdown_test_loaded()) {
+		return;
+	}
+
+	pg_assert_same('<p>kullanıcı_adı_şifre and şu_an_ and <em>italik</em> and Çok__güzel__ş</p>',
+		pg_markdown_html(markdown_test_samples()[31]), 'an underscore inside a word of any language stays');
 }
 
 // The browser twin answers the same markup for every sample.
