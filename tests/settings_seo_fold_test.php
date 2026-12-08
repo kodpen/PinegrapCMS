@@ -100,9 +100,13 @@ function test_settings_seo_fold_social()
 
 function test_settings_seo_fold_structured()
 {
-	pg_assert_true(pg_seo_fold_merchant_filled(0, 14), 'free shipping and 14 days');
-	pg_assert_false(pg_seo_fold_merchant_filled(-1, 14), 'shipping blank');
-	pg_assert_false(pg_seo_fold_merchant_filled(500, -1), 'returns blank');
+	pg_assert_true(pg_seo_fold_merchant_filled('TR', 0, 14), 'free shipping and 14 days');
+	pg_assert_false(pg_seo_fold_merchant_filled('TR', -1, 14), 'shipping blank');
+	pg_assert_false(pg_seo_fold_merchant_filled('TR', 500, -1), 'returns blank');
+	// The site prints no shipping or return block without a country
+	// (pg_product_merchant_jsonld_parts()), so the row does not say it does.
+	pg_assert_false(pg_seo_fold_merchant_filled('', 500, 14), 'country blank');
+	pg_assert_false(pg_seo_fold_merchant_filled('  ', 500, 14), 'country only spaces');
 
 	pg_assert_same(lang('On') . ' · ' . lang('shipping and returns told to Google Merchant'), pg_seo_fold_structured(true, true)['line'], 'on, merchant facts');
 	pg_assert_same(lang('On'), pg_seo_fold_structured(true, false)['line'], 'on');
