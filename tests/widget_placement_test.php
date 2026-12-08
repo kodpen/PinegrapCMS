@@ -31,7 +31,7 @@ function test_widget_placement_clean()
 	pg_assert_same(array(), pg_sw_placement_clean(null), 'none');
 	pg_assert_same(array(), pg_sw_placement_clean(array('max_results' => 0, 'menu_name' => ' ', 'order_by_direction' => 'asc')), 'empty or unknown values dropped');
 	pg_assert_same(array('max_results' => 3, 'order_by_field' => 'price'), pg_sw_placement_clean(array('max_results' => '3', 'order_by_field' => 'price', 'empty_message' => 'x')), 'texts are not a placement value');
-	pg_assert_same(array(), pg_sw_placement_clean(array('order_by_field' => 'name; DROP')), 'a field name of word characters only');
+	pg_assert_same(array(), pg_sw_placement_clean(array('order_by_field' => 'a<b')), 'no character a form field name cannot hold');
 	pg_assert_same(array('calendar_ids' => array(2, 5)), pg_sw_placement_clean(array('calendar_ids' => array('2', 0, 5, 2, 'x'))), 'calendar ids');
 }
 
@@ -86,6 +86,36 @@ function test_widget_placement_marker()
 	pg_assert_same($values, pg_sw_placement_decode($m[1]), 'read back');
 	pg_assert_same(array(), pg_sw_placement_decode('!!'), 'a payload that does not read');
 	pg_assert_same(array(), pg_sw_placement_decode(rtrim(strtr(base64_encode('{"empty_message":"x"}'), '+/', '-_'), '=')), 'a payload is cleaned');
+}
+
+// A product group's id is an id, not a count: one above 100000 was cut to
+// 100000, and the placement listed another group or none.
+function test_widget_placement_group_id_not_capped()
+{
+	pg_assert_same(array('product_group_id' => 150000), pg_sw_placement_clean(array('product_group_id' => '150000')), 'the id as stored');
+	pg_assert_same(array('max_results' => 100000), pg_sw_placement_clean(array('max_results' => 250000)), 'a count is still capped');
+	pg_assert_same(array(), pg_sw_placement_clean(array('product_group_id' => 1e20)), 'an id out of range is dropped');
+}
+
+// The editor offers every field of the form as the order, and a form field's
+// name may hold spaces, hyphens and Turkish letters: such an order was
+// dropped and the placement kept the widget's.
+function test_widget_placement_order_by_form_field()
+{
+	foreach (array('Ürün adı', 'e-posta', 'Başlık') as $name) {
+		pg_assert_same(array('order_by_field' => $name), pg_sw_placement_clean(array('order_by_field' => $name)), 'order by ' . $name);
+	}
+	pg_assert_same(array(), pg_sw_placement_clean(array('order_by_field' => str_repeat('a', 101))), 'longer than a field name');
+	pg_assert_same(array(), pg_sw_placement_clean(array('order_by_field' => "a\nb")), 'no control character');
+}
+
+// A menu and an ad region name holds 100 characters: a Turkish name past
+// 100 bytes was dropped, and the placement showed the widget's menu.
+function test_widget_placement_multibyte_names()
+{
+	$name = str_repeat('ğ', 60);
+	pg_assert_same(array('menu_name' => $name, 'ad_region_name' => $name), pg_sw_placement_clean(array('menu_name' => $name, 'ad_region_name' => $name)), '60 letters of two bytes');
+	pg_assert_same(array(), pg_sw_placement_clean(array('menu_name' => str_repeat('ğ', 101))), 'past 100 characters');
 }
 
 // A long filter value is cut by characters: a byte cut inside a multibyte
