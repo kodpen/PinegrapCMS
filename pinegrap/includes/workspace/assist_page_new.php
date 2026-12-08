@@ -246,7 +246,8 @@ function ws_assist_pn_kinds()
 }
 
 /**
- * A page read for these kinds: whether it is on the site, not a draft.
+ * A page read for these kinds: whether it is on the site (neither a draft
+ * nor in the Recycle Bin) and whether it is in the Recycle Bin.
  *
  * @param string $type
  * @param array  $row the page row
@@ -260,7 +261,9 @@ function ws_assist_pn_record_of($type, $row)
 
     ws_assist_pn_load();
     $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $row['id'] . "'");
-    $row['__pn_live'] = ($folder !== null) && ($folder !== false) && !pg_page_is_draft((int) $folder);
+    $bin = function_exists('pg_recycle_bin_folder_ids') ? array_map('intval', (array) pg_recycle_bin_folder_ids()) : array();
+    $row['__pn_binned'] = ($folder !== null) && ($folder !== false) && in_array((int) $folder, $bin, true);
+    $row['__pn_live'] = ($folder !== null) && ($folder !== false) && !$row['__pn_binned'] && !pg_page_is_draft((int) $folder);
 
     return $row;
 }
@@ -379,6 +382,12 @@ function ws_assist_pn_form_name($page_id)
  */
 function ws_assist_pn_check($viewer, $type, $action, $record, $values)
 {
+    // A page a person sent to the Recycle Bin is restored there, not
+    // published or binned again from a proposal.
+    if ((($type === 'page_publish') || ($action === 'delete')) && !empty($record['__pn_binned'])) {
+        return lang('This page is in the Recycle Bin.');
+    }
+
     if ($type === 'page_publish') {
         return (!empty($values['published']) && !empty($record['__pn_live'])) ? lang('This page is on the site already.') : '';
     }
@@ -467,7 +476,7 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     };
 
     if ($action === 'delete') {
-        $refusal = !empty($record['__pn_live']) ? lang('This page is on the site now, so it is not taken back from here.') : '';
+        $refusal = ws_assist_pn_check($viewer, 'page_new', 'delete', $record, array());
 
         if (($refusal === '') && !ws_change_recycle_ready()) {
             $refusal = lang('This site has no recycle bin, so a page is not deleted from here.');
@@ -619,6 +628,10 @@ function ws_change_write_page_publish($viewer, $action, $record, $values)
     ws_assist_pn_load();
     $id = (int) $record['id'];
     $on = !empty($values['published']);
+
+    if ($on && !empty($record['__pn_binned'])) {
+        return array('ok' => false, 'error' => lang('This page is in the Recycle Bin.'), 'id' => $id);
+    }
     $folder = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . $id . "'");
 
     if (!pg_page_draft_move($id, !$on, $folder, (int) $viewer['id'])) {
