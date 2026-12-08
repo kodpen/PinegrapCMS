@@ -329,12 +329,31 @@
         field.setAttribute('aria-label', row.name);
         box.appendChild(field);
 
+        // The date is typed in the box pg_fields.js draws over the hidden
+        // field, which it writes only when the box is left: written here
+        // before the value is read.
+        function typed() {
+            var shownBox = field.pgParts && field.pgParts.box;
+
+            if (shownBox) {
+                shownBox.dispatchEvent(new Event('change'));
+            }
+
+            return field.value;
+        }
+
+        // In the drawer the calendar stands open under the box and closes
+        // when the box loses focus; a press on the foot keeps the focus, so
+        // its buttons stay under the pointer until the click.
+        foot.addEventListener('mousedown', function (event) {
+            event.preventDefault();
+        });
         clear.addEventListener('click', function () { choose(ctx, parts, row, ''); });
-        ok.addEventListener('click', function () { choose(ctx, parts, row, field.value); });
-        field.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter') {
+        ok.addEventListener('click', function () { choose(ctx, parts, row, typed()); });
+        box.addEventListener('keydown', function (event) {
+            if ((event.key === 'Enter') && (event.target.tagName === 'INPUT')) {
                 event.preventDefault();
-                choose(ctx, parts, row, field.value);
+                choose(ctx, parts, row, typed());
             }
         });
         foot.appendChild(clear);
