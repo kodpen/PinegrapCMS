@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-not-converted
-description: The "Not converted · N" group at the end of the Flows list (V5 #3222, PR #8573): the scheduled actions the conversion refused, their cards, ?view=scheduled opens the list, Show on canvas; refused rows are retried after a change or a day (convert_refused_at, #14457)
+description: The "Not converted · N" group in Flows (PR #8573): refused scheduled actions, their cards, Show on canvas; a refused row is retried after a change or a day (#14457)
 ---
 
 ## Where are they?
