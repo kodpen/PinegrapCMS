@@ -46,6 +46,21 @@ function test_workspace_channel_activity_summary()
 	pg_assert_same('', ws_channel_activity_summary(array())['words'], 'no agent, no words');
 }
 
+// A poll agent calls for its requests and is never knocked on: its "not
+// seen" line says when it last called, not a knock.
+function test_workspace_channel_activity_poll_agent_seen_rest()
+{
+	$now = 1700000000;
+	$poll = ws_channel_member_agent(array('agent' => array('id' => 7, 'kind' => 'app', 'status' => 'active', 'door_kind' => 'poll', 'seen_at' => $now - 3 * 3600)), $now);
+
+	pg_assert_same('late', $poll['seen_state']);
+	pg_assert_same(lang(array('string' => 'last seen {var:1}', 'vars' => ws_seen_ago_words($now - 3 * 3600, $now))), $poll['seen_rest'], 'a poll agent\'s last call');
+
+	$never = ws_channel_member_agent(array('agent' => array('id' => 8, 'kind' => 'app', 'status' => 'active', 'door_kind' => 'poll', 'seen_at' => 0)), $now);
+
+	pg_assert_same(lang('not seen yet'), $never['seen_rest'], 'a poll agent that never called');
+}
+
 // 6. The member row carries the two new fields, the read's agent the seven.
 function test_workspace_channel_activity_agent_fields()
 {
