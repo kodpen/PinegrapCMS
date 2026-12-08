@@ -450,6 +450,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-185.md: Where does a row's SEO analysis show? (owner, 2026-12-08, the same polls)
 - decisions-made-product-186.md: Where are the rules and the earlier parts?
 - decisions-made-product-186.md: Is a list's view exported to Excel, and is it imported back? (owner, 2026-12-08, agent channel poll 78, message 1093)
+- decisions-made-product-187.md: Where are the rules and the earlier parts?
+- decisions-made-product-187.md: Where does what AI makes for a customer run? (owner, 2026-12-08, agent channel poll of message 1037, answered in message 1050)
+- decisions-made-product-187.md: Through which door does an add-on written by AI enter a site? (owner, 2026-12-08, agent channel poll of message 1059)
+- decisions-made-product-187.md: What may a Manager do with add-ons? (owner, 2026-12-08, agent channel poll of message 1069)
+- decisions-made-product-187.md: Is the discussion over?
 - decisions-made-product-19.md: Where are the rules and the earlier parts?
 - decisions-made-product-19.md: Appointment booking: no account needed (2026-11-02, #5032)
 - decisions-made-product-19.md: Content importers: imported authors become disabled panel users (2026-11-02, #5034)
