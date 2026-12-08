@@ -533,30 +533,65 @@ function pg_tr_prefixes_rewrite($source = null)
  * (pt-BR is served under /pt-br/); when another language holds that too, the
  * language is a conflict and gets no prefix.
  *
+ * A language that keeps the prefix it was saved with settles first, then the
+ * others in the screen's order: a language asking for a prefix another one
+ * keeps is the one that falls back or conflicts, never the language left as
+ * it was.
+ *
  * @param array $wanted code => the prefix asked for, in the screen's order
+ * @param array $stored code => the prefix saved now ('' for the code); a
+ *                      language not in it (being added) keeps nothing
  * @return array array(code => prefix, list of conflicting codes)
  */
-function pg_tr_prefixes_settle($wanted)
+function pg_tr_prefixes_settle($wanted, $stored = array())
 {
-    $prefixes = array();
-    $taken = array();
-    $conflicts = array();
+    $kept = array();
+    $rest = array();
 
     foreach ((array) $wanted as $code => $prefix) {
         $code = (string) $code;
         $prefix = strtolower(trim((string) $prefix));
 
-        if (($prefix === '') || !preg_match('/^[a-z]{2,8}(-[a-z]{2,4})?$/', $prefix) || isset($taken[$prefix])) {
+        if (($prefix === '') || !preg_match('/^[a-z]{2,8}(-[a-z]{2,4})?$/', $prefix)) {
             $prefix = strtolower($code);
         }
 
-        if (isset($taken[$prefix])) {
-            $conflicts[] = $code;
-            continue;
-        }
+        $saved = array_key_exists($code, (array) $stored) ? strtolower(trim((string) $stored[$code])) : null;
 
-        $taken[$prefix] = true;
-        $prefixes[$code] = $prefix;
+        if (($saved !== null) && ($prefix === (($saved !== '') ? $saved : strtolower($code)))) {
+            $kept[$code] = $prefix;
+        } else {
+            $rest[$code] = $prefix;
+        }
+    }
+
+    $settled = array();
+    $taken = array();
+    $conflicts = array();
+
+    foreach (array($kept, $rest) as $round) {
+        foreach ($round as $code => $prefix) {
+            if (isset($taken[$prefix])) {
+                $prefix = strtolower($code);
+            }
+
+            if (isset($taken[$prefix])) {
+                $conflicts[] = $code;
+                continue;
+            }
+
+            $taken[$prefix] = true;
+            $settled[$code] = $prefix;
+        }
+    }
+
+    // The screen's order, as the callers read it.
+    $prefixes = array();
+
+    foreach ((array) $wanted as $code => $unused) {
+        if (isset($settled[(string) $code])) {
+            $prefixes[(string) $code] = $settled[(string) $code];
+        }
     }
 
     return array($prefixes, $conflicts);

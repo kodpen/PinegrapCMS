@@ -40,3 +40,13 @@ function test_translate_prefix_reports_a_conflict()
 	pg_assert_same(array(array('en' => 'de'), array('de')), pg_tr_prefixes_settle(array('en' => 'de', 'de' => '')), 'code taken by another language');
 	pg_assert_same(array(array('en' => 'pt-br'), array('pt-BR')), pg_tr_prefixes_settle(array('en' => 'pt-br', 'pt-BR' => '')), 'lower-cased code taken');
 }
+
+// A language that keeps the prefix it was saved with settles first: another
+// language asking for that prefix falls back to its own code, and the
+// language nobody touched is not reported as the conflict.
+function test_translate_prefix_kept_prefix_settles_first()
+{
+	pg_assert_same(array(array('fr' => 'fr', 'de' => 'de'), array()), pg_tr_prefixes_settle(array('fr' => 'de', 'de' => 'de'), array('fr' => 'fr', 'de' => 'de')), 'the asking language falls back');
+	pg_assert_same(array(array('en' => 'en', 'de' => 'de'), array()), pg_tr_prefixes_settle(array('en' => 'de', 'de' => ''), array('en' => 'en', 'de' => '')), 'an empty saved prefix is the code');
+	pg_assert_same(array(array('fr' => 'ja'), array('ja')), pg_tr_prefixes_settle(array('fr' => 'ja', 'ja' => ''), array('fr' => 'ja')), 'a language being added does not take a kept prefix');
+}

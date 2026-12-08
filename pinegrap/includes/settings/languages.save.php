@@ -79,10 +79,14 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
     $translation_posted = post_value('languages');
     $translation_posted = is_array($translation_posted) ? $translation_posted : array();
     $translation_prefix_wanted = array();
+    // What each language is saved with: a language that keeps it settles
+    // first, so a refusal names the language whose prefix was changed.
+    $translation_prefix_stored = array();
 
     foreach ($translation_existing as $translation_code => $translation_row) {
         if (isset($translation_posted[$translation_code]) && is_array($translation_posted[$translation_code]) && empty($translation_posted[$translation_code]['remove'])) {
             $translation_prefix_wanted[$translation_code] = (string) ($translation_posted[$translation_code]['prefix'] ?? '');
+            $translation_prefix_stored[$translation_code] = (string) $translation_row['prefix'];
         }
     }
 
@@ -91,7 +95,7 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
         $translation_prefix_wanted[$translation_add] = '';
     }
 
-    list($translation_prefix_of, $translation_prefix_conflicts) = pg_tr_prefixes_settle($translation_prefix_wanted);
+    list($translation_prefix_of, $translation_prefix_conflicts) = pg_tr_prefixes_settle($translation_prefix_wanted, $translation_prefix_stored);
 
     foreach ($translation_prefix_conflicts as $translation_code) {
         $liveform->mark_error(($translation_code === $translation_add) ? 'translation_add_language' : 'languages[' . $translation_code . '][prefix]', lang(array(
