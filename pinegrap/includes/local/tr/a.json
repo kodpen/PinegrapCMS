@@ -9875,6 +9875,7 @@
     "answer, publish, hide": "yanıtla, yayınla, gizle",
     "answer, reply, conversation, inbox": "cevap, yanıt, yazışma, gelen kutusu",
     "answered through the link {var:1}… from {var:2}": "{var:1}… bağlantısıyla {var:2} adresinden yanıtlandı",
+    "answered with an error": "hata ile yanıt verdi",
     "answered {var:1}": "yanıtladı {var:1}",
     "answers is an object of setting type => value.": "answers, ayar türü => değer biçiminde bir nesnedir.",
     "answers on its own through {var:1}": "{var:1} aracıyla kendi yanıtlıyor",

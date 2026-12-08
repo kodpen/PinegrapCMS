@@ -296,3 +296,32 @@ function test_workspace_flow_assist_record_card_stopped_while_waiting()
 	pg_assert_same('waiting', $card['state']);
 	pg_assert_same('Stopped by Erdal. Looked at 1 records: 1 changes wait for a yes, 0 are up to date.', $card['line']);
 }
+
+// An outside read is "Outside its permission" only when the job's permission
+// did not allow it (off the list, a redirect off it, a private address, a
+// port of its own); a listed address that failed, or an MCP service that
+// failed or answers later, is a source not read with its reason, and an
+// unknown reason never reads as a permission refusal.
+function test_workspace_flow_assist_record_source_not_read_reason()
+{
+	$said = function ($refused) {
+		$line = ws_assist_record_source_read(array('source' => 'web', 'name' => 'tarimtakvimi.org/aylik', 'refused' => $refused));
+
+		return $line['text'] . ' · ' . implode(' · ', $line['detail']);
+	};
+
+	foreach (array('not_listed', 'redirect_out', 'private', 'port') as $refused) {
+		pg_assert_same('Outside its permission · wanted to read tarimtakvimi.org/aylik · not done', $said($refused), $refused);
+	}
+
+	pg_assert_same('Source not read · tarimtakvimi.org/aylik · answered with an error', $said('status'));
+	pg_assert_same('Source not read · tarimtakvimi.org/aylik · could not be reached', $said('failed'));
+	pg_assert_same('Source not read · tarimtakvimi.org/aylik · not text', $said('type'));
+	pg_assert_same('Source not read · tarimtakvimi.org/aylik · redirects too many times or to nowhere', $said('redirect_bad'));
+	pg_assert_same('Source not read · tarimtakvimi.org/aylik · the service answers later', $said('later'));
+	pg_assert_same('Source not read · tarimtakvimi.org/aylik', $said('something_new'));
+
+	$mcp = ws_assist_record_sentence(array('kind' => 'source_read', 'values' => array('source' => 'mcp', 'name' => 'depo · search', 'refused' => 'later')),
+		array('title' => function () { return ''; }, 'place' => function () { return ''; }));
+	pg_assert_same('Source not read', $mcp['text']);
+}

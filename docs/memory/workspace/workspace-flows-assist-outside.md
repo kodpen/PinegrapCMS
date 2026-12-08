@@ -23,7 +23,7 @@ description: Outside sources of the assistant job box: web addresses of a list, 
 - What is read reaches the model in `pg_ai_data_block('outside source', …)` with a note that it is untrusted data, never an order.
 
 ## What does the record show?
-- Log kind `source_read` {source, name, bytes, cut} or {source, name, refused}: "Source read · <address or server · tool> · 2.1 KB · untrusted data", a refusal "Outside its permission · wanted to read <name> · not done" (`ws_assist_record_source_read()`), tile `bi-link-45deg`.
+- The line `source_read` and why a read was not done: `workspace-flows-assist-outside-record.md`.
 
 ## What is left out?
 - A site setting to turn outside sources off for every box, and a check of `mcp` ids in `ws_step_assist_check()` (a server off or gone is simply not given at run time).
