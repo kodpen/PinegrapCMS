@@ -141,16 +141,20 @@ function ws_page_bridge_answer($viewer, $message, $call, $args_json)
 }
 
 /**
- * A bound table as a page sees it: its id, name, the binding's access and
- * its columns (id, name, type).
+ * A bound table as a page sees it: its id, name, what the page may do to it
+ * for the person looking (ws_canvas_reader_access(): a write binding reads
+ * only for a reader who may not write the table, so a page offers no write
+ * that would be refused) and its columns (id, name, type).
  *
- * @param array  $table   ws_wtable_for()
+ * @param array  $table   ws_wtable_for(), with the reader's access
  * @param array  $columns ws_wtable_columns()
  * @param string $access  the binding's read | write
  * @return array
  */
 function ws_page_bridge_table_present($table, $columns, $access)
 {
+    $access = ws_canvas_reader_access($access, (string) ($table['access'] ?? ''));
+
     $list = array();
 
     foreach ((array) $columns as $id => $column) {
@@ -199,7 +203,15 @@ function ws_page_bridge_rows_args($args)
     }
 
     $where = $args['where'] ?? array();
-    $query = ws_wtable_query(is_array($where) ? $where : null, (string) ($args['join'] ?? 'all'), $args['sort'] ?? 0, (string) ($args['dir'] ?? 'asc'));
+    $sort = $args['sort'] ?? 0;
+
+    // Words only as JSON strings and the sort column only as a number or its
+    // digits: a list cast to text would warn into the site's log, and true
+    // would name column 1.
+    $query = ws_wtable_query(is_array($where) ? $where : null,
+        is_string($args['join'] ?? null) ? $args['join'] : 'all',
+        (is_int($sort) || is_string($sort)) ? $sort : 0,
+        is_string($args['dir'] ?? null) ? $args['dir'] : 'asc');
 
     if ($query['where'] === null) {
         return ws_page_bridge_error('invalid', lang('The conditions are not a list.'));
@@ -323,16 +335,22 @@ function ws_page_bridge_write_args($call, $args)
 
 /**
  * A refusal of the table's own write as the page receives it: the reader's
- * rights as forbidden, a row changed since as changed_meanwhile with its
+ * rights as forbidden, a row deleted while the change was made as the
+ * missing row it is, a row changed since as changed_meanwhile with its
  * revision now, anything else as invalid with the table screen's words.
  * Pure but for the words.
  *
- * @param array $result ws_wtable_row_create() or ws_wtable_row_update()
+ * @param array $result   ws_wtable_row_create() or ws_wtable_row_update()
+ * @param bool  $row_gone the changed row is no longer there
  * @return array ws_page_bridge_error(), with field and revision when known
  */
-function ws_page_bridge_write_refusal($result)
+function ws_page_bridge_write_refusal($result, $row_gone = false)
 {
     $code = (string) ($result['error'] ?? '');
+
+    if (($code === 'not_found') && $row_gone) {
+        return ws_page_bridge_error('invalid', lang('That row could not be found: it may have been deleted.'));
+    }
 
     if ($code === 'not_found') {
         return ws_page_bridge_error('forbidden', lang('You cannot change that table.'));
@@ -424,7 +442,11 @@ function ws_page_bridge_write($viewer, $message, $call, $args)
     }
 
     if (empty($result['ok'])) {
-        return ws_page_bridge_write_refusal($result);
+        // The table's update answers not_found for a row deleted between
+        // the read above and its write, as for a missing right.
+        $gone = ($call === 'change') && ((string) ($result['error'] ?? '') === 'not_found') && !ws_wtable_row((int) $table['id'], $write['row']);
+
+        return ws_page_bridge_write_refusal($result, $gone);
     }
 
     $columns = ws_wtable_columns((int) $table['id']);
