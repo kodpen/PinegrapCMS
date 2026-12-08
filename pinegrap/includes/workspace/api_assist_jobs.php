@@ -670,6 +670,21 @@ function ws_assist_api_change_present($change)
 }
 
 /**
+ * The changes a job's route may still keep: the job's limit (the box's,
+ * held to the site's day) less what it made, or the changes waiting from
+ * before a further request, which that request may replace. Pure.
+ *
+ * @param int $max      ws_assist_changes_cap()
+ * @param int $proposed the job's changes so far
+ * @param int $waiting  pending changes a further request may replace, 0 otherwise
+ * @return int
+ */
+function ws_assist_api_changes_left($max, $proposed, $waiting)
+{
+    return max(max(0, (int) $max - (int) $proposed), (int) $waiting);
+}
+
+/**
  * POST /workspace/assist-jobs/{id}/changes: the changes of an outside
  * assistant's job, each proposed or applied as the job's gate answers, with
  * its item and its line in the job's log.
@@ -716,37 +731,29 @@ function ws_assist_api_changes_propose($params)
         }
     }
 
-    // The job's limit of changes, counted as its own loop counts it
-    // (ws_assist_start()): the box's limit held to the site's day.
+    // The job's limit of changes as its brief gives it (ws_assist_claude_brief()):
+    // the box's limit held to the site's day, less what the job made; a
+    // further request may also replace the changes waiting from before it.
+    // Every change sent counts, one for a record already changed too: each
+    // is kept as a change of its own.
     $config = json_decode((string) $job['config'], true);
-    $held = array();
-    $proposed = 0;
-
-    foreach ((array) db_items("SELECT record_type, action, record_id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'") as $change) {
-        $held[$change['record_type'] . ':' . $change['action'] . ':' . (int) $change['record_id']] = true;
-        $proposed++;
-    }
-
+    $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
     $max = ws_assist_changes_cap((int) (is_array($config) ? ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT) : WS_ASSIST_CHANGES_DEFAULT), $proposed);
-
-    foreach ($checked['rows'] as $row) {
-        $key = $row['type'] . ':' . $row['action'] . ':' . (int) $row['record_id'];
-        $over = ws_assist_change_refusal($held, $key, $max);
-
-        if ($over !== '') {
-            ws_assist_log((int) $job['id'], 'stopped', array('why' => 'changes'));
-            api_fail(422, 'limit_reached', lang(array('string' => 'This job has reached its limit of {var:1} changes.', 'vars' => array($max))), 'changes');
-        }
-
-        $held[$key] = true;
-    }
-
-    api_dry_run_stop('proposed', 'workspace_assist_job_changes', array('job_id' => (int) $job['id'], 'changes' => count($checked['rows'])));
 
     // Kept under the job's open request, so a further request's changes
     // replace the ones waiting for the same records (ws_assist_replace_older());
     // they are logged here, not again when the request is answered.
     $request = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND status IN ('queued', 'sent', 'running') ORDER BY id DESC LIMIT 1");
+    $waiting = (is_array($request) && function_exists('ws_assist_followup_of') && (ws_assist_followup_of($request) !== ''))
+        ? (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' AND request_id <> '" . (int) $request['id'] . "'")
+        : 0;
+
+    if (count($checked['rows']) > ws_assist_api_changes_left($max, $proposed, $waiting)) {
+        ws_assist_log((int) $job['id'], 'stopped', array('why' => 'changes'));
+        api_fail(422, 'limit_reached', lang(array('string' => 'This job has reached its limit of {var:1} changes.', 'vars' => array($max))), 'changes');
+    }
+
+    api_dry_run_stop('proposed', 'workspace_assist_job_changes', array('job_id' => (int) $job['id'], 'changes' => count($checked['rows'])));
 
     if (!is_array($request)) {
         $request = array('id' => 0, 'channel_id' => (int) $job['channel_id'], 'requested_by' => (int) $actor['id']);

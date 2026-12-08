@@ -138,3 +138,20 @@ function test_workspace_assist_api_trial_writes_nothing()
 	pg_assert_true(strpos($keep, 'ws_assist_apply_at_once') === false, 'nothing is applied');
 	pg_assert_true(strpos($keep, 'ws_changes_store') === false, 'nothing is stored pending');
 }
+
+// the job's route counts every change it keeps against the changes left,
+// a record already changed included: the box's and the site's day's limit
+// hold however often the same change is sent
+function test_workspace_assist_api_changes_left()
+{
+	pg_assert_same(3, ws_assist_api_changes_left(10, 7, 0), 'the box\'s limit less what the job made');
+	pg_assert_same(0, ws_assist_api_changes_left(7, 7, 0), 'nothing is left at the limit');
+	pg_assert_same(0, ws_assist_api_changes_left(5, 7, 0), 'a day used up leaves nothing');
+	pg_assert_same(2, ws_assist_api_changes_left(7, 7, 2), 'a further request may replace what waits, as its brief says');
+	pg_assert_same(4, ws_assist_api_changes_left(10, 6, 2));
+
+	$propose = pg_test_function_source('ws_assist_api_changes_propose');
+
+	pg_assert_true(strpos($propose, 'ws_assist_api_changes_left(') !== false, 'the route counts what is left');
+	pg_assert_true(strpos($propose, 'ws_assist_change_refusal(') === false, 'no change passes the limit for a record already held');
+}
