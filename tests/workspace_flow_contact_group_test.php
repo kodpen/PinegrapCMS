@@ -127,3 +127,37 @@ function test_workspace_flow_contact_group_text()
 	pg_assert_true(ws_step_contact_group_text(array('group_name' => 'VIP', 'way' => 'remove', 'contact' => '7'))
 		!== ws_step_contact_group_text(array('group_name' => 'VIP', 'way' => 'add', 'contact' => '7')), 'add and remove read apart');
 }
+
+// The groups an owner reaches, one rule for the canvas's list and the check
+// as the box runs: hand groups, below the manager role only those given to
+// the account; the check asks for its one group, never through the list,
+// which holds 300 names at most.
+function test_workspace_flow_contact_group_reach_where()
+{
+	$manager = ws_step_contact_group_reach_where(array('id' => 5, 'role' => 2), 'kind = \'hand\'');
+	pg_assert_same("kind = 'hand'", $manager);
+
+	$member = ws_step_contact_group_reach_where(array('id' => 5, 'role' => 3), 'kind = \'hand\'');
+	pg_assert_contains("users_contact_groups_xref WHERE user_id = '5'", $member);
+
+	pg_assert_contains("AND (id = '42')", ws_step_contact_group_reach_where(array('id' => 5, 'role' => 2), 'kind = \'hand\'', 42));
+
+	$check = ws_flow_contact_group_test_source('ws_step_contact_group_check');
+	pg_assert_true(strpos($check, 'ws_step_contact_group_choices(') === false, 'the check does not walk the capped list');
+	pg_assert_contains('ws_step_contact_group_reach_where(', $check);
+}
+
+// A box that names its contact by a value never falls back to the run's
+// record: the value left empty finds no contact.
+function test_workspace_flow_contact_group_named_contact_left_empty()
+{
+	pg_assert_true(ws_step_contact_group_from_run(array('named' => false, 'contact' => '')), 'left empty: the run\'s record');
+	pg_assert_false(ws_step_contact_group_from_run(array('named' => true, 'contact' => '')), 'a value filled in empty');
+	pg_assert_false(ws_step_contact_group_from_run(array('named' => true, 'contact' => '""')), 'an empty JSON text');
+	pg_assert_false(ws_step_contact_group_from_run(array('named' => true, 'contact' => '12')), 'an id');
+
+	$check = ws_step_contact_group_normalize(array('group_id' => 3, 'contact' => '{{trigger.contact_id}}'));
+	pg_assert_same('{{trigger.contact_id}}', $check['contact']);
+	pg_assert_contains("'named'", ws_flow_contact_group_test_source('ws_step_contact_group_check'));
+	pg_assert_contains('ws_step_contact_group_from_run($action)', ws_flow_contact_group_test_source('ws_step_contact_group_do'));
+}
