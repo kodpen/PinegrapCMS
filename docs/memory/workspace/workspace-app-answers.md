@@ -25,6 +25,7 @@ description: An application's answer to its / command shown only to the writer: 
 ## How does the screen get it?
 - `ws_sync` with `answer_after` returns `answers` for the open channel only, after the reader has passed `ws_can_read_channel()`: one read on (user_id, channel_id, id), the newest ten of the last 24 hours, drawn with `ws_render_body()` for the reader.
 - `appAnswers()` in `assets/js/workspace.js` draws them; `answerAfter` starts at 0 when a channel or discussion opens, so a reload shows the day's answers again. While another tab than Messages is open they wait for the next look.
+- The open channel's answers are kept on the screen's object (`answersShown`, emptied on open) and drawn again by `drawMessages()`, so Older messages or a tab and back keep the box. A look answered after another channel was opened draws no answers (bug hunt `workflow/bug-hunt-areas-app-answers-handles.md`; before it the box vanished until the channel was opened again).
 
 ## What could not be verified?
 - Not run on a database, in the composer or on a phone in PR #10668: the migration's two runs, the route's writes and the box on screen.
