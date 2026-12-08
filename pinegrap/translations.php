@@ -873,25 +873,26 @@ foreach ($engine_notes as $note_key => $note_text) {
 // The automation line: the engine, the fallback and "Translate on save" to
 // read, "Change" to open the dialog. Amber with what is missing while the
 // engine is not ready; "By hand" has no fallback and says how texts come in.
-$automation_value = function ($label, $value, $tone = 'pg-tone-gray') {
-    return '<span class="pg-pill ' . $tone . ' pg-tr-automation-value"><span class="fg-2">' . h($label) . '</span> <b>' . h($value) . '</b></span>';
+// A phone keeps the engine only ($more marks the others).
+$automation_value = function ($label, $value, $tone = 'pg-tone-gray', $more = false) {
+    return '<span class="pg-pill ' . $tone . ' pg-tr-automation-value' . ($more ? ' pg-tr-automation-more' : '') . '"><span class="fg-2">' . h($label) . '</span> <b>' . h($value) . '</b></span>';
 };
 $automation_warn = ($language_row && !$engine['ready']);
 $automation_values = $automation_value(lang('Engine'), $engine['label'], $automation_warn ? 'pg-tone-amber' : 'pg-tone-gray');
 
 if ($engine_key !== 'manual') {
-    $automation_values .= $automation_value(lang('Fallback'), (($fallback_key !== '') && isset($engines[$fallback_key])) ? $engines[$fallback_key]['label'] : lang('None'));
+    $automation_values .= $automation_value(lang('Fallback'), ((($fallback_key !== '') && isset($engines[$fallback_key])) ? $engines[$fallback_key]['label'] : lang('None')), 'pg-tone-gray', true);
 }
 
 if ($auto_update_known) {
-    $automation_values .= $automation_value(lang('Translate on save'), $auto_update_on ? lang('On') : lang('Off'));
+    $automation_values .= $automation_value(lang('Translate on save'), $auto_update_on ? lang('On') : lang('Off'), 'pg-tone-gray', true);
 }
 
 $output_automation = $language_row ? '<div class="pg-card pg-tr-automation' . ($automation_warn ? ' pg-tr-automation-warn' : '') . '" id="pg_tr_automation">'
     . '<i class="bi ' . ($automation_warn ? 'bi-exclamation-triangle' : (($engine_key === 'manual') ? 'bi-pencil' : 'bi-lightning-charge')) . '" aria-hidden="true"></i>'
     . '<span class="fw-medium">' . lang('Automation') . '</span>' . $automation_values
     . ($automation_warn ? '<span class="pg-tr-automation-reason">' . h($engine['reason']) . '</span>' : '')
-    . (($engine_key === 'manual') ? '<span class="pg-text-2 small">' . $engine_notes['manual'] . '</span>' : '')
+    . (($engine_key === 'manual') ? '<span class="pg-text-2 small pg-tr-automation-note">' . $engine_notes['manual'] . '</span>' : '')
     . '<span class="pg-toolbar-grow"></span>'
     . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="dialog" data-bs-target="#pg_tr_automation_modal">' . lang('Change') . '</button>'
     . '</div>' : '';
@@ -1144,6 +1145,11 @@ echo pg_page_shell(array(
     .pg-tr-automation > .bi { color: var(--pg-fg-2); }
     .pg-tr-automation-warn { background: color-mix(in srgb, var(--pg-tone-amber) 7%, var(--pg-surface-1)); border-color: color-mix(in srgb, var(--pg-tone-amber) 28%, transparent); }
     .pg-tr-automation-warn > .bi, .pg-tr-automation-reason { color: color-mix(in srgb, var(--pg-tone-amber) 80%, var(--pg-fg-emphasis)); font-size: var(--pg-text-2); }
+    /* The spacers of the head and the line take only the room left (the
+       toolbar spacer is sized for a search box), and the sentence of the line
+       wraps in its room, so "Change" stays at the end of the line. */
+    .pg-tr-head > .pg-toolbar-grow, .pg-tr-automation > .pg-toolbar-grow { flex: 1 1 0; min-width: 0; }
+    .pg-tr-automation > .pg-tr-automation-reason, .pg-tr-automation > .pg-tr-automation-note { flex: 1 1 14rem; min-width: 0; }
     .pg-tr-automation[hidden], .pg-tr-progress { display: none; }
     .pg-tr-progress.show { display: flex; }
     .pg-tr-progress-meter { flex: 1 1 60px; min-width: 60px; height: 4px; }
@@ -1202,6 +1208,8 @@ echo pg_page_shell(array(
     @media (max-width: 767.98px) {
         .pg-tr-head { gap: 10px; }
         .pg-tr-head > .pg-toolbar-grow, .pg-tr-head > .pg-tr-more { order: 1; }
+        .pg-tr-automation > .pg-tr-automation-more, .pg-tr-automation > .pg-tr-automation-note { display: none; }
+        .pg-tr-automation > .pg-button:last-child { margin-inline-start: auto; }
         .pg-tr-head > .pg-seg { order: 2; display: flex; flex: 1 1 100%; }
         .pg-tr-head > .pg-seg > .pg-seg-item { flex: 1 1 0; justify-content: center; }
         .pg-tr-head > #pg_tr_update, .pg-tr-head > #pg_tr_scan { order: 3; flex: 1 1 100%; justify-content: center; }

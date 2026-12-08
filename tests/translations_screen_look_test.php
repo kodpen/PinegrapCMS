@@ -47,3 +47,21 @@ function test_translations_row_shows_markup_only_with_tags()
 	pg_assert_true(strpos($screen, "((\$row['format'] === 'inline') ? ' pg-tr-inline' : '')") === false, 'the code look no longer follows the format alone');
 	pg_assert_true(strpos($screen, "((\$row['format'] === 'inline') ? '<span class=\"pg-pill pg-tone-gray\">HTML</span>' : '')") === false, 'nor the HTML mark');
 }
+
+// The head and the automation line stay one line each down to 1024 px:
+// the toolbar's spacer (220 px, 160 at least, made for a search box) pushed
+// "Scan for new texts" to a second line, and with "By hand" or an engine not
+// ready the line's sentence pushed "Change" under it at the left. The
+// sentence now takes the room left and wraps in it. On a phone the line
+// keeps the engine and "Change" (and the reason an engine is not ready).
+function test_translations_head_and_automation_keep_one_line()
+{
+	$screen = translations_look_test_screen();
+
+	pg_assert_contains('.pg-tr-head > .pg-toolbar-grow, .pg-tr-automation > .pg-toolbar-grow { flex: 1 1 0; min-width: 0; }', $screen, 'the spacers take only the room left');
+	pg_assert_contains('.pg-tr-automation > .pg-tr-automation-reason, .pg-tr-automation > .pg-tr-automation-note { flex: 1 1 14rem; min-width: 0; }', $screen, 'the sentence wraps in its room');
+	pg_assert_contains('<span class="pg-text-2 small pg-tr-automation-note">\' . $engine_notes[\'manual\']', $screen, 'the by-hand sentence is marked');
+	pg_assert_contains('.pg-tr-automation > .pg-tr-automation-more, .pg-tr-automation > .pg-tr-automation-note { display: none; }', $screen, 'a phone keeps the engine and Change');
+	pg_assert_contains('.pg-tr-automation > .pg-button:last-child { margin-inline-start: auto; }', $screen, 'Change at the end of the phone\'s line, where the toolbar spacer is hidden');
+	pg_assert_contains("\$automation_value(lang('Fallback'), (((\$fallback_key !== '') && isset(\$engines[\$fallback_key])) ? \$engines[\$fallback_key]['label'] : lang('None')), 'pg-tone-gray', true)", $screen, 'the fallback is one of the values a phone leaves out');
+}
