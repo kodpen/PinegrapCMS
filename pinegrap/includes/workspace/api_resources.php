@@ -5918,7 +5918,22 @@ function ws_api_tasks_list($params)
         $filters['delegate'] = $delegate;
     }
 
-    $briefs = ws_tasks_list($viewer, $filters);
+    $filters = array_merge($filters, ws_api_tasks_list_narrow($viewer, $params));
+
+    // Paged only when asked: a caller that sends no cursor keeps the one
+    // page it always had.
+    $cursor = (string) ($params['cursor'] ?? '');
+
+    if (($cursor !== '') && ($cursor !== 'first')) {
+        $filters['after'] = ws_tasks_cursor_decode($cursor);
+
+        if ($filters['after'] === null) {
+            api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
+        }
+    }
+
+    $more = null;
+    $briefs = ws_tasks_list($viewer, $filters, $more);
     $ids = array();
 
     foreach ($briefs as $brief) {
@@ -5934,7 +5949,63 @@ function ws_api_tasks_list($params)
         $out[] = ws_api_task_present($viewer, ws_task($brief['id']), array(), $known);
     }
 
-    api_ok_list($out, $filters['limit']);
+    api_ok_list($out, $filters['limit'], (($cursor !== '') && ($more !== null)) ? ws_tasks_cursor_encode($more) : null);
+}
+
+/**
+ * The filters of GET /workspace/tasks the Board has too: label, column,
+ * search, priority, parent and the due date range, as ws_tasks_list() reads
+ * them. A column the owner may not read answers as one that is not there.
+ *
+ * @param array $viewer
+ * @param array $params
+ * @return array
+ */
+function ws_api_tasks_list_narrow($viewer, $params)
+{
+    $filters = array();
+
+    foreach (array('from', 'to') as $key) {
+        if ((string) ($params[$key] ?? '') !== '') {
+            $date = ws_date_or_null($params[$key]);
+
+            if (!is_string($date)) {
+                api_fail_validation(lang('Write the date as YYYY-MM-DD.'), $key);
+            }
+
+            $filters[$key] = $date;
+        }
+    }
+
+    if ((string) ($params['search'] ?? '') !== '') {
+        $filters['search'] = trim((string) $params['search']);
+    }
+
+    if ((string) ($params['priority'] ?? '') !== '') {
+        $filters['priority'] = (string) $params['priority'];
+    }
+
+    if ((int) ($params['label'] ?? 0) !== 0) {
+        $filters['label'] = (int) $params['label'];
+    }
+
+    if ((int) ($params['parent'] ?? 0) > 0) {
+        $filters['parent'] = (int) $params['parent'];
+    }
+
+    if ((int) ($params['column'] ?? 0) > 0) {
+        $stage = ws_channel_stages_ready() ? db_item("SELECT id, channel_id, status FROM ws_channel_stages WHERE id = '" . (int) $params['column'] . "'") : null;
+        $channel = is_array($stage) ? ws_channel($stage['channel_id']) : null;
+
+        if (!is_array($channel) || !ws_can_read_channel($viewer, $channel)) {
+            api_fail_validation(lang('That column is not on this board.'), 'column');
+        }
+
+        $filters['stage'] = $stage;
+        $filters['stages'] = ws_channel_stages($channel['id']);
+    }
+
+    return $filters;
 }
 
 function ws_api_tasks_get($params)
@@ -6089,6 +6160,20 @@ function ws_api_tasks_create($params)
         $data['assignees'] = empty($data['department_id']) ? array((int) $viewer['id']) : array();
     }
 
+    // The column gives the status a task left without one takes.
+    $stage = null;
+
+    if ((string) ($params['column'] ?? '') !== '') {
+        $stage = ws_api_task_create_stage($viewer, (int) ($data['channel_id'] ?? 0), (string) $params['column']);
+        $picked = ws_task_create_stage_status($stage, array_key_exists('status', $data) ? (string) $data['status'] : '');
+
+        if ($picked === '') {
+            api_fail_validation(lang('That column stands for another status than the one sent.'), 'column');
+        }
+
+        $data['status'] = $picked;
+    }
+
     $after = array(
         'id'               => 0,
         'title'            => (string) ($data['title'] ?? ''),
@@ -6116,13 +6201,42 @@ function ws_api_tasks_create($params)
         api_fail_validation($checked['error'], $checked['field'] ?: null);
     }
 
+    // Its labels and its values of the channel's own fields, checked
+    // against the channel it is made in.
+    $made_in = array('id' => 0, 'channel_id' => (int) ($checked['clean']['channel_id'] ?? 0), 'fields' => '');
+    $labels = null;
+    $values = null;
+
+    if (array_key_exists('labels', $params) && ($params['labels'] !== null)) {
+        $labels = ws_task_labels_check($viewer, $made_in, (array) $params['labels']);
+
+        if (!$labels['ok']) {
+            api_fail_validation($labels['error'], 'labels');
+        }
+    }
+
+    if (array_key_exists('fields', $data)) {
+        $values = ws_task_fields_check($made_in, $data['fields']);
+
+        if (!$values['ok']) {
+            api_fail_validation($values['error'], 'fields');
+        }
+    }
+
     api_dry_run_stop('created', 'workspace_task', array(
         'title'      => $checked['clean']['title'],
         'channel_id' => (int) ($checked['clean']['channel_id'] ?? 0),
         'assignees'  => $checked['clean']['assignees'] ?? array(),
+        'stage_id'   => ($stage !== null) ? (int) $stage['id'] : null,
+        'labels'     => ($labels !== null) ? $labels['ids'] : array(),
         'warnings'   => $warnings,
     ));
 
+    if (($stage !== null) && ((int) $stage['id'] > 0)) {
+        $data['stage_id'] = (int) $stage['id'];
+    }
+
+    unset($data['fields']);
     $result = ws_task_create($viewer, $data);
 
     if (!$result['ok']) {
@@ -6131,6 +6245,14 @@ function ws_api_tasks_create($params)
 
     if ($blocked_by !== null) {
         ws_task_links_set($viewer, ws_task($result['task_id']), $blocked_by);
+    }
+
+    if (($labels !== null) && !empty($labels['ids'])) {
+        ws_task_labels_write(ws_task($result['task_id']), $labels['ids']);
+    }
+
+    if (($values !== null) && !empty($values['values'])) {
+        ws_task_fields_write(ws_task($result['task_id']), $values['values']);
     }
 
     if (!empty($data['channel_id'])) {
@@ -6146,6 +6268,38 @@ function ws_api_tasks_create($params)
     ws_api_log(lang(array('string' => 'workspace task ({var:1}) was created', 'vars' => ws_task_number($result['task_id']))));
 
     api_ok(ws_api_task_present($viewer, ws_task($result['task_id']), $warnings), 201);
+}
+
+/**
+ * The column a new task is put in: one of its channel's board, by id or by
+ * a status key for that status's first column. A channel's board that made
+ * no column of its own gives a column with id 0. Answers 422 on column
+ * otherwise.
+ *
+ * @param array  $viewer
+ * @param int    $channel_id
+ * @param string $ref
+ * @return array id, status
+ */
+function ws_api_task_create_stage($viewer, $channel_id, $ref)
+{
+    if ($channel_id <= 0) {
+        api_fail_validation(lang('A board column needs the task\'s channel.'), 'column');
+    }
+
+    $channel = ws_channel($channel_id);
+
+    if (!ws_can_read_channel($viewer, $channel) || !ws_channel_stages_ready() || !ws_channel_board_available($channel)) {
+        api_fail_validation(lang('This task\'s channel has no board.'), 'column');
+    }
+
+    $stage = ws_channel_stage_find(ws_channel_stages_view($channel), $ref);
+
+    if ($stage === null) {
+        api_fail_validation(lang('That column is not on this board.'), 'column');
+    }
+
+    return $stage;
 }
 
 /**
