@@ -205,3 +205,19 @@ function test_workspace_channel_agents_api_set_answer_counts_requests()
 	pg_assert_same(2, $out['waiting'], 'the requests queued for it');
 	pg_assert_same('waiting', $out['state']);
 }
+
+// The tier is changed by a manager of the channel (ws_can_manage_channel():
+// its owner and staff in it), as the route's refusals say.
+function test_workspace_channel_agents_api_tier_named_for_a_manager()
+{
+	$route = workspace_channel_agents_api_test_route('workspace.channels.agents.set');
+	$tier = null;
+
+	foreach ($route['params'] as $param) {
+		$tier = ($param['name'] === 'tier') ? $param : $tier;
+	}
+
+	pg_assert_true(is_array($tier), 'the tier field');
+	pg_assert_contains('a manager of the channel', $tier['description']);
+	pg_assert_true(strpos($tier['description'], 'owner') === false, 'not the owner alone');
+}

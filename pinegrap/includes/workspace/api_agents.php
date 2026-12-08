@@ -82,7 +82,7 @@ function ws_agent_api_routes()
                 array('name' => 'agent_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'wake_rule', 'in' => 'body', 'type' => 'enum', 'values' => ws_agent_wake_rules(), 'description' => 'mention: its @handle; all: every message; prefix: a message starting with wake_prefix; replies: replies to its own messages.'),
                 array('name' => 'wake_prefix', 'in' => 'body', 'type' => 'string', 'max_length' => 32, 'description' => 'For wake_rule prefix, such as [ci].'),
-                array('name' => 'tier', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 3, 'description' => '1 reading and messages, 2 reversible record changes, 3 irreversible ones. Only the owner of the channel changes it.'),
+                array('name' => 'tier', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 3, 'description' => '1 reading and messages, 2 reversible record changes, 3 irreversible ones. Only a manager of the channel changes it.'),
                 array('name' => 'loop_guard', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether the loop-guard text goes into the agent\'s brief here.'),
             ),
         ),
