@@ -563,6 +563,7 @@
 - list-table-variant-sets.md: The Variant Sets list (product_builder.php's pg_pb_variant_sets_screen()) on the list table driver, printed whole: columns, cells, bulk buttons, sort key, filters
 - list-view-export-action.md: Export this view to Excel on a server list (list_table_export): the button, the hidden form into a frame, the selection, the 1,000-row walk, the 100,000-row limit, refusals, log line
 - list-view-export-core.md: Pure core of "Export this view to Excel" (list_view_export.php): the file's columns, cell text, typed export values, file name, the one-sheet write with a bold frozen heading
+- list-view-export-printed.md: Export this view to Excel on a list printed whole: the session ticket, the second GET heard in pg_list_table_printed(), the 20,000-id limit, refusals, the screens test
 - live-filter-status.md: Live filters that say what they found (API applications, Workspace MCP tools, marketplace picker and category search): hidden status region, empty line, Enter in the MCP tool filter
 - liveform-alert-markup.md: The alert around liveform's errors, warnings and notices: Bootstrap 6 alert component in the panel (PG_PANEL_OUTPUT), Bootstrap 5 markup on sites, the v5 fallback rule
 - liveform-field-names.md: Liveform field names and pagers: aria-label, file id, required import pickers, new-password on outside secret boxes, the Set Password username field, ERP fields

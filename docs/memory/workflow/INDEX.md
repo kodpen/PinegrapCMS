@@ -96,6 +96,7 @@
 - bug-hunt-areas-assist-diff.md: Bug hunt of the difference drawer of an assistant's proposal ("See the difference", assist-diff, PR #14326): five faults fixed, what read clean, what was left
 - bug-hunt-areas-assist-new.md: Bug hunt of the assistant job's New page, new record and new form areas (assist_page_new, assist_record_new, assist_form_new): what was read, fixed in #14327 and left
 - bug-hunt-areas-assist-translation.md: The bug hunt of the assistant box's Translations area (assist_translation.php, 2026-12-08): what was checked, fixed and left
+- bug-hunt-areas-assist-upkeep.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
 - bug-hunt-areas-assistant-bulk-changes.md: Bug hunt of assistant bulk changes (assistant-bulk-changes, bug-hunt-areas-15, PR #12739): the five faults fixed, what was read clean, the card's screen check
 - bug-hunt-areas-audiences.md: Bug hunt of contact groups filled by rules (#6158 to #6418), named by the architect (2026-11-26, request 3055): what was read, the four faults fixed in #11789, what was found clean and what was asked [decision: here]
 - bug-hunt-areas-audit-log-screen.md: Bug hunt of the audit log screen (view_audit_log.php, includes/fn/audit_view.php, 2026-12-05, PR #13778): three faults fixed, what read clean
@@ -230,6 +231,7 @@
 - bug-hunt-areas-ebay-etsy.md: Bug hunt of the eBay and Etsy marketplace connectors (2026-12-01): what was read, the two faults fixed, issue #12742, the screens opened on a sandbox, what read clean and what was left open
 - bug-hunt-areas-ecommerce-settings-rows.md: Bug hunt of Site Settings › Ecommerce rows (2026-12-06, #13889): Payment methods line, Turkish group filter, gateway rows with the store off fixed; what read clean; #13893
 - bug-hunt-areas-edit-file.md: Bug hunt of the File Manager's Edit File screen (2026-12-06, PR #14019): rename, replace, folder, description, design flag, access, audit, links; six faults fixed, what read clean
+- bug-hunt-areas-edit-hold.md: Bug hunt of the edit hold (an agent waits while its message is edited, edit_hold.php and its workspace.js calls): what was read, the two faults fixed, what was left and why
 - bug-hunt-areas-email-a-friend.md: The bug hunt of Email a Friend (2026-12-06, PR #14015): five faults fixed in email_a_friend.php and its screen, what was read clean and what was left
 - bug-hunt-areas-email-designs.md: The bug hunt of e-mail designs (2026-12-06): includes/fn/email_designs.php read, two faults fixed (no unsubscribe link, a name the save refuses), what read clean
 - bug-hunt-areas-email-preferences-privacy-centre.md: Bug hunt of the e-mail preferences address proof (EP1) and the Privacy centre's first-use steps PC1-PC5 (2026-12-03): two faults fixed, one issue, what read clean
@@ -416,6 +418,7 @@
 - bug-hunt-areas-orders-cart-screens.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left [decision: here]
 - bug-hunt-areas-oss-report.md: Bug hunt of area 78 (2026-12-04): the One-Stop Shop Report and the EU VAT rate change notice; two faults fixed in #13349, what read clean
 - bug-hunt-areas-overrides.md: Bug hunt of "Can change per place" (2026-11-28, PR #12241): the three faults fixed in style_designer_overrides.js and component_overrides.php, and what was read clean
+- bug-hunt-areas-page-bridge.md: Bug hunt of a live page's data bridge, the site's end (page_bridge.php, the shell's part, the card's calls), 2026-12-08: three faults fixed, what read clean, what was left and why [decision: decisions-made-workspace-18.md]
 - bug-hunt-areas-page-bulk-edit.md: Bug hunt of bulk page edit (2026-12-08): Pages list Modify Selected (edit_pages.php) and the File Manager bulk page panel; three faults fixed, what was read clean, what was left
 - bug-hunt-areas-page-cache.md: The bug hunt of the built-in page cache (2026-12-08): the gate, invalidation, background writers, router serving, purge and sweep; four faults fixed, what was read clean
 - bug-hunt-areas-page-custom-layout.md: Bug hunt of a page's custom layout (2026-12-05): includes/fn/layouts.php and render_layout(), generated while unmodified, edit and reset; what was fixed and what read clean [decision: decisions-made-product-171.md]
@@ -441,6 +444,7 @@
 - bug-hunt-areas-pdf-merge.md: Bug hunt of the PDF merger behind Print Labels (2026-12-06): three faults fixed (nested keys read as a dictionary's own, /Kids as a reference, tree nodes without /Type), what read clean, what was left
 - bug-hunt-areas-people.md: Bug hunt of the Workspace team (2026-12-08, PR #14296): disabled accounts left the team, a department save keeps the rows of people taken out of it, what read clean
 - bug-hunt-areas-performance-log.md: Bug hunt of the Performance Log screen (2026-12-06, #13945): five faults fixed, no issue opened, what was read clean and what was left
+- bug-hunt-areas-person-status.md: Bug hunt of a person's own status (PS1 to PS4: person_status.php, api_person_status.php, /mystatus, the People block, the agent question's away line), PR #14361: what it fixed and what read clean
 - bug-hunt-areas-personal-ical.md: Bug hunt of the Workspace personal iCal feed (includes/workspace/personal_ical.php, workspace_calendar_feed.php), PR #13576: what it fixed and what read clean
 - bug-hunt-areas-personal-plan-mail.md: The bug hunt of Workspace Add to my calendar on a mail (2026-12-08): three faults fixed in the drawer's fill and the card's state, what read clean, what was left
 - bug-hunt-areas-personal-plan-repeat.md: The bug hunt of Workspace repeating personal plans (2026-12-05, PR #13673): three faults fixed around clock changes and empty series, what read clean
@@ -500,6 +504,7 @@
 - bug-hunt-areas-release-bundle.md: Bug hunt of publishing and taking back a release bundle (agent channel message 10241, area a, #10614): five faults fixed, what was read clean [decision: here]
 - bug-hunt-areas-rich-text-editor.md: Bug hunt of the panel's rich text editor after its update to CKEditor 4.22.1 (2026-12-01): three faults fixed, what was read and opened on a sandbox and found clean, what was not reached
 - bug-hunt-areas-rights-new-screens.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
+- bug-hunt-areas-roadmap-templates.md: Bug hunt of the team's roadmap templates (2026-12-08): Save as team template, the chooser, Team templates under New roadmap, delete, the draft; four fixes, what read clean, what is left
 - bug-hunt-areas-sales-map-world.md: Bug hunt of the Sales map card's world map and the country links to the orders list (2026-12-05, #13455): four faults fixed, what read clean
 - bug-hunt-areas-sales-watch.md: Bug hunt of the Sales watch (PR #12858): orders stopped, payment broken, the price error shield, the return spike, the settings and the report route; two faults fixed, one issue, what read clean
 - bug-hunt-areas-satisfaction-surveys.md: Bug hunt of the satisfaction surveys (architect, 2026-11-26, request 3016, K2): faults fixed, what was read clean, what was left and asked [decision: here]

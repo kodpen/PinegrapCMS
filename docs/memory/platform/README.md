@@ -38,7 +38,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `office-sheet-*`: 21 files; start at `office-sheets.md`.
 - `vendor-api-*`: 6 files.
 - `visitor-push-*`: 11 files; start at `visitor-push.md`.
-- `whatsapp-template-*`: 6 files; start at `whatsapp-templates.md`.
+- `whatsapp-template-*`: 7 files; start at `whatsapp-templates.md`.
 
 ## Files
 
