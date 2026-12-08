@@ -145,3 +145,39 @@ function test_prototype_map_hidden_ids()
 	pg_assert_same(array(9), pg_proto_map_hidden_ids(array(7, 9, 10), array(7 => 'about', 9 => 'secret'), $maps));
 	pg_assert_same(array(), pg_proto_map_hidden_ids(array(), array(), $maps));
 }
+
+// A menu item's page address is written as the site prints it
+// (encode_url_path()): a page name holding ?, # or % still reads back as
+// that page's name.
+function test_prototype_map_menu_link_encodes_page_name()
+{
+	$tree = pg_menu_tree_from_rows(array(
+		array('id' => 1, 'parent_id' => 0, 'name' => 'FAQ', 'link_page_id' => 10, 'link_page_name' => 'faq?', 'link_page_folder_id' => 1, 'link_url' => '', 'link_target' => ''),
+		array('id' => 2, 'parent_id' => 0, 'name' => 'Sale', 'link_page_id' => 11, 'link_page_name' => '50%off', 'link_page_folder_id' => 1, 'link_url' => '', 'link_target' => ''),
+	), array());
+	$links = pg_proto_map_menu_links($tree, array('path' => '/'), function () { return false; });
+
+	pg_assert_same(array('/faq%3F', '/50%25off'), array_column($links, 'href'), 'the page names encoded as a path');
+	pg_assert_same(array('faq?', '50%off'), pg_proto_map_items(array_column($links, 'href'), prototype_map_test_env()), 'and read back as the page names');
+}
+
+// An address in the old format (/pages/name) reaches the page after it, as
+// the router sends it there: one reaching a hidden page comes back hidden,
+// not broken.
+function test_prototype_map_visible_old_address_is_hidden()
+{
+	$maps = pg_link_maps_fold(array(
+		'pages' => array(
+			'about' => array('id' => 1, 'type' => 'standard', 'layout_type' => 'custom', 'folder' => 1),
+			'staff' => array('id' => 2, 'type' => 'catalog', 'layout_type' => 'custom', 'folder' => 9),
+		),
+		'files' => array(),
+		'short_links' => array(),
+		'products' => array(),
+		'product_groups' => array(),
+		'home_page_id' => 1,
+	));
+	$visible = pg_proto_map_visible($maps, array('pages/staff', 'Pages/Staff/red', 'pages/about', 'pages'), function ($page_id, $folder_id) { return $folder_id === 9; });
+
+	pg_assert_same(array('pages/staff', 'Pages/Staff/red'), $visible['hidden'], 'old addresses of the hidden page are hidden');
+}
