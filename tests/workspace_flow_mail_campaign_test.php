@@ -139,3 +139,22 @@ function test_workspace_flow_mail_campaign_plain_footer()
 	pg_assert_true(substr($plain, -21) === "https://example.com/p", 'the link last');
 	pg_assert_same("Hello\n\nAcme", ws_flow_mail_unsubscribe_footer("Hello", 'plain_text', '', 'Acme'), 'no link without a key, the organization still');
 }
+
+// The footer goes in as written: a "$1" or "\0" in the organization's name
+// or address is text, not a reference to a matched part.
+function test_workspace_flow_mail_campaign_footer_kept_as_written()
+{
+	$organization = array('name' => 'Cash$1 Shop', 'address_1' => 'Block A\\0 St', 'address_2' => '', 'city' => 'Izmir', 'state' => '', 'zip_code' => '', 'country' => '');
+	$page = ws_flow_mail_page_html('<html><head></head><body>Hi</body></html>', true, 'https://example.com', 'P', 'example.com', $organization, 'https://example.com/p?id=' . ws_flow_mail_preferences_placeholder());
+
+	pg_assert_true(strpos($page, 'Cash$1 Shop') !== false, 'a dollar and a digit kept');
+	pg_assert_true(strpos($page, 'Block A\\0 St') !== false, 'a backslash and a digit kept');
+	pg_assert_same(1, substr_count($page, '</body>'), 'one end of the body');
+
+	$plain = ws_flow_mail_unsubscribe_footer('<html><body>Hi</body></html>', 'html', 'https://example.com/p', 'Cash$1 Shop Block A\\0 St');
+
+	pg_assert_true(strpos($plain, 'Cash$1 Shop Block A\\0 St') !== false, 'the plain marketing footer too');
+	pg_assert_same(1, substr_count($plain, '</body>'));
+	pg_assert_same('Text<p>F</p>', ws_flow_mail_before_body_end('Text', '<p>F</p>'), 'no </body>: at the end');
+	pg_assert_same('<body>A</body><p>F</p></BODY>', ws_flow_mail_before_body_end('<body>A</body></BODY>', '<p>F</p>'), 'before the last </body>');
+}
