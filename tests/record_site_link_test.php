@@ -63,6 +63,14 @@ function test_record_site_open_record()
 	pg_assert_same(null, pg_rec_site_open_record(7, $widgets, $record, function () { return false; }), 'no right on the record\'s own screen');
 	pg_assert_same(null, pg_rec_site_open_record(7, $widgets, null, $yes), 'no such record');
 	pg_assert_same(null, pg_rec_site_open_record(0, $widgets, $record, $yes), 'no page open');
+	// A collection in the Recycle Bin: the editor's read answers "missing"
+	// (pg_rec_edit_item()), so the toast must not offer the record.
+	pg_assert_same(null, pg_rec_site_open_record(7, $widgets, array_merge($record, array('binned' => true)), $yes), 'a collection in the Recycle Bin');
+	pg_assert_same(
+		array('page_id' => 7, 'sid' => 71, 'id' => 42, 'title' => 'Spring sale'),
+		pg_rec_site_open_record(7, $widgets, array_merge($record, array('binned' => false)), $yes),
+		'a collection outside the bin'
+	);
 }
 
 // The ?record= value: a positive whole number, else none.
@@ -80,6 +88,9 @@ function test_record_site_designer_wiring()
 {
 	$screen = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/designer_screen.php');
 	pg_assert_contains("'openRecord'    => \$sd_component ? null : pg_rec_site_open_record_read(\$user, \$active_page_id,", $screen);
+
+	$fn = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/record_site_link.php');
+	pg_assert_contains("\$record['binned'] = pg_folder_binned((int) \$record['folder_id']);", $fn, 'the read marks a collection in the bin');
 
 	$src = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js');
 	pg_assert_contains("u.searchParams.delete('record');", $src, 'the parameter leaves the address');

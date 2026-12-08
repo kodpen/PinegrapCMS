@@ -11,8 +11,9 @@
  * and the way back) for a page of a visual design the person may edit in
  * the designer. The designer side reads ?record= once the editor opens on
  * that page and answers the record to open, only when the page shows one
- * record of its collection and the person may edit it on its own screen
- * (pg_rec_edit_may()); the editor then does what a row of the Pages
+ * record of its collection, the collection is outside the Recycle Bin and
+ * the person may edit the record on its own screen (pg_rec_edit_may());
+ * the editor then does what a row of the Pages
  * window's "Content" tab does.
  *
  * @author      Erdal Güral (Kodpen)
@@ -115,11 +116,13 @@ function pg_rec_site_record_param($value)
 /**
  * The record the designer opens on its page: the first widget of the page
  * that shows one record of the record's collection, for who may edit the
- * record on its own screen. null when there is none. Pure.
+ * record on its own screen. null when there is none, and for a collection
+ * in the Recycle Bin, whose items the editor reads as missing
+ * (pg_rec_edit_item()). Pure.
  *
  * @param int           $page_id the page the editor opens
  * @param array         $widgets the page's widgets (pg_sw_page_widgets())
- * @param array|null    $record  id, form_page_id, title, reference_code
+ * @param array|null    $record  id, form_page_id, title, reference_code, binned
  * @param callable      $may     function (): bool, pg_rec_edit_may() of the record's form
  * @return array|null page_id, sid, id, title
  */
@@ -127,7 +130,7 @@ function pg_rec_site_open_record($page_id, $widgets, $record, $may)
 {
     $page_id = (int) $page_id;
 
-    if (($page_id <= 0) || !is_array($record) || ((int) ($record['id'] ?? 0) <= 0)) {
+    if (($page_id <= 0) || !is_array($record) || ((int) ($record['id'] ?? 0) <= 0) || !empty($record['binned'])) {
         return null;
     }
 
@@ -172,6 +175,7 @@ function pg_rec_site_open_record_read($user, $page_id, $param)
         return null;
     }
 
+    $record['binned'] = pg_folder_binned((int) $record['folder_id']);
     $record['title'] = (string) db_value(
         "SELECT form_data.data FROM form_data
         INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
