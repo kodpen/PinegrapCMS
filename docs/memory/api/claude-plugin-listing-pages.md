@@ -17,7 +17,8 @@ description: The Claude plugin's public pages (architect 2026-12-08): all on pin
 
 ## Who writes them, and when?
 - A session on the owner's machine, as every pinegrap.com page (`workflow/user-docs-writing.md`), after CB3: `/claude` is written from the bundle's README and skills.
-- The privacy policy's text is read by the owner before the page is public; a legal text is not published on a session's own word.
+- Owner (2026-12-08) read the privacy policy's draft and approved it: "Evet, uygun". The approved text is `PRIVACY.md` in the plugin's repository, and the page is published from it.
+- A change to what the policy claims is read by him again; a legal text is not published on a session's own word.
 - A new documentation page adds its link to the Docs menu of every English page.
 
 ## What does the privacy policy say?
