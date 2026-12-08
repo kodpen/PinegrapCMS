@@ -2028,6 +2028,7 @@
     "No label was created: {var:1}": "Etiket oluşturulmadı: {var:1}",
     "No label yet": "Henüz etiket yok",
     "No label yet. A label names a kind of work in a colour, and every channel's tasks can carry the team's labels.": "Henüz etiket yok. Etiket bir iş türünü bir renkle adlandırır; her kanalın görevleri ekibin etiketlerini taşıyabilir.",
+    "No labels yet: add them in Team settings or on a task.": "Henüz etiket yok: Ekip ayarlarından ya da bir görevden ekleyin.",
     "No language is set to it yet.": "Henüz bu motora ayarlı bir dil yok.",
     "No late entry once the dome is dark": "Kubbe karardıktan sonra içeri girilmez",
     "No late fees for children": "Çocuklara gecikme ücreti yok",

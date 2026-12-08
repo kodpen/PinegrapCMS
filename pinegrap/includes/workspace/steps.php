@@ -503,6 +503,7 @@ function ws_step_config_normalize($kind, $config)
                 'priority'    => in_array($priority, array('low', 'normal', 'high', 'urgent'), true) ? $priority : 'normal',
                 // A column of the channel's board, 0 for its first "To do".
                 'stage_id'    => $number($config['stage_id'] ?? 0),
+                'labels'      => ws_flow_task_labels_normalize($config['labels'] ?? array()),
             );
 
         case 'webhook':
@@ -967,6 +968,26 @@ function ws_step_action($kind, $config)
     }
 
     return array('type' => (string) (ws_step_kinds()[$kind]['type'] ?? $kind)) + $config;
+}
+
+/**
+ * The labels a task or task_open box puts on the task it opens: label ids,
+ * each once, in the order given, WS_TASK_LABELS_MAX (10) at most. Pure.
+ *
+ * @param mixed $value
+ * @return int[]
+ */
+function ws_flow_task_labels_normalize($value)
+{
+    $ids = array();
+
+    foreach ((is_array($value) ? $value : array()) as $id) {
+        if (is_scalar($id) && !is_bool($id) && (preg_match('/^\d{1,10}$/', trim((string) $id)) === 1) && ((int) $id > 0)) {
+            $ids[(int) $id] = (int) $id;
+        }
+    }
+
+    return array_slice(array_values($ids), 0, defined('WS_TASK_LABELS_MAX') ? WS_TASK_LABELS_MAX : 10);
 }
 
 /**
@@ -2377,6 +2398,12 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         $done = ws_scheduled_do($owner, $row, $action, $step_context);
     }
 
+    // The labels go on the task it opened; no scheduled action's step
+    // carries them.
+    if (($kind === 'task_open') && !empty($done['ok']) && ((int) ($done['task_id'] ?? 0) > 0)) {
+        ws_flow_task_labels_put($owner, (int) $done['task_id'], $config['labels'] ?? array());
+    }
+
     ws_event_depth($outer_depth - 1);
 
     // An approval box asked: it waits for the request to end
@@ -2701,6 +2728,12 @@ function ws_flow_box_try($viewer, $flow, $data)
         // does (ws_flow_condition_run()).
         if ($check['rule']['type'] === 'value') {
             $held = ws_flow_condition_value_holds($check['rule'], $values, $graph);
+
+            return array('outcome' => ws_flow_condition_settlement($held['holds'])['outcome'], 'said' => $held['text']) + $answer;
+        }
+
+        if ($check['rule']['type'] === 'task_label') {
+            $held = ws_flow_condition_label_looked($owner, $check['rule'], $values);
 
             return array('outcome' => ws_flow_condition_settlement($held['holds'])['outcome'], 'said' => $held['text']) + $answer;
         }

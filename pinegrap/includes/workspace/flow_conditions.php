@@ -4,7 +4,8 @@
  *
  * Workspace - the condition box of a flow: one rule of a scheduled action's
  * conditions (a working day, days of the week, hours of the day, a count,
- * a record's field) or a value of the run ({{node.*}}, {{trigger.*}}), checked with the flow owner's rights when the flow is
+ * a record's field), a value of the run ({{node.*}}, {{trigger.*}}) or a
+ * label on the task a value of the run names, checked with the flow owner's rights when the flow is
  * published and again each time the box runs (ws_scheduled_rule_input()),
  * and looked at by ws_scheduled_rules_hold() unchanged. The box leaves on
  * yes when the rule holds and on no when it does not, keeping the reason; a
@@ -29,7 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_flow_condition_types()
 {
-    return array('workday', 'weekdays', 'hours', 'metric', 'record', 'value');
+    return array('workday', 'weekdays', 'hours', 'metric', 'record', 'value', 'task_label');
 }
 
 /**
@@ -67,6 +68,8 @@ function ws_flow_condition_outcomes()
  *   record:   record, id, field, op, value
  *   value:    ref (one {{node.<id>.<field>}} or {{trigger.<field>}}), op,
  *             value
+ *   task_label: task (one such reference naming a task id), label (a
+ *             label id)
  *
  * @param mixed $config
  * @return array rule
@@ -119,18 +122,34 @@ function ws_flow_condition_normalize($config)
             ));
 
         case 'value':
-            $ref = is_string($rule['ref'] ?? null) ? trim($rule['ref']) : '';
             $op = ws_flow_token($rule['op'] ?? 'eq', 16);
 
             return array('rule' => array(
                 'type'  => 'value',
-                'ref'   => (preg_match('/^\{\{(?:node\.[a-z][a-z0-9_]{0,31}|trigger)\.[a-z_][a-z0-9_]{0,31}\}\}$/', $ref) === 1) ? $ref : '',
+                'ref'   => ws_flow_condition_ref($rule['ref'] ?? ''),
                 'op'    => in_array($op, ws_flow_condition_value_operators(), true) ? $op : 'eq',
                 'value' => ws_flow_line($rule['value'] ?? '', 500),
             ));
+
+        case 'task_label':
+            return array('rule' => array('type' => 'task_label', 'task' => ws_flow_condition_ref($rule['task'] ?? ''), 'label' => $number($rule['label'] ?? 0)));
     }
 
     return array('rule' => array('type' => ''));
+}
+
+/**
+ * One value of the run as a rule keeps it: a whole {{node.<id>.<field>}} or
+ * {{trigger.<field>}}, else ''. Pure.
+ *
+ * @param mixed $ref
+ * @return string
+ */
+function ws_flow_condition_ref($ref)
+{
+    $ref = is_string($ref) ? trim($ref) : '';
+
+    return (preg_match('/^\{\{(?:node\.[a-z][a-z0-9_]{0,31}|trigger)\.[a-z_][a-z0-9_]{0,31}\}\}$/', $ref) === 1) ? $ref : '';
 }
 
 /**
@@ -170,6 +189,19 @@ function ws_flow_condition_problems($config, $name)
             return ws_flow_condition_number_missing($rule)
                 ? array(lang(array('string' => 'The box {var:1} compares sizes: {var:2} is not a number.', 'vars' => array($name, $rule['value']))))
                 : array();
+
+        case 'task_label':
+            $problems = array();
+
+            if ($rule['task'] === '') {
+                $problems[] = lang(array('string' => 'The box {var:1} needs the task it looks at.', 'vars' => $name));
+            }
+
+            if ((int) $rule['label'] <= 0) {
+                $problems[] = lang(array('string' => 'The box {var:1} needs the label it looks for.', 'vars' => $name));
+            }
+
+            return $problems;
     }
 
     return array();
@@ -209,7 +241,117 @@ function ws_flow_condition_check($viewer, $config)
             : array('ok' => true, 'error' => '', 'rule' => $config['rule']);
     }
 
+    if ($rule['type'] === 'task_label') {
+        return ws_flow_condition_label_check($viewer, ws_flow_condition_normalize(array('rule' => $rule))['rule']);
+    }
+
     return ws_scheduled_rule_input($viewer, $rule);
+}
+
+/**
+ * Checks a task label rule with somebody's rights: the task is one value of
+ * the run (the reference check answers for its box), the label must exist,
+ * be active and be the team's or one of a channel they read.
+ *
+ * @param array $viewer
+ * @param array $rule ws_flow_condition_normalize() task_label rule
+ * @return array ok, error, rule
+ */
+function ws_flow_condition_label_check($viewer, $rule)
+{
+    $fail = function ($error) {
+        return array('ok' => false, 'error' => $error, 'rule' => null);
+    };
+
+    if ($rule['task'] === '') {
+        return $fail(lang('Choose the task the box looks at.'));
+    }
+
+    if ((int) $rule['label'] <= 0) {
+        return $fail(lang('Choose the label the box looks for.'));
+    }
+
+    $label = function_exists('ws_label') ? ws_label((int) $rule['label']) : null;
+
+    // A channel's label the person cannot read counts as missing.
+    if (!$label || (((int) $label['channel_id'] > 0) && !ws_label_can_read($viewer, (int) $label['channel_id']))) {
+        return $fail(lang('The label the box looks for no longer exists.'));
+    }
+
+    if ((int) $label['archived_at'] > 0) {
+        return $fail(lang(array('string' => 'The label “{var:1}” the box looks for is archived.', 'vars' => (string) $label['name'])));
+    }
+
+    return array('ok' => true, 'error' => '', 'rule' => $rule + array('name' => (string) $label['name']));
+}
+
+/**
+ * Whether a task carries a label. Pure.
+ *
+ * @param int[] $task_label_ids ws_task_label_ids()
+ * @param int   $label_id
+ * @return bool
+ */
+function ws_flow_condition_label_holds($task_label_ids, $label_id)
+{
+    return ((int) $label_id > 0) && in_array((int) $label_id, array_map('intval', (array) $task_label_ids), true);
+}
+
+/**
+ * The task id a task label rule reads from the run's values: a whole
+ * number above 0, else 0 (a box skipped, a value that is no task). Pure.
+ *
+ * @param string $ref    {{node.<id>.<field>}} or {{trigger.<field>}}
+ * @param array  $values ws_step_node_values(), the trigger's under WS_STEP_TRIGGER
+ * @return int
+ */
+function ws_flow_condition_task_id($ref, $values)
+{
+    if (preg_match(WS_STEP_VALUE_PATTERN, (string) $ref, $match) !== 1) {
+        return 0;
+    }
+
+    $value = trim((string) ($values[ws_step_value_box($match)][$match[2]] ?? ''));
+
+    return (preg_match('/^\d{1,10}$/', $value) === 1) ? (int) $value : 0;
+}
+
+/**
+ * Whether the task a value of the run names carries the rule's label, with
+ * the owner's rights: a task they may not see carries none for the box.
+ *
+ * @param array $owner
+ * @param array $rule   ws_flow_condition_label_check() rule
+ * @param array $values the run's values (ws_step_run_values())
+ * @return array holds, text
+ */
+function ws_flow_condition_label_looked($owner, $rule, $values)
+{
+    $task_id = ws_flow_condition_task_id($rule['task'], $values);
+    $task = ($task_id > 0) ? ws_task($task_id) : null;
+    $ids = ($task && ws_can_see_task($owner, $task)) ? ws_task_label_ids($task_id) : array();
+    $holds = ws_flow_condition_label_holds($ids, $rule['label']);
+
+    return array('holds' => $holds, 'text' => ws_flow_condition_label_text($holds, ($task_id > 0) ? ws_task_number($task_id) : '', (string) $rule['name']));
+}
+
+/**
+ * The sentence a task label rule's box keeps. Pure.
+ *
+ * @param bool   $holds
+ * @param string $task  the task's number as shown (T-12), '' for none named
+ * @param string $label the label's name
+ * @return string
+ */
+function ws_flow_condition_label_text($holds, $task, $label)
+{
+    if ($task === '') {
+        return lang('The condition did not hold: the run named no task.');
+    }
+
+    return $holds
+        ? lang(array('string' => 'The condition held: task {var:1} carries the label “{var:2}”.', 'vars' => array($task, $label)))
+        : lang(array('string' => 'The condition did not hold: task {var:1} does not carry the label “{var:2}”.', 'vars' => array($task, $label)));
 }
 
 /**
@@ -253,7 +395,8 @@ function ws_flow_condition_settlement($holds)
  * them: the record a rule looks at may be one they may not open, and the
  * value it is compared with a customer's data or a figure of the business.
  * They read the kind of rule, the count or the kind of record and field, and
- * the comparison. Pure.
+ * the comparison. A task label rule is read whole: the label is one the
+ * team sees on its tasks, the task a value of the run. Pure.
  *
  * @param array $config ws_flow_condition_normalize()
  * @return array
@@ -299,6 +442,14 @@ function ws_flow_condition_run($run, $step, $node, $owner)
         $graph = ws_flow_run_graph($run);
         $values = ws_step_run_values($run, $graph, $owner, ws_flow_run_context($run), $step);
         $held = ws_flow_condition_value_holds($check['rule'], $values, $graph);
+        $end = ws_flow_condition_settlement($held['holds']);
+
+        ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], $held['text']);
+        return;
+    }
+
+    if ($check['rule']['type'] === 'task_label') {
+        $held = ws_flow_condition_label_looked($owner, $check['rule'], ws_step_run_values($run, ws_flow_run_graph($run), $owner, ws_flow_run_context($run), $step));
         $end = ws_flow_condition_settlement($held['holds']);
 
         ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], $held['text']);

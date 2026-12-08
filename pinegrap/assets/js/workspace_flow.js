@@ -4489,6 +4489,10 @@
         if (node.kind === 'condition') {
             var rule = config.rule || {};
 
+            if ((rule.type === 'task_label') && (typeof rule.task === 'string') && rule.task) {
+                return [{ key: 'rule', label: t('fl_cond_task_ref'), text: rule.task }];
+            }
+
             return ((rule.type === 'value') && (typeof rule.ref === 'string') && rule.ref) ? [{ key: 'rule', label: t('fl_cond_value_ref'), text: rule.ref }] : [];
         }
 
@@ -9609,6 +9613,7 @@
             refreshNode(node);
         });
         box.appendChild(field(t('fl_priority'), priority));
+        taskLabelsField(box, node);
 
         // The home channel's board: the column the task opens in.
         stageField(box, node, (state.flow && state.flow.channel_id) || 0);
@@ -10202,6 +10207,7 @@
             refreshNode(node);
         });
         box.appendChild(field(t('fl_priority'), priority));
+        taskLabelsField(box, node);
         box.appendChild(valueField(node, t('fl_description'), config.description, 8000, function (value) {
             config.description = value;
             refreshNode(node);
@@ -13680,6 +13686,12 @@
             return named ? named.label : (rule.ref ? rule.ref.slice(2, -2) : t('fl_cond_none'));
         }
 
+        if (rule.type === 'task_label') {
+            var label = flowLabels().filter(function (item) { return item.id === rule.label; })[0];
+
+            return label ? t('fl_cond_label') + ': ' + label.name : t('fl_cond_none');
+        }
+
         if (rule.type === 'workday') {
             return t('fl_cond_workday');
         }
@@ -13714,7 +13726,7 @@
     function conditionFields(box, node) {
         var config = node.config;
         var rule = config.rule = (config.rule && typeof config.rule === 'object') ? config.rule : { type: '' };
-        var types = [['', t('fl_cond_pick')], ['workday', t('fl_cond_workday')], ['weekdays', t('fl_cond_weekdays')], ['hours', t('fl_cond_hours')], ['metric', t('fl_cond_metric')], ['record', t('fl_cond_record')], ['value', t('fl_cond_value_rule')]];
+        var types = [['', t('fl_cond_pick')], ['workday', t('fl_cond_workday')], ['weekdays', t('fl_cond_weekdays')], ['hours', t('fl_cond_hours')], ['metric', t('fl_cond_metric')], ['record', t('fl_cond_record')], ['value', t('fl_cond_value_rule')], ['task_label', t('fl_cond_task_label')]];
         var type = K.select(types, rule.type || '');
         var changed = function () {
             refreshNode(node);
@@ -13735,6 +13747,11 @@
 
             if (type.value === 'value') {
                 config.rule.ref = '';
+            }
+
+            if (type.value === 'task_label') {
+                config.rule.task = '';
+                config.rule.label = 0;
             }
 
             refreshNode(node);
@@ -13794,6 +13811,108 @@
         if (rule.type === 'value') {
             conditionValueRule(box, node, rule);
         }
+
+        if (rule.type === 'task_label') {
+            conditionLabelRule(box, node, rule);
+        }
+    }
+
+    // The labels a box may name (ws_flow_labels_offered()): the team's, then
+    // each channel's the person reads.
+    function flowLabels() {
+        return (FL.steps || {}).labels || [];
+    }
+
+    // A label as a list names it: a channel's after its channel's name.
+    function flowLabelName(label) {
+        var channel = label.channel_id ? (BOOT.channels || []).filter(function (item) { return item.id === label.channel_id; })[0] : null;
+
+        return (label.channel_id ? '#' + (channel ? channel.name : label.channel_id) + ' › ' : '') + label.name;
+    }
+
+    // A task's label looked for: the task a number of the run names (a
+    // number value of a box before this one, or of what started the run),
+    // and the label (ws_flow_condition_normalize() task_label).
+    function conditionLabelRule(box, node, rule) {
+        var options = [['', t('fl_cond_task_pick')]];
+        var known = {};
+
+        valueGroups(node).forEach(function (group) {
+            group.values.forEach(function (value) {
+                if (value.type === 'number') {
+                    known[value.token] = true;
+                    options.push([value.token, nameOf(group.node) + ' › ' + value.label + (group.skipped ? ' (' + t('fl_values_skipped') + ')' : '')]);
+                }
+            });
+        });
+
+        if (rule.task && !known[rule.task]) {
+            options.push([rule.task, rule.task.slice(2, -2)]);
+        }
+
+        var task = K.select(options, rule.task || '');
+
+        task.addEventListener('change', function () {
+            rule.task = task.value;
+            refreshNode(node);
+        });
+        box.appendChild(field(t('fl_cond_task_ref'), task, (options.length > 1) ? t('fl_cond_task_help') : t('fl_values_none')));
+
+        var labels = [['0', t('fl_cond_label_pick')]].concat(flowLabels().map(function (label) { return [String(label.id), flowLabelName(label)]; }));
+
+        if (rule.label && !flowLabels().some(function (label) { return label.id === rule.label; })) {
+            labels.push([String(rule.label), '#' + rule.label]);
+        }
+
+        var label = K.select(labels, String(rule.label || 0));
+
+        label.addEventListener('change', function () {
+            rule.label = parseInt(label.value, 10) || 0;
+            refreshNode(node);
+        });
+        box.appendChild(field(t('fl_cond_label'), label, flowLabels().length ? '' : t('fl_labels_none')));
+    }
+
+    // The labels a task box puts on the task it opens, ticked from the
+    // offered ones, 10 at most (ws_flow_task_labels_normalize()); one no
+    // longer offered stays ticked until it is taken off.
+    function taskLabelsField(box, node) {
+        var config = node.config;
+        var chosen = config.labels = Array.isArray(config.labels) ? config.labels : [];
+        var list = el('div', 'wsf-people-list');
+        var offered = flowLabels().slice();
+
+        chosen.forEach(function (id) {
+            if (!offered.some(function (label) { return label.id === id; })) {
+                offered.push({ id: id, name: '#' + id, channel_id: 0 });
+            }
+        });
+
+        list.setAttribute('role', 'group');
+        list.setAttribute('aria-label', t('fl_task_labels'));
+        offered.forEach(function (label) {
+            var row = el('label', 'wsf-person');
+            var check = el('input', 'check m-0');
+
+            check.type = 'checkbox';
+            check.checked = chosen.indexOf(label.id) !== -1;
+            check.disabled = !state.edit;
+            check.addEventListener('change', function () {
+                var now = config.labels.filter(function (id) { return id !== label.id; });
+
+                if (check.checked && (now.length < 10)) {
+                    now.push(label.id);
+                }
+
+                check.checked = now.indexOf(label.id) !== -1;
+                config.labels = now;
+                refreshNode(node);
+            });
+            row.appendChild(check);
+            row.appendChild(document.createTextNode(flowLabelName(label)));
+            list.appendChild(row);
+        });
+        box.appendChild(field(t('fl_task_labels'), offered.length ? list : el('div', 'fg-secondary', t('fl_labels_none')), offered.length ? t('fl_task_labels_help') : ''));
     }
 
     // The comparisons a value takes by its type (ws_flow_condition_value_operators()).
@@ -14910,7 +15029,7 @@
         var config = {};
 
         if (kind === 'task') {
-            config = { title: '', description: '', assignees: [], assign: 'creator', due_in: '', priority: 'normal', timeout: '', stage_id: 0 };
+            config = { title: '', description: '', assignees: [], assign: 'creator', due_in: '', priority: 'normal', timeout: '', stage_id: 0, labels: [] };
         } else if (kind === 'manual') {
             config = { subject: '' };
         } else if (kind === 'post') {
@@ -14924,7 +15043,7 @@
         } else if (kind === 'notify') {
             config = { user_ids: [], text: '' };
         } else if (kind === 'task_open') {
-            config = { title: '', description: '', assignees: [], channel_id: 0, due_in: '', priority: 'normal', stage_id: 0 };
+            config = { title: '', description: '', assignees: [], channel_id: 0, due_in: '', priority: 'normal', stage_id: 0, labels: [] };
         } else if (kind === 'webhook') {
             config = { url: '', format: 'generic', text: '' };
         } else if (kind === 'web_check') {

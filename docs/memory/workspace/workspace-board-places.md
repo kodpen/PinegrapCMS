@@ -14,7 +14,7 @@ description: Every place a Workspace task shows (board, drawer, My Tasks, calend
 ## What does a label put where?
 - Board: chips, "Filter" › "Label", "By label". List: chips and "Filter". Drawer: the "Labels" row. Channel task card: chips.
 - My Tasks: tone dots on the row, chips on the card, "Filter". Planning Board and calendar: tone dots, three at most. The customer's history: chips on a task's line.
-- `/task` and an item made into a task: `#name`, an existing label only. Flows: a condition and a box field. API, MCP, webhooks: `labels` (also on the board read's cards, its `label` filter), the label routes, `workspace.task.labels_changed`. Channel templates and export: the labels.
+- `/task` and an item made into a task: `#name`, an existing label only. Flows: the condition "The task's label is" and the "Labels" field of the Task and "Open a task without waiting" boxes (`workspace-flows-task-labels.md`). API, MCP, webhooks: `labels` (also on the board read's cards, its `label` filter), the label routes, `workspace.task.labels_changed`. Channel templates and export: the labels.
 
 ## What do files and the cover put where?
 - Board: the cover ("Show covers") and the paper clip. List and My Tasks: the paper clip with the count. Drawer: the fold "Files". Channel task card: the cover when the channel shows covers. API: `files` and `cover` on the single task; `cover` and `files_count` on the board read's cards. Elsewhere: nothing.

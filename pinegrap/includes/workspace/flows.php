@@ -594,7 +594,8 @@ function ws_flow_task_event_person($context, $fallback, $usable)
  *         'event_person': who gets the task when the event names nobody on
  *         the team), due_in ('' or 0-3650 days), priority, timeout ('' for
  *         none, else 1 to WS_FLOW_TIMEOUT_MAX hours: the box leaves on
- *         timeout when its task is still open by then)
+ *         timeout when its task is still open by then), labels (label ids,
+ *         ws_flow_task_labels_normalize())
  * condition: ws_flow_condition_normalize()
  * delay: ws_flow_delay_normalize()
  * start_flow: ws_flow_chain_normalize()
@@ -644,6 +645,7 @@ function ws_flow_config_normalize($kind, $config)
                 'timeout'     => (is_bool($timeout) || !is_numeric($timeout)) ? '' : max(1, min(defined('WS_FLOW_TIMEOUT_MAX') ? WS_FLOW_TIMEOUT_MAX : 720, (int) $timeout)),
                 // A column of the home channel's board, 0 for its first "To do".
                 'stage_id'    => (is_bool($config['stage_id'] ?? 0) || !is_numeric($config['stage_id'] ?? 0)) ? 0 : max(0, (int) ($config['stage_id'] ?? 0)),
+                'labels'      => function_exists('ws_flow_task_labels_normalize') ? ws_flow_task_labels_normalize($config['labels'] ?? array()) : array(),
             );
 
         case 'web':
@@ -1098,11 +1100,13 @@ function ws_flow_node_texts($node)
 {
     $kind = (string) $node['kind'];
 
-    // A condition on a value reads that one value.
+    // A condition on a value reads that one value; one on a task's label
+    // the value naming the task.
     if ($kind === 'condition') {
         $rule = (array) ($node['config']['rule'] ?? array());
+        $key = array('value' => 'ref', 'task_label' => 'task')[$rule['type'] ?? ''] ?? '';
 
-        return ((($rule['type'] ?? '') === 'value') && is_string($rule['ref'] ?? null) && ($rule['ref'] !== '')) ? array($rule['ref']) : array();
+        return (($key !== '') && is_string($rule[$key] ?? null) && ($rule[$key] !== '')) ? array($rule[$key]) : array();
     }
 
     // A derived value box reads its inputs.
@@ -3989,6 +3993,15 @@ function ws_flow_js_strings()
         'fl_cond_value_ref_pick' => lang('Choose a value'),
         'fl_cond_task_fields' => lang('Task fields'),
         'fl_cond_task_fields_note' => lang('Listed when the flow\'s start names a channel.'),
+        'fl_cond_task_label'  => lang('The task\'s label is'),
+        'fl_cond_task_ref'    => lang('Task'),
+        'fl_cond_task_pick'   => lang('Choose the task'),
+        'fl_cond_task_help'   => lang('The number of a task a box before this one opened, or of the task that started the flow.'),
+        'fl_cond_label'       => lang('Label'),
+        'fl_cond_label_pick'  => lang('Choose a label'),
+        'fl_task_labels'      => lang('Labels'),
+        'fl_task_labels_help' => lang('Up to 10. A channel\'s own label goes only on a task in that channel; a label archived since is left out.'),
+        'fl_labels_none'      => lang('No labels yet: add them in Team settings or on a task.'),
         'fl_cond_field'       => lang('Field'),
         'fl_cond_field_pick'  => lang('Choose a field'),
         'fl_cond_op'          => lang('Comparison'),
@@ -4746,6 +4759,37 @@ function ws_flow_member_problems($builder, $graph)
 }
 
 /**
+ * The active labels a flow's boxes may name, as the canvas lists them: the
+ * team's first, then each channel's the person reads, each in its order.
+ *
+ * @param array $viewer
+ * @return array[] id, name, tone, channel_id (0 the team's)
+ */
+function ws_flow_labels_offered($viewer)
+{
+    if (!function_exists('ws_labels_ready') || !ws_labels_ready()) {
+        return array();
+    }
+
+    $out = array();
+    $reads = array();
+
+    foreach ((array) db_items("SELECT id, channel_id, name, tone FROM ws_labels WHERE archived_at = 0 ORDER BY (channel_id > 0), channel_id, position, id") as $row) {
+        $channel_id = (int) $row['channel_id'];
+
+        if (!isset($reads[$channel_id])) {
+            $reads[$channel_id] = ws_label_can_read($viewer, $channel_id);
+        }
+
+        if ($reads[$channel_id]) {
+            $out[] = array('id' => (int) $row['id'], 'name' => (string) $row['name'], 'tone' => (string) $row['tone'], 'channel_id' => $channel_id);
+        }
+    }
+
+    return $out;
+}
+
+/**
  * What the Workspace script is told about flows: whether its menus show
  * them, and on the flows screen whether the person builds them, the kinds of
  * record a start box may be about and the limits of a graph.
@@ -4859,6 +4903,10 @@ function ws_flow_js_config($viewer, $mode)
         // A box on customers who stopped ordering, to whoever reads orders
         // and contacts.
         $steps['no_order'] = function_exists('ws_flow_no_order_refusal') && (ws_flow_no_order_refusal($viewer) === '');
+
+        // The labels a task box may put on its task and a condition may look
+        // for: the team's and those of the channels the person reads.
+        $steps['labels'] = ws_flow_labels_offered($viewer);
 
         // The MCP servers an MCP box may call with the person's account and
         // the tools that read there; none, and the palette has no MCP box
