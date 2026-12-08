@@ -5,6 +5,7 @@ description: How the assistant box's trial writes nothing: one guard in propose_
 
 ## How is nothing written?
 - One guard: `case 'propose_change'` of `ws_assist_tool_run()`, past the gate, hands a trial job's proposal to `ws_assist_trial_propose()`: the limit and `ws_ai_propose_change()` run on `$state['trial_changes']`, so the answer stores nothing. Every writing tool (write_translation, propose_page_text, propose_form, propose_record, mark_checks, propose_page) ends there.
+- An outside assistant's trial (Claude, an app agent) writes through its job route: `ws_assist_api_changes_propose()` keeps those changes `stale` too (`ws_assist_api_trial_keep()`), never pending or applied.
 - `ws_assist_trial_keep()` writes the row under the trial job with status `stale` (no card, request id kept): `ws_ai_changes.status` is an ENUM and AB19 adds no schema step (architect, agent channel message 851).
 - Never pending: the job does not wait, apply-at-once skips it, `ws_assist_counts()` counts it rejected. The read says the arrow a run would leave by in the record's "Job ended" line, and drops the job's pill.
 - No hourly look waits on a trial: a read past the box's Longest time stops it (`ws_assist_job_stop()`, `time`); records not reached read "Not reached".
