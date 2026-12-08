@@ -246,3 +246,50 @@ function test_workspace_failed_request_of_another_agent_is_not_claudes()
 		pg_assert_true($state['agent'] !== 'claude', $value);
 	}
 }
+
+// An app agent's request written before agent:<id> (app:<id>) and a newer
+// one on the same message are one agent's: one line, the newest request.
+function test_workspace_agent_requests_by_message_older_shape()
+{
+	$rows = array(
+		array('id' => 20, 'message_id' => 8, 'agent' => 'app:4', 'mcp_server_id' => 0, 'status' => 'failed'),
+		array('id' => 21, 'message_id' => 8, 'agent' => 'agent:9', 'mcp_server_id' => 0, 'status' => 'answered'),
+		array('id' => 22, 'message_id' => 8, 'agent' => 'agent:4', 'mcp_server_id' => 0, 'status' => 'queued'),
+	);
+
+	$map = ws_agent_requests_by_message($rows);
+
+	pg_assert_same(array(22, 21), array_map(function ($row) { return (int) $row['id']; }, $map[8]), 'app:4 and agent:4 are one agent, kept at its first spot');
+}
+
+// The tag of an application two agents work through reads as the agent its
+// key resolves to: the app agent, the first in id order; a model agent on
+// the same application only when no app agent is on it.
+function test_workspace_agent_tags_of_shared_application()
+{
+	$rows = array(
+		array('id' => 9, 'kind' => 'model', 'app_id' => 7, 'handle' => 'asistan', 'name' => 'Asistan'),
+		array('id' => 5, 'kind' => 'app', 'app_id' => 7, 'handle' => 'zed', 'name' => 'Zed'),
+		array('id' => 3, 'kind' => 'app', 'app_id' => 7, 'handle' => 'yan', 'name' => 'Yan'),
+		array('id' => 2, 'kind' => 'model', 'app_id' => 8, 'handle' => 'beta', 'name' => 'Beta'),
+		array('id' => 1, 'kind' => 'model', 'app_id' => 8, 'handle' => 'gamma', 'name' => ''),
+	);
+
+	$tags = ws_agent_tags_of($rows);
+
+	pg_assert_same(array('handle' => 'yan', 'name' => 'Yan'), $tags[7], 'the app agent whose key it is, not the first handle');
+	pg_assert_same(array('handle' => 'gamma', 'name' => ''), $tags[8], 'two model agents: the first in id order');
+	pg_assert_same(array(), ws_agent_tags_of(array()));
+}
+
+// The Activity list reads an open app:<id> request of an app agent as the
+// agent's, as the line under its message does; a row on no message keeps
+// its value (a proposal's key).
+function test_workspace_agent_request_state_value()
+{
+	pg_assert_same('agent:4', ws_agent_request_state_value(array('agent' => 'app:4', 'message_id' => 31)));
+	pg_assert_same('app:4', ws_agent_request_state_value(array('agent' => 'app:4', 'message_id' => 0)), 'a proposal is no agent\'s request');
+	pg_assert_same('agent:4', ws_agent_request_state_value(array('agent' => 'agent:4', 'message_id' => 0)));
+	pg_assert_same('model:2', ws_agent_request_state_value(array('agent' => 'model:2')));
+	pg_assert_contains('ws_agent_request_state_value($row)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agent_shown.php'), 'the state reads the agent through it');
+}
