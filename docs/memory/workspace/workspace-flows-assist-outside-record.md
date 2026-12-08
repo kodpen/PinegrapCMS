@@ -15,7 +15,7 @@ description: The job record's line of an outside read: "Source read", "Outside i
 - An unknown reason is "Source not read · <name>", never "Outside its permission".
 
 ## Why?
-- Until PR #14519 every non-empty `refused` drew "Outside its permission", also a listed address that answered 404 or an MCP service that failed or would answer later: the user read it as the job stepping outside its permission (#14512).
+- Until PR #14526 every non-empty `refused` drew "Outside its permission", also a listed address that answered 404 or an MCP service that failed or would answer later: the user read it as the job stepping outside its permission (#14512).
 - Test: `test_workspace_flow_assist_record_source_not_read_reason` in `tests/workspace_flow_assist_record_test.php`.
 
 Related: docs/memory/workspace/workspace-flows-assist-outside.md, docs/memory/workspace/workspace-flows-assist-record.md
