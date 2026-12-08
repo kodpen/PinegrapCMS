@@ -443,6 +443,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-183.md: Where are the rules and the earlier parts?
 - decisions-made-product-183.md: How are the Unsplash key and the Cloudflare token entered? (owner, 2026-12-06, agent channel poll 67, message 930)
 - decisions-made-product-183.md: What does Cloudflare Tools keep, drop and gain? (owner, 2026-12-06, agent channel poll 68, message 931)
+- decisions-made-product-184.md: Where are the rules and the earlier parts?
+- decisions-made-product-184.md: When another look is chosen, where do a template's fonts and button corners come from? (owner, 2026-12-08, agent channel poll 72, message 1055)
 - decisions-made-product-19.md: Where are the rules and the earlier parts?
 - decisions-made-product-19.md: Appointment booking: no account needed (2026-11-02, #5032)
 - decisions-made-product-19.md: Content importers: imported authors become disabled panel users (2026-11-02, #5034)

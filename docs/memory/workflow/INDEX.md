@@ -773,6 +773,7 @@
 - decisions-made-product-181.md: Decisions made, product part 181 (2026-12-06): Unsplash and Cloudflare keys become database settings; the answers to #13096, #13097, #13488 and #13820
 - decisions-made-product-182.md: Decisions made, product part 182 (2026-12-06): a signed Signature field cannot be deleted; sending domain rates over 7 days; shop templates shown in the gallery of a shop-off site
 - decisions-made-product-183.md: Decisions made, product part 183 (2026-12-06): Unsplash and Cloudflare are connected on Connections as drawn; Cloudflare Tools is narrowed and keeps DNS Records as a card that folds
+- decisions-made-product-184.md: Decisions made, product part 184 (2026-12-08): in a shipped design template the chosen look gives the fonts and the button corner; a template's own fonts show only under its own first look
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers
 - decisions-made-product-20.md: Decisions list, product part 20 (2026-11-02 on): voice to assistants, transactional campaigns and opt-in, converted regions, event copies, till dates, country names, bank statements, untracked scans
