@@ -18,7 +18,7 @@ module: maintenance_settings_fold
 - Storage: "Files on the disk", "In the bucket {name}", "Moving files: 1,240 left" (or Bringing files back, paused); a failed last "Save and test" asks for attention.
 - Tools: the names of what asks for attention, or "Nothing to do" (`ui/settings-maintenance-tools.md`).
 - Operations alerts: "By e-mail to 2 addresses and to devices", e-mail or devices alone, "On the bell only", or Off.
-- Sales watch: "Watching, normal sensitivity" (and "· 1 channel paused"), "Paused until 02.01.2027" (the store's pause, its last day), Off when every alert is off, or "Off with Operations alerts".
+- Sales watch: "Watching, normal sensitivity" (and "· 1 channel paused"), "Paused until 2/1/2027" (the store's pause, its last day), Off when every alert is off, or "Off with Operations alerts".
 - Chat notifications: the targets' labels (the service's name for one without), at most three then "and N more", or None.
 
 ## Why was it redrawn?
