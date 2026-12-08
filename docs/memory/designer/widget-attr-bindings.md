@@ -15,7 +15,8 @@ module: widgets_attrs
 - Finish pass stage 3, after the conditions: `pg_sw_attr_resolve()` gives each placeholder its carrier's value as plain text (tags stripped, entities decoded, white space collapsed), escaped once. Placeholders and carriers pair like brackets, so a template drawn inside a copy of itself (a reply) reads its own. No carrier: empty. Stage 5 strips the carriers (`pg_sw_finish_strip_carriers()` takes `aK`), and `pg_sw_has_content()` ignores them, so pg-hide-if-empty judges only what a visitor sees.
 
 ## What is refused, and why?
-- Attributes (`pg_sw_attr_name_ok()`): `id`, `class`, `style` (the element's own props), every `on*` handler, and those a browser reads as an address or markup (`href`, `src`, `srcset`, `srcdoc`, `action`, `formaction`, `poster`, `data`, `content`, `http-equiv` …: `pg_sw_attr_denied_names()`): a record's text could become a `javascript:` address. A link's address has its href binding and the page link.
+- Attributes (`pg_sw_attr_name_ok()`): `id`, `class`, `style` (the element's own props), every `on*` handler, and those a browser reads as an address or markup (`href`, `src`, `srcset`, `srcdoc`, `action`, `formaction`, `poster`, `data`, `content`, `http-equiv` …: `pg_sw_attr_denied_names()`): a record's text could become a `javascript:` address.
+- The SVG animation attributes `attributeName`, `to`, `values`, `from`, `by` too: `<set attributeName="href" to="{{x}}">` would set a link's address to a visitor's text. A link's address has its href binding and the page link.
 - Tokens (`pg_sw_attr_token_ok()`): those a condition refuses and those whose value is markup (`pg_sw_raw_token_keys()`).
 - A refused token prints nothing (fail closed); the words around it stay.
 - A switch or limit (`pg_sw_attr_dropped_when_empty()`: required, multiple, checked, maxlength …) whose whole value is one empty token is left out, so a row decides whether a control has it.

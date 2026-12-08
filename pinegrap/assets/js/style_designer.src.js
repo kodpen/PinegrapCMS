@@ -48501,7 +48501,8 @@ const StyleDesigner = (function () {
         'id', 'class', 'style',
         'href', 'src', 'srcset', 'srcdoc', 'action', 'formaction', 'poster', 'data', 'cite',
         'background', 'ping', 'xlink:href', 'manifest', 'codebase', 'longdesc', 'usemap',
-        'archive', 'lowsrc', 'dynsrc', 'content', 'http-equiv'
+        'archive', 'lowsrc', 'dynsrc', 'content', 'http-equiv',
+        'attributename', 'to', 'values', 'from', 'by'
     ];
     var SW_ATTR_MARKUP = [
         '__description', '__details', '__out_of_stock_message', '__price_formatted', '__price_block_html',

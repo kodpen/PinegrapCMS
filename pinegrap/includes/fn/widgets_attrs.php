@@ -33,7 +33,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The attributes that never take a value: the ones the element's own props
 // write (id, class, style), the event handlers, and the ones a browser reads
 // as an address or as markup, where a record's text could become a script
-// address. A link's or an image's address has its own binding.
+// address, and an SVG animation's attributeName, to, values, from and by,
+// which set another attribute (an href too) to their value. A link's or an
+// image's address has its own binding.
 function pg_sw_attr_denied_names()
 {
     return array(
@@ -41,6 +43,7 @@ function pg_sw_attr_denied_names()
         'href', 'src', 'srcset', 'srcdoc', 'action', 'formaction', 'poster', 'data', 'cite',
         'background', 'ping', 'xlink:href', 'manifest', 'codebase', 'longdesc', 'usemap',
         'archive', 'lowsrc', 'dynsrc', 'content', 'http-equiv',
+        'attributename', 'to', 'values', 'from', 'by',
     );
 }
 
