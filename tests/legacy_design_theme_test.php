@@ -165,3 +165,19 @@ function test_legacy_design_theme_dry_run_warning()
 	$facts['refusal'] = 'x';
 	pg_assert_same(array(), pg_ltd_plan_style($facts)['warnings']);
 }
+
+// A name that decodes to a path (an encoded slash or backslash, a NUL, the
+// folder itself or the one above it) is no file of the files folder: the
+// check for a folder runs on the decoded name.
+function test_classic_style_site_file_name_decoded_path()
+{
+	foreach (array('{path}..%2Fconfig.php', '{path}css%2ftheme.css', '/..%5Cconfig.php', '{path}theme.css%00.php', '{path}%2E%2E', '{path}.') as $ref) {
+		pg_assert_same('', pg_classic_style_site_file_name($ref, '/'), $ref);
+	}
+	pg_assert_same('my theme.css', pg_classic_style_site_file_name('{path}my%20theme.css', '/'));
+	pg_assert_same('photo[1].css', pg_classic_style_site_file_name('{path}photo%5B1%5D.css', '/'));
+
+	// A row naming the theme through an encoded folder does not stand for it.
+	$t = pg_legacy_design_theme(_test_ldt_facts(array('rows' => array(_test_ldt_row('{path}css%2Ftheme.css')))));
+	pg_assert_same('theme.css', $t['name']);
+}
