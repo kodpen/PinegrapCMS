@@ -13263,7 +13263,17 @@
         var chipText = function (filter) {
             var known = filterOf(filter.kind);
 
-            return (filter.kind === 'not_looked') ? t('fl_assist_filter_days', filter.days || lists.days) : (known ? known.label : filter.kind);
+            // A filter with a number of its own draws it, as the server's
+            // words do; the list's label holds only the default number.
+            if (filter.kind === 'not_looked') {
+                return t('fl_assist_filter_days', filter.days || lists.days);
+            }
+
+            if ((filter.kind === 'asked') && filter.times) {
+                return t('fl_assist_filter_times', filter.times);
+            }
+
+            return known ? known.label : filter.kind;
         };
         // "Translation missing": the languages it looks at, as toggle chips
         // under the filters (none chosen: every language).

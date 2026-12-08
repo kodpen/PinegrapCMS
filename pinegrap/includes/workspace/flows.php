@@ -3888,6 +3888,7 @@ function ws_flow_js_strings()
         'fl_assist_preview_none' => lang('No record fits now.'),
         'fl_assist_preview_more' => ws_js_template('and {var:1} more', 1),
         'fl_assist_filter_days' => ws_js_template('Not looked at for {var:1} days', 1),
+        'fl_assist_filter_times' => ws_js_template('Asked for at least {var:1} times', 1),
         'fl_assist_filter_pick' => lang('Choose a filter'),
         'fl_assist_filter_add' => lang('Filter'),
         'fl_assist_filter_languages' => lang('Languages it looks at'),
