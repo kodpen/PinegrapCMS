@@ -4674,6 +4674,7 @@
     "The file sent for {var:1} was uploaded by someone else.": "{var:1} için gönderilen dosyayı başka biri yükledi.",
     "The file stays in the File Manager.": "Dosya, Dosya Yöneticisi'nde kalıyor.",
     "The file stays in the channel it was sent in.": "Dosya gönderildiği kanalda kalır.",
+    "The file was changed after it was read. Read it again and send the changes with its new version.": "Dosya okunduktan sonra değiştirildi. Yeniden okuyun ve değişiklikleri yeni sürümüyle gönderin.",
     "The file was changed after you opened it. Close the window and open the file again, then make your changes.": "Dosya siz açtıktan sonra değişti. Pencereyi kapatıp dosyayı yeniden açın, sonra değişikliklerinizi yapın.",
     "The file was created successfully.": "Dosya başarıyla oluşturuldu.",
     "The file was deleted": "Dosya silindi",

@@ -10,5 +10,7 @@ description: The cells of an Excel file or the paragraphs of a Word file posted 
 - Then the text file's path: `as: replace` (the poster, `ws_file_can_replace()`) puts the new file in place, the old one listed in `ws_file_edits` as an earlier version; otherwise `ws_message_file_send()` posts the edited copy as the person's message in reply. Both go through the upload checks (`ws_upload_inspect()`, 20 MB). The callers pass `fileEdited()`, which redraws the message or syncs the conversation.
 - Since #12607 a replace keeps the window open on the new file, read again at its sheet and scroll (`previewFile(file, onSaved, again)`); a sent copy closes it (`ui/editor-save-keeps-window.md`).
 
+- Over the API and MCP the same save runs as an edited copy (a tool) or in place (the person's own, no tool): `api/workspace-office-file-writes-api.md`.
+
 ## What was checked?
 - Sandbox with Playwright, workbook and document: the poster saved over their file (message on the new file id, history row old → new, earlier file untouched); a second staff user got "Send the edited copy", and Ctrl+S posted a reply carrying the copy while the poster's message kept its file; closing with a change asked first; Save woke up while typing.
