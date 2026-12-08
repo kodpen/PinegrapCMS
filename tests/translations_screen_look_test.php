@@ -108,3 +108,12 @@ function test_translations_save_moves_the_chosen_scope_count()
 	pg_assert_contains("bumpAll('.pg-tr-scope-done'", $js, 'moves the chosen row and the scope button');
 	pg_assert_contains("bumpAll('.pg-tr-all-done'", $js, '"All texts" in the rail and on the phone\'s button alike');
 }
+
+// The box of a right-to-left language is dir="rtl" so its translation is
+// typed right to left, but its placeholder is in the panel's language: it
+// read ".Henüz çevrilmedi: … gösterilir", the full stop moved to its front.
+// An empty box takes the panel's direction until something is typed.
+function test_translations_rtl_box_placeholder_reads_in_the_panel_direction()
+{
+	pg_assert_contains('.pg-tr-target[dir="rtl"]:placeholder-shown { direction: inherit; }', translations_look_test_screen(), 'the placeholder in the panel direction');
+}

@@ -1110,6 +1110,10 @@ echo pg_page_shell(array(
     .pg-tr-src { padding-top: 8px; }
     .pg-tr-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; min-height: 20px; }
     .pg-tr-hash { font-size: var(--pg-text-meta); color: var(--pg-fg-3); }
+    /* An empty box of a right-to-left language shows its placeholder, in
+       the panel language, in the panel direction; the text typed in it runs
+       right to left. */
+    .pg-tr-target[dir="rtl"]:placeholder-shown { direction: inherit; }
     textarea.pg-input.pg-tr-target { min-height: 39px; max-height: 24rem; padding: 8px 12px; resize: none; field-sizing: content; }
     .pg-tr-why { display: flex; gap: 6px; align-items: baseline; }
     .pg-tr-why[hidden] { display: none; }
