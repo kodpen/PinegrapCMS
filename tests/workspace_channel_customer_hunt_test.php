@@ -67,3 +67,22 @@ function test_ws_customer_present_build_deleted_customer_is_nobody()
 	pg_assert_same('ayse', $out['customer']['label'], 'the customer by its name');
 	pg_assert_same('Ayşe Demir', $out['links'][0]['label'] ?? '', 'with its contact');
 }
+
+// With Accounting off the contact of a current account cannot be read
+// (ws_customer_contact_of() answers 0): a channel about one keeps its
+// contact_id instead of losing it on the next listing. A user's contact is
+// always read; a contact is its own.
+function test_ws_customer_tie_readable()
+{
+	pg_assert_false(defined('ERP_ENABLED') && ERP_ENABLED, 'the runner has Accounting off');
+	pg_assert_same(0, ws_customer_contact_of('erp_account', 9), 'an account\'s contact reads as none with Accounting off');
+	pg_assert_false(ws_customer_tie_readable('erp_account'), 'so it is not brought in step');
+	pg_assert_true(ws_customer_tie_readable('user_account'), 'a user\'s contact is');
+	pg_assert_false(ws_customer_tie_readable('contact'), 'a contact is its own');
+
+	$reflection = new ReflectionFunction('ws_channel_customer_present');
+	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+
+	pg_assert_contains('ws_customer_tie_readable($type)', $source, 'the channel\'s contact is written only when it can be read');
+}
+

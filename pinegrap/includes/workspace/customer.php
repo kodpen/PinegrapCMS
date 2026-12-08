@@ -261,7 +261,7 @@ function ws_channel_customer_present($viewer, $channel, $links = null)
         return null;
     }
 
-    if (ws_customer_ready() && ($type !== 'contact')) {
+    if (ws_customer_ready() && ws_customer_tie_readable($type)) {
         $contact_id = ws_customer_contact_of($type, $id);
 
         if ($contact_id !== (int) $channel['contact_id']) {
@@ -270,6 +270,25 @@ function ws_channel_customer_present($viewer, $channel, $links = null)
     }
 
     return ws_customer_present($viewer, $type, $id, $links);
+}
+
+/**
+ * Can the contact a customer of this kind stands for be read now, so that a
+ * channel's contact_id may be brought in step with it? Not for a contact
+ * (it is its own), and not for a current account while the ERP is off:
+ * ws_customer_contact_of() then answers 0, and the channel would lose its
+ * contact until somebody opened it again with the ERP on.
+ *
+ * @param string $type
+ * @return bool
+ */
+function ws_customer_tie_readable($type)
+{
+    if ($type === 'user_account') {
+        return true;
+    }
+
+    return ($type === 'erp_account') && defined('ERP_ENABLED') && ERP_ENABLED;
 }
 
 /**
