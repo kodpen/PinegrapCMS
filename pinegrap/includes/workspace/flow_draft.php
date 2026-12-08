@@ -74,13 +74,23 @@ function ws_flow_draft_proposal_input($change)
         return $fail(lang('data is the flow: an object of name, nodes, edges, notes (or template and answers) and channel_id.'));
     }
 
+    // channel_id is one channel's id: a list, an object or a word would
+    // otherwise be read as channel 1 or none.
+    $home = $sent['channel_id'] ?? null;
+
+    if (($home !== null) && !is_int($home) && !(is_string($home) && preg_match('/^\d+$/', $home))) {
+        return $fail(lang('channel_id is the id of the channel the flow lives in.'));
+    }
+
     $data = array();
 
     if (array_key_exists('name', $sent)) {
         $data['name'] = is_scalar($sent['name']) ? (string) $sent['name'] : '';
     }
 
-    $parts = array_values(array_intersect(array('nodes', 'edges', 'notes'), array_keys($sent)));
+    // The parts of a flow's graph as POST /workspace/flows takes them
+    // (ws_api_flow_input()): frames and leave events too, never dropped.
+    $parts = array_values(array_intersect(array('nodes', 'edges', 'notes', 'frames', 'leave'), array_keys($sent)));
 
     foreach ($parts as $part) {
         if (!(is_array($sent[$part]) && (empty($sent[$part]) || $is_list($sent[$part])))) {
@@ -129,7 +139,7 @@ function ws_flow_draft_proposal_input($change)
         'ok'    => true,
         'error' => '',
         'data'  => $data,
-        'home'  => max(0, (int) ($sent['channel_id'] ?? 0)),
+        'home'  => max(0, (int) $home),
         'notes' => ($reason !== '') ? array($reason) : array(),
     );
 }
@@ -274,7 +284,11 @@ function ws_flow_draft_outline($viewer, $graph, $patch = null)
         $more = count($graph['nodes']) - WS_FLOW_DRAFT_CARD_BOXES;
     }
 
-    if ($more > 0) {
+    // The rest of a patch are changes, still listed beside the card's
+    // picture (workspace.js hides only box_ and more lines there).
+    if (($more > 0) && ($patch !== null)) {
+        $lines[] = array('name' => 'patch_more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more changes', 'vars' => $more)));
+    } elseif ($more > 0) {
         $lines[] = array('name' => 'more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more boxes', 'vars' => $more)));
     }
 
@@ -450,6 +464,49 @@ function ws_flow_draft_open($viewer, $change_id)
     if (!function_exists('ws_changes_ready') || !ws_changes_ready() || !ws_flows_ready()) {
         return $fail(lang('The database has to be updated first.'));
     }
+
+    // One opening of a card at a time: two clicks, or the card in two tabs,
+    // each read it waiting and saved a new flow before either marked it
+    // opened. The second waits here and then finds it opened.
+    $lock = ws_flow_draft_open_lock($change_id);
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") !== 1) {
+        return $fail(lang('This draft is being opened. Try again in a moment.'));
+    }
+
+    $opened = ws_flow_draft_open_held($viewer, $change_id);
+
+    db("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+    return $opened;
+}
+
+/**
+ * The name of the lock one opening of a draft card holds (pure). GET_LOCK
+ * names belong to the whole database server, so the name carries the
+ * card's id.
+ *
+ * @param int $change_id
+ * @return string
+ */
+function ws_flow_draft_open_lock($change_id)
+{
+    return 'pg_ws_flow_draft_open_' . (int) $change_id;
+}
+
+/**
+ * ws_flow_draft_open() once it holds the card's lock: the card read anew,
+ * so an opening that waited finds it opened.
+ *
+ * @param array $viewer
+ * @param int   $change_id
+ * @return array ok, error, flow_id, left
+ */
+function ws_flow_draft_open_held($viewer, $change_id)
+{
+    $fail = function ($error) {
+        return array('ok' => false, 'error' => $error, 'flow_id' => 0, 'left' => array());
+    };
 
     $row = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change_id . "' AND record_type IN ('flow', 'scheduled') AND action = 'draft'");
 
@@ -1139,6 +1196,10 @@ function ws_flow_draft_js_strings()
         'fd_open'          => lang('Open the flow'),
         'fd_larger'        => lang('Larger'),
         'fd_smaller'       => lang('Smaller'),
+        // The heading of flow draft cards and what others see under one.
+        'fd_drafts_ai'     => lang('Flows Pinegrap AI drafts'),
+        'fd_drafts_claude' => lang('Flows Claude drafts'),
+        'fd_waiting'       => ws_js_template('Waiting for {var:1}, who asked for it, to open it as a flow and publish it', 1),
     );
 }
 
