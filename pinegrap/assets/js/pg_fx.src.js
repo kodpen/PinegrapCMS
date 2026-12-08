@@ -395,6 +395,7 @@
     // the node's own while it moves. Kept the first time one is written.
     function put(t, s, move) {
         var b = base(t);
+        b.puts = (b.puts || 0) + 1;
         t.style.transition = move || 'none';
         t.style.opacity = s.opacity !== '' ? s.opacity : b.opacity;
         var mine = b.transform || b.own;
@@ -407,6 +408,17 @@
             if (b.clip === undefined) b.clip = t.style.clipPath || '';
             t.style.clipPath = s.clip || b.clip;
         }
+    }
+
+    // The node's own transition back once a move of `ms` is over, unless
+    // something moved it since: the effect's transition, with its delay,
+    // would stay inline over the stylesheet's (a button's colour change,
+    // the Options panel's Transition or Hover Transform).
+    function settle(t, ms) {
+        var b = base(t), puts = b.puts;
+        setTimeout(function () {
+            if (b.puts === puts) t.style.transition = b.transition;
+        }, ms + 50);
     }
 
     function restore(t) {
@@ -442,7 +454,9 @@
 
     function play(rec) {
         rec.targets.forEach(function (t, i) {
-            put(t, rest(rec.o), transition(rec.o, rec.o.delay + i * rec.o.stagger));
+            var wait = rec.o.delay + i * rec.o.stagger;
+            put(t, rest(rec.o), transition(rec.o, wait));
+            settle(t, wait + rec.o.duration);
         });
     }
 
@@ -810,7 +824,10 @@
             return;
         }
         var on = function () { if (!reduced()) put(el, shift(o), transition(o, o.delay)); };
-        var off = function () { put(el, rest(o), transition(o, 0)); };
+        var off = function () {
+            put(el, rest(o), transition(o, 0));
+            settle(el, o.duration);
+        };
         if (o.trigger === 'hover') {
             el.addEventListener('mouseenter', on);
             el.addEventListener('mouseleave', off);

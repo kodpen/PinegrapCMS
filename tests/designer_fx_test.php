@@ -883,6 +883,53 @@ JS;
 	pg_assert_same('scale(1.05)', $got['plain'], 'a node with none moves as before');
 }
 
+// Once an entrance has played, or a hover effect has gone back, the node
+// has its own transition again: the effect's, with its delay, would stay
+// inline over the stylesheet's (a button's colour change, a Transition or
+// a Hover Transform of the Options panel). A node armed again before then
+// (Every time) keeps the start state's.
+function test_designer_fx_script_gives_the_transition_back()
+{
+	$fake = _test_fx_fake_dom() . <<<'JS'
+window.pgFxEditing = false;
+var loaded = new El({ 'data-pg-fx': 'fade', 'data-pg-fx-trigger': 'load', 'data-pg-fx-delay': '300' });
+loaded.style.transition = 'color 150ms';
+var hover = new El({ 'data-pg-fx': 'slide-up', 'data-pg-fx-trigger': 'hover' });
+var again = new El({ 'data-pg-fx': 'fade', 'data-pg-fx-trigger': 'view', 'data-pg-fx-repeat': '' });
+nodes.push(loaded, hover, again);
+var seenCb = null;
+window.IntersectionObserver = function (f) { seenCb = f; this.observe = function () {}; this.unobserve = function () {}; };
+JS;
+	$steps = <<<'JS'
+var out = {};
+out.playing = loaded.style.transition.indexOf('opacity 600ms ease-out 300ms') === 0;
+var run = function () { var t = timers; timers = []; t.forEach(function (f) { f(); }); };
+run();
+out.loaded = loaded.style.transition;
+hover.listeners.mouseenter[0]();
+run();
+out.hovered = hover.style.transition.indexOf('transform 600ms') !== -1;
+hover.listeners.mouseleave[0]();
+run();
+out.left = hover.style.transition;
+seenCb([{ target: again, isIntersecting: true }]);
+seenCb([{ target: again, isIntersecting: false }]);
+run();
+out.again = [again.style.transition, again.style.opacity];
+console.log(JSON.stringify(out));
+JS;
+	$got = _test_fx_node($fake . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_true($got['playing'], 'the entrance plays with its delay');
+	pg_assert_same('color 150ms', $got['loaded'], 'played: the node\'s own transition again');
+	pg_assert_true($got['hovered'], 'pointed at: the effect\'s transition while it holds');
+	pg_assert_same('', $got['left'], 'gone back: no inline transition left over the stylesheet\'s');
+	pg_assert_same(array('none', '0'), $got['again'], 'armed again before the end: the start state stays still');
+}
+
 // The scroll-linked effects on a fake page 800 px high: each frame puts
 // the node at its point between the start and its own state, measured
 // without the shift or scale it already has (no drift on a scroll that
