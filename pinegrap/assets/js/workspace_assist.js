@@ -319,7 +319,8 @@
                 h.ask(h.t('assist_apply_ask', button.getAttribute('data-count')), h.t('assist_apply_all')).then(function (yes) {
                     if (yes) {
                         send(all(), view, h, 'ws_assist_decide_all', { job_id: card.job_id, decision: 'apply' }, function (answer) {
-                            h.toast(answer.text, answer.left || answer.failed ? 'warning' : 'success');
+                            // An approval that waits for the other deciders wrote nothing yet.
+                            h.toast(answer.text, answer.left || answer.failed || answer.waiting ? 'warning' : 'success');
                         });
                     }
                 });

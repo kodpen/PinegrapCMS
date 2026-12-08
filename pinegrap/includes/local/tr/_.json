@@ -930,6 +930,7 @@
     "{var:1} approval{suffix:1} waiting on you": "Seni bekleyen {var:1} onay",
     "{var:1} approved hours this year": "Bu yıl onaylanan {var:1} saat",
     "{var:1} approved the prototype of {var:2}.": "{var:1}, {var:2} prototipini onayladı.",
+    "{var:1} approved, waiting for the other deciders.": "{var:1} onaylandı, diğer karar verenler bekleniyor.",
     "{var:1} archived this channel": "{var:1} bu kanalı arşivledi",
     "{var:1} are past their due date, and the oldest is the one to open first.": "{var:1} son tarihi geçti; ilk açılacak olan en eskisi.",
     "{var:1} as of {var:2}: {var:3} document(s) open on {var:4} account(s)": "{var:2} itibarıyla {var:1}: {var:4} caride {var:3} açık belge",

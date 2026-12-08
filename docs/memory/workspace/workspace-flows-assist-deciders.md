@@ -14,7 +14,9 @@ description: Who decides on an assistant job's proposals (flow's owner, chosen p
 ## How is a change decided?
 - `ws_change_apply()`, `ws_change_dismiss()` and their `*_check()` (changes.php) hand a job's change to `ws_assist_decide()` / `ws_assist_decide_check()` first; they answer null and today's routes decide when `ws_assist_decide_routed()` is false (owner + Go on), while `ws_assist_deciding()` is on, or while the job applies at once (`ws_assist_applying()`). So the card, Approve all, the API's apply and its dry run all go through here.
 - Decider (`ws_assist_decider_is()`): owner = the person the flow runs for approves, they or staff set aside; chosen = a named person who writes in the report channel; channel = who writes there and may change the record (`ws_change_allowed()`).
-- An approval logs `approved` {change, by}; approvals are counted from the log (`ws_assist_approvals_of()`), one person once. Complete (`ws_assist_approvals_need()`: all chosen with `all`, else 1): the change is written by `ws_change_apply()` in the name of the person the flow runs for (`ws_assist_decide_apply()`), and the row's `decided_by` is set to who completed it.
+- An approval logs `approved` {change, by}; approvals are counted from the log (`ws_assist_approvals_of()`), one person once.
+- An approval still short of complete answers ok with `waiting => true`, nothing written. Approve all counts it apart: "2 approved, waiting for the other deciders.", amber toast; before #PRNUM it said "2 changes applied." in green (#14407).
+- Complete (`ws_assist_approvals_need()`: all chosen with `all`, else 1): the change is written by `ws_change_apply()` in the name of the person the flow runs for (`ws_assist_decide_apply()`), and the row's `decided_by` is set to who completed it.
 - A refusal logs `declined` and sets the row aside, whatever approvals it had.
 
 ## What does Apply none do?

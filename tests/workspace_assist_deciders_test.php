@@ -93,6 +93,10 @@ function test_workspace_assist_deciders_one_and_all_approvals()
 	pg_assert_contains("(\$next === 'apply_all') ? \$pending : array((int) \$change['id'])", $approve);
 	pg_assert_contains('You have already approved this change.', workspace_assist_deciders_test_source('ws_assist_decide_check'));
 
+	// An approval that waits for the other deciders writes nothing: it says
+	// so, so Approve all does not count it as applied.
+	pg_assert_contains("'decision_id' => 0, 'waiting' => true", $approve, 'a waiting approval is marked');
+
 	// Written in the name of the person the flow runs for, once.
 	$apply = workspace_assist_deciders_test_source('ws_assist_decide_apply');
 	pg_assert_contains("ws_ai_viewer((int) \$job['actor_id'])", $apply);

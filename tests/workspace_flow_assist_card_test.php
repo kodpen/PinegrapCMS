@@ -310,9 +310,24 @@ function test_workspace_flow_assist_card_decide_all()
 	});
 
 	pg_assert_same(array(1, 3, 4), $decided, 'only what the check lets through is decided');
-	pg_assert_same(array('done' => 2, 'left' => 2, 'failed' => 1), $counts);
+	pg_assert_same(array('done' => 2, 'waiting' => 0, 'left' => 2, 'failed' => 1), $counts);
 	pg_assert_same('2 changes applied. 1 could not be applied: the record changed meanwhile. 2 left for others to decide.', ws_assist_decide_all_text(true, 2, 2, 1));
 	pg_assert_same('1 change dismissed.', ws_assist_decide_all_text(false, 1, 0, 0));
+
+	// An approval that only waits for the other deciders is counted apart
+	// and never as applied.
+	$waits = ws_assist_decide_each(array(1, 2, 3), function ($id) {
+		return true;
+	}, function ($id) {
+		return ($id === 3) ? true : 'waiting';
+	});
+
+	pg_assert_same(array('done' => 1, 'waiting' => 2, 'left' => 0, 'failed' => 0), $waits);
+	pg_assert_same('2 approved, waiting for the other deciders.', ws_assist_decide_all_text(true, 0, 0, 0, 2), 'nothing applied is not said');
+	pg_assert_same('1 change applied. 2 approved, waiting for the other deciders.', ws_assist_decide_all_text(true, 1, 0, 0, 2));
+	pg_assert_same('0 changes applied.', ws_assist_decide_all_text(true, 0, 0, 0, 0));
+	pg_assert_contains("ws_change_apply(\$viewer, \$id)", workspace_flow_assist_card_test_source('ws_assist_decide_all'));
+	pg_assert_contains('answer.waiting', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_assist.js'), 'the toast is a warning while approvals wait');
 
 	$all = workspace_flow_assist_card_test_source('ws_assist_decide_all');
 	pg_assert_contains('ws_change_apply_check($viewer, $id)', $all, 'today\'s check, never weaker');
