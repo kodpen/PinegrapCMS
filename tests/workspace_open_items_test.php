@@ -56,6 +56,34 @@ function test_workspace_open_items_checkin_runs_for_a_week_while_somebody_has_no
 	pg_assert_false(ws_open_items_checkin_running($now - 8 * 86400, 0, 3, $now), 'older than a week');
 }
 
+// The check-in card waits only for members still on the team (ws_people()
+// names one who left "gone"), so the line stops counting it when they are
+// all that is left.
+function test_workspace_open_items_checkin_waits_only_for_members_on_the_team()
+{
+	$people = array(
+		3 => array('id' => 3, 'name' => 'Ada'),
+		4 => array('id' => 4, 'name' => 'Former member', 'gone' => true),
+		5 => array('id' => 5, 'name' => 'Can'),
+	);
+
+	pg_assert_same(array(5), ws_open_items_checkin_waiting(array(3, 4, 5), array(3), $people), 'Can still to answer');
+	pg_assert_same(array(), ws_open_items_checkin_waiting(array(3, 4, 5), array(3, 5), $people), 'only the one who left has not answered');
+	pg_assert_same(array(), ws_open_items_checkin_waiting(array(3, 6), array(3), $people), 'an account with no brief is not waited for');
+}
+
+// A poll or agent question waits for the reader only where its card lets
+// them answer: the card's vote needs a reader who may write in the channel.
+function test_workspace_open_items_poll_waits_only_for_a_reader_who_may_answer()
+{
+	pg_assert_true(ws_open_items_poll_mine(false, false, false, true), 'a poll not voted yet');
+	pg_assert_false(ws_open_items_poll_mine(false, false, true, true), 'a poll voted');
+	pg_assert_false(ws_open_items_poll_mine(false, false, false, false), 'a poll in a channel the reader cannot write in');
+	pg_assert_true(ws_open_items_poll_mine(true, true, false, true), 'a question asking the reader');
+	pg_assert_false(ws_open_items_poll_mine(true, false, false, true), 'a question asking somebody else');
+	pg_assert_false(ws_open_items_poll_mine(true, true, false, false), 'a question asking a reader who cannot write in the channel');
+}
+
 function test_workspace_open_items_short_text_is_one_line_and_cut()
 {
 	pg_assert_same('Ship it today?', ws_open_items_short("  Ship it\n  today? "));
