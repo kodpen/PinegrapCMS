@@ -719,6 +719,7 @@
 - bug-hunt-areas-walk-in-queue.md: Bug hunt of the walk-in queue (WQ1-WQ9, area 6 named by the architect, 2026-11-24): six faults fixed in #11352, one decision question, what was read clean [decision: here]
 - bug-hunt-areas-walk-in-tickets.md: Bug hunt of walk-in queue tickets (taking a number, the notices, the number page), 2026-12-05: three faults fixed in #13705, issue #13709 for a decision, what read clean
 - bug-hunt-areas-watchers.md: Bug hunt of Watchers (add_or_remove_watcher.php, PR #14062): the four faults it fixed and what read clean
+- bug-hunt-areas-webauthn-parse.md: Bug hunt area webauthn-parse (2026-12-08): the passkey verifier in includes/webauthn/ read for CBOR, COSE keys, flags, counter, client data, signatures and hostile bytes; no fault found
 - bug-hunt-areas-webhook-payloads.md: The bug hunt in outgoing webhook bodies (webhook_payloads.php and what announces each event): what was fixed, what was read clean, what is left
 - bug-hunt-areas-webhooks-out.md: The bug hunt in outgoing webhooks and announcements (area 41, PR #11441): what was fixed, what was read clean, what is left
 - bug-hunt-areas-whatsapp-designer.md: The bug hunt in the WhatsApp template designer (area 102, 2026-12-05): what was fixed, what was read clean, what is left
