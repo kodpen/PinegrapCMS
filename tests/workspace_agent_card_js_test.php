@@ -170,3 +170,37 @@ console.log(JSON.stringify({
 	pg_assert_contains('onContext(chip,', $menus, 'the context menu stays');
 	pg_assert_contains('chipMenus(body, self.channel);', workspace_agent_card_js_test_source(), 'a channel message passes its channel');
 }
+
+// A card opened in a discussion's panel mentions and jumps there, not in
+// the channel behind it.
+function test_workspace_agent_card_js_view_of_discussion()
+{
+	$view = workspace_agent_card_js_test_function('agentCardView');
+
+	pg_assert_true($view !== '', 'agentCardView() is in workspace.js');
+
+	$result = workspace_agent_card_js_test_node($view . '
+var thread = { name: "thread", channel: { id: 40 } };
+var main = { name: "main", channel: { id: 25 }, threadView: thread };
+console.log(JSON.stringify({
+	discussion: agentCardView(main, { id: 40 }).name,
+	channel: agentCardView(main, { id: 25 }).name,
+	closed: agentCardView({ name: "main", threadView: { channel: null } }, { id: 40 }).name,
+	none: agentCardView({ name: "main" }, { id: 40 }).name,
+	noChannel: agentCardView(main, null).name
+}));
+');
+
+	if ($result !== null) {
+		pg_assert_same('thread', $result['discussion'], 'a card of the open discussion acts in its panel');
+		pg_assert_same('main', $result['channel'], 'a card of the channel acts in the channel');
+		pg_assert_same('main', $result['closed'], 'no discussion open: the channel');
+		pg_assert_same('main', $result['none'], 'no panel: the channel');
+		pg_assert_same('main', $result['noChannel'], 'no channel: the channel screen');
+	}
+
+	$body = workspace_agent_card_js_test_function('agentCardBody');
+
+	pg_assert_contains('view.jumpTo(data.last_message.id, true)', $body, 'Last answer here jumps in the card\'s own view');
+	pg_assert_contains('view.insertText(', $body, 'Mention writes in the card\'s own composer');
+}

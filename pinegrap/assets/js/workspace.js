@@ -5137,6 +5137,16 @@
 
     var AGENT_CARD_TONES = { working: 'blue', waiting: 'amber', late: 'amber', paused: 'gray', idle: 'teal' };
 
+    // The screen a card's Mention and "Last answer here" act in: the
+    // discussion's panel when the card was opened for the discussion open
+    // there (its composer and its messages), else the channel screen. Pure
+    // (tests/workspace_agent_card_js_test.php).
+    function agentCardView(main, channel) {
+        var thread = main && main.threadView;
+
+        return (thread && thread.channel && channel && (thread.channel.id === channel.id)) ? thread : main;
+    }
+
     // The card's body from what ws_agent_card answers; until then, from the
     // member row the channel already holds.
     function agentCardBody(node, agent, card, channel) {
@@ -5328,8 +5338,10 @@
 
             last.type = 'button';
             last.addEventListener('click', function () {
+                var view = agentCardView(app, channel);
+
                 agentCardClose();
-                app.jumpTo(data.last_message.id, true);
+                view.jumpTo(data.last_message.id, true);
             });
             agentCardRow(more, t('ac_last'), last);
         }
@@ -5372,8 +5384,10 @@
             mention.addEventListener('click', function () {
                 agentCardClose();
 
-                if (app.input) {
-                    app.insertText('@' + (data.handle || agent.handle) + ' ');
+                var view = agentCardView(app, channel);
+
+                if (view.input) {
+                    view.insertText('@' + (data.handle || agent.handle) + ' ');
                 }
             });
             node.appendChild(mention);
