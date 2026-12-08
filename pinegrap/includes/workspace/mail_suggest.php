@@ -155,6 +155,29 @@ function ws_mail_suggest_merge($contacts, $heard, $bounced)
 }
 
 /**
+ * Which items of ws_mail_items the addresses are read from: those of the
+ * boxes the person sends from, kept in a conversation of a channel they read.
+ * A box's route may keep some of its mail in a channel the person does not
+ * read; those addresses are not theirs to see. Pure.
+ *
+ * @param int[] $box_ids     ws_mail_send_boxes()
+ * @param int[] $channel_ids ws_mail_list_channels()
+ * @return string SQL condition, '' when no item may be read
+ */
+function ws_mail_suggest_items_sql($box_ids, $channel_ids)
+{
+    $box_ids = array_values(array_unique(array_filter(array_map('intval', (array) $box_ids))));
+    $channel_ids = array_values(array_unique(array_filter(array_map('intval', (array) $channel_ids))));
+
+    if (!$box_ids || !$channel_ids) {
+        return '';
+    }
+
+    return "box_id IN (" . implode(',', $box_ids) . ") AND conversation_id IN (SELECT id FROM ws_mail_conversations WHERE channel_id IN ("
+        . implode(',', $channel_ids) . "))";
+}
+
+/**
  * The contacts the person may open whose address, first or last name starts
  * with the word.
  *
@@ -183,7 +206,8 @@ function ws_mail_suggest_contacts($viewer, $prefix)
 
 /**
  * The addresses the boxes the person sends from have heard from (a sender)
- * or written to (To and Cc of their last WS_MAIL_SUGGEST_ITEMS items).
+ * or written to (To and Cc of their last WS_MAIL_SUGGEST_ITEMS items), in
+ * the conversations of the channels the person reads.
  *
  * @param array  $viewer
  * @param string $prefix
@@ -197,11 +221,12 @@ function ws_mail_suggest_heard($viewer, $prefix)
         $box_ids[] = (int) $box['box']['id'];
     }
 
-    if (!$box_ids) {
+    $where = ws_mail_suggest_items_sql($box_ids, $box_ids ? ws_mail_list_channels($viewer) : array());
+
+    if ($where === '') {
         return array();
     }
 
-    $in = implode(',', $box_ids);
     $like = e(escape_like($prefix)) . '%';
     $out = array();
 
@@ -211,7 +236,7 @@ function ws_mail_suggest_heard($viewer, $prefix)
         . ((function_exists('ws_mail_blocks_ready') && ws_mail_blocks_ready()) ? ' AND blocked_at = 0' : '');
 
     foreach ((array) db_items("SELECT from_email, from_name FROM ws_mail_items
-        WHERE box_id IN (" . $in . ")" . $kept . " AND (from_email LIKE '" . $like . "' OR from_name LIKE '" . $like . "' OR from_name LIKE '" . e('% ' . escape_like($prefix)) . "%')
+        WHERE " . $where . $kept . " AND (from_email LIKE '" . $like . "' OR from_name LIKE '" . $like . "' OR from_name LIKE '" . e('% ' . escape_like($prefix)) . "%')
         ORDER BY created_at DESC LIMIT 50") as $row) {
         $address = mb_strtolower(trim((string) $row['from_email']), 'UTF-8');
 
@@ -220,7 +245,7 @@ function ws_mail_suggest_heard($viewer, $prefix)
         }
     }
 
-    foreach ((array) db_items("SELECT to_list, cc_list FROM ws_mail_items WHERE box_id IN (" . $in . ")" . $kept . "
+    foreach ((array) db_items("SELECT to_list, cc_list FROM ws_mail_items WHERE " . $where . $kept . "
         ORDER BY id DESC LIMIT " . WS_MAIL_SUGGEST_ITEMS) as $row) {
         $out += ws_mail_suggest_list_addresses($row['to_list'] . ', ' . $row['cc_list'], $prefix);
     }
