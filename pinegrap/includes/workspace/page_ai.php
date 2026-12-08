@@ -50,6 +50,17 @@ function ws_page_ai_read_max()
 }
 
 /**
+ * The most characters of a tool answer the model reads: ws_ai_tool_message()
+ * writes the answer as JSON and cuts it there.
+ *
+ * @return int
+ */
+function ws_page_ai_answer_max()
+{
+    return 12000;
+}
+
+/**
  * The most replacements one edit takes.
  *
  * @return int
@@ -161,7 +172,6 @@ function ws_page_ai_present($html, $rows, $message_id, $from = 0)
     $length = mb_strlen($html);
     $from = max(0, min((int) $from, $length));
     $part = mb_substr($html, $from, ws_page_ai_read_max());
-    $end = $from + mb_strlen($part);
     $last = $rows ? end($rows) : array('version_no' => 0, 'doc_json' => '');
     $versions = array();
 
@@ -174,16 +184,32 @@ function ws_page_ai_present($html, $rows, $message_id, $from = 0)
         });
     }
 
-    return array(
-        'message_id' => (int) $message_id,
-        'version'    => (int) $last['version_no'],
-        'libraries'  => ws_page_version_libraries($last['doc_json']),
-        'versions'   => $versions,
-        'length'     => $length,
-        'from'       => $from,
-        'next'       => ($end < $length) ? $end : null,
-        'html'       => $part,
-    );
+    $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+
+    // The answer reaches the model as JSON cut at ws_page_ai_answer_max()
+    // characters, and quotes and line breaks grow when written so: the part
+    // is shortened until all of it fits, else its end would never be read
+    // while next pointed past it.
+    while (true) {
+        $end = $from + mb_strlen($part);
+        $read = array(
+            'message_id' => (int) $message_id,
+            'version'    => (int) $last['version_no'],
+            'libraries'  => ws_page_version_libraries($last['doc_json']),
+            'versions'   => $versions,
+            'length'     => $length,
+            'from'       => $from,
+            'next'       => ($end < $length) ? $end : null,
+            'html'       => $part,
+        );
+        $over = mb_strlen((string) json_encode($read, $flags)) - ws_page_ai_answer_max();
+
+        if (($over <= 0) || ($part === '')) {
+            return $read;
+        }
+
+        $part = mb_substr($part, 0, max(0, mb_strlen($part) - $over));
+    }
 }
 
 /**
@@ -220,7 +246,7 @@ function ws_page_ai_tools($tool)
             'text'      => array('type' => 'string', 'description' => 'Words beside the page, optional.'),
             'libraries' => array('type' => 'string', 'description' => $libraries . ' Optional.'),
         ), array('html')),
-        $tool('read_live_page', 'Read a live page of this channel: its newest version, who made each version, its libraries and its HTML, ' . ws_page_ai_read_max() . ' characters at a time (next is where the following part starts, or null at the end). Read it before edit_live_page.', array(
+        $tool('read_live_page', 'Read a live page of this channel: its newest version, who made each version, its libraries and its HTML, at most ' . ws_page_ai_read_max() . ' characters at a time (next is where the following part starts, or null at the end). Read it before edit_live_page.', array(
             'message_id' => array('type' => 'integer', 'description' => 'The message the page is in.'),
             'from'       => array('type' => 'integer', 'description' => 'The character to start at, as next gave it; 0 when left out.'),
         ), array('message_id')),
