@@ -1902,6 +1902,12 @@
     });
 
     textarea.addEventListener('keydown', function (event) {
+        // Enter that confirms an IME composition (Japanese, Chinese,
+        // Korean input) only finishes the word; it must not send.
+        if (event.isComposing || event.keyCode === 229) {
+            return;
+        }
+
         if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
             sendCurrent();
