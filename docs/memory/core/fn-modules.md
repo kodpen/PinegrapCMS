@@ -395,7 +395,7 @@ description: Generated from the module field of the memory files: each includes/
 - `pack`: [[pick-pack-pack]], [[pick-pack-short-count]]
 - `page_audience`: [[audience-conditions]]
 - `page_base_version`: [[designer-collab-base-version]]
-- `page_bulk`: [[bug-hunt-areas-mass-edit]], [[page-bulk-edit]], [[page-bulk-edit-dialog]]
+- `page_bulk`: [[bug-hunt-areas-mass-edit]], [[bug-hunt-areas-page-bulk-edit]], [[page-bulk-edit]], [[page-bulk-edit-dialog]], [[page-bulk-edit-file-manager]]
 - `page_bundles`: [[bug-hunt-areas-release-bundle]], [[release-bundle]], [[release-bundle-dialogs]], [[release-bundle-publish]], [[release-bundle-publish-errors]], [[release-bundle-tables]], [[release-bundle-time]]
 - `page_bundles_screen`: [[release-bundle-screen]]
 - `page_cache`: [[bug-hunt-areas-page-cache]]
