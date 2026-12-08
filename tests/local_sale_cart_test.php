@@ -191,6 +191,12 @@ fake_case(array(
 $set = local_sale_set_qty(12, '0');
 $out['remove_deleted'] = array('ok' => $set['ok'], 'message' => $set['message']);
 
+// The cart read for the screen and for completion: every line takes the
+// product's price now, as the site's cart does (update_order_item_prices()).
+fake_case(array());
+local_sale_lines(50);
+$out['reprice'] = array('writes' => $GLOBALS['fake_writes']);
+
 echo json_encode($out);
 PHP;
 
@@ -356,4 +362,31 @@ function test_local_sale_gift_card_is_refused()
 	pg_assert_contains("'refusal' => local_sale_product_refusal(\$row),", $page, 'the search sends the reason');
 	pg_assert_contains("price, taxable, tax_rate, gift_card", $page, 'and reads the column');
 	pg_assert_contains("if (p.refusal) {", $script, 'the list shows it');
+}
+
+// A line keeps the price its product had when it was scanned no longer: a
+// price changed since (product screen, feed, price rule) is what the till
+// charges, as the site's cart and POST /orders charge it. A donation line
+// keeps the amount given; a line an offer wrote keeps the offer's price;
+// a completed order is not touched.
+function test_local_sale_cart_lines_take_the_price_now()
+{
+	$result = local_sale_cart_test_result('reprice');
+
+	if ($result === null) {
+		return;
+	}
+
+	$updates = array_values(array_filter($result['writes'], function ($sql) {
+		return stripos($sql, 'UPDATE order_items') !== false;
+	}));
+
+	pg_assert_same(1, count($updates), 'one update of the lines\' prices');
+	$sql = (string) ($updates[0] ?? '');
+	pg_assert_true(strpos($sql, 'SET oi.price = p.price') !== false, 'the product\'s price');
+	pg_assert_true(strpos($sql, "oi.order_id = '50'") !== false, 'the counter cart only');
+	pg_assert_true(strpos($sql, "o.status = 'incomplete'") !== false, 'while it is a cart');
+	pg_assert_true(strpos($sql, "p.selection_type <> 'donation'") !== false, 'a donation keeps its amount');
+	pg_assert_true(strpos($sql, "oi.added_by_offer = '0'") !== false, 'an offer\'s line keeps its price');
+	pg_assert_true(strpos($sql, "oi.offer_id = '0'") !== false, 'a line an offer changed keeps its price');
 }
