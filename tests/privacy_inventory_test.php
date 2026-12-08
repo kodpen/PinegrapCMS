@@ -226,3 +226,72 @@ function test_privacy_inventory_labels_translated()
 	}
 }
 
+
+// Each table a retention rule deletes or anonymises names that rule's
+// period, and no line names a rule that never reaches its table: the
+// Privacy centre's Retention column and the Excel and PDF read it as the
+// period the data is kept. The files line covers only form files, so the
+// chat and volunteer rules' files are not its period. The order rhythm is
+// rebuilt each night from the orders that still count, so it follows the
+// orders rule without being one of its entries.
+function test_privacy_inventory_retention_follows_the_rules()
+{
+	$inventory = pg_privacy_inventory();
+	$erase = pg_privacy_erase_tables();
+	$by_rule = pg_privacy_inventory_rule_retentions();
+	$rules = pg_privacy_rules_catalogue();
+	$reached = array();
+
+	foreach ($rules as $key => $rule) {
+		pg_assert_true(isset($by_rule[$key]), $key . ': the rule has a retention key');
+
+		if (!isset($by_rule[$key]) || ($rule['entries'] === null)) {
+			continue;
+		}
+
+		foreach (pg_privacy_rule_entries($key) as $entry) {
+			$table = isset($erase[$entry]['table']) ? $erase[$entry]['table'] : $entry;
+
+			if (($table === 'files') && in_array($key, array('chats', 'volunteers'), true)) {
+				continue;
+			}
+
+			$reached[$table][$by_rule[$key]] = true;
+			pg_assert_true(in_array($by_rule[$key], (array) $inventory[$table]['retention'], true), $table . ': the rule ' . $key . ' reaches it, so its retention names ' . $by_rule[$key]);
+		}
+	}
+
+	foreach ($inventory as $table => $line) {
+		foreach ((array) $line['retention'] as $retention) {
+			if (!in_array($retention, $by_rule, true) || ($retention === $by_rule['contacts']) || (($table === 'customer_rhythm') && ($retention === 'orders'))) {
+				continue;
+			}
+
+			pg_assert_true(isset($reached[$table][$retention]), $table . ': ' . $retention . ' is named, so that rule reaches the table');
+		}
+	}
+}
+
+// Ad conversion events are swept after their own keeping time, not by a
+// rule; the order's legal documents no rule reaches.
+function test_privacy_inventory_retention_of_ad_events_and_order_documents()
+{
+	$inventory = pg_privacy_inventory();
+	$retentions = pg_privacy_inventory_retentions();
+
+	pg_assert_same(array('ad_conversions'), (array) $inventory['ad_conversion_events']['retention'], 'ad conversion events: their own keeping time');
+	pg_assert_true(strpos($retentions['ad_conversions'], (string) PG_AD_CONVERSION_KEEP_DAYS) !== false, 'the label names the days kept');
+	pg_assert_same(array('until_erased'), (array) $inventory['order_documents']['retention'], 'accepted documents: until erased');
+}
+
+// The consent log keeps a fixed period of its own, with the answer in force
+// kept always; the audit trail's setting does not set it.
+function test_privacy_inventory_retention_of_the_consent_log()
+{
+	$inventory = pg_privacy_inventory();
+	$retentions = pg_privacy_inventory_retentions();
+	$limits = pg_privacy_retention_limits();
+
+	pg_assert_same(array('consent_history'), (array) $inventory['consent_log']['retention'], 'consent log: its own period');
+	pg_assert_true(strpos($retentions['consent_history'], $limits['consent_years'] . ' years') !== false, 'the label names the years kept');
+}

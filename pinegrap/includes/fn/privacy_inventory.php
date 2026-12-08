@@ -97,6 +97,7 @@ function pg_privacy_inventory_retentions()
         'api_log'          => 'Integrations: the API log\'s period',
         'until_erased'     => 'Until erased',
         'log_retention'    => 'The audit trail\'s retention',
+        'consent_history'  => 'Consent history: 3 years, the answer in force always',
         'passive_contact'  => 'Rule: passive contacts',
         'form_submissions' => 'Rule: form submissions',
         'incomplete_carts' => 'Rule: incomplete carts',
@@ -107,7 +108,30 @@ function pg_privacy_inventory_retentions()
         'amazon_orders'    => 'Rule: Amazon orders',
         'tiktok_shop_orders' => 'Rule: TikTok Shop orders',
         'queue_keep'       => 'The queue place\'s keep period',
+        'ad_conversions'   => 'Ad conversion events: 30 days',
         'lead_journey'     => 'The journey\'s keep period (13 months)',
+    );
+}
+
+/**
+ * The retention key of each rule of the Privacy centre
+ * (pg_privacy_rules_catalogue()): a table a rule deletes or anonymises
+ * names that key among its retentions. Pure.
+ *
+ * @return array rule key => retention key
+ */
+function pg_privacy_inventory_rule_retentions()
+{
+    return array(
+        'contacts'           => 'passive_contact',
+        'forms'              => 'form_submissions',
+        'carts'              => 'incomplete_carts',
+        'orders'             => 'orders',
+        'chats'              => 'site_chats',
+        'requests'           => 'closed_requests',
+        'volunteers'         => 'left_volunteers',
+        'amazon_orders'      => 'amazon_orders',
+        'tiktok_shop_orders' => 'tiktok_shop_orders',
     );
 }
 
@@ -165,15 +189,19 @@ function pg_privacy_inventory()
         'orders' => array('categories' => array('identity', 'contact', 'address', 'order_payment', 'ip_cookie'), 'subjects' => array('customer'),
             'purpose' => 'Orders, carts, their payment and delivery', 'ground' => 'contract', 'retention' => array('orders', 'incomplete_carts', 'amazon_orders', 'tiktok_shop_orders'), 'person' => array('billing_email_address', 'text')),
         'ship_tos' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer'),
-            'purpose' => 'Delivery addresses of orders', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
+            'purpose' => 'Delivery addresses of orders', 'ground' => 'contract', 'retention' => array('orders', 'incomplete_carts', 'amazon_orders', 'tiktok_shop_orders')),
+        // No retention rule reaches the accepted documents
+        // (pg_privacy_rules_never_entries()).
         'order_documents' => array('categories' => array('ip_cookie'), 'subjects' => array('customer'),
-            'purpose' => 'Proof that an order\'s legal documents were accepted', 'ground' => 'legal_obligation', 'retention' => 'orders'),
+            'purpose' => 'Proof that an order\'s legal documents were accepted', 'ground' => 'legal_obligation', 'retention' => 'until_erased'),
         'order_returns' => array('categories' => array('identity', 'order_payment', 'messages'), 'subjects' => array('customer'),
-            'purpose' => 'Returns and their notes', 'ground' => 'contract', 'retention' => 'orders'),
+            'purpose' => 'Returns and their notes', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
         'shipment_labels' => array('categories' => array('identity', 'address'), 'subjects' => array('customer'),
-            'purpose' => 'Shipping labels', 'ground' => 'contract', 'retention' => 'orders'),
+            'purpose' => 'Shipping labels', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
+        // Swept after PG_AD_CONVERSION_KEEP_DAYS (ad_conversions.php), not
+        // by the orders rule.
         'ad_conversion_events' => array('categories' => array('contact', 'ip_cookie'), 'subjects' => array('customer'),
-            'purpose' => 'Order conversions sent to the ad services', 'ground' => 'consent', 'retention' => 'orders'),
+            'purpose' => 'Order conversions sent to the ad services', 'ground' => 'consent', 'retention' => 'ad_conversions'),
         'gift_cards' => array('categories' => array('identity', 'contact', 'order_payment', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'Gift cards and store credit', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('recipient_email_address', 'text')),
         'customer_rhythm' => array('categories' => array('order_payment'), 'subjects' => array('customer'),
@@ -242,7 +270,7 @@ function pg_privacy_inventory()
             'purpose' => 'Files sent with forms', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions',
             'where' => '`id` IN (SELECT `file_id` FROM `form_data` WHERE `file_id` > 0)'),
         'record_revisions' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer', 'applicant'),
-            'purpose' => 'Earlier copies of edited records', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+            'purpose' => 'Earlier copies of edited records', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions'),
         'watchers' => array('categories' => array('contact'), 'subjects' => array('customer', 'staff'),
             'purpose' => 'People told of a record\'s changes', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('email_address', 'text')),
 
@@ -291,8 +319,9 @@ function pg_privacy_inventory()
             'purpose' => 'Requests about personal data and their answers', 'ground' => 'legal_obligation', 'retention' => 'closed_requests', 'person' => array('email', 'text')),
 
         // Logs.
+        // A fixed period, not the audit trail's (pg_privacy_retention_run()).
         'consent_log' => array('categories' => array('ip_cookie'), 'subjects' => array('customer', 'visitor'),
-            'purpose' => 'Proof of cookie and marketing consents', 'ground' => 'legal_obligation', 'retention' => 'log_retention', 'person' => array('person_token', 'text')),
+            'purpose' => 'Proof of cookie and marketing consents', 'ground' => 'legal_obligation', 'retention' => 'consent_history', 'person' => array('person_token', 'text')),
         'audit_log' => array('categories' => array('identity', 'ip_cookie', 'security'), 'subjects' => array('staff', 'customer'),
             'purpose' => 'The audit trail of changes', 'ground' => 'legal_obligation', 'retention' => 'log_retention'),
 
