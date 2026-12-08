@@ -19,7 +19,7 @@ description: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's dire
 ## What is asked of the owner along the way?
 - The repository `kodpen/pinegrap-claude-plugin` is public since 2026-12-08 on his word. The plugin is named `pinegrap-cms`, "Pinegrap CMS" (`workflow/decisions-made-product-190.md`), and the form's check passes.
 - Done on 2026-12-08: he read and approved the privacy policy, chose the icon, had the pages published, the test site filled and the repository opened (`api/claude-plugin-listing-pages.md`, `api/claude-plugin-test-site.md`).
-- His: the form's answers, its confirmations and the submission, from his own account (`api/claude-plugin-directory-form.md`); a session accepts no terms and submits nothing.
+- Submitted on 2026-12-08 by the architect on his direct word (`api/claude-plugin-submission.md`, `workflow/decisions-made-product-193.md`); otherwise a session accepts no terms and submits nothing.
 - His: the question to Anthropic on a connector whose address is each customer's own, sent from his mail (`api/claude-connector-listing.md`).
 - The pages are on pinegrap.com, never in this repository: `/claude` (setup), `/claude-privacy`, `/contact` for support.
 

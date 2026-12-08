@@ -1,6 +1,6 @@
 ---
 name: claude-plugin-test-site
-description: The test site Anthropic's reviewers sign in to for the Claude plugin (2026-12-08): what it holds, how Claude was connected to it, what was not tried, what the owner still does before the form
+description: The test site Anthropic's reviewers sign in to for the Claude plugin (2026-12-08): what it holds, how Claude was connected to it, what was not tried, what the owner still does
 ---
 
 ## What is the test site?
@@ -10,7 +10,7 @@ description: The test site Anthropic's reviewers sign in to for the Claude plugi
 - No session reads its configuration file or its database: it is the owner's site, not a sandbox.
 
 ## Which account do reviewers get?
-- The `admin` account, under a fresh password the owner sets right before the form; given only through the submission form, never by e-mail (`workflow/decisions-made-product-189.md`). The form has no field for it (`claude-plugin-directory-form.md`): how it is given when a reviewer asks is his to say.
+- The `admin` account, under a fresh password the owner sets before a reviewer gets it; given only through the submission form, never by e-mail (`workflow/decisions-made-product-189.md`). The form has no field for it (`claude-plugin-directory-form.md`): how it is given when a reviewer asks is his to say.
 - A new password ends every connection of the account, so the reviewers find no connection of ours.
 
 ## What was tried on 2026-12-08?
@@ -19,9 +19,9 @@ description: The test site Anthropic's reviewers sign in to for the Claude plugi
 - Not tried: a tool call from a chat. The Claude account that connected had no usage left; a member with usage connects again and asks in a chat.
 - Not tried: the organization's "Automatic connection", which a site does not offer (`claude-org-automatic-connection.md`).
 
-## What does the owner still do before the form?
+## What does the owner still do?
 - A chat with a real tool call, from an account with usage.
 - The fresh `admin` password.
-- The form's answers and the submission (`claude-plugin-directory-form.md`).
+- The form went on 2026-12-08 (`claude-plugin-submission.md`); the two lines above still stand, for a reviewer who asks.
 
 Related: docs/memory/api/claude-plugin-directory-form.md, docs/memory/api/claude-org-automatic-connection.md, docs/memory/plans/claude-plugin-bundle.md
