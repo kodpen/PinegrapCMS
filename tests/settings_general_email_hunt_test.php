@@ -54,3 +54,24 @@ function test_settings_general_email_address_saved_trimmed()
 	pg_assert_true(strpos($save, "email_address = '\" . escape(trim((string) post_value('email_address'))) . \"'") !== false, 'the address is written trimmed');
 	pg_assert_true(strpos($save, "email_address = '\" . escape(post_value('email_address')) . \"'") === false, 'never as typed');
 }
+
+// With no sending domain the Sending domain card's first line read
+// "The DNS records of - that tell mailbox providers ...".
+function test_settings_mail_domain_card_intro_without_a_domain()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_domain_health.php');
+
+	$line = pg_mail_dns_line('unknown', 'no_domain');
+	$health = array(
+		'domain' => '', 'selector' => 'pinegrap', 'transport' => 'smtp',
+		'spf' => $line, 'dkim' => $line, 'dmarc' => $line,
+		'rates' => pg_mail_reputation_rates(0, 0, 0),
+	);
+	$card = pg_mail_domain_health_card($health, false);
+
+	pg_assert_true(strpos($card, 'The DNS records of - ') === false, 'no dash for a domain');
+	pg_assert_contains('The DNS records of the sending domain', $card, 'the line names no domain');
+
+	$health['domain'] = 'example.com';
+	pg_assert_contains('The DNS records of example.com that tell', pg_mail_domain_health_card($health, false), 'a domain is named');
+}
