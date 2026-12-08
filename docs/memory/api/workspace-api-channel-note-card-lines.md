@@ -1,10 +1,10 @@
 ---
 name: workspace-api-channel-note-card-lines
-description: A note card's other lines in the API and MCP (GO7): Copy to my notes, Send and Download as Word, the note window's Send as Word, the "posters may edit" switch; which are tools and why
+description: A note card's other lines in the API and MCP (#14518): Copy to my notes, Send and Download as Word, the note window's Send as Word, the "posters may edit" switch; which are tools and why
 ---
 
 ## Which routes are there?
-All in `includes/workspace/api_channel_notes.php`, beside the move (`workspace/channel-note-move.md`):
+PR #14518, all in `includes/workspace/api_channel_notes.php`, beside the move (`workspace/channel-note-move.md`):
 - `POST /workspace/notes/{id}/copy` (`workspace.notes.copy_mine`): "Copy to my notes"; a new note of the owner's, 201 with the copy. A note not a channel's, or the owner's note limit: 422 on id.
 - `GET /workspace/notes/{id}/word` (`workspace.notes.word`): "Download as Word"; the file as bytes, written to a temp file by `pg_note_docx_file()` and streamed by `api_send_file()` (removed at shutdown). 423 behind the notes lock.
 - `POST /workspace/notes/{id}/word` with `channel_id` (`workspace.notes.word.send`): the card's "Send as Word"; answers `message_id` and `name`.
