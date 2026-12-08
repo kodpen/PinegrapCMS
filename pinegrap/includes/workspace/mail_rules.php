@@ -189,7 +189,7 @@ function ws_mail_rule_input($input, $team_ids)
 /**
  * The first rule that fits a mail; null when none does. An address is
  * matched whole, a domain with its subdomains, words anywhere in the
- * subject regardless of capitals. Pure.
+ * subject regardless of capitals and of the Turkish i letters. Pure.
  *
  * @param array[] $rules      ws_mail_rules()
  * @param string  $from_email the sender
@@ -200,7 +200,9 @@ function ws_mail_rule_match($rules, $from_email, $subject)
 {
     $address = ws_mail_block_value($from_email, 'address');
     $domains = ($address !== '') ? ws_mail_block_domains($address) : array();
-    $subject = ws_mail_rule_fold((string) $subject);
+    // The four Turkish i letters are one letter here, as in every Workspace
+    // search (ws_fold()): "ışık" fits "IŞIK", "AYDIN" fits "Aydın".
+    $subject = ws_fold(ws_mail_rule_fold((string) $subject));
 
     foreach ((array) $rules as $rule) {
         $value = (string) ($rule['value'] ?? '');
@@ -213,7 +215,7 @@ function ws_mail_rule_match($rules, $from_email, $subject)
 
         if ((($field === 'address') && ($address !== '') && ($value === $address))
             || (($field === 'domain') && in_array($value, $domains, true))
-            || (($field === 'subject') && (mb_strpos($subject, $value) !== false))) {
+            || (($field === 'subject') && (mb_strpos($subject, ws_fold($value)) !== false))) {
             return $rule;
         }
     }
