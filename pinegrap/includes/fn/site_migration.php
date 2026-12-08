@@ -122,6 +122,9 @@ function pg_migration_design_entry($entry)
     foreach ((isset($entry['files']) && is_array($entry['files'])) ? $entry['files'] : array() as $f) {
         if (!is_array($f) || !isset($f['name'], $f['content']) || !is_string($f['content'])) continue;
         if (!pg_migration_design_file_name_valid($f['name'])) continue;
+        // Written under this name into the files directory: a name the
+        // upload rule refuses ("shell.php.js") is never written.
+        if (function_exists('pg_upload_name_blocked') && pg_upload_name_blocked($f['name'])) continue;
         if (strlen($f['content']) > PG_MIGRATION_DESIGN_FILE_MAX) continue;
         $files[$f['name']] = array('name' => $f['name'], 'content' => $f['content']);
     }

@@ -89,6 +89,24 @@ function test_site_migration_design_entry()
 	pg_assert_same('Old', pg_migration_design_entry($noname)['name'], 'the template name when the entry has none');
 }
 
+// The target writes each received managed file into the files directory
+// under its own name (pg_migration_write_design_files()), so a name the
+// upload rule refuses ("shell.php.js", which some servers run as PHP) is
+// dropped with the entry check, as it is from the asset lists.
+function test_site_migration_design_entry_refused_file_names()
+{
+	$tree = array('type' => 'root', 'children' => array());
+	$entry = pg_migration_design_entry(array(
+		'template' => array('pages' => array(array('key' => 'home', 'tree' => $tree))),
+		'files' => array(
+			array('name' => 'shell.php.js', 'content' => '<?php echo 1;'),
+			array('name' => 'x.phtml.css', 'content' => 'a{}'),
+			array('name' => 'site.css', 'content' => 'a{}'),
+		),
+	));
+	pg_assert_same(array(array('name' => 'site.css', 'content' => 'a{}')), $entry['files'], 'a refused extension inside the name is dropped');
+}
+
 // The install writes every css/js/json asset of the template's lists to
 // FILE_DIRECTORY_PATH under its own name (pg_designer_sync_asset_files()), so
 // a name the source site sends with a folder in it, a leading dot or a
