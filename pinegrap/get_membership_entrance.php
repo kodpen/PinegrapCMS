@@ -32,20 +32,26 @@ function get_membership_entrance($properties = array()) {
     // Google told us and let the notice explain the step. Nothing here creates
     // an account - the form's own validation still decides.
     $google_membership = $_SESSION['software']['google_membership_pending'] ?? null;
-    $google_signup = (is_array($google_membership)
-        && ((time() - ((int) ($google_membership['time'] ?? 0))) <= 900));
+    $google_signup = pg_signin_membership_pending_live($google_membership, time());
 
     if ($google_signup) {
-        $form->add_notice(pg_signin_membership_notice($google_membership));
-
-        if ($form->is_empty()) {
-            $form->set('first_name', (string) ($google_membership['first_name'] ?? ''));
-            $form->set('last_name', (string) ($google_membership['last_name'] ?? ''));
-            $form->set('email_address', (string) ($google_membership['email'] ?? ''));
-            $form->set('email_address_verify', (string) ($google_membership['email'] ?? ''));
-            $form->set('username', get_unique_username(strtok((string) ($google_membership['email'] ?? ''), '@')));
+        // Prefilled until the form is submitted. Decided before the notice is
+        // added: the notice is stored on the form in the session, so the form
+        // never reads as empty after it.
+        if (!$form->field_in_session('token')) {
+            $google_prefill = pg_signin_membership_prefill($google_membership);
+            foreach (array('first_name', 'last_name', 'email_address', 'email_address_verify') as $google_field) {
+                $form->set($google_field, $google_prefill[$google_field]);
+            }
+            $form->set('username', get_unique_username($google_prefill['username_base']));
         }
+
+        $form->add_notice(pg_signin_membership_notice($google_membership));
     }
+
+    // The sign-in buttons are not drawn again on the return from one: the
+    // visitor has signed in already, and another press comes back here.
+    $signin_buttons = $google_signup ? '' : pg_signin_buttons(($_GET['send_to'] ?? ''), 'membership');
 
     // if software is in secure mode, then make sure that form is submitted to a secure URL
     if (URL_SCHEME == 'https://') {
@@ -220,7 +226,7 @@ function get_membership_entrance($properties = array()) {
 
                         </table>
                         <button type="submit" name="submit_register" value="Register" class="software_input_submit_primary register_button">' . lang('Register') . '</button><br />
-                        ' . pg_signin_buttons(($_GET['send_to'] ?? ''), 'membership') . '
+                        ' . $signin_buttons . '
                     </form>
                 </div>
                 <div style="clear: both"></div>';
@@ -308,7 +314,7 @@ function get_membership_entrance($properties = array()) {
 
                             </table>
                             <button type="submit" name="submit_register" value="Register" class="software_input_submit_primary register_button">' . lang('Register') . '</button><br />
-                            ' . pg_signin_buttons(($_GET['send_to'] ?? ''), 'membership') . '
+                            ' . $signin_buttons . '
                         </form>
                     </td>
                 </tr>
@@ -391,7 +397,7 @@ function get_membership_entrance($properties = array()) {
             // and their CAPTCHA block stays hidden as it always has.
             'captcha_question' => '',
             'register_system' => $register_system,
-            'google_signin' => pg_signin_buttons(($_GET['send_to'] ?? ''), 'membership')));
+            'google_signin' => $signin_buttons));
 
         $output = $form->prepare($output);
         
