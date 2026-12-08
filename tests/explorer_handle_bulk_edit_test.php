@@ -87,3 +87,23 @@ function test_explorer_folder_access_expiration_date()
 	pg_assert_same('', pg_explorer_folder_access_expiration_date(1, '31/12/2026'), 'other format');
 	pg_assert_same('', pg_explorer_folder_access_expiration_date(1, 'a-b-c'), 'not numbers');
 }
+
+// The bulk page panel writes, counts and audits only a page that gets a
+// value it did not have: it reads the page's own styles for the comparison,
+// skips a page with nothing to write before the write and the audit, and
+// names what it left alone next to the count, not instead of it.
+function test_explorer_bulk_pages_skip_unchanged_pages()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_bulk_edit.php');
+	$start = strpos($source, 'function pg_explorer_handle_pages_bulk_edit(');
+	$body = substr($source, (int) $start, (int) strpos($source, 'function pg_explorer_handle_bulk_file_options(') - (int) $start);
+
+	pg_assert_contains('pg_page_bulk_fetch($item_id, 0)', $body, 'the stored styles are read');
+
+	$skip = strpos($body, "if ((count(\$decision['columns']) == 0) && (count(\$decision['styles']) == 0)) {");
+	pg_assert_true(($skip !== false) && ($skip < strpos($body, 'pg_page_bulk_apply(')), 'an unchanged page is skipped before the write');
+	pg_assert_true(strpos(substr($body, (int) $skip, 200), "unset(\$audit_before[(int) \$page['page_id']]);") !== false, 'and left out of the audit');
+	pg_assert_contains('pg_page_bulk_left_alone($tally)', $body, 'what was left alone is said');
+	pg_assert_contains("lang('No change detected.')", $body, 'nothing changed is said');
+	pg_assert_false(strpos($body, "(count(\$errors) > 0) ? implode(' ', \$errors) : ") !== false, 'refusals no longer hide the count');
+}
