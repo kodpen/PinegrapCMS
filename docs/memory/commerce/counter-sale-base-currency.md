@@ -1,6 +1,6 @@
 ---
 name: counter-sale-base-currency
-description: The counter sale's cart (add_order.php) is in the store's base currency, never the market or currency the operator's browser is in; pg_market_cart_follows() leaves a local order alone
+description: The counter cart (add_order.php) is in the store's base currency, never the operator's market (pg_market_cart_follows()); a line takes the product's price now
 module: market_cart
 ---
 
@@ -14,4 +14,9 @@ module: market_cart
 - A market in the base currency rounded the till's prices by its rule, unlike the search list. `orders.currency_code` also took the operator's picked site currency.
 - Fixed in the counter sale bug hunt (PR #12615).
 
-Test: `tests/local_sale_currency_test.php`. Related: docs/memory/commerce/market-cart.md, docs/memory/commerce/counter-sale-cart-session.md
+## Which price does a cart line carry?
+- The product's base price now, not the price of the moment it was scanned: `local_sale_lines()` runs `local_sale_reprice()` first, so the screen, its total and the completion read the price `POST /orders` and the site's cart (`update_order_item_prices()`) charge.
+- A donation line keeps the amount given; a line an offer wrote or changed (`added_by_offer`, `offer_id`) keeps its price; a completed order is not touched.
+- Before PR #14254 a cart left open charged the old price after the product screen, a feed or a price rule changed it, while the product search showed the new one.
+
+Test: `tests/local_sale_currency_test.php`; the reprice: `tests/local_sale_cart_test.php`. Related: docs/memory/commerce/market-cart.md, docs/memory/commerce/counter-sale-cart-session.md
