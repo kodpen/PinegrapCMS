@@ -184,3 +184,23 @@ function test_workspace_wtable_flow_rights()
 	pg_assert_same('not_found', ws_wtable_flow_refusal('', false));
 	pg_assert_same('forbidden', ws_wtable_flow_refusal('edit', false), 'no flows for one who may not build them');
 }
+
+function test_workspace_wtable_flow_after_names_the_shown_number()
+{
+	// Rows as the screen shows them after a delete and a move: the "#"
+	// column is the stable number, no longer the place in the order.
+	$rows = array(
+		array('id' => 1, 'number' => 1, 'position' => 1, 'cells' => array(12 => 'Open the account')),
+		array('id' => 5, 'number' => 5, 'position' => 2, 'cells' => array(12 => 'Book the training')),
+		array('id' => 3, 'number' => 3, 'position' => 3, 'cells' => array(12 => 'Send the welcome pack', 16 => 5)),
+		array('id' => 6, 'number' => 6, 'position' => 4, 'cells' => array(12 => 'Ask for feedback', 16 => 1)),
+		array('id' => 7, 'number' => 7, 'position' => 5, 'cells' => array(12 => 'Close', 16 => 8)),
+		array('id' => 8, 'number' => 8, 'position' => 6, 'cells' => array(12 => '')),
+	);
+	$compiled = ws_flow_from_wtable($rows, workspace_wtable_flow_map(), array());
+
+	pg_assert_same(array('start>row_1:next', 'row_1>row_5:done', 'row_5>row_3:done', 'row_1>row_6:done', 'row_6>row_7:done'), workspace_wtable_flow_edges($compiled['graph']), 'after #5 is the row numbered 5, above it though its number is higher; after #1 is row #1');
+	pg_assert_same(array(7), $compiled['after_ignored'], 'rows are named by their shown number');
+	pg_assert_same(array(8), $compiled['empty'], 'an empty row is named by its shown number');
+	pg_assert_same(array(), ws_flow_graph_check($compiled['graph']));
+}
