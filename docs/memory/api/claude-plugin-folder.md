@@ -4,13 +4,13 @@ description: The Pinegrap plugin bundle for Claude: its repository, the skills-o
 ---
 
 ## Where is the bundle?
-- Repository `https://github.com/kodpen/pinegrap-claude-plugin`, opened private by the architect (2026-12-08); it turns public on the owner's word.
-- `main` is the version submitted first: skills and commands only, no server, at commit `52df5d6` (`workflow/decisions-made-product-189.md`). The branch `site-connection` keeps the version that carries the server reference, at `c2e35d9`.
+- Repository `https://github.com/kodpen/pinegrap-claude-plugin`, opened by the architect and public since 2026-12-08 on the owner's word (`workflow/decisions-made-product-189.md`).
+- `main` is the version submitted first: skills and commands only, no server, at commit `e4c4896`. The branch `site-connection` keeps the version that carries the server reference, at `c2e35d9`.
 - Written as if public: no session, process, key, local path or customer data in any file or commit.
 
 ## Which files does it hold?
-- `.claude-plugin/plugin.json`: name `pinegrap`, `displayName` Pinegrap, version 1.0.0, author Kodpen, MIT, `homepage`, `repository`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl` (addresses: claude-plugin-listing-pages.md), `icon` `./icon.png`, `keywords`. No `termsOfServiceUrl`.
-- `icon.png`: a copy of `assets/images/icon-512.png` (the mascot, 512x512 PNG), the owner's choice.
+- `.claude-plugin/plugin.json`: name `pinegrap`, `displayName` Pinegrap, version 1.0.0, author Kodpen, MIT, `homepage`, `repository`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl` (addresses: claude-plugin-listing-pages.md), `icon` `./.claude-plugin/icon.png`, `keywords`. No `termsOfServiceUrl`.
+- `.claude-plugin/icon.png`: a copy of `assets/images/icon-512.png` (the mascot, 512x512 PNG), the owner's choice; the directory wants it beside the manifest.
 - `README.md`, `LICENSE`, `PRIVACY.md` (the owner's approved text), eight `skills/<name>/SKILL.md`, `commands/my-day.md`, `commands/connect.md`. Nothing runs on the person's machine: no hooks, scripts, `bin/` or local server.
 - `main` has no `.mcp.json` and no `userConfig`: it declares no server. `site-connection` has both: server `pinegrap`, http, `${user_config.site_mcp_url}`.
 

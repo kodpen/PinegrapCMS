@@ -10,7 +10,7 @@ description: The test site Anthropic's reviewers sign in to for the Claude plugi
 - No session reads its configuration file or its database: it is the owner's site, not a sandbox.
 
 ## Which account do reviewers get?
-- The `admin` account, under a fresh password the owner sets right before the form; given only through the submission form, never by e-mail (`workflow/decisions-made-product-189.md`).
+- The `admin` account, under a fresh password the owner sets right before the form; given only through the submission form, never by e-mail (`workflow/decisions-made-product-189.md`). The form has no field for it (`claude-plugin-directory-form.md`): how it is given when a reviewer asks is his to say.
 - A new password ends every connection of the account, so the reviewers find no connection of ours.
 
 ## What was tried on 2026-12-08?
@@ -22,6 +22,6 @@ description: The test site Anthropic's reviewers sign in to for the Claude plugi
 ## What does the owner still do before the form?
 - A chat with a real tool call, from an account with usage.
 - The fresh `admin` password.
-- The repository public, then Validate on the form's first step (`claude-plugin-directory-form.md`).
+- The plugin's name, then the form's answers and the submission (`claude-plugin-directory-form.md`).
 
 Related: docs/memory/api/claude-plugin-directory-form.md, docs/memory/api/claude-org-automatic-connection.md, docs/memory/plans/claude-plugin-bundle.md
