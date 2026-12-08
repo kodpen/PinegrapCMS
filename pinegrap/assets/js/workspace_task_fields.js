@@ -443,7 +443,7 @@
         var count = k.el('span', 'pg-text-meta ws-tf-count');
         var close = k.el('button', 'btn-close');
         var body = k.el('div', 'dialog-body');
-        var state = { data: null, menu: null, dirty: false };
+        var state = { data: null, menu: null, dirty: false, renameStop: null };
 
         node.tabIndex = -1;
         title.appendChild(document.createTextNode(t('tf_title') + ' '));
@@ -478,6 +478,12 @@
                 if (state.menu) {
                     menuClose(true);
                 } else {
+                    // The browser blurs the name field as the rows are drawn
+                    // again; Rename must not take that blur for a save.
+                    if (state.renameStop) {
+                        state.renameStop();
+                    }
+
                     draw();
                 }
             }
@@ -632,6 +638,10 @@
             var name = k.form.input('text', field.name, true);
             var done = false;
 
+            state.renameStop = function () {
+                done = true;
+                state.renameStop = null;
+            };
             name.classList.add('ws-tf-rename');
             name.setAttribute('aria-label', t('tf_new_name'));
             words.replaceChild(name, words.firstChild);
@@ -644,6 +654,7 @@
                 }
 
                 done = true;
+                state.renameStop = null;
 
                 if (name.value.trim() === '' || name.value.trim() === field.name) {
                     draw();
