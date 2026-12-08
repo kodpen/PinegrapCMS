@@ -290,6 +290,36 @@ function pg_pptx_design_theme(&$state, $master)
 }
 
 /**
+ * The theme with the colour map a slide or its layout swaps in
+ * (p:clrMapOvr a:overrideClrMapping, a dark layout's light text): the
+ * nearest that overrides it wins; a:masterClrMapping keeps the one above.
+ *
+ * @param array $theme   pg_pptx_design_theme()
+ * @param array $entries the slide's and its layout's parts, nearest first
+ * @return array
+ */
+function pg_pptx_design_map_override($theme, $entries)
+{
+    foreach ($entries as $entry) {
+        if ($entry === null) {
+            continue;
+        }
+
+        foreach (pg_office_pptx_children($entry['dom']->documentElement, 'clrMapOvr') as $override) {
+            foreach (pg_office_pptx_children($override, 'overrideClrMapping') as $map) {
+                foreach ($map->attributes as $attribute) {
+                    $theme['map'][$attribute->localName] = (string) $attribute->value;
+                }
+
+                return $theme;
+            }
+        }
+    }
+
+    return $theme;
+}
+
+/**
  * One slide: its background (its own, else its layout's, else its
  * master's) and its elements in paint order.
  *
@@ -318,7 +348,7 @@ function pg_pptx_design_slide(&$state, $part, $n)
         'entry'   => $entry,
         'chain'   => array_values(array_filter(array($layout, $master))),
         'master'    => $master,
-        'theme'     => pg_pptx_design_theme($state, $master),
+        'theme'     => pg_pptx_design_map_override(pg_pptx_design_theme($state, $master), array($entry, $layout)),
         'groups'    => array(),
         'state_zip' => $state['zip'],
     );
