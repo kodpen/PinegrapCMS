@@ -1188,8 +1188,8 @@ function pg_tr_extract_catalog()
             $by_owner[(int) $row['id']] = pg_tr_field_segments('label', $label, $position);
         }
 
-        if (pg_tr_has_column('product_attribute_options', 'attribute_id')) {
-            foreach ((array) db_items("SELECT id, attribute_id, label FROM product_attribute_options ORDER BY attribute_id, sort_order, id") as $row) {
+        if (pg_tr_has_column('product_attribute_options', 'product_attribute_id')) {
+            foreach ((array) db_items("SELECT id, product_attribute_id AS attribute_id, label FROM product_attribute_options ORDER BY product_attribute_id, sort_order, id") as $row) {
                 $aid = (int) $row['attribute_id'];
                 $position = isset($by_owner[$aid]) ? count($by_owner[$aid]) : 0;
 
