@@ -74,3 +74,11 @@ function test_office_window_room_menu_glyph_has_room()
 	pg_assert_contains('gap: .625rem;', office_window_room_rule($css, '.office-head-menu .menu-item'), 'a menu item keeps its glyph apart from its words');
 	pg_assert_contains('width: 1rem;', office_window_room_rule($css, '.office-head-menu .menu-item > .bi'), 'the glyphs stand in one column');
 }
+
+// The row numbers took their share of the grid's width with the data
+// columns: half the grid on a sheet of one column, about 130 px beside ten.
+function test_office_window_room_row_numbers_stay_narrow()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	pg_assert_contains('width: 1%;', office_window_room_rule($css, '.office-sheet tbody th'), 'the row number column is as wide as its numbers');
+}

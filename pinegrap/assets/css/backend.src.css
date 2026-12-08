@@ -24863,10 +24863,13 @@ button.ws-file-name {
   color: var(--pg-fg-2);
   background: var(--pg-bg-1);
 }
+/* The row numbers are as wide as they are (1% in an automatic table), or
+   they take a share of the width the grid is stretched to with the data. */
 .office-sheet tbody th {
   position: sticky;
   left: 0;
   z-index: 1;
+  width: 1%;
   text-align: right;
   font-weight: 500;
   color: var(--pg-fg-2);
