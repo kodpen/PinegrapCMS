@@ -358,3 +358,20 @@ function test_workspace_task_fields_long_value_stays_on_its_line()
 	pg_assert_true(strpos($rule('.ws-tf-part'), 'max-width: 100%') !== false, 'a card part never runs past the card');
 	pg_assert_true(strpos($rule('.ws-tf-part-value'), 'min-width: 0') !== false, 'the card\'s value may shrink');
 }
+
+// A date field's picker in the drawer: the calendar drawn open under the
+// typed box closes when the box loses focus, so a press on "Save" moved the
+// button away before the click and saved nothing; Enter was heard on the
+// hidden native field, which never has focus. The foot keeps the focus in
+// the box, the typed text is written to the field before it is read, and
+// Enter is heard on the picker.
+function test_workspace_task_fields_date_picker_saves()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$pick = substr($source, strpos($source, 'function pickDate('), 2600);
+
+	pg_assert_true(strpos($pick, "foot.addEventListener('mousedown', function (event) {") !== false, 'a press on the foot keeps the focus in the date box');
+	pg_assert_true(strpos($pick, 'function typed()') !== false, 'the typed text is written to the field before it is read');
+	pg_assert_true(strpos($pick, "box.addEventListener('keydown', function (event) {") !== false, 'Enter is heard on the picker, not on the hidden field');
+	pg_assert_true(strpos($pick, "field.addEventListener('keydown'") === false, 'no key listener on the hidden field');
+}
