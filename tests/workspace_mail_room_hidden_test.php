@@ -95,6 +95,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/direct.php::ws_directs_for'                    => array('direct'),
 		// The inbox lines a key or a connection passes over, by the kind.
 		'includes/workspace/api_direct.php::ws_api_direct_inbox_rows'      => array('direct'),
+		'includes/workspace/api_inbox.php::ws_api_inbox_reach_where'       => array('direct'),
 		'includes/workspace/direct.php::ws_direct_event_quiet'             => array('id'),
 		// Moving a chat talk: its direct message locked by its id.
 		'includes/workspace/direct_move.php::ws_direct_move_conversation'  => array('id'),

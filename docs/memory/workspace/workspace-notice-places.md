@@ -5,7 +5,7 @@ description: Where a Workspace notification counts in the main menu's Workspace 
 
 ## What is the rule?
 - No "Notifications" row (the owner's decision of 2026-11-29: `workflow/decisions-made-workspace-53.md`); a number the list or the menu shows has a place that explains it and goes when that place is opened. Accent in the list means a notification; a place's own count (unread messages, tasks due) is quiet.
-- The bell is unchanged: it and `ws_inbox_unread_count()` (Today, the API's `inbox_unread`) count every line. `?view=home&inbox=1` opens the bell.
+- The bell is unchanged: it and `ws_inbox_unread_count()` (Today) count every line. API `inbox_unread`: `api/api-inbox-direct-reach.md`. `?view=home&inbox=1` opens the bell.
 - What reads a line: `workspace-notice-places-reads.md`.
 
 ## Which line counts on which row?
