@@ -1342,12 +1342,13 @@ function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '')
     }
 
     $valid = array_map('intval', (array) db_values("SELECT id FROM ws_poll_options WHERE poll_id = '" . (int) $poll['id'] . "'"));
-    $chosen = array_values(array_unique(array_intersect(array_map('intval', (array) $option_ids), $valid)));
+    $choice = ws_poll_vote_choice($option_ids, $valid, (int) $poll['multiple'] === 1);
 
-    if ((count($chosen) > 1) && ((int) $poll['multiple'] !== 1)) {
-        $chosen = array($chosen[0]);
+    if (!$choice['ok']) {
+        return array('ok' => false, 'error' => lang('That option is no longer in the poll.'), 'field' => 'option_ids');
     }
 
+    $chosen = $choice['chosen'];
     $other_id = ws_poll_other_id((int) $poll['id']);
     $text = ws_poll_other_text($other_text);
     $worded = ws_poll_other_check($chosen, $other_id, $text);
@@ -1386,6 +1387,46 @@ function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '')
     }
 
     return array('ok' => true, 'error' => '', 'field' => '');
+}
+
+/**
+ * The options a vote chooses: each once, in the order chosen, the first only
+ * where the poll takes one answer. An option that is not the poll's any more
+ * (the asker left it out while the voter chose) refuses the vote: left out of
+ * the choice it would leave nothing chosen, which takes the earlier vote
+ * back. Pure.
+ *
+ * @param int[] $option_ids what the voter chose
+ * @param int[] $valid      the poll's options now
+ * @param bool  $multiple   the poll takes several answers
+ * @return array ok, chosen
+ */
+function ws_poll_vote_choice($option_ids, $valid, $multiple)
+{
+    $valid = array_map('intval', (array) $valid);
+    $chosen = array();
+
+    foreach ((array) $option_ids as $option_id) {
+        $option_id = (int) $option_id;
+
+        if ($option_id <= 0) {
+            continue;
+        }
+
+        if (!in_array($option_id, $valid, true)) {
+            return array('ok' => false, 'chosen' => array());
+        }
+
+        if (!in_array($option_id, $chosen, true)) {
+            $chosen[] = $option_id;
+        }
+    }
+
+    if ((count($chosen) > 1) && !$multiple) {
+        $chosen = array($chosen[0]);
+    }
+
+    return array('ok' => true, 'chosen' => $chosen);
 }
 
 /**

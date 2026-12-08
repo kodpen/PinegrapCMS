@@ -134,3 +134,17 @@ function test_ws_poll_option_id_repeated()
 	pg_assert_contains('ws_poll_option_id_repeated', ws_interact_test_source('ws_poll_edit_check'), 'the change refuses it');
 }
 
+// A choice of an option the asker has since left out is refused: it used to
+// leave nothing chosen, which took the voter's earlier vote back.
+function test_ws_poll_vote_choice()
+{
+	$valid = array(3, 4, 5);
+
+	pg_assert_same(array('ok' => true, 'chosen' => array(4)), ws_poll_vote_choice(array('4'), $valid, false), 'one option');
+	pg_assert_same(array('ok' => true, 'chosen' => array(4)), ws_poll_vote_choice(array(4, 5), $valid, false), 'the first of two in a single-answer poll');
+	pg_assert_same(array('ok' => true, 'chosen' => array(5, 3)), ws_poll_vote_choice(array(5, 3, 5), $valid, true), 'each once, in the order chosen');
+	pg_assert_same(array('ok' => true, 'chosen' => array()), ws_poll_vote_choice(array(), $valid, false), 'an empty choice takes the vote back');
+	pg_assert_same(false, ws_poll_vote_choice(array(9), $valid, false)['ok'], 'an option no longer listed');
+	pg_assert_same(false, ws_poll_vote_choice(array(4, 9), $valid, true)['ok'], 'one of the options no longer listed');
+	pg_assert_contains('ws_poll_vote_choice', ws_interact_test_source('ws_poll_vote'), 'the vote asks it');
+}
