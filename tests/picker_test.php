@@ -629,3 +629,19 @@ function test_picker_value_key()
 	pg_assert_same(12, pg_picker_value_key('12', 'id'));
 	pg_assert_same(12, pg_picker_value_key(12, 'id'));
 }
+
+// A stored value is looked up only among the files the lists offer: no
+// attachment, a name, and a File Manager folder, so an ERP document's PDF
+// (folder 0) is answered as missing, its name and address untold.
+function test_picker_resolve_files_where()
+{
+	$where = pg_picker_resolve_files_where('id', '12, 40');
+
+	pg_assert_contains('(files.id IN (12, 40))', $where);
+	pg_assert_contains('(files.attachment = 0)', $where);
+	pg_assert_contains("(files.name != '')", $where);
+	pg_assert_contains('(files.folder > 0)', $where, 'a file in no folder is not resolved');
+
+	pg_assert_contains("(files.name IN ('logo.png'))", pg_picker_resolve_files_where('name', "'logo.png'"));
+	pg_assert_contains('pg_picker_resolve_files_where($column, $list)', picker_test_source('includes/fn/picker.php'), 'resolve reads with it');
+}

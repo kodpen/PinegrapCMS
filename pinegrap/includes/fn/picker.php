@@ -1475,7 +1475,7 @@ function pg_picker_resolve_answer($request, $user)
             "SELECT files.id, files.name, files.type, files.folder, files.size, files.image_width, files.image_height, files.optimized, files.timestamp, recycle_bin.original_parent_id
             FROM files
             LEFT JOIN recycle_bin ON (recycle_bin.item_type = 'file') AND (recycle_bin.item_id = files.id)
-            WHERE (files." . $column . " IN (" . $list . ")) AND (files.attachment = 0) AND (files.name != '')");
+            WHERE " . pg_picker_resolve_files_where($column, $list));
         $public = !empty($kind['public']) ? pg_public_folder_ids() : array();
 
         foreach ((is_array($rows) ? $rows : array()) as $row) {
@@ -1528,6 +1528,23 @@ function pg_picker_resolve_answer($request, $user)
     }
 
     return array('items' => $items);
+}
+
+/**
+ * The `files` condition a resolve reads stored values with: the files the
+ * lists offer, so a file in no folder (an ERP document's PDF, which
+ * get_file.php serves only with the ERP right) is answered as missing, as
+ * pg_picker_files_where() leaves it out. Pure.
+ *
+ * @param string $column 'id' or 'name'
+ * @param string $list   the values, already escaped and joined
+ * @return string
+ */
+function pg_picker_resolve_files_where($column, $list)
+{
+    $column = ($column === 'name') ? 'name' : 'id';
+
+    return "(files." . $column . " IN (" . $list . ")) AND (files.attachment = 0) AND (files.name != '') AND (files.folder > 0)";
 }
 
 /**
