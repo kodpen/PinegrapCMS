@@ -175,6 +175,9 @@ function pg_sms_iletimerkezi_error_text($code, $message = '')
         case '470':
             return lang('İleti Merkezi refused to send the message under the İYS rules of the account.');
 
+        case '429':
+            return lang('İleti Merkezi is limiting the requests of this account for now. Try again later.');
+
         case '503':
             return lang('İleti Merkezi is temporarily out of service. Try again later.');
     }
@@ -192,15 +195,31 @@ function pg_sms_iletimerkezi_error_text($code, $message = '')
 
 /**
  * Whether a code says İleti Merkezi did not take the request and may later:
- * 503 is its only "temporarily out of service". Every other code is a
- * refusal that stays one.
+ * 503 "temporarily out of service" and 429, the throttling its documentation
+ * warns of for abnormal traffic. Every other code is a refusal that stays
+ * one, or a server error (pg_sms_iletimerkezi_code_server_error()).
  *
  * @param string $code
  * @return bool
  */
 function pg_sms_iletimerkezi_code_retries($code)
 {
-    return (string) $code === '503';
+    return in_array((string) $code, array('429', '503'), true);
+}
+
+/**
+ * Whether a code is a server error that may come after İleti Merkezi took
+ * the request (any 5xx but 503): a send is then uncertain, and a sender
+ * check says nothing about the key and hash.
+ *
+ * @param string $code
+ * @return bool
+ */
+function pg_sms_iletimerkezi_code_server_error($code)
+{
+    $code = (string) $code;
+
+    return (bool) preg_match('/^5\d\d$/', $code) && !pg_sms_iletimerkezi_code_retries($code);
 }
 
 /**
@@ -274,8 +293,11 @@ function pg_sms_iletimerkezi_send_parse($status, $body, $error = '', $never_sent
             $retry = (bool) $never_sent;
             $uncertain = !$retry;
         } elseif ($answer['code'] !== '') {
-            // A coded answer: refused, or turned away for now; nothing taken.
+            // A coded answer: refused or turned away for now, which took
+            // nothing, or a server error, which may come after it took the
+            // message.
             $retry = pg_sms_iletimerkezi_code_retries($answer['code']);
+            $uncertain = pg_sms_iletimerkezi_code_server_error($answer['code']);
         } else {
             // Not İleti Merkezi's JSON: only a 429 or a 503 says the request
             // was turned away before it was taken. Any other 4xx took nothing
@@ -315,7 +337,8 @@ function pg_sms_iletimerkezi_send_parse($status, $body, $error = '', $never_sent
  * @param string $error transport error
  * @return array ok, senders (list of names), code, error, refused (İleti
  *               Merkezi answered and refused the account; false when it could
- *               not be asked: no answer, an unreadable one, an outage)
+ *               not be asked: no answer, an unreadable one, an outage, a
+ *               limit, a server error)
  */
 function pg_sms_iletimerkezi_senders_parse($status, $body, $error = '')
 {
@@ -327,7 +350,8 @@ function pg_sms_iletimerkezi_senders_parse($status, $body, $error = '')
             'senders' => array(),
             'code'    => $answer['code'],
             'error'   => $answer['error'],
-            'refused' => ($answer['code'] !== '') && !pg_sms_iletimerkezi_code_retries($answer['code']),
+            'refused' => ($answer['code'] !== '') && !pg_sms_iletimerkezi_code_retries($answer['code'])
+                && !pg_sms_iletimerkezi_code_server_error($answer['code']),
         );
     }
 
