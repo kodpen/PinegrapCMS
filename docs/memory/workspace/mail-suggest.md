@@ -7,6 +7,7 @@ description: Recipient suggestions in To, Cc and Bcc of New e-mail and Reply by 
 - The word after the last comma or semicolon of the field, two characters at least (`ws_mail_suggest_prefix()`), matched at the start of an address or of a word of a name.
 - First the contacts the person may open (`ws_mail_suggest_contacts()`: every contact for staff, a role-3 person's contact groups by `pg_contact_owner_sql()`, none without the contacts right), by address, first or last name.
 - Then the addresses the boxes of `ws_mail_send_boxes()` know (`ws_mail_suggest_heard()`): senders (`from_email`, `from_name`, newest first) and the To and Cc of their last 500 items (`ws_mail_suggest_list_addresses()`).
+- Only items of a conversation kept in a channel the person reads (`ws_mail_list_channels()`, the E-mails list's own set): `ws_mail_suggest_items_sql()`. Before the bug hunt of 2026-12-08 every item of the box was read, so a route's channel the person does not read gave away its correspondents' addresses.
 - Each address once, lower case, at most `WS_MAIL_SUGGEST_MAX` (10) (`ws_mail_suggest_merge()`); one with `mail_bounces.suppressed = 1` is marked "Bounced address" (its own key: "Bounced" reads as a returned cheque).
 
 ## Where, and who?
