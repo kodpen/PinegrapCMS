@@ -24,7 +24,7 @@ description: The facts in the Pinegrap bundle that each data-handling answer of 
 
 ## What is still open before the submission?
 - Done on 2026-12-08: the icon (the mascot), the pages `/claude` and `/claude-privacy` (`claude-plugin-listing-pages.md`), the test site with sample data (`claude-plugin-test-site.md`), the repository public.
-- The owner's: the plugin's name, the fresh `admin` password, the form's answers and confirmations, the submission; the connector submission after Anthropic's answer (`claude-connector-listing.md`).
+- The owner's: the fresh `admin` password, the form's answers and confirmations, the submission; the connector submission after Anthropic's answer (`claude-connector-listing.md`).
 - `termsOfServiceUrl`: no address was chosen; the form shows it as not set and does not require it.
 - An install line (`/plugin install pinegrap --marketplace <owner>/<repo>`) needs a `marketplace.json`; the directory does not ask for one, so the README has none.
 

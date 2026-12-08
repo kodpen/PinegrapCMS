@@ -22,6 +22,6 @@ description: The test site Anthropic's reviewers sign in to for the Claude plugi
 ## What does the owner still do before the form?
 - A chat with a real tool call, from an account with usage.
 - The fresh `admin` password.
-- The plugin's name, then the form's answers and the submission (`claude-plugin-directory-form.md`).
+- The form's answers and the submission (`claude-plugin-directory-form.md`).
 
 Related: docs/memory/api/claude-plugin-directory-form.md, docs/memory/api/claude-org-automatic-connection.md, docs/memory/plans/claude-plugin-bundle.md
