@@ -83,7 +83,7 @@ function test_settings_maintenance_fold_mode()
 	pg_assert_same('On until 14:00', $until['line'], 'on until today\'s time');
 	pg_assert_same(array('On', 'pg-tone-amber'), $until['pill'], 'an amber pill');
 
-	pg_assert_same('On until 16.01.2026 09:30', pg_maintenance_fold_mode(true, true, mktime(9, 30, 0, 1, 16, 2026), $now)['line'], 'the day too when it is not today');
+	pg_assert_same('On until 16/1/2026 09:30', pg_maintenance_fold_mode(true, true, mktime(9, 30, 0, 1, 16, 2026), $now)['line'], 'the day too when it is not today');
 	pg_assert_same('On', pg_maintenance_fold_mode(true, true, 0, $now)['line'], 'on with no end time');
 
 	$ended = pg_maintenance_fold_mode(true, true, mktime(11, 0, 0, 1, 15, 2026), $now);
@@ -121,6 +121,22 @@ function test_settings_maintenance_fold_cron()
 	pg_assert_same('Runs every minute · no job with it', pg_maintenance_fold_cron($now - 30, $now, 600, false, 6)['line'], 'the master off: none runs with it');
 }
 
+// A row's times follow the site's date order and clock (Site Settings ›
+// General › Date and time), as every other stored time in the panel does.
+function test_settings_maintenance_fold_site_clock()
+{
+	$now = mktime(12, 0, 0, 1, 15, 2026);
+
+	pg_assert_same('On until 1/16/2026 9:30 AM', pg_maintenance_fold_mode(true, true, mktime(9, 30, 0, 1, 16, 2026), $now, 'g:i A', 'n/j')['line'], 'a month-first site on the 12-hour clock');
+	pg_assert_same('On until 2:00 PM', pg_maintenance_fold_mode(true, true, mktime(14, 0, 0, 1, 15, 2026), $now, 'g:i A', 'n/j')['line'], 'today: the clock alone, 12-hour');
+	pg_assert_same('Ended at 11:00 AM: visitors see the site', pg_maintenance_fold_mode(true, true, mktime(11, 0, 0, 1, 15, 2026), $now, 'g:i A', 'n/j')['line'], 'ended, 12-hour');
+	pg_assert_same('Stopped: the general job last ran 1/14/2026 11:50 PM', pg_maintenance_fold_cron(mktime(23, 50, 0, 1, 14, 2026), $now, 600, true, 2, 'g:i A', 'n/j')['line'], 'the general job\'s last run');
+	pg_assert_same('Google Drive · last backup 1/11/2026 3:00 AM', pg_maintenance_fold_backup('gdrive', '', mktime(3, 0, 0, 1, 11, 2026), $now, 'g:i A', 'n/j')['line'], 'the newest backup');
+
+	$paused = pg_sales_watch_settings_normalize(array('paused' => array('store' => mktime(0, 0, 0, 1, 3, 2027))));
+	pg_assert_same('Paused until 1/2/2027', pg_maintenance_fold_sales(true, $paused, mktime(12, 0, 0, 12, 20, 2026), 'n/j')['line'], 'the store\'s pause, month first');
+}
+
 function test_settings_maintenance_fold_backup()
 {
 	$now = mktime(12, 0, 0, 1, 15, 2026);
@@ -133,7 +149,7 @@ function test_settings_maintenance_fold_backup()
 	pg_assert_same('FTP · last backup 03:00', $ftp['line'], 'the place and the time');
 	pg_assert_false($ftp['attention'], 'all well');
 
-	pg_assert_same('Google Drive · last backup 11.01.2026 03:00', pg_maintenance_fold_backup('gdrive', '', mktime(3, 0, 0, 1, 11, 2026), $now)['line'], 'an older one with its day');
+	pg_assert_same('Google Drive · last backup 11/1/2026 03:00', pg_maintenance_fold_backup('gdrive', '', mktime(3, 0, 0, 1, 11, 2026), $now)['line'], 'an older one with its day');
 
 	$failed = pg_maintenance_fold_backup('s3', 'Access denied', mktime(3, 0, 0, 1, 15, 2026), $now);
 	pg_assert_true($failed['attention'], 'a failed remote copy asks for attention');
@@ -183,7 +199,7 @@ function test_settings_maintenance_fold_sales_watch()
 
 	// The store paused through 2 January: the pause ends at the next midnight.
 	$paused = pg_sales_watch_settings_normalize(array('paused' => array('store' => mktime(0, 0, 0, 1, 3, 2027))));
-	pg_assert_same('Paused until 02.01.2027', pg_maintenance_fold_sales(true, $paused, $now)['line'], 'paused through its last day');
+	pg_assert_same('Paused until 2/1/2027', pg_maintenance_fold_sales(true, $paused, $now)['line'], 'paused through its last day');
 	pg_assert_same(0, pg_maintenance_fold_sales_pause_day($paused, mktime(0, 0, 0, 1, 3, 2027)), 'over at that midnight');
 
 	$none = pg_sales_watch_settings_normalize(array('off' => pg_sales_watch_alert_names()));
@@ -260,4 +276,12 @@ function test_settings_maintenance_fold_sales_watch_listed_only_with_the_shop()
 
 	$source = settings_maintenance_fold_test_source('includes/settings/registry.php');
 	pg_assert_true(preg_match("/if \(!defined\('ECOMMERCE'\) \|\| \(ECOMMERCE !== true\)\) \{\s+unset\(\\\$categories\['maintenance'\]\['sections'\]\['pgset-sales-watch'\], \\\$categories\['maintenance'\]\['keywords'\]\['pgset-sales-watch'\]\);/", $source) === 1, 'left out of the list with the shop off');
+}
+
+// One PHP error is said in the singular.
+function test_settings_maintenance_fold_problem_report_counts()
+{
+	pg_assert_same('No PHP error in the last day · nothing sent', pg_maintenance_fold_problem_report(array())['line'], 'none');
+	pg_assert_same('1 PHP error in the last day · nothing sent', pg_maintenance_fold_problem_report(array('php_errors' => array('lines' => 1)))['line'], 'one, singular');
+	pg_assert_same('3 PHP errors in the last day · nothing sent', pg_maintenance_fold_problem_report(array('php_errors' => array('lines' => 3)))['line'], 'several');
 }

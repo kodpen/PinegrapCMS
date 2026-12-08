@@ -74,7 +74,9 @@ function test_settings_security_fold_lines()
 	pg_assert_same(lang('Any password accepted') . ' · ' . lang('no Remember me'), pg_security_fold_session(false, false)['line'], 'neither');
 
 	$throttle = pg_security_fold_throttle(true, true, 10, 15, 60);
-	pg_assert_same(lang(array('string' => '{var:1} failures in {var:2} minutes lock out for {var:3} minutes', 'vars' => array(10, 15, 60))), $throttle['line'], 'the throttle\'s numbers');
+	pg_assert_same(lang(array('string' => '{var:1} failure{suffix:1} in {var:2} minute{suffix:2} lock{suffix:3} out for {var:3} minute{suffix:4}', 'vars' => array(10, 15, 60), 'suffix' => array('s', 's', '', 's'))), $throttle['line'], 'the throttle\'s numbers');
+	pg_assert_same('1 failure in 1 minute locks out for 1 minute', pg_security_fold_throttle(true, true, 1, 1, 1)['line'], 'ones in the singular');
+	pg_assert_same('5 failures in 1 minute lock out for 30 minutes', pg_security_fold_throttle(true, true, 5, 1, 30)['line'], 'a single minute');
 	pg_assert_same(array(lang('On'), 'pg-tone-teal'), $throttle['pill'], 'an On pill');
 	pg_assert_same(lang('Failed sign-ins are not limited'), pg_security_fold_throttle(true, false, 10, 15, 60)['line'], 'off');
 	pg_assert_same(lang('Waits for the database upgrade'), pg_security_fold_throttle(false, true, 10, 15, 60)['line'], 'before the upgrade');

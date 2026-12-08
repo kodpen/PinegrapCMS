@@ -123,7 +123,9 @@ $maintenance_parts['cron'] = array('html' => '
     $maintenance_now,
     (int) $maintenance_cron_jobs['job']['stale_after'],
     ($job_dispatch_enabled == 1),
-    pg_maintenance_fold_cron_count($job_dispatch_selection, $maintenance_cron_jobs, $maintenance_cron_inactive)
+    pg_maintenance_fold_cron_count($job_dispatch_selection, $maintenance_cron_jobs, $maintenance_cron_inactive),
+    pg_time_format_code(),
+    get_date_format_code()
 );
 
 foreach ($maintenance_cron_jobs as $maintenance_cron_name => $maintenance_cron_job) {
@@ -410,7 +412,7 @@ $maintenance_parts['backup'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_maintenance_fold_backup($backup_remote_type, $backup_remote_error, (int) $maintenance_backup_newest['newest'], $maintenance_now);
+    </div>') + pg_maintenance_fold_backup($backup_remote_type, $backup_remote_error, (int) $maintenance_backup_newest['newest'], $maintenance_now, pg_time_format_code(), get_date_format_code());
 
 // ── Storage ──
 //
@@ -755,7 +757,7 @@ if ($ops_alerts_ready && $sales_watch_ready) {
                 </div>
             </div>
         </div>
-    </div>') + pg_maintenance_fold_sales((bool) $ops_alerts, $sales_watch, $maintenance_now);
+    </div>') + pg_maintenance_fold_sales((bool) $ops_alerts, $sales_watch, $maintenance_now, get_date_format_code());
 }
 
 // ── Chat notifications ──
@@ -838,7 +840,7 @@ $maintenance_parts['maintenance'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_maintenance_fold_mode($maintenance_ready, (bool) $maintenance_mode, $maintenance_until, $maintenance_now);
+    </div>') + pg_maintenance_fold_mode($maintenance_ready, (bool) $maintenance_mode, $maintenance_until, $maintenance_now, pg_time_format_code(), get_date_format_code());
 
 // ── Development mode ──
 //
