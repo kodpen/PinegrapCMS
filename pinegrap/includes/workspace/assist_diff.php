@@ -263,7 +263,7 @@ function ws_assist_diff_text($type, $name, $field, $value)
     }
 
     $text = preg_replace('~<\s*br\s*/?\s*>|</\s*(p|div|li|h[1-6])\s*>~i', "\n", (string) $value);
-    $text = html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = html_entity_decode(ws_assist_diff_untag((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $lines = array();
 
     foreach (preg_split('/\R/u', $text) as $line) {
@@ -276,6 +276,27 @@ function ws_assist_diff_text($type, $name, $field, $value)
 
     // A blank line between paragraphs, as the site shows them apart.
     return implode("\n\n", $lines);
+}
+
+/**
+ * A text without its tags and comments. Only a "<" that opens a tag (a
+ * letter or "/" and a letter after it, closed by ">") or a comment is
+ * dropped: strip_tags() cuts "Size<10cm" or "x<y" at the "<" and drops the
+ * rest, so a change after it would not show on either side. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_assist_diff_untag($text)
+{
+    $out = preg_replace('~<!--.*?(-->|$)|<\s*/?\s*[a-z][a-z0-9:-]*(\s[^<>]*)?/?\s*>~isu', '', (string) $text);
+
+    // Text that is not UTF-8: the tags dropped byte by byte.
+    if ($out === null) {
+        $out = preg_replace('~<!--.*?(-->|$)|<\s*/?\s*[a-z][a-z0-9:-]*(\s[^<>]*)?/?\s*>~is', '', (string) $text);
+    }
+
+    return (string) $out;
 }
 
 /**
@@ -970,7 +991,15 @@ function ws_assist_change_edit($viewer, $change_id, $name, $value)
         return array('ok' => false, 'error' => lang('That is not an e-mail address.'));
     }
 
-    $fields = ws_assist_diff_fields_with((array) json_decode((string) $change['fields'], true), (string) $name, $to);
+    $kept = (array) json_decode((string) $change['fields'], true);
+    $fields = ws_assist_diff_fields_with($kept, (string) $name, $to);
+
+    // A value the field keeps as already proposed ("12.5" for "12.50")
+    // changes nothing: MySQL counts no changed row for it, which would read
+    // as a decision taken meanwhile.
+    if ($fields === $kept) {
+        return array('ok' => true, 'error' => '');
+    }
 
     // Only while it still waits: a decision taken meanwhile keeps its value.
     db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ? AND status = 'pending'",

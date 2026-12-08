@@ -286,3 +286,52 @@ function test_workspace_flow_assist_diff_empty_side()
 {
 	pg_assert_same('<span class="pg-text-meta">(empty)</span>', ws_assist_diff_side_html(ws_assist_diff_words('', 'New text')['from']));
 }
+
+// A "<" that opens no tag is a word of the text: "Size<10cm" changed to
+// "Size<12cm" is shown and marked on both sides, not cut at the "<".
+function test_workspace_flow_assist_diff_text_keeps_a_lone_angle()
+{
+	$title = array('text', 255, 'Name', 'name');
+	$long = array('long', 60000, 'Full description', 'full_description');
+
+	pg_assert_same('Size<10cm', ws_assist_diff_text('product', 'name', $title, 'Size<10cm'));
+	pg_assert_same('Kids 3<6 years and x<y', ws_assist_diff_text('product', 'name', $title, 'Kids 3<6 years and x<y'));
+	pg_assert_same('I <3 it', ws_assist_diff_text('product', 'full_description', $long, '<p>I <3 it</p><!-- note -->'));
+	pg_assert_same('a bold word', ws_assist_diff_text('product', 'full_description', $long, 'a <b class="x">bold</b> word'));
+
+	$diff = ws_assist_diff_words(ws_assist_diff_text('product', 'name', $title, 'Size<10cm'), ws_assist_diff_text('product', 'name', $title, 'Size<12cm'));
+	pg_assert_same('[-Size<10cm]', workspace_flow_assist_diff_test_side($diff['from']));
+	pg_assert_same('[+Size<12cm]', workspace_flow_assist_diff_test_side($diff['to']));
+}
+
+// Saving a value the field keeps as it is already proposed ("12.5" for a
+// proposed "12.50") changes nothing and is no refusal: the update matches
+// no row, which is not a decision taken meanwhile.
+function test_workspace_flow_assist_diff_edit_same_value()
+{
+	$source = pg_test_function_source('ws_assist_change_edit');
+	$same = strpos($source, '$fields === $kept');
+	$update = strpos($source, 'UPDATE ws_ai_changes SET fields');
+
+	pg_assert_true($same !== false, 'an unchanged value is told apart');
+	pg_assert_true(($same !== false) && ($update !== false) && ($same < $update), 'before the update');
+}
+
+// The drawer's script: arrow keys, Home and End move between the field
+// tabs (the others are out of the Tab order); a refused Edit keeps the
+// typed values and the boxes open.
+function test_workspace_flow_assist_diff_script()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_assist.js');
+	pg_assert_contains("node.addEventListener('keydown', diffKey)", $js);
+	pg_assert_contains('function diffKey(event)', $js);
+	pg_assert_contains("'ArrowRight'", $js);
+	pg_assert_contains('kept = true;', $js);
+
+	// The trial's drawer turns tabs and goes to the previous and next
+	// proposal as the card's does.
+	$trial = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_trial.js');
+	pg_assert_contains("drawer.addEventListener('click'", $trial);
+	pg_assert_contains("drawer.addEventListener('keydown'", $trial);
+	pg_assert_contains("=== 'go'", $trial);
+}
