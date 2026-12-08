@@ -920,7 +920,8 @@ if (isset($_SESSION['software']['api_hooks_back'])) {
 // The documentation screen's temporary credentials live in this table too, so
 // they are kept out of the list: they are not integrations, they expire on their
 // own, and an operator seeing one would reasonably wonder what it is.
-$apps = db_items("SELECT api_apps.*, user.user_username AS owner_username, user.user_role AS owner_role
+$apps = db_items("SELECT api_apps.*, user.user_username AS owner_username, user.user_role AS owner_role"
+	. (pg_user_has_disabled_at() ? ", user.user_disabled_at AS owner_disabled_at" : '') . "
 	FROM api_apps
 	LEFT JOIN user ON api_apps.owner_user_id = user.user_id
 	WHERE api_apps.name NOT LIKE '\\_\\_test\\_\\_%'
@@ -1269,7 +1270,17 @@ $mail_sent_today = api_app_mail_send_box_list() ? api_app_mail_send_sent_today(a
 
 // The status column's Summary: how many applications are in each state and
 // what all of them asked for in the last 24 hours.
-$summary_counts = array('on' => 0, 'off' => 0, 'expired' => 0, 'unused' => 0);
+$summary_counts = array('on' => 0, 'off' => 0, 'expired' => 0, 'unused' => 0, 'owner' => 0);
+
+// Each state of api_app_state(): the class of the list's pill, its words and
+// the drawer's tone.
+$state_faces = array(
+	'on'      => array('on', lang('Active'), 'teal'),
+	'off'     => array('off', lang('Disabled'), 'gray'),
+	'expired' => array('warn', lang('Expired'), 'amber'),
+	'unused'  => array('warn', lang('Not in use'), 'amber'),
+	'owner'   => array('warn', lang('Owner unavailable'), 'amber')
+);
 
 $summary_requests = 0;
 
@@ -1301,17 +1312,11 @@ foreach ($apps as $app) {
 
 	}
 
-	$status_class = ($app['status'] === 'active') ? 'on' : 'off';
+	// A key whose owner is disabled or deleted is refused on every call, so
+	// it is not listed as Active.
+	$state = api_app_state($app, time(), $oauth_served_id);
 
-	$status_label = ($app['status'] === 'active') ? lang('Active') : lang('Disabled');
-
-	if ((int)$app['expires_at'] > 0 && (int)$app['expires_at'] < time()) {
-
-		$status_class = 'warn';
-
-		$status_label = lang('Expired');
-
-	}
+	list($status_class, $status_label, $state_tone) = $state_faces[$state];
 
 	$stats = isset($traffic[(int)$app['id']]) ? $traffic[(int)$app['id']] : array('requests' => 0, 'failures' => 0);
 
@@ -1321,23 +1326,7 @@ foreach ($apps as $app) {
 
 	$oauth_unused = api_app_oauth_unused($app, $oauth_served_id);
 
-	if ($oauth_unused && ($status_class !== 'warn')) {
-
-		$status_class = 'warn';
-
-		$status_label = lang('Not in use');
-
-	}
-
-	if ($status_class === 'warn') {
-
-		$summary_counts[($status_label === lang('Not in use')) ? 'unused' : 'expired']++;
-
-	} else {
-
-		$summary_counts[$status_class]++;
-
-	}
+	$summary_counts[$state]++;
 
 	$summary_requests += $stats['requests'];
 
@@ -1409,7 +1398,7 @@ foreach ($apps as $app) {
 		'webhooks'    => isset($webhook_rows[(int)$app['id']]) ? $webhook_rows[(int)$app['id']] : array(),
 		'used'        => api_settings_ago($app['last_used_timestamp']),
 		'state'       => $status_label,
-		'state_tone'  => ($status_class === 'on') ? 'teal' : (($status_class === 'warn') ? 'amber' : 'gray'),
+		'state_tone'  => $state_tone,
 		'errors'      => (int)$stats['failures']
 	);
 
@@ -2218,7 +2207,10 @@ body.api-drawer-open .pg-chat-launcher { display: none !important; }
 						<dd>' . pg_format_number($summary_counts['expired'], 0) . '</dd>'
 						. ($summary_counts['unused'] > 0 ? '
 						<dt>' . h(lang('Not in use')) . '</dt>
-						<dd>' . pg_format_number($summary_counts['unused'], 0) . '</dd>' : '') . '
+						<dd>' . pg_format_number($summary_counts['unused'], 0) . '</dd>' : '')
+						. ($summary_counts['owner'] > 0 ? '
+						<dt>' . h(lang('Owner unavailable')) . '</dt>
+						<dd>' . pg_format_number($summary_counts['owner'], 0) . '</dd>' : '') . '
 						<dt>' . h(lang('Requests in 24 hours')) . '</dt>
 						<dd>' . pg_format_number($summary_requests, 0) . '</dd>
 						<dt>' . h(lang('Errors in 24 hours')) . '</dt>

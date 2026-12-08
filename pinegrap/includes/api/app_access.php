@@ -69,6 +69,51 @@ function api_app_oauth_unused($row, $served_id) {
 
 }
 
+// The state an application's row shows in the list and the drawer, from its
+// api_apps row with the owner's user_username (null when the account was
+// deleted) and user_disabled_at: 'off' (switched off), 'expired', 'unused'
+// (an active OAuth application the site does not serve), 'owner' (a key
+// whose owner is disabled or deleted: auth.php refuses each of its calls,
+// 401 or 403 owner_unavailable) or 'on'. A device or OAuth application calls
+// as the person who signs in, so only a key looks at its owner. Pure.
+function api_app_state($app, $now, $served_id) {
+
+	$expires = isset($app['expires_at']) ? (int)$app['expires_at'] : 0;
+
+	if (($expires > 0) && ($expires < (int)$now)) {
+
+		return 'expired';
+
+	}
+
+	if (!isset($app['status']) || ($app['status'] !== 'active')) {
+
+		return 'off';
+
+	}
+
+	if (api_app_oauth_unused($app, $served_id)) {
+
+		return 'unused';
+
+	}
+
+	$kind = isset($app['kind']) ? (string)$app['kind'] : 'server';
+
+	$owner_gone = array_key_exists('owner_username', $app) && ($app['owner_username'] === null);
+
+	$owner_disabled = !empty($app['owner_disabled_at']);
+
+	if (($kind !== 'device') && ($kind !== 'oauth') && ($owner_gone || $owner_disabled)) {
+
+		return 'owner';
+
+	}
+
+	return 'on';
+
+}
+
 // The site serves one OAuth application (pg_oauth_app()), so a new one is
 // refused while another is active: its scopes would never be used. Returns
 // the message, or '' when the row may be made.
