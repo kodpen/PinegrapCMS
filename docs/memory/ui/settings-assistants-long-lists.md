@@ -17,6 +17,10 @@ description: Site Settings › Assistants and agents, the long lists (AT6): MCP 
 ## How do the templates' switches post twice without harm?
 - A template's row is a look A switch (`ws_canvas_templates_settings_row_html()`), name `ws_canvas_template[]` as before. The drawer's copy has the id `ws_canvas_template_all_<id>` and `form=` the settings form; `ws_canvas_templates_settings_script()` keeps a template's two switches alike, so an unticked one is not posted ticked by its twin. The drawer's foot holds Save for an administrator.
 
+## How does a server's row fit a narrow pane?
+- A server's row (`ws-agset-row ws-mcp-row`, `ws_mcp_settings_card()`) puts its buttons under the name when both do not fit, the name keeping 9rem, as `.ws-settings-row` does (`settings-team.md`); under 576 px they take a line of their own under the pill.
+- Why: at 390 px a long name read one word a line beside five buttons and the icon tile was clipped (#14438, fixed in #14465).
+
 ## What is not changed?
 - Field names, button names and values, the save and the drawer ids of the servers and agents (`workspace/workspace-settings-row-names.md`).
 - The rows' content is the cards' own: `workspace/workspace-mcp-settings-dialog.md`, `workspace/workspace-agent-settings.md`, `workspace/agent-canvas-templates.md`.
