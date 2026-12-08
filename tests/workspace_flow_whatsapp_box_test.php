@@ -188,3 +188,13 @@ function test_workspace_flow_whatsapp_box_chip_names_by_place()
 	pg_assert_same(array('1' => 'Order number', '2' => 'Customer\'s name'), ws_step_whatsapp_sample_labels($samples, array(array('type' => 'BODY', 'text' => 'Order {{1}} for {{2}}'))), 'in order, as before');
 	pg_assert_same(array(), ws_step_whatsapp_sample_labels($samples, array(array('type' => 'HEADER', 'format' => 'TEXT', 'text' => 'Hi {{1}}'))), 'no message, no names');
 }
+
+// A template chosen with fewer variables empties the rows it does not show:
+// a hidden value naming a box that is gone would stop publishing with no
+// field left to fix it.
+function test_workspace_flow_whatsapp_box_template_change_empties_hidden_vars()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+
+	pg_assert_true((bool) preg_match('~function whatsappFields\(.*?pick\.addEventListener\(\'change\', function \(\) \{.*?next \? next\.vars\.length : 0\) \+ 1; n <= 20; n\+\+\) \{\s*config\[\'v\' \+ n\] = \'\';~s', $source), 'the variables past the new template\'s are emptied');
+}

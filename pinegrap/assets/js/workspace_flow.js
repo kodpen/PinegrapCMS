@@ -10089,7 +10089,22 @@
         var pick = K.select(choices, config.template || '');
 
         pick.addEventListener('change', function () {
+            var next = templates.filter(function (template) {
+                return template.key === pick.value;
+            })[0];
+
             config.template = pick.value;
+
+            // The variables the new template has no row for are emptied:
+            // a hidden value would still be read when the flow is checked,
+            // and a box it names that is gone would stop publishing with no
+            // field to fix.
+            if (next || !pick.value) {
+                for (var n = (next ? next.vars.length : 0) + 1; n <= 20; n++) {
+                    config['v' + n] = '';
+                }
+            }
+
             refreshNode(node);
             drawSettings();
         });
