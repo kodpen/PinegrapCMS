@@ -544,7 +544,8 @@ function pg_markdown_blocks($lines, $depth)
                         $j++;
                     }
 
-                    $next = ($j < $n) ? pg_markdown_item($lines[$j]) : null;
+                    // A rule ends the list: "* * *" is no item.
+                    $next = (($j < $n) && !pg_markdown_rule($lines[$j])) ? pg_markdown_item($lines[$j]) : null;
 
                     if (($j < $n) && ((pg_markdown_indent($lines[$j]) > $base + 1)
                         || (($next !== null) && ($next['ordered'] === $first['ordered'])))) {
@@ -567,7 +568,7 @@ function pg_markdown_blocks($lines, $depth)
 
                 $item = pg_markdown_item($current);
 
-                if (($item !== null) && ($item['indent'] <= $base + 1)) {
+                if (($item !== null) && ($item['indent'] <= $base + 1) && !pg_markdown_rule($current)) {
                     if ($item['ordered'] !== $first['ordered']) {
                         break;
                     }

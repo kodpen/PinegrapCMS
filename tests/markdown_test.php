@@ -70,6 +70,7 @@ function markdown_test_samples()
 		"- # Title\n- > quote\n- ```js\n  a\n\n  b\n  ```\n- - nested\n- \n- text",
 		"Some **bold\ntext**, *it\nalic*, __strong\nwords__, _em\nhere_ and ~~gone\nnow~~.",
 		"> A quote\nwritten on\ntwo lines\n\nAfter.\n\n> # Head\nnot lazy\n\n> ```\n> code\nout\n\n> a\n- b",
+		"- a\n- b\n\n* * *\n\n- c\n- - -\n1. d\n\n- - -",
 	);
 }
 
@@ -184,6 +185,8 @@ function test_markdown_second_reading()
 		. "<blockquote class=\"blockquote\">\n<pre><code>code</code></pre>\n</blockquote>\n<p>out</p>\n"
 		. "<blockquote class=\"blockquote\">\n<p>a</p>\n</blockquote>\n<ul>\n<li>b</li>\n</ul>",
 		pg_markdown_html(markdown_test_samples()[34]), 'a line after a quoted paragraph goes on with the quote');
+	pg_assert_same("<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n<hr>\n<ul>\n<li>c</li>\n</ul>\n<hr>\n<ol>\n<li>d</li>\n</ol>\n<hr>",
+		pg_markdown_html(markdown_test_samples()[35]), 'a rule after a list is a rule, not an item');
 }
 
 // The browser twin answers the same markup for every sample.

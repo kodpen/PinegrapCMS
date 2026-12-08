@@ -253,7 +253,8 @@
                     if (blank(current)) {
                         var j = i + 1;
                         while (j < n && blank(lines[j])) j++;
-                        var next = j < n ? itemOf(lines[j]) : null;
+                        // A rule ends the list: "* * *" is no item.
+                        var next = (j < n && !rule(lines[j])) ? itemOf(lines[j]) : null;
                         if (j < n && (indentOf(lines[j]) > base + 1 || (next !== null && next.ordered === first.ordered))) {
                             // Inside an item's code block the blank lines are the code's own.
                             var open = items[items.length - 1];
@@ -264,7 +265,7 @@
                         break;
                     }
                     var item = itemOf(current);
-                    if (item !== null && item.indent <= base + 1) {
+                    if (item !== null && item.indent <= base + 1 && !rule(current)) {
                         if (item.ordered !== first.ordered) break;
                         items.push({ text: item.text, column: item.column, rest: [] });
                         i++;
