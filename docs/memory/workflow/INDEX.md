@@ -551,6 +551,7 @@
 - bug-hunt-areas-saved-replies.md: Bug hunt of Workspace saved replies (store, API, the ; list in the composer and mail box, the drawer), 2026-12-08: two faults fixed, what read clean, what was left
 - bug-hunt-areas-scheduled-actions.md: The bug hunt in scheduled actions (2026-12-01, PR #12707): scheduled.php and scheduled_draft.php, when one runs, its rules, one started by another; the two faults fixed, what read clean
 - bug-hunt-areas-scheduled-tasks.md: The bug hunt in the scheduled tasks (area 19, #11394): the cron entry and its jobs, what was fixed, what was read clean, what is left
+- bug-hunt-areas-scheduled-wtable-keys.md: Bug hunt of scheduled actions turned into flows and workflow table keys, 2026-12-08: no product fault fixed, bug #14457 opened, one stale memory line corrected
 - bug-hunt-areas-screen-connections-accounting.md: The screen hunt of the accounting pages of Connections and the accounting sync's Events card (2026-12-08, #14347, bug-hunt-areas-11): two Paraşüt faults fixed, what was opened and read clean
 - bug-hunt-areas-screen-dashboard-first-day.md: Screen hunt of the dashboard's first day (2026-11-29, PR #12426): "Write a post", "Set up your site", "What is this site for?"; opened, fixed, read clean
 - bug-hunt-areas-screen-document-head-files.md: Hunt of screen-document-head-files (bug-hunt-areas-11, 2026-11-29): Artifact Canvas, file window, Quick Look, a channel's Preview under the document head; what it fixed, what read clean
