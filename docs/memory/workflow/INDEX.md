@@ -426,6 +426,7 @@
 - bug-hunt-areas-meeting-link.md: The bug hunt of the Workspace screen My meeting link (workspace_meeting_link.php, booking_link_screen.php), 2026-12-06, #13981: three faults fixed, what read clean
 - bug-hunt-areas-meetings-ical.md: The bug hunt of meetings on the plan (Meeting link, Meeting note, Bring to a channel) and the zone an iCalendar TZID names (ical_zone.php), 2026-12-08: four faults fixed, what read clean
 - bug-hunt-areas-member-accounts.md: Bug hunt area 21, member accounts (2026-11-24): sign-up, sign-in, reset, e-mail change, blocked and deleted members; the four faults fixed, what read clean, what was left
+- bug-hunt-areas-membership-entrance.md: Bug hunt of the classic membership entrance (get_membership_entrance.php, membership_entrance.php): the Google prefill and sign-in buttons fixed, what read clean, what was left
 - bug-hunt-areas-membership-job.md: Bug hunt of the membership expiry job (membership_job.php, #14003): the three faults fixed, what read clean, what was left as a question
 - bug-hunt-areas-menu-item-form.md: Bug hunt of the menu item form (Create Menu Item, Edit Menu Item, includes/forms/menu_item_form.php, 2026-12-08): the four faults fixed, what was read clean, what was left
 - bug-hunt-areas-menu-list-edit.md: Bug hunt of the All Menus list and its quick edit (2026-12-06, #14151): the three faults fixed, what was read clean, what was left
@@ -531,6 +532,7 @@
 - bug-hunt-areas-privacy-new-tables.md: Bug hunt of erasure, export, inventory, merge and keep periods over the 2026.11.0 tables (area 11, #11381): three faults fixed, what was read clean
 - bug-hunt-areas-privacy-requests.md: Bug hunt of the Privacy centre's request side (#11779: proof link, public form, 30 days, Send, download link, API): four faults fixed, two asked, what was read clean
 - bug-hunt-areas-private-content-access.md: The bug hunt in private content access (area 26, #11408): pages, folders and files for members or groups; the faults fixed and what was read clean
+- bug-hunt-areas-product-attribute-form.md: Bug hunt of the product attribute screens and product_attribute_action.php, 2026-12-08: edit id gate, action text lengths and posted lists, option labels for translation
 - bug-hunt-areas-product-attributes-first-use.md: The bug hunt of product attributes first use (after #12987, 2026-12-04): four faults fixed, what was read clean
 - bug-hunt-areas-product-bundles.md: Second bug hunt of product bundles (2026-12-02): bundle card, stock from components, holds and pickup, checkout, Workspace and API writes; what was read and fixed
 - bug-hunt-areas-product-customs.md: Bug hunt of product customs data (2026-12-06, #13867): what was read, the charged-currency fault fixed in carrier label customs, what read clean
@@ -647,6 +649,7 @@
 - bug-hunt-areas-site-units.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
 - bug-hunt-areas-sitemap-robots.md: Bug hunt of sitemap.xml, robots.txt and the sitemap builder (2026-12-06, #13907): three sitemap faults fixed, what read clean
 - bug-hunt-areas-sms-codes.md: The bug hunt in the SMS one-time codes (2026-12-04, PR #13348): cash-on-delivery code and sign-in code, what was fixed and what was read clean
+- bug-hunt-areas-sms-iletimerkezi.md: The bug hunt in the İleti Merkezi SMS driver (2026-12-08): a coded 429 never retried, a coded 5xx a clean failure, the sender check refusing on an outage; what was read clean and what is left
 - bug-hunt-areas-sms.md: The bug hunt in SMS sending (2026-12-01): the SMS layer, the Netgsm, İleti Merkezi and Twilio drivers, what was fixed, what was read clean, what is left
 - bug-hunt-areas-smtp-tls-mail-html.md: Bug hunt of the SMTP TLS layer (includes/fn/smtp_tls.php, 2026-12-05, PR #13580): the three faults fixed and what was read clean
 - bug-hunt-areas-social-signin-device-pairing.md: Code hunt of social sign-in (Google, Microsoft, Apple) and device pairing (2026-12-04, #13210): three faults fixed, what read clean, the pairing screen on a sandbox

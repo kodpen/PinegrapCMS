@@ -511,6 +511,7 @@ description: Generated from the module field of the memory files: each includes/
 - `short_link_list_edit`: [[bug-hunt-areas-short-link-quick-edit]], [[list-table-quick-edit-short-links]]
 - `short_link_redirects`: [[helper-fixes-2026-11]], [[short-link-binned-destination]], [[short-link-gone-destination]]
 - `signature`: [[signature-field-delete-lock]], [[signature-record-outside-text]]
+- `signin`: [[bug-hunt-areas-membership-entrance]]
 - `site_brief`: [[describe-start]]
 - `site_datetime`: [[pg-datepicker-first-day]], [[site-date-required-marks]], [[site-datetime-loader]], [[site-datetime-popup-in-modal]]
 - `site_icon`: [[app-manifest-name-icon]], [[bug-hunt-areas-site-icon]], [[bug-hunt-areas-site-identity]], [[site-icon]]
