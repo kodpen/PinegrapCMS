@@ -105,13 +105,39 @@ function test_ws_proposal_agent_parse()
 	}
 }
 
-// The SQL names both shapes, with the table's alias when there is one, and
-// can be turned round to keep the proposals out.
+// The SQL names both shapes on a row no message asked, with the table's
+// alias when there is one, and can be turned round to keep the proposals
+// out. A registry agent's older request carried app:<agent id> on the
+// message that woke it: it is no proposal.
 function test_ws_proposal_where()
 {
-	pg_assert_same("(agent LIKE 'oauth:%' OR agent LIKE 'app:%')", ws_proposal_where());
-	pg_assert_same("(r.agent LIKE 'oauth:%' OR r.agent LIKE 'app:%')", ws_proposal_where('r'));
-	pg_assert_same("NOT (agent LIKE 'oauth:%' OR agent LIKE 'app:%')", ws_proposal_where('', false));
+	pg_assert_same("((agent LIKE 'oauth:%' OR agent LIKE 'app:%') AND message_id = 0)", ws_proposal_where());
+	pg_assert_same("((r.agent LIKE 'oauth:%' OR r.agent LIKE 'app:%') AND r.message_id = 0)", ws_proposal_where('r'));
+	pg_assert_same("NOT ((agent LIKE 'oauth:%' OR agent LIKE 'app:%') AND message_id = 0)", ws_proposal_where('', false));
+}
+
+// A request row is an application's proposal only with a proposal's agent
+// and no message that asked it; an app agent's older app:<id> request on a
+// message is the agent's, whose number names no API application.
+function test_ws_proposal_row_is()
+{
+	pg_assert_true(ws_proposal_row_is(array('agent' => 'oauth:5', 'message_id' => 0)), 'an OAuth connection\'s proposal');
+	pg_assert_true(ws_proposal_row_is(array('agent' => 'app:12', 'message_id' => '0')), 'a key\'s proposal, as the database gives it');
+	pg_assert_false(ws_proposal_row_is(array('agent' => 'app:12', 'message_id' => 81)), 'an app agent\'s older request on a message');
+	pg_assert_false(ws_proposal_row_is(array('agent' => 'claude', 'message_id' => 0)), 'an assistant\'s request');
+	pg_assert_false(ws_proposal_row_is(array('agent' => 'agent:3', 'message_id' => 0)), 'a registry agent\'s run');
+	pg_assert_false(ws_proposal_row_is(null), 'no row');
+	pg_assert_true(ws_proposal_row_is(array('agent' => 'app:4')), 'a row read without the column counts as asked by nobody');
+}
+
+// The change's proposer is read from its request through that test, not
+// from the agent alone.
+function test_ws_change_proposal_agent_reads_the_message()
+{
+	$code = pg_test_ws_proposals_code('ws_change_proposal_agent');
+
+	pg_assert_contains('message_id', $code, 'the request\'s message is read');
+	pg_assert_contains('ws_proposal_row_is(', $code, 'and the row tested as a proposal');
 }
 
 // The API lists a change under Pinegrap AI, an MCP agent, the application
