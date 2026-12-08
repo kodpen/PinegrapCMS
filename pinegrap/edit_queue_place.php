@@ -6,7 +6,8 @@
  * name, the state and the button that opens or closes the queue; the Set-up
  * tab as six folded rows (services, hours, taking a number, notices, order,
  * keep personal data) with one Save; the Desks tab, a desk a row with Add
- * desk and Remove, the staff who may open a desk and the signed links of
+ * desk, Edit and Remove and a warning line naming the services no desk
+ * calls, the staff who may open a desk and the signed links of
  * the lobby screen and the kiosk; the Today tab is the
  * desk screen (queue_desk.php); and "Add a number" for a person at the counter. It also takes the list's add drawer (a name and the
  * first service: a new closed place) and its row menu's Delete. Roles 0-2.
@@ -88,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['submit_open'])) {
         $qp_missing = array_map(function ($code) use ($qp_missing_words) {
             return $qp_missing_words[$code];
-        }, pg_waiting_place_missing($qp_place, count($qp_desks)));
+        }, pg_waiting_place_missing($qp_place, $qp_desks));
 
         if ($qp_missing) {
             $liveform->add_error(h(lang(array('string' => 'Set these first: {var:1}.', 'vars' => array(implode(', ', $qp_missing))))));
@@ -118,6 +119,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         pg_waiting_desk_add($qp_id, $qp_desk['name'], $qp_desk['services']);
         $liveform->add_notice(h(lang(array('string' => 'The desk "{var:1}" was added.', 'vars' => array($qp_desk['name'])))));
+        go($qp_back);
+    }
+
+    // A desk's name and services changed, in any state: the drawer offers
+    // the place's present services, so a removed one's key is dropped.
+    if (isset($_POST['submit_desk_save'])) {
+        $qp_desk_id = (int) $_POST['submit_desk_save'];
+        $qp_desk = pg_waiting_desk_input($_POST, $qp_place['services']);
+
+        if (!in_array($qp_desk_id, array_column($qp_desks, 'id'), true)) {
+            go($qp_back);
+        }
+
+        if ($qp_desk['error'] !== '') {
+            $liveform->add_error(h($qp_desk['error']));
+            go($qp_back . '&edit=' . $qp_desk_id);
+        }
+
+        pg_waiting_desk_save($qp_id, $qp_desk_id, $qp_desk['name'], $qp_desk['services']);
+        log_activity('queue desk "' . $qp_desk['name'] . '" was modified');
+        $liveform->add_notice(h(lang(array('string' => 'The desk "{var:1}" was saved.', 'vars' => array($qp_desk['name'])))));
         go($qp_back);
     }
 
@@ -162,7 +184,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$qp_input['errors']) {
         pg_waiting_place_save($qp_id, $qp_input['place']);
         log_activity('queue place "' . $qp_input['place']['name'] . '" was modified');
-        $liveform->add_notice(h(lang('The place was saved.')));
+        // A service no desk serves gets numbers nobody calls: said with the
+        // save, the way out is a desk's Edit on the Desks tab.
+        $qp_uncovered = $qp_desks ? pg_waiting_services_uncovered($qp_input['place']['services'], $qp_desks) : array();
+        $liveform->add_notice(h($qp_uncovered
+            ? lang(array('string' => 'The place was saved. No desk calls {var:1}: edit a desk on the Desks tab to serve it.', 'vars' => array(implode(', ', array_column($qp_uncovered, 'name')))))
+            : lang('The place was saved.')));
         go($qp_back);
     }
 
@@ -180,7 +207,7 @@ if ($qp_place === null) {
 // stored place.
 $qp_values = ($qp_input !== null) ? ($qp_input['place'] + $qp_place) : $qp_place;
 $qp_settings = $qp_values['settings'];
-$qp_missing = pg_waiting_place_missing($qp_values, count($qp_desks));
+$qp_missing = pg_waiting_place_missing($qp_values, $qp_desks);
 $qp_not_set = array(lang('Not set'), 'pg-tone-amber');
 $qp_switch = function ($name, $on, $label) {
     return '<div class="d-flex align-items-center gap-3 mb-3"><input type="checkbox" class="pg-switch" id="qp_' . $name . '" name="' . $name . '" value="1"' . ($on ? ' checked' : '') . '><label class="pg-text-2" for="qp_' . $name . '">' . h($label) . '</label></div>';
@@ -347,9 +374,11 @@ $qp_setup_html = '<form id="qp_form" action="edit_queue_place.php" method="post"
         </div>
     </form>';
 
-// The Desks tab: a desk a row, Add desk in a drawer, Remove in the row.
+// The Desks tab: a desk a row, Add desk in a drawer, Edit (the same drawer,
+// filled) and Remove in the row.
 $qp_service_names = array_column($qp_place['services'], 'name', 'key');
 $qp_desk_rows = '';
+$qp_edit_desk = null;
 
 foreach ($qp_desks as $desk) {
     $names = array_values(array_intersect_key($qp_service_names, array_flip($desk['services'])));
@@ -358,14 +387,30 @@ foreach ($qp_desks as $desk) {
         . '<span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-person-workspace"></span></span>'
         . '<div class="flex-grow-1 min-w-0"><strong class="pg-list-row-title d-block">' . h($desk['name']) . '</strong><div class="pg-text-meta">' . h(implode(', ', $names)) . '</div></div>'
         . '<span class="pg-text-2 text-nowrap">' . h($state) . '</span>'
+        . '<a class="pg-button pg-button-quiet pg-button-sm" href="edit_queue_place.php?id=' . $qp_id . '&amp;view=desks&amp;edit=' . (int) $desk['id'] . '" data-pg-queue-desk-edit="' . h(json_encode(array('id' => (int) $desk['id'], 'name' => $desk['name'], 'services' => $desk['services']))) . '">' . h(lang('Edit')) . '</a>'
         . '<button type="submit" form="qp_desks_form" name="submit_desk_remove" value="' . (int) $desk['id'] . '" class="pg-button pg-button-danger pg-button-sm"' . (pg_waiting_desk_removable($desk['state']) ? '' : ' disabled') . ' data-confirm-content="' . h(lang(array('string' => 'The desk "{var:1}" is removed. Numbers it served stay in the figures.', 'vars' => array($desk['name'])))) . '">' . h(lang('Remove')) . '</button>'
         . '</div>';
+
+    if ((int) ($_GET['edit'] ?? 0) === $desk['id']) {
+        $qp_edit_desk = $desk;
+    }
 }
 
+// The services no desk calls, told above the rows; the place still opens.
+$qp_uncovered = $qp_desks ? pg_waiting_services_uncovered($qp_place['services'], $qp_desks) : array();
+$qp_uncovered_html = $qp_uncovered
+    ? '<div class="alert theme-warning py-3 px-5 small mb-5"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>'
+        . h(lang(array('string' => 'No desk calls: {var:1}. Their numbers wait until a desk serves them; edit a desk to add it.', 'vars' => array(implode(', ', array_map(function ($service) {
+            return $service['letter'] . ' ' . $service['name'];
+        }, $qp_uncovered)))))) . '</div>'
+    : '';
+
+// The drawer adds a desk with every service ticked, or, opened from a row's
+// Edit, shows that desk's name and services and saves them.
 $qp_desk_boxes = '';
 
 foreach ($qp_place['services'] as $service) {
-    $qp_desk_boxes .= '<div class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="pg-checkbox" id="qp_desk_' . h($service['key']) . '" name="desk_services[]" value="' . h($service['key']) . '" checked><label class="pg-text-2" for="qp_desk_' . h($service['key']) . '">' . h($service['letter'] . ' ' . $service['name']) . '</label></div>';
+    $qp_desk_boxes .= '<div class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="pg-checkbox" id="qp_desk_' . h($service['key']) . '" name="desk_services[]" value="' . h($service['key']) . '"' . ((($qp_edit_desk === null) || in_array($service['key'], $qp_edit_desk['services'], true)) ? ' checked' : '') . '><label class="pg-text-2" for="qp_desk_' . h($service['key']) . '">' . h($service['letter'] . ' ' . $service['name']) . '</label></div>';
 }
 
 // Staff: users with the User role who may open a desk here and call
@@ -415,26 +460,27 @@ $qp_screens_html = ($qp_screen_rows === '') ? '' : '<section class="pg-card p-5 
 $qp_desks_html = '<form id="qp_desks_form" action="edit_queue_place.php" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $qp_id . '"><input type="hidden" name="view" value="desks"></form>'
     . '<section class="pg-card p-5 mb-5" aria-labelledby="qp_desks_title"><h2 class="pg-title-section mb-0" id="qp_desks_title">' . h(lang('Desks')) . '</h2>'
     . '<p class="pg-card-sub mb-5">' . h($qp_desks ? lang('Staff open a desk for their shift; only an open desk is called to.') : lang('No desks yet. Add the desks people are called to.')) . '</p>'
+    . $qp_uncovered_html
     . ($qp_desks ? '<div class="pg-card-inner">' . $qp_desk_rows . '</div>' : '') . '</section>'
     . $qp_staff_html
     . $qp_screens_html
-    . '<dialog class="drawer drawer-end" id="qp_desk_add" aria-labelledby="qp_desk_add_title" style="width:min(480px,100%);--pg-drawer-height:70vh"' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
+    . '<dialog class="drawer drawer-end" id="qp_desk_add" aria-labelledby="qp_desk_add_title" style="width:min(480px,100%);--pg-drawer-height:70vh"' . ((isset($_GET['add']) || ($qp_edit_desk !== null)) ? ' data-open="1"' : '') . ' data-pg-queue-desk-drawer data-add-title="' . h(lang('Add desk')) . '" data-add-button="' . h(lang('Add')) . '" data-edit-title="' . h(lang('Edit desk')) . '" data-edit-button="' . h(lang('Save')) . '">
         <form method="post" action="edit_queue_place.php" class="d-flex flex-column h-100">
             ' . get_token_field() . '<input type="hidden" name="id" value="' . $qp_id . '"><input type="hidden" name="view" value="desks">
             <div class="drawer-header">
                 <div class="flex-grow-1 min-w-0">
-                    <h5 class="drawer-title mb-0" id="qp_desk_add_title">' . h(lang('Add desk')) . '</h5>
+                    <h5 class="drawer-title mb-0" id="qp_desk_add_title" data-pg-queue-desk-title>' . h(($qp_edit_desk === null) ? lang('Add desk') : lang('Edit desk')) . '</h5>
                     <p class="small fg-2 mb-0 mt-1">' . h(lang('A counter, a room or a chair people are called to.')) . '</p>
                 </div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
             <div class="drawer-body flex-grow-1 overflow-auto">
-                <div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_desk_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="qp_desk_name" name="desk_name" maxlength="100" required placeholder="' . h(lang('Desk 1')) . '"></div>
+                <div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_desk_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="qp_desk_name" name="desk_name" maxlength="100" required placeholder="' . h(lang('Desk 1')) . '" value="' . h(($qp_edit_desk === null) ? '' : $qp_edit_desk['name']) . '"></div>
                 <div class="pg-field-label">' . h(lang('Services it serves')) . '</div>' . $qp_desk_boxes . '
             </div>
             <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>
-                <button type="submit" name="submit_desk_add" value="1" class="pg-button pg-button-fill">' . h(lang('Add')) . '</button>
+                <button type="submit" name="' . (($qp_edit_desk === null) ? 'submit_desk_add' : 'submit_desk_save') . '" value="' . (($qp_edit_desk === null) ? 1 : $qp_edit_desk['id']) . '" class="pg-button pg-button-fill" data-pg-queue-desk-submit>' . h(($qp_edit_desk === null) ? lang('Add') : lang('Save')) . '</button>
             </div>
         </form>
     </dialog>';
