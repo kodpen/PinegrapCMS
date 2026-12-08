@@ -63,8 +63,11 @@ function pg_classic_style_site_file_name($ref, $output_path)
     }
     if ($rest === null || $rest === '' || stripos($rest, '{software_directory}') !== false) return '';
     $rest = (string)preg_replace('/[?#].*$/s', '', $rest);
-    if ($rest === '' || strpos($rest, '/') !== false || strpos($rest, '\\') !== false) return '';
-    return rawurldecode($rest);
+    // The folder check runs on the decoded name: "..%2Fconfig.php" names a
+    // path outside the files folder, "%00" cuts the name short on disk.
+    $name = rawurldecode($rest);
+    if ($name === '' || $name === '.' || $name === '..' || strpbrk($name, "/\\\0") !== false) return '';
+    return $name;
 }
 
 /**
