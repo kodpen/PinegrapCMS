@@ -18,8 +18,8 @@ description: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's dire
 ## What is asked of the owner along the way?
 - The repository is `kodpen/pinegrap-claude-plugin`, opened private and empty by the architect on his word (2026-12-08, `workflow/decisions-made-product-188.md`); the name is his to change. CB3 commits the bundle there. He says when it turns public, before CB4.
 - Before CB4: policy 3F (the developer controls every endpoint) against sites that are their owners'; the architect asks him with what CB3 reads on Anthropic's pages.
-- Before CB4: the privacy policy address, the support contact, the icon, and the filled test site reviewers sign in to. He submits from his own account; a session accepts no terms.
-- The setup page the listing links to is user documentation: written on pinegrap.com, never in this repository (`workflow/owner-rules.md`).
+- Before CB4: he reads the privacy policy's text, confirms the icon, and has the filled test site reviewers sign in to. He submits from his own account; a session accepts no terms.
+- The pages are on pinegrap.com, never in this repository: `/claude` (setup), `/claude-privacy`, `/contact` for support; written after CB3 (`api/claude-plugin-listing-pages.md`, with what the directory's form asks).
 
 ## What does every step keep?
 - Nothing in the public repository tells of a session, a model or this repository's process (Fixed rules 2); no key, secret or customer data; English texts.
