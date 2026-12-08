@@ -26,6 +26,6 @@ description: The e-Fatura threshold warning (includes/erp/efatura_threshold.php)
 ## Where is it shown, and how often is it read?
 - System Status tile "e-Fatura Threshold" (actions column, not scored), only with the ERP on, `erp_turkish_features()` and a threshold near or reached: yellow "Near", red "From <deadline>" (the first deadline: last year's before this year's), one detail row per threshold and year.
 - A last-year row reads "All sales in <year>: … of …, e-Fatura from <date>"; with rows of two years this year's rows name their year too. A red tile of last year's says "Last year's sales reached an e-Fatura threshold".
-- No scheduled job: `erp_efatura_threshold_report()` keeps each weighed year's sums in `data/temp/erp_efatura_threshold_net.json` for a day, so the orders are read at most once a day per year, when the status is built. A failed read is not cached. The old `erp_efatura_threshold.json` held sums with VAT and is never read.
+- No scheduled job: `erp_efatura_threshold_report()` keeps each weighed year's sums in `data/temp/erp_efatura_threshold_net.json` for a day, so the orders are read at most once a day per year, when the status is built. `erp_efatura_threshold_cache_fresh()` also reads a finished year again when its sums were read before it ended (31 December's sums on 1 January). A failed read is not cached. The old `erp_efatura_threshold.json` held sums with VAT and is never read.
 
 Related: docs/memory/erp/erp-auto-invoice.md, docs/memory/erp/erp-efatura-threshold-settings.md
