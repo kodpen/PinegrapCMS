@@ -127,6 +127,42 @@ function ws_canvas_binding_line_current($line, $binding)
 }
 
 /**
+ * Is the line the newest binding line of its canvas and table? An older
+ * one's Undo would put back a state from before the newer change (a new
+ * binding taken off although it was changed since), so only the newest
+ * may undo. Pure.
+ *
+ * @param int   $line_id
+ * @param array $line    ws_canvas_binding_lines_from_refs() entry
+ * @param array $lines   line id => entry, the lines of the same canvas
+ * @return bool
+ */
+function ws_canvas_binding_line_latest($line_id, $line, $lines)
+{
+    foreach ((array) $lines as $id => $other) {
+        if (((int) $id > (int) $line_id) && ((int) ($other['canvas'] ?? 0) === (int) $line['canvas']) && ((int) ($other['table'] ?? 0) === (int) $line['table'])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The binding lines written for a canvas.
+ *
+ * @param int $canvas_id the canvas's message id
+ * @return array line id => ws_canvas_binding_lines_from_refs() entry
+ */
+function ws_canvas_binding_lines_of_canvas($canvas_id)
+{
+    $ids = array_map('intval', array_column((array) db_items("SELECT source_id FROM ws_refs
+        WHERE source_type = 'message' AND ref_type = '" . ws_canvas_binding_ref_types()['canvas'] . "' AND ref_id = '" . (int) $canvas_id . "'"), 'source_id'));
+
+    return ws_canvas_binding_line_refs($ids);
+}
+
+/**
  * The application's name for the line, read now.
  *
  * @param int $app_id
@@ -247,17 +283,19 @@ function ws_canvas_binding_line_refs($ids)
  * may take the table off (a new binding) or bind it as it was.
  *
  * @param array $viewer
+ * @param int   $line_id the line's message id
  * @param array $line    ws_canvas_binding_line_refs() entry
  * @param array|null $canvas the canvas's message
  * @return string '' or done, changed, or a bind/unbind refusal code
  */
-function ws_canvas_binding_undo_check($viewer, $line, $canvas)
+function ws_canvas_binding_undo_check($viewer, $line_id, $line, $canvas)
 {
     if ((int) $line['undone'] > 0) {
         return 'done';
     }
 
-    if (!ws_canvas_binding_line_current($line, ws_canvas_table_binding((int) $line['canvas'], (int) $line['table']))) {
+    if (!ws_canvas_binding_line_current($line, ws_canvas_table_binding((int) $line['canvas'], (int) $line['table']))
+        || !ws_canvas_binding_line_latest($line_id, $line, ws_canvas_binding_lines_of_canvas((int) $line['canvas']))) {
         return 'changed';
     }
 
@@ -294,7 +332,7 @@ function ws_canvas_binding_lines_map($viewer, $ids)
 
         $out[$line_id] = array(
             'text'      => ws_canvas_binding_line_text(ws_canvas_binding_app_name($line['app']), $table ? (string) $table['name'] : '', ws_canvas_name($canvas), $line['now']),
-            'can_undo'  => ws_canvas_binding_undo_check($viewer, $line, $canvas) === '',
+            'can_undo'  => ws_canvas_binding_undo_check($viewer, $line_id, $line, $canvas) === '',
             'undone_by' => ($line['undone'] > 0) ? (string) ws_person_name($line['undone']) : '',
         );
     }
@@ -323,7 +361,7 @@ function ws_canvas_binding_undo($viewer, $line_id, $check_only = false)
 
     $line = $lines[(int) $line_id];
     $canvas = ws_message($line['canvas']);
-    $code = ws_canvas_binding_undo_check($viewer, $line, $canvas);
+    $code = ws_canvas_binding_undo_check($viewer, (int) $line_id, $line, $canvas);
 
     if ($code === 'done') {
         return array('ok' => false, 'status' => 409, 'error' => lang('This binding was undone already.'));
