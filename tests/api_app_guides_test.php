@@ -147,6 +147,22 @@ function test_api_app_guides_key_and_token_values()
 	pg_assert_true(!in_array('agent_start', array_column($no_ws['agent']['steps'], 'value_id'), true), 'no start text without the Workspace');
 }
 
+// Step 3 of New application knows the key: its curl line says only the
+// secret is left to fill in, so the key is written into it.
+function test_api_app_guides_with_key()
+{
+	$guides = api_app_guides_with_key(api_app_guides(api_app_guides_test_at()), 'pg_live_abc123');
+	$key = array_column($guides['key_secret']['steps'], 'value', 'value_id');
+
+	pg_assert_same('curl -u pg_live_abc123:SECRET_KEY "https://example.com/pinegrap/integration.php/meta"', $key['curl'], 'the key is filled in');
+	pg_assert_same('https://example.com', $key['site'], 'other values stay');
+
+	$same = api_app_guides_with_key(api_app_guides(api_app_guides_test_at()), '');
+	pg_assert_contains('APPLICATION_KEY:SECRET_KEY', array_column($same['key_secret']['steps'], 'value', 'value_id')['curl'], 'no key, no change');
+
+	pg_assert_contains('api_app_guides_with_key($guides, $made[\'key\'])', api_app_guides_test_view(), 'step 3 fills the key in');
+}
+
 function test_api_app_guides_fit()
 {
 	$guides = api_app_guides(api_app_guides_test_at());

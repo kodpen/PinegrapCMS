@@ -568,6 +568,9 @@ function api_app_connect_step($made, $site_address, $guides, $cards) {
 
 	$made['token'] = (string)$made['token'];
 
+	// The key is known here: the curl lines carry it, not APPLICATION_KEY.
+	$guides = api_app_guides_with_key($guides, $made['key']);
+
 	$card = isset($cards[$made['start']]) ? $cards[$made['start']] : null;
 
 	$kind_face = array(

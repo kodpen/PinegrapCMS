@@ -232,6 +232,30 @@ function api_app_console_guide($at) {
 
 }
 
+// The guides with an application's key written into the lines that name it:
+// step 3 of New application knows the key, and the key and secret guide's
+// curl line says only the secret is left to fill in. The key is not a
+// secret. $key '' leaves the guides as they are.
+function api_app_guides_with_key($guides, $key) {
+
+	$key = (string)$key;
+
+	if ($key === '') {
+		return $guides;
+	}
+
+	foreach ($guides as $id => $guide) {
+
+		foreach ($guide['steps'] as $index => $step) {
+			$guides[$id]['steps'][$index]['value'] = str_replace('APPLICATION_KEY:', $key . ':', $step['value']);
+		}
+
+	}
+
+	return $guides;
+
+}
+
 // One numbered step: a title, one line, and either a value to copy (with the
 // id its box takes) or a link with its label.
 function api_app_guide_step($title, $text, $value = '', $value_id = '', $link = '', $link_label = '') {
