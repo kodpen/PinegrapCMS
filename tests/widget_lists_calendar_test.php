@@ -298,3 +298,45 @@ function test_widget_lists_calendar_month_shapes()
 	pg_assert_same(array('20261227', '20270102'), array($rows['calendar.days'][1][0]['__day_key'], $rows['calendar.days'][1][6]['__day_key']));
 	pg_assert_same('1', $rows['calendar.days'][1][5]['__day_is_today']);
 }
+
+// An occurrence as get_calendar() lists it, and its event's stored times.
+function _widget_cal_occurrence($id, $date, $time = '09:00:00', $recurrence = 0)
+{
+	return array('id' => $id, 'recurrence_number' => $recurrence, 'event_start_date' => $date, 'event_start_time' => $time);
+}
+
+// The month and week views show an occurrence on every day of the range it
+// lasts: one that started before the range joins it when it ends inside it
+// or covers it, once, before the events starting in the range (#14587).
+function test_widget_lists_calendar_spilling_occurrences()
+{
+	pg_assert_same('2026-07-31', pg_sw_calendar_lookback_day('2026-10-01'), 'two months back');
+	pg_assert_same('2026-09-30', pg_sw_calendar_occurrence_last_day('2026-09-30', strtotime('2026-10-01 00:00:00')), 'midnight closes the day before');
+	pg_assert_same('2026-10-03', pg_sw_calendar_occurrence_last_day('2026-09-29', strtotime('2026-10-03 18:00:00')));
+	pg_assert_same('2026-09-29', pg_sw_calendar_occurrence_last_day('2026-09-29', false), 'no end: its start day');
+
+	$occurrences = array(
+		_widget_cal_occurrence(6, '2026-07-20'),               // before the look-back
+		_widget_cal_occurrence(2, '2026-09-20'),               // covers the whole month
+		_widget_cal_occurrence(4, '2026-09-25'),               // ends before the month
+		_widget_cal_occurrence(1, '2026-09-29'),               // ends inside the month
+		_widget_cal_occurrence(7, '2026-09-30', '08:00:00', 2), // a repeat running into the month
+		_widget_cal_occurrence(3, '2026-09-30', '10:00:00'),   // ends at midnight on the first day
+		_widget_cal_occurrence(5, '2026-10-02'),               // starts in the month
+		_widget_cal_occurrence(5, '2026-10-02'),               // the same occurrence read twice
+	);
+	$times = array(
+		1 => array('start_time' => '2026-09-29 09:00:00', 'end_time' => '2026-10-03 18:00:00'),
+		2 => array('start_time' => '2026-09-20 09:00:00', 'end_time' => '2026-11-05 17:00:00'),
+		3 => array('start_time' => '2026-09-30 10:00:00', 'end_time' => '2026-10-01 00:00:00'),
+		4 => array('start_time' => '2026-09-25 09:00:00', 'end_time' => '2026-09-28 17:00:00'),
+		6 => array('start_time' => '2026-07-20 09:00:00', 'end_time' => '2026-10-10 17:00:00'),
+		7 => array('start_time' => '2026-09-02 08:00:00', 'end_time' => '2026-09-03 20:00:00'),
+	);
+	pg_assert_same(array(2, 4, 1, 7, 3), pg_sw_calendar_view_earlier_ids($occurrences, '2026-10-01'), 'only the look-back is read');
+
+	$ids = function ($list) { return array_map(function ($ev) { return (int)$ev['id']; }, $list); };
+	pg_assert_same(array(2, 1, 7, 5), $ids(pg_sw_calendar_view_occurrences($occurrences, '2026-10-01', '2026-10-31', $times)), 'the month');
+	pg_assert_same(array(2, 5), $ids(pg_sw_calendar_view_occurrences($occurrences, '2026-10-01', '2026-10-31', array(2 => $times[2]))), 'an earlier occurrence without its times stays out');
+	pg_assert_same(array(2), $ids(pg_sw_calendar_view_occurrences($occurrences, '2026-10-04', '2026-10-10', $times)), 'a week after the end of the shorter ones');
+}
