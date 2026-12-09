@@ -103556,6 +103556,20 @@ const StyleDesigner = (function () {
         setTimeout(function() { document.addEventListener('mousedown', onOutside); }, 0);
     }
 
+    // Whether a canvas finding belongs under a registry concept's row. One
+    // editor rule can serve two concepts (empty_btn finds both an empty link
+    // and an empty button), so its finding goes under the concept of the tag
+    // the node is drawn as: a link (an <a>: the link and button content
+    // types, a heading or semantic node with tag a) or a button.
+    function _sdAuditIssueFitsConcept(concept, issue) {
+        if (!issue || issue.rule !== 'empty_btn' || (concept !== 'link_name' && concept !== 'button_name')) return true;
+        var n = issue.node || {}, p = n.props || {};
+        var tag = String(p.tag || '').toLowerCase();
+        var link = (n.type === 'content' && (p.contentType === 'button' || p.contentType === 'link')) ||
+            ((n.type === 'semantic' || (n.type === 'content' && p.contentType === 'heading')) && tag === 'a');
+        return (concept === 'link_name') === link;
+    }
+
     // The audit concepts of the registry (includes/fn/audit_rules.php, sent
     // as res.concepts): one row per concept the rendered draft's
     // accessibility checks (res.a11y) or the canvas checks found, with its
@@ -103586,7 +103600,7 @@ const StyleDesigner = (function () {
         var rows = [];
         concepts.forEach(function (c) {
             var found = (a11y || []).filter(function (f) { return f.concept === c.concept; });
-            var canvas = _validationIssues.filter(function (i) { return (c.editor || []).indexOf(i.rule) !== -1; });
+            var canvas = _validationIssues.filter(function (i) { return (c.editor || []).indexOf(i.rule) !== -1 && _sdAuditIssueFitsConcept(c.concept, i); });
             if (!found.length && !(c.a11y && canvas.length)) return;
             rows.push({ c: c, found: found, canvas: canvas });
         });
