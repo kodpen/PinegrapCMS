@@ -16,7 +16,7 @@ description: A switched-off feature emits no output: catalog bindings, whole cal
 ## Which whole widgets draw nothing while a site feature is off?
 - Calendars off (`CALENDARS`, Site Settings › Features): `calendar_view` and `calendar_event_view`. Shop off (`ECOMMERCE`): `catalog_listing` and `wishlist` (Favourites).
 - `pg_sw_feature_off($region_type)` (`includes/fn/widgets_catalog.php`) names the feature; the widget dispatcher in `includes/fn/designer.php` returns '' for it. Twin: `_sdWidgetFeatureOff()` fades the widget's root with "Off — turn Calendars on in Features" / "Off — turn the shop on in Features", from `sdDesign.siteFlags.calendars` / `.ecommerce`.
-- The classic page types do the same: `get_calendar_event_view_screen_content()` returns '' while Calendars is off, and `get_page.php ?icalendar=true` answers 404 "The requested calendar event could not be found." (#14668: the page still drew the event with its Reserve form and gave its .ics; `tests/calendar_event_view_feature_off_test.php`). The calendar view page: #14663.
+- The classic page types do the same: `get_calendar_event_view_screen_content()` returns '' while Calendars is off, and `get_page.php ?icalendar=true` answers 404 "The requested calendar event could not be found." (#14668, PR #14684: the page still drew the event with its Reserve form and gave its .ics; `tests/calendar_event_view_feature_off_test.php`). The calendar view page: #14663.
 - Symptom fixed (#14247, PR #14261): a template's calendar grid with its picker and "Update", and the gift list with "Add to cart", still drew after the feature was switched off.
 
 ## What must filter switches in the designer do?
