@@ -53,7 +53,6 @@
 - first-use-dead-ends.md: Plan (owner 2026-12-01): dead ends met on first use: direct messages' door, the File Manager's New menu, an editor closed unsaved, Delete asked in the browser's box; steps FU1 to FU3
 - flows-first-use-steps.md: Steps FF1 to FF4 of flows-first-use: box names by kind in the trial, notices, card and log; the editor's List view, run card, badge and bar; Quick setup's dry check; words
 - flows-first-use.md: Plan (owner 2026-12-02): what a first flow meets on the Flows screens; four steps FF1-FF4: box names, the editor's List and run views, Quick setup's Summary, words
-- ga-cookieless-measurement.md: Plan (owner 2026-12-08): a switch, off by default, that lets Google Analytics measure a visitor who refused statistics cookies without cookies (Google's advanced consent mode); one step, GC1
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table
 - integrations-census-aggregators.md: Census (2026-11-17) of services where one integration brings many: marketplace integrators, channel and feed tools, cargo and payment aggregators, what each states and whether its API is open

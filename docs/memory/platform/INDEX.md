@@ -105,6 +105,7 @@
 - form-list-send-to-nesting.md: Form List View item links name the list page without its own send_to (pg_form_list_back_url()), so hops through item pages never nest send_to and crawlers meet a bounded URL space (#14213)
 - form-upload-beside-fields.md: Forms that carry a file beside typed fields (ERP expense, bank statement, ERP accounts import, Add/Edit Submitted Form): discarded body, the record in the action, the stated limit, refused uploads.
 - front-visitor-missing-keys.md: Front-end paths a visitor without a session or page properties reaches must not read session or property keys unguarded: the warning prints before the DOCTYPE where display_errors is on
+- ga-cookieless-measurement.md: Google Analytics measures visitors who refuse statistics cookies without cookies, behind a switch off by default (config_text ga_cookieless, PR #14688): pg_ga_tag_runs(), the notice row [decision: decisions-made-product-194.md]
 - gd-image-destroy.md: Freeing a GD image: pg_image_destroy() calls imagedestroy() only below PHP 8.0, since it does nothing from 8.0 on and PHP 8.5 deprecates it (#1669)
 - gd-webp-read.md: Reading WebP with GD: bundled GD ends the request on an animated or cut-short WebP before PHP 8.2 and decodes the first frame on 8.6; pg_image_webp_gd_readable(), pg_image_from_string()
 - get-file-attachment-cache.md: get_file.php sends a submitted-form or comment attachment Cache-Control private in any folder (#7667); a list view whose item view page is gone grants nothing through it (#7668)

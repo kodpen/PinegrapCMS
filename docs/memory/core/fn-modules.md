@@ -251,7 +251,7 @@ description: Generated from the module field of the memory files: each includes/
 - `gift_card_list_edit`: [[list-table-quick-edit-gift-cards]]
 - `gift_card_recipients`: [[gift-card-recipient-check]]
 - `github_links`: [[api-github-channel-lines-read]], [[api-github-channel-links]], [[bug-hunt-areas-github-links]]
-- `google_analytics`: [[bug-hunt-areas-google-analytics-card]], [[connections-google-analytics-page]], [[google-analytics-card]]
+- `google_analytics`: [[bug-hunt-areas-google-analytics-card]], [[connections-google-analytics-page]], [[ga-cookieless-measurement]], [[google-analytics-card]]
 - `google_cloud`: [[bug-hunt-areas-google-cloud-setup]], [[connections-provider-page]]
 - `google_reviews`: [[bug-hunt-areas-google-reviews]], [[connections-google-reviews-page]], [[google-reviews-widget]]
 - `graph_canvas`: [[graph-canvas-core-focus]], [[graph-canvas-core-logic]], [[graph-canvas-core-module]], [[graph-canvas-core-routing]], [[graph-canvas-core-several]]
