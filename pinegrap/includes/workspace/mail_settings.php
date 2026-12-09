@@ -1914,6 +1914,7 @@ function ws_mail_setup_steps($provider, $parts)
                     <div class="pg-field-help" role="status" aria-live="polite" data-ws-mail-copied="' . h(lang('Copied')) . '" data-ws-mail-refused="' . h(lang('The browser did not let the text be copied. Select it and copy it from here.')) . '"></div></div>';
     }
 
+    $every = (count((array) ($parts['addresses'] ?? array())) > 2);
     $console = (string) ($parts['console'] ?? '');
     $in_box = h(lang('Choose the account as the Connected account in the Reading tab, and The connected account as Send through in the Answers tab.') . ' ' . lang('Save, then press Test connection on the mailbox\'s row.'));
 
@@ -1922,7 +1923,7 @@ function ws_mail_setup_steps($provider, $parts)
             array(lang('The application in Google Cloud'),
                 h(lang('In Google Cloud Console, open APIs & Services, then Credentials, and create an OAuth client ID of the Web application type.') . ' ' . lang('Its client ID and secret are typed on Google\'s page in Connections.')),
                 ($console !== '') ? $button($console, lang('Google Cloud Console')) : ''),
-            array(lang('The redirect addresses'), h(lang('Add both addresses to the application\'s OAuth client in Google Cloud, under Authorized redirect URIs:')), $addresses),
+            array(lang('The redirect addresses'), h($every ? lang('Add every address to the application\'s OAuth client in Google Cloud, under Authorized redirect URIs:') : lang('Add both addresses to the application\'s OAuth client in Google Cloud, under Authorized redirect URIs:')), $addresses),
             array(lang('The Gmail API'), lang(array('string' => 'Turn on the Gmail API in the same Google Cloud project; answers are sent through it: {var:1}.',
                 'vars' => '<a href="' . h(pg_google_cloud_enable_url('gmail.googleapis.com')) . '" target="_blank" rel="noopener noreferrer">' . h(lang('Gmail API')) . '</a>')), ''),
             array(lang('The mailbox\'s Google account'), h(lang('Connect the mailbox\'s own Google account on Google\'s page in Connections (the link below opens it in a new tab); Google asks the account to allow reading and sending its mail.')), (string) ($parts['connect'] ?? '')),
@@ -1933,7 +1934,7 @@ function ws_mail_setup_steps($provider, $parts)
             array(lang('The application in Microsoft Entra'),
                 h(lang('In the Microsoft Entra admin center, open App registrations and choose New registration.') . ' ' . lang('Its client ID, secret and directory are typed on Microsoft\'s page in Connections.')),
                 ($console !== '') ? $button($console, lang('Microsoft Entra admin center')) : ''),
-            array(lang('The redirect addresses'), h(lang('Add both addresses to the application as Web redirect URIs:')), $addresses),
+            array(lang('The redirect addresses'), h($every ? lang('Add every address to the application as Web redirect URIs:') : lang('Add both addresses to the application as Web redirect URIs:')), $addresses),
             array(lang('The mailbox\'s Microsoft account'), h(lang('Connect the mailbox\'s own Microsoft account on Microsoft\'s page in Connections (the link below opens it in a new tab); Microsoft asks the account to allow reading and sending its mail.')), (string) ($parts['connect'] ?? '')),
             array(lang('In the mailbox'), $in_box, ''),
         );

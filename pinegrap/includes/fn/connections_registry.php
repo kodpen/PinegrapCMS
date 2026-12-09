@@ -715,7 +715,7 @@ function pg_connections_registry()
         // Files and backups.
         'google_drive' => array('name' => 'Google Drive', 'group' => 'storage', 'place' => '#settings/maintenance/pgset-backup', 'uses' => 'Backups and the file picker',
             'state' => array('kind' => 'account', 'provider' => 'google', 'purpose' => 'backup', 'attention' => true),
-            'apis' => array('drive.googleapis.com' => 'Google Drive API'),
+            'apis' => array('drive.googleapis.com' => 'Google Drive API', 'picker.googleapis.com' => 'Google Picker API'),
             'covers' => array('picker' => array('google'), 'purpose' => array('backup', 'file_picker'))),
         'onedrive' => array('name' => 'OneDrive', 'group' => 'storage', 'place' => '#settings/maintenance/pgset-backup', 'uses' => 'Backups and the file picker',
             'state' => array('kind' => 'account', 'provider' => 'microsoft', 'purpose' => 'backup', 'attention' => true),

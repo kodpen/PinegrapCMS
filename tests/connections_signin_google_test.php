@@ -94,5 +94,5 @@ function test_connections_signin_google_fallback_reads_in_one_place()
 	pg_assert_contains("lang('Use the Sign in with Google application')", $screen, 'the action that goes back to it');
 	pg_assert_contains("lang('Google features use the Sign in with Google application now, as no application of their own is saved.", $screen, 'the fallback is said where both are shown');
 	pg_assert_true(strpos($screen, '$signin_part . \'') < strpos($screen, "lang('Connected accounts application')"), 'the sign-in application comes first');
-	pg_assert_contains('pg_signin_redirect_uri($provider), pg_connect_redirect_uri()', connections_signin_google_test_source('includes/fn/google_cloud.php'), 'Google\'s page still lists sign-in\'s own return address');
+	pg_assert_contains('pg_google_cloud_redirect_list(URL_SCHEME, HOSTNAME, HOSTNAME_SETTING, $rest, pg_connect_redirect_uri())', connections_signin_google_test_source('includes/fn/google_cloud.php'), 'Google\'s page still lists sign-in\'s own return address');
 }
