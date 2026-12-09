@@ -102,6 +102,19 @@ function test_workspace_message_delete_trace_agent()
 		'an agent\'s own lines after its deleted one do not count');
 }
 
+function test_workspace_message_delete_trace_mcp_agent_answer()
+{
+	// An MCP agent's answer is kept in the name of the person who asked
+	// (mcp_agent.php): deleting the question it answered leaves the line.
+	$answer = workspace_message_delete_trace_test_later('user', 3, array('answer' => true));
+
+	pg_assert_true(ws_message_delete_traces(workspace_message_delete_trace_test_message(), array($answer), WS_DELETE_TRACE_TEST_FROM),
+		'an agent\'s answer kept in the asker\'s name counts as somebody else');
+	pg_assert_false(ws_message_delete_traces(workspace_message_delete_trace_test_message(),
+		array(workspace_message_delete_trace_test_later('user', 3, array('answer' => true, 'created_at' => WS_DELETE_TRACE_TEST_AT + 1))), WS_DELETE_TRACE_TEST_FROM),
+		'an answer that came after the delete does not count');
+}
+
 function test_workspace_message_delete_trace_written_after_the_delete()
 {
 	pg_assert_false(ws_message_delete_traces(workspace_message_delete_trace_test_message(),
@@ -138,4 +151,17 @@ function test_workspace_message_delete_trace_list_draws_it()
 		'the channel list skips only a deleted message without its trace');
 	pg_assert_contains("'message_deleted'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'),
 		'the line\'s words are a translated text');
+}
+
+function test_workspace_message_delete_trace_deleter_line_bare()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$start = strpos($source, "api('ws_delete', { message_id: message.id, scope: chosen })");
+	$part = ($start === false) ? '' : substr($source, $start, 1600);
+
+	// The deleter's own line is drawn from the copy on the screen until the
+	// next sync: it must not keep the reactions or the discussion bar.
+	pg_assert_contains('message.reactions = [];', $part, 'the deleter\'s line drops its reactions');
+	pg_assert_contains('message.thread = null;', $part, 'the deleter\'s line drops its discussion bar');
+	pg_assert_contains('message.quotes = [];', $part, 'the deleter\'s line drops the messages it answered');
 }

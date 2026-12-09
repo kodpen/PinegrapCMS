@@ -2623,8 +2623,9 @@ function ws_message_delete($viewer, $message, $as_app = 0)
  *                         (the moment of a delete still to come for the
  *                         confirmation's question)
  * @param array[] $later   the messages written after it, each sender_kind,
- *                         sender_id, kind, created_at and agent (an
- *                         application that is an agent)
+ *                         sender_id, kind, created_at, agent (an
+ *                         application that is an agent) and answer (an MCP
+ *                         agent's answer, kept in the asker's name)
  * @param int     $from    ws_message_delete_trace_from(); 0 leaves no trace
  * @return bool
  */
@@ -2641,6 +2642,12 @@ function ws_message_delete_traces($message, $later, $from = 0)
 
         if (((int) ($row['created_at'] ?? 0) > $deleted_at) || ($kind === 'system') || ((string) ($row['kind'] ?? '') === 'system')) {
             continue;
+        }
+
+        // An MCP agent's answer is stored under the asker's own name
+        // (mcp_agent.php), yet the agent wrote it.
+        if (!empty($row['answer'])) {
+            return true;
         }
 
         if (($kind === (string) ($message['sender_kind'] ?? '')) && ((int) ($row['sender_id'] ?? 0) === (int) ($message['sender_id'] ?? 0))) {
@@ -2710,13 +2717,18 @@ function ws_message_delete_traces_map($rows)
 
     $now = time();
     $ids = implode(',', array_keys($asked));
+    // An MCP agent's answer is kept in the asker's name: told apart by its
+    // answered request, so it is not taken for the asker's own line.
+    $answer = (function_exists('ws_mcp_agent_ready') && ws_mcp_agent_ready())
+        ? "IF(EXISTS (SELECT 1 FROM ws_ai_requests r WHERE r.reply_message_id = m.id AND r.agent = 'mcp' AND r.status = 'answered'), 1, 0)"
+        : "0";
     // The senders after each message, once each with their first moment;
     // a system line never counts and is left out here.
-    $pick = "SELECT d.id AS of_id, m.sender_kind, m.sender_id, MIN(m.created_at) AS created_at
+    $pick = "SELECT d.id AS of_id, m.sender_kind, m.sender_id, " . $answer . " AS answer, MIN(m.created_at) AS created_at
         FROM ws_messages d JOIN ws_messages m ON %s
         WHERE d.id IN (" . $ids . ") AND m.sender_kind <> 'system' AND m.kind <> 'system'
             AND m.created_at <= IF(d.deleted_at > 0, d.deleted_at, " . $now . ")
-        GROUP BY d.id, m.sender_kind, m.sender_id";
+        GROUP BY d.id, m.sender_kind, m.sender_id, answer";
     $sql = sprintf($pick, "m.channel_id = d.channel_id AND m.id > d.id");
 
     if (pg_schema_has('ws_threads')) {
@@ -2727,6 +2739,7 @@ function ws_message_delete_traces_map($rows)
 
     foreach ((array) db_items($sql) as $row) {
         $row['agent'] = false;
+        $row['answer'] = !empty($row['answer']);
 
         if ($row['sender_kind'] === 'app') {
             $app = ws_app_sender((int) $row['sender_id']);

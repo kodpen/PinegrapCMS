@@ -3128,7 +3128,8 @@ function ws_api_messages_delete($params)
         ws_api_message_refused($checked['error']);
     }
 
-    api_dry_run_stop('deleted', 'workspace_message', array('id' => (int) $message['id'], 'channel_id' => (int) $message['channel_id'], 'mine' => $checked['mine']));
+    // trace: whether the line "This message was deleted." would stay.
+    api_dry_run_stop('deleted', 'workspace_message', array('id' => (int) $message['id'], 'channel_id' => (int) $message['channel_id'], 'mine' => $checked['mine'], 'trace' => !empty($checked['trace'])));
 
     // Somebody else's message taken out by staff leaves a line in the
     // activity log.
