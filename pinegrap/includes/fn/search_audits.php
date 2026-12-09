@@ -508,6 +508,18 @@ function pg_search_audits_structure_tables(array $tables, $records)
 }
 
 /**
+ * Whole seconds left of a tick's budget, 0 once it is spent. Pure.
+ *
+ * @param int   $budget  Seconds.
+ * @param float $elapsed Seconds the tick has worked.
+ * @return int
+ */
+function pg_search_audits_seconds_left($budget, $elapsed)
+{
+    return max(0, (int) ceil((int) $budget - (float) $elapsed));
+}
+
+/**
  * One bounded tick of an engine's pass, as its job runs it (the index runs in
  * update_search_index.php, which the screen asks directly).
  *
@@ -552,8 +564,17 @@ function pg_search_audits_tick($key, $budget, $start)
         $count = 0;
         $remaining = 0;
 
+        // Once the budget is spent the tables left are only counted: each
+        // pg_seo_recalculate() builds its context and scores one row before
+        // it looks at the clock, which ran a tick well past its budget.
         foreach (array_reverse($tables, true) as $table => $columns) {
-            $left = max(1, (int) ceil($budget - (microtime(true) - $started)));
+            $left = pg_search_audits_seconds_left($budget, microtime(true) - $started);
+
+            if ($left <= 0) {
+                $remaining += (int) db_value("SELECT COUNT(*) FROM `" . $table . "` WHERE seo_analysis_current = 0");
+                continue;
+            }
+
             $run = pg_seo_recalculate($columns['type'], null, $left);
             $count += (int) $run['processed'];
             $remaining += (int) $run['remaining'];

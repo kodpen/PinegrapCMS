@@ -2316,33 +2316,56 @@ function pg_pb_google_taxonomy_map()
  * "... > Coffee Makers & Espresso Machines", not every category whose ancestor
  * mentions coffee.
  *
- * Matched against the path only. Nobody searches for "371", and including the
- * id would make a query like "12" match a hundred unrelated categories by their
- * number.
+ * Text is matched against the path only: including the id would make a query
+ * like "12" match a hundred unrelated categories by their number. A query that
+ * is a whole id, or a line of Google's own list ("371 - Home & Garden > ..."),
+ * answers that one category, so a number copied from Google can be checked.
  *
- * @param string $query
- * @param int    $limit
+ * @param string     $query
+ * @param int        $limit
+ * @param array|null $map   id => path to search instead of the installed list
  * @return array list of array('id' => string, 'path' => string)
  */
-function pg_pb_google_taxonomy_search($query, $limit = 30)
+function pg_pb_google_taxonomy_search($query, $limit = 30, $map = NULL)
 {
-    $query = trim($query);
-
-    if (mb_strlen($query) < 2) {
-        return array();
-    }
+    // Google writes every step as " > "; a path typed or pasted with other
+    // spacing reads the same.
+    $query = preg_replace('/\s*>\s*/u', ' > ', trim((string) $query));
+    $query = trim(preg_replace('/\s+/u', ' ', (string) $query));
 
     // Folded on both sides so 'interkom' finds 'İnterkomlar', 'ışık' finds
     // 'Işık' and 'bahce' finds 'Bahçe', as a utf8mb4_unicode_ci LIKE would.
-    // The folded paths are kept for the rest of the request.
-    static $folded_paths = NULL;
+    // The installed list's folded paths are kept for the rest of the request.
+    static $installed_folded = NULL;
 
-    if ($folded_paths === NULL) {
+    if ($map === NULL) {
+        $map = pg_pb_google_taxonomy_map();
+
+        if ($installed_folded === NULL) {
+            $installed_folded = array();
+
+            foreach ($map as $id => $path) {
+                $installed_folded[$id] = fold_keyword_for_matching($path);
+            }
+        }
+
+        $folded_paths = $installed_folded;
+    } else {
         $folded_paths = array();
 
-        foreach (pg_pb_google_taxonomy_map() as $id => $path) {
+        foreach ($map as $id => $path) {
             $folded_paths[$id] = fold_keyword_for_matching($path);
         }
+    }
+
+    if (preg_match('/^([0-9]+)(?:\s*-\s+.*)?$/u', $query, $id_match)) {
+        $id = ltrim($id_match[1], '0');
+
+        return isset($map[$id]) ? array(array('id' => (string) $id, 'path' => (string) $map[$id])) : array();
+    }
+
+    if (mb_strlen($query) < 2) {
+        return array();
     }
 
     $query = fold_keyword_for_matching($query);
@@ -2350,9 +2373,8 @@ function pg_pb_google_taxonomy_search($query, $limit = 30)
     $leaf_matches = array();
     $path_matches = array();
 
-    foreach (pg_pb_google_taxonomy_map() as $id => $path) {
+    foreach ($map as $id => $path) {
 
-        $path   = (string) $path;
         $folded = $folded_paths[$id];
 
         if (mb_strpos($folded, $query) === FALSE) {
@@ -2362,18 +2384,19 @@ function pg_pb_google_taxonomy_search($query, $limit = 30)
         $segments = explode('>', $folded);
         $leaf     = trim(end($segments));
 
-        $entry = array('id' => (string) $id, 'path' => $path);
+        $entry = array('id' => (string) $id, 'path' => (string) $path);
 
         if (mb_strpos($leaf, $query) !== FALSE) {
             $leaf_matches[] = $entry;
-        } else {
-            $path_matches[] = $entry;
-        }
 
-        // Enough to fill the list twice over; stopping early keeps the scan
-        // bounded on a query like "ar" that matches nearly everything.
-        if (count($leaf_matches) + count($path_matches) >= ($limit * 4)) {
-            break;
+            // A full list of leaf matches cannot be improved on. Stopping on
+            // any count of matches instead let the children of one top
+            // category fill the scan before a leaf further down was reached.
+            if (count($leaf_matches) >= $limit) {
+                break;
+            }
+        } elseif (count($path_matches) < $limit) {
+            $path_matches[] = $entry;
         }
     }
 

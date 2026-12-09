@@ -47,6 +47,14 @@ function pg_gt_respond($data)
 }
 
 
+// validate_user() sends a signed-out caller to the login page; fetch() follows
+// that redirect, fails to read the HTML as JSON and the picker says "No
+// results" to every search. Say why instead.
+if (!isset($_SESSION['sessionuserid']) || ($_SESSION['sessionuserid'] === '')) {
+    http_response_code(401);
+    pg_gt_respond(array('error' => lang('You have not logged in, or your session has expired. Please login.')));
+}
+
 $user = validate_user();
 
 // Same rule as validate_ecommerce_access(), answering in JSON.

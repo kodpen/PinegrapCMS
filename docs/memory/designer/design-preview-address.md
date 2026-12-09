@@ -20,11 +20,11 @@ module: design_previews
 
 ## How is a design page drawn as a first-time visitor?
 - `$_SESSION` and `$_COOKIE` emptied for the render. The background render leaves out the consent banner and the statistics tag and counts no returning visit (`pg_page_fact_background()`); the staff bar, the chat bubble, the visit record and the page cache belong to `get_page.php`, which is not used.
-- Every `<script>` element and `on…=` attribute is removed (`pg_design_preview_strip_scripts()`, tags only, quoted values read whole): the live picture's frame runs none, and each one it met logged a console error (images' `onerror` fallbacks).
+- Every `<script>` element and `on…=` attribute is removed (`pg_design_preview_strip_scripts()`, tags only): the live picture's frame runs none, and each one it met logged a console error (images' `onerror` fallbacks). Inside a tag each quoted value is read whole, so `alt="Turn onclick=off"` stays; a handler right after a quote or the tag's slash (`src="a"onerror=`, `<img/onerror=`) goes (bug hunt 2026-12-09).
 - A page type that needs a request behind it (`pg_seo_render_page()` gives NULL) or a render that throws gives the placeholder.
 
 ## What headers does it send?
 - `X-Robots-Tag: noindex`, `X-Frame-Options: SAMEORIGIN`, `Cache-Control: private, max-age=300`; refusals and placeholders `no-store`.
-- A design page carries an ETag from the page id, `page_timestamp`, the design's `style_timestamp` and `VERSION` (`pg_design_preview_etag()`); a matching `If-None-Match` gets 304. A shared component's change does not change it: the 5 minute cache bounds that.
+- A design page carries an ETag from the page id, `page_timestamp`, the design's `style_timestamp` and `VERSION` (`pg_design_preview_etag()`); a matching `If-None-Match` gets 304, also with the `-gzip`/`-br` suffix Apache's compression adds to the tag (`pg_design_preview_etag_matches()`). A shared component's change does not change it: the 5 minute cache bounds that.
 
 Tests: `tests/design_previews_test.php`.

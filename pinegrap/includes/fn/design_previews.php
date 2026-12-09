@@ -327,8 +327,11 @@ function pg_design_preview_use_href($template, $look = '', $palette = '')
 // A page as a picture shows it: no script runs in a live picture's frame,
 // so none is sent: no script element (inline, linked, or a module) and no
 // event handler attribute (an image's onerror fallback, an onclick). Only
-// tags are touched, quoted values read whole, so text that reads like an
-// attribute stays.
+// tags are touched, and inside a tag each quoted value is read whole, so a
+// value whose text reads like a handler (alt="Turn onclick=off") stays; a
+// handler written right after a quoted value or the tag's slash
+// (src="a"onerror=..., <img/onerror=...>) is an attribute to the browser
+// and goes.
 function pg_design_preview_strip_scripts($html)
 {
     $html = (string)$html;
@@ -337,7 +340,9 @@ function pg_design_preview_strip_scripts($html)
     $out = preg_replace('~<script\b[^>]*/?>~i', '', $out);
     if ($out === null) return $html;
     $tags = preg_replace_callback('~<[a-zA-Z](?:"[^"]*"|\'[^\']*\'|[^\'">])*>~', function ($m) {
-        $tag = preg_replace('~\s+on[a-zA-Z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)~i', '', $m[0]);
+        $tag = preg_replace_callback('~("[^"]*"|\'[^\']*\')|(?:\s+|(?<=[/"\']))on[a-zA-Z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)~i', function ($a) {
+            return isset($a[1]) && $a[1] !== '' ? $a[1] : '';
+        }, $m[0]);
         return $tag === null ? $m[0] : $tag;
     }, $out);
     return $tags === null ? $out : $tags;
@@ -353,7 +358,9 @@ function pg_design_preview_etag($page_id, $page_changed, $style_changed, $versio
 }
 
 // Whether the browser's If-None-Match ($header) names the ETag; '*' and a
-// weak form (W/"...") count.
+// weak form (W/"...") count, and so does the tag with the suffix Apache's
+// compression adds to it ("...-gzip", "...-br"): the browser sends back the
+// tag it was given, so without this a compressed picture never got its 304.
 function pg_design_preview_etag_matches($header, $etag)
 {
     $header = trim((string)$header);
@@ -363,6 +370,8 @@ function pg_design_preview_etag_matches($header, $etag)
         $tag = trim($tag);
         if (strncmp($tag, 'W/', 2) === 0) $tag = substr($tag, 2);
         if ($tag === (string)$etag) return true;
+        $plain = preg_replace('/-(?:gzip|br|deflate|zstd)"$/', '"', $tag);
+        if ($plain !== null && $plain !== $tag && $plain === (string)$etag) return true;
     }
     return false;
 }

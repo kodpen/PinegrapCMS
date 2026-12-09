@@ -11,7 +11,10 @@ description: data-pg-source combobox (google_product_category) on Bootstrap 6 Co
 - 250 ms after the last key it GETs `source&q=<text>` (`credentials: same-origin`, `AbortController` when there is one); an answer to an older text is dropped. Under `data-pg-min-length` nothing is asked. `{results:[{id,text}]}` becomes the items, the stored one marked, the typed text last as its own item with `data-pg-free-text` (google_taxonomy_action.php's contract is unchanged).
 
 ## How does google_taxonomy_action.php match?
-- `pg_pb_google_taxonomy_search()` (product_builder.php) folds the query and each path with `fold_keyword_for_matching()` (paths folded once per request in a static) and compares with `mb_strpos()`: "interkom" finds "İnterkomlar", "ışık" finds "Işık". Leaf matches first. Before, `mb_stripos()` missed İ and I/ı, in a Turkish taxonomy where every segment starts with a capital. Pinned by a source scan in `tests/marketplace_listing_articles_test.php`.
+- `pg_pb_google_taxonomy_search()` (product_builder.php) folds the query and each path with `fold_keyword_for_matching()` (paths folded once per request in a static) and compares with `mb_strpos()`: "interkom" finds "İnterkomlar", "ışık" finds "Işık".
+- Leaf matches first, the scan running on until they fill the limit (a stop at 4 × limit matches of any kind hid "Lawn & Garden" for "garden"). A whole id or Google's "371 - path" line answers that one category; a number never matches by its digits. The query is spaced as the list (" > ").
+- Before, `mb_stripos()` missed İ and I/ı, in a Turkish taxonomy where every segment starts with a capital. Tests: `tests/google_taxonomy_test.php`, a source scan in `tests/marketplace_listing_articles_test.php`.
+- A signed-out caller gets 401 and `{error}`, not the login redirect the combobox read as "No results" (`workflow/bug-hunt-areas-google-taxonomy-pick.md`).
 
 ## What does a pick write?
 - A pick writes the select (`keepChosenOptions()`: the empty option and the chosen one with the item's text stay, the rest go) and fires the native change. Opening shows the empty item and the stored choice again; the cursor goes into the search box.

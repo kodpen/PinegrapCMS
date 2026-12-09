@@ -318,6 +318,36 @@ function pg_upload_name_blocked($name)
     return false;
 }
 
+// The type a Create File post (create_file.php) names, in lower case, or ''
+// for one the screen's type menu does not offer. Only these take the typed
+// content; another posted type made an empty file under any extension.
+function pg_create_file_type($posted)
+{
+    if (!is_string($posted)) {
+        return '';
+    }
+
+    $type = strtolower(trim($posted));
+
+    return in_array($type, array('txt', 'json', 'svg', 'xml', 'css', 'js'), true) ? $type : '';
+}
+
+// The name a typed Create File name and its type give, before
+// prepare_file_name(). The type gives the extension, so a typed copy of it
+// at the end is not doubled ("style.css" with .css stays "style.css");
+// another extension typed is part of the name.
+function pg_create_file_typed_name($typed, $type)
+{
+    $name = is_string($typed) ? trim($typed) : '';
+    $suffix = '.' . $type;
+
+    if ((strlen($name) >= strlen($suffix)) && (strtolower(substr($name, -strlen($suffix))) === strtolower($suffix))) {
+        $name = substr($name, 0, -strlen($suffix));
+    }
+
+    return $name . $suffix;
+}
+
 // A volunteer's document file (includes/fn/volunteer_documents.php) is
 // stored under this prefix with attachment = 1 and folder = 0, so it sits in
 // no File Manager folder; the panel search and the file pickers that may

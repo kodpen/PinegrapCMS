@@ -52,7 +52,7 @@ function test_agent_guide_workspace_says_its_records_and_rules()
 
 	pg_assert_true(is_string($text), 'the workspace topic has text');
 
-	foreach (array('Channel:', 'Message:', 'Task:', 'Proposal:', 'Approval:', 'Table:', 'Note:', 'Memory:', 'Flow:', 'workspace_channels_context', 'workspace_changes_propose', 'dry_run', 'since_id', '<@user:12>', 'minor units', 'workspace_flow_kinds_list', 'department_lead') as $needle) {
+	foreach (array('Channel:', 'Message:', 'Task:', 'Proposal:', 'Approval:', 'Table:', 'Note:', 'Memory:', 'Flow:', 'workspace_channels_context', 'workspace_changes_propose', 'dry_run', 'since_id', '<@user:12>', 'minor units', 'workspace_flow_kinds_list', 'department_lead', 'workspace_mail_messages_send', 'workspace_mail_drafts_create') as $needle) {
 		pg_assert_contains($needle, (string)$text, 'workspace says ' . $needle);
 	}
 
@@ -72,7 +72,7 @@ function test_agent_guide_erp_says_its_records_and_rules()
 
 	pg_assert_true(is_string($text), 'the erp topic has text');
 
-	foreach (array('Account:', 'Invoice:', 'Quote', 'Waybill:', 'Receipt:', 'Till:', 'Stock:', 'erp_invoices_issue', 'erp_orders_invoice', 'tax_number', 'minor units', 'withholding', 'period_locked', 'dry_run', 'own name') as $needle) {
+	foreach (array('Account:', 'Invoice:', 'Quote', 'Waybill:', 'Receipt:', 'Till:', 'Stock:', 'erp_invoices_issue', 'erp_orders_invoice', 'tax_number', 'minor units', 'withholding', 'period_locked', 'dry_run', 'own name', 'erp_cash_transfers_create', 'erp_cheques_step') as $needle) {
 		pg_assert_contains($needle, (string)$text, 'erp says ' . $needle);
 	}
 

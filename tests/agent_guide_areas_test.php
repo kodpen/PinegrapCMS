@@ -41,6 +41,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/folders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/protocol.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 
@@ -107,10 +109,12 @@ function test_agent_guide_areas_name_the_money_tools()
 {
 	$registry = pg_agent_guide_registry();
 
-	foreach (array('content', 'forms', 'store') as $id) {
+	$routes = array_merge(api_schema(), erp_api_routes());
+
+	foreach (array('content', 'forms', 'store', 'erp') as $id) {
 		$named = pg_agent_guide_named_routes(pg_agent_guide_sections($registry, $id));
 
-		foreach (api_schema() as $route) {
+		foreach ($routes as $route) {
 			if (!empty($route['moves_money']) && pg_mcp_route_is_offered($route) && pg_agent_guide_holds($registry[$id]['tools'], array($route['id']))) {
 				pg_assert_true(in_array($route['id'], $named, true), $id . ' names the money tool ' . $route['id']);
 			}
@@ -121,6 +125,56 @@ function test_agent_guide_areas_name_the_money_tools()
 
 	pg_assert_contains('orders_create', $store);
 	pg_assert_contains('orders_labels_create', $store);
+
+	// A return's refund moves money: its tools are the store's, so they end
+	// with "Guide: store." and the topic names the refund.
+	$listed = pg_agent_guide_listed($registry, array('returns.update', 'returns.list'), array('store'));
+
+	pg_assert_true(in_array('store', $listed, true), 'store listed to a caller holding the returns tools');
+	pg_assert_same('store', pg_agent_guide_topic_of_route($registry, $listed, 'returns.update'), 'returns.update is a store tool');
+	pg_assert_contains('returns_update', $store, 'store names the refund');
+}
+
+// The text is read over MCP too, where only tools can be called: a topic
+// names no REST path, and no header a tool call cannot send without saying so.
+function test_agent_guide_areas_name_only_what_a_tool_call_can_do()
+{
+	foreach (array('start', 'content', 'forms', 'store', 'workspace', 'erp') as $id) {
+		$text = (string)agent_guide_areas_test_text($id);
+
+		pg_assert_same(0, preg_match('#\b(GET|POST|DELETE|PATCH) /#', $text), $id . ' names no REST path');
+	}
+
+	$store = (string)agent_guide_areas_test_text('store');
+
+	pg_assert_contains('a tool call carries none', $store, 'store says a tool call sends no Idempotency-Key');
+	pg_assert_same(1, preg_match('/a tool call carries none[^\n]*orders_list/', $store), 'store says to read the orders before sending a sale again');
+
+	$workspace = (string)agent_guide_areas_test_text('workspace');
+
+	pg_assert_contains('workspace_mail_messages_send', $workspace, 'workspace names the e-mail send tool');
+	pg_assert_contains('workspace_mail_drafts_create', $workspace, 'workspace names the draft tool');
+}
+
+// The start topic's folder access rules are the content topic's: the ones
+// api_folder_access_ranks() lists.
+function test_agent_guide_start_folder_access_follows_the_registry()
+{
+	pg_assert_contains('(' . implode(', ', array_keys(api_folder_access_ranks())) . ')', (string)agent_guide_areas_test_text('start'), 'start: the folder access rules');
+}
+
+// The store settings named are written by their own create and update, under
+// a scope of their own (store:write): each is named, so a caller without it
+// reads them as not on its connection.
+function test_agent_guide_store_names_the_settings_writes()
+{
+	$store = (string)agent_guide_areas_test_text('store');
+
+	foreach (array('shipping_methods', 'zones', 'tax_zones', 'currencies') as $setting) {
+		foreach (array('create', 'update') as $write) {
+			pg_assert_contains('store_' . $setting . '_' . $write, $store, 'store names store_' . $setting . '_' . $write);
+		}
+	}
 }
 
 function test_agent_guide_areas_say_the_rules_of_their_writes()

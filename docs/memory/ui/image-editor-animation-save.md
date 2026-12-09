@@ -17,6 +17,7 @@ module: image_editor
 
 ## What does its version keep?
 - The file's own row, `source = 'animation'` (`pg_image_editor_animation_source()`; `pg_file_versions_add()` with the format, so a video or PDF is kept without a size): the document with `animation: {source, base, format}` (`pg_image_editor_animation_doc_json()`); `base` is the version_no of the source's base row, made by `pg_file_versions_before_save()` when the browser drew on the file itself. Not written into `source.base`, which names a version of the row's own file.
+- The dialog's choices ride in `animation.save` (size, rate, repeat, dithering, sound), checked by `pg_image_edit_validate()`: `core/picture-text-animation-store.md`.
 - Only that marker counts: a still or canvas save drops a browser's `animation` member (`pg_image_editor_animation_strip()`), else a user who may edit a file could name another's picture as its source and have a privileged opener save its frames into it.
 
 ## How does it open again?
