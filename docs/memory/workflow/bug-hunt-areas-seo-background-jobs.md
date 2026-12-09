@@ -13,6 +13,7 @@ module: seo
 - With stale rows left (500 a type a run, or the budget) the score job recorded its run and waited a day: a big catalogue took a night per 500 records after the weekly refresh. It asks `pg_cron_due_again('seo_score_job', 60)` until the queue is empty, as the structure job does.
 - A record saved while `pg_seo_recalculate()` worked on its batch got the score of its old text marked current, and the edit went unscored until the weekly refresh. The write matches only the row's time as read (`pg_seo_recalc_write_guard()`, pure, `includes/fn/seo.php`); an edited row stays stale for the next run.
 - A web run of the score job closes the session after the gate (no render, no session read).
+- A web run of `job.php` dispatched the rendering passes as the signed-in manager; fixed after the hunt in #14610 (`platform/background-render.md`).
 - Tests: `tests/seo_background_jobs_test.php`.
 
 ## What read clean?
@@ -22,6 +23,5 @@ module: seo
 - Speed queueing converges: `pg_seo_refresh_speed()` and the score pass read the same speed map, so a resumed score job empties its queue.
 
 ## What was left, and why?
-- A web run of `job.php` dispatches the rendering passes as the signed-in manager: `job.php` is outside this hunt, issue #14610.
 - Two runs at once: no lock, decided in `platform/job-script-claims.md` (the result is the same when repeated).
 - `pg_seo_analyze_batch()` recomposes scores after its budget (up to 30 s a type); not measured against a short runner limit, left.
