@@ -327,8 +327,11 @@ function pg_design_preview_use_href($template, $look = '', $palette = '')
 // A page as a picture shows it: no script runs in a live picture's frame,
 // so none is sent: no script element (inline, linked, or a module) and no
 // event handler attribute (an image's onerror fallback, an onclick). Only
-// tags are touched, quoted values read whole, so text that reads like an
-// attribute stays.
+// tags are touched, and inside a tag each quoted value is read whole, so a
+// value whose text reads like a handler (alt="Turn onclick=off") stays; a
+// handler written right after a quoted value or the tag's slash
+// (src="a"onerror=..., <img/onerror=...>) is an attribute to the browser
+// and goes.
 function pg_design_preview_strip_scripts($html)
 {
     $html = (string)$html;
@@ -337,7 +340,9 @@ function pg_design_preview_strip_scripts($html)
     $out = preg_replace('~<script\b[^>]*/?>~i', '', $out);
     if ($out === null) return $html;
     $tags = preg_replace_callback('~<[a-zA-Z](?:"[^"]*"|\'[^\']*\'|[^\'">])*>~', function ($m) {
-        $tag = preg_replace('~\s+on[a-zA-Z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)~i', '', $m[0]);
+        $tag = preg_replace_callback('~("[^"]*"|\'[^\']*\')|(?:\s+|(?<=[/"\']))on[a-zA-Z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)~i', function ($a) {
+            return isset($a[1]) && $a[1] !== '' ? $a[1] : '';
+        }, $m[0]);
         return $tag === null ? $m[0] : $tag;
     }, $out);
     return $tags === null ? $out : $tags;
