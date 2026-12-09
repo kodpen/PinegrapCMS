@@ -5,7 +5,7 @@ description: An agent's stock photo on a canvas (GO9 part 2, #14599): GET worksp
 
 ## Which routes are there?
 - `GET /workspace/canvas/photos` (`workspace:read`, tool `workspace_canvas_photos`): `source` openverse or unsplash, `q`, `page` 1 to 50; answers `source`, `page`, `more`, `photos` [{id, preview, width, height, author, license cc0|pdm|unsplash, credit}]. Openverse needs `q` (422 on `q`); Unsplash without words lists its popular photos.
-- A page the source refuses (Openverse's 400 past its last page or its keyless 240 results) is an empty page, `more` false, not 503; `more` is never true on page 50, the route's last (`ws_canvas_photo_search_read()`, PR_NUMBER).
+- A page the source refuses (Openverse's 400 past its last page or its keyless 240 results) is an empty page, `more` false, not 503; `more` is never true on page 50, the route's last (`ws_canvas_photo_search_read()`, #14658).
 - `POST /workspace/messages/{id}/canvas/photo` (`workspace:write`, `dry_run`, tool `workspace_messages_canvas_photo`): `version`, `source`, `photo` (the id), optional whole-pixel `x`, `y`, `w`, `h` and `name`. Answers the canvas as an edit does plus `photo` {layer, source, id, credit}.
 - Both are MCP tools: a photo on the agent's canvas is an edit like the edit route, no own-words write nor a decision of the person (`api/api-mcp-no-tool-routes.md`).
 

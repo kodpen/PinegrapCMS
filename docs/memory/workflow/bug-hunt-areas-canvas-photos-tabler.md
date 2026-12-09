@@ -1,10 +1,10 @@
 ---
 name: bug-hunt-areas-canvas-photos-tabler
-description: Bug hunt of the stock photos and Tabler icons an agent places on a canvas (2026-12-09, PR_NUMBER): three fixes in canvas_photos.php, what read clean in it and canvas_tabler.php, what is left
+description: Bug hunt of the stock photos and Tabler icons an agent places on a canvas (2026-12-09, #14658): three fixes in canvas_photos.php, what read clean in it and canvas_tabler.php, what is left
 ---
 
 ## Which area was it?
-- `includes/workspace/canvas_photos.php` (Openverse and Unsplash search and find, the credit line, the licence filter, the size cap, the picture check, the Unsplash download ping, the kept file) and `includes/workspace/canvas_tabler.php` (the icon list, its names, the stroke width), as `GET /workspace/canvas/photos`, `POST /workspace/messages/{id}/canvas/photo` and the canvas edit's icon add use them. PR_NUMBER.
+- `includes/workspace/canvas_photos.php` (Openverse and Unsplash search and find, the credit line, the licence filter, the size cap, the picture check, the Unsplash download ping, the kept file) and `includes/workspace/canvas_tabler.php` (the icon list, its names, the stroke width), as `GET /workspace/canvas/photos`, `POST /workspace/messages/{id}/canvas/photo` and the canvas edit's icon add use them. #14658.
 - Memory: `workspace/agent-canvas-stock-photos.md`, `workspace/agent-canvas-ready-content.md`.
 
 ## What was fixed?
