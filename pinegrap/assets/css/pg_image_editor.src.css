@@ -2889,6 +2889,9 @@
   flex-direction: column;
   gap: 10px;
   width: min(560px, calc(100% - 32px));
+  /* A long file name is cut in its row, never widening the box past a
+     phone's edge. */
+  min-width: 0;
   max-height: min(640px, calc(100dvh - 48px));
 }
 

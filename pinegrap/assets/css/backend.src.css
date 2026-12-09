@@ -37070,7 +37070,8 @@ select.pg-list-table-field option.private {
   padding-top: 0;
 }
 .pg-picker-is-list :is(.pg-picker-head, .pg-picker-item:not(.pg-picker-folder-row)) {
-  grid-template-columns: minmax(12rem, 3fr) 6rem 6rem 9.5rem minmax(7rem, 1.2fr);
+  /* The size column holds a video's length too: "805 KB · 1:03:20". */
+  grid-template-columns: minmax(12rem, 3fr) 6rem 7.5rem 9.5rem minmax(7rem, 1.2fr);
   align-items: center;
   column-gap: 0.75rem;
 }
@@ -37523,7 +37524,7 @@ select.pg-list-table-field option.private {
   padding: 0.25rem;
 }
 .pg-picker-sheet.pg-picker-is-list :is(.pg-picker-head, .pg-picker-item:not(.pg-picker-folder-row)) {
-  grid-template-columns: minmax(0, 1fr) 4.5rem;
+  grid-template-columns: minmax(0, 1fr) 7rem;
   grid-template-areas: "name size";
 }
 .pg-picker-sheet.pg-picker-is-list .pg-picker-head > :not(:first-child, :nth-child(3)),

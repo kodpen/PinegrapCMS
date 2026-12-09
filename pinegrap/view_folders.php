@@ -1227,7 +1227,9 @@ tr.explorer-item.selected > td { background: var(--pg-primary-bg-subtle) !import
 /* A video's frame: a play mark in a round dark scrim in the middle and the
    length as a small dark pill in the lower right corner, left of the access
    badge. Both wait for the frame, so a video without one shows neither. */
-.video-thumb .video-play, .video-thumb .video-length { display: none; position: absolute; pointer-events: none; color: #fff; background: rgba(0, 0, 0, .55); }
+.video-thumb .video-play, .video-thumb .video-length { display: none; position: absolute; z-index: 1; pointer-events: none; color: #fff; background: rgba(0, 0, 0, .55); }
+/* The wrap carries the access class, whose colour reaches every child. */
+.video-thumb .video-play *, .video-thumb .video-length * { color: #fff; }
 .video-thumb .item-thumb.is-loaded ~ .video-play { display: inline-flex; }
 .video-thumb .item-thumb.is-loaded ~ .video-length { display: inline-block; }
 .video-thumb .video-play { top: 50%; left: 50%; width: 2.25rem; height: 2.25rem; margin: -1.125rem 0 0 -1.125rem; border-radius: 50%; align-items: center; justify-content: center; font-size: 1.25rem; }
