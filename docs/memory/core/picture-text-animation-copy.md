@@ -26,7 +26,7 @@ module: picture_translation
 
 ## Who makes it, until the queue's step (PA4)?
 - `pg_picture_tr_queue_sql(…, false)` leaves out a file whose newest version's source is `animation`: the footer's tag (`pg_picture_tr_queue(200, false)`) and the server's job pass it. Such a query finding nothing keeps the mark, so one waiting animation keeps the footer's query on each panel page.
-- The queue view lists animations and makes them one at a time through `drawWaiting()`; the draw after a Save (`drawPicture()`) skips an animation.
+- The queue view lists animations and makes them one at a time through `drawWaiting()` (one saved before ends with `langAnimOld`); the draw after a Save (`drawPicture()`) skips an animation.
 
 ## Where is it tested?
 - `tests/picture_translation_animation_test.php`: the switch, the words, the refusals, the model under Node, the list's hooks.
