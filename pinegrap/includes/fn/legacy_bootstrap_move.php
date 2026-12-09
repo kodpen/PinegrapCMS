@@ -177,6 +177,29 @@ function pg_lbs_move_unmapped_parts($tree, $map)
     return $out;
 }
 
+/**
+ * The pages of a Legacy design still on a trial design they were moved to:
+ * a kept file names the design, and the page is on that file's trial now.
+ * A page whose design was changed by hand since, or that was sent back, is
+ * not one.
+ *
+ * Pure: no query.
+ *
+ * @param array $kept       page id => its kept file (legacy, trial)
+ * @param array $styles     page id => its page_style now
+ * @param int   $legacy_id
+ * @return array  page ids
+ */
+function pg_lbs_move_stranded($kept, $styles, $legacy_id)
+{
+    $out = array();
+    foreach ((array)$kept as $pid => $k) {
+        if ((int)($k['legacy'] ?? 0) !== (int)$legacy_id || !isset($styles[$pid])) continue;
+        if ((int)($k['trial'] ?? 0) > 0 && (int)$styles[$pid] === (int)$k['trial']) $out[] = (int)$pid;
+    }
+    return $out;
+}
+
 // ── Files: cursor, kept runs, kept trees ────────────────────────────────
 
 function pg_lbs_move_state_path()
@@ -281,6 +304,36 @@ function pg_lbs_move_kept_write($page_id, $kept)
     if (!is_dir(dirname($path))) @mkdir(dirname($path), 0755, true);
     if (@file_put_contents($path . '.tmp', json_encode($kept)) === false) return false;
     return @rename($path . '.tmp', $path);
+}
+
+/**
+ * The pages, the recycle bin's too, still on a trial design of a Legacy
+ * design they were moved to (pg_lbs_move_stranded()). While a trial is in
+ * the recycle bin the card no longer lists it; a new trial would take its
+ * place in trials.json, and its pages could never be sent back.
+ *
+ * @param int $legacy_id
+ * @return array  page ids
+ */
+function pg_lbs_move_stranded_pages($legacy_id)
+{
+    $ids = array();
+    foreach ((array)glob(dirname(pg_lbs_move_kept_path(0)) . '/*.json') as $file) {
+        if (preg_match('~/([0-9]+)\.json$~', (string)$file, $m)) $ids[] = (int)$m[1];
+    }
+    $kept = array();
+    $styles = array();
+    foreach (array_chunk(array_filter($ids), 200) as $chunk) {
+        $rows = db_items("SELECT page_id, page_style FROM page WHERE page_id IN (" . implode(',', $chunk) . ")
+                          AND page_style <> '" . (int)$legacy_id . "'");
+        foreach ((is_array($rows) ? $rows : array()) as $r) {
+            $read = pg_lbs_move_kept_read((int)$r['page_id']);
+            if ($read === null) continue;
+            $kept[(int)$r['page_id']] = $read;
+            $styles[(int)$r['page_id']] = (int)$r['page_style'];
+        }
+    }
+    return pg_lbs_move_stranded($kept, $styles, $legacy_id);
 }
 
 // ── The pages ───────────────────────────────────────────────────────────

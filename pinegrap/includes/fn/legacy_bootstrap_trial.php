@@ -619,6 +619,15 @@ function pg_lbs_trial_make($legacy_id, $user)
         $out['error'] = lang('This design has a trial design already.');
         return $out;
     }
+    // An earlier trial in the recycle bin still holds the pages moved to it:
+    // a new trial would replace its record, and they could not be sent back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_move.php');
+    $stranded = pg_lbs_move_stranded_pages($legacy_id);
+    if ($stranded) {
+        $out['error'] = lang(array('string' => '{var:1} pages are still on an earlier trial design of this design, which may be in the Recycle Bin: restore it and send them back first.',
+            'vars' => array(count($stranded))));
+        return $out;
+    }
     $style = db_item("SELECT * FROM style WHERE style_id = '$legacy_id' LIMIT 1");
     if (!$style) {
         $out['error'] = lang('The design could not be found.');
