@@ -299,3 +299,21 @@ function test_settings_appearance_fold_footer_link_rows()
 	pg_assert_same(5, substr_count($full, 'data-pg-footer-link>'), 'five rows');
 	pg_assert_false(strpos($full, h(lang('Add a link'))) !== false, 'no Add a link at five');
 }
+
+// The pane is drawn again in the request that saved it, while PRIVATE_LABEL
+// still holds what the config row said when the request began: the switch
+// and the row's line follow what the save wrote, else the constant.
+function test_settings_appearance_fold_private_label_after_save()
+{
+	pg_assert_true(pg_appearance_private_label_on(array('private_label' => '1', 'logo_url' => ''), false), 'turned on by this save: on');
+	pg_assert_false(pg_appearance_private_label_on(array('private_label' => '0', 'logo_url' => '/logo.png'), true), 'turned off by this save: off');
+	pg_assert_true(pg_appearance_private_label_on(null, true), 'no save: the constant, on');
+	pg_assert_false(pg_appearance_private_label_on(null, false), 'no save: the constant, off');
+	pg_assert_true(pg_appearance_private_label_on(array('logo_url' => ''), true), 'a save that names no switch: the constant');
+
+	$save = settings_appearance_fold_test_source('includes/settings/appearance.save.php');
+	pg_assert_contains("\$private_label_written['private_label'] = \$private_label_on ? '1' : '0';", $save, 'the save hands the switch to the pane');
+
+	$pane = settings_appearance_fold_test_source('includes/settings/appearance.php');
+	pg_assert_contains('$private_label_on = pg_appearance_private_label_on($private_label_saved, defined(\'PRIVATE_LABEL\') && PRIVATE_LABEL);', $pane, 'the pane reads it');
+}

@@ -161,6 +161,11 @@ if ($private_label_save) {
             $private_label_written[$private_label_field] = $private_label_on ? pg_config_form_value(isset($private_label_posted[$private_label_field]) ? $private_label_posted[$private_label_field] : '') : '';
         }
 
+        // The switch too: PRIVATE_LABEL still holds the config row as the
+        // request began, and a pane drawn from it shows the switch as it was,
+        // so the next save turns the branding back and empties its fields.
+        $private_label_written['private_label'] = $private_label_on ? '1' : '0';
+
         pg_private_label_saved_values($private_label_written);
     }
 }

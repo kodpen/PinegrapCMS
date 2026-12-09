@@ -102,6 +102,25 @@ function pg_appearance_fold_editor($on, $total)
 }
 
 /**
+ * Whether private label branding is on, for the switch and the row's line.
+ * The pane is drawn again in the request that saved it, while PRIVATE_LABEL
+ * still holds what the config row said when the request began: what the save
+ * wrote (pg_private_label_saved_values()) wins over it.
+ *
+ * @param array|null $saved  the save's values, null before any save
+ * @param bool       $loaded PRIVATE_LABEL as this request loaded it
+ * @return bool
+ */
+function pg_appearance_private_label_on($saved, $loaded)
+{
+    if (is_array($saved) && isset($saved['private_label'])) {
+        return (string) $saved['private_label'] === '1';
+    }
+
+    return (bool) $loaded;
+}
+
+/**
  * Private label branding's line: on or off.
  *
  * @param bool $on

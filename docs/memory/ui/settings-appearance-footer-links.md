@@ -15,6 +15,7 @@ description: Footer links of Private label branding (Site Settings › Appearanc
 
 ## Why does the pane read the saved values after a save?
 - `settings_pane.php` saves and draws the pane in one request, and the `FOOTER_LINK_*`, `LOGO_URL` constants still hold the file as the request began. Drawn from them, the pane showed the old links (a new link vanished), and the next save wrote the old values back. The save now hands what it wrote to `pg_private_label_saved_values()`, which the pane prefers to the constants (#11092).
+- The switch the same way: `PRIVATE_LABEL` still held the config row as the request began, so a save that turned branding on drew the switch off and the row's line "Off", and the next save turned it off and removed every private label define. The save now hands `private_label` ('1'/'0') with the values; `pg_appearance_private_label_on()` prefers it to the constant (bug hunt, appearance-settings-fold).
 
 ## What did not change?
 - The ten fields and their constants (`pg_private_label_config_keys()`), the private label gate, and the writer: with the switch off, a save removes every private label define, footer links included.
