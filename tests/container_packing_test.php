@@ -70,8 +70,9 @@ function test_shipping_packs_with_the_container_packing_helpers()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/shipping.php');
 
-	pg_assert_contains('pg_container_item_fits($item, $container)', $source, 'the fit check');
-	pg_assert_contains('pg_container_packer_box($key, $container, $container_items)', $source, 'the box');
+	pg_assert_contains('pg_container_carrier_max_weight($service)', $source, 'the weight limit');
+	pg_assert_contains('pg_container_item_fits($item, $container, $max_weight)', $source, 'the fit check');
+	pg_assert_contains('pg_container_packer_box($key, $container, $container_items, $max_weight)', $source, 'the box');
 	pg_assert_contains('pg_container_packer_item($key, $item)', $source, 'the item');
 	pg_assert_same(false, strpos($source, 'new \\DVDoug\\BoxPacker\\Test'), 'no box or item of its own');
 }
@@ -90,4 +91,40 @@ function test_container_weight_never_stops_packing()
 
 	$box = pg_container_packer_box(0, $heavy, $items);
 	pg_assert_true($box->getMaxWeight() - $box->getEmptyWeight() >= 2 * 9999999, 'room for every item');
+}
+
+function test_container_load_stays_within_the_carriers_weight_limit()
+{
+	// USPS takes a parcel up to 70 lb, UPS up to 150 lb. Ten 20 lb items
+	// fitted one large container: a 201 lb parcel the carrier refused, so
+	// the cart got no real-time rate although every item alone had one.
+	pg_assert_same(70.0, pg_container_carrier_max_weight('usps_priority'), 'USPS');
+	pg_assert_same(150.0, pg_container_carrier_max_weight('ups_ground'), 'UPS');
+	pg_assert_same(0.0, pg_container_carrier_max_weight('fedex_ground'), 'no limit known');
+	pg_assert_same(0.0, pg_container_carrier_max_weight(''), 'no service');
+
+	$box = array('length' => '40', 'width' => '40', 'height' => '40', 'weight' => '1');
+	$item = array('length' => '5', 'width' => '5', 'height' => '5', 'weight' => '20');
+	$items = array_fill(0, 10, $item);
+
+	$packer = new \DVDoug\BoxPacker\Packer();
+	$packer->addBox(pg_container_packer_box(0, $box, $items, 70));
+	foreach ($items as $key => $one) {
+		$packer->addItem(pg_container_packer_item($key, $one));
+	}
+	$heaviest = 0;
+	foreach ($packer->pack() as $packed) {
+		$heaviest = max($heaviest, $packed->getWeight());
+	}
+	pg_assert_true($heaviest > 0 && $heaviest <= 70, 'no packed container above 70 lb');
+
+	// Without a limit the weight still never stops packing.
+	pg_assert_same(1, pg_test_container_pack(array($box), $items), 'one container without a limit');
+
+	// An item the container cannot carry within the limit is no container
+	// item: handed over, BoxPacker would find no box and throw.
+	pg_assert_same(true, pg_container_item_fits($item, $box, 70), 'a 20 lb item in a 1 lb container');
+	pg_assert_same(true, pg_container_item_fits(array('weight' => '69') + $item, $box, 70), 'up to the limit');
+	pg_assert_same(false, pg_container_item_fits(array('weight' => '69.5') + $item, $box, 70), 'container and item above the limit');
+	pg_assert_same(true, pg_container_item_fits(array('weight' => '69.5') + $item, $box), 'no limit');
 }
