@@ -134,7 +134,7 @@ function test_picture_group_animation_badge()
 	pg_assert_false(pg_tr_picture_is_animation('gif'), 'no extension');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/translations.php');
-	pg_assert_contains("\$open_animation_label = lang('Edit this animation in the Artifact Canvas');", $screen);
+	pg_assert_contains("\n\$open_picture_label = lang('Edit in Artifact Canvas');\n\$open_animation_label = lang('Edit this animation in the Artifact Canvas');\n", $screen, 'set beside the group\'s label, not inside the queue view');
 	pg_assert_contains("\$picture_moves = pg_tr_picture_is_animation(\$picture['name']);", $screen);
 	pg_assert_contains("(\$picture_moves ? '<i class=\"bi bi-film me-1\" aria-hidden=\"true\"></i>' : '<i class=\"bi bi-image me-1\" aria-hidden=\"true\"></i>')", $screen, 'the film icon in place of the picture icon');
 	pg_assert_contains("title=\"' . h(\$picture_label) . '\"", $screen, 'the title names an animation');

@@ -20,7 +20,7 @@ module: image_draw
 ## What does the probe do?
 - `pg_image_draw_can()` answers shapes, text, icons, svg, pictures, paused, engine. It draws `pg_image_draw_fixtures()` (five 100 x 60 documents with the pixels to look at) once per PHP / Imagick / ImageMagick build and keeps the answer in `data/temp/image_draw.json`.
 - Shapes must pass or nothing is drawn. Each other part passes on its own fixture; svg also needs RSVG in `Imagick::queryFormats()`.
-- System Status, row Canvas Drawing (short label Canvas), reported and never scored, with Workspace on or a target language on the site (its sentences name agents' canvases, translated pictures or both; since #PA6 also the animations and videos an open panel makes): grey Off (no Imagick or shapes fail), yellow Paused, green On with a row per part (Drawn by the server / Left to browsers) and the engine.
+- System Status, row Canvas Drawing (short label Canvas), reported and never scored, with Workspace on or a target language on the site (its sentences name agents' canvases, translated pictures or both; since #14717 also the animations and videos an open panel makes): grey Off (no Imagick or shapes fail), yellow Paused, green On with a row per part (Drawn by the server / Left to browsers) and the engine.
 
 ## Which guards hold?
 - `pg_image_draw_limits()` owns the numbers: artboard pixels, layers, a time budget looked at between layers, bytes and elements of one svg layer, letters, a picture's bytes and pixels, Imagick memory, map and disk, one thread.

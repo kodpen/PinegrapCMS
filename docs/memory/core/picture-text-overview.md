@@ -31,4 +31,4 @@ module: picture_translation
 - The Pictures group: `picture-text-translation-group.md`; "Draw the waiting pictures": `picture-text-translation-queue.md`; moves, deletes, the bin, Disk Usage, the sweep: `picture-text-translation-doors.md`.
 - The Languages list: `picture-text-translation-draw.md`; the fit: `picture-text-translation-fit-letters.md`, `picture-text-fit-*.md`; server side, hidden lists: `picture-text-translation-draw-server.md`; a photo: `picture-text-translation-draw-photo.md`.
 - Animations: the store's rules `picture-text-animation-store.md`, the scenes `picture-text-animation-language.md`, the copy `picture-text-animation-copy.md`, the queue `picture-text-animation-queue.md`, the server `picture-text-animation-server.md`, its motion `picture-motion-twin.md`.
-- The `[NEW]` line: named by #10208, reworded by #10474 and by PA6 (#PA6).
+- The `[NEW]` line: named by #10208, reworded by #10474 and #14717.

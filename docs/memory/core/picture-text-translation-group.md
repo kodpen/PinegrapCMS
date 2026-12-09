@@ -19,7 +19,7 @@ module: picture_translation
 
 ## What does a row show?
 - On the group's view each text names the pictures it comes from (`pg_tr_picture_files()`, same bound), as a badge button with `data-pg-image-edit` (title "Edit this image in the Artifact Canvas"), which opens the file in the Artifact Canvas (`ui/image-editor-callers.md`); the loader is printed only when such a badge is listed.
-- An animation's badge (a `.gif`, `.mp4` or `.webm` name, `pg_tr_picture_is_animation()`) carries the film icon (`bi-film`) and the title "Edit this animation in the Artifact Canvas" (owner, poll 88; PA6, #PA6). An APNG or animated WebP keeps the picture icon: its extension is a still's too.
+- An animation's badge (a `.gif`, `.mp4` or `.webm` name, `pg_tr_picture_is_animation()`) carries the film icon (`bi-film`) and the title "Edit this animation in the Artifact Canvas" (owner, poll 88; PA6, #14717). An APNG or animated WebP keeps the picture icon: its extension is a still's too.
 
 ## What does the empty group say?
 - The list reads "None yet" (as the Cookie window), never "Not scanned": Update lists no picture before a page showing it is saved in the Visual Page Editor or opened in another language. The panel carries a note of its own saying which pictures are listed and when, and the empty panel says the same instead of "press Update".

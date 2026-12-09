@@ -5,7 +5,7 @@ module: picture_translation
 ---
 
 ## Where does a language's picture sit?
-- Always in its source's folder: the page pass joins it only there (`p.folder = f.folder`), so `get_file.php` serves it with the source's rights. Found only through `file_translation.picture_file_id`, hidden from file lists (`picture-text-translation-draw-server.md`) and, since #PA6, from the dashboard's largest files, images to optimize and the Files card's newest files; its size ring still counts it.
+- Always in its source's folder: the page pass joins it only there (`p.folder = f.folder`), so `get_file.php` serves it with the source's rights. Found only through `file_translation.picture_file_id`, hidden from file lists (`picture-text-translation-draw-server.md`) and, since #14717, from the dashboard's largest files, images to optimize and the Files card's newest files; its size ring still counts it.
 - An animation's or a video's copy is kept by the same `pg_picture_tr_keep()` with its own extension, so every door below takes it as a still's.
 - Left: the External API's files list still lists a language's picture.
 

@@ -121,7 +121,6 @@ if (($group === 'pictures') && !empty($_GET['draw'])) {
     $queue_back = 'translations.php?' . http_build_query(array('language' => $language, 'group' => 'pictures'));
     $queue_rows = '';
     $open_picture_label = lang('Edit in Artifact Canvas');
-$open_animation_label = lang('Edit this animation in the Artifact Canvas');
     $queue_left = 0;
 
     // An animation's row names its kind and length and has a thin bar for
@@ -665,6 +664,7 @@ $row_pictures = ($group === 'pictures') ? pg_tr_picture_files(array_column($rows
 // How many pictures the queue would draw for this user (up to its bound).
 $picture_queue_count = ($group === 'pictures') ? count(pg_picture_tr_queue()) : 0;
 $open_picture_label = lang('Edit in Artifact Canvas');
+$open_animation_label = lang('Edit this animation in the Artifact Canvas');
 
 // The editor rows.
 $output_rows = '';
