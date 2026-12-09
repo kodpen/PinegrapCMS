@@ -4,7 +4,7 @@
    it makes taking turns.
    --------------------------------------------------------------------------- */
 #ai { --bs-body-color: var(--bs-fg-body); --bs-body-bg: var(--bs-bg-body); }
-.nx-ai { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(1.5rem, 3.5vw, 3.5rem); align-items: center; padding: clamp(1.4rem, 3vw, 2.4rem); border-radius: 1.4rem;
+#ai .nx-ai { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(1.5rem, 3.5vw, 3.5rem); align-items: center; padding: clamp(1.4rem, 3vw, 2.4rem); border-radius: 1.4rem;
   border: 1px solid var(--pg-line); background: radial-gradient(120% 140% at 100% 0%, color-mix(in oklch, var(--pg-neon-1) 14%, transparent), transparent 60%), color-mix(in oklch, var(--bs-fg-body) 3%, transparent); }
 .nx-ai-h { margin: 0 0 .6rem; font-size: clamp(1.6rem, 3vw, 2.3rem); font-weight: 600; line-height: 1.15; }
 .nx-ai-p { margin: 0; font-size: 1.05rem; line-height: 1.6; opacity: .8; max-width: 38rem; }
@@ -27,7 +27,7 @@
 .nx-ai-calls span { opacity: .75; white-space: nowrap; }
 @keyframes nx-ai-call { 0% { opacity: 0; transform: translateY(.5rem); } 4%, 23% { opacity: 1; transform: none; } 27%, 100% { opacity: 0; transform: translateY(-.5rem); } }
 @media (max-width: 991.98px) {
-  .nx-ai { grid-template-columns: minmax(0, 1fr); }
+  #ai .nx-ai { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 575.98px) {
   .nx-ai-node { min-width: 0; padding: .7rem .5rem; }
