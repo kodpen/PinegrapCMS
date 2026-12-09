@@ -27,5 +27,6 @@ module: legacy_bootstrap_move
 ## One move at a time?
 - `pg_lbs_moves_running()` is true while either cursor exists: Back to classic, Make/Delete the trial design, Convert, Dry run and both page moves wait; `pg_ltd_run_start()` refuses while a page move runs.
 - A trial with pages cannot be deleted (`pg_lbs_trial_users()`): send them back first.
+- Make a trial design waits while pages are still on an earlier trial (`pg_lbs_move_stranded_pages()`), as when it is in the Recycle Bin: a new trial would take its `trials.json` line.
 
 Tests: `tests/legacy_bootstrap_move_test.php`.
