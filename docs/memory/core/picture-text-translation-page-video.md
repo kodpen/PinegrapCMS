@@ -1,11 +1,11 @@
 ---
 name: picture-text-translation-page-video
-description: Picture text translation's page pass for videos (#PRNUM): a video's src and poster, a source's MP4/WebM src and og:video swapped to the language's copy; which kind each place takes
+description: Picture text translation's page pass for videos (#14681): a video's src and poster, a source's MP4/WebM src and og:video swapped to the language's copy; which kind each place takes
 module: picture_translation
 ---
 
 ## Which video places does the page pass swap?
-- Since #PRNUM: a `video`'s `src`, a `source`'s `src` ending in `mp4` or `webm`, and the `content` of `<meta property="og:video">` (also `:url`, `:secure_url`) point at the language's copy where its row is drawn. A `video`'s `poster` is swapped as a picture.
+- Since #14681: a `video`'s `src`, a `source`'s `src` ending in `mp4` or `webm`, and the `content` of `<meta property="og:video">` (also `:url`, `:secure_url`) point at the language's copy where its row is drawn. A `video`'s `poster` is swapped as a picture.
 - The same address rule, `?v=<drawn_at>` stamp and folder join (`p.folder = f.folder`) as a picture's (`picture-text-translation-page.md`); `get_file.php` already answers ranges for any file.
 
 ## Which kind does each place take?
