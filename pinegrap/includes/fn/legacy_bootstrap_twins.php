@@ -143,8 +143,9 @@ function pg_lbs_twin_photo($node)
     $src = trim((string)($img['props']['src'] ?? ''));
     if ($src === '' || $src === '#') return null;
 
-    // A quote or a parenthesis would end the url(): written escaped.
-    $url = str_replace(array('"', '(', ')', "\n", "\r"), array('%22', '%28', '%29', '', ''), $src);
+    // A quote or a parenthesis would end the url(), a backslash starts a CSS
+    // escape (a trailing one swallows the closing quote): written escaped.
+    $url = str_replace(array('\\', '"', '(', ')', "\n", "\r"), array('%5C', '%22', '%28', '%29', '', ''), $src);
     $style = trim((string)pg_lbs_twin_attr($node, 'style'));
     if ($style !== '' && substr($style, -1) !== ';') $style .= ';';
     $style = trim($style . ' background-image: url("' . $url . '"); background-size: cover; background-position: center;');

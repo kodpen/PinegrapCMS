@@ -162,3 +162,21 @@ function test_lbs_twin_selectors()
 	pg_assert_same($once, pg_lbs_css($once, 'pg_lbs_twin_selectors')['css'], 'a second pass changes nothing');
 	pg_assert_same(pg_lbs_css($css)['css'], $css, 'without twins the sheet is renamed only');
 }
+
+function test_lbs_twin_photo_address_escaped()
+{
+	$holder = function ($src) {
+		return array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => 'background-image-holder'),
+			'children' => array(array('type' => 'content', 'props' => array('contentType' => 'image', 'src' => $src), 'children' => array())));
+	};
+	// A backslash starts a CSS escape: "\b" would be a character, a
+	// trailing one would swallow the closing quote.
+	$style = pg_lbs_twin_attr(pg_lbs_twin_photo($holder('photos\\bg.jpg\\')), 'style');
+	pg_assert_contains('url("photos%5Cbg.jpg%5C")', $style);
+	$data = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><rect fill=\"red\"/></svg>";
+	$style = pg_lbs_twin_attr(pg_lbs_twin_photo($holder($data)), 'style');
+	pg_assert_contains("url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><rect fill=%22red%22/></svg>\")", $style, 'a data URL keeps its text, its quotes escaped');
+	$html = lbs_twins_html(pg_lbs_twin_photo($holder($data)));
+	pg_assert_false(strpos($html, '<svg') !== false, 'written into the attribute escaped');
+	pg_assert_same(null, pg_lbs_twin_photo($holder('   ')), 'no address: kept');
+}

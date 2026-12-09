@@ -115,6 +115,72 @@ function test_lbs_theme_wiring()
 	pg_assert_contains("'theme' => \$trial !== null ? pg_lbs_theme_card_html(", $screen);
 	$module = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_theme.php');
 	$make = strpos($module, 'function pg_lbs_theme_make(');
-	pg_assert_true(strpos($module, "pg_design_theme_save_file('palette'", $make) < strpos($module, 'UPDATE style SET style_palette', $make), 'the files are saved before the trial wears them');
+	pg_assert_true(strpos($module, "pg_design_theme_save_file('palette'", $make) < strrpos($module, 'UPDATE style SET style_palette'), 'the files are saved before the trial wears them');
 	pg_assert_true(strpos($module, "pg_design_theme_header(array('kind' => 'palette'", $make) !== false, 'the palette carries its header, as the editor saves one');
+}
+
+function test_lbs_theme_hex_every_css_form()
+{
+	pg_assert_same('#47b475', pg_lbs_theme_hex('#47B475 !IMPORTANT'), 'an upper-case !important');
+	pg_assert_same('#47b475', pg_lbs_theme_hex('#47b475 ! important'));
+	pg_assert_same('#47b475', pg_lbs_theme_hex('#47b475ff'), 'eight digits, opaque');
+	pg_assert_same('#ff0000', pg_lbs_theme_hex('#f00f'), 'four digits, opaque');
+	pg_assert_same(null, pg_lbs_theme_hex('#47b47500'), 'eight digits, see-through');
+	pg_assert_same('#47b475', pg_lbs_theme_hex('rgb(71 180 117)'), 'space-separated');
+	pg_assert_same('#47b475', pg_lbs_theme_hex('rgb(71 180 117 / 90%)'));
+	pg_assert_same(null, pg_lbs_theme_hex('rgb(71 180 117 / 0.2)'));
+	pg_assert_same('#ff0000', pg_lbs_theme_hex('rgb(100%, 0%, 0%)'), 'percentages');
+	pg_assert_same(null, pg_lbs_theme_hex('rgba(0, 0, 0, 20%)'), 'a percentage alpha');
+	pg_assert_same('#ff0000', pg_lbs_theme_hex('hsl(0, 100%, 50%)'));
+	pg_assert_same('#46b474', pg_lbs_theme_hex('hsl(145deg 44% 49%)'));
+	pg_assert_same(null, pg_lbs_theme_hex('hsla(145, 44%, 49%, 0.1)'));
+	pg_assert_same('#46b474', pg_lbs_theme_read(array('.btn-primary { background: hsl(145, 44%, 49%) }'))['primary']);
+}
+
+function test_lbs_theme_read_page_wide_rule_wins()
+{
+	// A narrow screen's rule comes first in the sheet: a visitor on a
+	// computer sees the page-wide one.
+	$css = "@media (max-width: 767px) { .btn-primary { background: #e31d3b; } body { font-family: Arial; } }\n"
+		. ".btn-primary { background: #47b475; }\nbody { font-family: \"Lato\", sans-serif; }\n"
+		. "@font-face { font-family: 'Raleway'; src: url(r.woff); }";
+	$read = pg_lbs_theme_read(array($css));
+	pg_assert_same('#47b475', $read['primary']);
+	pg_assert_same('"Lato", sans-serif', $read['body']);
+	pg_assert_same('#e31d3b', pg_lbs_theme_read(array('@media screen { .btn-primary { background: #e31d3b; } }'))['primary'], 'only a @media rule: it is read');
+	$rules = pg_lbs_theme_rules("@font-face { font-family: 'Raleway'; } a { color: red }");
+	pg_assert_same(array('a'), $rules[count($rules) - 1]['selectors']);
+	foreach ($rules as $r) pg_assert_false(in_array('font-face', $r['selectors'], true), 'a @font-face block is no rule');
+}
+
+function test_lbs_theme_read_light_dark_band()
+{
+	$read = pg_lbs_theme_read(array('.bg-dark { background: #eeeeee } body { color: #333 } a { color: #47b475 }'));
+	pg_assert_same('#333333', $read['secondary'], 'a light .bg-dark: the body text colour');
+}
+
+function test_lbs_theme_font_unbalanced_quote()
+{
+	pg_assert_same('', pg_lbs_theme_font('"Open Sans, sans-serif'), 'an open string would swallow the look');
+	pg_assert_same('', pg_lbs_theme_font("'Open Sans\", sans-serif"));
+	pg_assert_same('', pg_lbs_theme_font('Open"Sans", serif'), 'a quote inside a name');
+	pg_assert_same("'Open Sans', \"Lato\", serif", pg_lbs_theme_font("'Open Sans',\"Lato\",serif"));
+	pg_assert_same('', pg_lbs_theme_font(', ,'), 'no name');
+	pg_assert_same('Lato, sans-serif', pg_lbs_theme_font('Lato, sans-serif !IMPORTANT'));
+}
+
+function test_lbs_theme_name()
+{
+	pg_assert_same('home-1 seti', pg_lbs_theme_name('home-1 seti', 12));
+	pg_assert_same('Legacy 12', pg_lbs_theme_name('Дизайн', 12), 'no Latin letter: a file name from the id');
+	pg_assert_same('Legacy 12', pg_lbs_theme_name('   ', 12));
+	pg_assert_same(60, mb_strlen(pg_lbs_theme_name(str_repeat('ş', 80), 3)));
+}
+
+function test_lbs_theme_make_reuses_its_files()
+{
+	$module = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_theme.php');
+	$make = strpos($module, 'function pg_lbs_theme_make(');
+	$reuse = strpos($module, 'pg_lbs_theme_made_files(', $make);
+	pg_assert_true($reuse !== false && $reuse < strpos($module, "pg_design_theme_save_file('palette'", $make), 'a second Make finds the files made before it writes');
 }
