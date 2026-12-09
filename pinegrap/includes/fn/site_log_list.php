@@ -163,7 +163,94 @@ function pg_site_log_list_type($entry)
         return 'site';
     }
 
-    return preg_match('/\bwarning\b/i', (string) ($entry['log_description'] ?? '')) ? 'warn' : 'error';
+    // Only the entry's level counts: its first line after an optional
+    // bracketed date, "PHP Warning:" as PHP writes it or "warning:" as
+    // pg_error_describe_line() renders the software's own log. The word
+    // anywhere else (a message, a file name, the request's address) does not
+    // make a fatal error a warning.
+    $first_line = strtok((string) ($entry['log_description'] ?? ''), "\n");
+    $first_line = preg_replace('/^\[[^\]]*\]\s*/', '', ($first_line === false) ? '' : $first_line);
+
+    return preg_match('/^(?:PHP\s+)?warning\s*:/i', $first_line) ? 'warn' : 'error';
+}
+
+/**
+ * When a line of an error_log file starts an entry, and the time written at
+ * its start. PHP writes "[09-Dec-2026 10:00:00 UTC]" in the zone of the
+ * process that logged it, which can differ from the site's: the zone name is
+ * read with the time, so the entry lands on the moment it was logged.
+ *
+ * @param string $line one line of the file
+ * @return array|null array('timestamp' => int|null), or null when the line
+ *                    continues the entry before it; timestamp is null when
+ *                    the date cannot be read
+ */
+function pg_site_log_list_entry_time($line)
+{
+    $line = (string) $line;
+    $date = null;
+
+    if (preg_match('/^\[?([0-9]{1,2}-[A-Za-z]{3}-[0-9]{4}\s+[0-9:]+)(?:\s+([A-Za-z][A-Za-z0-9_\/+-]*))?/', $line, $m)) {
+        $date = $m[1];
+        $zone = $m[2] ?? '';
+
+        if (($zone !== '') && pg_site_log_list_zone_known($zone)) {
+            $date .= ' ' . $zone;
+        }
+    } elseif (preg_match('/^\[?([0-9]{4}-[0-9]{2}-[0-9]{2}\s+[0-9:]+)/', $line, $m)) {
+        $date = $m[1];
+    } elseif (preg_match('/^\[?([0-9]{4}\/[0-9]{2}\/[0-9]{2}\s+[0-9:]+)/', $line, $m)) {
+        $date = str_replace('/', '-', $m[1]);
+    } else {
+        return null;
+    }
+
+    $timestamp = strtotime($date);
+
+    return array('timestamp' => ($timestamp === false) ? null : $timestamp);
+}
+
+/**
+ * Whether a word after an error_log date is a time zone strtotime() reads:
+ * an identifier (Europe/Istanbul) or an abbreviation (UTC, CET).
+ *
+ * @param string $zone
+ * @return bool
+ */
+function pg_site_log_list_zone_known($zone)
+{
+    try {
+        new DateTimeZone($zone);
+
+        return true;
+    } catch (Exception $e) {
+        return false;
+    }
+}
+
+/**
+ * The years the advanced filter's year selects offer: from the oldest entry
+ * to this year, and always the years of the range on screen, so a range
+ * that starts before the oldest entry (the "Last 30 Days" in January, a log
+ * emptied today) keeps its year chosen instead of an empty select.
+ *
+ * @param int        $oldest_timestamp
+ * @param int|string $start_year
+ * @param int|string $stop_year
+ * @param int|null   $now
+ * @return int[] ascending
+ */
+function pg_site_log_list_years($oldest_timestamp, $start_year, $stop_year, $now = null)
+{
+    $now = ($now === null) ? time() : (int) $now;
+    $current = (int) date('Y', $now);
+    // A year typed into the address is kept between 1970 and this year, so
+    // it never draws thousands of options.
+    $start_year = min(max((int) $start_year, 1970), $current);
+    $stop_year = min(max((int) $stop_year, 1970), $current);
+    $first = min(max((int) date('Y', (int) $oldest_timestamp), 1970), $start_year, $stop_year);
+
+    return range($first, $current);
 }
 
 /**
