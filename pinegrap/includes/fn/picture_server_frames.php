@@ -17,6 +17,11 @@
  * folder over the runs, and a run of its own hands them and the
  * document's sounds to ffmpeg.
  *
+ * A video clip layer is drawn where ffmpeg reads clips: its frames are
+ * read from the clip's file in the animation's own folder, a run of frames
+ * at a time kept in the row's folder (pg_picture_tr_clip_frame()); its
+ * sound goes into a video's mix. Elsewhere such a row waits for a panel.
+ *
  * Loaded by includes/fn/picture_server_draw.php, not by functions.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -31,6 +36,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/anim_encode.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ffmpeg.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_clip.php');
 
 /**
  * How long a row's frames are kept without being finished, seconds. Pure.
@@ -139,7 +145,7 @@ function pg_picture_tr_mix_plan($doc, $total)
     $list = (is_array($doc) && isset($doc['sounds']) && is_array($doc['sounds'])) ? array_values($doc['sounds']) : array();
     $total = max(0, (float) $total);
     $plan = array();
-    $count = 0;
+    $heard = array();
 
     foreach ($list as $s) {
         if (!is_array($s) || empty($s['id']) || !isset($s['src']) || !is_string($s['src']) || ($s['src'] === '')) {
@@ -150,10 +156,22 @@ function pg_picture_tr_mix_plan($doc, $total)
             return null;
         }
 
-        if (++$count > 20) {
+        if (count($heard) >= 20) {
             break;
         }
 
+        $heard[] = $s;
+    }
+
+    // The clips' own sounds follow the document's (the export's
+    // soundsMore()).
+    $clips = pg_picture_clip_sounds($doc);
+
+    if ($clips === null) {
+        return null;
+    }
+
+    foreach (array_merge($heard, $clips) as $s) {
         $length = $number($s, 'length', 0, 36e5, 0);
         $from = $number($s, 'from', 0, $length, 0);
         $to = $number($s, 'to', $from, $length, $length);
@@ -201,45 +219,215 @@ function pg_picture_tr_mix_plan($doc, $total)
 }
 
 /**
- * The mix of a video's copy with each sound's file on this disk: a sound
- * is read only from a files row of the animation's own folder whose name
- * is a sound the editor takes. Null when one is not: the row waits for a
- * panel, whose reader may hear it.
+ * A file the job reads for a row (a sound, a clip's video): only a files
+ * row of the animation's own folder, whose name ends in one of the types
+ * given, on this disk, read through the demuxer its bytes name. Null when
+ * it is not: the row waits for a panel, whose reader's rights reach it.
+ *
+ * @param int      $file_id
+ * @param int      $folder     the animation's folder
+ * @param string[] $extensions
+ * @param string[] $demuxers   the ones the type may be read with
+ * @return array|null path, demuxer
+ */
+function pg_picture_tr_frames_file($file_id, $folder, $extensions, $demuxers)
+{
+    $row = ((int) $file_id > 0) ? db_item("SELECT id, name, folder FROM files WHERE id = '" . (int) $file_id . "'") : null;
+    $extension = $row ? strtolower((string) pathinfo((string) $row['name'], PATHINFO_EXTENSION)) : '';
+
+    if (!$row || ((int) $row['folder'] !== (int) $folder) || pg_file_withheld($row['name']) || !in_array($extension, $extensions, true)) {
+        return null;
+    }
+
+    $path = pg_file_local_copy((int) $row['id']);
+    $demuxer = (($path !== '') && is_file($path)) ? pg_ffmpeg_input_format((string) @file_get_contents($path, false, null, 0, 64)) : '';
+
+    return in_array($demuxer, $demuxers, true) ? array('path' => $path, 'demuxer' => $demuxer) : null;
+}
+
+/**
+ * The mix of a video's copy with each sound's file on this disk
+ * (pg_picture_tr_frames_file()): a sound the editor takes, or a clip's own
+ * video. Null when one is not read, or past the sounds ffmpeg is given.
  *
  * @param array $doc    the document, arrays
  * @param float $total  ms
  * @param int   $folder the animation's folder
- * @return array|null per sound: path, when, offset, dur, gains
+ * @return array|null per sound: path, demuxer, when, offset, dur, gains
  */
 function pg_picture_tr_frames_mix($doc, $total, $folder)
 {
     $plan = pg_picture_tr_mix_plan($doc, $total);
 
-    if ($plan === null) {
+    if (($plan === null) || (count($plan) > pg_ffmpeg_limits()['sounds'])) {
         return null;
     }
 
     $mix = array();
 
     foreach ($plan as $sound) {
-        $row = ($sound['file'] > 0) ? db_item("SELECT id, name, folder FROM files WHERE id = '" . (int) $sound['file'] . "'") : null;
-        $extension = $row ? strtolower((string) pathinfo((string) $row['name'], PATHINFO_EXTENSION)) : '';
+        $file = pg_picture_tr_frames_file($sound['file'], $folder, array('mp3', 'm4a', 'aac', 'wav', 'ogg', 'oga', 'opus', 'mp4', 'm4v', 'webm'),
+            array('mp3', 'mov', 'aac', 'wav', 'ogg', 'matroska'));
 
-        if (!$row || ((int) $row['folder'] !== (int) $folder) || pg_file_withheld($row['name'])
-            || !in_array($extension, array('mp3', 'm4a', 'aac', 'wav', 'ogg', 'oga', 'opus'), true)) {
+        if (!$file) {
             return null;
         }
 
-        $path = pg_file_local_copy((int) $row['id']);
-
-        if (($path === '') || !is_file($path)) {
-            return null;
-        }
-
-        $mix[] = array('path' => 'file:' . $path) + $sound;
+        $mix[] = array('path' => 'file:' . $file['path'], 'demuxer' => $file['demuxer']) + $sound;
     }
 
     return $mix;
+}
+
+/**
+ * Every visible clip's video on this disk, by its files id
+ * (pg_picture_tr_frames_file(): the animation's own folder, an MP4 or
+ * WebM by its bytes); null when one is not read, so the row waits for a
+ * panel. A clip's address must be one of the site's root paths, as a
+ * sound's.
+ *
+ * @param array $doc    the document, arrays
+ * @param int   $folder
+ * @return array|null files id => path, demuxer
+ */
+function pg_picture_tr_clip_sources($doc, $folder)
+{
+    $sources = array();
+
+    foreach (pg_picture_motion_scenes($doc) as $scene) {
+        foreach ($scene['layers'] as $l) {
+            if (!pg_picture_clip_is($l) || !empty($l['hidden'])) {
+                continue;
+            }
+
+            $id = (int) pg_picture_motion_or($l, 'fileId', 0);
+
+            if (!is_string($l['src'] ?? null) || !preg_match('#^/(?![/\\\\])#', $l['src'])) {
+                return null;
+            }
+
+            if (!isset($sources[$id])) {
+                $sources[$id] = pg_picture_tr_frames_file($id, $folder, array('mp4', 'm4v', 'webm'), array('mov', 'matroska'));
+
+                if (!$sources[$id]) {
+                    return null;
+                }
+            }
+        }
+    }
+
+    return $sources;
+}
+
+/**
+ * The frame a clip shows at source time $ms among the frames read so far
+ * (pg_ffmpeg_clip_read()), as the editor's videoSeek() takes it: the last
+ * one not after $ms; the first while $ms is before it only when the read
+ * began at the source's start. Null when no read holds $ms. Pure.
+ *
+ * @param array $chunks each from (ms read from), to (ms it holds before),
+ *                      frames ([ms, file] in order)
+ * @param float $ms
+ * @return string|null the file
+ */
+function pg_picture_tr_clip_pick($chunks, $ms)
+{
+    foreach ((array) $chunks as $chunk) {
+        $frames = $chunk['frames'];
+
+        if (!$frames || ($ms >= $chunk['to'])) {
+            continue;
+        }
+
+        if ($ms < $frames[0][0] - 1e-3) {
+            if ($chunk['from'] <= 0) {
+                return $frames[0][1];
+            }
+
+            continue;
+        }
+
+        $file = $frames[0][1];
+
+        foreach ($frames as $frame) {
+            if ($frame[0] > $ms + 1e-3) {
+                break;
+            }
+
+            $file = $frame[1];
+        }
+
+        return $file;
+    }
+
+    return null;
+}
+
+/**
+ * A clip's frame at source time $ms stretched to $w x $h, read through
+ * ffmpeg in runs of frames kept in the row's folder and named in the job
+ * (clips: n, chunks), so the frames after it come from the same read. A
+ * read starts a quarter second before $ms, as a frame shown at $ms may
+ * start before it, and again three seconds before for a source with few
+ * frames. At most four reads are kept, the oldest's files removed.
+ *
+ * @param array  $job     changed in place
+ * @param string $dir     the row's folder
+ * @param array  $source  pg_picture_tr_clip_sources()'s entry
+ * @param array  $ffmpeg  pg_ffmpeg_can()
+ * @param int    $file_id
+ * @param float  $ms
+ * @param int    $w
+ * @param int    $h
+ * @return Imagick|null null when it could not be read
+ */
+function pg_picture_tr_clip_frame(&$job, $dir, $source, $ffmpeg, $file_id, $ms, $w, $h)
+{
+    $key = (int) $file_id . ':' . (int) $w . 'x' . (int) $h;
+    $job['clips'] = (isset($job['clips']) && is_array($job['clips'])) ? $job['clips'] : array('n' => 0, 'chunks' => array());
+    $mine = array_filter($job['clips']['chunks'], function ($chunk) use ($key) {
+        return $chunk['key'] === $key;
+    });
+    $file = pg_picture_tr_clip_pick($mine, $ms);
+
+    foreach (($file === null) ? array(250, 3000) : array() as $back) {
+        $from = max(0, $ms - $back);
+        $prefix = 'k' . (int) $job['clips']['n']++ . '-';
+        $frames = pg_ffmpeg_clip_read($ffmpeg['binary'], $ffmpeg['engine'], $source['path'], $source['demuxer'], $from, $back + 2000, $w, $h, $dir, $prefix);
+
+        if (!is_array($frames)) {
+            return null;
+        }
+
+        $full = count($frames) >= pg_ffmpeg_limits()['chunk'];
+        $chunk = array('key' => $key, 'from' => $from, 'to' => $full ? end($frames)[0] + 1e-3 : $from + $back + 2000, 'frames' => $frames);
+        $job['clips']['chunks'][] = $chunk;
+
+        while (count($job['clips']['chunks']) > 4) {
+            foreach (array_shift($job['clips']['chunks'])['frames'] as $old) {
+                @unlink($old[1]);
+            }
+        }
+
+        $file = pg_picture_tr_clip_pick(array($chunk), $ms);
+
+        if (($file !== null) || ($from <= 0)) {
+            break;
+        }
+    }
+
+    if (($file === null) || !is_file($file)) {
+        return null;
+    }
+
+    try {
+        $image = new Imagick($file);
+        $image->setImagePage(0, 0, 0, 0);
+
+        return (($image->getImageWidth() === (int) $w) && ($image->getImageHeight() === (int) $h)) ? $image : null;
+    } catch (Throwable $error) {
+        return null;
+    }
 }
 
 /**
@@ -481,6 +669,19 @@ function pg_picture_tr_frames_row($row, $live, $can, $until, $ffmpeg = null)
         return $left('encoder');
     }
 
+    // A clip's frames are read through the host's ffmpeg from the files of
+    // the animation's own folder; elsewhere the row waits for a panel.
+    $sources = array();
+
+    if (pg_picture_clip_any($doc)) {
+        $ffmpeg = is_array($ffmpeg) ? $ffmpeg : pg_ffmpeg_can();
+        $sources = empty($ffmpeg['clips']) ? null : pg_picture_tr_clip_sources($doc, (int) $row['folder']);
+
+        if ($sources === null) {
+            return $left('clip');
+        }
+    }
+
     if (!pg_image_draw_frames_fit($set['count'], $set['w'], $set['h'])) {
         return $left('frames');
     }
@@ -495,13 +696,22 @@ function pg_picture_tr_frames_row($row, $live, $can, $until, $ffmpeg = null)
         }
     }
 
-    // A video whose ffmpeg failed waits until its stamp changes or the
-    // folder is swept, rather than being painted again at every run.
+    // A video whose ffmpeg failed, or a clip that could not be read, waits
+    // until its stamp changes or the folder is swept, rather than being
+    // painted again at every run.
     if ($job && !empty($job['failed'])) {
-        return 'ffmpeg';
+        return ($job['failed'] === 'clip') ? 'clip' : 'ffmpeg';
     }
 
-    $drawn = pg_picture_tr_server_plan($live['doc'], $texts, $can, $until, $language, true);
+    $unread = false;
+    $clips = $sources ? function ($layer, $ms, $w, $h) use (&$job, $dir, $sources, $ffmpeg, &$unread) {
+        $id = (int) pg_picture_motion_or($layer, 'fileId', 0);
+        $image = isset($sources[$id]) ? pg_picture_tr_clip_frame($job, $dir, $sources[$id], $ffmpeg, $id, $ms, $w, $h) : null;
+        $unread = $unread || !$image;
+
+        return $image;
+    } : null;
+    $drawn = pg_picture_tr_server_plan($live['doc'], $texts, $can, $until, $language, true, $clips);
 
     if ($drawn['error'] !== '') {
         return $left($drawn['error']);
@@ -549,6 +759,12 @@ function pg_picture_tr_frames_row($row, $live, $can, $until, $ffmpeg = null)
             pg_image_draw_film_release($tiles);
         }
     });
+
+    if (($why !== '') && $unread) {
+        $job['failed'] = 'clip';
+
+        return pg_picture_tr_frames_write($dir, $job) ? 'clip' : $left('clip');
+    }
 
     if ($why !== '') {
         return $left(is_string($why) ? $why : 'paint');

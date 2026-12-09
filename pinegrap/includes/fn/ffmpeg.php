@@ -16,8 +16,13 @@
  *
  * pg_ffmpeg_can() says what this host makes: an MP4 (H.264 and AAC) and
  * a WebM (VP9 and Opus), each found by encoding a two-frame fixture with
- * a sound through the same argument list a copy uses. The answer is kept
+ * a sound through the same argument list a copy uses, and whether it reads
+ * a video clip's frames back (pg_ffmpeg_clip_read()). The answer is kept
  * in data/temp/ffmpeg.json per binary and PHP build.
+ *
+ * Every input is read through a demuxer named from its bytes
+ * (pg_ffmpeg_input_format()), never one ffmpeg guesses: a playlist or a
+ * concat list could name other files.
  *
  * Loaded by includes/fn/picture_server_frames.php and System Status, not
  * by functions.php.
@@ -38,7 +43,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @return array seconds (an encode's run before it is killed), probe
  *               (seconds of one probing call), bytes (the largest file
  *               written), log (bytes of its error output kept), sounds
- *               (mixed into one copy, as the editor's SOUND_MAX)
+ *               (mixed into one copy, as the editor's SOUND_MAX),
+ *               clip (seconds of one read of a clip's frames), chunk (the
+ *               most frames one read writes)
  */
 function pg_ffmpeg_limits()
 {
@@ -48,6 +55,8 @@ function pg_ffmpeg_limits()
         'bytes'   => 256 * 1024 * 1024,
         'log'     => 65536,
         'sounds'  => 20,
+        'clip'    => 8,
+        'chunk'   => 30,
     );
 }
 
@@ -297,7 +306,9 @@ function pg_ffmpeg_gain_expr($gains, $when)
  *
  * @param array  $set    format (mp4, webm), w, h, fps, bitrate, ms (the length)
  * @param string $frames the folder of the frames
- * @param array  $mix    per sound: path (with file:), when, offset, dur, gains (ms)
+ * @param array  $mix    per sound: path (with file:), when, offset, dur, gains (ms),
+ *                       demuxer (pg_ffmpeg_input_format(); none for the
+ *                       probe's own tone)
  * @param string $out    the file written (a path; file: is put before it)
  * @return array|null the arguments, null for another format
  */
@@ -319,8 +330,8 @@ function pg_ffmpeg_video_args($set, $frames, $mix, $out)
     $total = pg_ffmpeg_seconds($set['ms']);
 
     foreach ($mix as $i => $sound) {
-        $args = array_merge($args, array('-protocol_whitelist', 'file,pipe', '-ss', pg_ffmpeg_seconds($sound['offset']), '-t', pg_ffmpeg_seconds($sound['dur']),
-            '-i', (string) $sound['path']));
+        $args = array_merge($args, array('-protocol_whitelist', 'file,pipe'), empty($sound['demuxer']) ? array() : array('-f', (string) $sound['demuxer']),
+            array('-ss', pg_ffmpeg_seconds($sound['offset']), '-t', pg_ffmpeg_seconds($sound['dur']), '-i', (string) $sound['path']));
         $delay = (string) (int) round(max(0, (float) $sound['when']));
         $graph[] = '[' . ($i + 1) . ':a]aformat=sample_rates=48000:channel_layouts=stereo,volume=\'' . pg_ffmpeg_gain_expr($sound['gains'], (float) $sound['when'])
             . '\':eval=frame,adelay=' . $delay . '|' . $delay . ',apad,atrim=0:' . $total . '[a' . $i . ']';
@@ -401,6 +412,179 @@ function pg_ffmpeg_video($binary, $set, $frames, $mix, $out, $seconds = null)
 }
 
 /**
+ * The demuxer an input is read with, named from its first bytes: MP4 and
+ * its kin (mov), WebM and Matroska, MP3, WAV, Ogg (Vorbis, Opus) and ADTS
+ * AAC; '' for anything else, which is not handed to ffmpeg. Pure.
+ *
+ * @param string $head the file's first bytes (64 are enough)
+ * @return string
+ */
+function pg_ffmpeg_input_format($head)
+{
+    $head = (string) $head;
+
+    if ((strlen($head) >= 12) && (substr($head, 4, 4) === 'ftyp')) {
+        return 'mov';
+    }
+
+    if (strncmp($head, "\x1a\x45\xdf\xa3", 4) === 0) {
+        return 'matroska';
+    }
+
+    if ((strncmp($head, 'RIFF', 4) === 0) && (substr($head, 8, 4) === 'WAVE')) {
+        return 'wav';
+    }
+
+    if (strncmp($head, 'OggS', 4) === 0) {
+        return 'ogg';
+    }
+
+    if (strncmp($head, 'ID3', 3) === 0) {
+        return 'mp3';
+    }
+
+    if (strlen($head) >= 2) {
+        $a = ord($head[0]);
+        $b = ord($head[1]);
+
+        // An ADTS header (12 bits of sync, layer 0), else an MPEG audio
+        // frame's sync (layer bits not 0).
+        if (($a === 0xff) && (($b & 0xf6) === 0xf0)) {
+            return 'aac';
+        }
+
+        if (($a === 0xff) && (($b & 0xe0) === 0xe0) && (($b & 0x06) !== 0)) {
+            return 'mp3';
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The option that keeps every decoded frame as it comes, neither doubled
+ * nor dropped: -fps_mode from ffmpeg 5.1, -vsync before. A version line
+ * that names no release (a build from the source) is a new one. Pure.
+ *
+ * @param string $engine the version line (pg_ffmpeg_can()'s engine)
+ * @return string
+ */
+function pg_ffmpeg_fps_option($engine)
+{
+    if (preg_match('/version\s+n?(\d+)\.(\d+)/', (string) $engine, $m)) {
+        return (((int) $m[1] > 5) || (((int) $m[1] === 5) && ((int) $m[2] >= 1))) ? '-fps_mode' : '-vsync';
+    }
+
+    return '-fps_mode';
+}
+
+/**
+ * The argument list that writes a clip's frames from $from ms of its
+ * source for $span ms as numbered PNG files of $w x $h (stretched as the
+ * editor draws a frame into its box), each decoded frame once, with its
+ * time logged by showinfo. Read only through the file protocol and the
+ * named demuxer. Pure.
+ *
+ * @param string $path    the source on this disk
+ * @param string $demuxer pg_ffmpeg_input_format()
+ * @param float  $from    ms
+ * @param float  $span    ms
+ * @param int    $w
+ * @param int    $h
+ * @param string $out     the frames' pattern, a path with %05d
+ * @param string $engine  the version line
+ * @return array
+ */
+function pg_ffmpeg_clip_args($path, $demuxer, $from, $span, $w, $h, $out, $engine)
+{
+    // The filter stops at the run's last frame too, so showinfo logs no
+    // frame the file pattern does not get.
+    $count = pg_ffmpeg_limits()['chunk'];
+
+    return array('-nostdin', '-hide_banner', '-loglevel', 'info', '-y',
+        '-protocol_whitelist', 'file', '-f', (string) $demuxer, '-ss', pg_ffmpeg_seconds($from), '-t', pg_ffmpeg_seconds($span), '-i', 'file:' . $path,
+        '-map', '0:v:0', '-an', '-sn', '-dn', '-vf', 'trim=end_frame=' . $count . ',scale=' . max(1, (int) $w) . ':' . max(1, (int) $h) . ':flags=bilinear,setsar=1,showinfo',
+        pg_ffmpeg_fps_option($engine), 'passthrough', '-frames:v', (string) $count, '-threads', '2',
+        '-f', 'image2', '-start_number', '0', 'file:' . $out);
+}
+
+/**
+ * The times of the frames a clip read wrote, from showinfo's lines, in
+ * order: ms from the read's start. Pure.
+ *
+ * @param string $log
+ * @return float[]
+ */
+function pg_ffmpeg_clip_times($log)
+{
+    preg_match_all('/\]\s+n:\s*(\d+)\s+pts:\s*-?\d+\s+pts_time:(-?[0-9.]+(?:e[-+]?\d+)?)/i', (string) $log, $found, PREG_SET_ORDER);
+    $times = array();
+
+    foreach ($found as $line) {
+        $times[(int) $line[1]] = round((float) $line[2] * 1000, 3);
+    }
+
+    ksort($times);
+
+    return (array_keys($times) === range(0, count($times) - 1)) ? array_values($times) : array();
+}
+
+/**
+ * A clip's frames from $from ms of its source for $span ms, written into
+ * $dir as <prefix>00000.png on, each $w x $h.
+ *
+ * @param string $binary
+ * @param string $engine  the version line
+ * @param string $path    the source on this disk
+ * @param string $demuxer pg_ffmpeg_input_format()
+ * @param float  $from    ms
+ * @param float  $span    ms
+ * @param int    $w
+ * @param int    $h
+ * @param string $dir
+ * @param string $prefix  letters, digits and - only
+ * @return array|string the frames as [ms of the source, file] in order;
+ *                      why not: run, timeout, file
+ */
+function pg_ffmpeg_clip_read($binary, $engine, $path, $demuxer, $from, $span, $w, $h, $dir, $prefix)
+{
+    $prefix = preg_replace('/[^A-Za-z0-9-]/', '', (string) $prefix);
+
+    if (($demuxer === '') || ($prefix === '') || (!is_dir($dir) && !@mkdir($dir, 0755, true))) {
+        return 'file';
+    }
+
+    // A read left by a run that never ended is not counted with this one.
+    foreach ((array) glob($dir . '/' . $prefix . '[0-9][0-9][0-9][0-9][0-9].png') as $file) {
+        @unlink($file);
+    }
+
+    $run = pg_ffmpeg_run($binary, pg_ffmpeg_clip_args($path, $demuxer, $from, $span, $w, $h, $dir . '/' . $prefix . '%05d.png', $engine), pg_ffmpeg_limits()['clip']);
+    $times = pg_ffmpeg_clip_times($run['log']);
+    $frames = array();
+
+    foreach ($times as $i => $ms) {
+        $file = $dir . '/' . $prefix . sprintf('%05d', $i) . '.png';
+        $frames[] = array(max(0, (float) $from) + $ms, $file);
+    }
+
+    clearstatcache();
+    // Every logged frame written and nothing more, else the times would
+    // name the wrong files.
+    $written = count((array) glob($dir . '/' . $prefix . '[0-9][0-9][0-9][0-9][0-9].png'));
+
+    if ($run['timeout'] || ($run['code'] !== 0) || ($written !== count($frames))) {
+        foreach ((array) glob($dir . '/' . $prefix . '[0-9][0-9][0-9][0-9][0-9].png') as $file) {
+            @unlink($file);
+        }
+
+        return $run['timeout'] ? 'timeout' : (($run['code'] !== 0) ? 'run' : 'file');
+    }
+
+    return $frames;
+}
+
+/**
  * A PNG of one colour, for the probe's frames. Pure.
  *
  * @param int   $w
@@ -438,6 +622,31 @@ function pg_ffmpeg_fixture_wav($ms)
 }
 
 /**
+ * Whether a PNG the probe read back is red, through GD where it is loaded;
+ * true without GD, as the frame's count was checked.
+ *
+ * @param string $file
+ * @return bool
+ */
+function pg_ffmpeg_probe_red($file)
+{
+    if (!function_exists('imagecreatefrompng')) {
+        return is_file($file);
+    }
+
+    $image = @imagecreatefrompng($file);
+
+    if (!$image) {
+        return false;
+    }
+
+    $rgb = imagecolorat($image, 4, 4);
+    unset($image);
+
+    return ((($rgb >> 16) & 0xff) > 180) && ((($rgb >> 8) & 0xff) < 80) && (($rgb & 0xff) < 80);
+}
+
+/**
  * What the probe is kept under: the binary (its path, size and time) and
  * the PHP build, so a changed ffmpeg is probed again; '' without one.
  *
@@ -452,19 +661,20 @@ function pg_ffmpeg_signature($binary)
 
     clearstatcache(true, $binary);
 
-    return '1|' . PHP_VERSION . '|' . $binary . '|' . (int) @filesize($binary) . '|' . (int) @filemtime($binary);
+    return '2|' . PHP_VERSION . '|' . $binary . '|' . (int) @filesize($binary) . '|' . (int) @filemtime($binary);
 }
 
 /**
  * The probe: the version, the encoders, then a two-frame fixture with a
- * sound written as an MP4 and a WebM by the argument list a copy uses.
+ * sound written as an MP4 and a WebM by the argument list a copy uses, and
+ * the first one written read back as a clip is.
  *
  * @param string $binary
- * @return array mp4, webm (bool), engine (the version line)
+ * @return array mp4, webm, clips (bool), engine (the version line)
  */
 function pg_ffmpeg_probe($binary)
 {
-    $can = array('mp4' => false, 'webm' => false, 'engine' => '');
+    $can = array('mp4' => false, 'webm' => false, 'clips' => false, 'engine' => '');
     $seconds = pg_ffmpeg_limits()['probe'];
     $version = pg_ffmpeg_run($binary, array('-hide_banner', '-version'), $seconds);
 
@@ -484,7 +694,7 @@ function pg_ffmpeg_probe($binary)
     @file_put_contents($dir . '/f00000.png', pg_ffmpeg_fixture_png(16, 16, array(255, 0, 0)));
     @file_put_contents($dir . '/f00001.png', pg_ffmpeg_fixture_png(16, 16, array(0, 0, 255)));
     @file_put_contents($dir . '/tone.wav', pg_ffmpeg_fixture_wav(200));
-    $mix = array(array('path' => 'file:' . $dir . '/tone.wav', 'when' => 0, 'offset' => 0, 'dur' => 200, 'gains' => array(array(0, 0), array(200, 1))));
+    $mix = array(array('path' => 'file:' . $dir . '/tone.wav', 'demuxer' => 'wav', 'when' => 0, 'offset' => 0, 'dur' => 200, 'gains' => array(array(0, 0), array(200, 1))));
 
     foreach (pg_ffmpeg_codecs() as $format => $codecs) {
         if (array_diff($codecs, $have)) {
@@ -493,6 +703,15 @@ function pg_ffmpeg_probe($binary)
 
         $set = array('format' => $format, 'w' => 16, 'h' => 16, 'fps' => 10, 'bitrate' => 250000, 'ms' => 200);
         $can[$format] = pg_ffmpeg_video($binary, $set, $dir, $mix, $dir . '/out.' . $format, $seconds) === '';
+
+        // A clip is read back from the file just written: its two frames,
+        // the first red.
+        if ($can[$format] && !$can['clips']) {
+            $head = (string) @file_get_contents($dir . '/out.' . $format, false, null, 0, 64);
+            $read = pg_ffmpeg_clip_read($binary, $can['engine'], $dir . '/out.' . $format, pg_ffmpeg_input_format($head), 0, 200, 8, 8, $dir, 'c');
+            $can['clips'] = is_array($read) && (count($read) === 2) && pg_ffmpeg_probe_red($read[0][1]);
+        }
+
         @unlink($dir . '/out.' . $format);
     }
 
@@ -510,8 +729,9 @@ function pg_ffmpeg_probe($binary)
  * and kept in data/temp/ffmpeg.json.
  *
  * @param bool $recheck probe again
- * @return array mp4, webm (bool), engine (the version line, '' without
- *               ffmpeg), binary (its path, '' without one)
+ * @return array mp4, webm, clips (reads a clip's frames; bool), engine
+ *               (the version line, '' without ffmpeg), binary (its path,
+ *               '' without one)
  */
 function pg_ffmpeg_can($recheck = false)
 {
@@ -521,7 +741,7 @@ function pg_ffmpeg_can($recheck = false)
         return $can;
     }
 
-    $none = array('mp4' => false, 'webm' => false, 'engine' => '', 'binary' => '');
+    $none = array('mp4' => false, 'webm' => false, 'clips' => false, 'engine' => '', 'binary' => '');
     $binary = pg_ffmpeg_binary();
     $signature = pg_ffmpeg_signature($binary);
 

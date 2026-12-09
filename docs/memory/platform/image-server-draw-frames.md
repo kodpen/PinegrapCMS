@@ -15,6 +15,9 @@ module: image_draw
 - Opacity multiplies the layer's own; a wipe cuts the tile to `pg_image_draw_film_wipe()` (the editor's `wipeRect()` over the layer's bounds) before it moves, to whole pixels.
 - A transition lays the scene before at its last moment under the one starting (`pg_image_draw_film_place()`, the editor's `paintScene()`): fade, slide, zoom, a wipe cut after the move.
 
+## How is a video clip drawn?
+- Only with a reader of its frames (`pg_image_draw_film()`'s `$clips`): its frame of each moment stretched to its box, its look, then laid by `pg_image_draw_film_clip_maps()` (`core/picture-text-animation-clips.md`, #14719). Without one a clip is error `motion`.
+
 ## What does it leave to a browser?
 - Error `motion`: a motion the twin does not hold (`pg_picture_motion_held()`) or an in or out kind `draw` (the editor cuts a stroke along its path). Error `board`: no artboard (a photo's base move) or a tile past the artboard's pixel limit.
 

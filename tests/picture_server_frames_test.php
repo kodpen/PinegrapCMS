@@ -8,7 +8,8 @@
  * animJob() counts them (PHP and Node on a shared fixture), the limits, the
  * tiles and the maps that move them, the verdict, the runs that keep the
  * encoder between them, the folder per row, the queue's switch for the
- * server's job. Painting is tested only where Imagick is loaded.
+ * server's job, a video clip's frames read and drawn. Painting is tested
+ * only where Imagick is loaded.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -447,5 +448,163 @@ function test_picture_frames_video_png_ffmpeg()
 	$white = $first ? $first->getImagePixelColor(4, 9)->getColor() : array('r' => 0, 'g' => 0, 'b' => 0);
 	pg_assert_true(($white['r'] > 230) && ($white['g'] > 230) && ($white['b'] > 230), 'the see-through half is white in the video');
 
+	pg_picture_tr_frames_clear($dir);
+}
+
+// A clip's frame among the frames read: the last one not after the time,
+// the first before it only when the read began at the source's start, none
+// past what a read holds.
+function test_picture_frames_clip_pick()
+{
+	$a = array('from' => 0.0, 'to' => 1000.0, 'frames' => array(array(40.0, 'a1'), array(80.0, 'a2'), array(120.0, 'a3')));
+	$b = array('from' => 750.0, 'to' => 1500.0, 'frames' => array(array(760.0, 'b1'), array(800.0, 'b2')));
+
+	pg_assert_same('a1', pg_picture_tr_clip_pick(array($a), 0), 'before the first frame of the source');
+	pg_assert_same('a2', pg_picture_tr_clip_pick(array($a), 80), 'on a frame');
+	pg_assert_same('a2', pg_picture_tr_clip_pick(array($a), 119), 'between two');
+	pg_assert_same('a3', pg_picture_tr_clip_pick(array($a), 999), 'held to the read\'s end');
+	pg_assert_same(null, pg_picture_tr_clip_pick(array($b), 755), 'before a later read\'s first frame');
+	pg_assert_same('b2', pg_picture_tr_clip_pick(array($a, $b), 1200), 'the read that holds it');
+	pg_assert_same(null, pg_picture_tr_clip_pick(array($a, $b), 1500), 'past every read');
+	pg_assert_same(null, pg_picture_tr_clip_pick(array(array('from' => 0.0, 'to' => 9.0, 'frames' => array())), 1), 'a read with no frame');
+}
+
+// The maps that lay a clip's frame: its box at rest, turned around its
+// centre, a transition's shift and scale, then the motion.
+function test_picture_frames_clip_maps()
+{
+	$layer = array('x' => 10, 'y' => 20, 'w' => 100, 'h' => 50, 'rot' => 0);
+	$rest = array('x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0);
+	$at = function ($m, $u, $v) {
+		return array(round($m[0] * $u + $m[2] * $v + $m[4], 6), round($m[1] * $u + $m[3] * $v + $m[5], 6));
+	};
+
+	$maps = pg_image_draw_film_clip_maps($layer, null, $rest, 50, 25);
+	pg_assert_same(array(10.0, 20.0), $at($maps['whole'], 0, 0), 'the corner at its place');
+	pg_assert_same(array(110.0, 70.0), $at($maps['whole'], 50, 25), 'the frame\'s pixels stretched to the box');
+	pg_assert_same($maps['place'], $maps['whole'], 'no motion');
+
+	$maps = pg_image_draw_film_clip_maps(array('rot' => 90) + $layer, null, $rest, 100, 50);
+	pg_assert_same(array(85.0, -5.0), $at($maps['whole'], 0, 0), 'turned around its centre');
+
+	$maps = pg_image_draw_film_clip_maps($layer, array('x' => 30, 'y' => 0, 'scale' => 0.5), $rest, 100, 50);
+	pg_assert_same(array(65.0, 32.5), $at($maps['whole'], 0, 0), 'a transition\'s shift and scale');
+
+	$maps = pg_image_draw_film_clip_maps($layer, null, array('x' => 5, 'y' => -5, 'scale' => 2, 'rot' => 0), 100, 50);
+	pg_assert_same(array(-35.0, -10.0), $at($maps['whole'], 0, 0), 'the motion around the centre');
+	pg_assert_same(array(10.0, 20.0), $at($maps['place'], 0, 0), 'its place before the motion');
+}
+
+// The verdict on a document with a clip: drawn only with a reader of its
+// frames; a field the renderer does not know, or a box past the limit,
+// leaves it.
+function test_picture_frames_clip_film()
+{
+	$doc = picture_frames_doc();
+	$doc['layers'][] = array('id' => 'v', 'type' => 'video', 'fileId' => 3, 'src' => '/v.mp4', 'length' => 2000, 'x' => 0, 'y' => 0, 'w' => 99.6, 'h' => 50,
+		'fx' => array('blur' => 10), 'transition' => array('kind' => 'fade'), 'radius' => 4, 'border' => '#ffffff', 'anim' => array('in' => array('kind' => 'fade')));
+	$reader = function () {
+		return null;
+	};
+
+	pg_assert_same('motion', pg_image_draw_film($doc, picture_frames_can())['error'], 'no reader');
+
+	$film = pg_image_draw_film($doc, picture_frames_can(), 0.0, $reader);
+	$entry = $film['scenes'][0]['layers'][1];
+
+	pg_assert_same('', $film['error'], 'drawn with a reader');
+	pg_assert_same(array(1, array(100, 50)), array($entry['clip'], $entry['box']), 'its place among the scene\'s layers, its pixels');
+	pg_assert_same(1000.0, (float) $film['scenes'][0]['duration'], 'the scene\'s length');
+	pg_assert_false(isset($entry['layer']['anim']), 'its motion is read, not drawn');
+
+	$doc['layers'][1]['shadow'] = array('blur' => 4);
+	pg_assert_same('kind', pg_image_draw_film($doc, picture_frames_can(), 0.0, $reader)['error'], 'a field it does not know');
+
+	unset($doc['layers'][1]['shadow']);
+	$doc['layers'][1]['w'] = 100000;
+	$doc['layers'][1]['h'] = 100000;
+	pg_assert_same('kind', pg_image_draw_film($doc, picture_frames_can(), 0.0, $reader)['error'], 'a box past the limit');
+}
+
+// Where Imagick and ffmpeg are both here: a clip's frames read in runs
+// kept in the job, then drawn under a square with their effects; a frame
+// that cannot be read throws, so the row waits.
+function test_picture_frames_clip_paint()
+{
+	$ffmpeg = pg_ffmpeg_can();
+
+	if (!class_exists('Imagick') || empty($ffmpeg['mp4']) || empty($ffmpeg['clips'])) {
+		pg_assert_true(true, 'no Imagick or no ffmpeg reading clips here');
+
+		return;
+	}
+
+	$dir = sys_get_temp_dir() . '/pgframesclip' . mt_rand();
+	@mkdir($dir, 0700);
+	file_put_contents($dir . '/f00000.png', pg_ffmpeg_fixture_png(32, 18, array(255, 0, 0)));
+	file_put_contents($dir . '/f00001.png', pg_ffmpeg_fixture_png(32, 18, array(0, 0, 255)));
+	pg_assert_same('', pg_ffmpeg_video($ffmpeg['binary'], array('format' => 'mp4', 'w' => 32, 'h' => 18, 'fps' => 10, 'bitrate' => 250000, 'ms' => 200), $dir, array(), $dir . '/v.mp4'), 'a clip');
+	@unlink($dir . '/f00000.png');
+	@unlink($dir . '/f00001.png');
+
+	$source = array('path' => $dir . '/v.mp4', 'demuxer' => 'mov');
+	$job = array('stamp' => 'x', 'started' => time(), 'count' => 1, 'next' => 0, 'sampled' => 0, 'enc' => array());
+	$color = function ($image, $x, $y) {
+		$c = $image->getImagePixelColor($x, $y)->getColor();
+
+		return array($c['r'], $c['g'], $c['b']);
+	};
+
+	$first = pg_picture_tr_clip_frame($job, $dir, $source, $ffmpeg, 3, 0, 20, 10);
+	pg_assert_true($first instanceof Imagick, 'the first frame');
+	pg_assert_true($first && ($color($first, 10, 5)[0] > 200), 'red');
+	$late = pg_picture_tr_clip_frame($job, $dir, $source, $ffmpeg, 3, 199, 20, 10);
+	pg_assert_true($late && ($color($late, 10, 5)[2] > 200), 'the last frame, blue');
+	pg_assert_same(1, $job['clips']['n'], 'from the same read');
+
+	$fresh = array('clips' => array('n' => 5, 'chunks' => array())) + $job;
+	$past = pg_picture_tr_clip_frame($fresh, $dir, $source, $ffmpeg, 3, 1000, 20, 10);
+	pg_assert_true($past && ($color($past, 10, 5)[2] > 200), 'past the source\'s end, its last frame');
+	pg_assert_same(7, $fresh['clips']['n'], 'a read a quarter second back held none, one three seconds back did');
+
+	pg_picture_tr_clip_frame($job, $dir, $source, $ffmpeg, 3, 50, 20, 10);
+	pg_assert_same(1, $job['clips']['n'], 'a time a read holds is not read again');
+	pg_assert_same(null, pg_picture_tr_clip_frame($job, $dir, array('path' => $dir . '/none.mp4') + $source, $ffmpeg, 4, 0, 20, 10), 'a file that is not read');
+
+	foreach (array($first, $late, $past) as $image) {
+		if ($image) {
+			$image->clear();
+		}
+	}
+
+	$doc = array('v' => 1, 'artboard' => array('width' => 40, 'height' => 20, 'background' => '#ffffff'), 'motion' => array('duration' => 200), 'layers' => array(
+		array('id' => 'v', 'type' => 'video', 'fileId' => 3, 'src' => '/v.mp4', 'length' => 200, 'to' => 200, 'x' => 0, 'y' => 0, 'w' => 40, 'h' => 20, 'fx' => array('saturation' => -100)),
+		array('id' => 'r', 'type' => 'rect', 'x' => 30, 'y' => 0, 'w' => 10, 'h' => 10, 'color' => '#00ff00', 'fill' => 'solid', 'stroke' => 0),
+	));
+	$film = pg_image_draw_film($doc, picture_frames_can(), 0.0, function ($layer, $ms, $w, $h) use (&$job, $dir, $source, $ffmpeg) {
+		return pg_picture_tr_clip_frame($job, $dir, $source, $ffmpeg, 3, $ms, $w, $h);
+	});
+	$tiles = array();
+	$frame = pg_image_draw_film_frame($film, 0, 40, 20, $tiles);
+	$grey = $color($frame, 5, 15);
+
+	pg_assert_same('', $film['error'], 'planned');
+	pg_assert_true(($grey[0] === $grey[1]) && ($grey[1] === $grey[2]) && ($grey[0] < 200), 'the red frame without its colour');
+	pg_assert_same(array(0, 255, 0), $color($frame, 35, 5), 'the square over the clip');
+	$frame->clear();
+
+	$broken = pg_image_draw_film($doc, picture_frames_can(), 0.0, function () {
+		return null;
+	});
+	$threw = false;
+
+	try {
+		pg_image_draw_film_frame($broken, 0, 40, 20, $tiles);
+	} catch (RuntimeException $error) {
+		$threw = true;
+	}
+
+	pg_assert_true($threw, 'a frame not read stops the frame');
+	pg_image_draw_film_release($tiles);
 	pg_picture_tr_frames_clear($dir);
 }

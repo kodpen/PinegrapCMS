@@ -25,7 +25,7 @@ module: picture_server_frames
 - Kept, refused (a plan's error, a paint, the encoder), on a changed stamp, and by `pg_picture_tr_frames_sweep()` at each run of `pg_picture_tr_draw_due()` once untouched for a day (`pg_picture_tr_frames_stale()`): a row drawn by a panel meanwhile, a deleted file.
 
 ## What waits for a panel?
-- A save the server cannot read (`save`), a format with no writer on this host (`encoder`: WebP without GD's WebP), more frames or pixels than `pg_image_draw_frames_fit()` takes (`frames`), a motion the twin does not hold or a stroke drawn on (`motion`), anything a still leaves (a sticker, an effect, a picture layer, a missing font).
+- A save the server cannot read (`save`), a format with no writer on this host (`encoder`: WebP without GD's WebP), a video clip the host's ffmpeg does not read (`clip`, `picture-text-animation-clips.md`), more frames or pixels than `pg_image_draw_frames_fit()` takes (`frames`), a motion the twin does not hold or a stroke drawn on (`motion`), anything a still leaves (a sticker, an effect, a picture layer, a missing font).
 - Speed on PHP 8.3: a 1200 x 630 artboard of seven moving texts brought to 480 px paints about 0.12 s a frame; a 4 s GIF at 15 fps takes two runs.
 
 ## Tests?
