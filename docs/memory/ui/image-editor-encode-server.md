@@ -5,7 +5,7 @@ module: anim_encode, anim_encode_gif, anim_encode_true
 ---
 
 ## What writes an animation on the server?
-- `includes/fn/anim_encode.php` (shared, loaded where used, not by `functions.php`), `anim_encode_gif.php` (GIF) and `anim_encode_true.php` (APNG and WebP), added by PS3 of `plans/picture-text-animation.md` (#14679).
+- `includes/fn/anim_encode.php` (shared, loaded where used, not by `functions.php`), `anim_encode_gif.php` (GIF) and `anim_encode_true.php` (APNG and WebP), added by #14679.
 - They write what the browser's writers write (`image-editor-encode.md`, `image-editor-render.md`): same palette, LZW, delays, loop counts, changed rectangles, PNG row filters, WebP chunks.
 - The translation job writes a GIF, APNG or WebP language copy with them, the encoder kept between its runs (`core/picture-text-animation-server.md`).
 

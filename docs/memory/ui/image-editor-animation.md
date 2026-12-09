@@ -10,14 +10,14 @@ module: image_editor
 
 ## Which decisions bind it?
 - Owner, 2026-11-01 (`workflow/decisions-made-product-16.md`): animation saved as GIF or another format, presentation and video where possible; it widened the SVG-only animation of #4203.
-- Own code, no outside engine or library, encoders and muxers included; the server draws the still base, the browser the frames and the encoding. A language's copy: `core/picture-text-overview.md`.
+- Own code, no outside engine or library, encoders and muxers included. One exception: the server's translated MP4 or WebM copy and a clip's frames go through the host's ffmpeg where installed, never shipped (owner 2026-12-09, `decisions-made-product-195.md`).
 - No schema change: motion and scenes live in the document a version row keeps (at most 1 MB, no `data:` picture).
-- Presentation is editor only (#4714, `decisions-made-product-18.md`): Present, PDF, video and GIF; no share link and no widget on the live site. No video widget in the designer: a saved video is a file in Files.
+- Presentation is editor only (#4714, `decisions-made-product-18.md`): no share link, no widget on the live site. No video widget in the designer: a saved video is a file in Files.
 - A move recorded by dragging (owner 2026-11-05, `decisions-made-product-31.md`); Follow (owner 2026-11-16, `decisions-made-product-69.md`).
-- Redaction layers never move: one moving away in an export would show what it hides.
+- Redaction layers never move (one moving away would show what it hides).
 
 ## Which step id is in which topic file?
-- Other plans and PRs name the steps by id: AN1 motion and the play bar `image-editor-motion.md`, AN2 tracks `image-editor-tracks.md`, AN3 frames and GIF `image-editor-render.md`, AN4 save into Files `image-editor-animation-save.md`, AN5 APNG and WebP `image-editor-encode.md`, AN6 video `image-editor-video-export.md`, AN7a scenes `image-editor-scenes.md`.
+- Step ids: AN1 motion and the play bar `image-editor-motion.md`, AN2 tracks `image-editor-tracks.md`, AN3 frames and GIF `image-editor-render.md`, AN4 save into Files `image-editor-animation-save.md`, AN5 APNG and WebP `image-editor-encode.md`, AN6 video `image-editor-video-export.md`, AN7a scenes `image-editor-scenes.md`.
 - AN7b scenes played `image-editor-scenes-play.md`, AN8 Present and PDF `image-editor-present.md`, AN9 keyframes `image-editor-keyframes.md`, AN10 SVG motion `image-editor-svg-motion.md`, AN12 recording `image-editor-record.md`, FW1-FW3 Follow `image-editor-follow.md`, AN11 this file.
 ## Which keys does the timeline answer?
 - In the Animate tool (`motionKey()`): K plays and pauses; J and L play the preview backward and forward (J or L turns a running preview, #9234); Left and Right step the playhead one frame of 30 fps, Shift one whole second, landing on that grid; Home goes to the start, End to the end; each pauses as a scrub does (`M.timelineKey()`, tested in `tests/image_editor_access_test.php`).

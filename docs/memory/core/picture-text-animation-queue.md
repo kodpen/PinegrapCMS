@@ -19,11 +19,11 @@ module: picture_translation, output
 - A row whose source still has that hash is `large`: the queue view ends it at once (amber "Too large to copy", the note, "Edit in Artifact Canvas") and counts it among "could not be drawn"; the footer's tag leaves it out. A new save changes the hash, so it is tried again. A data/temp swept by Cleanup costs one estimate more.
 
 ## How does the background draw take animations?
-- `pg_picture_tr_auto_tag()` reads `pg_picture_tr_queue_kinds(200)`: animations are in again, marked `anim: 1` in `data-rows`; too large ones out. The server's job still leaves an animation's row (its switch in `pg_picture_tr_queue_sql()` is the server steps').
+- `pg_picture_tr_auto_tag()` reads `pg_picture_tr_queue_kinds(200)`: animations are in again, marked `anim: 1` in `data-rows`; too large ones out. The server's job makes GIF, APNG and WebP rows too, MP4 and WebM where ffmpeg makes them (`picture-text-animation-server.md`); the panel takes whichever it meets first.
 - `picture_auto.js`: stills first, then animations, each in the queue's order (`order()`); at most one animation taken in a page view (`animTaken()`); an animation is drawn with `{ watch, bound: BOUND }`.
 - `BOUND` = 100 million frames times pixels (`M.languageAnimWork()`): about 25 s of a 480 x 270 GIF at 30 fps, 7 s of 720p video at 15, 1.6 s of 1080p at 30; about a minute's work on a mid-range laptop. Over it `drawWaiting()` answers `later` before making anything; it waits for the queue view, and the next animation may be tried.
 - Hidden while it is made, the copy is given up (`watch.cancel()` on `visibilitychange`), nothing kept; a still still finishes the row in hand.
-- The Pictures group's note says so: "An animation or a video is made by an open panel too; a long one only on "Draw the waiting pictures"." (PA4 wrote it; PA6 adds no second one.)
+- The Pictures group's note says so, naming what the server makes on this host (`picture-text-server-makes.md`, #14726).
 
 ## What is left?
 - Every animation row waiting keeps the waiting mark, so the footer's queue query runs on each panel page until it is made or saved smaller.

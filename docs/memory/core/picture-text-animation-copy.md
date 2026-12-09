@@ -26,7 +26,7 @@ module: picture_translation
 
 ## Who makes it?
 - The Languages list, the queue view and the background draw under its bound (`picture-text-animation-queue.md`, PA4); one saved before ends with `langAnimOld`; the draw after a Save (`drawPicture()`) skips an animation.
-- `pg_picture_tr_queue_sql(…, false)` leaves out a file whose newest version's source is `animation`: the server's job passes it (all but a video's, `picture-text-animation-server.md`).
+- `pg_picture_tr_queue_sql(…, false)` leaves out a file whose newest version's source is `animation`: the server's job passes `'server'` (all but a video's) or, where ffmpeg makes MP4 or WebM, `'video'` (`picture-text-animation-server.md`, `picture-text-animation-video.md`).
 
 ## Where is it tested?
 - `tests/picture_translation_animation_test.php`: the switch, the words, the refusals, the model under Node, the list's hooks.

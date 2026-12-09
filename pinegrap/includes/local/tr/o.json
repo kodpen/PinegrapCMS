@@ -531,6 +531,7 @@
     "On this page": "Bu sayfada",
     "On this product page it shows the reviews of the product in the address: verified purchases only, newest first, written by a customer who bought it. E-mails about them link to the product's address.": "Bu ürün sayfasında adresteki ürünün yorumlarını gösterir: yalnız doğrulanmış satın almalar, en yeni önce, ürünü satın alan müşteri yazar. Bunlarla ilgili e-postalar ürünün adresine bağlanır.",
     "On this server": "Bu sunucuda",
+    "On this server an animation or a video saved as {formats} is made by the server too, with nobody in the panel; the others by an open panel, a long one only on \"Draw the waiting pictures\".": "Bu sunucuda {formats} olarak kaydedilmiş bir animasyonu veya videoyu, panelde kimse yokken sunucu da yapar; diğerlerini açık bir panel yapar, uzun olanı yalnızca \"Bekleyen görselleri çiz\" ekranında.",
     "On this site": "Bu sitede",
     "On time": "Zamanında",
     "On time {var:1}% across the country": "Ülke genelinde zamanında teslim %{var:1}",

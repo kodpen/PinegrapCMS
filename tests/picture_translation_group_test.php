@@ -138,5 +138,6 @@ function test_picture_group_animation_badge()
 	pg_assert_contains("\$picture_moves = pg_tr_picture_is_animation(\$picture['name']);", $screen);
 	pg_assert_contains("(\$picture_moves ? '<i class=\"bi bi-film me-1\" aria-hidden=\"true\"></i>' : '<i class=\"bi bi-image me-1\" aria-hidden=\"true\"></i>')", $screen, 'the film icon in place of the picture icon');
 	pg_assert_contains("title=\"' . h(\$picture_label) . '\"", $screen, 'the title names an animation');
-	pg_assert_contains("lang('An animation or a video is made by an open panel too; a long one only on \"Draw the waiting pictures\".')", $screen, 'the note says who makes them');
+	pg_assert_contains('\' . $picture_server_note . \'</div>\'', $screen, 'the note says who makes them');
+	pg_assert_contains('$picture_server_note = pg_picture_tr_server_note(pg_picture_tr_server_makes());', $screen, 'the note follows this host');
 }

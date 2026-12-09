@@ -1,6 +1,6 @@
 ---
 name: image-server-draw-frames
-description: An animation's frames painted by the server (image_draw.php, PS2): scenes planned, a tile per layer moved as paintMoving() moves it, transitions, limits
+description: An animation's frames painted by the server (image_draw.php, #14711): scenes planned, a tile per layer moved as paintMoving() moves it, transitions, limits
 module: image_draw
 ---
 
