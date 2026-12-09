@@ -236,9 +236,8 @@ function ws_api_channel_present($brief)
  * carries none. Pure.
  *
  * @param array|null $states claude, ai, voice (the *_channel_state() values),
- *                           watch (ws_watch_channel_state()), shared (a guest's
- *                           room or a channel shared with guests), summary,
- *                           summary_updated_at
+ *                           watch (ws_watch_channel_state()), guest (a guest's
+ *                           own room), thread, summary, summary_updated_at
  * @return array
  */
 function ws_api_channel_settings_present($states)
@@ -250,9 +249,11 @@ function ws_api_channel_settings_present($states)
     $allowed = function ($state) {
         return is_array($state) ? !empty($state['allowed']) : null;
     };
-    // A channel shared with guests never reaches an assistant, and a
-    // discussion follows its channel: neither offers a switch of its own.
-    $fixed = !empty($states['shared']) || !empty($states['thread']);
+    // A guest's own room never reaches an assistant, and a discussion follows
+    // its channel: neither offers a switch of its own. A channel of the team
+    // shared with a guest keeps its switches, as the channel menu does
+    // (ws_channel_detail()).
+    $fixed = !empty($states['guest']) || !empty($states['thread']);
 
     return array(
         'watch'              => isset($states['watch']) ? (bool) $states['watch'] : null,
@@ -279,8 +280,7 @@ function ws_api_channel_settings_states($viewer, $channel)
         'ai'                 => function_exists('ws_ai_channel_state') ? ws_ai_channel_state($channel) : null,
         'voice'              => function_exists('ws_voice_channel_state') ? ws_voice_channel_state($channel) : null,
         'watch'              => function_exists('ws_watch_channel_state') ? ws_watch_channel_state($channel) : null,
-        'shared'             => (function_exists('ws_guest_channel_state') && (ws_guest_channel_state($viewer, $channel) !== null))
-            || (function_exists('ws_channel_share_open') && ws_channel_share_open($channel)),
+        'guest'              => (string) ($channel['kind'] ?? '') === 'guest',
         'thread'             => ((string) ($channel['kind'] ?? '') === 'thread'),
         'summary'            => (string) ($channel['summary'] ?? ''),
         'summary_updated_at' => (int) ($channel['summary_updated_at'] ?? 0),

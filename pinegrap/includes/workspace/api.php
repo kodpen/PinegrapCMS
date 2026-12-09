@@ -627,7 +627,7 @@ function ws_api_routes()
             'dry_run' => true,
             'returns'     => 'WorkspaceChannel',
             'summary'     => 'Let Claude, Pinegrap AI or voice transcripts in a channel, or stop them',
-            'description' => 'The channel menu\'s three switches, for a person who may manage the channel, signed in on a device: an application key gets 403, and no MCP tool sets them. Send only the switches to change; one that does not change leaves no line, one that does leaves the line the menu leaves. A switch the channel does not offer (its claude_allowed, ai_allowed or voice_allowed is null: the assistant is not set up, a guest\'s room, a channel shared with guests, a discussion for voice) is refused with 422.',
+            'description' => 'The channel menu\'s three switches, for a person who may manage the channel, signed in on a device: an application key gets 403, and no MCP tool sets them. Send only the switches to change; one that does not change leaves no line, one that does leaves the line the menu leaves. A switch the channel does not offer (its claude_allowed, ai_allowed or voice_allowed is null: the assistant is not set up, a guest\'s room, a discussion, voice in a channel shared with guests) is refused with 422.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'claude', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether Claude may be asked in the channel.'),
