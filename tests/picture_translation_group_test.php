@@ -121,3 +121,22 @@ function test_picture_group_empty_wording()
 	pg_assert_contains("((\$group === 'pictures') ? '<div class=\"small fg-secondary py-3 border-bottom\">", $screen, 'the group has a note of its own');
 	pg_assert_contains("\$open_picture_label = lang('Edit in Artifact Canvas');", $screen, 'the badge says what its press does');
 }
+
+// A text's badge naming an animation (a GIF, MP4 or WebM file) carries the
+// film icon and its own title; it opens in the Artifact Canvas as a still's.
+function test_picture_group_animation_badge()
+{
+	pg_assert_true(pg_tr_picture_is_animation('banner.gif'), 'a GIF');
+	pg_assert_true(pg_tr_picture_is_animation('Intro.MP4'), 'an MP4, any case');
+	pg_assert_true(pg_tr_picture_is_animation('loop.webm'), 'a WebM');
+	pg_assert_false(pg_tr_picture_is_animation('banner.png'), 'a PNG keeps the picture icon');
+	pg_assert_false(pg_tr_picture_is_animation('banner.webp'), 'a WebP keeps the picture icon');
+	pg_assert_false(pg_tr_picture_is_animation('gif'), 'no extension');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/translations.php');
+	pg_assert_contains("\$open_animation_label = lang('Edit this animation in the Artifact Canvas');", $screen);
+	pg_assert_contains("\$picture_moves = pg_tr_picture_is_animation(\$picture['name']);", $screen);
+	pg_assert_contains("(\$picture_moves ? '<i class=\"bi bi-film me-1\" aria-hidden=\"true\"></i>' : '<i class=\"bi bi-image me-1\" aria-hidden=\"true\"></i>')", $screen, 'the film icon in place of the picture icon');
+	pg_assert_contains("title=\"' . h(\$picture_label) . '\"", $screen, 'the title names an animation');
+	pg_assert_contains("lang('An animation or a video is made by an open panel too; a long one only on \"Draw the waiting pictures\".')", $screen, 'the note says who makes them');
+}

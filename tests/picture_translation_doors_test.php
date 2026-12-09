@@ -172,6 +172,33 @@ function test_picture_translation_doors_folder_copy()
 	pg_assert_contains("pg_picture_tr_hidden_sql('id')", substr($source, $at, 120), 'without the languages\' pictures');
 }
 
+// An animation's or a video's copy is kept by the same door as a still's
+// (pg_picture_tr_keep()), with the animation's extension, so a move, a
+// delete, the bin, Disk Usage and the sweep take it as a still's.
+function test_picture_translation_doors_animation_copy()
+{
+	$answer = picture_translation_doors_body('includes/fn/picture_translation.php', 'pg_picture_tr_animation_answer');
+	pg_assert_contains("pg_picture_tr_keep(\$file['row'], \$language, array('path' => \$path, 'extension' => \$format)", $answer, 'the panel\'s copy');
+	pg_assert_contains('pg_picture_tr_keep(', picture_translation_doors_body('includes/fn/picture_server_frames.php', 'pg_picture_tr_frames_row'), 'the server\'s copy');
+
+	$write = picture_translation_doors_body('includes/fn/picture_translation.php', 'pg_picture_tr_keep_write');
+	pg_assert_contains("pg_picture_tr_picture_name(\$source['name'], \$language, \$drawn['extension'])", $write, 'named with its own extension');
+	pg_assert_contains('pg_image_editor_record(', $write, 'a files row with its size');
+}
+
+// A language's picture is in no file list: the dashboard's largest files,
+// its images to optimize and the Files card's newest files leave it out.
+function test_picture_translation_doors_dashboard_lists()
+{
+	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_18.php');
+	pg_assert_contains("WHERE \" . \$fm_where . pg_picture_tr_hidden_sql('files.id') . \"", $widget, 'the largest files');
+	pg_assert_contains("\$where .= pg_picture_tr_hidden_sql('files.id');", picture_translation_doors_body('includes/dashboard/widgets/widget_18.php', 'pg_dashboard_files_needs_optimizing'), 'the images to optimize');
+
+	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/files.php');
+	pg_assert_contains("WHERE \" . \$where . pg_picture_tr_hidden_sql('files.id') . \"\n         ORDER BY files.id DESC", $card, 'the newest files');
+	pg_assert_contains("GROUP BY LOWER(files.type)", $card, 'the size ring still counts it');
+}
+
 // The prune goes on each day after the picture the last run stopped at, so
 // a site with more pictures than one budget checks every one in turn.
 function test_picture_translation_doors_prune_order()
