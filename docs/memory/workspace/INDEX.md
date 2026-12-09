@@ -588,6 +588,7 @@
 - workspace-flows-assist-overview.md: Start file of the flow box "Complete with an assistant" (kind assist): what it is, the decisions that bind it, its parts by their labels, which memory file holds what, how a part is added [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-page-new.md: New page area of the assistant box (AB26, #13993): kinds page_new and page_publish, tool propose_page, the template page, always a draft, "May publish" and gate line seven, the drawer
 - workspace-flows-assist-page-text.md: Page text and review date areas of the assistant box: kinds page_text, review_date, record_review_date, tool propose_page_text and its refusals, the drawer's tab, note and date line, undo
+- workspace-flows-assist-problem-go.md: An assistant box's problem names its field; "Go to the box", the box's problem mark and the tab marks lead to the tab and control that hold it (#14738)
 - workspace-flows-assist-queue.md: "If the job before is still running" of the assistant box: Skip this time, or Queue this run (a queued job, ws_assist_queue_next(), the job's start split in begin, wait and go)
 - workspace-flows-assist-ready.md: "Ready instructions" over the assist box's instruction and the nine flow templates with the box (gallery group "Ready flows with an assistant"): what each does, when one is offered (AB20, #13942)
 - workspace-flows-assist-record-new.md: New records and products of the assistant box (AB27): kinds record_new and product_new, the tool propose_record, never published, price tier 3, undo, the drawer
@@ -668,6 +669,7 @@
 - workspace-flows-panel-fields.md: How a Flows box panel's fields are written (FE5): one line of help and the "?" window, the e-mail's Recipient words as chips, the folded Sender row showing who sends
 - workspace-flows-parity-test.md: tests/workspace_flows_parity_test.php maps every scheduled-action key to the Flows box that keeps it; the changes far from scheduled.php that fail it, how call sites are keyed, what to do
 - workspace-flows-people-content-start-events.md: People and content webhook events a flow can start on (PR #7416): user account, consent, bounce, campaign, page, calendar reservation, store credit; record, right, kept payload, outputs
+- workspace-flows-plus-pull.md: The dashed "+" after a flow box pulled draws an arrow from the outcome it stands for, as the out port does (#14736); a press that does not move opens the add list [decision: here]
 - workspace-flows-problem-names.md: Flow problems, the trial, run notices, the activity log, the dashboard card and the API's steps name boxes as the canvas; values as Box › Value; no id or {{…}} (PR #4189, FF1)
 - workspace-flows-quick-setup-dialog.md: Quick setup dialog (workspace_flow_quick.js, QS2 #9244, QS3 #9278): first stage (areas, starts, search, Only when), second (recipes, kinds, a step's setting, One more step)
 - workspace-flows-quick-setup-map.md: Flows quick setup drawing against today's boxes and events: drawn starts, steps and recipes by kind; general boxes proposed for what has none (SMS, contact group, offer code) [decision: decisions-made-product-47.md, decisions-made-workspace-20.md]
