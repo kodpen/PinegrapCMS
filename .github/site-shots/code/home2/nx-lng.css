@@ -21,7 +21,8 @@
 .nx-lng-switch button[aria-pressed=true] { background: var(--pg-neon-1); color: #fff; }
 .nx-lng-switch button:focus-visible { outline: 2px solid var(--pg-neon-1); outline-offset: 2px; }
 .nx-lng-text { position: relative; }
-.nx-lng-text h3 { margin: 0 0 .35rem; font-size: clamp(1.35rem, 2.6vw, 1.9rem); font-weight: 700; line-height: 1.2; }
+.nx-lng-text h3, .nx-lng-text .nx-lng-h { margin: 0 0 .35rem; font-size: clamp(1.35rem, 2.6vw, 1.9rem); font-weight: 700; line-height: 1.2; }
+.nx-lng-text .nx-lng-h { opacity: 1; }
 .nx-lng-text p { margin: 0 0 1rem; opacity: .75; }
 .nx-lng [data-t] { transition: opacity .28s ease, filter .28s ease, transform .28s ease; }
 .nx-lng.is-switching [data-t], .nx-lng.is-switching .nx-lng-dir { opacity: 0; filter: blur(4px); transform: translateY(-.25rem); }
