@@ -182,3 +182,22 @@ function test_mail_accounts_connect_buttons_share_one_helper()
 	pg_assert_contains('ws_mail_box_account_ask_forms(', mail_accounts_test_source('includes/settings/mailboxes.php'), 'printed outside the settings form');
 	pg_assert_false(strpos(mail_accounts_test_source('includes/settings/mail_sending.php'), 'pg_connect_start_fields(') !== false, 'no form of its own');
 }
+
+// An account the site also uses for something besides mail (a Google
+// account connected for Backups merges into the same row) still names that
+// those features stop too, not only its mail uses.
+function test_mail_accounts_disconnect_names_other_features_too()
+{
+	pg_assert_same(array(), pg_mail_account_other_purposes(array('mail', 'mail_read')), 'mail uses only');
+	pg_assert_same(array('backup'), pg_mail_account_other_purposes(array('mail', 'backup')));
+	pg_assert_same(array('backup', 'file_picker'), pg_mail_account_other_purposes(array('mail_read', 'backup', 'file_picker')));
+	pg_assert_same(array(), pg_mail_account_other_purposes('mail'), 'not a list');
+
+	$both = pg_mail_account_disconnect_confirm('info@example.com', array('sending' => array('system'), 'boxes' => array(), 'other' => array('backup')));
+	pg_assert_contains('system e-mail stops leaving through it', $both, 'the mail use is named');
+	pg_assert_contains('every other feature that uses it stops too', $both, 'and the rest stop too');
+
+	pg_assert_false(strpos(pg_mail_account_disconnect_confirm('a@example.com', array('sending' => array('system'), 'boxes' => array(), 'other' => array())), 'every other feature') !== false, 'mail only: nothing more');
+	pg_assert_same('The site will no longer use a@example.com, and every feature that does stops until an account is connected again.',
+		pg_mail_account_disconnect_confirm('a@example.com', array('sending' => array(), 'boxes' => array(), 'other' => array('backup'))), 'no mail use: the sentence it had');
+}

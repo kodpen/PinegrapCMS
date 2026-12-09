@@ -169,16 +169,35 @@ function pg_mail_account_kinds_of($account_id, $system_id, $campaign_id, $campai
 }
 
 /**
+ * The purposes of an account besides sending and reading mail, such as
+ * Backups: one provider account is one row, so a Google account connected
+ * for Backups and for e-mail holds both. Pure.
+ *
+ * @param string[] $purposes pg_connect_account()['purposes']
+ * @return string[]
+ */
+function pg_mail_account_other_purposes($purposes)
+{
+    return is_array($purposes) ? array_values(array_diff($purposes, array('mail', 'mail_read'))) : array();
+}
+
+/**
  * What an account serves the site's mail with: the kinds of mail sent
- * through it (E-mail sending's choices) and the mailboxes read with it.
+ * through it (E-mail sending's choices) and the mailboxes read with it,
+ * and the purposes it serves besides mail.
  *
  * @param int $account_id
- * @return array sending (system, campaign), boxes (names)
+ * @return array sending (system, campaign), boxes (names), other (purposes)
  */
 function pg_mail_account_uses($account_id)
 {
     $account_id = (int) $account_id;
-    $uses = array('sending' => pg_mail_account_sending_kinds($account_id), 'boxes' => array());
+    $account = function_exists('pg_connect_account') ? pg_connect_account($account_id) : null;
+    $uses = array(
+        'sending' => pg_mail_account_sending_kinds($account_id),
+        'boxes'   => array(),
+        'other'   => is_array($account) ? pg_mail_account_other_purposes($account['purposes']) : array(),
+    );
 
     // The boxes with an account, read once a request: Connections asks for
     // every account it lists.
@@ -209,7 +228,8 @@ function pg_mail_account_uses($account_id)
 
 /**
  * Disconnect's question on Connections: what stops with the account, both
- * its sending and its mailboxes. Pure.
+ * its sending and its mailboxes, and that the features it serves besides
+ * mail stop too. Pure.
  *
  * @param string $label the account's address
  * @param array  $uses  pg_mail_account_uses()
@@ -243,6 +263,10 @@ function pg_mail_account_disconnect_confirm($label, $uses)
 
     if (!$stops) {
         return lang(array('string' => 'The site will no longer use {var:1}, and every feature that does stops until an account is connected again.', 'vars' => $label));
+    }
+
+    if (!empty($uses['other'])) {
+        return lang(array('string' => 'The site will no longer use {var:1}: {var:2}, and every other feature that uses it stops too, until an account is connected again.', 'vars' => array($label, implode('; ', $stops))));
     }
 
     return lang(array('string' => 'The site will no longer use {var:1}: {var:2} until an account is connected again.', 'vars' => array($label, implode('; ', $stops))));
