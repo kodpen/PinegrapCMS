@@ -345,8 +345,9 @@ function pg_explorer_unsafe_archive_name($name)
 // cannot go in - the caller reports how many were left out. Team chat
 // attachments this person may not open stay out (get_file.php's rule);
 // $holds_attachment turns true when a submitted-form or comment upload goes
-// in, so the caller keeps the archive one too.
-function pg_explorer_zip_add_folder($zip, $folder_id, $prefix, $user, &$skipped_pages, $depth = 0, &$holds_attachment = false)
+// in, so the caller keeps the archive one too. Each file left out for the
+// person's rights is named in $errors, as the folder copy names it.
+function pg_explorer_zip_add_folder($zip, $folder_id, $prefix, $user, &$skipped_pages, $depth = 0, &$holds_attachment = false, &$errors = array())
 {
     if ($depth > 20) {
         return 0;
@@ -361,23 +362,21 @@ function pg_explorer_zip_add_folder($zip, $folder_id, $prefix, $user, &$skipped_
 
         foreach ($files as $file) {
 
-            if (in_array((int) $file['id'], $chat_refused, true)) {
+            // Design files stay designer-only and the archive is served like
+            // any other file, so the signing key stays out of it.
+            if (
+                in_array((int) $file['id'], $chat_refused, true)
+                || (($file['design'] == 1) && ($user['role'] > 1))
+                || pg_file_withheld($file['name'])
+            ) {
+                $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name']));
                 continue;
             }
 
-            if (($file['design'] == 1) && ($user['role'] > 1)) {
-                continue;
-            }
+            // A stored file goes in from its cached copy.
+            $path = pg_file_reader_path($file['name']);
 
-            // The archive is served like any other file, so the signing
-            // key stays out of it.
-            if (pg_file_withheld($file['name'])) {
-                continue;
-            }
-
-            $path = FILE_DIRECTORY_PATH . '/' . $file['name'];
-
-            if (is_file($path) && is_readable($path)) {
+            if (($path !== '') && is_file($path) && is_readable($path)) {
                 $zip->addFile($path, $prefix . $file['name']);
                 $added++;
 
@@ -410,7 +409,8 @@ function pg_explorer_zip_add_folder($zip, $folder_id, $prefix, $user, &$skipped_
                 $user,
                 $skipped_pages,
                 $depth + 1,
-                $holds_attachment);
+                $holds_attachment,
+                $errors);
         }
     }
 
