@@ -17,7 +17,7 @@ module: picture_translation
 - Architect (2026-11-16): a language's picture is a `files` row in the source's folder, found only through `file_translation`, never by name, in no file list.
 
 ## Why these ways?
-- A browser's renderer draws everything the editor draws, so a browser draws first; the server (`platform/image-server-draw.md`) draws only a canvas its verdict passes whole (`picture-text-auto-server.md`).
+- A browser draws everything the editor draws, so it draws first; the server (`platform/image-server-draw.md`) draws only a canvas its verdict passes whole (`picture-text-auto-server.md`).
 - A list in the source's document would cost a JSON decode per picture per page and vanish on a restore; a name beside the source breaks on a rename, move or bin; the table is keyed by file id.
 - Right to left: the editor has no text direction and its stage places each letter, which cuts Arabic joining; no waiting row.
 
@@ -27,10 +27,10 @@ module: picture_translation
 - Right-to-left languages; other words, font or colour for one language (`picture-text-fit-correct.md`).
 
 ## Which file holds each part?
-- The store's texts, the table's states, the hooks, the prune: `picture-text-translation-store.md`.
+- The store's texts, states, hooks, prune: `picture-text-translation-store.md`; animations' `picture-text-animation-store.md`.
 - The page pass (the swap, waiting rows, one query): `picture-text-translation-page.md`.
 - The automatic draw: `picture-text-auto-draw.md`; rows, jobs, mark, keep: `picture-text-auto-rows.md`; the panel's draw: `picture-text-auto-panel.md`; the server's: `picture-text-auto-server.md`.
 - The Pictures group of the Translations screen: `picture-text-translation-group.md`.
 - The Languages list: `picture-text-translation-draw.md`; the fit: `picture-text-translation-fit-letters.md`, `picture-text-fit-room.md`, `picture-text-fit-wrap.md`, `picture-text-fit-correct.md`, `picture-text-fit-view.md`; its server side, the hidden lists: `picture-text-translation-draw-server.md`; a photo with text layers: `picture-text-translation-draw-photo.md`.
 - "Draw the waiting pictures": `picture-text-translation-queue.md`. Moves, deletes, the bin, Disk Usage, the sweep: `picture-text-translation-doors.md`.
-- The `[NEW]` changelog line: named by #10208, reworded by #10474.
+- The `[NEW]` line: named by #10208, reworded by #10474.
