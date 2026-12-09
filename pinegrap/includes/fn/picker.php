@@ -1041,9 +1041,10 @@ function pg_picker_has_picture($kind, $name)
  * @param array      $items   pg_picker_item() of the kind
  * @param bool       $paths
  * @param int[]|null $granted a role 3 user's folders (pg_picker_visible_path()); null for all
+ * @param array|null $user    validate_user(); a channel kind then marks the chat attachments they may not copy
  * @return array
  */
-function pg_picker_file_details($kind, $items, $paths = false, $granted = null)
+function pg_picker_file_details($kind, $items, $paths = false, $granted = null, $user = null)
 {
     if ($kind['source'] !== 'files') {
         return pg_picker_page_details($items, $paths, $granted);
@@ -1085,6 +1086,16 @@ function pg_picker_file_details($kind, $items, $paths = false, $granted = null)
         }
 
         $items[$index] = $item;
+    }
+
+    // A team chat attachment this person may not open is listed marked: its
+    // channel copy would open for every member, so ws_library_file() refuses
+    // it (includes/fn/file_copy_gate.php).
+    if (!empty($kind['channel']) && is_array($user) && function_exists('pg_chat_attachment_refused_ids')) {
+        $items = pg_chat_attachment_mark_refused(
+            $items,
+            pg_chat_attachment_refused_ids(array_column($items, 'id'), $user),
+            lang('A team chat conversation you are not part of carries this file.'));
     }
 
     return $items;
@@ -1350,7 +1361,7 @@ function pg_picker_search_answer($request, $user)
     return array(
         'items' => pg_picker_file_details($kind, array_map(function ($row) use ($kind) {
             return pg_picker_item($kind, $row);
-        }, $slice['items']), true, pg_picker_granted_folders($user, $kind)),
+        }, $slice['items']), true, pg_picker_granted_folders($user, $kind), $user),
         'page' => $request['page'],
         'per_page' => $request['per_page'],
         'more' => $slice['more'],
@@ -1398,7 +1409,7 @@ function pg_picker_list_answer($request, $user)
 
     $answer['items'] = pg_picker_file_details($kind, array_map(function ($row) use ($kind) {
         return pg_picker_item($kind, $row);
-    }, $slice['items']));
+    }, $slice['items']), false, null, $user);
     $answer['more'] = $slice['more'];
 
     // The pages binned from this folder come with its first page, apart
@@ -1566,7 +1577,7 @@ function pg_picker_resolve_answer($request, $user)
     // Only found items carry a size and a folder to describe.
     foreach ($items as $index => $item) {
         if (isset($item['id'])) {
-            $items[$index] = pg_picker_file_details($kind, array($item), true, $granted)[0];
+            $items[$index] = pg_picker_file_details($kind, array($item), true, $granted, $user)[0];
         }
     }
 
@@ -1758,7 +1769,7 @@ function pg_picker_upload_answer($request, $user, $file)
 
     $row = db_item("SELECT id, name, type, folder, size, image_width, image_height, optimized, timestamp FROM files WHERE id = '" . (int) $stored['file']['id'] . "'");
 
-    return array(200, array('item' => pg_picker_file_details($kind, array(pg_picker_item($kind, is_array($row) ? $row : array())), true, pg_picker_granted_folders($user, $kind))[0]));
+    return array(200, array('item' => pg_picker_file_details($kind, array(pg_picker_item($kind, is_array($row) ? $row : array())), true, pg_picker_granted_folders($user, $kind), $user)[0]));
 }
 
 /**

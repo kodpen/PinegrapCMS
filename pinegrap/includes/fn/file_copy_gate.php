@@ -80,3 +80,20 @@ function pg_chat_attachment_refused($file_id, $user)
 {
     return in_array((int) $file_id, pg_chat_attachment_refused_ids(array($file_id), $user), true);
 }
+
+// $items (picker items with id) with each one whose id is in $refused marked
+// 'refused' with $text, so a picker lists it but it cannot be chosen. An item
+// already marked keeps its own reason. Pure.
+function pg_chat_attachment_mark_refused($items, $refused, $text)
+{
+    $refused = array_map('intval', (array) $refused);
+
+    foreach ((array) $items as $index => $item) {
+        if (isset($item['id']) && empty($item['mark']) && in_array((int) $item['id'], $refused, true)) {
+            $items[$index]['mark'] = 'refused';
+            $items[$index]['mark_text'] = (string) $text;
+        }
+    }
+
+    return $items;
+}
