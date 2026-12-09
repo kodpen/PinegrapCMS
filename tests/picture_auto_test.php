@@ -382,11 +382,12 @@ function test_picture_auto_footer_tag()
 	// The panel's footer prints it, only for a signed-in person.
 	$output = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 	$footer = substr($output, strpos($output, "\nfunction output_footer("), 4000);
-	$gate = substr($output, strpos($output, "\nfunction pg_picture_tr_auto_tag("), 900);
+	$gate = substr($output, strpos($output, "\nfunction pg_picture_tr_auto_tag("), 1200);
 
 	pg_assert_contains('pg_picture_tr_auto_tag()', substr($footer, 0, strpos($footer, "\nfunction ", 2)), 'the panel\'s footer prints the tag');
 	pg_assert_contains('USER_LOGGED_IN', $gate, 'never for a visitor');
-	pg_assert_contains("'pg_picture_tr_marked', 'pg_picture_tr_queue'", $gate, 'the mark first, then the user\'s queue');
+	pg_assert_contains("'pg_picture_tr_marked', function", $gate, 'the mark first, then the user\'s queue');
+	pg_assert_contains('pg_picture_tr_queue(200, false)', $gate, 'without animations: their copy is made by the queue view or the Languages list');
 	pg_assert_contains('pg_image_editor_includes()', $gate, 'with the Artifact Canvas\'s loader');
 	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'pg_picture_tr_auto_tag()', strpos($output, "\nfunction output_footer_secure(")) !== false, 'not in the secure footer of the site\'s pages');
 }

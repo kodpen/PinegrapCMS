@@ -2414,11 +2414,17 @@ function pg_picture_tr_draw_photo($request, $file, $live)
  * translated into the row's language, with the picture's name and folder.
  * A code other than letters, digits and hyphens is dropped. Pure.
  *
- * @param array $languages the target languages that are drawn
+ * Without $animations a file whose newest version is an animation
+ * (pg_image_editor_animation_source()) is left out: the footer's tag and
+ * the server's job do not make an animation's copy; the queue view and the
+ * Languages list do.
+ *
+ * @param array $languages  the target languages that are drawn
  * @param int   $limit
+ * @param bool  $animations whether animations' rows are listed
  * @return string SQL, or '' without a language
  */
-function pg_picture_tr_queue_sql($languages, $limit)
+function pg_picture_tr_queue_sql($languages, $limit, $animations = true)
 {
     $codes = array();
 
@@ -2439,7 +2445,10 @@ function pg_picture_tr_queue_sql($languages, $limit)
           AND EXISTS (SELECT 1 FROM translation_uses u WHERE u.owner_type = 'file' AND u.owner_id = ft.file_id)
           AND NOT EXISTS (SELECT 1 FROM translation_uses u
               LEFT JOIN translations t ON t.string_id = u.string_id AND t.language = ft.language
-              WHERE u.owner_type = 'file' AND u.owner_id = ft.file_id AND (t.id IS NULL OR t.text = ''))
+              WHERE u.owner_type = 'file' AND u.owner_id = ft.file_id AND (t.id IS NULL OR t.text = ''))" . ($animations ? '' : "
+          AND NOT EXISTS (SELECT 1 FROM file_versions v
+              WHERE v.file_id = ft.file_id AND v.source = '" . pg_image_editor_animation_source() . "'
+                AND v.version_no = (SELECT MAX(n.version_no) FROM file_versions n WHERE n.file_id = ft.file_id))") . "
         ORDER BY f.name, ft.language
         LIMIT " . max(1, (int) $limit);
 }
@@ -2448,12 +2457,16 @@ function pg_picture_tr_queue_sql($languages, $limit)
  * The pictures waiting to be drawn that this user may draw: the queue's
  * rows of the target languages written left to right, in a folder the
  * user may edit and not in the Recycle Bin. A query that finds no row in
- * any folder clears the mark.
+ * any folder clears the mark; one that left animations out does not, so a
+ * waiting animation keeps it.
  *
- * @param int $limit
+ * @param int  $limit
+ * @param bool $animations false for the footer's tag: an animation's copy
+ *                         is made only by the queue view or the Languages
+ *                         list (pg_picture_tr_queue_sql())
  * @return array of array(file_id, name, language, label, state)
  */
-function pg_picture_tr_queue($limit = 200)
+function pg_picture_tr_queue($limit = 200, $animations = true)
 {
     if (!pg_picture_tr_ready() || !pg_picture_tr_store_ready()) {
         return array();
@@ -2462,12 +2475,13 @@ function pg_picture_tr_queue($limit = 200)
     pg_tr_load();
 
     $seen = pg_picture_tr_mark_token();
-    $sql = pg_picture_tr_queue_sql(pg_picture_tr_languages(), $limit);
+    $animations = $animations || !pg_file_versions_ready();
+    $sql = pg_picture_tr_queue_sql(pg_picture_tr_languages(), $limit, $animations);
     $rows = ($sql !== '') ? db_items($sql) : array();
     $items = array();
     $folders = array();
 
-    if (is_array($rows) && !$rows) {
+    if (is_array($rows) && !$rows && $animations) {
         pg_picture_tr_mark_clear($seen);
     }
 

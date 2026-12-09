@@ -4065,7 +4065,11 @@ function pg_picture_tr_auto_tag()
         return '';
     }
 
-    return pg_picture_tr_auto_tag_with('pg_picture_tr_marked', 'pg_picture_tr_queue', function ($rows) {
+    // An animation's copy is made by the queue view or the Languages list
+    // only: its rows are left out here.
+    return pg_picture_tr_auto_tag_with('pg_picture_tr_marked', function () {
+        return pg_picture_tr_queue(200, false);
+    }, function ($rows) {
         $file = 'assets/js/picture_auto.js';
 
         return pg_image_editor_includes() . pg_picture_tr_auto_script(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $file . '?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/' . $file), $rows);
