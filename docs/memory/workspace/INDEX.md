@@ -5,6 +5,7 @@
 - agent-activity.md: The Agents card's activity per app and model agent: counts of 7 and 30 days, next wake, door failures, waiting and failed requests with Cancel, Ask again, Knock now; token counts [decision: decisions-made-schema-14.md, decisions-made-workspace-10.md]
 - agent-brief-who-wakes.md: The "Who wakes here" block of an app agent's brief and the instructions' naming, claim-first and progress lines (WW1, #11638) [decision: decisions-made-product-180.md]
 - agent-canvas-assistants.md: Pinegrap AI and model assistants draw, read and edit Workspace canvases as ws_ai_step() tools (canvas_ai.php): when offered, who the version names, what the model reads
+- agent-canvas-attach.md: An agent's Attach to, Follow and Detach sound on a canvas (GO11): attach, detach, follow, detach_sound, the carry after every edit, attached, clip and sounds in the read
 - agent-canvas-chart-numbers.md: How the chart canvas operation and the data layer write numbers: the K / M / B / T steps (tr B / Mn / Mr / Tn), the carry, the limit, axis decimals, the PHP and JavaScript twins [decision: here]
 - agent-canvas-chart.md: The chart canvas operation (canvas_chart.php): kinds, data, boards, how the server draws it by the guide, the channel's colour for one series, the refusals, create and draw_canvas [decision: decisions-made-workspace-27.md]
 - agent-canvas-data-layers.md: An agent adds or changes a canvas data layer by its description (DV6 #11228, canvas_data_write.php): add type data, the data operation, the table read, the refusals

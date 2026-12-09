@@ -200,6 +200,7 @@
 - bug-hunt-areas-checkout-next-page.md: The bug hunt of the next page of a classic checkout step (2026-12-05): no fault found, what was read clean, what is no fault [decision: here]
 - bug-hunt-areas-checkout-shipping-address.md: Bug hunt of the checkout's Shipping Address and Arrival step (2026-12-02): widget and handler; what was fixed, the issue opened, what read clean
 - bug-hunt-areas-classic-style-design.md: The bug hunt of a classic style opened in the visual designer (classic_style_design.php and its callers, #13900): the three faults fixed and what read clean
+- bug-hunt-areas-classic-style-door.md: The bug hunt of the classic style door (2026-12-09): a manager's editor of a classic row refused only at Save, a converted style's classic=1 open erroring; what was read clean
 - bug-hunt-areas-cleanup.md: Bug hunt of the designer's Clean up (finder, lists, Remove, window; 2026-11-27): the six faults fixed, what was read clean, what was left
 - bug-hunt-areas-click-scroll-map.md: The bug hunt of the click and scroll map (architect 2026-11-20, channel message 10776): the three faults fixed, what was read clean, what is no fault [decision: here]
 - bug-hunt-areas-cloud-file-picker.md: Bug hunt of Upload File's cloud picker (2026-12-05): name extension from the MIME type and the Drive shortcut refusal fixed; what read clean, what was left
@@ -531,6 +532,7 @@
 - bug-hunt-areas-page-custom-layout.md: Bug hunt of a page's custom layout (2026-12-05): includes/fn/layouts.php and render_layout(), generated while unmodified, edit and reset; what was fixed and what read clean [decision: decisions-made-product-171.md]
 - bug-hunt-areas-page-experiments.md: The bug hunt of page experiments (2026-12-01, page-experiments of bug-hunt-areas-15): the five faults fixed in #12745, what was read clean, the screens on a sandbox
 - bug-hunt-areas-page-facts.md: Bug hunt of page facts (area 106, 2026-12-05): elements shown by the visit's facts and the page's record; nothing to fix in page_facts.php, one issue (#13420), what was read clean
+- bug-hunt-areas-page-home-claim.md: Bug hunt of making a page the home page (page_home.php, Edit Page, designer save, template apply): one-statement claim, no draft or binned home page; what read clean
 - bug-hunt-areas-page-revisions.md: The bug hunt of page revisions (2026-12-05, PR #13798): three History faults fixed, the page id reuse left as issue #13808 (fixed on the create side), what was read clean [decision: decisions-made-product-171.md]
 - bug-hunt-areas-page-transitions.md: Bug hunt of page transitions (2026-12-08): Page transition, Keep across pages and pg_page_scroll.js; three fixes and what read clean
 - bug-hunt-areas-page-type-pane.md: Bug hunt of the designer's Page Type pane (includes/fn/page_type_pane.php, edit_page.php?properties=1, #13890): the type change leftovers it fixed, the issues it opened, what read clean [decision: decisions-made-product-173.md]
@@ -689,6 +691,7 @@
 - bug-hunt-areas-site-icon.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left
 - bug-hunt-areas-site-identity.md: Bug hunt of the site's identity (2026-12-02): site name, logo, site icon, app icon, default share image, from Settings to every page's head; what it fixed, what read clean
 - bug-hunt-areas-site-imports.md: Bug hunt of the site-builder imports (2026-11-28, IB1 to IB3): Squarespace, Webflow, Wix and collection readers and their writers; what was fixed, what read clean, what was left
+- bug-hunt-areas-site-log-list.md: Bug hunt of the Site Log list (2026-12-09): error_log times read with their zone, the Warning type read from the level only, the year selects holding the range; what was read clean
 - bug-hunt-areas-site-page-toolbar.md: Bug hunt of the editor toolbar over a site page (2026-12-01): open bar shut on slow pages, cookie notice over it, bar inserted twice, Ctrl+E, touch targets; what read clean
 - bug-hunt-areas-site-problem-report.md: Bug hunts of the site problem report summary (SR1) and the panel JavaScript error collector (SR4), 2026-12-05: folding faults fixed in two rounds, what read clean
 - bug-hunt-areas-site-search-stats.md: Bug hunt of the site search statistics (2026-12-05, #13799): click-only terms left out of the term list and count; the Turkish capital I fold sent to #13804; what read clean [decision: decisions-made-product-170.md]

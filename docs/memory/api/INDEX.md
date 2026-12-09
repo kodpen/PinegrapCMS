@@ -245,6 +245,7 @@
 - workspace-api-status-checkins.md: Workspace API for a channel's status update and check-ins - POST …/status, POST …/checkins, POST /workspace/checkins/{id}/answer - who may call each and the checks shared with the panel
 - workspace-assistant-requests-agents.md: GET /workspace/assistant-requests agent filter (CA5 #9770): agent:<id> and model:<id>, both row shapes, proposals kept out, the reader's reach first, label on a registry agent's row
 - workspace-canvas-api.md: The canvas as one thing in the API and MCP (CO7, #9231): GET /workspace/canvases/{id} with its parts and one list of versions, tables bound and taken off, a new version of a part
+- workspace-canvas-motion-route.md: POST /workspace/messages/{id}/canvas/motion: the canvas animation operations it takes, why it is a route of its own and an MCP tool, the edit route taking the same ones
 - workspace-canvas-versions-api.md: CA15 canvas routes: an older version of a part put back, an agent's edit undone (person only, no MCP tool), the tables a page may bind; checks and dry runs from the panel's writers
 - workspace-channel-agent-wake-api.md: POST /workspace/channels/{id}/agents/{agent_id}/wake (PR #9798): a person sets an application agent's scheduled wakes over the API as /wake does, person only, off MCP, refusals
 - workspace-channel-agents-api-reads.md: The agents a channel can still take (addable on GET /workspace/channels/{id}/agents) and the agent card route over the API and MCP: fields, readers, refusals (PR #9766)
