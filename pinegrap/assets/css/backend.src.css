@@ -2617,6 +2617,20 @@ body:not(.toolbar) .software-content > #footer {
     transition: none;
   }
 }
+/* On a touch screen a 15 px arrow beside a link the width of the row is
+   missed: the tap lands on the link and leaves the page instead of opening
+   the branch. Rows and arrows get a finger's size there; the spacer of a row
+   without children grows with them, so the labels still line up. */
+@media (pointer: coarse) {
+  #menu .pg-explorer-side .tree-row {
+    min-height: 2.75rem;
+  }
+  #menu .pg-explorer-side .tree-toggle {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.75rem;
+  }
+}
 
 /* One of the two at a time: the rows, or the panel one of them opened. */
 #menu .pg-menu-panel {
