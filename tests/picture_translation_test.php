@@ -477,3 +477,202 @@ function test_picture_translation_queue_script()
 		'reason' => array(true, true, false, false, false, false), 'edit' => array(true, false, false, false),
 		'tone' => array('pg-button-quiet', 'pg-button-fill'), 'end' => array('D', 'L2', 'F1')), $r, 'left counts what is waiting or drawing; the reason goes once drawn; Look by hand offers the editor once the run ends; Stop is quiet, Continue the fill; the end line counts the rows to look at by hand, after the failed ones');
 }
+
+// The words of a list of words, as node id => text.
+function picture_translation_nodes($words)
+{
+	$out = array();
+
+	foreach ($words as $word) {
+		$out[$word['node_id']] = $word['text'];
+	}
+
+	return $out;
+}
+
+// A text wholly off the artboard is not counted: left, below, turned out of
+// a corner; one partly on is. With no artboard (a photo) every layer counts.
+function test_picture_translation_off_the_artboard()
+{
+	$doc = picture_translation_doc(array(
+		array('id' => 'on', 'type' => 'text', 'text' => 'On the board', 'x' => 100, 'y' => 100, 'w' => 300, 'h' => 60),
+		array('id' => 'left', 'type' => 'text', 'text' => 'Left of it', 'x' => -400, 'y' => 100, 'w' => 300, 'h' => 60),
+		array('id' => 'below', 'type' => 'sticker', 'label' => 'Below it', 'x' => 100, 'y' => 1100, 'w' => 200, 'h' => 200),
+		array('id' => 'edge', 'type' => 'text', 'text' => 'Touching the edge', 'x' => 1080, 'y' => 100, 'w' => 300, 'h' => 60),
+		array('id' => 'part', 'type' => 'text', 'text' => 'Partly on', 'x' => 1000, 'y' => 100, 'w' => 300, 'h' => 60),
+		array('id' => 'no-box', 'type' => 'text', 'text' => 'No box known'),
+	));
+
+	pg_assert_same(array('on' => 'On the board', 'part' => 'Partly on', 'no-box' => 'No box known'), picture_translation_nodes(pg_picture_tr_doc_words($doc)), 'off the artboard left out, partly on kept');
+	pg_assert_same(array(0, 1, 2), array_map(function ($w) { return $w['position']; }, pg_picture_tr_doc_words($doc)), 'positions count only the kept words');
+
+	// Turned: a long bar whose upright box reaches the board but whose turned
+	// shape lies wholly beyond its corner, and one turned onto the board.
+	$turned = picture_translation_doc(array(
+		array('id' => 'corner', 'type' => 'text', 'text' => 'Past the corner', 'x' => 1040, 'y' => -110, 'w' => 300, 'h' => 20, 'rot' => 45),
+		array('id' => 'into', 'type' => 'text', 'text' => 'Turned onto it', 'x' => -140, 'y' => 500, 'w' => 300, 'h' => 20, 'rot' => 90),
+		array('id' => 'away', 'type' => 'text', 'text' => 'Turned away', 'x' => -310, 'y' => 500, 'w' => 300, 'h' => 20, 'rot' => 0),
+	));
+
+	pg_assert_same(array('into' => 'Turned onto it'), picture_translation_nodes(pg_picture_tr_doc_words($turned)), 'the turn is taken into the test');
+
+	$photo = array('v' => 1, 'source' => array('fileId' => 7, 'width' => 800, 'height' => 600), 'geometry' => array('rot' => 0),
+		'layers' => array(array('id' => 'far', 'type' => 'text', 'text' => 'Far away', 'x' => -5000, 'y' => -5000, 'w' => 100, 'h' => 40)));
+
+	pg_assert_same(array('far' => 'Far away'), picture_translation_nodes(pg_picture_tr_doc_words($photo)), 'no artboard keeps every layer');
+
+	// A still is drawn at rest: a key that would bring a text in is not read.
+	$keyed = picture_translation_doc(array(array('id' => 'k', 'type' => 'text', 'text' => 'Comes in', 'x' => -400, 'y' => 100, 'w' => 300, 'h' => 60,
+		'anim' => array('keys' => array(array('t' => 0, 'x' => 0, 'y' => 0), array('t' => 1000, 'x' => 500, 'y' => 0))))));
+
+	pg_assert_same(array(), pg_picture_tr_doc_words($keyed), 'a still reads the rest only');
+}
+
+// An animation's words: the scenes in play order (the open one from
+// doc.layers, a closed one from its entry), visible, on the artboard at rest
+// or at one of the layer's keys, each node unique, one word once.
+function test_picture_translation_animation_words()
+{
+	$doc = picture_translation_doc(array(
+		array('id' => 'l1', 'type' => 'text', 'text' => 'Second scene', 'x' => 10, 'y' => 10, 'w' => 300, 'h' => 60),
+		array('id' => 'l2', 'type' => 'text', 'text' => 'Spring sale', 'x' => 10, 'y' => 100, 'w' => 300, 'h' => 60),
+	));
+	$doc['scene'] = 's2';
+	$doc['scenes'] = array(
+		array('id' => 's1', 'name' => '', 'layers' => array(
+			array('id' => 'l1', 'type' => 'text', 'text' => 'First scene', 'x' => 10, 'y' => 10, 'w' => 300, 'h' => 60),
+			array('id' => 'l2', 'type' => 'text', 'text' => 'Spring sale', 'x' => 10, 'y' => 100, 'w' => 300, 'h' => 60),
+			array('id' => 'l3', 'type' => 'text', 'text' => 'Never on', 'x' => -900, 'y' => 10, 'w' => 300, 'h' => 60),
+			array('id' => 'l4', 'type' => 'text', 'text' => 'Keyed in', 'x' => -900, 'y' => 10, 'w' => 300, 'h' => 60,
+				'anim' => array('keys' => array(array('t' => 0, 'x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0), array('t' => 2000, 'x' => 1000, 'y' => 0, 'scale' => 1, 'rot' => 0)))),
+			array('id' => 'l5', 'type' => 'sticker', 'label' => 'Hidden one', 'hidden' => true, 'x' => 10, 'y' => 10, 'w' => 100, 'h' => 100),
+		)),
+		array('id' => 's2', 'name' => ''),
+		array('id' => 's3', 'name' => '', 'layers' => array(
+			array('id' => 'l1', 'type' => 'sticker', 'label' => 'Third scene', 'x' => 10, 'y' => 10, 'w' => 100, 'h' => 100),
+		)),
+	);
+
+	$words = pg_picture_tr_anim_words($doc);
+
+	pg_assert_same(array('s1:l1' => 'First scene', 's1:l2' => 'Spring sale', 's1:l4' => 'Keyed in', 's2:l1' => 'Second scene', 's3:l1' => 'Third scene'),
+		picture_translation_nodes($words), 'scenes in play order, a key bringing a layer in, a repeated layer id unique, one word once');
+	pg_assert_same(array(0, 1, 2, 3, 4), array_map(function ($w) { return $w['position']; }, $words), 'positions over every scene');
+	pg_assert_same('label', $words[4]['field'], 'a sticker\'s label');
+	pg_assert_same(pg_tr_hash('Spring sale', 'text'), $words[1]['hash'], 'the same hash as a page\'s words');
+	pg_assert_same($words, pg_picture_tr_anim_words(json_decode(json_encode($doc))), 'object decode reads the same');
+
+	// No scenes, one scene or an open scene not among them: doc.layers alone,
+	// by the layer's own id as a still.
+	$one = picture_translation_doc(array(array('id' => 't1', 'type' => 'text', 'text' => 'Only words', 'x' => 0, 'y' => 0, 'w' => 100, 'h' => 40)));
+	pg_assert_same(array('t1' => 'Only words'), picture_translation_nodes(pg_picture_tr_anim_words($one)), 'no scenes');
+	$one['scenes'] = array(array('id' => 's1'), array('id' => 's2', 'layers' => array(array('id' => 'x', 'type' => 'text', 'text' => 'Not played', 'x' => 0, 'y' => 0, 'w' => 9, 'h' => 9))));
+	$one['scene'] = 's9';
+	pg_assert_same(array('t1' => 'Only words'), picture_translation_nodes(pg_picture_tr_anim_words($one)), 'an open scene not among them is no scenes, as the editor opens it');
+
+	// A layer in a group that moves by keys is counted wherever it rests.
+	$grouped = picture_translation_doc(array(array('id' => 'g1', 'type' => 'text', 'text' => 'Group moves it', 'x' => -900, 'y' => 0, 'w' => 100, 'h' => 40,
+		'grp' => array('a'), 'gfx' => array('a' => array('keys' => array(array('t' => 0, 'x' => 0), array('t' => 900, 'x' => 1000)))))));
+	pg_assert_same(array('g1' => 'Group moves it'), picture_translation_nodes(pg_picture_tr_anim_words($grouped)), 'a group\'s keys count the layer');
+}
+
+// The node ids: a scene's id and the layer's, within 64 characters, never
+// the same for two (scene, layer) pairs.
+function test_picture_translation_animation_node_ids()
+{
+	pg_assert_same('l3', pg_picture_tr_anim_node_id('', 'l3'), 'no scenes: the layer\'s own id');
+	pg_assert_same('s2:l3', pg_picture_tr_anim_node_id('s2', 'l3'), 'scene and layer');
+	pg_assert_same('s2:a:b', pg_picture_tr_anim_node_id('s2', 'a:b'), 'a colon in the layer id');
+
+	$long = pg_picture_tr_anim_node_id('s2', str_repeat('x', 64));
+	pg_assert_true(strlen($long) <= 64, 'a long pair stays within 64');
+	pg_assert_same(':', $long[0], 'hashed, never like a plain pair');
+	pg_assert_true(pg_picture_tr_anim_node_id('a:b', 'c') !== pg_picture_tr_anim_node_id('a', 'b:c'), 'a colon in a scene id never joins two pairs');
+	pg_assert_true(pg_picture_tr_anim_node_id('s1', str_repeat('x', 64)) !== $long, 'two long pairs differ');
+}
+
+// animation.save: the Save animation dialog's choices, numbers and known
+// names only; the validator refuses any other, the kept document carries
+// only a valid one.
+function test_picture_translation_animation_save()
+{
+	$save = array('edge' => 480, 'fps' => 15, 'loop' => 0, 'dither' => true, 'sound' => false);
+	$doc = picture_translation_doc(array());
+
+	$doc['animation'] = array('save' => $save);
+	pg_assert_same('', pg_image_edit_validate($doc)['error'], 'a valid save');
+	pg_assert_true(pg_image_editor_animation_save_valid(array('edge' => 1280, 'fps' => 30)), 'only size and rate');
+
+	$bad = array(
+		'not an object'  => 'gif',
+		'empty'          => array(),
+		'no rate'        => array('edge' => 480),
+		'an unknown rate' => array('edge' => 480, 'fps' => 7),
+		'a string edge'  => array('edge' => '480', 'fps' => 15),
+		'a fraction'     => array('edge' => 480.5, 'fps' => 15),
+		'too large'      => array('edge' => 9000, 'fps' => 15),
+		'a negative loop' => array('edge' => 480, 'fps' => 15, 'loop' => -1),
+		'dither as text' => array('edge' => 480, 'fps' => 15, 'dither' => 'yes'),
+		'sound as 1'     => array('edge' => 480, 'fps' => 15, 'sound' => 1),
+		'an unknown name' => array('edge' => 480, 'fps' => 15, 'codec' => 'x'),
+	);
+
+	foreach ($bad as $label => $value) {
+		$doc['animation'] = array('save' => $value);
+		pg_assert_same('animation', pg_image_edit_validate($doc)['error'], 'refused: ' . $label);
+	}
+
+	// A browser's animation member without a save is left to the strip.
+	$doc['animation'] = array('source' => 7, 'base' => 2, 'format' => 'gif');
+	pg_assert_same('', pg_image_edit_validate($doc)['error'], 'an opened animation\'s member');
+
+	// Kept: the server's source, base and format with the valid save.
+	$sent = json_decode(json_encode(array('v' => 1, 'artboard' => array('width' => 100, 'height' => 100), 'layers' => array(), 'animation' => array('source' => 99, 'save' => $save))));
+	$kept = json_decode(pg_image_editor_animation_doc_json($sent, 7, 2, 'gif'), true);
+	pg_assert_same(array('source' => 7, 'base' => 2, 'format' => 'gif', 'save' => $save), $kept['animation'], 'the save kept beside the server\'s marker');
+	pg_assert_same($save, pg_image_editor_animation_save_of($kept), 'read back');
+
+	$sent->animation->save = (object) array('edge' => 480, 'fps' => 7);
+	$kept = json_decode(pg_image_editor_animation_doc_json($sent, 7, 2, 'gif'), true);
+	pg_assert_same(array('source' => 7, 'base' => 2, 'format' => 'gif'), $kept['animation'], 'an invalid save is not kept');
+	pg_assert_same(null, pg_image_editor_animation_save_of($kept), 'saved before: none');
+	pg_assert_same(null, pg_image_editor_animation_save_of(null), 'no document');
+
+	// The dialog sends its choices with the document.
+	$render = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
+	pg_assert_contains('animation: { save: ', $render, 'Save to Files sends the dialog\'s choices');
+}
+
+// The live document of an animation is of kind animation: only a version
+// the animation action wrote, in a format a copy is made in; a canvas's or a
+// photo's kind is as before.
+function test_picture_translation_animation_kind()
+{
+	$canvas = picture_translation_doc(array());
+	$animation = $canvas;
+	$animation['animation'] = array('source' => 7, 'base' => 0, 'format' => 'webm');
+
+	pg_assert_same('animation', pg_picture_tr_version_kind(array('source' => 'animation', 'doc_json' => json_encode($animation)), json_decode(json_encode($animation))), 'an animation');
+	pg_assert_same('canvas', pg_picture_tr_version_kind(array('source' => 'save', 'doc_json' => json_encode($animation)), json_decode(json_encode($animation))), 'the member alone proves nothing');
+	pg_assert_same('canvas', pg_picture_tr_version_kind(array('source' => 'save', 'doc_json' => json_encode($canvas)), json_decode(json_encode($canvas))), 'a canvas');
+
+	$animation['animation']['format'] = 'pdf';
+	pg_assert_same('', pg_picture_tr_version_kind(array('source' => 'animation', 'doc_json' => json_encode($animation)), json_decode(json_encode($animation))), 'a PDF of the scenes is no animation to copy');
+
+	$live = picture_translation_body('includes/fn/picture_translation.php', 'pg_picture_tr_live_doc');
+	pg_assert_contains('pg_picture_tr_version_kind(', $live, 'the live document asks the version\'s kind');
+	pg_assert_contains("'save'", $live, 'and answers the animation\'s save');
+
+	// Not drawn yet: the panel's list and draw and the server's job leave an
+	// animation alone until its copy is made.
+	pg_assert_contains("'animation'", picture_translation_body('includes/fn/picture_translation.php', 'pg_picture_tr_languages_answer'), 'the Languages list');
+	pg_assert_contains("'animation'", picture_translation_body('includes/fn/picture_translation.php', 'pg_picture_tr_draw_answer'), 'the panel\'s draw');
+
+	// The prune keeps a live animation (its bytes match its newest version,
+	// a video's with no size) and drops it once changed outside the editor.
+	$row = array('doc_json' => json_encode($animation), 'size' => 5000, 'width' => 0, 'height' => 0);
+	pg_assert_true(pg_picture_tr_holds_version($row, '/x.webm', null, function () { return true; }), 'an animation holding its bytes is live');
+	pg_assert_same('', pg_picture_tr_prune_reason(true, false, true), 'kept');
+	pg_assert_false(pg_picture_tr_holds_version($row, '/x.webm', null, function () { return false; }), 'changed outside the editor');
+	pg_assert_true(pg_picture_tr_holds_version($row, '', 5000, null), 'in the object store, by its size');
+}
