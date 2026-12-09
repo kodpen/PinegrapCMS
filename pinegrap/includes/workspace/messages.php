@@ -26,6 +26,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_MESSAGE_MAX', 4000);
 
 /**
+ * How many levels of later messages, each deleted before the one above it,
+ * ws_message_delete_traces_map() reads; one query a level.
+ */
+define('WS_DELETE_TRACE_DEPTH', 8);
+
+/**
  * One message row.
  *
  * @param int $message_id
@@ -2615,17 +2621,21 @@ function ws_message_delete($viewer, $message, $as_app = 0)
  * deleted." in its place: only when somebody else wrote after it, in its
  * place or in the discussion opened on it, before the delete. Somebody else
  * is a person, a guest, an e-mail or an agent; the sender's own messages, a
- * system line and an application that is no agent do not count. A message
- * deleted before the rule was installed ($from) keeps going without a
- * trace. Pure.
+ * system line and an application that is no agent do not count. A later
+ * message itself deleted for everyone at or before this delete counts only
+ * when its own line stayed (traced): the readers saw that line, never an
+ * answer gone without one. A message deleted before the rule was installed
+ * ($from) keeps going without a trace. Pure.
  *
  * @param array   $message ws_messages row: sender_kind, sender_id, deleted_at
  *                         (the moment of a delete still to come for the
  *                         confirmation's question)
  * @param array[] $later   the messages written after it, each sender_kind,
  *                         sender_id, kind, created_at, agent (an
- *                         application that is an agent) and answer (an MCP
- *                         agent's answer, kept in the asker's name)
+ *                         application that is an agent), answer (an MCP
+ *                         agent's answer, kept in the asker's name) and, for
+ *                         one deleted for everyone, deleted_at and traced
+ *                         (its own line stayed)
  * @param int     $from    ws_message_delete_trace_from(); 0 leaves no trace
  * @return bool
  */
@@ -2641,6 +2651,13 @@ function ws_message_delete_traces($message, $later, $from = 0)
         $kind = (string) ($row['sender_kind'] ?? '');
 
         if (((int) ($row['created_at'] ?? 0) > $deleted_at) || ($kind === 'system') || ((string) ($row['kind'] ?? '') === 'system')) {
+            continue;
+        }
+
+        // Deleted before this delete: only its own line was on the screen.
+        $gone = (int) ($row['deleted_at'] ?? 0);
+
+        if (($gone > 0) && ($gone <= $deleted_at) && empty($row['traced'])) {
             continue;
         }
 
@@ -2696,11 +2713,16 @@ function ws_message_delete_trace_from()
  * (ws_message_delete_traces()), with the senders written after each read in
  * one query: in its place after it, and in the discussion opened on it.
  *
- * @param array[] $rows ws_messages rows; one with deleted_at 0 is weighed as
- *                      if deleted now (the delete confirmation)
+ * A later message deleted for everyone before the delete is read on its own
+ * (gone_id) and its own line asked of this map in turn, a level deeper; a
+ * chain deeper than WS_DELETE_TRACE_DEPTH is taken as leaving its lines.
+ *
+ * @param array[] $rows  ws_messages rows; one with deleted_at 0 is weighed as
+ *                       if deleted now (the delete confirmation)
+ * @param int     $depth how many levels of later deleted messages deep
  * @return bool[] by message id, for the rows that leave one
  */
-function ws_message_delete_traces_map($rows)
+function ws_message_delete_traces_map($rows, $depth = 0)
 {
     $from = 0;
     $asked = array();
@@ -2723,12 +2745,17 @@ function ws_message_delete_traces_map($rows)
         ? "IF(EXISTS (SELECT 1 FROM ws_ai_requests r WHERE r.reply_message_id = m.id AND r.agent = 'mcp' AND r.status = 'answered'), 1, 0)"
         : "0";
     // The senders after each message, once each with their first moment;
-    // a system line never counts and is left out here.
-    $pick = "SELECT d.id AS of_id, m.sender_kind, m.sender_id, " . $answer . " AS answer, MIN(m.created_at) AS created_at
+    // a system line never counts and is left out here. A later message
+    // deleted at or before the delete comes on its own row (gone_id), as
+    // its own line decides whether it counts.
+    $at = "IF(d.deleted_at > 0, d.deleted_at, " . $now . ")";
+    $gone = "(m.deleted_at > 0 AND m.deleted_at <= " . $at . ")";
+    $pick = "SELECT d.id AS of_id, m.sender_kind, m.sender_id, " . $answer . " AS answer, MIN(m.created_at) AS created_at,
+            IF(" . $gone . ", m.id, 0) AS gone_id, IF(" . $gone . ", m.deleted_at, 0) AS gone_at
         FROM ws_messages d JOIN ws_messages m ON %s
         WHERE d.id IN (" . $ids . ") AND m.sender_kind <> 'system' AND m.kind <> 'system'
-            AND m.created_at <= IF(d.deleted_at > 0, d.deleted_at, " . $now . ")
-        GROUP BY d.id, m.sender_kind, m.sender_id, answer";
+            AND m.created_at <= " . $at . "
+        GROUP BY d.id, m.sender_kind, m.sender_id, answer, gone_id, gone_at";
     $sql = sprintf($pick, "m.channel_id = d.channel_id AND m.id > d.id");
 
     if (pg_schema_has('ws_threads')) {
@@ -2736,10 +2763,12 @@ function ws_message_delete_traces_map($rows)
     }
 
     $later = array();
+    $gone = array();
 
     foreach ((array) db_items($sql) as $row) {
         $row['agent'] = false;
         $row['answer'] = !empty($row['answer']);
+        $of = $asked[(int) $row['of_id']];
 
         if ($row['sender_kind'] === 'app') {
             $app = ws_app_sender((int) $row['sender_id']);
@@ -2747,7 +2776,31 @@ function ws_message_delete_traces_map($rows)
             $row['agent'] = !empty($app['agent']) || !empty($app['claude']) || !empty($app['ai']);
         }
 
+        if ((int) $row['gone_id'] > 0) {
+            // The sender's own line and an application that is no agent
+            // never count, whatever their own line: not asked further.
+            if ((!$row['answer'] && ($row['sender_kind'] === (string) $of['sender_kind']) && ((int) $row['sender_id'] === (int) $of['sender_id']))
+                || (($row['sender_kind'] === 'app') && !$row['agent'])) {
+                continue;
+            }
+
+            $row['deleted_at'] = (int) $row['gone_at'];
+            $gone[(int) $row['gone_id']] = array('id' => (int) $row['gone_id'], 'kind' => 'message', 'sender_kind' => $row['sender_kind'],
+                'sender_id' => (int) $row['sender_id'], 'deleted_at' => (int) $row['gone_at']);
+        }
+
         $later[(int) $row['of_id']][] = $row;
+    }
+
+    if (!empty($gone)) {
+        // A later message's own line depends only on the messages after it.
+        $lines = ($depth < WS_DELETE_TRACE_DEPTH) ? ws_message_delete_traces_map(array_values($gone), $depth + 1) : array_fill_keys(array_keys($gone), true);
+
+        foreach ($later as $of_id => $list) {
+            foreach ($list as $key => $row) {
+                $later[$of_id][$key]['traced'] = ((int) $row['gone_id'] > 0) && !empty($lines[(int) $row['gone_id']]);
+            }
+        }
     }
 
     $traces = array();

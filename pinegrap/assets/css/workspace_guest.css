@@ -261,6 +261,13 @@ body.pg-guest {
   word-break: break-all;
 }
 
+/* A message deleted after somebody else wrote: the line only, in the
+   panel's look (.ws-msg-deleted). */
+.pg-guest-deleted .pg-guest-body {
+  font-style: italic;
+  color: var(--pg-fg-2);
+}
+
 .pg-guest-quote {
   display: block;
   width: 100%;

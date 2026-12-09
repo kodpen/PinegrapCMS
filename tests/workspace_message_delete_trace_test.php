@@ -165,3 +165,86 @@ function test_workspace_message_delete_trace_deleter_line_bare()
 	pg_assert_contains('message.thread = null;', $part, 'the deleter\'s line drops its discussion bar');
 	pg_assert_contains('message.quotes = [];', $part, 'the deleter\'s line drops the messages it answered');
 }
+
+function test_workspace_message_delete_trace_later_deleted_without_its_line()
+{
+	// Mehmet answered and deleted his answer before Ayşe's delete; nobody
+	// wrote after his answer, so it went without a line of its own.
+	$later = array(workspace_message_delete_trace_test_later('user', 4, array('deleted_at' => 1800, 'traced' => false)));
+
+	pg_assert_false(ws_message_delete_traces(workspace_message_delete_trace_test_message(), $later, WS_DELETE_TRACE_TEST_FROM),
+		'a later message deleted without its line is not somebody else');
+}
+
+function test_workspace_message_delete_trace_later_deleted_with_its_line()
+{
+	$later = array(workspace_message_delete_trace_test_later('user', 4, array('deleted_at' => 1800, 'traced' => true)));
+
+	pg_assert_true(ws_message_delete_traces(workspace_message_delete_trace_test_message(), $later, WS_DELETE_TRACE_TEST_FROM),
+		'a later message whose own line stayed counts');
+}
+
+function test_workspace_message_delete_trace_later_deleted_after_this_delete()
+{
+	// Readers saw the answer at the moment of the delete.
+	$later = array(workspace_message_delete_trace_test_later('user', 4, array('deleted_at' => WS_DELETE_TRACE_TEST_AT + 50, 'traced' => false)));
+
+	pg_assert_true(ws_message_delete_traces(workspace_message_delete_trace_test_message(), $later, WS_DELETE_TRACE_TEST_FROM),
+		'a later message deleted after this delete still counts');
+}
+
+function test_workspace_message_delete_trace_later_deleted_before_the_rule()
+{
+	// Deleted before ws_delete_trace_from: its own line never stayed.
+	$answer = array('id' => 11, 'sender_kind' => 'user', 'sender_id' => 4, 'kind' => 'message', 'created_at' => 1600, 'deleted_at' => 900);
+	$own = ws_message_delete_traces($answer, array(workspace_message_delete_trace_test_later('user', 5, array('created_at' => 1650))), WS_DELETE_TRACE_TEST_FROM);
+	$later = array(workspace_message_delete_trace_test_later('user', 4, array('deleted_at' => 900, 'traced' => $own)));
+
+	pg_assert_false($own, 'deleted before the rule: no line of its own');
+	pg_assert_false(ws_message_delete_traces(workspace_message_delete_trace_test_message(), $later, WS_DELETE_TRACE_TEST_FROM),
+		'a later message deleted before the rule is not somebody else');
+}
+
+function test_workspace_message_delete_trace_chain_of_two()
+{
+	// Ayşe (3) writes A, Mehmet (4) answers B, Ali (5) answers C.
+	$c = array('id' => 12, 'sender_kind' => 'user', 'sender_id' => 5, 'kind' => 'message', 'created_at' => 1700, 'deleted_at' => 1750);
+	$b = array('id' => 11, 'sender_kind' => 'user', 'sender_id' => 4, 'kind' => 'message', 'created_at' => 1600, 'deleted_at' => 1800);
+
+	// Ali deletes C, the last one: no line. Mehmet then deletes B: C went
+	// without a line, so B is the last one too. Ayşe's A follows.
+	$c_line = ws_message_delete_traces($c, array(), WS_DELETE_TRACE_TEST_FROM);
+	$b_line = ws_message_delete_traces($b, array(workspace_message_delete_trace_test_later('user', 5, array('created_at' => 1700, 'deleted_at' => 1750, 'traced' => $c_line))), WS_DELETE_TRACE_TEST_FROM);
+	$a_line = ws_message_delete_traces(workspace_message_delete_trace_test_message(), array(
+		workspace_message_delete_trace_test_later('user', 4, array('deleted_at' => 1800, 'traced' => $b_line)),
+		workspace_message_delete_trace_test_later('user', 5, array('created_at' => 1700, 'deleted_at' => 1750, 'traced' => $c_line)),
+	), WS_DELETE_TRACE_TEST_FROM);
+
+	pg_assert_false($c_line, 'C was the last one');
+	pg_assert_false($b_line, 'B followed only by C gone without a line');
+	pg_assert_false($a_line, 'A followed only by lines gone without a trace');
+
+	// Had Ali written once more after C (D, kept), C leaves its line and so
+	// do B and A.
+	$d = workspace_message_delete_trace_test_later('user', 5, array('created_at' => 1720));
+	$c_line = ws_message_delete_traces($c, array(workspace_message_delete_trace_test_later('user', 6, array('created_at' => 1720))), WS_DELETE_TRACE_TEST_FROM);
+	$b_line = ws_message_delete_traces($b, array(workspace_message_delete_trace_test_later('user', 5, array('created_at' => 1700, 'deleted_at' => 1750, 'traced' => $c_line)), $d), WS_DELETE_TRACE_TEST_FROM);
+
+	pg_assert_true($c_line, 'C followed by somebody else keeps its line');
+	pg_assert_true($b_line, 'B followed by C\'s line keeps its line');
+	pg_assert_true(ws_message_delete_traces(workspace_message_delete_trace_test_message(), array(
+		workspace_message_delete_trace_test_later('user', 4, array('deleted_at' => 1800, 'traced' => $b_line)),
+	), WS_DELETE_TRACE_TEST_FROM), 'A followed by B\'s line keeps its line');
+}
+
+function test_workspace_message_delete_trace_map_reads_later_lines()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+	$start = strpos($source, 'function ws_message_delete_traces_map(');
+	$part = ($start === false) ? '' : substr($source, $start, 6000);
+
+	// The map tells a later message deleted before this delete apart and
+	// asks its own line of itself.
+	pg_assert_contains('gone_id', $part, 'the map reads each later deleted message by its id');
+	pg_assert_contains('ws_message_delete_traces_map(', substr($part, 40), 'the map weighs a later deleted message\'s own line');
+}

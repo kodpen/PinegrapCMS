@@ -133,3 +133,38 @@ function test_ws_guest_signature_mark_changes_with_a_task_card()
 	pg_assert_true(ws_guest_signature_mark($row, 3400000000) !== ws_guest_signature_mark($row, 3400000060));
 	pg_assert_same('', ws_guest_signature_mark(null, 5));
 }
+
+function test_ws_guest_row_shown_lists_a_kept_line()
+{
+	pg_assert_same('line', ws_guest_row_shown(array('id' => 150, 'deleted_at' => 0), array()));
+}
+
+function test_ws_guest_row_shown_draws_a_trace_only_when_it_stayed()
+{
+	// Deleted after somebody else wrote: the bare line, as the panel draws it.
+	pg_assert_same('trace', ws_guest_row_shown(array('id' => 150, 'deleted_at' => 2000), array(150 => true)));
+	// Deleted while nobody else had written after it: left out as before.
+	pg_assert_same('', ws_guest_row_shown(array('id' => 150, 'deleted_at' => 2000), array()));
+	pg_assert_same('', ws_guest_row_shown(array('id' => 150, 'deleted_at' => 2000), array(151 => true)));
+}
+
+function test_ws_guest_deleted_sql_reads_deletes_since_the_rule()
+{
+	pg_assert_same("deleted_at = 0", ws_guest_deleted_sql(0));
+	pg_assert_same("(m.deleted_at = 0 OR m.deleted_at >= '1000')", ws_guest_deleted_sql(1000, 'm.'));
+}
+
+function test_ws_guest_trace_line_is_bare()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
+
+	pg_assert_contains("'deleted'      => lang('This message was deleted.')", $source, 'the line\'s words are the panel\'s translated text');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js');
+	$start = strpos($js, 'function drawTrace(');
+	$part = ($start === false) ? '' : substr($js, $start, 1200);
+
+	pg_assert_contains("t('deleted')", $part, 'the trace line reads "This message was deleted."');
+	pg_assert_true(strpos($part, 'pg-guest-tool') === false, 'nothing to act on in a trace line');
+	pg_assert_true(strpos($part, 'message.html') === false, 'never the words of the message');
+}
