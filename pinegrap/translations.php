@@ -664,6 +664,7 @@ $row_pictures = ($group === 'pictures') ? pg_tr_picture_files(array_column($rows
 // How many pictures the queue would draw for this user (up to its bound).
 $picture_queue_count = ($group === 'pictures') ? count(pg_picture_tr_queue()) : 0;
 $open_picture_label = lang('Edit in Artifact Canvas');
+$open_animation_label = lang('Edit this animation in the Artifact Canvas');
 
 // The editor rows.
 $output_rows = '';
@@ -699,8 +700,13 @@ foreach ($rows as $row) {
                     <button type="button" class="pg-tr-show-all d-none" aria-controls="pg_tr_source_' . $row_id . '" aria-expanded="false">' . lang('Show all') . '</button>
                     <div class="pg-tr-marks">'
                         . ($row_owner ? '<span class="pg-pill pg-tone-gray">' . h($index_owner_label($row_owner['kind'], $row_owner_name)) . '</span>' : '')
-                        . implode('', array_map(function ($picture) use ($open_picture_label) {
-                            return '<button type="button" class="badge badge-subtle theme-secondary border pg-tr-picture" data-pg-image-edit="' . h($picture['name']) . '" title="' . h($open_picture_label) . '"><i class="bi bi-image me-1" aria-hidden="true"></i>' . h($picture['name']) . '<span class="visually-hidden"> · ' . h($open_picture_label) . '</span></button>';
+                        . implode('', array_map(function ($picture) use ($open_picture_label, $open_animation_label) {
+                            // An animation's badge carries the film icon and
+                            // says what it opens; it opens as a still's does.
+                            $picture_moves = pg_tr_picture_is_animation($picture['name']);
+                            $picture_label = $picture_moves ? $open_animation_label : $open_picture_label;
+
+                            return '<button type="button" class="badge badge-subtle theme-secondary border pg-tr-picture" data-pg-image-edit="' . h($picture['name']) . '" title="' . h($picture_label) . '">' . ($picture_moves ? '<i class="bi bi-film me-1" aria-hidden="true"></i>' : '<i class="bi bi-image me-1" aria-hidden="true"></i>') . h($picture['name']) . '<span class="visually-hidden"> · ' . h($picture_label) . '</span></button>';
                         }, isset($row_pictures[$row_id]) ? $row_pictures[$row_id] : array()))
                         . (($row['kind'] === 'seo') ? '<span class="pg-pill pg-tone-gray">SEO</span>' : '')
                         . ($row_markup ? '<span class="pg-pill pg-tone-gray">HTML</span>' : '')

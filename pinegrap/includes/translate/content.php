@@ -114,6 +114,19 @@ function pg_tr_picture_files($string_ids)
     return $files;
 }
 
+/**
+ * Whether a picture of the Pictures group is named as an animation: a GIF,
+ * MP4 or WebM file, whose badge carries the film icon. An APNG or animated
+ * WebP keeps the picture icon, as its extension is a still's too. Pure.
+ *
+ * @param string $name file name
+ * @return bool
+ */
+function pg_tr_picture_is_animation($name)
+{
+    return in_array(strtolower((string) pathinfo((string) $name, PATHINFO_EXTENSION)), array('gif', 'mp4', 'webm'), true);
+}
+
 /* ---------------------------------------------------------------------------
    The cookie window, for a language with no language file
    ---------------------------------------------------------------------------

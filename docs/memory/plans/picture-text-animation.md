@@ -29,7 +29,7 @@ description: Plan (owner 2026-12-09): a saved Artifact Canvas animation or video
 - PS4 (M) After PS2: the host's ffmpeg.
 - PS5 (L) After PS4: video clips.
 - PS6 (S) After PS5: close-out.
-- Their texts: `picture-text-animation-steps-store.md` (PA1, PA2), `-steps-copy.md` (PA3, PA4), `-steps-page.md` (PA5, PA6), `-steps-server.md` (PS); screens in words `-screens.md`.
+- Their texts: the panel's steps PA1 to PA6 have landed (#14677 to #14717), their lasting rules in `core/picture-text-overview.md`; the server's in `picture-text-animation-steps-server.md`.
 - Claim as `[plan:picture-text-animation] PA<n> — <topic>` (`PS<n>` for the server's).
 
 ## What about the server?

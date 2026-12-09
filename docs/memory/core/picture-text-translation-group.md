@@ -19,6 +19,7 @@ module: picture_translation
 
 ## What does a row show?
 - On the group's view each text names the pictures it comes from (`pg_tr_picture_files()`, same bound), as a badge button with `data-pg-image-edit` (title "Edit this image in the Artifact Canvas"), which opens the file in the Artifact Canvas (`ui/image-editor-callers.md`); the loader is printed only when such a badge is listed.
+- An animation's badge (a `.gif`, `.mp4` or `.webm` name, `pg_tr_picture_is_animation()`) carries the film icon (`bi-film`) and the title "Edit this animation in the Artifact Canvas" (owner, poll 88; PA6, #14717). An APNG or animated WebP keeps the picture icon: its extension is a still's too.
 
 ## What does the empty group say?
 - The list reads "None yet" (as the Cookie window), never "Not scanned": Update lists no picture before a page showing it is saved in the Visual Page Editor or opened in another language. The panel carries a note of its own saying which pictures are listed and when, and the empty panel says the same instead of "press Update".
@@ -26,4 +27,4 @@ module: picture_translation
 - A chosen group is the one current row: All pages is current only with no page and no group, and a page link or All pages leaves the group (before, a page pressed while a group was open stayed in the group).
 
 ## Tests?
-- `tests/picture_translation_group_test.php`. Checked in a sandbox (#10102): a picture no page showed neither counted nor sent; counts per language; the extraction dropping a picture with no live document.
+- `tests/picture_translation_group_test.php` (the badge too). Checked in a sandbox (#10102): a picture no page showed neither counted nor sent; counts per language; the extraction dropping a picture with no live document.

@@ -100,7 +100,7 @@ function pg_dashboard_widget_18($request, $user)
                 files.size
              FROM files
              LEFT JOIN folder ON files.folder = folder.folder_id
-             WHERE " . $fm_where . "
+             WHERE " . $fm_where . pg_picture_tr_hidden_sql('files.id') . "
              ORDER BY files.size DESC, files.id ASC
              LIMIT " . (int) $fm_largest_limit
         );
@@ -456,6 +456,10 @@ function pg_dashboard_files_needs_optimizing($user, $limit)
     }
 
     $condition = pg_dashboard_files_optimize_condition(pg_optimizable_image_types(), pg_dashboard_files_large_image_bytes());
+
+    // A language's picture of a translated Artifact Canvas picture is in no
+    // file list: it is made again from its source, never optimized by hand.
+    $where .= pg_picture_tr_hidden_sql('files.id');
 
     $result = mysqli_query(
         db::$con,

@@ -166,7 +166,7 @@ function pg_dashboard_v2_card_files($user, $period, $compare, $parts = array())
         "SELECT files.id, files.name, files.type, files.size, files.timestamp
          FROM files
          LEFT JOIN folder ON files.folder = folder.folder_id
-         WHERE " . $where . "
+         WHERE " . $where . pg_picture_tr_hidden_sql('files.id') . "
          ORDER BY files.id DESC
          LIMIT 3") as $file) {
         $rows[] = array(
