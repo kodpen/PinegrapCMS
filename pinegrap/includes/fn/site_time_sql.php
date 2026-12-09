@@ -121,7 +121,15 @@ function pg_site_time_sql($column, $format, $from, $to, $zone = null, $now = nul
             return $column;
         }
 
-        return $column . (($shift > 0) ? ' + ' : ' - ') . abs($shift);
+        // The timestamp columns are INT UNSIGNED: MySQL refuses "col - n"
+        // for a row below n (a 0 timestamp) with "BIGINT UNSIGNED value is
+        // out of range" and the whole query fails. Read as signed, such a
+        // row gives FROM_UNIXTIME(negative), which is NULL.
+        if ($shift < 0) {
+            return 'CAST(' . $column . ' AS SIGNED) - ' . abs($shift);
+        }
+
+        return $column . ' + ' . $shift;
     };
 
     if (count($segments) == 1) {

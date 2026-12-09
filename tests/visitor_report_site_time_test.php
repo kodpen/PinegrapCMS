@@ -93,7 +93,7 @@ function test_site_time_sql_shifts_a_window_in_the_other_season()
 	$to = strtotime('2026-01-31 23:59:59 Europe/Berlin');
 
 	pg_assert_same(
-		"FROM_UNIXTIME(visitors.start_timestamp - 3600, '%m')",
+		"FROM_UNIXTIME(CAST(visitors.start_timestamp AS SIGNED) - 3600, '%m')",
 		pg_site_time_sql('visitors.start_timestamp', '%m', $from, $to, 'Europe/Berlin', $summer_now)
 	);
 }
@@ -155,4 +155,51 @@ function test_visitor_report_reads_days_in_site_time()
 function test_site_time_sql_without_a_window()
 {
 	pg_assert_same("FROM_UNIXTIME(visitors.start_timestamp, '%m')", pg_site_time_sql('visitors.start_timestamp', '%m', null, null, 'Europe/Berlin', pg_test_site_time_berlin_now()));
+}
+
+// The timestamp columns are INT UNSIGNED: MySQL refuses "col - 3600" for a
+// row below 3600 (a 0 timestamp) with "BIGINT UNSIGNED value is out of
+// range" and the whole report query fails. A shift back reads the column as
+// signed, so such a row gives NULL instead of an error.
+function test_site_time_sql_shifts_back_on_a_signed_column()
+{
+	$summer_now = strtotime('2026-07-15 12:00:00 UTC');
+	$from = strtotime('2026-01-01 00:00:00 Europe/Berlin');
+	$to = strtotime('2026-07-15 00:00:00 Europe/Berlin');
+	$change = strtotime('2026-03-29 01:00:00 UTC');
+
+	pg_assert_same(
+		"FROM_UNIXTIME(CASE WHEN orders.order_date < " . $change . " THEN CAST(orders.order_date AS SIGNED) - 3600 ELSE orders.order_date END, '%d')",
+		pg_site_time_sql('orders.order_date', '%d', $from, $to, 'Europe/Berlin', $summer_now)
+	);
+
+	// A Turkish site with orders from before 2016, when Istanbul was at
+	// +02:00 in winter, shifts those back every day of the year.
+	$sql = pg_site_time_sql('orders.order_date', '%Y', strtotime('2015-01-10 UTC'), strtotime('2015-02-10 UTC'), 'Europe/Istanbul', pg_test_site_time_berlin_now());
+
+	pg_assert_same("FROM_UNIXTIME(CAST(orders.order_date AS SIGNED) - 3600, '%Y')", $sql);
+}
+
+// Half-hour and 45-minute zones: Lord Howe moves by 30 minutes, Adelaide
+// (+09:30) by an hour, Kathmandu (+05:45) never.
+function test_site_time_shifts_in_odd_offset_zones()
+{
+	$now = strtotime('2026-07-15 12:00:00 UTC');
+	$from = strtotime('2026-01-01 00:00:00 UTC');
+	$to = strtotime('2026-01-31 00:00:00 UTC');
+
+	pg_assert_same(array(array('until' => null, 'shift' => 1800)), pg_site_time_shifts($from, $to, 'Australia/Lord_Howe', $now));
+	pg_assert_same(array(array('until' => null, 'shift' => 3600)), pg_site_time_shifts($from, $to, 'Australia/Adelaide', $now));
+	pg_assert_same(array(array('until' => null, 'shift' => 0)), pg_site_time_shifts($from, $to, 'Asia/Kathmandu', $now));
+	pg_assert_same(array(array('until' => null, 'shift' => 0)), pg_site_time_shifts($from, $to, 'UTC', $now));
+}
+
+// A visit stored with a 0 start time would make MIN(start_timestamp) 0, the
+// window would collapse to now and every row would lose its shift: the
+// Date filter window starts at the oldest real visit, as the Order Report's.
+function test_visitor_report_site_time_window_skips_zero_timestamps()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_visitor_report.php');
+
+	pg_assert_contains('db_value("SELECT MIN(start_timestamp) FROM visitors WHERE start_timestamp > 0")', $source, 'Date filter window start');
 }
