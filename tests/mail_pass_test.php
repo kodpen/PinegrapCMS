@@ -132,3 +132,51 @@ function test_mail_pass_footer_only_from_an_attribute()
 	pg_assert_true(pg_mail_pass('<div class="f" data-pg-mail-footer>Address</div>')['has_footer'], 'an attribute without a value');
 	pg_assert_true(pg_mail_pass('<div title="a > b" data-pg-mail-footer="">Address</div>')['has_footer'], 'after a value with a sign');
 }
+
+function test_mail_pass_leaves_var_in_links_and_text_attributes()
+{
+	$out = pg_mail_pass('<body><a href="https://shop.example/?q=var(--a, b)" title="Use var(--brand, red)" style="color:var(--c, #111)">x</a>'
+		. '<img alt="var(--x, y) explained" src="x.png"><svg><path fill="var(--bs-primary, #0d6efd)" d=""></path></svg></body>', array('--brand' => '#047857'));
+
+	pg_assert_contains('href="https://shop.example/?q=var(--a, b)"', $out['html'], 'a link keeps its address');
+	pg_assert_contains('title="Use var(--brand, red)"', $out['html'], 'a title keeps its words');
+	pg_assert_contains('alt="var(--x, y) explained"', $out['html'], 'an alt text keeps its words');
+	pg_assert_contains('style="color:#111"', $out['html'], 'a style is written');
+	pg_assert_contains('fill="#0d6efd"', $out['html'], 'a presentation attribute is written');
+	pg_assert_contains('<p data-x=\'var(--a, b)\' style=color:#222>', pg_mail_pass('<p data-x=\'var(--a, b)\' style=color:var(--c,#222)>t</p>')['html'], 'single-quoted and unquoted values');
+}
+
+function test_mail_pass_commented_out_footer_is_no_footer()
+{
+	$html = '<body><p>Hi</p><!-- <div data-pg-mail-footer><a href="#pgmail-unsubscribe">Unsubscribe</a></div> --></body>';
+	$out = pg_mail_pass($html);
+
+	pg_assert_false($out['has_footer'], 'a footer in a comment is not drawn, the campaign footer must stay');
+	pg_assert_true(strpos($out['html'], 'pgmail-unsubscribe') === false, 'the comment is taken out with its link');
+
+	$mso = pg_mail_pass('<body><!--[if mso]><table><tr><td><![endif]--><p>x</p><!--[if mso]></td></tr></table><![endif]--><!--[if !mso]><!--><b>y</b><!--<![endif]--></body>');
+	pg_assert_contains('<!--[if mso]><table><tr><td><![endif]-->', $mso['html'], 'an Outlook conditional comment stays');
+	pg_assert_contains('<!--[if !mso]><!--><b>y</b><!--<![endif]-->', $mso['html'], 'a revealed conditional comment stays');
+}
+
+function test_mail_pass_head_without_its_end_tag()
+{
+	$out = pg_mail_pass('<html><head><title>T</title><body><p>x</p></body></html>');
+
+	pg_assert_same(1, substr_count(strtolower($out['html']), '<head'), 'one head');
+	pg_assert_contains('<head>' . pg_mail_pass_head_style() . '<title>T</title>', $out['html'], 'the style at the start of the head');
+
+	$no_body = pg_mail_pass('<html lang="tr"><p>x</p></html>');
+	pg_assert_same(1, substr_count($no_body['html'], '<html'), 'one html element');
+	pg_assert_contains('<html lang="tr"><head><meta charset="utf-8">' . pg_mail_pass_head_style() . '</head><p>x</p></html>', $no_body['html'], 'a head made after the html tag');
+}
+
+function test_mail_pass_twice_is_the_same()
+{
+	$vars = array('--bs-primary' => '#047857');
+	$once = pg_mail_pass(mail_pass_test_render() . '<!-- note -->', $vars);
+	$twice = pg_mail_pass($once['html'], $vars);
+
+	pg_assert_same($once['html'], $twice['html'], 'a second pass changes nothing');
+	pg_assert_same($once['has_footer'], $twice['has_footer'], 'nor the footer answer');
+}
