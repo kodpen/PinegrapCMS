@@ -19,7 +19,7 @@
 #eg-hero .eg-term-bar span{margin-left:.6rem;font-size:.8rem;color:#8a93a6}
 #eg-hero .eg-term-body{padding:1.2rem 1.3rem 1.4rem;min-height:15rem}
 #eg-hero .eg-l{line-height:1.7;white-space:pre-wrap;word-break:break-word;opacity:0;animation:egIn .35s ease forwards;animation-delay:calc(var(--i) * .55s + .3s)}
-#eg-hero .eg-l b{color:oklch(.8 .15 150);font-weight:600}
+#eg-hero .eg-l .eg-p{color:oklch(.8 .15 150);font-weight:600}
 #eg-hero .eg-out{color:#aab3c5;margin-bottom:.35rem}
 #eg-hero .eg-caret{display:inline-block;width:.55rem;height:1.05em;vertical-align:-.15em;background:var(--eg-ac2);animation:egBlink 1s steps(1) infinite}
 @keyframes egIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
