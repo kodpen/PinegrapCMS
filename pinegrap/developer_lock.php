@@ -10,10 +10,16 @@
 
 include('init.php');
 $user = validate_user();
-validate_area_access($user, 'manager');
+// The lock stands in front of pages a User role account with edit rights
+// may open (welcome.php, the panel's home, is locked by default), so it
+// takes every role those pages take.
+validate_area_access($user, 'user');
 
-// The PIN is an optional config constant; without it there is nothing to unlock against.
-if (!defined('DEVELOPER_PIN')) {
+// The PIN is an optional config constant; without it, or with an empty or
+// blank one, nothing is locked and there is nothing to unlock against.
+$developer_pin = pg_developer_pin(defined('DEVELOPER_PIN') ? DEVELOPER_PIN : '');
+
+if ($developer_pin === '') {
     output_error(lang('Developer PIN is not configured.'));
 }
 
@@ -22,7 +28,7 @@ include_once('liveform.class.php');
 
 $liveform = new liveform('developer_lock');
 $SUser = $_SESSION['sessionusername'];
-$pin_length = strlen(DEVELOPER_PIN);
+$pin_length = strlen($developer_pin);
 
 // if the form has not been submitted
 if (!$_POST) {
@@ -116,7 +122,7 @@ if (!$_POST) {
 } else {
     validate_token_field();
     $liveform_settings = new liveform('developer_lock');
-    $pin = str_replace("'", '', is_string($_POST['pin'] ?? null) ? $_POST['pin'] : '');
+    $pin = trim(str_replace("'", '', is_string($_POST['pin'] ?? null) ? $_POST['pin'] : ''));
 
     // The PIN is a few digits shared by everyone it unlocks for: without a
     // limit every value can be tried in turn. Wrong PINs are counted by the
@@ -125,9 +131,9 @@ if (!$_POST) {
     // the PIN is compared.
     pg_login_throttle_guard($SUser);
 
-    if (hash_equals((string) DEVELOPER_PIN, (string) $pin)) {
+    if (hash_equals($developer_pin, (string) $pin)) {
         pg_login_throttle_pass($SUser);
-        $hash = md5($pin);
+        $hash = md5($developer_pin);
         $query = "UPDATE user
                   SET user_devpasspin = ?
                   WHERE user_username = ?";
