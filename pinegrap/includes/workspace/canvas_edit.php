@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_board.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_groups.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_chart.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_data_write.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
 
 /**
  * The operations an edit takes.
@@ -33,7 +34,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_data_write.php');
  */
 function ws_canvas_edit_ops()
 {
-    return array('add', 'replace', 'remove', 'text', 'box', 'svg', 'style', 'order', 'name', 'lock', 'size', 'background', 'scene', 'chart', 'data', 'group', 'ungroup');
+    return array('add', 'replace', 'remove', 'text', 'box', 'svg', 'style', 'order', 'name', 'lock', 'size', 'background', 'scene', 'chart', 'data', 'group', 'ungroup', 'key', 'key_move', 'key_remove');
 }
 
 /**
@@ -414,6 +415,17 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
             continue;
         }
 
+        if (in_array($kind, ws_canvas_key_ops(), true)) {
+            $changed = ws_canvas_key_op($doc, $op);
+
+            if (!is_array($changed)) {
+                return $fail($changed, $i);
+            }
+
+            $doc = $changed;
+            continue;
+        }
+
         if (($kind === 'add') && array_key_exists('type', $op) && ($op['type'] !== 'svg')) {
             if (!in_array($op['type'], array_merge(ws_canvas_write_types(), array('data')), true)) {
                 return $fail('type', $i);
@@ -712,7 +724,7 @@ function ws_canvas_edit_error_text($error)
         case 'too_many':
             return lang(array('string' => 'At most {var:1} operations at once.', 'vars' => ws_canvas_edit_max_ops()));
         case 'op':
-            return lang('An operation is one of add, replace, remove, text, box, svg, style, order, name, lock, size, background, scene, chart, data, group or ungroup.');
+            return lang('Operations are add, replace, remove, text, box, svg, style, order, name, lock, size, background, scene, chart, data, group, ungroup, key, key_move and key_remove.');
         case 'layer':
             return lang('That layer is not on the canvas.');
         case 'locked':
@@ -755,6 +767,14 @@ function ws_canvas_edit_error_text($error)
             return lang('A scene operation is add, choose, remove, transition, duration, rename or move, its scene named by its id or its name; a name is up to 80 letters no other scene has, a position counts from 1; a canvas of one scene has none to choose, remove, rename or move.');
         case 'group':
             return lang('group takes members, two layers or more of the open scene named by their id or name, not all in one group already; ungroup takes group, the id of a group of the open scene (grp in the read).');
+        case 'key':
+            return lang('Key operations name a layer or a group (its id from grp), t in ms from 0 to the animation\'s length (motion.duration in the read), and only values in range: x and y -16000 to 16000, scale 0.05 to 10, rot -3600 to 3600 degrees, opacity 0 to 1, ease linear, out, in, in-out, back or bounce; key_move also takes new_t.');
+        case 'key_none':
+            return lang('There is no key at that time: see keys in the read.');
+        case 'key_group':
+            return lang('That group is not on the open scene: give its id as grp in the read shows it.');
+        case 'still':
+            return lang('Redactions never move.');
         case 'scenes':
             return lang(array('string' => 'A canvas holds at most {var:1} scenes.', 'vars' => ws_canvas_board_scene_max()));
         case 'chart_kind':

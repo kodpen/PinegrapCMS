@@ -8,7 +8,7 @@ description: Start file of the agent-canvas-* cluster: an agent designs on a Wor
 - Owner (2026-11-11, #8762): no second tool beside the canvas; it is strengthened until a design comes out through the API, in every channel the agent is added to (`workflow/decisions-made-workspace-16.md`).
 
 ## What binds every part?
-- One set of operations for the API route, the MCP tool made from it and the assistants' `edit_canvas`; a new operation goes into all three and into the route's `of` list, which `check_api_schema.php` reads.
+- One set of operations for the API route, its MCP tool and the assistants' `edit_canvas`; a new one goes into all three and the `of` list (keys: a route of their own).
 - A layer the server writes is one the editor's model (`assets/js/pg_image_editor_model.js`) accepts: each kind has a test that runs the same step through the model in Node.
 - The limits: artboard 16 to 8000 pixels, a document of 1 MB, 20 operations a call, 30 scenes for an agent.
 - Each write is a new version made by the agent (kept with the original and the last ten), its picture pending until the server or a member's browser draws it.
@@ -19,7 +19,7 @@ description: Start file of the agent-canvas-* cluster: an agent designs on a Wor
 - Drawing a canvas from SVG and reading one, who may: `agent-canvas-svg.md`.
 - The SVG taken apart into a layer per element: `agent-canvas-layers.md`; texts and pictures as their own layers: `agent-canvas-split-parts.md`.
 - Edits in place (the operations, 409 when stale, the agent's version, Undo): `agent-canvas-edit.md`.
-- Layers written one by one (text, picture, shape, icon, style, order, name, lock, the fonts route): `agent-canvas-layer-writes.md`; group and ungroup: `agent-canvas-groups.md`.
+- Layers written one by one (text, picture, shape, icon, style, order, name, lock, the fonts route): `agent-canvas-layer-writes.md`; group and ungroup: `agent-canvas-groups.md`; animation keys: `agent-canvas-keys.md`.
 - The board's size, background and scenes: `agent-canvas-scenes.md`.
 - Templates a person marks and an agent fills: `agent-canvas-templates.md`; a .pptx, Tabler, styles: `agent-canvas-ready-content.md`; stock photos: `agent-canvas-stock-photos.md`.
 - Ready layouts drawn from the guide, filled the same way: `agent-canvas-layouts.md`.

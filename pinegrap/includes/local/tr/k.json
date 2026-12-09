@@ -241,6 +241,7 @@
     "Key link": "Anahtar bağlantısı",
     "Key link (otpauth://)": "Anahtar bağlantısı (otpauth://)",
     "Key moment": "Önemli gelişme",
+    "Key operations name a layer or a group (its id from grp), t in ms from 0 to the animation's length (motion.duration in the read), and only values in range: x and y -16000 to 16000, scale 0.05 to 10, rot -3600 to 3600 degrees, opacity 0 to 1, ease linear, out, in, in-out, back or bounce; key_move also takes new_t.": "Anahtar işlemleri bir katmanı ya da bir grubu (grp'deki kimliğiyle), 0'dan animasyonun uzunluğuna (okumadaki motion.duration) kadar ms cinsinden t'yi ve yalnızca aralığındaki değerleri belirtir: x ve y -16000 ile 16000, scale 0.05 ile 10, rot -3600 ile 3600 derece, opacity 0 ile 1, ease linear, out, in, in-out, back veya bounce; key_move ayrıca new_t alır.",
     "Key to add by hand (groups of four)": "Elle eklenecek anahtar (dörtlü gruplar)",
     "Keyboard": "Klavye",
     "Keyboard Shortcuts": "Klavye Kısayolları",
