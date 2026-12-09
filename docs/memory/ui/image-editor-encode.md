@@ -24,3 +24,4 @@ module: image_editor
 ## How is it tested?
 - `tests/image_editor_encode_test.php` under Node: the APNG chunk by chunk with CRCs and sequence numbers, read back by GD and `pg_image_is_animated_png()`; WebP muxed from GD's stills and parsed; the session's order; the model's formats.
 - Chromium's `ImageDecoder` decoded both formats with the right frame count, pixels and alpha, in the worker and on the page (checked by hand, not in CI).
+- The server writes the same three formats in PHP: `image-editor-encode-server.md`.
