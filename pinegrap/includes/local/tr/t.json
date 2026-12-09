@@ -3425,6 +3425,7 @@
     "The chosen event's sample goes only to this address, with the header X-Pinegrap-Test: 1; no other subscription, flow or channel hears it.": "Seçilen olayın örneği yalnız bu adrese, X-Pinegrap-Test: 1 başlığıyla gider; başka abonelik, akış ya da kanal duymaz.",
     "The chosen file could not be found.": "Seçilen dosya bulunamadı.",
     "The chosen folder is gone or in the Recycle Bin. The gallery shows nothing until another folder is chosen or the folder is restored.": "Seçilen klasör silinmiş ya da Geri Dönüşüm Kutusu'nda. Başka bir klasör seçilene ya da klasör geri getirilene kadar galeri hiçbir şey göstermez.",
+    "The chosen item takes a light fill of the accent and a 1 px frame in it; a side list's link takes the fill alone and a heavier name. It carries aria-current. No bar on its left edge.": "Seçili öğe vurgu renginin açık dolgusunu ve o renkte 1 px çerçeve alır; yan listedeki bağlantı yalnızca dolguyu ve daha kalın adı alır. aria-current taşır. Sol kenarında çubuk yoktur.",
     "The chosen open problems are closed with this reason.": "Seçilen açık sorunlar bu nedenle kapatılır.",
     "The chosen open problems go to this person.": "Seçilen açık sorunlar bu kişiye verilir.",
     "The chosen operator's account is deleted: visitors cannot start a chat": "Seçilen operatörün hesabı silinmiş: ziyaretçiler sohbet başlatamaz",

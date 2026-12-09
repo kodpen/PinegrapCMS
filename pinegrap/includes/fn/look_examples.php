@@ -193,6 +193,8 @@ function pg_look_examples($prefix = 'light')
             . '</div><p class="pg-text-meta">' . h(lang('A title says what happened and with what: no greeting, no label with a colon. Hover shows the quick actions in place of the time.')) . '</p>',
     );
 
+    $sections = array_merge($sections, pg_look_examples_no_bar_sections($p));
+
     // A drawer as Application Access' #api_new and Contacts › Privacy centre
     // draw it: a dialog.drawer opened through pgUI, 480 px off the right edge
     // (a sheet from the bottom under 576 px), one form inside. Drawn here in
@@ -234,6 +236,88 @@ function pg_look_examples($prefix = 'light')
     $sections[] = pg_look_examples_round_section($p);
 
     return $sections;
+}
+
+/**
+ * The three looks that replace a coloured bar on a card's or a row's left
+ * edge: a chosen item, a card of a kind and a state badge
+ * (plans/side-stripe-recipes.md). Each says its meaning by a word, an icon
+ * or aria-current, never by colour alone.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array list of array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_no_bar_sections($p)
+{
+    $note = function ($title, $text, $time, $chosen) {
+        return '<a href="#" class="pg-list-row' . ($chosen ? ' pg-chosen' : '') . '"' . ($chosen ? ' aria-current="true"' : '') . '>'
+            . '<span class="pg-icon-tile pg-tone-blue" aria-hidden="true"><span class="bi bi-journal-text"></span></span><div class="pg-list-row-main">'
+            . '<div class="pg-list-row-head"><span class="pg-list-row-title">' . h($title) . '</span><span class="pg-list-row-time">' . h($time) . '</span></div>'
+            . '<div class="pg-list-row-text">' . h($text) . '</div></div></a>';
+    };
+    $link = function ($label, $icon, $chosen) {
+        return '<a href="#" class="pg-list-row' . ($chosen ? ' pg-chosen-fill' : '') . '"' . ($chosen ? ' aria-current="page"' : '') . '>'
+            . '<span class="bi ' . $icon . '" aria-hidden="true"></span><span>' . h($label) . '</span></a>';
+    };
+    $kind = function ($tone, $icon, $label, $title, $text) {
+        return '<div class="pg-kind-card ' . $tone . '"><div class="pg-kind-head">'
+            . '<span class="pg-icon-tile" aria-hidden="true"><span class="bi ' . $icon . '"></span></span>'
+            . '<div class="pg-kind-name"><span class="pg-kind-label">' . h($label) . '</span><strong class="pg-list-row-title">' . h($title) . '</strong></div></div>'
+            . '<div class="pg-kind-body pg-text-2">' . h($text) . '</div></div>';
+    };
+    $state = function ($title, $badge) {
+        return '<div class="pg-list-row"><div class="pg-list-row-main"><div class="pg-list-row-head">'
+            . '<span class="pg-list-row-title">' . h($title) . '</span>' . $badge . '</div></div></div>';
+    };
+    $dot = function ($tone, $word, $title) {
+        return '<div class="pg-look-line"><span class="pg-state-dot ' . $tone . '" role="img" aria-label="' . h($word) . '" title="' . h($word) . '"></span>'
+            . '<span class="pg-text-2">' . h($title) . '</span></div>';
+    };
+
+    return array(
+        array(
+            'id'      => 'chosen',
+            'title'   => lang('Chosen item'),
+            'classes' => array('.pg-chosen', '.pg-chosen-fill', 'aria-current="true"', 'aria-current="page"', '.pg-list-row'),
+            'html'    => '<div class="pg-look-rows">'
+                . $note(lang('Price list for December'), lang('Wholesale discounts and delivery times.'), lang('41 min'), true)
+                . $note(lang('Meeting notes'), lang('Who calls the supplier, and when.'), lang('Yesterday'), false)
+                . '</div>'
+                . '<nav class="pg-look-rows pg-look-narrow" aria-label="' . h(lang('Settings')) . '">'
+                . $link(lang('General'), 'bi-sliders', false)
+                . $link(lang('Notifications'), 'bi-bell', true)
+                . $link(lang('Privacy'), 'bi-shield-lock', false)
+                . '</nav>'
+                . '<p class="pg-text-meta">' . h(lang('The chosen item takes a light fill of the accent and a 1 px frame in it; a side list\'s link takes the fill alone and a heavier name. It carries aria-current. No bar on its left edge.')) . '</p>',
+        ),
+        array(
+            'id'      => 'kind',
+            'title'   => lang('Card of a kind'),
+            'classes' => array('.pg-kind-card', '.pg-kind-head', '.pg-kind-name', '.pg-kind-label', '.pg-kind-body', '.pg-icon-tile', '.pg-tone-violet', '.pg-tone-blue', '.pg-kind-strip', '.pg-kind-strip-text'),
+            'html'    => '<div class="pg-look-stack">'
+                . $kind('pg-tone-violet', 'bi-check2-circle', lang('Decision'), lang('We ship on Mondays and Thursdays'), lang('Orders after 14:00 go out on the next shipping day.'))
+                . $kind('pg-tone-blue', 'bi-journal-text', lang('Shared note'), lang('Price list for December'), lang('Wholesale discounts and delivery times.'))
+                . '<div class="pg-kind-strip pg-tone-amber"><span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-pin-angle"></span></span>'
+                . '<span class="pg-kind-strip-text pg-text-2"><strong>' . h(lang('Pinned')) . '</strong> · ' . h(lang('Price list for December')) . '</span>'
+                . '<button type="button" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Show')) . '</button></div>'
+                . '</div>'
+                . '<p class="pg-text-meta">' . h(lang('A plain framed card; its kind is said by the icon tile and a short label in its head. A bar across a list\'s top is a strip on the quiet fill, the icon first.')) . '</p>',
+        ),
+        array(
+            'id'      => 'state',
+            'title'   => lang('State badge'),
+            'classes' => array('.pg-pill', '.pg-tone-rose', '.pg-tone-amber', '.pg-state-dot', 'role="img"', '.pg-unread-dot', '.pg-unread-title', '.pg-status-line', '.pg-tone-teal'),
+            'html'    => '<div class="pg-look-rows">'
+                . $state(lang('Answer the customer about the refund'), '<span class="pg-pill pg-tone-rose">' . h(lang('Urgent')) . '</span>')
+                . $state(lang('Update the shop\'s prices'), '<span class="pg-pill pg-tone-amber">' . h(lang('High')) . '</span>')
+                . '</div><div class="pg-look-stack">'
+                . $dot('pg-tone-rose', lang('Urgent'), lang('Call the supplier'))
+                . '<div class="pg-look-line"><span class="pg-unread-title"><span class="pg-unread-dot" aria-hidden="true"></span>' . h(lang('New message from Ayşe Demir')) . '</span><span class="visually-hidden">' . h(lang('Unread')) . '</span></div>'
+                . '<div class="pg-status-line pg-tone-teal"><span class="bi bi-check2-circle" aria-hidden="true"></span>' . h(lang('On track')) . '</div>'
+                . '</div>'
+                . '<p class="pg-text-meta">' . h(lang('A state is a badge with its word beside the title; with no room, an 8 px dot named by the word. Unread is the bolder title after the accent dot; a status line is quiet text with its icon first.')) . '</p>',
+        ),
+    );
 }
 
 /**

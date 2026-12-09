@@ -293,3 +293,289 @@ function pg_look_markup_counts($source, $ext, array $skip = array(), $path = '')
 
 	return $counts;
 }
+
+/**
+ * The stylesheets whose side bars are counted, relative to pinegrap/: the
+ * panel stylesheets, the Workspace's guest and approval pages and the
+ * visual designer's own screens. Only the bar is counted in the last ones.
+ *
+ * @return array
+ */
+function pg_look_bar_stylesheets()
+{
+	return array_merge(pg_look_stylesheets(), array(
+		'assets/css/workspace_guest.css',
+		'assets/css/workspace_approval.css',
+		'assets/css/style_designer.css',
+		'assets/css/style_designer_theme_drawer.css',
+		'assets/css/style_designer_console.css',
+	));
+}
+
+/**
+ * The rules of a stylesheet as selector and body, comments removed; a rule
+ * inside @media or another rule is listed with its own selector, and the
+ * declarations of an outer rule before a nested one stay with the outer.
+ *
+ * @param string $css
+ * @return array list of array(selector, body)
+ */
+function pg_look_css_rules($css)
+{
+	$css = (string) preg_replace('#/\*.*?\*/#s', ' ', (string) $css);
+	$stack = array();
+	$rules = array();
+	$buf = '';
+	$len = strlen($css);
+
+	for ($i = 0; $i < $len; $i++) {
+		$c = $css[$i];
+
+		if ($c === '{') {
+			// Text before the last ";" belongs to the enclosing rule.
+			$cut = strrpos($buf, ';');
+			if (($cut !== false) && $stack) {
+				$stack[count($stack) - 1][1] .= substr($buf, 0, $cut + 1);
+				$buf = substr($buf, $cut + 1);
+			}
+			$stack[] = array(trim($buf), '');
+			$buf = '';
+		} elseif ($c === '}') {
+			if ($stack) {
+				$frame = array_pop($stack);
+				$rules[] = array($frame[0], $frame[1] . $buf);
+			}
+			$buf = '';
+		} else {
+			$buf .= $c;
+		}
+	}
+
+	return $rules;
+}
+
+/**
+ * What a colour of a side edge is: 'none' (transparent), 'line' (a border
+ * or rule token: a quotation's line, a divider), 'surface' (a surface
+ * token: the gap between two segments), 'token' (any other token, an
+ * accent or a state) or 'other' (a literal, currentColor). The first var()
+ * names the colour, so color-mix() of a line token is a line.
+ *
+ * @param string $colour
+ * @return string
+ */
+function pg_look_bar_colour_kind($colour)
+{
+	$colour = strtolower(trim((string) $colour));
+
+	if ($colour === 'transparent') {
+		return 'none';
+	}
+	if (!preg_match('/var\(\s*(--[a-z0-9-]+)/', $colour, $m)) {
+		return 'other';
+	}
+	if (preg_match('/^--(?:pg|bs)-border-color|^--pg-rule$|-line$/', $m[1])) {
+		return 'line';
+	}
+	if (preg_match('/^--(?:pg-bg-|pg-surface|bs-body-bg$|pgie-surface$)/', $m[1])) {
+		return 'surface';
+	}
+
+	return 'token';
+}
+
+/**
+ * The width of a border or a shadow offset in px, or null when it is not a
+ * length the check can read (a var(), a percentage).
+ *
+ * @param string $value
+ * @return float|null
+ */
+function pg_look_bar_length($value)
+{
+	$value = strtolower(trim((string) $value));
+	$keywords = array('thin' => 1, 'medium' => 3, 'thick' => 5, '0' => 0);
+
+	if (isset($keywords[$value])) {
+		return (float) $keywords[$value];
+	}
+	if (preg_match('/^(-?\d*\.?\d+)(px|rem|em)$/', $value, $m)) {
+		return (float) $m[1] * (($m[2] === 'px') ? 1 : 16);
+	}
+
+	return null;
+}
+
+/**
+ * A value split on spaces or commas outside parentheses.
+ *
+ * @param string $value
+ * @param string $sep ' ' or ','
+ * @return array
+ */
+function pg_look_bar_split($value, $sep)
+{
+	$parts = array();
+	$depth = 0;
+	$cur = '';
+
+	foreach (str_split((string) $value) as $c) {
+		if ($c === '(') {
+			$depth++;
+		} elseif ($c === ')') {
+			$depth--;
+		}
+		$split = ($depth === 0) && (($sep === ',') ? ($c === ',') : ctype_space($c));
+		if ($split) {
+			if (trim($cur) !== '') {
+				$parts[] = trim($cur);
+			}
+			$cur = '';
+		} else {
+			$cur .= $c;
+		}
+	}
+	if (trim($cur) !== '') {
+		$parts[] = trim($cur);
+	}
+
+	return $parts;
+}
+
+/**
+ * Whether one box-shadow value draws a side bar: an inset shadow offset 2 px
+ * or more to the right with no vertical offset, blur or spread, in a colour
+ * that is not transparent, a line or a surface.
+ *
+ * @param string $value
+ * @return bool
+ */
+function pg_look_bar_shadow($value)
+{
+	foreach (pg_look_bar_split(preg_replace('/\s*!important\s*$/i', '', (string) $value), ',') as $shadow) {
+		$parts = pg_look_bar_split($shadow, ' ');
+		if (!in_array('inset', array_map('strtolower', $parts), true)) {
+			continue;
+		}
+		$lengths = array();
+		$colour = '';
+		foreach ($parts as $part) {
+			if (strtolower($part) === 'inset') {
+				continue;
+			}
+			$len = pg_look_bar_length($part);
+			if ($len !== null) {
+				$lengths[] = $len;
+			} else {
+				$colour .= ' ' . $part;
+			}
+		}
+		if ((count($lengths) >= 2) && ($lengths[0] >= 2) && (max(array_map('abs', array_slice($lengths, 1))) == 0)
+			&& !in_array(pg_look_bar_colour_kind($colour === '' ? 'currentColor' : $colour), array('none', 'line', 'surface'), true)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * How many side bars a stylesheet draws: a rule that colours the left or
+ * inline-start edge alone 2 px wide or more, by border-left or
+ * border-inline-start (the shorthand, or the -width with a colour in the
+ * same rule) or by an inset box-shadow of <n>px 0 0. A rule that only
+ * recolours that edge with a token (a state on a bar set elsewhere) counts
+ * too. Not a bar: an edge in a line token (a quotation's line, a divider),
+ * in a surface token (the gap between two segments), transparent (kept for
+ * a hover), a width the check cannot read (a var()), a 1 px hairline, and
+ * any rule whose selector names a drag or a drop (the line where a dragged
+ * item lands). Comments are left out; the look's own blocks are counted.
+ *
+ * @param string $css
+ * @return int
+ */
+function pg_look_bar_count($css)
+{
+	$count = 0;
+
+	foreach (pg_look_css_rules($css) as $rule) {
+		list($selector, $body) = $rule;
+
+		if (($selector === '') || ($selector[0] === '@') || preg_match('/drag|drop/i', $selector)) {
+			continue;
+		}
+		$width = null;
+		$colour = null;
+		$colour_only = null;
+
+		foreach (pg_look_declarations('{' . $body . '}') as $d) {
+			list($property, $value) = $d;
+			$value = trim(preg_replace('/\s*!important\s*$/i', '', $value));
+
+			if (($property === 'border-left') || ($property === 'border-inline-start')) {
+				$width = 3.0;
+				$colour = 'currentColor';
+				$colour_only = null;
+				$style_none = false;
+				$rest = array();
+				foreach (pg_look_bar_split($value, ' ') as $part) {
+					$len = pg_look_bar_length($part);
+					if ($len !== null) {
+						$width = $len;
+					} elseif (preg_match('/^var\(\s*--[a-z0-9-]*(?:width|size)\b/i', $part)) {
+						$width = null;
+					} elseif (in_array(strtolower($part), array('none', 'hidden'), true)) {
+						$style_none = true;
+					} elseif (!in_array(strtolower($part), array('solid', 'dashed', 'dotted', 'double', 'groove', 'ridge', 'inset', 'outset'), true)) {
+						$rest[] = $part;
+					}
+				}
+				if ($style_none) {
+					$width = 0.0;
+				}
+				if ($rest) {
+					$colour = implode(' ', $rest);
+				}
+			} elseif (($property === 'border-left-width') || ($property === 'border-inline-start-width')) {
+				$width = pg_look_bar_length($value);
+			} elseif (($property === 'border-left-color') || ($property === 'border-inline-start-color')) {
+				$colour = $value;
+				if ($width === null) {
+					$colour_only = $value;
+				}
+			} elseif (($property === 'box-shadow') && pg_look_bar_shadow($value)) {
+				$count++;
+			}
+		}
+
+		if (($width !== null) && ($width >= 2) && ($colour !== null)
+			&& !in_array(pg_look_bar_colour_kind($colour), array('none', 'line', 'surface'), true)) {
+			$count++;
+		} elseif (($width === null) && ($colour_only !== null) && (pg_look_bar_colour_kind($colour_only) === 'token')) {
+			$count++;
+		}
+	}
+
+	return $count;
+}
+
+/**
+ * Every side bar of a stylesheet with its selector, for a reader looking
+ * for them (php tools/check_look.php --bars <file>).
+ *
+ * @param string $css
+ * @return array list of selectors, one entry a bar
+ */
+function pg_look_bar_selectors($css)
+{
+	$out = array();
+
+	foreach (pg_look_css_rules($css) as $rule) {
+		$n = pg_look_bar_count($rule[0] . '{' . $rule[1] . '}');
+		for ($i = 0; $i < $n; $i++) {
+			$out[] = preg_replace('/\s+/', ' ', $rule[0]);
+		}
+	}
+
+	return $out;
+}
