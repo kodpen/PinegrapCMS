@@ -17,6 +17,8 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/theme_preview.php');
+
 $user = validate_user();
 validate_area_access($user, 'manager');
 
@@ -40,8 +42,12 @@ $preview_style_key = (isset($_SESSION['software']['preview_theme_id']) && is_sca
 switch (($_GET['mode'] ?? '')) {
     // If user has selected a style from the pick list, then update current style.
     case 'preview':
-        if ($preview_style_key !== '') {
-            $_SESSION['software']['preview_style'][$preview_style_key] = (int) ($_GET['style_id'] ?? 0);
+        // 0 is the Default option; an id that names no style (deleted in
+        // another window) is not kept, as the page would be drawn blank.
+        $picked_style_id = (int) ($_GET['style_id'] ?? 0);
+
+        if (($preview_style_key !== '') && (($picked_style_id === 0) || pg_theme_preview_style_exists($picked_style_id))) {
+            $_SESSION['software']['preview_style'][$preview_style_key] = $picked_style_id;
         }
 
         break;
@@ -55,6 +61,11 @@ switch (($_GET['mode'] ?? '')) {
             ($preview_style_key !== '')
             && !empty($_SESSION['software']['device_type'])
             && (isset($_SESSION['software']['preview_style'][$preview_style_key]) == true)
+            // A style deleted since it was picked is not written: a page on a
+            // style that does not exist is drawn blank. Nor is a row kept for
+            // a previewed theme deleted since it was chosen.
+            && (!$_SESSION['software']['preview_style'][$preview_style_key] || pg_theme_preview_style_exists($_SESSION['software']['preview_style'][$preview_style_key]))
+            && (((string) $_SESSION['software']['preview_theme_id'] === '') || pg_theme_preview_theme_exists($_SESSION['software']['preview_theme_id']))
         ) {
             // If the user is currently previewing the activated theme or the "none" theme,
             // then update the activated style for the page.

@@ -17,6 +17,8 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/theme_preview.php');
+
 $user = validate_user();
 validate_area_access($user, 'manager');
 
@@ -29,9 +31,19 @@ pg_request_single_values(array('mode', 'id'));
 // do different things depending on mode
 switch (($_GET['mode'] ?? '')) {
     // if the user has selected to preview a theme, then do that
-    case 'preview':    
+    case 'preview':
+        // '' is the "-None-" option, a number a theme. An id that names no
+        // theme (deleted, another kind of file, typed by hand) is previewed
+        // as the activated theme, as an id not given is: kept in the session
+        // it linked the site's home page as every page's stylesheet.
+        $requested_theme_id = pg_theme_preview_requested_id($_GET['id'] ?? null);
+
+        if (($requested_theme_id !== null) && ($requested_theme_id !== '') && !pg_theme_preview_theme_exists($requested_theme_id)) {
+            $requested_theme_id = null;
+        }
+
         // if a theme ID was not passed, then set the user to preview the activated desktop theme
-        if (isset($_GET['id']) == FALSE) {
+        if ($requested_theme_id === null) {
             // do things differently based on the device type (i.e. desktop or mobile)
             switch ($_SESSION['software']['device_type'] ?? '') {
                 // if the device type is desktop then get the activated desktop theme id
@@ -70,7 +82,7 @@ switch (($_GET['mode'] ?? '')) {
 
         // else a theme ID was passed, so set it in the session
         } else {
-            $_SESSION['software']['preview_theme_id'] = $_GET['id'];
+            $_SESSION['software']['preview_theme_id'] = $requested_theme_id;
         }
         
         // send user back to where they came from, so the user can preview the theme

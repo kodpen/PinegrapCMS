@@ -6520,12 +6520,20 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $query = "SELECT id, name FROM files WHERE id = ?";
             $result = db_q($query, array((string) $_SESSION['software']['preview_theme_id'])) or output_error('Query failed.');
             $row = mysqli_fetch_assoc($result);
-            $theme_id = $row['id'];
-            $theme_name = $row['name'];
-            
-            $stylesheet =
-                '<link rel="stylesheet" type="text/css" href="' . OUTPUT_PATH . h($theme_name) .
-                    '?v=' . @filemtime(FILE_DIRECTORY_PATH . '/' . $theme_name) . '">';
+
+            // A theme deleted while it is previewed has no row: the page
+            // goes without a theme, as the "-None-" option draws it, instead
+            // of linking the site's home page as its stylesheet.
+            if ($row) {
+                $theme_id = $row['id'];
+                $theme_name = $row['name'];
+
+                $stylesheet =
+                    '<link rel="stylesheet" type="text/css" href="' . OUTPUT_PATH . h($theme_name) .
+                        '?v=' . @filemtime(FILE_DIRECTORY_PATH . '/' . $theme_name) . '">';
+            } else {
+                $stylesheet = '';
+            }
         
         // else the user has selected "-None-" from the theme preview pick list, so don't include a stylesheet
         } else {
