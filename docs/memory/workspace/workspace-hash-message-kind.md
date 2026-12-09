@@ -1,6 +1,6 @@
 ---
 name: workspace-hash-message-kind
-description: The Message kind of the # list (PR #14695): a message of the box's channel found by its number, its words or as the latest, tagged as <#message:N> or gone to with Shift+Enter
+description: The Message kind of the # list (PR #14696): a message of the box's channel found by its number, its words or as the latest, tagged as <#message:N> or gone to with Shift+Enter
 ---
 
 ## Where is it offered?
