@@ -15,7 +15,7 @@ description: A channel's records watch, summary and Claude, Pinegrap AI and voic
 - An archived channel is refused with 403 `forbidden` ("This channel is archived. It can be read but not written in.") before the dry run (#9856): the channel menu hides the switches there. The three setters refuse it too, so the panel actions `ws_channel_claude`, `ws_channel_ai`, `ws_channel_voice` cannot switch an archived channel or write its line.
 
 ## What does the channel object carry?
-- `watch`, `claude_allowed`, `ai_allowed`, `voice_allowed` (bool, null where the channel offers no switch: the assistant not set up, a guest's room, a channel shared with guests for Claude and Pinegrap AI, a discussion for voice), `summary` (raw text with its tags) and `summary_updated_at`.
+- `watch`, `claude_allowed`, `ai_allowed`, `voice_allowed` (bool, null where the channel offers no switch: the assistant not set up, a guest's room, a discussion, voice in a channel shared with guests; Claude and Pinegrap AI keep their switches in a channel shared with a guest since SG1 #14683, on the API since the shared-channel hunt), `summary` (raw text with its tags) and `summary_updated_at`.
 - Read as `ws_channel_detail()` reads them for the panel (`ws_api_channel_settings_states()`, made into fields by the pure `ws_api_channel_settings_present()`).
 - Filled on one channel's answers (create, update, summary, switches, and the other routes that answer `ws_api_channel_brief()`); null in `GET /workspace/channels` and the sync answer, which list many.
 
