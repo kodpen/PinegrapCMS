@@ -828,6 +828,7 @@
 - bug-hunt-areas-workspace-channel-phone.md: Bug hunt of the Workspace channel screen on a phone (2026-12-01): 390 and 1440 px, light and dark on a sandbox; the note window's Title fixed, issue #12699 for fields in held files, what read clean
 - bug-hunt-areas-workspace-commands.md: Bug hunt of the task commands in a Workspace channel (/task, /assign, /done, /postpone, /timer): five faults fixed in #13590, what was read clean, what was left and why
 - bug-hunt-areas-workspace-data-grid.md: Bug hunt of a Data table's grid (2026-11-29): workspace_wtables.php, the store wtables.php, the grid and bar screens, workspace_wtable_grid.js; what it fixed, the issues it opened, what read clean
+- bug-hunt-areas-workspace-delete-trace.md: Bug hunt of the trace a Workspace message deleted for everyone leaves (DT1), 2026-12-09: three faults fixed, what read clean, two decision questions left as bug issues
 - bug-hunt-areas-workspace-file-gate.md: Bug hunt of who get_file.php serves a Workspace channel's or note's file to (2026-12-09): what was read, the three faults fixed (PR #14652), what was read clean and why
 - bug-hunt-areas-workspace-files-sharing.md: Bug hunt 48, Workspace files sharing (2026-11-24, PR #11476): file addresses after leaving, shares, deletes, replaces, guests, limits, previews; four faults fixed
 - bug-hunt-areas-workspace-groups.md: Hunt of 2026-12-05 on the Workspace channel groups and the colour palette (includes/workspace/groups.php): what was read, the two faults fixed, what was left
