@@ -1,0 +1,59 @@
+/* ---------------------------------------------------------------------------
+   Home #try: the Page Design Studio from design to approval. Five steps take
+   turns while the section is on screen; each shows a real screen of the
+   panel in a window frame. A click on a step picks it and stops the turns.
+   --------------------------------------------------------------------------- */
+#try, #languages { --bs-body-color: var(--bs-fg-body); --bs-body-bg: var(--bs-bg-body); }
+.nx-try { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(1.5rem, 3vw, 2.75rem); align-items: start; }
+.nx-try-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.nx-try-steps button { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .2rem .85rem; width: 100%; padding: .85rem 1rem .95rem; text-align: left; color: inherit; font: inherit;
+  border: 1px solid transparent; border-radius: .9rem; background: transparent; overflow: hidden; cursor: pointer; transition: background .3s, border-color .3s; }
+.nx-try-steps button:hover { background: color-mix(in oklch, var(--bs-fg-body) 4%, transparent); }
+.nx-try-steps button[aria-selected=true] { border-color: var(--pg-line); background: color-mix(in oklch, var(--bs-fg-body) 6%, transparent); }
+.nx-try-steps button:focus-visible { outline: 2px solid var(--pg-neon-1); outline-offset: 2px; }
+.nx-try-n { grid-row: 1 / span 2; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; font-size: .85rem; font-weight: 700; border: 1px solid var(--pg-line); transition: background .3s, color .3s; }
+.nx-try-n .bi { font-size: .95rem; }
+[aria-selected=true] > .nx-try-n { background: var(--pg-neon-1); border-color: transparent; color: #fff; }
+.nx-try-steps b { align-self: center; font-size: 1.05rem; font-weight: 600; line-height: 1.3; }
+.nx-try-steps small { grid-column: 2; display: block; font-size: .9rem; line-height: 1.5; opacity: .72; max-height: 0; overflow: hidden; transition: max-height .45s ease; }
+[aria-selected=true] > small { max-height: 9rem; }
+.nx-try-steps em { position: absolute; left: 1rem; right: 1rem; bottom: .35rem; height: 2px; border-radius: 2px; background: var(--pg-line); opacity: 0; font-style: normal; }
+.nx-try-steps em::after { content: ""; position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0); background: var(--pg-neon-1); border-radius: inherit; }
+.nx-try.is-auto [aria-selected=true] > em { opacity: 1; }
+.nx-try.is-auto [aria-selected=true] > em::after { animation: nx-try-run var(--nx-try-t, 6.5s) linear forwards; }
+.nx-try.is-paused [aria-selected=true] > em::after { animation-play-state: paused; }
+@keyframes nx-try-run { to { transform: scaleX(1); } }
+.nx-try-stage { position: relative; }
+.nx-try .nx-real-win { transform: none; animation: none; }
+.nx-try-url b { font-weight: 600; color: var(--pg-neon-1); }
+.nx-try-pics { position: relative; aspect-ratio: 2000 / 1160; overflow: hidden; background: #111318; }
+.nx-try-pic { position: absolute; inset: 0; opacity: 0; visibility: hidden; transform: scale(1.025); transition: opacity .55s ease, transform 1.1s cubic-bezier(.2, .7, .2, 1), visibility 0s .55s; }
+.nx-try-pic.is-on { opacity: 1; visibility: visible; transform: none; transition: opacity .55s ease, transform 1.1s cubic-bezier(.2, .7, .2, 1), visibility 0s; }
+.nx-try-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+[data-bs-theme=dark] .nx-try-pic img.light, [data-bs-theme=light] .nx-try-pic img.dark { display: none; }
+.nx-try-pic .nx-real-pin { opacity: 0; transform: translateY(.4rem); transition: opacity .4s .5s, transform .4s .5s; }
+.nx-try-pic.is-on .nx-real-pin { opacity: 1; transform: none; }
+.nx-try-pic.is-on .nx-real-pin + .nx-real-pin { transition-delay: 1.1s; }
+.nx-try-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; margin-top: clamp(1.75rem, 3vw, 2.5rem); padding: 1.1rem 1.4rem; border-radius: 1rem;
+  border: 1px solid var(--pg-line); background: color-mix(in oklch, var(--pg-neon-1) 7%, transparent); }
+.nx-try-cta p { margin: 0; min-width: 0; flex: 1 1 22rem; }
+.nx-try-cta p b { font-weight: 600; }
+.nx-try-cta p span { opacity: .75; }
+.nx-try-cta .btn-row { display: flex; flex-wrap: wrap; gap: .6rem; }
+@media (max-width: 991.98px) {
+  .nx-try { grid-template-columns: minmax(0, 1fr); }
+  .nx-try-stage { order: -1; }
+  .nx-real-pin b { display: none; }
+}
+@media (max-width: 575.98px) {
+  .nx-try-pics { aspect-ratio: 1 / 1; }
+  .nx-try-pic img { object-position: var(--mx, 50%) 0; }
+  .nx-try .nx-real-pin { display: none; }
+  .nx-try-steps button { padding: .7rem .8rem .85rem; }
+  .nx-try-cta { padding: 1rem; }
+  .nx-try-cta .btn-row, .nx-try-cta .btn-row > * { width: 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-try-pic, .nx-try-pic .nx-real-pin, .nx-try-steps small { transition: none !important; }
+  .nx-try-steps em { display: none; }
+}
