@@ -129,5 +129,6 @@
 - workspace-document-note.md: Plan (owner 2026-12-04): a document written in a channel is a note; Insert's "Document" opens the note window with "Save as a note" or "Send as Word"; a note downloads as a Word file; steps DN1-DN3
 - workspace-hash-list-screen.md: How the new # list of Workspace writing boxes is put together (plan workspace-hash-list): Recent, the kinds as cells, grouped results, the row and its end, the key line; the find and replace bar
 - workspace-hash-list.md: Plan (owner 2026-12-09): the # list of Workspace writing boxes in a new make-up, a Message kind found by number, Ctrl+F searching the channel, find and replace as a bar; HP1 to HP3
+- workspace-shared-channel-agents.md: Plan (owner 2026-12-09): in a channel shared with a guest a team member asks every agent and assistant the channel allows and the @ list offers them; a guest still asks none; one step, SG1
 - workspace-task-labels-rest-places.md: Plan workspace-task-labels-rest: what each place shows of a task's labels and how it is built (/task, tone dots, templates, export, the customer's history, Flows)
 - workspace-task-labels-rest.md: Plan (owner 2026-12-08): the places task labels never reached though plan workspace-board-depth was closed (/task, tone dots, templates, export, customer's history, Flows); steps TL1, TL2

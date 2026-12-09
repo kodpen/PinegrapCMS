@@ -1360,6 +1360,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-66.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-66.md: When does a deleted message leave a line? (owner, 2026-12-09, his direct word to the architect)
 - decisions-made-workspace-66.md: What changes in the # list and for Ctrl+F? (owner, 2026-12-09, his direct word)
+- decisions-made-workspace-67.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-67.md: Who may be asked in a channel shared with a guest? (owner, 2026-12-09, his direct word to the architect)
 - decisions-made-workspace-7.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-7.md: How is an agent keyed, and what is a channel's memory? (owner, 2026-11-06)
 - decisions-made-workspace-7.md: May an agent edit or delete its messages in an agent channel?
