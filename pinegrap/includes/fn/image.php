@@ -1566,6 +1566,10 @@ function pg_img_strip_responsive($html)
  * request in another format). A resized copy in the source's own format is
  * not a conversion and stays.
  *
+ * A video's folder holds its frames and facts instead
+ * (includes/fn/video_frame.php), signed by their own recipe: they are
+ * judged by pg_video_cache_stale().
+ *
  * @param array      $entries  name => modification time
  * @param array|null $source   mtime, size and extension (lower case) of the
  *                             file now; null when it is gone
@@ -1580,6 +1584,14 @@ function pg_image_derivative_stale_entries($entries, $source, $now, $settings = 
     }
 
     $source_extension = (is_array($source) && isset($source['extension'])) ? strtolower((string) $source['extension']) : '';
+
+    if ($source !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/video_frame.php');
+
+        if (pg_video_frame_source_ok($source_extension)) {
+            return pg_video_cache_stale($entries, $source, $now);
+        }
+    }
 
     $stale = array();
 
