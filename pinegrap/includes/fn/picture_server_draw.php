@@ -1575,8 +1575,8 @@ function pg_picture_tr_server_draw_row($row, $can, $until)
  * @param string|null   $path      the mark's file
  * @param callable|null $clock     => the time now in seconds
  * @param bool|string   $animations false leaves animations' rows out,
- *                                  'server' all but a video's
- *                                  (pg_picture_tr_queue_sql()); a query
+ *                                  'server' all but a video's, 'video'
+ *                                  a video's too (pg_picture_tr_queue_sql()); a query
  *                                  that found nothing then keeps the mark,
  *                                  as an animation may still wait
  * @return array rows (found), drawn, left, stopped (the budget ended first)
@@ -1654,9 +1654,13 @@ function pg_picture_tr_draw_due($budget = 20)
     pg_tr_load();
     pg_picture_tr_frames_sweep();
 
-    // A GIF, APNG or WebP animation is made here over several runs; a
-    // video's copy is made by an open panel only, its rows are not read.
+    // A GIF, APNG or WebP animation is made here over several runs, an MP4
+    // or WebM too where the host's ffmpeg makes one (includes/fn/ffmpeg.php);
+    // elsewhere a video's rows are not read and wait for an open panel.
+    $ffmpeg = pg_ffmpeg_can();
+    $animations = (!empty($ffmpeg['mp4']) || !empty($ffmpeg['webm'])) ? 'video' : 'server';
+
     return pg_picture_tr_draw_due_with(pg_picture_tr_languages(), $budget, 'db_items', function ($row, $until) use ($can) {
         return pg_picture_tr_server_draw_row($row, $can, $until);
-    }, null, null, pg_file_versions_ready() ? 'server' : true);
+    }, null, null, pg_file_versions_ready() ? $animations : true);
 }

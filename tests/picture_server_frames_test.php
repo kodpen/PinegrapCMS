@@ -355,7 +355,8 @@ function test_picture_frames_queue_switch()
 
 	$body = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
 
-	pg_assert_contains("null, null, pg_file_versions_ready() ? 'server' : true);", $body, 'the job passes the switch');
+	pg_assert_contains("null, null, pg_file_versions_ready() ? \$animations : true);", $body, 'the job passes the switch');
+	pg_assert_contains("\$animations = (!empty(\$ffmpeg['mp4']) || !empty(\$ffmpeg['webm'])) ? 'video' : 'server';", $body, 'videos only where ffmpeg makes one');
 	pg_assert_contains('pg_picture_tr_frames_sweep();', $body, 'the job sweeps the old folders');
 	pg_assert_contains("return pg_picture_tr_frames_row(\$row, \$live, \$can, \$until);", $body, 'an animation\'s row is made in runs');
 }
