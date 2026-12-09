@@ -20473,10 +20473,109 @@ a.ws-chip-message:hover,
 .ws-link-tip :is(.pg-button, .pg-icon-button) {
   flex-shrink: 0;
 }
-/* The find tip of a writing box and the matches it paints. */
-.ws-find-count {
-  min-width: 3.5rem;
-  text-align: center;
+/* Find and replace (openFind()): a bar that is the writing box's first row,
+   out to the box's own edges, a hairline under each row; in a note or a
+   drawer's box it lies along the top of the text and stays in view while
+   the text scrolls. Then the matches it paints. */
+.ws-composer > .ws-find-bar {
+  margin: -.45rem -.55rem .45rem;
+}
+.ws-find-bar.is-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--pg-card-bg);
+}
+.ws-find-row {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .4rem .5rem;
+  border-bottom: 1px solid var(--pg-border-color-translucent);
+}
+.ws-find-field {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-find-field > .pg-input {
+  width: 100%;
+  padding-left: 2rem;
+  padding-right: 6.5rem;
+}
+.ws-find-field > .bi {
+  position: absolute;
+  top: 50%;
+  left: .7rem;
+  transform: translateY(-50%);
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+  pointer-events: none;
+}
+.ws-find-bar .bi-alphabet-uppercase {
+  font-size: 1.15rem;
+}
+.ws-find-field > .ws-find-count {
+  position: absolute;
+  top: 50%;
+  right: .8rem;
+  transform: translateY(-50%);
+  font-variant-numeric: tabular-nums;
+}
+.ws-find-row > :is(.pg-button, .pg-icon-button) {
+  flex: none;
+}
+.ws-find-row > .pg-button.active,
+.ws-find-row > .pg-icon-button[aria-pressed="true"] {
+  background: var(--pg-quiet);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+  color: var(--pg-fg-emphasis);
+}
+.ws-find-rule {
+  align-self: stretch;
+  width: 1px;
+  margin: .2rem .25rem;
+  background: var(--pg-border-color-translucent);
+}
+/* The phone's message box has no frame: the bar is a card of its own over
+   the field's row; a row wraps, the field on a line of its own, "Replace"
+   as its icon, "Search in #channel" last. */
+@media (max-width: 575.98px) {
+  .ws-composer.pg-round:not(.is-expanded) > .ws-find-bar {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    margin: 0 0 var(--ws-space-1);
+    border: 1px solid var(--pg-border-color);
+    border-radius: var(--pg-radius-card);
+    background: var(--pg-card-bg);
+    overflow: hidden;
+  }
+  /* The waiting files give the bar the top row and go under the field. */
+  .ws-composer.pg-round:not(.is-expanded) > .ws-find-bar ~ .ws-composer-files {
+    grid-row: auto;
+  }
+  .ws-find-row {
+    flex-wrap: wrap;
+  }
+  .ws-find-row:last-child {
+    border-bottom: 0;
+  }
+  .ws-find-rule,
+  .ws-find-word {
+    display: none;
+  }
+  .ws-find-all {
+    order: 9;
+  }
+  .ws-find-field {
+    flex: 1 0 100%;
+  }
+  .ws-find-row > .pg-icon-button:last-child {
+    margin-left: auto;
+  }
+  .ws-find-field > .pg-input {
+    padding-right: 3.2rem;
+  }
 }
 ::highlight(ws-find) {
   background-color: rgba(var(--ws-accent-rgb), .2);

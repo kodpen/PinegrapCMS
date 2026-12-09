@@ -4,7 +4,7 @@ description: Which look recipe each button of the writing box's tips and windows
 ---
 
 ## Which buttons does the writing box draw, and in which rank?
-- All of `workspace_editor.js` but its context menu rows: link tip Save `pg-button-fill` (icon only), Open and Remove `pg-icon-button-sm`; find tip arrows and close icon buttons, Replace / Replace all `pg-button-quiet`; keyboard help close an icon button.
+- All of `workspace_editor.js` but its context menu rows: link tip Save `pg-button-fill` (icon only), Open and Remove `pg-icon-button-sm`; find bar arrows, Match case and close icon buttons, Replace / Replace all `pg-button-quiet`; keyboard help close an icon button.
 - A block window (table, checklist, code, calculation): Cancel `pg-button-ghost`, Insert / Update `pg-button-fill`. Table and checklist tools: with a label ghost small, icon only `pg-icon-button-sm`; the align button pressed as `is-active`; Delete row / column / item keep `ws-tool-danger` (red on hover).
 - Calculation window: its tools ghost or icon buttons by whether they carry a label; the names to pick `pg-button-quiet pg-button-sm ws-calc-name`; "Reset" in a block head ghost small.
 - The row of tools (`PGWsEditor.toolbar()`, `workspace-editor-toolbar.md`): `pg-icon-button pg-icon-button-sm`. A pressed mark keeps the accent tint (`.ws-rich-tools .pg-icon-button[aria-pressed="true"]`: `--ws-accent` at 15%) over the icon button's grey pressed fill; disabled undo, redo are faded with no hover.
