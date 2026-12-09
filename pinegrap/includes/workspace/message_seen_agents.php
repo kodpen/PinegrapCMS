@@ -24,7 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * their requests carry: Claude and Pinegrap AI where they can be asked
  * there, then the channel's registry agents its row allows. Each one's
  * application, so its answers and reactions are known. Empty in a guest's
- * room or a channel shared with guests, where no assistant is asked.
+ * own room, where no assistant is asked; a channel of the team shared with a
+ * guest lists them as unshared.
  *
  * @param array $channel ws_channels row
  * @return array[] key, keys, app_id, name, handle, tone, assistant
@@ -32,10 +33,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function ws_message_seen_agents_of($channel)
 {
     $out = array();
-    $guests = (function_exists('ws_channel_is_guest') && ws_channel_is_guest($channel))
-        || (function_exists('ws_channel_share_open') && ws_channel_share_open($channel));
-
-    if ($guests) {
+    if (function_exists('ws_channel_is_guest') && ws_channel_is_guest($channel)) {
         return $out;
     }
 

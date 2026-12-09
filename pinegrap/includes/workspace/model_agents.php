@@ -918,17 +918,17 @@ function ws_model_log_answered($agent, $channel)
  * (ws_channel_agent_add_problem(); only a private channel's new agent is
  * its manager's, ws_channel_agent_enter_verdict()), so an answer there
  * would send a closed channel's words to the assistant's provider on a
- * member's word. Nor is it asked where the assistants never are: a guest's
- * room, a channel a guest reads along in. Pure.
+ * member's word. Nor is it asked in a guest's own room. A channel of the
+ * team shared with a guest is judged as unshared: a guest's line asks
+ * nobody (ws_agent_after_send()). Pure.
  *
- * @param array|null $channel     the channel; for a discussion, the channel it belongs to
- * @param bool       $guest_reads it is shared with somebody outside the team (ws_channel_share_open())
- * @param array|null $row         the assistant's ws_channel_agents row where the request was made
+ * @param array|null $channel the channel; for a discussion, the channel it belongs to
+ * @param array|null $row     the assistant's ws_channel_agents row where the request was made
  * @return bool
  */
-function ws_model_channel_verdict($channel, $guest_reads, $row)
+function ws_model_channel_verdict($channel, $row)
 {
-    if (!is_array($channel) || (($channel['kind'] ?? '') === 'guest') || $guest_reads) {
+    if (!is_array($channel) || (($channel['kind'] ?? '') === 'guest')) {
         return false;
     }
 
@@ -958,10 +958,8 @@ function ws_model_channel_allowed($agent, $channel)
     // (ws_agent_reach_row()).
     $thread = (($channel['kind'] ?? '') === 'thread');
     $place = $thread ? ws_thread_parent_channel($channel) : $channel;
-    $guest_reads = function_exists('ws_channel_share_open')
-        && (ws_channel_share_open($channel) || ($thread && ws_channel_share_open($place)));
 
-    return ws_model_channel_verdict($place, $guest_reads, ws_agent_reach_row($channel, (int) $agent['id']));
+    return ws_model_channel_verdict($place, ws_agent_reach_row($channel, (int) $agent['id']));
 }
 
 /**

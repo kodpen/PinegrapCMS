@@ -419,20 +419,19 @@ function test_workspace_model_channel_verdict()
 	$row = array('channel_id' => 30, 'agent_id' => 7, 'allowed' => 1);
 	$private = array('id' => 30, 'kind' => 'private', 'ai_access' => 0);
 
-	pg_assert_true(ws_model_channel_verdict($private, false, $row), 'a private channel nobody opened to Pinegrap AI');
-	pg_assert_true(ws_model_channel_verdict(array('ai_access' => 1) + $private, false, $row), 'a private channel opened to Pinegrap AI');
-	pg_assert_true(ws_model_channel_verdict(array('kind' => 'public') + $private, false, $row), 'a public channel');
+	pg_assert_true(ws_model_channel_verdict($private, $row), 'a private channel nobody opened to Pinegrap AI');
+	pg_assert_true(ws_model_channel_verdict(array('ai_access' => 1) + $private, $row), 'a private channel opened to Pinegrap AI');
+	pg_assert_true(ws_model_channel_verdict(array('kind' => 'public') + $private, $row), 'a public channel');
 
-	pg_assert_false(ws_model_channel_verdict($private, false, null), 'the assistant is not in the channel');
-	pg_assert_false(ws_model_channel_verdict(array('kind' => 'public') + $private, false, null), 'nor in a public one it was not added to');
-	pg_assert_false(ws_model_channel_verdict($private, false, array('allowed' => 0) + $row), 'its row no longer allows it');
-	pg_assert_false(ws_model_channel_verdict(array('ai_access' => 1) + $private, false, null), 'a channel opened to Pinegrap AI is not opened to an assistant nobody added');
+	pg_assert_false(ws_model_channel_verdict($private, null), 'the assistant is not in the channel');
+	pg_assert_false(ws_model_channel_verdict(array('kind' => 'public') + $private, null), 'nor in a public one it was not added to');
+	pg_assert_false(ws_model_channel_verdict($private, array('allowed' => 0) + $row), 'its row no longer allows it');
+	pg_assert_false(ws_model_channel_verdict(array('ai_access' => 1) + $private, null), 'a channel opened to Pinegrap AI is not opened to an assistant nobody added');
 
-	pg_assert_false(ws_model_channel_verdict(array('ai_access' => 2) + $private, false, $row), 'a channel closed to Pinegrap AI on purpose stays closed to an assistant added to it');
-	pg_assert_false(ws_model_channel_verdict(array('kind' => 'public', 'ai_access' => 2) + $private, false, $row), 'a public one closed on purpose too');
-	pg_assert_false(ws_model_channel_verdict(array('kind' => 'guest') + $private, false, $row), 'never in a guest\'s room');
-	pg_assert_false(ws_model_channel_verdict($private, true, $row), 'never where a guest reads along');
-	pg_assert_false(ws_model_channel_verdict(null, false, $row), 'no channel');
+	pg_assert_false(ws_model_channel_verdict(array('ai_access' => 2) + $private, $row), 'a channel closed to Pinegrap AI on purpose stays closed to an assistant added to it');
+	pg_assert_false(ws_model_channel_verdict(array('kind' => 'public', 'ai_access' => 2) + $private, $row), 'a public one closed on purpose too');
+	pg_assert_false(ws_model_channel_verdict(array('kind' => 'guest') + $private, $row), 'never in a guest\'s room');
+	pg_assert_false(ws_model_channel_verdict(null, $row), 'no channel');
 }
 
 // Inside the loop the channel is asked about whoever answers, at every place
@@ -457,7 +456,7 @@ function test_workspace_model_loop_asks_about_the_one_answering()
 	$allowed = workspace_model_agents_test_source('ws_model_channel_allowed');
 	pg_assert_contains("ws_agent_reach_row(\$channel, (int) \$agent['id'])", $allowed, 'its row in the channel the request was made in, in a discussion with none its channel\'s');
 	pg_assert_contains('ws_thread_parent_channel($channel)', $allowed, 'a discussion follows its channel for what closes it');
-	pg_assert_contains('ws_channel_share_open(', $allowed, 'a channel shared with a guest');
+	pg_assert_false(strpos($allowed, 'ws_channel_share_open(') !== false, 'a channel shared with a guest is judged as unshared (workflow/decisions-made-workspace-67.md)');
 	pg_assert_contains('ws_model_channel_verdict(', $allowed);
 
 	pg_assert_false(ws_ai_loop_channel_allowed(array('id' => 31, 'kind' => 'guest')), 'no assistant running: Pinegrap AI\'s rule, never in a guest\'s room');

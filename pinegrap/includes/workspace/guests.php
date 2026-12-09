@@ -571,7 +571,8 @@ function ws_channel_share_guests($channel_id, $open_only = false)
 /**
  * Is a channel of the team open to a guest now: a share not ended whose link
  * still opens (a one-time link that was opened keeps the guest in)? The
- * assistants are not asked in it meanwhile, as in a guest's room.
+ * assistants are asked in it as in an unshared channel, by the team alone:
+ * a guest's line asks nobody; voice messages are not written out there.
  *
  * @param array $channel
  * @return bool
@@ -2709,7 +2710,7 @@ function ws_guests_js_strings()
         'guest_badge'        => lang('Guest'),
         'cm_guests'          => lang('Guests'),
         'share_start'        => lang('Share with a link'),
-        'share_help'         => lang('Somebody without an account reads this channel\'s conversation through a link: earlier messages, files and pictures in it, polls and task cards. Nothing else of the workspace opens to them. While it is shared, the assistants are not asked here.'),
+        'share_help'         => lang('Somebody without an account reads this channel\'s conversation through a link: earlier messages, files and pictures in it, polls and task cards. Nothing else of the workspace opens to them. The agents and assistants still answer the team here, and the guest reads their answers; a guest\'s message asks none of them.'),
         'share_access'       => lang('What they may do'),
         'share_read'         => lang('Read only'),
         'share_read_help'    => lang('They read the conversation as it goes on; they cannot write, react or vote.'),

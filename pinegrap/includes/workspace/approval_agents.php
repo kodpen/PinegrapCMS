@@ -148,23 +148,23 @@ function ws_approval_agent_may_answer($agent_app_id, $message_app_id)
 }
 
 /**
- * May a channel's agents be asked to approve there at all? Never where a
- * guest reads along: a guest's room, a channel shared with somebody outside
- * the team, or a discussion of one, as the form offers none there
- * (ws_channel_detail()). Pure.
+ * May a channel's agents be asked to approve there at all? Not in a guest's
+ * own room, as the form offers none there (ws_channel_detail()). A channel
+ * of the team shared with a guest offers them as unshared: only a team
+ * member asks for an approval. A discussion of a guest's room is judged by
+ * its room. Pure.
  *
  * @param array|null $channel
- * @param bool       $shared        ws_channel_share_open() of the channel
- * @param bool       $parent_shared ws_channel_share_open() of a discussion's channel
+ * @param array|null $parent a discussion's channel
  * @return bool
  */
-function ws_approval_agents_offered_in($channel, $shared, $parent_shared)
+function ws_approval_agents_offered_in($channel, $parent = null)
 {
     if (!is_array($channel) || ((string) ($channel['kind'] ?? '') === 'guest')) {
         return false;
     }
 
-    return !$shared && !$parent_shared;
+    return !is_array($parent) || ((string) ($parent['kind'] ?? '') !== 'guest');
 }
 
 /**
@@ -182,10 +182,7 @@ function ws_approval_agent_options($channel)
     $out = array();
     $thread = is_array($channel) && ((string) ($channel['kind'] ?? '') === 'thread');
     $parent = ($thread && function_exists('ws_thread_parent_channel')) ? ws_thread_parent_channel($channel) : null;
-    $shared = function_exists('ws_channel_share_open') && is_array($channel) && ws_channel_share_open($channel);
-    $parent_shared = $parent && function_exists('ws_channel_share_open') && ws_channel_share_open($parent);
-
-    if (!ws_approval_agents_offered_in($channel, $shared, $parent_shared)) {
+    if (!ws_approval_agents_offered_in($channel, $parent)) {
         return $out;
     }
 
@@ -199,7 +196,7 @@ function ws_approval_agent_options($channel)
             continue;
         }
 
-        // A model assistant is never asked where a guest reads along.
+        // A model assistant only where its row allows it (model_agents.php).
         if (($kind === 'model') && function_exists('ws_model_channel_allowed') && !ws_model_channel_allowed($row, $channel)) {
             continue;
         }
@@ -220,7 +217,7 @@ function ws_approval_agent_options($channel)
         $out['ai'] = array('value' => 'ai', 'id' => 0, 'kind' => 'ai', 'handle' => '', 'name' => $ai['name'], 'app_id' => $ai['app_id']);
     }
 
-    // Claude where it may be asked (claude.php): never where a guest reads along.
+    // Claude where it may be asked (claude.php).
     if (function_exists('ws_claude_ready') && ws_claude_ready() && ws_claude_channel_allowed($channel)) {
         $claude = ws_approval_agent_claude_row();
 

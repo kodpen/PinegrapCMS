@@ -807,9 +807,10 @@ function ws_ai_ready($fresh = false)
  */
 function ws_ai_channel_allowed($channel)
 {
-    // Never where a guest reads along (guests.php): a guest's room, or a
-    // channel shared with somebody outside the team.
-    if ((($channel['kind'] ?? '') === 'guest') || (function_exists('ws_channel_share_open') && ws_channel_share_open($channel))) {
+    // Never in a guest's own room (guests.php). A channel of the team shared
+    // with a guest is asked as unshared: only a team member's line asks, and
+    // a guest's line is data from outside the team in every brief.
+    if (($channel['kind'] ?? '') === 'guest') {
         return false;
     }
 
@@ -1059,6 +1060,11 @@ function ws_ai_after_send($viewer, $channel, $message_id, $body, $followed = fal
     }
 
     if (!ws_ai_schema_ready() || !($followed || $server || ws_ai_asked($body) || ws_ai_answers_ai($message_id))) {
+        return false;
+    }
+
+    // A guest's line asks nobody, in a channel shared with a guest either.
+    if (ws_message_by_guest($message_id)) {
         return false;
     }
 
@@ -3348,6 +3354,22 @@ function ws_message_outside($sender_kind, $mail_direction = 'in')
     }
 
     return ((string) $sender_kind === 'mail') && ((string) $mail_direction !== 'out');
+}
+
+/**
+ * Did a guest write this message? A guest's line asks no agent or assistant,
+ * whatever it tags (workflow/agent-channel-guests.md): the request makers
+ * ask this as well as the channel, which a shared channel no longer refuses.
+ *
+ * @param int $message_id
+ * @return bool
+ */
+function ws_message_by_guest($message_id)
+{
+    $message_id = (int) $message_id;
+
+    return ($message_id > 0)
+        && ((string) db_value("SELECT sender_kind FROM ws_messages WHERE id = '" . $message_id . "'") === 'guest');
 }
 
 /**
