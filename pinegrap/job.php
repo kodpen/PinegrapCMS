@@ -27,6 +27,16 @@
 // - Unpublishing old calendar events so they don't appear on the calendar
 //     or in search results.
 
+// A web run (a manager opening the address to run the job by hand) renders
+// the passes it dispatches (the SEO structure and accessibility passes) as a
+// visitor who is not signed in, as the crontab does: without this,
+// initialize_user() signed the request in as that manager, and every page was
+// drawn with their session (their cart, their signed-in view). Set before
+// init.php, which loads the user.
+if (PHP_SAPI !== 'cli') {
+    define('PG_ANONYMOUS_RENDER', true);
+}
+
 require('init.php');
 
 // Start and time limit of this process (JOB_TIME_LIMIT, else
@@ -37,10 +47,20 @@ pg_cron_clock(microtime(true));
 // A background run (crontab, or the general job's dispatcher) has no user.
 // Every other request is a web request and must come from a signed-in
 // manager, the same gate the scheduled jobs settings sit behind; without it
-// anybody could start the job from a browser.
+// anybody could start the job from a browser. The role is read from the
+// session's account, since the anonymous run above loads no user.
 if (!pg_cron_is_background_run()) {
-    $user = validate_user();
-    validate_area_access($user, 'manager');
+    if (!pg_user_row_runs_manager_tools(pg_session_manager_row($_SESSION['sessionuserid'] ?? 0))) {
+        log_activity(lang('access denied because user attempted to access area for higher role'), (string) ($_SESSION['sessionusername'] ?? ''));
+        output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
+    // Saved and closed before any work: the dispatched renderers read the
+    // session directly, a render that ends the process must not write an
+    // emptied session back, and the manager's other panel requests do not
+    // wait on the session lock for the whole tick.
+    session_write_close();
+    $_SESSION = array();
 }
 
 // Get all scheduled comments that need to be published.
