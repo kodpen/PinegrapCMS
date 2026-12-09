@@ -1908,6 +1908,80 @@
         return file.text ? 'text' : '';
     }
 
+    // A video's length as a clock: "0:42", "1:03:20" from an hour on. Pure.
+    function videoClock(ms) {
+        var all = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+        var hours = Math.floor(all / 3600);
+        var minutes = Math.floor((all % 3600) / 60);
+        var seconds = all % 60;
+        var two = function (value) { return (value < 10 ? '0' : '') + value; };
+
+        return hours ? hours + ':' + two(minutes) + ':' + two(seconds) : minutes + ':' + two(seconds);
+    }
+
+    // The same length for a screen reader: "Length: 1 minute 3 seconds".
+    function videoLengthSpoken(ms) {
+        var all = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+        var parts = [];
+        var say = function (value, one, many) {
+            if (value) {
+                parts.push(value === 1 ? t(one) : t(many, value));
+            }
+        };
+
+        say(Math.floor(all / 3600), 'video_hour', 'video_hours');
+        say(Math.floor((all % 3600) / 60), 'video_minute', 'video_minutes');
+        say(all % 60, 'video_second', 'video_seconds');
+
+        return t('video_length', parts.length ? parts.join(' ') : t('video_seconds', 0));
+    }
+
+    // A video's length for a list: the clock seen, the words heard; null
+    // while the server has not read it (file.length is 0).
+    function videoLengthNode(file, className) {
+        if (!file || !(file.length > 0)) {
+            return null;
+        }
+
+        var node = el('span', className);
+        var seen = el('span', '', videoClock(file.length));
+
+        seen.setAttribute('aria-hidden', 'true');
+        node.appendChild(seen);
+        node.appendChild(el('span', 'visually-hidden', videoLengthSpoken(file.length)));
+
+        return node;
+    }
+
+    // An MP4's or WebM's frame (file.frame, ws_file_frame_url()) with its
+    // marks: the play mark in a round scrim in the middle and the length at
+    // the lower right. Its alt is empty: the name stands beside it. When
+    // the frame does not come (a failed read, ffmpeg gone), failed() draws
+    // what stood there before; the box keeps its size meanwhile.
+    function videoFrameMarks(box, file, failed) {
+        var img = el('img', 'ws-video-frame');
+        var length = videoLengthNode(file, 'ws-video-length');
+
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.addEventListener('error', function () {
+            box.querySelectorAll('.ws-video-frame, .ws-video-play, .ws-video-length').forEach(function (node) {
+                node.remove();
+            });
+            failed();
+        });
+        img.src = file.frame;
+        box.appendChild(img);
+        box.appendChild(icon('bi-play-fill', 'ws-video-play'));
+
+        if (length) {
+            box.appendChild(length);
+        }
+
+        return box;
+    }
+
     // Preview or Download of a file's card or row: its word beside its icon;
     // under 576 px the icon alone, the word kept for a screen reader
     // (.ws-file-act). With file, the link that downloads it.
@@ -16861,7 +16935,10 @@
             open.title = file.name;
             open.setAttribute('aria-label', hidden ? t('group_more_files', hidden) : file.name);
 
-            if (file.kind === 'video') {
+            // A video's still: its frame with the marks where the server
+            // reads frames (videoFrameMarks()), else the video's first
+            // second as the browser draws it, as before.
+            var still = function () {
                 var video = el('video');
 
                 video.src = file.url + '#t=0.1';
@@ -16872,8 +16949,22 @@
                 video.setAttribute('aria-hidden', 'true');
                 video.addEventListener('loadeddata', read);
                 video.addEventListener('error', read);
-                open.appendChild(video);
-                open.appendChild(icon('bi-play-fill', 'ws-file-tile-play'));
+                open.insertBefore(video, open.firstChild);
+                open.insertBefore(icon('bi-play-fill', 'ws-file-tile-play'), video.nextSibling);
+            };
+
+            if ((file.kind === 'video') && file.frame) {
+                videoFrameMarks(open, file, still);
+                open.querySelector('.ws-video-frame').addEventListener('load', read);
+
+                // Under "+N" the frame alone: the veil names the rest.
+                if (hidden) {
+                    open.querySelectorAll('.ws-video-play, .ws-video-length').forEach(function (node) { node.remove(); });
+                } else {
+                    open.setAttribute('aria-label', file.name + ((file.length > 0) ? ' · ' + videoLengthSpoken(file.length) : ''));
+                }
+            } else if (file.kind === 'video') {
+                still();
             } else {
                 var img = el('img');
 
@@ -17792,7 +17883,34 @@
                     player.playsInline = true;
                 }
 
-                box.appendChild(player);
+                // An MP4 or WebM the server reads frames of: its frame with
+                // the marks in the player's place, so the channel loads no
+                // video until one is played; a click puts the player there
+                // and plays it, as the player's own play button did.
+                if ((kind === 'video') && file.frame) {
+                    var face = el('button', 'ws-media-frame');
+                    var playHere = function (play) {
+                        player.preload = play ? 'auto' : 'metadata';
+                        face.replaceWith(player);
+
+                        if (play) {
+                            var started = player.play();
+
+                            if (started && started.catch) {
+                                started.catch(function () {});
+                            }
+                            player.focus();
+                        }
+                    };
+
+                    face.type = 'button';
+                    face.setAttribute('aria-label', t('video_play', file.name) + ((file.length > 0) ? ' · ' + videoLengthSpoken(file.length) : ''));
+                    player.preload = 'none';
+                    face.addEventListener('click', function () { playHere(true); });
+                    box.appendChild(videoFrameMarks(face, file, function () { playHere(false); }));
+                } else {
+                    box.appendChild(player);
+                }
 
                 var bar = el('div', 'ws-media-bar');
                 bar.appendChild(icon(kind === 'video' ? 'bi-film' : 'bi-music-note-beamed'));
@@ -27255,16 +27373,38 @@
                         tile.type = 'button';
                         tile.title = message.file.name;
 
-                        var still = el('video');
-                        still.src = message.file.url + '#t=0.5';
-                        still.preload = 'metadata';
-                        still.muted = true;
-                        tile.appendChild(still);
-                        tile.appendChild(icon('bi-play-circle-fill', 'ws-gallery-play'));
+                        // The browser's own still of the video, as before
+                        // the server read frames, and where it reads none.
+                        var still = function () {
+                            var video = el('video');
+                            video.src = message.file.url + '#t=0.5';
+                            video.preload = 'metadata';
+                            video.muted = true;
+                            tile.insertBefore(video, tile.firstChild);
+                            tile.insertBefore(icon('bi-play-circle-fill', 'ws-gallery-play'), video.nextSibling);
+                        };
+
+                        // The frame with the play mark; its length stands in
+                        // the caption after the time (videoLengthNode()).
+                        if (message.file.frame) {
+                            videoFrameMarks(tile, message.file, still);
+                            tile.querySelectorAll('.ws-video-length').forEach(function (node) { node.remove(); });
+                        } else {
+                            still();
+                        }
 
                         var caption = el('span', 'ws-gallery-caption');
+                        var when = el('span', '', (message.sender ? message.sender.name + ' · ' : '') + message.time);
+                        var length = message.file.frame ? videoLengthNode(message.file, 'ws-gallery-length') : null;
+
                         caption.appendChild(el('b', '', message.file.name));
-                        caption.appendChild(el('span', '', (message.sender ? message.sender.name + ' · ' : '') + message.time));
+
+                        if (length) {
+                            when.appendChild(document.createTextNode(' · '));
+                            when.appendChild(length);
+                        }
+
+                        caption.appendChild(when);
                         tile.appendChild(caption);
 
                         tile.addEventListener('click', function () { previewFile(message.file); });

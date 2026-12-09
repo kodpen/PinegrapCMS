@@ -470,6 +470,31 @@ function pg_video_facts_state($path, $key, $directory = null)
 }
 
 /**
+ * A video's facts as they are kept beside its frames, without reading the
+ * video: null until a frame or a facts read made them, or when the file is
+ * no MP4 or WebM on this disk. For a list drawn in the same request as
+ * many others, which never starts ffmpeg.
+ *
+ * @param string      $path      the video on this disk
+ * @param int|string  $key       the cache folder's name (files.id)
+ * @param string|null $directory pg_image_derivative_directory() when null
+ * @return array|null pg_video_facts_from()'s fields
+ */
+function pg_video_facts_kept($path, $key, $directory = null)
+{
+    $directory = ($directory === null) ? pg_image_derivative_directory() : (string) $directory;
+    $target = pg_video_cache_target($path, $key, $directory);
+
+    if ($target === null) {
+        return null;
+    }
+
+    $facts = @json_decode((string) @file_get_contents($target['folder'] . '/' . pg_video_facts_file_name($target['signature'])), true);
+
+    return (is_array($facts) && isset($facts['ms'], $facts['width'], $facts['height'], $facts['video'], $facts['audio'])) ? $facts : null;
+}
+
+/**
  * A video's facts, read once and kept beside its frames.
  *
  * @param string     $path the video on this disk

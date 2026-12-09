@@ -1001,6 +1001,83 @@ function ws_file_thumb_width()
 }
 
 /**
+ * The address a message's card, a group's tile and the Files tab draw a
+ * channel video's frame from: the video's own address with
+ * ?w=320&f=webp, which get_file.php answers after the channel file's gate
+ * (includes/fn/video_frame.php). '' for a file that gets no frame (only an
+ * MP4 or a WebM), an address that already asks for a width or a format, or
+ * when this server reads no frames. Pure.
+ *
+ * @param string $url       the video's address, with or without a query
+ * @param bool   $frames    whether this server reads frames (ws_file_frames_read())
+ * @return string
+ */
+function ws_file_frame_url($url, $frames)
+{
+    $url = (string) $url;
+    $question = strpos($url, '?');
+    $path = ($question === false) ? $url : substr($url, 0, $question);
+    $query = ($question === false) ? '' : substr($url, $question + 1);
+    $dot = strrpos($path, '.');
+    $extension = ($dot === false) ? '' : strtolower(substr($path, $dot + 1));
+
+    if (!$frames || !in_array($extension, array('mp4', 'm4v', 'webm'), true) || preg_match('/(^|&)(w|f)=/i', $query)) {
+        return '';
+    }
+
+    return $url . (($question === false) ? '?' : '&') . 'w=' . ws_file_thumb_width() . '&f=webp';
+}
+
+/**
+ * Whether this server reads a video's frame: the host's ffmpeg read a clip
+ * back in its probe (pg_ffmpeg_can(), kept in data/temp/ffmpeg.json). Asked
+ * once a request; a list asks for no frame without it, so it draws the
+ * video as before.
+ *
+ * @return bool
+ */
+function ws_file_frames_read()
+{
+    static $read = null;
+
+    if ($read === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/ffmpeg.php');
+
+        $can = pg_ffmpeg_can();
+        $read = !empty($can['clips']);
+    }
+
+    return $read;
+}
+
+/**
+ * A channel video's length in milliseconds, from the facts its frame left
+ * in the derivative cache (pg_video_facts_kept()); 0 before the first frame
+ * was made, for a file not on this disk (the object store), or one that
+ * names no length.
+ * Never starts ffmpeg: a list draws the length it has.
+ *
+ * @param string $stored  the file's name in the files folder
+ * @param int    $file_id files.id, the cache folder's name
+ * @return int
+ */
+function ws_file_video_length($stored, $file_id)
+{
+    if (((int) $file_id < 1) || !function_exists('pg_image_derivative_directory')) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/video_frame.php');
+
+    // The local file only: a list never fetches a stored file's copy, so a
+    // video in the object store shows no length here.
+    $path = FILE_DIRECTORY_PATH . '/' . basename((string) $stored);
+    $facts = pg_video_facts_kept($path, (int) $file_id);
+
+    return $facts ? max(0, (int) $facts['ms']) : 0;
+}
+
+/**
  * A smaller copy of a channel's picture, for a phone that shows a channel's
  * pictures in a list before anyone opens one.
  *
