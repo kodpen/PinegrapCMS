@@ -283,6 +283,7 @@
 - bug-hunt-areas-email-designs-ready.md: The bug hunt of the ready e-mail designs (2026-12-08): two faults fixed (greeting "Hello ," with no first name, a stock photo as logo), what read clean, the palette Greeting left as an issue
 - bug-hunt-areas-email-designs.md: The bug hunt of e-mail designs (2026-12-06): includes/fn/email_designs.php read, two faults fixed (no unsubscribe link, a name the save refuses), what read clean
 - bug-hunt-areas-email-preferences-privacy-centre.md: Bug hunt of the e-mail preferences address proof (EP1) and the Privacy centre's first-use steps PC1-PC5 (2026-12-03): two faults fixed, one issue, what read clean
+- bug-hunt-areas-email-settings-tabs.md: Bug hunt of the pills of Site Settings › E-mail's tabs (2026-12-08): Sign-in needed on E-mail sending, no Off on Mailboxes with a box on; what read clean, what is left
 - bug-hunt-areas-erp-account-prices-quote-templates.md: The bug hunt in an ERP account's own prices and the quote templates (2026-12-04): three faults fixed, one issue opened (#13176), what was read clean [decision: decisions-made-product-9.md]
 - bug-hunt-areas-erp-accounts-import-forms.md: The bug hunt of the ERP account forms, quick add, the accounts list, the accounts CSV import and the tax number lookup (2026-12-04): what it fixed, what it read clean
 - bug-hunt-areas-erp-aging-overdue-reminders.md: The bug hunt of ERP aging, due dates and the overdue reminders (2026-12-04): what it fixed, what was read clean, what became an issue
@@ -313,6 +314,7 @@
 - bug-hunt-areas-excel-export.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
 - bug-hunt-areas-express-order-widget.md: Bug hunt of the express order widget (2026-12-02, #12844): quantities on Complete Order, surcharge by method, market cart's Amount charged row; what read clean
 - bug-hunt-areas-featured-new-items.md: Bug hunt of Edit Featured & New Items and the catalog page's featured and new items (2026-12-06): the three faults it fixed and what read clean
+- bug-hunt-areas-features-modules.md: Hunt of Site Settings › Features, the Modules board (2026-12-08): the Tickets row said On while no ticket could be given; what read clean
 - bug-hunt-areas-fediverse.md: Bug hunt of the Fediverse (ActivityPub) feature (2026-12-02): inbox, signatures, blocks, Undo, outbox, replies; what was fixed, what read clean, what was left
 - bug-hunt-areas-feedback-followup.md: Bug hunt of what follows a survey answer (includes/fn/feedback_followup.php, 2026-12-06): faults fixed, what was read clean, what was left
 - bug-hunt-areas-feedback-report.md: Bug hunt of the survey results report (includes/fn/feedback_report.php, 2026-12-05, #13816): the fault fixed, what was read clean, what was left
@@ -404,6 +406,7 @@
 - bug-hunt-areas-listen-block.md: The bug hunt of the Listen block (LS1-LS3: pg_listen.js, includes/fn/listen.php, the block family), 2026-12-04, #13144: six faults fixed; what read clean and what was left
 - bug-hunt-areas-local-order-screen.md: Bug hunt of the counter sale screen (Create Order, add_order.php, includes/local_sale.php, local_order.php): five faults fixed in #12615, what was read clean
 - bug-hunt-areas-login-regions.md: Bug hunt of login regions and Log in as (2026-12-06, #13908): the log-in-as mark after a later sign-in, the account field that refused a username, the delete log; what read clean
+- bug-hunt-areas-mail-accounts.md: Bug hunt of the connected mail accounts of Site Settings › E-mail (fn/mail_accounts.php, 2026-12-08): Disconnect now names the account's other features, what read clean, what was left
 - bug-hunt-areas-mail-api-reading.md: Bug hunt of Workspace e-mail read and drafted over the API and MCP (MT1-MT6, #11367): the three faults fixed, what was read clean, what was left as it is
 - bug-hunt-areas-mail-away-forward.md: Bug hunt of Workspace e-mail "I am away" and Forward as e-mail (2026-12-08): three fixes (past Away plan moved, away dates not redrawn, Forward on phone conversations), what read clean, what is left
 - bug-hunt-areas-mail-campaigns.md: Bug hunt of bulk e-mail campaigns and their lists (area 25) (#11402): the three faults fixed, what was read clean, what was left as a decision question
@@ -761,8 +764,10 @@
 - bug-hunt-areas-widgets-billing-information.md: Bug hunt of the Billing Information system widget (2026-12-06): tax number box width, a guest's tax number on a return visit, the opt-in mark; three faults fixed, what read clean
 - bug-hunt-areas-widgets-error.md: Bug hunt of the error page widget (2026-12-08): canonical and language links, long address on phones, IIS back link fixed; what read clean, what is left
 - bug-hunt-areas-widgets-fill.md: Bug hunt of the typed fill and attribute bindings of system widget tokens (widgets_fill.php, widgets_attrs.php), 2026-12-08, #14580: three faults fixed, what read clean, what was left
+- bug-hunt-areas-widgets-lists-calendar.md: Bug hunt of the calendar view grid lists (2026-12-08): a day lost where clocks jump at midnight, fixed; what read clean; #14587 left
 - bug-hunt-areas-widgets-lists-cart.md: Bug hunt of the cart list widget (widgets_lists_cart.php, 2026-12-06): the cart link's subtotal and mini cart converted twice in a market cart, fixed; what read clean and what was left
 - bug-hunt-areas-widgets-lists-checkout.md: Bug hunt of the express order's designer lists (widgets_lists_checkout.php, 2026-12-06): no fix in its file, the recipients list's stored-address fault opened as #14113, what read clean
+- bug-hunt-areas-widgets-parts-anywhere.md: Bug hunt of read-only record parts placed outside their detail widget (2026-12-08): the moved Cross-sell drawn twice fixed (parts handed over before default parts), what read clean, what was left
 - bug-hunt-areas-widgets-placement.md: Bug hunt of a system widget's per-placement content (widgets_placement.php, 2026-12-08): what was read, the three faults fixed in pg_sw_placement_clean(), what was left and why
 - bug-hunt-areas-widgets-region-starters.md: Bug hunt of the server's starter trees for region widgets (2026-12-08, #14586): pg_ltd_widget_tree() against _buildStarterTree(), ids, texts, Bootstrap 5 classes; read clean, nothing fixed
 - bug-hunt-areas-widgets-starters.md: Bug hunt of the designer widget starters (#13815): the layout gallery's Starters of seven widget kinds, four faults fixed, one bug issue, what read clean
