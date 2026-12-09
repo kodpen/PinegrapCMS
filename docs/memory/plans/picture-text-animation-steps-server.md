@@ -15,10 +15,11 @@ description: Plan picture-text-animation, the server's steps PS1 to PS6: the mot
 ## PS2 (L): frames and the job
 - `includes/fn/image_draw.php` paints one frame of a language's document at a time; `pg_image_draw_limits()` gets frames and frames times pixels.
 - The translation job makes an animation over several runs: the frames kept under `data/temp` per row, each run inside the still's budget, the stamp read at every run, the folder cleared at the end, on a changed stamp and when stale.
+- The copy is written by PS3's encoders; from here the server's job takes GIF, APNG and WebP: `pg_picture_tr_queue_sql()`'s switch (PA3) lets them in for it.
 
 ## PS3 (M): own encoders
 - GIF, APNG and animated WebP written in PHP as `pg_image_editor_encode.js` writes them (`ui/image-editor-encode.md`): changed rectangles, loop counts, WebP frames encoded by the image library and put together by own code.
-- From here the server's job takes these three formats; `pg_picture_tr_queue_sql()`'s switch lets them in for it.
+- Pure, with tests on the bytes; no caller yet.
 
 ## PS4 (M): the host's ffmpeg
 - A probe as `pg_image_draw_can()`: `proc_open` allowed, a binary found, the encoders an MP4 and a WebM need; kept in `data/temp`, shown on System Status. Never shipped, never fetched; a host without it changes nothing.
