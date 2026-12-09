@@ -2654,12 +2654,15 @@ function pg_picture_tr_draw_photo($request, $file, $live)
  * not make an animation's copy; the queue view and the Languages list do.
  * With 'server' (the server's job) only a video is left out: the server
  * makes a GIF, APNG or WebP copy, told by the file's extension, which an
- * animation's save gives it.
+ * animation's save gives it. With 'video' (a host whose ffmpeg makes an
+ * MP4 or WebM, includes/fn/ffmpeg.php) an MP4's and a WebM's are listed
+ * too; a PDF of the scenes never is.
  *
  * @param array       $languages  the target languages that are drawn
  * @param int         $limit
- * @param bool|string $animations whether animations' rows are listed, or
- *                                'server' for all but a video's
+ * @param bool|string $animations whether animations' rows are listed,
+ *                                'server' for all but a video's, 'video'
+ *                                for a video's too
  * @return string SQL, or '' without a language
  */
 function pg_picture_tr_queue_sql($languages, $limit, $animations = true)
@@ -2688,7 +2691,9 @@ function pg_picture_tr_queue_sql($languages, $limit, $animations = true)
               WHERE v.file_id = ft.file_id AND v.source = '" . pg_image_editor_animation_source() . "'
                 AND v.version_no = (SELECT MAX(n.version_no) FROM file_versions n WHERE n.file_id = ft.file_id))"
             . (($animations === 'server') ? "
-              OR SUBSTRING_INDEX(LOWER(f.name), '.', -1) IN ('gif', 'png', 'webp')" : '') . ")") . "
+              OR SUBSTRING_INDEX(LOWER(f.name), '.', -1) IN ('gif', 'png', 'webp')" : '')
+            . (($animations === 'video') ? "
+              OR SUBSTRING_INDEX(LOWER(f.name), '.', -1) IN ('gif', 'png', 'webp', 'mp4', 'webm')" : '') . ")") . "
         ORDER BY f.name, ft.language
         LIMIT " . max(1, (int) $limit);
 }

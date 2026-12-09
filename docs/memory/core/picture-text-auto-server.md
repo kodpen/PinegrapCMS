@@ -10,7 +10,7 @@ module: picture_server_draw
 
 ## Which rows does it draw?
 - The queue's query (`pg_picture_tr_queue_sql()`, 200 rows) over every folder: no user, so no edit right is asked; a folder in the Recycle Bin and an ERP document are left out, as `pg_image_editor_file()` leaves them for a browser.
-- Canvas documents only (`pg_picture_tr_live_doc()` kind `canvas`): a photo is a browser's work. A GIF, APNG or WebP animation is made over runs (`picture-text-animation-server.md`); a video's row is not read.
+- Canvas documents only (`pg_picture_tr_live_doc()` kind `canvas`): a photo is a browser's work. An animation is made over runs (`picture-text-animation-server.md`, video `picture-text-animation-video.md`).
 - One row after another (`pg_picture_tr_draw_due_with()`): a row starts only while one drawing's time (`pg_image_draw_limits()['seconds']`, 8) is left in the 20 seconds, as its budget.
 
 ## How is a language's picture made?
@@ -24,7 +24,7 @@ module: picture_server_draw
 - Kept by `pg_picture_tr_keep()` with user 0: `drawn_by` 0, the files row's `user` 0, the page cache marked. A row drawn here is state 1, so neither the queue nor a panel draws it again while it is up to date.
 
 ## When is the mark cleared?
-- When the queue's query finds no row, its token unchanged. After a run that drew something the query is asked once more (`pg_picture_tr_mark_check_with()`), which clears the mark when nothing is left. A row left (an animation in progress too), or an empty answer (videos left out), keeps it.
+- When the queue's query finds no row, its token unchanged. After a run that drew something the query is asked once more (`pg_picture_tr_mark_check_with()`), which clears the mark when nothing is left. A row left (an animation in progress too), or an empty answer (animations left out) keeps it.
 
 ## What shows it?
 - System Status, row Canvas Drawing: shown with the Workspace on or a target language (`pg_tr_target_languages()`), its words naming agents' canvases, translated pictures or both.

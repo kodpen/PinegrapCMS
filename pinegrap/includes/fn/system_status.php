@@ -3500,8 +3500,8 @@ function get_system_status_checks()
             ),
             'on' => array(
                 'agents'   => 'This server draws the canvases agents write at once, wherever it draws every part of one faithfully. A member\'s browser then draws each again with the image editor.',
-                'pictures' => 'With nobody in the panel, this server draws the languages of translated Artifact Canvas pictures, GIF, APNG and WebP animations among them, wherever it draws every part of one faithfully. An open panel draws the others and makes the videos.',
-                'both'     => 'This server draws the canvases agents write at once, and the languages of translated Artifact Canvas pictures, GIF, APNG and WebP animations among them, with nobody in the panel, wherever it draws every part of one faithfully. Browsers draw the others, an open panel makes the videos, and a member\'s browser draws an agent\'s canvas again with the image editor.',
+                'pictures' => 'With nobody in the panel, this server draws the languages of translated Artifact Canvas pictures, GIF, APNG and WebP animations among them and videos where its ffmpeg can, wherever it draws every part of one faithfully. An open panel draws the others.',
+                'both'     => 'This server draws the canvases agents write at once, and the languages of translated Artifact Canvas pictures, GIF, APNG and WebP animations among them and videos where its ffmpeg can, with nobody in the panel, wherever it draws every part of one faithfully. Browsers draw the others, and a member\'s browser draws an agent\'s canvas again with the image editor.',
             ),
         );
 
@@ -3540,6 +3540,26 @@ function get_system_status_checks()
             }
 
             $draw_detail[] = array('label' => $draw_can['engine'], 'state' => 'info', 'when' => '');
+
+            // A translated MP4 or WebM is made by the host's ffmpeg where it
+            // is installed (includes/fn/ffmpeg.php, probed once per binary
+            // and kept in data/temp), else by an open panel.
+            if ($draw_pictures && is_file(PG_FUNCTIONS_DIR . '/includes/fn/ffmpeg.php')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/ffmpeg.php');
+
+                $video_can = pg_ffmpeg_can();
+                $video_made = array_keys(array_filter(array('MP4' => !empty($video_can['mp4']), 'WebM' => !empty($video_can['webm']))));
+
+                $draw_detail[] = array(
+                    'label' => lang('Videos') . ' (' . ($video_made ? implode(', ', $video_made) : 'MP4, WebM') . ')',
+                    'state' => $video_made ? 'ok' : 'info',
+                    'when'  => $video_made ? lang('Drawn by the server') : lang('Left to browsers'),
+                );
+
+                if ($video_can['engine'] !== '') {
+                    $draw_detail[] = array('label' => $video_can['engine'], 'state' => 'info', 'when' => '');
+                }
+            }
 
             $output .= $makeIcon(
                 'bi-palette-fill',
