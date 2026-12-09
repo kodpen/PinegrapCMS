@@ -132,3 +132,47 @@ function test_settings_integrations_fold_reviews_connect_row()
 	pg_assert_contains(h(lang('Connect in Connections')), $off);
 	pg_assert_same(false, strpos($on . $off, 'fw-semibold'), 'the old markup is gone');
 }
+
+// A folder chosen once and since moved into the Recycle Bin or the Workspace
+// still takes the uploads, and the pane's save refuses it: the row says so
+// and opens.
+function test_settings_integrations_fold_storage_folder_no_longer_offered()
+{
+	$moved = pg_integrations_fold_storage(true, 'Old uploads', 30, false);
+
+	pg_assert_contains(lang('(no longer offered)'), $moved['line'], 'the line names the refused folder');
+	pg_assert_same(array(lang('Choose another folder'), 'pg-tone-amber'), $moved['pill']);
+	pg_assert_same(true, $moved['attention'], 'the row opens: the save refuses it');
+
+	$kept = pg_integrations_fold_storage(true, 'API uploads', 30, true);
+	pg_assert_same(null, $kept['pill']);
+	pg_assert_same(false, $kept['attention']);
+	pg_assert_same(false, strpos($kept['line'], lang('(no longer offered)')));
+}
+
+// A stored retention under one day is purged as 30 days
+// (includes/api/maintenance.php), so the line says 30.
+function test_settings_integrations_fold_storage_days_as_purged()
+{
+	$zero = pg_integrations_fold_storage(true, '', 0);
+
+	pg_assert_contains(lang(array('string' => 'the log is kept {var:1} day{suffix:1}', 'vars' => 30, 'suffix' => array('s'))), $zero['line'], '0 is kept as 30 days');
+}
+
+// Set up, but Google's last answer was a failure: the widget shows nothing
+// new and the row must not read Connected.
+function test_settings_integrations_fold_reviews_failing()
+{
+	pg_assert_same(false, pg_integrations_fold_reviews_failing(array()), 'nothing read yet');
+	pg_assert_same(false, pg_integrations_fold_reviews_failing(array('en' => array('logged' => false, 'fetched_at' => 1))), 'the last read worked');
+	pg_assert_same(true, pg_integrations_fold_reviews_failing(array('en' => array('logged' => false), 'tr' => array('logged' => true))), 'one language fails');
+	pg_assert_same(false, pg_integrations_fold_reviews_failing(array('en' => 'junk')), 'a broken entry is no failure');
+
+	$failing = pg_integrations_fold_reviews(true, true);
+	pg_assert_same(lang('Google could not be read: see the activity log'), $failing['line']);
+	pg_assert_same(array(lang('Cannot be read'), 'pg-tone-amber'), $failing['pill']);
+	pg_assert_same(true, $failing['attention']);
+
+	pg_assert_same(array(lang('Not connected'), 'pg-tone-gray'), pg_integrations_fold_reviews(false, true)['pill'], 'not connected wins');
+	pg_assert_same(array(lang('Connected'), 'pg-tone-teal'), pg_integrations_fold_reviews(true, false)['pill']);
+}

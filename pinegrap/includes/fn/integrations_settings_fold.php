@@ -82,41 +82,79 @@ function pg_integrations_fold_api($ready, $on, $https, $devices)
 
 /**
  * Uploads and logs' line: the folder uploads go to and how long the log is
- * kept.
+ * kept. A folder moved into the Recycle Bin or the Workspace after it was
+ * chosen still takes the uploads (pg_default_upload_folder()) while the
+ * pane's save refuses it, so the row says so and asks attention.
  *
  * @param bool   $ready       the 2026.4.4 columns exist
  * @param string $folder_name the upload folder's name, '' when none is chosen
  *                            or it is gone
- * @param int    $days        the log retention in days
+ * @param int    $days        the log retention in days; under 1 the daily
+ *                            purge keeps 30 (includes/api/maintenance.php)
+ * @param bool   $offered     pg_settings_folder_choice_ok() of the folder
  * @return array line, pill, attention
  */
-function pg_integrations_fold_storage($ready, $folder_name, $days)
+function pg_integrations_fold_storage($ready, $folder_name, $days, $offered = true)
 {
     if (!$ready) {
         return array('line' => lang('Arrives with the 2026.4.4 upgrade'), 'pill' => null, 'attention' => false);
     }
 
-    $days = (int) $days;
+    $days = ((int) $days < 1) ? 30 : (int) $days;
     $folder_name = trim((string) $folder_name);
+    $refused = ($folder_name !== '') && !$offered;
 
     $line = ($folder_name !== '')
         ? lang(array('string' => 'Uploads go to {var:1}', 'vars' => '"' . $folder_name . '"'))
         : lang('No upload folder chosen');
 
+    if ($refused) {
+        $line .= ' ' . lang('(no longer offered)');
+    }
+
     $line .= ' · ' . lang(array('string' => 'the log is kept {var:1} day{suffix:1}', 'vars' => $days, 'suffix' => array(($days === 1) ? '' : 's')));
 
-    return array('line' => $line, 'pill' => null, 'attention' => false);
+    return array(
+        'line'      => $line,
+        'pill'      => $refused ? array(lang('Choose another folder'), 'pg-tone-amber') : null,
+        'attention' => $refused,
+    );
+}
+
+/**
+ * Whether Google's last answer for a language the site keeps was a failure:
+ * a failed read marks its entry logged, a read that works clears the mark
+ * (pg_grev_refresh()). Pure.
+ *
+ * @param array $cache pg_grev_state()['cache'], language => entry
+ * @return bool
+ */
+function pg_integrations_fold_reviews_failing($cache)
+{
+    foreach ((array) $cache as $entry) {
+        if (is_array($entry) && !empty($entry['logged'])) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
  * Google reviews' line and pill: whether the key typed in Connections feeds
- * the widget. Not connected asks no attention: the widget may be unused.
+ * the widget. Not connected asks no attention: the widget may be unused. Set
+ * up but failing does: the widget shows nothing new.
  *
  * @param bool $connected pg_grev_configured()
+ * @param bool $failing   pg_integrations_fold_reviews_failing()
  * @return array line, pill, attention
  */
-function pg_integrations_fold_reviews($connected)
+function pg_integrations_fold_reviews($connected, $failing = false)
 {
+    if ($connected && $failing) {
+        return array('line' => lang('Google could not be read: see the activity log'), 'pill' => array(lang('Cannot be read'), 'pg-tone-amber'), 'attention' => true);
+    }
+
     if ($connected) {
         return array('line' => lang('Shown by the Google Reviews widget'), 'pill' => array(lang('Connected'), 'pg-tone-teal'), 'attention' => false);
     }

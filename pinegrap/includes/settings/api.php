@@ -132,7 +132,8 @@ $integrations_parts['api-storage'] = array('html' => '
     </div>') + pg_integrations_fold_storage(
     $api_settings_ready,
     ((int) $api_upload_folder_id > 0) ? (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $api_upload_folder_id . "'") : '',
-    (int) $api_log_retention_days
+    (int) $api_log_retention_days,
+    pg_settings_folder_choice_ok((int) $api_upload_folder_id)
 );
 
 // ── Google Reviews ──
@@ -151,7 +152,7 @@ $integrations_parts['google-reviews'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_integrations_fold_reviews($integrations_reviews_connected);
+    </div>') + pg_integrations_fold_reviews($integrations_reviews_connected, pg_integrations_fold_reviews_failing(pg_grev_state()['cache']));
 
 $integrations_rows = array();
 
