@@ -212,6 +212,7 @@
 - bug-hunt-areas-comments-reviews.md: Bug hunt 23, page comments and product reviews (2026-11-24): links in a comment's text, a deleted page's comment notifications, the deleted product finding, what read clean
 - bug-hunt-areas-commerce-list-columns.md: Bug hunt of the orders, gift cards, key codes and shipping methods list columns in the browser list (2026-12-08): what was fixed, what read clean, what was left
 - bug-hunt-areas-common-dynamic-regions.md: Bug hunt of the common and dynamic regions (2026-12-06, PR #13918): the inline region save's refusals, status codes and repeated page region saves fixed; one issue (#13924); what read clean [decision: decisions-made-product-175.md]
+- bug-hunt-areas-communication-settings-fold.md: Bug hunt of Site Settings › Communication's folded rows (2026-12-09): what was read, the WhatsApp and İYS rows' switched-off and unusable states fixed, what was left and why
 - bug-hunt-areas-connections-merges.md: The bug hunt in Connections after the CX11 merges (area connections-merges): Claude's, the chat services' and the MCP connectors' pages; the faults fixed and what was read clean
 - bug-hunt-areas-connections-unsplash-cloudflare.md: The bug hunt of the Unsplash key and the Cloudflare token and zone on Connections (CK1, CK2), 2026-12-08, PR #14231: one text fault fixed, issue #14239, what read clean
 - bug-hunt-areas-contact-group-form.md: Bug hunt of the contact group form (Create/Edit Contact Group, 2026-12-08): the description cut at its line breaks and the references a deleted group left fixed, what read clean, what was left
@@ -326,6 +327,7 @@
 - bug-hunt-areas-express-order-widget.md: Bug hunt of the express order widget (2026-12-02, #12844): quantities on Complete Order, surcharge by method, market cart's Amount charged row; what read clean
 - bug-hunt-areas-featured-new-items.md: Bug hunt of Edit Featured & New Items and the catalog page's featured and new items (2026-12-06): the three faults it fixed and what read clean
 - bug-hunt-areas-features-modules.md: Hunt of Site Settings › Features, the Modules board (2026-12-08): the Tickets row said On while no ticket could be given; what read clean
+- bug-hunt-areas-fediverse-settings-fold.md: Bug hunt of Site Settings > Fediverse's folded rows (2026-12-09): the Deliveries line while the account is off and after the 30-day cleanup fixed; what read clean, what was left
 - bug-hunt-areas-fediverse.md: Bug hunt of the Fediverse (ActivityPub) feature (2026-12-02): inbox, signatures, blocks, Undo, outbox, replies; what was fixed, what read clean, what was left
 - bug-hunt-areas-feedback-followup.md: Bug hunt of what follows a survey answer (includes/fn/feedback_followup.php, 2026-12-06): faults fixed, what was read clean, what was left
 - bug-hunt-areas-feedback-report.md: Bug hunt of the survey results report (includes/fn/feedback_report.php, 2026-12-05, #13816): the fault fixed, what was read clean, what was left
@@ -333,6 +335,7 @@
 - bug-hunt-areas-feedback-surveys.md: Bug hunt of the survey settings (includes/fn/feedback_surveys.php, 2026-12-06): faults fixed, what was read clean, what was left
 - bug-hunt-areas-figma-canva-starts.md: The bug hunt of the Figma and Canva starts of the New design window (hunt 57, 2026-11-25): what was given, what was found and fixed, what read clean, issues opened
 - bug-hunt-areas-figma-converter.md: The bug hunt of the Figma converter (includes/fn/figma_import.php, 2026-12-06): what was read, the seven faults fixed in PR #13987, what was left and why
+- bug-hunt-areas-file-copy-gate.md: Bug hunt of the chat attachment check of the doors that copy a file (2026-12-09): four faults fixed (folder zip, folder reads, .xls copy mark, channel picker), what read clean
 - bug-hunt-areas-file-manager-permissions.md: Bug hunt 53, File Manager permissions (2026-11-24, PR #11492): who sees, moves, renames and deletes a file or folder, the Recycle Bin, design files, path checks; three faults fixed
 - bug-hunt-areas-file-manager.md: Bug hunt of the File Manager screen (2026-12-01): toolbar and New menu, right-click menu and its New submenu, list and grid, selection, search, preview; three faults fixed, what read clean
 - bug-hunt-areas-file-object-storage.md: Bug hunt of file and object storage (file_storage.php, object_storage.php, the Storage card): what it read, fixed and left
@@ -375,6 +378,7 @@
 - bug-hunt-areas-form-summary.md: Bug hunt of the Submitted Forms "Summary" tab (2026-12-06, #14056): rich-text answers, exact-text grouping, a cut table label; what read clean, what was left
 - bug-hunt-areas-forms-api-mcp.md: Bug hunt of the forms API and the MCP form tools (2026-12-02): five faults fixed (kind choices, update checks, removed, consent line), what read clean, the screens opened, what was left
 - bug-hunt-areas-geliver-driver.md: The Geliver label driver bug hunt (2026-12-05, #13699): four faults fixed, what was read clean against the public reference, what was left
+- bug-hunt-areas-general-settings-fold.md: Bug hunt of Site Settings › General's folded rows (2026-12-09): what was read, the Software row's silent failing licence check and the Other host names row's false "Redirected", fixed; what read clean
 - bug-hunt-areas-german-panel.md: Bug hunt of the German panel (2026-12-01, PR #12766): what it fixed, issues #12772 (date pattern) and #12773 (sheet decimal comma), what read clean
 - bug-hunt-areas-gift-card-list-edit.md: Bug hunt of the All Gift Cards list quick edit (2026-12-06): the Site Log code, the notes guard, the balance typed again; what was read clean
 - bug-hunt-areas-gift-card-recipients.md: Bug hunt of the order preview's gift card recipient check (2026-12-09): the check skipped with Accept gift cards off; what read clean, what was left
@@ -397,6 +401,7 @@
 - bug-hunt-areas-incoming-mail-parse.md: Bug hunt of incoming mail parsing (2026-12-01): pg_mail_parse() and the socket IMAP client pg_imap_*(); what was fixed, what read clean
 - bug-hunt-areas-install-run-continues.md: Bug hunt of a new installation continued across requests (IR1-IR3, #12603, #12632, #12672), 2026-12-04: the cut request, the owed last steps, a restore; what was fixed and what read clean
 - bug-hunt-areas-installer-continued-run.md: Bug hunt of the installer's continued run (2026-12-01): an installation stopped half-way and opened again, its owed last steps and result screen; four faults fixed, what read clean
+- bug-hunt-areas-integrations-settings-fold.md: Bug hunt of Site Settings › Integrations folded rows (integrations_settings_fold.php, 2026-12-09): a failing Google reviews read, a refused upload folder and a 0-day retention fixed; what read clean
 - bug-hunt-areas-invoices-pdf-documents.md: The bug hunt of order documents made as PDF or print pages (area 38, #11434, 2026-11-24): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-iyzico-driver.md: Bug hunt of the iyzico payment drivers (2026-12-05): Pay With Iyzico completing unpaid orders, nameless basket items, a protected currency without a rate; what read clean
 - bug-hunt-areas-kargonomi-driver.md: Bug hunt of the Kargonomi label driver (2026-12-05, #13670): four faults fixed, what was read clean, what was left
@@ -516,6 +521,7 @@
 - bug-hunt-areas-oss-report.md: Bug hunt of area 78 (2026-12-04): the One-Stop Shop Report and the EU VAT rate change notice; two faults fixed in #13349, what read clean
 - bug-hunt-areas-overrides.md: Bug hunt of "Can change per place" (2026-11-28, PR #12241): the three faults fixed in style_designer_overrides.js and component_overrides.php, and what was read clean
 - bug-hunt-areas-page-ai.md: Bug hunt of the assistants' live page tools (page_ai.php), 2026-12-08: a read part cut before the model and an overlapping find fixed; what read clean, what was left
+- bug-hunt-areas-page-base-version.md: Bug hunt of the Page Design Studio's stale-save check (page_base_version.php, the save path, page_load): what was read, the binned/deleted page and the withdraw base fixed, what was left
 - bug-hunt-areas-page-bridge.md: Bug hunt of a live page's data bridge, the site's end (page_bridge.php, the shell's part, the card's calls), 2026-12-08: three faults fixed, what read clean, what was left and why [decision: decisions-made-workspace-18.md]
 - bug-hunt-areas-page-bulk-edit.md: Bug hunt of bulk page edit (2026-12-08): Pages list Modify Selected (edit_pages.php) and the File Manager bulk page panel; three faults fixed, what was read clean, what was left
 - bug-hunt-areas-page-cache.md: The bug hunt of the built-in page cache (2026-12-08): the gate, invalidation, background writers, router serving, purge and sweep; four faults fixed, what was read clean
@@ -649,6 +655,7 @@
 - bug-hunt-areas-seo-background-jobs.md: Bug hunt in the SEO score and SEO structure jobs (seo_score_job.php, seo_analyze_job.php, 2026-12-09): what was fixed, what read clean, what was left and why
 - bug-hunt-areas-seo-links.md: Bug hunt of the SEO internal link graph (seo_links.php, link_resolve.php), 2026-12-06: the six faults it fixed and what read clean
 - bug-hunt-areas-seo-meta-output.md: Bug hunt of what a page puts in its head (area 47, 2026-11-24): six faults fixed in the hunt's PR (#11459), what was read clean, what is left as it is
+- bug-hunt-areas-seo-settings-fold.md: Bug hunt of Site Settings › SEO's folded rows (2026-12-09): a noindex home page, a site icon not shown and Merchant blocks printed one at a time now told; what read clean
 - bug-hunt-areas-server-drawn-canvas.md: Bug hunt of an agent's canvas drawn by the server (includes/fn/image_draw.php, includes/workspace/canvas_draw.php): no fault found, what was compared with the editor and read clean
 - bug-hunt-areas-settings-ecommerce-accounting.md: Bug hunt of Site Settings › Ecommerce and › Accounting after their tidy rounds (2026-11-27, PR #12037): what was read, the two faults fixed, what read clean
 - bug-hunt-areas-settings-folds.md: Bug hunt of the Site Settings folded rows' modules (*_settings_fold.php, 2026-12-08): Maintenance times in the site's date order, two singulars; what read clean
