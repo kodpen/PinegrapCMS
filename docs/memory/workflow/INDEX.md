@@ -130,6 +130,7 @@
 - bug-hunt-areas-assistants-fold-help.md: Bug hunt of the folded rows and help of Site Settings › Assistants and agents (2026-12-08): three stale guide steps and doubled Still missing lines fixed, what read clean, what was left
 - bug-hunt-areas-audiences.md: Bug hunt of contact groups filled by rules (#6158 to #6418), named by the architect (2026-11-26, request 3055): what was read, the four faults fixed in #11789, what was found clean and what was asked [decision: here]
 - bug-hunt-areas-audit-log-screen.md: Bug hunt of the audit log screen (view_audit_log.php, includes/fn/audit_view.php, 2026-12-05, PR #13778): three faults fixed, what read clean
+- bug-hunt-areas-audit-rules-run.md: Bug hunt of the audit rule registry (includes/fn/audit_rules.php, tools/check_audit_rules.php) and the panel's audit buttons (audit_run.php), 2026-12-09: faults fixed, what read clean
 - bug-hunt-areas-auto-dialogs.md: The bug hunt of the auto dialogs (pop-ups, 2026-12-04): the three faults fixed, what was read clean, what is no fault
 - bug-hunt-areas-back-in-stock.md: Second bug hunt of back-in-stock notices (sign-up, sending, retry, withdraw, 2026-12-05): one fault fixed (Stop waiting missed a signed-in visitor's own address), what was read clean and what was left
 - bug-hunt-areas-backend-layout-probe.md: Layout pass of the 2026-11-22 backend sweep: each panel screen at 390, 768 and 1440 px for covered or clipped controls and cut text; the fix, what the probe misreads
@@ -298,6 +299,7 @@
 - bug-hunt-areas-erp-dashboard-settings-audit.md: Bug hunt of the ERP dashboard, ERP settings, the audit trail, the export and the numbering (2026-12-04): what was fixed, what read clean, what was left
 - bug-hunt-areas-erp-edoc-incoming.md: The bug hunt in ERP incoming e-invoices and account sync (k2, 2026-11-26): hostile UBL, a document taken in twice, reads and decisions, automatic links; one fault fixed, what is clean and left
 - bug-hunt-areas-erp-edoc-send-cancel.md: The bug hunt in the ERP's outgoing e-documents (2026-12-04): send, hand-over to GİB, status question, cancel; three faults fixed (PR #13156), one issue, what is clean and left
+- bug-hunt-areas-erp-edoc-test.md: Bug hunt of get_erp_edoc_test.php (the E-Invoice card's Test the connection): what was read, the ERP-gate refusal fixed, what was left and why
 - bug-hunt-areas-erp-expense-categories.md: The bug hunt of the ERP Expense Categories screen (2026-12-06, PR #14045): name clash and blank names fixed, what read clean, the repeat left for a decision
 - bug-hunt-areas-erp-expenses.md: The bug hunt of ERP expenses and repeating expenses (2026-11-26, PR #11843): three races fixed, what was read clean and what was left [decision: here]
 - bug-hunt-areas-erp-fx-rates.md: The ERP exchange rates bug hunt (2026-12-04): fetching, keeping and using a rate on a document; what it fixed, read clean and left
@@ -315,6 +317,7 @@
 - bug-hunt-areas-event-tickets-account.md: Bug hunt of the My Account tickets section (2026-12-06): "1 tickets" and a nameless row once the product is deleted fixed; what read clean and what was left
 - bug-hunt-areas-event-tickets.md: Second bug hunt of event tickets (2026-12-02, #12927): the switch, tickets on payment, mail, key, the door, an event's tickets, the API; five faults fixed, what read clean
 - bug-hunt-areas-excel-export.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
+- bug-hunt-areas-explorer-side.md: Bug hunt of 2026-12-09 on the File and Catalog Manager's tree in the main menu (explorer_side): what was read, the one fault fixed (tap targets on a phone), what was read clean
 - bug-hunt-areas-express-order-widget.md: Bug hunt of the express order widget (2026-12-02, #12844): quantities on Complete Order, surcharge by method, market cart's Amount charged row; what read clean
 - bug-hunt-areas-featured-new-items.md: Bug hunt of Edit Featured & New Items and the catalog page's featured and new items (2026-12-06): the three faults it fixed and what read clean
 - bug-hunt-areas-features-modules.md: Hunt of Site Settings › Features, the Modules board (2026-12-08): the Tickets row said On while no ticket could be given; what read clean
@@ -329,6 +332,7 @@
 - bug-hunt-areas-file-manager.md: Bug hunt of the File Manager screen (2026-12-01): toolbar and New menu, right-click menu and its New submenu, list and grid, selection, search, preview; three faults fixed, what read clean
 - bug-hunt-areas-file-object-storage.md: Bug hunt of file and object storage (file_storage.php, object_storage.php, the Storage card): what it read, fixed and left
 - bug-hunt-areas-file-page-usage.md: The bug hunt of the File Manager's "Where used" for files and pages (2026-12-08, PR #14536): what was fixed, what was read clean, what is left
+- bug-hunt-areas-file-picker-search.md: Bug hunt of the server search of a file field (2026-12-09): a search now reads names starting with the typed text first; what read clean, what was left
 - bug-hunt-areas-find-and-replace.md: Bug hunt of the panel's Find & Replace screen (find_and_replace.php, 2026-12-06, PR #13975): five faults fixed, what was read clean, what was left
 - bug-hunt-areas-firewall-settings-fold.md: Bug hunt of Site Settings › Firewall and HTTPS folded rows (firewall_settings_fold.php, 2026-12-06): four faults fixed in the rows' lines and attention, what read clean, what was left
 - bug-hunt-areas-first-sign-in.md: Code hunt of a new site's first day (2026-11-29): the "Set up your site" sign-in request and the first-day module read clean; the one fault was #12421's
@@ -368,9 +372,11 @@
 - bug-hunt-areas-geliver-driver.md: The Geliver label driver bug hunt (2026-12-05, #13699): four faults fixed, what was read clean against the public reference, what was left
 - bug-hunt-areas-german-panel.md: Bug hunt of the German panel (2026-12-01, PR #12766): what it fixed, issues #12772 (date pattern) and #12773 (sheet decimal comma), what read clean
 - bug-hunt-areas-gift-card-list-edit.md: Bug hunt of the All Gift Cards list quick edit (2026-12-06): the Site Log code, the notes guard, the balance typed again; what was read clean
+- bug-hunt-areas-gift-card-recipients.md: Bug hunt of the order preview's gift card recipient check (2026-12-09): the check skipped with Accept gift cards off; what read clean, what was left
 - bug-hunt-areas-gift-cards-store-credit.md: The bug hunt of gift cards and store credit (area 52, 2026-11-24): partial redemption, the cancelled credit refund's gift card part, the cancel refund line; what was read clean
 - bug-hunt-areas-github-links.md: Bug hunt of 2026-12-05 in the Workspace's GitHub repository links (#13814): three faults fixed, one bug issue (#13820), what read clean [decision: decisions-made-product-181.md]
 - bug-hunt-areas-google-analytics-card.md: The bug hunt in the Google Analytics card (2026-12-05, #13785): a failed reading now shown beside the kept figures, source shares of every session, a reading kept off a property chosen meanwhile
+- bug-hunt-areas-google-cloud-setup.md: Bug hunt of what setting up the site's Google application needs (2026-12-09): redirect addresses on every host, the Picker API for Drive; what read clean
 - bug-hunt-areas-google-reviews.md: Bug hunt of Google reviews (2026-12-06, PR #13869): the reading and cache in google_reviews.php, its Connections page and the widget output; what was fixed and what read clean
 - bug-hunt-areas-grid-move-mirror.md: The bug hunt of the designer's grid, move and mirror parts (#12021): the seven faults it fixed, the one it opened as an issue, what it read clean
 - bug-hunt-areas-guarded-frame.md: The guarded frame bug hunt (#13872): guarded_frame.php, live_page.php, workspace_mail_frame.php; what it fixed and what read clean
@@ -633,6 +639,7 @@
 - bug-hunt-areas-sendcloud.md: Sendcloud label driver bug hunt (2026-12-05): label paper size, tracking event choice and recipient state code fixed; read clean against the v3 OpenAPI files; what was left
 - bug-hunt-areas-sends-calendar.md: Bug hunt of Communication › Sends › Calendar (area 84, 2026-12-04): no fault found, what was read clean and why the pointers given were not faults
 - bug-hunt-areas-seo-analysis-fragment.md: Bug hunt of get_seo_analysis.php, the SEO analysis fragment of a record (2026-12-09): the commerce-only user's error page fixed, what read clean, what was left
+- bug-hunt-areas-seo-background-jobs.md: Bug hunt in the SEO score and SEO structure jobs (seo_score_job.php, seo_analyze_job.php, 2026-12-09): what was fixed, what read clean, what was left and why
 - bug-hunt-areas-seo-links.md: Bug hunt of the SEO internal link graph (seo_links.php, link_resolve.php), 2026-12-06: the six faults it fixed and what read clean
 - bug-hunt-areas-seo-meta-output.md: Bug hunt of what a page puts in its head (area 47, 2026-11-24): six faults fixed in the hunt's PR (#11459), what was read clean, what is left as it is
 - bug-hunt-areas-server-drawn-canvas.md: Bug hunt of an agent's canvas drawn by the server (includes/fn/image_draw.php, includes/workspace/canvas_draw.php): no fault found, what was compared with the editor and read clean
