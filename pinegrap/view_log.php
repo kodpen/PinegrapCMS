@@ -205,12 +205,10 @@ if (!$_POST) {
         $stop_day = $date_range['stop_day'];
         $stop_year = $date_range['stop_year'];
     }
-    // get minimum year from oldest timestamp
-    $oldest_year = date('Y', $oldest_timestamp);
-    $current_year = date('Y');
-    // create html for year options
+    // The year selects reach from the oldest entry to this year and always
+    // hold the years of the range on screen (includes/fn/site_log_list.php).
     $year_options = '';
-    for ($i = $oldest_year; $i <= $current_year; $i++) {
+    foreach (pg_site_log_list_years($oldest_timestamp, $start_year, $stop_year) as $i) {
         $year_options .= '<option value="'.$i.'">'.$i.'</option>';
     }
     // get timestamps for start and stop dates
@@ -310,23 +308,12 @@ if (!$_POST) {
                 continue;
             }
 
-            $is_new_entry = false;
-            $date_candidate = null;
+            // The time is read with the zone PHP wrote beside it.
+            $entry_time = pg_site_log_list_entry_time($line);
 
-            if (preg_match('/^\[?([0-9]{1,2}-[A-Za-z]{3}-[0-9]{4}\s+[0-9:]+)/', $line, $m)) {
-                $is_new_entry = true;
-                $date_candidate = $m[1];
-            } elseif (preg_match('/^\[?([0-9]{4}-[0-9]{2}-[0-9]{2}\s+[0-9:]+)/', $line, $m)) {
-                $is_new_entry = true;
-                $date_candidate = $m[1];
-            } elseif (preg_match('/^\[?([0-9]{4}\/[0-9]{2}\/[0-9]{2}\s+[0-9:]+)/', $line, $m)) {
-                $is_new_entry = true;
-                $date_candidate = str_replace('/', '-', $m[1]);
-            }
-
-            if ($is_new_entry) {
+            if ($entry_time !== null) {
                 $grouped[] = array(
-                'date_candidate' => $date_candidate,
+                'timestamp' => $entry_time['timestamp'],
                 'lines' => array($line),
                 );
                 $current_index++;
@@ -335,7 +322,7 @@ if (!$_POST) {
                 $grouped[$current_index]['lines'][] = $line;
                 } else {
                 $grouped[] = array(
-                    'date_candidate' => null,
+                    'timestamp' => null,
                     'lines' => array($line),
                 );
                 $current_index++;
@@ -346,13 +333,7 @@ if (!$_POST) {
             $file_mtime = @filemtime($candidate_real) ?: time();
             $local_index = 0;
             foreach ($grouped as $g) {
-            $timestamp = null;
-            if (!empty($g['date_candidate'])) {
-                $ts = @strtotime($g['date_candidate']);
-                if ($ts !== false) {
-                $timestamp = $ts;
-                }
-            }
+            $timestamp = $g['timestamp'];
             if ($timestamp === null) {
                 $timestamp = $file_mtime;
             }

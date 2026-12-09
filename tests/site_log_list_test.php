@@ -110,3 +110,48 @@ function test_site_log_list_is_a_driver_list()
 	pg_assert_false($source['columns']['type']['sortable'], 'the type is filtered, not sorted');
 	pg_assert_false($source['all'], 'the database view is read in batches');
 }
+
+function test_site_log_list_type_reads_the_level()
+{
+	$site = array('log_type' => 'Site Log', 'log_description' => 'PHP Warning: shown as a site log line');
+	pg_assert_same('site', pg_site_log_list_type($site));
+
+	$cases = array(
+		"[09-Dec-2026 10:00:00 UTC] PHP Warning:  Undefined variable \$x in /a.php on line 3" => 'warn',
+		"warning: Undefined array key \"y\"\n/b.php:7" => 'warn',
+		"PHP Fatal error:  Uncaught Exception: no warning given in /c.php:4" => 'error',
+		"fatal: Call to undefined function x()\n/d.php:9\nGET /blog/warning-signs (request r1)" => 'error',
+		"error: Division by zero\n/e.php:2\n#0 /templates/warning.php:12 render()" => 'error',
+		"PHP Deprecated:  strlen(): Passing null" => 'error',
+	);
+
+	foreach ($cases as $text => $expected) {
+		pg_assert_same($expected, pg_site_log_list_type(array('log_type' => 'Error Log', 'log_description' => $text)), 'only the level makes a warning: ' . $text);
+	}
+}
+
+function test_site_log_list_entry_time_reads_the_zone()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Istanbul');
+
+	pg_assert_same(gmmktime(10, 0, 0, 12, 9, 2026), pg_site_log_list_entry_time('[09-Dec-2026 10:00:00 UTC] PHP Warning:  x')['timestamp'], 'a UTC time is not read as the site\'s');
+	pg_assert_same(gmmktime(15, 0, 0, 12, 9, 2026), pg_site_log_list_entry_time('[09-Dec-2026 10:00:00 America/New_York] PHP Notice:  x')['timestamp']);
+	pg_assert_same(mktime(10, 0, 0, 12, 9, 2026), pg_site_log_list_entry_time('[09-Dec-2026 10:00:00] PHP Notice:  x')['timestamp'], 'no zone: the site\'s');
+	pg_assert_same(mktime(10, 0, 0, 12, 9, 2026), pg_site_log_list_entry_time('[2026-12-09 10:00:00] {"level":"error"}')['timestamp']);
+	pg_assert_same(mktime(10, 0, 0, 12, 9, 2026), pg_site_log_list_entry_time('2026/12/09 10:00:00 [error] 12#0: x')['timestamp']);
+	pg_assert_same(null, pg_site_log_list_entry_time('#0 /a.php(3): f()'), 'a trace line continues its entry');
+	pg_assert_same(null, pg_site_log_list_entry_time(''));
+
+	date_default_timezone_set($zone);
+}
+
+function test_site_log_list_years_hold_the_range()
+{
+	$now = mktime(12, 0, 0, 1, 10, 2027);
+
+	pg_assert_same(array(2026, 2027), pg_site_log_list_years(mktime(0, 0, 0, 1, 5, 2027), '2026', '2027', $now), 'the Last 30 Days in January after the log was emptied');
+	pg_assert_same(array(2025, 2026, 2027), pg_site_log_list_years(mktime(0, 0, 0, 3, 1, 2025), '2026', '2027', $now));
+	pg_assert_same(array(2027), pg_site_log_list_years($now, '2027', '9999', $now), 'a year typed into the address draws no extra options');
+	pg_assert_same(1970, pg_site_log_list_years($now, '0', '2027', $now)[0]);
+}
