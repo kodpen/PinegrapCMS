@@ -99,28 +99,16 @@ function retrieve_order($request) {
     }
 
     // Clear billing information for order, in case the billing information contains information
-    // for a different person (e.g. the person that setup the order). Update the IP address for the
-    // order because the visitor might have a different IP address now.
+    // for a different person (e.g. the person that setup the order).
+    pg_cart_link_reset_billing($order['id']);
+
+    // A link of a message sent to the left cart was followed.
+    pg_cart_recovery_restored($order['id']);
+
+    // Update the IP address for the order because the visitor might have a different IP address now.
 
     db("
         UPDATE orders SET
-            billing_salutation = '',
-            billing_first_name = '',
-            billing_last_name = '',
-            billing_company = '',
-            billing_address_1 = '',
-            billing_address_2 = '',
-            billing_city = '',
-            billing_state = '',
-            billing_zip_code = '',
-            billing_country = '',
-            billing_address_verified = '0',
-            billing_phone_number = '',
-            billing_fax_number = '',
-            billing_email_address = '',
-            billing_complete = '0',
-            opt_in = '1',
-            referral_source_code = '',
             $sql_tracking_code
             $sql_utm
             ip_address = IFNULL(INET_ATON('" . e(pg_auth_request_address()) . "'), 0)
