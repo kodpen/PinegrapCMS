@@ -3262,8 +3262,8 @@
 
     function hideTip() {
         if (tip) {
-            // Matches painted by the find tip go with it.
-            if (tip.classList.contains('ws-find-tip')) {
+            // Matches painted by the find bar go with it.
+            if (tip.wsFindSurface) {
                 findPaint(null, null);
             }
 
@@ -3553,15 +3553,20 @@
         notifyFrame = window.requestAnimationFrame ? window.requestAnimationFrame(flush) : window.setTimeout(flush, 16);
     }
 
+    // The find bar stays while its box's text is clicked, and through a
+    // resize (a phone's keyboard opening): it is part of the box.
     document.addEventListener('mousedown', function (event) {
-        if (tip && !tip.contains(event.target)) {
+        if (tip && !tip.contains(event.target) && !(tip.wsFindSurface && tip.wsFindSurface.contains(event.target))) {
             hideTip();
         }
     }, true);
 
     window.addEventListener('resize', function () {
         hideBar();
-        hideTip();
+
+        if (!(tip && tip.wsFindSurface)) {
+            hideTip();
+        }
     });
 
     document.addEventListener('scroll', function (event) {
@@ -3575,14 +3580,16 @@
     function keyLabel(keys, mac) {
         var label = String(keys).replace(/Control\+/g, 'Ctrl+');
 
-        return mac ? label.replace(/Ctrl\+/g, '⌘') : label;
+        return mac ? label.replace(/Ctrl\+/g, '⌘').replace(/Alt\+/g, '⌥') : label;
     }
 
     // What the shortcut sheet lists, as [keys, label key]: the marks, undo
     // and redo, Enter as the box takes it where the box is an Editor (send:
     // true when Enter sends, as in the composer; 'ctrl' when Ctrl+Enter
-    // sends, as in its expanded box), Ctrl+F in an Editor, and the sheet itself.
-    function shortcutRows(send, editor) {
+    // sends, as in its expanded box), Ctrl+F in an Editor (channel: true in a
+    // message box, where it searches the channel), find and replace (Ctrl+H,
+    // Cmd+Option+F when mac is true) and the sheet itself.
+    function shortcutRows(send, editor, channel, mac) {
         var rows = [
             ['Control+B', 'fmt_bold'],
             ['Control+I', 'fmt_italic'],
@@ -3603,7 +3610,8 @@
         }
 
         if (editor) {
-            rows.push(['Control+F', 'find_title']);
+            rows.push(['Control+F', channel ? 'find_channel' : 'find_title']);
+            rows.push([mac ? 'Control+Alt+F' : 'Control+H', 'find_and_replace']);
         }
 
         rows.push(['Control+/', 'keys_title']);
@@ -3619,7 +3627,7 @@
         var saved = (range && surface.contains(range.startContainer)) ? range.cloneRange() : null;
         var editor = surface.wsEditor || null;
         var send = (editor && editor.options.onEnter) ? (editor.expanded ? 'ctrl' : !touchScreen()) : false;
-        var rows = shortcutRows(send, !!editor);
+        var rows = shortcutRows(send, !!editor, !!(editor && !editor.expanded && channelHere(editor)), MAC);
 
         hideBar();
         hideTip();
@@ -3857,16 +3865,45 @@
         }
     }
 
-    // The find tip over a writing box: Find and Replace with fields, Match
-    // case, previous and next, Replace and Replace all, the count in a live
-    // region. Matches are painted with the CSS Custom Highlight API where the
-    // browser has it, the text and its selection stay untouched while the
-    // tip is open; a replacement is a step of the box's undo. Escape or the
-    // close button puts the focus back with the current match selected.
-    function openFind(surface) {
+    // The channel a message box writes into, as the search palette reads it
+    // (assets/js/workspace_palette.js, PGWsKit.here()): the composer is the
+    // only Editor whose Enter sends. Null in a note, a drawer's box and
+    // wherever the palette is not on the page.
+    function channelHere(editor) {
+        if (!editor || !editor.options.onEnter || !window.PGWsPalette || !window.PGWsKit || !window.PGWsKit.here) {
+            return null;
+        }
+
+        var here = window.PGWsKit.here();
+
+        return (here && here.id) ? here : null;
+    }
+
+    // Ctrl+F in a message box: the search palette narrowed to the channel
+    // (its discussions included), a one-line selection as its words.
+    function searchChannel(surface, words) {
+        var range = selectionRange();
+        var picked = (typeof words === 'string') ? words
+            : ((range && !range.collapsed && surface.contains(range.commonAncestorContainer)) ? range.toString() : '');
+
+        hideBar();
+        hideTip();
+        window.PGWsPalette.open((picked && (picked.indexOf('\n') === -1)) ? { scope: 'here', query: picked } : { scope: 'here' });
+    }
+
+    // The find bar of a writing box: its first row, the Find field with the
+    // count inside it, previous, next, Match case, Replace (which unfolds
+    // the Replace with row) and Close. Matches are painted with the CSS
+    // Custom Highlight API where the browser has it, the text and its
+    // selection stay untouched while the bar is open; a replacement is a
+    // step of the box's undo. Escape or the close button puts the focus back
+    // with the current match selected. withReplace: opened by Ctrl+H, with
+    // the Replace with row unfolded.
+    function openFind(surface, withReplace) {
         var editor = surface.wsEditor;
         var range = selectionRange();
         var picked = (range && !range.collapsed && surface.contains(range.commonAncestorContainer)) ? range.toString() : '';
+        var here = channelHere(editor);
         var index = 0;
         var list = [];
         var matches = [];
@@ -3874,25 +3911,28 @@
         hideBar();
         hideTip();
 
-        tip = el('div', 'ws-link-tip ws-find-tip shadow');
-        tip.setAttribute('role', 'dialog');
+        tip = el('form', 'ws-find-bar');
+        tip.setAttribute('role', 'search');
         tip.setAttribute('aria-label', t('find_title'));
+        tip.wsFindSurface = surface;
 
         var mine = tip;
-        var form = el('form', 'd-flex flex-column gap-1');
-        var line = el('div', 'd-flex align-items-center gap-1');
+        var form = tip;
+        var line = el('div', 'ws-find-row');
+        var field = el('div', 'ws-find-field');
         var query = el('input', tipFieldClass(touchScreen()));
         var count = el('span', 'small fg-3 text-nowrap ws-find-count');
         var prev = button('pg-icon-button pg-icon-button-sm', '', 'bi-chevron-up', t('find_prev'));
         var next = button('pg-icon-button pg-icon-button-sm', '', 'bi-chevron-down', t('find_next'));
+        var caseBox = button('pg-icon-button pg-icon-button-sm', '', 'bi-alphabet-uppercase', t('find_case'));
+        var inChannel = here ? button('pg-button pg-button-quiet pg-button-sm ws-find-all d-none', t('find_in_channel', here.name), 'bi-search', '') : null;
+        var unfold = button('pg-button pg-button-quiet pg-button-sm ws-find-open', '', 'bi-arrow-left-right', '');
         var close = button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('find_close'));
-        var swap = el('div', 'd-flex align-items-center gap-1');
+        var swap = el('div', 'ws-find-row d-none');
+        var swapField = el('div', 'ws-find-field');
         var replace = el('input', tipFieldClass(touchScreen()));
         var one = button('pg-button pg-button-quiet pg-button-sm', t('find_replace'), '', '');
         var all = button('pg-button pg-button-quiet pg-button-sm', t('find_replace_all'), '', '');
-        var caseField = el('div', 'form-field small mb-0');
-        var caseBox = el('input', 'check');
-        var caseLabel = el('label', '', t('find_case'));
 
         query.type = 'text';
         query.placeholder = t('find_title');
@@ -3905,10 +3945,25 @@
 
         count.setAttribute('role', 'status');
         count.setAttribute('aria-live', 'polite');
-        line.appendChild(query);
-        line.appendChild(count);
+        field.appendChild(icon('bi-search'));
+        field.appendChild(query);
+        field.appendChild(count);
+        line.appendChild(field);
         line.appendChild(prev);
         line.appendChild(next);
+
+        caseBox.setAttribute('aria-pressed', editor.findCase ? 'true' : 'false');
+        line.appendChild(caseBox);
+        line.appendChild(el('span', 'ws-find-rule'));
+
+        if (inChannel) {
+            line.appendChild(inChannel);
+        }
+
+        // "Replace" names the row it unfolds; on a phone only its icon shows.
+        unfold.appendChild(el('span', 'ws-find-word', t('find_replace')));
+        unfold.title = t('find_replace');
+        line.appendChild(unfold);
         line.appendChild(close);
         form.appendChild(line);
 
@@ -3916,26 +3971,30 @@
         replace.placeholder = t('find_replace_with');
         replace.setAttribute('aria-label', t('find_replace_with'));
         replace.value = editor.findReplacement || '';
-        swap.appendChild(replace);
+        swapField.appendChild(icon('bi-arrow-return-right'));
+        swapField.appendChild(replace);
+        swap.appendChild(swapField);
         swap.appendChild(one);
         swap.appendChild(all);
         form.appendChild(swap);
 
-        caseBox.type = 'checkbox';
-        caseBox.id = 'ws-find-case-' + Math.random().toString(36).slice(2);
-        caseBox.checked = !!editor.findCase;
-        caseLabel.htmlFor = caseBox.id;
-        caseField.appendChild(caseBox);
-        caseField.appendChild(caseLabel);
-        form.appendChild(caseField);
+        var showReplace = function (open) {
+            swap.classList.toggle('d-none', !open);
+            unfold.classList.toggle('active', open);
+            unfold.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
 
-        // Reads the box again (it may have changed under the tip), paints the
+        showReplace(!!withReplace);
+
+        // Reads the box again (it may have changed under the bar), paints the
         // matches and says how many there are.
         var refresh = function (scroll) {
+            var matchCase = caseBox.getAttribute('aria-pressed') === 'true';
+
             list = findSegments(surface);
-            matches = findMatches(list.map(function (one) { return one.text; }).join(''), query.value, caseBox.checked);
+            matches = findMatches(list.map(function (one) { return one.text; }).join(''), query.value, matchCase);
             editor.findQuery = query.value;
-            editor.findCase = caseBox.checked;
+            editor.findCase = matchCase;
             editor.findReplacement = replace.value;
 
             if (index >= matches.length) {
@@ -3948,6 +4007,11 @@
             findPaint(ranges, current);
             count.textContent = matches.length ? t('find_count', index + 1, matches.length) : (query.value ? t('find_none') : '');
             [prev, next, one, all].forEach(function (control) { control.disabled = !matches.length; });
+
+            // Nothing in the box: the channel's messages are a click away.
+            if (inChannel) {
+                inChannel.classList.toggle('d-none', !!matches.length || !query.value.trim());
+            }
 
             if (scroll && current) {
                 var node = current.startContainer.parentNode;
@@ -4020,10 +4084,25 @@
 
         query.addEventListener('input', function () { index = 0; refresh(true); });
         replace.addEventListener('input', function () { editor.findReplacement = replace.value; });
-        caseBox.addEventListener('change', function () { index = 0; refresh(true); });
+        caseBox.addEventListener('click', function () {
+            caseBox.setAttribute('aria-pressed', (caseBox.getAttribute('aria-pressed') === 'true') ? 'false' : 'true');
+            index = 0;
+            refresh(true);
+        });
         prev.addEventListener('click', function () { step(-1); });
         next.addEventListener('click', function () { step(1); });
         close.addEventListener('click', back);
+
+        unfold.addEventListener('click', function () {
+            var open = swap.classList.contains('d-none');
+
+            showReplace(open);
+            (open ? replace : query).focus();
+        });
+
+        if (inChannel) {
+            inChannel.addEventListener('click', function () { searchChannel(surface, query.value.trim()); });
+        }
 
         one.addEventListener('click', function () {
             refresh(false);
@@ -4069,7 +4148,7 @@
             }
         });
 
-        // The box's own edits while the tip is open keep the count true.
+        // The box's own edits while the bar is open keep the count true.
         var heard = function () {
             if (tip === mine) {
                 refresh(false);
@@ -4080,19 +4159,54 @@
         };
 
         surface.addEventListener('input', heard);
-        tip.appendChild(form);
-        floatingHost(surface).appendChild(tip);
-        place(tip, surface.getBoundingClientRect(), false);
+
+        // The message box's first row, out to its edges; elsewhere along the
+        // top of the text, kept in view while the text scrolls.
+        var box = surface.parentNode;
+
+        if (box && box.classList && box.classList.contains('ws-composer')) {
+            box.insertBefore(tip, box.firstChild);
+        } else if (box) {
+            tip.classList.add('is-sticky');
+            box.insertBefore(tip, surface);
+        }
+
         refresh(true);
-        query.focus();
-        query.select();
+
+        var focus = withReplace ? replace : query;
+
+        focus.focus();
+        focus.select();
+    }
+
+    // Is this key Ctrl+H (Cmd+Option+F on a Mac, where Cmd+H hides the
+    // application and Cmd+Shift+H is the highlight)?
+    function findReplaceKey(event, mac) {
+        var key = String(event.key || '').toLowerCase();
+
+        if (mac) {
+            return !!event.metaKey && !!event.altKey && !event.shiftKey && !event.ctrlKey && ((event.code === 'KeyF') || (key === 'f'));
+        }
+
+        return !!event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && (key === 'h');
     }
 
     // Keyboard shortcuts in any writing surface: Ctrl+B, Ctrl+I,
     // Ctrl+Shift+X, Ctrl+Shift+H (highlight), Ctrl+E (code), Ctrl+K (link),
-    // Ctrl+/ (the shortcut sheet) and, in a writing box, Ctrl+F (find and
-    // replace), Cmd on a Mac.
+    // Ctrl+/ (the shortcut sheet) and, in a writing box, Ctrl+F (the
+    // channel's search in a message box, find and replace elsewhere) and
+    // Ctrl+H (find and replace), Cmd on a Mac.
     function shortcut(surface, event) {
+        // Find and replace in a writing box, before the Alt guard: a Mac's
+        // key for it holds Option.
+        if (surface.wsEditor && findReplaceKey(event, MAC)) {
+            event.preventDefault();
+            event.stopPropagation();
+            openFind(surface, true);
+
+            return true;
+        }
+
         if (!(event.ctrlKey || event.metaKey) || event.altKey) {
             return false;
         }
@@ -4108,12 +4222,19 @@
             return true;
         }
 
-        // Ctrl+F in a writing box finds in the box; anywhere else, and in a
-        // table cell or a one-line field, the browser's own find runs.
+        // Ctrl+F in a channel's or discussion's message box searches the
+        // channel; in a note, the expanded box and a drawer's box it finds in
+        // the box. Anywhere else, and in a table cell or a one-line field,
+        // the browser's own find runs.
         if ((key === 'f') && !event.shiftKey && surface.wsEditor) {
             event.preventDefault();
             event.stopPropagation();
-            openFind(surface);
+
+            if (channelHere(surface.wsEditor) && !surface.wsEditor.expanded) {
+                searchChannel(surface);
+            } else {
+                openFind(surface, false);
+            }
 
             return true;
         }

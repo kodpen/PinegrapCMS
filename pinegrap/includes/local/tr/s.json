@@ -1130,6 +1130,7 @@
     "Search icons": "Simge ara",
     "Search icons by English name": "Simgeleri İngilizce adıyla arayın",
     "Search icons...": "İkon ara...",
+    "Search in #{var:1}": "#{var:1} içinde ara",
     "Search in all tabs": "Tüm sekmelerde ara",
     "Search in all tabs (Ctrl+Shift+F)": "Tüm sekmelerde ara (Ctrl+Shift+F)",
     "Search in the texts": "Metinlerde ara",
