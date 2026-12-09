@@ -68462,6 +68462,11 @@ const StyleDesigner = (function () {
             if (_PG_PAGE_FIELDS.indexOf(k) !== -1 || _PG_CMT_FIELDS.indexOf(k) !== -1) p[k] = fields[k];
         });
         p.tree = t;
+        // A stored page laid from designer/page_load brings the base hash
+        // of that tree: the tab's older base would refuse its next save as
+        // a page written by somebody else (pg_page_base_is_stale()). A
+        // waiting change brings none, as it is not the stored tree.
+        if (fields && fields.baseHash) p.baseHash = String(fields.baseHash);
         p.undoStack = [];
         p.redoStack = [];
         p.nodeIdCounter = count;

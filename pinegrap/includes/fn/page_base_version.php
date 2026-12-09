@@ -98,3 +98,27 @@ function pg_page_base_is_stale($page_id, $base_hash, $stored_tree_json)
     if (!preg_match('/^[0-9a-f]{40}$/', $base_hash)) return false;
     return !hash_equals(pg_page_base_hash($stored_tree_json), $base_hash);
 }
+
+/**
+ * Why the editor's save leaves a page it was sent alone (pure).
+ *
+ * 'gone' when the page row was deleted since the tab opened it, 'binned'
+ * when it was sent to the Recycle Bin (writing it would move it back to the
+ * tab's folder, out of the bin), 'stale' when its layout was written since
+ * (pg_page_base_is_stale()), '' when it may be written. A page the save
+ * creates (no id) is never refused here.
+ *
+ * @param int         $page_id
+ * @param bool        $exists the page row is there
+ * @param bool        $binned the page is in the Recycle Bin
+ * @param string|null $base_hash the hash the tab sent, null when none
+ * @param string      $stored_tree_json the page's tree as stored now
+ * @return string
+ */
+function pg_page_base_refusal($page_id, $exists, $binned, $base_hash, $stored_tree_json)
+{
+    if ((int)$page_id <= 0) return '';
+    if (!$exists) return 'gone';
+    if ($binned) return 'binned';
+    return pg_page_base_is_stale($page_id, $base_hash, $stored_tree_json) ? 'stale' : '';
+}

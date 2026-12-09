@@ -3823,14 +3823,34 @@ function pg_designer_screen_post($ctx)
         // be claimed again after somebody else saved the page and left. The
         // tab's tree is then older than the stored one; writing it would
         // silently undo that save, so the page is skipped like a locked one.
+        // A page deleted or sent to the Recycle Bin meanwhile is skipped too:
+        // its tree is unchanged, but writing it would move a binned page back
+        // to the tab's folder, or answer "saved" for a row that is gone.
         $base_pid = isset($p['page_id']) ? (int)$p['page_id'] : 0;
-        if ($base_pid > 0 && isset($p['base_hash'])
-            && pg_page_base_is_stale($base_pid, (string)$p['base_hash'], pg_page_tree_json($base_pid))) {
-            $locked_pages[$base_pid] = true;
-            $warnings[] = lang(array(
-                'string' => 'The page "{var:1}" was changed by somebody else after you opened it, so your changes to it were not saved. Reload the editor to see the latest version.',
-                'vars'   => ($nm !== '' ? $nm : (string)$base_pid)));
-            continue;
+        if ($base_pid > 0) {
+            $base_exists  = (bool)db_value("SELECT COUNT(*) FROM page WHERE page_id = '$base_pid'");
+            $base_refusal = pg_page_base_refusal($base_pid, $base_exists,
+                $base_exists && pg_recycle_page_binned($base_pid),
+                isset($p['base_hash']) ? (string)$p['base_hash'] : null,
+                $base_exists ? pg_page_tree_json($base_pid) : '');
+            if ($base_refusal !== '') {
+                $locked_pages[$base_pid] = true;
+                $base_label = ($nm !== '' ? $nm : (string)$base_pid);
+                if ($base_refusal === 'gone') {
+                    $warnings[] = lang(array(
+                        'string' => 'The page "{var:1}" was deleted after you opened it, so your changes to it were not saved.',
+                        'vars'   => $base_label));
+                } elseif ($base_refusal === 'binned') {
+                    $warnings[] = lang(array(
+                        'string' => 'The page "{var:1}" was moved to the Recycle Bin after you opened it, so your changes to it were not saved. Restore it from the Recycle Bin to edit it again.',
+                        'vars'   => $base_label));
+                } else {
+                    $warnings[] = lang(array(
+                        'string' => 'The page "{var:1}" was changed by somebody else after you opened it, so your changes to it were not saved. Reload the editor to see the latest version.',
+                        'vars'   => $base_label));
+                }
+                continue;
+            }
         }
         $r = pg_designer_save_page($style_id, $p, $user, true);
         foreach ($r['errors'] as $e) $errors[] = $e;
