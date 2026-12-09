@@ -274,3 +274,15 @@ function test_frame_tour_names_the_navigator_screens()
 	pg_assert_same('shell.6', PG_TOUR_SHELL_KEY, 'seen once more');
 	pg_assert_contains("On the Workspace, File Manager and Catalog Manager screens their own way around is in the menu, so there it only narrows it to its icons and back.", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/tour.php'), 'the menu step says what the button does there');
 }
+
+function test_explorer_side_tree_has_finger_sized_arrows_on_touch()
+{
+	// A 15 px arrow beside a link the width of the row: a tap meant to open
+	// a branch landed on the link and left the page. On a touch screen the
+	// rows and arrows of both trees in the menu (the links tree and the
+	// explorer's own, moved in) are of a finger's size.
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$rule = "@media (pointer: coarse) {\n  #menu .pg-explorer-side .tree-row {\n    min-height: 2.75rem;\n  }\n  #menu .pg-explorer-side .tree-toggle {\n    width: 2rem;\n    height: 2rem;";
+
+	pg_assert_contains($rule, $css, 'rows of 44 px and arrows of 32 px on touch');
+}
