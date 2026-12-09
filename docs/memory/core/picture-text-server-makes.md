@@ -1,6 +1,6 @@
 ---
 name: picture-text-server-makes
-description: What the server makes of a translated picture on this host (#14724): pg_picture_tr_server_makes(), the System Status rows Animations, Videos and Video clips, the Pictures group's note
+description: What the server makes of a translated picture on this host (#14726): pg_picture_tr_server_makes(), the System Status rows Animations, Videos and Video clips, the Pictures group's note
 module: picture_server_frames
 ---
 
@@ -10,7 +10,7 @@ module: picture_server_frames
 - A format it names can still wait for a panel for a row's own reasons: a sticker, a sound not read, more than 450 frames (`picture-text-animation-server.md`, `picture-text-animation-video.md`).
 
 ## What does System Status show?
-- Row Canvas Drawing, On, with a target language: after the parts and the Imagick line, Animations (the formats made, else "GIF, APNG, WebP"), Videos (else "MP4, WebM") and Video clips, each Drawn by the server (green) or Left to browsers (grey), then ffmpeg's version line. Before #14724 only Videos was listed.
+- Row Canvas Drawing, On, with a target language: after the parts and the Imagick line, Animations (the formats made, else "GIF, APNG, WebP"), Videos (else "MP4, WebM") and Video clips, each Drawn by the server (green) or Left to browsers (grey), then ffmpeg's version line. Before #14726 only Videos was listed.
 
 ## What does the Pictures group's note say?
 - On `translations.php?group=pictures` its last sentence follows the host (`pg_picture_tr_server_note()`): "On this server an animation or a video saved as {formats} is made by the server too, with nobody in the panel; the others by an open panel, a long one only on "Draw the waiting pictures"."

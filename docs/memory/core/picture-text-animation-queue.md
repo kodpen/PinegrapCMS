@@ -23,7 +23,7 @@ module: picture_translation, output
 - `picture_auto.js`: stills first, then animations, each in the queue's order (`order()`); at most one animation taken in a page view (`animTaken()`); an animation is drawn with `{ watch, bound: BOUND }`.
 - `BOUND` = 100 million frames times pixels (`M.languageAnimWork()`): about 25 s of a 480 x 270 GIF at 30 fps, 7 s of 720p video at 15, 1.6 s of 1080p at 30; about a minute's work on a mid-range laptop. Over it `drawWaiting()` answers `later` before making anything; it waits for the queue view, and the next animation may be tried.
 - Hidden while it is made, the copy is given up (`watch.cancel()` on `visibilitychange`), nothing kept; a still still finishes the row in hand.
-- The Pictures group's note says so, naming what the server makes on this host (`picture-text-server-makes.md`, #14724).
+- The Pictures group's note says so, naming what the server makes on this host (`picture-text-server-makes.md`, #14726).
 
 ## What is left?
 - Every animation row waiting keeps the waiting mark, so the footer's queue query runs on each panel page until it is made or saved smaller.

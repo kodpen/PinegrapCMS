@@ -1,6 +1,6 @@
 ---
 name: picture-text-animation-parts
-description: A translated animation or video (owner 2026-12-09, #14677 to #14724): which file holds each part, the panel's and the server's, and which PR each step id PA1 to PA6 and PS1 to PS6 names
+description: A translated animation or video (owner 2026-12-09, #14677 to #14726): which file holds each part, the panel's and the server's, and which PR each step id PA1 to PA6 and PS1 to PS6 names
 module: picture_translation, picture_server_frames
 ---
 
@@ -11,7 +11,7 @@ module: picture_translation, picture_server_frames
 
 ## Which PR is each step id?
 - Panel: PA1 #14677 (store), PA2 #14693 (scenes), PA3 #14699 (copy), PA4 #14709 (queue), PA5 #14681 (page), PA6 #14717 (Translations screen, doors).
-- Server: PS1 #14678 (motion twin), PS2 #14711 (frames, job), PS3 #14679 (encoders), PS4 #14715 (ffmpeg), PS5 #14719 (clips), PS6 #14724 (System Status, the note, close-out).
+- Server: PS1 #14678 (motion twin), PS2 #14711 (frames, job), PS3 #14679 (encoders), PS4 #14715 (ffmpeg), PS5 #14719 (clips), PS6 #14726 (System Status, the note, close-out).
 
 ## What was never verified?
 - A whole row through `pg_picture_tr_frames_row()` with a database (file rows, stamp, keep) on a host with Imagick: its parts are tested apart (#14711, #14715, #14719).

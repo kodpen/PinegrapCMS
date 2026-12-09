@@ -19,7 +19,7 @@ description: Decisions made, product part 195 (2026-12-09): a saved animation or
 - Looks. Owner: "çizimleri seçmeli soru olarak kanaldan sunarsın yanıtlarım": each screen's drawing is asked of him as a question with options in the agent channel.
 - Owner: "bir yandan artifact canvas da geliştirilebilir, takip edelim": what the work shows missing in the Artifact Canvas is brought to him.
 - For running sites: an animation shows its source until its language's copy is made; a still changes only by an off-artboard text leaving its counts.
-- Built by #14677 to #14724 (plan closed): `core/picture-text-overview.md`.
+- Built by #14677 to #14726 (plan closed): `core/picture-text-overview.md`.
 
 ## Do pinegrap.com's pictures stay in English? (owner, 2026-12-09, agent channel message 1285)
 - Found: the site's moving scenes are HTML whose words are page text and are translated; the pictures inside them are panel screenshots, flat pictures whose letters are pixels, the same file in every language.

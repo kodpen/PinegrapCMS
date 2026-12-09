@@ -1,12 +1,12 @@
 ---
 name: picture-text-overview
-description: Picture text translation as a whole (owner 2026-11-16, #10028 to #10448; animations and videos #14677 to #14724): what it does, its binding decisions, what it leaves out, where each part is
+description: Picture text translation as a whole (owner 2026-11-16, #10028 to #10448; animations and videos #14677 to #14726): what it does, its binding decisions, what it leaves out, where each part is
 module: picture_translation
 ---
 
 ## What does it do?
 - An Artifact Canvas picture whose words stand as text layers (or a sticker's label) has them translated with the site; a page in another language shows that language's picture in place of the source, drawn by itself once its texts are translated (`picture-text-auto-draw.md`). Alt and title apart (`translation-attribute-texts.md`).
-- A saved animation or video (GIF, APNG, WebP, MP4, WebM) gets a language's copy as a still does (owner 2026-12-09, `workflow/decisions-made-product-195.md`; #14677 to #14724), its words those a visitor sees over its scenes.
+- A saved animation or video (GIF, APNG, WebP, MP4, WebM) gets a language's copy as a still does (owner 2026-12-09, `workflow/decisions-made-product-195.md`; #14677 to #14726), its words those a visitor sees over its scenes.
 
 ## Which decisions bind it?
 - Owner (2026-11-17, poll 143, `workflow/decisions-made-product-75.md`): drawn by itself, by an open panel or, with nobody there, by the server.
