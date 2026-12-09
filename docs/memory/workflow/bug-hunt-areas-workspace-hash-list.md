@@ -16,6 +16,8 @@ description: Bug hunt of the Workspace # list and its Message kind (2026-12-09):
 - Client: the answer of an older query is dropped (`asked`/`type` check); the typed kind word is replaced with the sigil kept (`pickerStart` is the `#`); Tab narrows, Shift+Enter goes and writes nothing, Backspace in an empty query takes the kind off; the arrow keys walk rows and cells in the drawn order; marks are text nodes, nothing is read as markup.
 - CSS at 576 px and under: the go button on every row, the time in the detail, the kinds as a sliding strip.
 
+## How was it seen on the screen?
+- Sandbox (1440 and 390 px, light and dark): a message and a task tagged, then `#`: both in Recent (before the fix only the task); the message moved three days back reads "06.12 12:33", the channel's own time, with the browser in UTC; no console error.
+
 ## What is left, and why?
 - Not changed: the words search needs two letters (`ws_message_search()`), and a query of four words or more closes the list (`recordQuery()`); both are the list's rules from before the Message kind.
-- Sandbox (1440 and 390 px, light and dark): a message and a task tagged, then `#`: both in Recent (before the fix only the task); the message moved three days back reads "06.12 12:33", the channel's own time, with the browser in UTC; no console error.
