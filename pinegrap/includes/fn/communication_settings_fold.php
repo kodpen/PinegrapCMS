@@ -173,16 +173,29 @@ function pg_contact_fold_messages($ready, $on, $offered)
 }
 
 /**
- * The line of a part whose account is kept on Connections (WhatsApp, İYS).
+ * The line of a part whose account is kept on Connections (WhatsApp, İYS):
+ * connected, stored but switched off, switched on but unusable (a secret
+ * the site's key no longer reads, a field left empty: nothing is sent), or
+ * not set up.
  *
- * @param bool $connected
+ * @param bool $connected the account is switched on and complete
+ * @param bool $on        the account's switch
+ * @param bool $stored    an account is stored
  * @return array line, pill, attention
  */
-function pg_contact_fold_connection($connected)
+function pg_contact_fold_connection($connected, $on = false, $stored = false)
 {
-    return array(
-        'line'      => $connected ? lang('Connected') : lang('Not set up'),
-        'pill'      => $connected ? array(lang('Connected'), 'pg-tone-teal') : array(lang('Not connected'), 'pg-tone-gray'),
-        'attention' => false,
-    );
+    if ($connected) {
+        return array('line' => lang('Connected'), 'pill' => array(lang('Connected'), 'pg-tone-teal'), 'attention' => false);
+    }
+
+    if ($on) {
+        return array('line' => lang('Switched on, but the account cannot be used'), 'pill' => array(lang('Not connected'), 'pg-tone-amber'), 'attention' => true);
+    }
+
+    if ($stored) {
+        return array('line' => lang('Set up, but switched off'), 'pill' => pg_contact_fold_switch_pill(false), 'attention' => false);
+    }
+
+    return array('line' => lang('Not set up'), 'pill' => array(lang('Not connected'), 'pg-tone-gray'), 'attention' => false);
 }
