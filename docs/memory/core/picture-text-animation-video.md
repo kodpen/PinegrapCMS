@@ -6,7 +6,7 @@ module: picture_server_frames
 
 ## When does the server make a video's copy?
 - Owner (2026-12-09, `workflow/decisions-made-product-195.md`): where the host's ffmpeg makes the format (`pg_ffmpeg_can()`, `platform/ffmpeg-host.md`); else the row answers `encoder` and waits for an open panel, as before.
-- The job's switch lets MP4 and WebM rows in only where ffmpeg makes one of them.
+- The job passes `'video'` to `pg_picture_tr_queue_sql()` only where ffmpeg makes MP4 or WebM, so `.mp4` and `.webm` rows are read; elsewhere they are not.
 
 ## What is the copy?
 - `pg_picture_tr_frames_set()` twins the editor for a video too: even sides rounded down (`M.animSize(…, even)`), `bitrate` as `M.animBitrate()`, `sound` (`save.sound` not false), `ms` the timeline. Fixture `tests/fixtures/picture_language/frames.json`, PHP and Node.

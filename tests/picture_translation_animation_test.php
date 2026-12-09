@@ -57,7 +57,7 @@ function test_picture_translation_animation_queue_switch()
 	@unlink($mark);
 
 	$server = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
-	pg_assert_contains("null, null, pg_file_versions_ready() ? 'server' : true);", $server, 'the job passes the switch: all but a video\'s');
+	pg_assert_contains("null, null, pg_file_versions_ready() ? \$animations : true);", $server, 'the job passes the switch: a video\'s only where ffmpeg makes one');
 
 	$queue = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 	pg_assert_contains('if (is_array($rows) && !$rows && $animations) {', $queue, 'the footer\'s query keeps the mark');

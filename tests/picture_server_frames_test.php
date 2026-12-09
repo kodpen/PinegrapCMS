@@ -340,6 +340,8 @@ function test_picture_frames_queue_switch()
 	pg_assert_contains("OR SUBSTRING_INDEX(LOWER(f.name), '.', -1) IN ('gif', 'png', 'webp')", $server, 'a picture animation is let in');
 	pg_assert_contains('AND (NOT EXISTS (SELECT 1 FROM file_versions v', $server, 'a video is still left out');
 	pg_assert_false(strpos($stills, 'SUBSTRING_INDEX') !== false, 'the footer\'s tag still leaves every animation out');
+	pg_assert_contains("OR SUBSTRING_INDEX(LOWER(f.name), '.', -1) IN ('gif', 'png', 'webp', 'mp4', 'webm')", pg_picture_tr_queue_sql(array('de'), 200, 'video'), 'with ffmpeg a video is let in');
+	pg_assert_false(strpos($server, "'mp4'") !== false, 'without it a video is not');
 	pg_assert_false(strpos(pg_picture_tr_queue_sql(array('de'), 200), 'file_versions') !== false, 'the queue view lists them all');
 
 	$mark = tempnam(sys_get_temp_dir(), 'pgpicmark');
