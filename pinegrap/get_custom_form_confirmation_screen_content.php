@@ -116,7 +116,9 @@ function get_custom_form_confirmation_screen_content($properties)
         if ($field['type'] == 'file upload') {
             // The stored file's name; none when the field was sent without a
             // file or the file was deleted since.
-            $file_name = db_value("SELECT name FROM files WHERE id = '" . (int) $field['file_id'] . "'");
+            $result = db_q("SELECT name FROM files WHERE id = ?", array((string) $field['file_id'])) or output_error('Query failed.');
+            $row = mysqli_fetch_assoc($result);
+            $file_name = $row ? $row['name'] : '';
 
             $data = pg_cf_confirmation_file_link_html($file_name, OUTPUT_PATH);
             
