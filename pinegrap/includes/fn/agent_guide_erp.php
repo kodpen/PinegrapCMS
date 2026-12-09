@@ -6,7 +6,8 @@
  * module's records, which tools do which job, and the rules a write keeps.
  * The registry lists it only while the module is on. Tools are named as
  * {tool:route.id}, so a renamed or removed route fails
- * tests/agent_guide_test.php.
+ * tests/agent_guide_test.php; every tool marked moves_money is named, held
+ * by tests/agent_guide_areas_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -58,7 +59,7 @@ function pg_agent_guide_erp_sections() {
 				'Money is an integer in minor units; the ERP works out each line\'s discount, tax and withholding, so send quantities and unit prices, not totals.',
 				'An invoice total is subtotal - discount + tax - withholding.',
 				'Issuing, cancelling and returning take a number for good and cannot be undone: show the person the draft and wait for their yes.',
-				'A tool that moves money (a receipt, a payment, a transfer, a cheque) runs only under its own name: dry_run true first, then ask.',
+				'These move money and run only under their own name, dry_run true first, then ask: {tool:erp.receipts.create}, {tool:erp.receipts.cancel}, {tool:erp.expenses.pay}, {tool:erp.cash_transfers.create}, {tool:erp.cheques.create}, {tool:erp.cheques.step}.',
 				'A date in a closed period is refused with period_locked; tell the person, never move the date to get past it.'
 			)
 		),
