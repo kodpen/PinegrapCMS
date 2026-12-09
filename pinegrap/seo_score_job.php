@@ -32,6 +32,10 @@ require_once(dirname(__FILE__) . '/seo.php');
 if (!pg_cron_is_background_run()) {
     $user = validate_user();
     validate_area_access($user, 'manager');
+
+    // The pass reads no session. Closed so the manager's other panel
+    // requests do not wait on the session lock for the whole run.
+    session_write_close();
 }
 
 // Nothing to do before the upgrade that added the columns. Without this the
@@ -99,7 +103,12 @@ foreach ($types as $type) {
     // mark these stale until the periodic full refresh came round.
     pg_seo_refresh_speed($type);
 
-    $run = pg_seo_recalculate($type, null, 60);
+    // Each type's minute is capped by what is left of the process's time
+    // limit (pg_cron_time_left()): under the general job the passes before
+    // this one have spent part of it, and three uncapped minutes outlasted a
+    // runner's limit, ending the run before the pages were reached and
+    // before the run was recorded.
+    $run = pg_seo_recalculate($type, null, pg_cron_time_left(60));
 
     $total_processed += $run['processed'];
     $total_remaining += $run['remaining'];
@@ -129,4 +138,12 @@ if ($total_processed) {
         'suffix' => $plural_suffix)), '');
 }
 
-pg_cron_ran('seo_score_job');
+// Recorded as run only when the queue is empty; with records left (a pass
+// stops at 500 rows a type, or at its budget) the job is due again in a
+// minute instead of tomorrow, as the structure job does. Before, a large
+// catalogue after its weekly refresh took a night per 500 records.
+if ($total_remaining > 0) {
+    pg_cron_due_again('seo_score_job', 60);
+} else {
+    pg_cron_ran('seo_score_job');
+}
