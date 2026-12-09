@@ -54,18 +54,25 @@ function pg_seo_fold_face($key)
 /**
  * Search engines' line. A robots.txt text whose catch-all group says
  * "Disallow: /" (what Block All Search Engines writes) closes the site and
- * comes first; then a missing web browser title. Both ask for attention.
+ * comes first; then a home page that says noindex, which the go-live check
+ * holds as a blocker too; then a missing web browser title. All three ask
+ * for attention.
  *
- * @param string $title       the Web Browser Title
- * @param string $description the Web Browser Description
- * @param string $robots      the Additional robots.txt Content
- * @param bool   $indexnow    whether an IndexNow key is connected
+ * @param string $title        the Web Browser Title
+ * @param string $description  the Web Browser Description
+ * @param string $robots       the Additional robots.txt Content
+ * @param bool   $indexnow     whether an IndexNow key is connected
+ * @param bool   $home_noindex whether the home page says noindex
  * @return array line, pill, attention
  */
-function pg_seo_fold_search($title, $description, $robots, $indexnow)
+function pg_seo_fold_search($title, $description, $robots, $indexnow, $home_noindex = false)
 {
     if (pg_robots_catch_all_closed((string) $robots)) {
         return array('line' => lang('Closed to every search engine'), 'pill' => array(lang('Closed to search'), 'pg-tone-amber'), 'attention' => true);
+    }
+
+    if ($home_noindex) {
+        return array('line' => lang('The home page asks search engines to stay away'), 'pill' => array(lang('Home page hidden'), 'pg-tone-amber'), 'attention' => true);
     }
 
     if (trim((string) $title) === '') {
@@ -83,15 +90,21 @@ function pg_seo_fold_search($title, $description, $robots, $indexnow)
 
 /**
  * Site icon's line: whether a site icon is chosen, then the application
- * icon where its column exists.
+ * icon where its column exists. A chosen icon the site does not link
+ * (pg_seo_fold_site_icon_fault()) says why and asks for attention.
  *
  * @param string $site_icon the site icon's file name, '' for none
  * @param bool   $app_ready whether the Application Icon field is drawn
  * @param string $app_icon  the application icon, '' for none
+ * @param string $fault     pg_seo_fold_site_icon_fault(), '' for none
  * @return array line, pill, attention
  */
-function pg_seo_fold_site_icon($site_icon, $app_ready, $app_icon)
+function pg_seo_fold_site_icon($site_icon, $app_ready, $app_icon, $fault = '')
 {
+    if ((trim((string) $site_icon) !== '') && ((string) $fault !== '')) {
+        return array('line' => pg_site_icon_error_text($fault), 'pill' => array(lang('Not shown'), 'pg-tone-amber'), 'attention' => true);
+    }
+
     if (trim((string) $site_icon) === '') {
         $line = lang('No site icon yet');
     } else {
@@ -103,6 +116,38 @@ function pg_seo_fold_site_icon($site_icon, $app_ready, $app_icon)
     }
 
     return array('line' => $line, 'pill' => null, 'attention' => false);
+}
+
+/**
+ * Why the site links no icon for the chosen site icon, as
+ * pg_site_icon_page_head() finds it: '' when it is linked or none is chosen,
+ * not_png, missing (no such file in Files) or engine (a PNG whose sizes
+ * could not be drawn). Reads the disk, draws nothing.
+ *
+ * @param string $name pg_site_icon_name()
+ * @return string
+ */
+function pg_seo_fold_site_icon_fault($name)
+{
+    $name = trim((string) $name);
+
+    if ($name === '') {
+        return '';
+    }
+
+    $kind = pg_site_icon_kind($name);
+
+    if ($kind === '') {
+        return 'not_png';
+    }
+
+    $source = pg_site_icon_source_path($name);
+
+    if ($source === '') {
+        return 'missing';
+    }
+
+    return (($kind === 'png') && pg_site_icon_failed(pg_site_icon_stamp($name, $source))) ? 'engine' : '';
 }
 
 /**
@@ -135,27 +180,37 @@ function pg_seo_fold_social($card, $image, $drawn = true)
 }
 
 /**
- * Whether the Google Merchant shipping and return facts are filled: a
- * country, a shipping rate and a return window (-1 stands for a blank
- * field). Without a country the site prints neither block
- * (pg_product_merchant_jsonld_parts()), whatever the rate and the window.
+ * Which Google Merchant blocks the site prints on a physical product: each
+ * needs the country, the shipping block a shipping rate and the return block
+ * a return window, one without the other (pg_product_merchant_jsonld_parts()).
  *
  * @param string $country       the Merchant Country, '' for none
  * @param int    $shipping_rate minor units, -1 for none
  * @param int    $return_days   -1 for none
- * @return bool
+ * @return string both, shipping, returns or '' for none
  */
-function pg_seo_fold_merchant_filled($country, $shipping_rate, $return_days)
+function pg_seo_fold_merchant_told($country, $shipping_rate, $return_days)
 {
-    return (trim((string) $country) !== '') && ((int) $shipping_rate >= 0) && ((int) $return_days >= 0);
+    if (trim((string) $country) === '') {
+        return '';
+    }
+
+    $shipping = ((int) $shipping_rate >= 0);
+    $returns = ((int) $return_days >= 0);
+
+    if ($shipping && $returns) {
+        return 'both';
+    }
+
+    return $shipping ? 'shipping' : ($returns ? 'returns' : '');
 }
 
 /**
- * Structured data's line: on or off, and the Google Merchant facts when they
- * are filled.
+ * Structured data's line: on or off, and the Google Merchant blocks the
+ * site prints.
  *
- * @param bool $on       the structured data switch
- * @param bool $merchant pg_seo_fold_merchant_filled()
+ * @param bool   $on       the structured data switch
+ * @param string $merchant pg_seo_fold_merchant_told()
  * @return array line, pill, attention
  */
 function pg_seo_fold_structured($on, $merchant)
@@ -164,8 +219,14 @@ function pg_seo_fold_structured($on, $merchant)
         return array('line' => lang('Off'), 'pill' => null, 'attention' => false);
     }
 
+    $told = array(
+        'both'     => lang('shipping and returns told to Google Merchant'),
+        'shipping' => lang('shipping told to Google Merchant'),
+        'returns'  => lang('returns told to Google Merchant'),
+    );
+
     return array(
-        'line'      => lang('On') . ($merchant ? ' · ' . lang('shipping and returns told to Google Merchant') : ''),
+        'line'      => lang('On') . (isset($told[(string) $merchant]) ? ' · ' . $told[(string) $merchant] : ''),
         'pill'      => null,
         'attention' => false,
     );

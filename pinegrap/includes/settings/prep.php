@@ -635,6 +635,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $iyzipay_protected_currency_code = $row['iyzipay_protected_currency_code'];
     $indexnow_key = $row['indexnow_key'];
 
+    // SEO › Search engines tells a home page that says noindex, read as the
+    // go-live check reads it (includes/fn/launch_journey_site.php).
+    $seo_home_noindex = (bool) db_value("SELECT noindex FROM page WHERE page_home = 'yes' ORDER BY page_id LIMIT 1");
+
     // Structured data settings (2026.4.4). Read with fallbacks so this screen
     // renders unchanged on a database that has not run the upgrade; the
     // fields themselves are only shown when the columns exist.
