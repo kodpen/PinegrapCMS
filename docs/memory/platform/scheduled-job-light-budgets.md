@@ -5,7 +5,7 @@ module: cron
 ---
 
 ## Which jobs cap their budget by the time left?
-- Heavy lane: `seo_analyze_job`, `seo_a11y_job`, `update_search_index` (`SEO_ANALYZE_TIME_BUDGET`).
+- Heavy lane: `seo_analyze_job`, `seo_a11y_job`, `update_search_index` (`SEO_ANALYZE_TIME_BUDGET`); `seo_score_job` (60 s a type, and due again in a minute while stale rows are left).
 - Light lane: `erp_order_profit_job` and `erp_stock_plan_job` (60 s), `shipment_tracking_job` (`PG_SHIPMENT_TRACKING_SECONDS`, 90 s), `api_sync_job` (25 s), `translation_job` (40 s).
 - The general job's own passes with a tick budget (customer rhythm, lead score, customer value, delivery tower, imports, supplier feeds) call it too.
 - Run alone from the command line there is no limit and the budget is the job's own (`pg_cron_tick_budget()`).

@@ -7268,3 +7268,25 @@ function pg_seo_impact_since($days, $now = 0)
 
     return date('Y-m-d', strtotime('-' . max(1, (int) $days) . ' days', $now));
 }
+
+/**
+ * The condition that keeps an SEO score write (pg_seo_recalculate()) off a
+ * record edited after the pass read it: the record's own time must still be
+ * the one read. An edit in between moves it, the write matches nothing and
+ * the record stays stale for the next run. Empty when the time was not read.
+ * Pure.
+ *
+ * @param string $type page, product or product_group
+ * @param array $row The row as the pass read it.
+ * @return string A leading " AND ..." or ''.
+ */
+function pg_seo_recalc_write_guard($type, array $row)
+{
+    $column = ($type === 'page') ? 'page_timestamp' : 'timestamp';
+
+    if (!isset($row[$column])) {
+        return '';
+    }
+
+    return " AND `" . $column . "` = '" . (int) $row[$column] . "'";
+}

@@ -29,16 +29,36 @@
 // is what eventually catches them, which is why it exists at all rather than
 // relying on the timestamp alone.
 
+// A web run renders every page as a visitor who is not signed in, as the
+// background runs and the Analyze HTML Structure button do: without this,
+// initialize_user() signed the request in as the manager who opened the
+// address, and the pages were drawn with that manager's session (their cart,
+// their signed-in view). Set before init.php, which loads the user. The
+// dispatcher has loaded init.php already and defines PG_CRON_DISPATCH first.
+if ((PHP_SAPI !== 'cli') && !defined('PG_CRON_DISPATCH')) {
+    define('PG_ANONYMOUS_RENDER', true);
+}
+
 require('init.php');
 
 // A background run (crontab, or the general job's dispatcher) has no user.
 // Every other request is a web request and must come from a signed-in
 // manager, the same gate the scheduled jobs settings sit behind; without it
 // anybody could make the server render pages for the whole time budget
-// with one request.
+// with one request. The role is read from the session's account, since the
+// anonymous render above loads no user.
 if (!pg_cron_is_background_run()) {
-    $user = validate_user();
-    validate_area_access($user, 'manager');
+    if (!pg_user_row_runs_manager_tools(pg_session_manager_row($_SESSION['sessionuserid'] ?? 0))) {
+        log_activity(lang('access denied to run a page audit'), (string) ($_SESSION['sessionusername'] ?? ''));
+        output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
+    // Saved and closed before the first render: the renderers read the
+    // session directly, a render that ends the process must not write an
+    // emptied session back, and the manager's other panel requests do not
+    // wait on the session lock for the whole time budget.
+    session_write_close();
+    $_SESSION = array();
 }
 
 require_once(dirname(__FILE__) . '/seo.php');
