@@ -2,14 +2,17 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Workspace - an agent's animation keys on a canvas: a layer's keys
- * (anim.keys) and a group's own keys (gfx[gid].keys on every member) set,
- * moved and removed, and read. Each step is the PHP twin of the image
- * editor's Animate tool (M.keyList(), M.keySet(), M.keyMove(), M.keyDrop(),
- * M.groupFx(), M.groupFxSet() in assets/js/pg_image_editor_model.js and
- * setKey() / editKeys() in pg_image_editor_keyframes.js), so the document
- * is the one the editor would have made. The editor does this in
- * JavaScript only; this file holds the server's side of it.
+ * Workspace - an agent's animation on a canvas: a layer's keys (anim.keys)
+ * and a group's own keys (gfx[gid].keys on every member) set, moved and
+ * removed, and read; Attach to (l.att) and its carry at rest, Follow's
+ * points turned into keys, and Detach sound (a clip's sound as an entry of
+ * doc.sounds). Each step is the PHP twin of the image editor's (M.keyList(),
+ * M.keySet(), M.keyMove(), M.keyDrop(), M.groupFx(), M.groupFxSet(), the
+ * ATTACH, FOLLOW, RECORD, SOUND and CLIP sections of
+ * assets/js/pg_image_editor_model.js, setKey() / editKeys() in
+ * pg_image_editor_keyframes.js, clipDetach() in pg_image_editor_clip.js),
+ * so the document is the one the editor would have made. The editor does
+ * this in JavaScript only; this file holds the server's side of it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -673,4 +676,1014 @@ function ws_canvas_key_groups_read($layers)
     }
 
     return $read;
+}
+
+/**
+ * The animation operations of an edit: the keys, then attach and detach
+ * (Attach to), follow (Follow's points as keys) and detach_sound.
+ *
+ * @return string[]
+ */
+function ws_canvas_motion_ops()
+{
+    return array_merge(ws_canvas_key_ops(), array('attach', 'detach', 'follow', 'detach_sound'));
+}
+
+/**
+ * Applies an animation operation to the open scene. Pure but for the
+ * site's address detach_sound reads.
+ *
+ * @param array $doc decoded as arrays
+ * @param array $op
+ * @return array|string the document, or the refusal
+ */
+function ws_canvas_motion_op($doc, $op)
+{
+    $kind = (string) ($op['op'] ?? '');
+
+    if (($kind === 'attach') || ($kind === 'detach')) {
+        return ws_canvas_attach_op($doc, $op);
+    }
+
+    if ($kind === 'follow') {
+        return ws_canvas_follow_op($doc, $op);
+    }
+
+    if ($kind === 'detach_sound') {
+        return ws_canvas_sound_detach_op($doc, $op, ws_canvas_sound_origin());
+    }
+
+    return ws_canvas_key_op($doc, $op);
+}
+
+/**
+ * A layer type the editor never moves: an erased or adjusted area, which
+ * goes with the picture (fixed in pg_image_editor_area.js). Pure.
+ *
+ * @param array $layer
+ * @return bool
+ */
+function ws_canvas_motion_fixed($layer)
+{
+    return in_array($layer['type'] ?? '', array('erase', 'adjust'), true);
+}
+
+/**
+ * A whole number kept whole, any other rounded as JavaScript's
+ * Math.round(n * 100) / 100 does (textRound()). Pure.
+ *
+ * @param int|float $n
+ * @return int|float
+ */
+function ws_canvas_motion_round2($n)
+{
+    return ws_canvas_key_plain(floor($n * 100 + 0.5) / 100);
+}
+
+/**
+ * An angle in -180 to 180 (turnWrap()). Pure.
+ *
+ * @param int|float $a
+ * @return int|float
+ */
+function ws_canvas_turn_wrap($a)
+{
+    $a = fmod(fmod($a + 180, 360) + 360, 360) - 180;
+
+    return ws_canvas_key_plain(($a == -180) ? 180 : $a);
+}
+
+/**
+ * The layer of id, or null (layerById()). Pure.
+ *
+ * @param array  $layers
+ * @param string $id
+ * @return array|null
+ */
+function ws_canvas_attach_layer($layers, $id)
+{
+    foreach ($layers as $layer) {
+        if (is_array($layer) && isset($layer['id']) && ((string) $layer['id'] === (string) $id)) {
+            return $layer;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The target a layer is attached to (l.att: a layer's id or group:<gid>);
+ * '' for none (M.attachOf()). Pure.
+ *
+ * @param mixed $layer
+ * @return string
+ */
+function ws_canvas_attach_of($layer)
+{
+    return (is_array($layer) && isset($layer['att']) && is_string($layer['att'])) ? $layer['att'] : '';
+}
+
+/**
+ * The group a target names, '' for a layer. Pure.
+ *
+ * @param string $att
+ * @return string
+ */
+function ws_canvas_attach_group_id($att)
+{
+    return (strpos((string) $att, 'group:') === 0) ? (string) substr($att, 6) : '';
+}
+
+/**
+ * The layers target att moves with: the layer, or the group's members (a
+ * group lives while it has two); none when it is gone (attachSource()).
+ * Pure.
+ *
+ * @param array  $layers
+ * @param string $att
+ * @return array[]
+ */
+function ws_canvas_attach_source($layers, $att)
+{
+    $gid = ws_canvas_attach_group_id($att);
+
+    if ($gid !== '') {
+        $list = array_values(array_filter($layers, function ($o) use ($gid) {
+            return in_array($gid, ws_canvas_group_path($o), true);
+        }));
+
+        return (count($list) > 1) ? $list : array();
+    }
+
+    $layer = ($att !== '') ? ws_canvas_attach_layer($layers, $att) : null;
+
+    return $layer ? array($layer) : array();
+}
+
+/**
+ * Whether layer id may be attached to att: not to itself, not to a group
+ * it is in, not to a gone target, and nothing att moves with comes back to
+ * id (attachCan()). Pure.
+ *
+ * @param array  $layers
+ * @param string $id
+ * @param string $att
+ * @return bool
+ */
+function ws_canvas_attach_can($layers, $id, $att)
+{
+    $layer = ws_canvas_attach_layer($layers, $id);
+    $gid = ws_canvas_attach_group_id($att);
+
+    if (!$layer || ($att === '') || ($att === (string) $id) || (($gid !== '') && in_array($gid, ws_canvas_group_path($layer), true))) {
+        return false;
+    }
+
+    $todo = ws_canvas_attach_source($layers, $att);
+    $seen = array();
+
+    if (!$todo) {
+        return false;
+    }
+
+    while ($todo) {
+        $o = array_pop($todo);
+
+        if ((string) $o['id'] === (string) $id) {
+            return false;
+        }
+
+        if (empty($seen[(string) $o['id']])) {
+            $seen[(string) $o['id']] = true;
+            $next = ws_canvas_attach_of($o);
+            $todo = array_merge($todo, ($next !== '') ? ws_canvas_attach_source($layers, $next) : array());
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The layers with layer id attached to att, or let go where it stands for
+ * '' (attachSet()); null when att is refused. Pure.
+ *
+ * @param array  $layers
+ * @param string $id
+ * @param string $att
+ * @return array[]|null
+ */
+function ws_canvas_attach_set($layers, $id, $att)
+{
+    if (($att !== '') && !ws_canvas_attach_can($layers, $id, $att)) {
+        return null;
+    }
+
+    foreach ($layers as $i => $layer) {
+        if (((string) ($layer['id'] ?? '') !== (string) $id) || (ws_canvas_attach_of($layer) === $att)) {
+            continue;
+        }
+
+        if ($att !== '') {
+            $layers[$i]['att'] = $att;
+        } else {
+            unset($layers[$i]['att']);
+        }
+    }
+
+    return $layers;
+}
+
+/**
+ * How layer o became l at rest: c0, c1 (centre before and after), s
+ * (scale; 1 for a size out of proportion), r (turn); null when it did not
+ * move (attachMove()). Pure.
+ *
+ * @param array $o
+ * @param array $l
+ * @return array|null
+ */
+function ws_canvas_attach_move($o, $l)
+{
+    $n = function ($layer, $key) {
+        return ws_canvas_key_number($layer[$key] ?? 0, 0);
+    };
+    $same = true;
+
+    foreach (array('x', 'y', 'w', 'h', 'rot') as $key) {
+        $same = $same && ((float) $n($o, $key) === (float) $n($l, $key));
+    }
+
+    if ($same) {
+        return null;
+    }
+
+    $sw = ($n($o, 'w') > 0) ? $n($l, 'w') / $n($o, 'w') : 1;
+    $sh = ($n($o, 'h') > 0) ? $n($l, 'h') / $n($o, 'h') : 1;
+
+    return array(
+        'c0' => array($n($o, 'x') + $n($o, 'w') / 2, $n($o, 'y') + $n($o, 'h') / 2),
+        'c1' => array($n($l, 'x') + $n($l, 'w') / 2, $n($l, 'y') + $n($l, 'h') / 2),
+        's'  => (($sw > 0) && (abs($sw - $sh) <= 0.001 * max($sw, $sh))) ? $sw : 1,
+        'r'  => ws_canvas_turn_wrap($n($l, 'rot') - $n($o, 'rot')),
+    );
+}
+
+/**
+ * Point p carried by move m (attachPoint()). Pure.
+ *
+ * @param array $m
+ * @param array $p
+ * @return float[]
+ */
+function ws_canvas_attach_point($m, $p)
+{
+    $a = $m['r'] * M_PI / 180;
+    $dx = $p[0] - $m['c0'][0];
+    $dy = $p[1] - $m['c0'][1];
+
+    return array($m['c1'][0] + $m['s'] * ($dx * cos($a) - $dy * sin($a)), $m['c1'][1] + $m['s'] * ($dx * sin($a) + $dy * cos($a)));
+}
+
+/**
+ * The move target att made (moved: id => move); a group's only when every
+ * member moved as one (attachSourceMove()). Pure.
+ *
+ * @param array  $layers
+ * @param string $att
+ * @param array  $moved
+ * @return array|null
+ */
+function ws_canvas_attach_source_move($layers, $att, $moved)
+{
+    $src = ws_canvas_attach_source($layers, $att);
+    $m = $src ? ($moved[(string) $src[0]['id']] ?? null) : null;
+
+    if (!$m) {
+        return null;
+    }
+
+    for ($i = 1; $i < count($src); $i++) {
+        $o = $moved[(string) $src[$i]['id']] ?? null;
+        $q = $o ? ws_canvas_attach_point($m, $o['c0']) : null;
+
+        if (!$o || (abs($q[0] - $o['c1'][0]) > 0.5) || (abs($q[1] - $o['c1'][1]) > 0.5) || (abs($o['s'] - $m['s']) > 0.001) || (abs(ws_canvas_turn_wrap($o['r'] - $m['r'])) > 0.01)) {
+            return null;
+        }
+    }
+
+    return $m;
+}
+
+/**
+ * Layer l carried by move m: its centre moved, its size scaled, its turn
+ * added; a text's letters scaled with its height, as the editor's text
+ * resize does (attachCarry() with attachFit()). Pure.
+ *
+ * @param array $l
+ * @param array $m
+ * @return array
+ */
+function ws_canvas_attach_carry($l, $m)
+{
+    $x = ws_canvas_key_number($l['x'] ?? 0, 0);
+    $y = ws_canvas_key_number($l['y'] ?? 0, 0);
+    $w = ws_canvas_key_number($l['w'] ?? 0, 0);
+    $h = ws_canvas_key_number($l['h'] ?? 0, 0);
+    $p = ws_canvas_attach_point($m, array($x + $w / 2, $y + $h / 2));
+    $c = $l;
+
+    $c['w'] = ws_canvas_key_plain($w * $m['s']);
+    $c['h'] = ws_canvas_key_plain($h * $m['s']);
+    $c['x'] = ws_canvas_key_plain($p[0] - $c['w'] / 2);
+    $c['y'] = ws_canvas_key_plain($p[1] - $c['h'] / 2);
+
+    if ($m['r']) {
+        $c['rot'] = ws_canvas_turn_wrap(ws_canvas_key_number($l['rot'] ?? 0, 0) + $m['r']);
+    }
+
+    if (((float) $m['s'] !== 1.0) && (($l['type'] ?? '') === 'text')) {
+        $size = ws_canvas_key_number($l['size'] ?? 1, 0) ?: 1;
+        $c['size'] = ws_canvas_motion_round2(max(2, min(4000, $size * ($c['h'] / ($h ?: 1)))));
+    }
+
+    return $c;
+}
+
+/**
+ * After a change from before to doc (the editor's change()): a follower
+ * whose target is gone, or that would close a circle, lets go where it
+ * stands; one the change left alone goes with its target's move, size and
+ * turn at rest, followers of followers too; one the change moved itself
+ * keeps its own place (attachKeep()). Pure.
+ *
+ * @param array $before
+ * @param array $doc
+ * @return array
+ */
+function ws_canvas_attach_keep($before, $doc)
+{
+    $layers = (isset($doc['layers']) && is_array($doc['layers'])) ? $doc['layers'] : array();
+    $any = false;
+
+    foreach ($layers as $layer) {
+        $any = $any || (ws_canvas_attach_of($layer) !== '');
+    }
+
+    if (!$any) {
+        return $doc;
+    }
+
+    $old = array();
+    $moved = array();
+
+    foreach ((isset($before['layers']) && is_array($before['layers'])) ? $before['layers'] : array() as $layer) {
+        if (is_array($layer) && isset($layer['id'])) {
+            $old[(string) $layer['id']] = $layer;
+        }
+    }
+
+    $start = $layers;
+
+    foreach ($layers as $i => $layer) {
+        $att = ws_canvas_attach_of($layer);
+
+        if (($att !== '') && !ws_canvas_attach_can($start, (string) $layer['id'], $att)) {
+            unset($layers[$i]['att']);
+        }
+    }
+
+    foreach ($layers as $layer) {
+        $id = (string) ($layer['id'] ?? '');
+        $m = isset($old[$id]) ? ws_canvas_attach_move($old[$id], $layer) : null;
+
+        if ($m) {
+            $moved[$id] = $m;
+        }
+    }
+
+    $more = true;
+    $turns = 0;
+
+    while ($more && ($turns++ <= count($layers))) {
+        $more = false;
+
+        foreach (array_keys($layers) as $i) {
+            $layer = $layers[$i];
+            $id = (string) ($layer['id'] ?? '');
+            $att = ws_canvas_attach_of($layer);
+
+            if (($att === '') || !isset($old[$id]) || isset($moved[$id]) || !($m = ws_canvas_attach_source_move($layers, $att, $moved))) {
+                continue;
+            }
+
+            $layers[$i] = ws_canvas_attach_carry($layer, $m);
+            $moved[$id] = $m;
+            $more = true;
+        }
+    }
+
+    $doc['layers'] = $layers;
+
+    return $doc;
+}
+
+/**
+ * attach (layer, to: a layer by id or name, or group:<gid>) or detach
+ * (layer: let go where it stands), as the editor's Attach to and Not
+ * attached. Pure.
+ *
+ * @param array $doc
+ * @param array $op
+ * @return array|string the document, or the refusal (layer, locked,
+ *                      fixed, attach)
+ */
+function ws_canvas_attach_op($doc, $op)
+{
+    $layers = (isset($doc['layers']) && is_array($doc['layers'])) ? $doc['layers'] : array();
+    $at = ws_canvas_layer_index($doc, $op['layer'] ?? null);
+
+    if ($at < 0) {
+        return 'layer';
+    }
+
+    $layer = $layers[$at];
+
+    if (!empty($layer['locked'])) {
+        return 'locked';
+    }
+
+    if (ws_canvas_motion_fixed($layer)) {
+        return 'fixed';
+    }
+
+    $att = '';
+
+    if (($op['op'] ?? '') === 'attach') {
+        $to = $op['to'] ?? null;
+
+        if (!is_string($to) || ($to === '')) {
+            return 'attach';
+        }
+
+        if (ws_canvas_attach_group_id($to) !== '') {
+            $att = $to;
+        } else {
+            $target = ws_canvas_layer_index($doc, $to);
+            $att = ($target >= 0) ? (string) $layers[$target]['id'] : '';
+        }
+
+        if ($att === '') {
+            return 'attach';
+        }
+    }
+
+    $set = ws_canvas_attach_set($layers, (string) $layer['id'], $att);
+
+    if ($set === null) {
+        return 'attach';
+    }
+
+    $doc['layers'] = $set;
+
+    return $doc;
+}
+
+/**
+ * The most points a follow operation takes: 30 a second for a minute, as
+ * Follow reads at most (FOLLOW_FPS, MOTION_MAX).
+ *
+ * @return int
+ */
+function ws_canvas_follow_max_points()
+{
+    return 1800;
+}
+
+/**
+ * A layer's own end on a timeline of end ms (layerUntil()). Pure.
+ *
+ * @param array $layer
+ * @param int   $end
+ * @return int|float
+ */
+function ws_canvas_follow_until($layer, $end)
+{
+    $out = $layer['anim']['out'] ?? null;
+    $at = (is_array($out) && !empty($out['kind'])) ? ws_canvas_key_number($out['at'] ?? null, 0) : 0;
+
+    return ($at > 0) ? min($at, $end) : $end;
+}
+
+/**
+ * A move of du, dv source pixels in clip l as a move on the board
+ * (followFromSource()). Pure.
+ *
+ * @param array     $clip
+ * @param int|float $du
+ * @param int|float $dv
+ * @return float[]
+ */
+function ws_canvas_follow_from_source($clip, $du, $dv)
+{
+    $w = abs(ws_canvas_key_number($clip['w'] ?? 0, 0)) ?: 1;
+    $h = abs(ws_canvas_key_number($clip['h'] ?? 0, 0)) ?: 1;
+    $a = ws_canvas_key_number($clip['rot'] ?? 0, 0) * M_PI / 180;
+    $x = $du * $w / (ws_canvas_key_number($clip['width'] ?? 0, 0) ?: $w);
+    $y = $dv * $h / (ws_canvas_key_number($clip['height'] ?? 0, 0) ?: $h);
+
+    if (!empty($clip['mirror'])) {
+        $x = -$x;
+    }
+
+    return array($x * cos($a) - $y * sin($a), $x * sin($a) + $y * cos($a));
+}
+
+/**
+ * The distance from point s to the segment a-b (recordSegDist()). Pure.
+ *
+ * @param float[] $s
+ * @param float[] $a
+ * @param float[] $b
+ * @return float
+ */
+function ws_canvas_follow_seg_dist($s, $a, $b)
+{
+    $dx = $b[0] - $a[0];
+    $dy = $b[1] - $a[1];
+    $len = $dx * $dx + $dy * $dy;
+    $f = 0;
+
+    if ($len > 0) {
+        $f = max(0, min(1, (($s[0] - $a[0]) * $dx + ($s[1] - $a[1]) * $dy) / $len));
+    }
+
+    return hypot($s[0] - $a[0] - $dx * $f, $s[1] - $a[1] - $dy * $f);
+}
+
+/**
+ * Samples of place only thinned as a recorded move's are (recordThin()
+ * with recordError()): times on the 10 ms grid, the last of a slot kept,
+ * then only the samples an even straight move between their neighbours
+ * misses by more than px within a frame (1/60 s) of their time. Pure.
+ *
+ * @param array[]   $samples t, x, y
+ * @param int|float $px
+ * @return array[] t, x, y, ease linear
+ */
+function ws_canvas_follow_thin($samples, $px)
+{
+    $frame = 1000 / 60;
+    $by_t = array();
+
+    foreach ($samples as $s) {
+        $t = (int) max(0, floor($s['t'] / 10 + 0.5) * 10);
+        $by_t[$t] = array('t' => $t, 'x' => $s['x'], 'y' => $s['y']);
+    }
+
+    ksort($by_t, SORT_NUMERIC);
+    $list = array_values($by_t);
+    $n = count($list);
+    $keep = array_fill(0, $n, $n < 3);
+
+    if ($n >= 3) {
+        $keep[0] = $keep[$n - 1] = true;
+        $stack = array(array(0, $n - 1));
+
+        while ($stack) {
+            $seg = array_pop($stack);
+            $worst = 1;
+            $at = -1;
+            $a = $list[$seg[0]];
+            $b = $list[$seg[1]];
+            $span = $b['t'] - $a['t'];
+            $even = function ($t) use ($a, $b, $span) {
+                $f = ($span > 0) ? max(0, min(1, ($t - $a['t']) / $span)) : 0;
+
+                return array($a['x'] + ($b['x'] - $a['x']) * $f, $a['y'] + ($b['y'] - $a['y']) * $f);
+            };
+
+            for ($i = $seg[0] + 1; $i < $seg[1]; $i++) {
+                $s = $list[$i];
+                $e = ws_canvas_follow_seg_dist(array($s['x'], $s['y']), $even($s['t'] - $frame), $even($s['t'] + $frame)) / $px;
+
+                if ($e > $worst) {
+                    $worst = $e;
+                    $at = $i;
+                }
+            }
+
+            if ($at >= 0) {
+                $keep[$at] = true;
+                $stack[] = array($seg[0], $at);
+                $stack[] = array($at, $seg[1]);
+            }
+        }
+    }
+
+    $out = array();
+
+    foreach ($list as $i => $q) {
+        if ($keep[$i]) {
+            $out[] = $q + array('ease' => 'linear');
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A layer's keys with Follow's samples (t, x, y) in place of the keys
+ * inside their span; size, turn and opacity from the old keys there, the
+ * rest kept (followApply(), which is recordApply()). Pure.
+ *
+ * @param array   $layer
+ * @param array[] $samples
+ * @return array[]
+ */
+function ws_canvas_follow_keys($layer, $samples)
+{
+    $old = ws_canvas_key_list($layer['anim']['keys'] ?? null);
+    $kept = ws_canvas_follow_thin(array_values(array_filter($samples, function ($s) {
+        return $s['t'] <= 60000;
+    })), 1);
+
+    if (!$kept) {
+        return $old;
+    }
+
+    $from = $kept[0]['t'];
+    $to = $kept[count($kept) - 1]['t'];
+    $keys = array_values(array_filter($old, function ($k) use ($from, $to) {
+        return ($k['t'] < $from - 5) || ($k['t'] > $to + 5);
+    }));
+
+    foreach ($kept as $q) {
+        $was = ws_canvas_key_at($old, $q['t']) ?: ws_canvas_key_rest($q['t']);
+        $keys[] = array('t' => $q['t'], 'x' => $q['x'], 'y' => $q['y'], 'scale' => $was['scale'], 'rot' => $was['rot'], 'opacity' => $was['opacity'], 'ease' => 'linear');
+    }
+
+    return ws_canvas_key_list($keys);
+}
+
+/**
+ * follow (layer, video, points): what Follow writes once its tracker has
+ * found the boxed area's centre in the clip's frames. points are those
+ * centres, { t, x, y }: t the open scene's ms (the first where the layer
+ * keeps its place, as the playhead), x and y the clip's own pixels. The
+ * layer moves as the point moved, in plain linear keys (followSamples(),
+ * followApply()). The server reads no frames: the points come from the
+ * caller. Pure.
+ *
+ * @param array $doc
+ * @param array $op
+ * @return array|string the document, or the refusal (layer, locked, fixed,
+ *                      still, follow, follow_span)
+ */
+function ws_canvas_follow_op($doc, $op)
+{
+    $layers = (isset($doc['layers']) && is_array($doc['layers'])) ? $doc['layers'] : array();
+    $at = ws_canvas_layer_index($doc, $op['layer'] ?? null);
+
+    if ($at < 0) {
+        return 'layer';
+    }
+
+    $layer = $layers[$at];
+
+    if (!empty($layer['locked'])) {
+        return 'locked';
+    }
+
+    if (ws_canvas_motion_fixed($layer)) {
+        return 'fixed';
+    }
+
+    if (($layer['type'] ?? '') === 'redact') {
+        return 'still';
+    }
+
+    $video = ws_canvas_layer_index($doc, $op['video'] ?? null);
+    $points = $op['points'] ?? null;
+
+    if ((($layer['type'] ?? '') === 'video') || ($video < 0) || (($layers[$video]['type'] ?? '') !== 'video') || !empty($layers[$video]['hidden']) || !is_array($points)
+        || (array_values($points) !== $points) || (count($points) < 2) || (count($points) > ws_canvas_follow_max_points())) {
+        return 'follow';
+    }
+
+    $last = -1;
+
+    foreach ($points as $p) {
+        if (!is_array($p) || !is_int($p['t'] ?? null) || ($p['t'] <= $last)) {
+            return 'follow';
+        }
+
+        foreach (array('x', 'y') as $key) {
+            if ((!is_int($p[$key] ?? null) && !is_float($p[$key] ?? null)) || !is_finite((float) $p[$key]) || (abs($p[$key]) > 100000)) {
+                return 'follow';
+            }
+        }
+
+        $last = $p['t'];
+    }
+
+    $clip = $layers[$video];
+    $c = ws_canvas_clip($clip);
+    $now = $points[0]['t'];
+    $end = ws_canvas_board_motion($doc)['duration'];
+    $to = min($c['start'] + ($c['to'] - $c['from']) / $c['speed'], ws_canvas_follow_until($layer, $end), $end);
+
+    // The clip shows at the first point, and Follow covers at least 200 ms
+    // from there to the first of the clip's, the layer's and the scene's end.
+    if (($now < $c['start']) || ($to - $now < 200) || ($last > $to)) {
+        return 'follow_span';
+    }
+
+    $keys = ws_canvas_key_list($layer['anim']['keys'] ?? null);
+    $base = ws_canvas_key_at($keys, $now) ?: array('x' => 0, 'y' => 0);
+    $samples = array();
+
+    foreach ($points as $p) {
+        $d = ws_canvas_follow_from_source($clip, $p['x'] - $points[0]['x'], $p['y'] - $points[0]['y']);
+        $samples[] = array('t' => $p['t'], 'x' => $base['x'] + $d[0], 'y' => $base['y'] + $d[1]);
+    }
+
+    $doc['layers'][$at] = ws_canvas_key_layer_put($layer, ws_canvas_follow_keys($layer, $samples));
+
+    return $doc;
+}
+
+/**
+ * The most sounds a document holds (SOUND_MAX).
+ *
+ * @return int
+ */
+function ws_canvas_sound_max()
+{
+    return 20;
+}
+
+/**
+ * A layer's or a sound's number as soundNumber() reads it: JavaScript's
+ * Number() of the field in min to max, the fallback when it is missing or
+ * no number. Pure.
+ *
+ * @param array     $row
+ * @param string    $key
+ * @param int|float $min
+ * @param int|float $max
+ * @param int|float $fallback
+ * @return int|float
+ */
+function ws_canvas_sound_number($row, $key, $min, $max, $fallback)
+{
+    if (!is_array($row) || !array_key_exists($key, $row)) {
+        return $fallback;
+    }
+
+    $v = ws_canvas_key_number($row[$key], null);
+
+    return ($v === null) ? $fallback : ws_canvas_key_plain(max($min, min($max, $v)));
+}
+
+/**
+ * A video layer's timing as the editor uses it: numbers in range, the
+ * speed the nearest of 0.25, 0.5, 1, 1.5, 2 and 4, at least 0.1 s of
+ * source (clipLayer()). Pure.
+ *
+ * @param array $layer
+ * @return array length, from, to, start, speed, volume, muted, sound
+ */
+function ws_canvas_clip($layer)
+{
+    $length = ws_canvas_sound_number($layer, 'length', 0, 3600000, 0);
+    $from = ws_canvas_sound_number($layer, 'from', 0, max(0, $length - 100), 0);
+    $to = ws_canvas_sound_number($layer, 'to', min($length, $from + 100), $length, $length);
+    $speed = ws_canvas_sound_number($layer, 'speed', 0.25, 4, 1);
+    $best = 1;
+
+    foreach (array(0.25, 0.5, 1, 1.5, 2, 4) as $s) {
+        $best = (abs($s - $speed) < abs($best - $speed)) ? $s : $best;
+    }
+
+    return array(
+        'length' => $length, 'from' => $from, 'to' => $to, 'start' => ws_canvas_sound_number($layer, 'start', 0, 3600000, 0), 'speed' => $best,
+        'volume' => ws_canvas_sound_number($layer, 'volume', 0, 1, 1), 'muted' => !empty($layer['muted']), 'sound' => !empty($layer['sound']),
+    );
+}
+
+/**
+ * The site's own address a sound may come from (window.location.origin in
+ * the editor); '' outside a request.
+ *
+ * @return string
+ */
+function ws_canvas_sound_origin()
+{
+    return (defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? rtrim(URL_SCHEME . HOSTNAME_SETTING, '/') : '';
+}
+
+/**
+ * Whether a sound's address is the site's own: a path from the root or an
+ * http(s) address of origin (M.soundSrcOk()). Pure.
+ *
+ * @param mixed  $src
+ * @param string $origin
+ * @return bool
+ */
+function ws_canvas_sound_src_ok($src, $origin)
+{
+    $src = is_scalar($src) ? (string) $src : '';
+
+    if (preg_match('~^/(?![/\\\\])~', $src)) {
+        return true;
+    }
+
+    return ($origin !== '') && preg_match('~^https?://~i', $src) && (strtolower(substr($src, 0, strlen($origin) + 1)) === strtolower($origin . '/'));
+}
+
+/**
+ * The document's sounds as the editor uses them: an entry that is no
+ * object, has no id or another site's address left out, at most 20, the
+ * numbers in range (M.soundList()). Pure.
+ *
+ * @param array  $doc
+ * @param string $origin
+ * @return array[]
+ */
+function ws_canvas_sound_list($doc, $origin)
+{
+    $list = (isset($doc['sounds']) && is_array($doc['sounds'])) ? array_values($doc['sounds']) : array();
+    $list = array_slice(array_values(array_filter($list, function ($s) use ($origin) {
+        // The id is truthy as JavaScript reads it: '0' counts, 0 and '' do not.
+        return is_array($s) && !in_array($s['id'] ?? null, array(null, false, '', 0, 0.0), true) && ws_canvas_sound_src_ok($s['src'] ?? '', $origin);
+    })), 0, ws_canvas_sound_max());
+
+    return array_map(function ($s) {
+        $length = ws_canvas_sound_number($s, 'length', 0, 3600000, 0);
+        $from = ws_canvas_sound_number($s, 'from', 0, $length, 0);
+        $to = ws_canvas_sound_number($s, 'to', $from, $length, $length);
+
+        return array(
+            'id' => (string) $s['id'], 'fileId' => (int) ws_canvas_sound_number($s, 'fileId', -PHP_INT_MAX, PHP_INT_MAX, 0), 'name' => (string) ($s['name'] ?? ''),
+            'src' => (string) $s['src'], 'length' => $length, 'start' => ws_canvas_sound_number($s, 'start', 0, 3600000, 0), 'from' => $from, 'to' => $to,
+            'volume' => ws_canvas_sound_number($s, 'volume', 0, 1, 1), 'fadeIn' => ws_canvas_sound_number($s, 'fadeIn', 0, $to - $from, 0),
+            'fadeOut' => ws_canvas_sound_number($s, 'fadeOut', 0, $to - $from, 0), 'muted' => !empty($s['muted']),
+        );
+    }, $list);
+}
+
+/**
+ * The first free sound id, s1, s2 ... (M.soundId()). Pure.
+ *
+ * @param array $doc
+ * @return string
+ */
+function ws_canvas_sound_id($doc)
+{
+    $used = array();
+
+    foreach ((isset($doc['sounds']) && is_array($doc['sounds'])) ? $doc['sounds'] : array() as $s) {
+        if (is_array($s) && isset($s['id']) && is_scalar($s['id'])) {
+            $used[(string) $s['id']] = true;
+        }
+    }
+
+    $n = 1;
+
+    while (isset($used['s' . $n])) {
+        $n++;
+    }
+
+    return 's' . $n;
+}
+
+/**
+ * Where the open scene starts on the whole timeline (ms): the scenes
+ * before it back to back (M.sceneStartAt()). Pure.
+ *
+ * @param array $doc
+ * @return int
+ */
+function ws_canvas_sound_offset($doc)
+{
+    $start = 0;
+
+    foreach (ws_canvas_board_scenes_read($doc) as $scene) {
+        if ($scene['open']) {
+            break;
+        }
+
+        $start += $scene['duration'];
+    }
+
+    return $start;
+}
+
+/**
+ * A clip's sound as a sound entry at full volume, its place on the whole
+ * timeline from offset (clipSound(), clipDetach()). Pure.
+ *
+ * @param array  $layer
+ * @param string $id
+ * @param int    $offset
+ * @return array
+ */
+function ws_canvas_sound_of_clip($layer, $id, $offset)
+{
+    $c = ws_canvas_clip($layer);
+
+    return array(
+        'id' => $id, 'fileId' => (int) ws_canvas_sound_number($layer, 'fileId', -PHP_INT_MAX, PHP_INT_MAX, 0), 'name' => (string) ($layer['name'] ?? ''),
+        'src' => (string) ($layer['src'] ?? ''), 'length' => $c['length'], 'start' => $c['start'] + $offset, 'from' => $c['from'], 'to' => $c['to'],
+        'volume' => $c['volume'], 'fadeIn' => 0, 'fadeOut' => 0, 'muted' => false,
+    );
+}
+
+/**
+ * detach_sound (layer: a video): the clip's sound as a sound of its own
+ * (doc.sounds) from the same file and times, the clip muted, as the
+ * editor's Detach sound (clipDetachWhy(), clipDetach()). Nothing is cut
+ * from the file: the clip and the sound read the same source. Pure.
+ *
+ * @param array  $doc
+ * @param array  $op
+ * @param string $origin the site's address (ws_canvas_sound_origin())
+ * @return array|string the document, or the refusal (layer, locked, sound,
+ *                      sound_speed, sound_done, sound_full)
+ */
+function ws_canvas_sound_detach_op($doc, $op, $origin)
+{
+    $at = ws_canvas_layer_index($doc, $op['layer'] ?? null);
+
+    if ($at < 0) {
+        return 'layer';
+    }
+
+    $layer = $doc['layers'][$at];
+    $c = ws_canvas_clip($layer);
+
+    if (!empty($layer['locked'])) {
+        return 'locked';
+    }
+
+    if ((($layer['type'] ?? '') !== 'video') || !$c['sound']) {
+        return 'sound';
+    }
+
+    if ($c['speed'] != 1) {
+        return 'sound_speed';
+    }
+
+    $offset = ws_canvas_sound_offset($doc);
+    $list = ws_canvas_sound_list($doc, $origin);
+    $snd = ws_canvas_sound_of_clip($layer, ws_canvas_sound_id($doc), $offset);
+
+    foreach ($list as $o) {
+        if (($o['src'] === $snd['src']) && ($o['from'] == $snd['from']) && ($o['to'] == $snd['to']) && ($o['start'] == $snd['start'])) {
+            return 'sound_done';
+        }
+    }
+
+    if (count($list) >= ws_canvas_sound_max()) {
+        return 'sound_full';
+    }
+
+    $list[] = $snd;
+    $doc['sounds'] = $list;
+    $doc['layers'][$at]['muted'] = true;
+
+    return $doc;
+}
+
+/**
+ * The sounds of a canvas as an agent reads them: id, name, start on the
+ * whole timeline, from and to in the file, volume and muted, in ms. Pure.
+ *
+ * @param mixed $doc decoded as arrays
+ * @return array[]
+ */
+function ws_canvas_sounds_read($doc)
+{
+    return array_map(function ($s) {
+        return array('id' => $s['id'], 'name' => $s['name'], 'start' => $s['start'], 'from' => $s['from'], 'to' => $s['to'], 'volume' => $s['volume'], 'muted' => $s['muted']);
+    }, ws_canvas_sound_list(is_array($doc) ? $doc : array(), ws_canvas_sound_origin()));
+}
+
+/**
+ * A video layer's timing as an agent reads it, null for another layer:
+ * start on the open scene, from and to in the file, speed, whether it has
+ * a sound track and whether it is muted. Pure.
+ *
+ * @param array $layer
+ * @return array|null
+ */
+function ws_canvas_clip_read($layer)
+{
+    if (($layer['type'] ?? '') !== 'video') {
+        return null;
+    }
+
+    $c = ws_canvas_clip($layer);
+
+    return array('start' => $c['start'], 'from' => $c['from'], 'to' => $c['to'], 'speed' => $c['speed'], 'sound' => $c['sound'], 'muted' => $c['muted']);
 }

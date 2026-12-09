@@ -34,7 +34,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
  */
 function ws_canvas_edit_ops()
 {
-    return array('add', 'replace', 'remove', 'text', 'box', 'svg', 'style', 'order', 'name', 'lock', 'size', 'background', 'scene', 'chart', 'data', 'group', 'ungroup', 'key', 'key_move', 'key_remove');
+    return array('add', 'replace', 'remove', 'text', 'box', 'svg', 'style', 'order', 'name', 'lock', 'size', 'background', 'scene', 'chart', 'data', 'group', 'ungroup', 'key', 'key_move', 'key_remove', 'attach', 'detach', 'follow', 'detach_sound');
 }
 
 /**
@@ -337,7 +337,16 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
         return $fail('too_many');
     }
 
+    $before = null;
+
     foreach ($operations as $i => $op) {
+        // Each operation is a change of its own, as in the editor: after it
+        // a layer attached to a moved target goes with it (Attach to).
+        if ($before !== null) {
+            $doc = ws_canvas_attach_keep($before, $doc);
+        }
+
+        $before = $doc;
         $kind = is_array($op) ? (string) ($op['op'] ?? '') : '';
 
         if (!in_array($kind, ws_canvas_edit_ops(), true)) {
@@ -415,8 +424,8 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
             continue;
         }
 
-        if (in_array($kind, ws_canvas_key_ops(), true)) {
-            $changed = ws_canvas_key_op($doc, $op);
+        if (in_array($kind, ws_canvas_motion_ops(), true)) {
+            $changed = ws_canvas_motion_op($doc, $op);
 
             if (!is_array($changed)) {
                 return $fail($changed, $i);
@@ -641,6 +650,7 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
         $doc['layers'][$at] = $layer;
     }
 
+    $doc = ws_canvas_attach_keep($before, $doc);
     $doc['picture'] = 'pending';
 
     return array('error' => '', 'index' => -1, 'doc' => $doc);
@@ -724,7 +734,7 @@ function ws_canvas_edit_error_text($error)
         case 'too_many':
             return lang(array('string' => 'At most {var:1} operations at once.', 'vars' => ws_canvas_edit_max_ops()));
         case 'op':
-            return lang('Operations are add, replace, remove, text, box, svg, style, order, name, lock, size, background, scene, chart, data, group, ungroup, key, key_move and key_remove.');
+            return lang('Operations are add, replace, remove, text, box, svg, style, order, name, lock, size, background, scene, chart, data, group, ungroup, key, key_move, key_remove, attach, detach, follow and detach_sound.');
         case 'layer':
             return lang('That layer is not on the canvas.');
         case 'locked':
@@ -775,6 +785,22 @@ function ws_canvas_edit_error_text($error)
             return lang('That group is not on the open scene: give its id as grp in the read shows it.');
         case 'still':
             return lang('Redactions never move.');
+        case 'fixed':
+            return lang('Erased and adjusted areas move with the picture: they are not attached and follow nothing.');
+        case 'attach':
+            return lang('Only a layer of the open scene (by its id or name) or a group (group:<id>, the id from grp) can be a target: not the layer itself, a group it is in, or one that follows it.');
+        case 'follow':
+            return lang('Follow takes layer (not a video), video (a visible video layer) and points: 2 to 1800 objects of t (whole ms, rising), x and y (the video\'s own pixels).');
+        case 'follow_span':
+            return lang('Follow starts where the video shows (the first point\'s t) and covers at least 200 ms before the first of the video\'s, the layer\'s and the scene\'s end; no point lies past it.');
+        case 'sound':
+            return lang('Only a video layer with a sound track has a sound to detach.');
+        case 'sound_speed':
+            return lang('Detach sound needs the clip at 1x speed: off it, the sound would not match the pictures.');
+        case 'sound_done':
+            return lang('Detached already: this clip\'s sound is one of sounds in the read.');
+        case 'sound_full':
+            return lang(array('string' => 'Detach sound is refused: a canvas holds at most {var:1} sounds.', 'vars' => ws_canvas_sound_max()));
         case 'scenes':
             return lang(array('string' => 'A canvas holds at most {var:1} scenes.', 'vars' => ws_canvas_board_scene_max()));
         case 'chart_kind':

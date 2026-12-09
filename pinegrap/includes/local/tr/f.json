@@ -1293,6 +1293,8 @@
     "Follow my article": "Haberimi takip et",
     "Follow my guide": "Rehberimi takip et",
     "Follow my story": "Yazımı izle",
+    "Follow starts where the video shows (the first point's t) and covers at least 200 ms before the first of the video's, the layer's and the scene's end; no point lies past it.": "Follow videonun göründüğü yerde (ilk noktanın t değeri) başlar ve videonun, katmanın ve sahnenin sonlarından ilkine kadar en az 200 ms kapsar; hiçbir nokta bunun ötesinde olamaz.",
+    "Follow takes layer (not a video), video (a visible video layer) and points: 2 to 1800 objects of t (whole ms, rising), x and y (the video's own pixels).": "Follow; layer (video olmayan), video (görünen bir video katmanı) ve points alır: t (tam ms, artan), x ve y (videonun kendi pikselleri) içeren 2 ila 1800 nesne.",
     "Follow the answer in your inbox": "Yanıtı gelen kutunuzdan izleyin",
     "Follow the coast road to the Old Harbour and turn up Cove Road; the hotel's parking is under the pines.": "Sahil yolunu Eski Liman'a kadar izleyin ve Koy Yolu'na sapın; otelin otoparkı çamların altındadır.",
     "Follow the corners": "Köşelere uysun",

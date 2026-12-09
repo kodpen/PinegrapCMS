@@ -15,12 +15,12 @@ description: An agent sets Animate keys on a canvas layer or group (GO10): key, 
 
 ## Which routes and tools?
 - The operations are edit operations (`ws_canvas_edit_apply()`), so `POST /workspace/messages/{id}/canvas` and Pinegrap AI's `edit_canvas` take them.
-- `POST /workspace/messages/{id}/canvas/motion` (`workspace_messages_canvas_motion`, `dry_run`) takes only these three and runs the edit's own path; any other op is 422. A route of its own because the edit tool sits at its 4,096-byte MCP budget (`api/mcp-tool-budget.md`); the edit route names them only in `details`.
+- `POST /workspace/messages/{id}/canvas/motion` (`workspace_messages_canvas_motion`, `dry_run`) takes these and GO11's animation operations and runs the edit's own path; any other op is 422. A route of its own because the edit tool sits at its 4,096-byte MCP budget (`api/mcp-tool-budget.md`); the edit route names them only in `details`.
 - An MCP tool: an edit of a canvas, as the edit tool is, never an own-words write (`api/api-mcp-no-tool-routes.md`).
 
 ## What does a read give?
 - `GET /workspace/messages/{id}/canvas` and `read_canvas`: a layer's `keys` (cleaned, null without), `groups` (each group of the open scene: `id`, `layers`, `opacity`, `keys`) and `motion` (`duration`, `loop`, `base` of `ws_canvas_board_motion()`).
 
 ## What is not done?
-- A layer's In, Loop and Out motion and the Motion popover; Follow, Attach to and Detach sound are step GO11.
+- A layer's In, Loop and Out motion and the Motion popover. Attach to, Follow and Detach sound: `agent-canvas-attach.md`; the route: `api/workspace-canvas-motion-route.md`.
 - Built in #14622. Tests: `tests/workspace_agent_canvas_keys_test.php`.
