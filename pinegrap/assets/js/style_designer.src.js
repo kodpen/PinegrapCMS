@@ -974,7 +974,11 @@ const StyleDesigner = (function () {
                                 if (mcfg) _sdDefaultParts(parsed, _swKindOf(mcfg), mcfg);
                                 // Never on a template's placeholder (below).
                                 if (mcfg && !_swIsTemplatePlaceholder(parsed)) {
-                                    _sdDefaultLoopTails(parsed, _swKindOf(mcfg), mcfg);
+                                    // A block the open page places as a part of
+                                    // this widget counts as placed, as on the site.
+                                    var mkind = _swKindOf(mcfg);
+                                    _sdDefaultLoopTails(parsed, mkind, mcfg,
+                                        SD_PART_KINDS.indexOf(mkind) !== -1 ? _sdPagePartsOf(tree, sid) : []);
                                     _sdDefaultLeads(parsed, _swKindOf(mcfg), mcfg);
                                     _sdDefaultTails(parsed, _swKindOf(mcfg), mcfg);
                                 }
@@ -53796,15 +53800,43 @@ const StyleDesigner = (function () {
         return null;
     }
 
+    // The part nodes `pageTree` places for widget `sid` (pg_sw_away_hand()
+    // reads them from the page's markers): nodes with partOf = sid outside
+    // every shared component whose subtree the server draws
+    // (_sdPartRefusal() answers ''). Inside a part no partOf is looked at.
+    function _sdPagePartsOf(pageTree, sid) {
+        var out = [];
+        sid = parseInt(sid, 10) || 0;
+        if (!sid) return out;
+        (function walk(n) {
+            if (!n || typeof n !== 'object' || n.type === 'shared_ref') return;
+            if (_sdPartOf(n) === sid) {
+                if (_sdPartRefusal(n) === '') out.push(n);
+                return;
+            }
+            if (Array.isArray(n.children)) n.children.forEach(walk);
+        })(pageTree);
+        return out;
+    }
+
     // Adds to the end of the main loop of `tree` each row block of `kind`
     // its row does not place (pg_sw_default_loop_tails()). Returns whether
-    // anything was added.
-    function _sdDefaultLoopTails(tree, kind, cfg) {
+    // anything was added. `parts`: the page's part nodes of this widget
+    // (_sdPagePartsOf()); a block one of them places is placed, as the
+    // server hands them to the widget before it gives the default parts.
+    function _sdDefaultLoopTails(tree, kind, cfg, parts) {
         var tails = SW_DEFAULT_LOOP_TAILS[kind];
         if (!tails || !tree || typeof tree !== 'object') return false;
+        // The tree the server reads: the parts at the end of a copy's main
+        // loop, else of the copy (pg_sw_away_inject(), without the fences).
         var placed = JSON.parse(JSON.stringify(tree));
+        if (parts && parts.length) {
+            var partHost = _sdMainLoop(placed) || placed;
+            partHost.children = (Array.isArray(partHost.children) ? partHost.children : []).concat(JSON.parse(JSON.stringify(parts)));
+        }
         var loop = _sdMainLoop(tree);
-        var row = { type: 'root', children: loop ? (loop.children || []) : [] };
+        var placedLoop = _sdMainLoop(placed);
+        var row = { type: 'root', children: placedLoop ? (placedLoop.children || []) : [] };
         var added = false;
         tails.forEach(function (t) {
             var whole = t[2] === 'tree';

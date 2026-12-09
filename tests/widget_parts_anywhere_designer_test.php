@@ -159,3 +159,113 @@ function test_widget_parts_anywhere_designer_node_shape()
 	pg_assert_contains('<!--pg-wpart:31:', $marker);
 	pg_assert_false(strpos(base64_decode(strtr(substr($marker, strlen('<!--pg-wpart:31:'), -3), '-_', '+/')), 'partOf') !== false, 'the marker holds no partOf');
 }
+
+// A top-level member of the designer source, from its start to its closing
+// brace at four spaces.
+function _wpad_member($start)
+{
+	$js = _wpad_js();
+	$from = strpos($js, "\n    " . $start);
+	if ($from === false) {
+		return '';
+	}
+	if (strpos($start, 'var ') === 0) {
+		// A one-line list ends on its line, a longer one at its brace.
+		$eol = strpos($js, "\n", $from + 1);
+		if (substr(rtrim(substr($js, $from, $eol - $from)), -1) === ';') {
+			return substr($js, $from, $eol - $from + 1);
+		}
+		$end = strpos($js, "\n    };\n", $from);
+		return ($end === false) ? '' : substr($js, $from, $end - $from + 7);
+	}
+	$end = strpos($js, "\n    }\n", $from);
+	return ($end === false) ? '' : substr($js, $from, $end - $from + 6);
+}
+
+// The part markers the site writes for page tree $node: one per part node
+// outside a widget, none below a part.
+function _wpad_markers($node)
+{
+	if (!is_array($node) || (isset($node['type']) && $node['type'] === 'shared_ref')) {
+		return '';
+	}
+	if (pg_sw_away_of($node) > 0) {
+		return pg_sw_away_marker($node);
+	}
+	$html = '';
+	foreach (isset($node['children']) && is_array($node['children']) ? $node['children'] : array() as $child) {
+		$html .= _wpad_markers($child);
+	}
+	return $html;
+}
+
+// The load's loop tails under Node: a block the open page places as a part
+// of the widget is not added back into the widget's tree, and the editor
+// adds a tail exactly where the server does once it has handed the page's
+// parts to the widget (pg_sw_away_hand() before pg_sw_default_loop_tails()).
+function test_widget_parts_anywhere_designer_loop_tail_part()
+{
+	$members = array('var SD_COND_NAMES = ', 'function _sdListIsSourced(', 'function _sdPartPlaced(',
+		'var SW_DEFAULT_LOOP_TAILS = ', 'function _sdMainLoop(', 'function _sdPagePartsOf(',
+		'function _sdDefaultLoopTails(');
+	$code = '';
+	foreach ($members as $m) {
+		$part = _wpad_member($m);
+		if (!pg_assert_true($part !== '', 'the designer source has ' . trim($m, ' (='))) {
+			return;
+		}
+		$code .= $part . "\n";
+	}
+	$stubs = '';
+	foreach (array('_sdPartOrderItemForm', '_sdPartOrderItemGiftCard', '_sdPartCartItemForm', '_sdPartCartItemGiftCard',
+		'_sdPartCartItemSchedule', '_sdPartCatalogCrossSell') as $fn) {
+		$stubs .= 'function ' . $fn . '() { return [{ type: "semantic", props: { tag: "div", tail: "' . $fn . '" }, children: [] }]; }' . "\n";
+	}
+	$sid = 7;
+	$price = _wpad_el('div', array(), array('_bindings' => array('text' => '__price_formatted')));
+	$loop = array('type' => 'loop_area', 'props' => array(), 'children' => array($price));
+	$with_loop = array('type' => 'root', 'props' => array(), 'children' => array(_wpad_el('section', array($loop))));
+	$no_loop = array('type' => 'root', 'props' => array(), 'children' => array($price));
+	$related = array('type' => 'loop_area', 'props' => array('source' => 'product.related', 'partOf' => $sid), 'children' => array($price));
+	$legacy = _wpad_el('div', array(), array('partOf' => $sid, '_bindings' => array('html' => '__cross_sell_html')));
+	$refused = _wpad_el('div', array(_wpad_el('input')), array('partOf' => $sid, '_bindings' => array('html' => '__cross_sell_html')));
+	$other = $related;
+	$other['props']['partOf'] = 8;
+	$nested = _wpad_el('div', array(_wpad_el('div', array($related))));
+	$page = function ($nodes) {
+		return array('type' => 'root', 'props' => array(), 'children' => array_merge(
+			array(array('type' => 'shared_ref', 'props' => array('sharedId' => 7), 'children' => array())), $nodes));
+	};
+	// [widget tree, page tree, the Cross-sell is added]
+	$cases = array(
+		array($with_loop, $page(array()), true),
+		array($with_loop, $page(array($related)), false),
+		array($with_loop, $page(array($legacy)), false),
+		array($with_loop, $page(array($nested)), false),
+		array($no_loop, $page(array($related)), false),
+		array($no_loop, $page(array()), true),
+		array($with_loop, $page(array($other)), true),
+		array($with_loop, $page(array($refused)), true),
+	);
+	$js = $stubs . $code . 'var cases = ' . json_encode($cases) . ";\n"
+		. 'console.log(JSON.stringify(cases.map(function (c) { var t = c[0];'
+		. ' var added = _sdDefaultLoopTails(t, "catalog_item_view", {}, _sdPagePartsOf(c[1], ' . $sid . '));'
+		. ' return { added: added, tails: JSON.stringify(t).split("_sdPartCatalogCrossSell").length - 1 }; })));';
+	$res = _wpad_node($js);
+	if ($res === null) {
+		return;
+	}
+	if (!pg_assert_true(is_array($res) && count($res) === count($cases), 'the script answers')) {
+		return;
+	}
+	foreach ($cases as $i => $c) {
+		pg_assert_same($c[2], $res[$i]['added'], 'Cross-sell added in case ' . $i);
+		pg_assert_same($c[2] ? 1 : 0, $res[$i]['tails'], 'Cross-sell blocks in the widget tree, case ' . $i);
+		// The server, handed the page's markers first, agrees.
+		$html = _wpad_markers($c[1]);
+		$configs = array($sid => array('regionType' => 'catalog_item_view', '_tree_json' => json_encode($c[0])));
+		pg_sw_away_hand($html, $configs, 't.');
+		$tree = json_decode($configs[$sid]['_tree_json'], true);
+		pg_assert_same($c[2], pg_sw_default_loop_tails($tree, 'catalog_item_view', array()), 'server agrees on case ' . $i);
+	}
+}

@@ -22,6 +22,8 @@ module: widgets_parts_anywhere
 
 ## And the designer?
 - It places and previews parts (W17b, #3111): [[widget-parts-anywhere-editor]].
+- The widget load follows the server's order (#14588): `_sdPagePartsOf(tree, sid)` gives the open page's parts of the widget (no shared component, refused ones left out) and `_sdDefaultLoopTails()` reads them at the end of a copy of the main loop, so a loop tail a part places (a Cross-sell moved out) is not added back into the widget tree and written by its next save. Only for the kinds that lend parts (`SD_PART_KINDS`).
 
 ## Tests?
+- `tests/widget_parts_anywhere_designer_test.php` also runs the load's loop tails under Node against the server's (`test_widget_parts_anywhere_designer_loop_tail_part`).
 - `tests/widget_parts_anywhere_test.php`: unchanged tree, marker, refused controls, the part drawn as inside the widget (conditions, finish pass), leftovers, a moved Cross-sell drawn once.
