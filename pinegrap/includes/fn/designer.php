@@ -7962,7 +7962,8 @@ function get_menu_sequence($menu_id, $parent_id = 0, $menu_sequence = array())
  * @param string     $html
  * @param array|null $ctx  array('page_name' => string, 'home' => bool) for the
  *                         page being served, or null to only strip the markers
- *                         (e-mail output has no "current page").
+ *                         (e-mail output has no "current page"). 'language'
+ *                         names the language served; unset, the request's.
  * @return string
  */
 function pg_apply_smart_active($html, $ctx = null)
@@ -8042,13 +8043,24 @@ function _pg_smart_active_target($ctx)
         }
     }
 
+    // The language the page is served in: a link carrying hreflang (a
+    // language switcher's row) names this page in that language, so it is
+    // compared by its language, never by its address.
+    $language = '';
+    if (isset($ctx['language'])) {
+        $language = (string) $ctx['language'];
+    } elseif (function_exists('pg_tr_ready') && pg_tr_ready()) {
+        $language = pg_tr_active() ? (string) pg_tr_language() : (string) pg_tr_source_language();
+    }
+
     return array(
-        'current' => $current,
-        'root'    => $root,
-        'exact'   => $exact,
-        'query'   => $query,
-        'dir'     => substr($raw_path, 0, strrpos($raw_path, '/') + 1),
-        'hosts'   => $hosts,
+        'current'  => $current,
+        'root'     => $root,
+        'exact'    => $exact,
+        'query'    => $query,
+        'dir'      => substr($raw_path, 0, strrpos($raw_path, '/') + 1),
+        'hosts'    => $hosts,
+        'language' => strtolower($language),
     );
 }
 
@@ -8268,6 +8280,7 @@ function _pg_smart_active_fragment($html, $target)
     };
 
     // 1. Clear the states that were set by hand, and collect candidates.
+    $languages = array();
     $exact = array();
     $prefix = array();
     $best_prefix = 0;
@@ -8284,6 +8297,17 @@ function _pg_smart_active_fragment($html, $target)
         }
 
         if (!$is_nav_link || $is_toggle || in_array('navbar-brand', $el['class'], true) || in_array('btn', $el['class'], true)) {
+            continue;
+        }
+        // A link carrying hreflang is this page in another language: it is
+        // the current one exactly when its language is the one served,
+        // whatever its address (the source row's address is the address the
+        // request is compared by on a translated page).
+        $hreflang = _pg_smart_active_attr($el['attrs'], 'hreflang');
+        if ($hreflang !== null) {
+            if ((trim($hreflang) !== '') && isset($target['language']) && (strtolower(trim($hreflang)) === $target['language'])) {
+                $languages[] = $i;
+            }
             continue;
         }
         $href = _pg_smart_active_attr($el['attrs'], 'href');
@@ -8321,7 +8345,10 @@ function _pg_smart_active_fragment($html, $target)
     }
 
     // 2. Mark the chosen links, their menu item and the dropdown they sit in.
-    foreach ($chosen as $i) {
+    // A language row lights its own menu item only: the switcher's button
+    // names a language, not a section of the site.
+    $language_rows = array_flip($languages);
+    foreach (array_merge($chosen, $languages) as $i) {
         $edit($i, array('active'), array(), 'page');
         $li_done = false;
         $p = $els[$i]['parent'];
@@ -8332,6 +8359,9 @@ function _pg_smart_active_fragment($html, $target)
                 if (in_array('nav-item', $pel['class'], true) || in_array('list-group-item', $pel['class'], true)) {
                     $edit($p, array('active'), array(), null);
                 }
+            }
+            if (isset($language_rows[$i]) && in_array('dropdown-menu', $pel['class'], true)) {
+                break;
             }
             if (in_array('dropdown-menu', $pel['class'], true) && $pel['parent'] >= 0) {
                 $owner = $pel['parent'];

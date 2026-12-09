@@ -89,7 +89,10 @@ function pg_sw_language_rows()
 /**
  * Stamps the hreflang and lang attributes on every link bound to the
  * language address, so the page's last pass (pg_tr_finalize()) leaves the
- * address alone and assistive technology knows the language of the label.
+ * address alone and assistive technology knows the language of the label;
+ * and translate="no" on that link and on every element bound to a
+ * language's name, so the language pass (pg_tr_render_db_texts()) leaves
+ * the name as written: a language is named in that language.
  */
 function _pg_sw_language_stamp_links(&$node)
 {
@@ -97,7 +100,11 @@ function _pg_sw_language_stamp_links(&$node)
         return;
     }
 
-    if (isset($node['props']['_bindings']['href']) && ($node['props']['_bindings']['href'] === '__language_url')) {
+    $bindings = (isset($node['props']['_bindings']) && is_array($node['props']['_bindings'])) ? $node['props']['_bindings'] : array();
+    $link = isset($bindings['href']) && ($bindings['href'] === '__language_url');
+    $name = isset($bindings['text']) && in_array($bindings['text'], array('__language_label', '__current_language_label'), true);
+
+    if ($link || $name) {
         if (!isset($node['props']['_attrs']) || !is_array($node['props']['_attrs'])) {
             $node['props']['_attrs'] = array();
         }
@@ -110,12 +117,16 @@ function _pg_sw_language_stamp_links(&$node)
             }
         }
 
-        if (!isset($has['hreflang'])) {
+        if ($link && !isset($has['hreflang'])) {
             $node['props']['_attrs'][] = array('name' => 'hreflang', 'value' => '^^__language_code^^');
         }
 
-        if (!isset($has['lang'])) {
+        if ($link && !isset($has['lang'])) {
             $node['props']['_attrs'][] = array('name' => 'lang', 'value' => '^^__language_code^^');
+        }
+
+        if (!isset($has['translate'])) {
+            $node['props']['_attrs'][] = array('name' => 'translate', 'value' => 'no');
         }
     }
 
