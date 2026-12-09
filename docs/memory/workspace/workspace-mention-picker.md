@@ -1,10 +1,11 @@
 ---
 name: workspace-mention-picker
-description: The @ and # lists of Workspace writing boxes (drawPicker()): which boxes use them, where a list opens (pickerPlace() at the caret, fitPicker() over the composer), the kind chips
+description: The @ and # lists of Workspace writing boxes (drawPicker()): which boxes use them, where a list opens (pickerPlace() at the caret, fitPicker() over the composer)
 ---
 
 ## Which boxes use the list?
-- One component: `pickerCheck()` → `openPicker()` → `drawPicker()` of the app in `assets/js/workspace.js` (people after `@`, records and the kind chips after `#`, and the `:`, `;`, `/` lists). The channel and discussion composers are the app; `richField()` lends it to every formatted box (a task's description and notes, the channel summary, the notes screen, the approval, status and saved-reply drawers of `workspace_approvals.js`, `workspace_status.js`, `workspace_replies.js`); `tokenField()` to a task note box without the formatted editor.
+- One component: `pickerCheck()` → `openPicker()` → `drawPicker()` of the app in `assets/js/workspace.js` (people after `@`, records after `#` as `workspace-hash-picker.md` says, and the `:`, `;`, `/` lists).
+- The channel and discussion composers are the app; `richField()` lends it to every formatted box (a task's description and notes, the channel summary, the notes screen, the approval, status and saved-reply drawers of `workspace_approvals.js`, `workspace_status.js`, `workspace_replies.js`); `tokenField()` to a task note box without the formatted editor.
 - `refSearchField()` (a kind select and a search box) draws its own `.ws-picker` under its input; not this list.
 - An agent's role, state dot and usage mark in the list: `agent-state-marks.md`.
 
@@ -15,10 +16,10 @@ description: The @ and # lists of Workspace writing boxes (drawPicker()): which 
 - The composer's list stays over the box at its left (`.ws-picker`: absolute, `left: 1rem`, `bottom: calc(100% - .25rem)`); `fitPicker()` cuts its max-height to the room above within `pickerView()`. A task note textarea's list sits over its box (`.ws-note-compose .ws-picker`).
 
 ## What did it fix?
-- PR #8388: in the channel summary and the drawers' boxes the caret list kept `.ws-note-compose .ws-picker`'s `left: 0; right: 0; width: auto` once fixed, so it ran from 8px to the window's right edge, its left part under the 250px main menu, and all kind chips fitted in one long row. Now every edge is set inline. A task description's list opened under the whole box (`.ws-desc-field .ws-picker`, removed); now at the caret too.
+- PR #8388: in the channel summary and the drawers' boxes the caret list kept `.ws-note-compose .ws-picker`'s `left: 0; right: 0; width: auto` once fixed, so it ran from 8px to the window's right edge, its left part under the 250px main menu, and all kinds fitted in one long row. Now every edge is set inline. A task description's list opened under the whole box (`.ws-desc-field .ws-picker`, removed); now at the caret too.
 
-## How do the kind chips behave?
-- One row (`.ws-picker-types`, `nowrap`, `overflow-x: auto`, thin scrollbar) inside the list's width: 22 kinds would take four rows of a 26rem list. A mouse wheel turns the row sideways; the chosen kind is scrolled into view.
+## How are the kinds drawn?
+- No chip row since PR #14682: the kinds are cells of the `#` list (`workspace-hash-picker.md`). The caret list measures at `min(34rem, 100vw - 1rem)` (`.ws-hash.ws-picker-caret`), then `pickerPlace()` sets its edges as before.
 
 ## How was it checked?
 - `tests/workspace_picker_place_test.php` runs `pickerPlace()` under Node (wide field beside the menu, both field edges, phone, drawer, small field, up and down, keyboard, no room) and holds the wiring.

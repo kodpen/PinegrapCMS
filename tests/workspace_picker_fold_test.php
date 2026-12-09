@@ -98,7 +98,7 @@ function test_workspace_picker_fold_composer_pickers()
 	pg_assert_contains('foldText(member.name).indexOf(needle) !== -1 || foldText(member.username).indexOf(needle) !== -1', $js, 'the @ picker folds member names');
 	pg_assert_contains('foldText(item.name).indexOf(needle) !== -1', $js, 'the @ picker folds department names');
 	pg_assert_contains('var wanted = foldText(search.trim());', $js, 'the # picker folds what is typed');
-	pg_assert_contains('BOOT.ref_types[key].prefixes.map(foldText).indexOf(foldText(prefix[1])) !== -1', $js, 'the # picker folds the record prefix');
+	pg_assert_contains('(types[key].prefixes || []).map(foldText).indexOf(foldText(match[1])) !== -1', $js, 'the # picker folds the record prefix (hashTypedKind())');
 	pg_assert_contains('foldText: foldText,', $js, 'foldText() is shared with the other workspace scripts');
 
 	$plain = preg_replace('/function quickEditChanged\(.*?\n    \}\n/s', '', $js);

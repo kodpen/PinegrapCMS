@@ -21242,32 +21242,6 @@ a.ws-chip-message:hover,
   bottom: auto;
   width: min(26rem, calc(100vw - 1rem));
 }
-/* One row of kinds that scrolls sideways inside the list's width: there
-   are too many to wrap. */
-.ws-picker-types {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: .25rem;
-  padding: .4rem;
-  border-bottom: 1px solid var(--pg-border-color);
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.ws-picker-types button {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  border: 1px solid var(--pg-border-color);
-  background: transparent;
-  border-radius: 999px;
-  font-size: .75rem;
-  padding: .05rem .55rem;
-  color: var(--pg-fg-body);
-}
-.ws-picker-types button.active {
-  background: var(--pg-primary);
-  border-color: var(--pg-primary);
-  color: #fff;
-}
 .ws-picker-list {
   overflow-y: auto;
   padding: .25rem;
@@ -21440,6 +21414,210 @@ a.ws-chip-message:hover,
   border-top: 1px solid var(--pg-border-color);
   font-size: .72rem;
   color: var(--pg-fg-2);
+}
+/* The lists of the writing boxes (@, #, :, ; and /, drawPicker() in
+   workspace.js) in the look's floating frame: the float surface with a
+   blur, the menu's corner, no border. A list at the caret takes the same
+   frame; pickerPlace() still sets its edges. */
+.ws-picker.ws-hash {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: min(30rem, 70vh);
+  border: 0;
+  border-radius: var(--pg-radius-menu);
+  background: var(--pg-surface-float);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: var(--pg-shadow-float);
+}
+.ws-picker.ws-hash.ws-picker-caret {
+  width: min(34rem, calc(100vw - 1rem));
+}
+.ws-hash .ws-picker-list {
+  padding: .35rem;
+  scrollbar-width: thin;
+}
+/* The rows before a new answer stay, dimmed, while it is awaited. */
+.ws-hash .ws-picker-list.is-waiting {
+  opacity: .55;
+}
+/* A group's label: its count and "Show all" at its right. */
+.ws-hash .ws-picker-group {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .55rem .6rem .25rem;
+}
+.ws-hash .ws-picker-group:first-child,
+.ws-hash .ws-hash-group:first-child > .ws-picker-group {
+  padding-top: .3rem;
+}
+.ws-hash-all {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+}
+.ws-hash-all:hover {
+  color: var(--pg-fg-emphasis);
+}
+/* A row: the current one and the one under the pointer on the quiet fill
+   with an inset line. A record's row: the tile, two lines, the end. */
+.ws-hash .ws-picker-item {
+  gap: .65rem;
+  border-radius: var(--pg-radius-button);
+}
+.ws-hash .ws-picker-item.active,
+.ws-hash .ws-picker-item:hover,
+.ws-hash-kind.active,
+.ws-hash-kind:hover {
+  background: var(--pg-quiet);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+}
+.ws-hash .ws-hash-row {
+  min-height: 2.75rem;
+  padding: .3rem .6rem;
+}
+.ws-hash .ws-picker-item .avatar {
+  --bs-avatar-size: 1.75rem;
+  flex: none;
+}
+.ws-hash .ws-hash-row .ws-picker-label {
+  font-weight: var(--pg-weight-strong);
+  line-height: 1.3;
+}
+.ws-hash .ws-hash-row .ws-picker-detail {
+  font-size: var(--pg-text-meta);
+  line-height: 1.3;
+}
+.ws-hash .ws-picker-detail b {
+  color: var(--pg-fg-body);
+  font-weight: var(--pg-weight-strong);
+}
+.ws-hash-end {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  flex: none;
+  margin-left: auto;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The kinds: each kind's tile over its name, in its area's tone, in a
+   grid of eight; every kind shows without a scroll. */
+.ws-hash-kinds {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+  padding: 0 .1rem .2rem;
+}
+.ws-hash-kind {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 7px 2px 6px;
+  border: 0;
+  border-radius: var(--pg-radius-icon-button);
+  background: transparent;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-count);
+  line-height: 1.2;
+  text-align: center;
+}
+.ws-hash-kind.active {
+  color: var(--pg-fg-emphasis);
+}
+.ws-hash-kind > span:last-child {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* The head while a kind is picked: the kind as a quiet button that takes
+   it off, and the Backspace hint. */
+.ws-hash-head {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .55rem .6rem .15rem;
+}
+.ws-hash-head .pg-button > .bi-x-lg {
+  font-size: var(--pg-text-count);
+  color: var(--pg-fg-2);
+}
+.ws-hash-hint {
+  margin-left: auto;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-count);
+}
+/* "Search every kind" under the empty line of a kind. */
+.ws-hash .ws-hash-every {
+  margin: 0 .75rem .5rem;
+}
+/* The key line. */
+.ws-hash .ws-picker-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .9rem;
+  padding: .4rem .75rem;
+  border-top-color: var(--pg-border-color-translucent);
+  font-size: var(--pg-text-count);
+}
+.ws-hash .ws-picker-keys > span:last-child {
+  margin-left: auto;
+}
+.ws-hash kbd {
+  margin-right: .2rem;
+  padding: .05rem .35rem;
+  border-radius: var(--pg-radius-field-sm);
+  background: var(--pg-quiet);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-count);
+}
+/* A phone: the list as wide as the screen less .5rem a side and short over
+   the keyboard; the kinds one strip that slides sideways, its end fading
+   out; a total over its pill; no key line, no hint. */
+@media (max-width: 575.98px) {
+  .ws-picker.ws-hash:not(.ws-picker-caret) {
+    left: .5rem;
+    width: calc(100% - 1rem);
+  }
+  .ws-picker.ws-hash {
+    max-height: min(26rem, 62vh);
+  }
+  .ws-hash-kinds {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  }
+  .ws-hash-kind {
+    flex: 0 0 4.4rem;
+  }
+  .ws-hash-end:has(.pg-pill) {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .ws-hash .ws-picker-keys,
+  .ws-hash-hint {
+    display: none;
+  }
 }
 /* Above the composer while a command is written: its usage, the argument
    expected now highlighted, and its example. */
