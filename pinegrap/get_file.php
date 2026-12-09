@@ -1423,6 +1423,23 @@ if ((isset($_GET['w']) || isset($_GET['f']) || ($image_negotiation['format'] !==
     }
 }
 
+// A frame of a video in Files, asked on its own address as ?w=<width>&f=webp
+// (includes/fn/video_frame.php): the files that get no picture derivative
+// get no frame, and a Workspace file is left to its own gate.
+$video_frame_request = null;
+
+if (!$image_original_asked && ($erp_document === false) && ($workspace_file === false) && ($file['attachment'] != 1)
+    && in_array($extension, array('mp4', 'm4v', 'webm'), true)) {
+    if (!defined('PG_GET_FILE')) {
+        define('PG_GET_FILE', true);
+    }
+
+    require_once(dirname(__FILE__) . '/includes/image_engine.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/video_frame.php');
+
+    $video_frame_request = pg_video_frame_request($_GET);
+}
+
 // A file in the object store, past every access check above
 // (includes/file_store_serve.php): a local file or a cached copy is sent as
 // any file is; otherwise the browser goes to a presigned address that lives
@@ -1462,6 +1479,13 @@ if ($file_store_answer === 'unavailable') {
     output_error(get_file_text('Sorry, the file that you requested cannot be reached right now. Please try again later.'), 503);
 }
 
+// No frame without the bytes here, and never the video's bytes to an img.
+if (($file_store_answer === 'redirect') && ($video_frame_request !== null)) {
+    header('Cache-Control: no-store');
+    http_response_code(404);
+    exit();
+}
+
 if ($file_store_answer === 'redirect') {
     // Short enough that a kept answer never outlives the address it names.
     header('Cache-Control: private, max-age=240');
@@ -1487,7 +1511,31 @@ $file['download_name'] = $file['name'];
 // take seconds, and nothing else waits on this request meanwhile.
 $derivative_status = '';
 
-if (
+// A video's frame: made on the first request after the connection was let
+// go, under the derivative's lock and the encode slots. With no ffmpeg, or
+// a read that failed or ran out of time, the answer is 404, never the
+// video's bytes to an img; another request at work on it, 503. Neither is
+// kept by anyone.
+if ($video_frame_request !== null) {
+    $video_frame = pg_video_frame($file['path'], $file['id'], $video_frame_request['width']);
+
+    if ($video_frame['status'] !== 'frame') {
+        header('Cache-Control: no-store');
+
+        if ($video_frame['status'] === 'busy') {
+            header('Retry-After: 2');
+        }
+
+        http_response_code(($video_frame['status'] === 'busy') ? 503 : 404);
+        exit();
+    }
+
+    $derivative_status = 'derivative';
+    $file['path'] = $video_frame['path'];
+    $extension = 'webp';
+    $file['download_name'] = pg_image_derivative_download_name($file['name'], $video_frame['width'], 'webp');
+
+} else if (
     (isset($_GET['w']) || isset($_GET['f']) || ($image_negotiation['format'] !== ''))
     && !$image_original_asked
     && ($erp_document === false)

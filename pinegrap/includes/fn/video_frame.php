@@ -1,0 +1,627 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A video's own frame and its facts, read by the host's ffmpeg
+ * (includes/fn/ffmpeg.php): the frame a list draws for an MP4 or WebM in
+ * Files, asked on the video's own address as ?w=<width>&f=webp, and the
+ * facts beside it (length in ms, width and height as shown, the video's
+ * and the sound's codec).
+ *
+ * Both are kept in the picture derivative cache (data/cache/img/<key>/):
+ * the frame as <width>-<signature>.webp, the facts as
+ * video-<signature>.json, the signature taken from this recipe and the
+ * source's mtime and size. They are made on the first request, under the
+ * derivative's own lock and the server's encode slots
+ * (pg_image_encode_slot_take()), never in an upload's request. A read
+ * that fails or runs out of time leaves <name>.skip, so the same bytes
+ * are not read again for the same answer.
+ *
+ * The frame is the one at 1 s, or at a tenth of the length when the video
+ * is shorter than 10 s: the first frame is often black.
+ *
+ * Loaded by get_file.php and by the derivative sweep
+ * (pg_image_derivative_stale_entries()), not by functions.php. Needs
+ * includes/image_engine.php for the cache's helpers and the WebP encode.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ffmpeg.php');
+
+/**
+ * The file name extensions of the videos that get a frame. Pure.
+ *
+ * @return string[]
+ */
+function pg_video_frame_extensions()
+{
+    return array('mp4', 'm4v', 'webm');
+}
+
+/**
+ * Whether a file with this extension gets a frame. Pure.
+ *
+ * @param string $extension lower case, without the dot
+ * @return bool
+ */
+function pg_video_frame_source_ok($extension)
+{
+    return in_array(strtolower((string) $extension), pg_video_frame_extensions(), true);
+}
+
+/**
+ * The frame a query string asks for: ?f=webp, with ?w= the width (0 for
+ * the video's own). Pure.
+ *
+ * @param array $query $_GET
+ * @return array|null width; null when no frame is asked for
+ */
+function pg_video_frame_request($query)
+{
+    if (!is_array($query) || !isset($query['f']) || !is_string($query['f']) || (strtolower(trim($query['f'])) !== 'webp')) {
+        return null;
+    }
+
+    $width = 0;
+
+    if (isset($query['w']) && is_string($query['w']) && preg_match('/^[0-9]{1,5}$/', $query['w'])) {
+        $width = (int) $query['w'];
+    }
+
+    return array('width' => $width);
+}
+
+/**
+ * The signature of a video's frames and facts: the recipe, the source's
+ * mtime and size. Pure.
+ *
+ * @param int $mtime
+ * @param int $size
+ * @return string 12 hex characters
+ */
+function pg_video_signature($mtime, $size)
+{
+    return substr(md5('video1:' . (int) $mtime . ':' . (int) $size), 0, 12);
+}
+
+/**
+ * A frame's file name in the video's cache folder. Pure.
+ *
+ * @param int    $width
+ * @param string $signature pg_video_signature()
+ * @return string
+ */
+function pg_video_frame_file_name($width, $signature)
+{
+    return ((int) $width) . '-' . $signature . '.webp';
+}
+
+/**
+ * The facts' file name in the video's cache folder. Pure.
+ *
+ * @param string $signature pg_video_signature()
+ * @return string
+ */
+function pg_video_facts_file_name($signature)
+{
+    return 'video-' . $signature . '.json';
+}
+
+/**
+ * The time the frame is taken at: 1 s, or a tenth of the length when the
+ * video is shorter than 10 s; 1 s when the length is not known (a WebM a
+ * browser recorded names none). Pure.
+ *
+ * @param int $ms the length
+ * @return int ms
+ */
+function pg_video_frame_time($ms)
+{
+    $ms = (int) $ms;
+
+    return (($ms > 0) && ($ms < 10000)) ? (int) floor($ms / 10) : 1000;
+}
+
+/**
+ * The facts of a video from ffmpeg's -i text: its first input's length,
+ * the first video stream that is not a cover picture (its size as shown,
+ * turned by the display matrix), and the first sound stream. Pure.
+ *
+ * @param string $log ffmpeg's error output
+ * @return array|null ms (0 when not named), width, height, video, audio
+ *                    ('' when none); null without a video stream
+ */
+function pg_video_facts_from($log)
+{
+    $log = str_replace("\r", '', (string) $log);
+
+    // Only the first input: an output's streams are listed under
+    // "Output #0" with the same words.
+    $out = strpos($log, "\nOutput #");
+
+    if ($out !== false) {
+        $log = substr($log, 0, $out);
+    }
+
+    $ms = 0;
+
+    if (preg_match('/^\s*Duration:\s*(\d+):(\d{2}):(\d{2}(?:\.\d+)?)/m', $log, $m)) {
+        $ms = (int) round((((int) $m[1] * 3600) + ((int) $m[2] * 60) + (float) $m[3]) * 1000);
+    }
+
+    $lines = explode("\n", $log);
+    $facts = null;
+    $audio = '';
+
+    foreach ($lines as $i => $line) {
+
+        if (!preg_match('/^\s*Stream #0:\d+\S*:\s*(Video|Audio):\s*([A-Za-z0-9_]+)(.*)$/', $line, $m)) {
+            continue;
+        }
+
+        if ($m[1] === 'Audio') {
+            if ($audio === '') {
+                $audio = strtolower($m[2]);
+            }
+            continue;
+        }
+
+        if (($facts !== null) || (stripos($m[3], '(attached pic)') !== false) || !preg_match('/,\s(\d{1,5})x(\d{1,5})(?=[\s,]|$)/', $m[3], $size)) {
+            continue;
+        }
+
+        $width = (int) $size[1];
+        $height = (int) $size[2];
+
+        if (($width < 1) || ($height < 1)) {
+            continue;
+        }
+
+        // The rotation of this stream: the display matrix below it (or the
+        // older "rotate" tag), up to the next stream.
+        for ($j = $i + 1; isset($lines[$j]) && !preg_match('/^\s*Stream #/', $lines[$j]); $j++) {
+            if (preg_match('/rotation of (-?[0-9.]+) degrees|^\s*rotate\s*:\s*(-?[0-9.]+)/', $lines[$j], $turn)) {
+                $angle = (int) round((float) (($turn[1] !== '') ? $turn[1] : $turn[2]));
+
+                if ((abs($angle) % 180) === 90) {
+                    list($width, $height) = array($height, $width);
+                }
+                break;
+            }
+        }
+
+        $facts = array('ms' => $ms, 'width' => $width, 'height' => $height, 'video' => strtolower($m[2]));
+    }
+
+    if ($facts === null) {
+        return null;
+    }
+
+    $facts['audio'] = $audio;
+
+    return $facts;
+}
+
+/**
+ * The argument list that reads a video's facts: its input alone, so
+ * ffmpeg lists it and stops, asking for an output. Pure.
+ *
+ * @param string $path
+ * @param string $demuxer pg_ffmpeg_input_format()
+ * @return array
+ */
+function pg_video_facts_args($path, $demuxer)
+{
+    return array('-nostdin', '-hide_banner', '-protocol_whitelist', 'file', '-f', (string) $demuxer, '-i', 'file:' . $path);
+}
+
+/**
+ * The argument list that writes one frame at $at ms as a PNG $width wide,
+ * turned as the video is shown. Pure.
+ *
+ * @param string $path
+ * @param string $demuxer pg_ffmpeg_input_format()
+ * @param int    $at      ms
+ * @param int    $width
+ * @param string $out     the PNG's path
+ * @return array
+ */
+function pg_video_frame_args($path, $demuxer, $at, $width, $out)
+{
+    return array('-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
+        '-protocol_whitelist', 'file', '-f', (string) $demuxer, '-ss', pg_ffmpeg_seconds($at), '-i', 'file:' . $path,
+        '-map', '0:v:0', '-an', '-sn', '-dn', '-frames:v', '1', '-vf', 'scale=' . max(1, (int) $width) . ':-1:flags=bicubic,setsar=1',
+        '-threads', '2', '-f', 'image2', '-c:v', 'png', '-update', '1', 'file:' . $out);
+}
+
+/**
+ * The demuxer a video is read with: MP4 (mov) or WebM (matroska) named by
+ * its bytes; '' for anything else, which is not handed to ffmpeg.
+ *
+ * @param string $path
+ * @return string
+ */
+function pg_video_demuxer($path)
+{
+    $demuxer = pg_ffmpeg_input_format((string) @file_get_contents($path, false, null, 0, 64));
+
+    return in_array($demuxer, array('mov', 'matroska'), true) ? $demuxer : '';
+}
+
+/**
+ * Where a video's frames and facts are kept and under which signature.
+ *
+ * @param string     $path      the video on this disk
+ * @param int|string $key       the cache folder's name (files.id)
+ * @param string     $directory pg_image_derivative_directory()
+ * @return array|null folder, signature, demuxer; null when the file is no
+ *                    MP4 or WebM, cannot be read or the key is not one
+ */
+function pg_video_cache_target($path, $key, $directory)
+{
+    $key = (string) $key;
+
+    if (((string) $directory === '') || !preg_match('/^[A-Za-z0-9_-]{1,64}$/', $key)
+        || !pg_video_frame_source_ok(pathinfo((string) $path, PATHINFO_EXTENSION))) {
+        return null;
+    }
+
+    clearstatcache(true, $path);
+    $mtime = @filemtime($path);
+    $size = @filesize($path);
+
+    if (($mtime === false) || ($size === false) || ($size < 1)) {
+        return null;
+    }
+
+    $demuxer = pg_video_demuxer($path);
+
+    if ($demuxer === '') {
+        return null;
+    }
+
+    return array(
+        'folder'    => rtrim((string) $directory, '/\\') . '/' . $key,
+        'signature' => pg_video_signature($mtime, $size),
+        'demuxer'   => $demuxer);
+}
+
+/**
+ * Take the lock and an encode slot a read of $target_path is made under,
+ * after the checks every made file shares: not made already, no .skip,
+ * the folder writable, no attempt that died part way.
+ *
+ * @param string $folder
+ * @param string $target_path
+ * @param string $directory   pg_image_derivative_directory(), the slots' folder
+ * @return array status: made (the file is there), none (a .skip), busy,
+ *               go (lock and slot are held: lock, slot)
+ */
+function pg_video_cache_begin($folder, $target_path, $directory)
+{
+    $made = function () use ($target_path) {
+        clearstatcache(true, $target_path);
+
+        return @is_file($target_path) && (@filesize($target_path) > 0);
+    };
+
+    if ($made()) {
+        return array('status' => 'made');
+    }
+
+    if (@is_file($target_path . '.skip')) {
+        return array('status' => 'none');
+    }
+
+    if ((!@is_dir($folder) && !@mkdir($folder, 0755, true) && !@is_dir($folder)) || !pg_dir_writable($folder)) {
+        return array('status' => 'busy');
+    }
+
+    $lock = @fopen($target_path . '.lock', 'c');
+
+    if (!$lock) {
+        return array('status' => 'busy');
+    }
+
+    if (!@flock($lock, LOCK_EX | LOCK_NB)) {
+        @fclose($lock);
+
+        return array('status' => 'busy');
+    }
+
+    if ($made()) {
+        pg_image_derivative_unlock($lock, $target_path);
+
+        return array('status' => 'made');
+    }
+
+    // An attempt that started and never finished: one try, as a picture's.
+    if (@is_file($target_path . '.try')) {
+        @unlink($target_path . '.try');
+        pg_image_derivative_put($target_path . '.skip', '');
+        pg_image_derivative_unlock($lock, $target_path);
+
+        return array('status' => 'none');
+    }
+
+    $slot = pg_image_encode_slot_take($directory);
+
+    if ($slot === null) {
+        pg_image_derivative_unlock($lock, $target_path);
+
+        return array('status' => 'busy');
+    }
+
+    @touch($target_path . '.try');
+    @ignore_user_abort(true);
+
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(120);
+    }
+
+    return array('status' => 'go', 'lock' => $lock, 'slot' => $slot);
+}
+
+/**
+ * Let go of what pg_video_cache_begin() took; a failed read leaves
+ * <name>.skip, and the files of an earlier signature that $pattern
+ * matches go.
+ *
+ * @param array       $begun       pg_video_cache_begin()'s go answer
+ * @param string      $target_path
+ * @param bool        $skip        the read failed for these bytes
+ * @param string|null $pattern     a regular expression over the folder's
+ *                                 names, the made file and its .skip spared
+ * @return void
+ */
+function pg_video_cache_end($begun, $target_path, $skip, $pattern)
+{
+    pg_image_encode_slot_release($begun['slot']);
+    @unlink($target_path . '.try');
+
+    if ($skip) {
+        pg_image_derivative_put($target_path . '.skip', '');
+    }
+
+    if ($pattern !== null) {
+        $keep = basename($target_path);
+
+        foreach ((array) @scandir(dirname($target_path)) as $entry) {
+            if (($entry !== $keep) && ($entry !== $keep . '.skip') && preg_match($pattern, (string) $entry)) {
+                @unlink(dirname($target_path) . '/' . $entry);
+            }
+        }
+    }
+
+    pg_image_derivative_unlock($begun['lock'], $target_path);
+}
+
+/**
+ * A video's facts with what became of the read.
+ *
+ * @param string      $path      the video on this disk
+ * @param int|string  $key       the cache folder's name (files.id)
+ * @param string|null $directory pg_image_derivative_directory() when null
+ * @return array status (facts, none: no MP4 or WebM, no ffmpeg, a failed
+ *               or timed-out read; busy), facts (pg_video_facts_from())
+ */
+function pg_video_facts_state($path, $key, $directory = null)
+{
+    $none = array('status' => 'none', 'facts' => null);
+    $directory = ($directory === null) ? pg_image_derivative_directory() : (string) $directory;
+    $target = pg_video_cache_target($path, $key, $directory);
+
+    if ($target === null) {
+        return $none;
+    }
+
+    $file = $target['folder'] . '/' . pg_video_facts_file_name($target['signature']);
+    $read = function () use ($file) {
+        $facts = @json_decode((string) @file_get_contents($file), true);
+
+        return (is_array($facts) && isset($facts['ms'], $facts['width'], $facts['height'], $facts['video'], $facts['audio'])) ? $facts : null;
+    };
+
+    $facts = $read();
+
+    if ($facts !== null) {
+        return array('status' => 'facts', 'facts' => $facts);
+    }
+
+    // No ffmpeg is this server's state, which can change while the file
+    // does not: nothing is remembered for it.
+    $binary = pg_ffmpeg_binary();
+
+    if ($binary === '') {
+        return $none;
+    }
+
+    $begun = pg_video_cache_begin($target['folder'], $file, $directory);
+
+    if ($begun['status'] === 'made') {
+        $facts = $read();
+
+        return ($facts !== null) ? array('status' => 'facts', 'facts' => $facts) : $none;
+    }
+
+    if ($begun['status'] !== 'go') {
+        return array('status' => $begun['status'], 'facts' => null);
+    }
+
+    $run = pg_ffmpeg_run($binary, pg_video_facts_args($path, $target['demuxer']), pg_ffmpeg_limits()['clip']);
+    $facts = $run['timeout'] ? null : pg_video_facts_from($run['log']);
+    $kept = ($facts !== null) && pg_image_derivative_put($file, (string) json_encode($facts));
+
+    pg_video_cache_end($begun, $file, $facts === null, '/^video-[0-9a-f]{12}\.json(\.skip)?$/');
+
+    if ($facts === null) {
+        return $none;
+    }
+
+    return $kept ? array('status' => 'facts', 'facts' => $facts) : array('status' => 'busy', 'facts' => $facts);
+}
+
+/**
+ * A video's facts, read once and kept beside its frames.
+ *
+ * @param string     $path the video on this disk
+ * @param int|string $key  the cache folder's name (files.id)
+ * @return array|null ms (0 when the file names no length), width, height
+ *                    (as shown), video, audio (the codecs' names, audio ''
+ *                    without sound); null when they cannot be had now
+ */
+function pg_video_facts($path, $key)
+{
+    $state = pg_video_facts_state($path, $key);
+
+    return $state['facts'];
+}
+
+/**
+ * A video's frame as WebP at one of the derivative widths, read once and
+ * kept: the frame at pg_video_frame_time() written by ffmpeg as a PNG of
+ * the width, then encoded by the image engine.
+ *
+ * @param string      $path      the video on this disk
+ * @param int|string  $key       the cache folder's name (files.id)
+ * @param int         $width     asked; 0 for the video's own
+ * @param string|null $directory pg_image_derivative_directory() when null
+ * @return array status (frame: path is the WebP; none: no frame for this
+ *               video now or for these bytes; busy: another request or
+ *               every encode slot is at work, or the folder cannot be
+ *               written), path, width
+ */
+function pg_video_frame($path, $key, $width, $directory = null)
+{
+    $directory = ($directory === null) ? pg_image_derivative_directory() : (string) $directory;
+    $answer = array('status' => 'none', 'path' => '', 'width' => 0);
+    $state = pg_video_facts_state($path, $key, $directory);
+
+    if ($state['status'] !== 'facts') {
+        $answer['status'] = $state['status'];
+
+        return $answer;
+    }
+
+    $facts = $state['facts'];
+    $target = pg_video_cache_target($path, $key, $directory);
+    $width = pg_image_derivative_width($width, $facts['width']);
+
+    if (($target === null) || ($width < 1)) {
+        return $answer;
+    }
+
+    $file = $target['folder'] . '/' . pg_video_frame_file_name($width, $target['signature']);
+    $made = array('status' => 'frame', 'path' => $file, 'width' => $width);
+
+    clearstatcache(true, $file);
+
+    if (@is_file($file) && (@filesize($file) > 0)) {
+        return $made;
+    }
+
+    $binary = pg_ffmpeg_binary();
+
+    if ($binary === '') {
+        return $answer;
+    }
+
+    $begun = pg_video_cache_begin($target['folder'], $file, $directory);
+
+    if ($begun['status'] === 'made') {
+        return $made;
+    }
+
+    if ($begun['status'] !== 'go') {
+        $answer['status'] = $begun['status'];
+
+        return $answer;
+    }
+
+    // The PNG sits beside the frame under a .tmp name the sweep knows.
+    $png = $file . '.tmp' . (function_exists('getmypid') ? getmypid() : mt_rand()) . 'png';
+    $at = pg_video_frame_time($facts['ms']);
+    $run = pg_ffmpeg_run($binary, pg_video_frame_args($path, $target['demuxer'], $at, $width, $png), pg_ffmpeg_limits()['clip']);
+
+    clearstatcache(true, $png);
+
+    // A video of unknown length shorter than a second has no frame there.
+    if (!$run['timeout'] && ($facts['ms'] < 1) && (!@is_file($png) || (@filesize($png) < 1))) {
+        $run = pg_ffmpeg_run($binary, pg_video_frame_args($path, $target['demuxer'], 0, $width, $png), pg_ffmpeg_limits()['clip']);
+        clearstatcache(true, $png);
+    }
+
+    $data = '';
+    $reason = '';
+
+    if (!$run['timeout'] && ($run['code'] === 0) && @is_file($png) && (@filesize($png) > 0)) {
+        $report = pg_process_image_file($png, array('format' => 'webp', 'quality' => 82, 'write' => false));
+        $data = ($report['status'] === 'success') ? (string) $report['data'] : '';
+        $reason = (string) $report['reason'];
+    }
+
+    @unlink($png);
+
+    // A server that cannot write WebP may learn to: nothing is remembered
+    // for it, as for a picture.
+    $server = in_array($reason, array('no_library', 'no_webp'), true);
+    $kept = ($data !== '') && pg_image_derivative_put($file, $data);
+
+    pg_video_cache_end($begun, $file, ($data === '') && !$server, '/^' . $width . '-[0-9a-f]{12}\.webp(\.skip)?$/');
+
+    if ($kept) {
+        return $made;
+    }
+
+    $answer['status'] = ($data !== '') ? 'busy' : 'none';
+
+    return $answer;
+}
+
+/**
+ * Which entries of a video's cache folder are stale: frames and facts of
+ * another signature, their .skip and .try, and a .lock or .tmp left an
+ * hour. Pure.
+ *
+ * @param array $entries name => mtime
+ * @param array $source  mtime, size
+ * @param int   $now
+ * @return string[]
+ */
+function pg_video_cache_stale($entries, $source, $now)
+{
+    $current = pg_video_signature($source['mtime'], $source['size']);
+    $stale = array();
+
+    foreach ($entries as $name => $mtime) {
+
+        if (!preg_match('/^(?:\d+-([0-9a-f]{12})\.webp|video-([0-9a-f]{12})\.json)(\.skip|\.try|\.lock|\.tmp[0-9a-z]*)?$/', (string) $name, $match)) {
+            continue;
+        }
+
+        $suffix = isset($match[3]) ? $match[3] : '';
+
+        if (($suffix === '.lock') || (strpos($suffix, '.tmp') === 0)) {
+            if (($now - (int) $mtime) > 3600) {
+                $stale[] = $name;
+            }
+            continue;
+        }
+
+        $signature = ($match[1] !== '') ? $match[1] : $match[2];
+
+        if ($signature !== $current) {
+            $stale[] = $name;
+        }
+    }
+
+    return $stale;
+}
