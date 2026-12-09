@@ -387,7 +387,7 @@ function test_picture_auto_footer_tag()
 	pg_assert_contains('pg_picture_tr_auto_tag()', substr($footer, 0, strpos($footer, "\nfunction ", 2)), 'the panel\'s footer prints the tag');
 	pg_assert_contains('USER_LOGGED_IN', $gate, 'never for a visitor');
 	pg_assert_contains("'pg_picture_tr_marked', function", $gate, 'the mark first, then the user\'s queue');
-	pg_assert_contains('pg_picture_tr_queue(200, false)', $gate, 'without animations: their copy is made by the queue view or the Languages list');
+	pg_assert_contains('pg_picture_tr_queue_kinds(200)', $gate, 'with animations, marked, the ones too large to copy left out');
 	pg_assert_contains('pg_image_editor_includes()', $gate, 'with the Artifact Canvas\'s loader');
 	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'pg_picture_tr_auto_tag()', strpos($output, "\nfunction output_footer_secure(")) !== false, 'not in the secure footer of the site\'s pages');
 }
@@ -401,7 +401,7 @@ function test_picture_auto_shared_draw()
 	$auto = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/picture_auto.js');
 	$artboard = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
 
-	pg_assert_contains('X.drawWaiting = function (fileId, code, cache)', $artboard, 'the queue\'s drawing in the bundle');
+	pg_assert_contains('X.drawWaiting = function (fileId, code, cache, opts)', $artboard, 'the queue\'s drawing in the bundle');
 	pg_assert_contains('X.drawPicture = function (fileId)', $artboard, 'a picture\'s waiting rows, for the Artifact Canvas after a Save');
 	pg_assert_contains('X.drawPicture(fileId)', $artboard, 'drawn once the save closes the editor');
 	pg_assert_contains('parts.drawWaiting(', $queue, 'the queue view draws with it');
@@ -446,4 +446,164 @@ function test_picture_auto_screen_words()
 
 	pg_assert_contains("'langNote'          => lang('Each language", $editor, 'the Languages list\'s note keeps its key');
 	pg_assert_false(strpos($screen, 'once a page in another language has shown it') !== false, 'no place still says only a visit lists a picture');
+}
+
+// The order among stills: the background draw takes the stills first, then
+// at most one animation in a page view; an animation left for later (over
+// the bound) does not count as taken, so the next one may be tried.
+function test_picture_auto_order_among_stills()
+{
+	$r = picture_auto_test_node(<<<'JS'
+var rows = A.order([{ file_id: 1, language: 'de', anim: 1 }, { file_id: 2, language: 'de' }, { file_id: 3, language: 'de', anim: 1 }, { file_id: 4, language: 'fr' }]);
+var keys = rows.map(A.rowKey), tried = {}, steps = [];
+var a = A.nextRow(rows, tried); tried[A.rowKey(a)] = 'drawn'; steps.push(A.rowKey(a));
+var b = A.nextRow(rows, tried); tried[A.rowKey(b)] = 'drawn'; steps.push(A.rowKey(b));
+var c = A.nextRow(rows, tried); tried[A.rowKey(c)] = 'later'; steps.push(A.rowKey(c));
+var d = A.nextRow(rows, tried); tried[A.rowKey(d)] = 'drawing'; steps.push(A.rowKey(d));
+var e = A.nextRow(rows, tried);
+console.log(JSON.stringify({ keys: keys, steps: steps, after: e, taken: A.animTaken(rows, tried), none: A.order(null) }));
+JS
+	);
+
+	if ($r === null) {
+		pg_assert_true(true, 'Node is not available');
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'script loaded');
+	pg_assert_same(array('2:de', '4:fr', '1:de', '3:de'), $r['keys'], 'stills first, then animations, each in the queue\'s order');
+	pg_assert_same(array('2:de', '4:fr', '1:de', '3:de'), $r['steps'], 'an animation left for later lets the next one be tried');
+	pg_assert_same(null, $r['after'], 'one animation taken: no other in this page view');
+	pg_assert_true($r['taken'], 'one being made counts as taken');
+	pg_assert_same(array(), $r['none'], 'no rows, none');
+}
+
+// The bound: frames times pixels of an animation's copy at its save, as the
+// renderer makes it; the background draw hands its bound to the queue's
+// drawing, which leaves a larger animation for later.
+function test_picture_auto_bound()
+{
+	$r = picture_auto_test_node(<<<'JS'
+var doc = { v: 1, artboard: { width: 960, height: 540, background: '#ffffff' }, layers: [], motion: { duration: 4000 } };
+var set = M.languageAnimSet({ format: 'gif', save: { edge: 480, fps: 15, loop: 0 } });
+var video = M.languageAnimSet({ format: 'mp4', save: { edge: 1920, fps: 30, loop: 0 } });
+console.log(JSON.stringify({ gif: M.languageAnimWork(doc, set), video: M.languageAnimWork(doc, video), none: [M.languageAnimWork(null, set), M.languageAnimWork(doc, null)] }));
+JS
+		, 'pg_image_editor_model.js', 'M');
+	$a = picture_auto_test_node('console.log(JSON.stringify({ bound: A.BOUND }));');
+
+	if (($r === null) || ($a === null)) {
+		pg_assert_true(true, 'Node is not available');
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'model loaded');
+	pg_assert_same(60 * 480 * 270, $r['gif'], 'a 4 s GIF at 15 frames a second on 480 px: 60 frames of 480 x 270');
+	pg_assert_same(120 * 960 * 540, $r['video'], 'never larger than the canvas: 120 frames of 960 x 540');
+	pg_assert_same(array(0, 0), $r['none'], 'no document or no save: no work');
+	pg_assert_same(100000000, $a['bound'], 'the background\'s bound');
+	pg_assert_true($r['gif'] <= $a['bound'], 'a short GIF is taken in the background');
+	pg_assert_true($r['video'] <= $a['bound'], 'a 4 s video at the canvas\'s size too');
+
+	$auto = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/picture_auto.js');
+	$artboard = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
+
+	pg_assert_contains('{ watch: watch, bound: BOUND }', $auto, 'an animation\'s row is drawn under the bound');
+	pg_assert_contains("if (opts.bound && (M.languageAnimWork(animOpened(data), set) > opts.bound)) {\n                    return { status: 'later', message: '' };", $artboard, 'a larger one is left for later, before anything is made');
+}
+
+// Stopped half way an animation's copy keeps nothing: the renderer answers
+// cancelled before the file is sent, the queue's drawing turns it into
+// stopped, the queue view's row waits again and is counted as left; the
+// background draw gives it up when the tab hides.
+function test_picture_auto_stop_keeps_nothing()
+{
+	$r = picture_auto_test_node('console.log(JSON.stringify({'
+		. ' after: ["stopped", "drawn", "large", "", "failed"].map(Q.afterDraw),'
+		. ' left: Q.left([{ status: Q.afterDraw("stopped") }, { status: "large" }, { status: "drawn" }]),'
+		. ' edit: [Q.editShown("large", false), Q.editShown("large", true)],'
+		. ' end: Q.endText([{ status: "large" }, { status: "drawn" }], { done: "D", doneLook: "L{n}", doneFailed: "F{n}" })'
+		. '}));', 'picture_queue.js', 'Q');
+
+	if ($r === null) {
+		pg_assert_true(true, 'Node is not available');
+		return;
+	}
+
+	pg_assert_same(array('after' => array('waiting', 'drawn', 'large', 'failed', 'failed'), 'left' => 1, 'edit' => array(true, false), 'end' => 'F1'), $r, 'a stopped row waits again and is left; one too large offers the Artifact Canvas once the run ends and counts as not drawn');
+
+	$render = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
+	$copy = substr($render, strpos($render, 'Editor.prototype.makeAnimationCopy = function'), 4000);
+	$artboard = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
+	$queue = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/picture_queue.js');
+	$auto = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/picture_auto.js');
+
+	pg_assert_true(strpos($copy, "return { status: 'cancelled' };") < strpos($copy, 'self.uploadSend('), 'cancelled before the file is sent: nothing reaches the server');
+	pg_assert_contains("if (r && (r.status === 'cancelled')) {\n                    return { status: 'stopped', message: '' };", $artboard, 'the queue\'s drawing answers stopped');
+	pg_assert_contains("if (watch && watch.cancel) {\n                watch.cancel();", $queue, 'Stop ends the copy after the frame in hand');
+	pg_assert_contains("if (!visible() && watch.cancel) {\n                watch.cancel();", $auto, 'hidden, the background gives the copy up');
+}
+
+// A row too large to copy is recorded by its source's document hash and is
+// not tried again until the source is saved again: the queue marks it, the
+// footer's tag leaves it out, the queue view ends it at once.
+function test_picture_auto_large_not_tried_again()
+{
+	$doc = json_encode(array('v' => 1, 'artboard' => array('width' => 800, 'height' => 450), 'layers' => array(), 'motion' => array('duration' => 4000),
+		'animation' => array('source' => 0, 'base' => 0, 'format' => 'gif')));
+	$video = json_encode(array('v' => 1, 'artboard' => array('width' => 800, 'height' => 450), 'layers' => array(),
+		'scenes' => array(array('id' => 's1', 'duration' => 5000), array('id' => 's2', 'duration' => 7000)), 'scene' => 's1', 'motion' => array('duration' => 5000),
+		'animation' => array('source' => 0, 'base' => 0, 'format' => 'mp4')));
+	$pdf = json_encode(array('v' => 1, 'artboard' => array('width' => 800, 'height' => 450), 'layers' => array(), 'animation' => array('source' => 0, 'base' => 0, 'format' => 'pdf')));
+
+	pg_assert_same(array('format' => 'gif', 'label' => 'GIF', 'seconds' => 4, 'key' => 'h1'), pg_picture_tr_queue_kind($doc, 'h1'), 'a GIF of 4 s');
+	pg_assert_same(12, pg_picture_tr_queue_kind($video, 'h2')['seconds'], 'a video\'s scenes back to back');
+	pg_assert_same(sha1($video), pg_picture_tr_queue_kind($video)['key'], 'no hash kept: the document\'s sha1');
+	pg_assert_same(null, pg_picture_tr_queue_kind($pdf, 'h3'), 'a PDF of the scenes is no copy');
+	pg_assert_same(null, pg_picture_tr_queue_kind('', ''), 'a still');
+
+	$sql = pg_picture_tr_queue_kinds_sql(array(4, '9', 0, 4));
+	pg_assert_contains('v.file_id IN (4, 9)', $sql, 'the queue\'s files, once each');
+	pg_assert_contains("v.source = 'animation'", $sql, 'only an animation\'s version');
+	pg_assert_contains('MAX(n.version_no)', $sql, 'the newest version');
+	pg_assert_same('', pg_picture_tr_queue_kinds_sql(array()), 'no file, no query');
+
+	$items = array(
+		array('file_id' => 4, 'name' => 'a.gif', 'language' => 'de', 'label' => 'German', 'state' => 0),
+		array('file_id' => 5, 'name' => 'b.png', 'language' => 'de', 'label' => 'German', 'state' => 0),
+		array('file_id' => 9, 'name' => 'c.mp4', 'language' => 'fr', 'label' => 'French', 'state' => 2));
+	$versions = array(array('file_id' => '4', 'doc_hash' => 'h1', 'doc_json' => $doc), array('file_id' => '9', 'doc_hash' => 'h2', 'doc_json' => $video));
+	$large = pg_picture_tr_large_keep(pg_picture_tr_large_keep(array(), 4, 'old'), 4, 'h1');
+	$rows = pg_picture_tr_queue_with_kinds($items, $versions, $large);
+
+	pg_assert_same(array('4' => 'h1'), $large, 'a file\'s older key is replaced');
+	pg_assert_same(array(true, false, false), array_column($rows, 'large'), 'too large as saved now; a still and another animation are not');
+	pg_assert_same(null, $rows[1]['animation'], 'a still has no animation facts');
+	pg_assert_false(pg_picture_tr_queue_with_kinds($items, array(array('file_id' => 4, 'doc_hash' => 'h1b', 'doc_json' => $doc)), $large)[0]['large'], 'saved again: tried again');
+	pg_assert_same(array('2' => 'b', '3' => 'c'), pg_picture_tr_large_keep(array('1' => 'a', '2' => 'b'), 3, 'c', 2), 'past the bound the oldest go');
+
+	$tag = pg_picture_tr_auto_tag_with(function () { return true; }, function () use ($rows) { return $rows; }, function ($list) { return json_encode($list); });
+	pg_assert_same(json_encode(array(array('file_id' => 5, 'language' => 'de'), array('file_id' => 9, 'language' => 'fr', 'anim' => 1))), $tag, 'the tag leaves the too large row out and marks an animation');
+
+	// The record kept in a file and read back.
+	$path = tempnam(sys_get_temp_dir(), 'pglarge');
+	@unlink($path);
+	pg_assert_same(array(), pg_picture_tr_large_read($path), 'no record: empty');
+	pg_assert_true(pg_picture_tr_large_write(4, 'h1', $path), 'written');
+	pg_assert_true(pg_picture_tr_large_write(9, 'h2', $path), 'a second one kept beside it');
+	pg_assert_same(array('4' => 'h1', '9' => 'h2'), pg_picture_tr_large_read($path), 'read back');
+	@unlink($path);
+
+	// The queue view ends such a row at once with its note and the editor.
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/translations.php');
+	pg_assert_contains('$queue = pg_picture_tr_queue_kinds();', $screen, 'the view reads the animations\' facts');
+	pg_assert_contains("lang('Too large to copy')", $screen, 'the pill');
+	pg_assert_contains("lang('Save the animation smaller in the Artifact Canvas.')", $screen, 'the note');
+	pg_assert_contains("lang('{kind}, {n} s')", $screen, 'an animation\'s kind and length after its name');
+	pg_assert_contains('class="progress pg-pq-progress"', $screen, 'its copy\'s thin bar');
+	pg_assert_contains("lang('An animation or a video is made by an open panel too; a long one only on \"Draw the waiting pictures\".')", $screen, 'the Pictures group\'s note says a long one waits for the queue view');
+
+	$artboard = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
+	pg_assert_contains("action: 'picture_language_large'", $artboard, 'the queue\'s drawing records a copy found too large');
+	pg_assert_true(function_exists('pg_image_editor_action_picture_language_large'), 'the action is there');
 }

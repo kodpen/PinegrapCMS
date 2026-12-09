@@ -4065,10 +4065,11 @@ function pg_picture_tr_auto_tag()
         return '';
     }
 
-    // An animation's copy is made by the queue view or the Languages list
-    // only: its rows are left out here.
+    // An animation's rows come marked (anim): the script takes one under its
+    // bound of frames times pixels. One found too large to copy is left out
+    // until its source is saved again.
     return pg_picture_tr_auto_tag_with('pg_picture_tr_marked', function () {
-        return pg_picture_tr_queue(200, false);
+        return pg_picture_tr_queue_kinds(200);
     }, function ($rows) {
         $file = 'assets/js/picture_auto.js';
 
@@ -4079,11 +4080,12 @@ function pg_picture_tr_auto_tag()
 /**
  * The tag with the mark, the queue and the drawing of the tag handed in:
  * nothing while $marked() is false ($queue is not asked) or the queue is
- * empty; else $render() with each row's picture and language.
+ * empty; else $render() with each row's picture and language, anim 1 on an
+ * animation's row. A row too large to copy (large) is left out.
  *
  * @param callable $marked () => bool
- * @param callable $queue  () => rows of pg_picture_tr_queue()
- * @param callable $render (rows of file_id, language) => HTML
+ * @param callable $queue  () => rows of pg_picture_tr_queue_kinds()
+ * @param callable $render (rows of file_id, language, anim?) => HTML
  * @return string HTML
  */
 function pg_picture_tr_auto_tag_with($marked, $queue, $render)
@@ -4096,7 +4098,17 @@ function pg_picture_tr_auto_tag_with($marked, $queue, $render)
     $list = array();
 
     foreach (is_array($rows) ? $rows : array() as $row) {
-        $list[] = array('file_id' => (int) $row['file_id'], 'language' => (string) $row['language']);
+        if (!empty($row['large'])) {
+            continue;
+        }
+
+        $item = array('file_id' => (int) $row['file_id'], 'language' => (string) $row['language']);
+
+        if (!empty($row['animation'])) {
+            $item['anim'] = 1;
+        }
+
+        $list[] = $item;
     }
 
     return $list ? (string) call_user_func($render, $list) : '';
@@ -4106,7 +4118,7 @@ function pg_picture_tr_auto_tag_with($marked, $queue, $render)
  * The script's tag: deferred, the rows in its data-rows. Pure.
  *
  * @param string $src
- * @param array  $rows of file_id, language
+ * @param array  $rows of file_id, language, anim?
  * @return string HTML
  */
 function pg_picture_tr_auto_script($src, $rows)

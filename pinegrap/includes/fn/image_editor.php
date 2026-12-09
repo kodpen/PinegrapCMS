@@ -3130,6 +3130,7 @@ function pg_image_editor_strings_artboard()
         'langAnimSaving'    => lang('Saving…'),
         'langAnimMaking'    => lang('Animations being made: {n} of {m}. Keep this window open.'),
         'langAnimFormat'    => lang('Another browser is needed: this one cannot make this animation\'s format.'),
+        'langAnimLarge'     => lang('Save the animation smaller in the Artifact Canvas.'),
         'langWaiting'       => lang('Waiting'),
     );
 }
@@ -3184,6 +3185,17 @@ function pg_image_editor_action_picture_language_draw($request, $user)
 function pg_image_editor_action_picture_language_animation($request, $user)
 {
     return pg_picture_tr_animation_answer($request, $user);
+}
+
+/**
+ * Action picture_language_large: an animation found too large to copy
+ * before its copy was made (pg_picture_tr_large_answer()).
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_action_picture_language_large($request, $user)
+{
+    return pg_picture_tr_large_answer($request, $user);
 }
 
 /**

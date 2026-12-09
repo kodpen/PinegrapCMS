@@ -448,7 +448,7 @@ function test_picture_translation_queue_sql()
 	pg_assert_contains('pg_picture_tr_queue(', $screen, 'the queue\'s rows');
 	pg_assert_contains('data-pq-reason="1"', $screen, 'the reason a row waits is its own part, dropped once drawn');
 	pg_assert_contains('pg-list-row-head pg-list-row-head-wrap', $screen, 'the pill goes under a name it would cut');
-	pg_assert_contains('data-pq-edit="1" hidden', $screen, 'a row to look at by hand offers the Design Canvas, hidden until the run ends');
+	pg_assert_contains('data-pq-edit="1"\' . ($queue_large ? \'\' : \' hidden\')', $screen, 'a row to look at by hand offers the Design Canvas, hidden until the run ends');
 	pg_assert_contains('data-pg-image-edit="\' . h($queue_item[\'name\'])', $screen, 'the button opens the row\'s picture');
 	pg_assert_contains('class="pg-button pg-button-quiet" id="pg_pq_stop"', $screen, 'Stop is quiet');
 	pg_assert_contains('class="pg-button pg-button-quiet pg-button-sm" href="\' . h($url(array(\'draw\' => 1', $screen, 'the group\'s button is quiet');

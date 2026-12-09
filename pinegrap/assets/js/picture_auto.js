@@ -14,6 +14,11 @@
  * in a page view: one that failed waits for the next page. Nothing is
  * shown; the queue view draws its own rows.
  *
+ * An animation's copy is heavier: the stills are drawn first, then at most
+ * one animation in a page view, only under a bound of frames times pixels
+ * (BOUND, M.languageAnimWork()); a larger one waits for the queue view.
+ * Hidden while it is made, the copy is given up and nothing of it kept.
+ *
  * Standalone, not bundled; tests/picture_auto_test.php runs its pure part
  * under Node.
  *
@@ -40,6 +45,14 @@
     // The page's own work first.
     var START = 3000;
 
+    // The most work an animation's copy may take in the background: frames
+    // times the pixels of each (M.languageAnimWork()). 100 million is about
+    // 25 s of a 480 x 270 GIF at 30 frames a second, 7 s of a 1280 x 720
+    // video at 15, or 1.6 s of a 1920 x 1080 video at 30: a copy a
+    // mid-range laptop makes within a minute or so on an idle tab. A larger
+    // one waits for "Draw the waiting pictures".
+    var BOUND = 100000000;
+
     function yes() {
         return true;
     }
@@ -48,11 +61,31 @@
         return row.file_id + ':' + row.language;
     }
 
-    // The next row to draw: the first in the queue's order (picture name,
-    // language) not tried in this page view.
+    // The rows in the order they are drawn: the stills first, then the
+    // animations (anim), each in the queue's order (picture name, language).
+    function order(rows) {
+        var list = rows || [];
+
+        return list.filter(function (r) { return !r.anim; }).concat(list.filter(function (r) { return !!r.anim; }));
+    }
+
+    // Whether an animation was taken in this page view: one being made or
+    // ended, not one left for later (over the bound).
+    function animTaken(rows, tried) {
+        return (rows || []).some(function (r) {
+            var end = tried[rowKey(r)];
+
+            return !!r.anim && !!end && (end !== 'later');
+        });
+    }
+
+    // The next row to draw: the first in the order (order()) not tried in
+    // this page view; an animation only while none was taken.
     function nextRow(rows, tried) {
+        var anim = animTaken(rows, tried);
+
         for (var i = 0; i < (rows || []).length; i++) {
-            if (!tried[rowKey(rows[i])]) {
+            if (!tried[rowKey(rows[i])] && !(rows[i].anim && anim)) {
                 return rows[i];
             }
         }
@@ -181,7 +214,7 @@
         return step();
     }
 
-    var api = { LOCK: LOCK, LEASE: LEASE, rowKey: rowKey, nextRow: nextRow, leaseTake: leaseTake, leaseDrop: leaseDrop, withLock: withLock, run: run };
+    var api = { LOCK: LOCK, LEASE: LEASE, BOUND: BOUND, rowKey: rowKey, order: order, animTaken: animTaken, nextRow: nextRow, leaseTake: leaseTake, leaseDrop: leaseDrop, withLock: withLock, run: run };
 
     if ((typeof module === 'object') && module.exports) {
         module.exports = api;
@@ -202,7 +235,7 @@
     var rows = [];
 
     try {
-        rows = JSON.parse(tag.getAttribute('data-rows') || '[]') || [];
+        rows = order(JSON.parse(tag.getAttribute('data-rows') || '[]') || []);
     } catch (err) {
         rows = [];
     }
@@ -243,8 +276,26 @@
         });
     }
 
+    // A still is drawn to its end; an animation's copy, under the bound, is
+    // given up when the tab hides (its watch's cancel keeps nothing).
     function draw(row) {
-        return root.PgImageEditor.parts.drawWaiting(row.file_id, row.language, cache);
+        var watch = {}, hide = function () {
+            if (!visible() && watch.cancel) {
+                watch.cancel();
+            }
+        };
+
+        if (!row.anim) {
+            return root.PgImageEditor.parts.drawWaiting(row.file_id, row.language, cache);
+        }
+
+        document.addEventListener('visibilitychange', hide);
+
+        return root.PgImageEditor.parts.drawWaiting(row.file_id, row.language, cache, { watch: watch, bound: BOUND }).then(function (r) {
+            document.removeEventListener('visibilitychange', hide);
+
+            return r;
+        });
     }
 
     function attempt() {

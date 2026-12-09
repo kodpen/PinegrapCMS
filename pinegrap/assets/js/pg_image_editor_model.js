@@ -4034,8 +4034,22 @@
         return { key: 'frames', n: (stage === 'frames') ? n : 0, m: m, pct: Math.round(5 + 85 * ((stage === 'frames') ? n : 0) / m) };
     }
 
+    // The work of making an animation's copy: its frames times the pixels
+    // of each, at the save (set, languageAnimSet(): the longest edge and the
+    // rate) over the document's whole length, as animJob() makes it. 0
+    // without a document or a save. Pure.
+    function languageAnimWork(doc, set) {
+        if (!doc || !set) {
+            return 0;
+        }
+
+        var f = ANIM_FORMATS[set.format] || ANIM_FORMATS.gif, size = animSize(saveSize(doc), set.edge, f.even);
+
+        return animFrames(sceneTotal(doc), set.fps) * size.w * size.h;
+    }
+
     var ARTBOARD = {
-        LANGUAGE_FLOOR: LANGUAGE_FLOOR, languageAnimSet: languageAnimSet, languageAnimStep: languageAnimStep, languageFloor: languageFloor, languageFit: languageFit, languageRoom: languageRoom, languagePlace: languagePlace,
+        LANGUAGE_FLOOR: LANGUAGE_FLOOR, languageAnimSet: languageAnimSet, languageAnimStep: languageAnimStep, languageAnimWork: languageAnimWork, languageFloor: languageFloor, languageFit: languageFit, languageRoom: languageRoom, languagePlace: languagePlace,
         languageWrap: languageWrap, languageWraps: languageWraps, languageFitted: languageFitted, languageDoc: languageDoc,
         languageScenes: languageScenes, languageNodeId: languageNodeId, languageKeyScale: languageKeyScale, sha1Hex: sha1Hex,
         languageCorrection: languageCorrection, languageCorrect: languageCorrect, languageCorrected: languageCorrected, languageDrawable: languageDrawable, languagesToDraw: languagesToDraw,
