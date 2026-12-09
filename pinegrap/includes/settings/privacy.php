@@ -92,7 +92,7 @@ $privacy_parts['analytics'] = array('html' => '
                                    </div>
                                 </div>
                             </div>
-                        </div>') + pg_privacy_fold_tracking($visitor_tracking_checked !== '', $google_analytics_connected);
+                        </div>') + pg_privacy_fold_tracking($visitor_tracking_checked !== '', $google_analytics_connected, $google_analytics_connected && pg_ga_cookieless_active());
 
 // ── How long we keep data ──
 // The visitor records' periods and their daily summary, then one value row a

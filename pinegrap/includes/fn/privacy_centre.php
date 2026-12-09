@@ -136,7 +136,7 @@ function pg_privacy_centre_rows(array $inventory, array $counts, array $transfer
  *
  * @param array    $transfers  id => transfer (pg_privacy_transfers())
  * @param callable $translate
- * @return array list of name, country, data, abroad (bool), unknown (bool)
+ * @return array list of name, country, data, abroad (bool), unknown (bool), note
  */
 function pg_privacy_centre_transfer_rows(array $transfers, $translate)
 {
@@ -160,6 +160,7 @@ function pg_privacy_centre_transfer_rows(array $transfers, $translate)
             'data'    => implode(', ', $data),
             'abroad'  => !empty($transfer['abroad']),
             'unknown' => !empty($transfer['unknown']),
+            'note'    => !empty($transfer['note']) ? call_user_func($translate, (string) $transfer['note']) : '',
         );
     }
 
@@ -358,7 +359,8 @@ function pg_privacy_centre_pdf_html(array $rows, array $transfers, array $record
         $html .= '<table><tr><th>' . $t('Service') . '</th><th>' . $t('Country') . '</th><th>' . $t('Data it receives') . '</th><th>' . $t('Transfer abroad') . '</th></tr>';
 
         foreach ($transfers as $transfer) {
-            $html .= '<tr><td>' . h($transfer['name']) . ($transfer['unknown'] ? ' <span class="muted">(' . $t('may be in use') . ')</span>' : '') . '</td>'
+            $html .= '<tr><td>' . h($transfer['name']) . ($transfer['unknown'] ? ' <span class="muted">(' . $t('may be in use') . ')</span>' : '')
+                . (!empty($transfer['note']) ? '<br><span class="muted">' . h($transfer['note']) . '</span>' : '') . '</td>'
                 . '<td>' . h($transfer['country']) . '</td>'
                 . '<td>' . h($transfer['data']) . '</td>'
                 . '<td>' . $t($transfer['abroad'] ? 'Yes' : 'No') . '</td></tr>';

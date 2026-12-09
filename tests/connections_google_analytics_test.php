@@ -27,6 +27,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_settings_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_centre.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_inventory.php');
 
 function connections_google_analytics_test_source($file)
 {
@@ -91,4 +94,40 @@ function test_connections_google_analytics_card_shows_the_connection()
 	pg_assert_contains("lang('Manage in Connections')", $card, 'with Manage in Connections');
 	pg_assert_false(is_file(PG_FUNCTIONS_DIR . '/includes/settings/privacy_analytics.php'), 'the figures part left the card');
 	pg_assert_contains('connections.php?service=google_analytics', connections_google_analytics_test_source('includes/dashboard/v2/cards/ga.php'), 'the dashboard card leads to the page');
+}
+
+// "Measure visitors who refuse cookies, without cookies": saved by the
+// form's Save, left alone while the cookie notice is off (the switch is
+// drawn disabled, never posted), a change writes an activity log line.
+function test_connections_google_analytics_cookieless_save()
+{
+	pg_assert_same('1', pg_ga_cookieless_change(false, true, true), 'turned on');
+	pg_assert_same('', pg_ga_cookieless_change(true, false, true), 'turned off: the row goes');
+	pg_assert_same(null, pg_ga_cookieless_change(true, true, true), 'on stays on');
+	pg_assert_same(null, pg_ga_cookieless_change(false, false, true), 'off stays off');
+	pg_assert_same(null, pg_ga_cookieless_change(true, false, false), 'the notice off: the stored answer stays');
+	pg_assert_same(null, pg_ga_cookieless_change(false, true, false), 'nor is it turned on then');
+
+	$screen = connections_google_analytics_test_source('connections.php');
+	pg_assert_contains("pg_ga_cookieless_change(pg_ga_cookieless(), !empty(\$_POST['ga_cookieless']), pg_consent_enabled())", $screen, 'the Save reads the switch');
+	pg_assert_contains('name="ga_cookieless"', $screen, 'the switch is on the form');
+	pg_assert_contains("(\$consent_on ? '' : ' disabled')", $screen, 'disabled while the notice is off');
+	pg_assert_contains("pg_settings_link('privacy', 'pgset-cookies')", $screen, 'with a link to Cookie consent');
+
+	$fn = connections_google_analytics_test_source('includes/fn/google_analytics.php');
+	pg_assert_contains("pg_config_text_save('ga_cookieless', \$value)", $fn, 'a config_text row, no column');
+	pg_assert_contains("log_activity((\$value === '1')", $fn, 'turning it writes an activity log line');
+}
+
+function test_connections_google_analytics_cookieless_lines()
+{
+	$line = pg_privacy_fold_tracking(true, true, true);
+	pg_assert_same(lang('Visits are recorded') . ' · ' . lang('Google Analytics connected') . ' · ' . lang('without cookies on refusal'), $line['line'], 'the Visitor tracking row says it');
+	pg_assert_same(lang('Visits are recorded') . ' · ' . lang('Google Analytics connected'), pg_privacy_fold_tracking(true, true)['line'], 'off: as before');
+	pg_assert_same(lang('Visits are recorded'), pg_privacy_fold_tracking(true, false, true)['line'], 'no tag: nothing about it');
+
+	$rows = pg_privacy_centre_transfer_rows(array('google_analytics' => array('name' => 'Google Analytics', 'country' => 'US', 'data' => array('ip_cookie'), 'personal' => true, 'abroad' => true, 'unknown' => false, 'note' => 'Also measures the visitors who refuse cookies, without cookies')), 'strval');
+	pg_assert_same('Also measures the visitors who refuse cookies, without cookies', $rows[0]['note'], 'the Privacy centre row names it');
+
+	pg_assert_contains("\$registry['google_analytics']['note'] = 'Also measures the visitors who refuse cookies, without cookies';", connections_google_analytics_test_source('includes/fn/privacy_inventory.php'), 'while the switch acts');
 }

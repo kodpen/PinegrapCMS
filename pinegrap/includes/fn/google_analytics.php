@@ -644,3 +644,75 @@ function pg_ga_tag_save($values)
         last_modified_user_id = '" . (int) USER_ID . "',
         last_modified_timestamp = UNIX_TIMESTAMP()") !== false;
 }
+
+/* ---------------------------------------------------------------------------
+   Measuring visitors who refuse cookies, without cookies
+   --------------------------------------------------------------------------- */
+
+// The switch "Measure visitors who refuse cookies, without cookies": the
+// config_text row ga_cookieless, '1' while on, absent while off (the
+// default, so an upgrade changes no site).
+function pg_ga_cookieless()
+{
+    return function_exists('pg_config_text') && (pg_config_text('ga_cookieless') === '1');
+}
+
+// Whether the switch acts: it is on, Google Analytics is on with a valid tag
+// ID and the cookie notice is on. With the notice off the tag already runs
+// for every visitor; without a tag there is nothing to run. Pure.
+function pg_ga_cookieless_acts($switch, $ga_on, $tag_id, $consent_on)
+{
+    return $switch && $ga_on && ((string) $tag_id !== '') && $consent_on;
+}
+
+// pg_ga_cookieless_acts() for this site as it stands.
+function pg_ga_cookieless_active()
+{
+    return pg_ga_cookieless_acts(
+        pg_ga_cookieless(),
+        defined('GOOGLE_ANALYTICS') && GOOGLE_ANALYTICS,
+        defined('GOOGLE_ANALYTICS_WEB_PROPERTY_ID') ? pg_ga_tag_id(GOOGLE_ANALYTICS_WEB_PROPERTY_ID) : '',
+        pg_consent_enabled()
+    );
+}
+
+// Whether the software's Google tag runs on a page rather than waiting held
+// for consent: when the visitor allowed statistics (or the notice is off),
+// or when the switch acts and the page gets the Consent Mode default at the
+// top of its <head>. Under that default's analytics_storage denied the tag
+// sets and reads no cookie. Without the default the tag would run as
+// granted, so a page without one keeps the hold. Pure.
+function pg_ga_tag_runs($allowed, $cookieless, $has_default)
+{
+    return (bool) $allowed || ((bool) $cookieless && (bool) $has_default);
+}
+
+// What the Save of "Connection details" does to the switch: '1' to turn it
+// on, '' to turn it off, null to leave it. While the cookie notice is off the
+// switch is drawn disabled and never posted, so the stored answer stays.
+// Pure.
+function pg_ga_cookieless_change($stored, $posted, $consent_on)
+{
+    if (!$consent_on) {
+        return null;
+    }
+
+    $posted = (bool) $posted;
+
+    return ($posted === (bool) $stored) ? null : ($posted ? '1' : '');
+}
+
+// Stores a change of pg_ga_cookieless_change() and writes the activity log
+// line. Returns whether it was stored.
+function pg_ga_cookieless_save($value)
+{
+    if (!pg_config_text_save('ga_cookieless', $value)) {
+        return false;
+    }
+
+    log_activity(($value === '1')
+        ? lang('turned on Google Analytics measurement without cookies for visitors who refuse cookies')
+        : lang('turned off Google Analytics measurement without cookies for visitors who refuse cookies'), $_SESSION['sessionusername']);
+
+    return true;
+}

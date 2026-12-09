@@ -235,7 +235,7 @@ $privacy_centre_transfer_lines = '';
 foreach ($privacy_centre_transfer_rows as $privacy_centre_transfer) {
     $privacy_centre_transfer_lines .= '
                         <tr>
-                            <td>' . h($privacy_centre_transfer['name']) . ($privacy_centre_transfer['unknown'] ? '<div class="small fg-secondary">' . h(lang('may be in use')) . '</div>' : '') . '</td>
+                            <td>' . h($privacy_centre_transfer['name']) . ($privacy_centre_transfer['unknown'] ? '<div class="small fg-secondary">' . h(lang('may be in use')) . '</div>' : '') . (($privacy_centre_transfer['note'] !== '') ? '<div class="small fg-secondary">' . h($privacy_centre_transfer['note']) . '</div>' : '') . '</td>
                             <td>' . h($privacy_centre_transfer['country']) . ($privacy_centre_transfer['abroad'] ? ' <span class="pg-pill pg-tone-amber">' . h(lang('Abroad')) . '</span>' : '') . '</td>
                             <td>' . h($privacy_centre_transfer['data']) . '</td>
                         </tr>';
