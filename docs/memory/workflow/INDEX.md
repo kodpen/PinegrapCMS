@@ -148,6 +148,7 @@
 - bug-hunt-areas-board-timeline.md: Bug hunt of the Board tab's "Timeline" view (2026-12-08, #14402): four faults fixed (a second move, short bars, the empty view's fold, a same-day span), what read clean, what is left
 - bug-hunt-areas-board-trello-import.md: Hunt of the Workspace board's Trello import (plan workspace-board-depth BD6): what it fixed, what read clean, what was left
 - bug-hunt-areas-booking-agenda.md: The second bug hunt of the booking agenda (2026-12-05, PR #13780): view_bookings.php, edit_booking.php, includes/fn/booking_agenda.php; what it fixed, what read clean, what was left
+- bug-hunt-areas-booking-retention.md: Bug hunt of booking retention (2026-12-09): the 400-day delete of cancelled bookings, its bounds, the erasure of a person's bookings; one fault fixed (a lapsed hold rebooked after an erasure)
 - bug-hunt-areas-booking-settings.md: The bug hunt of Settings › Bookings (2026-12-05, PR #13667): services, staff, rules, weekly hours and exceptions in booking_settings.php; what it fixed, what read clean, what was left and why
 - bug-hunt-areas-booking-visitor.md: The bug hunt of bookings on the visitor's side (2026-11-20): the widget's endpoint, the slot engine, hold and confirm, the manage page, the deposit payment; what it fixed and what read clean
 - bug-hunt-areas-bulk-sources.md: Bug hunt of the bulk product draft sources (bulk_sources.php, PR #14388, 2026-12-08): what was read, the four faults fixed, what was left and why
@@ -227,6 +228,7 @@
 - bug-hunt-areas-cross-sell.md: The cross-sell items bug hunt (2026-12-06, PR #13980): six faults fixed in the cards of products bought together and the public action, what read clean
 - bug-hunt-areas-csv-import-export.md: The bug hunt of the panel's CSV imports and exports (area 27, 2026-11-24): the four faults fixed, what was read clean, what was not run
 - bug-hunt-areas-custom-design-templates.md: Bug hunt of templates made from a design (includes/fn/design_templates_custom.php, 2026-12-06, #14017): four fixes, what read clean, what was left
+- bug-hunt-areas-custom-form-confirm-preview.md: Bug hunt of a classic custom form's confirmation screen, the field list for the product submit form and the product Preview Form screen (2026-12-08): three faults fixed, what read clean
 - bug-hunt-areas-custom-form-rules.md: Bug hunt of custom form rules and field kinds (2026-12-05): rule shape, condition rows, kind key, Star rating, form name, awaits_reply; what was fixed, read clean, left
 - bug-hunt-areas-customer-accounts-addresses.md: Bug hunt area 37, the shop customer's account (2026-11-24): address book, order history ownership, guest orders, erasure; what was fixed, the issue opened, what read clean [decision: decisions-made-product-109.md]
 - bug-hunt-areas-customer-rhythm.md: Bug hunt of customer rhythm (agent channel request 3034, PR #11767): what was read, the four faults fixed, what was found clean, what was asked and left
@@ -397,6 +399,8 @@
 - bug-hunt-areas-layout-convert.md: The bug hunt in the layout converters (2026-11-29, #12482): a switch losing the rest of a layout, echo statements dropped, a one-option check box drawn inside its old label; what was read clean
 - bug-hunt-areas-lead-journey-store.md: Bug hunt of the visitor journey's store, ties and first touch (LJ1a, LJ1b, LJ5): what was read, the eight faults fixed (#11806), what was found clean, what was left for the owner [decision: here]
 - bug-hunt-areas-lead-scoring.md: Bug hunt of lead scoring (LJ1 to LJ4c), named by the architect in the agent channel: what was read, the three faults fixed, what was found clean
+- bug-hunt-areas-legacy-bootstrap-report-theme.md: The bug hunt in the Towards Bootstrap 5 report, the Theme file read as a palette and look, and the theme twins (2026-12-09): what was fixed, read clean and left
+- bug-hunt-areas-legacy-bootstrap-trial-move.md: The bug hunt in a Legacy design's Bootstrap 5 trial design and the page moves to it (2026-12-09): what was fixed, what was read clean, what is left
 - bug-hunt-areas-legacy-bootstrap.md: The bug hunt in the Bootstrap 3 to 5.3.8 converter of a Legacy design (2026-12-05): what was fixed, what was read clean, what is left
 - bug-hunt-areas-legacy-design-theme.md: Bug hunt of the theme file of a design moved from a classic style and the style source viewer (2026-12-08): one fix (a site file name decoded to a path), what read clean, what is left
 - bug-hunt-areas-legacy-to-designer.md: The bug hunts in the move to the visual designer (2026-11-27, with Back to classic; 2026-12-05, #13817, planning and run): what was fixed, what was read clean, what is left [decision: decisions-made-product-171.md]
@@ -628,6 +632,7 @@
 - bug-hunt-areas-security-scan.md: The bug hunt in the Security Scan (built in #11425 to #11672, SC1 to SC9), PR #11777: the faults fixed, what was read clean and what was seen and left [decision: here]
 - bug-hunt-areas-sendcloud.md: Sendcloud label driver bug hunt (2026-12-05): label paper size, tracking event choice and recipient state code fixed; read clean against the v3 OpenAPI files; what was left
 - bug-hunt-areas-sends-calendar.md: Bug hunt of Communication › Sends › Calendar (area 84, 2026-12-04): no fault found, what was read clean and why the pointers given were not faults
+- bug-hunt-areas-seo-analysis-fragment.md: Bug hunt of get_seo_analysis.php, the SEO analysis fragment of a record (2026-12-09): the commerce-only user's error page fixed, what read clean, what was left
 - bug-hunt-areas-seo-links.md: Bug hunt of the SEO internal link graph (seo_links.php, link_resolve.php), 2026-12-06: the six faults it fixed and what read clean
 - bug-hunt-areas-seo-meta-output.md: Bug hunt of what a page puts in its head (area 47, 2026-11-24): six faults fixed in the hunt's PR (#11459), what was read clean, what is left as it is
 - bug-hunt-areas-server-drawn-canvas.md: Bug hunt of an agent's canvas drawn by the server (includes/fn/image_draw.php, includes/workspace/canvas_draw.php): no fault found, what was compared with the editor and read clean
