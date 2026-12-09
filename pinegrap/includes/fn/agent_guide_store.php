@@ -6,8 +6,8 @@
  * orders and the store's settings - the records, the tool for each job, what
  * a write needs first and the frequent mistakes. Tools are named as
  * {tool:route.id}; the order statuses are api_order_statuses(), and every
- * tool of the area marked moves_money is named here, both held by
- * tests/agent_guide_areas_test.php.
+ * tool of the area marked moves_money (a return's refund among them) is
+ * named here, both held by tests/agent_guide_areas_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -42,8 +42,9 @@ function pg_agent_guide_store_sections() {
 				'Stock: {tool:inventory.write} (op set or adjust), many at once {tool:inventory.bulk}; never through the product update.',
 				'Groups and variants: {tool:product_groups.list}, {tool:product_groups.variant_sets_create} for one article in several forms.',
 				'Orders: {tool:orders.list} (modified_since for what changed), {tool:orders.get}; status and note {tool:orders.update}; tracking numbers {tool:orders.ship}; a return {tool:orders.returns.create}.',
-				'Settings: {tool:store.shipping_methods}, {tool:store.zones}, {tool:store.tax_zones}, {tool:store.currencies}, each with its create and update.',
-				'These cost or sell, so ask the person before each call: {tool:orders.create} records a counter sale (stock goes down, an invoice may be issued); {tool:orders.labels.create} buys a carrier label.'
+				'Settings: {tool:store.shipping_methods}, {tool:store.zones}, {tool:store.tax_zones}, {tool:store.currencies}.',
+				'Settings writes: {tool:store.shipping_methods.create}, {tool:store.shipping_methods.update}, {tool:store.zones.create}, {tool:store.zones.update}, {tool:store.tax_zones.create}, {tool:store.tax_zones.update}, {tool:store.currencies.create}, {tool:store.currencies.update}.',
+				'These cost, sell or refund, so ask the person before each call: {tool:orders.create} records a counter sale (stock goes down, an invoice may be issued); {tool:orders.labels.create} buys a carrier label; {tool:returns.update} with refund gives a return\'s money back.'
 			)
 		),
 
@@ -52,7 +53,7 @@ function pg_agent_guide_store_sections() {
 			'heading' => 'Before a write',
 			'lines'   => array(
 				'Call the write with dry_run true first and tell the person what it will change.',
-				'Send an Idempotency-Key with a create, a stock adjust and a sale, so a retry does not do it twice.',
+				'Over the REST API, send an Idempotency-Key with a create, a stock adjust and a sale, so a retry does not do it twice; a tool call carries none, so after an error read {tool:orders.list} or {tool:products.list} before sending it again.',
 				'Read the order before {tool:orders.labels.create}: each call buys another label.'
 			)
 		),

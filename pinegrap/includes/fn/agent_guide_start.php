@@ -26,7 +26,7 @@ function pg_agent_guide_start_sections() {
 			'heading' => 'What the site is made of',
 			'lines'   => array(
 				'Page: one address of the site. Its layout is read with {tool:design.pages.get}; its search settings with {tool:pages.get}.',
-				'Folder: the tree pages and files are filed in; it decides who may open them (public, registration, membership, private). {tool:folders.list}',
+				'Folder: the tree pages and files are filed in; it decides who may open them (public, guest, registration, membership, private). {tool:folders.list}',
 				'Design: the pages of the Visual Page Editor that share a framework, colours and fonts. {tool:design.designs.list}',
 				'Region: content many pages share, such as a header or a footer. {tool:design.common_regions.list}',
 				'System widget: a part the software draws on a page (a form, the cart, a product list). In a page\'s HTML it is a <pg-keep> element: moved or removed, never rewritten.',
