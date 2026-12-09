@@ -61,9 +61,10 @@ function pg_lbs_theme_named_colors()
 }
 
 /**
- * A CSS colour value as #rrggbb: #rgb, #rrggbb, rgb()/rgba() (opaque
- * enough) or a colour name. Null for anything else (a gradient, a variable,
- * a transparent colour, inherit).
+ * A CSS colour value as #rrggbb: #rgb(a), #rrggbb(aa), rgb()/rgba() and
+ * hsl()/hsla() with commas or spaces, numbers or percentages (opaque
+ * enough), or a colour name. Null for anything else (a gradient, a
+ * variable, a transparent colour, inherit).
  *
  * Pure: no query.
  *
@@ -72,14 +73,49 @@ function pg_lbs_theme_named_colors()
  */
 function pg_lbs_theme_hex($value)
 {
-    $v = strtolower(trim(str_replace('!important', '', (string)$value)));
-    if (preg_match('/^#([0-9a-f]{3})$/', $v, $m)) {
+    $v = strtolower(trim(preg_replace('/!\s*important/i', '', (string)$value)));
+    // An alpha under 0.6 is too faint to be the theme's colour.
+    $faint = function ($alpha) {
+        if ($alpha === null || $alpha === '') return false;
+        $a = (substr($alpha, -1) === '%') ? (float)$alpha / 100 : (float)$alpha;
+        return $a < 0.6;
+    };
+    if (preg_match('/^#([0-9a-f]{3,4})$/', $v, $m)) {
+        if (strlen($m[1]) === 4 && $faint((string)(hexdec($m[1][3] . $m[1][3]) / 255))) return null;
         return '#' . $m[1][0] . $m[1][0] . $m[1][1] . $m[1][1] . $m[1][2] . $m[1][2];
     }
-    if (preg_match('/^#[0-9a-f]{6}$/', $v)) return $v;
-    if (preg_match('/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*([0-9.]+)\s*)?\)$/', $v, $m)) {
-        if (isset($m[4]) && $m[4] !== '' && (float)$m[4] < 0.6) return null;
-        return sprintf('#%02x%02x%02x', min(255, (int)$m[1]), min(255, (int)$m[2]), min(255, (int)$m[3]));
+    if (preg_match('/^#([0-9a-f]{6})([0-9a-f]{2})?$/', $v, $m)) {
+        if (isset($m[2]) && $faint((string)(hexdec($m[2]) / 255))) return null;
+        return '#' . $m[1];
+    }
+    $num = '([0-9]*\.?[0-9]+%?)';
+    $alpha = '(?:\s*[,\/]\s*' . $num . ')?';
+    if (preg_match('/^(rgba?|hsla?)\(\s*([0-9]*\.?[0-9]+(?:deg)?%?)\s*,?\s*' . $num . '\s*,?\s*' . $num . $alpha . '\s*\)$/', $v, $m)) {
+        if ($faint($m[5] ?? null)) return null;
+        if ($m[1][0] === 'r') {
+            $rgb = array();
+            foreach (array($m[2], $m[3], $m[4]) as $c) {
+                $n = (substr($c, -1) === '%') ? (float)$c * 2.55 : (float)$c;
+                $rgb[] = (int)max(0, min(255, round($n)));
+            }
+            return vsprintf('#%02x%02x%02x', $rgb);
+        }
+        $h = fmod((float)$m[2], 360) / 360;
+        $s = max(0, min(1, (float)$m[3] / 100));
+        $l = max(0, min(1, (float)$m[4] / 100));
+        $q = ($l < 0.5) ? $l * (1 + $s) : $l + $s - $l * $s;
+        $p = 2 * $l - $q;
+        $rgb = array();
+        foreach (array($h + 1 / 3, $h, $h - 1 / 3) as $t) {
+            if ($t < 0) $t += 1;
+            if ($t > 1) $t -= 1;
+            if ($t < 1 / 6) $c = $p + ($q - $p) * 6 * $t;
+            elseif ($t < 1 / 2) $c = $q;
+            elseif ($t < 2 / 3) $c = $p + ($q - $p) * (2 / 3 - $t) * 6;
+            else $c = $p;
+            $rgb[] = (int)round($c * 255);
+        }
+        return vsprintf('#%02x%02x%02x', $rgb);
     }
     $named = pg_lbs_theme_named_colors();
     return $named[$v] ?? null;
@@ -108,28 +144,47 @@ function pg_lbs_theme_hsl($hex)
 
 /**
  * The rules of a stylesheet: selector list => declarations (property =>
- * value), comments left out, the rules inside @media read too.
+ * value), comments left out. The rules inside @media (and @supports) are
+ * read too and marked; an at-rule's own block (@font-face, @page) is no
+ * rule.
  *
  * Pure: no query.
  *
- * @return array  list of: 'selectors' (list), 'decl' (property => value)
+ * @return array  list of: 'selectors' (list), 'decl' (property => value),
+ *                'media' (bool, inside an at-rule)
  */
 function pg_lbs_theme_rules($css)
 {
-    $css = preg_replace('#/\*.*?\*/#s', '', (string)$css);
+    $css = (string)preg_replace('#/\*.*?\*/#s', '', (string)$css);
     $out = array();
-    if (!preg_match_all('/([^{}@;]+)\{([^{}]*)\}/', (string)$css, $m, PREG_SET_ORDER)) return $out;
-    foreach ($m as $rule) {
-        $decl = array();
-        foreach (explode(';', $rule[2]) as $d) {
-            $at = strpos($d, ':');
-            if ($at === false) continue;
-            $decl[strtolower(trim(substr($d, 0, $at)))] = trim(substr($d, $at + 1));
+    // The preludes of the blocks open at this point, outermost first.
+    $open = array();
+    $from = 0;
+    $n = strlen($css);
+    for ($i = 0; $i < $n; $i++) {
+        $c = $css[$i];
+        if ($c === ';' && !$open) {
+            $from = $i + 1;
+        } elseif ($c === '{') {
+            $open[] = array('prelude' => trim(substr($css, $from, $i - $from)), 'body' => $i + 1);
+            $from = $i + 1;
+        } elseif ($c === '}') {
+            $block = array_pop($open);
+            $from = $i + 1;
+            if ($block === null || $block['prelude'] === '' || $block['prelude'][0] === '@') continue;
+            $body = substr($css, $block['body'], $i - $block['body']);
+            if (strpos($body, '{') !== false) continue;
+            $decl = array();
+            foreach (explode(';', $body) as $d) {
+                $at = strpos($d, ':');
+                if ($at === false) continue;
+                $decl[strtolower(trim(substr($d, 0, $at)))] = trim(substr($d, $at + 1));
+            }
+            $selectors = array_values(array_filter(array_map(function ($s) {
+                return preg_replace('/\s+/', ' ', trim($s));
+            }, explode(',', $block['prelude'])), 'strlen'));
+            if ($selectors) $out[] = array('selectors' => $selectors, 'decl' => $decl, 'media' => (bool)$open);
         }
-        $selectors = array_values(array_filter(array_map(function ($s) {
-            return preg_replace('/\s+/', ' ', trim($s));
-        }, explode(',', $rule[1])), 'strlen'));
-        if ($selectors) $out[] = array('selectors' => $selectors, 'decl' => $decl);
     }
     return $out;
 }
@@ -171,7 +226,11 @@ function pg_lbs_theme_read($sheets)
         return '';
     };
     foreach ((array)$sheets as $css) {
+        // A page-wide rule before one for some screens only: it is what a
+        // visitor on a computer sees.
         $rules = pg_lbs_theme_rules($css);
+        $rules = array_merge(array_filter($rules, function ($r) { return !$r['media']; }),
+                             array_filter($rules, function ($r) { return $r['media']; }));
         if ($out['primary'] === '') {
             foreach (array(array('.bg-primary', array('background', 'background-color')), array('.btn-primary', array('background', 'background-color')),
                            array('.color-primary', array('color')), array('a', array('color'))) as $try) {
@@ -183,9 +242,15 @@ function pg_lbs_theme_read($sheets)
             }
         }
         if ($out['secondary'] === '') {
-            $hex = $pick($rules, '.bg-dark', array('background', 'background-color'));
-            if ($hex === '') $hex = $pick($rules, 'body', array('color'));
-            if ($hex !== '' && pg_lbs_theme_hsl($hex)['l'] < 0.5) $out['secondary'] = $hex;
+            // A light .bg-dark (a theme that made it a pale band) is passed
+            // over for the body text colour.
+            foreach (array(array('.bg-dark', array('background', 'background-color')), array('body', array('color'))) as $try) {
+                $hex = $pick($rules, $try[0], $try[1]);
+                if ($hex !== '' && pg_lbs_theme_hsl($hex)['l'] < 0.5) {
+                    $out['secondary'] = $hex;
+                    break;
+                }
+            }
         }
         if ($out['body'] === '') $out['body'] = pg_lbs_theme_font($pick($rules, 'body', array('font-family')));
         if ($out['heading'] === '') $out['heading'] = pg_lbs_theme_font($pick($rules, 'h1', array('font-family')));
@@ -236,11 +301,20 @@ function pg_lbs_theme_imports($css)
  */
 function pg_lbs_theme_font($value)
 {
-    $value = trim(str_replace('!important', '', (string)$value));
+    $value = trim(preg_replace('/!\s*important/i', '', (string)$value));
     if ($value === '' || !preg_match('/^[A-Za-z0-9 ,"\'_-]+$/', $value)) return '';
     if (preg_match('/themify|icon|glyph|awesome/i', $value)) return '';
     if (preg_match('/^(inherit|initial|unset)$/i', $value)) return '';
-    return preg_replace('/\s*,\s*/', ', ', $value);
+    // Each name whole: a quoted one closed by its own quote, or a bare one;
+    // an open quote would run the look's string on to its end.
+    $names = array();
+    foreach (explode(',', $value) as $part) {
+        $part = trim($part);
+        if (!preg_match('/^(?:"[A-Za-z0-9 _\'-]+"|\'[A-Za-z0-9 _"-]+\'|[A-Za-z0-9_-]+(?: [A-Za-z0-9_-]+)*)$/', $part)) return '';
+        if (preg_match('/^(["\']).*\1$/', $part) && strpbrk(substr($part, 1, -1), '"\'') !== false) return '';
+        $names[] = $part;
+    }
+    return implode(', ', $names);
 }
 
 /**
@@ -274,6 +348,27 @@ function pg_lbs_theme_look_css($name, $body, $heading)
 }
 
 // ── Making them ─────────────────────────────────────────────────────────
+
+/**
+ * The name of the palette and look made from a Legacy design: its name, up
+ * to 60 characters, else "Legacy <id>" when the name has no letter a file
+ * name keeps (a Cyrillic or Arabic name), which the file save refuses.
+ *
+ * Pure apart from prepare_file_name().
+ *
+ * @param string $legacy_name
+ * @param int    $legacy_id
+ * @return string
+ */
+function pg_lbs_theme_name($legacy_name, $legacy_id)
+{
+    $name = trim(mb_substr(trim((string)$legacy_name), 0, 60));
+    if ($name === '' || preg_replace('/\.css$/i', '', prepare_file_name('palette-' . $name)) === 'palette-') {
+        return 'Legacy ' . (int)$legacy_id;
+    }
+    return $name;
+}
+
 
 /**
  * The stylesheets a trial design's theme is read from, the Theme file
@@ -332,6 +427,26 @@ function pg_lbs_theme_sheets($legacy_id, $record)
 }
 
 /**
+ * The palette and look a trial design was given before, when both files are
+ * still there: a second Make (the form sent twice) puts them back on the
+ * trial and writes no second pair.
+ *
+ * @param array|null $theme  the trial record's 'theme'
+ * @return array|null  'palette', 'look' (file names)
+ */
+function pg_lbs_theme_made_files($theme)
+{
+    if (!is_array($theme) || (int)($theme['palette'] ?? 0) <= 0 || (int)($theme['look'] ?? 0) <= 0) return null;
+    $out = array();
+    foreach (array('palette', 'look') as $kind) {
+        $file = (string)db_value("SELECT name FROM files WHERE id = '" . (int)$theme[$kind] . "' AND design = '1' LIMIT 1");
+        if ($file === '' || !defined('FILE_DIRECTORY_PATH') || !is_file(FILE_DIRECTORY_PATH . '/' . $file)) return null;
+        $out[$kind] = $file;
+    }
+    return $out;
+}
+
+/**
  * Makes a trial design's palette and look from its theme and puts them on
  * the trial (style_palette, style_look). Each is a design CSS file in the
  * file manager every design can choose; they stay when the trial is
@@ -355,14 +470,22 @@ function pg_lbs_theme_make($legacy_id, $user)
         $out['error'] = lang('Looks and palettes need the database update of 2026.4.5.');
         return $out;
     }
+    $made = pg_lbs_theme_made_files($record['theme'] ?? null);
+    if ($made !== null) {
+        db("UPDATE style SET style_palette = 'file-" . (int)$record['theme']['palette'] . "', style_look = 'file-" . (int)$record['theme']['look'] . "' WHERE style_id = '" . (int)$record['trial'] . "' LIMIT 1");
+        $out['ok'] = true;
+        $out['palette'] = $made['palette'];
+        $out['look'] = $made['look'];
+        $out['read'] = array_intersect_key($record['theme'], array('primary' => 1, 'secondary' => 1, 'body' => 1, 'heading' => 1));
+        return $out;
+    }
     $read = pg_lbs_theme_read(pg_lbs_theme_sheets($legacy_id, $record));
     $out['read'] = $read;
     if ($read['primary'] === '') {
         $out['error'] = lang('The Theme file names no colour to make a palette from.');
         return $out;
     }
-    $legacy_name = (string)db_value("SELECT style_name FROM style WHERE style_id = '" . (int)$legacy_id . "' LIMIT 1");
-    $name = mb_substr($legacy_name !== '' ? $legacy_name : 'Legacy', 0, 60);
+    $name = pg_lbs_theme_name((string)db_value("SELECT style_name FROM style WHERE style_id = '" . (int)$legacy_id . "' LIMIT 1"), $legacy_id);
 
     $css = pg_design_palette_css($read['primary'], $read['secondary'], $name);
     if ($css === false) {

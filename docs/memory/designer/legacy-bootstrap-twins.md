@@ -10,6 +10,7 @@ module: legacy_bootstrap_twins
 
 ## Photo background?
 - A `.background-image-holder` holding one image: class `legacy-photo fadeIn`, the image gone, `style="background-image: url(...); background-size: cover; background-position: center"` (the Background panel edits it).
+- The address is written with `\`, `"`, `(` and `)` as %5C, %22, %28, %29 and line breaks dropped, so a quote, a parenthesis or a backslash (a CSS escape) never ends the url(); a data URL keeps its text.
 - Why a new class: scripts.js sets every holder's background from its `<img>`; with none it writes `url("undefined")` over the photo.
 - The trial's sheet copies and inline sheets get a `.legacy-photo` copy of each holder selector (`pg_lbs_css($css, 'pg_lbs_twin_selectors')`), except inside `:not()` and under `.parallax` (the offsets would push a static photo up).
 - Kept: a holder with no single image (a video player), and a holder inside `.local-video-container` (Play hides it through scripts.js).
