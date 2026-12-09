@@ -6655,36 +6655,94 @@ function pg_puzzle_captcha_reset($scope)
 
 
 
-//Developers define to config.php to page name and an unlock pin to lock pages.
-//If page name define like below, users redirect to developer_lock.php.
-//Software ask's pin code to unlock and access to page.
-//If user enter pin  correct, software redirect user to page try to access and no redirect developer_lock.php until Pin code is change.
+/**
+ * The configured developer PIN as text, or '' when there is none.
+ *
+ * DEVELOPER_PIN is a config constant (data/config.php). An empty or blank
+ * value locks nothing: it cannot be typed into the lock screen's digit slots,
+ * so it counts as not configured. Spaces around the digits are dropped for
+ * the same reason.
+ *
+ * @param mixed $value the constant's value
+ * @return string
+ */
+function pg_developer_pin($value)
+{
+    if (!is_string($value) && !is_int($value)) {
+        return '';
+    }
+
+    return trim((string) $value);
+}
+
+/**
+ * Whether $file_name is a page the developer lock guards: named in
+ * LOCKED_PAGES while a PIN is configured.
+ *
+ * @param string $file_name    the requested script's file name
+ * @param mixed  $locked_pages LOCKED_PAGES
+ * @param string $pin          pg_developer_pin() of DEVELOPER_PIN
+ * @return bool
+ */
+function pg_developer_page_listed($file_name, $locked_pages, $pin)
+{
+    return $pin !== '' && is_array($locked_pages) && in_array((string) $file_name, $locked_pages, true);
+}
+
+/**
+ * Whether a request to $file_name is sent to the developer lock.
+ *
+ * A page named in LOCKED_PAGES is locked while a PIN is configured and the
+ * user's stored unlock (user.user_devpasspin, the MD5 of the PIN they
+ * entered) is not the current PIN's: changing the PIN locks everyone again.
+ *
+ * @param string $file_name    the requested script's file name
+ * @param mixed  $locked_pages LOCKED_PAGES
+ * @param string $pin          pg_developer_pin() of DEVELOPER_PIN
+ * @param mixed  $stored_hash  the user's user_devpasspin
+ * @return bool
+ */
+function pg_developer_page_locked($file_name, $locked_pages, $pin, $stored_hash)
+{
+    if (!pg_developer_page_listed($file_name, $locked_pages, $pin)) {
+        return false;
+    }
+
+    return !hash_equals(md5($pin), (string) $stored_hash);
+}
+
+/**
+ * Send a signed-in user who opens a page named in LOCKED_PAGES to
+ * developer_lock.php until they enter DEVELOPER_PIN there; the unlock is kept
+ * on the user's row until the PIN changes.
+ *
+ * @return string|null the last locked page the user was sent away from
+ */
 function initialize_developer_security()
 {
     // Ensure database connection and session user are available
     if (defined('DB_CONNECTED') && isset($_SESSION['sessionusername'])) {
 
-        // Fetch developer PIN hash from database
-        $query = "SELECT user_devpasspin FROM user WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
-        $row = mysqli_fetch_assoc($result);
-        $devpasspin = $row['user_devpasspin'];
-
         // Get current script name
         $url_path_parts = explode('/', $_SERVER['SCRIPT_NAME']);
         $file_name = end($url_path_parts);
 
-        // If page is locked and PIN is defined and not verified, redirect to lock screen
-        if (
-            defined('LOCKED_PAGES') &&
-            in_array($file_name, LOCKED_PAGES) &&
-            defined('DEVELOPER_PIN') &&
-            DEVELOPER_PIN !== '' &&
-            $devpasspin !== md5(DEVELOPER_PIN)
-        ) {
-            $_SESSION["filename"] = $file_name;
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/developer_lock.php');
-            exit;
+        $pin = pg_developer_pin(defined('DEVELOPER_PIN') ? DEVELOPER_PIN : '');
+        $locked_pages = defined('LOCKED_PAGES') ? LOCKED_PAGES : array();
+
+        // The user's stored unlock is read only for a page the list locks,
+        // not on every request of a signed-in user.
+        if (pg_developer_page_listed($file_name, $locked_pages, $pin)) {
+            $query = "SELECT user_devpasspin FROM user WHERE user_username = ?";
+            $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+            $row = mysqli_fetch_assoc($result);
+            $devpasspin = is_array($row) ? $row['user_devpasspin'] : '';
+
+            if (pg_developer_page_locked($file_name, $locked_pages, $pin, $devpasspin)) {
+                $_SESSION["filename"] = $file_name;
+                header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/developer_lock.php');
+                exit;
+            }
         }
 
         // Return last attempted filename if available
