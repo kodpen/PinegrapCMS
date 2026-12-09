@@ -9,7 +9,7 @@ description: The canvas as one thing in the API and MCP (CO7, #9231): GET /works
 - `POST /workspace/canvases/{id}/tables` {`table_id`, `access` read|write}: binds a workflow table, or changes a binding's access.
 - `DELETE /workspace/canvases/{id}/tables/{table_id}` with the `…/delete` POST twin (`…unbind_post`, no MCP tool).
 - `POST /workspace/canvases/{id}/page` {`version`, `html`, `libraries`} and `…/drawing` {`version`, `svg`, `background`, `layers`}, PATCH accepted too: a new version of that part. Every write answers the canvas as the GET gives it.
-- The drawing's own routes are in `api_canvas.php`; `GET /workspace/canvas/styles`, a .pptx opened (`design`): `workspace/agent-canvas-ready-content.md`.
+- The drawing's own routes are in `api_canvas.php`; `GET /workspace/canvas/styles`, a .pptx opened (`design`): `workspace/agent-canvas-ready-content.md`; stock photos: `workspace/agent-canvas-stock-photos.md`.
 - The tools follow from the rows: `workspace_canvases_get`, `workspace_canvases_tables_bind`, `workspace_canvases_tables_unbind`, `workspace_canvases_page_put`, `workspace_canvases_drawing_put`.
 
 ## What are the parts and the versions?
@@ -27,4 +27,4 @@ description: The canvas as one thing in the API and MCP (CO7, #9231): GET /works
 
 ## Where is the write itself done?
 - Nowhere new: `ws_api_page_new_version()` (api_page.php) and `ws_api_canvas_new_version()` (api_canvas.php) hold what the message routes did, and both addresses call them, so the version check, the pruning, the picture, the author's inbox line and `ws_message_touch()` happen once.
-- Tests: `tests/workspace_canvas_api_test.php` (the merged versions, the rows, the tool names, the parameters, the binder). The handlers need a database; not run live in this step.
+- Tests: `tests/workspace_canvas_api_test.php` (the merged versions, the rows, the tool names, the parameters, the binder). The handlers need a database; not run live.
