@@ -28,6 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_motion.php');
 
 /**
  * A number rounded as the editor's Math.round(n * k) / k rounds it (half
@@ -1209,16 +1210,24 @@ function pg_picture_tr_server_layout($layer, $can)
  * @param float $until the time the budget ends, 0 for none
  * @param string|null $code the language, whose corrections by hand are
  *                    drawn in place of the fit
- * @return array error ('' | kind | untranslated | a plan's error), plan,
- *               fit (1 when a text did not fit at the smallest size)
+ * @param bool  $frames true for an animation's frames: a motion the twin
+ *                    does not hold (pg_picture_motion_held()) is left to a
+ *                    browser; a still is drawn at rest and is not asked
+ * @return array error ('' | kind | motion | untranslated | a plan's
+ *               error), plan, fit (1 when a text did not fit at the
+ *               smallest size)
  */
-function pg_picture_tr_server_plan($doc, $texts, $can, $until = 0.0, $code = null)
+function pg_picture_tr_server_plan($doc, $texts, $can, $until = 0.0, $code = null, $frames = false)
 {
     $none = array('error' => 'kind', 'plan' => null, 'fit' => 0);
 
     // A photo is drawn on its base by the save's steps: a browser's work.
     if (pg_picture_tr_doc_kind($doc) !== 'canvas') {
         return $none;
+    }
+
+    if ($frames && pg_picture_motion_held($doc) !== '') {
+        return array('error' => 'motion') + $none;
     }
 
     if (!$texts || pg_picture_tr_untranslated($texts)) {
