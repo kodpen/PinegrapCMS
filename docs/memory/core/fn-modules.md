@@ -669,6 +669,7 @@ description: Generated from the module field of the memory files: each includes/
 - `widgets_finish`: [[bug-hunt-areas-widget-finish-pass]], [[widget-finish-pass]], [[widget-hide-if-empty]]
 - `widgets_folder_view`: [[folder-view-widget]]
 - `widgets_google_reviews`: [[bug-hunt-areas-google-reviews]], [[google-reviews-widget]]
+- `widgets_language`: [[language-switcher-widget]]
 - `widgets_lists`: [[widget-list-flags]], [[widget-lists]]
 - `widgets_lists_calendar`: [[bug-hunt-areas-widgets-lists-calendar]], [[widget-lists-calendar]]
 - `widgets_lists_cart`: [[bug-hunt-areas-widgets-lists-cart]], [[widget-currency-symbol-once]], [[widget-lists-cart]]
