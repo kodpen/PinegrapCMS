@@ -130,4 +130,5 @@ function test_connections_google_analytics_cookieless_lines()
 	pg_assert_same('Also measures the visitors who refuse cookies, without cookies', $rows[0]['note'], 'the Privacy centre row names it');
 
 	pg_assert_contains("\$registry['google_analytics']['note'] = 'Also measures the visitors who refuse cookies, without cookies';", connections_google_analytics_test_source('includes/fn/privacy_inventory.php'), 'while the switch acts');
+	pg_assert_contains("\$states['google_analytics'] = 'connected';", connections_google_analytics_test_source('includes/fn/privacy_inventory.php'), 'the tag on is a transfer, with or without the figures\' Google account');
 }
