@@ -20,6 +20,7 @@
 - agent-canvas-save.md: An agent saves a canvas into Files (POST messages/{id}/canvas/save) as a picture or a .pptx of its scenes: a file create of the change catalogue, tier 2 at once, tier 1 a card, refusals
 - agent-canvas-scenes.md: An agent sizes a canvas and makes scenes (canvas_board.php): size by preset or pixels around the middle, background, scenes added, chosen, removed, timed, renamed, moved; at most 30 [decision: here]
 - agent-canvas-split-parts.md: Layers "split": a text as a text layer, a site file's picture as a picture layer (canvas_split_parts.php): what converts, fonts, placement, which files
+- agent-canvas-stock-photos.md: An agent's stock photo on a canvas (GO9 part 2, #14599): GET workspace/canvas/photos (Openverse, Unsplash where connected), POST messages/{id}/canvas/photo, the credit line, the download and the hosts [decision: here]
 - agent-canvas-svg.md: Agents draw Workspace canvases from SVG (POST channels/{id}/canvases) and read any canvas (GET messages/{id}/canvas): Import port, blank picture, pending, who may [decision: decisions-made-workspace-7.md, decisions-made-workspace-9.md]
 - agent-canvas-templates.md: Canvas templates (CV5): Save as template, the config_text list, the settings card, GET workspace/canvas/templates, a canvas made from template and fill, refusals
 - agent-card-behaviour.md: The agent card in a channel: an agent's mention tag opens it (#10017, PR #10038), its panel route ws_agent_card, the refusal in place of Loading…, the drawing guard, which scroll closes it
