@@ -4452,6 +4452,40 @@ button.pgie-sndfile:hover {
   font-style: normal;
 }
 
+/* A video's frame in the row's box, cut to it, in the film icon's place;
+   its length after the name. */
+.pgie-sndfile .pgie-clipthumb {
+  flex: none;
+  width: 48px;
+  height: 27px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--pgie-line);
+}
+
+.pgie-sndfile .pgie-clipthumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pgie-sndfile .pgie-cliplen b {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Read by a screen reader only: the site page under the canvas may have no
+   Bootstrap of its own. */
+.pgie-sndfile .pgie-cliplen-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .pgie .pgie-sndhead {
   margin-bottom: 16px;
 }

@@ -1033,8 +1033,9 @@ function pg_picker_has_picture($kind, $name)
 /**
  * File items with what the dialog shows beside the name: the size as text,
  * the access of the folder (inherited down the tree), the address, the 320
- * px picture (pg_image_panel_thumb_url()) for a picture kind and, with
- * $paths, the folders down to the item's own. Page items get
+ * px picture (pg_image_panel_thumb_url()) for a picture kind, a video's
+ * frame and length in any kind (pg_video_list_details()) and, with $paths,
+ * the folders down to the item's own. Page items get
  * pg_picker_page_details().
  *
  * @param array      $kind
@@ -1051,6 +1052,8 @@ function pg_picker_file_details($kind, $items, $paths = false, $granted = null, 
     }
 
     require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/video_frame.php');
 
     $map = $paths ? pg_explorer_folder_map() : array();
     $access = array();
@@ -1069,6 +1072,18 @@ function pg_picker_file_details($kind, $items, $paths = false, $granted = null, 
         $item['thumb'] = pg_picker_has_picture($kind, $item['text'])
             ? pg_image_panel_thumb_url($url . ($item['modified'] ? '?v=' . $item['modified'] : ''))
             : '';
+
+        // An MP4 or WebM in any kind: its frame where the host reads one,
+        // with the length once the first frame has read it, drawn as the
+        // File Manager's tile draws it (pg_picker.js).
+        $video = pg_video_list_details($item['text'], $item['id']);
+
+        if ($video['frame']) {
+            $item['thumb'] = pg_image_panel_thumb_url($url . ($item['modified'] ? '?v=' . $item['modified'] : ''), true);
+            $item['video'] = true;
+            $item['length_label'] = $video['length_label'];
+            $item['length_spoken'] = $video['length_spoken'];
+        }
 
         if ($paths) {
             $item['path'] = pg_picker_visible_path(pg_picker_folder_path($folder, $map), $granted);

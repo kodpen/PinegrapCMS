@@ -31,7 +31,9 @@ function test_explorer_payload_fields()
 
 	pg_assert_same(3, substr_count($source, "'modified_exact' => pg_explorer_exact_time("), 'pages, files and folders');
 	pg_assert_same(3, substr_count($source, "'editor' => pg_explorer_editor_name("), 'pages, files and folders');
-	pg_assert_contains("'attachment' => (isset(\$file['attachment']) && (\$file['attachment'] == '1')),", $source);
+	pg_assert_contains("\$attachment = (isset(\$file['attachment']) && (\$file['attachment'] == '1'));", $source);
+	pg_assert_contains("'attachment' => \$attachment,", $source);
+	pg_assert_contains("\$video = pg_video_list_details(\$file['name'], \$file['id'], \$attachment);", $source, 'a video\'s frame and length');
 	pg_assert_contains('LEFT JOIN contacts ON contacts.id = user.user_contact', $source);
 	pg_assert_same('', pg_explorer_exact_time(0));
 	pg_assert_same('', pg_explorer_editor_name(''));

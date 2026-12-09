@@ -36948,6 +36948,46 @@ select.pg-list-table-field option.private {
   height: 100%;
   object-fit: contain;
 }
+/* A video's frame: cut to the box, with a play mark in a round dark scrim
+   in the middle and the length as a small dark pill in the lower right
+   corner, left of the lock. Both wait for the frame (is-ready). */
+.pg-picker-thumb.is-video img {
+  object-fit: cover;
+}
+.pg-picker-play,
+.pg-picker-length {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+}
+.pg-picker-thumb.is-ready .pg-picker-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  top: 50%;
+  left: 50%;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: -1.125rem 0 0 -1.125rem;
+  border-radius: 50%;
+  font-size: 1.25rem;
+}
+.pg-picker-thumb.is-ready .pg-picker-length {
+  display: inline-block;
+  right: 2rem;
+  bottom: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 50rem;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.pg-picker-is-list .pg-picker-thumb .pg-picker-play,
+.pg-picker-is-list .pg-picker-thumb .pg-picker-length {
+  display: none;
+}
 .pg-picker-lock,
 .pg-picker-tick {
   position: absolute;

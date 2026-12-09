@@ -20,8 +20,10 @@
  * The frame is the one at 1 s, or at a tenth of the length when the video
  * is shorter than 10 s: the first frame is often black.
  *
- * Loaded by get_file.php and by the derivative sweep
- * (pg_image_derivative_stale_entries()), not by functions.php. Needs
+ * Loaded by get_file.php, by the derivative sweep
+ * (pg_image_derivative_stale_entries()) and by the panel lists that draw a
+ * video's frame (File Manager, picker, the Artifact Canvas's video list:
+ * pg_video_list_details()), not by functions.php. Needs
  * includes/image_engine.php for the cache's helpers and the WebP encode.
  *
  * @author      Erdal Güral (Kodpen)
@@ -701,13 +703,14 @@ function pg_video_list_frames()
  * A video's facts if they were read already (by its first frame), never
  * read here: a list does not wait for ffmpeg.
  *
- * @param string     $path the video on this disk
- * @param int|string $key  the cache folder's name (files.id)
+ * @param string      $path      the video on this disk
+ * @param int|string  $key       the cache folder's name (files.id)
+ * @param string|null $directory pg_image_derivative_directory() when null
  * @return array|null pg_video_facts_from()'s shape; null when not read yet
  */
-function pg_video_facts_kept($path, $key)
+function pg_video_facts_kept($path, $key, $directory = null)
 {
-    $directory = pg_image_derivative_directory();
+    $directory = ($directory === null) ? pg_image_derivative_directory() : (string) $directory;
     $target = pg_video_cache_target($path, $key, $directory);
 
     if ($target === null) {

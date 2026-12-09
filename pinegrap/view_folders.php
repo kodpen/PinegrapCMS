@@ -378,6 +378,8 @@ $explorer_lang = array(
     'details' => lang('Details'),
     'description' => lang('Description'),
     'dimensions' => lang('Dimensions'),
+    'video_length' => lang('Duration'),
+    'video_pixels' => lang('Size in pixels'),
     'modified_by' => lang('by {var:1}'),
     'view_access' => lang('View'),
     'edit_access' => lang('Edit'),
@@ -1222,6 +1224,15 @@ tr.explorer-item.selected > td { background: var(--pg-primary-bg-subtle) !import
   box-shadow: 0 1px 3px rgba(0, 0, 0, .22);
 }
 .explorer-item .thumb-wrap .access-badge { right: 2px; bottom: 2px; }
+/* A video's frame: a play mark in a round dark scrim in the middle and the
+   length as a small dark pill in the lower right corner, left of the access
+   badge. Both wait for the frame, so a video without one shows neither. */
+.video-thumb .video-play, .video-thumb .video-length { display: none; position: absolute; pointer-events: none; color: #fff; background: rgba(0, 0, 0, .55); }
+.video-thumb .item-thumb.is-loaded ~ .video-play { display: inline-flex; }
+.video-thumb .item-thumb.is-loaded ~ .video-length { display: inline-block; }
+.video-thumb .video-play { top: 50%; left: 50%; width: 2.25rem; height: 2.25rem; margin: -1.125rem 0 0 -1.125rem; border-radius: 50%; align-items: center; justify-content: center; font-size: 1.25rem; }
+.video-thumb .video-length { right: 1.85rem; bottom: 5px; padding: .05rem .4rem; border-radius: 50rem; font-size: .7rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+[dir="rtl"] .video-thumb .video-length { right: auto; left: 5px; }
 .explorer-item .item-name { font-size: .82rem; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* The line the site actually prints, under the row's own name.
    A product group's name is the operator's handle for it and a product's name
@@ -5226,9 +5237,31 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // three hundred requests at once, each one a database-backed get_file.php
     // call holding a connection for its whole transfer, which is what took the
     // storefront's connection pool down on a busy site.
-    function lazyThumb(src, cls) {
+    function lazyThumb(src, cls, fallback) {
         return '<img draggable="false" class="item-thumb pg-lazy' + (cls ? (' ' + cls) : '') +
-            '" data-src="' + esc(src) + '" alt="" />';
+            '" data-src="' + esc(src) + '"' + (fallback ? (' data-fallback="' + esc(fallback) + '"') : '') + ' alt="" />';
+    }
+
+    // A video's frame where the host reads one (item.video_frame), with the
+    // play mark and the length over it on a tile; a list row draws the small
+    // frame alone. The marks show only once the frame is in, and a frame
+    // that will not come gives the file icon back (thumbBroken()).
+    function videoThumbHtml(item, big, badge) {
+        var sizeClass = big ? 'item-icon' : 'list-icon';
+        var fallback = sizeClass + ' bi ' + (FILETYPE_ICONS[item.type] || 'bi-file-earmark-play') + ' ' + item.access_control_type;
+        var marks = '';
+
+        if (big) {
+            marks += '<span class="video-play" aria-hidden="true"><span class="bi bi-play-fill"></span></span>';
+
+            if (item.length_label) {
+                marks += '<span class="video-length"><span aria-hidden="true">' + esc(item.length_label) + '</span>' +
+                    '<span class="visually-hidden">' + esc(item.length_spoken || '') + '</span></span>';
+            }
+        }
+
+        return '<span class="thumb-wrap video-thumb ' + item.access_control_type + '">' +
+            lazyThumb(thumbUrl(imageUrl(item), true), '', fallback) + marks + badge + '</span>';
     }
 
     // How many thumbnail requests may be in the air at once. The cap, not the
@@ -5280,6 +5313,21 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // screen of missing files is never a screen of the browser's broken-image
     // icons. The wrapper keeps its access badge.
     function thumbBroken(img) {
+        var wrap = img.parentNode;
+        var fallback = img.getAttribute('data-fallback');
+
+        // A video's frame: the icon the file had before, its marks gone and
+        // its access badge kept.
+        if (fallback && wrap && wrap.parentNode && wrap.classList.contains('thumb-wrap')) {
+            var plain = document.createElement('span');
+            var keep = wrap.querySelector('.access-badge');
+
+            plain.className = fallback;
+            if (keep) { plain.appendChild(keep); }
+            wrap.parentNode.replaceChild(plain, wrap);
+            return;
+        }
+
         var glyph = document.createElement('span');
         glyph.className = 'item-thumb-fallback bi bi-file-earmark-image';
 
@@ -5385,6 +5433,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             return '<span class="' + sizeClass + ' bi ' + icon + ' ' + item.access_control_type + '"' +
                 (item.draft ? ' title="' + esc(L.draft_hint) + '"' : '') + '>' + badge + '</span>';
         }
+
+        if (item.video_frame && !item.erp && withPicture) { return videoThumbHtml(item, big, badge); }
 
         if (item.is_image && withPicture) {
             // draggable="false" keeps the browser from starting its own image
@@ -5881,6 +5931,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     return '<span class="fg-secondary"' + (why ? (' title="' + esc(why) + '"') : '') + '>—</span>';
                 }
 
+                // A video whose facts were read: "12 MB · 0:42".
+                if ((item.kind === 'file') && item.length_label) {
+                    return esc(item.size_label || '') + ' · <span aria-hidden="true">' + esc(item.length_label) + '</span>' +
+                        '<span class="visually-hidden">' + esc(item.length_spoken || '') + '</span>';
+                }
                 if ((item.kind === 'file') || (item.kind === 'style')) { return esc(item.size_label || ''); }
                 if ((item.kind === 'folder') && (!item.backup)) { return esc(fmt(L.counts_label, [item.counts.folders, item.counts.pages, item.counts.files])); }
 
@@ -7697,6 +7752,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             rows += '<tr><th>' + esc(L.size) + '</th><td>' + esc(item.size_label || '') + '</td></tr>';
             if (item.is_image && item.image_width > 0) {
                 rows += '<tr><th>' + esc(L.dimensions) + '</th><td>' + item.image_width + ' × ' + item.image_height + ' px</td></tr>';
+            }
+            // A video's facts, once its first frame has read them.
+            if (item.length_label) {
+                rows += '<tr><th>' + esc(L.video_length) + '</th><td>' + esc(item.length_label) + '</td></tr>';
+            }
+            if (item.video_width > 0) {
+                rows += '<tr><th>' + esc(L.video_pixels) + '</th><td>' + item.video_width + ' × ' + item.video_height + ' px</td></tr>';
             }
             if (item.description) {
                 rows += '<tr><th>' + esc(L.description) + '</th><td class="text-break">' + esc(item.description) + '</td></tr>';
