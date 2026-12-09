@@ -1,6 +1,6 @@
 ---
 name: ga-cookieless-measurement
-description: Google Analytics measures visitors who refuse statistics cookies without cookies, behind a switch off by default (config_text ga_cookieless, PR #GC1PR): pg_ga_tag_runs(), the notice row, Status, Privacy centre
+description: Google Analytics measures visitors who refuse statistics cookies without cookies, behind a switch off by default (config_text ga_cookieless): pg_ga_tag_runs(), the notice row
 module: google_analytics
 ---
 

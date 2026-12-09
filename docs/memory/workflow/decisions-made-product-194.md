@@ -15,6 +15,6 @@ description: Decisions made, product part 194 (2026-12-08): a site may let Googl
 - Not chosen: on by default; leaving things as they are.
 - The architect's part: the purchase event goes with the unheld tag, as it names no person (`decisions-made-product-87.md`); a page without `<head>` keeps the hold; turning the switch writes an activity log line; no schema change (`config_text`).
 - For running sites: nothing changes until the site turns the switch on.
-- Plan: `plans/ga-cookieless-measurement.md`.
+- Built: `platform/ga-cookieless-measurement.md`.
 
-Related: docs/memory/plans/ga-cookieless-measurement.md, docs/memory/platform/cookie-consent-notice.md, docs/memory/platform/cookie-consent-new-cookies.md, docs/memory/ui/connections-google-analytics-page.md, docs/memory/workflow/decisions-made-product-87.md
+Related: docs/memory/platform/ga-cookieless-measurement.md, docs/memory/platform/cookie-consent-notice.md, docs/memory/platform/cookie-consent-new-cookies.md, docs/memory/ui/connections-google-analytics-page.md, docs/memory/workflow/decisions-made-product-87.md
