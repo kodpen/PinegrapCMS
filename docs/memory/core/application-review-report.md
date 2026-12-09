@@ -8,7 +8,7 @@ module: application_report
 - Tab "Report" of the programme's screen (`edit_application_program.php?id=…&view=report&round=N`), same gate as Set-up. Code: `includes/fn/application_report.php`; pure parts tested in `tests/application_report_test.php`. Rounds as a segmented choice once past round 1.
 - "Reviewer progress": reviewers still in (`pg_application_reviewers()`), "N of M sent" with a bar (a conflict not given), started, conflicts, mean and range of their sent totals.
 - "Scores by criterion": weight, count, mean, lowest, highest, deviation per criterion; "Each reviewer's mean" a reviewer a row. Whole scores of sent reviews only; a removed reviewer is left out. "Entries by state": a line per round and category with eligibility, reviewed, shortlisted and each decision.
-- "Excel" (toolbar, `&export=xlsx`): `pg_xlsx_write_book()`, sheets Reviewers, Scores, Entries; `pg_application_report_sheet()` keeps text from becoming a formula.
+- "Excel" (toolbar, `&export=xlsx`): `pg_xlsx_write_book()`, sheets Reviewers, Scores, Entries; `pg_application_report_sheet()` keeps text from becoming a formula. Scores: a row per reviewer's means, then the rows Weight, Scores (count), Mean, Lowest, Highest, Deviation, as the tab shows them (Weight and Scores were missing before the application-report bug hunt).
 
 ## Which API routes are there?
 - `GET /application-programs` (`forms.application_programs`) and `GET /application-programs/{id}/entries` (`forms.application_entries`), scope `forms:read`; MCP tools from the same rows. Code: `includes/api/resources/application_programs.php`.

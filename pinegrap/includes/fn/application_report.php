@@ -230,7 +230,8 @@ function pg_application_report_sheet(array $head, array $lines)
 
 /**
  * The report's three tables as the workbook's sheets: Reviewers, Scores
- * (each reviewer's mean per criterion, then a line per criterion's figures)
+ * (each reviewer's mean per criterion, then a line per figure: weight,
+ * scores, mean, lowest, highest, deviation)
  * and Entries. Pure.
  *
  * @param array $report  pg_application_report()
@@ -256,7 +257,9 @@ function pg_application_report_sheets(array $report, array $choices)
         $scores[] = array_merge(array($line['name']), array_values($line['means']));
     }
 
-    $figures = array(lang('Mean') => 'mean', lang('Lowest') => 'lowest', lang('Highest') => 'highest', lang('Deviation') => 'deviation');
+    // The figures of the Report tab's "Scores by criterion", weight and count
+    // of scores included, each a line under the reviewers' means.
+    $figures = array(lang('Weight') => 'weight', lang('Scores') => 'count', lang('Mean') => 'mean', lang('Lowest') => 'lowest', lang('Highest') => 'highest', lang('Deviation') => 'deviation');
 
     foreach ($figures as $label => $key) {
         $scores[] = array_merge(array($label), array_map(function ($criterion) use ($key) {
