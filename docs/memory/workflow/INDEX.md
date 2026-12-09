@@ -834,6 +834,7 @@
 - bug-hunt-areas-workspace-files-sharing.md: Bug hunt 48, Workspace files sharing (2026-11-24, PR #11476): file addresses after leaving, shares, deletes, replaces, guests, limits, previews; four faults fixed
 - bug-hunt-areas-workspace-groups.md: Hunt of 2026-12-05 on the Workspace channel groups and the colour palette (includes/workspace/groups.php): what was read, the two faults fixed, what was left
 - bug-hunt-areas-workspace-guests.md: Bug hunt of Workspace guest rooms (2026-12-05, PR #13600): quote before a clear, deleted poll, link time, doubled marks, cookie, task cards; six faults fixed, one question decided after it
+- bug-hunt-areas-workspace-hash-list.md: Bug hunt of the Workspace # list and its Message kind (2026-12-09): Recent lost message picks and showed a stale time; what read clean, what is left
 - bug-hunt-areas-workspace-home.md: Bug hunt of the Workspace Today page (2026-12-05, #13683): the five faults fixed in home.php and its cards, what was read clean
 - bug-hunt-areas-workspace-look-regressions.md: Hunt 16, 2026-11-24: what the Workspace's move to the panel look (WL2-WL7) broke, what was fixed, what read clean
 - bug-hunt-areas-workspace-mail-send.md: The bug hunt of sending Workspace e-mail through the mail queue (mail_send.php and New e-mail), 2026-12-01, #12706: three faults fixed, what read clean
