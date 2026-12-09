@@ -77,8 +77,6 @@
 - offer-editor-first-use.md: Plan (owner 2026-12-02): what a first offer meets on Create Offer: the empty code named under its field, the template choice kept reachable, a Copy button for new key codes; one step, OE1
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
-- picture-text-animation-steps-server.md: Plan picture-text-animation, the server's steps PS1 to PS6: the motion's twin, frames in a job that goes on, own GIF, APNG and WebP encoders, the host's ffmpeg for MP4 and WebM, video clips, close-out
-- picture-text-animation.md: Plan (owner 2026-12-09): a saved Artifact Canvas animation or video gets a language's copy as a still does; the rules, the panel steps PA1 to PA6, the server steps PS1 to PS6
 - product-name-field.md: Plan (owner 2026-12-01): the product screen's "Short Description" box is called "Product Name" and comes first, before "Product ID / SKU"; label and order only; one step, PN1
 - product-picture-tiles-screens.md: Plan product-picture-tiles: its screens in words by the drawing's boards: card, tile states, menu, options sheet, status line, variant strip
 - product-picture-tiles-steps.md: Plan product-picture-tiles: what each step PT1-PT7 changes, where, and what it leaves to the next
