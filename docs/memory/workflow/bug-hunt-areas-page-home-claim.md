@@ -13,7 +13,7 @@ module: page_home
 the root query in `get_page.php`, `pg_recycle_drop_home()`, the draft plan
 (`pg_designer_page_draft_plan()`), `tests/page_home_test.php`.
 
-## What was fixed? (#<PR>)
+## What was fixed? (#14653)
 
 - Two pages saved as home at the same moment: each claim cleared the other,
   the site root answered "The home page cannot be found.". The claim is now

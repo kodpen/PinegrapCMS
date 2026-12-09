@@ -31,7 +31,7 @@ All through `includes/fn/page_home.php`:
 ## How is the flag claimed?
 
 `pg_page_home_claim()` runs one statement that gives the page the flag and
-takes it from every other page (`pg_page_home_claim_sql()`). Before #<PR>
+takes it from every other page (`pg_page_home_claim_sql()`). Before #14653
 the page's own UPDATE and a separate clearing statement ran apart, so two
 pages saved as home at the same moment each cleared the other and the site
 root answered "The home page cannot be found.".
@@ -43,7 +43,7 @@ sign-in page. `pg_page_home_claimable()` refuses a page in the Drafts folder
 or the recycle bin: the claim drops that page's own flag and leaves the
 home page where it was; Edit Page saves the page without the flag and warns
 ("Publish this draft before marking it as the home page…" / "Move this page
-out of the recycle bin before marking it as the home page."). Before #<PR>
+out of the recycle bin before marking it as the home page."). Before #14653
 such a save took the flag from the live home page.
 
 ## Why never ''?
