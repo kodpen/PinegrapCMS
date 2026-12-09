@@ -13,5 +13,6 @@ description: The dashed "+" after a flow box pulled draws an arrow from the outc
 
 ## Where is it tested?
 - Harness scenario "the "+" after a box pulled draws an arrow" in `tests/js/flows_canvas_scenarios.js`: on a box, on the empty canvas, a press that does not move, by touch (`h.touchDrag()`).
+- 2026-12-09 full harness: 39 of 45; the six failing scenarios (first flow draws, zoom buttons, Wait box settings, server problems, no flow yet, New flow) fail the same on `development`.
 
 Related: docs/memory/workspace/workspace-flows-add-here.md, docs/memory/ui/graph-canvas-core-module.md
