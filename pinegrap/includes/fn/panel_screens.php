@@ -44,6 +44,7 @@ function pg_panel_search_viewer_gates($user)
         'calendars_module'         => (CALENDARS === true),
         'forms_module'             => (FORMS === true),
         'ads_module'               => (ADS === true),
+        'shipping_module'          => defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true),
         'dynamic_regions_module'   => defined('DYNAMIC_REGIONS') && (DYNAMIC_REGIONS == true),
         'not_found_log_ready'      => ($role < 3) && pg_not_found_log_ready(),
     ));
@@ -84,13 +85,13 @@ function pg_panel_search_screens()
         array('ecommerce', 'Store', 'Offers', 'bi-percent', 'view_offers.php', array('teklif', 'teklifler', 'indirim', 'offer', 'offers', 'off', 'tek', 'ind')),
         array('ecommerce', 'Store', 'Add Offer', 'bi-percent', 'add_offer.php', array('teklif ekle', 'add offer', 'indirim ekle', 'teklifekle')),
         array('ecommerce', 'Store', 'Gift Cards', 'bi-gift', 'view_gift_cards.php', array('hediye', 'gift', 'kart', 'giftcard', 'hed')),
-        array('ecommerce', 'Store', 'Shipping Methods', 'bi-truck', 'view_shipping_methods.php', array('nakliye', 'kargo', 'shipping', 'gonder', 'gönderim', 'kar')),
+        array('shipping', 'Store', 'Shipping Methods', 'bi-truck', 'view_shipping_methods.php', array('nakliye', 'kargo', 'shipping', 'gonder', 'gönderim', 'kar')),
         array('ecommerce', 'Store', 'Currencies', 'bi-currency-exchange', 'view_currencies.php', array('para', 'doviz', 'döviz', 'currency', 'cur', 'par', 'döv')),
         array('ecommerce', 'Store', 'Markets', 'bi-globe-americas', 'view_markets.php', array('pazar', 'pazarlar', 'market', 'markets', 'ulke fiyat', 'yurt disi', 'yurt dışı', 'mar')),
         array('ecommerce', 'Store', 'Countries', 'bi-globe2', 'view_countries.php', array('ulke', 'ülke', 'country', 'countries', 'ulk')),
         array('ecommerce', 'Store', 'Tax Zones', 'bi-receipt-cutoff', 'view_tax_zones.php', array('vergi', 'kdv', 'tax', 'ver')),
         array('ecommerce', 'Store', 'One-Stop Shop Report', 'bi-globe-europe-africa', 'oss_report.php', array('oss', 'tek durak', 'kdv beyan', 'vat return', 'one-stop', 'ab kdv', 'eu vat')),
-        array('ecommerce', 'Store', 'Shipping Zones', 'bi-map', 'view_zones.php', array('nakliye bolge', 'nakliye bölge', 'kargo bolge', 'bolge', 'bölge', 'shipping zone', 'zone', 'zon', 'böl')),
+        array('shipping', 'Store', 'Shipping Zones', 'bi-map', 'view_zones.php', array('nakliye bolge', 'nakliye bölge', 'kargo bolge', 'bolge', 'bölge', 'shipping zone', 'zone', 'zon', 'böl')),
         array('ecommerce', 'Store', 'States/Provinces', 'bi-geo-alt', 'view_states.php', array('iller', 'eyalet', 'eyaletler', 'sehir', 'şehir', 'state', 'province', 'seh')),
         // A right of its own: a role 3 user may hold it without manage_ecommerce.
         array('order_reports', 'Store', 'Order Reports', 'bi-bar-chart', 'view_order_reports.php', array('siparis rapor', 'order report', 'rapor sip', 'raporord')),
@@ -172,7 +173,8 @@ function pg_panel_search_screen_action($screen, $base_url)
 // includes/fn/output.php), so a chip never ends on "Access denied" and
 // none is missing for someone the screen lets in. $rights holds the role,
 // the user's rights, the rights that need a query (folder_edit: an edit
-// folder, contact_group, calendar, ad_region), the module switches and
+// folder, contact_group, calendar, ad_region), the module switches (the
+// shipping switch among them) and
 // whether the 404 log table is there.
 function pg_panel_search_chip_gates($rights)
 {
@@ -182,7 +184,7 @@ function pg_panel_search_chip_gates($rights)
         'manage_ecommerce_reports' => false, 'folder_edit' => false, 'contact_group' => false,
         'calendar' => false, 'ad_region' => false, 'ecommerce_module' => false,
         'calendars_module' => false, 'forms_module' => false, 'ads_module' => false,
-        'dynamic_regions_module' => false, 'not_found_log_ready' => false,
+        'shipping_module' => false, 'dynamic_regions_module' => false, 'not_found_log_ready' => false,
     ), (array) $rights);
 
     $role = (int) $r['role'];
@@ -197,6 +199,9 @@ function pg_panel_search_chip_gates($rights)
         'manage'          => $below_user,
         'not_found_log'   => $below_user && $r['not_found_log_ready'],
         'ecommerce'       => $r['ecommerce_module'] && ($below_user || $r['manage_ecommerce']),
+        // The menu lists Shipping Methods and Shipping Zones only while
+        // shipping is on (ECOMMERCE_SHIPPING).
+        'shipping'        => $r['ecommerce_module'] && $r['shipping_module'] && ($below_user || $r['manage_ecommerce']),
         'order_reports'   => $r['ecommerce_module'] && ($below_user || $r['manage_ecommerce_reports']),
         'visitors'        => $below_user || $r['manage_visitors'],
         'contacts'        => $below_user || $r['contact_group'],

@@ -103,6 +103,8 @@ function test_workspace_editor_key_label()
 		array('Control+/', false),
 		array('Shift+Enter', true),
 		array('Enter', false),
+		array('Control+Alt+F', true),
+		array('Control+H', false),
 	);
 	$answer = workspace_editor_link_keys_test_run(array('keyLabel'), 'cases.map(function (one) { return keyLabel(one[0], one[1]); })', $cases);
 
@@ -110,14 +112,14 @@ function test_workspace_editor_key_label()
 		return;
 	}
 
-	pg_assert_same(array('Ctrl+B', '⌘B', '⌘Shift+X', 'Ctrl+/', 'Shift+Enter', 'Enter'), $answer);
+	pg_assert_same(array('Ctrl+B', '⌘B', '⌘Shift+X', 'Ctrl+/', 'Shift+Enter', 'Enter', '⌘⌥F', 'Ctrl+H'), $answer);
 }
 
 // What the sheet lists: the marks, undo and redo, Enter as the box takes it,
 // and itself.
 function test_workspace_editor_shortcut_rows()
 {
-	$answer = workspace_editor_link_keys_test_run(array('shortcutRows'), '[shortcutRows(true, true), shortcutRows(false, true), shortcutRows(false, false)]', array());
+	$answer = workspace_editor_link_keys_test_run(array('shortcutRows'), '[shortcutRows(true, true, true, false), shortcutRows(false, true, false, true), shortcutRows(false, false, false, false)]', array());
 
 	if ($answer === null) {
 		return;
@@ -127,7 +129,11 @@ function test_workspace_editor_shortcut_rows()
 		return array_map(function ($row) { return $row[0]; }, $rows);
 	};
 
-	pg_assert_same(array('Control+B', 'Control+I', 'Control+Shift+X', 'Control+Shift+H', 'Control+E', 'Control+K', 'Control+Z', 'Control+Y', 'Enter', 'Shift+Enter', 'Control+F', 'Control+/'), $keys($answer[0]), 'the composer');
+	pg_assert_same(array('Control+B', 'Control+I', 'Control+Shift+X', 'Control+Shift+H', 'Control+E', 'Control+K', 'Control+Z', 'Control+Y', 'Enter', 'Shift+Enter', 'Control+F', 'Control+H', 'Control+/'), $keys($answer[0]), 'the composer');
+	pg_assert_same(array('Control+F', 'find_channel'), $answer[0][10], 'Ctrl+F searches the channel in a message box');
+	pg_assert_same(array('Control+H', 'find_and_replace'), $answer[0][11], 'find and replace on Ctrl+H');
+	pg_assert_same(array('Control+F', 'find_title'), $answer[1][10], 'Ctrl+F finds in a note');
+	pg_assert_same(array('Control+Alt+F', 'find_and_replace'), $answer[1][11], 'Cmd+Option+F on a Mac');
 	pg_assert_same(array('Enter', 'keys_send'), $answer[0][8], 'Enter sends in the composer');
 	pg_assert_same(array('Shift+Enter', 'keys_newline'), $answer[0][9], 'Shift+Enter is a new line there');
 	pg_assert_same(array('Enter', 'keys_newline'), $answer[1][8], 'Enter is a new line in a note');

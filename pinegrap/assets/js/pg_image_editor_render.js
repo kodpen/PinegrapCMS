@@ -1034,8 +1034,15 @@
     // (pictures), so its version keeps the document and the project opens
     // again.
     Editor.prototype.saveAnimationFile = function (blob, mode, name) {
-        var self = this, pictures = M.animPictures(this.doc), head = {
-            action: 'animation', mode: mode, doc: this.doc, base: this.versionBase || 0,
+        var self = this, pictures = M.animPictures(this.doc), set = this.animSet, head = {
+            // The dialog's choices go with the document (animation.save), so
+            // a language's copy is made with the same size, rate, repeat,
+            // dithering and sound; the server writes the rest of the member.
+            action: 'animation', mode: mode, base: this.versionBase || 0,
+            doc: Object.assign({}, this.doc, { animation: { save: {
+                edge: Math.round(Number(set.edge) || 0), fps: Math.round(Number(set.fps) || 0), loop: Math.max(0, Math.round(Number(set.loop) || 0)),
+                dither: !!set.dither, sound: set.sound !== false
+            } } }),
             // A channel's canvas saved to Files: the folder the person chose.
             file_id: this.filesFolder ? 0 : (this.opts.fileId || 0),
             folder_id: this.filesFolder ? this.filesFolder.id : ((this.opts.save && this.opts.save.folderId) || 0),

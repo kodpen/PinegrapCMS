@@ -6,8 +6,10 @@
  * (assets/js/workspace_editor.js). Run under Node: findFold() answers how a
  * search without "Match case" compares letters, findMatches() where a query
  * occurs, findReplace() what the text nodes hold after a replacement. The
- * rest holds the wiring: Ctrl+F only in a writing box, the tip's labelled
- * fields, its live count, Escape, one undo step and the labels sent from
+ * rest holds the wiring: Ctrl+F in a message box opens the search palette
+ * narrowed to the channel, find and replace on Ctrl+H (Cmd+Option+F on a
+ * Mac) and on Ctrl+F in the other boxes, the bar's labelled fields, its live
+ * count, Escape, one undo step and the labels sent from
  * ws_editor_js_strings().
  *
  * @author      Erdal Güral (Kodpen)
@@ -99,13 +101,50 @@ function test_workspace_editor_find_replace()
 	pg_assert_same(array('abab abab'), $answer[5], 'each match replaced once');
 }
 
+// Which key opens find and replace: Ctrl+H, Cmd+Option+F on a Mac (Cmd+H
+// hides the application there, Cmd+Shift+H is the highlight).
+function test_workspace_editor_find_replace_key()
+{
+	// Each case: the key event, and whether the browser runs on a Mac.
+	$cases = array(
+		array(array('key' => 'h', 'ctrlKey' => true), false),
+		array(array('key' => 'H', 'ctrlKey' => true), false),
+		array(array('key' => 'h', 'ctrlKey' => true, 'shiftKey' => true), false),
+		array(array('key' => 'h', 'ctrlKey' => true, 'altKey' => true), false),
+		array(array('key' => 'f', 'ctrlKey' => true), false),
+		array(array('key' => 'ƒ', 'code' => 'KeyF', 'metaKey' => true, 'altKey' => true), true),
+		array(array('key' => 'h', 'metaKey' => true, 'shiftKey' => true), true),
+		array(array('key' => 'h', 'metaKey' => true), true),
+		array(array('key' => 'f', 'code' => 'KeyF', 'metaKey' => true), true),
+	);
+	$answer = workspace_editor_link_keys_test_run(array('findReplaceKey'), 'cases.map(function (one) { return findReplaceKey(one[0], one[1]); })', $cases);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, false, false, false, true, false, false, false), $answer);
+}
+
 // The wiring in the editor and the labels on the screen.
 function test_workspace_editor_find_wiring()
 {
 	$shortcut = workspace_editor_lists_test_function('shortcut');
 	pg_assert_contains("key === 'f'", $shortcut, 'Ctrl+F is caught');
 	pg_assert_contains('surface.wsEditor', $shortcut, 'only in a writing box; the browser\'s find elsewhere');
-	pg_assert_contains('openFind(surface', $shortcut, 'it opens the find tip');
+	pg_assert_contains('openFind(surface, false)', $shortcut, 'Ctrl+F finds in a note, a drawer\'s box and the expanded box');
+	pg_assert_contains('openFind(surface, true)', $shortcut, 'Ctrl+H opens find and replace');
+	pg_assert_contains('findReplaceKey(event, MAC)', $shortcut, 'by findReplaceKey()');
+	pg_assert_contains('searchChannel(surface)', $shortcut, 'Ctrl+F in a message box searches the channel');
+	pg_assert_contains('!surface.wsEditor.expanded', $shortcut, 'not in the expanded box');
+
+	$here = workspace_editor_lists_test_function('channelHere');
+	pg_assert_contains('editor.options.onEnter', $here, 'a message box is the Editor whose Enter sends');
+	pg_assert_contains('PGWsKit.here()', $here, 'the channel the palette reads');
+
+	$search = workspace_editor_lists_test_function('searchChannel');
+	pg_assert_contains("scope: 'here'", $search, 'the palette narrowed to the channel');
+	pg_assert_contains("indexOf('\\n') === -1", $search, 'a one-line selection as its words');
 
 	$find = workspace_editor_lists_test_function('openFind');
 	pg_assert_contains('findMatches(', $find, 'matches from findMatches()');
@@ -115,22 +154,29 @@ function test_workspace_editor_find_wiring()
 	pg_assert_contains("'role', 'status'", $find, 'and a status');
 	pg_assert_contains("setAttribute('aria-label', t('find_title'))", $find, 'the Find field is labelled');
 	pg_assert_contains("setAttribute('aria-label', t('find_replace_with'))", $find, 'the Replace field is labelled');
-	pg_assert_contains('caseLabel.htmlFor', $find, 'Match case has its label');
+	pg_assert_contains("caseBox.setAttribute('aria-pressed'", $find, 'Match case is a toggle');
+	pg_assert_contains("setAttribute('aria-expanded'", $find, 'Replace says whether its row is open');
+	pg_assert_contains("'role', 'search'", $find, 'the bar is a search landmark');
+	pg_assert_contains("t('find_in_channel', here.name)", $find, 'no match in a message box offers the channel\'s search');
+	pg_assert_contains("box.classList.contains('ws-composer')", $find, 'the message box\'s first row');
+	pg_assert_true(strpos($find, 'place(tip') === false, 'no floating tip');
 	pg_assert_contains("'Escape'", $find, 'Escape closes it');
 	pg_assert_contains('surface.focus()', $find, 'the focus goes back to the box');
 	pg_assert_true(strpos($find, 'execCommand') === false, 'no execCommand');
 	pg_assert_true(strpos($find, 'innerHTML') === false, 'nodes only, no markup');
 
 	$hide = workspace_editor_lists_test_function('hideTip');
-	pg_assert_contains('findPaint(null, null)', $hide, 'the paint goes with the tip');
+	pg_assert_contains('findPaint(null, null)', $hide, 'the paint goes with the bar');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
-	foreach (array('find_title', 'find_replace_with', 'find_case', 'find_prev', 'find_next', 'find_close', 'find_replace', 'find_replace_all', 'find_count', 'find_none') as $key) {
+	foreach (array('find_title', 'find_replace_with', 'find_case', 'find_prev', 'find_next', 'find_close', 'find_replace', 'find_replace_all', 'find_count', 'find_none', 'find_in_channel', 'find_channel', 'find_and_replace') as $key) {
 		pg_assert_contains("'" . $key . "'", $screen, $key . ' is sent to the editor');
 	}
 
 	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	pg_assert_contains('.ws-composer > .ws-find-bar', $css, 'the bar is the box\'s first row');
+	pg_assert_contains('.ws-find-bar.is-sticky', $css, 'and stays in view in a note');
 	pg_assert_contains('::highlight(ws-find)', $css, 'matches are painted');
 	pg_assert_contains('::highlight(ws-find-current)', $css, 'and the current one');
 }

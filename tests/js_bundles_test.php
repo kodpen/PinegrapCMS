@@ -41,8 +41,9 @@ function test_js_bundles_list_each_source_once()
 	// Sources two bundles share: the Google Fonts catalogue (the designer's
 	// font picker and the image editor's Text tool read it) and the call
 	// window with its background effects (the Workspace and the guest page
-	// join calls with them).
-	$shared = array('assets/js/pg_google_fonts.js' => true, 'assets/js/workspace_calls.js' => true, 'assets/js/workspace_call_background.js' => true);
+	// join calls with them), and the drawing of readers' highlights (the
+	// guest page draws the ones for everyone read only).
+	$shared = array('assets/js/pg_google_fonts.js' => true, 'assets/js/workspace_calls.js' => true, 'assets/js/workspace_call_background.js' => true, 'assets/js/workspace_highlights.js' => true);
 
 	foreach (pg_js_bundles() as $bundle => $sources) {
 		foreach ($sources as $source) {

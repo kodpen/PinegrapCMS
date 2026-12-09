@@ -53,8 +53,9 @@ function workspace_mail_room_hidden_test_readers()
 {
 	return array(
 		// A file's channel by its folder, and only a public one opens it to
-		// the team; a shared note's public channel; an old file's channel.
-		'get_file.php::(file)'                                             => array('key:folder_id', 'kinds', 'id'),
+		// the team; a channel's own note's channel; a shared note's public
+		// channel; an old file's channel.
+		'get_file.php::(file)'                                             => array('key:folder_id', 'id', 'kinds', 'id'),
 		'includes/dashboard/v2/cards/ai.php::pg_dashboard_v2_ai_channels'  => array('kinds'),
 		// Every channel's folder is one, the room's as well.
 		'includes/fn/image.php::pg_image_warmup_fetch'                     => array('key:folder_id'),
@@ -216,7 +217,7 @@ function workspace_mail_room_hidden_test_found()
 function workspace_mail_room_hidden_test_wrong($class, $query)
 {
 	if ($class === 'id') {
-		return preg_match('/(?<![a-z_.])id (?:=|IN) |\b[a-z]+\.id = [a-z]+\.(?:channel_id|parent_channel_id|target_id)\b/', $query) ? '' : 'does not pick its rows by id';
+		return preg_match('/(?<![a-z_.])id (?:=|IN) |\b[a-z]+\.id = [a-z]+\.(?:channel_id|parent_channel_id|owner_channel_id|target_id)\b/', $query) ? '' : 'does not pick its rows by id';
 	}
 
 	if ($class === 'kinds') {

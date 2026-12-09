@@ -19,7 +19,13 @@
 function get_calendar_event_view_screen_content($properties)
 {
     global $user;
-    
+
+    // A calendar event view page draws nothing while Calendars is switched
+    // off (Site Settings > Features), like the calendar event system widget.
+    if (pg_sw_feature_off('calendar_event_view') !== '') {
+        return '';
+    }
+
     $current_page_id = $properties['current_page_id'];
     $notes = $properties['notes'];
     $back_button_label = $properties['back_button_label'];

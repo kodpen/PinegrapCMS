@@ -26,16 +26,48 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The heaviest parcel a carrier takes, in pounds: USPS 70, UPS 150, 0 for a
+ * service without a known limit. A packed container above it is refused by
+ * the carrier, and the cart then gets no real-time rate. Pure.
+ *
+ * @param string $service  shipping_methods.service, e.g. 'usps_priority'
+ * @return float
+ */
+function pg_container_carrier_max_weight($service)
+{
+    $service = (string) $service;
+
+    if (strncmp($service, 'usps', 4) === 0) {
+        return 70.0;
+    }
+
+    if (strncmp($service, 'ups', 3) === 0) {
+        return 150.0;
+    }
+
+    return 0.0;
+}
+
+/**
  * Whether an item fits a container kept flat: its height within the
  * container's height, its length and width within the container's length
- * and width either way round. Pure.
+ * and width either way round, and with a weight limit, the container and
+ * the item within it. Pure.
  *
- * @param array $item       length, width, height
- * @param array $container  length, width, height
+ * @param array $item        length, width, height, weight
+ * @param array $container   length, width, height, weight
+ * @param float $max_weight  The carrier's parcel limit in pounds, 0 for none
  * @return bool
  */
-function pg_container_item_fits(array $item, array $container)
+function pg_container_item_fits(array $item, array $container, $max_weight = 0)
 {
+    // The same sum BoxPacker makes (the box's maximum less its empty
+    // weight), so an item let through here always has a box there.
+    if (($max_weight > 0)
+        && ((float) ($item['weight'] ?? 0) > (float) $max_weight - (float) ($container['weight'] ?? 0))) {
+        return false;
+    }
+
     $footprint = array((float) ($item['length'] ?? 0), (float) ($item['width'] ?? 0));
     $floor = array((float) ($container['length'] ?? 0), (float) ($container['width'] ?? 0));
     rsort($footprint);
@@ -50,12 +82,13 @@ function pg_container_item_fits(array $item, array $container)
  * The BoxPacker box of a container: inner and outer sizes alike (a
  * container has one set of sizes), its height as the depth.
  *
- * @param mixed $reference  The container's key in the caller's list
- * @param array $container  length, width, height, weight
- * @param array $items      The items to pack (length, width, height, weight)
+ * @param mixed $reference   The container's key in the caller's list
+ * @param array $container   length, width, height, weight
+ * @param array $items       The items to pack (length, width, height, weight)
+ * @param float $max_weight  The carrier's parcel limit in pounds, 0 for none
  * @return \DVDoug\BoxPacker\TestBox
  */
-function pg_container_packer_box($reference, array $container, array $items = array())
+function pg_container_packer_box($reference, array $container, array $items = array(), $max_weight = 0)
 {
     $width = (float) $container['width'];
     $length = (float) $container['length'];
@@ -70,7 +103,15 @@ function pg_container_packer_box($reference, array $container, array $items = ar
         $load += max(0.0, (float) ($item['weight'] ?? 0));
     }
 
-    return new \DVDoug\BoxPacker\TestBox($reference, $width, $length, $height, $empty, $width, $length, $height, $empty + $load + 1);
+    $max = $empty + $load + 1;
+
+    // The carrier refuses a heavier parcel, so BoxPacker fills the
+    // container up to the carrier's limit and opens another for the rest.
+    if ($max_weight > 0) {
+        $max = min($max, (float) $max_weight);
+    }
+
+    return new \DVDoug\BoxPacker\TestBox($reference, $width, $length, $height, $empty, $width, $length, $height, $max);
 }
 
 /**

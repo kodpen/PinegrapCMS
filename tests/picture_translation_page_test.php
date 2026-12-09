@@ -227,3 +227,144 @@ function test_picture_translation_page_stamp_ignored_by_get_file()
 	pg_assert_same(pg_image_derivative_request(array('w' => '480')), pg_image_derivative_request(array('w' => '480', 'v' => '1700000000')), 'the same derivative with or without v');
 	pg_assert_same(null, pg_image_derivative_request(array('v' => '1700000000')), 'v alone asks for the original');
 }
+
+// banner.jpg, intro.mp4 and intro.webm have an English copy each.
+function picture_translation_page_video_swap($html, $stamps = array())
+{
+	$map = array('banner.jpg' => 'banner-en-12.jpg', 'intro.mp4' => 'intro-en.mp4', 'intro.webm' => 'intro-en.webm');
+
+	return pg_picture_tr_page_swap($html, '/', picture_translation_page_hosts(), $map, $stamps);
+}
+
+// The extensions are split: a picture's, a video's (MP4, WebM); an address
+// is read for the kind its place takes.
+function test_picture_translation_page_video_url_name()
+{
+	$hosts = picture_translation_page_hosts();
+
+	pg_assert_same(array('mp4', 'webm'), pg_picture_tr_extensions('video'), 'the video extensions');
+	pg_assert_true(!in_array('mp4', pg_picture_tr_extensions(), true), 'a picture place takes no video');
+	pg_assert_same('intro.mp4', pg_picture_tr_url_name('/intro.mp4', '/', $hosts, 'video'), 'an MP4 in a video place');
+	pg_assert_same('intro.webm', pg_picture_tr_url_name('https://example.com/intro.webm?x=1', '/', $hosts, 'video'), 'a WebM on its own host');
+	pg_assert_same('', pg_picture_tr_url_name('/intro.mp4', '/', $hosts), 'an MP4 in a picture place');
+	pg_assert_same('', pg_picture_tr_url_name('/banner.jpg', '/', $hosts, 'video'), 'a picture in a video place');
+	pg_assert_same('intro.mp4', pg_picture_tr_url_name('/intro.mp4', '/', $hosts, 'any'), 'a place that takes both');
+	pg_assert_same('banner.jpg', pg_picture_tr_url_name('/banner.jpg', '/', $hosts, 'any'), 'a picture where both are taken');
+	pg_assert_same('', pg_picture_tr_url_name('https://cdn.other.com/intro.mp4', '/', $hosts, 'video'), 'another host');
+}
+
+// A video's src and poster, a source's MP4 or WebM src and the og:video
+// metas are swapped; host, query and quote stay.
+function test_picture_translation_page_swaps_video_places()
+{
+	pg_assert_same('<video src="/intro-en.mp4" poster="/banner-en-12.jpg" autoplay muted loop>',
+		picture_translation_page_video_swap('<video src="/intro.mp4" poster="/banner.jpg" autoplay muted loop>'), 'a video src and its poster');
+	pg_assert_same('<source src="/intro-en.webm" type="video/webm"><source src="/intro-en.mp4" type="video/mp4">',
+		picture_translation_page_video_swap('<source src="/intro.webm" type="video/webm"><source src="/intro.mp4" type="video/mp4">'), 'a source of each format');
+	pg_assert_same('<source src="/banner-en-12.jpg">', picture_translation_page_video_swap('<source src="/banner.jpg">'), 'a source\'s picture still swapped');
+	pg_assert_same('<meta property="og:video" content="https://example.com/intro-en.mp4">',
+		picture_translation_page_video_swap('<meta property="og:video" content="https://example.com/intro.mp4">'), 'og:video');
+	pg_assert_same('<meta property="og:video:url" content="/intro-en.mp4"><meta property="og:video:secure_url" content="https://www.example.com/intro-en.webm">',
+		picture_translation_page_video_swap('<meta property="og:video:url" content="/intro.mp4"><meta property="og:video:secure_url" content="https://www.example.com/intro.webm">'), 'og:video:url and :secure_url');
+	pg_assert_same("<video poster='/banner-en-12.jpg' src='/intro-en.mp4'>", picture_translation_page_video_swap("<video poster='/banner.jpg' src='/intro.mp4'>"), 'single quotes');
+}
+
+// The places that take no video, or no picture, and the places the pass
+// never reads keep the source.
+function test_picture_translation_page_leaves_other_video_places()
+{
+	$untouched = array(
+		'a poster is a picture'   => '<video poster="/intro.mp4">',
+		'a video src is a video'  => '<video src="/banner.jpg">',
+		'an img takes no video'   => '<img src="/intro.mp4">',
+		'og:image takes no video' => '<meta property="og:image" content="/intro.mp4">',
+		'og:video takes no picture' => '<meta property="og:video" content="/banner.jpg">',
+		'og:video:type'           => '<meta property="og:video:type" content="video/mp4">',
+		'a source srcset'         => '<source srcset="/intro.mp4">',
+		'a link to a video'       => '<a href="/intro.mp4">',
+		'url() of a video'        => '<div style="background:url(/intro.mp4)">',
+		'a data attribute'        => '<video data-src="/intro.mp4" data-poster="/banner.jpg">',
+		'a script'                => '<script>player.load("/intro.mp4", {poster: "/banner.jpg"});</script>',
+		'a style block'           => '<style>video{background:url(/banner.jpg)}</style>',
+		'another host'            => '<video src="https://cdn.other.com/intro.mp4">',
+		'a video of no row'       => '<video src="/other.mp4">',
+	);
+
+	foreach ($untouched as $label => $html) {
+		pg_assert_same($html, picture_translation_page_video_swap($html), $label);
+	}
+}
+
+// A drawn video carries its drawing time as a picture does.
+function test_picture_translation_page_video_change_stamp()
+{
+	$stamps = array('intro.mp4' => 1700000000, 'banner.jpg' => 1700000001);
+
+	pg_assert_same('<video src="/intro-en.mp4?v=1700000000" poster="/banner-en-12.jpg?w=960&amp;v=1700000001">',
+		picture_translation_page_video_swap('<video src="/intro.mp4" poster="/banner.jpg?w=960">', $stamps), 'src and poster stamped');
+	pg_assert_same('<meta property="og:video" content="https://example.com/intro-en.mp4?v=1700000000">',
+		picture_translation_page_video_swap('<meta property="og:video" content="https://example.com/intro.mp4">', $stamps), 'og:video stamped');
+}
+
+// The names a page shows include its videos and posters, once each.
+function test_picture_translation_page_video_names()
+{
+	$html = '<meta property="og:video" content="https://example.com/intro.mp4">'
+		. '<video poster="/poster.jpg" autoplay><source src="/intro.webm" type="video/webm"><source src="/intro.mp4" type="video/mp4"></video>'
+		. '<video src="/clip.mp4" poster="/clip.mp4"></video><script>var v = "/hidden.mp4";</script>';
+
+	pg_assert_same(array('intro.mp4', 'poster.jpg', 'intro.webm', 'clip.mp4'), pg_picture_tr_page_names($html, '/', picture_translation_page_hosts()), 'videos and posters in order, once each');
+}
+
+// A page with a video costs one read; a video met for the first time gets
+// a waiting row in the same one insert.
+function test_picture_translation_page_video_pass_queries()
+{
+	$calls = array();
+	$query = function ($sql) use (&$calls) {
+		$calls[] = $sql;
+
+		if (strpos($sql, 'SELECT') === 0) {
+			return array(
+				array('id' => '7', 'name' => 'intro.mp4', 'state' => '1', 'picture' => 'intro-en.mp4', 'drawn_at' => '9', 'has_uses' => '1'),
+				array('id' => '8', 'name' => 'poster.jpg', 'state' => null, 'picture' => null, 'has_uses' => '1'),
+				array('id' => '9', 'name' => 'new.webm', 'state' => null, 'picture' => null, 'has_uses' => '1'),
+			);
+		}
+
+		return true;
+	};
+
+	$html = '<video src="/intro.mp4" poster="/poster.jpg"><source src="/new.webm" type="video/webm"></video>';
+	$out = pg_picture_tr_page_apply($html, 'en', '/', picture_translation_page_hosts(), false, $query);
+
+	pg_assert_same('<video src="/intro-en.mp4?v=9" poster="/poster.jpg"><source src="/new.webm" type="video/webm"></video>', $out, 'the drawn video swapped');
+	pg_assert_same(2, count($calls), 'one read and one insert');
+	pg_assert_contains("'intro.mp4'", $calls[0], 'the video named in the read');
+	pg_assert_contains("('8', 'en', 0,", $calls[1], 'the poster waits');
+	pg_assert_contains("('9', 'en', 0,", $calls[1], 'the video waits');
+}
+
+// A page save reads the same places: a video and a poster the page's code
+// shows start to wait at the save, in one read and one insert.
+function test_picture_translation_page_video_save_rows()
+{
+	$calls = array();
+	$query = function ($sql) use (&$calls) {
+		$calls[] = $sql;
+
+		if (strpos($sql, 'SELECT') === 0) {
+			return array(array('id' => '7', 'folder' => '1'), array('id' => '8', 'folder' => '1'));
+		}
+
+		return 2;
+	};
+
+	$saved = pg_picture_tr_save_rows('<video src="/intro.mp4" poster="/poster.jpg"></video>', array('de'), '/', picture_translation_page_hosts(), $query);
+
+	pg_assert_same(array(7, 8), $saved['files'], 'the video and its poster');
+	pg_assert_same(2, count($calls), 'one read and one insert');
+	pg_assert_contains("'intro.mp4'", $calls[0], 'the video named in the read');
+	pg_assert_contains("'poster.jpg'", $calls[0], 'the poster named in the read');
+	pg_assert_contains("('7', 'de', 0,", $calls[1], 'the video waits');
+}

@@ -956,15 +956,18 @@ function get_shipping_realtime_rate($properties) {
 
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/container_packing.php');
 
+            // A packed container stays within the carrier's parcel weight limit.
+            $max_weight = pg_container_carrier_max_weight($service);
+
             // Loop through each package item in order to determine if it fits in a container.
-            // BoxPacker keeps items flat, so the item must fit with its height up
-            // (pg_container_item_fits()).
+            // BoxPacker keeps items flat, so the item must fit with its height up, and the
+            // container with the item within the weight limit (pg_container_item_fits()).
             foreach ($package_items as $item) {
 
                 $fits = false;
 
                 foreach ($containers as $container) {
-                    if (pg_container_item_fits($item, $container)) {
+                    if (pg_container_item_fits($item, $container, $max_weight)) {
                         $fits = true;
                         break;
                     }
@@ -1000,7 +1003,7 @@ function get_shipping_realtime_rate($properties) {
 
                 // Add all containers to BoxPacker.
                 foreach ($containers as $key => $container) {
-                    $packer->addBox(pg_container_packer_box($key, $container, $container_items));
+                    $packer->addBox(pg_container_packer_box($key, $container, $container_items, $max_weight));
                 }
 
                 // Add all container items to BoxPacker, kept flat.

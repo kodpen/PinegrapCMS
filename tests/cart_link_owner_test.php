@@ -58,3 +58,41 @@ function test_cart_link_owner_wired_into_both_entry_points()
 	$widget = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
 	pg_assert_true(strpos($widget, 'pg_cart_link_take_over(') !== false, 'the designer widgets take the order over');
 }
+
+// An opened link clears the billing details whoever filled the cart before
+// left on the row, on every checkout screen: the designer cart and express
+// order widgets kept them and prefilled the builder's name, address, phone
+// and e-mail for the opener, who then sent them with their own order.
+function test_cart_link_reset_columns_cover_the_prefilled_billing_fields()
+{
+	$columns = function_exists('pg_cart_link_reset_columns') ? pg_cart_link_reset_columns() : array();
+
+	foreach (array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company',
+		'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code',
+		'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address',
+		'referral_source_code') as $column) {
+		pg_assert_same('', $columns[$column] ?? null, $column . ' is cleared');
+	}
+
+	pg_assert_same('0', $columns['billing_complete'] ?? null, 'the billing step is open again');
+	pg_assert_same('0', $columns['billing_address_verified'] ?? null, 'the verified address is not kept');
+}
+
+function test_cart_link_reset_billing_wired_into_both_entry_points()
+{
+	$retrieve = file_get_contents(PG_FUNCTIONS_DIR . '/retrieve_order.php');
+	pg_assert_true(strpos($retrieve, 'pg_cart_link_reset_billing(') !== false, 'retrieve_order() clears the billing details');
+
+	$widget = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
+	pg_assert_true(strpos($widget, 'pg_cart_link_reset_billing(') !== false, 'the designer widgets clear the billing details');
+}
+
+// A left-cart message's link opened on a classic cart or express order page
+// counts as the cart coming back, as on the designer widgets: the classic
+// pages recorded no restore, so Recovered carts showed fewer carts coming
+// back and the touch never got its click.
+function test_cart_link_classic_pages_record_the_restore()
+{
+	$retrieve = file_get_contents(PG_FUNCTIONS_DIR . '/retrieve_order.php');
+	pg_assert_true(strpos($retrieve, 'pg_cart_recovery_restored(') !== false, 'retrieve_order() marks the touch restored');
+}

@@ -7693,6 +7693,267 @@
         };
     }
 
+    // The kinds of the # list as cells, in the order of the list's drawing,
+    // each in its area's tone: the work, the shop, people, the books, the
+    // site. Only the kinds the reader may tag (ws_ref_types()); a kind the
+    // order does not name yet comes last, in gray. Pure.
+    function hashKinds(types) {
+        var order = [
+            ['task', 'violet'], ['plan', 'violet'], ['channel', 'violet'],
+            ['order', 'teal'], ['offer', 'teal'], ['cart_quote', 'teal'], ['erp_quote', 'teal'],
+            ['product', 'amber'], ['product_group', 'amber'],
+            ['contact', 'blue'], ['user_account', 'blue'], ['erp_account', 'blue'],
+            ['invoice', 'rose'], ['waybill', 'rose'], ['receipt', 'rose'], ['edoc', 'rose'],
+            ['form', 'gray'], ['file', 'gray'], ['page', 'gray'],
+            ['calendar_event', 'blue'], ['booking', 'blue']
+        ];
+        var out = [];
+        var seen = {};
+        var add = function (key, tone) {
+            seen[key] = true;
+            out.push({ key: key, tone: tone, label: types[key].label, icon: types[key].icon || 'bi-dot' });
+        };
+
+        types = types || {};
+        order.forEach(function (pair) {
+            if (types[pair[0]]) {
+                add(pair[0], pair[1]);
+            }
+        });
+        Object.keys(types).forEach(function (key) {
+            if (!seen[key]) {
+                add(key, 'gray');
+            }
+        });
+
+        return out;
+    }
+
+    // "#sip 1045": the kind whose word is typed before the first space, and
+    // the words after it; null when the first word names no kind. Pure but
+    // for foldText().
+    function hashTypedKind(query, types) {
+        var match = /^(\S+)\s([\s\S]*)$/.exec(String(query || ''));
+        var found = null;
+
+        if (!match) {
+            return null;
+        }
+
+        Object.keys(types || {}).forEach(function (key) {
+            if (!found && (types[key].prefixes || []).map(foldText).indexOf(foldText(match[1])) !== -1) {
+                found = { type: key, search: match[2] };
+            }
+        });
+
+        return found;
+    }
+
+    // Words typed with no kind: the found records under each kind, in the
+    // kinds' order, the first `per` of each, with how many came. Pure.
+    function hashGroups(items, order, per) {
+        var byKind = {};
+        var kinds = (order || []).slice();
+
+        (items || []).forEach(function (item) {
+            if (!byKind[item.type]) {
+                byKind[item.type] = [];
+
+                if (kinds.indexOf(item.type) === -1) {
+                    kinds.push(item.type);
+                }
+            }
+
+            byKind[item.type].push(item);
+        });
+
+        return kinds.filter(function (key) {
+            return !!byKind[key];
+        }).map(function (key) {
+            return { kind: key, count: byKind[key].length, items: byKind[key].slice(0, per), more: byKind[key].length > per };
+        });
+    }
+
+    // The recent picks with one more: it first, the same tag never twice,
+    // `cap` at most. Pure.
+    function hashRecentAdd(list, entry, cap) {
+        var out = [entry];
+
+        (Array.isArray(list) ? list : []).forEach(function (item) {
+            if (item && item.token && (item.token !== entry.token) && (out.length < cap)) {
+                out.push(item);
+            }
+        });
+
+        return out;
+    }
+
+    // The last records this person tagged from the # list, kept in this
+    // browser for the site and the person; nothing is stored on the server.
+    function hashRecentKey() {
+        var path = String(window.location.pathname || '').replace(/[^/]*$/, '');
+
+        return 'ws-hash-recent:' + path + ':' + ((BOOT && BOOT.me) ? BOOT.me.id : 0);
+    }
+
+    function hashRecent() {
+        try {
+            var list = JSON.parse(window.localStorage.getItem(hashRecentKey()) || '[]');
+
+            // A kind the reader may no longer tag is not offered.
+            return (Array.isArray(list) ? list : []).filter(function (item) {
+                return item && (typeof item.token === 'string') && (typeof item.label === 'string') && BOOT.ref_types && BOOT.ref_types[item.type];
+            }).slice(0, 3);
+        } catch (error) {
+            return [];
+        }
+    }
+
+    function hashRemember(item) {
+        var entry = { token: item.token, type: item.recordType, label: item.label, detail: item.hashDetail || '', icon: item.icon || '', tone: item.tone || '', end: item.end || '', status: item.status || null };
+
+        try {
+            window.localStorage.setItem(hashRecentKey(), JSON.stringify(hashRecentAdd(hashRecent(), entry, 3)));
+        } catch (error) {
+            // A private window keeps no list; the picker works the same.
+        }
+    }
+
+    // A text with every place the typed words are found in a <mark>, as
+    // nodes: nothing the server sent is read as markup.
+    function hashMarked(text, query) {
+        var box = document.createDocumentFragment();
+        var source = String(text || '');
+        var needle = foldText(String(query || '').trim());
+        var hay = foldText(source);
+        var at = 0;
+        var found;
+
+        // A fold that changes the length (a dotted capital I outside
+        // Turkish) would put the marks in the wrong place: none then.
+        if (!needle || (hay.length !== source.length)) {
+            box.appendChild(document.createTextNode(source));
+            return box;
+        }
+
+        found = hay.indexOf(needle);
+
+        while (found !== -1) {
+            if (found > at) {
+                box.appendChild(document.createTextNode(source.slice(at, found)));
+            }
+
+            box.appendChild(el('mark', 'ws-palette-mark', source.slice(found, found + needle.length)));
+            at = found + needle.length;
+            found = hay.indexOf(needle, at);
+        }
+
+        if (at < source.length) {
+            box.appendChild(document.createTextNode(source.slice(at)));
+        }
+
+        return box;
+    }
+
+    // The key line under a list: each key in a kbd and what it does.
+    function pickerKeyLine(keys) {
+        var line = el('div', 'ws-picker-keys');
+
+        keys.forEach(function (key) {
+            var part = el('span');
+
+            key[0].forEach(function (name) {
+                part.appendChild(el('kbd', '', name));
+            });
+            part.appendChild(document.createTextNode(key[1]));
+            line.appendChild(part);
+        });
+
+        return line;
+    }
+
+    // The # list before a word is typed: "Recent", the last three
+    // records tagged from it, the kind's name first in the detail; then
+    // "Kinds", every kind the reader may tag as a cell.
+    function hashHome() {
+        var rows = [];
+        var recent = hashRecent();
+
+        if (recent.length) {
+            rows.push({ header: true, hash: true, label: t('hash_recent') });
+            recent.forEach(function (item) {
+                rows.push(hashRow({ token: item.token, type: item.type, label: item.label, detail: item.detail, icon: item.icon, end: item.end, status: item.status }, '', true));
+            });
+        }
+
+        rows.push({ header: true, hash: true, label: t('hash_kinds') });
+        hashKinds(BOOT.ref_types).forEach(function (kind) {
+            rows.push({ kindPick: kind.key, label: kind.label, icon: kind.icon, tone: kind.tone });
+        });
+
+        return rows;
+    }
+
+    // A found record as a row of the # list: the kind's tile in its
+    // tone, the label over the detail with the typed words marked, the
+    // end (a total, a time) and the status as a pill.
+    function hashRow(item, search, withKind) {
+        var kind = (BOOT.ref_types || {})[item.type] || {};
+        var tone = 'gray';
+        var detail = (item.detail !== undefined) ? item.detail : (item.meta || '');
+
+        hashKinds(BOOT.ref_types).forEach(function (cell) {
+            if (cell.key === item.type) {
+                tone = cell.tone;
+            }
+        });
+
+        return {
+            label: item.label,
+            detail: withKind ? [kind.label, detail].filter(Boolean).join(' \u00B7 ') : detail,
+            hashDetail: detail,
+            icon: item.icon || kind.icon,
+            badge: item.badge || '',
+            tone: tone,
+            end: item.end || '',
+            status: item.status || null,
+            mark: search,
+            token: item.token,
+            recordType: item.type,
+            shown: shownLabel('#', item.label)
+        };
+    }
+
+    // Picks a kind of the # list ('all' takes it off) and searches the same
+    // words in it. A kind that came from its typed word loses the word in
+    // the text too, or the next key would bring it back.
+    function hashKindSet(field, key) {
+        var search = field.pickerSearch || '';
+
+        if (field.pickerKindTyped) {
+            var count = Math.max(0, field.beforeCaret().length - field.pickerStart);
+
+            field.pickerKindTyped = false;
+            field.pickerType = key;
+
+            if (field.rich) {
+                field.rich.replaceTyped(count, { text: '#' + search });
+            } else {
+                var input = field.input;
+                var at = input.selectionStart;
+
+                input.value = input.value.slice(0, field.pickerStart) + '#' + search + input.value.slice(at);
+                input.selectionStart = input.selectionEnd = field.pickerStart + 1 + search.length;
+            }
+        }
+
+        field.pickerType = key;
+
+        if (field.picker) {
+            field.openPicker('record', search, field.pickerStart);
+        }
+    }
+
     // The part of the window a list may cover: the visual viewport (an
     // on-screen keyboard shrinks that one only), under the panel's fixed
     // top bar.
@@ -25551,7 +25812,9 @@
             var self = this;
 
             if (!self.picker) {
-                self.picker = el('div', 'ws-picker');
+                // The look's floating frame (.ws-hash) for every list of the
+                // box: @, #, :, ; and /.
+                self.picker = el('div', 'ws-picker ws-hash');
                 self.picker.setAttribute('role', 'listbox');
                 // A press anywhere in the list (a scrollbar, the gap
                 // between two kinds, the padding, the hint line) leaves the
@@ -25734,22 +25997,25 @@
                 return;
             }
 
-            // Records: "#sip 1045" picks the type by its prefix; otherwise the
-            // highlighted type is searched.
+            // Records: "#sip 1045" picks the kind by its word and a space;
+            // otherwise the kind picked from the list is searched. A kind
+            // that came from a typed word goes once the word is gone.
             var type = self.pickerType;
             var search = query;
-            var prefix = /^(\S+)\s(.*)$/.exec(query);
+            var typedKind = hashTypedKind(query, BOOT.ref_types);
 
-            if (prefix) {
-                Object.keys(BOOT.ref_types).forEach(function (key) {
-                    if (BOOT.ref_types[key].prefixes.map(foldText).indexOf(foldText(prefix[1])) !== -1) {
-                        type = key;
-                        search = prefix[2];
-                    }
-                });
+            if (typedKind) {
+                type = typedKind.type;
+                search = typedKind.search;
+                self.pickerKindTyped = true;
+            } else if (self.pickerKindTyped) {
+                type = 'all';
+                self.pickerKindTyped = false;
             }
 
             self.pickerType = type;
+            self.pickerSearch = search;
+            self.picker.setAttribute('aria-label', t('tag_record'));
 
             // In a note the people come first, from the first letter.
             var people = [];
@@ -25764,14 +26030,23 @@
                 });
             }
 
-            // Every kind at once needs a couple of letters to go on.
+            // Before a word: the recent picks and every kind as a cell;
+            // every kind at once needs a couple of letters to go on.
             if ((type === 'all') && (search.trim().length < 2)) {
                 clearTimeout(self.pickerTimer);
-                self.drawPicker(people, people.length ? '' : t('type_to_search'));
+                self.drawPicker(people.concat(hashHome()));
                 return;
             }
 
-            self.drawPicker(people.length ? people : null);
+            // The rows of the answer before stay, dimmed, while the next is
+            // awaited; "Searching…" only on the first search.
+            var shownList = self.picker.querySelector('.ws-picker-list');
+
+            if (shownList && shownList.querySelector('.ws-hash-row') && (self.pickerShownType === type)) {
+                shownList.classList.add('is-waiting');
+            } else {
+                self.drawPicker(people.length ? people : null);
+            }
 
             clearTimeout(self.pickerTimer);
             self.pickerTimer = setTimeout(function () {
@@ -25780,20 +26055,37 @@
                 // Titled blocks come with every kind of record, after them
                 // (includes/workspace/blocks.php).
                 var blocks = (CFG.blocks && (type === 'all')) ? api('ws_block_search', { q: search }).catch(function () { return { items: [] }; }) : Promise.resolve({ items: [] });
+                var ask = (type === 'all') ? { type: 'all', q: search, per: 10 } : { type: type, q: search };
 
-                Promise.all([api('ws_ref_search', { type: type, q: search }), blocks]).then(function (results) {
-                    if (!self.picker || self.pickerMode !== 'record' || asked !== search) {
+                Promise.all([api('ws_ref_search', ask), blocks]).then(function (results) {
+                    if (!self.picker || (self.pickerMode !== 'record') || (asked !== self.pickerSearch) || (type !== self.pickerType)) {
                         return;
                     }
 
-                    var records = results[0].items.map(function (item) {
-                        return { label: item.label, meta: item.meta, icon: item.icon, badge: item.badge || '', token: item.token, shown: shownLabel('#', item.label) };
-                    });
                     var titled = (results[1].items || []).slice(0, 5).map(function (item) {
                         return { label: item.title, meta: t('pull_kind_' + item.kind) + ' · ' + item.where + ' · ' + item.author, icon: blockIcon(item.kind), block: item.id };
                     });
+                    var rows = [];
 
-                    self.drawPicker(people.concat(records, titled));
+                    if (type === 'all') {
+                        hashGroups(results[0].items || [], hashKinds(BOOT.ref_types).map(function (kind) { return kind.key; }), 3).forEach(function (group) {
+                            rows.push({ header: true, hash: true, label: (BOOT.ref_types[group.kind] || {}).label || group.kind, count: (group.count >= 10) ? '9+' : String(group.count), all: group.more ? group.kind : '' });
+                            rows = rows.concat(group.items.map(function (item) {
+                                return hashRow(item, search, false);
+                            }));
+                        });
+
+                        if (titled.length) {
+                            rows.push({ header: true, hash: true, label: t('hash_blocks') });
+                            rows = rows.concat(titled);
+                        }
+                    } else {
+                        rows = (results[0].items || []).map(function (item) {
+                            return hashRow(item, search, false);
+                        });
+                    }
+
+                    self.drawPicker(people.concat(rows), t('hash_nothing', search.trim()));
                 }).catch(function () {});
             }, 220);
         },
@@ -25811,40 +26103,30 @@
                 return node;
             };
 
-            if (self.pickerMode === 'record') {
-                var types = el('div', 'ws-picker-types');
-                var kinds = ['all'].concat(Object.keys(BOOT.ref_types));
+            var record = (self.pickerMode === 'record');
+            var kindPicked = record && (self.pickerType !== 'all') && !!BOOT.ref_types[self.pickerType];
 
-                kinds.forEach(function (key) {
-                    var chip = button(key === self.pickerType ? 'active' : '', (key === 'all') ? t('all_types') : BOOT.ref_types[key].label);
-                    chip.addEventListener('mousedown', function (event) {
-                        event.preventDefault();
-                        self.pickerType = key;
-                        self.openPicker('record', self.pickerQuery.replace(/^\S+\s/, ''), self.pickerStart);
-                    });
-                    types.appendChild(chip);
+            // A picked kind sits in the head as a quiet button that takes it
+            // off, as Backspace in an empty query does.
+            if (kindPicked) {
+                var headKind = BOOT.ref_types[self.pickerType];
+                var hashHead = el('div', 'ws-hash-head');
+                var off = button('pg-button pg-button-quiet pg-button-sm', headKind.label, headKind.icon || 'bi-dot', t('hash_remove_kind', headKind.label));
+                var hint = el('span', 'ws-hash-hint');
+
+                off.appendChild(icon('bi-x-lg'));
+                off.addEventListener('mousedown', function (event) {
+                    event.preventDefault();
+                    hashKindSet(self, 'all');
                 });
-
-                picker.appendChild(types);
-
-                // The row scrolls sideways, inside the list's width; a mouse
-                // wheel turns it as well, there being nothing to scroll down.
-                types.addEventListener('wheel', function (event) {
-                    if (!event.deltaX && event.deltaY && (types.scrollWidth > types.clientWidth)) {
-                        event.preventDefault();
-                        types.scrollLeft += event.deltaY * ((event.deltaMode === 1) ? 16 : 1);
-                    }
-                }, { passive: false });
-
-                // Keep the chosen kind in view.
-                var active = types.querySelector('.active');
-
-                if (active) {
-                    window.requestAnimationFrame(function () {
-                        types.scrollLeft = Math.max(0, active.offsetLeft - 24);
-                    });
-                }
+                hint.appendChild(el('kbd', '', '\u232B'));
+                hint.appendChild(document.createTextNode(t('hash_back_kinds')));
+                hashHead.appendChild(off);
+                hashHead.appendChild(hint);
+                picker.appendChild(hashHead);
             }
+
+            self.pickerShownType = record ? self.pickerType : '';
 
             var list = el('div', 'ws-picker-list');
             picker.appendChild(list);
@@ -25877,9 +26159,62 @@
 
             if (!rows.length) {
                 list.appendChild(el('div', 'ws-picker-empty', emptyText || t('nothing_found')));
+
+                // Inside a kind: the same words in every kind.
+                if (kindPicked) {
+                    var every = button('pg-button pg-button-quiet pg-button-sm ws-hash-every', t('hash_every_kind'));
+
+                    every.addEventListener('mousedown', function (event) {
+                        event.preventDefault();
+                        hashKindSet(self, 'all');
+                    });
+                    list.appendChild(every);
+                }
             }
 
+            // Rows after a group label of the # list go into its group
+            // (role="group", named by the label); the kinds' cells into their
+            // grid.
+            var into = list;
+            var cells = null;
+            var groupCount = 0;
+
             items.forEach(function (item) {
+                if (item.header && item.hash) {
+                    var group = el('div', 'ws-hash-group');
+                    var label = el('div', 'ws-picker-group', item.label);
+
+                    groupCount++;
+                    label.id = 'ws-hash-group-' + groupCount + '-' + Date.now().toString(36);
+                    group.setAttribute('role', 'group');
+                    group.setAttribute('aria-labelledby', label.id);
+
+                    if (item.count) {
+                        label.appendChild(el('span', 'pg-count', item.count));
+                    }
+
+                    // "Show all": the same words inside that kind.
+                    if (item.all) {
+                        var all = button('ws-hash-all', t('hash_show_all'));
+
+                        all.appendChild(icon('bi-chevron-right'));
+                        all.addEventListener('mousedown', function (event) {
+                            event.preventDefault();
+                            hashKindSet(self, item.all);
+                        });
+                        label.appendChild(all);
+                    }
+
+                    label.addEventListener('mousedown', function (event) {
+                        event.preventDefault();
+                    });
+                    group.appendChild(label);
+                    list.appendChild(group);
+                    into = group;
+                    cells = null;
+                    return;
+                }
+
                 if (item.header) {
                     var head = el('div', 'ws-picker-group', item.label);
 
@@ -25888,12 +26223,83 @@
                         event.preventDefault();
                     });
                     list.appendChild(head);
+                    into = list;
                     return;
                 }
 
                 var index = rows.indexOf(item);
-                var row = el('button', 'ws-picker-item' + ((index === 0) ? (argMode ? ' ws-picker-next' : ' active') : '') + (item.flow ? ' ws-picker-flow-row' : '') + (item.wrap ? ' ws-picker-wrap' : ''));
+
+                // A kind: its tile over its name, in the grid of eight.
+                if (item.kindPick) {
+                    if (!cells) {
+                        cells = el('div', 'ws-hash-kinds');
+                        into.appendChild(cells);
+                    }
+
+                    var cell = el('button', 'ws-hash-kind' + ((index === 0) ? ' active' : ''));
+                    var tile = el('span', 'pg-icon-tile pg-tone-' + item.tone);
+
+                    cell.type = 'button';
+                    cell.setAttribute('role', 'option');
+                    tile.setAttribute('aria-hidden', 'true');
+                    tile.appendChild(icon(item.icon));
+                    cell.appendChild(tile);
+                    cell.appendChild(el('span', '', item.label));
+                    cell.addEventListener('mousedown', function (event) {
+                        event.preventDefault();
+                        self.pick(item);
+                    });
+                    cells.appendChild(cell);
+                    return;
+                }
+
+                var row = el('button', 'ws-picker-item' + ((index === 0) ? (argMode ? ' ws-picker-next' : ' active') : '') + (item.flow ? ' ws-picker-flow-row' : '') + (item.wrap ? ' ws-picker-wrap' : '') + (item.tone ? ' ws-hash-row' : ''));
                 row.type = 'button';
+                row.setAttribute('role', 'option');
+
+                // A record of the # list: its tile, two lines, the end.
+                if (item.tone) {
+                    var lead = el('span', 'pg-icon-tile pg-tone-' + item.tone);
+                    var words = el('span', 'ws-picker-text');
+                    var labelLine = el('span', 'ws-picker-label');
+                    var detailLine = el('span', 'ws-picker-detail');
+
+                    lead.setAttribute('aria-hidden', 'true');
+                    lead.appendChild(badgedIcon(item.icon || 'bi-dot', item.badge || ''));
+                    row.appendChild(lead);
+                    labelLine.appendChild(hashMarked(item.label, item.mark));
+                    labelLine.title = item.label;
+                    words.appendChild(labelLine);
+
+                    if (item.detail) {
+                        detailLine.appendChild(hashMarked(item.detail, item.mark));
+                        detailLine.title = item.detail;
+                        words.appendChild(detailLine);
+                    }
+
+                    row.appendChild(words);
+
+                    if (item.end || item.status) {
+                        var end = el('span', 'ws-hash-end');
+
+                        if (item.end) {
+                            end.appendChild(el('span', '', item.end));
+                        }
+
+                        if (item.status) {
+                            end.appendChild(el('span', 'pg-pill pg-tone-' + item.status.tone, item.status.label));
+                        }
+
+                        row.appendChild(end);
+                    }
+
+                    row.addEventListener('mousedown', function (event) {
+                        event.preventDefault();
+                        self.pick(item);
+                    });
+                    into.appendChild(row);
+                    return;
+                }
 
                 if (item.glyph) {
                     row.appendChild(el('span', 'ws-picker-emoji', item.glyph));
@@ -25953,11 +26359,23 @@
                     event.preventDefault();
                     self.pick(item);
                 });
-                list.appendChild(row);
+                into.appendChild(row);
             });
 
+            // The keys of the list, not on a phone: the argument popup's own
+            // line, else move, choose, narrow to the kind (the # list with
+            // no kind picked) and close.
             if (argMode && items.length && !touchScreen()) {
                 picker.appendChild(el('div', 'ws-picker-keys', t('cmd_keys')));
+            } else if (!argMode && rows.length && !touchScreen()) {
+                var keys = [[['\u2191', '\u2193'], t('hash_key_move')], [['Enter'], t('hash_key_choose')]];
+
+                if (record && !kindPicked) {
+                    keys.push([['Tab'], t('hash_key_narrow')]);
+                }
+
+                keys.push([['Esc'], t('hash_key_close')]);
+                picker.appendChild(pickerKeyLine(keys));
             }
 
             if (self.notesMode || self.caretPicker) {
@@ -26062,6 +26480,13 @@
                 return true;
             }
 
+            // Backspace in an empty query takes the picked kind off.
+            if ((event.key === 'Backspace') && (this.pickerMode === 'record') && (this.pickerType !== 'all') && !this.pickerKindTyped && (this.pickerQuery === '')) {
+                event.preventDefault();
+                hashKindSet(this, 'all');
+                return true;
+            }
+
             if (!items.length) {
                 return false;
             }
@@ -26075,7 +26500,7 @@
                     this.pickerIndex = (this.pickerIndex + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
                 }
 
-                Array.prototype.forEach.call(this.picker.querySelectorAll('.ws-picker-item'), function (row, index) {
+                Array.prototype.forEach.call(this.picker.querySelectorAll('.ws-picker-item, .ws-hash-kind'), function (row, index) {
                     row.classList.toggle('active', index === this.pickerIndex);
 
                     if (argMode) {
@@ -26104,7 +26529,17 @@
                 }
 
                 event.preventDefault();
-                this.pick(items[Math.max(0, this.pickerIndex)]);
+
+                // Tab on a record of the # list with no kind picked narrows
+                // the list to the record's kind.
+                var chosen = items[Math.max(0, this.pickerIndex)];
+
+                if ((event.key === 'Tab') && (this.pickerMode === 'record') && (this.pickerType === 'all') && chosen.recordType) {
+                    hashKindSet(this, chosen.recordType);
+                    return true;
+                }
+
+                this.pick(chosen);
                 return true;
             }
 
@@ -26112,6 +26547,17 @@
         },
 
         pick: function (item) {
+            // A kind's cell of the # list narrows the list to that kind.
+            if (item.kindPick) {
+                hashKindSet(this, item.kindPick);
+                return;
+            }
+
+            // A record tagged from the # list is a recent pick.
+            if (item.recordType && item.token) {
+                hashRemember(item);
+            }
+
             // An emoji in place of the ":word", as one step of the box's
             // undo: one Ctrl+Z brings the ":word" back.
             if (item.emoji && this.rich) {

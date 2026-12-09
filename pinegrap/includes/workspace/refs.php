@@ -1215,7 +1215,8 @@ function ws_cart_quote_ref($row, $now, $base)
  * @param array $viewer
  * @param array $tokens ws_tokens() rows, from any number of texts
  * @return array "type:id" => label, url, meta, status, known (the reader may see it), icon;
- *               a channel also badge (ws_channel_icon_badge()); a message
+ *               a kind with a total, a time or a status also end and tone
+ *               (ws_ref_status_tone()); a channel also badge (ws_channel_icon_badge()); a message
  *               also plain and, when known, message (ws_message_ref()); a tag whose
  *               record is gone (or whose module is off) also gone (true)
  */
@@ -1244,6 +1245,13 @@ function ws_refs_resolve($viewer, $tokens)
 
     $in = function ($type) use ($ids) {
         return implode(',', array_map('intval', $ids[$type]));
+    };
+
+    // The # list's row end (a total, a balance, a time) and the tone of the
+    // status, from its stored code (ws_ref_status_tone()).
+    $finish = function ($type, $id, $end, $code) use (&$out) {
+        $out[$type . ':' . (int) $id]['end'] = (string) $end;
+        $out[$type . ':' . (int) $id]['tone'] = ws_ref_status_tone($type, (string) $code);
     };
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
@@ -1323,6 +1331,7 @@ function ws_refs_resolve($viewer, $tokens)
                 );
 
                 $put('order', $row['id'], $label, $base . 'view_order.php?id=' . (int) $row['id'], $meta, $order_statuses[$row['status']] ?? (string) $row['status'], true, 'bi-bag-check');
+                $finish('order', $row['id'], ws_money_out($row['total']), $row['status']);
             } else {
                 $put('order', $row['id'], $label, '', '', '', false, 'bi-bag-check');
             }
@@ -1341,6 +1350,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $put('product', $row['id'], $title, $base . 'edit_product.php?id=' . (int) $row['id'],
                     $row['name'] . ' · ' . ws_money_out($row['price']),
                     ((int) $row['enabled'] === 1) ? '' : lang('Disabled'), true, 'bi-box-seam');
+                $finish('product', $row['id'], ws_money_out($row['price']), ((int) $row['enabled'] === 1) ? '' : 'disabled');
             } else {
                 $put('product', $row['id'], lang('Product'), '', '', '', false, 'bi-box-seam');
             }
@@ -1384,6 +1394,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $put('invoice', $row['id'], lang('Invoice') . ' ' . $number, $base . 'edit_erp_invoice.php?id=' . (int) $row['id'],
                     trim((string) $row['account_title'] . ' · ' . ws_erp_money_out($row['grand_total'], $row['currency']), ' ·'),
                     $invoice_statuses[$row['status']] ?? (string) $row['status'], true, 'bi-receipt');
+                $finish('invoice', $row['id'], ws_erp_money_out($row['grand_total'], $row['currency']), $row['status']);
             } else {
                 $put('invoice', $row['id'], lang('Invoice'), '', '', '', false, 'bi-receipt');
             }
@@ -1425,6 +1436,7 @@ function ws_refs_resolve($viewer, $tokens)
             if ($viewer['ecommerce']) {
                 $put('product_group', $row['id'], $row['name'], $base . 'edit_product_group.php?id=' . (int) $row['id'],
                     (string) $row['short_description'], ((int) $row['enabled'] === 1) ? '' : lang('Disabled'), true, 'bi-collection');
+                $finish('product_group', $row['id'], '', ((int) $row['enabled'] === 1) ? '' : 'disabled');
             } else {
                 $put('product_group', $row['id'], lang('Product Group'), '', '', '', false, 'bi-collection');
             }
@@ -1444,6 +1456,7 @@ function ws_refs_resolve($viewer, $tokens)
 
                 $put('offer', $row['id'], $label, $base . 'edit_offer.php?id=' . (int) $row['id'], $meta,
                     ($row['status'] === 'enabled') ? '' : lang('Disabled'), true, 'bi-tag');
+                $finish('offer', $row['id'], '', ($row['status'] === 'enabled') ? '' : 'disabled');
             } else {
                 $put('offer', $row['id'], lang('Offer'), '', '', '', false, 'bi-tag');
             }
@@ -1469,6 +1482,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $ref = ws_cart_quote_ref($row, $now, $base);
 
                 $put('cart_quote', $row['id'], $ref['label'], $ref['url'], $ref['meta'], $ref['status'], true, 'bi-cart3');
+                $finish('cart_quote', $row['id'], '', pg_cart_quote_state($row, $now));
             } else {
                 $put('cart_quote', $row['id'], lang('Cart quote'), '', '', '', false, 'bi-cart3');
             }
@@ -1507,6 +1521,7 @@ function ws_refs_resolve($viewer, $tokens)
 
                 $put('erp_account', $row['id'], $row['title'], $base . 'edit_erp_account.php?id=' . (int) $row['id'], $meta,
                     ($row['status'] === 'passive') ? lang('Passive') : '', true, 'bi-building');
+                $finish('erp_account', $row['id'], ws_money_out($row['balance']), ($row['status'] === 'passive') ? 'passive' : '');
             } else {
                 $put('erp_account', $row['id'], lang('Current account'), '', '', '', false, 'bi-building');
             }
@@ -1529,6 +1544,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $put('waybill', $row['id'], lang('Delivery Note') . ' ' . $number, $base . 'edit_erp_waybill.php?id=' . (int) $row['id'],
                     trim((string) $row['account_title'] . ' · ' . $date_out($row['issue_date']), ' ·'),
                     $statuses[$row['status']] ?? (string) $row['status'], true, 'bi-truck');
+                $finish('waybill', $row['id'], '', $row['status']);
             } else {
                 $put('waybill', $row['id'], lang('Delivery Note'), '', '', '', false, 'bi-truck');
             }
@@ -1549,6 +1565,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $put('receipt', $row['id'], $title . ' #' . (int) $row['id'], $base . 'erp_receipt.php?id=' . (int) $row['id'],
                     trim((string) $row['account_title'] . ' · ' . ws_erp_money_out($row['amount'], $row['currency']) . ' · ' . $date_out($row['doc_date']), ' ·'),
                     '', true, 'bi-cash-coin');
+                $finish('receipt', $row['id'], ws_erp_money_out($row['amount'], $row['currency']), '');
             } else {
                 $put('receipt', $row['id'], lang('Cash receipt'), '', '', '', false, 'bi-cash-coin');
             }
@@ -1567,6 +1584,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $put('edoc', $row['id'], lang('Incoming e-invoice') . ' ' . $row['gib_number'], $base . 'erp_inbox_document.php?id=' . (int) $row['id'],
                     trim((string) $row['supplier_title'] . ' · ' . ws_erp_money_out($row['total'], $row['currency']), ' ·'),
                     $statuses[$row['status']] ?? (string) $row['status'], true, 'bi-envelope-paper');
+                $finish('edoc', $row['id'], ws_erp_money_out($row['total'], $row['currency']), $row['status']);
             } else {
                 $put('edoc', $row['id'], lang('Incoming e-invoice'), '', '', '', false, 'bi-envelope-paper');
             }
@@ -1599,6 +1617,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $put('erp_quote', $row['id'], lang('Sales quote') . ' ' . $number, $base . 'edit_erp_quote.php?id=' . (int) $row['id'],
                     trim((string) $row['account_title'] . ' · ' . erp_money_out_currency((int) $row['grand_total'], (string) $row['currency']), ' ·'),
                     $statuses[$state][0] ?? $state, true, 'bi-file-earmark-text');
+                $finish('erp_quote', $row['id'], erp_money_out_currency((int) $row['grand_total'], (string) $row['currency']), $state);
             } else {
                 $put('erp_quote', $row['id'], lang('Sales quote'), '', '', '', false, 'bi-file-earmark-text');
             }
@@ -1687,6 +1706,7 @@ function ws_refs_resolve($viewer, $tokens)
             if (pg_booking_agenda_scope_allows($scope, (int) $row['staff_id'])) {
                 $put('booking', $row['id'], implode(' · ', array_filter(array((string) $row['service_name'], (string) $row['name']), 'strlen')), $base . 'edit_booking.php?id=' . (int) $row['id'],
                     pg_booking_agenda_time((int) $row['start_at'], true), (string) ($statuses[$row['status']][0] ?? $row['status']), true, 'bi-calendar-check');
+                $finish('booking', $row['id'], pg_booking_agenda_time((int) $row['start_at'], true), $row['status']);
             } else {
                 $put('booking', $row['id'], lang('Booking'), '', '', '', false, 'bi-calendar-check');
             }
@@ -1735,6 +1755,7 @@ function ws_refs_resolve($viewer, $tokens)
             if (ws_can_see_task($viewer, $row, $assignees[$id] ?? array())) {
                 $put('task', $id, ws_task_number($id) . ' · ' . $row['title'], $base . 'workspace_tasks.php?task=' . $id,
                     ws_task_due_label($row), ws_task_status_label($row['status']), true, 'bi-check2-square');
+                $finish('task', $id, ws_task_due_label($row), $row['status']);
             } else {
                 $put('task', $id, ws_task_number($id), '', '', '', false, 'bi-check2-square');
             }
@@ -1778,6 +1799,101 @@ function ws_refs_resolve($viewer, $tokens)
 }
 
 /**
+ * The tone of a record's status pill in the # list, from the status code
+ * the record stores: teal done or paid, blue under way, amber waiting on
+ * somebody, rose cancelled or refused, gray switched off or over. '' for a
+ * code with no pill (the status then stays in the row's detail). Pure.
+ *
+ * @param string $type ws_ref_types() key
+ * @param string $code the stored status ('disabled' and 'passive' for the
+ *                     records that keep a flag instead)
+ * @return string teal, blue, amber, rose, violet, gray or ''
+ */
+function ws_ref_status_tone($type, $code)
+{
+    $tones = array(
+        'order'         => array('complete' => 'teal', 'exported' => 'blue', 'incomplete' => 'amber', 'cancelled' => 'rose'),
+        'invoice'       => array('draft' => 'gray', 'issued' => 'blue', 'partially_paid' => 'amber', 'paid' => 'teal', 'cancelled' => 'rose'),
+        'waybill'       => array('draft' => 'gray', 'issued' => 'blue', 'cancelled' => 'rose'),
+        'edoc'          => array('new' => 'blue', 'imported' => 'teal', 'ignored' => 'gray'),
+        'erp_quote'     => array('open' => 'blue', 'expired' => 'gray', 'accepted' => 'teal', 'rejected' => 'rose', 'invoiced' => 'violet', 'cancelled' => 'gray'),
+        'cart_quote'    => array('open' => 'blue', 'ordered' => 'teal', 'expired' => 'gray', 'cancelled' => 'rose'),
+        'booking'       => array('held' => 'gray', 'requested' => 'amber', 'confirmed' => 'teal', 'cancelled' => 'rose', 'no_show' => 'gray', 'done' => 'blue'),
+        'task'          => array('todo' => 'gray', 'doing' => 'blue', 'waiting' => 'amber', 'done' => 'teal', 'cancelled' => 'rose'),
+        'product'       => array('disabled' => 'gray'),
+        'product_group' => array('disabled' => 'gray'),
+        'offer'         => array('disabled' => 'gray'),
+        'erp_account'   => array('passive' => 'gray'),
+    );
+
+    return $tones[(string) $type][(string) $code] ?? '';
+}
+
+/**
+ * What the # list draws of a found record (ws_refs_resolve() entry): the
+ * detail line without the end text, the end (a total, a balance, a time)
+ * and the status as a pill with its tone. A status with no tone stays in
+ * the detail, as the tag's meta has it. Pure.
+ *
+ * @param array $ref meta, status, and where the kind has them end, tone
+ * @return array detail, end, status (label, tone; null when no pill)
+ */
+function ws_ref_search_row($ref)
+{
+    $end = trim((string) ($ref['end'] ?? ''));
+    $status = trim((string) ($ref['status'] ?? ''));
+    $tone = (string) ($ref['tone'] ?? '');
+    $parts = array();
+
+    foreach (explode(' · ', (string) ($ref['meta'] ?? '')) as $part) {
+        $part = trim($part);
+
+        if (($part !== '') && ($part !== $end)) {
+            $parts[] = $part;
+        }
+    }
+
+    if (($status !== '') && ($tone === '')) {
+        $parts[] = $status;
+    }
+
+    return array(
+        'detail' => implode(' · ', $parts),
+        'end'    => $end,
+        'status' => (($status !== '') && ($tone !== '')) ? array('label' => $status, 'tone' => $tone) : null,
+    );
+}
+
+/**
+ * The # list's answer to words typed with no kind picked: every kind the
+ * reader may tag, in the order of ws_ref_types(), up to $per records each,
+ * so the list draws them under each kind's label with how many it found.
+ *
+ * @param array  $viewer
+ * @param string $query  two characters at least
+ * @param int    $per    records asked of each kind, 1 to 10
+ * @return array[] ws_ref_search() rows, each kind's together
+ */
+function ws_ref_search_grouped($viewer, $query, $per)
+{
+    $query = trim((string) $query);
+    $per = max(1, min(10, (int) $per));
+    $out = array();
+
+    if (mb_strlen($query) < 2) {
+        return $out;
+    }
+
+    foreach (array_keys(ws_ref_types($viewer)) as $key) {
+        foreach (ws_ref_search($viewer, $key, $query, $per) as $item) {
+            $out[] = $item;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * What the tag picker's search reads as a record's number: what is typed
  * when it is a whole number (1045 or #1045), as the cart quote's search
  * reads it; '' for anything else, so the digits in "Q4 report" or a company
@@ -1800,7 +1916,8 @@ function ws_ref_search_number($query)
  * @param string $type
  * @param string $query
  * @param int    $limit
- * @return array[] token, type, id, label, meta, icon
+ * @return array[] token, type, id, label, meta, icon, badge; and for the #
+ *                 list detail, end and status (ws_ref_search_row())
  */
 function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 {
@@ -2067,7 +2184,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             'meta'  => trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'),
             'icon'  => $ref['icon'],
             'badge' => (string) ($ref['badge'] ?? ''),
-        );
+        ) + ws_ref_search_row($ref);
 
         if (count($out) >= $limit) {
             break;
