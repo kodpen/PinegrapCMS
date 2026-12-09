@@ -735,6 +735,7 @@
 - bug-hunt-areas-subscriptions-screen.md: The bug hunt of the operator Subscriptions screen (view_subscriptions.php, 2026-12-06, PR #14144): what it fixed, what was read clean
 - bug-hunt-areas-supplier-feed-drafts.md: The bug hunt in supplier feed drafts (2026-12-06, #13875): match again before drafting, a set made in part, a failed draft after a cut, a trailing separator; what is left
 - bug-hunt-areas-supplier-feed.md: The bug hunt in supplier feeds SF1 to SF7 (k1, 2026-11-26, #11784): the pull, the readers, the amounts, the sync, several feeds, rights; six faults fixed, what was read clean, what is left
+- bug-hunt-areas-supplier-feeds.md: The bug hunt in Products › Supplier feeds (2026-12-09, #14716): the screens, the price rule card, the test pull, the sync and the API; four faults fixed, what read clean, what is left
 - bug-hunt-areas-svg-sanitize.md: The bug hunt of the SVG allowlist sanitizer (pg_svg_sanitize, its callers, the editor's SVG part), 2026-12-06, #13860: what it fixed, the issue it opened, what read clean
 - bug-hunt-areas-system-theme-css.md: The bug hunt of building a system theme's CSS (generate_system_theme_css.php, 2026-12-08): px fields typed with a unit, ad region rules leaking between regions, button hover selectors, what read clean
 - bug-hunt-areas-table-shares.md: Bug hunt of Workspace table shares (wtable_shares.php, 2026-12-05): what was fixed, what read clean, what was left
