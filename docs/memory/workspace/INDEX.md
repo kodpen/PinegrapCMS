@@ -748,6 +748,7 @@
 - workspace-guest-poll-vote.md: A guest's vote on the guest page (ws_guest_vote()): chosen through ws_poll_vote_choice() as a person's vote is; a vote for an option staff left out is refused and the earlier vote stays (#14246)
 - workspace-guest-request-input.md: How the public guest page reads the strings of its JSON body and its cookie [decision: decisions-made-workspace-60.md]
 - workspace-hash-list-drawing.md: Drawing of the # list of Workspace writing boxes and of find and replace as a bar of the box, on the real screen (2026-12-09, 1440 and 390 px): Recent, the kinds as cells, the Message kind [decision: decisions-made-workspace-66.md]
+- workspace-hash-message-kind.md: The Message kind of the # list (PR #14696): a message of the box's channel found by its number, its words or as the latest, tagged as <#message:N> or gone to with Shift+Enter
 - workspace-hash-picker.md: The # list of Workspace writing boxes (PR #14682): Recent, kinds as cells, a picked kind, words grouped by kind, a row's end and status pill, the key line
 - workspace-highlights-not-saved-replies.md: Why message highlights (ws_highlights) and saved replies (ws_saved_replies) stay two features with two tables: what each keeps, where they differ, the owner's question of 2026-11-16 [decision: here]
 - workspace-holiday-feed-overrides.md: Holiday calendar addresses (ws_ical_events()): which yearly rules stay one yearly row and which are read as their days (BYDAY, UNTIL, COUNT, INTERVAL, EXDATE, a moved year); DURATION; cancelled days
