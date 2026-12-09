@@ -13,6 +13,11 @@ A lock lapses after `PG_COLLAB_STALE` (65 s) without a heartbeat (laptop asleep,
 - Publish sends `base_hash` with every page that carries a tree. The save path (`includes/designer_screen.php`, after the lock check) refuses the page when `pg_page_base_is_stale()` says the stored tree has another hash: skipped like a locked page, warning "The page "…" was changed by somebody else after you opened it, so your changes to it were not saved. Reload the editor to see the latest version."
 - The reply's `pages` entries carry `base_hash` of each written page, read after the save's own merges; the tab adopts it. A refused page keeps its old base, so it stays refused until reload.
 - No base sent (an editor loaded before this fix, a picked-in page, the API) or a page without an id: not compared.
+- A tab laid again from `designer/page_load` (History panel, a withdrawn waiting change) adopts the answer's `baseHash` in `_pgContentLay()`; before the bug hunt of 2026-12-09 a withdraw kept the old base, and the next save was refused when the page had been written meanwhile.
+
+## What about a page deleted or binned since the tab opened it?
+- `pg_page_base_refusal()` runs before the hash for every sent page with an id, base or not: a deleted row is skipped with "The page "…" was deleted after you opened it, so your changes to it were not saved."; a page in the Recycle Bin with "…was moved to the Recycle Bin after you opened it… Restore it from the Recycle Bin to edit it again."
+- Why: the tree is unchanged, so the hash passed; the save then wrote the tab's `page_folder` and moved a binned page out of the bin, or answered "saved" for a row that was gone (bug hunt 2026-12-09).
 
 ## Why a hash and not page_timestamp or a counter?
 - `page_timestamp` moves with the scheduled-publish job, the designs list and the API, which leave the layout alone (`page-schedule.md`).

@@ -96,3 +96,31 @@ function test_page_base_is_stale_without_base()
 	pg_assert_false(pg_page_base_is_stale(12, 'not-a-hash', $stored));
 	pg_assert_false(pg_page_base_is_stale(0, pg_page_base_hash(''), $stored));
 }
+
+// A page deleted or sent to the Recycle Bin since the tab opened it is
+// refused whatever its tree says: writing it would pull it out of the bin
+// with the tab's folder, or report a page that no longer exists as saved.
+function test_page_base_refusal_gone_and_binned()
+{
+	$loaded = page_base_version_test_tree('Mine');
+	$base   = pg_page_base_hash($loaded);
+
+	pg_assert_same('gone', pg_page_base_refusal(12, false, false, $base, ''));
+	pg_assert_same('gone', pg_page_base_refusal(12, false, false, pg_page_base_hash(''), ''));
+	pg_assert_same('gone', pg_page_base_refusal(12, false, false, null, ''));
+	pg_assert_same('binned', pg_page_base_refusal(12, true, true, $base, $loaded));
+	pg_assert_same('binned', pg_page_base_refusal(12, true, true, null, $loaded));
+}
+
+// A page still there and outside the bin: refused only when written since.
+function test_page_base_refusal_stale_or_free()
+{
+	$loaded = page_base_version_test_tree('Mine');
+	$base   = pg_page_base_hash($loaded);
+
+	pg_assert_same('', pg_page_base_refusal(12, true, false, $base, $loaded));
+	pg_assert_same('', pg_page_base_refusal(12, true, false, null, page_base_version_test_tree('Theirs')));
+	pg_assert_same('stale', pg_page_base_refusal(12, true, false, $base, page_base_version_test_tree('Theirs')));
+	// A page the save creates has nothing to compare.
+	pg_assert_same('', pg_page_base_refusal(0, false, false, $base, ''));
+}
