@@ -93,8 +93,35 @@ function pg_user_picker_search_where($query, $viewer_role, $staff_only = false, 
 }
 
 /**
- * The users a picker offers for a query: at most $limit enabled accounts by
- * username, each as the id the field stores and the text it shows.
+ * The order of the search answers, applied before the cap: for a one-word
+ * query the account whose username or e-mail address is the word comes
+ * first, then the usernames that start with it, then the rest by username.
+ * Sorted by username alone, an exact "ali" fell behind 30 usernames such as
+ * "aaliyah" on a site with many customers and could not be found by typing
+ * more. A query of more words (a full name) is sorted by username.
+ *
+ * @param string $query
+ * @return array array('sql' => ORDER BY list, 'params' => its values)
+ */
+function pg_user_picker_search_order($query)
+{
+    $terms = is_string($query) ? pg_list_search_terms($query) : array();
+
+    if (count($terms) !== 1) {
+        return array('sql' => 'user.user_username', 'params' => array());
+    }
+
+    $term = $terms[0];
+
+    return array(
+        'sql' => '(user.user_username = ?) DESC, (user.user_email = ?) DESC, (user.user_username LIKE ?) DESC, user.user_username',
+        'params' => array($term, $term, substr(pg_list_like_pattern($term), 1)));
+}
+
+/**
+ * The users a picker offers for a query: at most $limit enabled accounts,
+ * the closest match first (pg_user_picker_search_order()), each as the id
+ * the field stores and the text it shows.
  *
  * @param string $query
  * @param mixed  $viewer_role
@@ -113,15 +140,15 @@ function pg_user_picker_search($query, $viewer_role, $options = array())
 
     $by_username = (($options['value'] ?? '') === 'username');
     $limit = max(1, min(50, (int) ($options['limit'] ?? 30)));
+    $order = pg_user_picker_search_order($query);
 
     $result = db_q(
         "SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
-        WHERE " . $search['sql'] . pg_user_enabled_sql('user') . "
-        ORDER BY user.user_username
-        LIMIT " . $limit,
-        $search['params']);
+        WHERE " . $search['sql'] . pg_user_enabled_sql('user')
+        . ' ORDER BY ' . $order['sql'] . ' LIMIT ' . $limit,
+        array_merge($search['params'], $order['params']));
 
     $results = array();
 
