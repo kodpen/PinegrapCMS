@@ -2630,6 +2630,7 @@
     "{var:1} waiting comment{suffix:1}": "{var:1} yorumu",
     "{var:1} waiting for approval": "{var:1} onay bekliyor",
     "{var:1} waiting on you": "{var:1} sizi bekliyor",
+    "{var:1} waiting, not sent while the account is off": "{var:1} bekliyor, hesap kapalıyken gönderilmez",
     "{var:1} wait{suffix:1} for a yes": "{var:1} onay bekliyor",
     "{var:1} wants to use {var:2} on your behalf.": "{var:1}, {var:2} sitesini sizin adınıza kullanmak istiyor.",
     "{var:1} warnings": "{var:1} uyarı",
