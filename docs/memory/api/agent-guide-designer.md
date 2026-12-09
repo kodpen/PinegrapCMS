@@ -8,7 +8,8 @@ module: agent_guide_designer
 - `includes/fn/agent_guide_designer.php` (plan ai-guide, AG2, #10737): sections page, ops, classes, widgets, examples, mistakes. Engine and limits: `agent-guide-engine.md`.
 - The page lines come from `pg_design_ai_page_lines()` (html, bound, css), the same lines the built-in assistant's instructions read (`pg_design_ai_system_prompt()`); the topic uses html and bound.
 - The operation lines come from `pg_design_ai_ops_guide()`: one line per name of `pg_design_ai_op_names()`, in that order, then `html` (what html keeps). Before AG2 that function was read by nothing.
-- The `<pg-keep>` kinds come from `pg_design_ai_keep_kinds()`: region, shared_ref, loop_area, recipient_loop_area, component, locked, bound; any other kind is a content part's type.
+- The `<pg-keep>` kinds come from `pg_design_ai_keep_kinds()`: region, shared_ref, loop_area, recipient_loop_area, component, locked, bound; any other kind is a content part's type, named by `pg_agent_guide_designer_content_kinds()` (custom_html, carousel, #14623).
+- set_props takes only a part's data-pg-props; a text refused on a part without them names "move it or remove it" (#14623).
 - The framework line for bootstrap5 is `pg_design_ai_framework_line()`'s; the widget kinds by job (`pg_agent_guide_designer_widgets()`) must be keys of `pg_sw_type_labels()`.
 
 ## Does the assistant's prompt still read the same?
@@ -21,8 +22,8 @@ module: agent_guide_designer
 - No Bootstrap button class in a worked list: the push checks (`check_bs6.php`, `check_look.php`) read `includes/fn/` as panel markup.
 
 ## How big is it?
-- 4,087 bytes with every module on, under the 4,096 limit; a new line needs another one shortened. The `replace_text` line (plan agent-page-words, PW2) took the update, set_props, page and css lines shorter; the assistant's prompt does not read the operation lines, so its hash stayed.
-- Measured at AG2 (every module and scope): the tool list went from 853,438 to 854,288 bytes, as the 36 design tools now end with "Guide: designer." and `design_designs_list`'s description grew. Opening instructions unchanged (2,883).
+- 4,083 bytes with every module on (#14623), under the 4,096 limit; a new line needs another one shortened. The `replace_text` line (plan agent-page-words, PW2) took the update, set_props, page and css lines shorter; the assistant's prompt does not read the operation lines, so its hash stayed.
+- At AG2 the tool list grew 850 bytes: the 36 design tools end with "Guide: designer.".
 
 ## What does design_designs_list give for an agent?
 - Besides framework (bootstrap5, custom, legacy): `colors` {primary, secondary} from the colour palette (`pg_design_palette_colors()`, Bootstrap's own without one) and `fonts` {body, heading}, CSS font-family lists read from the look's stylesheet by `api_design_fonts_of_css()` (a heading of `var(--pg-font-body)` becomes the body's).

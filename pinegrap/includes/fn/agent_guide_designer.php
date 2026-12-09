@@ -80,6 +80,19 @@ function pg_agent_guide_designer_example_tree() {
 }
 
 /**
+ * Content types a page shows as a <pg-keep> part of their own kind
+ * (pg_design_ai_island_kind()), named as examples beside the fixed kinds.
+ * Each is one _render_content_html() draws.
+ *
+ * @return array
+ */
+function pg_agent_guide_designer_content_kinds() {
+
+	return array('custom_html', 'carousel');
+
+}
+
+/**
  * Which system widget does which job, by its kind (pg_sw_type_labels()).
  *
  * @return array job => list of kinds
@@ -134,7 +147,7 @@ function pg_agent_guide_designer_sections() {
 			'lines'   => array(
 				'Read it with {tool:design.pages.get}; a long page: format outline, then one node.',
 				$page['html'],
-				'A <pg-keep> kind: ' . implode('; ', $kinds) . '; else a content type (video, code).',
+				'A <pg-keep> kind: ' . implode('; ', $kinds) . '; else a content type (' . implode(', ', pg_agent_guide_designer_content_kinds()) . ').',
 				$page['bound']
 			)
 		),
@@ -155,7 +168,7 @@ function pg_agent_guide_designer_sections() {
 			'lines'   => array(
 				'{tool:design.designs.list} gives each design\'s framework, colours and font families; the page\'s design_id names its design.',
 				'bootstrap5: ' . pg_design_ai_framework_line(array('framework' => 'bootstrap5')),
-				'custom or legacy: no framework; style with the css operation and classes of your own.'
+				'custom or legacy: no framework; use the css operation and your own classes.'
 			)
 		),
 
@@ -163,7 +176,7 @@ function pg_agent_guide_designer_sections() {
 			'id'      => 'widgets',
 			'heading' => 'System widgets',
 			'lines'   => array(
-				'A system widget is kind="shared_ref <its name>"; html cannot make one, a designer places it.',
+				'A system widget is kind="shared_ref <its name>"; only a designer places one.',
 				'Widget kinds by job: ' . implode('; ', $widgets) . '.'
 			)
 		),
@@ -178,7 +191,7 @@ function pg_agent_guide_designer_sections() {
 			'id'      => 'mistakes',
 			'heading' => 'Frequent mistakes',
 			'lines'   => array(
-				'text for a <pg-keep> or a bound element: refused; use set_props or leave it.',
+				'text for a <pg-keep> or a bound element: refused; set_props sets only its data-pg-props.',
 				'A class of your own without a css rule: it draws nothing.'
 			)
 		)
