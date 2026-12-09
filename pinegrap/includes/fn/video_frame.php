@@ -625,3 +625,136 @@ function pg_video_cache_stale($entries, $source, $now)
 
     return $stale;
 }
+
+/**
+ * A video's length as a list shows it: "0:42", "12:05", "1:03:20" from an
+ * hour on; '' when the length is not known. Pure.
+ *
+ * @param int $ms
+ * @return string
+ */
+function pg_video_length_label($ms)
+{
+    $ms = (int) $ms;
+
+    if ($ms < 1) {
+        return '';
+    }
+
+    // A video of half a second reads 0:01, not 0:00.
+    $seconds = max(1, (int) round($ms / 1000));
+    $hours = intdiv($seconds, 3600);
+    $minutes = intdiv($seconds % 3600, 60);
+    $seconds = $seconds % 60;
+
+    return ($hours > 0)
+        ? $hours . ':' . sprintf('%02d:%02d', $minutes, $seconds)
+        : $minutes . ':' . sprintf('%02d', $seconds);
+}
+
+/**
+ * A video's length as a screen reader says it: "Length: 1 minute 3
+ * seconds"; '' when the length is not known.
+ *
+ * @param int $ms
+ * @return string
+ */
+function pg_video_length_spoken($ms)
+{
+    $ms = (int) $ms;
+
+    if ($ms < 1) {
+        return '';
+    }
+
+    $seconds = max(1, (int) round($ms / 1000));
+    $units = array(
+        array(intdiv($seconds, 3600), lang('1 hour'), lang('{n} hours')),
+        array(intdiv($seconds % 3600, 60), lang('1 minute'), lang('{n} minutes')),
+        array($seconds % 60, lang('1 second'), lang('{n} seconds')));
+    $parts = array();
+
+    foreach ($units as $unit) {
+        if ($unit[0] > 0) {
+            $parts[] = ($unit[0] === 1) ? $unit[1] : str_replace('{n}', (string) $unit[0], $unit[2]);
+        }
+    }
+
+    return str_replace('{time}', implode(' ', $parts), lang('Length: {time}'));
+}
+
+/**
+ * Whether the panel's lists ask for a video's frame: only where the host's
+ * ffmpeg reads a clip's frames (pg_ffmpeg_can()'s clips, its probe kept in
+ * data/temp). Elsewhere a list draws the file icon as it always did.
+ *
+ * @return bool
+ */
+function pg_video_list_frames()
+{
+    $can = pg_ffmpeg_can();
+
+    return !empty($can['clips']);
+}
+
+/**
+ * A video's facts if they were read already (by its first frame), never
+ * read here: a list does not wait for ffmpeg.
+ *
+ * @param string     $path the video on this disk
+ * @param int|string $key  the cache folder's name (files.id)
+ * @return array|null pg_video_facts_from()'s shape; null when not read yet
+ */
+function pg_video_facts_kept($path, $key)
+{
+    $directory = pg_image_derivative_directory();
+    $target = pg_video_cache_target($path, $key, $directory);
+
+    if ($target === null) {
+        return null;
+    }
+
+    $facts = @json_decode((string) @file_get_contents($target['folder'] . '/' . pg_video_facts_file_name($target['signature'])), true);
+
+    return (is_array($facts) && isset($facts['ms'], $facts['width'], $facts['height'])) ? $facts : null;
+}
+
+/**
+ * What a panel list draws for a file of Files that may be a video: whether
+ * it asks for the frame, and the length and size where the facts were read.
+ *
+ * @param string     $name       the file's name in Files
+ * @param int|string $id         files.id
+ * @param bool       $attachment a form or comment upload: no frame
+ * @return array video (an MP4 or WebM by its name), frame (the list asks
+ *               for one), length_ms, length_label, length_spoken,
+ *               video_width, video_height (0 when not read)
+ */
+function pg_video_list_details($name, $id, $attachment = false)
+{
+    $details = array('video' => false, 'frame' => false, 'length_ms' => 0, 'length_label' => '',
+        'length_spoken' => '', 'video_width' => 0, 'video_height' => 0);
+
+    if (!pg_video_frame_source_ok(pathinfo((string) $name, PATHINFO_EXTENSION))) {
+        return $details;
+    }
+
+    $details['video'] = true;
+
+    if ($attachment || !defined('FILE_DIRECTORY_PATH') || !pg_video_list_frames()) {
+        return $details;
+    }
+
+    $details['frame'] = true;
+    $facts = pg_video_facts_kept(FILE_DIRECTORY_PATH . '/' . $name, $id);
+
+    if ($facts !== null) {
+        $details['length_ms'] = (int) $facts['ms'];
+        $details['length_label'] = pg_video_length_label($facts['ms']);
+        $details['length_spoken'] = pg_video_length_spoken($facts['ms']);
+        $details['video_width'] = (int) $facts['width'];
+        $details['video_height'] = (int) $facts['height'];
+    }
+
+    return $details;
+}

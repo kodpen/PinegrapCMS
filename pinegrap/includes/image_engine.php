@@ -3039,13 +3039,16 @@ function pg_image_derivative_page_widths()
  * The address a panel list draws a picture's thumbnail from: its 320 px
  * derivative, as WebP for a JPEG or PNG, instead of the original a list used
  * to load for every tile. A GIF (it may move), a vector or an address that
- * already asks for a width or format stays as it is. The JavaScript twin is
- * thumbUrl() in view_folders.php.
+ * already asks for a width or format stays as it is. With $frames, an MP4
+ * or WebM gets its frame at that width as WebP (includes/fn/video_frame.php);
+ * the caller passes it only where pg_video_list_frames() says the host reads
+ * one. The JavaScript twin is thumbUrl() in view_folders.php.
  *
- * @param string $url the picture's address, with or without a query
+ * @param string $url    the picture's address, with or without a query
+ * @param bool   $frames a video's frame is asked for
  * @return string
  */
-function pg_image_panel_thumb_url($url)
+function pg_image_panel_thumb_url($url, $frames = false)
 {
     $url = (string) $url;
     $fragment = '';
@@ -3067,7 +3070,8 @@ function pg_image_panel_thumb_url($url)
     $dot = strrpos($path, '.');
     $extension = ($dot === false) ? '' : strtolower(substr($path, $dot + 1));
 
-    if (in_array($extension, array('jpg', 'jpeg', 'jpe', 'png'), true)) {
+    if (in_array($extension, array('jpg', 'jpeg', 'jpe', 'png'), true)
+        || ($frames && in_array($extension, array('mp4', 'm4v', 'webm'), true))) {
         $add = 'w=320&f=webp';
     } elseif ($extension === 'webp') {
         $add = 'w=320';

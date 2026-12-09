@@ -5183,8 +5183,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // WebP for a JPEG or PNG, rather than the original, which for a camera
     // photo is megabytes for a box 116 px wide. A GIF (it may move), a vector
     // or an address that already asks for a width or format stays as it is.
+    // With frames, an MP4 or WebM gets its frame as WebP at the same width.
     // Twin of pg_image_panel_thumb_url() (includes/image_engine.php).
-    function thumbUrl(url) {
+    function thumbUrl(url, frames) {
         url = String(url || '');
 
         var fragment = '';
@@ -5205,7 +5206,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var extension = (dot === -1) ? '' : urlPath.slice(dot + 1).toLowerCase();
         var add = '';
 
-        if (['jpg', 'jpeg', 'jpe', 'png'].indexOf(extension) !== -1) {
+        if ((['jpg', 'jpeg', 'jpe', 'png'].indexOf(extension) !== -1)
+            || (frames && (['mp4', 'm4v', 'webm'].indexOf(extension) !== -1))) {
             add = 'w=320&f=webp';
         } else if (extension === 'webp') {
             add = 'w=320';
