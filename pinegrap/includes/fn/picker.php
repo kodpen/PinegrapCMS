@@ -1280,6 +1280,22 @@ function pg_picker_where_for($kind, $user, $folder = null)
 }
 
 /**
+ * The ORDER BY of a search read: names starting with the LIKE term first,
+ * then by name. The read stops at pg_picker_scan_limit() rows, so ordered by
+ * name alone a site with more names merely holding the text ("a-logo-1.png"
+ * ...) never read "logo.png", which pg_picker_matches() would put first.
+ * Pure.
+ *
+ * @param string $column a fixed column name (name, page.page_name)
+ * @param string $term   pg_picker_like_term()
+ * @return string
+ */
+function pg_picker_search_order($column, $term)
+{
+    return "ORDER BY (LOWER(" . $column . ") LIKE '" . e($term) . "%') DESC, " . $column;
+}
+
+/**
  * The rows of a kind whose name matches the typed text, read with the LIKE
  * term (at most pg_picker_scan_limit()) and kept by the folded match.
  *
@@ -1300,10 +1316,12 @@ function pg_picker_search_rows($kind_name, $query, $user)
     $kind = $kinds[$kind_name];
     $column = ($kind['source'] === 'pages') ? 'page.page_name' : 'name';
 
+    $term = pg_picker_like_term($query);
+
     $rows = db_items(
         pg_picker_select($kind, pg_picker_where_for($kind, $user))
-        . " AND (LOWER(" . $column . ") LIKE '%" . e(pg_picker_like_term($query)) . "%')
-        ORDER BY " . $column . "
+        . " AND (LOWER(" . $column . ") LIKE '%" . e($term) . "%')
+        " . pg_picker_search_order($column, $term) . "
         LIMIT " . pg_picker_scan_limit());
 
     if ($kind['source'] !== 'pages') {
