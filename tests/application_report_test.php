@@ -127,8 +127,12 @@ function test_application_report_workbook_sheets()
 	pg_assert_same(array('t' => 's', 'v' => 'Idea'), $sheets[1]['rows'][1][1]);
 	pg_assert_same(array('t' => 'n', 'v' => '7'), $sheets[1]['rows'][2][1]);
 	pg_assert_same(null, $sheets[1]['rows'][2][2]);
-	// The reviewer's line, then mean, lowest, highest and deviation.
-	pg_assert_same(6, count($sheets[1]['rows']));
+	// The reviewer's line, then each criterion's weight and count of scores
+	// (as the Report tab shows them), mean, lowest, highest and deviation.
+	pg_assert_same(8, count($sheets[1]['rows']));
+	pg_assert_same(array(array('t' => 's', 'v' => 'Weight'), array('t' => 'n', 'v' => '60'), array('t' => 'n', 'v' => '40')), $sheets[1]['rows'][3]);
+	pg_assert_same(array(array('t' => 's', 'v' => 'Scores'), array('t' => 'n', 'v' => '2'), array('t' => 'n', 'v' => '0')), $sheets[1]['rows'][4]);
+	pg_assert_same(array('t' => 's', 'v' => 'Mean'), $sheets[1]['rows'][5][0]);
 	pg_assert_same(array('t' => 's', 'v' => 'Arts'), $sheets[2]['rows'][2][1]);
 	pg_assert_same(11, count($sheets[2]['rows'][1]));
 }
