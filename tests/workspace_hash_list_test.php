@@ -329,16 +329,21 @@ function test_workspace_hash_list_message_row()
 function test_workspace_hash_list_recent_message_time()
 {
 	$answer = workspace_hash_list_test_node('
-		var now = new Date(2026, 11, 9, 15, 0);
-		var at = function (y, m, d, h, i) { return Math.floor(new Date(y, m, d, h, i).getTime() / 1000); };
+		var zone = "Europe/Istanbul";
+		// Moments given in UTC; Istanbul is three hours ahead.
+		var at = function (y, m, d, h, i) { return Math.floor(Date.UTC(y, m, d, h - 3, i) / 1000); };
+		var now = new Date(at(2026, 11, 9, 15, 0) * 1000);
 		var kept = { id: 9, channel_id: 7, text: "hi", sender: "admin", time: "14:05", timestamp: at(2026, 11, 9, 14, 5) };
 		return {
-			today: hashMessageWhen(at(2026, 11, 9, 14, 5), now),
-			yesterday: hashMessageWhen(at(2026, 11, 8, 9, 30), now),
-			year: hashMessageWhen(at(2026, 11, 1, 8, 0), now),
-			older: hashMessageWhen(at(2025, 2, 4, 8, 0), now),
-			none: hashMessageWhen(0, now),
-			later: hashMessageRow(kept, "", true, new Date(2026, 11, 12, 9, 0)).end,
+			today: hashMessageWhen(at(2026, 11, 9, 14, 5), now, zone),
+			yesterday: hashMessageWhen(at(2026, 11, 8, 9, 30), now, zone),
+			year: hashMessageWhen(at(2026, 11, 1, 8, 0), now, zone),
+			older: hashMessageWhen(at(2025, 2, 4, 8, 0), now, zone),
+			none: hashMessageWhen(0, now, zone),
+			// 01:30 in Istanbul is still the day before in UTC.
+			night: hashMessageWhen(at(2026, 11, 9, 1, 30), now, zone),
+			unknown: hashMessageWhen(at(2026, 11, 9, 14, 5), now, "No/Such_Zone") !== "",
+			later: hashMessageWhen(kept.timestamp, new Date(at(2026, 11, 12, 9, 0) * 1000), zone),
 			kept: hashMessageRow(kept, "", true, now).message.timestamp === kept.timestamp,
 			old: hashMessageRow({ id: 9, text: "hi", time: "14:05" }, "", true, now).end,
 			found: hashMessageRow(kept, "", false, new Date(2026, 11, 12, 9, 0)).end
@@ -353,6 +358,8 @@ function test_workspace_hash_list_recent_message_time()
 	pg_assert_same('01.12 08:00', $answer['year'], 'this year: the day and the time');
 	pg_assert_same('04.03.2025', $answer['older'], 'an earlier year: the date');
 	pg_assert_same('', $answer['none'], 'no moment, no time');
+	pg_assert_same('01:30', $answer['night'], 'the day is the site zone\'s, not UTC\'s');
+	pg_assert_true($answer['unknown'], 'an unknown zone falls back to the browser\'s');
 	pg_assert_same('09.12 14:05', $answer['later'], 'a pick of today shown three days later says its day');
 	pg_assert_true($answer['kept'], 'the row keeps the moment for Recent');
 	pg_assert_same('', $answer['old'], 'a pick kept before the moment was: no time rather than a wrong one');

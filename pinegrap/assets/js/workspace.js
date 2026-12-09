@@ -7764,7 +7764,7 @@
             label: message.poll ? t('mr_poll', text) : (text || t('mr_label', id)),
             detail: ['#' + id, message.sender || ''].filter(Boolean).join(' \u00B7 '),
             detailKind: withKind ? t('mr_kind') : '',
-            end: withKind ? hashMessageWhen(message.timestamp, now || new Date()) : (message.time || ''),
+            end: withKind ? hashMessageWhen(message.timestamp, now || new Date(), (typeof CFG === 'object' && CFG) ? CFG.timezone : '') : (message.time || ''),
             tone: message.poll ? 'violet' : 'gray',
             icon: message.poll ? 'bi-bar-chart-line' : (message.file_kind ? 'bi-file-earmark' : ''),
             face: (message.poll || message.file_kind) ? null : (person || { name: message.sender || '#', avatar_kind: 'user' }),
@@ -7779,39 +7779,55 @@
     }
 
     // A kept message's moment (seconds) as ws_time_label() says it, at
-    // `now`: the time today, "Yesterday" and the time, the day and the time
-    // this year, the date before. Recent draws it again each time: the
-    // label the search gave holds only on the day it was given. '' with no
-    // moment. Pure but for t().
-    function hashMessageWhen(timestamp, now) {
+    // `now` in the site's zone (CFG.timezone, the zone the channel's times
+    // are said in; the browser's when none): the time today, "Yesterday"
+    // and the time, the day and the time this year, the date before.
+    // Recent draws it again each time: the label the search gave holds only
+    // on the day it was given. '' with no moment. Pure but for t().
+    function hashMessageWhen(timestamp, now, zone) {
         var seconds = parseInt(timestamp, 10) || 0;
-        var two = function (number) { return (number < 10 ? '0' : '') + number; };
-        var day = function (date) { return date.getFullYear() + '-' + date.getMonth() + '-' + date.getDate(); };
+        var shape = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+        var format;
+        var parts = function (date) {
+            var out = {};
+
+            format.formatToParts(date).forEach(function (part) {
+                out[part.type] = part.value;
+            });
+            out.dayKey = out.year + '-' + out.month + '-' + out.day;
+
+            return out;
+        };
         var at;
-        var yesterday;
-        var clock;
+        var today;
 
         if (seconds <= 0) {
             return '';
         }
 
-        at = new Date(seconds * 1000);
-        yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-        clock = two(at.getHours()) + ':' + two(at.getMinutes());
-
-        if (day(at) === day(now)) {
-            return clock;
+        // An unknown zone: the browser's own.
+        try {
+            format = new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: zone || undefined }, shape));
+        } catch (error) {
+            format = new Intl.DateTimeFormat('en-GB', shape);
         }
 
-        if (day(at) === day(yesterday)) {
-            return t('mr_yesterday') + ' ' + clock;
+        at = parts(new Date(seconds * 1000));
+        today = parts(now);
+
+        if (at.dayKey === today.dayKey) {
+            return at.hour + ':' + at.minute;
         }
 
-        if (at.getFullYear() === now.getFullYear()) {
-            return two(at.getDate()) + '.' + two(at.getMonth() + 1) + ' ' + clock;
+        if (at.dayKey === parts(new Date(now.getTime() - 86400000)).dayKey) {
+            return t('mr_yesterday') + ' ' + at.hour + ':' + at.minute;
         }
 
-        return two(at.getDate()) + '.' + two(at.getMonth() + 1) + '.' + at.getFullYear();
+        if (at.year === today.year) {
+            return at.day + '.' + at.month + ' ' + at.hour + ':' + at.minute;
+        }
+
+        return at.day + '.' + at.month + '.' + at.year;
     }
 
     // "Go to the message" of a Message row: the open channel scrolls to it,

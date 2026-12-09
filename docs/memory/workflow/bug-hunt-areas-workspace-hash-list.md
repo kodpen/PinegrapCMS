@@ -8,7 +8,7 @@ description: Bug hunt of the Workspace # list and its Message kind (2026-12-09):
 
 ## What was fixed?
 - Recent lost every message pick as soon as anything else was tagged: `hashRemember()` read the kept list through `BOOT.ref_types`, which has no Message kind, before adding the new pick. The list is now kept over every kind (six entries) and each box narrows it when it draws it (`hashRecentKept()`); a pick in a note no longer wipes the messages either.
-- A message in Recent showed the time label the search gave when it was picked ("14:05"), so days later it read as today. The row keeps the message's `timestamp` and Recent says it again at drawing (`hashMessageWhen()`: time, "Yesterday" and time, day and time, date). A pick kept before this fix has no moment and shows no time.
+- A message in Recent showed the time label the search gave when it was picked ("14:05"), so days later it read as today. The row keeps the message's `timestamp` and Recent says it again at drawing, in the site's zone `CFG.timezone` as the channel's times (`hashMessageWhen()`: time, "Yesterday" and time, day and time, date). A pick kept before this fix has no moment and shows no time.
 - Tests: `tests/workspace_hash_list_test.php` (`recent_keeps_messages`, `recent_message_time`), red first.
 
 ## What was read and found clean?
@@ -18,5 +18,4 @@ description: Bug hunt of the Workspace # list and its Message kind (2026-12-09):
 
 ## What is left, and why?
 - Not changed: the words search needs two letters (`ws_message_search()`), and a query of four words or more closes the list (`recordQuery()`); both are the list's rules from before the Message kind.
-- Recent's time uses the browser's zone, the search's label the site's; they differ only when the two zones differ.
-- No sandbox run: the fixes are in pure functions under Node tests; the screen's parts are unchanged.
+- Sandbox (1440 and 390 px, light and dark): a message and a task tagged, then `#`: both in Recent (before the fix only the task); the message moved three days back reads "06.12 12:33", the channel's own time, with the browser in UTC; no console error.

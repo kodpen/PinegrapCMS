@@ -21,7 +21,7 @@ description: The Message kind of the # list (PR #14696): a message of the box's 
 - The key line adds "Shift Enter to go to the message" while the kind is picked.
 
 ## What do Enter and Shift+Enter do?
-- Enter or a click: `<#message:N>` goes into the text as the chip "Message #N" (`bi-chat-quote`), as a pasted reference does; the pick joins Recent and is drawn again from its kept `message`; its time is said again from the kept `timestamp` each time (`hashMessageWhen()`, the browser's clock and zone), as the search's label held only on its own day.
+- Enter or a click: `<#message:N>` goes into the text as the chip "Message #N" (`bi-chat-quote`), as a pasted reference does; the pick joins Recent and is drawn again from its kept `message`; its time is said again from the kept `timestamp` each time (`hashMessageWhen()`, in the site's zone `CFG.timezone` as the channel's times), as the search's label held only on its own day.
 - Shift+Enter or the arrow: `hashMessageGo()` closes the list and writes nothing; the channel open on the screen scrolls to the message (`jumpTo()`), another channel opens at it, off the channels screen `workspace.php?channel=C&message=N` is followed (`messageLinkGo()`).
 
 ## Tests?
