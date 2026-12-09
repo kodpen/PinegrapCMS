@@ -240,6 +240,10 @@ function _eo_restore_cart_from_reference_code()
         // writes nothing, and a builder who completes the cart in their own
         // session gets it back through initialize_order()'s rebinding.
         pg_cart_link_take_over($new_oid);
+
+        // The billing details on the row are whoever filled the cart before;
+        // the checkout widgets would prefill them for the opener.
+        pg_cart_link_reset_billing($new_oid);
     }
 
     // Surface a one-shot notice so the visitor knows the cart was restored.

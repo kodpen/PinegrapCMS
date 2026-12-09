@@ -8,6 +8,10 @@ module: cart_link_owner
 - Whoever completes it. Owner (2026-11-24): a signed-in opener takes it over, a guest opener leaves it with no account; the builder no longer lists it or sees the buyer's billing details. Recorded in decisions part 109.
 - `pg_cart_link_take_over()` (`includes/fn/cart_link_owner.php`) writes `orders.user_id` / `contact_id`; `pg_cart_link_owner()` is the pure rule. It runs in `retrieve_order()` (`retrieve_order.php`, cart / quote / express order pages) and in `_eo_restore_cart_from_reference_code()` (designer cart and express order widgets), only when the order was not already in the session.
 
+## What else does opening a link reset?
+- The billing details on the row (`pg_cart_link_reset_columns()`, written by `pg_cart_link_reset_billing()`): name, company, address, phone, fax, e-mail, verified flag, billing step, opt-in back to 1, referral source. Both entry points call it.
+- Before PR (bug hunt `cart-link-owner`, 2026-12-09) only `retrieve_order()` cleared them: the designer cart and express order widgets prefilled the builder's billing name, address, phone and e-mail for the opener.
+
 ## What stays unchanged?
 - The same account opening the link on another device: nothing is written.
 - A ghosting staff member: the order is not moved, as `initialize_order()` does not rebind it either.

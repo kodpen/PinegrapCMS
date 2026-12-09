@@ -71,3 +71,53 @@ function pg_cart_link_take_over($order_id)
 
     db_q("UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?", array($owner['user_id'], $owner['contact_id'], $order_id));
 }
+
+// The order columns an opened link resets, column => value: the billing
+// details whoever filled the cart before (the person who built it) left on
+// the row, which every checkout screen would otherwise prefill for the
+// opener and send with their order.
+function pg_cart_link_reset_columns()
+{
+    return array(
+        'billing_salutation'       => '',
+        'billing_first_name'       => '',
+        'billing_last_name'        => '',
+        'billing_company'          => '',
+        'billing_address_1'        => '',
+        'billing_address_2'        => '',
+        'billing_city'             => '',
+        'billing_state'            => '',
+        'billing_zip_code'         => '',
+        'billing_country'          => '',
+        'billing_address_verified' => '0',
+        'billing_phone_number'     => '',
+        'billing_fax_number'       => '',
+        'billing_email_address'    => '',
+        'billing_complete'         => '0',
+        'opt_in'                   => '1',
+        'referral_source_code'     => '',
+    );
+}
+
+// Clears the billing details of an incomplete order opened through its link
+// (pg_cart_link_reset_columns()).
+function pg_cart_link_reset_billing($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if ($order_id <= 0) {
+        return;
+    }
+
+    $columns = pg_cart_link_reset_columns();
+    $sets = array();
+
+    foreach (array_keys($columns) as $column) {
+        $sets[] = $column . ' = ?';
+    }
+
+    $params = array_values($columns);
+    $params[] = $order_id;
+
+    db_q("UPDATE orders SET " . implode(', ', $sets) . " WHERE id = ? AND status = 'incomplete'", $params);
+}
