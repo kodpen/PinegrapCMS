@@ -1,0 +1,42 @@
+/* ---------------------------------------------------------------------------
+   Home #erp: from the order to the books. The #try tour laid out as a flow:
+   five steps on one line joined by a moving pulse, the picked step's text
+   under it, the real screen below. Extras as a row of chips.
+   --------------------------------------------------------------------------- */
+#erp { --bs-body-color: var(--bs-fg-body); --bs-body-bg: var(--bs-bg-body); }
+.nx-erp-links { display: inline-flex; flex-wrap: wrap; gap: .6rem; }
+.nx-try.nx-flow { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.nx-flow .nx-try-steps { position: relative; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; }
+.nx-flow .nx-try-steps::before, .nx-flow .nx-try-steps::after { content: ""; position: absolute; left: 10%; right: 10%; top: 1.95rem; height: 2px; border-radius: 2px; pointer-events: none; }
+.nx-flow .nx-try-steps::before { background: var(--pg-line); }
+.nx-flow .nx-try-steps::after { background: linear-gradient(90deg, transparent, var(--pg-neon-1) 45%, var(--pg-neon-2, var(--pg-neon-1)) 55%, transparent) no-repeat; background-size: 22% 100%; animation: nx-flow-pulse 3.2s linear infinite; }
+@keyframes nx-flow-pulse { from { background-position: -30% 0; } to { background-position: 130% 0; } }
+.nx-flow .nx-try-steps li { position: relative; z-index: 1; }
+.nx-flow .nx-try-steps button { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: .55rem; padding: .9rem .6rem 1.1rem; height: 100%; }
+.nx-flow .nx-try-n { grid-row: auto; width: 2.4rem; height: 2.4rem; font-size: 1.05rem; background: var(--bs-bg-body); }
+.nx-flow .nx-try-n .bi { font-size: 1.05rem; }
+.nx-flow .nx-try-steps b { font-size: 1rem; }
+.nx-flow .nx-try-steps small { display: none; }
+.nx-flow-cap { min-height: 3.2em; max-width: 52rem; margin: 1rem auto clamp(1.25rem, 2.5vw, 1.75rem); text-align: center; font-size: 1.05rem; line-height: 1.55; }
+.nx-flow-cap b { font-weight: 600; }
+.nx-flow-cap span { opacity: .75; }
+.nx-flow .nx-try-pics { aspect-ratio: 2000 / 1162; }
+.nx-erp-more { list-style: none; margin: clamp(1.75rem, 3vw, 2.5rem) 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+.nx-erp-more li { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .9rem; border-radius: 99px; font-size: .9rem; border: 1px solid var(--pg-line); background: color-mix(in oklch, var(--bs-fg-body) 3%, transparent); }
+.nx-erp-more .bi { color: var(--pg-neon-1); }
+@media (max-width: 991.98px) {
+  .nx-flow .nx-try-stage { order: 0; }
+  .nx-flow .nx-try-steps b { font-size: .88rem; }
+}
+@media (max-width: 575.98px) {
+  .nx-flow .nx-try-steps { gap: .25rem; }
+  .nx-flow .nx-try-steps button { padding: .5rem .15rem .9rem; }
+  .nx-flow .nx-try-steps b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .nx-flow .nx-try-steps::before, .nx-flow .nx-try-steps::after { top: 1.7rem; }
+  .nx-flow-cap { font-size: .95rem; margin-top: .6rem; }
+  .nx-erp-links, .nx-erp-links > * { width: 100%; justify-content: center; }
+  .nx-erp-more li { font-size: .82rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-flow .nx-try-steps::after { animation: none; display: none; }
+}

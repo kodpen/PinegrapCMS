@@ -1,13 +1,16 @@
 /* ------------------------------------------- home: design to approval */
 /* The steps take turns while the section is on screen; a pointer over it
-   holds the turn, a click or the arrow keys pick a step and stop the turns. */
+   holds the turn, a click or the arrow keys pick a step and stop the turns.
+   Every .nx-try box on the page runs on its own (home #try and #erp). A box
+   with a .nx-flow-cap shows the picked step's title and text in it. */
 (function () {
-    'use strict';
-    var box = document.getElementById('nx-try');
-    if (!box) { return; }
+'use strict';
+Array.prototype.forEach.call(document.querySelectorAll('.nx-try'), tour);
+function tour(box) {
     var tabs = Array.prototype.slice.call(box.querySelectorAll('[role=tab]'));
     var pics = Array.prototype.slice.call(box.querySelectorAll('.nx-try-pic'));
     var url = box.querySelector('.nx-try-url');
+    var cap = box.querySelector('.nx-flow-cap');
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var TURN = 6500, cur = 0, timer = null, left = TURN, startedAt = 0, seen = false, manual = false;
 
@@ -23,6 +26,10 @@
         });
         pics.forEach(function (p, n) { p.classList.toggle('is-on', n === cur); p.setAttribute('aria-hidden', n === cur ? 'false' : 'true'); });
         if (url) { url.innerHTML = tabs[cur].getAttribute('data-url') || ''; }
+        if (cap) {
+            var b = tabs[cur].querySelector('b'), sm = tabs[cur].querySelector('small');
+            cap.innerHTML = '<b>' + (b ? b.innerHTML : '') + '</b> <span>' + (sm ? sm.innerHTML : '') + '</span>';
+        }
         if (focus) { tabs[cur].focus(); }
     }
     function stop() { if (timer) { clearTimeout(timer); timer = null; } }
@@ -65,4 +72,5 @@
             } else if (seen) { stop(); }
         });
     }, { threshold: [0, .35, .6] }).observe(box);
+}
 })();
