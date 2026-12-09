@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-workspace-file-gate
-description: Bug hunt of who get_file.php serves a Workspace channel's or note's file to (2026-12-09): what was read, the three faults fixed (PR #NUM), what was read clean and why
+description: Bug hunt of who get_file.php serves a Workspace channel's or note's file to (2026-12-09): what was read, the three faults fixed (PR #14652), what was read clean and why
 module: workspace_file_gate
 ---
 
@@ -9,7 +9,7 @@ module: workspace_file_gate
 - Against them: `ws_can_read_channel()`, `ws_rights()`, `ws_audit_open()`, `ws_direct_can_read()` (`includes/workspace/access.php`), `ws_note_access_of()`, `ws_note_readers_of()`, `ws_note_folder_sync()` (`notes.php`), `ws_folder_grant()` / `ws_folder_revoke()` (`files.php`), `ws_note_lock_folder_closed()` (`note_lock.php`).
 - Cases: a role-0 administrator, a manager "Not in the team", a member who left the channel, an archived channel, the inspection switch, a note shared with a person or channel, a locked note group, a file reached through two places, the refusal's answer.
 
-## What was fixed (PR #NUM)?
+## What was fixed (PR #14652)?
 - A channel's own note: its file was asked of the channel's member list, so the team outside a public channel (and staff who opened a private channel for inspection) got 404 or 403 for the pictures of a note they read. Now asked as a file of that channel (`workspace/workspace-file-address-gate.md`).
 - Out of the team: a user whose Workspace right was taken stays among the channel's members and keeps the folder's view right the channel or note gave, so they opened its files by address; a manager "Not in the team" opened the files of notes they read. Now refused (`pg_ws_file_team()`).
 - The refusals (404) carried no `Cache-Control: no-store`, unlike the chat attachment's: a CDN caching by extension could keep one person's refusal and serve it to the readers.
