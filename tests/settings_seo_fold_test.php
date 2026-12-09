@@ -100,17 +100,17 @@ function test_settings_seo_fold_social()
 
 function test_settings_seo_fold_structured()
 {
-	pg_assert_true(pg_seo_fold_merchant_filled('TR', 0, 14), 'free shipping and 14 days');
-	pg_assert_false(pg_seo_fold_merchant_filled('TR', -1, 14), 'shipping blank');
-	pg_assert_false(pg_seo_fold_merchant_filled('TR', 500, -1), 'returns blank');
+	pg_assert_same('both', pg_seo_fold_merchant_told('TR', 0, 14), 'free shipping and 14 days');
+	pg_assert_same('returns', pg_seo_fold_merchant_told('TR', -1, 14), 'shipping blank');
+	pg_assert_same('shipping', pg_seo_fold_merchant_told('TR', 500, -1), 'returns blank');
 	// The site prints no shipping or return block without a country
 	// (pg_product_merchant_jsonld_parts()), so the row does not say it does.
-	pg_assert_false(pg_seo_fold_merchant_filled('', 500, 14), 'country blank');
-	pg_assert_false(pg_seo_fold_merchant_filled('  ', 500, 14), 'country only spaces');
+	pg_assert_same('', pg_seo_fold_merchant_told('', 500, 14), 'country blank');
+	pg_assert_same('', pg_seo_fold_merchant_told('  ', 500, 14), 'country only spaces');
 
-	pg_assert_same(lang('On') . ' · ' . lang('shipping and returns told to Google Merchant'), pg_seo_fold_structured(true, true)['line'], 'on, merchant facts');
-	pg_assert_same(lang('On'), pg_seo_fold_structured(true, false)['line'], 'on');
-	pg_assert_same(lang('Off'), pg_seo_fold_structured(false, true)['line'], 'off says nothing of the merchant facts');
+	pg_assert_same(lang('On') . ' · ' . lang('shipping and returns told to Google Merchant'), pg_seo_fold_structured(true, 'both')['line'], 'on, merchant facts');
+	pg_assert_same(lang('On'), pg_seo_fold_structured(true, '')['line'], 'on');
+	pg_assert_same(lang('Off'), pg_seo_fold_structured(false, 'both')['line'], 'off says nothing of the merchant facts');
 }
 
 function test_settings_seo_fold_ai()
@@ -122,6 +122,50 @@ function test_settings_seo_fold_ai()
 	);
 	pg_assert_same(lang('Training allowed') . ' · ' . lang('assistants kept out'), pg_seo_fold_ai(array('training' => true, 'agents' => false, 'llms' => false), true)['line'], 'no llms.txt word when it is off');
 	pg_assert_same(lang('Training not allowed'), pg_seo_fold_ai(array('training' => false, 'agents' => true, 'llms' => false), false)['line'], 'no assistants word without the firewall switches');
+}
+
+function test_settings_seo_fold_home_noindex()
+{
+	// The home page saying noindex keeps the site's front door out of the
+	// results, as the go-live check says (pg_launch_journey_step_state()).
+	$hidden = pg_seo_fold_search('My shop', 'What we sell', '', false, true);
+	pg_assert_same(lang('The home page asks search engines to stay away'), $hidden['line'], 'a noindex home page is told');
+	pg_assert_same(array(lang('Home page hidden'), 'pg-tone-amber'), $hidden['pill'], 'an amber Home page hidden pill');
+	pg_assert_true($hidden['attention'], 'a noindex home page asks for attention');
+
+	pg_assert_same(lang('Closed to every search engine'), pg_seo_fold_search('T', 'D', "User-agent: *\nDisallow: /", false, true)['line'], 'a closed site is told first');
+	pg_assert_same(lang('The home page asks search engines to stay away'), pg_seo_fold_search('', '', '', false, true)['line'], 'before the missing title');
+	pg_assert_false(pg_seo_fold_search('T', 'D', '', false, false)['attention'], 'an indexed home page: nothing to see');
+}
+
+function test_settings_seo_fold_site_icon_not_served()
+{
+	// A chosen icon the site cannot link (its file gone from Files, or no
+	// sizes drawn from it: pg_site_icon_page_head()) is told, not "chosen".
+	$missing = pg_seo_fold_site_icon('icon.png', true, '', 'missing');
+	pg_assert_same(pg_site_icon_error_text('missing'), $missing['line'], 'the file is gone');
+	pg_assert_same(array(lang('Not shown'), 'pg-tone-amber'), $missing['pill'], 'an amber Not shown pill');
+	pg_assert_true($missing['attention'], 'asks for attention');
+	pg_assert_same(pg_site_icon_error_text('engine'), pg_seo_fold_site_icon('icon.png', true, '', 'engine')['line'], 'no sizes drawn');
+	pg_assert_same(lang('No site icon yet'), pg_seo_fold_site_icon('', true, '', '')['line'], 'nothing chosen');
+
+	pg_assert_same('', pg_seo_fold_site_icon_fault(''), 'nothing chosen: no fault');
+	pg_assert_same('not_png', pg_seo_fold_site_icon_fault('icon.gif'), 'a picture the site never links');
+}
+
+function test_settings_seo_fold_merchant_partly()
+{
+	// Each block is printed on its own (pg_product_merchant_jsonld_parts()).
+	pg_assert_same('both', pg_seo_fold_merchant_told('TR', 0, 14), 'both told');
+	pg_assert_same('shipping', pg_seo_fold_merchant_told('TR', 500, -1), 'shipping alone');
+	pg_assert_same('returns', pg_seo_fold_merchant_told('TR', -1, 0), 'returns alone');
+	pg_assert_same('', pg_seo_fold_merchant_told('', 500, 14), 'no country: nothing told');
+	pg_assert_same('', pg_seo_fold_merchant_told('TR', -1, -1), 'neither filled');
+
+	pg_assert_same(lang('On') . ' · ' . lang('shipping told to Google Merchant'), pg_seo_fold_structured(true, 'shipping')['line'], 'shipping alone is told');
+	pg_assert_same(lang('On') . ' · ' . lang('returns told to Google Merchant'), pg_seo_fold_structured(true, 'returns')['line'], 'returns alone are told');
+	pg_assert_same(lang('On') . ' · ' . lang('shipping and returns told to Google Merchant'), pg_seo_fold_structured(true, 'both')['line'], 'both');
+	pg_assert_same(lang('On'), pg_seo_fold_structured(true, '')['line'], 'none');
 }
 
 function test_settings_seo_fold_pane_source()
@@ -167,6 +211,7 @@ function settings_seo_fold_test_drawn()
 		. "\$max_image_preview_large = 0;\n"
 		. "\$main_host_redirect = 0;\n"
 		. "\$indexnow_key = 'abc';\n"
+		. "\$seo_home_noindex = false;\n"
 		. "\$output_site_icon_picker = '';\n"
 		. "\$output_app_icon_picker = '';\n"
 		. "\$app_icon = '';\n"
