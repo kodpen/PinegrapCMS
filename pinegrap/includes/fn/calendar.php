@@ -146,11 +146,49 @@ function pg_calendar_view_date($date)
 
     if ((count($parts) != 3)
         || !ctype_digit($parts[0]) || !ctype_digit($parts[1]) || !ctype_digit($parts[2])
-        || !checkdate((int) $parts[0], (int) $parts[1], (int) $parts[2])) {
+        || !checkdate((int) $parts[0], (int) $parts[1], (int) $parts[2])
+        || ((int) $parts[2] < 1000) || ((int) $parts[2] > 9999)) {
         return '';
     }
 
     return sprintf('%02d-%02d-%04d', (int) $parts[0], (int) $parts[1], (int) $parts[2]);
+}
+
+/**
+ * The view a calendar view page draws. An upcoming page always draws the
+ * upcoming list; any other page takes the view asked for in the address,
+ * then the week on a phone, then the view kept in the session, then the
+ * page's default. The upcoming list draws no view picker, so a month or
+ * week page never takes it from the address or the session: a visitor
+ * would be held in it with no way back.
+ *
+ * @param mixed  $default_view the page's default view
+ * @param mixed  $asked_view   ?view= from the address, null when not given
+ * @param mixed  $kept_view    the view kept in the session, null when none
+ * @param string $device_type  'mobile' on a phone
+ * @return string '', 'monthly', 'weekly' or 'upcoming'
+ */
+function pg_calendar_view_kind($default_view, $asked_view, $kept_view, $device_type)
+{
+    if ($default_view === 'upcoming') {
+        return 'upcoming';
+    }
+
+    $views = array('', 'monthly', 'weekly');
+
+    if (is_string($asked_view) && in_array($asked_view, $views, true)) {
+        return $asked_view;
+    }
+
+    if ($device_type === 'mobile') {
+        return 'weekly';
+    }
+
+    if (is_string($kept_view) && in_array($kept_view, $views, true)) {
+        return $kept_view;
+    }
+
+    return in_array($default_view, $views, true) ? $default_view : 'monthly';
 }
 
 /**
@@ -302,11 +340,11 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     </div>';
                 } else {
                     // else this is for a front-end view
-                    $output_date_selection = '<a href="?date=' . h($decrease_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="button_3d_secondary software_button_small_secondary" class="previous">&lt;</a> 
+                    $output_date_selection = '<a href="?date=' . h($decrease_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="button_3d_secondary software_button_small_secondary previous">&lt;</a> 
 
                     <a href="?date" class="button_3d_secondary software_button_small_secondary this_month">' . lang('This Month') . '</a>
 
-                    <a href="?date=' . h($increase_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="button_3d_secondary software_button_small_secondary" class="next">&gt;</a> &nbsp; 
+                    <a href="?date=' . h($increase_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="button_3d_secondary software_button_small_secondary next">&gt;</a> &nbsp; 
 
                     <span style="font-weight: bold; vertical-align: middle; font-size: 150%">' . h(lang(date('F', $start_timestamp))) . ' ' . h(date('Y', $start_timestamp)) . '</span>';
                 }

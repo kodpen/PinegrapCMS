@@ -5471,6 +5471,12 @@ function ws_handle_action($action, $request)
         case 'ws_ref_search':
             $only = is_array($request['types'] ?? null) ? array_values(array_map('strval', $request['types'])) : null;
 
+            // The # list's words with no kind: every kind's own matches,
+            // drawn under its label (ws_ref_search_grouped()).
+            if (((string) ($request['type'] ?? '') === 'all') && ((int) ($request['per'] ?? 0) > 0) && ($only === null)) {
+                return ws_action_ok(array('items' => ws_ref_search_grouped($viewer, (string) ($request['q'] ?? ''), (int) $request['per'])));
+            }
+
             return ws_action_ok(array('items' => ws_ref_search($viewer, (string) ($request['type'] ?? ''), (string) ($request['q'] ?? ''), 8, $only)));
 
         case 'ws_record_refs':

@@ -1711,6 +1711,15 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
 
     $people = ws_people(array_map(function ($row) { return ($row['sender_kind'] === 'user') ? (int) $row['sender_id'] : 0; }, $rows));
 
+    // Readers' highlights made for everyone, drawn read only; a "For me"
+    // one is its maker's alone (highlights.php).
+    $highlights = ws_highlights_everyone_rows($ids);
+    $highlight_people = array();
+
+    if (!empty($highlights)) {
+        $highlight_people = ws_people(array_map('intval', array_column(array_merge(...array_values($highlights)), 'user_id')));
+    }
+
     // Files of the page: which are canvases (one query) and which live pages.
     $file_ids = array_values(array_filter(array_map(function ($row) { return (int) $row['file_id']; }, $rows)));
     $canvases = (!empty($file_ids) && function_exists('ws_canvas_message_states')) ? ws_canvas_message_states($file_ids) : array();
@@ -1793,6 +1802,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
             'task'      => null,
             'page'      => null,
             'reactions' => array_values($reactions[$id] ?? array()),
+            'highlights' => ws_highlights_guest_list($highlights[$id] ?? array(), $html, $highlight_people),
         );
 
         if ((int) $row['parent_id'] > 0) {

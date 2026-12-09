@@ -858,10 +858,20 @@
 
     var PASTE_MARKS = ['bold', 'italic', 'strike', 'highlight'];
 
+    // Elements whose background is the ground of what they hold, never a
+    // highlight: the blocks, lists, tables, quotes and code blocks.
+    var PASTE_GROUNDS = /^(P|DIV|H[1-6]|LI|BLOCKQUOTE|TR|TD|TH|CAPTION|THEAD|TBODY|TFOOT|SECTION|ARTICLE|ASIDE|HEADER|FOOTER|NAV|MAIN|ADDRESS|FIGURE|FIGCAPTION|DL|DT|DD|HR|BODY|HTML|CENTER|DETAILS|SUMMARY|FIELDSET|LEGEND|FORM|UL|OL|TABLE|PRE)$/;
+
+    // Background colours that paint nothing: no highlight, no page colour.
+    var PASTE_NO_COLOUR = ['transparent', 'none', 'inherit', 'initial', 'unset', 'white', 'window', '#fff', '#ffffff', 'rgb(255,255,255)', 'rgba(0,0,0,0)', 'rgba(255,255,255,1)'];
+
     // What an element's style attribute says of the marks: Google Docs marks
     // with font-weight and font-style on spans (its outer <b> says normal),
-    // Word with background and mso-highlight, and Word's list paragraphs
-    // carry mso-list (their bullet in a span of mso-list:Ignore).
+    // Word with mso-highlight, and Word's list paragraphs carry mso-list
+    // (their bullet in a span of mso-list:Ignore). colour is the background
+    // the element paints, '' for none: a browser's copy writes the computed
+    // background on every span, so it is only a highlight where pasteMarks()
+    // finds it on a run and not on what holds it.
     function pasteStyle(node) {
         var style = String((node.getAttribute && node.getAttribute('style')) || '').toLowerCase();
         var read = function (name) {
@@ -880,8 +890,8 @@
             bold: /^(bold|bolder|[6-9]00)$/.test(weight) ? true : (/^(normal|lighter|[1-5]00)$/.test(weight) ? false : null),
             italic: /^(italic|oblique)/.test(slant) ? true : ((slant === 'normal') ? false : null),
             strike: /line-through/.test(read('text-decoration') + ' ' + read('text-decoration-line')),
-            highlight: (!!marker && marker !== 'none') || (/^(#|rgb|hsl|[a-z]+$)/.test(colour)
-                && ['transparent', 'none', 'inherit', 'initial', 'unset', 'white', 'window', '#fff', '#ffffff', 'rgb(255,255,255)', 'rgba(0,0,0,0)', 'rgba(255,255,255,1)'].indexOf(colour) === -1),
+            highlight: !!marker && marker !== 'none',
+            colour: (/^(#|rgb|hsl|[a-z]+$)/.test(colour) && PASTE_NO_COLOUR.indexOf(colour) === -1) ? colour : '',
             keep: space ? /^pre/.test(space) : null,
             ignore: list === 'ignore',
             list: !!list && list !== 'ignore'
@@ -890,8 +900,19 @@
 
     // The marks an element puts on what it holds; its style wins over its
     // tag (Google Docs' <b style="font-weight:normal"> holds the whole text).
+    // A background colour is a highlight only on a run (an inline element)
+    // whose colour differs from the ground it stands on: the colour of the
+    // blocks around it, or the one the whole pasted piece shares (ctx.shared,
+    // the page's own: a dark theme, a tinted card).
     function pasteMarks(name, style, ctx) {
-        var next = { bold: ctx.bold, italic: ctx.italic, strike: ctx.strike, highlight: ctx.highlight, keep: ctx.keep, href: ctx.href };
+        var next = { bold: ctx.bold, italic: ctx.italic, strike: ctx.strike, highlight: ctx.highlight, keep: ctx.keep, href: ctx.href, ground: ctx.ground || '', shared: ctx.shared || '' };
+        var colour = style.colour || '';
+
+        if (colour && name && !PASTE_GROUNDS.test(name)) {
+            next.highlight = next.highlight || ((colour !== next.ground) && (colour !== next.shared));
+        } else if (colour) {
+            next.ground = colour;
+        }
 
         if (/^(B|STRONG|H[1-6])$/.test(name)) {
             next.bold = true;
@@ -1353,6 +1374,47 @@
         return [line(rows[0]), '| ' + rule.join(' | ') + ' |'].concat(rows.slice(1).map(line)).join('\n');
     }
 
+    // The background colour every word of a pasted piece stands on, '' when
+    // the words differ (some on none, or on another colour): the page's own,
+    // which a browser's copy writes on each span of a dark or tinted page.
+    function pasteShared(root) {
+        var seen = null;
+        var mixed = false;
+
+        (function walk(node, colour) {
+            if (mixed) {
+                return;
+            }
+
+            if (node.nodeType === 3) {
+                if (/[^\s\u00a0]/.test(String(node.nodeValue || ''))) {
+                    mixed = (seen !== null) && (seen !== colour);
+                    seen = colour;
+                }
+
+                return;
+            }
+
+            var name = (node.nodeType === 1) ? String(node.nodeName).toUpperCase() : '';
+
+            if (!name || PASTE_DROP.test(name)) {
+                return;
+            }
+
+            var style = pasteStyle(node);
+
+            if (style.ignore) {
+                return;
+            }
+
+            Array.prototype.forEach.call(node.childNodes || [], function (child) {
+                walk(child, style.colour || colour);
+            });
+        })(root, '');
+
+        return (!mixed && seen) ? seen : '';
+    }
+
     // A whole pasted document (its body) as the stored markup: empty lines
     // run together, an empty line after a list that words follow (the
     // server draws a list only where nothing follows it in its paragraph).
@@ -1361,7 +1423,7 @@
 
         out.headings = !!headings;
 
-        pasteWalk(root, out, { bold: false, italic: false, strike: false, highlight: false, keep: false, href: '' });
+        pasteWalk(root, out, { bold: false, italic: false, strike: false, highlight: false, keep: false, href: '', ground: '', shared: pasteShared(root) });
         pasteFlush(out);
 
         var lines = [];
@@ -1893,8 +1955,12 @@
         return !!(found && (found !== surface) && surface.contains(found));
     }
 
-    function shows(node) {
-        return /[^\s\u200b]/.test(node.nodeValue);
+    // The part of a text node a range covers.
+    function pickedText(node, range) {
+        var value = String(node.nodeValue || '');
+        var end = (node === range.endContainer) ? range.endOffset : value.length;
+
+        return value.slice((node === range.startContainer) ? range.startOffset : 0, end);
     }
 
     // Something worth keeping in a piece cut out of a mark: words, a line
@@ -2396,7 +2462,12 @@
             return state;
         }
 
-        var texts = textsIn(surface, range).filter(shows);
+        // Only the selected part of each text node counts, and a part of
+        // spaces alone does not: a double-click takes the word and the space
+        // after it, which starts the next, unmarked node.
+        var texts = textsIn(surface, range).filter(function (node) {
+            return /[^\s\u200b]/.test(pickedText(node, range));
+        });
 
         Object.keys(state).forEach(function (name) {
             state[name] = (texts.length > 0) && texts.every(function (node) { return !!markOf(node, surface, name); });
@@ -3262,8 +3333,8 @@
 
     function hideTip() {
         if (tip) {
-            // Matches painted by the find tip go with it.
-            if (tip.classList.contains('ws-find-tip')) {
+            // Matches painted by the find bar go with it.
+            if (tip.wsFindSurface) {
                 findPaint(null, null);
             }
 
@@ -3553,15 +3624,20 @@
         notifyFrame = window.requestAnimationFrame ? window.requestAnimationFrame(flush) : window.setTimeout(flush, 16);
     }
 
+    // The find bar stays while its box's text is clicked, and through a
+    // resize (a phone's keyboard opening): it is part of the box.
     document.addEventListener('mousedown', function (event) {
-        if (tip && !tip.contains(event.target)) {
+        if (tip && !tip.contains(event.target) && !(tip.wsFindSurface && tip.wsFindSurface.contains(event.target))) {
             hideTip();
         }
     }, true);
 
     window.addEventListener('resize', function () {
         hideBar();
-        hideTip();
+
+        if (!(tip && tip.wsFindSurface)) {
+            hideTip();
+        }
     });
 
     document.addEventListener('scroll', function (event) {
@@ -3575,14 +3651,16 @@
     function keyLabel(keys, mac) {
         var label = String(keys).replace(/Control\+/g, 'Ctrl+');
 
-        return mac ? label.replace(/Ctrl\+/g, '⌘') : label;
+        return mac ? label.replace(/Ctrl\+/g, '⌘').replace(/Alt\+/g, '⌥') : label;
     }
 
     // What the shortcut sheet lists, as [keys, label key]: the marks, undo
     // and redo, Enter as the box takes it where the box is an Editor (send:
     // true when Enter sends, as in the composer; 'ctrl' when Ctrl+Enter
-    // sends, as in its expanded box), Ctrl+F in an Editor, and the sheet itself.
-    function shortcutRows(send, editor) {
+    // sends, as in its expanded box), Ctrl+F in an Editor (channel: true in a
+    // message box, where it searches the channel), find and replace (Ctrl+H,
+    // Cmd+Option+F when mac is true) and the sheet itself.
+    function shortcutRows(send, editor, channel, mac) {
         var rows = [
             ['Control+B', 'fmt_bold'],
             ['Control+I', 'fmt_italic'],
@@ -3603,7 +3681,8 @@
         }
 
         if (editor) {
-            rows.push(['Control+F', 'find_title']);
+            rows.push(['Control+F', channel ? 'find_channel' : 'find_title']);
+            rows.push([mac ? 'Control+Alt+F' : 'Control+H', 'find_and_replace']);
         }
 
         rows.push(['Control+/', 'keys_title']);
@@ -3619,7 +3698,7 @@
         var saved = (range && surface.contains(range.startContainer)) ? range.cloneRange() : null;
         var editor = surface.wsEditor || null;
         var send = (editor && editor.options.onEnter) ? (editor.expanded ? 'ctrl' : !touchScreen()) : false;
-        var rows = shortcutRows(send, !!editor);
+        var rows = shortcutRows(send, !!editor, !!(editor && !editor.expanded && channelHere(editor)), MAC);
 
         hideBar();
         hideTip();
@@ -3857,16 +3936,45 @@
         }
     }
 
-    // The find tip over a writing box: Find and Replace with fields, Match
-    // case, previous and next, Replace and Replace all, the count in a live
-    // region. Matches are painted with the CSS Custom Highlight API where the
-    // browser has it, the text and its selection stay untouched while the
-    // tip is open; a replacement is a step of the box's undo. Escape or the
-    // close button puts the focus back with the current match selected.
-    function openFind(surface) {
+    // The channel a message box writes into, as the search palette reads it
+    // (assets/js/workspace_palette.js, PGWsKit.here()): the composer is the
+    // only Editor whose Enter sends. Null in a note, a drawer's box and
+    // wherever the palette is not on the page.
+    function channelHere(editor) {
+        if (!editor || !editor.options.onEnter || !window.PGWsPalette || !window.PGWsKit || !window.PGWsKit.here) {
+            return null;
+        }
+
+        var here = window.PGWsKit.here();
+
+        return (here && here.id) ? here : null;
+    }
+
+    // Ctrl+F in a message box: the search palette narrowed to the channel
+    // (its discussions included), a one-line selection as its words.
+    function searchChannel(surface, words) {
+        var range = selectionRange();
+        var picked = (typeof words === 'string') ? words
+            : ((range && !range.collapsed && surface.contains(range.commonAncestorContainer)) ? range.toString() : '');
+
+        hideBar();
+        hideTip();
+        window.PGWsPalette.open((picked && (picked.indexOf('\n') === -1)) ? { scope: 'here', query: picked } : { scope: 'here' });
+    }
+
+    // The find bar of a writing box: its first row, the Find field with the
+    // count inside it, previous, next, Match case, Replace (which unfolds
+    // the Replace with row) and Close. Matches are painted with the CSS
+    // Custom Highlight API where the browser has it, the text and its
+    // selection stay untouched while the bar is open; a replacement is a
+    // step of the box's undo. Escape or the close button puts the focus back
+    // with the current match selected. withReplace: opened by Ctrl+H, with
+    // the Replace with row unfolded.
+    function openFind(surface, withReplace) {
         var editor = surface.wsEditor;
         var range = selectionRange();
         var picked = (range && !range.collapsed && surface.contains(range.commonAncestorContainer)) ? range.toString() : '';
+        var here = channelHere(editor);
         var index = 0;
         var list = [];
         var matches = [];
@@ -3874,25 +3982,28 @@
         hideBar();
         hideTip();
 
-        tip = el('div', 'ws-link-tip ws-find-tip shadow');
-        tip.setAttribute('role', 'dialog');
+        tip = el('form', 'ws-find-bar');
+        tip.setAttribute('role', 'search');
         tip.setAttribute('aria-label', t('find_title'));
+        tip.wsFindSurface = surface;
 
         var mine = tip;
-        var form = el('form', 'd-flex flex-column gap-1');
-        var line = el('div', 'd-flex align-items-center gap-1');
+        var form = tip;
+        var line = el('div', 'ws-find-row');
+        var field = el('div', 'ws-find-field');
         var query = el('input', tipFieldClass(touchScreen()));
         var count = el('span', 'small fg-3 text-nowrap ws-find-count');
         var prev = button('pg-icon-button pg-icon-button-sm', '', 'bi-chevron-up', t('find_prev'));
         var next = button('pg-icon-button pg-icon-button-sm', '', 'bi-chevron-down', t('find_next'));
+        var caseBox = button('pg-icon-button pg-icon-button-sm', '', 'bi-alphabet-uppercase', t('find_case'));
+        var inChannel = here ? button('pg-button pg-button-quiet pg-button-sm ws-find-all d-none', t('find_in_channel', here.name), 'bi-search', '') : null;
+        var unfold = button('pg-button pg-button-quiet pg-button-sm ws-find-open', '', 'bi-arrow-left-right', '');
         var close = button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('find_close'));
-        var swap = el('div', 'd-flex align-items-center gap-1');
+        var swap = el('div', 'ws-find-row d-none');
+        var swapField = el('div', 'ws-find-field');
         var replace = el('input', tipFieldClass(touchScreen()));
         var one = button('pg-button pg-button-quiet pg-button-sm', t('find_replace'), '', '');
         var all = button('pg-button pg-button-quiet pg-button-sm', t('find_replace_all'), '', '');
-        var caseField = el('div', 'form-field small mb-0');
-        var caseBox = el('input', 'check');
-        var caseLabel = el('label', '', t('find_case'));
 
         query.type = 'text';
         query.placeholder = t('find_title');
@@ -3905,10 +4016,25 @@
 
         count.setAttribute('role', 'status');
         count.setAttribute('aria-live', 'polite');
-        line.appendChild(query);
-        line.appendChild(count);
+        field.appendChild(icon('bi-search'));
+        field.appendChild(query);
+        field.appendChild(count);
+        line.appendChild(field);
         line.appendChild(prev);
         line.appendChild(next);
+
+        caseBox.setAttribute('aria-pressed', editor.findCase ? 'true' : 'false');
+        line.appendChild(caseBox);
+        line.appendChild(el('span', 'ws-find-rule'));
+
+        if (inChannel) {
+            line.appendChild(inChannel);
+        }
+
+        // "Replace" names the row it unfolds; on a phone only its icon shows.
+        unfold.appendChild(el('span', 'ws-find-word', t('find_replace')));
+        unfold.title = t('find_replace');
+        line.appendChild(unfold);
         line.appendChild(close);
         form.appendChild(line);
 
@@ -3916,26 +4042,30 @@
         replace.placeholder = t('find_replace_with');
         replace.setAttribute('aria-label', t('find_replace_with'));
         replace.value = editor.findReplacement || '';
-        swap.appendChild(replace);
+        swapField.appendChild(icon('bi-arrow-return-right'));
+        swapField.appendChild(replace);
+        swap.appendChild(swapField);
         swap.appendChild(one);
         swap.appendChild(all);
         form.appendChild(swap);
 
-        caseBox.type = 'checkbox';
-        caseBox.id = 'ws-find-case-' + Math.random().toString(36).slice(2);
-        caseBox.checked = !!editor.findCase;
-        caseLabel.htmlFor = caseBox.id;
-        caseField.appendChild(caseBox);
-        caseField.appendChild(caseLabel);
-        form.appendChild(caseField);
+        var showReplace = function (open) {
+            swap.classList.toggle('d-none', !open);
+            unfold.classList.toggle('active', open);
+            unfold.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
 
-        // Reads the box again (it may have changed under the tip), paints the
+        showReplace(!!withReplace);
+
+        // Reads the box again (it may have changed under the bar), paints the
         // matches and says how many there are.
         var refresh = function (scroll) {
+            var matchCase = caseBox.getAttribute('aria-pressed') === 'true';
+
             list = findSegments(surface);
-            matches = findMatches(list.map(function (one) { return one.text; }).join(''), query.value, caseBox.checked);
+            matches = findMatches(list.map(function (one) { return one.text; }).join(''), query.value, matchCase);
             editor.findQuery = query.value;
-            editor.findCase = caseBox.checked;
+            editor.findCase = matchCase;
             editor.findReplacement = replace.value;
 
             if (index >= matches.length) {
@@ -3948,6 +4078,11 @@
             findPaint(ranges, current);
             count.textContent = matches.length ? t('find_count', index + 1, matches.length) : (query.value ? t('find_none') : '');
             [prev, next, one, all].forEach(function (control) { control.disabled = !matches.length; });
+
+            // Nothing in the box: the channel's messages are a click away.
+            if (inChannel) {
+                inChannel.classList.toggle('d-none', !!matches.length || !query.value.trim());
+            }
 
             if (scroll && current) {
                 var node = current.startContainer.parentNode;
@@ -4020,10 +4155,25 @@
 
         query.addEventListener('input', function () { index = 0; refresh(true); });
         replace.addEventListener('input', function () { editor.findReplacement = replace.value; });
-        caseBox.addEventListener('change', function () { index = 0; refresh(true); });
+        caseBox.addEventListener('click', function () {
+            caseBox.setAttribute('aria-pressed', (caseBox.getAttribute('aria-pressed') === 'true') ? 'false' : 'true');
+            index = 0;
+            refresh(true);
+        });
         prev.addEventListener('click', function () { step(-1); });
         next.addEventListener('click', function () { step(1); });
         close.addEventListener('click', back);
+
+        unfold.addEventListener('click', function () {
+            var open = swap.classList.contains('d-none');
+
+            showReplace(open);
+            (open ? replace : query).focus();
+        });
+
+        if (inChannel) {
+            inChannel.addEventListener('click', function () { searchChannel(surface, query.value.trim()); });
+        }
 
         one.addEventListener('click', function () {
             refresh(false);
@@ -4069,7 +4219,7 @@
             }
         });
 
-        // The box's own edits while the tip is open keep the count true.
+        // The box's own edits while the bar is open keep the count true.
         var heard = function () {
             if (tip === mine) {
                 refresh(false);
@@ -4080,19 +4230,51 @@
         };
 
         surface.addEventListener('input', heard);
-        tip.appendChild(form);
-        floatingHost(surface).appendChild(tip);
-        place(tip, surface.getBoundingClientRect(), false);
+
+        // The message box's first row, out to its edges; elsewhere along the
+        // top of the text, kept in view while the text scrolls.
+        var box = surface.parentNode;
+
+        if (box && box.classList && box.classList.contains('ws-composer')) {
+            box.insertBefore(tip, box.firstChild);
+        } else if (box) {
+            tip.classList.add('is-sticky');
+            box.insertBefore(tip, surface);
+        }
+
         refresh(true);
         query.focus();
         query.select();
     }
 
+    // Is this key Ctrl+H (Cmd+Option+F on a Mac, where Cmd+H hides the
+    // application and Cmd+Shift+H is the highlight)?
+    function findReplaceKey(event, mac) {
+        var key = String(event.key || '').toLowerCase();
+
+        if (mac) {
+            return !!event.metaKey && !!event.altKey && !event.shiftKey && !event.ctrlKey && ((event.code === 'KeyF') || (key === 'f'));
+        }
+
+        return !!event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && (key === 'h');
+    }
+
     // Keyboard shortcuts in any writing surface: Ctrl+B, Ctrl+I,
     // Ctrl+Shift+X, Ctrl+Shift+H (highlight), Ctrl+E (code), Ctrl+K (link),
-    // Ctrl+/ (the shortcut sheet) and, in a writing box, Ctrl+F (find and
-    // replace), Cmd on a Mac.
+    // Ctrl+/ (the shortcut sheet) and, in a writing box, Ctrl+F (the
+    // channel's search in a message box, find and replace elsewhere) and
+    // Ctrl+H (find and replace), Cmd on a Mac.
     function shortcut(surface, event) {
+        // Find and replace in a writing box, before the Alt guard: a Mac's
+        // key for it holds Option.
+        if (surface.wsEditor && findReplaceKey(event, MAC)) {
+            event.preventDefault();
+            event.stopPropagation();
+            openFind(surface, true);
+
+            return true;
+        }
+
         if (!(event.ctrlKey || event.metaKey) || event.altKey) {
             return false;
         }
@@ -4108,12 +4290,19 @@
             return true;
         }
 
-        // Ctrl+F in a writing box finds in the box; anywhere else, and in a
-        // table cell or a one-line field, the browser's own find runs.
+        // Ctrl+F in a channel's or discussion's message box searches the
+        // channel; in a note, the expanded box and a drawer's box it finds in
+        // the box. Anywhere else, and in a table cell or a one-line field,
+        // the browser's own find runs.
         if ((key === 'f') && !event.shiftKey && surface.wsEditor) {
             event.preventDefault();
             event.stopPropagation();
-            openFind(surface);
+
+            if (channelHere(surface.wsEditor) && !surface.wsEditor.expanded) {
+                searchChannel(surface);
+            } else {
+                openFind(surface, false);
+            }
 
             return true;
         }
@@ -4512,12 +4701,25 @@
                 && !this.node.querySelector('[data-token], .ws-rich-block, ul, ol, blockquote, hr, .ws-heading');
         },
 
-        // An emptied box keeps no stray <br>, so the placeholder shows again.
+        // An emptied box keeps no stray <br>, so the placeholder shows again,
+        // and no mark waits in it: neither one turned on at its caret nor the
+        // browser's own style of the words just deleted (a highlight's
+        // background), which the caret put back in place drops.
         tidy: function () {
             var empty = this.isEmpty();
 
             if (empty && this.node.innerHTML !== '') {
                 this.node.innerHTML = '';
+            }
+
+            if (empty && (waitingIn === this.node) && !this.node.wsComposing) {
+                forgetWaiting();
+            }
+
+            var range = empty ? selectionRange() : null;
+
+            if (range && range.collapsed && this.node.contains(range.startContainer) && !this.node.wsComposing) {
+                select(this.node, 0, this.node, 0);
             }
 
             this.node.classList.toggle('is-empty', empty);

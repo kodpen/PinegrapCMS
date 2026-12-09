@@ -11,7 +11,7 @@ module: cart_recovery
 ## Who writes it?
 - Only `includes/fn/cart_recovery.php`. `pg_cart_recovery_touch($order_id, $channel, $source_type, $source_id)` is the one touch writer; a second call with the same order, channel and source writes nothing. Its names are checked by pure `pg_cart_recovery_touch_args()`.
 - The abandoned-order mail: where it actually goes out, `email_campaign_job.php` (claim path) and Send now (`send_email_campaign.php`), not where `job.php` creates the campaign, so a delayed or cancelled campaign is no touch.
-- `?r=<reference code>`: `_eo_restore_cart_from_reference_code()` calls `pg_cart_recovery_restored()` when the session's cart changed; the order's last sent touch gets `clicked_at` and `restored_at` (first visit kept).
+- `?r=<reference code>`: `_eo_restore_cart_from_reference_code()` and the classic pages' `retrieve_order()` call `pg_cart_recovery_restored()` when the session's cart changed; the order's last sent touch gets `clicked_at` and `restored_at` (first visit kept).
 - WhatsApp single-use keys and a pop-up taken up on a page: `cart-recovery-whatsapp-page.md`.
 - `pg_order_complete()` reads `orders.order_date` before its first write (the completion rewrites it) and calls `pg_cart_recovery_completed()` after the abandoned campaigns are cancelled.
 

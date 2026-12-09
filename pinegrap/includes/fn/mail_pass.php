@@ -6,8 +6,8 @@
  * render of its page, before it is stored as a campaign's body. Mail
  * programs drop linked style sheets and most read no class rules, so a
  * designed body carries its look inline; the pass takes out what would only
- * weigh (stylesheet links, the page's CSS, scripts), writes every
- * var(--x, fallback) as its palette's colour or else its fallback (no mail
+ * weigh (stylesheet links, the page's CSS, scripts, comments), writes every
+ * var(--x, fallback) of a style value as its palette's colour or else its fallback (no mail
  * program knows the page's custom properties), puts in one small head style for phones and says
  * whether the design draws its own footer and whether the result is over
  * the size Gmail clips at. Pure: no database, no files.
@@ -112,6 +112,74 @@ function pg_mail_pass_tag_pattern()
 }
 
 /**
+ * A start tag with var() written in the values of its style and
+ * presentation attributes (style, fill, bgcolor …). A value that is a link
+ * or words (href, src, alt, title, value, data-*, aria-* …) keeps its
+ * var() as written: it is no style.
+ *
+ * @param string $tag
+ * @param array  $vars
+ * @return string
+ */
+function pg_mail_pass_tag_vars($tag, $vars = array())
+{
+    $tag = (string) $tag;
+
+    if (stripos($tag, 'var(') === false) {
+        return $tag;
+    }
+
+    $out = preg_replace_callback('/(\s)([^\s"\'>\/=]+)(\s*=\s*)("[^"]*"|\'[^\']*\'|[^\s"\'>]+)/', function ($m) use ($vars) {
+        $name = strtolower($m[2]);
+        $words = array('href', 'src', 'srcset', 'action', 'formaction', 'alt', 'title', 'value', 'content', 'placeholder', 'label', 'name', 'id', 'class');
+
+        if (in_array($name, $words, true) || (strpos($name, 'data-') === 0) || (strpos($name, 'aria-') === 0) || (strpos($name, 'on') === 0)) {
+            return $m[0];
+        }
+
+        return $m[1] . $m[2] . $m[3] . pg_mail_pass_var_fallbacks($m[4], $vars);
+    }, $tag);
+
+    return ($out === null) ? $tag : $out;
+}
+
+/**
+ * The head style put into a document: at the end of its head, at the start
+ * of a head that has no end tag, before the body of a document without a
+ * head, after the html tag of one with neither; a fragment becomes a
+ * document.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_mail_pass_put_head_style($html)
+{
+    $style = pg_mail_pass_head_style();
+
+    if (preg_match('#</head\s*>#i', $html)) {
+        return (string) preg_replace('#</head\s*>#i', $style . '</head>', $html, 1);
+    }
+
+    if (preg_match('#<head\b[^>]*>#i', $html, $m, PREG_OFFSET_CAPTURE)) {
+        $at = $m[0][1] + strlen($m[0][0]);
+
+        return substr($html, 0, $at) . $style . substr($html, $at);
+    }
+
+    if (preg_match('#<body\b#i', $html)) {
+        return (string) preg_replace('#<body\b#i', '<head>' . $style . '</head><body', $html, 1);
+    }
+
+    if (preg_match('#<html\b[^>]*>#i', $html, $m, PREG_OFFSET_CAPTURE)) {
+        $at = $m[0][1] + strlen($m[0][0]);
+
+        return substr($html, 0, $at) . '<head><meta charset="utf-8">' . $style . '</head>' . substr($html, $at);
+    }
+
+    return '<!DOCTYPE html><html><head><meta charset="utf-8">' . $style . '</head><body>' . $html . '</body></html>';
+}
+
+/**
  * The pass. The design marks its own footer block with data-pg-mail-footer;
  * the caller then leaves the fixed campaign footer out.
  *
@@ -128,20 +196,20 @@ function pg_mail_pass($html, $vars = array())
     $html = (string) preg_replace('#<script\b[^>]*>.*?</script\s*>#is', '', $html);
     $html = (string) preg_replace('#<style\b[^>]*>.*?</style\s*>#is', '', $html);
     $html = (string) preg_replace('#<link\b[^>]*>#i', '', $html);
+    // Comments too, which also hold no footer: a footer block commented out
+    // is not drawn, and the campaign's footer with its unsubscribe link must
+    // then stay. Outlook's conditional comments (<!--[if mso]>, <!-->,
+    // <!--<![endif]-->) are part of the layout and stay.
+    $html = (string) preg_replace('#<!--(?!\[|<!|>).*?-->#s', '', $html);
 
-    // Only inside tags: the words of a paragraph or a code sample that read
-    // var(--x, y) are text, not a style, and stay as written.
+    // Only in the style values of tags: the words of a paragraph, a code
+    // sample, a link or an alt text that read var(--x, y) are no style and
+    // stay as written.
     $html = (string) preg_replace_callback(pg_mail_pass_tag_pattern(), function ($m) use ($vars) {
-        return pg_mail_pass_var_fallbacks($m[0], $vars);
+        return pg_mail_pass_tag_vars($m[0], $vars);
     }, $html);
 
-    if (preg_match('#</head\s*>#i', $html)) {
-        $html = (string) preg_replace('#</head\s*>#i', pg_mail_pass_head_style() . '</head>', $html, 1);
-    } elseif (preg_match('#<body\b#i', $html)) {
-        $html = (string) preg_replace('#<body\b#i', '<head>' . pg_mail_pass_head_style() . '</head><body', $html, 1);
-    } else {
-        $html = '<!DOCTYPE html><html><head><meta charset="utf-8">' . pg_mail_pass_head_style() . '</head><body>' . $html . '</body></html>';
-    }
+    $html = pg_mail_pass_put_head_style($html);
 
     // Blank lines the removals left; a code block or text area keeps its
     // own, where a line break is content.

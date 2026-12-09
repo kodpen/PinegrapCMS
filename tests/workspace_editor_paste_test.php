@@ -82,7 +82,7 @@ function workspace_editor_paste_test_run($steps)
 
 	$script = "'use strict';\n";
 
-	foreach (array('CALC_LANGUAGES', 'CHECK', 'TITLE', 'LISTS', 'PASTE_DROP', 'PASTE_BLOCKS', 'PASTE_LINK', 'PASTE_MARKS') as $name) {
+	foreach (array('CALC_LANGUAGES', 'CHECK', 'TITLE', 'LISTS', 'PASTE_DROP', 'PASTE_BLOCKS', 'PASTE_LINK', 'PASTE_MARKS', 'PASTE_GROUNDS', 'PASTE_NO_COLOUR') as $name) {
 		$part = workspace_editor_lists_test_var($name);
 		pg_assert_true($part !== '', $name . ' is found');
 		$script .= $part;
@@ -90,7 +90,7 @@ function workspace_editor_paste_test_run($steps)
 
 	foreach (array('fenceOpen', 'fenceInfo', 'fenceClose', 'tableRow', 'tableAlignments', 'tableCells', 'startsBlock', 'headingLine', 'ruleLine', 'listLine', 'textBlocks', 'parseBlocks', 'wrapLines',
 		'pasteStyle', 'pasteMarks', 'pasteWords', 'pasteRunsMarkup', 'pasteRunMarkup', 'pasteLink', 'pasteFlush', 'pasteOut', 'pasteLine', 'pasteHeading', 'pasteWalk', 'pasteItems',
-		'pasteItem', 'pasteCheck', 'pasteRows', 'pasteTableRows', 'pasteMarkup', 'pasteSheet', 'pastedUrl', 'pastedFiles') as $name) {
+		'pasteItem', 'pasteCheck', 'pasteRows', 'pasteTableRows', 'pasteShared', 'pasteMarkup', 'pasteSheet', 'pastedUrl', 'pastedFiles') as $name) {
 		$part = workspace_editor_lists_test_function($name);
 		pg_assert_true($part !== '', $name . ' is found');
 		$script .= $part;
@@ -278,6 +278,35 @@ function test_workspace_editor_paste_office()
 		array('<!--StartFragment--><p>frag</p><!--EndFragment-->', 'frag'),
 		// Code from an editor: spaces kept where the source keeps them.
 		array('<div style="white-space: pre;"><div><span>if (a) {</span></div><div><span>    b();</span></div><div><span>}</span></div></div>', "if (a) {\n    b();\n}"),
+	));
+}
+
+// A background colour is a highlight only where a run sets it apart from
+// what holds it: a browser's copy writes a dark or tinted page's computed
+// background on every span, and that pastes as plain words.
+function test_workspace_editor_paste_page_background_is_no_highlight()
+{
+	workspace_editor_paste_test_cases(array(
+		// A dark page: the computed style on each copied span.
+		array('<span style="color: rgb(230, 237, 243); font-family: -apple-system, sans-serif; font-size: 16px; background-color: rgb(13, 17, 23);">Some words from a dark page</span>',
+			'Some words from a dark page'),
+		array('<span style="color: rgb(230, 237, 243); background-color: rgb(13, 17, 23);">dark </span><span style="color: rgb(230, 237, 243); background-color: rgb(13, 17, 23); font-weight: 700;">bold</span>',
+			'dark **bold**'),
+		// A tinted card or a striped row: the colour is the block's.
+		array('<div style="background-color: rgb(240, 244, 255);"><span style="background-color: rgb(240, 244, 255);">card</span> words</div>', 'card words'),
+		array('<table><tr><td style="background:#f2f2f2">a</td><td style="background:#f2f2f2"><span style="background-color:#f2f2f2">b</span></td></tr><tr><td>c</td><td>d</td></tr></table>',
+			"| a | b |\n| --- | --- |\n| c | d |"),
+		array('<p style="background-color: rgb(13, 17, 23)">line one</p><p>line two</p>', "line one\nline two"),
+		// A run set apart from its ground stays a highlight.
+		array('<div style="background-color: rgb(13, 17, 23);"><span style="background-color: rgb(13, 17, 23);">dark </span><span style="background-color: rgb(187, 128, 9);">marked</span></div>',
+			'dark ==marked=='),
+		// Google Docs: transparent runs beside a highlighted one.
+		array('<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-2"><p dir="ltr"><span style="font-size:11pt;background-color:transparent;font-weight:400;">plain </span>'
+			. '<span style="font-size:11pt;background-color:#ffff00;font-weight:400;">key point</span><span style="font-size:11pt;background-color:transparent;font-weight:400;"> after</span></p></b>',
+			'plain ==key point== after'),
+		// Word: mso-highlight is a highlight even on the whole piece.
+		array("<p class=MsoNormal><span style='background:yellow;mso-highlight:yellow'>all marked</span></p>", '==all marked=='),
+		array('<mark>all marked</mark>', '==all marked=='),
 	));
 }
 

@@ -206,7 +206,9 @@ function test_workspace_direct_files_open_to_its_two_people_only()
 	pg_assert_same('open', pg_ws_channel_file_verdict('direct', 3, true, true, false), 'one of its people');
 	pg_assert_same('refuse', pg_ws_channel_file_verdict('direct', 0, true, false, true), 'an administrator, inspection or not');
 	pg_assert_same('folder', pg_ws_channel_file_verdict('direct', 3, true, false, false), 'a user is left to the folder, given to its people only');
-	pg_assert_same('folder', pg_ws_channel_file_verdict('direct', 3, false, true, false), 'one of its people who left the team');
+	// Out of the team nobody reads a direct message (ws_direct_read_verdict());
+	// the folder right its people were given stays while they are out.
+	pg_assert_same('refuse', pg_ws_channel_file_verdict('direct', 3, false, true, false), 'one of its people who left the team');
 
 	pg_assert_contains('pg_explorer_direct_folders_hidden()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php'), 'the File Manager drops the folder for everybody else');
 }

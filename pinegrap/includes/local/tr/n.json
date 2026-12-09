@@ -3720,6 +3720,7 @@
     "Nothing matches the three.": "Üç seçime uyan bir şey yok.",
     "Nothing matches these filters.": "Bu filtrelere uyan kayıt yok.",
     "Nothing matches what you typed.": "Yazdığınızla eşleşen bir şey yok.",
+    "Nothing matches “{var:1}”.": "“{var:1}” ile eşleşen bir şey yok.",
     "Nothing more": "Başka bir şey yapma",
     "Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.": "Başka ödeme alınmaz ve abonelik sona erer; müşteriye e-posta gönderilir. Bu işlem geri alınamaz.",
     "Nothing more is charged. The subscription runs until the end of the period already paid, and the customer is e-mailed. This cannot be undone.": "Başka ödeme alınmaz. Abonelik ödenmiş dönemin sonuna kadar sürer ve müşteriye e-posta gönderilir. Bu işlem geri alınamaz.",

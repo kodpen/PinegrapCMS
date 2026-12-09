@@ -655,6 +655,16 @@ function pg_image_edit_validate($doc)
         return $result;
     }
 
+    // The Save animation dialog's choices an animation keeps (its
+    // animation.save): a language's copy is made with them. Any other
+    // member of a browser's animation is dropped by the save
+    // (pg_image_editor_animation_strip(), pg_image_editor_animation_doc_json()).
+    if (isset($doc['animation']) && is_array($doc['animation']) && array_key_exists('save', $doc['animation'])
+        && !pg_image_editor_animation_save_valid($doc['animation']['save'])) {
+        $result['error'] = 'animation';
+        return $result;
+    }
+
     // A text layer's corrections by hand, one per language: the server's
     // draw of a language reads them, so a malformed one is refused here.
     $lists = array(isset($doc['layers']) ? $doc['layers'] : array());
@@ -5415,11 +5425,70 @@ function pg_image_editor_binary_body($body)
 }
 
 /**
+ * Whether an animation's save is the Save animation dialog's choices:
+ * edge (the longest side in pixels, 1-8000) and fps (a rate a format
+ * offers) as whole numbers; loop (0 forever, else the times played,
+ * at most 65535) a whole number, dither and sound true or false, each
+ * optional; no other name. Pure.
+ *
+ * @param mixed $save the array decode
+ * @return bool
+ */
+function pg_image_editor_animation_save_valid($save)
+{
+    if (!is_array($save) || !isset($save['edge'], $save['fps'])) {
+        return false;
+    }
+
+    foreach ($save as $name => $value) {
+        if ((($name === 'dither') || ($name === 'sound')) && is_bool($value)) {
+            continue;
+        }
+
+        if (($name === 'edge') && is_int($value) && ($value >= 1) && ($value <= 8000)) {
+            continue;
+        }
+
+        if (($name === 'fps') && in_array($value, array(1, 10, 15, 20, 24, 25, 30), true)) {
+            continue;
+        }
+
+        if (($name === 'loop') && is_int($value) && ($value >= 0) && ($value <= 65535)) {
+            continue;
+        }
+
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * The save kept in an animation's document (animation.save), or null for a
+ * document with none: an animation saved before its save was kept. Works
+ * on the array and the object decode alike. Pure.
+ *
+ * @param mixed $doc
+ * @return array|null edge, fps and what else was chosen
+ */
+function pg_image_editor_animation_save_of($doc)
+{
+    if (is_object($doc)) {
+        $doc = json_decode(json_encode($doc), true);
+    }
+
+    $save = (is_array($doc) && isset($doc['animation']['save'])) ? $doc['animation']['save'] : null;
+
+    return pg_image_editor_animation_save_valid($save) ? $save : null;
+}
+
+/**
  * The document an animation file's version keeps: the browser's (decoded as
  * objects) with an animation member naming the file its frames are drawn
  * from (a saved canvas's file; 0 for a canvas not saved), the version_no of that file's base row and the
- * format; '' when it may not be kept (pg_file_versions_doc_storable()).
- * Pure.
+ * format, and the Save animation dialog's choices the browser sent
+ * (animation.save) when they pass pg_image_editor_animation_save_valid();
+ * '' when it may not be kept (pg_file_versions_doc_storable()). Pure.
  *
  * @return string JSON
  */
@@ -5433,8 +5502,13 @@ function pg_image_editor_animation_doc_json($doc, $source_id, $base_no, $format)
 
     // The base is the source file's version, so it is not written into
     // source.base, which names a version of the file the row belongs to.
+    $save = pg_image_editor_animation_save_of($doc);
     $doc = pg_image_editor_doc_svg_clean($doc);
     $doc->animation = (object) array('source' => (int) $source_id, 'base' => (int) $base_no, 'format' => (string) $format);
+
+    if ($save !== null) {
+        $doc->animation->save = (object) $save;
+    }
     $json = json_encode($doc, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
     return (is_string($json) && pg_file_versions_doc_storable($json)) ? $json : '';

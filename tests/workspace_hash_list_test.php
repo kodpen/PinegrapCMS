@@ -1,0 +1,270 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the # list of the Workspace writing boxes. The server's part
+ * (includes/workspace/refs.php): the tone of a record's status pill
+ * (ws_ref_status_tone()), what a found record's row draws
+ * (ws_ref_search_row()), and the grouped answer to words typed with no
+ * kind. The client's part (assets/js/workspace.js), run under Node: the
+ * results grouped by kind (hashGroups()), the recent list's order and cap
+ * (hashRecentAdd()), the kind word typed with a space (hashTypedKind()),
+ * and the order and tone of the kinds' cells (hashKinds()).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// Each kind's stored codes take the look's tones; a code with no pill, or a
+// kind with none, answers ''.
+function test_workspace_hash_list_status_tone()
+{
+	pg_assert_same('teal', ws_ref_status_tone('order', 'complete'), 'a complete order');
+	pg_assert_same('rose', ws_ref_status_tone('order', 'cancelled'), 'a cancelled order');
+	pg_assert_same('amber', ws_ref_status_tone('invoice', 'partially_paid'), 'a part-paid invoice');
+	pg_assert_same('teal', ws_ref_status_tone('invoice', 'paid'), 'a paid invoice');
+	pg_assert_same('violet', ws_ref_status_tone('erp_quote', 'invoiced'), 'an invoiced quote');
+	pg_assert_same('gray', ws_ref_status_tone('product', 'disabled'), 'a switched-off product');
+	pg_assert_same('', ws_ref_status_tone('product', ''), 'a product that is on');
+	pg_assert_same('blue', ws_ref_status_tone('task', 'doing'), 'a task under way');
+	pg_assert_same('', ws_ref_status_tone('user_account', 'Manager'), 'a user has no status pill');
+	pg_assert_same('', ws_ref_status_tone('order', 'unknown'), 'a code no map knows');
+}
+
+// The end text leaves the detail; a status with a tone becomes the pill, one
+// without stays in the detail.
+function test_workspace_hash_list_search_row()
+{
+	$order = ws_ref_search_row(array('meta' => 'Kodpen · ₺767,69', 'status' => 'Complete', 'end' => '₺767,69', 'tone' => 'teal'));
+
+	pg_assert_same('Kodpen', $order['detail'], 'the total leaves the detail');
+	pg_assert_same('₺767,69', $order['end'], 'the total is the end');
+	pg_assert_same(array('label' => 'Complete', 'tone' => 'teal'), $order['status'], 'the status is a pill');
+
+	$user = ws_ref_search_row(array('meta' => 'ayse@example.com', 'status' => 'Manager'));
+
+	pg_assert_same('ayse@example.com · Manager', $user['detail'], 'a status with no tone stays in the detail');
+	pg_assert_same('', $user['end'], 'no end');
+	pg_assert_same(null, $user['status'], 'no pill');
+
+	$task = ws_ref_search_row(array('meta' => '12.12.2026', 'status' => 'To do', 'end' => '12.12.2026', 'tone' => 'gray'));
+
+	pg_assert_same('', $task['detail'], 'the due date is the end, not the detail too');
+	pg_assert_same('12.12.2026', $task['end'], 'the due date');
+
+	$page = ws_ref_search_row(array('meta' => '', 'status' => ''));
+
+	pg_assert_same(array('detail' => '', 'end' => '', 'status' => null), $page, 'a page has nothing beside its name');
+}
+
+// ws_ref_search() hands each row the list's parts; the resolver gives the
+// ends and tones of the kinds that have them; the action answers the
+// grouped search only for the # list's words with no kind.
+function test_workspace_hash_list_wiring()
+{
+	pg_assert_true(strpos(pg_test_function_source('ws_ref_search'), '+ ws_ref_search_row($ref)') !== false, 'each found row carries detail, end and status');
+
+	$resolve = pg_test_function_source('ws_refs_resolve');
+
+	foreach (array('order', 'product', 'invoice', 'erp_account', 'receipt', 'edoc', 'erp_quote', 'cart_quote', 'waybill', 'booking', 'task') as $kind) {
+		pg_assert_true(strpos($resolve, "\$finish('" . $kind . "'") !== false, $kind . ' gives its end and tone');
+	}
+
+	$grouped = pg_test_function_source('ws_ref_search_grouped');
+
+	pg_assert_true(strpos($grouped, 'ws_ref_types($viewer)') !== false, 'only the kinds the reader may tag');
+	pg_assert_true(strpos($grouped, '< 2') !== false, 'two characters at least');
+
+	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+
+	pg_assert_true(strpos($actions, 'ws_ref_search_grouped($viewer') !== false, 'ws_ref_search answers the grouped search');
+}
+
+// One "function name(" of workspace.js up to the closing brace at its own
+// indent.
+function workspace_hash_list_test_function($name)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$start = strpos($source, "\n    function " . $name . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	$end = strpos($source, "\n    }\n", (int) $start);
+
+	return (string) substr($source, (int) $start, (int) $end - (int) $start) . "\n    }\n";
+}
+
+// Runs a body of JavaScript under Node beside the list's pure functions and
+// answers what it printed as JSON; null when Node is not installed.
+function workspace_hash_list_test_node($body)
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$script = "'use strict';\n";
+
+	foreach (array('foldText', 'hashKinds', 'hashTypedKind', 'hashGroups', 'hashRecentAdd') as $name) {
+		$text = workspace_hash_list_test_function($name);
+		pg_assert_true($text !== '', $name . ' is found');
+		$script .= $text;
+	}
+
+	$script .= "\nconsole.log(JSON.stringify((function () {\n" . $body . "\n})()));\n";
+
+	$file = tempnam(sys_get_temp_dir(), 'pgwshash');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	$printed = implode("\n", $out);
+	pg_assert_same(0, $code, $printed);
+	$answer = json_decode($printed, true);
+	pg_assert_true(is_array($answer), 'Node printed JSON: ' . $printed);
+
+	return is_array($answer) ? $answer : array();
+}
+
+// The kinds a reader may tag, as ws_ref_types() gives them to the client.
+function workspace_hash_list_test_types()
+{
+	return json_encode(array(
+		'order'   => array('label' => 'Order', 'icon' => 'bi-bag-check', 'prefixes' => array('sip', 'siparis', 'sipariş', 'order', 'o')),
+		'product' => array('label' => 'Product', 'icon' => 'bi-box-seam', 'prefixes' => array('urun', 'ürün', 'product', 'p')),
+		'contact' => array('label' => 'Contact', 'icon' => 'bi-person-vcard', 'prefixes' => array('kisi', 'kişi', 'contact', 'k')),
+		'new_one' => array('label' => 'New one', 'icon' => 'bi-star', 'prefixes' => array('yeni')),
+		'task'    => array('label' => 'Task', 'icon' => 'bi-check2-square', 'prefixes' => array('gorev', 'görev', 'task', 'g')),
+	));
+}
+
+// Words with no kind: each kind's records under it in the kinds' order,
+// three at most, with how many came; a kind the order does not name comes
+// last; a kind with nothing found is left out.
+function test_workspace_hash_list_groups_by_kind()
+{
+	$answer = workspace_hash_list_test_node('
+		var items = [
+			{ type: "product", id: 1 }, { type: "order", id: 9 }, { type: "product", id: 2 },
+			{ type: "other", id: 5 }, { type: "product", id: 3 }, { type: "product", id: 4 }, { type: "order", id: 8 }
+		];
+		return hashGroups(items, ["order", "contact", "product"], 3).map(function (group) {
+			return [group.kind, group.count, group.items.map(function (item) { return item.id; }), group.more];
+		});');
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('order', 2, array(9, 8), false),
+		array('product', 4, array(1, 2, 3), true),
+		array('other', 1, array(5), false),
+	), $answer);
+}
+
+// The recent picks: the newest first, a tag never twice, three at most;
+// a stored list that is no list is read as none.
+function test_workspace_hash_list_recent_order_and_cap()
+{
+	$answer = workspace_hash_list_test_node('
+		var list = [];
+		["<#order:1>", "<#product:2>", "<#order:1>", "<#task:3>", "<#contact:4>"].forEach(function (token) {
+			list = hashRecentAdd(list, { token: token }, 3);
+		});
+		return {
+			list: list.map(function (item) { return item.token; }),
+			broken: hashRecentAdd("x", { token: "<#page:5>" }, 3).map(function (item) { return item.token; }),
+			holes: hashRecentAdd([null, { label: "no token" }, { token: "<#file:6>" }], { token: "<#page:5>" }, 3).map(function (item) { return item.token; })
+		};');
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('<#contact:4>', '<#task:3>', '<#order:1>'), $answer['list'], 'newest first, no twice, three at most');
+	pg_assert_same(array('<#page:5>'), $answer['broken'], 'a stored value that is no list');
+	pg_assert_same(array('<#page:5>', '<#file:6>'), $answer['holes'], 'entries without a tag are dropped');
+}
+
+// "#sip 11": a kind's word and a space pick the kind, in Turkish letters or
+// plain; a word that names no kind, or no space yet, picks none.
+function test_workspace_hash_list_typed_kind()
+{
+	$answer = workspace_hash_list_test_node('
+		var types = ' . workspace_hash_list_test_types() . ';
+		return ["sip 11", "SİPARİŞ 11", "siparis ", "ürün kupa mavi", "kisi", "kupa 12", "", "k ayşe"].map(function (query) {
+			return hashTypedKind(query, types);
+		});');
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('type' => 'order', 'search' => '11'), $answer[0], 'the short word');
+	pg_assert_same(array('type' => 'order', 'search' => '11'), $answer[1], 'Turkish capitals fold');
+	pg_assert_same(array('type' => 'order', 'search' => ''), $answer[2], 'the word and a space: the kind, nothing searched yet');
+	pg_assert_same(array('type' => 'product', 'search' => 'kupa mavi'), $answer[3], 'the words after it stay whole');
+	pg_assert_same(null, $answer[4], 'no space yet');
+	pg_assert_same(null, $answer[5], 'a word that names no kind');
+	pg_assert_same(null, $answer[6], 'nothing typed');
+	pg_assert_same(array('type' => 'contact', 'search' => 'ayşe'), $answer[7], 'a one-letter word');
+}
+
+// The kinds' cells: in the drawing's order (the work, the shop, people, the
+// books, the site), each in its area's tone; only the kinds given, and one
+// the order does not name last, in gray.
+function test_workspace_hash_list_kinds_order_and_tone()
+{
+	$answer = workspace_hash_list_test_node('
+		return hashKinds(' . workspace_hash_list_test_types() . ').map(function (kind) {
+			return [kind.key, kind.tone, kind.label];
+		});');
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('task', 'violet', 'Task'),
+		array('order', 'teal', 'Order'),
+		array('product', 'amber', 'Product'),
+		array('contact', 'blue', 'Contact'),
+		array('new_one', 'gray', 'New one'),
+	), $answer);
+}
+
+// The wiring of the list in workspace.js: no chip row, the kinds as cells
+// the keys walk, Backspace and × take the kind off, a pick is remembered,
+// the grouped search is asked for words with no kind.
+function test_workspace_hash_list_client_wiring()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_true(strpos($source, 'ws-picker-types') === false, 'the sideways chip row is gone');
+	pg_assert_true(strpos($source, "querySelectorAll('.ws-picker-item, .ws-hash-kind')") !== false, 'the arrows walk the rows, then the cells');
+	pg_assert_true(strpos($source, "(event.key === 'Backspace') && (this.pickerMode === 'record')") !== false, 'Backspace in an empty query takes the kind off');
+	pg_assert_true(strpos($source, 'hashRemember(item);') !== false, 'a tagged record is remembered');
+	pg_assert_true(strpos($source, "{ type: 'all', q: search, per: 10 }") !== false, 'words with no kind ask for every kind\'s own matches');
+	pg_assert_true(strpos($source, "el('div', 'ws-picker ws-hash')") !== false, 'every list of the box takes the frame');
+
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_true(strpos($css, '.ws-picker.ws-hash {') !== false, 'the frame');
+	pg_assert_true(strpos($css, 'grid-template-columns: repeat(8, minmax(0, 1fr));') !== false, 'the kinds in a grid of eight');
+}

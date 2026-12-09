@@ -45,6 +45,17 @@ function ws_canvas_photo_sources()
 }
 
 /**
+ * The last page the search route takes (its page parameter's max): a page
+ * past it is never offered as a next one. Pure.
+ *
+ * @return int
+ */
+function ws_canvas_photo_page_max()
+{
+    return 50;
+}
+
+/**
  * Whether an address may be asked: https on one of the two sources' fixed
  * hosts, without a port, a user or a password. Pure.
  *
@@ -438,6 +449,31 @@ function ws_canvas_stock_refusal($got)
 }
 
 /**
+ * A source's answer to a search page read as the route answers it. A page
+ * the source refuses as unknown (Openverse's 400 past its last page or past
+ * what a keyless caller may page through) is an empty last page; a next page
+ * is offered only within the route's pages. Pure.
+ *
+ * @param string     $source
+ * @param array|null $got  ws_canvas_photo_get()
+ * @param int        $page
+ * @return array error ('' or 'busy', 'down'), photos, more
+ */
+function ws_canvas_photo_search_read($source, $got, $page)
+{
+    $error = ws_canvas_stock_refusal($got);
+
+    if ($error !== '') {
+        return array('error' => ($error === 'missing') ? '' : $error, 'photos' => array(), 'more' => false);
+    }
+
+    $body = json_decode($got['body'], true);
+    $list = ($source === 'unsplash') ? ws_canvas_photo_unsplash_list($body, $page) : ws_canvas_photo_openverse_list($body);
+
+    return array('error' => '', 'photos' => $list['photos'], 'more' => $list['more'] && ((int) $page < ws_canvas_photo_page_max()));
+}
+
+/**
  * A page of a source's search.
  *
  * @param string $source
@@ -450,16 +486,8 @@ function ws_canvas_photo_search($source, $q, $page, $key)
 {
     $unsplash = ($source === 'unsplash');
     $got = ws_canvas_photo_get($unsplash ? ws_canvas_photo_unsplash_search_url($q, $page) : ws_canvas_photo_openverse_search_url($q, $page), $unsplash ? $key : '');
-    $error = ws_canvas_stock_refusal($got);
 
-    if ($error !== '') {
-        return array('error' => ($error === 'missing') ? 'down' : $error, 'photos' => array(), 'more' => false);
-    }
-
-    $body = json_decode($got['body'], true);
-    $list = $unsplash ? ws_canvas_photo_unsplash_list($body, $page) : ws_canvas_photo_openverse_list($body);
-
-    return array('error' => '', 'photos' => $list['photos'], 'more' => $list['more']);
+    return ws_canvas_photo_search_read($source, $got, $page);
 }
 
 /**
@@ -540,6 +568,22 @@ function ws_canvas_photo_checked($bytes)
 }
 
 /**
+ * The name a kept Openverse photo's file starts with: its title without
+ * dots, since every part after a dot counts as an extension and one the
+ * upload rules refuse ("flickr.com.png") would stop the file from being
+ * kept; 'Openverse' for no title. Pure.
+ *
+ * @param string $title
+ * @return string
+ */
+function ws_canvas_photo_file_stem($title)
+{
+    $stem = trim(preg_replace('~[.\s]+~u', ' ', (string) $title) ?? '');
+
+    return ($stem !== '') ? $stem : 'Openverse';
+}
+
+/**
  * An Openverse photo downloaded and kept as a file of $folder: the full
  * size from its thumbnail proxy, else the plain thumbnail (as the panel
  * fetches it), within the channel's upload size and checked as a picture.
@@ -570,7 +614,7 @@ function ws_canvas_photo_keep($record, $folder, $user)
         return null;
     }
 
-    $file = pg_image_editor_keep_picture($picture[0], $picture[1], (int) $folder, $user, ($record['title'] !== '') ? $record['title'] : 'Openverse');
+    $file = pg_image_editor_keep_picture($picture[0], $picture[1], (int) $folder, $user, ws_canvas_photo_file_stem($record['title']));
 
     return ($file === null) ? null : $file + array('width' => $picture[2], 'height' => $picture[3]);
 }

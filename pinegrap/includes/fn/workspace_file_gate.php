@@ -53,22 +53,49 @@ function pg_ws_channel_file_verdict($kind, $role, $ws_member, $in_channel, $audi
 
     // Any other user is left to the folder: a view right given by hand on
     // Edit User stays theirs. Staff pass every private folder, so they are
-    // refused here.
-    return ((int) $role >= 3) ? 'folder' : 'refuse';
+    // refused here. A user out of the team who is still among the channel's
+    // members (their Workspace right was taken) holds the view right the
+    // channel gave, not one given by hand: refused too.
+    if ((int) $role >= 3) {
+        return $in_channel ? 'refuse' : 'folder';
+    }
+
+    return 'refuse';
 }
 
 /**
- * What get_file.php does with a file of a note's folder no public channel
- * opened to the team: staff who do not read the note are refused (a note
- * gives administrators nothing by rank, but staff pass every private
- * folder); anybody else is left to the folder, whose view right follows
- * the note's readers.
+ * What get_file.php does with a file of a note's folder no channel opened:
+ * staff who do not read the note are refused (a note gives administrators
+ * nothing by rank, but staff pass every private folder); anybody else is
+ * left to the folder, whose view right follows the note's readers. Out of
+ * the team, nobody reads a note: staff are refused, and so is a user among
+ * its readers, whose view right the note gave.
  *
  * @param int  $role   the visitor's role (3 when not signed in)
  * @param bool $reader the visitor reads the note (ws_note_readers())
+ * @param bool $team   the visitor is in the team (pg_ws_file_team())
  * @return string folder or refuse
  */
-function pg_ws_note_file_verdict($role, $reader)
+function pg_ws_note_file_verdict($role, $reader, $team = true)
 {
+    if (!$team && (((int) $role < 3) || $reader)) {
+        return 'refuse';
+    }
+
     return (((int) $role < 3) && !$reader) ? 'refuse' : 'folder';
+}
+
+/**
+ * Whether an account is in the team, as ws_rights() says: staff unless
+ * marked "Not in the team", a user with the Workspace right unless so
+ * marked.
+ *
+ * @param int  $role             user.user_role
+ * @param bool $excluded         ws_profiles.excluded
+ * @param bool $manage_workspace user.manage_workspace
+ * @return bool
+ */
+function pg_ws_file_team($role, $excluded, $manage_workspace)
+{
+    return !$excluded && (((int) $role < 3) || $manage_workspace);
 }
