@@ -847,6 +847,7 @@
 - bug-hunt-areas-workspace-one-table.md: Bug hunt of the Workspace one table (2026-12-05, PR #13583): the channel table card's store and read (OT1), Data table store, rows, bin, starters; three fixes, what read clean, what is left
 - bug-hunt-areas-workspace-phone.md: The bug hunt of a Workspace channel at phone width after the writing box change (#10495), 2026-11-20: what it fixed, the issues it opened, what read clean
 - bug-hunt-areas-workspace-search.md: Bug hunt of the Workspace search box (Ctrl+K, palette.php, PR #13658): direct message named "#", task search and the Turkish i, people order; what read clean and was left
+- bug-hunt-areas-workspace-shared-channel-agents.md: Bug hunt of the agents in a Workspace channel shared with a guest (2026-12-09, after SG1 #14683): the API switch fault fixed, what read clean, what was left and why
 - bug-hunt-areas-workspace-tags.md: Bug hunt of Workspace tags (refs.php, 2026-12-05, PR #13591): five faults fixed in how tags and a record's Workspace drawer are drawn and searched, what read clean, issue #13594
 - bug-hunt-areas-workspace-tasks-time.md: Bug hunt 28, Workspace tasks and time (2026-11-24, PR #11413): timer in two tabs and over midnight, a task changed while its timer runs, totals, who edits another's time, a repeat made twice
 - bug-hunt-areas-workspace-voice.md: The bug hunt of Workspace voice messages (V3-V5, VA1-VA6), 2026-11-26, #11809: five faults fixed in the transcript job, the voice ask and the speech answer; what read clean and what was left [decision: here]
