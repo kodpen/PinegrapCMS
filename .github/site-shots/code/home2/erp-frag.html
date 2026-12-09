@@ -13,50 +13,81 @@
 </div>
 </div>
 </div>
-<div id="nx-erp" class="nx-try nx-flow">
-<ol class="nx-try-steps" role="tablist" aria-label="From the order to the books">
-<li><button type="button" role="tab" id="nx-erp-t1" aria-controls="nx-erp-p1" aria-selected="true" data-url="yoursite.com/pinegrap/<b>view_orders.php</b>"><span class="nx-try-n"><i class="bi bi-cart3" aria-hidden="true"></i></span><b>Orders come in</b><small>The web store, eBay, Etsy and the counter land in one list. Paid, packed and delivered at a glance.</small><em></em></button></li>
-<li><button type="button" role="tab" id="nx-erp-t2" aria-controls="nx-erp-p2" aria-selected="false" data-url="yoursite.com/pinegrap/<b>erp_invoices.php</b>"><span class="nx-try-n"><i class="bi bi-receipt" aria-hidden="true"></i></span><b>Invoices go out</b><small>An order becomes an invoice in one click. E-invoices go out through your provider, and due dates are watched for you.</small><em></em></button></li>
-<li><button type="button" role="tab" id="nx-erp-t3" aria-controls="nx-erp-p3" aria-selected="false" data-url="yoursite.com/pinegrap/<b>erp_accounts.php</b>"><span class="nx-try-n"><i class="bi bi-people" aria-hidden="true"></i></span><b>Balances stay right</b><small>Customers and suppliers with their balances, credit limits and own prices. A statement is one click away.</small><em></em></button></li>
-<li><button type="button" role="tab" id="nx-erp-t4" aria-controls="nx-erp-p4" aria-selected="false" data-url="yoursite.com/pinegrap/<b>erp_stock.php</b>"><span class="nx-try-n"><i class="bi bi-box-seam" aria-hidden="true"></i></span><b>Stock keeps its cost</b><small>Purchase invoices bring goods in at cost, sales take them out, and minimum stock warns before a product runs out.</small><em></em></button></li>
-<li><button type="button" role="tab" id="nx-erp-t5" aria-controls="nx-erp-p5" aria-selected="false" data-url="yoursite.com/pinegrap/<b>erp_dashboard.php</b>"><span class="nx-try-n"><i class="bi bi-bank" aria-hidden="true"></i></span><b>Money at a glance</b><small>Tills and bank, what is overdue and by whom, and what the month earned. Every figure opens the screen behind it.</small><em></em></button></li>
+<ol class="nx-o2c" aria-label="One order on its way to the books" data-aos="fade-up" data-aos-duration="1000" data-aos-once="true">
+<li class="nx-o2c-step" style="--i:0">
+<p class="nx-o2c-k"><span class="nx-o2c-n">1</span><span>Store</span></p>
+<div class="nx-o2c-card">
+<div class="nx-o2c-h"><i class="bi bi-cart3" aria-hidden="true"></i><b>Order #1048</b><span class="nx-o2c-tag">Paid</span></div>
+<p class="nx-o2c-sub">Bluebell Bakery · Web store</p>
+<ul class="nx-o2c-rows">
+<li><span>Walnut serving board × 2</span><span>$96.00</span></li>
+<li><span>Linen napkins × 3</span><span>$59.00</span></li>
+<li><span>Tax</span><span>$31.00</span></li>
+</ul>
+<p class="nx-o2c-sum"><span>Total</span><b>$186.00</b></p>
+</div>
+<p class="nx-o2c-c"><b>The order comes in</b><span>From the web store, eBay, Etsy or the counter.</span></p>
+<span class="nx-o2c-go" aria-hidden="true"><i></i></span>
+</li>
+<li class="nx-o2c-step" style="--i:1">
+<p class="nx-o2c-k"><span class="nx-o2c-n">2</span><span>Invoice</span></p>
+<div class="nx-o2c-card">
+<div class="nx-o2c-h"><i class="bi bi-receipt" aria-hidden="true"></i><b>Invoice INV-0412</b><span class="nx-o2c-tag">E-invoice sent</span></div>
+<p class="nx-o2c-sub">From order #1048 · Due Dec 23</p>
+<ul class="nx-o2c-rows">
+<li><span>Subtotal</span><span>$155.00</span></li>
+<li><span>Tax 20%</span><span>$31.00</span></li>
+</ul>
+<p class="nx-o2c-sum"><span>Total</span><b>$186.00</b></p>
+</div>
+<p class="nx-o2c-c"><b>It becomes an invoice</b><span>One click, and the e-invoice goes out through your provider.</span></p>
+<span class="nx-o2c-go" aria-hidden="true"><i></i></span>
+</li>
+<li class="nx-o2c-step" style="--i:2">
+<p class="nx-o2c-k"><span class="nx-o2c-n">3</span><span>Account</span></p>
+<div class="nx-o2c-card">
+<div class="nx-o2c-h"><i class="bi bi-person-vcard" aria-hidden="true"></i><b>Bluebell Bakery</b><span class="nx-o2c-tag">Settled</span></div>
+<p class="nx-o2c-sub">Customer account</p>
+<ul class="nx-o2c-rows">
+<li><span>INV-0412</span><span>+$186.00</span></li>
+<li><span>Bank transfer</span><span>−$186.00</span></li>
+</ul>
+<p class="nx-o2c-sum"><span>Balance</span><b>$0.00</b></p>
+</div>
+<p class="nx-o2c-c"><b>The balance stays right</b><span>The payment closes the invoice on the customer's account.</span></p>
+<span class="nx-o2c-go" aria-hidden="true"><i></i></span>
+</li>
+<li class="nx-o2c-step" style="--i:3">
+<p class="nx-o2c-k"><span class="nx-o2c-n">4</span><span>Cash</span></p>
+<div class="nx-o2c-card">
+<div class="nx-o2c-h"><i class="bi bi-bank" aria-hidden="true"></i><b>Main bank account</b><span class="nx-o2c-tag">+$186.00</span></div>
+<p class="nx-o2c-sub">Today · Bluebell Bakery</p>
+<div class="nx-o2c-bars" aria-hidden="true"><i style="--h:38%"></i><i style="--h:55%"></i><i style="--h:47%"></i><i style="--h:68%"></i><i style="--h:59%"></i><i style="--h:80%"></i><i style="--h:92%"></i></div>
+<p class="nx-o2c-sum"><span>Balance</span><b>$51,620.75</b></p>
+</div>
+<p class="nx-o2c-c"><b>The cash shows up</b><span>Bank and tills update, and the month adds up by itself.</span></p>
+</li>
 </ol>
-<p class="nx-flow-cap" aria-hidden="true"></p>
-<div class="nx-try-stage" data-aos="fade-up" data-aos-duration="1000" data-aos-once="true">
+<figure class="nx-real nx-erp-real">
+<figcaption class="nx-real-cap">
+<span class="nx-real-k"><i class="bi bi-display" aria-hidden="true"></i>In the panel</span>
+<h3>The whole picture, every morning</h3>
+<p>Receivables and payables, what is overdue and by whom, this month's sales and profit, tills and bank. Every figure opens the screen behind it.</p>
+</figcaption>
 <div class="nx-real-win">
-<div class="nx-real-bar" aria-hidden="true"><span></span><span></span><span></span><em class="nx-try-url">yoursite.com/pinegrap/<b>view_orders.php</b></em></div>
-<div class="nx-try-pics">
-<div class="nx-try-pic is-on" id="nx-erp-p1" role="tabpanel" aria-labelledby="nx-erp-t1" style="--mx:58%">
-<img src="/erp-orders.webp" width="2000" height="1162" loading="lazy" decoding="async" alt="The Orders screen: this month's sales, orders by status and a list of paid and delivered orders with their products">
-<span class="nx-real-pin" data-side="b" style="--x:68.4%;--y:47%"><i></i><b>Paid and delivered at a glance</b></span>
-<span class="nx-real-pin" data-side="b" style="--x:53%;--y:29.5%"><i></i><b>This month's sales</b></span>
-</div>
-<div class="nx-try-pic" id="nx-erp-p2" role="tabpanel" aria-labelledby="nx-erp-t2" style="--mx:50%">
-<img src="/erp-invs.webp" width="2000" height="1162" loading="lazy" decoding="async" alt="The Invoices screen: sales and purchase invoices with due dates, status, tax, total and what is still outstanding">
-<span class="nx-real-pin" data-side="b" style="--x:46.6%;--y:56.4%"><i></i><b>Due dates watched for you</b></span>
-<span class="nx-real-pin" data-side="b" style="--x:87.3%;--y:37%"><i></i><b>What is still open</b></span>
-</div>
-<div class="nx-try-pic" id="nx-erp-p3" role="tabpanel" aria-labelledby="nx-erp-t3" style="--mx:62%">
-<img src="/erp-acc.webp" width="2000" height="1162" loading="lazy" decoding="async" alt="The Accounts screen: customers and suppliers with their city and balance, who owes you and whom you owe">
-<span class="nx-real-pin" data-side="l" style="--x:74.5%;--y:33.8%"><i></i><b>Who owes you, whom you owe</b></span>
-</div>
-<div class="nx-try-pic" id="nx-erp-p4" role="tabpanel" aria-labelledby="nx-erp-t4" style="--mx:62%">
-<img src="/erp-stock.webp" width="2000" height="1162" loading="lazy" decoding="async" alt="The Stock and cost screen: products with stock, average cost, last purchase and stock value, and the stock movements below">
-<span class="nx-real-pin" data-side="b" style="--x:60%;--y:29.2%"><i></i><b>Average cost, per product</b></span>
-<span class="nx-real-pin" data-side="l" style="--x:66.5%;--y:87.4%"><i></i><b>Every movement with its cost</b></span>
-</div>
-<div class="nx-try-pic" id="nx-erp-p5" role="tabpanel" aria-labelledby="nx-erp-t5" style="--mx:62%">
-<img src="/erp-dash.webp" width="2000" height="1162" loading="lazy" decoding="async" alt="The ERP dashboard: receivables, payables, overdue amounts, this month's sales and profit, cash and bank, receivables by age and the top overdue accounts">
-<span class="nx-real-pin" data-side="b" style="--x:58.6%;--y:55%"><i></i><b>Receivables by age</b></span>
-<span class="nx-real-pin" data-side="b" style="--x:85%;--y:69%"><i></i><b>Who is late, and by how much</b></span>
+<div class="nx-real-bar" aria-hidden="true"><span></span><span></span><span></span><em>yoursite.com/pinegrap/erp_dashboard.php</em></div>
+<div class="nx-real-pic">
+<img class="dark" src="/erp-dash-dark.webp" width="2000" height="1162" loading="lazy" decoding="async" alt="The ERP dashboard: receivables, payables, overdue amounts, this month's sales and profit, cash and bank, receivables by age and the top overdue accounts">
+<img class="light" src="/erp-dash-light.webp" width="2000" height="1162" loading="lazy" decoding="async" alt="The ERP dashboard: receivables, payables, overdue amounts, this month's sales and profit, cash and bank, receivables by age and the top overdue accounts">
+<span class="nx-real-pin" data-side="r" style="--x:24.5%;--y:56%"><i></i><b>Tills and bank in one place</b></span>
+<span class="nx-real-pin" data-side="b" style="--x:78%;--y:63.5%"><i></i><b>Who is late, and by how much</b></span>
 </div>
 </div>
-</div>
-</div>
-</div>
+</figure>
 <ul class="nx-erp-more" data-aos="fade-up" data-aos-duration="900" data-aos-once="true" aria-label="Also in the box">
 <li><i class="bi bi-file-earmark-text" aria-hidden="true"></i>Quotes and delivery notes</li>
 <li><i class="bi bi-file-earmark-check" aria-hidden="true"></i>E-invoice and e-archive</li>
+<li><i class="bi bi-box-seam" aria-hidden="true"></i>Stock at cost</li>
 <li><i class="bi bi-shop" aria-hidden="true"></i>Counter sales</li>
 <li><i class="bi bi-wallet2" aria-hidden="true"></i>Expenses with receipts</li>
 <li><i class="bi bi-bell" aria-hidden="true"></i>Overdue reminders</li>

@@ -1,43 +1,60 @@
 /* ---------------------------------------------------------------------------
-   Home #erp: from the order to the books. The #try tour laid out as a flow:
-   five steps on one line joined by a moving pulse, the picked step's text
-   under it, the real screen below. Extras as a row of chips.
+   Home #erp: one order on its way to the books. Four cards (order, invoice,
+   account, cash) light up in turn while a dot runs along the line between
+   them; the real ERP dashboard follows in the site's light or dark theme.
+   On phones the cards scroll sideways.
    --------------------------------------------------------------------------- */
 #erp { --bs-body-color: var(--bs-fg-body); --bs-body-bg: var(--bs-bg-body); }
 .nx-erp-links { display: inline-flex; flex-wrap: wrap; gap: .6rem; }
-.nx-try.nx-flow { grid-template-columns: minmax(0, 1fr); gap: 0; }
-.nx-flow .nx-try-steps { position: relative; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; }
-.nx-flow .nx-try-steps::before, .nx-flow .nx-try-steps::after { content: ""; position: absolute; left: 10%; right: 10%; top: 1.95rem; height: 2px; border-radius: 2px; pointer-events: none; }
-.nx-flow .nx-try-steps::before { background: var(--pg-line); }
-.nx-flow .nx-try-steps::after { background: linear-gradient(90deg, transparent, var(--pg-neon-1) 45%, var(--pg-neon-2, var(--pg-neon-1)) 55%, transparent) no-repeat; background-size: 22% 100%; animation: nx-flow-pulse 3.2s linear infinite; }
-@keyframes nx-flow-pulse { from { background-position: -30% 0; } to { background-position: 130% 0; } }
-.nx-flow .nx-try-steps li { position: relative; z-index: 1; }
-.nx-flow .nx-try-steps button { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: .55rem; padding: .9rem .6rem 1.1rem; height: 100%; }
-.nx-flow .nx-try-n { grid-row: auto; width: 2.4rem; height: 2.4rem; font-size: 1.05rem; background: var(--bs-bg-body); }
-.nx-flow .nx-try-n .bi { font-size: 1.05rem; }
-.nx-flow .nx-try-steps b { font-size: 1rem; }
-.nx-flow .nx-try-steps small { display: none; }
-.nx-flow-cap { min-height: 3.2em; max-width: 52rem; margin: 1rem auto clamp(1.25rem, 2.5vw, 1.75rem); text-align: center; font-size: 1.05rem; line-height: 1.55; }
-.nx-flow-cap b { font-weight: 600; }
-.nx-flow-cap span { opacity: .75; }
-.nx-flow .nx-try-pics { aspect-ratio: 2000 / 1162; }
+.nx-o2c { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(1.5rem, 3vw, 2.75rem); }
+.nx-o2c-step { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.nx-o2c-k { display: flex; align-items: center; gap: .55rem; margin: 0 0 .7rem; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .8; }
+.nx-o2c-n { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; font-size: .78rem; letter-spacing: 0; border: 1px solid var(--pg-line); }
+.nx-o2c-card { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; gap: .55rem; padding: 1rem 1.05rem 1.05rem; border-radius: 1rem; border: 1px solid var(--pg-line);
+  background: color-mix(in oklch, var(--bs-fg-body) 4%, var(--bs-bg-body)); box-shadow: 0 1rem 2.5rem -1.5rem color-mix(in oklch, #000 40%, transparent);
+  animation: nx-o2c-on 12s ease-in-out infinite backwards; animation-delay: calc(var(--i) * 3s); }
+.nx-o2c-h { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.nx-o2c-h .bi { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .6rem; font-size: 1rem; color: var(--pg-neon-1); background: color-mix(in oklch, var(--pg-neon-1) 14%, transparent); }
+.nx-o2c-h b { min-width: 0; font-size: .98rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nx-o2c-tag { margin-left: auto; flex: none; padding: .15rem .55rem; border-radius: 99px; font-size: .72rem; font-weight: 600; color: #16a34a; background: color-mix(in oklch, #16a34a 15%, transparent); white-space: nowrap; }
+.nx-o2c-sub { margin: 0; font-size: .8rem; opacity: .65; }
+.nx-o2c-rows { list-style: none; margin: .1rem 0 0; padding: 0; display: grid; gap: .3rem; font-size: .84rem; }
+.nx-o2c-rows li { display: flex; justify-content: space-between; gap: .75rem; }
+.nx-o2c-rows li span + span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nx-o2c-sum { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; margin: auto 0 0; padding-top: .55rem; border-top: 1px dashed var(--pg-line); font-size: .84rem; }
+.nx-o2c-sum b { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.nx-o2c-bars { display: flex; align-items: flex-end; gap: .3rem; height: 3.1rem; margin-top: .15rem; }
+.nx-o2c-bars i { flex: 1 1 0; height: var(--h); border-radius: .25rem .25rem 0 0; background: color-mix(in oklch, var(--pg-neon-1) 30%, transparent); }
+.nx-o2c-bars i:last-child { background: var(--pg-neon-1); }
+.nx-o2c-c { margin: .85rem 0 0; font-size: .92rem; line-height: 1.45; }
+.nx-o2c-c b { display: block; font-size: 1rem; font-weight: 600; margin-bottom: .15rem; }
+.nx-o2c-c span { opacity: .72; }
+/* The line to the next card, with a dot that runs along it as the next card lights up. */
+.nx-o2c-go { position: absolute; top: calc(2.3rem + 3.2rem); left: 100%; width: clamp(1.5rem, 3vw, 2.75rem); height: 2px; background: var(--pg-line); pointer-events: none; }
+.nx-o2c-go::after { content: ""; position: absolute; right: -1px; top: -4px; border: 5px solid transparent; border-left-color: var(--pg-line); border-right-width: 0; }
+.nx-o2c-go i { position: absolute; top: -4px; left: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--pg-neon-1); box-shadow: 0 0 .6rem var(--pg-neon-1); opacity: 0;
+  animation: nx-o2c-go 12s linear infinite backwards; animation-delay: calc(var(--i) * 3s + 2.4s); }
+@keyframes nx-o2c-on {
+  0%, 30%, 100% { border-color: var(--pg-line); transform: none; }
+  4%, 24% { border-color: var(--pg-neon-1); transform: translateY(-.35rem); box-shadow: 0 0 0 1px var(--pg-neon-1), 0 1.25rem 2.75rem -1.25rem color-mix(in oklch, var(--pg-neon-1) 55%, transparent); }
+}
+@keyframes nx-o2c-go { 0% { left: 0; opacity: 1; } 5% { left: calc(100% - 10px); opacity: 1; } 6%, 100% { left: calc(100% - 10px); opacity: 0; } }
+.nx-erp-real { margin-top: clamp(2.5rem, 5vw, 4rem); }
 .nx-erp-more { list-style: none; margin: clamp(1.75rem, 3vw, 2.5rem) 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
 .nx-erp-more li { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .9rem; border-radius: 99px; font-size: .9rem; border: 1px solid var(--pg-line); background: color-mix(in oklch, var(--bs-fg-body) 3%, transparent); }
 .nx-erp-more .bi { color: var(--pg-neon-1); }
 @media (max-width: 991.98px) {
-  .nx-flow .nx-try-stage { order: 0; }
-  .nx-flow .nx-try-steps b { font-size: .88rem; }
+  .nx-o2c { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nx-o2c-go { display: none; }
+  .nx-erp-real .nx-real-pin b { display: none; }
 }
 @media (max-width: 575.98px) {
-  .nx-flow .nx-try-steps { gap: .25rem; }
-  .nx-flow .nx-try-steps button { padding: .5rem .15rem .9rem; }
-  .nx-flow .nx-try-steps b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .nx-flow .nx-try-steps::before, .nx-flow .nx-try-steps::after { top: 1.7rem; }
-  .nx-flow-cap { font-size: .95rem; margin-top: .6rem; min-height: 4.7em; }
-  .nx-flow .nx-try-pics { aspect-ratio: 1 / 1; }
+  .nx-o2c { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 84%; gap: .9rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .5rem .25rem 1rem; margin: -.5rem -.25rem 0; scrollbar-width: thin; }
+  .nx-o2c-step { scroll-snap-align: start; }
+  .nx-erp-real .nx-real-pin { display: none; }
   .nx-erp-links, .nx-erp-links > * { width: 100%; justify-content: center; }
   .nx-erp-more li { font-size: .82rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nx-flow .nx-try-steps::after { animation: none; display: none; }
+  .nx-o2c-card, .nx-o2c-go i { animation: none; }
 }
