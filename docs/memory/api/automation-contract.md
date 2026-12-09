@@ -14,6 +14,7 @@ module: automation_contract
 
 ## What does the test hold?
 - `tests/automation_contract_test.php`: each event in its module's catalogue (core `api_webhook_events()`, `erp_webhook_events()`, `ws_webhook_events()`); each route in its module's route table under the row's scope and method; the ids fill every placeholder of the record and list paths; a `newest` parameter is one the list takes; a search's `by` is a query parameter of its route.
+- Also: each id field is in its event's payload and sample; a trigger's scope is its events' read scope; each core scope has a row of `api_scope_groups()`.
 - No route the contract names is marked `moves_money`, and no scope it asks for holds such a route (`api-plugin-scopes.md`). So `orders:write` and `customers:write` (counter sale, subscription resume) stay out, and with them "Create customer" and "Update order".
 - The keys are pinned: a key may be added, never dropped or renamed, since a published app relies on it.
 

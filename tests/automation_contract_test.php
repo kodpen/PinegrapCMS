@@ -24,6 +24,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_payloads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
@@ -193,6 +194,102 @@ function test_automation_contract_trigger_ids_fill_the_paths()
 	}
 
 	pg_assert_same(array(), $wrong, 'record and list ids');
+}
+
+// The field an id is read from is one the event really writes in data, as
+// its payload (api_webhook_event_payloads()) lists it and its sample shows
+// it: a field the event lacks leaves the app's record read without an id.
+function test_automation_contract_trigger_ids_are_fields_of_the_event()
+{
+	$payloads = api_webhook_event_payloads();
+	$wrong = array();
+
+	foreach (pg_automation_contract() as $row) {
+		if ($row['kind'] !== 'trigger') {
+			continue;
+		}
+
+		foreach ($row['events'] as $event) {
+			if (!isset($payloads[$event]['fields'], $payloads[$event]['sample'])) {
+				$wrong[] = $row['key'] . ': ' . $event . ' has no payload';
+				continue;
+			}
+
+			foreach (array_merge(array_values($row['record_ids']), array_values($row['list_ids'])) as $data_field) {
+				$path = explode('.', (string) $data_field);
+				$field = $payloads[$event]['fields'];
+				$sample = $payloads[$event]['sample'];
+
+				if (!isset($field[$path[0]])) {
+					$wrong[] = $row['key'] . ': ' . $event . ' carries no ' . $path[0];
+					continue;
+				}
+
+				foreach ($path as $part) {
+					$sample = (is_array($sample) && isset($sample[$part])) ? $sample[$part] : null;
+				}
+
+				if (!is_int($sample) || ($sample <= 0)) {
+					$wrong[] = $row['key'] . ': the sample of ' . $event . ' gives no id at ' . $data_field;
+				}
+			}
+		}
+	}
+
+	pg_assert_same(array(), $wrong, 'ids the events do not carry');
+}
+
+// A subscription is told of an event only while its application holds the
+// event's read scope (api_webhook_event_scopes()): the trigger's scope must
+// hold it, or the app subscribes and never hears a thing.
+function test_automation_contract_trigger_scope_hears_its_events()
+{
+	$scopes = api_webhook_core_event_scopes() + erp_webhook_event_scopes() + ws_webhook_event_scopes();
+	$wrong = array();
+
+	foreach (pg_automation_contract() as $row) {
+		if ($row['kind'] !== 'trigger') {
+			continue;
+		}
+
+		foreach ($row['events'] as $event) {
+			$needed = isset($scopes[$event]) ? (string) $scopes[$event] : '';
+			$write = preg_replace('/:read$/', ':write', $needed);
+
+			if (($needed === '') || !in_array($row['scope'], array($needed, $write), true)) {
+				$wrong[] = $row['key'] . ': ' . $event . ' is read under ' . ($needed === '' ? 'no scope' : $needed);
+			}
+		}
+	}
+
+	pg_assert_same(array(), $wrong, 'triggers whose scope does not hear their events');
+}
+
+// The "Automation platform" starting point ticks each scope on the row of
+// api_scope_groups() that offers it and leaves out one no row offers: every
+// core scope the contract asks for has its row, or a new application lacks
+// it and the row's routes answer 403.
+function test_automation_contract_core_scopes_are_offered()
+{
+	$offered = array();
+
+	foreach (api_scope_groups() as $group) {
+		foreach (array('read', 'write') as $which) {
+			if (!empty($group[$which])) {
+				$offered[] = (string) $group[$which];
+			}
+		}
+	}
+
+	$core = array('meta:read', 'webhooks:manage');
+
+	foreach (pg_automation_contract() as $row) {
+		if ($row['module'] === '') {
+			$core[] = $row['scope'];
+		}
+	}
+
+	pg_assert_same(array(), array_values(array_unique(array_diff($core, $offered))), 'core scopes no permission row offers');
 }
 
 // newest: the query parameters that list the newest first, array() where
