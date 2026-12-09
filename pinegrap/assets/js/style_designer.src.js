@@ -32601,8 +32601,9 @@ const StyleDesigner = (function () {
         'object-fit-',
         'p-', 'px-', 'py-', 'pt-', 'pb-', 'ps-', 'pe-', 'm-', 'mx-', 'my-', 'mt-', 'mb-', 'ms-', 'me-', 'p-sm-', 'px-sm-', 'py-sm-', 'pt-sm-', 'pb-sm-', 'ps-sm-', 'pe-sm-', 'm-sm-', 'mx-sm-', 'my-sm-', 'mt-sm-', 'mb-sm-', 'ms-sm-', 'me-sm-', 'p-md-', 'px-md-', 'py-md-', 'pt-md-', 'pb-md-', 'ps-md-', 'pe-md-', 'm-md-', 'mx-md-', 'my-md-', 'mt-md-', 'mb-md-', 'ms-md-', 'me-md-', 'p-lg-', 'px-lg-', 'py-lg-', 'pt-lg-', 'pb-lg-', 'ps-lg-', 'pe-lg-', 'm-lg-', 'mx-lg-', 'my-lg-', 'mt-lg-', 'mb-lg-', 'ms-lg-', 'me-lg-', 'p-xl-', 'px-xl-', 'py-xl-', 'pt-xl-', 'pb-xl-', 'ps-xl-', 'pe-xl-', 'm-xl-', 'mx-xl-', 'my-xl-', 'mt-xl-', 'mb-xl-', 'ms-xl-', 'me-xl-', 'p-xxl-', 'px-xxl-', 'py-xxl-', 'pt-xxl-', 'pb-xxl-', 'ps-xxl-', 'pe-xxl-', 'm-xxl-', 'mx-xxl-', 'my-xxl-', 'mt-xxl-', 'mb-xxl-', 'ms-xxl-', 'me-xxl-'
     ];
-    // NOTE: text-* is intentionally NOT in MUTEX because text-center/left/right coexists with text-danger
-    // bg-* IS mutex (only one background color at a time)
+    // NOTE: text-* is intentionally NOT in MUTEX because text-center/left/right coexists with text-danger.
+    // bg-* is a family only for the background colours Bootstrap ships
+    // (_sdClassFamily()): bg-gradient and a site's own bg-* class stay beside them.
 
     // ─── Built-in class ↔ Prop binding registry ────────────────────────────────
     // For "typed" nodes (container, component.btn, component.badge, …) whose visible
@@ -32746,29 +32747,42 @@ const StyleDesigner = (function () {
         return attrs;
     }
 
-    // Remove any class in cssClass that shares a mutex prefix with newClass at
-    // the same breakpoint. Uses the LONGEST matching prefix so that e.g.
-    // 'p-sm-3' matches 'p-sm-' not 'p-'; the breakpoint is the infix after the
-    // prefix ('d-md-block' is 'd-' at md), so d-none and d-md-block, or p-3
-    // and p-md-5, coexist while d-flex replaces d-none.
-    function deduplicateCssClass(cssClass, newClass) {
-        if (!newClass) return cssClass;
-        var matchedPrefix = null;
+    // The family of a utility class: the LONGEST entry of CLASS_MUTEX_PREFIXES
+    // it starts with ('p-sm-3' is 'p-sm-', not 'p-') plus the breakpoint infix
+    // right after it ('d-md-block' is 'd-' at md), as 'prefix|bp'; '' when the
+    // class belongs to no family. A 'bg-' class is in the family only when it
+    // is a background colour Bootstrap ships: bg-gradient is drawn on top of
+    // the colour, and a site's own bg-* class (bg-hero) is left to its CSS.
+    function _sdClassFamily(cls) {
+        if (!cls) return '';
+        var prefix = '';
         for (var pi = 0; pi < CLASS_MUTEX_PREFIXES.length; pi++) {
-            if (newClass.startsWith(CLASS_MUTEX_PREFIXES[pi])) {
-                if (!matchedPrefix || CLASS_MUTEX_PREFIXES[pi].length > matchedPrefix.length) {
-                    matchedPrefix = CLASS_MUTEX_PREFIXES[pi];
-                }
+            if (cls.startsWith(CLASS_MUTEX_PREFIXES[pi]) && CLASS_MUTEX_PREFIXES[pi].length > prefix.length) {
+                prefix = CLASS_MUTEX_PREFIXES[pi];
             }
         }
-        if (!matchedPrefix) return cssClass;
-        var bpOf = function (cls) {
-            var m = /^-?(sm|md|lg|xl|xxl)-/.exec(cls.slice(matchedPrefix.length));
-            return m ? m[1] : '';
-        };
-        var bp = bpOf(newClass);
+        if (!prefix) return '';
+        if (prefix === 'bg-' && !/^bg-(?:(?:primary|secondary|success|danger|warning|info|light|dark)(?:-subtle)?|body|body-secondary|body-tertiary|white|black|transparent)$/.test(cls)) {
+            return '';
+        }
+        var m = /^-?(sm|md|lg|xl|xxl)-/.exec(cls.slice(prefix.length));
+        return prefix + '|' + (m ? m[1] : '');
+    }
+
+    // Whether two classes set the same thing, so one replaces the other.
+    function _sdClassSameFamily(a, b) {
+        var fa = _sdClassFamily(a);
+        return fa !== '' && fa === _sdClassFamily(b);
+    }
+
+    // Remove any class in cssClass of the same family as newClass
+    // (_sdClassFamily()): d-none and d-md-block, p-3 and p-md-5, or bg-primary
+    // and bg-gradient coexist, while d-flex replaces d-none and bg-danger
+    // replaces bg-primary.
+    function deduplicateCssClass(cssClass, newClass) {
+        if (!newClass || !_sdClassFamily(newClass)) return cssClass;
         return (cssClass || '').split(/\s+/).filter(function (c) {
-            return c.trim() && !(c.startsWith(matchedPrefix) && bpOf(c) === bp);
+            return c.trim() && !_sdClassSameFamily(c, newClass);
         }).join(' ');
     }
 
@@ -33925,13 +33939,8 @@ const StyleDesigner = (function () {
         // User chips — removable, also clickable to focus right panel
         userClasses.forEach(function (cls) {
             var hasCt = _sdClassControlFind(ctIdx, cls) !== null;
-            // Conflict: built-in class has the same mutex prefix
-            var hasConflict = builtinClasses.some(function(bc) {
-                for (var pi = 0; pi < CLASS_MUTEX_PREFIXES.length; pi++) {
-                    if (cls.startsWith(CLASS_MUTEX_PREFIXES[pi]) && bc.startsWith(CLASS_MUTEX_PREFIXES[pi])) return true;
-                }
-                return false;
-            });
+            // Conflict: a built-in class of the same family (the class dedupe's rule)
+            var hasConflict = builtinClasses.some(function(bc) { return _sdClassSameFamily(cls, bc); });
             classTagsHtml += '<span class="sd-class-tag' + (hasCt ? ' sd-class-tag-linked' : '') + (hasConflict ? ' sd-class-tag-conflict' : '') + '" data-cls="' + esc(cls) + '"' + (hasConflict ? ' title="' + esc(_sdT('Conflict: the component sets the same property from its own props')) + '"' : '') + '>' + esc(cls) +
                 (hasConflict ? '<span class="sd-class-tag-warn bi bi-exclamation-triangle-fill"></span>' : '') +
                 (hasCt ? '<span class="sd-class-tag-goto bi bi-arrow-right-short"></span>' : '') +
