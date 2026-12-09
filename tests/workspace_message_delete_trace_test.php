@@ -102,6 +102,19 @@ function test_workspace_message_delete_trace_agent()
 		'an agent\'s own lines after its deleted one do not count');
 }
 
+function test_workspace_message_delete_trace_mcp_agent_answer()
+{
+	// An MCP agent's answer is kept in the name of the person who asked
+	// (mcp_agent.php): deleting the question it answered leaves the line.
+	$answer = workspace_message_delete_trace_test_later('user', 3, array('answer' => true));
+
+	pg_assert_true(ws_message_delete_traces(workspace_message_delete_trace_test_message(), array($answer), WS_DELETE_TRACE_TEST_FROM),
+		'an agent\'s answer kept in the asker\'s name counts as somebody else');
+	pg_assert_false(ws_message_delete_traces(workspace_message_delete_trace_test_message(),
+		array(workspace_message_delete_trace_test_later('user', 3, array('answer' => true, 'created_at' => WS_DELETE_TRACE_TEST_AT + 1))), WS_DELETE_TRACE_TEST_FROM),
+		'an answer that came after the delete does not count');
+}
+
 function test_workspace_message_delete_trace_written_after_the_delete()
 {
 	pg_assert_false(ws_message_delete_traces(workspace_message_delete_trace_test_message(),
