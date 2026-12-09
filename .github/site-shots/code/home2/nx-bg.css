@@ -1,0 +1,25 @@
+/* Homepage: one continuous page background. The shared bg-a..e gradients
+   restart at every section top and change hue each time; here every section
+   is transparent and every other one gets a soft band of one tint that fades
+   in and out, so no section edge shows. */
+body main:has(> #hero.ph-hero) {
+  --nx-band: oklch(97.4% .012 285);
+  --nx-glow: oklch(56% .26 288 / .09);
+  background: var(--bs-bg-body);
+}
+[data-bs-theme=dark] body main:has(> #hero.ph-hero) {
+  --nx-band: oklch(18.5% .02 283);
+  --nx-glow: oklch(56% .26 288 / .16);
+}
+body main:has(> #hero.ph-hero) > section {
+  background: transparent !important;
+}
+body main:has(> #hero.ph-hero) > :is(#try, #features, #workspace, #languages, #compare, #quotes, #open-source, #faq) {
+  background: linear-gradient(180deg, transparent 0, var(--nx-band) 160px, var(--nx-band) calc(100% - 160px), transparent 100%) !important;
+}
+body main:has(> #hero.ph-hero) > section:not([id]) {
+  border-block: 1px solid color-mix(in oklch, var(--bs-fg-body) 8%, transparent);
+}
+body main:has(> #hero.ph-hero) > #start {
+  background: radial-gradient(70% 90% at 50% 100%, var(--nx-glow), transparent 70%) !important;
+}
