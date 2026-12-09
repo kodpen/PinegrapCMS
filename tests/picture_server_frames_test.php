@@ -404,3 +404,48 @@ function test_picture_frames_paint_with_imagick()
 	pg_image_draw_film_release($tiles);
 	pg_assert_same(array(), $tiles, 'the tiles let go');
 }
+
+// Where Imagick and ffmpeg are both here: a video's frames kept as PNG
+// files flattened over white, then written by ffmpeg as an MP4 whose
+// first frame is white where the frame was see-through.
+function test_picture_frames_video_png_ffmpeg()
+{
+	$ffmpeg = pg_ffmpeg_can();
+
+	if (!class_exists('Imagick') || empty($ffmpeg['mp4'])) {
+		pg_assert_true(true, 'no Imagick or no ffmpeg making MP4 here');
+
+		return;
+	}
+
+	$dir = sys_get_temp_dir() . '/pgframesff' . mt_rand();
+
+	for ($i = 0; $i < 4; $i++) {
+		$frame = new Imagick();
+		$frame->newImage(32, 18, new ImagickPixel('transparent'));
+		$draw = new ImagickDraw();
+		$draw->setFillColor(new ImagickPixel('#0000ff'));
+		$draw->rectangle(16, 0, 31, 17);
+		$frame->drawImage($draw);
+		pg_assert_true(pg_picture_tr_frames_png($dir, $i, $frame), 'frame ' . $i . ' kept');
+		$frame->clear();
+	}
+
+	$png = new Imagick($dir . '/f00000.png');
+	$left = $png->getImagePixelColor(4, 9)->getColor();
+	pg_assert_same(array(255, 255, 255), array($left['r'], $left['g'], $left['b']), 'flattened over white');
+
+	$out = $dir . '/out.mp4';
+	$set = array('format' => 'mp4', 'w' => 32, 'h' => 18, 'fps' => 10, 'bitrate' => 250000, 'ms' => 400);
+
+	pg_assert_same('', pg_ffmpeg_video($ffmpeg['binary'], $set, $dir, array(), $out), 'written');
+	pg_assert_same('mp4', pg_image_editor_animation_type((string) @file_get_contents($out)), 'an MP4');
+
+	$still = $dir . '/still.png';
+	pg_ffmpeg_run($ffmpeg['binary'], array('-nostdin', '-loglevel', 'error', '-protocol_whitelist', 'file,pipe', '-i', 'file:' . $out, '-frames:v', '1', 'file:' . $still), 20);
+	$first = is_file($still) ? new Imagick($still) : null;
+	$white = $first ? $first->getImagePixelColor(4, 9)->getColor() : array('r' => 0, 'g' => 0, 'b' => 0);
+	pg_assert_true(($white['r'] > 230) && ($white['g'] > 230) && ($white['b'] > 230), 'the see-through half is white in the video');
+
+	pg_picture_tr_frames_clear($dir);
+}
