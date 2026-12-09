@@ -24,7 +24,9 @@
  *
  * An animation's frames are painted one at a time (pg_image_draw_film(),
  * pg_image_draw_film_frame()): each layer on a tile of its own, moved by
- * the PHP twin of the editor's motion (picture_motion.php).
+ * the PHP twin of the editor's motion (picture_motion.php). A video clip's
+ * frame of each moment comes from the caller (the host's ffmpeg) and is
+ * drawn as the editor's clipPaint() draws it (picture_clip.php).
  *
  * pg_image_draw_can() says what this host's Imagick draws, from a fixture
  * set drawn once per ImageMagick build. A drawing runs under Imagick's
@@ -1779,28 +1781,38 @@ function pg_image_draw_film_layer($layer, $width, $height, $can, $defs, $root, $
  * the editor's paintMoving() moves it. A motion the twin does not hold
  * (pg_picture_motion_held()) or a stroke drawn on (the editor cuts its
  * path, which this renderer does not) leaves the document to a browser.
- * An artboard only: a photo's base move is a browser's. Draws nothing.
+ * An artboard only: a photo's base move is a browser's.
+ *
+ * A video clip is drawn only with $clips, which gives its frame of each
+ * moment; without it a clip leaves the document to a browser. Draws
+ * nothing.
  *
  * @param mixed $doc   arrays or objects
  * @param array $can   pg_image_draw_can()
  * @param float $until the time the budget ends, 0 for none
+ * @param callable|null $clips (layer, source ms, width, height) => the
+ *               clip's frame stretched to that size (Imagick); throws when
+ *               it cannot be read
  * @return array error ('' | motion | a plan's error), width, height, doc
- *               (arrays), can, defs, root, scenes (background, layers: id,
- *               layer, cx, cy (the centre it moves around), tile)
+ *               (arrays), can, defs, root, clips, scenes (background,
+ *               duration, list (the scene's layers at rest), layers: id,
+ *               layer, cx, cy (the centre it moves around), tile, or clip
+ *               (its place in list) and box (its pixels))
  */
-function pg_image_draw_film($doc, $can, $until = 0.0)
+function pg_image_draw_film($doc, $can, $until = 0.0, $clips = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_motion.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_clip.php');
 
     $doc = is_object($doc) ? json_decode((string) json_encode($doc), true) : $doc;
     $defs = (is_array($doc) && is_string($doc['svgDefs'] ?? null)) ? $doc['svgDefs'] : '';
     $root = (is_array($doc) && is_string($doc['svgRootId'] ?? null)) ? $doc['svgRootId'] : '';
-    $film = array('error' => '', 'width' => 0, 'height' => 0, 'doc' => $doc, 'can' => $can, 'defs' => $defs, 'root' => $root, 'scenes' => array());
+    $film = array('error' => '', 'width' => 0, 'height' => 0, 'doc' => $doc, 'can' => $can, 'defs' => $defs, 'root' => $root, 'clips' => $clips, 'scenes' => array());
     $fail = function ($why) use ($film) {
         return array('error' => $why, 'scenes' => array()) + $film;
     };
 
-    if (!is_array($doc) || empty($doc['artboard']) || (pg_picture_motion_held($doc) !== '')) {
+    if (!is_array($doc) || empty($doc['artboard']) || (pg_picture_motion_held($doc, $clips !== null) !== '')) {
         return $fail(is_array($doc) && !empty($doc['artboard']) ? 'motion' : 'board');
     }
 
@@ -1815,16 +1827,34 @@ function pg_image_draw_film($doc, $can, $until = 0.0)
 
         $view = pg_picture_motion_scene_view($doc, $index);
         $view['layers'] = array_map('pg_image_draw_film_still', $view['layers']);
-        $plan = pg_image_draw_plan($view, $can, null, $until);
+        // A clip is checked here and drawn from its frames; the still's
+        // plan checks the rest.
+        $still = $view;
+        $still['layers'] = array_values(array_filter($view['layers'], function ($layer) {
+            return !pg_picture_clip_is($layer);
+        }));
+        $plan = pg_image_draw_plan($still, $can, null, $until);
 
         if ($plan['error'] !== '') {
             return $fail($plan['error']);
         }
 
-        $entry = array('background' => $plan['background'], 'layers' => array());
+        $entry = array('background' => $plan['background'], 'duration' => $scene['duration'], 'list' => $view['layers'], 'layers' => array());
 
-        foreach ($view['layers'] as $layer) {
+        foreach ($view['layers'] as $place => $layer) {
             if (!empty($layer['hidden'])) {
+                continue;
+            }
+
+            if (pg_picture_clip_is($layer)) {
+                $box = pg_image_draw_film_clip_box($layer);
+
+                if (!$box) {
+                    return $fail('kind');
+                }
+
+                $entry['layers'][] = array('id' => (string) ($layer['id'] ?? ''), 'layer' => $layer, 'clip' => $place, 'box' => $box,
+                    'cx' => (float) $layer['x'] + (float) $layer['w'] / 2, 'cy' => (float) $layer['y'] + (float) $layer['h'] / 2);
                 continue;
             }
 
@@ -2069,9 +2099,10 @@ function pg_image_draw_film_tile_image($film, $scene, $i, $chars, &$tiles, $unti
  * @param array $states id => state
  * @param array $tiles
  * @param float $until
+ * @param float $time   the scene's own time, which a clip's frame follows
  * @return Imagick
  */
-function pg_image_draw_film_scene($film, $scene, $states, &$tiles, $until)
+function pg_image_draw_film_scene($film, $scene, $states, &$tiles, $until, $time = 0.0)
 {
     $fill = $film['scenes'][$scene]['background'];
     $canvas = new Imagick();
@@ -2085,6 +2116,11 @@ function pg_image_draw_film_scene($film, $scene, $states, &$tiles, $until)
         $st = isset($states[$entry['id']]) ? $states[$entry['id']] : null;
 
         if (!$st || ($st['opacity'] <= 0)) {
+            continue;
+        }
+
+        if (isset($entry['clip'])) {
+            pg_image_draw_film_clip($canvas, $film, $scene, $i, $st, $time, $tiles);
             continue;
         }
 
@@ -2124,10 +2160,10 @@ function pg_image_draw_film_scene($film, $scene, $states, &$tiles, $until)
 function pg_image_draw_film_frame($film, $t, $w, $h, &$tiles, $until = 0.0)
 {
     $frame = pg_picture_motion_frame($film['doc'], $t, $film['width'], $film['height']);
-    $canvas = pg_image_draw_film_scene($film, $frame['scene'], $frame['layers'], $tiles, $until);
+    $canvas = pg_image_draw_film_scene($film, $frame['scene'], $frame['layers'], $tiles, $until, $frame['time']);
 
     if ($frame['from'] !== null) {
-        $pair = array(array(pg_image_draw_film_scene($film, $frame['from']['scene'], $frame['from']['layers'], $tiles, $until), $frame['fx']['from']),
+        $pair = array(array(pg_image_draw_film_scene($film, $frame['from']['scene'], $frame['from']['layers'], $tiles, $until, $frame['from']['time']), $frame['fx']['from']),
             array($canvas, $frame['fx']['to']));
         $canvas = new Imagick();
         $canvas->newImage($film['width'], $film['height'], new ImagickPixel('transparent'));
@@ -2165,6 +2201,249 @@ function pg_image_draw_film_release(&$tiles)
     }
 
     $tiles = array();
+}
+
+/**
+ * The pixels a clip's frame is drawn at: its box at the artboard's scale,
+ * or null for a clip this renderer does not draw (a field it does not
+ * know, a box with no size, past the pixel limit). Pure.
+ *
+ * @param array $layer
+ * @return int[]|null width, height
+ */
+function pg_image_draw_film_clip_box($layer)
+{
+    $own = array('fileId', 'src', 'length', 'width', 'height', 'sound', 'from', 'to', 'start', 'speed', 'volume', 'muted', 'row', 'fx', 'transition', 'radius', 'border');
+    $box = array();
+
+    foreach (array('x', 'y', 'w', 'h') as $key) {
+        $box[$key] = pg_image_draw_number($layer, $key, -100000, 100000);
+    }
+
+    if (!is_array($layer) || in_array(null, $box, true) || (abs($box['w']) < 0.01) || (abs($box['h']) < 0.01)
+        || (pg_image_draw_number($layer, 'rot', -36000, 36000, 0) === null) || !pg_image_draw_known($layer, $own)) {
+        return null;
+    }
+
+    $w = max(1, (int) round(abs($box['w'])));
+    $h = max(1, (int) round(abs($box['h'])));
+
+    return ($w * $h <= pg_image_draw_limits()['pixels']) ? array($w, $h) : null;
+}
+
+/**
+ * The maps that lay a clip's frame ($bw x $bh pixels) on the artboard, as
+ * the editor's paintMoving() and clipPaint() turn a context: into the
+ * layer's place (its box centred on its centre, turned by its angle, and
+ * a running transition's shift and scale), then the layer's motion around
+ * its centre. Pure.
+ *
+ * @param array      $layer x, y, w, h, rot
+ * @param array|null $tr    pg_picture_clip_show_at()'s state: x, y, scale
+ * @param array      $st    pg_picture_motion_frame()'s state: x, y, scale, rot
+ * @param int        $bw
+ * @param int        $bh
+ * @return array place (the frame to the artboard at rest), whole (with the
+ *               motion), each as pg_image_draw_film_affine()
+ */
+function pg_image_draw_film_clip_maps($layer, $tr, $st, $bw, $bh)
+{
+    $w = (float) $layer['w'];
+    $h = (float) $layer['h'];
+    $cx = (float) $layer['x'] + $w / 2;
+    $cy = (float) $layer['y'] + $h / 2;
+    $k = $tr ? (float) $tr['scale'] : 1.0;
+    $a = (float) ($layer['rot'] ?? 0) * M_PI / 180;
+    // The frame's pixel to the box's units, the turn and the scale.
+    $l1 = array(array(cos($a) * $k * abs($w) / $bw, -sin($a) * $k * abs($h) / $bh), array(sin($a) * $k * abs($w) / $bw, cos($a) * $k * abs($h) / $bh));
+    $hw = -abs($w) / 2 * $k;
+    $hh = -abs($h) / 2 * $k;
+    $b1 = array(cos($a) * $hw - sin($a) * $hh + $cx + ($tr ? (float) $tr['x'] : 0), sin($a) * $hw + cos($a) * $hh + $cy + ($tr ? (float) $tr['y'] : 0));
+    $m = (float) $st['rot'] * M_PI / 180;
+    $s = (float) $st['scale'];
+    $l2 = array(array(cos($m) * $s, -sin($m) * $s), array(sin($m) * $s, cos($m) * $s));
+    $l = array(array($l2[0][0] * $l1[0][0] + $l2[0][1] * $l1[1][0], $l2[0][0] * $l1[0][1] + $l2[0][1] * $l1[1][1]),
+        array($l2[1][0] * $l1[0][0] + $l2[1][1] * $l1[1][0], $l2[1][0] * $l1[0][1] + $l2[1][1] * $l1[1][1]));
+    $dx = $b1[0] - $cx;
+    $dy = $b1[1] - $cy;
+    $b = array($l2[0][0] * $dx + $l2[0][1] * $dy + $cx + (float) $st['x'], $l2[1][0] * $dx + $l2[1][1] * $dy + $cy + (float) $st['y']);
+
+    return array(
+        'place' => array($l1[0][0], $l1[1][0], $l1[0][1], $l1[1][1], $b1[0], $b1[1]),
+        'whole' => array($l[0][0], $l[1][0], $l[0][1], $l[1][1], $b[0], $b[1]),
+    );
+}
+
+/**
+ * A clip's frame given its effects, corners and border in place, as the
+ * editor's clipFxPaint() and clipPaint() draw them inside the box: the
+ * colour step, the blur (its edges fading inward), the vignette, the
+ * corners cut, the border inside the box.
+ *
+ * @param Imagick $image the frame, the box's pixels
+ * @param array   $layer
+ * @param array   $tiles the masks are kept here between frames
+ * @param string  $key   the layer's place in the film
+ */
+function pg_image_draw_film_clip_look($image, $layer, &$tiles, $key)
+{
+    $bw = $image->getImageWidth();
+    $bh = $image->getImageHeight();
+    $ku = abs((float) $layer['w']) / $bw;
+    $color = pg_picture_clip_fx_color($layer);
+    $blur = pg_picture_clip_fx_blur($layer);
+    $stops = pg_picture_clip_fx_vignette($layer);
+    $frame = pg_picture_clip_frame($layer);
+
+    $image->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
+
+    if ((float) $layer['w'] < 0) {
+        $image->flopImage();
+    }
+
+    if ((float) $layer['h'] < 0) {
+        $image->flipImage();
+    }
+
+    if ($color) {
+        $m = $color['matrix'];
+        $image->colorMatrixImage(array(
+            $m[0], $m[1], $m[2], 0, 0, $m[4],
+            $m[5], $m[6], $m[7], 0, 0, $m[9],
+            $m[10], $m[11], $m[12], 0, 0, $m[14],
+            0, 0, 0, 1, 0, 0,
+            0, 0, 0, 0, 1, 0,
+            0, 0, 0, 0, 0, 1));
+
+        if (method_exists($image, 'clampImage')) {
+            $image->clampImage();
+        }
+    }
+
+    if ($blur > 0) {
+        $image->setImageVirtualPixelMethod(Imagick::VIRTUALPIXELMETHOD_TRANSPARENT);
+        // blurImage() is a Gaussian in two passes, one per side: the same
+        // picture as gaussianBlurImage() at a fraction of its time.
+        $image->blurImage(0, $blur / $ku, Imagick::CHANNEL_ALL);
+    }
+
+    if ($stops) {
+        if (!isset($tiles['clipfx:' . $key])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/image_engine.php');
+            list($mw, $mh, $alphas) = pg_image_edit_vignette_alphas($bw, $bh, $stops[2][1]);
+            $pixels = array();
+
+            foreach ($alphas as $alpha) {
+                array_push($pixels, 0, 0, 0, (int) round($alpha * 255));
+            }
+
+            $mask = new Imagick();
+            $mask->newImage($mw, $mh, new ImagickPixel('transparent'), 'png');
+            $mask->importImagePixels(0, 0, $mw, $mh, 'RGBA', Imagick::PIXEL_CHAR, $pixels);
+            $mask->resizeImage($bw, $bh, Imagick::FILTER_TRIANGLE, 1);
+            $tiles['clipfx:' . $key] = array('x' => 0, 'y' => 0, 'image' => $mask);
+        }
+
+        $image->compositeImage($tiles['clipfx:' . $key]['image'], Imagick::COMPOSITE_OVER, 0, 0);
+    }
+
+    if ($frame['radius'] > 0) {
+        if (!isset($tiles['clipcut:' . $key])) {
+            $r = $frame['radius'] / $ku;
+            $cut = new Imagick();
+            $cut->newImage($bw, $bh, new ImagickPixel('transparent'), 'png');
+            $draw = new ImagickDraw();
+            $draw->setFillColor(new ImagickPixel('#ffffff'));
+            $draw->roundRectangle(0, 0, $bw - 1, $bh - 1, $r, $r);
+            $cut->drawImage($draw);
+            $tiles['clipcut:' . $key] = array('x' => 0, 'y' => 0, 'image' => $cut);
+        }
+
+        $image->compositeImage($tiles['clipcut:' . $key]['image'], Imagick::COMPOSITE_DSTIN, 0, 0);
+    }
+
+    if ($frame['border'] !== '') {
+        $fw = $frame['width'] / $ku;
+        $r = max(0, $frame['radius'] - $frame['width'] / 2) / $ku;
+        $draw = new ImagickDraw();
+        $draw->setFillColor(new ImagickPixel('transparent'));
+        $draw->setStrokeColor(new ImagickPixel($frame['border']));
+        $draw->setStrokeWidth($fw);
+        $draw->setStrokeAntialias(true);
+        $draw->roundRectangle($fw / 2 - 0.5, $fw / 2 - 0.5, $bw - $fw / 2 - 0.5, $bh - $fw / 2 - 0.5, $r, $r);
+        $image->drawImage($draw);
+    }
+}
+
+/**
+ * A clip drawn on a scene at its time: its frame of that moment (none off
+ * its span), its look, laid as its place, a running transition and its
+ * motion put it, a wipe cutting it before it moves.
+ *
+ * @param Imagick $canvas
+ * @param array   $film  pg_image_draw_film() with clips
+ * @param int     $scene
+ * @param int     $i     the entry's place in the scene's layers
+ * @param array   $st    the layer's motion state
+ * @param float   $time  the scene's own time
+ * @param array   $tiles
+ */
+function pg_image_draw_film_clip($canvas, $film, $scene, $i, $st, $time, &$tiles)
+{
+    $entry = $film['scenes'][$scene]['layers'][$i];
+    $list = $film['scenes'][$scene]['list'];
+    $layer = $entry['layer'];
+    $show = pg_picture_clip_show_at($list, $entry['clip'], $time);
+    $at = pg_picture_clip_show_at($list, $entry['clip'], pg_picture_clip_frame_time($time, $film['scenes'][$scene]['duration']))['at'];
+    $tr = $show['state'];
+    $opacity = (pg_image_draw_number($layer, 'opacity', 0, 1, 1) ?? 1.0) * pg_image_draw_group_opacity($layer) * min(1, $st['opacity']) * ($tr ? (float) $tr['alpha'] : 1);
+
+    if (($at === null) || ($opacity <= 0) || !is_callable($film['clips'])) {
+        return;
+    }
+
+    list($bw, $bh) = $entry['box'];
+    $image = call_user_func($film['clips'], $layer, (float) pg_picture_motion_round($at), $bw, $bh);
+
+    if (!($image instanceof Imagick)) {
+        throw new RuntimeException('A clip\'s frame could not be read.');
+    }
+
+    try {
+        pg_image_draw_film_clip_look($image, $layer, $tiles, $scene . ':' . $i);
+        $ku = abs((float) $layer['w']) / $bw;
+        $kv = abs((float) $layer['h']) / $bh;
+        $before = ($tr && $tr['clip']) ? array($tr['clip']['x'] / $ku, $tr['clip']['y'] / $kv, $tr['clip']['w'] / $ku, $tr['clip']['h'] / $kv) : null;
+        $maps = pg_image_draw_film_clip_maps($layer, $tr, $st, $bw, $bh);
+
+        if (!$st['clip']) {
+            pg_image_draw_film_lay($canvas, $image, $maps['whole'], $before, min(1, $opacity));
+
+            return;
+        }
+
+        // A wipe cuts the clip where it stands before its motion moves it.
+        $r = pg_image_draw_film_wipe($layer, $st['clip']);
+        $x0 = (int) round($r[0]);
+        $y0 = (int) round($r[1]);
+        $x1 = (int) round($r[0] + $r[2]);
+        $y1 = (int) round($r[1] + $r[3]);
+
+        if (($x1 <= $x0) || ($y1 <= $y0) || (($x1 - $x0) * ($y1 - $y0) > pg_image_draw_limits()['pixels'])) {
+            return;
+        }
+
+        $part = new Imagick();
+        $part->newImage($x1 - $x0, $y1 - $y0, new ImagickPixel('transparent'));
+        $place = $maps['place'];
+        $place[4] -= $x0;
+        $place[5] -= $y0;
+        pg_image_draw_film_lay($part, $image, $place, $before, 1.0);
+        pg_image_draw_film_lay($canvas, $part, pg_image_draw_film_affine($st, $entry['cx'], $entry['cy'], $x0, $y0), null, min(1, $opacity));
+        $part->clear();
+    } finally {
+        $image->clear();
+    }
 }
 
 /**

@@ -15,13 +15,14 @@ module: picture_server_frames
 
 ## Which sound goes in?
 - `pg_picture_tr_mix_plan()` twins `M.soundList()` and `M.mixPlan()` (fixture `mix.json`, PHP and Node). Its corners become ffmpeg's ramps.
-- A sound is read only from its `fileId`'s files row in the animation's own folder, whose name ends in a sound the editor takes (mp3, m4a, aac, wav, ogg, oga, opus), through `pg_file_local_copy()`. Any other sound, or an address that is not a root path, leaves the row (`sound`) for a panel, whose reader may hear it. The job has no user, as a picture layer's files wait for the same reason.
+- A sound is read only from its `fileId`'s files row in the animation's own folder, whose name ends in a sound the editor takes (mp3, m4a, aac, wav, ogg, oga, opus) or a video (mp4, m4v, webm: a clip's own sound, a detached one), through `pg_file_local_copy()` and the demuxer its bytes name (`pg_ffmpeg_input_format()`, since #14719).
+- A clip's own sound follows the document's (`picture-text-animation-clips.md`); more than 20 heard sounds wait for a panel. Any other sound, or an address that is not a root path, leaves the row (`sound`) for a panel, whose reader may hear it. The job has no user, as a picture layer's files wait for the same reason.
 
 ## What happens when ffmpeg fails?
 - A failed or timed out run is kept in the job (`failed`): the row answers `ffmpeg` at each run without painting again, until its stamp changes or the folder is swept a day later (`pg_picture_tr_frames_sweep()`).
 
 ## What waits for a panel?
-- No ffmpeg or its encoders (`encoder`), a sound not read (`sound`), more frames than `pg_image_draw_frames_fit()` takes (450: 15 s at 30 fps), a clip layer (PS5), anything a GIF's copy leaves.
+- No ffmpeg or its encoders (`encoder`), a sound not read (`sound`), more frames than `pg_image_draw_frames_fit()` takes (450: 15 s at 30 fps), a clip ffmpeg does not read (`clip`, `picture-text-animation-clips.md`), anything a GIF's copy leaves.
 
 ## Tests?
 - `tests/picture_server_frames_test.php` (the set, a video's runs with no samples and the kept failure), `tests/ffmpeg_test.php` (the mix twin, the call). The whole row with Imagick was not run here.

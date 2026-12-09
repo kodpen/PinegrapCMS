@@ -1439,11 +1439,14 @@ function pg_picture_tr_server_layout($layer, $can)
  *                    motion the twin does not hold (pg_picture_motion_held())
  *                    is left to a browser; a still is drawn at rest and is
  *                    not asked
+ * @param callable|null $clips with $frames, the reader of a video clip's
+ *                    frames (pg_image_draw_film()); without it a clip is
+ *                    left to a browser
  * @return array error ('' | kind | motion | untranslated | a plan's
  *               error), plan, fit (1 when a text did not fit at the
  *               smallest size)
  */
-function pg_picture_tr_server_plan($doc, $texts, $can, $until = 0.0, $code = null, $frames = false)
+function pg_picture_tr_server_plan($doc, $texts, $can, $until = 0.0, $code = null, $frames = false, $clips = null)
 {
     $none = array('error' => 'kind', 'plan' => null, 'fit' => 0);
 
@@ -1452,7 +1455,7 @@ function pg_picture_tr_server_plan($doc, $texts, $can, $until = 0.0, $code = nul
         return $none;
     }
 
-    if ($frames && pg_picture_motion_held($doc) !== '') {
+    if ($frames && pg_picture_motion_held($doc, $clips !== null) !== '') {
         return array('error' => 'motion') + $none;
     }
 
@@ -1477,7 +1480,7 @@ function pg_picture_tr_server_plan($doc, $texts, $can, $until = 0.0, $code = nul
         return array('error' => ($why !== '') ? $why : 'text') + $none;
     }
 
-    $plan = $frames ? pg_image_draw_film($fitted['doc'], $can, $until) : pg_image_draw_plan($fitted['doc'], $can, null, $until);
+    $plan = $frames ? pg_image_draw_film($fitted['doc'], $can, $until, $clips) : pg_image_draw_plan($fitted['doc'], $can, null, $until);
 
     return array('error' => $plan['error'], 'plan' => $plan, 'fit' => $fitted['fit']);
 }

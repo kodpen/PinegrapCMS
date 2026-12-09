@@ -6,8 +6,10 @@
  * for, the call without a shell and its time limit, the probe and the
  * argument list a video's copy is written with (through a stand-in ffmpeg
  * script), the sound's gain ramps, the mix plan twinned with the editor's
- * M.mixPlan() under PHP and Node, and a real MP4 and WebM where this host
- * has ffmpeg.
+ * M.mixPlan() under PHP and Node, a clip's frames read (the demuxer named
+ * by the bytes, showinfo's times, a stand-in that writes too few frames),
+ * and a real MP4 and WebM, written and read back, where this host has
+ * ffmpeg.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -184,7 +186,7 @@ function test_ffmpeg_probe_fake()
 	$can = pg_ffmpeg_probe($fake);
 	$log = (string) file_get_contents(dirname($fake) . '/args.log');
 
-	pg_assert_same(array('mp4' => true, 'webm' => false, 'engine' => 'ffmpeg version 9.9-test'), $can, 'MP4 only');
+	pg_assert_same(array('mp4' => true, 'webm' => false, 'clips' => false, 'engine' => 'ffmpeg version 9.9-test'), $can, 'MP4 only, no clip read back');
 	pg_assert_contains("-protocol_whitelist\nfile,pipe\n-f\nimage2", $log, 'the probe uses the copy\'s argument list');
 	pg_assert_false(strpos($log, 'libvpx-vp9') !== false, 'WebM not tried without its encoders');
 	pg_assert_same($before, glob(PG_FUNCTIONS_DIR . '/data/temp/ffmpeg_probe_*'), 'the probe\'s folder cleared');
@@ -289,6 +291,165 @@ function test_ffmpeg_real_video()
 		pg_assert_same('', pg_ffmpeg_video($binary, $set, $dir, $mix, $out), $format . ' written');
 		pg_assert_same($format, pg_image_editor_animation_type((string) @file_get_contents($out)), $format . ' bytes');
 	}
+
+	foreach ((array) glob($dir . '/*') as $file) {
+		@unlink($file);
+	}
+
+	@rmdir($dir);
+}
+
+/**
+ * A stand-in ffmpeg for a clip's read: it logs three frames as showinfo
+ * does and writes them to the pattern named last, only two when the read
+ * starts at 9 s, and exits 1 when it starts at 8 s.
+ *
+ * @return string the script, '' where it cannot run here
+ */
+function ffmpeg_test_fake_clip()
+{
+	if ((DIRECTORY_SEPARATOR === '\\') || !pg_ffmpeg_allowed() || !is_file('/bin/sh')) {
+		return '';
+	}
+
+	$dir = sys_get_temp_dir() . '/pgffclip' . bin2hex(random_bytes(4));
+	@mkdir($dir, 0700);
+	$script = $dir . '/ffmpeg';
+	file_put_contents($script, "#!/bin/sh\n"
+		. "for a in \"\$@\"; do printf '%s\\n' \"\$a\"; done >> \"\$(dirname \"\$0\")/args.log\"\n"
+		. "case \"\$*\" in *'-ss 8 '*) exit 1 ;; esac\n"
+		. "for last in \"\$@\"; do :; done\n"
+		. "pat=\"\${last#file:}\"\n"
+		. "n=3; case \"\$*\" in *'-ss 9 '*) n=2 ;; esac\n"
+		. "for i in 0 1 2; do\n"
+		. "  printf '[Parsed_showinfo_2 @ 0x1] n:   %d pts:   %d pts_time:0.0%d    duration: 1\\n' \$i \$i \$((i * 4)) >&2\n"
+		. "  if [ \$i -lt \$n ]; then printf 'png' > \"\$(printf \"\$pat\" \$i)\"; fi\n"
+		. "done\n");
+	chmod($script, 0700);
+
+	return $script;
+}
+
+// The demuxer an input is read with comes from its bytes, never its name:
+// a playlist or a concat list is never handed to ffmpeg.
+function test_ffmpeg_input_format()
+{
+	pg_assert_same('mov', pg_ffmpeg_input_format("\0\0\0\x18ftypisom\0\0"), 'MP4');
+	pg_assert_same('matroska', pg_ffmpeg_input_format("\x1a\x45\xdf\xa3\x01"), 'WebM');
+	pg_assert_same('wav', pg_ffmpeg_input_format('RIFF' . pack('V', 36) . 'WAVEfmt '), 'WAV');
+	pg_assert_same('ogg', pg_ffmpeg_input_format('OggS' . "\0\2"), 'Ogg');
+	pg_assert_same('mp3', pg_ffmpeg_input_format('ID3' . "\4\0"), 'MP3 with a tag');
+	pg_assert_same('mp3', pg_ffmpeg_input_format("\xff\xfb\x90\x64"), 'an MP3 frame');
+	pg_assert_same('aac', pg_ffmpeg_input_format("\xff\xf1\x50\x80"), 'ADTS');
+	pg_assert_same('', pg_ffmpeg_input_format("#EXTM3U\n#EXT-X-VERSION:3\n"), 'a playlist');
+	pg_assert_same('', pg_ffmpeg_input_format("ffconcat version 1.0\nfile /etc/passwd\n"), 'a concat list');
+	pg_assert_same('', pg_ffmpeg_input_format(''), 'nothing');
+
+	pg_assert_same('-fps_mode', pg_ffmpeg_fps_option('ffmpeg version 6.1.1-3ubuntu5'), '6.1');
+	pg_assert_same('-fps_mode', pg_ffmpeg_fps_option('ffmpeg version n5.1.4'), '5.1');
+	pg_assert_same('-vsync', pg_ffmpeg_fps_option('ffmpeg version 4.4.2-0ubuntu0.22.04.1'), '4.4');
+	pg_assert_same('-fps_mode', pg_ffmpeg_fps_option('ffmpeg version N-112345-gabcdef'), 'a build from the source');
+}
+
+// A clip's read: only the file protocol, the demuxer named, the box's size,
+// every frame once, a run of frames at most; the times from showinfo.
+function test_ffmpeg_clip_args_and_times()
+{
+	$args = pg_ffmpeg_clip_args('/f/a.mp4', 'mov', 1250, 2250, 320, 180, '/tmp/rows/k0-%05d.png', 'ffmpeg version 6.1');
+	$line = implode(' ', $args);
+	$at = array_search('-i', $args, true);
+
+	pg_assert_contains('-protocol_whitelist file -f mov -ss 1.25 -t 2.25 -i file:/f/a.mp4', $line, 'file only, the demuxer and the cut before the input');
+	pg_assert_same(1, count(array_keys($args, '-i', true)), 'one input');
+	pg_assert_same('file:/f/a.mp4', $args[$at + 1], 'the source as file:');
+	pg_assert_contains('-map 0:v:0 -an -sn -dn', $line, 'the picture only');
+	pg_assert_contains('scale=320:180:flags=bilinear,setsar=1,showinfo', $line, 'stretched to the box, the times logged');
+	pg_assert_contains('-vf trim=end_frame=' . pg_ffmpeg_limits()['chunk'] . ',scale', $line, 'the filter stops where the files stop');
+	pg_assert_contains('-fps_mode passthrough -frames:v ' . pg_ffmpeg_limits()['chunk'], $line, 'each frame once, a run at most');
+	pg_assert_same('file:/tmp/rows/k0-%05d.png', end($args), 'the numbered frames');
+	pg_assert_contains('-vsync passthrough', implode(' ', pg_ffmpeg_clip_args('/a', 'mov', 0, 1, 1, 1, '/o%05d.png', 'ffmpeg version 4.4')), 'an older ffmpeg');
+
+	$log = "Input #0, mov,mp4\n[Parsed_showinfo_2 @ 0x5] config in time_base: 1/12800\n"
+		. "[Parsed_showinfo_2 @ 0x5] n:   0 pts:    384 pts_time:0.03    duration:    512\n"
+		. "[Parsed_showinfo_2 @ 0x5] n:   1 pts:    896 pts_time:0.07    duration:    512\n"
+		. "[Parsed_showinfo_2 @ 0x5] n:   2 pts:   1408 pts_time:1.5e-01 duration:    512\n";
+
+	pg_assert_same(array(30.0, 70.0, 150.0), pg_ffmpeg_clip_times($log), 'ms from the read\'s start');
+	pg_assert_same(array(), pg_ffmpeg_clip_times(str_replace('n:   1 ', 'n:   4 ', $log)), 'a frame missing from the log');
+	pg_assert_same(array(), pg_ffmpeg_clip_times('nothing'), 'no frame');
+}
+
+// The read through the stand-in: the frames with their times; a read that
+// wrote fewer frames than it logged, or failed, keeps none.
+function test_ffmpeg_clip_read_fake()
+{
+	$fake = ffmpeg_test_fake_clip();
+
+	if ($fake === '') {
+		pg_assert_true(true, 'no shell script runs here');
+
+		return;
+	}
+
+	$dir = dirname($fake) . '/frames';
+	$frames = pg_ffmpeg_clip_read($fake, 'ffmpeg version 6.1', '/f/a.mp4', 'mov', 1000, 500, 8, 6, $dir, 'k0-');
+
+	pg_assert_same(array(array(1000.0, $dir . '/k0-00000.png'), array(1040.0, $dir . '/k0-00001.png'), array(1080.0, $dir . '/k0-00002.png')), $frames, 'three frames');
+	pg_assert_contains("-protocol_whitelist\nfile\n-f\nmov\n", (string) file_get_contents(dirname($fake) . '/args.log'), 'the list as given');
+	pg_assert_same('file', pg_ffmpeg_clip_read($fake, '', '/f/a.mp4', 'mov', 9000, 500, 8, 6, $dir, 'k1-'), 'fewer frames written than logged');
+	pg_assert_same(array(), glob($dir . '/k1-*'), 'and none kept');
+	pg_assert_same('run', pg_ffmpeg_clip_read($fake, '', '/f/a.mp4', 'mov', 8000, 500, 8, 6, $dir, 'k2-'), 'a failed run');
+	pg_assert_same('file', pg_ffmpeg_clip_read($fake, '', '/f/a.mp4', '', 0, 500, 8, 6, $dir, 'k3-'), 'no demuxer, no run');
+
+	foreach ((array) glob($dir . '/*') as $file) {
+		@unlink($file);
+	}
+
+	@rmdir($dir);
+	ffmpeg_test_fake_clear($fake);
+}
+
+// Where this host has ffmpeg: an MP4 and a WebM of two frames read back
+// as a clip, each frame at its time and in its colour; the probe says it.
+function test_ffmpeg_clip_read_real()
+{
+	$binary = pg_ffmpeg_binary();
+	$have = ($binary !== '') ? pg_ffmpeg_encoders(pg_ffmpeg_run($binary, array('-hide_banner', '-encoders'), 20)['out']) : array();
+
+	if (!$have || !function_exists('imagecreatefrompng')) {
+		pg_assert_true(true, 'no ffmpeg or GD here');
+
+		return;
+	}
+
+	$engine = (string) strtok(pg_ffmpeg_run($binary, array('-hide_banner', '-version'), 20)['out'], "\n");
+	$dir = sys_get_temp_dir() . '/pgffclipreal' . bin2hex(random_bytes(4));
+	@mkdir($dir, 0700);
+	file_put_contents($dir . '/f00000.png', pg_ffmpeg_fixture_png(32, 18, array(255, 0, 0)));
+	file_put_contents($dir . '/f00001.png', pg_ffmpeg_fixture_png(32, 18, array(0, 0, 255)));
+
+	foreach (pg_ffmpeg_codecs() as $format => $codecs) {
+		if (array_diff($codecs, $have)) {
+			continue;
+		}
+
+		$out = $dir . '/out.' . $format;
+		$set = array('format' => $format, 'w' => 32, 'h' => 18, 'fps' => 10, 'bitrate' => 250000, 'ms' => 200);
+		pg_assert_same('', pg_ffmpeg_video($binary, $set, $dir, array(), $out), $format . ' written');
+
+		$demuxer = pg_ffmpeg_input_format((string) file_get_contents($out, false, null, 0, 64));
+		$frames = pg_ffmpeg_clip_read($binary, $engine, $out, $demuxer, 0, 400, 16, 10, $dir, 'c' . $format . '-');
+
+		pg_assert_true(is_array($frames) && (count($frames) === 2), $format . ': two frames read back');
+		pg_assert_same(array(0.0, 100.0), is_array($frames) ? array_column($frames, 0) : $frames, $format . ': at their times');
+		pg_assert_true(is_array($frames) && pg_ffmpeg_probe_red($frames[0][1]) && !pg_ffmpeg_probe_red($frames[1][1]), $format . ': red, then not');
+		pg_assert_same(array(16, 10), is_array($frames) ? array_slice((array) getimagesize($frames[0][1]), 0, 2) : $frames, $format . ': the box\'s size');
+
+		$later = pg_ffmpeg_clip_read($binary, $engine, $out, $demuxer, 150, 400, 16, 10, $dir, 'd' . $format . '-');
+		pg_assert_same(array(), is_array($later) ? $later : array('x'), $format . ': a read that starts after the last frame\'s start has none');
+	}
+
+	pg_assert_true(pg_ffmpeg_probe($binary)['clips'], 'the probe reads a clip back');
 
 	foreach ((array) glob($dir . '/*') as $file) {
 		@unlink($file);

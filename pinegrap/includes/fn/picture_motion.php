@@ -1079,15 +1079,17 @@ function pg_picture_motion_frame($doc, $t, $w = 0.0, $h = 0.0)
 
 /**
  * Why this twin does not hold a document's motion, '' when it holds all of
- * it: 'video' for a video clip (its frames and timing are the clip's own),
- * 'kind' for an in, loop or out kind it does not know, 'field' for a motion
- * field beside in, loop, out and keys. Every scene is read. A document it
- * does not hold is left to a browser. Pure.
+ * it: 'video' for a video clip (its frames and timing are the clip's own)
+ * unless the caller reads clips' frames, 'kind' for an in, loop or out kind
+ * it does not know, 'field' for a motion field beside in, loop, out and
+ * keys. Every scene is read. A document it does not hold is left to a
+ * browser. Pure.
  *
- * @param mixed $doc a canvas document, arrays or objects
+ * @param mixed $doc   a canvas document, arrays or objects
+ * @param bool  $clips the caller reads a clip's frames (picture_clip.php)
  * @return string '' | video | kind | field
  */
-function pg_picture_motion_held($doc)
+function pg_picture_motion_held($doc, $clips = false)
 {
     if (is_object($doc)) {
         $doc = json_decode(json_encode($doc), true);
@@ -1102,7 +1104,7 @@ function pg_picture_motion_held($doc)
                 continue;
             }
 
-            if (isset($l['type']) && $l['type'] === 'video') {
+            if (isset($l['type']) && $l['type'] === 'video' && !$clips) {
                 return 'video';
             }
 
