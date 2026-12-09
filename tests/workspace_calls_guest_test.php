@@ -158,7 +158,7 @@ function test_workspace_calls_guest_page_wiring()
 
 	$bundles = pg_js_bundles();
 	$parts = $bundles['assets/js/workspace_guest.min.js'];
-	pg_assert_same(array('assets/js/workspace_call_background.js', 'assets/js/workspace_calls.js', 'assets/js/workspace_guest.js'), $parts, 'the guest bundle carries the background effects and the call module before the page');
+	pg_assert_same(array('assets/js/workspace_call_background.js', 'assets/js/workspace_calls.js', 'assets/js/workspace_highlights.js', 'assets/js/workspace_guest.js'), $parts, 'the guest bundle carries the background effects, the call module and the highlights\' drawing before the page');
 }
 
 function test_workspace_calls_guest_room_rings_nobody()

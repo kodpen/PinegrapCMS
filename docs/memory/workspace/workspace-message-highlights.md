@@ -9,12 +9,12 @@ description: A reader's highlights on part of a message (ws_highlights, 11.0.222
 - Server: `includes/workspace/highlights.php`; browser: `assets/js/workspace_highlights.js`. Built by HL1 #9867, HL2 #9879, HL3 #9889, HL4 #9935.
 
 ## How is the place kept?
-- By the quoted text (`quote`, 1 to 1,000 characters) and which of its occurrences in the message's plain text it is (`occurrence`, 0 the first). Plain text: the drawn body's text with every run of white space folded to one space; `ws_highlight_plain()` and `ws_highlight_find()` on the server, `plainFromHtml()`, `textMap()` and `find()` in the browser, both on the same fixtures (`tests/workspace_highlights_test.php` runs the twin under Node).
-- Only the body's text counts: not the reply quote, a file card, a poll, a canvas, a link preview, a shown translation, a deleted message or the composer. A quote not found in the drawn text is not drawn and shows no error.
+- By the quoted text (`quote`, 1 to 1,000 characters) and its occurrence in the message's plain text (`occurrence`, 0 first). Plain text: the drawn body's text, each white space run folded to one space; `ws_highlight_plain()` and `ws_highlight_find()` on the server, `plainFromHtml()`, `textMap()` and `find()` in the browser, both on the same fixtures (`tests/workspace_highlights_test.php` runs the twin under Node).
+- Only the body's text counts: not the reply quote, a file card, a poll, a canvas, a link preview, a shown translation, a deleted message or the composer. A quote not in the drawn text is not drawn; no error.
 
 ## Who sees one, and who may make or remove it?
-- `all`: everyone who can read the message; made by whoever may react to it (`ws_reaction_check()`'s rules, so not in an archived channel). `me`: only its maker, on all his devices; made by whoever can read the message.
-- The same person on the same place again gets his row, set to the scope chosen now (that is how a scope changes); no duplicates. The note (plain, up to 255) is written only by the maker.
+- `all`: everyone who reads the message, a guest too; made by whoever may react to it (`ws_reaction_check()`'s rules, so not in an archived channel). `me`: only its maker, on every device; made by whoever can read the message.
+- The same person on the same place again gets the same row, set to the scope chosen now (how a scope changes); no duplicates. The note (plain, up to 255) is written only by the maker.
 - Removed by its maker; an `all` one also by the message's writer and by whoever may delete the message (`ws_highlight_can_remove()`).
 - An `all` one stamps the message (`ws_message_touch()`) so open conversations draw it again; a `me` one stamps nothing.
 
@@ -22,8 +22,8 @@ description: A reader's highlights on part of a message (ws_highlights, 11.0.222
 - 10 per person on one message, 30 on one message in all, 2,000 per person (`WS_HIGHLIGHTS_*`). The refusal names the limit and, for the last, points to My highlights.
 
 ## When do rows go?
-- With their message (`ws_highlights_message_deleted()` in `ws_message_delete()`), with a purged discussion (`ws_threads_purge()`), with a removed person (`includes/fn/user_write.php`, where his reactions go).
-- A member who can no longer read a channel (left, removed, made private, a group or mail room change) loses his `me` rows there and in its discussions (`ws_highlights_reach_lost()`); his `all` rows stay.
+- With their message (`ws_highlights_message_deleted()` in `ws_message_delete()`), with a purged discussion (`ws_threads_purge()`), with a removed person (`includes/fn/user_write.php`, with the reactions).
+- A member who can no longer read a channel (left, removed, made private, a group or mail room change) loses the `me` rows made there and in its discussions (`ws_highlights_reach_lost()`); the `all` ones stay.
 - An edit (`ws_highlights_remap()`, beside `ws_checks_remap()`): a quote no longer there is deleted; an occurrence that no longer exists moves to the last one.
 - A channel is archived, never deleted: its highlights stay, read-only.
 
@@ -32,4 +32,4 @@ description: A reader's highlights on part of a message (ws_highlights, 11.0.222
 - Owner (2026-11-16): one sentence with the pair, not two long buttons (#10018, PR #10021). Inner corners follow the bar's (16 px less 5 px padding = the pair's 11 px). A too long selection: both disabled, a note under it.
 - `<mark class="ws-hl">` around each piece, in its maker's colour (`senderTone()`); a `me` one is dotted; overlaps nest, the newer inside. Its card names the maker, the scope and the note, with Add/Edit note and Remove for who may.
 
-Related: docs/memory/workspace/workspace-message-highlights-mine.md, docs/memory/workspace/workspace-text-highlight.md
+Related: docs/memory/workspace/workspace-message-highlights-mine.md, docs/memory/workspace/workspace-message-highlights-guest.md, docs/memory/workspace/workspace-text-highlight.md
