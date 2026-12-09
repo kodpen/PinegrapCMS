@@ -199,6 +199,9 @@ function pg_explorer_handle_office_copy($type, $request, $user)
         respond(array('status' => 'error', 'message' => $copied['error']));
     }
 
+    // A submitted form's or a comment's upload stays one in the copy, as a
+    // pasted copy does: get_file.php keeps it to whoever may edit its
+    // folder, where a plain row would serve it by the folder alone.
     db(
         "INSERT INTO files (
             name,
@@ -206,6 +209,7 @@ function pg_explorer_handle_office_copy($type, $request, $user)
             type,
             size,
             design,
+            attachment,
             optimized,
             user,
             timestamp)
@@ -215,6 +219,7 @@ function pg_explorer_handle_office_copy($type, $request, $user)
             'xlsx',
             '" . e(filesize($path)) . "',
             '0',
+            '" . (((int) $office_file['attachment'] === 1) ? 1 : 0) . "',
             '0',
             '" . e($user['id']) . "',
             UNIX_TIMESTAMP())");

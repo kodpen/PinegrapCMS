@@ -520,9 +520,11 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
                 continue;
             }
 
-            $source_path = FILE_DIRECTORY_PATH . '/' . $file['name'];
+            // A stored file is copied from its cached copy, as a pasted
+            // one is; the copy is a new local file.
+            $source_path = pg_file_reader_path($file['name']);
 
-            if (file_exists($source_path) == false) {
+            if (($source_path === '') || (file_exists($source_path) == false)) {
                 $errors[] = lang(array('string' => 'The file does not exist on the file system ({var:1}).', 'vars' => $file['name']));
                 continue;
             }

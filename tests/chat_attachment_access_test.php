@@ -41,3 +41,20 @@ function test_get_file_gates_chat_attachments()
 	pg_assert_contains("c.channel = 'backend'", $source, 'panel conversations only');
 	pg_assert_contains("(\$erp_document || \$chat_attachment || \$volunteer_document) ? 'private, no-store'", $source, 'kept by no cache');
 }
+
+// The copy doors read the same rows as strings from mysqli; their verdict
+// over a file carried by several conversations is get_file.php's.
+function test_chat_attachment_access_copy_gate_agrees()
+{
+	$rows = array(
+		array('file_id' => '20', 'initiator_user_id' => '4', 'target_user_id' => '9'),
+		array('file_id' => '20', 'initiator_user_id' => '7', 'target_user_id' => '8'),
+	);
+
+	foreach (array(array(4, 2), array(8, 1), array(1, 0), array(6, 2), array(0, 0)) as $case) {
+		pg_assert_same(
+			!pg_chat_attachment_access_verdict($case[0], $case[1], $rows),
+			pg_chat_attachment_refused_from_rows($rows, $case[0], $case[1]) === array(20),
+			'user ' . $case[0] . ' role ' . $case[1]);
+	}
+}

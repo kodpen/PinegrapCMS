@@ -141,7 +141,7 @@ function pg_explorer_handle_zip_create($type, $request, $user)
                 continue;
             }
 
-            $added += pg_explorer_zip_add_folder($zip, $item_id, pg_ascii_file_name($folder['folder_name']) . '/', $user, $skipped_pages, 0, $holds_attachment);
+            $added += pg_explorer_zip_add_folder($zip, $item_id, pg_ascii_file_name($folder['folder_name']) . '/', $user, $skipped_pages, 0, $holds_attachment, $errors);
 
         } elseif ($item_kind == 'page') {
             $skipped_pages++;
