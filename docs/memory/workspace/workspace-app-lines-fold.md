@@ -13,7 +13,7 @@ description: A run of an application's one-line messages folds into its newest l
 - `appLine()` in `assets/js/workspace.js`: `sender_kind` `app`, kind `message`, `sender.app_id` set, payload `one_line` true and `mentions_me` false.
 - It stays out, and ends the run, with a file, poll, approval, read receipt, status card, checklist (`has_list`, `list_tasks`), task, thread replies, `parent_id`, scheduled card, note card, flow run, change/draft/design proposal, or when it is the channel's pin.
 - Claude (`sender.claude`), Pinegrap AI (`sender.ai`), MCP agents (`sender.mcp`) and registered agents (`sender.agent`: any `ws_agents` row with that `app_id`, app agents and model assistants) never fold.
-- A deleted message leaves no trace and does not break a run.
+- A deleted message does not break a run, the line of one deleted after somebody else wrote (`message-delete-trace.md`) neither.
 
 ## Where does the server help?
 - `ws_message_payload()` sets `one_line` and `mentions_me` for an application's message only, from `ws_app_line_flags()` (pure: no line break after trimming; `<@user:me>` or `<@dept:N>` of a department the reader is in, `ws_app_line_viewer_departments()` cached per request).

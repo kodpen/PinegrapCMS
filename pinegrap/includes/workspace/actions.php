@@ -3200,7 +3200,8 @@ function ws_handle_action($action, $request)
                 'share' => ws_share_link_board_menu($viewer, $channel)));
 
         // What a delete for everyone would say before it is asked: the
-        // tasks that keep the message's file (ws_message_delete_check()).
+        // tasks that keep the message's file, and whether the line "This
+        // message was deleted." stays (ws_message_delete_check()).
         case 'ws_delete_check':
             $message = ws_message((int) ($request['message_id'] ?? 0));
 
@@ -3210,7 +3211,7 @@ function ws_handle_action($action, $request)
 
             $checked = ws_message_delete_check($viewer, $message);
 
-            return $checked['ok'] ? ws_action_ok(array('kept' => $checked['kept'])) : ws_action_error($checked['error']);
+            return $checked['ok'] ? ws_action_ok(array('kept' => $checked['kept'], 'trace' => $checked['trace'])) : ws_action_error($checked['error']);
 
         case 'ws_delete':
             $message = ws_message((int) ($request['message_id'] ?? 0));
@@ -3219,16 +3220,22 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That message could not be found.'));
             }
 
-            // For the person alone, or for everyone (without a trace); file
-            // takes one file out of a group of files, its head keeping its
-            // words (ws_file_groups.php).
+            // For the person alone, or for everyone; file takes one file out
+            // of a group of files, its head keeping its words
+            // (ws_file_groups.php). trace: a message deleted for everyone
+            // after somebody else wrote stays as "This message was deleted."
+            $trace = false;
+
             if ((string) ($request['scope'] ?? '') === 'me') {
                 $result = ws_message_hide($viewer, $message);
+            } elseif (!empty($request['file'])) {
+                $result = ws_file_group_take_out($viewer, $message);
             } else {
-                $result = !empty($request['file']) ? ws_file_group_take_out($viewer, $message) : ws_message_delete($viewer, $message);
+                $result = ws_message_delete($viewer, $message);
+                $trace = $result['ok'] && !empty(ws_message_delete_traces_map(array(ws_message($message['id'])))[(int) $message['id']]);
             }
 
-            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok(array('trace' => $trace)) : ws_action_error($result['error']);
 
         // Who has read as far as a message.
         case 'ws_message_seen':

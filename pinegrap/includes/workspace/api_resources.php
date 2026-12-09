@@ -1174,7 +1174,7 @@ function ws_api_message_canvas($row, $canvases)
     );
 }
 
-function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks = null, $threads = null, $hidden = null, $polls = null, $proposals = null, $note_cards = null, $checks = null, $forwards = null, $group_cards = null, $canvases = null, $link_previews = null, $feedback = null, $highlights = null, $table_cards = null)
+function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks = null, $threads = null, $hidden = null, $polls = null, $proposals = null, $note_cards = null, $checks = null, $forwards = null, $group_cards = null, $canvases = null, $link_previews = null, $feedback = null, $highlights = null, $table_cards = null, $traces = null)
 {
     // Who ticked its checklist (interact.php).
     if ($checks === null) {
@@ -1234,6 +1234,12 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
     // Readers' highlights and the text they index (api_highlights.php).
     if ($highlights === null) {
         $highlights = ws_api_message_highlights_map($viewer, array($row));
+    }
+
+    // Deleted after somebody else wrote: the line "This message was
+    // deleted." stays in its place (ws_message_delete_traces()).
+    if (($traces === null) && ((int) $row['deleted_at'] > 0) && !isset($hidden[(int) $row['id']])) {
+        $traces = ws_message_delete_traces_map(array($row));
     }
 
     $highlight = $highlights[(int) $row['id']] ?? null;
@@ -1328,6 +1334,10 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         'file_group'  => ((int) ($row['file_group'] ?? 0) > 0) ? (int) $row['file_group'] : null,
         'file'        => $file,
         'deleted'     => $deleted,
+        // Deleted for everyone after somebody else wrote: draw the line
+        // "This message was deleted." in its place; a deleted message
+        // without it leaves no trace. Never on a hidden one.
+        'trace'       => $deleted && !isset($hidden[(int) $row['id']]) && !empty($traces[(int) $row['id']]),
         'hidden'      => isset($hidden[(int) $row['id']]),
         'edited'      => ((int) $row['edited_at'] > 0),
         'reactions'   => $deleted ? array() : $emoji,
@@ -1458,6 +1468,7 @@ function ws_api_message_schema()
         'file_group'  => 'integer?',
         'file'        => 'WorkspaceMessageFile?',
         'deleted'     => 'boolean',
+        'trace'       => 'boolean',
         'hidden'      => 'boolean',
         'edited'      => 'boolean',
         'reactions'   => array(array('emoji' => 'string', 'count' => 'integer')),
@@ -2090,12 +2101,15 @@ function ws_api_messages_present($viewer, $rows)
     $feedback = function_exists('ws_agent_feedback_map') ? ws_agent_feedback_map($viewer, $ids) : array();
     $highlights = ws_api_message_highlights_map($viewer, $rows);
     $table_cards = function_exists('ws_wtable_cards_map') ? ws_wtable_cards_map($viewer, $ids) : array();
+    $traces = ws_message_delete_traces_map(array_filter($rows, function ($row) use ($hidden) {
+        return ((int) $row['deleted_at'] > 0) && !isset($hidden[(int) $row['id']]);
+    }));
     $out = array();
 
     // A message the person deleted for themselves stays in the page, marked
     // hidden, so that since_id and before_id still page past it.
     foreach ($rows as $row) {
-        $out[] = ws_api_message_present($viewer, $row, $refs, $reactions, $acks, $threads, $hidden, $polls, $proposals, $note_cards, $checks, $forwards, $group_cards, $canvases, $link_previews, $feedback, $highlights, $table_cards);
+        $out[] = ws_api_message_present($viewer, $row, $refs, $reactions, $acks, $threads, $hidden, $polls, $proposals, $note_cards, $checks, $forwards, $group_cards, $canvases, $link_previews, $feedback, $highlights, $table_cards, $traces);
     }
 
     return $out;

@@ -125,6 +125,13 @@ function ws_message_payloads($viewer, $rows, $options = array())
     $rows = (array) $rows;
     $hidden = ws_message_hidden_ids($viewer['id'], array_map(function ($row) { return (int) $row['id']; }, $rows));
 
+    // Which messages deleted for everyone leave their line, read before a
+    // hidden one is made to look deleted: one the reader deleted for
+    // themselves never has it.
+    $traces = ws_message_delete_traces_map(array_filter($rows, function ($row) use ($hidden) {
+        return ((int) $row['deleted_at'] > 0) && !isset($hidden[(int) $row['id']]);
+    }));
+
     if (!empty($hidden) && !empty($options['hidden_as_deleted'])) {
         foreach ($rows as $i => $row) {
             if (isset($hidden[(int) $row['id']]) && ((int) $row['deleted_at'] === 0)) {
@@ -194,6 +201,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
     }
 
     $extra = array(
+        'traces'     => $traces,
         'reactions'  => ws_reactions_map($ids, $viewer),
         // Readers' highlights: everyone's, and the reader's own (highlights.php).
         'highlights' => function_exists('ws_highlights_map') ? ws_highlights_map($ids, $viewer) : array(),
@@ -389,6 +397,9 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'raw'         => ($mine && !$deleted) ? (string) $row['body'] : '',
         'labels'      => ($mine && !$deleted) ? $labels : array(),
         'deleted'     => $deleted,
+        // A message deleted after somebody else wrote: drawn as the line
+        // "This message was deleted." (ws_message_delete_traces()).
+        'trace'       => $deleted && !empty($extra['traces'][$id]),
         'edited'      => ((int) $row['edited_at'] > 0),
         'edited_time' => ((int) $row['edited_at'] > 0) ? ws_time_label($row['edited_at']) : '',
         'time'        => ws_time_label($row['created_at']),
@@ -2482,7 +2493,9 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
  *                      (ws_api_agent_own_app()), 0 for a person
  * @return array ok, error, mine, kept (the confirmation's line naming the
  *               tasks that keep the message's file, '' for none: the
- *               delete takes only the message, ws_task_files_kept_line())
+ *               delete takes only the message, ws_task_files_kept_line()),
+ *               trace (somebody else wrote after it: the line "This
+ *               message was deleted." stays in its place)
  */
 function ws_message_delete_check($viewer, $message, $as_app = 0)
 {
@@ -2495,7 +2508,7 @@ function ws_message_delete_check($viewer, $message, $as_app = 0)
         }
 
         return ws_can_read_channel($viewer, ws_channel($message['channel_id']))
-            ? array('ok' => true, 'error' => '', 'mine' => true, 'kept' => ws_task_files_kept_by($viewer, $message))
+            ? array('ok' => true, 'error' => '', 'mine' => true, 'kept' => ws_task_files_kept_by($viewer, $message), 'trace' => ws_message_delete_check_trace($message))
             : array('ok' => false, 'error' => lang('Access denied.'), 'mine' => true);
     }
 
@@ -2512,7 +2525,19 @@ function ws_message_delete_check($viewer, $message, $as_app = 0)
         return array('ok' => false, 'error' => lang('Access denied.'), 'mine' => $mine);
     }
 
-    return array('ok' => true, 'error' => '', 'mine' => $mine, 'kept' => ws_task_files_kept_by($viewer, $message));
+    return array('ok' => true, 'error' => '', 'mine' => $mine, 'kept' => ws_task_files_kept_by($viewer, $message), 'trace' => ws_message_delete_check_trace($message));
+}
+
+/**
+ * Would a delete for everyone now leave the line "This message was
+ * deleted." (ws_message_delete_traces()).
+ *
+ * @param array $message ws_messages row
+ * @return bool
+ */
+function ws_message_delete_check_trace($message)
+{
+    return !empty(ws_message_delete_traces_map(array($message))[(int) $message['id']]);
 }
 
 /**
@@ -2583,6 +2608,148 @@ function ws_message_delete($viewer, $message, $as_app = 0)
     }
 
     return array('ok' => true, 'error' => '');
+}
+
+/**
+ * Does a message deleted for everyone leave the line "This message was
+ * deleted." in its place: only when somebody else wrote after it, in its
+ * place or in the discussion opened on it, before the delete. Somebody else
+ * is a person, a guest, an e-mail or an agent; the sender's own messages, a
+ * system line and an application that is no agent do not count. A message
+ * deleted before the rule was installed ($from) keeps going without a
+ * trace. Pure.
+ *
+ * @param array   $message ws_messages row: sender_kind, sender_id, deleted_at
+ *                         (the moment of a delete still to come for the
+ *                         confirmation's question)
+ * @param array[] $later   the messages written after it, each sender_kind,
+ *                         sender_id, kind, created_at and agent (an
+ *                         application that is an agent)
+ * @param int     $from    ws_message_delete_trace_from(); 0 leaves no trace
+ * @return bool
+ */
+function ws_message_delete_traces($message, $later, $from = 0)
+{
+    $deleted_at = (int) ($message['deleted_at'] ?? 0);
+
+    if (((int) $from <= 0) || ($deleted_at <= 0) || ($deleted_at < (int) $from)) {
+        return false;
+    }
+
+    foreach ((array) $later as $row) {
+        $kind = (string) ($row['sender_kind'] ?? '');
+
+        if (((int) ($row['created_at'] ?? 0) > $deleted_at) || ($kind === 'system') || ((string) ($row['kind'] ?? '') === 'system')) {
+            continue;
+        }
+
+        if (($kind === (string) ($message['sender_kind'] ?? '')) && ((int) ($row['sender_id'] ?? 0) === (int) ($message['sender_id'] ?? 0))) {
+            continue;
+        }
+
+        if (($kind === 'app') && empty($row['agent'])) {
+            continue;
+        }
+
+        if (in_array($kind, array('user', 'guest', 'mail', 'app'), true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The moment deleted messages began to leave a trace: config_text
+ * ws_delete_trace_from, written with the time of its first read, so a
+ * message deleted before stays without one. 0 while config_text is missing.
+ *
+ * @return int
+ */
+function ws_message_delete_trace_from()
+{
+    static $from = null;
+
+    if ($from === null) {
+        $from = (int) pg_config_text('ws_delete_trace_from');
+
+        if (($from <= 0) && pg_schema_has('config_text')) {
+            // Of two first reads at once only one write is taken; the other
+            // reads the value it wrote.
+            pg_config_text_claim('ws_delete_trace_from', '', (string) time());
+            $from = (int) db_value("SELECT value FROM config_text WHERE name = 'ws_delete_trace_from'");
+        }
+    }
+
+    return $from;
+}
+
+/**
+ * Which of these messages deleted for everyone leave a trace
+ * (ws_message_delete_traces()), with the senders written after each read in
+ * one query: in its place after it, and in the discussion opened on it.
+ *
+ * @param array[] $rows ws_messages rows; one with deleted_at 0 is weighed as
+ *                      if deleted now (the delete confirmation)
+ * @return bool[] by message id, for the rows that leave one
+ */
+function ws_message_delete_traces_map($rows)
+{
+    $from = 0;
+    $asked = array();
+
+    foreach ((array) $rows as $row) {
+        if (is_array($row) && ((int) ($row['id'] ?? 0) > 0) && ((string) ($row['kind'] ?? '') !== 'system')) {
+            $asked[(int) $row['id']] = $row;
+        }
+    }
+
+    if (empty($asked) || (($from = ws_message_delete_trace_from()) <= 0)) {
+        return array();
+    }
+
+    $now = time();
+    $ids = implode(',', array_keys($asked));
+    // The senders after each message, once each with their first moment;
+    // a system line never counts and is left out here.
+    $pick = "SELECT d.id AS of_id, m.sender_kind, m.sender_id, MIN(m.created_at) AS created_at
+        FROM ws_messages d JOIN ws_messages m ON %s
+        WHERE d.id IN (" . $ids . ") AND m.sender_kind <> 'system' AND m.kind <> 'system'
+            AND m.created_at <= IF(d.deleted_at > 0, d.deleted_at, " . $now . ")
+        GROUP BY d.id, m.sender_kind, m.sender_id";
+    $sql = sprintf($pick, "m.channel_id = d.channel_id AND m.id > d.id");
+
+    if (pg_schema_has('ws_threads')) {
+        $sql .= " UNION ALL " . sprintf($pick, "m.channel_id IN (SELECT t.channel_id FROM ws_threads t WHERE t.message_id = d.id)");
+    }
+
+    $later = array();
+
+    foreach ((array) db_items($sql) as $row) {
+        $row['agent'] = false;
+
+        if ($row['sender_kind'] === 'app') {
+            $app = ws_app_sender((int) $row['sender_id']);
+            // Claude and Pinegrap AI answer people as an agent does.
+            $row['agent'] = !empty($app['agent']) || !empty($app['claude']) || !empty($app['ai']);
+        }
+
+        $later[(int) $row['of_id']][] = $row;
+    }
+
+    $traces = array();
+
+    foreach ($asked as $id => $row) {
+        if ((int) $row['deleted_at'] <= 0) {
+            $row['deleted_at'] = $now;
+        }
+
+        if (ws_message_delete_traces($row, $later[$id] ?? array(), $from)) {
+            $traces[$id] = true;
+        }
+    }
+
+    return $traces;
 }
 
 /**
