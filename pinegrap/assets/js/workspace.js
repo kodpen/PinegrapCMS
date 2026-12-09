@@ -7699,7 +7699,7 @@
     // order does not name yet comes last, in gray. Pure.
     function hashKinds(types) {
         var order = [
-            ['task', 'violet'], ['plan', 'violet'], ['channel', 'violet'],
+            ['message', 'violet'], ['task', 'violet'], ['plan', 'violet'], ['channel', 'violet'],
             ['order', 'teal'], ['offer', 'teal'], ['cart_quote', 'teal'], ['erp_quote', 'teal'],
             ['product', 'amber'], ['product_group', 'amber'],
             ['contact', 'blue'], ['user_account', 'blue'], ['erp_account', 'blue'],
@@ -7727,6 +7727,63 @@
         });
 
         return out;
+    }
+
+    // The kinds a box's # list offers: the record kinds the reader may tag
+    // (ws_ref_types()) and, first, Message where the box takes message tags
+    // (a channel's or a discussion's box): a kind of the list only, found
+    // in the box's channel (ws_message_ref_search()), no site record.
+    function hashTypes(field) {
+        var types = BOOT.ref_types || {};
+
+        if (!field || !field.channel || !field.rich || !field.rich.options || !field.rich.options.messageRefs) {
+            return types;
+        }
+
+        return Object.assign({ message: { label: t('mr_kind'), icon: 'bi-chat-left-text', prefixes: ['mesaj', 'message', 'msg'] } }, types);
+    }
+
+    // A message found by the Message kind (a row of ws_message_ref_search())
+    // as a row of the # list: the first words, a file's name, or "Poll: "
+    // and its question; the number bold over the sender, the time at the
+    // end; the sender's face, or the poll's or the file's tile. withKind:
+    // a recent pick, its detail led by the kind's name.
+    function hashMessageRow(message, search, withKind) {
+        var id = parseInt(message.id, 10) || 0;
+        var text = String(message.text || '');
+        var person = null;
+
+        (BOOT.people || []).forEach(function (member) {
+            if (!person && message.sender && (member.name === message.sender)) {
+                person = member;
+            }
+        });
+
+        return {
+            label: message.poll ? t('mr_poll', text) : (text || t('mr_label', id)),
+            detail: ['#' + id, message.sender || ''].filter(Boolean).join(' \u00B7 '),
+            detailKind: withKind ? t('mr_kind') : '',
+            end: message.time || '',
+            tone: message.poll ? 'violet' : 'gray',
+            icon: message.poll ? 'bi-bar-chart-line' : (message.file_kind ? 'bi-file-earmark' : ''),
+            face: (message.poll || message.file_kind) ? null : (person || { name: message.sender || '#', avatar_kind: 'user' }),
+            mark: search,
+            token: '<#message:' + id + '>',
+            recordType: 'message',
+            shown: t('mr_label', id),
+            message: { id: id, channel_id: parseInt(message.channel_id, 10) || 0, text: text, sender: message.sender || '', time: message.time || '', poll: !!message.poll, file_kind: message.file_kind || '' }
+        };
+    }
+
+    // "Go to the message" of a Message row: the open channel scrolls to it,
+    // another opens at it (messageLinkGo()); off the channels screen its
+    // address is followed. Nothing goes into the text.
+    function hashMessageGo(message) {
+        var href = CFG.urls.workspace + '?channel=' + message.channel_id + '&message=' + message.id;
+
+        if (!messageLinkFollow(messageLinkGo(href, CFG.urls.workspace, window.location.href, messageLinkPlace(null)))) {
+            window.location.href = href;
+        }
     }
 
     // "#sip 1045": the kind whose word is typed before the first space, and
@@ -7796,13 +7853,15 @@
         return 'ws-hash-recent:' + path + ':' + ((BOOT && BOOT.me) ? BOOT.me.id : 0);
     }
 
-    function hashRecent() {
+    function hashRecent(types) {
+        types = types || BOOT.ref_types || {};
+
         try {
             var list = JSON.parse(window.localStorage.getItem(hashRecentKey()) || '[]');
 
             // A kind the reader may no longer tag is not offered.
             return (Array.isArray(list) ? list : []).filter(function (item) {
-                return item && (typeof item.token === 'string') && (typeof item.label === 'string') && BOOT.ref_types && BOOT.ref_types[item.type];
+                return item && (typeof item.token === 'string') && (typeof item.label === 'string') && types[item.type] && ((item.type !== 'message') || item.message);
             }).slice(0, 3);
         } catch (error) {
             return [];
@@ -7811,6 +7870,11 @@
 
     function hashRemember(item) {
         var entry = { token: item.token, type: item.recordType, label: item.label, detail: item.hashDetail || '', icon: item.icon || '', tone: item.tone || '', end: item.end || '', status: item.status || null };
+
+        // A message is drawn again from what its row had.
+        if (item.message) {
+            entry.message = item.message;
+        }
 
         try {
             window.localStorage.setItem(hashRecentKey(), JSON.stringify(hashRecentAdd(hashRecent(), entry, 3)));
@@ -7875,19 +7939,24 @@
     // The # list before a word is typed: "Recent", the last three
     // records tagged from it, the kind's name first in the detail; then
     // "Kinds", every kind the reader may tag as a cell.
-    function hashHome() {
+    function hashHome(types) {
         var rows = [];
-        var recent = hashRecent();
+        var recent = hashRecent(types);
 
         if (recent.length) {
             rows.push({ header: true, hash: true, label: t('hash_recent') });
             recent.forEach(function (item) {
+                if (item.message) {
+                    rows.push(hashMessageRow(item.message, '', true));
+                    return;
+                }
+
                 rows.push(hashRow({ token: item.token, type: item.type, label: item.label, detail: item.detail, icon: item.icon, end: item.end, status: item.status }, '', true));
             });
         }
 
         rows.push({ header: true, hash: true, label: t('hash_kinds') });
-        hashKinds(BOOT.ref_types).forEach(function (kind) {
+        hashKinds(types).forEach(function (kind) {
             rows.push({ kindPick: kind.key, label: kind.label, icon: kind.icon, tone: kind.tone });
         });
 
@@ -25825,8 +25894,10 @@
                 return false;
             }
 
-            return Object.keys(BOOT.ref_types).some(function (key) {
-                return BOOT.ref_types[key].prefixes.map(foldText).indexOf(foldText(words[0])) !== -1;
+            var types = hashTypes(this);
+
+            return Object.keys(types).some(function (key) {
+                return (types[key].prefixes || []).map(foldText).indexOf(foldText(words[0])) !== -1;
             });
         },
 
@@ -26024,7 +26095,8 @@
             // that came from a typed word goes once the word is gone.
             var type = self.pickerType;
             var search = query;
-            var typedKind = hashTypedKind(query, BOOT.ref_types);
+            var hashKindsHere = hashTypes(self);
+            var typedKind = hashTypedKind(query, hashKindsHere);
 
             if (typedKind) {
                 type = typedKind.type;
@@ -26056,7 +26128,7 @@
             // every kind at once needs a couple of letters to go on.
             if ((type === 'all') && (search.trim().length < 2)) {
                 clearTimeout(self.pickerTimer);
-                self.drawPicker(people.concat(hashHome()));
+                self.drawPicker(people.concat(hashHome(hashKindsHere)));
                 return;
             }
 
@@ -26078,8 +26150,12 @@
                 // (includes/workspace/blocks.php).
                 var blocks = (CFG.blocks && (type === 'all')) ? api('ws_block_search', { q: search }).catch(function () { return { items: [] }; }) : Promise.resolve({ items: [] });
                 var ask = (type === 'all') ? { type: 'all', q: search, per: 10 } : { type: type, q: search };
+                // The Message kind looks in the box's channel.
+                var found = (type === 'message')
+                    ? api('ws_message_ref_search', { q: search, channel_id: self.channel.id })
+                    : api('ws_ref_search', ask);
 
-                Promise.all([api('ws_ref_search', ask), blocks]).then(function (results) {
+                Promise.all([found, blocks]).then(function (results) {
                     if (!self.picker || (self.pickerMode !== 'record') || (asked !== self.pickerSearch) || (type !== self.pickerType)) {
                         return;
                     }
@@ -26090,8 +26166,8 @@
                     var rows = [];
 
                     if (type === 'all') {
-                        hashGroups(results[0].items || [], hashKinds(BOOT.ref_types).map(function (kind) { return kind.key; }), 3).forEach(function (group) {
-                            rows.push({ header: true, hash: true, label: (BOOT.ref_types[group.kind] || {}).label || group.kind, count: (group.count >= 10) ? '9+' : String(group.count), all: group.more ? group.kind : '' });
+                        hashGroups(results[0].items || [], hashKinds(hashKindsHere).map(function (kind) { return kind.key; }), 3).forEach(function (group) {
+                            rows.push({ header: true, hash: true, label: (hashKindsHere[group.kind] || {}).label || group.kind, count: (group.count >= 10) ? '9+' : String(group.count), all: group.more ? group.kind : '' });
                             rows = rows.concat(group.items.map(function (item) {
                                 return hashRow(item, search, false);
                             }));
@@ -26101,6 +26177,10 @@
                             rows.push({ header: true, hash: true, label: t('hash_blocks') });
                             rows = rows.concat(titled);
                         }
+                    } else if (type === 'message') {
+                        rows = (results[0].items || []).map(function (message) {
+                            return hashMessageRow(message, search, false);
+                        });
                     } else {
                         rows = (results[0].items || []).map(function (item) {
                             return hashRow(item, search, false);
@@ -26126,12 +26206,13 @@
             };
 
             var record = (self.pickerMode === 'record');
-            var kindPicked = record && (self.pickerType !== 'all') && !!BOOT.ref_types[self.pickerType];
+            var hashKindsHere = record ? hashTypes(self) : {};
+            var kindPicked = record && (self.pickerType !== 'all') && !!hashKindsHere[self.pickerType];
 
             // A picked kind sits in the head as a quiet button that takes it
             // off, as Backspace in an empty query does.
             if (kindPicked) {
-                var headKind = BOOT.ref_types[self.pickerType];
+                var headKind = hashKindsHere[self.pickerType];
                 var hashHead = el('div', 'ws-hash-head');
                 var off = button('pg-button pg-button-quiet pg-button-sm', headKind.label, headKind.icon || 'bi-dot', t('hash_remove_kind', headKind.label));
                 var hint = el('span', 'ws-hash-hint');
@@ -26288,12 +26369,42 @@
 
                     lead.setAttribute('aria-hidden', 'true');
                     lead.appendChild(badgedIcon(item.icon || 'bi-dot', item.badge || ''));
+
+                    // A message shows its sender's face.
+                    if (item.face) {
+                        lead = avatar(item.face);
+                        lead.setAttribute('aria-hidden', 'true');
+                    }
+
                     row.appendChild(lead);
                     labelLine.appendChild(hashMarked(item.label, item.mark));
                     labelLine.title = item.label;
                     words.appendChild(labelLine);
 
-                    if (item.detail) {
+                    // A message: its number bold, the sender after it, and
+                    // on a phone the time (the end shows it elsewhere).
+                    if (item.message) {
+                        var number = el('b');
+
+                        if (item.detailKind) {
+                            detailLine.appendChild(document.createTextNode(item.detailKind + ' \u00B7 '));
+                        }
+
+                        number.appendChild(hashMarked('#' + item.message.id, item.mark));
+                        detailLine.appendChild(number);
+
+                        if (item.message.sender) {
+                            detailLine.appendChild(document.createTextNode(' \u00B7 '));
+                            detailLine.appendChild(hashMarked(item.message.sender, item.mark));
+                        }
+
+                        if (item.end) {
+                            detailLine.appendChild(el('span', 'ws-hash-when', ' \u00B7 ' + item.end));
+                        }
+
+                        detailLine.title = item.detail;
+                        words.appendChild(detailLine);
+                    } else if (item.detail) {
                         detailLine.appendChild(hashMarked(item.detail, item.mark));
                         detailLine.title = item.detail;
                         words.appendChild(detailLine);
@@ -26301,15 +26412,35 @@
 
                     row.appendChild(words);
 
-                    if (item.end || item.status) {
+                    if (item.end || item.status || item.message) {
                         var end = el('span', 'ws-hash-end');
 
                         if (item.end) {
-                            end.appendChild(el('span', '', item.end));
+                            end.appendChild(el('span', item.message ? 'ws-hash-time' : '', item.end));
                         }
 
                         if (item.status) {
                             end.appendChild(el('span', 'pg-pill pg-tone-' + item.status.tone, item.status.label));
+                        }
+
+                        // "Go to the message": on the current row, on every
+                        // row on a phone; it opens the message and puts
+                        // nothing into the text. A row is a button, so this
+                        // is no second button inside it; Shift+Enter is its
+                        // key.
+                        if (item.message) {
+                            var go = el('span', 'pg-icon-button pg-icon-button-sm ws-hash-go');
+
+                            go.title = t('mr_go');
+                            go.setAttribute('aria-hidden', 'true');
+                            go.appendChild(icon('bi-arrow-up-right'));
+                            go.addEventListener('mousedown', function (event) {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                self.closePicker();
+                                hashMessageGo(item.message);
+                            });
+                            end.appendChild(go);
                         }
 
                         row.appendChild(end);
@@ -26394,6 +26525,10 @@
 
                 if (record && !kindPicked) {
                     keys.push([['Tab'], t('hash_key_narrow')]);
+                }
+
+                if (record && (self.pickerType === 'message')) {
+                    keys.push([['Shift', 'Enter'], t('mr_key_go')]);
                 }
 
                 keys.push([['Esc'], t('hash_key_close')]);
@@ -26561,6 +26696,13 @@
                     return true;
                 }
 
+                // Shift+Enter on a message goes to it and writes nothing.
+                if ((event.key === 'Enter') && event.shiftKey && chosen.message) {
+                    this.closePicker();
+                    hashMessageGo(chosen.message);
+                    return true;
+                }
+
                 this.pick(chosen);
                 return true;
             }
@@ -26650,7 +26792,7 @@
                 var count = Math.max(0, this.beforeCaret().length - this.pickerStart);
 
                 this.rich.replaceTyped(count, item.token
-                    ? { token: item.token, shown: item.shown, icon: item.avatar ? 'bi-person' : (item.icon || '') }
+                    ? { token: item.token, shown: item.shown, icon: item.message ? 'bi-chat-quote' : (item.avatar ? 'bi-person' : (item.icon || '')) }
                     : { text: item.insert || '' });
                 this.closePicker();
                 this.autosize();

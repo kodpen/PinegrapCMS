@@ -21510,6 +21510,17 @@ a.ws-chip-message:hover,
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* A row of the Message kind: "Go to the message" on the current or
+   hovered row; the time stays at the end, and on a phone joins the detail
+   (.ws-hash-when) while the go button stands on every row. */
+.ws-hash-go,
+.ws-hash-when {
+  display: none;
+}
+.ws-hash .ws-picker-item.active .ws-hash-go,
+.ws-hash .ws-picker-item:hover .ws-hash-go {
+  display: inline-flex;
+}
 /* The kinds: each kind's tile over its name, in its area's tone, in a
    grid of eight; every kind shows without a scroll. */
 .ws-hash-kinds {
@@ -21615,8 +21626,15 @@ a.ws-chip-message:hover,
     gap: 2px;
   }
   .ws-hash .ws-picker-keys,
-  .ws-hash-hint {
+  .ws-hash-hint,
+  .ws-hash-time {
     display: none;
+  }
+  .ws-hash .ws-hash-go {
+    display: inline-flex;
+  }
+  .ws-hash-when {
+    display: inline;
   }
 }
 /* Above the composer while a command is written: its usage, the argument
