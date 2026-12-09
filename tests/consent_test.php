@@ -660,3 +660,16 @@ function test_consent_notice_row_says_what_reaches_google_while_the_switch_is_on
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
 	pg_assert_contains("array('_ga, _ga_*', true, pg_consent_ga_purpose(pg_ga_cookieless_active()))", $source, 'the catalogue row follows the switch');
 }
+
+function test_consent_ga_row_only_for_a_tag_the_page_prints()
+{
+	pg_assert_true(pg_ga_tag_prints(true, 'G-ABC123'), 'on with a Google tag ID');
+	pg_assert_true(pg_ga_tag_prints(1, ' G-ABC123 '), 'the stored ID is trimmed like the page trims it');
+	pg_assert_false(pg_ga_tag_prints(true, 'GTM-ABC123'), 'a Tag Manager ID prints no tag');
+	pg_assert_false(pg_ga_tag_prints(true, ''), 'no ID');
+	pg_assert_false(pg_ga_tag_prints(false, 'G-ABC123'), 'Google Analytics off');
+
+	// The notice lists _ga only where get_page_content.php prints the tag.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
+	pg_assert_contains("if (pg_ga_tag_prints(defined('GOOGLE_ANALYTICS') && GOOGLE_ANALYTICS, defined('GOOGLE_ANALYTICS_WEB_PROPERTY_ID') ? GOOGLE_ANALYTICS_WEB_PROPERTY_ID : '')) {", $source, 'the catalogue asks the same test as the page');
+}
