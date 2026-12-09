@@ -2655,7 +2655,12 @@ function _pg_dai_op($tree, $op)
 
             if (array_key_exists('text', $op)) {
                 if ($kind !== '') {
-                    return $fail('text: ' . $id . ' is an island (' . pg_design_ai_island_label($node) . '); change its words with set_props.', 'design_keep_inside');
+                    // set_props only where the part has settings it takes;
+                    // on a region, a shared component or a loop it is
+                    // refused in turn.
+                    $way = !empty(pg_design_ai_island_props($node)) ? 'change its settings with set_props' : 'move it or remove it';
+
+                    return $fail('text: ' . $id . ' is an island (' . pg_design_ai_island_label($node) . '); its words are not written here, ' . $way . '.', 'design_keep_inside');
                 }
 
                 if (!empty($node['props']['_bindings']['text'])) {

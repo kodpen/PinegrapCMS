@@ -90,7 +90,7 @@ function test_agent_guide_designer_every_operation_and_field_is_in_the_text()
 		pg_assert_contains('{"op":"' . $op . '"', $text, $op);
 	}
 
-	foreach (array('node', 'parent', 'before', 'after', 'index', 'text', 'classes', 'add_classes', 'remove_classes', 'style', 'attrs', 'html', 'css', 'name', 'props') as $field) {
+	foreach (array('node', 'parent', 'before', 'after', 'index', 'text', 'classes', 'add_classes', 'remove_classes', 'style', 'attrs', 'html', 'css', 'name', 'props', 'find', 'replace', 'match_case', 'whole_word') as $field) {
 		pg_assert_contains('"' . $field . '"', $text, 'field ' . $field);
 	}
 
@@ -220,4 +220,60 @@ function test_agent_guide_designer_design_change_prompt()
 
 	pg_assert_contains('attached below', $attached['messages'][0]['content']['text']);
 	pg_assert_same('resource', $attached['messages'][1]['content']['type'], 'the topic follows');
+}
+
+// A refused text on a <pg-keep> part points at set_props only when the part
+// has settings set_props takes (its data-pg-props); a region, a shared
+// component or a loop has none, and set_props on one is refused in turn.
+function test_agent_guide_designer_keep_text_refusal_names_a_way_that_works()
+{
+	$tree = pg_agent_guide_designer_example_tree();
+
+	$text = pg_design_ai_apply_ops($tree, array(array('op' => 'update', 'node' => 'sd_5', 'text' => 'Menu')));
+
+	pg_assert_false($text['ok'], 'text on a region is refused');
+	pg_assert_same('design_keep_inside', $text['code']);
+	pg_assert_true(strpos($text['error'], 'set_props') === false, 'a region has no settings set_props takes: ' . $text['error']);
+
+	$props = pg_design_ai_apply_ops($tree, array(array('op' => 'set_props', 'node' => 'sd_5', 'props' => array('regionName' => 'Footer'))));
+
+	pg_assert_false($props['ok'], 'set_props on a region is refused too');
+
+	$with_props = pg_design_ai_tree(array(
+		'type'     => 'root',
+		'_id'      => 'sd_1',
+		'props'    => array(),
+		'children' => array(
+			array('type' => 'component', '_id' => 'sd_2', 'props' => array('componentType' => 'alert', 'variant' => 'info'), 'children' => array())
+		)
+	));
+
+	$component = pg_design_ai_apply_ops($with_props, array(array('op' => 'update', 'node' => 'sd_2', 'text' => 'Hi')));
+
+	pg_assert_false($component['ok'], 'text on a component is refused');
+	pg_assert_contains('set_props', $component['error'], 'a component has settings set_props takes');
+	pg_assert_true(pg_design_ai_apply_ops($with_props, array(array('op' => 'set_props', 'node' => 'sd_2', 'props' => array('variant' => 'warning'))))['ok'], 'and set_props takes them');
+
+	$guide = agent_guide_designer_test_text();
+
+	pg_assert_true(strpos($guide, 'use set_props or leave it') === false, 'the topic does not send every <pg-keep> part to set_props');
+	pg_assert_contains('set_props sets only its data-pg-props', $guide);
+}
+
+// The content types the topic names as other <pg-keep> kinds are ones the
+// page draws and shows as their own kind.
+function test_agent_guide_designer_content_kinds_are_real()
+{
+	$guide = agent_guide_designer_test_text();
+	$kinds = pg_agent_guide_designer_content_kinds();
+
+	pg_assert_true(count($kinds) > 0, 'some named');
+	pg_assert_contains('else a content type (' . implode(', ', $kinds) . ')', $guide);
+
+	foreach ($kinds as $kind) {
+		pg_assert_same($kind, pg_design_ai_island_kind(array('type' => 'content', 'props' => array('contentType' => $kind))), $kind . ' is shown as its own kind');
+		pg_assert_true(_render_content_html(array('contentType' => $kind, 'html' => '<b>x</b>'), '') !== '', $kind . ' is a content type the page draws');
+	}
+
+	pg_assert_same('', _render_content_html(array('contentType' => 'video'), ''), 'a type the page does not know draws nothing');
 }
