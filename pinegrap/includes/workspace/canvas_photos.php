@@ -568,6 +568,22 @@ function ws_canvas_photo_checked($bytes)
 }
 
 /**
+ * The name a kept Openverse photo's file starts with: its title without
+ * dots, since every part after a dot counts as an extension and one the
+ * upload rules refuse ("flickr.com.png") would stop the file from being
+ * kept; 'Openverse' for no title. Pure.
+ *
+ * @param string $title
+ * @return string
+ */
+function ws_canvas_photo_file_stem($title)
+{
+    $stem = trim(preg_replace('~[.\s]+~u', ' ', (string) $title) ?? '');
+
+    return ($stem !== '') ? $stem : 'Openverse';
+}
+
+/**
  * An Openverse photo downloaded and kept as a file of $folder: the full
  * size from its thumbnail proxy, else the plain thumbnail (as the panel
  * fetches it), within the channel's upload size and checked as a picture.
@@ -598,7 +614,7 @@ function ws_canvas_photo_keep($record, $folder, $user)
         return null;
     }
 
-    $file = pg_image_editor_keep_picture($picture[0], $picture[1], (int) $folder, $user, ($record['title'] !== '') ? $record['title'] : 'Openverse');
+    $file = pg_image_editor_keep_picture($picture[0], $picture[1], (int) $folder, $user, ws_canvas_photo_file_stem($record['title']));
 
     return ($file === null) ? null : $file + array('width' => $picture[2], 'height' => $picture[3]);
 }

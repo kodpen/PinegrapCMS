@@ -212,3 +212,19 @@ function test_workspace_canvas_photos_more_within_the_route()
 	$popular = json_encode(array_fill(0, 20, workspace_canvas_photos_unsplash_raw()));
 	pg_assert_same(false, ws_canvas_photo_search_read('unsplash', array('status' => 200, 'body' => $popular, 'capped' => false), $last)['more'], 'nor on the popular list');
 }
+
+function test_workspace_canvas_photos_file_stem()
+{
+	// The kept file's name: a dot in the title would give it another
+	// extension the upload rules refuse ("flickr.com.png"), so the photo
+	// could never be kept.
+	foreach (array('Photo from flickr.com', 'config.ini', 'run.sh', 'Lake.PHP') as $title) {
+		$stem = ws_canvas_photo_file_stem($title);
+		pg_assert_same(false, pg_upload_name_blocked($stem . '.png'), 'kept: ' . $title);
+		pg_assert_true(strpos($stem, '.') === false, 'no dot: ' . $title);
+	}
+
+	pg_assert_same('Pine cone', ws_canvas_photo_file_stem(' Pine cone '), 'a plain title as it is');
+	pg_assert_same('Openverse', ws_canvas_photo_file_stem(''), 'no title');
+	pg_assert_same('Openverse', ws_canvas_photo_file_stem(' ... '), 'only dots');
+}
