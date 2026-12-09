@@ -160,7 +160,7 @@ function test_ws_channel_fields_discussion_offers_no_assistant_switch()
 	$thread = ws_api_channel_settings_present(array(
 		'claude' => array('ready' => true, 'allowed' => true, 'available' => true),
 		'ai'     => array('ready' => true, 'allowed' => true, 'available' => true),
-		'voice'  => null, 'watch' => null, 'shared' => false, 'thread' => true,
+		'voice'  => null, 'watch' => null, 'guest' => false, 'thread' => true,
 		'summary' => '', 'summary_updated_at' => 0,
 	));
 	pg_assert_same(null, $thread['claude_allowed'], 'a discussion offers no Claude switch');
@@ -195,7 +195,7 @@ function test_ws_channel_fields_settings_present()
 		'ai'                 => array('ready' => false, 'allowed' => true, 'available' => false),
 		'voice'              => array('allowed' => true, 'provider' => 'x'),
 		'watch'              => false,
-		'shared'             => false,
+		'guest'              => false,
 		'summary'            => 'The plan',
 		'summary_updated_at' => 0,
 	));
@@ -206,14 +206,27 @@ function test_ws_channel_fields_settings_present()
 	pg_assert_same('The plan', $full['summary']);
 	pg_assert_same(null, $full['summary_updated_at'], 'never written');
 
+	// A channel of the team shared with a guest offers the assistants' switches
+	// as unshared (workflow/decisions-made-workspace-67.md); a guest's own room
+	// offers none.
 	$shared = ws_api_channel_settings_present(array(
-		'claude' => array('allowed' => true), 'ai' => array('allowed' => true), 'voice' => null,
-		'watch' => null, 'shared' => true, 'summary' => '', 'summary_updated_at' => 0,
+		'claude' => array('allowed' => true), 'ai' => array('allowed' => false), 'voice' => null,
+		'watch' => null, 'guest' => false, 'summary' => '', 'summary_updated_at' => 0,
 	));
-	pg_assert_same(null, $shared['claude_allowed'], 'a channel shared with guests offers no Claude switch');
-	pg_assert_same(null, $shared['ai_allowed']);
+	pg_assert_same(true, $shared['claude_allowed'], 'a channel shared with a guest keeps its Claude switch');
+	pg_assert_same(false, $shared['ai_allowed'], 'and its Pinegrap AI switch');
 	pg_assert_same(null, $shared['voice_allowed'], 'none where it cannot be switched');
 	pg_assert_same(null, $shared['watch']);
+
+	$room = ws_api_channel_settings_present(array(
+		'claude' => array('allowed' => false), 'ai' => array('allowed' => false), 'voice' => null,
+		'watch' => null, 'guest' => true, 'summary' => '', 'summary_updated_at' => 0,
+	));
+	pg_assert_same(null, $room['claude_allowed'], 'a guest\'s own room offers no Claude switch');
+	pg_assert_same(null, $room['ai_allowed']);
+
+	$states = ws_channel_fields_test_source('ws_api_channel_settings_states');
+	pg_assert_false(strpos($states, 'ws_channel_share_open(') !== false, 'a share does not take the switches away');
 
 	$listed = ws_api_channel_present(array(
 		'id' => 1, 'name' => 'ops', 'kind' => 'public', 'topic' => '', 'joined' => true,
