@@ -101,6 +101,49 @@ function test_workspace_editor_find_replace()
 	pg_assert_same(array('abab abab'), $answer[5], 'each match replaced once');
 }
 
+// The match a Replace moves on to: the first one starting at or after the
+// end of the replacement, else the first in the box, so a replacement that
+// holds the query (a word's case changed, "cat" to "cats") is not found
+// and replaced again.
+function test_workspace_editor_find_after()
+{
+	$cases = array(
+		array(array(array(0, 4), array(5, 8)), 4),
+		array(array(array(0, 3), array(5, 8)), 3),
+		array(array(array(0, 3), array(5, 8)), 6),
+		array(array(array(0, 3), array(5, 8)), 9),
+		array(array(), 0),
+		array(array(array(2, 5)), 2),
+	);
+	$answer = workspace_editor_link_keys_test_run(array('findAfter'), 'cases.map(function (one) { return findAfter(one[0], one[1]); })', $cases);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 1, 0, 0, 0, 0), $answer);
+}
+
+// How far a scroller moves to show a match: nothing while it is in view,
+// up to put it under the bar, down to put it above the foot.
+function test_workspace_editor_find_scroll_by()
+{
+	$cases = array(
+		array(array('top' => 120, 'bottom' => 140), 100, 400),
+		array(array('top' => 90, 'bottom' => 110), 100, 400),
+		array(array('top' => 500, 'bottom' => 520), 100, 400),
+		array(array('top' => 390, 'bottom' => 410), 100, 400),
+		array(array('top' => 50, 'bottom' => 600), 100, 400),
+	);
+	$answer = workspace_editor_link_keys_test_run(array('findScrollBy'), 'cases.map(function (one) { return findScrollBy(one[0], one[1], one[2]); })', $cases);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, -26, 136, 26, -66), $answer);
+}
+
 // Which key opens find and replace: Ctrl+H, Cmd+Option+F on a Mac (Cmd+H
 // hides the application there, Cmd+Shift+H is the highlight).
 function test_workspace_editor_find_replace_key()
@@ -164,6 +207,11 @@ function test_workspace_editor_find_wiring()
 	pg_assert_contains('surface.focus()', $find, 'the focus goes back to the box');
 	pg_assert_true(strpos($find, 'execCommand') === false, 'no execCommand');
 	pg_assert_true(strpos($find, 'innerHTML') === false, 'nodes only, no markup');
+	pg_assert_contains('findAfter(matches, at)', $find, 'Replace goes on past its own replacement');
+	pg_assert_contains('findReveal(current, mine)', $find, 'next and previous bring the match into view');
+	pg_assert_true(strpos($find, 'scrollIntoView') === false, 'not the node\'s parent, which is often the box itself');
+	pg_assert_contains('((event.target === replace) || (event.target === query))', $find, 'Enter on a button of the bar presses it');
+	pg_assert_contains('findReplaceKey(event, MAC)', $find, 'Ctrl+H in the bar unfolds Replace, not the browser\'s history');
 
 	$hide = workspace_editor_lists_test_function('hideTip');
 	pg_assert_contains('findPaint(null, null)', $hide, 'the paint goes with the bar');
