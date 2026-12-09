@@ -192,3 +192,88 @@ function test_check_audit_rules_passes_on_the_tree()
 
 	pg_assert_same(array(), $problems, implode("\n", $problems));
 }
+
+function test_check_audit_rules_names_a_checker_without_a_row()
+{
+	$seo = "\$add('img_no_alt'); \$add('brand_new_code'); \$findings['h1_missing'] = 1;";
+
+	$problems = pg_check_audit_rules_problems(pg_audit_rules(), '', $seo, array('pg_a11y_rule_img_alt', 'pg_a11y_rule_brand_new'));
+
+	pg_assert_true(in_array('SEO code brand_new_code in seo_structure.php has no registry entry', $problems, true), implode("\n", $problems));
+	pg_assert_true(in_array('pg_a11y_rule_brand_new() has no registry entry (a11y_brand_new)', $problems, true), implode("\n", $problems));
+	pg_assert_true(!in_array('SEO code img_no_alt in seo_structure.php has no registry entry', $problems, true));
+	pg_assert_true(!in_array('pg_a11y_rule_img_alt() has no registry entry (a11y_img_alt)', $problems, true));
+}
+
+// Analyze HTML Structure and Check Pages Now take the pass's job lock before
+// the session is closed and the first page rendered, refuse a second run with
+// a notice and give the lock back at shutdown; a structure pass the press
+// finished is recorded as the job's run.
+function test_audit_run_takes_the_job_lock()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/audit_run.php');
+
+	pg_assert_same(1, preg_match("/\\\$job = \\(\\\$pass === 'a11y'\\) \\? 'seo_a11y_job' : 'seo_analyze_job';/", $source), 'the job of each pass');
+	pg_assert_same(1, preg_match("/if \\(!pg_cron_claim\\(\\\$job\\)\\) \\{.*?Another run of this pass is going.*?go\\(\\\$return\\);\\s*\\}\\s*register_shutdown_function\\('pg_cron_release', \\\$job\\);/s", $source), 'claimed, refused with a notice, released at shutdown');
+
+	$claim = strpos($source, 'pg_cron_claim($job)');
+	foreach (array('session_write_close();', 'pg_a11y_run($budget)', 'pg_seo_analyze_batch($budget)') as $work) {
+		$at = strpos($source, $work);
+		pg_assert_true(($claim !== false) && ($at !== false) && ($claim < $at), $work . ' comes after the claim');
+	}
+
+	pg_assert_same(1, preg_match("/pg_seo_analyze_batch\\(\\\$budget\\);.*?if \\(\\\$run\\['ready'\\] && \\(\\(int\\) \\\$run\\['remaining'\\] === 0\\)\\) \\{\\s*pg_cron_ran\\('seo_analyze_job'\\);/s", $source), 'a finished structure pass is the job\'s run');
+}
+
+// The editor's audit panel lists an empty_btn finding under one concept: the
+// link name for a node drawn as <a>, the button name for a button.
+function test_editor_audit_empty_control_goes_under_one_concept()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return;
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($source, 'function _sdAuditIssueFitsConcept(');
+	pg_assert_true($from !== false, '_sdAuditIssueFitsConcept() is in the designer');
+	$to = strpos($source, "\n    }\n", $from);
+	$fn = substr($source, $from, $to - $from + 6);
+
+	$cases = array(
+		'content_button'  => array('type' => 'content', 'props' => array('contentType' => 'button')),
+		'content_link'    => array('type' => 'content', 'props' => array('contentType' => 'link')),
+		'semantic_a'      => array('type' => 'semantic', 'props' => array('tag' => 'a')),
+		'semantic_button' => array('type' => 'semantic', 'props' => array('tag' => 'button')),
+		'heading_a'       => array('type' => 'content', 'props' => array('contentType' => 'heading', 'tag' => 'A')),
+		'heading_button'  => array('type' => 'content', 'props' => array('contentType' => 'heading', 'tag' => 'button')),
+	);
+	$script = $fn . "\nvar cases = " . json_encode($cases) . ", out = {};\n"
+		. "Object.keys(cases).forEach(function (k) { var i = { rule: 'empty_btn', node: cases[k] };"
+		. " out[k] = [_sdAuditIssueFitsConcept('link_name', i), _sdAuditIssueFitsConcept('button_name', i)]; });\n"
+		. "out.other_rule = _sdAuditIssueFitsConcept('button_name', { rule: 'img_alt', node: cases.semantic_a });\n"
+		. "out.other_concept = _sdAuditIssueFitsConcept('contrast', { rule: 'empty_btn', node: cases.semantic_a });\n"
+		. "console.log(JSON.stringify(out));\n";
+
+	$file = tempnam(sys_get_temp_dir(), 'pgjs');
+	file_put_contents($file, $script);
+	$lines = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	pg_assert_same(array(
+		'content_button'  => array(true, false),
+		'content_link'    => array(true, false),
+		'semantic_a'      => array(true, false),
+		'semantic_button' => array(false, true),
+		'heading_a'       => array(true, false),
+		'heading_button'  => array(false, true),
+		'other_rule'      => true,
+		'other_concept'   => true,
+	), json_decode(implode("\n", $lines), true), implode("\n", $lines));
+}
