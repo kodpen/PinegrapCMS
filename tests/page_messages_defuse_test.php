@@ -125,18 +125,18 @@ function test_page_message_designer_node_defuses_session_messages()
 // concatenation each for errors, notices and warnings.
 function test_page_message_raw_sinks_are_defused()
 {
-	$files = array(
-		PG_FUNCTIONS_DIR . '/get_page_content.php',
-		PG_FUNCTIONS_DIR . '/includes/fn/designer.php',
-	);
-
-	foreach ($files as $file) {
-		$source = (string) file_get_contents($file);
-		$name = basename($file);
-
-		pg_assert_same(0, preg_match_all('/<p class="(?:error|notice|warning)">\'\s*\.\s*\$(?!.*pg_defuse_page_message)/', $source), $name . ': a message line printed without pg_defuse_page_message()');
-		pg_assert_same(3, preg_match_all('/<p class="(?:error|notice|warning)">\'\s*\.\s*pg_defuse_page_message\(/', $source), $name . ': three defused message lines');
+	// Both places that print a Messages node build their boxes with
+	// pg_messages_form_alerts() and print no message line of their own.
+	foreach (array('get_page_content.php', 'includes/fn/designer.php') as $name) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $name);
+		pg_assert_same(0, preg_match_all('/<p class="(?:error|notice|warning)">\'\s*\.\s*\$/', $source), $name . ': a message line printed without pg_defuse_page_message()');
+		pg_assert_contains('pg_messages_form_alerts(', $source, $name . ': boxes from the shared builder');
 	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer_messages.php');
+	pg_assert_same(0, preg_match_all('/<p class="[^"]*">\'\s*\.\s*\$/', $source), 'designer_messages.php: a message line printed without pg_defuse_page_message()');
+	pg_assert_same(1, preg_match_all('/<p class="error">\'\s*\.\s*pg_defuse_page_message\(/', $source), 'designer_messages.php: the error line is defused');
+	pg_assert_same(1, preg_match_all('/<p class="\'\s*\.\s*\$kind\s*\.\s*\'">\'\s*\.\s*pg_defuse_page_message\(/', $source), 'designer_messages.php: the notice and warning lines are defused');
 }
 
 // A refused upload's sentence names the file as the visitor sent it. A
