@@ -7,7 +7,8 @@ module: supplier_feed_screen
 ## What does the price rule in card 3 save? (F4)
 - Under Prices, once the feed was read: Margin %, Fixed amount (the feed's currency), Rounding as segments (None, Whole, ,90, ,99), Minimum margin % (the floor), the formula line. Kept in `supplier_feeds.rules` by `pg_supplier_feed_rules_input()`: `margin`, `fixed` (minor units), `rounding`, `floor_margin`, `specific`.
 - An empty margin saves no `margin`, so the sync writes no price and only stock follows (`supplier-feed-sync.md`). Percents 0 to 1000, "12,5" read.
-- "Rules by category or brand": rows of kind (Category, Brand), name, margin, fixed amount; "Add a rule" copies a `<template>` row, the cross removes one. A row keeps only what it sets (`{"category": "Mutfak", "margin": 30}`); the rest comes from the feed's own. A row with neither margin nor fixed amount, no name, or the same kind and name twice is refused. The screen makes no row naming both; `pg_supplier_feed_rule_pick()` still reads one.
+- "Rules by category or brand": rows of kind (Category, Brand), name, margin, fixed amount; "Add a rule" copies a `<template>` row, the cross removes one. A row keeps only what it sets (`{"category": "Mutfak", "margin": 30}`); the rest comes from the feed's own. A row with neither margin nor fixed amount, no name, or the same kind and name twice is refused. A row's fixed 0 is drawn as 0 (drawn empty, every later Save was refused, #14716).
+- A refused Save draws the card as typed (`shown` of `pg_supplier_feed_rules_input()`). The screen makes no row naming both; `pg_supplier_feed_rule_pick()` still reads one.
 
 ## What does the test pull show of prices?
 - `pg_supplier_feed_test_diff()` with `$pricing` (the feed's rules, rate, VAT): each row has the buy price (net of VAT as the sync makes it) and the selling price; "Floor" (amber pill) where the floor lifted it (`pg_supplier_feed_price_parts()`). A buy price the sync would hold shows "Held: the price stays".

@@ -6,10 +6,10 @@ module: supplier_feed_screen
 
 ## Where are the screens?
 - `view_supplier_feeds.php` (list) and `edit_supplier_feed.php` (Add and Edit), gate `validate_ecommerce_access()` (role under 3 or manage_ecommerce). Helpers: `includes/fn/supplier_feed_screen.php`.
-- Reached from the Products menu panel ("Supplier feeds", last, after the catalogue entries) and the panel search; the row stays lit on both screens. The panel's links after its first group are one loop over screen, icon and label, so `tools/check_look.php`'s count for `output.php` fell (architect, 2026-11-20, channel message 11049).
+- Reached from the Products menu panel ("Supplier feeds", last, after the catalogue entries) and the panel search; the row stays lit on both screens. Its links are one loop, so `check_look.php`'s count for `output.php` fell (architect, 2026-11-20, channel message 11049).
 
 ## What does the list show?
-- Printed whole (`pg_list_table_printed()`): name, host (never the address), format, Pulled every, Last pull with its pill, Products matched, and Edit / Pull now / Test pull (quiet small), then the row's "more" menu with Delete (Design examples › Menus). Pull now, Test pull and Delete post the feed's id as the button's value to the edit screen; Delete asks the shared confirm (`data-confirm-content`).
+- Printed whole (`pg_list_table_printed()`): name, host (never the address), format, Pulled every, Last pull with its pill, Products matched, Edit / Pull now / Test pull (quiet small), then the "more" menu with Delete. Pull now, Test pull and Delete post the feed's id as the button's value to the edit screen; Delete asks the shared confirm.
 - No feed: one line on what a feed does and "Add supplier feed" (fill), no toolbar.
 
 ## How is the sign-in kept?
@@ -23,12 +23,13 @@ module: supplier_feed_screen
 - A read sets an on feed (status 1) back to 0 until the fields are saved again.
 
 ## What do Prices and Fields save?
-- Shown only after a read. Prices: the feed's currency ('' the store's), prices include VAT, the ERP supplier account (only with Accounting on; `kind` supplier or both, active), then the price rule (`supplier-feed-price-card.md`).
+- Shown only after a read. Prices: the feed's currency ('' the store's), prices include VAT, the ERP supplier account (Accounting on; supplier or both, active; a saved one gone passive shows "(Passive)"; a save with Accounting off keeps it), then the price rule (`supplier-feed-price-card.md`).
 - Fields: a row a product field (Supplier code, Buy price, Stock required; the rest under "More fields"), a select of the feed's fields, the first record's value. A proposed choice wears "Suggested" until saved.
 - Save sets `confirmed` 1 and an off or paused feed's status to 1 for the sync. Another record path in the select reads the feed again instead of saving the fields.
 
 ## What does a test pull count? (F3)
-- Reads up to 50,000 records, matches by the code to `products.name`, else by `product_barcodes.barcode`. Added: no product. Closed: stock 0 on an open product (tracked: quantity over 0; untracked: enabled), or a product the feed's active items follow missing from the pull. Reopened: stock back on a product the feed itself closed. Changed: a tracked product whose stock differs, or a product following the feed's price whose selling price would differ (a held buy price changes none).
+- Reads up to 50,000 records, matched as the pull matches (`pg_supplier_feed_match_pick()`, live products); a code two products hold, or a binned product's barcode, is skipped, not Added (#14716).
+- Added: no product. Closed: stock 0 on an open product (tracked: quantity over 0; untracked: enabled), or a product the feed's active items follow missing from the pull. Reopened: stock back on a product the feed itself closed. Changed: a tracked product whose stock differs, or a product following the feed's price whose selling price would differ (a held buy price changes none).
 - Nothing is written. The drawer `#sf_test_pull` opens as the page loads (SF3b): four figures, up to 20 rows each with buy and selling price (`supplier-feed-price-card.md`); foot Close, Pull now.
 
 Related: `commerce/supplier-feed-readers.md`, `commerce/supplier-feed-price-rule.md`.
