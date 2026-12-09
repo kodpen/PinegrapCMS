@@ -1289,6 +1289,60 @@ module.exports = [
     },
 
     {
+        name: 'the "+" after a box pulled draws an arrow from the outcome it stands for: on a box the arrow is joined, on the empty canvas the add list opens there; a press that does not move opens the list; by mouse and by touch',
+        run: async (h) => {
+            const PLUS = { css: '#ws-root .wsf-out-plus' };
+            const saved = (arrow, label) => h.until(label, () => {
+                const last = h.saves()[h.saves().length - 1];
+
+                return !!last && (arrows(last.data.graph).indexOf(arrow) !== -1);
+            }, SAVE_DELAY + 2500);
+            const listOpen = () => h.page(() => !document.querySelector('#wsf-add-pop').classList.contains('d-none'));
+
+            await h.open();
+
+            const view = await h.probe('view');
+
+            await h.drag(PLUS, { css: BOX('end_1') });
+            h.same('the canvas did not pan', await h.probe('view'), view);
+            h.ok('no add list on a box', !(await listOpen()));
+
+            await saved('task_2>end_1:done', 'the arrow joined on the outcome of the "+", saved');
+            h.same('the box the arrow leaves is selected', (await h.state()).selected, { type: 'node', id: 'task_2' });
+            h.same('its "+" is gone', await h.page(() => document.querySelectorAll('#ws-root .wsf-out-plus').length), 0);
+            await h.key('z', 'Control');
+            h.same('one undo takes the arrow away', (await h.probe('edges')).length, 2);
+
+            const empty = await h.probe('empty');
+
+            await h.drag(PLUS, empty);
+            h.same('the canvas did not pan', await h.probe('view'), view);
+            h.ok('let go on the empty canvas, the add list opens', (await listOpen()) && (await h.page(() => document.activeElement.classList.contains('wsf-add-search'))));
+            await h.click({ css: '#wsf-add-pop [data-add-kind="delay"]' });
+            await h.waitFor('the new box, selected', (harness) => harness.state().selected && (harness.state().selected.id === 'delay_1'), 3000);
+            await saved('task_2>delay_1:done', 'the new box joined on the free outcome, saved');
+            await h.key('z', 'Control');
+            h.same('undone', (await h.probe('boxes')).length, 4);
+
+            await h.click(PLUS);
+            h.ok('a press that does not move opens the add list', await listOpen());
+            await h.key('Escape');
+            h.ok('Esc closes it', !(await listOpen()));
+
+            await h.touchScreen(true);
+
+            const plus = await h.at(PLUS);
+            const end = await h.at({ css: BOX('task_1') });
+            const touched = await h.probe('view');
+
+            await h.touchDrag(plus, end);
+            h.same('by touch the canvas did not pan', await h.probe('view'), touched);
+            await saved('task_2>task_1:done', 'by touch the arrow is joined, saved');
+            await h.touchScreen(false);
+        }
+    },
+
+    {
         name: 'several boxes: Shift+click, the Shift+drag rectangle and Ctrl+A choose them, a drag moves them together, Duplicate, Copy and Paste keep their arrows and threads, Delete, each one undo step',
         fixture: 'threads',
         run: async (h) => {

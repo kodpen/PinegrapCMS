@@ -8,7 +8,8 @@ description: A flow box added where it goes (FE6, #11273): the "+" on an arrow a
 - A free outcome (`freeOutcome()`): the first of the box's outcomes with no arrow, never one of `SIDE_OUTCOMES` (failed, cancelled, timeout, expired, withdrawn); a task joined on done shows no "+".
 - An arrow drawn from a port and let go on the empty canvas: the core's `dropped()` hook (`arrowDropped()`), joined on the first free outcome, else the first; the box lands at the drop point.
 - A on the canvas: at the arrow chosen, or after the box chosen (`addAtSelected()`). "/" focuses the list's search, or opens the rail's card and its search (`searchBoxes()`). Both in the Keyboard list (`fl_key_add`).
-- Only while the draft is edited: no run shown, no embedded drawing (`addable()`). The "+" buttons take no Tab stop; the core leaves their clicks alone (`ownClicks` `.wsf-plus`).
+- Only while the draft is edited: no run shown, no embedded drawing (`addable()`). The "+" buttons take no Tab stop; the core leaves the arrow's "+" alone (`ownClicks` `.wsf-edge-plus`).
+- A box's "+" pulled draws an arrow, as from the dot (#14736): `workspace-flows-plus-pull.md`.
 
 ## What does the list hold? (openAdd(), drawAdd())
 - A 280 px card in `.wsf-main` under the place (above it when there is no room), the search focused: typed words list every box whose name holds them; else "Often next" (`fl_add_often`), then "All" with the groups as chips and their counts, the chip pressed showing its boxes.
@@ -22,7 +23,7 @@ description: A flow box added where it goes (FE6, #11273): the "+" on an arrow a
 
 ## Where is it tested and shown?
 - `test_workspace_flows_canvas_add_at_an_arrow` (Node): the table, free outcomes, the kinds offered, the cut, the move, the places.
-- Harness scenario "a box added where it goes" (`workspace-flows-canvas-harness.md`).
+- Harness scenarios "a box added where it goes" and "the "+" after a box pulled draws an arrow" (mouse and touch; `workspace-flows-canvas-harness.md`).
 - Design examples: the pattern "Add list" (`pg_look_examples_add_list_pattern()`).
 
-Related: docs/memory/workspace/workspace-flows-canvas-tools.md, docs/memory/workspace/workspace-flows-palette.md, docs/memory/ui/graph-canvas-core-module.md
+Related: docs/memory/workspace/workspace-flows-plus-pull.md, docs/memory/workspace/workspace-flows-canvas-tools.md, docs/memory/workspace/workspace-flows-palette.md, docs/memory/ui/graph-canvas-core-module.md

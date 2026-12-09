@@ -15329,6 +15329,8 @@
             var plus = K.button('wsf-plus wsf-out-plus', '', 'bi-plus-lg', t('fl_add_after', nameOf(node)));
 
             plus.tabIndex = -1;
+            plus.setAttribute('data-plus-node', node.id);
+            plus.setAttribute('data-plus-on', on);
             plus.style.left = (node.x + BOX_W + 12) + 'px';
             plus.style.top = (node.y + BOX_H / 2 - 10) + 'px';
             plus.addEventListener('click', function () {
@@ -15643,7 +15645,7 @@
 
         state.selected = { type: 'node', id: from.id };
         markSelected();
-        openAdd({ from: from.id, on: freeOutcome(outs, from.id, state.graph.edges) || outs[0], point: { x: point.x, y: point.y - BOX_H / 2 } }, point);
+        openAdd({ from: from.id, on: port || freeOutcome(outs, from.id, state.graph.edges) || outs[0], point: { x: point.x, y: point.y - BOX_H / 2 } }, point);
     }
 
     // A on the canvas: the add list on the arrow chosen, or after the box
@@ -15720,8 +15722,10 @@
 
     // Whether an arrow may go from one box to another, as the store checks
     // it: not into itself, not into the start, not twice on one outcome.
-    function canConnect(from, to) {
-        var outcome = kindOf(from).out[0];
+    // on: the outcome the arrow leaves by (the "+" pulled, the core's
+    // port), else the box's first.
+    function canConnect(from, to, on) {
+        var outcome = on || kindOf(from).out[0];
 
         return !!(from && to && outcome && (from.id !== to.id) && kindOf(to).into
             && !state.graph.edges.some(function (edge) { return edge.from === from.id && edge.to === to.id && edge.on === outcome; }));
@@ -15731,12 +15735,12 @@
         return orderedNodes().filter(function (node) { return canConnect(from, node); });
     }
 
-    function connect(from, to) {
-        if (!canConnect(from, to)) {
+    function connect(from, to, on) {
+        if (!canConnect(from, to, on)) {
             return false;
         }
 
-        state.graph.edges.push({ from: from.id, to: to.id, on: kindOf(from).out[0] });
+        state.graph.edges.push({ from: from.id, to: to.id, on: on || kindOf(from).out[0] });
         changed(true);
         announce(t('fl_connected', nameOf(from), nameOf(to)));
 
@@ -19368,7 +19372,7 @@
         // A link on a box (the task of a waiting box) and the last run's
         // flag keep their own clicks and keys (Enter follows the link,
         // opens the fold).
-        ownClicks: '.pgc-node a[href], .wsf-counts button, .wsf-flag-canvas, .wsf-plus, .wsf-several, .wsf-note-text, .wsf-note button, .wsf-frame-head input, .wsf-frame-head button',
+        ownClicks: '.pgc-node a[href], .wsf-counts button, .wsf-flag-canvas, .wsf-edge-plus, .wsf-several, .wsf-note-text, .wsf-note button, .wsf-frame-head input, .wsf-frame-head button',
         press: pointerPress,
         move: pointerDrag,
         release: pointerRelease,
@@ -19498,8 +19502,18 @@
             endBinding();
         }
 
+        var plus = target.closest('.wsf-out-plus');
+
         if (space || (event.button === 1)) {
             drag.kind = 'pan';
+        } else if (plus && addable() && nodeById(plus.getAttribute('data-plus-node'))) {
+            // A box's "+": pulled, the core's arrow from that box on the
+            // outcome it stands for (its port); not moved, its add list.
+            drag.kind = 'plus';
+            drag.from = nodeById(plus.getAttribute('data-plus-node'));
+            drag.port = plus.getAttribute('data-plus-on');
+            drag.plus = plus;
+            event.preventDefault();
         } else if (dot) {
             drag.kind = 'thread';
             drag.from = nodeById(dot.getAttribute('data-node'));
@@ -19527,6 +19541,13 @@
 
     // A thread drawn (move() of the core); a note or frame moved.
     function pointerDrag(event, drag) {
+        if (drag.kind === 'plus') {
+            // Past the core's 4 px: from now on the core's arrow being
+            // drawn, its next move draws it.
+            drag.kind = 'connect';
+            return;
+        }
+
         if (decorDrag(event, drag)) {
             return;
         }
@@ -19554,6 +19575,16 @@
 
     // The drag's pointer up (release() of the core).
     function pointerRelease(event, drag) {
+        if (drag.kind === 'plus') {
+            // The captured pointer sends its click to the canvas, not to
+            // the "+": the press that did not move opens the add list here.
+            if (event.type === 'pointerup') {
+                drag.plus.click();
+            }
+
+            return;
+        }
+
         if (decorRelease(drag)) {
             return;
         }
@@ -19612,10 +19643,10 @@
     // the core): the box the arrow leaves is selected, whether or not the
     // arrow may go there (itself, the start, an arrow already drawn), so
     // its highlight and settings show what the keys now act on.
-    function arrowDrawn(from, to) {
+    function arrowDrawn(from, to, on) {
         state.selected = { type: 'node', id: from.id };
 
-        if (!connect(from, to)) {
+        if (!connect(from, to, on)) {
             markSelected();
             drawSettings();
         }
