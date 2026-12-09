@@ -1,6 +1,6 @@
 ---
 name: agent-canvas-stock-photos
-description: An agent's stock photo on a canvas (GO9 part 2): GET workspace/canvas/photos (Openverse, Unsplash where connected), POST messages/{id}/canvas/photo, the credit line, the download and the hosts
+description: An agent's stock photo on a canvas (GO9 part 2, #14599): GET workspace/canvas/photos (Openverse, Unsplash where connected), POST messages/{id}/canvas/photo, the credit line, the download and the hosts
 ---
 
 ## Which routes are there?

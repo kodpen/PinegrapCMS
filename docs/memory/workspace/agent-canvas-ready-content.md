@@ -23,5 +23,5 @@ description: An agent's canvas from a design file (.pptx, design and pages), Tab
 - All: the styles read, and the design file as the agent's own canvas, like the route's other kinds. None is an own-words write (`api/api-mcp-no-tool-routes.md`).
 
 ## Where is the stock photo?
-- A photo from Unsplash or Openverse placed with its credit line: `agent-canvas-stock-photos.md` (GO9's second PR).
+- A photo from Unsplash or Openverse placed with its credit line: `agent-canvas-stock-photos.md` (GO9's second PR, #14599).
 - Tests: `tests/workspace_agent_canvas_ready_test.php`.
