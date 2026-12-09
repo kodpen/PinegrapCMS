@@ -964,16 +964,17 @@ function pg_picture_tr_lost()
    (pg_tr_render_finalize()), every address of this site's picture in an
    img's or a source's src and srcset, the share picture (og:image), a link
    to the picture and url() in a style attribute, and of this site's video
-   in a video's src, a source's src and og:video (a poster is a picture), is
+   in a video's src, a source's src and og:video, and a poster naming either
+   (a video's poster may be its own frame, ?w=&f=webp), is
    pointed at the language's copy where its row is drawn. A style block, a script (the
    JSON-LD image, the variant data) and any other attribute keep the source.
    One query reads the page's pictures; no document is decoded. */
 
 /**
- * The file types a place of the pass takes: 'picture' (an img, a poster,
+ * The file types a place of the pass takes: 'picture' (an img,
  * og:image, a link, url()), 'video' (a video's src, og:video, MP4 and WebM
  * saved from the Artifact Canvas) or 'any' (a source's src, inside a
- * picture or a video). Pure.
+ * picture or a video; a poster, a picture or a video's frame). Pure.
  *
  * @param string $kind picture, video or any
  * @return array extensions
@@ -1134,7 +1135,10 @@ function pg_picture_tr_page_walk($html, $visit)
                         return $c[1] . $c[2] . $visit($c[3], 'picture');
                     }, $value);
                 } elseif ((($attr === 'src') || ($attr === 'poster')) && ($name === 'video')) {
-                    $new = $visit($value, ($attr === 'src') ? 'video' : 'picture');
+                    // A poster is a picture, or a video's own frame
+                    // (?w=&f=webp on its address), which follows the
+                    // language's copy of that video.
+                    $new = $visit($value, ($attr === 'src') ? 'video' : 'any');
                 } elseif (($attr === 'href') && (($name === 'a') || ($name === 'link'))) {
                     $new = $visit($value, 'picture');
                 } elseif (($attr === 'content') && ($name === 'meta') && preg_match('~\sproperty=("|\')og:(image|video)(:url|:secure_url)?\1~i', $tag[2], $og)) {

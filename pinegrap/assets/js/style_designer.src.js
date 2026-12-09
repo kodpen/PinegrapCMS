@@ -58253,6 +58253,45 @@ const StyleDesigner = (function () {
         }
     }
 
+    // The width a video's frame is asked at as its poster: wide enough for
+    // a full-width hero, rounded to the derivative widths by the server.
+    var _SD_VIDEO_FRAME_QUERY = '?w=1440&f=webp';
+
+    // The address of this site's MP4 or WebM that `src` names, without its
+    // query, or '': a root-relative path right below the site's path, as the
+    // page pass reads a video (pg_picture_tr_url_name()). get_file.php
+    // answers ?w=&f=webp on it with the video's own frame.
+    function _sdVideoFrameSource(src) {
+        var base = String((typeof window !== 'undefined' && window.OUTPUT_PATH) || '/');
+        var path = String(src || '').trim().replace(/[?#].*$/, '');
+        if (path.charAt(0) !== '/' || path.indexOf(base) !== 0) return '';
+        var name = path.substr(base.length);
+        if (!name || name.indexOf('/') !== -1 || !/\.(mp4|webm)$/i.test(name)) return '';
+        return path;
+    }
+
+    // The poster that is the frame of the video `src`, or '' for a file
+    // the server makes no frame of.
+    function _sdVideoFramePoster(src) {
+        var path = _sdVideoFrameSource(src);
+        return path ? path + _SD_VIDEO_FRAME_QUERY : '';
+    }
+
+    // Whether the video's poster is the frame of its own file.
+    function _sdVideoUsesFrame(n) {
+        var poster = getNodeAttr(n, 'poster');
+        return poster !== '' && poster === _sdVideoFramePoster(getNodeAttr(n, 'src'));
+    }
+
+    // Whether the panel offers "Use a frame of the video": the file is this
+    // site's MP4 or WebM, the server reads frames (sdDesign.videoFrames,
+    // the host's ffmpeg) and neither the file nor the poster is bound to a
+    // record field.
+    function _sdVideoFrameOffered(n) {
+        var b = n.props._bindings || {};
+        return !!(_design && _design.videoFrames) && !b.src && !b.poster && _sdVideoFrameSource(getNodeAttr(n, 'src')) !== '';
+    }
+
     // Whether the video plays by itself.
     function _sdVideoAutoplays(n) {
         return !!(n && n.props && n.props._fx && n.props._fx.effect === 'autoplay');
@@ -58264,6 +58303,9 @@ const StyleDesigner = (function () {
     // and looping, with a pause button, still under reduced motion
     // (_sdVideoSetAutoplay(), pg_fx.src.js). A src or poster bound to a
     // record field is edited in the Data panel, so its row only says so.
+    // "Use a frame of the video" writes the file's frame as the poster
+    // (_sdVideoFramePoster()), which the page pass then swaps with the
+    // video in another language.
     function propsVideoOptions(n) {
         var b = n.props._bindings || {};
         function ga(nm) { return getNodeAttr(n, nm); }
@@ -58281,6 +58323,8 @@ const StyleDesigner = (function () {
         }
         var fills = _sdVideoFills(n.props.cssClass);
         var auto = _sdVideoAutoplays(n);
+        // The frame's switch hides the poster's picker while it is on.
+        var frame = _sdVideoFrameOffered(n) && _sdVideoUsesFrame(n);
         var pre = ga('preload');
         var preOpts = [['', _sdT('Browser default')], ['none', _sdT('None')], ['metadata', _sdT('Metadata only')], ['auto', _sdT('Whole file')]];
         var preSel = '<select class="form-control form-control-sm" data-form-input-attr="preload">';
@@ -58290,8 +58334,12 @@ const StyleDesigner = (function () {
         return sect('bi-camera-video', _sdT('Video'),
             row(_sdT('Video file'), b.src ? bound()
                 : pick('sd-prop-video-src', 'src', '/film.mp4', "window.sdOpenFilePicker('sd-prop-video-src','src','file')")) +
-            row(_sdT('Poster image'), b.poster ? bound()
-                : pick('sd-prop-video-poster', 'poster', '', "window.sdOpenImagePicker('sd-prop-video-poster')")) +
+            (frame ? '' : row(_sdT('Poster image'), b.poster ? bound()
+                : pick('sd-prop-video-poster', 'poster', '', "window.sdOpenImagePicker('sd-prop-video-poster')"))) +
+            (_sdVideoFrameOffered(n) ? row(_sdT('Use a frame of the video'), swAttr('data-video-frame', frame) +
+                '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
+                esc(_sdT('The cover follows the video, in every language.')) +
+                '</div>') : '') +
             row(_sdT('Title'), fInp('', 'title', '')) +
             (fills || auto ? '' : row(_sdT('Controls'), swAttr('data-form-bool-attr="controls"', hasNodeBoolAttr(n, 'controls')))) +
             row(_sdT('Loop'), swAttr('data-form-bool-attr="loop"', hasNodeBoolAttr(n, 'loop'))) +
@@ -65510,7 +65558,11 @@ const StyleDesigner = (function () {
                 saveState();
                 var attrName = this.getAttribute('data-form-input-attr');
                 var val = this.value;
+                // A poster that is the frame of the old file follows the
+                // new one, or goes when the new one has no frame.
+                var _vfFollow = attrName === 'src' && String(selectedNode.props.tag || '').toLowerCase() === 'video' && _sdVideoUsesFrame(selectedNode);
                 setNodeAttr(selectedNode, attrName, val);
+                if (_vfFollow) setNodeAttr(selectedNode, 'poster', _sdVideoFramePoster(val));
                 // Re-render properties so type-dependent rows update
                 renderCanvas(); renderProperties(); renderAttrsPanel(); renderHtmlTree();
             });
@@ -65536,6 +65588,17 @@ const StyleDesigner = (function () {
                     _sdSharedMarkEdited(host);
                 }
             }
+            renderCanvas(); renderProperties(); renderAttrsPanel(); renderHtmlTree();
+        });
+
+        // ── Video: use a frame of the video (propsVideoOptions()) ──
+        // On, the poster is the file's own frame (get_file.php ?w=&f=webp);
+        // off, the poster is cleared for a picture of its own.
+        var _vfrIn = document.querySelector('#sd-properties input[data-video-frame]');
+        if (_vfrIn) _vfrIn.addEventListener('change', function () {
+            if (!selectedNode) return;
+            saveState();
+            setNodeAttr(selectedNode, 'poster', this.checked ? _sdVideoFramePoster(getNodeAttr(selectedNode, 'src')) : '');
             renderCanvas(); renderProperties(); renderAttrsPanel(); renderHtmlTree();
         });
 

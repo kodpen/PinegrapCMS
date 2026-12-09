@@ -273,6 +273,12 @@ function pg_designer_screen_render($ctx)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_design_theme.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/listen.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/ffmpeg.php');
+
+    // Whether this host reads a video's frames (the host's ffmpeg, probed
+    // once and kept in data/temp): the Video panel then offers the file's
+    // own frame as its poster (get_file.php ?w=&f=webp).
+    $sd_ffmpeg = pg_ffmpeg_can();
 
     // The order and groups of the tabs, for the pages listed above.
     $tab_page_ids = array();
@@ -301,6 +307,7 @@ function pg_designer_screen_render($ctx)
         'componentOnly' => $sd_component ? array('id' => (int)$sd_component['id'], 'name' => (string)$sd_component['name']) : null,
         'canSetHome'    => ((int)$user['role'] < 3),
         'noindexReady'  => (pg_page_noindex_ready() == TRUE),
+        'videoFrames'   => !empty($sd_ffmpeg['clips']),
         'apiUrl'        => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php',
         'editUrl'       => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_system_style.php',
         // The prototype viewer (prototype.php): the design's saved drafts as
