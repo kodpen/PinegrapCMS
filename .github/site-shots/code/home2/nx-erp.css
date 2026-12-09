@@ -33,7 +33,8 @@
   .nx-flow .nx-try-steps button { padding: .5rem .15rem .9rem; }
   .nx-flow .nx-try-steps b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .nx-flow .nx-try-steps::before, .nx-flow .nx-try-steps::after { top: 1.7rem; }
-  .nx-flow-cap { font-size: .95rem; margin-top: .6rem; }
+  .nx-flow-cap { font-size: .95rem; margin-top: .6rem; min-height: 4.7em; }
+  .nx-flow .nx-try-pics { aspect-ratio: 1 / 1; }
   .nx-erp-links, .nx-erp-links > * { width: 100%; justify-content: center; }
   .nx-erp-more li { font-size: .82rem; }
 }
