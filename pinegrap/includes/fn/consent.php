@@ -81,6 +81,21 @@ function pg_ga_tag_id($value)
 }
 
 /**
+ * Whether the site's pages print the software's Google tag: Google Analytics
+ * is on and the stored Web Property ID passes pg_ga_tag_id(). The cookie
+ * notice lists the _ga cookies only then, as get_page_content.php prints the
+ * tag only then. Pure.
+ *
+ * @param  mixed $ga_on     the Enable Google Analytics switch
+ * @param  mixed $stored_id the stored Web Property ID
+ * @return bool
+ */
+function pg_ga_tag_prints($ga_on, $stored_id)
+{
+    return (bool) $ga_on && (pg_ga_tag_id($stored_id) !== '');
+}
+
+/**
  * The optional categories and the letter each one has in the cookie value.
  * The notice's script carries the same map.
  *
@@ -633,7 +648,9 @@ function pg_consent_catalogue($content)
         $catalogue['analytics'][] = array('lsid', true, lang('Remembers the campaign (UTM) that brought you to the site.'));
     }
 
-    if (defined('GOOGLE_ANALYTICS') && GOOGLE_ANALYTICS && defined('GOOGLE_ANALYTICS_WEB_PROPERTY_ID') && (GOOGLE_ANALYTICS_WEB_PROPERTY_ID != '')) {
+    // Only while the page prints the tag: a stored ID pg_ga_tag_id() refuses
+    // (a Tag Manager GTM- ID) prints none, and no _ga cookie is set.
+    if (pg_ga_tag_prints(defined('GOOGLE_ANALYTICS') && GOOGLE_ANALYTICS, defined('GOOGLE_ANALYTICS_WEB_PROPERTY_ID') ? GOOGLE_ANALYTICS_WEB_PROPERTY_ID : '')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
 
         $catalogue['analytics'][] = array('_ga, _ga_*', true, pg_consent_ga_purpose(pg_ga_cookieless_active()));
