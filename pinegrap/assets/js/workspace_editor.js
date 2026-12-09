@@ -3936,6 +3936,64 @@
         }
     }
 
+    // The match to go on to after a replacement ending at the flat offset
+    // at: the first that starts there or later, else the first in the box.
+    // Without it a replacement that holds the query (a word's case changed,
+    // "cat" to "cats") was found and replaced again on every press.
+    function findAfter(matches, at) {
+        for (var i = 0; i < matches.length; i++) {
+            if (matches[i][0] >= at) {
+                return i;
+            }
+        }
+
+        return 0;
+    }
+
+    // How far a scroller whose visible part runs from top to bottom (screen
+    // pixels) moves to show rect with some room around it: 0 while it is in
+    // view, its top first when it is taller than the view.
+    function findScrollBy(rect, top, bottom) {
+        var room = 16;
+
+        if (rect.top < top + room) {
+            return rect.top - top - room;
+        }
+
+        if (rect.bottom > bottom - room) {
+            return Math.min(rect.bottom - bottom + room, rect.top - top - room);
+        }
+
+        return 0;
+    }
+
+    // Brings a match into view in every scroller around it. The box's lines
+    // are text nodes beside <br>s, so the node's parent is often the box
+    // itself; scrolling that into view left a match below the fold hidden.
+    // A sticky bar inside the scroller covers the top of its view.
+    function findReveal(range, bar) {
+        var node = range.startContainer.parentNode;
+
+        while (node && (node.nodeType === 1)) {
+            var style = window.getComputedStyle(node);
+
+            if (/(auto|scroll)/.test(style.overflowY) && (node.scrollHeight > node.clientHeight)) {
+                var view = node.getBoundingClientRect();
+                var top = view.top + ((bar && bar.classList.contains('is-sticky') && node.contains(bar)) ? bar.offsetHeight : 0);
+
+                node.scrollTop += findScrollBy(range.getBoundingClientRect(), top, view.bottom);
+            }
+
+            node = node.parentNode;
+        }
+
+        var by = findScrollBy(range.getBoundingClientRect(), 0, window.innerHeight);
+
+        if (by) {
+            window.scrollBy(0, by);
+        }
+    }
+
     // The channel a message box writes into, as the search palette reads it
     // (assets/js/workspace_palette.js, PGWsKit.here()): the composer is the
     // only Editor whose Enter sends. Null in a note, a drawer's box and
@@ -4085,11 +4143,7 @@
             }
 
             if (scroll && current) {
-                var node = current.startContainer.parentNode;
-
-                if (node && node.scrollIntoView) {
-                    node.scrollIntoView({ block: 'nearest' });
-                }
+                findReveal(current, mine);
             }
         };
 
@@ -4179,7 +4233,11 @@
             refresh(false);
 
             if (matches.length) {
+                var at = matches[index][0] + replace.value.length;
+
                 write([matches[index]]);
+                refresh(false);
+                index = findAfter(matches, at);
                 refresh(true);
             }
         });
@@ -4195,7 +4253,11 @@
         });
 
         // Enter finds the next match, Shift+Enter the one before; Enter in
-        // the Replace with field replaces the current one.
+        // the Replace with field replaces the current one. On a button Enter
+        // stays the button's own: kept from it, a keyboard could not press
+        // Replace all, Match case or Close. Ctrl+F and Ctrl+H (Cmd+Option+F
+        // on a Mac) stay the bar's while it has the focus, where the browser
+        // would open its own find or its history.
         form.addEventListener('submit', function (event) {
             event.preventDefault();
         });
@@ -4208,12 +4270,29 @@
                 return;
             }
 
-            if ((event.key === 'Enter') && !event.isComposing) {
+            if (findReplaceKey(event, MAC)) {
+                event.preventDefault();
+                event.stopPropagation();
+                showReplace(true);
+                replace.focus();
+                replace.select();
+                return;
+            }
+
+            if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (String(event.key || '').toLowerCase() === 'f')) {
+                event.preventDefault();
+                event.stopPropagation();
+                query.focus();
+                query.select();
+                return;
+            }
+
+            if ((event.key === 'Enter') && !event.isComposing && ((event.target === replace) || (event.target === query))) {
                 event.preventDefault();
 
                 if (event.target === replace) {
                     one.click();
-                } else if (event.target === query) {
+                } else {
                     step(event.shiftKey ? -1 : 1);
                 }
             }
