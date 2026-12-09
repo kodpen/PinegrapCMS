@@ -13,7 +13,8 @@ description: Pasting into a Workspace writing box (#2018): HTML mapped to the bo
 - Dropped whole (`PASTE_DROP`): script, style, template, iframe, object, svg, img, media, form controls, head. Comments go (Word's conditional parts).
 
 ## What is mapped?
-- Marks: b/strong, i/em, s/del/strike, mark, code/kbd → `** _ ~~ == \``; from styles too: font-weight, font-style, line-through, a background colour (not white or transparent) or Word's mso-highlight. A style wins over its tag (Google Docs' outer `<b style="font-weight:normal">`). A mark whose sign is in its words is left off. Headings: in a note's box h1–h3 → `#`–`###`, h4–h6 → `###`, a box's own `ws-heading` keeps its level; in an item, quote or cell and in boxes without headings a bold line (#8541).
+- Marks: b/strong, i/em, s/del/strike, mark, code/kbd → `** _ ~~ == \``; from styles too: font-weight, font-style, line-through, Word's mso-highlight, or a background colour only as `workspace-editor-paste-background.md` says. A style wins over its tag (Google Docs' outer `<b style="font-weight:normal">`). A mark whose sign is in its words is left off.
+- Headings: in a note's box h1–h3 → `#`–`###`, h4–h6 → `###`, a box's own `ws-heading` keeps its level; in an item, quote or cell and in boxes without headings a bold line (#8541).
 - ul/ol → `- ` / `1. ` items, nested lists flattened into the same list (the box has one level); an item with a checkbox input or `aria-checked` (Google Docs) → `- [ ]`/`- [x]`; Word's `mso-list` paragraphs → items, numbered when the bullet reads like `1.`/`a)`. An empty line is put after a list that words follow.
 - blockquote → `> ` lines; pre → a ``` fence (its lines as text if they hold a fence); `white-space:pre` keeps spaces (code from an editor).
 - table → the box's table, first row the head, `|` escaped; a table of one column, one row, over 12 columns or 200 rows (the window's limits) stays words. Anything else (underline, sup, fonts) stays its words.
