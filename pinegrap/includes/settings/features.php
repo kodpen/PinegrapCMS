@@ -53,7 +53,10 @@ if (function_exists('pg_course_ready') && pg_course_ready() && pg_schema_has('co
 }
 
 if (function_exists('pg_event_tickets_ready') && pg_event_tickets_ready() && pg_schema_has('config_text')) {
-    $features_modules['tickets'] = array('on' => pg_event_tickets_switch_on(), 'extra' => '<input type="hidden" name="event_tickets_card" value="1"/>');
+    // On without Commerce or without its key it gives no ticket: the row
+    // says why rather than what it would do.
+    $features_modules['tickets'] = array('on' => pg_event_tickets_switch_on(), 'extra' => '<input type="hidden" name="event_tickets_card" value="1"/>',
+        'blocked' => pg_features_tickets_blocked($ecommerce_checked !== '', pg_event_tickets_key() !== ''));
 }
 
 if (function_exists('pg_site_push_ready') && pg_site_push_ready()) {
