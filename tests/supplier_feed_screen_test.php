@@ -62,6 +62,20 @@ function test_supplier_feed_screen_input_values()
 	pg_assert_same(2, count($input['errors']), 'no name and an ftp address: two errors');
 }
 
+// The supplier account box is drawn only with Accounting on: a save without
+// it keeps the saved account instead of writing 0.
+function test_supplier_feed_screen_input_erp_account_only_when_posted()
+{
+	$input = pg_supplier_feed_input(supplier_feed_screen_post(), array());
+	pg_assert_false(array_key_exists('erp_account_id', $input['feed']), 'no box, no column: the saved account stays');
+
+	$input = pg_supplier_feed_input(supplier_feed_screen_post(array('erp_account_id' => '12')), array());
+	pg_assert_same(12, $input['feed']['erp_account_id'], 'the chosen account');
+
+	$input = pg_supplier_feed_input(supplier_feed_screen_post(array('erp_account_id' => '0')), array());
+	pg_assert_same(0, $input['feed']['erp_account_id'], 'None chosen');
+}
+
 function test_supplier_feed_screen_input_keeps_saved_secrets()
 {
 	$stored = array('address' => 'https://feeds.example.com/list.xml?token=1', 'auth' => 'basic', 'user' => 'shop', 'password' => 'secret');

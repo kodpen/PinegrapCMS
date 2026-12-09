@@ -310,7 +310,7 @@ if ($has_keys) {
         $currency_options .= $option($currency['code'], $currency['code'] . ' · ' . $currency['name'], $values['currency']);
     }
 
-    $erp_accounts = pg_supplier_feed_erp_accounts();
+    $erp_accounts = pg_supplier_feed_erp_accounts((int) ($feed['erp_account_id'] ?? 0));
     $erp_field = '';
 
     if (defined('ERP_ENABLED') && ERP_ENABLED) {

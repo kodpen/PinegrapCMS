@@ -129,7 +129,8 @@ function pg_supplier_feed_host($url)
  *
  * @param array $post   the posted form
  * @param array $stored the saved secret, array() for a new feed
- * @return array 'feed' (columns), 'secret' (to encrypt), 'errors' (texts)
+ * @return array 'feed' (columns; erp_account_id only when posted), 'secret'
+ *               (to encrypt), 'errors' (texts)
  */
 function pg_supplier_feed_input($post, $stored)
 {
@@ -150,10 +151,15 @@ function pg_supplier_feed_input($post, $stored)
         'interval_hours' => in_array($interval, pg_supplier_feed_intervals(), true) ? $interval : 1,
         'currency'       => preg_match('/^[A-Z]{3}$/', $currency) ? $currency : '',
         'vat_included'   => empty($post['vat_included']) ? 0 : 1,
-        'erp_account_id' => max(0, (int) $text('erp_account_id')),
         'allow_http'     => empty($post['allow_http']) ? 0 : 1,
         'host'           => '',
     );
+
+    // The supplier account box is drawn only with Accounting on; a form
+    // without it keeps the saved account.
+    if (array_key_exists('erp_account_id', $post)) {
+        $feed['erp_account_id'] = max(0, (int) $text('erp_account_id'));
+    }
 
     if ($feed['name'] === '') {
         $errors[] = lang('Enter a name for the feed.');
@@ -1215,20 +1221,24 @@ function pg_supplier_feed_matched_count($id)
 }
 
 /**
- * The ERP accounts a feed may name as its supplier, with Accounting on.
+ * The ERP accounts a feed may name as its supplier, with Accounting on. The
+ * feed's saved account is offered too when it was made passive or no longer
+ * a supplier since, so a save does not swap it for None unseen.
  *
+ * @param int $keep_id the feed's saved account, 0 for none
  * @return array id => title
  */
-function pg_supplier_feed_erp_accounts()
+function pg_supplier_feed_erp_accounts($keep_id = 0)
 {
     if (!defined('ERP_ENABLED') || !ERP_ENABLED || !pg_schema_has('erp_accounts')) {
         return array();
     }
 
     $accounts = array();
+    $keep = ((int) $keep_id > 0) ? " OR id = '" . (int) $keep_id . "'" : '';
 
-    foreach ((array) db_items("SELECT id, title FROM erp_accounts WHERE kind IN ('supplier', 'both') AND status = 'active' ORDER BY title, id") as $account) {
-        $accounts[(int) $account['id']] = (string) $account['title'];
+    foreach ((array) db_items("SELECT id, title, status FROM erp_accounts WHERE (kind IN ('supplier', 'both') AND status = 'active')" . $keep . " ORDER BY title, id") as $account) {
+        $accounts[(int) $account['id']] = (string) $account['title'] . (((string) $account['status'] === 'passive') ? ' (' . lang('Passive') . ')' : '');
     }
 
     return $accounts;
