@@ -404,6 +404,7 @@
 - image-editor-draw.md: The Artifact Canvas's Draw tool: nine kinds and the eraser's size, drawn layers as boxes with their drawing inside, line ends, corner radius, style fields, turns and flips
 - image-editor-edit-label.md: Every button that opens the Artifact Canvas on an existing picture reads "Edit in Artifact Canvas" (owner 2026-11-24): the places, the tooltip on icon buttons, what keeps its own words [decision: decisions-made-panel-18.md]
 - image-editor-elements.md: The Artifact Canvas's element sets in the Sticker tool (AC6): the Elements section and its seven chips, the forty shapes file, the svg path layer a press puts, its colour and width, the elements part
+- image-editor-encode-server.md: The server's own GIF, APNG and animated WebP writers (anim_encode.php), PHP twins of pg_image_editor_encode.js: encoder array, frames, timing, missing formats
 - image-editor-encode.md: The Artifact Canvas's APNG and animated WebP (AN5): the message session, the formats a browser can make, deflate, changed rectangles, WebP frame chunks, loop counts
 - image-editor-eraser.md: The Artifact Canvas's eraser (Draw panel): pen strokes cut, shapes and paths masked (l.erase), locked layers kept, the mask on the stage, in a save and in the SVG, refits that keep it in place [decision: decisions-made-product-30.md]
 - image-editor-export.md: The Artifact Canvas's export panel (E13, E13b): format, quality, edge, progressive JPEG, PNG colours, camera details, sRGB, the estimate action, another format as a copy, the optimise profile
