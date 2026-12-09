@@ -27,7 +27,7 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 - `content-translation-*`: 8 files.
 - `email-campaign-*`: 6 files.
 - `personal-data-*`: 7 files.
-- `picture-text-*`: 24 files; start at `picture-text-overview.md`.
+- `picture-text-*`: 25 files; start at `picture-text-overview.md`.
 - `privacy-request-*`: 6 files; start at `privacy-requests.md`.
 - `social-sign-*`: 6 files.
 

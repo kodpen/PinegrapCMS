@@ -208,6 +208,7 @@
 - picture-text-animation-queue.md: An animation's copy in "Draw the waiting pictures" and the background draw (PA4, #14709): kind and length, progress, Stop keeping nothing, too large to copy, the bound of frames times pixels
 - picture-text-animation-server.md: A translated GIF, APNG or WebP animation made by the server's translation job (PS2): the frames, the encoder kept between runs in data/temp, the stamp, what waits [decision: here]
 - picture-text-animation-store.md: Animations' picture text store rules (PA1, #14677): off-artboard words left out, words over scenes and their node ids, animation.save, kind animation [decision: here]
+- picture-text-animation-video.md: A translated MP4 or WebM made by the translation job through the host's ffmpeg (PS4, #14715): PNG frames over runs, the encoding run, the sound and its files, what waits [decision: here]
 - picture-text-auto-draw.md: Translated Artifact Canvas pictures drawn by themselves (#10409 to #10448): how rows, text jobs, the waiting mark, the panel's and the server's draw fit; the architect's rules; what is left out [decision: decisions-made-product-75.md]
 - picture-text-auto-panel.md: Pictures drawn by an open panel page in the background (picture_auto.js): the footer's tag, the lock, the order, the stop, a failed row, the draw after a Save, the shared drawing
 - picture-text-auto-rows.md: A translated picture's waiting rows written at a page save, its texts' translate-on-save job (scope file:<id>), the waiting mark in data/temp, the keep shared by every draw
