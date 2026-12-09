@@ -25,7 +25,7 @@ module: picture_translation
 - A refused upload's parts are dropped. Kept by `pg_picture_tr_keep()` (`<stem>-<lang>.<ext>`). A still's `picture_language_draw` still refuses an animation.
 
 ## Who makes it, until the queue's step (PA4)?
-- `pg_picture_tr_queue_sql(…, false)` leaves out a file whose newest version's source is `animation`: the footer's tag (`pg_picture_tr_queue(200, false)`) and the server's job pass it. Such a query finding nothing keeps the mark, so one waiting animation keeps the footer's query on each panel page.
+- `pg_picture_tr_queue_sql(…, false)` leaves out a file whose newest version's source is `animation`: the footer's tag (`pg_picture_tr_queue(200, false)`) passes it; the server's job all but a video's (`picture-text-animation-server.md`). Such a query finding nothing keeps the mark: one waiting animation keeps the footer's query on each page.
 - The queue view lists animations and makes them one at a time through `drawWaiting()` (one saved before ends with `langAnimOld`); the draw after a Save (`drawPicture()`) skips an animation.
 
 ## Where is it tested?

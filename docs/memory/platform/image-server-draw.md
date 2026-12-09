@@ -28,4 +28,4 @@ module: image_draw
 - Pictures: read with an explicit format, one frame, an sRGB or no ICC profile, EXIF orientation applied.
 
 ## How close is it to the editor? (CV6)
-- `image-server-draw-fidelity.md`.
+- `image-server-draw-fidelity.md`. An animation's frames: `image-server-draw-frames.md`.

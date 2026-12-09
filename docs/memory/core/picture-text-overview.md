@@ -29,8 +29,8 @@ module: picture_translation
 ## Which file holds each part?
 - The store's texts, states, hooks, prune: `picture-text-translation-store.md`; animations' `picture-text-animation-store.md`, copies `picture-text-animation-copy.md`.
 - The page pass (the swap, waiting rows, one query): `picture-text-translation-page.md`.
-- The automatic draw: `picture-text-auto-draw.md`; rows, jobs, mark, keep: `picture-text-auto-rows.md`; the panel's draw: `picture-text-auto-panel.md`; the server's: `picture-text-auto-server.md`.
+- The automatic draw: `picture-text-auto-draw.md`; rows, jobs, mark, keep: `picture-text-auto-rows.md`; the panel's: `picture-text-auto-panel.md`; the server's: `picture-text-auto-server.md`, an animation's `picture-text-animation-server.md`.
 - The Pictures group of the Translations screen: `picture-text-translation-group.md`.
-- The Languages list: `picture-text-translation-draw.md`; the fit: `picture-text-translation-fit-letters.md`, `picture-text-fit-room.md`, `picture-text-fit-wrap.md`, `picture-text-fit-correct.md`, `picture-text-fit-view.md`; its server side, the hidden lists: `picture-text-translation-draw-server.md`; a photo with text layers: `picture-text-translation-draw-photo.md`.
+- The Languages list: `picture-text-translation-draw.md`; the fit: `picture-text-translation-fit-letters.md`, `picture-text-fit-*.md` (room, wrap, correct, view); server side, hidden lists: `picture-text-translation-draw-server.md`; a photo with text layers: `picture-text-translation-draw-photo.md`.
 - "Draw the waiting pictures": `picture-text-translation-queue.md`. Moves, deletes, the bin, Disk Usage, the sweep: `picture-text-translation-doors.md`.
 - The `[NEW]` line: named by #10208, reworded by #10474.

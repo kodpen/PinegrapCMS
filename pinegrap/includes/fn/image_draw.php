@@ -22,6 +22,10 @@
  *     the caller reads for the reader, as the marks image_draw_data.php
  *     lays out alike with the editor.
  *
+ * An animation's frames are painted one at a time (pg_image_draw_film(),
+ * pg_image_draw_film_frame()): each layer on a tile of its own, moved by
+ * the PHP twin of the editor's motion (picture_motion.php).
+ *
  * pg_image_draw_can() says what this host's Imagick draws, from a fixture
  * set drawn once per ImageMagick build. A drawing runs under Imagick's
  * resource limits and a time budget; one that never comes back (a crash,
@@ -51,7 +55,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw_data.php');
  *               pixels), memory and disk (Imagick's, bytes), pause and stale
  *               (seconds: how long a lost drawing switches the drawing off,
  *               and after how long a drawing counts as lost), letters (of
- *               all its texts)
+ *               all its texts), frames (of one animation) and footage (its
+ *               frames times the pixels of one)
  */
 function pg_image_draw_limits()
 {
@@ -68,6 +73,8 @@ function pg_image_draw_limits()
         'disk'     => 1024 * 1024 * 1024,
         'pause'    => 86400,
         'stale'    => 180,
+        'frames'   => 450,
+        'footage'  => 200000000,
     );
 }
 
@@ -1581,6 +1588,25 @@ function pg_image_draw_data_draws($item, $origin, $scale, $polygon)
  */
 function pg_image_draw_paint($plan, $until = 0.0)
 {
+    $canvas = pg_image_draw_canvas($plan, $until);
+    $canvas->setImageFormat('png');
+    $canvas->stripImage();
+    $png = $canvas->getImageBlob();
+    $canvas->clear();
+
+    return $png;
+}
+
+/**
+ * A plan drawn onto a picture of its artboard: the fill, then each item in
+ * turn.
+ *
+ * @param array $plan  pg_image_draw_plan(), without an error
+ * @param float $until the time the budget ends, 0 for none
+ * @return Imagick
+ */
+function pg_image_draw_canvas($plan, $until = 0.0)
+{
     $canvas = new Imagick();
     $canvas->newImage($plan['width'], $plan['height'], new ImagickPixel(($plan['background'] === '') ? 'transparent' : $plan['background']));
 
@@ -1592,12 +1618,7 @@ function pg_image_draw_paint($plan, $until = 0.0)
         pg_image_draw_item($canvas, $item);
     }
 
-    $canvas->setImageFormat('png');
-    $canvas->stripImage();
-    $png = $canvas->getImageBlob();
-    $canvas->clear();
-
-    return $png;
+    return $canvas;
 }
 
 /**
@@ -1630,6 +1651,520 @@ function pg_image_draw_document($doc, $picture = null, $data = null)
     $size = is_string($png) ? @getimagesizefromstring($png) : false;
 
     return ($size && ($size[0] === $plan['width']) && ($size[1] === $plan['height']) && ($size[2] === IMAGETYPE_PNG)) ? $png : '';
+}
+
+/**
+ * Whether the server makes an animation of $count frames of $w x $h
+ * pixels: its frames and its frames times the pixels of one under the
+ * limits (pg_image_draw_limits()). Pure.
+ *
+ * @param int $count
+ * @param int $w
+ * @param int $h
+ * @return bool
+ */
+function pg_image_draw_frames_fit($count, $w, $h)
+{
+    $limits = pg_image_draw_limits();
+
+    return ($count >= 1) && ($w >= 1) && ($h >= 1) && ($count <= $limits['frames']) && ($w * $h <= $limits['pixels'])
+        && ($count * $w * $h <= $limits['footage']);
+}
+
+/**
+ * A layer as it is drawn at rest: its motion (anim) is read by the motion
+ * twin, never drawn. Pure.
+ *
+ * @param mixed $layer
+ * @return mixed
+ */
+function pg_image_draw_film_still($layer)
+{
+    if (is_array($layer)) {
+        unset($layer['anim']);
+    }
+
+    return $layer;
+}
+
+/**
+ * The whole pixels a layer is painted on once, whatever moves it: its box
+ * turned by its angle (a text's as it is laid out), grown by what may
+ * stand out of it (a text's size, a stroke) and never cut to the artboard,
+ * as a layer may move onto it. Pure.
+ *
+ * @param array      $layer x, y, w, h, rot, type, stroke
+ * @param array|null $item  a text's item of pg_image_draw_plan() (layout)
+ * @return int[] x, y, w, h
+ */
+function pg_image_draw_film_tile($layer, $item = null)
+{
+    $number = function ($key, $default) use ($layer) {
+        return (isset($layer[$key]) && is_numeric($layer[$key])) ? (float) $layer[$key] : $default;
+    };
+    $box = array('x' => $number('x', 0.0), 'y' => $number('y', 0.0), 'w' => $number('w', 0.0), 'h' => $number('h', 0.0), 'rot' => $number('rot', 0.0));
+    $type = isset($layer['type']) ? (string) $layer['type'] : '';
+    $grow = 2.0;
+
+    if (is_array($item) && isset($item['layout'])) {
+        $box['w'] = (float) $item['layout']['w'];
+        $box['h'] = (float) $item['layout']['h'];
+        $grow += max(0.5, (float) $item['size']);
+    } elseif (in_array($type, array('rect', 'ellipse', 'line'), true)) {
+        $grow += max(0.0, $number('stroke', 1.0));
+    }
+
+    $b = pg_image_draw_bounds($box);
+    $x = (int) floor($b[0] - $grow + 1e-9);
+    $y = (int) floor($b[1] - $grow + 1e-9);
+
+    return array($x, $y, max(1, (int) ceil($b[2] + $grow - 1e-9) - $x), max(1, (int) ceil($b[3] + $grow - 1e-9) - $y));
+}
+
+/**
+ * One layer planned on a picture of its own tile (pg_image_draw_film_tile()),
+ * the layer moved by the tile's corner. Draws nothing; reads font files.
+ *
+ * @param array  $layer  without its motion (pg_image_draw_film_still())
+ * @param int    $width  the artboard's
+ * @param int    $height
+ * @param array  $can    pg_image_draw_can()
+ * @param string $defs   the document's svgDefs
+ * @param string $root   the document's svgRootId
+ * @param float  $until  the time the budget ends, 0 for none
+ * @return array error, x, y (the tile's corner on the artboard), plan (null
+ *               for a layer that draws nothing)
+ */
+function pg_image_draw_film_layer($layer, $width, $height, $can, $defs, $root, $until = 0.0)
+{
+    $item = null;
+    $none = array('error' => '', 'x' => 0, 'y' => 0, 'plan' => null);
+
+    // A text's box is the one it is laid out in.
+    if (is_array($layer) && (($layer['type'] ?? '') === 'text')) {
+        $probe = pg_image_draw_plan(array('artboard' => array('width' => $width, 'height' => $height), 'layers' => array($layer)), $can, null, $until);
+
+        if ($probe['error'] !== '') {
+            return array('error' => $probe['error']) + $none;
+        }
+
+        if (!$probe['items']) {
+            return $none;
+        }
+
+        $item = $probe['items'][0];
+    }
+
+    $tile = pg_image_draw_film_tile(is_array($layer) ? $layer : array(), $item);
+
+    if ($tile[2] * $tile[3] > pg_image_draw_limits()['pixels']) {
+        return array('error' => 'board') + $none;
+    }
+
+    if (is_array($layer) && isset($layer['x'], $layer['y']) && is_numeric($layer['x']) && is_numeric($layer['y'])) {
+        $layer['x'] = (float) $layer['x'] - $tile[0];
+        $layer['y'] = (float) $layer['y'] - $tile[1];
+    }
+
+    $plan = pg_image_draw_plan(array('artboard' => array('width' => $tile[2], 'height' => $tile[3]), 'layers' => array($layer), 'svgDefs' => $defs, 'svgRootId' => $root),
+        $can, null, $until);
+
+    return array('error' => $plan['error'], 'x' => $tile[0], 'y' => $tile[1], 'plan' => (($plan['error'] === '') && $plan['items']) ? $plan : null);
+}
+
+/**
+ * An animation's document laid out for its frames: every scene it plays
+ * checked as a still is (pg_image_draw_plan()) and each visible layer
+ * planned on a tile of its own, painted once and moved for each frame as
+ * the editor's paintMoving() moves it. A motion the twin does not hold
+ * (pg_picture_motion_held()) or a stroke drawn on (the editor cuts its
+ * path, which this renderer does not) leaves the document to a browser.
+ * An artboard only: a photo's base move is a browser's. Draws nothing.
+ *
+ * @param mixed $doc   arrays or objects
+ * @param array $can   pg_image_draw_can()
+ * @param float $until the time the budget ends, 0 for none
+ * @return array error ('' | motion | a plan's error), width, height, doc
+ *               (arrays), can, defs, root, scenes (background, layers: id,
+ *               layer, cx, cy (the centre it moves around), tile)
+ */
+function pg_image_draw_film($doc, $can, $until = 0.0)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_motion.php');
+
+    $doc = is_object($doc) ? json_decode((string) json_encode($doc), true) : $doc;
+    $defs = (is_array($doc) && is_string($doc['svgDefs'] ?? null)) ? $doc['svgDefs'] : '';
+    $root = (is_array($doc) && is_string($doc['svgRootId'] ?? null)) ? $doc['svgRootId'] : '';
+    $film = array('error' => '', 'width' => 0, 'height' => 0, 'doc' => $doc, 'can' => $can, 'defs' => $defs, 'root' => $root, 'scenes' => array());
+    $fail = function ($why) use ($film) {
+        return array('error' => $why, 'scenes' => array()) + $film;
+    };
+
+    if (!is_array($doc) || empty($doc['artboard']) || (pg_picture_motion_held($doc) !== '')) {
+        return $fail(is_array($doc) && !empty($doc['artboard']) ? 'motion' : 'board');
+    }
+
+    foreach (pg_picture_motion_scenes($doc) as $index => $scene) {
+        foreach ($scene['layers'] as $layer) {
+            foreach (array('in', 'out') as $phase) {
+                if (is_array($layer) && is_array($layer['anim'][$phase] ?? null) && (($layer['anim'][$phase]['kind'] ?? '') === 'draw')) {
+                    return $fail('motion');
+                }
+            }
+        }
+
+        $view = pg_picture_motion_scene_view($doc, $index);
+        $view['layers'] = array_map('pg_image_draw_film_still', $view['layers']);
+        $plan = pg_image_draw_plan($view, $can, null, $until);
+
+        if ($plan['error'] !== '') {
+            return $fail($plan['error']);
+        }
+
+        $entry = array('background' => $plan['background'], 'layers' => array());
+
+        foreach ($view['layers'] as $layer) {
+            if (!empty($layer['hidden'])) {
+                continue;
+            }
+
+            $tile = pg_image_draw_film_layer($layer, $plan['width'], $plan['height'], $can, $defs, $root, $until);
+
+            if ($tile['error'] !== '') {
+                return $fail($tile['error']);
+            }
+
+            $entry['layers'][] = array('id' => (string) ($layer['id'] ?? ''), 'layer' => $layer, 'tile' => $tile,
+                'cx' => (float) $layer['x'] + (float) $layer['w'] / 2, 'cy' => (float) $layer['y'] + (float) $layer['h'] / 2);
+        }
+
+        $film['width'] = $plan['width'];
+        $film['height'] = $plan['height'];
+        $film['scenes'][] = $entry;
+    }
+
+    return $film;
+}
+
+/**
+ * The map that lays a layer's tile on the artboard as it moves, the
+ * editor's paintMoving(): its shift, then turned and scaled around the
+ * layer's centre. In ImageMagick's affine order (sx, rx, ry, sy, tx, ty):
+ * x' = sx x + ry y + tx, y' = rx x + sy y + ty. Pure.
+ *
+ * @param array $st pg_picture_motion_frame()'s state: x, y, scale, rot
+ * @param float $cx the layer's centre
+ * @param float $cy
+ * @param float $ox the tile's corner
+ * @param float $oy
+ * @return float[]
+ */
+function pg_image_draw_film_affine($st, $cx, $cy, $ox, $oy)
+{
+    $angle = (float) $st['rot'] * M_PI / 180;
+    $c = cos($angle) * (float) $st['scale'];
+    $s = sin($angle) * (float) $st['scale'];
+    $dx = $ox - $cx;
+    $dy = $oy - $cy;
+
+    return array($c, $s, -$s, $c, $cx + (float) $st['x'] + $c * $dx - $s * $dy, $cy + (float) $st['y'] + $s * $dx + $c * $dy);
+}
+
+/**
+ * The map that lays a scene's frame on a $w x $h frame during a
+ * transition, the editor's paintScene(): scaled around the middle and
+ * shifted. Pure.
+ *
+ * @param array $st pg_picture_motion_transition_at()'s from or to: x, y, scale
+ * @param float $w
+ * @param float $h
+ * @return float[] as pg_image_draw_film_affine()
+ */
+function pg_image_draw_film_place($st, $w, $h)
+{
+    $k = (float) $st['scale'];
+
+    return array($k, 0.0, 0.0, $k, $w / 2 + (float) $st['x'] - $k * $w / 2, $h / 2 + (float) $st['y'] - $k * $h / 2);
+}
+
+/**
+ * The part of a layer a wipe shows, on the artboard before the layer
+ * moves: the editor's wipeRect() over the layer's bounds. Pure.
+ *
+ * @param array $layer x, y, w, h, rot
+ * @param array $clip  side, f
+ * @return float[] x, y, w, h
+ */
+function pg_image_draw_film_wipe($layer, $clip)
+{
+    $number = function ($key) use ($layer) {
+        return (isset($layer[$key]) && is_numeric($layer[$key])) ? (float) $layer[$key] : 0.0;
+    };
+    $b = pg_image_draw_bounds(array('x' => $number('x'), 'y' => $number('y'), 'w' => $number('w'), 'h' => $number('h'), 'rot' => $number('rot')));
+    $f = max(0.0, (float) $clip['f']);
+    $r = array($b[0], $b[1], $b[2] - $b[0], $b[3] - $b[1]);
+
+    if (($clip['side'] === 'left') || ($clip['side'] === 'right')) {
+        $r[2] = ($b[2] - $b[0]) * $f;
+        $r[0] = ($clip['side'] === 'right') ? $b[0] + ($b[2] - $b[0]) * (1 - $f) : $b[0];
+    } else {
+        $r[3] = ($b[3] - $b[1]) * $f;
+        $r[1] = ($clip['side'] === 'bottom') ? $b[1] + ($b[3] - $b[1]) * (1 - $f) : $b[1];
+    }
+
+    return $r;
+}
+
+/**
+ * A copy of a picture keeping only the whole pixels of a rectangle (x, y,
+ * w, h in its own pixels); null when none is left.
+ *
+ * @param Imagick $image
+ * @param float[] $r
+ * @return Imagick|null
+ */
+function pg_image_draw_film_cut($image, $r)
+{
+    $w = $image->getImageWidth();
+    $h = $image->getImageHeight();
+    $x0 = max(0, (int) round($r[0]));
+    $y0 = max(0, (int) round($r[1]));
+    $x1 = min($w, (int) round($r[0] + $r[2]));
+    $y1 = min($h, (int) round($r[1] + $r[3]));
+
+    if (($x1 <= $x0) || ($y1 <= $y0)) {
+        return null;
+    }
+
+    $part = clone $image;
+
+    if (($x0 > 0) || ($y0 > 0) || ($x1 < $w) || ($y1 < $h)) {
+        $part->cropImage($x1 - $x0, $y1 - $y0, $x0, $y0);
+        $part->setImagePage(0, 0, 0, 0);
+        $out = new Imagick();
+        $out->newImage($w, $h, new ImagickPixel('transparent'));
+        $out->compositeImage($part, Imagick::COMPOSITE_OVER, $x0, $y0);
+        $part->clear();
+        $part = $out;
+    }
+
+    return $part;
+}
+
+/**
+ * A picture laid on the canvas through a map, at an opacity: cut first to
+ * $before (in its own pixels, as a clip set before the map), to $after
+ * once laid (in the canvas's pixels). A shift by whole pixels alone is laid
+ * as it is; anything else is resampled once.
+ *
+ * @param Imagick      $canvas
+ * @param Imagick      $image
+ * @param float[]      $m       pg_image_draw_film_affine()
+ * @param float[]|null $before
+ * @param float        $opacity
+ * @param float[]|null $after
+ */
+function pg_image_draw_film_lay($canvas, $image, $m, $before, $opacity, $after = null)
+{
+    $copy = $before ? pg_image_draw_film_cut($image, $before) : clone $image;
+
+    if (!$copy) {
+        return;
+    }
+
+    $x = $m[4];
+    $y = $m[5];
+    $whole = (abs($m[0] - 1) < 1e-9) && (abs($m[1]) < 1e-9) && (abs($m[2]) < 1e-9) && (abs($m[3] - 1) < 1e-9)
+        && (abs($x - round($x)) < 1e-6) && (abs($y - round($y)) < 1e-6);
+
+    if (!$whole) {
+        // Only the canvas's pixels the moved picture can reach are made.
+        $w = $copy->getImageWidth();
+        $h = $copy->getImageHeight();
+        $xs = array($m[4], $m[0] * $w + $m[4], $m[2] * $h + $m[4], $m[0] * $w + $m[2] * $h + $m[4]);
+        $ys = array($m[5], $m[1] * $w + $m[5], $m[3] * $h + $m[5], $m[1] * $w + $m[3] * $h + $m[5]);
+        $x = max(0, (int) floor(min($xs)) - 1);
+        $y = max(0, (int) floor(min($ys)) - 1);
+        $right = min($canvas->getImageWidth(), (int) ceil(max($xs)) + 1);
+        $bottom = min($canvas->getImageHeight(), (int) ceil(max($ys)) + 1);
+
+        if (($right <= $x) || ($bottom <= $y)) {
+            $copy->clear();
+
+            return;
+        }
+
+        $copy->setImageVirtualPixelMethod(Imagick::VIRTUALPIXELMETHOD_TRANSPARENT);
+        $copy->setImageArtifact('distort:viewport', ($right - $x) . 'x' . ($bottom - $y) . '+' . $x . '+' . $y);
+        $copy->distortImage(Imagick::DISTORTION_AFFINEPROJECTION, $m, false);
+        $copy->setImagePage(0, 0, 0, 0);
+    }
+
+    $x = (int) round($x);
+    $y = (int) round($y);
+
+    if ($after) {
+        $cut = pg_image_draw_film_cut($copy, array($after[0] - $x, $after[1] - $y, $after[2], $after[3]));
+        $copy->clear();
+
+        if (!$cut) {
+            return;
+        }
+
+        $copy = $cut;
+    }
+
+    if ($opacity < 1) {
+        pg_image_draw_fade($copy, $opacity);
+    }
+
+    $canvas->compositeImage($copy, Imagick::COMPOSITE_OVER, $x, $y);
+    $copy->clear();
+}
+
+/**
+ * A layer's tile painted, kept in $tiles for the frames after it: once as
+ * it is, once per count of typed letters of a text (the editor lays the
+ * cut text out again). Null for a layer that draws nothing.
+ *
+ * @param array $film  pg_image_draw_film()
+ * @param int   $scene
+ * @param int   $i     the layer's place in the scene's list
+ * @param mixed $chars the letters typed, null for all
+ * @param array $tiles
+ * @param float $until
+ * @return array|null x, y, image
+ */
+function pg_image_draw_film_tile_image($film, $scene, $i, $chars, &$tiles, $until)
+{
+    $entry = $film['scenes'][$scene]['layers'][$i];
+    $cut = ($chars !== null) && (($entry['layer']['type'] ?? '') === 'text');
+    $key = $scene . ':' . $i . ($cut ? ':' . (int) $chars : '');
+
+    if (!array_key_exists($key, $tiles)) {
+        $tile = $entry['tile'];
+
+        if ($cut) {
+            $layer = $entry['layer'];
+            $layer['text'] = mb_substr((string) $layer['text'], 0, max(0, (int) $chars), 'UTF-8');
+            $tile = pg_image_draw_film_layer($layer, $film['width'], $film['height'], $film['can'], $film['defs'], $film['root'], $until);
+
+            if ($tile['error'] !== '') {
+                throw new RuntimeException('A typed text could not be laid out.');
+            }
+        }
+
+        $tiles[$key] = $tile['plan'] ? array('x' => $tile['x'], 'y' => $tile['y'], 'image' => pg_image_draw_canvas($tile['plan'], $until)) : null;
+    }
+
+    return $tiles[$key];
+}
+
+/**
+ * One scene at one moment: its background, then each layer's tile as its
+ * state moves it (pg_picture_motion_frame()), at the artboard's size.
+ *
+ * @param array $film   pg_image_draw_film()
+ * @param int   $scene
+ * @param array $states id => state
+ * @param array $tiles
+ * @param float $until
+ * @return Imagick
+ */
+function pg_image_draw_film_scene($film, $scene, $states, &$tiles, $until)
+{
+    $fill = $film['scenes'][$scene]['background'];
+    $canvas = new Imagick();
+    $canvas->newImage($film['width'], $film['height'], new ImagickPixel(($fill === '') ? 'transparent' : $fill));
+
+    foreach ($film['scenes'][$scene]['layers'] as $i => $entry) {
+        if (($until > 0) && (microtime(true) > $until)) {
+            throw new RuntimeException('The frame took too long.');
+        }
+
+        $st = isset($states[$entry['id']]) ? $states[$entry['id']] : null;
+
+        if (!$st || ($st['opacity'] <= 0)) {
+            continue;
+        }
+
+        $tile = pg_image_draw_film_tile_image($film, $scene, $i, $st['chars'], $tiles, $until);
+
+        if (!$tile) {
+            continue;
+        }
+
+        $clip = $st['clip'] ? pg_image_draw_film_wipe($entry['layer'], $st['clip']) : null;
+
+        if ($clip) {
+            $clip[0] -= $tile['x'];
+            $clip[1] -= $tile['y'];
+        }
+
+        pg_image_draw_film_lay($canvas, $tile['image'], pg_image_draw_film_affine($st, $entry['cx'], $entry['cy'], $tile['x'], $tile['y']), $clip, min(1, $st['opacity']));
+    }
+
+    return $canvas;
+}
+
+/**
+ * One frame of an animation: the moment $t (ms over every scene) as the
+ * editor's renderFrame() draws it, a transition laying the scene before
+ * under the one starting, brought to $w x $h.
+ *
+ * @param array $film  pg_image_draw_film(), without an error
+ * @param float $t
+ * @param int   $w
+ * @param int   $h
+ * @param array $tiles the tiles painted so far, kept between frames
+ *                     (pg_image_draw_film_release())
+ * @param float $until the time the frame must be done by, 0 for none
+ * @return Imagick
+ */
+function pg_image_draw_film_frame($film, $t, $w, $h, &$tiles, $until = 0.0)
+{
+    $frame = pg_picture_motion_frame($film['doc'], $t, $film['width'], $film['height']);
+    $canvas = pg_image_draw_film_scene($film, $frame['scene'], $frame['layers'], $tiles, $until);
+
+    if ($frame['from'] !== null) {
+        $pair = array(array(pg_image_draw_film_scene($film, $frame['from']['scene'], $frame['from']['layers'], $tiles, $until), $frame['fx']['from']),
+            array($canvas, $frame['fx']['to']));
+        $canvas = new Imagick();
+        $canvas->newImage($film['width'], $film['height'], new ImagickPixel('transparent'));
+
+        foreach ($pair as $one) {
+            if ($one[1] && ($one[1]['alpha'] > 0)) {
+                pg_image_draw_film_lay($canvas, $one[0], pg_image_draw_film_place($one[1], $film['width'], $film['height']), null, min(1, $one[1]['alpha']),
+                    empty($one[1]['clip']) ? null : array($one[1]['clip']['x'], $one[1]['clip']['y'], $one[1]['clip']['w'], $one[1]['clip']['h']));
+            }
+
+            $one[0]->clear();
+        }
+    }
+
+    if (($canvas->getImageWidth() !== (int) $w) || ($canvas->getImageHeight() !== (int) $h)) {
+        $canvas->resizeImage((int) $w, (int) $h, Imagick::FILTER_TRIANGLE, 1);
+    }
+
+    $canvas->setImagePage(0, 0, 0, 0);
+
+    return $canvas;
+}
+
+/**
+ * The tiles of pg_image_draw_film_frame() let go.
+ *
+ * @param array $tiles
+ */
+function pg_image_draw_film_release(&$tiles)
+{
+    foreach ($tiles as $tile) {
+        if ($tile) {
+            $tile['image']->clear();
+        }
+    }
+
+    $tiles = array();
 }
 
 /**
