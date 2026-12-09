@@ -205,6 +205,7 @@
 - picture-motion-twin.md: The server's PHP twin of the Artifact Canvas motion (#14678): presets, keyframes, a group's keys, Attach to, scenes and transitions at one moment; shared fixtures; what it does not hold
 - picture-text-animation-copy.md: An animation's language copy made in the Artifact Canvas (PA3, #14699): words written at its save, the Languages list's progress and Cancel, action picture_language_animation, the queue's switch
 - picture-text-animation-language.md: An animation's language document over its scenes (PA2, #14693): words by node id, a repeat by its text, each scene fitted alone, size keys, typed letters, corrections
+- picture-text-animation-server.md: A translated GIF, APNG or WebP animation made by the server's translation job (PS2): the frames, the encoder kept between runs in data/temp, the stamp, what waits [decision: here]
 - picture-text-animation-store.md: Animations' picture text store rules (PA1, #14677): off-artboard words left out, words over scenes and their node ids, animation.save, kind animation [decision: here]
 - picture-text-auto-draw.md: Translated Artifact Canvas pictures drawn by themselves (#10409 to #10448): how rows, text jobs, the waiting mark, the panel's and the server's draw fit; the architect's rules; what is left out [decision: decisions-made-product-75.md]
 - picture-text-auto-panel.md: Pictures drawn by an open panel page in the background (picture_auto.js): the footer's tag, the lock, the order, the stop, a failed row, the draw after a Save, the shared drawing
