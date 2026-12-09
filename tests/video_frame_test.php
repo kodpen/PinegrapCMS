@@ -168,6 +168,69 @@ function test_video_purge_takes_the_folder()
 	@rmdir($root);
 }
 
+function test_video_length_label()
+{
+	pg_assert_same('', pg_video_length_label(0), 'no length: nothing');
+	pg_assert_same('0:01', pg_video_length_label(400), 'under a second reads one');
+	pg_assert_same('0:42', pg_video_length_label(42000), 'seconds');
+	pg_assert_same('0:43', pg_video_length_label(42500), 'rounded');
+	pg_assert_same('12:05', pg_video_length_label(725000), 'minutes');
+	pg_assert_same('59:59', pg_video_length_label(3599000), 'under an hour');
+	pg_assert_same('1:03:20', pg_video_length_label(3800000), 'from an hour on');
+}
+
+function test_video_length_spoken()
+{
+	pg_assert_same('', pg_video_length_spoken(0), 'no length: nothing');
+	pg_assert_same('Length: 42 seconds', pg_video_length_spoken(42000), 'seconds');
+	pg_assert_same('Length: 1 minute 3 seconds', pg_video_length_spoken(63000), 'a minute and seconds');
+	pg_assert_same('Length: 1 hour 3 minutes', pg_video_length_spoken(3780000), 'no zero part said');
+	pg_assert_same('Length: 2 hours 1 second', pg_video_length_spoken(7201000), 'hours and a second');
+}
+
+function test_video_panel_thumb_url()
+{
+	pg_assert_same('/v.mp4', pg_image_panel_thumb_url('/v.mp4'), 'a video without frames: as it is');
+	pg_assert_same('/v.mp4?v=9&w=320&f=webp', pg_image_panel_thumb_url('/v.mp4?v=9', true), 'an MP4\'s frame');
+	pg_assert_same('/a/V.WEBM?w=320&f=webp', pg_image_panel_thumb_url('/a/V.WEBM', true), 'a WebM, any case');
+	pg_assert_same('/v.m4v?w=320&f=webp#t', pg_image_panel_thumb_url('/v.m4v#t', true), 'an M4V, the fragment last');
+	pg_assert_same('/v.mov', pg_image_panel_thumb_url('/v.mov', true), 'a MOV gets no frame');
+	pg_assert_same('/p.jpg?w=320&f=webp', pg_image_panel_thumb_url('/p.jpg', true), 'a picture as before');
+	pg_assert_same('/v.mp4?f=original', pg_image_panel_thumb_url('/v.mp4?f=original', true), 'a format already asked for');
+}
+
+function test_video_list_details_without_a_video()
+{
+	$details = pg_video_list_details('photo.jpg', 4);
+	pg_assert_same(false, $details['video'], 'a picture is no video');
+	pg_assert_same(false, $details['frame'], 'and asks for no frame');
+
+	$details = pg_video_list_details('clip.mp4', 5, true);
+	pg_assert_same(true, $details['video'], 'an MP4 by its name');
+	pg_assert_same(false, $details['frame'], 'a form or comment upload gets no frame');
+	pg_assert_same('', $details['length_label'], 'and no length');
+}
+
+function test_video_facts_kept_reads_only()
+{
+	$root = sys_get_temp_dir() . '/pgvfkept' . bin2hex(random_bytes(4));
+	$directory = $root . '/cache/img';
+	mkdir($directory, 0755, true);
+	$video = $root . '/a.webm';
+	file_put_contents($video, "\x1A\x45\xDF\xA3" . str_repeat("\0", 60) . 'webm');
+
+	pg_assert_same(null, pg_video_facts_kept($video, 7, $directory), 'not read yet: none');
+	pg_assert_true(!is_dir($directory . '/7'), 'and nothing written');
+
+	$signature = pg_video_signature(filemtime($video), filesize($video));
+	mkdir($directory . '/7');
+	$facts = array('ms' => 42000, 'width' => 640, 'height' => 360, 'video' => 'vp9', 'audio' => 'opus');
+	file_put_contents($directory . '/7/' . pg_video_facts_file_name($signature), json_encode($facts));
+	pg_assert_same($facts, pg_video_facts_kept($video, 7, $directory), 'read by the first frame: kept');
+
+	pg_image_derivative_remove_tree($root, microtime(true) + 5);
+}
+
 /**
  * A real video written by this host's ffmpeg from its test sources; ''
  * where ffmpeg or the encoders are not here.
@@ -229,6 +292,7 @@ function test_video_frame_real()
 
 		$signature = pg_video_signature(filemtime($video), filesize($video));
 		pg_assert_true(is_file($directory . '/' . $key . '/video-' . $signature . '.json'), $format . ' facts kept');
+		pg_assert_same($state['facts'], pg_video_facts_kept($video, $key, $directory), $format . ' a list reads the kept facts');
 
 		$frame = pg_video_frame($video, $key, 320, $directory);
 		pg_assert_same('frame', $frame['status'], $format . ' frame made');

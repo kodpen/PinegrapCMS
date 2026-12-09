@@ -7141,7 +7141,12 @@ function pg_image_editor_clip_format($bytes)
  * the search, for Import's Video from the site and the clip's Replace. Read
  * only; a role-3 user sees the folders they may edit.
  *
- *   { search?: string } -> { status, files: [{ id, name, url, size }] }
+ * Where the host reads a video's frame, each file carries its frame's
+ * address and, once that frame has read it, its length
+ * (pg_video_list_details()).
+ *
+ *   { search?: string } -> { status, files: [{ id, name, url, size, thumb?,
+ *       length_label?, length_spoken? }] }
  *
  * @return array array(payload, HTTP status)
  */
@@ -7151,15 +7156,29 @@ function pg_image_editor_action_video_files($request, $user)
     $folders = ((int) $user['role'] === 3) ? get_folders_that_user_has_access_to($user['id']) : null;
     $where = pg_image_editor_sound_where($search, $folders, pg_recycle_bin_folder_ids(), null, pg_image_editor_clip_types());
     $rows = ($where === null) ? array() : db_items(
-        "SELECT id, name, type, folder, size
+        "SELECT id, name, type, folder, size, timestamp
         FROM files
         WHERE $where
         ORDER BY timestamp DESC
         LIMIT 60");
+    $rows = is_array($rows) ? $rows : array();
+    $files = pg_image_editor_sound_rows($rows, $folders, pg_image_editor_clip_types());
+    $stamps = array_column($rows, 'timestamp', 'id');
 
-    return array(array(
-        'status' => 'success',
-        'files'  => pg_image_editor_sound_rows(is_array($rows) ? $rows : array(), $folders, pg_image_editor_clip_types())), 200);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/video_frame.php');
+
+    foreach ($files as $index => $file) {
+        $video = pg_video_list_details($file['name'], $file['id']);
+
+        if ($video['frame']) {
+            $stamp = isset($stamps[$file['id']]) ? (int) $stamps[$file['id']] : 0;
+            $files[$index]['thumb'] = pg_image_panel_thumb_url($file['url'] . ($stamp ? '?v=' . $stamp : ''), true);
+            $files[$index]['length_label'] = $video['length_label'];
+            $files[$index]['length_spoken'] = $video['length_spoken'];
+        }
+    }
+
+    return array(array('status' => 'success', 'files' => $files), 200);
 }
 
 /**

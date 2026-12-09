@@ -881,6 +881,12 @@ function pg_explorer_file_payload($file, $user)
     // Design files stay visible but locked for anyone below designer, the
     // same rule the folder tree and the files screen apply.
     $can_edit = (($file['design'] == 0) || ($user['role'] <= 1));
+    $attachment = (isset($file['attachment']) && ($file['attachment'] == '1'));
+
+    // An MP4 or WebM: its frame where the host reads one, its length and
+    // size once the first frame has read them (includes/fn/video_frame.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/video_frame.php');
+    $video = pg_video_list_details($file['name'], $file['id'], $attachment);
 
     return array(
         'kind' => 'file',
@@ -896,7 +902,12 @@ function pg_explorer_file_payload($file, $user)
         'optimized' => ($file['optimized'] == '1'),
         // A submitted form's upload: get_file.php refuses it to visitors
         // even in a public folder unless a view shows its record.
-        'attachment' => (isset($file['attachment']) && ($file['attachment'] == '1')),
+        'attachment' => $attachment,
+        'video_frame' => $video['frame'],
+        'length_label' => $video['length_label'],
+        'length_spoken' => $video['length_spoken'],
+        'video_width' => $video['video_width'],
+        'video_height' => $video['video_height'],
         'image_width' => (int) $file['image_width'],
         'image_height' => (int) $file['image_height'],
         'description' => (string) $file['description'],

@@ -260,6 +260,39 @@
         return map[t] ? 'bi-file-earmark-' + map[t] : 'bi-file-earmark';
     }
 
+    // A video's frame in a tile: the play mark in the middle and the length
+    // in the lower right corner, shown once the frame is in (is-ready), so a
+    // video without one keeps its file icon alone. The list view hides the
+    // play mark at its size.
+    function videoMarks(thumb, item) {
+        var img = thumb.querySelector('img');
+        thumb.classList.add('is-video');
+        var play = el('span', 'pg-picker-play');
+        play.setAttribute('aria-hidden', 'true');
+        play.appendChild(icon('bi-play-fill'));
+        thumb.appendChild(play);
+        if (item.length_label) {
+            var length = el('span', 'pg-picker-length');
+            var shown = el('span', '', item.length_label);
+            shown.setAttribute('aria-hidden', 'true');
+            length.appendChild(shown);
+            length.appendChild(el('span', 'visually-hidden', item.length_spoken || ''));
+            thumb.appendChild(length);
+        }
+        if (img) {
+            img.addEventListener('load', function () { thumb.classList.add('is-ready'); });
+        }
+    }
+
+    // A chosen file's picture: the file icon when it will not load.
+    function pickImage(thumb, pick, iconName) {
+        var img = el('img');
+        img.alt = '';
+        img.src = pick.thumb;
+        img.addEventListener('error', function () { img.replaceWith(icon(iconName)); });
+        thumb.appendChild(img);
+    }
+
     function extensionOf(name) {
         var match = /\.([^.\/\\]+)$/.exec(String(name || ''));
         return match ? match[1].toLowerCase() : '';
@@ -1486,8 +1519,15 @@
             img.loading = 'lazy';
             img.decoding = 'async';
             img.src = item.thumb;
-            img.addEventListener('error', function () { img.replaceWith(icon(fileIcon(item.type))); });
             thumb.appendChild(img);
+            if (item.video) {
+                videoMarks(thumb, item);
+            }
+            img.addEventListener('error', function () {
+                // A frame that will not come: the file icon, its marks gone.
+                thumb.classList.remove('is-video', 'is-ready');
+                img.replaceWith(icon(fileIcon(item.type)));
+            });
         } else {
             thumb.appendChild(icon(fileIcon(item.type)));
         }
@@ -1523,7 +1563,9 @@
             node.appendChild(el('span', 'pg-picker-col', item.isFolder ? '' : formatDate(item.modified)));
         } else if (this.view === 'list') {
             node.appendChild(el('span', 'pg-picker-col', item.isFolder ? t('Folder') : String(item.type || '').toUpperCase()));
-            node.appendChild(el('span', 'pg-picker-col pg-picker-num', item.isFolder ? t('{n} items', { n: item.count }) : (item.size_label || '')));
+            // A video whose length was read: "12 MB · 0:42", as in the File Manager.
+            node.appendChild(el('span', 'pg-picker-col pg-picker-num', item.isFolder ? t('{n} items', { n: item.count })
+                : (item.size_label || '') + (item.length_label ? ' · ' + item.length_label : '')));
             node.appendChild(el('span', 'pg-picker-col', item.isFolder ? '' : formatDate(item.modified)));
             var access = el('span', 'pg-picker-col');
             if (!item.isFolder && item.access) {
@@ -1699,10 +1741,7 @@
         if (this.pages) {
             thumb.appendChild(icon(this.pick.extra ? 'bi-file-earmark-plus' : 'bi-file-earmark-text'));
         } else if (this.pick.thumb) {
-            var img = el('img');
-            img.alt = '';
-            img.src = this.pick.thumb;
-            thumb.appendChild(img);
+            pickImage(thumb, this.pick, fileIcon(this.pick.type));
         } else {
             thumb.appendChild(icon(fileIcon(this.pick.type)));
         }
@@ -1745,10 +1784,7 @@
         picks.slice(0, 4).forEach(function (pick) {
             var thumb = el('span', 'pg-picker-thumb');
             if (pick.thumb) {
-                var img = el('img');
-                img.alt = '';
-                img.src = pick.thumb;
-                thumb.appendChild(img);
+                pickImage(thumb, pick, fileIcon(pick.type));
             } else {
                 thumb.appendChild(icon(pick.extra || pick.type_group ? 'bi-file-earmark-text' : fileIcon(pick.type)));
             }

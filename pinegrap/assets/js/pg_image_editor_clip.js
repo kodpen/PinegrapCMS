@@ -776,9 +776,34 @@
 
                 self.closeConfirm();
                 self.clipPicked(f, pick);
-            } }, [icon('video'), el('span', { text: f.name }), el('em', { text: f.size || '' })]));
+            } }, [clipFileThumb(f), el('span', { text: f.name }), clipFileLength(f), el('em', { text: f.size || '' })]));
         });
     };
+
+    // A listed video's frame where the server reads one (f.thumb), in the
+    // film icon's place; the icon comes back when the frame will not load.
+    function clipFileThumb(f) {
+        if (!f.thumb) {
+            return icon('video');
+        }
+
+        var box = el('b', { class: 'pgie-clipthumb' }), img = el('img', { src: f.thumb, alt: '', loading: 'lazy', decoding: 'async' });
+
+        img.addEventListener('error', function () {
+            box.parentNode.replaceChild(icon('video'), box);
+        });
+        box.appendChild(img);
+
+        return box;
+    }
+
+    // The length after the name once the frame has read it: "0:42", said
+    // as "Length: 42 seconds".
+    function clipFileLength(f) {
+        return f.length_label
+            ? el('em', { class: 'pgie-cliplen' }, [el('b', { 'aria-hidden': 'true', text: f.length_label }), el('i', { class: 'pgie-cliplen-said', text: f.length_spoken || '' })])
+            : null;
+    }
 
     // ---- changes ----
 

@@ -2889,6 +2889,9 @@
   flex-direction: column;
   gap: 10px;
   width: min(560px, calc(100% - 32px));
+  /* A long file name is cut in its row, never widening the box past a
+     phone's edge. */
+  min-width: 0;
   max-height: min(640px, calc(100dvh - 48px));
 }
 
@@ -4450,6 +4453,40 @@ button.pgie-sndfile:hover {
   color: var(--pgie-muted);
   font-size: 12px;
   font-style: normal;
+}
+
+/* A video's frame in the row's box, cut to it, in the film icon's place;
+   its length after the name. */
+.pgie-sndfile .pgie-clipthumb {
+  flex: none;
+  width: 48px;
+  height: 27px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--pgie-line);
+}
+
+.pgie-sndfile .pgie-clipthumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pgie-sndfile .pgie-cliplen b {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Read by a screen reader only: the site page under the canvas may have no
+   Bootstrap of its own. */
+.pgie-sndfile .pgie-cliplen-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .pgie .pgie-sndhead {
