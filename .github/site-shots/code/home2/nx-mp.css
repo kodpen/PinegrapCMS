@@ -1,0 +1,44 @@
+/* ---------------------------------------------------------------------------
+   Home #map: the world sales map and the panel on a phone in one section.
+   The map (drawn by pinegrap-site.js into [data-nx-map]) and the best
+   countries on the left; a phone on the right where notifications drop in
+   one after another.
+   --------------------------------------------------------------------------- */
+#map { --bs-body-color: var(--bs-fg-body); --bs-body-bg: var(--bs-bg-body); }
+.nx-mp { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: clamp(1.5rem, 3.5vw, 3.5rem); align-items: center; }
+.nx-mp-desk { min-width: 0; }
+.nx-mp-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem 2rem; margin: 1.25rem 0 0; }
+.nx-mp-top.ph-toplist.nx-toplist li { grid-template-columns: 1.4rem minmax(0, auto) minmax(2rem, 1fr) auto; }
+.nx-mp-note { margin: .9rem 0 0; font-size: .85rem; opacity: .65; }
+.nx-mp-pocket { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; min-width: 0; }
+.nx-mp-phone.ph-phone-bezel { height: min(62svh, 560px); }
+.nx-mp-phone .ph-phone-screen img { position: absolute; inset: 0; }
+.nx-mp-push { list-style: none; margin: 0; padding: 0; position: absolute; inset: 2.1rem .45rem auto; z-index: 3; }
+.nx-mp-push li { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: .55rem; padding: .55rem .7rem; border-radius: 1rem; font-size: .72rem; line-height: 1.3; text-align: left;
+  color: #1b1d22; background: color-mix(in oklch, #fff 88%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 .6rem 1.6rem -.4rem rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.06);
+  opacity: 0; transform: translateY(-130%); animation: nx-mp-push 10.5s cubic-bezier(.3,.7,.2,1) infinite backwards; animation-delay: calc(var(--i) * 3.5s + .6s); }
+[data-bs-theme=dark] .nx-mp-push li { color: #eceef2; background: color-mix(in oklch, #22252c 86%, transparent); box-shadow: 0 .6rem 1.6rem -.4rem rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08); }
+.nx-mp-push .bi { flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: .55rem; font-size: .95rem; color: #fff; background: var(--pg-neon-1); }
+.nx-mp-push b { display: block; font-weight: 600; }
+.nx-mp-push small { display: block; opacity: .7; font-size: .68rem; }
+@keyframes nx-mp-push {
+  0% { opacity: 0; transform: translateY(-130%); }
+  4%, 28% { opacity: 1; transform: none; }
+  33%, 100% { opacity: 0; transform: translateY(-40%) scale(.96); }
+}
+.nx-mp-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; font-size: .9rem; }
+.nx-mp-facts li { display: flex; align-items: center; gap: .5rem; }
+.nx-mp-facts .bi { color: var(--pg-neon-1); }
+@media (max-width: 991.98px) {
+  .nx-mp { grid-template-columns: minmax(0, 1fr); }
+  .nx-mp-phone.ph-phone-bezel { height: min(70svh, 520px); }
+}
+@media (max-width: 575.98px) {
+  .nx-mp-top { grid-template-columns: minmax(0, 1fr); }
+  .nx-mp-phone.ph-phone-bezel { height: 480px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-mp-push li { animation: none; }
+  .nx-mp-push li:first-child { opacity: 1; transform: none; }
+}
