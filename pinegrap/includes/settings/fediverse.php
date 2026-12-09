@@ -249,8 +249,8 @@ $ap_parts['fediverse-deliveries'] = array('html' => $ap_card('pgset-fediverse-de
                         <div>' . $ap_delivery_shown . '
                         </div>' . pg_fediverse_fold_show_all_html('fediverse-deliveries', count($ap_delivery_rows)) . '
                         <div class="form-text mt-3">' . $ap_delivery_help . '</div>' : '
-                        <div class="form-text">' . lang('Nothing has been sent yet.') . '</div>') . '
-                    </div>')) + pg_fediverse_fold_deliveries($ap_delivery_counts['queued'], $ap_delivery_counts['failed'], $ap_delivery_counts['sent']);
+                        <div class="form-text">' . h(pg_fediverse_fold_deliveries_empty()) . '</div>') . '
+                    </div>')) + pg_fediverse_fold_deliveries($ap_delivery_counts['queued'], $ap_delivery_counts['failed'], $ap_delivery_counts['sent'], $ap_on);
 
 // ── The rows ──
 $ap_rows = array();

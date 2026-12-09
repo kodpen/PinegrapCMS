@@ -107,7 +107,6 @@ function test_settings_fediverse_fold_deliveries_line()
 	pg_assert_false($waiting['attention'], 'waiting is no fault');
 
 	pg_assert_same(lang('Everything was delivered'), pg_fediverse_fold_deliveries(0, 0, 5)['line'], 'all sent');
-	pg_assert_same(lang('Nothing has been sent yet'), pg_fediverse_fold_deliveries(0, 0, 0)['line'], 'an empty log');
 }
 
 function test_settings_fediverse_fold_state_pill()
@@ -268,4 +267,31 @@ function test_settings_fediverse_fold_row_words()
 
 	pg_assert_contains(h(lang('Lift the block')), $block, 'the button names the block');
 	pg_assert_false(strpos($block, '>' . h(lang('Lift')) . '<') !== false, 'not the shared word Lift');
+}
+
+// The delivery job sends nothing while the account is off
+// (pg_ap_outbox_run()): a waiting delivery says so instead of reading as on
+// its way.
+function test_settings_fediverse_fold_deliveries_while_off()
+{
+	$off = pg_fediverse_fold_deliveries(2, 0, 0, false);
+	pg_assert_same(lang(array('string' => '{var:1} waiting, not sent while the account is off', 'vars' => 2)), $off['line'], 'waiting while off');
+	pg_assert_false($off['attention'], 'the account row already says Off');
+
+	$failed = pg_fediverse_fold_deliveries(1, 1, 0, false);
+	pg_assert_contains(lang(array('string' => '{var:1} could not be delivered', 'vars' => 1)), $failed['line'], 'the failed still named while off');
+	pg_assert_true($failed['attention'], 'a failed delivery still asks for attention');
+
+	pg_assert_same(lang(array('string' => '{var:1} waiting', 'vars' => 2)), pg_fediverse_fold_deliveries(2, 0, 0, true)['line'], 'waiting while on');
+}
+
+// Sent and failed rows are removed after PG_AP_DELIVERY_KEEP_DAYS: an empty
+// log on a site that has delivered before is no proof nothing was ever sent.
+function test_settings_fediverse_fold_deliveries_empty_log_words()
+{
+	$empty = lang(array('string' => 'Nothing was sent in the last {var:1} days', 'vars' => 30));
+
+	pg_assert_same($empty, pg_fediverse_fold_deliveries(0, 0, 0)['line'], 'the row names the kept days');
+	pg_assert_contains('h(pg_fediverse_fold_deliveries_empty())', settings_fediverse_fold_test_card('fediverse-deliveries'), 'the card says the same');
+	pg_assert_false(strpos(settings_fediverse_fold_test_pane(), 'Nothing has been sent yet') !== false, 'no claim that nothing was ever sent');
 }

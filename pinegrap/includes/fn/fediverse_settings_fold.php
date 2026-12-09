@@ -127,20 +127,25 @@ function pg_fediverse_fold_followers($followers, $blocked)
 
 /**
  * The Deliveries row: what waits and what could not be delivered. A failed
- * delivery carries a rose pill and asks for attention.
+ * delivery carries a rose pill and asks for attention. The delivery job
+ * sends nothing while the account is off (pg_ap_outbox_run()), so a waiting
+ * delivery says it waits for the switch. Sent and failed rows are removed
+ * after PG_AP_DELIVERY_KEEP_DAYS, so an empty log names that window rather
+ * than claiming nothing was ever sent.
  *
- * @param int $waiting queued deliveries
- * @param int $failed  failed deliveries
- * @param int $sent    sent deliveries still in the log
+ * @param int  $waiting queued deliveries
+ * @param int  $failed  failed deliveries
+ * @param int  $sent    sent deliveries still in the log
+ * @param bool $on      the account is on
  * @return array line, pill, attention
  */
-function pg_fediverse_fold_deliveries($waiting, $failed, $sent)
+function pg_fediverse_fold_deliveries($waiting, $failed, $sent, $on = true)
 {
     $waiting = max(0, (int) $waiting);
     $failed = max(0, (int) $failed);
 
     if (($waiting + $failed + max(0, (int) $sent)) === 0) {
-        return array('line' => lang('Nothing has been sent yet'), 'pill' => null, 'attention' => false);
+        return array('line' => pg_fediverse_fold_deliveries_empty(), 'pill' => null, 'attention' => false);
     }
 
     if (($waiting + $failed) === 0) {
@@ -150,7 +155,9 @@ function pg_fediverse_fold_deliveries($waiting, $failed, $sent)
     $parts = array();
 
     if ($waiting > 0) {
-        $parts[] = lang(array('string' => '{var:1} waiting', 'vars' => $waiting));
+        $parts[] = $on
+            ? lang(array('string' => '{var:1} waiting', 'vars' => $waiting))
+            : lang(array('string' => '{var:1} waiting, not sent while the account is off', 'vars' => $waiting));
     }
 
     if ($failed > 0) {
@@ -162,6 +169,19 @@ function pg_fediverse_fold_deliveries($waiting, $failed, $sent)
         'pill'      => ($failed > 0) ? array(lang(array('string' => '{var:1} failed', 'vars' => $failed)), 'pg-tone-rose') : null,
         'attention' => ($failed > 0),
     );
+}
+
+/**
+ * The words of an empty delivery log: nothing sent within the days the log
+ * keeps its rows.
+ *
+ * @return string
+ */
+function pg_fediverse_fold_deliveries_empty()
+{
+    $days = defined('PG_AP_DELIVERY_KEEP_DAYS') ? (int) PG_AP_DELIVERY_KEEP_DAYS : 30;
+
+    return lang(array('string' => 'Nothing was sent in the last {var:1} days', 'vars' => $days));
 }
 
 /**
