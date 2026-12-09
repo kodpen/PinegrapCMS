@@ -174,3 +174,14 @@ function test_file_picker_screens_wired()
 	pg_assert_contains("pg_picker_field('file', 'file', ", $form, 'the short link File field searches the server');
 	pg_assert_contains('pg_picker_script()', $form);
 }
+
+// The rows are read with a cap (pg_picker_scan_limit()): names starting with
+// the typed text are read first, so a site with more names that merely hold
+// it still answers "logo.png" for "logo".
+function test_file_picker_search_order()
+{
+	pg_assert_same("ORDER BY (LOWER(name) LIKE 'logo%') DESC, name", pg_picker_search_order('name', pg_picker_like_term('Logo')));
+	pg_assert_same("ORDER BY (LOWER(page.page_name) LIKE '_s_k%') DESC, page.page_name", pg_picker_search_order('page.page_name', pg_picker_like_term('Işık')));
+	pg_assert_same("ORDER BY (LOWER(name) LIKE 'o\\'r\\\\%%') DESC, name", pg_picker_search_order('name', pg_picker_like_term("o'r%")), 'the term escaped for LIKE and for SQL');
+	pg_assert_contains('pg_picker_search_order($column, $term)', file_picker_search_test_source('includes/fn/picker.php'), 'the search reads with that order');
+}
