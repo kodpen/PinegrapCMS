@@ -33,8 +33,11 @@ if (!isset($_SESSION['sessionuserid']) || ($_SESSION['sessionuserid'] === '')) {
     pg_seo_analysis_refuse(401);
 }
 
+// No validate_area_access(): each kind of record below has the gate of its
+// own edit screen. A user role with commerce or forms rights but no folder
+// edit rights may open Edit Product or the Products list, and the area check
+// would draw the site's designed error page into that screen's SEO panel.
 $user = validate_user();
-validate_area_access($user, 'user');
 
 // A token sent as a list never matches.
 if (
@@ -108,8 +111,11 @@ if ($type == 'page') {
         log_activity(lang('access denied to SEO detail because user does not have access to page'), $_SESSION['sessionusername']);
         exit(lang('Access denied.'));
     }
-} else {
-    validate_ecommerce_access($user);
+} elseif (($user['role'] > 2) && !$user['manage_ecommerce']) {
+    // The gate of validate_ecommerce_access(), answered as a fragment: that
+    // function's output_error() would draw the designed error page here.
+    log_activity(lang('access denied to commerce'), $_SESSION['sessionusername']);
+    exit(lang('Access denied.'));
 }
 
 // The HTML pass, when a button asked for it. Runs before the recomposition
