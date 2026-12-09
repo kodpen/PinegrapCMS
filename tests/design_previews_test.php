@@ -223,6 +223,10 @@ function test_preview_etag_matching()
 	pg_assert_true(pg_design_preview_etag_matches('*', $tag));
 	pg_assert_false(pg_design_preview_etag_matches('', $tag));
 	pg_assert_false(pg_design_preview_etag_matches('"dp-abd"', $tag));
+	// Apache's compression sends the tag back with a suffix of its own.
+	pg_assert_true(pg_design_preview_etag_matches('"dp-abc-gzip"', $tag), 'mod_deflate suffix');
+	pg_assert_true(pg_design_preview_etag_matches('W/"dp-abc-br"', $tag), 'mod_brotli suffix');
+	pg_assert_false(pg_design_preview_etag_matches('"dp-ab-gzip"', $tag));
 }
 
 function test_preview_placeholder_is_a_plain_escaped_page()

@@ -358,7 +358,9 @@ function pg_design_preview_etag($page_id, $page_changed, $style_changed, $versio
 }
 
 // Whether the browser's If-None-Match ($header) names the ETag; '*' and a
-// weak form (W/"...") count.
+// weak form (W/"...") count, and so does the tag with the suffix Apache's
+// compression adds to it ("...-gzip", "...-br"): the browser sends back the
+// tag it was given, so without this a compressed picture never got its 304.
 function pg_design_preview_etag_matches($header, $etag)
 {
     $header = trim((string)$header);
@@ -368,6 +370,8 @@ function pg_design_preview_etag_matches($header, $etag)
         $tag = trim($tag);
         if (strncmp($tag, 'W/', 2) === 0) $tag = substr($tag, 2);
         if ($tag === (string)$etag) return true;
+        $plain = preg_replace('/-(?:gzip|br|deflate|zstd)"$/', '"', $tag);
+        if ($plain !== null && $plain !== $tag && $plain === (string)$etag) return true;
     }
     return false;
 }
