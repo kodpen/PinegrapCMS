@@ -121,9 +121,9 @@ function workspace_hash_list_test_node($body)
 
 	// The Message kind's helpers read BOOT and t(): stand-ins for them.
 	$script .= "var BOOT = { ref_types: " . workspace_hash_list_test_types() . ", people: [{ id: 3, name: 'Ayşe Demir', initials: 'AD' }] };\n"
-		. "function t(key, value) { return ({ mr_kind: 'Message', mr_poll: 'Poll: ' + value, mr_label: 'Message #' + value })[key] || key; }\n";
+		. "function t(key, value) { return ({ mr_kind: 'Message', mr_poll: 'Poll: ' + value, mr_label: 'Message #' + value, mr_yesterday: 'Yesterday' })[key] || key; }\n";
 
-	foreach (array('foldText', 'hashKinds', 'hashTypes', 'hashMessageRow', 'hashTypedKind', 'hashGroups', 'hashRecentAdd') as $name) {
+	foreach (array('foldText', 'hashKinds', 'hashTypes', 'hashMessageRow', 'hashTypedKind', 'hashGroups', 'hashRecentAdd', 'hashRecentKept', 'hashMessageWhen') as $name) {
 		$text = workspace_hash_list_test_function($name);
 		pg_assert_true($text !== '', $name . ' is found');
 		$script .= $text;
@@ -308,7 +308,7 @@ function test_workspace_hash_list_message_row()
 		var rows = [
 			hashMessageRow({ id: 120, channel_id: 7, text: "New address", sender: "Ayşe Demir", time: "Yesterday 05:30" }, "12", false),
 			hashMessageRow({ id: 1208, channel_id: 7, text: "Send at this price?", sender: "admin", time: "10:40", poll: true }, "", false),
-			hashMessageRow({ id: 1207, channel_id: 7, text: "prices.pdf", sender: "admin", time: "10:21", file_kind: "pdf" }, "", true)
+			hashMessageRow({ id: 1207, channel_id: 7, text: "prices.pdf", sender: "admin", time: "10:21", timestamp: Math.floor(new Date(2026, 11, 9, 10, 21).getTime() / 1000), file_kind: "pdf" }, "", true, new Date(2026, 11, 9, 15, 0))
 		];
 		return rows.map(function (row) {
 			return [row.label, row.detail, row.detailKind, row.end, row.token, row.shown, row.recordType, row.icon, row.face ? row.face.name : null, row.message.channel_id];
@@ -321,6 +321,83 @@ function test_workspace_hash_list_message_row()
 	pg_assert_same(array('New address', '#120 · Ayşe Demir', '', 'Yesterday 05:30', '<#message:120>', 'Message #120', 'message', '', 'Ayşe Demir', 7), $answer[0], 'a message with its sender\'s face');
 	pg_assert_same(array('Poll: Send at this price?', '#1208 · admin', '', '10:40', '<#message:1208>', 'Message #1208', 'message', 'bi-bar-chart-line', null, 7), $answer[1], 'a poll on its tile');
 	pg_assert_same(array('prices.pdf', '#1207 · admin', 'Message', '10:21', '<#message:1207>', 'Message #1207', 'message', 'bi-file-earmark', null, 7), $answer[2], 'a file on its tile; a recent pick names the kind');
+}
+
+// A recent pick's time is said again from its moment whenever the list is
+// drawn: the label the search gave ("10:21" today) would read as today
+// on any later day. A pick kept with no moment shows none.
+function test_workspace_hash_list_recent_message_time()
+{
+	$answer = workspace_hash_list_test_node('
+		var zone = "Europe/Istanbul";
+		// Moments given in UTC; Istanbul is three hours ahead.
+		var at = function (y, m, d, h, i) { return Math.floor(Date.UTC(y, m, d, h - 3, i) / 1000); };
+		var now = new Date(at(2026, 11, 9, 15, 0) * 1000);
+		var kept = { id: 9, channel_id: 7, text: "hi", sender: "admin", time: "14:05", timestamp: at(2026, 11, 9, 14, 5) };
+		return {
+			today: hashMessageWhen(at(2026, 11, 9, 14, 5), now, zone),
+			yesterday: hashMessageWhen(at(2026, 11, 8, 9, 30), now, zone),
+			year: hashMessageWhen(at(2026, 11, 1, 8, 0), now, zone),
+			older: hashMessageWhen(at(2025, 2, 4, 8, 0), now, zone),
+			none: hashMessageWhen(0, now, zone),
+			// 01:30 in Istanbul is still the day before in UTC.
+			night: hashMessageWhen(at(2026, 11, 9, 1, 30), now, zone),
+			unknown: hashMessageWhen(at(2026, 11, 9, 14, 5), now, "No/Such_Zone") !== "",
+			later: hashMessageWhen(kept.timestamp, new Date(at(2026, 11, 12, 9, 0) * 1000), zone),
+			kept: hashMessageRow(kept, "", true, now).message.timestamp === kept.timestamp,
+			old: hashMessageRow({ id: 9, text: "hi", time: "14:05" }, "", true, now).end,
+			found: hashMessageRow(kept, "", false, new Date(2026, 11, 12, 9, 0)).end
+		};');
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same('14:05', $answer['today'], 'today: the time');
+	pg_assert_same('Yesterday 09:30', $answer['yesterday'], 'yesterday');
+	pg_assert_same('01.12 08:00', $answer['year'], 'this year: the day and the time');
+	pg_assert_same('04.03.2025', $answer['older'], 'an earlier year: the date');
+	pg_assert_same('', $answer['none'], 'no moment, no time');
+	pg_assert_same('01:30', $answer['night'], 'the day is the site zone\'s, not UTC\'s');
+	pg_assert_true($answer['unknown'], 'an unknown zone falls back to the browser\'s');
+	pg_assert_same('09.12 14:05', $answer['later'], 'a pick of today shown three days later says its day');
+	pg_assert_true($answer['kept'], 'the row keeps the moment for Recent');
+	pg_assert_same('', $answer['old'], 'a pick kept before the moment was: no time rather than a wrong one');
+	pg_assert_same('14:05', $answer['found'], 'a found row keeps the time the search gave');
+}
+
+// Recent keeps a message pick while another record is tagged: the kept
+// list is narrowed to the kinds a box offers only when it is drawn, so a
+// pick in a box without the Message kind no longer wipes the messages.
+function test_workspace_hash_list_recent_keeps_messages()
+{
+	$answer = workspace_hash_list_test_node('
+		var list = [
+			{ token: "<#order:1>", type: "order", label: "Order #1" },
+			{ token: "<#message:5>", type: "message", label: "hi", message: { id: 5 } },
+			{ token: "<#message:6>", type: "message", label: "no row" },
+			{ token: "<#gone:2>", type: "gone", label: "A kind no longer offered" },
+			null,
+			{ token: "<#product:3>", type: "product" }
+		];
+		var tokens = function (items) { return items.map(function (item) { return item.token; }); };
+		return {
+			note: tokens(hashRecentKept(list, BOOT.ref_types)),
+			channel: tokens(hashRecentKept(list, Object.assign({ message: {} }, BOOT.ref_types))),
+			stored: tokens(hashRecentAdd(hashRecentKept(list, Object.assign({ message: {} }, BOOT.ref_types)), { token: "<#task:4>" }, 6))
+		};');
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('<#order:1>'), $answer['note'], 'a box without the Message kind draws the records only');
+	pg_assert_same(array('<#order:1>', '<#message:5>'), $answer['channel'], 'a message box draws the message too');
+	pg_assert_same(array('<#task:4>', '<#order:1>', '<#message:5>'), $answer['stored'], 'a new pick keeps the message');
+
+	$remember = workspace_hash_list_test_function('hashRemember');
+
+	pg_assert_true(strpos($remember, 'hashRecentKept(hashRecentRead(), Object.assign({ message: {} }, BOOT.ref_types || {}))') !== false, 'a pick is stored over every kept message');
 }
 
 // The wiring of the Message kind: it asks its own search with the box's

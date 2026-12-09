@@ -7747,8 +7747,9 @@
     // as a row of the # list: the first words, a file's name, or "Poll: "
     // and its question; the number bold over the sender, the time at the
     // end; the sender's face, or the poll's or the file's tile. withKind:
-    // a recent pick, its detail led by the kind's name.
-    function hashMessageRow(message, search, withKind) {
+    // a recent pick, its detail led by the kind's name and its time said
+    // again from its moment at `now` (hashMessageWhen()).
+    function hashMessageRow(message, search, withKind, now) {
         var id = parseInt(message.id, 10) || 0;
         var text = String(message.text || '');
         var person = null;
@@ -7763,7 +7764,7 @@
             label: message.poll ? t('mr_poll', text) : (text || t('mr_label', id)),
             detail: ['#' + id, message.sender || ''].filter(Boolean).join(' \u00B7 '),
             detailKind: withKind ? t('mr_kind') : '',
-            end: message.time || '',
+            end: withKind ? hashMessageWhen(message.timestamp, now || new Date(), (typeof CFG === 'object' && CFG) ? CFG.timezone : '') : (message.time || ''),
             tone: message.poll ? 'violet' : 'gray',
             icon: message.poll ? 'bi-bar-chart-line' : (message.file_kind ? 'bi-file-earmark' : ''),
             face: (message.poll || message.file_kind) ? null : (person || { name: message.sender || '#', avatar_kind: 'user' }),
@@ -7773,8 +7774,60 @@
             token: '<#message:' + id + '>',
             recordType: 'message',
             shown: t('mr_label', id),
-            message: { id: id, channel_id: parseInt(message.channel_id, 10) || 0, text: text, sender: message.sender || '', time: message.time || '', poll: !!message.poll, file_kind: message.file_kind || '' }
+            message: { id: id, channel_id: parseInt(message.channel_id, 10) || 0, text: text, sender: message.sender || '', time: message.time || '', timestamp: parseInt(message.timestamp, 10) || 0, poll: !!message.poll, file_kind: message.file_kind || '' }
         };
+    }
+
+    // A kept message's moment (seconds) as ws_time_label() says it, at
+    // `now` in the site's zone (CFG.timezone, the zone the channel's times
+    // are said in; the browser's when none): the time today, "Yesterday"
+    // and the time, the day and the time this year, the date before.
+    // Recent draws it again each time: the label the search gave holds only
+    // on the day it was given. '' with no moment. Pure but for t().
+    function hashMessageWhen(timestamp, now, zone) {
+        var seconds = parseInt(timestamp, 10) || 0;
+        var shape = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+        var format;
+        var parts = function (date) {
+            var out = {};
+
+            format.formatToParts(date).forEach(function (part) {
+                out[part.type] = part.value;
+            });
+            out.dayKey = out.year + '-' + out.month + '-' + out.day;
+
+            return out;
+        };
+        var at;
+        var today;
+
+        if (seconds <= 0) {
+            return '';
+        }
+
+        // An unknown zone: the browser's own.
+        try {
+            format = new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: zone || undefined }, shape));
+        } catch (error) {
+            format = new Intl.DateTimeFormat('en-GB', shape);
+        }
+
+        at = parts(new Date(seconds * 1000));
+        today = parts(now);
+
+        if (at.dayKey === today.dayKey) {
+            return at.hour + ':' + at.minute;
+        }
+
+        if (at.dayKey === parts(new Date(now.getTime() - 86400000)).dayKey) {
+            return t('mr_yesterday') + ' ' + at.hour + ':' + at.minute;
+        }
+
+        if (at.year === today.year) {
+            return at.day + '.' + at.month + ' ' + at.hour + ':' + at.minute;
+        }
+
+        return at.day + '.' + at.month + '.' + at.year;
     }
 
     // "Go to the message" of a Message row: the open channel scrolls to it,
@@ -7855,19 +7908,27 @@
         return 'ws-hash-recent:' + path + ':' + ((BOOT && BOOT.me) ? BOOT.me.id : 0);
     }
 
-    function hashRecent(types) {
-        types = types || BOOT.ref_types || {};
+    // The kept picks a list can draw, among the kinds in `types`: a tag
+    // with its label, a message with what its row had. A kind the reader
+    // may no longer tag, and Message outside a message box, are left out.
+    // Pure.
+    function hashRecentKept(list, types) {
+        return (Array.isArray(list) ? list : []).filter(function (item) {
+            return item && (typeof item.token === 'string') && (typeof item.label === 'string') && !!(types || {})[item.type] && ((item.type !== 'message') || !!item.message);
+        });
+    }
 
+    function hashRecentRead() {
         try {
-            var list = JSON.parse(window.localStorage.getItem(hashRecentKey()) || '[]');
-
-            // A kind the reader may no longer tag is not offered.
-            return (Array.isArray(list) ? list : []).filter(function (item) {
-                return item && (typeof item.token === 'string') && (typeof item.label === 'string') && types[item.type] && ((item.type !== 'message') || item.message);
-            }).slice(0, 3);
+            return JSON.parse(window.localStorage.getItem(hashRecentKey()) || '[]');
         } catch (error) {
             return [];
         }
+    }
+
+    // The three latest of the kinds this box offers.
+    function hashRecent(types) {
+        return hashRecentKept(hashRecentRead(), types || BOOT.ref_types || {}).slice(0, 3);
     }
 
     function hashRemember(item) {
@@ -7878,8 +7939,11 @@
             entry.message = item.message;
         }
 
+        // Kept over every kind, Message too, whatever box the pick came
+        // from: a box narrows the list when it draws it (hashRecent()), so
+        // six are kept for each box to find its three.
         try {
-            window.localStorage.setItem(hashRecentKey(), JSON.stringify(hashRecentAdd(hashRecent(), entry, 3)));
+            window.localStorage.setItem(hashRecentKey(), JSON.stringify(hashRecentAdd(hashRecentKept(hashRecentRead(), Object.assign({ message: {} }, BOOT.ref_types || {})), entry, 6)));
         } catch (error) {
             // A private window keeps no list; the picker works the same.
         }
@@ -7949,7 +8013,7 @@
             rows.push({ header: true, hash: true, label: t('hash_recent') });
             recent.forEach(function (item) {
                 if (item.message) {
-                    rows.push(hashMessageRow(item.message, '', true));
+                    rows.push(hashMessageRow(item.message, '', true, new Date()));
                     return;
                 }
 

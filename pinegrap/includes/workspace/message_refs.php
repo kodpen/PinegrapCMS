@@ -486,5 +486,8 @@ function ws_message_ref_js_strings()
         'mr_kind'  => lang('Message'),
         'mr_poll'  => ws_js_template('Poll: {var:1}', 1),
         'mr_key_go' => lang('to go to the message'),
+        // A recent pick's time said again (hashMessageWhen()), as
+        // ws_time_label() says the day before.
+        'mr_yesterday' => lang('Yesterday'),
     );
 }
