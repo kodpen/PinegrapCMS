@@ -277,11 +277,13 @@ $seo_parts['ai'] = '
 // A part only reports what its card draws: the application icon, the share
 // card, the Google Merchant facts and the firewall's switches exist only
 // where their columns do.
+$seo_site_icon = ($output_site_icon_picker !== '') ? pg_site_icon_name() : '';
+
 $seo_lines = array(
-    'seo'        => pg_seo_fold_search($title, $meta_description, $additional_robots_content, $indexnow_connected),
-    'site-icon'  => pg_seo_fold_site_icon(($output_site_icon_picker !== '') ? pg_site_icon_name() : '', $output_app_icon_picker !== '', $app_icon),
+    'seo'        => pg_seo_fold_search($title, $meta_description, $additional_robots_content, $indexnow_connected, !empty($seo_home_noindex)),
+    'site-icon'  => pg_seo_fold_site_icon($seo_site_icon, $output_app_icon_picker !== '', $app_icon, pg_seo_fold_site_icon_fault($seo_site_icon)),
     'social'     => pg_seo_fold_social(isset($share_card_on) ? (bool) $share_card_on : null, $og_default_image, !empty($share_card_drawn)),
-    'structured' => pg_seo_fold_structured($strutured_data == 1, ($output_structured_data_dependent !== '') && pg_seo_fold_merchant_filled($merchant_country, $merchant_shipping_rate, $merchant_return_days)),
+    'structured' => pg_seo_fold_structured($strutured_data == 1, ($output_structured_data_dependent !== '') ? pg_seo_fold_merchant_told($merchant_country, $merchant_shipping_rate, $merchant_return_days) : ''),
     'ai'         => pg_seo_fold_ai($ai_crawlers, $output_waf_ai_block !== ''),
 );
 
