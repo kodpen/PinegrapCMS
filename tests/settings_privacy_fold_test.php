@@ -233,3 +233,35 @@ function test_settings_privacy_fold_interest_line()
 	pg_assert_same(lang('Off'), pg_privacy_fold_interest(true, false, 70)['pill'][0], 'off without the cookie notice');
 	pg_assert_same(lang('Needs visitor tracking and the cookie notice'), pg_privacy_fold_interest(false, true, 70)['line'], 'off without visitor tracking');
 }
+
+// An IP period at or past the records' own never removes an address early:
+// the record goes first, so the line says the address goes with it.
+function test_settings_privacy_fold_retention_ip_past_records()
+{
+	pg_assert_same(lang(array('string' => 'Visitor records kept {var:1} day{suffix:1}', 'vars' => 30, 'suffix' => array('s'))) . ' · ' . lang('IP addresses kept with the record'), pg_privacy_fold_retention(30, 90)['line'], 'records gone at 30 days take their address with them');
+	pg_assert_same(lang(array('string' => 'Visitor records kept {var:1} day{suffix:1}', 'vars' => 30, 'suffix' => array('s'))) . ' · ' . lang('IP addresses kept with the record'), pg_privacy_fold_retention(30, 30)['line'], 'the same day: with the record');
+	pg_assert_contains(lang(array('string' => 'IP addresses removed after {var:1} day{suffix:1}', 'vars' => 90, 'suffix' => array('s'))), pg_privacy_fold_retention(0, 90)['line'], 'records kept until deleted: the IP period applies');
+	pg_assert_contains(lang(array('string' => 'IP addresses removed after {var:1} day{suffix:1}', 'vars' => 29, 'suffix' => array('s'))), pg_privacy_fold_retention(30, 29)['line'], 'a shorter IP period applies');
+}
+
+// A statement with its texts filled and no date is printed with the day it
+// is shown (Statement Date: "Empty: today"), so it is not "Not filled".
+function test_settings_privacy_fold_a11y_filled_without_date()
+{
+	pg_assert_same(lang('Filled · dated the day it is shown'), pg_privacy_fold_a11y('', true)['line'], 'texts filled, no date');
+	pg_assert_same(lang('Not filled'), pg_privacy_fold_a11y('', false)['line'], 'nothing filled');
+	pg_assert_same(lang(array('string' => 'Dated {var:1}', 'vars' => '20.11.2026')), pg_privacy_fold_a11y('20.11.2026', true)['line'], 'a date wins');
+
+	$a11y = settings_privacy_fold_test_card('pgset-a11y-statement');
+	pg_assert_contains('pg_privacy_fold_a11y(', settings_privacy_fold_test_source('includes/settings/privacy.php'), 'the row reads the statement');
+	pg_assert_contains("array_diff_key(\$a11y_statement, array('date' => ''))", settings_privacy_fold_test_source('includes/settings/privacy.php'), 'whether a text is filled');
+	pg_assert_true($a11y !== '', 'the card is there');
+}
+
+// A notice page that was deleted gives the checkout no link
+// (pg_legal_kvkk_settings()), so the row does not count it as chosen.
+function test_settings_privacy_fold_kvkk_deleted_page()
+{
+	$pane = settings_privacy_fold_test_source('includes/settings/privacy.php');
+	pg_assert_contains('pg_privacy_fold_kvkk($ecommerce_kvkk_enabled, ($ecommerce_kvkk_page_id > 0) && ((string) get_page_name($ecommerce_kvkk_page_id) !== \'\'), $ecommerce_kvkk_consent_text)', $pane, 'a page that still exists');
+}

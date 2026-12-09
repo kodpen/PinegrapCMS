@@ -88,7 +88,9 @@ function pg_privacy_fold_tracking($on, $ga_connected)
 
 /**
  * How long we keep data's line: the visitor records' period and when their
- * IP addresses go; without those fields, what the row shows.
+ * IP addresses go; without those fields, what the row shows. An IP period
+ * at or past a records period never applies: the record, and its address,
+ * is removed first.
  *
  * @param int|null $records_days the visitor records' days (0: no limit), null
  *                               before the column exists
@@ -108,7 +110,8 @@ function pg_privacy_fold_retention($records_days, $ip_days)
 
         if ($ip_days !== null) {
             $ip_days = (int) $ip_days;
-            $line .= ' · ' . (($ip_days > 0)
+            $ip_early = ($ip_days > 0) && (($records_days === 0) || ($ip_days < $records_days));
+            $line .= ' · ' . ($ip_early
                 ? lang(array('string' => 'IP addresses removed after {var:1} day{suffix:1}', 'vars' => $ip_days, 'suffix' => array(($ip_days === 1) ? '' : 's')))
                 : lang('IP addresses kept with the record'));
         }
@@ -195,17 +198,25 @@ function pg_privacy_fold_kvkk($on, $page_chosen, $consent)
 }
 
 /**
- * The accessibility statement's line: its date, or Not filled.
+ * The accessibility statement's line: its date; without one, whether its
+ * texts are filled, as the statement then carries the day it is shown.
  *
- * @param string $date the statement's date as the site writes dates, '' for none
+ * @param string $date   the statement's date as the site writes dates, '' for none
+ * @param bool   $filled one of the statement's texts is filled
  * @return array line, pill, attention
  */
-function pg_privacy_fold_a11y($date)
+function pg_privacy_fold_a11y($date, $filled = false)
 {
     $date = (string) $date;
 
+    if ($date !== '') {
+        $line = lang(array('string' => 'Dated {var:1}', 'vars' => $date));
+    } else {
+        $line = $filled ? lang('Filled · dated the day it is shown') : lang('Not filled');
+    }
+
     return array(
-        'line'      => ($date !== '') ? lang(array('string' => 'Dated {var:1}', 'vars' => $date)) : lang('Not filled'),
+        'line'      => $line,
         'pill'      => null,
         'attention' => false,
     );

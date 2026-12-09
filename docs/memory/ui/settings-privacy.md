@@ -10,12 +10,13 @@ module: privacy_settings_fold
 
 ## What does each row hold?
 - Visitor tracking (`pgset-analytics`): line "Visits are recorded" / "not recorded", "· Google Analytics connected"; pill On/Off. "Record visits" (`visitor_tracking`), "Remember a tracking code for" (`tracking_code_duration`), "Paid tracking code mark" (`pay_per_click_flag`), Google Analytics as a connect row (`ui/connections-google-analytics-page.md`).
-- How long we keep data (`pgset-retention`): "Keep visitor records for" (`visitor_retention_days`), "Remove IP addresses after" (`visitor_ip_days`), "Keep a daily summary of every day" (`visitor_summary`) with the Database Engine link; then the overview of every other period (`ui/settings-privacy-retention.md`). Line `pg_privacy_fold_retention()`: the visitor records' days and when IP addresses go; no pill.
+- How long we keep data (`pgset-retention`): "Keep visitor records for" (`visitor_retention_days`), "Remove IP addresses after" (`visitor_ip_days`), "Keep a daily summary of every day" (`visitor_summary`) with the Database Engine link; then the overview of every other period (`ui/settings-privacy-retention.md`).
+- Its line (`pg_privacy_fold_retention()`): the visitor records' days and when IP addresses go (an IP period at or past a records period reads "kept with the record": the record goes first); no pill.
 - Cookie consent (`pgset-cookies`): the switch, Cookie Policy Address, the `#cookie-settings` line; held scripts and Google tags under a `details` "Your own scripts".
 - Interest score (`pgset-interest-score`): line "Hot from a score of N", pill On only with visitor tracking and the cookie notice on; fields in `visitors/lead-score-settings.md`.
 - Legal documents (`pgset-legal`): the switch and its help, the two templates, "Fields you can use in a template" under a `details`; drawn while off.
-- KVKK notice (`pgset-kvkk`): "Show the KVKK notice" (`ecommerce_kvkk_enabled`, its own switch: `commerce/kvkk-notice-switch.md`), KVKK Notice Page, Explicit Consent Sentence. Line names what is filled; pill Off, "In use" or "Not used".
-- Accessibility statement (`pgset-a11y-statement`): the fields, "Print the statement" quiet; line "Dated …" or "Not filled".
+- KVKK notice (`pgset-kvkk`): "Show the KVKK notice" (`ecommerce_kvkk_enabled`, its own switch: `commerce/kvkk-notice-switch.md`), KVKK Notice Page, Explicit Consent Sentence. Line names what is filled, a deleted notice page as "No notice page" (the checkout links none); pill Off, "In use" or "Not used".
+- Accessibility statement (`pgset-a11y-statement`): the fields, "Print the statement" quiet; line "Dated …"; without a date "Filled · dated the day it is shown" when a text is filled, else "Not filled".
 - Privacy centre (`pgset-privacy-centre`): line "Personal data inventory, retention rules and requests"; open, one help sentence, then "Open the Privacy centre".
 
 ## What stayed where?

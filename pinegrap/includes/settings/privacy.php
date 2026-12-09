@@ -396,7 +396,8 @@ if ($legal_documents_ready) {
     // The KVKK lines of the checkout and the sign-up forms: a link to the
     // store's own notice page and an optional explicit consent box, shown
     // while their own switch is on, whatever Legal documents says
-    // (pg_legal_kvkk_settings()).
+    // (pg_legal_kvkk_settings()). A deleted notice page gives them no link,
+    // so the row's line does not count it as chosen.
     if ($legal_kvkk_ready) {
         $privacy_parts['kvkk'] = array('html' => '
     <div id="pgset-kvkk" class="pg-set-card">
@@ -426,7 +427,7 @@ if ($legal_documents_ready) {
                 </div>
             </div>
         </div>
-    </div>') + pg_privacy_fold_kvkk($ecommerce_kvkk_enabled, $ecommerce_kvkk_page_id > 0, $ecommerce_kvkk_consent_text);
+    </div>') + pg_privacy_fold_kvkk($ecommerce_kvkk_enabled, ($ecommerce_kvkk_page_id > 0) && ((string) get_page_name($ecommerce_kvkk_page_id) !== ''), $ecommerce_kvkk_consent_text);
     }
 }
 
@@ -478,7 +479,7 @@ if (pg_schema_has('config_text')) {
                                     </div>
                                 </div>
                             </div>
-                        </div>') + pg_privacy_fold_a11y(($a11y_statement['date'] !== '') ? get_absolute_time(array('timestamp' => strtotime($a11y_statement['date'] . ' 12:00:00'), 'format' => 'plain_text', 'type' => 'date')) : '');
+                        </div>') + pg_privacy_fold_a11y(($a11y_statement['date'] !== '') ? get_absolute_time(array('timestamp' => strtotime($a11y_statement['date'] . ' 12:00:00'), 'format' => 'plain_text', 'type' => 'date')) : '', implode('', array_diff_key($a11y_statement, array('date' => ''))) !== '');
 }
 
 // ── Privacy centre ──
