@@ -237,6 +237,30 @@ function test_settings_communication_fold_registry_anchors_and_search()
 	pg_assert_contains('aria-expanded="true" aria-controls="pg-fold-chat-site-body"', $html, 'the row asking for attention arrives open');
 }
 
+// A WhatsApp or İYS account that is stored but switched off is set up, not
+// missing; one switched on that cannot be used (a secret the site's key no
+// longer reads, a field left empty) asks for attention, as SMS's row does.
+function test_settings_communication_fold_connection_states()
+{
+	$off = pg_contact_fold_connection(false, false, true);
+	pg_assert_same(lang('Set up, but switched off'), $off['line'], 'a stored account switched off');
+	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), $off['pill'], 'an Off pill');
+	pg_assert_false($off['attention'], 'switched off is no fault');
+
+	$broken = pg_contact_fold_connection(false, true, true);
+	pg_assert_same(lang('Switched on, but the account cannot be used'), $broken['line'], 'switched on without a usable account');
+	pg_assert_same(array(lang('Not connected'), 'pg-tone-amber'), $broken['pill'], 'an amber pill');
+	pg_assert_true($broken['attention'], 'and the row asks for attention');
+
+	pg_assert_same(lang('Not set up'), pg_contact_fold_connection(false, false, false)['line'], 'nothing stored');
+	pg_assert_false(pg_contact_fold_connection(false, false, false)['attention'], 'nothing stored is no fault');
+	pg_assert_same(lang('Connected'), pg_contact_fold_connection(true, true, true)['line'], 'connected');
+
+	$pane = settings_communication_fold_test_source('includes/settings/contact.php');
+	pg_assert_contains('pg_contact_fold_connection(pg_whatsapp_ready(), $contact_wa_app[\'enabled\'], $contact_wa_app[\'stored\'])', $pane, 'the WhatsApp row reads the switch and the stored account');
+	pg_assert_contains("pg_contact_fold_connection(pg_iys_app_complete(\$contact_iys_app), \$contact_iys_app['enabled'], \$contact_iys_app['user'] !== '')", $pane, 'the İYS row reads the switch and the stored account');
+}
+
 // The SMS, SMS messages and WhatsApp messages rows draw their switches as
 // pg-switch, with the names each function posted before.
 function test_settings_communication_fold_message_rows_switches()

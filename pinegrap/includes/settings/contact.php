@@ -183,6 +183,8 @@ $contact_parts['sms-messages'] = array('html' => '
                         </div>') + pg_contact_fold_messages(pg_sms_ready(), $contact_sms_counts[0], $contact_sms_counts[1]);
 
 // ── WhatsApp ──
+$contact_wa_app = pg_whatsapp_app();
+
 // The site's own WhatsApp Business account on Meta's Cloud API is set up on
 // WhatsApp's page of Connections; the card shows the connection and keeps
 // the Workspace's Conversations field (includes/fn/whatsapp.php).
@@ -197,7 +199,7 @@ $contact_parts['whatsapp'] = array('html' => '
                                     </div>
                                 </div>
                             </div>
-                        </div>') + pg_contact_fold_connection(pg_whatsapp_ready());
+                        </div>') + pg_contact_fold_connection(pg_whatsapp_ready(), $contact_wa_app['enabled'], $contact_wa_app['stored']);
 
 // ── WhatsApp messages ──
 $contact_wa_counts = array(0, 0);
@@ -239,7 +241,7 @@ $contact_parts['iys'] = array('html' => '
                                     </div>
                                 </div>
                             </div>
-                        </div>') + pg_contact_fold_connection($contact_iys_app['enabled'] && pg_iys_app_complete($contact_iys_app));
+                        </div>') + pg_contact_fold_connection(pg_iys_app_complete($contact_iys_app), $contact_iys_app['enabled'], $contact_iys_app['user'] !== '');
 
 // ── The rows ──
 $contact_rows = array();
