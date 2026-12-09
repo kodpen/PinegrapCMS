@@ -23981,6 +23981,76 @@ a.ws-tr-file-name:hover {
   width: 100%;
   padding: .4rem .5rem 0;
 }
+/* A video's frame in its message (workspace.js videoFrameMarks()): a
+   picture card's box, the frame cut to it, before the player is put in its
+   place by a click. The box has its size before the frame arrives. */
+.ws-media-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 18rem;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  background: var(--pg-bg-2);
+}
+.ws-media-frame:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: -2px;
+}
+.ws-media-frame:hover .ws-video-frame {
+  filter: brightness(.95);
+}
+/* Stronger than .ws-msg-file img, which frames and caps a picture card. */
+.ws-media-frame .ws-video-frame,
+.ws-video-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  min-width: 0;
+  min-height: 0;
+  object-fit: cover;
+  border: 0;
+  border-radius: 0;
+}
+/* The marks over a frame: the play mark in a round dark scrim in the
+   middle, the length as a small dark pill at the lower right. The media
+   mark's white on its dark reads over any picture in both themes. */
+.ws-video-play {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 1.4rem;
+  color: var(--pg-media-mark-fg);
+  background: color-mix(in srgb, var(--pg-media-mark-bg) 66%, transparent);
+  pointer-events: none;
+}
+.ws-video-length {
+  position: absolute;
+  right: .35rem;
+  bottom: .35rem;
+  padding: 0 .4rem;
+  border-radius: 999px;
+  background: var(--pg-media-mark-bg);
+  color: var(--pg-media-mark-fg);
+  font-size: var(--pg-text-meta);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ws-gallery-length {
+  font-variant-numeric: tabular-nums;
+}
 .ws-media-bar {
   display: flex;
   align-items: center;

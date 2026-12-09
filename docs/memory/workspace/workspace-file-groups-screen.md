@@ -11,7 +11,7 @@ module: ws_file_groups
 
 ## How is a group drawn in a channel and a discussion?
 - A member whose head is loaded is never drawn as a message (`drawnInHead()`); the head draws `fileGroupNode()` under its words: pictures and videos as `.ws-file-grid` (2 side by side, 3 in a row, 4 in two rows, 5 and more as 4 with "+N" on the last), other files as `.ws-file-set-row` with today's file card. One picture alone draws as a single picture.
-- A tile crops to a square (the picture's `thumb`), shows the skeleton until read and a play mark on a video. The veil is `--pg-media-mark-bg` at 66 % under `--pg-media-mark-fg`: 4.5:1 over a white picture.
+- A tile crops to a square (the picture's `thumb`), shows the skeleton until read and a play mark on a video (its frame and length where the server reads frames, `workspace-file-video-frame.md`). The veil is `--pg-media-mark-bg` at 66 % under `--pg-media-mark-fg`: 4.5:1 over a white picture.
 - A screen reader hears a list named "N files"; each tile is a button named by its file (the "+N" tile: "N more files").
 - A file arriving through sync redraws the head in place (no move, no motion); a head's changed `file_group` is taken from the sync too.
 

@@ -554,6 +554,11 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
                 // A picture's 320 px copy for a tile (the Files tab's
                 // gallery); '' for any other file.
                 'thumb'    => ($kind === 'image') ? ws_file_thumb_url(ws_canvas_picture_url(PATH . encode_url_path($stored), $canvas)) : '',
+                // An MP4's or WebM's frame for the card, a group's tile and
+                // the Files tab, where this server reads frames; '' else.
+                // Its length in ms once the frame's facts are kept, else 0.
+                'frame'    => ($kind === 'video') ? ws_file_frame_url(PATH . encode_url_path($stored), ws_file_frames_read()) : '',
+                'length'   => (($kind === 'video') && ws_file_frames_read()) ? ws_file_video_length($stored, (int) $row['file_id']) : 0,
                 // The version a browser draws and posts (canvas_picture), 0 for none.
                 'canvas_pending' => ($canvas && ($canvas['pending'] || $canvas['server']) && $can_post) ? $canvas['version_no'] : 0,
                 // A canvas with a data layer: this browser draws it again

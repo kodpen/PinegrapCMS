@@ -1425,10 +1425,12 @@ if ((isset($_GET['w']) || isset($_GET['f']) || ($image_negotiation['format'] !==
 
 // A frame of a video in Files, asked on its own address as ?w=<width>&f=webp
 // (includes/fn/video_frame.php): the files that get no picture derivative
-// get no frame, and a Workspace file is left to its own gate.
+// get no frame. A Workspace file's frame is made after the channel file's
+// gate above let this person open the video, at its tiles' width only
+// (ws_file_frame_url()), as its pictures get their 320 px copy alone.
 $video_frame_request = null;
 
-if (!$image_original_asked && ($erp_document === false) && ($workspace_file === false) && ($file['attachment'] != 1)
+if (!$image_original_asked && ($erp_document === false) && ($file['attachment'] != 1)
     && in_array($extension, array('mp4', 'm4v', 'webm'), true)) {
     if (!defined('PG_GET_FILE')) {
         define('PG_GET_FILE', true);
@@ -1438,6 +1440,10 @@ if (!$image_original_asked && ($erp_document === false) && ($workspace_file === 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/video_frame.php');
 
     $video_frame_request = pg_video_frame_request($_GET);
+
+    if ($workspace_file && ($video_frame_request !== null)) {
+        $video_frame_request = array('width' => 320);
+    }
 }
 
 // A file in the object store, past every access check above

@@ -26,6 +26,9 @@ function object_storage_workspace_test_allowed()
 		'includes/workspace/files.php'   => array(
 			"\$stored_path = FILE_DIRECTORY_PATH . '/' . \$stored_name;",
 			"@unlink(FILE_DIRECTORY_PATH . '/' . basename(\$stored));",
+			// A video's kept length for a list: the local file's size and
+			// time name its facts, nothing is fetched (ws_file_video_length()).
+			"\$path = FILE_DIRECTORY_PATH . '/' . basename((string) \$stored);",
 		),
 		'includes/workspace/canvas.php'  => array("\$path = FILE_DIRECTORY_PATH . '/' . \$name;"),
 		// A chosen version of a canvas's drawing put back, written as Undo's.
