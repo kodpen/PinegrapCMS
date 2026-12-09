@@ -835,13 +835,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $pg_messages_html = '';
         // An e-mail body never shows (or uses up) the visitor's messages.
         if (!$email && !empty($_SESSION['software']['liveforms']) && is_array($_SESSION['software']['liveforms'])) {
-            // Manual render with the EXACT same CSS classes liveform's own
-            // output_errors() / output_notices() emit (software_error +
-            // alert alert-danger / software_notice + alert alert-success
-            // / software_warning + alert alert-warning). We tried calling
-            // the liveform helpers directly but the instance-based path
-            // silently returned empty in some session states; reading the
-            // session straight is bulletproof.
+            // The boxes carry the classes liveform's own output_errors() /
+            // output_notices() emit (software_error + alert alert-danger /
+            // software_notice + alert alert-success / software_warning +
+            // alert alert-warning). The session is read straight rather
+            // than through liveform instances, which returned empty in some
+            // session states.
             //
             // Pinegrap convention: messages persist until a page handler
             // explicitly calls $liveform->remove_form(). READ ONLY here;
@@ -850,41 +849,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 if (!is_array($lf_indexes)) continue;
                 foreach ($lf_indexes as $lf_idx => $lf_data) {
                     if (!is_array($lf_data)) continue;
-                    // Errors are stored field-by-field: $lf_data[field]['error']=TRUE,
-                    // $lf_data[field]['error_message']='...'. Iterate every entry whose
-                    // value is itself an array carrying an active error flag.
-                    $err_lines = '';
-                    $err_count = 0;
-                    foreach ($lf_data as $_lf_key => $_lf_field) {
-                        if (!is_array($_lf_field)) continue;
-                        if (isset($_lf_field['error']) && $_lf_field['error'] == TRUE
-                            && !empty($_lf_field['error_message'])) {
-                            $err_lines .= '<p class="error">' . pg_defuse_page_message($_lf_field['error_message']) . '</p>';
-                            $err_count++;
-                        }
-                    }
-                    if ($err_count > 0) {
-                        $pg_messages_html .= pg_messages_alert_html('error', $err_lines, $pg_messages_set);
-                    }
-                    // Notices and warnings are plain string arrays at the index root.
-                    if (!empty($lf_data['notices']) && is_array($lf_data['notices'])) {
-                        $ntc_lines = '';
-                        foreach ($lf_data['notices'] as $ntc) {
-                            $ntc_lines .= '<p class="notice">' . pg_defuse_page_message($ntc) . '</p>';
-                        }
-                        if ($ntc_lines !== '') {
-                            $pg_messages_html .= pg_messages_alert_html('notice', $ntc_lines, $pg_messages_set);
-                        }
-                    }
-                    if (!empty($lf_data['warnings']) && is_array($lf_data['warnings'])) {
-                        $wrn_lines = '';
-                        foreach ($lf_data['warnings'] as $wrn) {
-                            $wrn_lines .= '<p class="warning">' . pg_defuse_page_message($wrn) . '</p>';
-                        }
-                        if ($wrn_lines !== '') {
-                            $pg_messages_html .= pg_messages_alert_html('warning', $wrn_lines, $pg_messages_set);
-                        }
-                    }
+                    // Errors (field by field), notices and warnings, as
+                    // the widgets' Messages nodes print them.
+                    $pg_messages_html .= implode('', pg_messages_form_alerts($lf_data, $pg_messages_set));
                 }
             }
         }

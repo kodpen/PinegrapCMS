@@ -86,20 +86,88 @@ function pg_messages_alert_html($kind, $lines_html, $settings = array(), $extra_
     $dismiss = !empty($settings['dismiss']);
 
     $look_class = '';
+    $look_style = '';
     $close_class = 'btn-close no-popover';
     if ($look === 'accent') {
         $look_class = ' border-0 border-start border-4 border-' . $colour;
     } elseif ($look === 'solid') {
         $look_class = ' text-bg-' . $colour;
+        // A link inside the box (a field link, "My Account") takes the box's
+        // text colour: the theme's blue link on the red or green fill could
+        // hardly be read. Bootstrap's link colour is a custom property, so
+        // it is set on the box and every link inside inherits it.
+        $link_rgb   = ($colour === 'warning') ? '0,0,0' : '255,255,255';
+        $look_style = ' style="--bs-link-color-rgb:' . $link_rgb . ';--bs-link-hover-color-rgb:' . $link_rgb . ';"';
         if ($colour !== 'warning') $close_class .= ' btn-close-white';
     } elseif ($look === 'compact') {
         $look_class = ' py-2 small';
     }
     $extra = ((string)$extra_class !== '') ? ' ' . h($extra_class) : '';
 
-    return '<div class="software_' . $kind . ' alert alert-' . $colour . ' alert-dismissible show' . $look_class . $extra . '" role="alert">'
+    return '<div class="software_' . $kind . ' alert alert-' . $colour . ' alert-dismissible show' . $look_class . $extra . '"' . $look_style . ' role="alert">'
         . '<button type="button"' . ($dismiss ? '' : ' style="display:none;"') . ' class="' . $close_class . '" data-bs-dismiss="alert" aria-label="' . h(lang('Close')) . '"></button>'
         . ($kind === 'error' ? '<h5 class="alert-heading description">' . lang('An error occurred') . ':</h5>' : '')
         . $lines_html
         . '</div>';
+}
+
+/**
+ * The alert boxes of one liveform index, in the node's settings: one box of
+ * errors, one of notices, one of warnings, in that order, each only when it
+ * has something to say.
+ *
+ * As liveform::output_errors(): a field marked without a sentence of its own
+ * still shows the error box with its heading, and two fields failing in the
+ * same words are read once. A message is HTML (it may carry a link) and is
+ * printed through pg_defuse_page_message(); a line that is empty or no
+ * string is left out.
+ *
+ * @param array  $lf_data     $_SESSION['software']['liveforms'][form][index]
+ * @param array  $settings    pg_messages_settings()
+ * @param string $extra_class the node's CSS class
+ * @return string[] the boxes
+ */
+function pg_messages_form_alerts($lf_data, $settings = array(), $extra_class = '')
+{
+    if (!is_array($lf_data)) {
+        return array();
+    }
+
+    $boxes     = array();
+    $marked    = false;
+    $err_lines = '';
+    $err_seen  = array();
+    foreach ($lf_data as $field) {
+        if (!is_array($field) || !isset($field['error']) || $field['error'] != true) {
+            continue;
+        }
+        $marked  = true;
+        $message = (isset($field['error_message']) && is_scalar($field['error_message'])) ? (string)$field['error_message'] : '';
+        if ($message === '' || isset($err_seen[$message])) {
+            continue;
+        }
+        $err_seen[$message] = true;
+        $err_lines .= '<p class="error">' . pg_defuse_page_message($message) . '</p>';
+    }
+    if ($marked) {
+        $boxes[] = pg_messages_alert_html('error', $err_lines, $settings, $extra_class);
+    }
+
+    foreach (array('notices' => 'notice', 'warnings' => 'warning') as $key => $kind) {
+        if (empty($lf_data[$key]) || !is_array($lf_data[$key])) {
+            continue;
+        }
+        $lines = '';
+        foreach ($lf_data[$key] as $line) {
+            if (!is_string($line) || $line === '') {
+                continue;
+            }
+            $lines .= '<p class="' . $kind . '">' . pg_defuse_page_message($line) . '</p>';
+        }
+        if ($lines !== '') {
+            $boxes[] = pg_messages_alert_html($kind, $lines, $settings, $extra_class);
+        }
+    }
+
+    return $boxes;
 }

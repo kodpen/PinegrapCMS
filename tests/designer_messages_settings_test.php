@@ -99,3 +99,70 @@ function test_designer_messages_settings_editor_twin()
 	pg_assert_contains("'<!--pg-messages-placeholder:' + look + ':' + (p.dismissButton ? '1' : '0') + '-->", $entry);
 	pg_assert_contains("return pad + '<!--pg-messages-placeholder-->\\n';", $entry, 'no setting: the old placeholder');
 }
+
+// One liveform index's boxes (pg_messages_form_alerts()): errors first, then
+// notices, then warnings, each kind in one box, in the node's settings.
+function test_designer_messages_settings_form_alerts_mixed_kinds()
+{
+	$boxes = pg_messages_form_alerts(array(
+		'email'    => array('error' => true, 'error_message' => 'Enter your e-mail'),
+		'name'     => array('error' => false, 'error_message' => ''),
+		'notices'  => array('Saved', 'Sent'),
+		'warnings' => array('Check the <a href="#email">e-mail</a>'),
+	), array('look' => 'compact', 'dismiss' => false), 'mt-2');
+	pg_assert_same(3, count($boxes));
+	pg_assert_contains('software_error alert alert-danger alert-dismissible show py-2 small mt-2"', $boxes[0]);
+	pg_assert_contains('<p class="error">Enter your e-mail</p>', $boxes[0]);
+	pg_assert_contains('<p class="notice">Saved</p><p class="notice">Sent</p>', $boxes[1]);
+	pg_assert_contains('<p class="warning">Check the <a href="#email">e-mail</a></p>', $boxes[2], 'a field link stays a link');
+	pg_assert_same(array(), pg_messages_form_alerts(null));
+	pg_assert_same(array(), pg_messages_form_alerts(array('notices' => array('', array('x')), 'warnings' => 'x')), 'empty or broken lines draw no box');
+}
+
+// A field marked without a sentence of its own (change_password.php marks
+// new_password_verify so) still shows the error box with its heading, as
+// liveform::output_errors() does; before, the node printed nothing and the
+// visitor saw the form come back with no reason.
+function test_designer_messages_settings_form_alerts_marked_without_sentence()
+{
+	$boxes = pg_messages_form_alerts(array('new_password_verify' => array('error' => true, 'error_message' => '')));
+	pg_assert_same(1, count($boxes));
+	pg_assert_contains(lang('An error occurred') . ':</h5></div>', $boxes[0]);
+}
+
+// Two fields failing in the same words are read once, at page level too
+// (the placeholder printed the sentence twice).
+function test_designer_messages_settings_form_alerts_same_sentence_once()
+{
+	$boxes = pg_messages_form_alerts(array(
+		'billing_first_name'  => array('error' => true, 'error_message' => 'First name is required.'),
+		'shipping_first_name' => array('error' => true, 'error_message' => 'First name is required.'),
+	));
+	pg_assert_same(1, substr_count($boxes[0], 'First name is required.'));
+}
+
+// A message is printed through pg_defuse_page_message(): a region tag or a
+// placeholder inside it stays text, so a message cannot pull a region or
+// the messages themselves into the page.
+function test_designer_messages_settings_form_alerts_defused()
+{
+	$boxes = pg_messages_form_alerts(array('notices' => array('<cregion>x</cregion> <!--pg-messages-placeholder-->')));
+	pg_assert_contains('&lt;cregion>', $boxes[0]);
+	pg_assert_same(false, strpos($boxes[0], '<!--pg-messages-placeholder'), 'the placeholder is broken');
+}
+
+// A link inside a filled box takes the box's text colour: the theme's blue
+// link on the red or green fill could hardly be read.
+function test_designer_messages_settings_solid_link_colour()
+{
+	pg_assert_contains('style="--bs-link-color-rgb:255,255,255;--bs-link-hover-color-rgb:255,255,255;"', pg_messages_alert_html('error', '', array('look' => 'solid')));
+	pg_assert_contains('style="--bs-link-color-rgb:0,0,0;--bs-link-hover-color-rgb:0,0,0;"', pg_messages_alert_html('warning', '', array('look' => 'solid')));
+	pg_assert_same(false, strpos(pg_messages_alert_html('error', '', array('look' => 'accent')), '--bs-link-color-rgb'), 'only the filled look');
+}
+
+// Both places that print the node build their boxes with the same function.
+function test_designer_messages_settings_one_builder()
+{
+	pg_assert_contains('pg_messages_form_alerts(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php'));
+	pg_assert_contains('pg_messages_form_alerts(', file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php'));
+}

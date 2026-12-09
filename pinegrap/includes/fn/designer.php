@@ -7223,45 +7223,11 @@ function _render_content_html($props, $pad, $kids = '')
                     if (!is_array($lf_indexes)) continue;
                     foreach ($lf_indexes as $lf_idx => $lf_data) {
                         if (!is_array($lf_data)) continue;
-                        $rendered_anything = false;
-                        // Errors — field-level
-                        $err_lines = '';
-                        $err_seen  = array();   // the same sentence from two fields is read once
-                        foreach ($lf_data as $_lf_key => $_lf_field) {
-                            if (!is_array($_lf_field)) continue;
-                            if (isset($_lf_field['error']) && $_lf_field['error'] == TRUE
-                                && !empty($_lf_field['error_message'])
-                                && !isset($err_seen[(string)$_lf_field['error_message']])) {
-                                $err_seen[(string)$_lf_field['error_message']] = true;
-                                $err_lines .= '<p class="error">' . pg_defuse_page_message($_lf_field['error_message']) . '</p>';
-                            }
+                        $lf_boxes = pg_messages_form_alerts($lf_data, $msg_set, $msg_cls);
+                        foreach ($lf_boxes as $lf_box) {
+                            $msg_parts[] = $lf_box;
                         }
-                        if ($err_lines !== '') {
-                            $msg_parts[] = pg_messages_alert_html('error', $err_lines, $msg_set, $msg_cls);
-                            $rendered_anything = true;
-                        }
-                        // Notices
-                        if (!empty($lf_data['notices']) && is_array($lf_data['notices'])) {
-                            $ntc_lines = '';
-                            foreach ($lf_data['notices'] as $ntc) {
-                                $ntc_lines .= '<p class="notice">' . pg_defuse_page_message($ntc) . '</p>';
-                            }
-                            if ($ntc_lines !== '') {
-                                $msg_parts[] = pg_messages_alert_html('notice', $ntc_lines, $msg_set, $msg_cls);
-                                $rendered_anything = true;
-                            }
-                        }
-                        // Warnings
-                        if (!empty($lf_data['warnings']) && is_array($lf_data['warnings'])) {
-                            $wrn_lines = '';
-                            foreach ($lf_data['warnings'] as $wrn) {
-                                $wrn_lines .= '<p class="warning">' . pg_defuse_page_message($wrn) . '</p>';
-                            }
-                            if ($wrn_lines !== '') {
-                                $msg_parts[] = pg_messages_alert_html('warning', $wrn_lines, $msg_set, $msg_cls);
-                                $rendered_anything = true;
-                            }
-                        }
+                        $rendered_anything = !empty($lf_boxes);
                         if ($rendered_anything) {
                             $msg_consume_targets[] = array($lf_name, $lf_idx);
                         }
