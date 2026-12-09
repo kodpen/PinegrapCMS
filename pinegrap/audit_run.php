@@ -70,6 +70,21 @@ if (!class_exists('DOMDocument')) {
     go($return);
 }
 
+// The pass's job lock, as Run now on Search and audits and the dispatched
+// job take it: two ticks of one pass render the same pages side by side, and
+// each page's findings are deleted and written again without a transaction,
+// so two at once stored every finding twice. A second press, or a press
+// while the job runs, is told to wait.
+$job = ($pass === 'a11y') ? 'seo_a11y_job' : 'seo_analyze_job';
+
+if (!pg_cron_claim($job)) {
+    $liveform = new liveform($liveform_name);
+    $liveform->add_notice(lang('Another run of this pass is going. Try again when it has finished.'));
+    go($return);
+}
+
+register_shutdown_function('pg_cron_release', $job);
+
 // Deliberately shorter than the job's budget: a browser request that keeps an
 // administrator waiting a full minute reads as a hung screen, and the pass
 // carries on from its place on the next click or the next job run.
@@ -89,6 +104,13 @@ if ($pass === 'a11y') {
     }
 } else {
     $run = pg_seo_analyze_batch($budget);
+
+    // A pass this press finished is the job's run, as when the job or Run
+    // now finishes it (seo_analyze_job.php): Search and audits shows it as
+    // the last full run and the job is not due again at once.
+    if ($run['ready'] && ((int) $run['remaining'] === 0)) {
+        pg_cron_ran('seo_analyze_job');
+    }
 }
 
 // The caller's session again, as it was saved, for the notice.

@@ -16,6 +16,10 @@
  *      ($add('code'), $findings['code'] or 'code' => 'code').
  *   3. Every accessibility code has its pg_a11y_rule_<name>() and every
  *      editor id named in the registry is still in style_designer.src.js.
+ *   4. Every code seo_structure.php emits and every pg_a11y_rule_<name>()
+ *      has a registry row: the SEO pass drops a code without a severity and
+ *      the accessibility pass runs only the rules the registry lists, so a
+ *      check added without its row never reported anything.
  *
  * Static: it reads the files, needs no database and no site.
  *
@@ -117,6 +121,26 @@ function pg_check_audit_rules_problems($registry, $js, $seo_source, $a11y_functi
 			if (!isset($editor[$id])) {
 				$problems[] = 'editor rule ' . $id . ' (' . $concept . ') is not in style_designer.src.js';
 			}
+		}
+	}
+
+	$seo_codes = array();
+	$a11y_codes = array();
+	foreach ($registry as $rule) {
+		$seo_codes[$rule['seo']] = true;
+		$a11y_codes[$rule['a11y']] = true;
+	}
+
+	preg_match_all('/(?:\$add\(|\$findings\[|\'code\'\s*=>\s*)\'([a-z0-9_]+)\'/', $seo_source, $m);
+	foreach (array_unique($m[1]) as $code) {
+		if (!isset($seo_codes[$code])) {
+			$problems[] = 'SEO code ' . $code . ' in seo_structure.php has no registry entry';
+		}
+	}
+
+	foreach ($a11y_functions as $function) {
+		if (strpos($function, 'pg_a11y_rule_') === 0 && !isset($a11y_codes['a11y_' . substr($function, 13)])) {
+			$problems[] = $function . '() has no registry entry (a11y_' . substr($function, 13) . ')';
 		}
 	}
 
