@@ -65,6 +65,7 @@
 - bug-hunt-areas-agent-channel-seen.md: Bug hunt of the agent channel switch and a channel's agents in "Who has seen it" (2026-12-08): two drawer faults fixed, the switch and the decisions filter read clean
 - bug-hunt-areas-agent-channel-tools.md: The bug hunt in the agent channel's tools (plan agents-channel-tools CT1-CT4), 2026-12-01: the fault fixed, the screen check, what was read clean
 - bug-hunt-areas-agent-feedback.md: Bug hunt of Right or Wrong on an agent's reply (includes/workspace/agent_feedback.php, its workspace.js part, GET /workspace/agent-feedback, 2026-12-08): the fault fixed, what was read clean
+- bug-hunt-areas-agent-guide-designer.md: The bug hunt in the agent guide's designer topic (agent_guide_designer.php), PR #14623: set_props sent to parts that refuse it, stale content kinds, what was read clean and left
 - bug-hunt-areas-agent-guide.md: The bug hunt in the AI agent guide and the refused calls (built in #10709 to #11236), PR #11805: the faults fixed, what was read clean and what was seen and left [decision: here]
 - bug-hunt-areas-agent-memory-search.md: Bug hunt of the agent memory search and the channel reads (2026-12-08, #14363): one fix (a poll agent's not-seen line said "last knock"), the rest read clean
 - bug-hunt-areas-agent-page-words.md: Bug hunt of an agent changing a page's words without the canvas (2026-12-04): replace_text, an application applying its own words-only proposal, the guide; fixed and clean
@@ -132,6 +133,7 @@
 - bug-hunt-areas-audit-log-screen.md: Bug hunt of the audit log screen (view_audit_log.php, includes/fn/audit_view.php, 2026-12-05, PR #13778): three faults fixed, what read clean
 - bug-hunt-areas-audit-rules-run.md: Bug hunt of the audit rule registry (includes/fn/audit_rules.php, tools/check_audit_rules.php) and the panel's audit buttons (audit_run.php), 2026-12-09: faults fixed, what read clean
 - bug-hunt-areas-auto-dialogs.md: The bug hunt of the auto dialogs (pop-ups, 2026-12-04): the three faults fixed, what was read clean, what is no fault
+- bug-hunt-areas-automation-contract.md: Bug hunt of the automation contract (2026-12-09): read against routes, events, payloads, event scopes and the Automation platform card; no fault, three test checks added
 - bug-hunt-areas-back-in-stock.md: Second bug hunt of back-in-stock notices (sign-up, sending, retry, withdraw, 2026-12-05): one fault fixed (Stop waiting missed a signed-in visitor's own address), what was read clean and what was left
 - bug-hunt-areas-backend-layout-probe.md: Layout pass of the 2026-11-22 backend sweep: each panel screen at 390, 768 and 1440 px for covered or clipped controls and cut text; the fix, what the probe misreads
 - bug-hunt-areas-backend-sweep-2.md: Second pass of the owner's whole-backend sweep of 2026-11-22: a role without manage rights, every edit screen saved unchanged, phone dialogs, PHPStan level 2; what it fixed, what read clean
@@ -205,6 +207,7 @@
 - bug-hunt-areas-collection-pages.md: Bug hunt of "New collection with pages" (2026-12-01, #12750) on a sandbox at 1,440 and 390 px; a card's second link and the phone sheet fixed, issue #12751 for the folder name
 - bug-hunt-areas-collection-rows.md: Bug hunt of collection rows (2026-12-05): the Record rows list, writer, site form, delete and History, outside writes; three fixes, what read clean, what is left
 - bug-hunt-areas-comment-list-edit.md: Bug hunt of the Comments list and its quick edit (2026-12-06, PR #14139): two faults fixed (sort values after a save, stars on product questions), what read clean, what was left
+- bug-hunt-areas-comments-allow.md: Bug hunt of the Allow / Disallow New Comments switch (allow_or_disallow_new_comments.php, 2026-12-09): which thread it changes (pg_comments_allow_switch_thread()), what was read clean, what was left
 - bug-hunt-areas-comments-recent.md: Bug hunt of the Comments widget's recent mode, kind comments_recent (2026-12-05): no fault found; the gates, statements, merge, links and renderer that read clean
 - bug-hunt-areas-comments-reviews.md: Bug hunt 23, page comments and product reviews (2026-11-24): links in a comment's text, a deleted page's comment notifications, the deleted product finding, what read clean
 - bug-hunt-areas-commerce-list-columns.md: Bug hunt of the orders, gift cards, key codes and shipping methods list columns in the browser list (2026-12-08): what was fixed, what read clean, what was left
@@ -561,6 +564,7 @@
 - bug-hunt-areas-privacy-inventory.md: Bug hunt of the personal data inventory (privacy_inventory.php): wrong Retention periods of seven tables fixed, the forms rule's SEO rows, what was read clean and left
 - bug-hunt-areas-privacy-new-tables.md: Bug hunt of erasure, export, inventory, merge and keep periods over the 2026.11.0 tables (area 11, #11381): three faults fixed, what was read clean
 - bug-hunt-areas-privacy-requests.md: Bug hunt of the Privacy centre's request side (#11779: proof link, public form, 30 days, Send, download link, API): four faults fixed, two asked, what was read clean
+- bug-hunt-areas-privacy-settings-fold.md: Bug hunt of Site Settings › Visitors and privacy's folded rows (2026-12-09): three wrong lines of state fixed (IP period, deleted KVKK page, undated statement), what was read clean
 - bug-hunt-areas-private-content-access.md: The bug hunt in private content access (area 26, #11408): pages, folders and files for members or groups; the faults fixed and what was read clean
 - bug-hunt-areas-product-attribute-form.md: Bug hunt of the product attribute screens and product_attribute_action.php, 2026-12-08: edit id gate, action text lengths and posted lists, option labels for translation
 - bug-hunt-areas-product-attributes-first-use.md: The bug hunt of product attributes first use (after #12987, 2026-12-04): four faults fixed, what was read clean
@@ -679,6 +683,7 @@
 - bug-hunt-areas-site-search-stats.md: Bug hunt of the site search statistics (2026-12-05, #13799): click-only terms left out of the term list and count; the Turkish capital I fold sent to #13804; what read clean [decision: decisions-made-product-170.md]
 - bug-hunt-areas-site-search.md: Bug hunt of the visitor site search (area 20, 2026-11-24): four faults fixed in the hunt's PR, what was read clean, and the noindex question left as it is
 - bug-hunt-areas-site-themes-and-style-switch.md: The bug hunt in site themes and the style switch (area 51, #11474): activating a theme, copying and deleting a style, what a page keeps when its style goes; what was fixed, read clean and left
+- bug-hunt-areas-site-time-sql.md: Bug hunt of pg_site_time_sql() and the Order / Visitor Report days read in the site's own time (2026-12-09): unsigned shift-back error and zero visit time fixed, what read clean
 - bug-hunt-areas-site-units.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
 - bug-hunt-areas-sitemap-robots.md: Bug hunt of sitemap.xml, robots.txt and the sitemap builder (2026-12-06, #13907): three sitemap faults fixed, what read clean
 - bug-hunt-areas-sms-codes.md: The bug hunt in the SMS one-time codes (2026-12-04, PR #13348): cash-on-delivery code and sign-in code, what was fixed and what was read clean
@@ -741,6 +746,7 @@
 - bug-hunt-areas-vat-number-checkout.md: Bug hunt of the EU VAT number at checkout (2026-12-04): VIES check, reverse charge, billing and express forms, the order's VAT columns; three faults fixed, one issue, what read clean
 - bug-hunt-areas-vendor-api.md: Bug hunt of the Kodpen API client (includes/fn/vendor_api.php, 2026-12-06): what was read, the local-name warning it widened (.localhost, 0.0.0.0/8), what read clean and why
 - bug-hunt-areas-verified-shipping-addresses.md: Bug hunt of the verified shipping addresses (2026-12-06, #13927): what was read, the one fault fixed (a deleted state saved from Create/Edit), what read clean
+- bug-hunt-areas-view-calendars.md: Bug hunt of Calendars > All calendars (view_calendars.php, 2026-12-09): who sees which calendar, empty list, escaping, phone look read clean; the heading's text fixed; what was left
 - bug-hunt-areas-view-fields.md: The bug hunt of the View Fields screen (view_fields.php, 2026-12-06): a posted page_id past the folder check, Edit Layout's lost page style, the empty product heading; what read clean, what was left
 - bug-hunt-areas-visitor-chat.md: Bug hunt of the site visitor chat (2026-12-01): the bubble and the panel's chat page with two browsers on a sandbox; the five faults fixed, what was read clean, what was left
 - bug-hunt-areas-visitor-figures.md: The bug hunt of the visitor figures module (2026-12-05): day windows, the day split, the days moved to the rows, around midnight clock changes and range edges; one fault fixed (#13633)
