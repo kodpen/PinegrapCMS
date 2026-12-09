@@ -2,52 +2,62 @@
     "assets/css/backend.src.css": {
         "size": 432,
         "weight": 222,
-        "colour": 373
+        "colour": 373,
+        "bar": 31
     },
     "assets/css/backend_health_flow.src.css": {
         "size": 0,
         "weight": 0,
-        "colour": 0
+        "colour": 0,
+        "bar": 0
     },
     "assets/css/backend_ws_assist.src.css": {
         "size": 0,
         "weight": 0,
-        "colour": 0
+        "colour": 0,
+        "bar": 0
     },
     "assets/css/backend_ws_table_card.src.css": {
         "size": 0,
         "weight": 0,
-        "colour": 0
+        "colour": 0,
+        "bar": 0
     },
     "assets/css/pg_dash.src.css": {
         "size": 21,
         "weight": 49,
-        "colour": 111
+        "colour": 111,
+        "bar": 0
     },
     "assets/css/pg_visitors.src.css": {
         "size": 3,
         "weight": 6,
-        "colour": 0
+        "colour": 0,
+        "bar": 2
     },
     "assets/css/ws_today.src.css": {
         "size": 0,
         "weight": 9,
-        "colour": 0
+        "colour": 0,
+        "bar": 2
     },
     "assets/css/pg_image_editor.src.css": {
         "size": 15,
         "weight": 24,
-        "colour": 71
+        "colour": 71,
+        "bar": 0
     },
     "assets/css/pg_tour.css": {
         "size": 4,
         "weight": 1,
-        "colour": 7
+        "colour": 7,
+        "bar": 0
     },
     "assets/css/pg_datetime.css": {
         "size": 1,
         "weight": 3,
-        "colour": 0
+        "colour": 0,
+        "bar": 0
     },
     "add_design_file.php": {
         "button": 2,
@@ -1102,5 +1112,20 @@
         "button": 4,
         "tabs": 0,
         "field": 1
+    },
+    "assets/css/workspace_guest.css": {
+        "bar": 4
+    },
+    "assets/css/workspace_approval.css": {
+        "bar": 0
+    },
+    "assets/css/style_designer.css": {
+        "bar": 19
+    },
+    "assets/css/style_designer_theme_drawer.css": {
+        "bar": 0
+    },
+    "assets/css/style_designer_console.css": {
+        "bar": 0
     }
 }

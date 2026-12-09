@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/look_examples.php');
+require_once(dirname(__DIR__) . '/tools/look_rules.php');
 
 function test_look_examples_classes_are_rules_and_drawn()
 {
@@ -465,4 +466,29 @@ function test_look_examples_rounder_parts()
 	pg_assert_contains('class="pg-icon-button pg-icon-button-fill" title="New table"', $section['html'], 'the round filled "new" is shown');
 	pg_assert_true(preg_match('/\n\.pg-icon-button\.pg-icon-button-fill,\n\.pg-icon-button\.pg-icon-button-fill:hover \{\n  color: var\(--pg-on-accent-fill\);/', $src) === 1, 'the fill recipe, hover included');
 	pg_assert_contains(".pg-round .menu {\n  --bs-menu-border-radius: var(--pg-radius-menu);", $src, 'a menu in the scope has the menu corner');
+}
+
+function test_look_examples_draw_the_looks_without_a_side_bar()
+{
+	$sections = array();
+	foreach (pg_look_examples('light') as $section) {
+		$sections[$section['id']] = $section;
+	}
+
+	foreach (array('chosen', 'kind', 'state') as $id) {
+		pg_assert_true(isset($sections[$id]), $id . ' is a section');
+	}
+	pg_assert_contains('pg-chosen" aria-current="true"', $sections['chosen']['html'], 'the chosen row carries aria-current');
+	pg_assert_contains('pg-chosen-fill" aria-current="page"', $sections['chosen']['html'], 'the chosen side link carries aria-current="page"');
+	pg_assert_same(2, substr_count($sections['kind']['html'], 'class="pg-kind-label"'), 'each card names its kind with a word');
+	pg_assert_contains('class="pg-pill pg-tone-rose">' . h(lang('Urgent')), $sections['state']['html'], 'a state badge carries its word');
+	pg_assert_contains('role="img" aria-label="' . h(lang('Urgent')) . '" title="' . h(lang('Urgent')) . '"', $sections['state']['html'], 'a dot is named and titled by its word');
+
+	// The looks themselves draw no bar on a left edge.
+	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$from = strpos($css, 'Look A: without a side bar.');
+	pg_assert_true($from !== false, 'the look block is in backend.src.css');
+	$from = strrpos(substr($css, 0, $from), '/* ====');
+	$to = strpos($css, '/* ====', $from + 7);
+	pg_assert_same(0, pg_look_bar_count(($to === false) ? substr($css, $from) : substr($css, $from, $to - $from)), 'the look block draws no side bar');
 }

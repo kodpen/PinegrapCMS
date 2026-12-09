@@ -119,3 +119,78 @@ function test_look_markup_counts_old_fields_in_workspace_files()
 	pg_assert_same(array('button' => 0, 'tabs' => 0), pg_look_markup_counts($php, 'php', array(), 'api_settings.php'), 'outside the Workspace fields are not counted');
 	pg_assert_same(array('button' => 0, 'tabs' => 0), pg_look_markup_counts($php, 'php'), 'no path, no field count');
 }
+
+function test_look_bar_count_counts_each_kind_of_bar()
+{
+	$cases = array(
+		'.a { border-left: 3px solid var(--pg-primary); }' => 'border-left in a token',
+		'.a { border-inline-start: .25rem solid var(--pg-warning-ink); }' => 'border-inline-start in rem',
+		'.a { border-left: 2px solid #f00; }' => 'a literal colour',
+		'.a { border-left: 3px solid; }' => 'no colour: currentColor',
+		'.a { border-left: 3px solid rgb(var(--ws-accent-rgb)); }' => 'rgb() of a token',
+		'.a { border-left-width: 4px; border-left-color: var(--pg-danger); }' => 'the -width with a colour',
+		'.a { border-inline-start-width: 2px; border-inline-start-color: var(--pg-accent); }' => 'the inline-start -width with a colour',
+		'.a.is-late { border-left-color: var(--pg-warning); }' => 'a state recolouring a bar set elsewhere',
+		'.a { box-shadow: inset 3px 0 0 var(--pg-accent); }' => 'an inset shadow',
+		'.a { box-shadow: inset 2px 0 0 0 var(--pg-danger) !important; }' => 'an inset shadow with a spread of 0',
+		'.a { box-shadow: inset 3px 0 0 var(--pg-accent), var(--pg-thumb-shadow); }' => 'an inset shadow among others',
+		'@media (min-width: 768px) { .a { border-left: 3px solid var(--pg-primary); } }' => 'inside @media',
+		'@keyframes f { 0% { box-shadow: inset 3px 0 0 var(--ws-accent); } }' => 'a keyframe',
+		'/* ==========\n   Look A: x.\n   ========== */\n.a { border-left: 3px solid var(--pg-primary); }' => 'inside a look block',
+	);
+
+	foreach ($cases as $css => $what) {
+		pg_assert_same(1, pg_look_bar_count($css), $what . ' is a bar');
+	}
+
+	pg_assert_same(2, pg_look_bar_count('.a { border-left: 3px solid var(--pg-primary); box-shadow: inset 3px 0 0 var(--pg-danger); }'), 'a border and a shadow in one rule are two bars');
+}
+
+function test_look_bar_count_leaves_what_is_not_a_bar()
+{
+	$cases = array(
+		'.a { border-left: 1px solid var(--pg-primary); }' => 'a 1 px hairline',
+		'.a { border-left: 1.5px solid var(--pg-primary); }' => 'under 2 px',
+		'.a { border-left: var(--pg-border-width) solid var(--pg-accent); }' => 'a width the check cannot read',
+		'.ws-quote { border-left: 3px solid var(--pg-border-color); }' => 'a quotation\'s line in the border colour',
+		'.a { border-inline-start: 2px solid color-mix(in srgb, var(--pg-border-color) 70%, transparent); }' => 'a mix of the border colour',
+		'.a { border-left: 2px solid var(--pg-field-line); }' => 'a line token',
+		'.a { border-left: 2px solid var(--pg-bg-body); }' => 'a gap in the surface colour',
+		'.pgie-x { border-left: 2px dashed var(--pgie-surface); }' => 'a gap in the image editor\'s surface',
+		'.a { border-left: .3em solid transparent; }' => 'a transparent edge kept for a hover',
+		'.a { border-left: 3px none var(--pg-primary); }' => 'border style none',
+		'.ws-tab-drop-before { box-shadow: inset 2px 0 0 var(--ws-accent); }' => 'a drop line',
+		'.is-dragging .a { border-left: 2px solid var(--pg-primary); }' => 'a drag',
+		'.a { border-left-color: currentColor; }' => 'a recolour that is not a token',
+		'.a { border-left-color: rgba(0, 0, 0, .18); }' => 'a literal recolour of a hairline',
+		'.a { border-left: 0; }' => 'no edge',
+		'.a { box-shadow: inset 1px 0 0 var(--pg-accent); }' => 'a 1 px inset shadow',
+		'.a { box-shadow: inset -3px 0 0 var(--pg-accent); }' => 'an inset shadow on the right edge',
+		'.a { box-shadow: inset 0 0 0 1px var(--pg-accent); }' => 'a frame on all four sides',
+		'.a { box-shadow: inset 3px 0 6px var(--pg-accent); }' => 'a blurred inset shadow',
+		'.a { box-shadow: 3px 0 0 var(--pg-accent); }' => 'an outer shadow',
+		'.a { border-top: 3px solid var(--pg-primary); }' => 'another edge',
+		'/* .a { border-left: 3px solid var(--pg-primary); } */' => 'a comment',
+	);
+
+	foreach ($cases as $css => $what) {
+		pg_assert_same(0, pg_look_bar_count($css), $what . ' is not a bar');
+	}
+}
+
+function test_look_bar_selectors_name_each_bar()
+{
+	$css = ".a { color: red; }\n.b,\n.c { border-left: 3px solid var(--pg-primary); }\n@media (max-width: 1px) { .d { box-shadow: inset 2px 0 0 var(--pg-danger); } }\n";
+
+	pg_assert_same(array('.b, .c', '.d'), pg_look_bar_selectors($css), 'each bar by its selector');
+}
+
+function test_look_bar_baseline_lists_every_bar_stylesheet()
+{
+	$baseline = json_decode((string) file_get_contents(dirname(__DIR__) . '/tools/check_look_baseline.json'), true);
+
+	foreach (pg_look_bar_stylesheets() as $path) {
+		pg_assert_true(isset($baseline[$path]['bar']), $path . ' has a bar baseline');
+	}
+	pg_assert_true(in_array('assets/css/style_designer.css', pg_look_bar_stylesheets(), true), 'the designer\'s own screens are counted');
+}
