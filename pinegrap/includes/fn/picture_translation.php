@@ -675,19 +675,31 @@ function pg_picture_tr_lost()
    On a page drawn in another language, after the links are rewritten
    (pg_tr_render_finalize()), every address of this site's picture in an
    img's or a source's src and srcset, the share picture (og:image), a link
-   to the picture and url() in a style attribute is pointed at the
-   language's picture where its row is drawn. A style block, a script (the
+   to the picture and url() in a style attribute, and of this site's video
+   in a video's src, a source's src and og:video (a poster is a picture), is
+   pointed at the language's copy where its row is drawn. A style block, a script (the
    JSON-LD image, the variant data) and any other attribute keep the source.
    One query reads the page's pictures; no document is decoded. */
 
 /**
- * The picture types the pass looks at.
+ * The file types a place of the pass takes: 'picture' (an img, a poster,
+ * og:image, a link, url()), 'video' (a video's src, og:video, MP4 and WebM
+ * saved from the Artifact Canvas) or 'any' (a source's src, inside a
+ * picture or a video). Pure.
  *
+ * @param string $kind picture, video or any
  * @return array extensions
  */
-function pg_picture_tr_extensions()
+function pg_picture_tr_extensions($kind = 'picture')
 {
-    return array('jpg', 'jpeg', 'jpe', 'png', 'webp', 'gif', 'avif');
+    $pictures = array('jpg', 'jpeg', 'jpe', 'png', 'webp', 'gif', 'avif');
+    $videos = array('mp4', 'webm');
+
+    if ($kind === 'video') {
+        return $videos;
+    }
+
+    return ($kind === 'any') ? array_merge($pictures, $videos) : $pictures;
 }
 
 /**
@@ -712,16 +724,18 @@ function pg_picture_tr_hosts()
 }
 
 /**
- * The file name of this site's picture an address names, or '': a path
- * right below the site's path, root-relative or on one of the site's hosts,
- * with a picture's extension; its query (?w=, ?f=) does not count. Pure.
+ * The file name of this site's picture or video an address names, or '':
+ * a path right below the site's path, root-relative or on one of the site's
+ * hosts, with an extension its place takes (pg_picture_tr_extensions());
+ * its query (?w=, ?f=) does not count. Pure.
  *
  * @param string $value the attribute as written (entities included)
  * @param string $base  the site's path (PATH)
  * @param array  $hosts host => true
+ * @param string $kind  what the place takes: picture, video or any
  * @return string
  */
-function pg_picture_tr_url_name($value, $base, $hosts)
+function pg_picture_tr_url_name($value, $base, $hosts, $kind = 'picture')
 {
     $url = trim(html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 
@@ -749,7 +763,7 @@ function pg_picture_tr_url_name($value, $base, $hosts)
     $dot = strrpos($name, '.');
 
     if (($name === '') || (strpos($name, '/') !== false) || (strpos($name, "\0") !== false) || ($dot === false)
-        || !in_array(strtolower(substr($name, $dot + 1)), pg_picture_tr_extensions(), true)) {
+        || !in_array(strtolower(substr($name, $dot + 1)), pg_picture_tr_extensions($kind), true)) {
         return '';
     }
 
@@ -768,11 +782,12 @@ function pg_picture_tr_url_name($value, $base, $hosts)
  * @param array  $hosts
  * @param array  $map    source name => picture name
  * @param array  $stamps source name => the picture's drawn_at
+ * @param string $kind   what the place takes: picture, video or any
  * @return string
  */
-function pg_picture_tr_url_swap($value, $base, $hosts, $map, $stamps = array())
+function pg_picture_tr_url_swap($value, $base, $hosts, $map, $stamps = array(), $kind = 'picture')
 {
-    $name = pg_picture_tr_url_name($value, $base, $hosts);
+    $name = pg_picture_tr_url_name($value, $base, $hosts, $kind);
 
     if (($name === '') || !isset($map[$name]) || !preg_match('~^(\s*(?:(?:https?:)?//[^/?#]+)?)(/[^?#]*)(\?[^#]*)?(#.*)?$~s', (string) $value, $m)) {
         return $value;
@@ -790,12 +805,13 @@ function pg_picture_tr_url_swap($value, $base, $hosts, $map, $stamps = array())
 
 /**
  * Walks the places the pass reads, outside script, style, textarea, pre and
- * code blocks: an img's or a source's src and srcset, a link's href, the
- * og:image meta's content and url() in a style attribute. Each address goes
- * through $visit, which answers its new text. Pure.
+ * code blocks: an img's or a source's src and srcset, a video's src and
+ * poster, a link's href, the og:image and og:video metas' content and url()
+ * in a style attribute. Each address goes through $visit with the kind its
+ * place takes (picture, video or any), which answers its new text. Pure.
  *
  * @param string   $html
- * @param callable $visit address as written => address to write
+ * @param callable $visit (address as written, kind) => address to write
  * @return string
  */
 function pg_picture_tr_page_walk($html, $visit)
@@ -817,23 +833,27 @@ function pg_picture_tr_page_walk($html, $visit)
         $out .= preg_replace_callback('~<([a-z][a-z0-9-]*)\b([^>]*)>~i', function ($tag) use ($visit) {
             $name = strtolower($tag[1]);
 
-            return '<' . $tag[1] . preg_replace_callback('~(\s)(src|srcset|href|content|style)=("([^"]*)"|\'([^\']*)\')~i', function ($a) use ($name, $tag, $visit) {
+            return '<' . $tag[1] . preg_replace_callback('~(\s)(src|srcset|poster|href|content|style)=("([^"]*)"|\'([^\']*)\')~i', function ($a) use ($name, $tag, $visit) {
                 $attr = strtolower($a[2]);
                 $quote = $a[3][0];
                 $value = ($quote === '"') ? $a[4] : (isset($a[5]) ? $a[5] : '');
                 $new = $value;
 
                 if ((($attr === 'src') || ($attr === 'srcset')) && (($name === 'img') || ($name === 'source'))) {
-                    $new = ($attr === 'src') ? $visit($value) : preg_replace_callback('~(^|,)(\s*)(\S+)~', function ($c) use ($visit) {
-                        return $c[1] . $c[2] . $visit($c[3]);
+                    // A source's src stands in a picture or a video; srcset
+                    // is a picture's only.
+                    $new = ($attr === 'src') ? $visit($value, ($name === 'source') ? 'any' : 'picture') : preg_replace_callback('~(^|,)(\s*)(\S+)~', function ($c) use ($visit) {
+                        return $c[1] . $c[2] . $visit($c[3], 'picture');
                     }, $value);
+                } elseif ((($attr === 'src') || ($attr === 'poster')) && ($name === 'video')) {
+                    $new = $visit($value, ($attr === 'src') ? 'video' : 'picture');
                 } elseif (($attr === 'href') && (($name === 'a') || ($name === 'link'))) {
-                    $new = $visit($value);
-                } elseif (($attr === 'content') && ($name === 'meta') && preg_match('~\sproperty=("|\')og:image(:url|:secure_url)?\1~i', $tag[2])) {
-                    $new = $visit($value);
+                    $new = $visit($value, 'picture');
+                } elseif (($attr === 'content') && ($name === 'meta') && preg_match('~\sproperty=("|\')og:(image|video)(:url|:secure_url)?\1~i', $tag[2], $og)) {
+                    $new = $visit($value, (strtolower($og[2]) === 'video') ? 'video' : 'picture');
                 } elseif ($attr === 'style') {
                     $new = preg_replace_callback('~(url\(\s*)(&quot;|&#0*39;|&apos;|"|\'|)(.*?)(\2)(\s*\))~i', function ($u) use ($visit) {
-                        return $u[1] . $u[2] . $visit($u[3]) . $u[4] . $u[5];
+                        return $u[1] . $u[2] . $visit($u[3], 'picture') . $u[4] . $u[5];
                     }, $value);
                 }
 
@@ -846,8 +866,8 @@ function pg_picture_tr_page_walk($html, $visit)
 }
 
 /**
- * The names of this site's pictures a page shows in the places the pass
- * reads, in order, once each. Pure.
+ * The names of this site's pictures and videos a page shows in the places
+ * the pass reads, in order, once each. Pure.
  *
  * @param string $html
  * @param string $base
@@ -858,8 +878,8 @@ function pg_picture_tr_page_names($html, $base, $hosts)
 {
     $names = array();
 
-    pg_picture_tr_page_walk($html, function ($value) use ($base, $hosts, &$names) {
-        $name = pg_picture_tr_url_name($value, $base, $hosts);
+    pg_picture_tr_page_walk($html, function ($value, $kind = 'picture') use ($base, $hosts, &$names) {
+        $name = pg_picture_tr_url_name($value, $base, $hosts, $kind);
 
         if ($name !== '') {
             $names[$name] = true;
@@ -887,8 +907,8 @@ function pg_picture_tr_page_swap($html, $base, $hosts, $map, $stamps = array())
         return $html;
     }
 
-    return pg_picture_tr_page_walk($html, function ($value) use ($base, $hosts, $map, $stamps) {
-        return pg_picture_tr_url_swap($value, $base, $hosts, $map, $stamps);
+    return pg_picture_tr_page_walk($html, function ($value, $kind = 'picture') use ($base, $hosts, $map, $stamps) {
+        return pg_picture_tr_url_swap($value, $base, $hosts, $map, $stamps, $kind);
     });
 }
 
