@@ -179,7 +179,7 @@ function test_picture_translation_doors_animation_copy()
 {
 	$answer = picture_translation_doors_body('includes/fn/picture_translation.php', 'pg_picture_tr_animation_answer');
 	pg_assert_contains("pg_picture_tr_keep(\$file['row'], \$language, array('path' => \$path, 'extension' => \$format)", $answer, 'the panel\'s copy');
-	pg_assert_contains('pg_picture_tr_keep(', picture_translation_doors_body('includes/fn/picture_server_frames.php', 'pg_picture_tr_frames_row'), 'the server\'s copy');
+	pg_assert_contains('pg_picture_tr_keep(', picture_translation_doors_body('includes/fn/picture_server_frames.php', 'pg_picture_tr_frames_keep'), 'the server\'s copy, a video\'s too');
 
 	$write = picture_translation_doors_body('includes/fn/picture_translation.php', 'pg_picture_tr_keep_write');
 	pg_assert_contains("pg_picture_tr_picture_name(\$source['name'], \$language, \$drawn['extension'])", $write, 'named with its own extension');
