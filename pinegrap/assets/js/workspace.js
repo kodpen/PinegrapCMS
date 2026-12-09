@@ -7768,6 +7768,8 @@
             icon: message.poll ? 'bi-bar-chart-line' : (message.file_kind ? 'bi-file-earmark' : ''),
             face: (message.poll || message.file_kind) ? null : (person || { name: message.sender || '#', avatar_kind: 'user' }),
             mark: search,
+            // Digits are the number's: the words keep theirs unmarked.
+            labelMark: /^#?[0-9]+$/.test(String(search || '').trim()) ? '' : search,
             token: '<#message:' + id + '>',
             recordType: 'message',
             shown: t('mr_label', id),
@@ -26377,7 +26379,7 @@
                     }
 
                     row.appendChild(lead);
-                    labelLine.appendChild(hashMarked(item.label, item.mark));
+                    labelLine.appendChild(hashMarked(item.label, item.message ? item.labelMark : item.mark));
                     labelLine.title = item.label;
                     words.appendChild(labelLine);
 

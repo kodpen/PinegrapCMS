@@ -119,7 +119,11 @@ function workspace_hash_list_test_node($body)
 
 	$script = "'use strict';\n";
 
-	foreach (array('foldText', 'hashKinds', 'hashTypedKind', 'hashGroups', 'hashRecentAdd') as $name) {
+	// The Message kind's helpers read BOOT and t(): stand-ins for them.
+	$script .= "var BOOT = { ref_types: " . workspace_hash_list_test_types() . ", people: [{ id: 3, name: 'Ayşe Demir', initials: 'AD' }] };\n"
+		. "function t(key, value) { return ({ mr_kind: 'Message', mr_poll: 'Poll: ' + value, mr_label: 'Message #' + value })[key] || key; }\n";
+
+	foreach (array('foldText', 'hashKinds', 'hashTypes', 'hashMessageRow', 'hashTypedKind', 'hashGroups', 'hashRecentAdd') as $name) {
 		$text = workspace_hash_list_test_function($name);
 		pg_assert_true($text !== '', $name . ' is found');
 		$script .= $text;
@@ -267,4 +271,71 @@ function test_workspace_hash_list_client_wiring()
 
 	pg_assert_true(strpos($css, '.ws-picker.ws-hash {') !== false, 'the frame');
 	pg_assert_true(strpos($css, 'grid-template-columns: repeat(8, minmax(0, 1fr));') !== false, 'the kinds in a grid of eight');
+}
+
+// The Message kind: first among the kinds, in violet, only in a box that
+// takes message tags and has a channel; its words pick it like any kind.
+function test_workspace_hash_list_message_kind()
+{
+	$answer = workspace_hash_list_test_node('
+		var box = { channel: { id: 7 }, rich: { options: { messageRefs: true } } };
+		var types = hashTypes(box);
+		return {
+			first: hashKinds(types).slice(0, 2).map(function (kind) { return [kind.key, kind.tone, kind.label]; }),
+			note: Object.keys(hashTypes({ channel: null, rich: { options: {} } })).indexOf("message"),
+			noRefs: Object.keys(hashTypes({ channel: { id: 7 }, rich: { options: {} } })).indexOf("message"),
+			typed: ["mesaj 120", "msg kupa", "message "].map(function (query) { return hashTypedKind(query, types); })
+		};');
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('message', 'violet', 'Message'), array('task', 'violet', 'Task')), $answer['first'], 'Message first, in violet');
+	pg_assert_same(-1, $answer['note'], 'not in a box without a channel');
+	pg_assert_same(-1, $answer['noRefs'], 'not in a box without message tags');
+	pg_assert_same(array('type' => 'message', 'search' => '120'), $answer['typed'][0], 'mesaj and a space');
+	pg_assert_same(array('type' => 'message', 'search' => 'kupa'), $answer['typed'][1], 'msg');
+	pg_assert_same(array('type' => 'message', 'search' => ''), $answer['typed'][2], 'message');
+}
+
+// A found message as a row: the first words, "Poll: " and a poll's question,
+// a file's name on its tile; the number and the sender in the detail, the
+// time at the end; the tag it puts into the text, and the sender's face.
+function test_workspace_hash_list_message_row()
+{
+	$answer = workspace_hash_list_test_node('
+		var rows = [
+			hashMessageRow({ id: 120, channel_id: 7, text: "New address", sender: "Ayşe Demir", time: "Yesterday 05:30" }, "12", false),
+			hashMessageRow({ id: 1208, channel_id: 7, text: "Send at this price?", sender: "admin", time: "10:40", poll: true }, "", false),
+			hashMessageRow({ id: 1207, channel_id: 7, text: "prices.pdf", sender: "admin", time: "10:21", file_kind: "pdf" }, "", true)
+		];
+		return rows.map(function (row) {
+			return [row.label, row.detail, row.detailKind, row.end, row.token, row.shown, row.recordType, row.icon, row.face ? row.face.name : null, row.message.channel_id];
+		});');
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('New address', '#120 · Ayşe Demir', '', 'Yesterday 05:30', '<#message:120>', 'Message #120', 'message', '', 'Ayşe Demir', 7), $answer[0], 'a message with its sender\'s face');
+	pg_assert_same(array('Poll: Send at this price?', '#1208 · admin', '', '10:40', '<#message:1208>', 'Message #1208', 'message', 'bi-bar-chart-line', null, 7), $answer[1], 'a poll on its tile');
+	pg_assert_same(array('prices.pdf', '#1207 · admin', 'Message', '10:21', '<#message:1207>', 'Message #1207', 'message', 'bi-file-earmark', null, 7), $answer[2], 'a file on its tile; a recent pick names the kind');
+}
+
+// The wiring of the Message kind: it asks its own search with the box's
+// channel, Shift+Enter and the row's arrow go to the message and write
+// nothing, and the key line names Shift+Enter.
+function test_workspace_hash_list_message_wiring()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_true(strpos($source, "api('ws_message_ref_search', { q: search, channel_id: self.channel.id })") !== false, 'the Message kind asks its own search');
+	pg_assert_true(strpos($source, "if ((event.key === 'Enter') && event.shiftKey && chosen.message) {") !== false, 'Shift+Enter goes to the message');
+	pg_assert_true(strpos($source, "keys.push([['Shift', 'Enter'], t('mr_key_go')]);") !== false, 'the key line names it');
+	pg_assert_true(strpos($source, "messageLinkFollow(messageLinkGo(href, CFG.urls.workspace") !== false, 'the open channel jumps, another opens');
+
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_true(strpos($css, '.ws-hash .ws-picker-item.active .ws-hash-go') !== false, 'the go button on the current row');
 }

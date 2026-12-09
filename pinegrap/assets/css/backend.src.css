@@ -21513,7 +21513,9 @@ a.ws-chip-message:hover,
 /* A row of the Message kind: "Go to the message" on the current or
    hovered row; the time stays at the end, and on a phone joins the detail
    (.ws-hash-when) while the go button stands on every row. */
-.ws-hash-go,
+/* .ws-hash before .ws-hash-go: .pg-icon-button, later in the file, would
+   show it on every row. */
+.ws-hash .ws-hash-go,
 .ws-hash-when {
   display: none;
 }
