@@ -1887,6 +1887,48 @@ function pg_comments_allow_new_decision($item_id, $item_setting, $page_allows)
 }
 
 /**
+ * The thread the Allow / Disallow New Comments button
+ * (allow_or_disallow_new_comments.php) changes, from its posted item type and
+ * item id. Pure.
+ *
+ * No id, an empty one or 0 is the page's own switch: a page that shows no
+ * item, and a catalog or form item view page whose item was not found, whose
+ * comment form follows the page's switch (pg_comments_allow_new()). A whole
+ * number from 1 up with a type allow_new_comments_for_items.item_type holds
+ * is that item's thread. Anything else is refused with null: an id with text
+ * in it, or an item with no or an unknown type, which the table would keep
+ * as a row no thread reads.
+ *
+ * @param mixed $item_type
+ * @param mixed $item_id
+ * @return array|null array('item_type' => string, 'item_id' => int)
+ */
+function pg_comments_allow_switch_thread($item_type, $item_id)
+{
+    if (is_bool($item_id) || (!is_scalar($item_id) && ($item_id !== null))) {
+        return null;
+    }
+
+    $id = trim((string) $item_id);
+
+    if (($id === '') || ($id === '0')) {
+        return array('item_type' => '', 'item_id' => 0);
+    }
+
+    if (!ctype_digit($id) || (ltrim($id, '0') === '') || (strlen(ltrim($id, '0')) > 10) || ((float) $id > 4294967295)) {
+        return null;
+    }
+
+    $type = is_string($item_type) ? $item_type : '';
+
+    if (!in_array($type, array('submitted_form', 'calendar_event', 'product_group', 'product'), true)) {
+        return null;
+    }
+
+    return array('item_type' => $type, 'item_id' => (int) $id);
+}
+
+/**
  * A value for a quoted SQL literal: escape() of the value as a string, '' for
  * null and for anything that is not a value. The same text the block's
  * escape($raw) gave for every value and null.

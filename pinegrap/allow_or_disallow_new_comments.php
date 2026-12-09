@@ -63,9 +63,22 @@ $folder_id = $row['folder_id'];
 
 // if user does not have access then output error
 if (check_edit_access($folder_id) == false) {
-    log_activity(lang(array('string' => 'access denied to allow or disallow new comments for an item for page ({var:1}) because user does not have access to modify folder that the page is in', 'vars' => $page_name)), $_SESSION['sessionusername']);
-    output_error(lang('Access denied. <a href="javascript:history.go(-1)">Go back</a>.'));
+    $liveform->remove_form();
+    log_activity(pg_log_lang(array('string' => 'access denied to allow or disallow new comments for an item for page ({var:1}) because user does not have access to modify folder that the page is in', 'vars' => $page_name)), $_SESSION['sessionusername']);
+    output_error(lang('Access denied. <a href="javascript:history.go(-1)">Go back</a>.'), 403);
 }
+
+// The page's own switch or one item's: an empty id is the page, as the
+// comment form reads it; an id or type no thread has changes nothing.
+$thread = pg_comments_allow_switch_thread($item_type, $item_id);
+
+if ($thread === null) {
+    $liveform->remove_form();
+    output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
+}
+
+$item_type = $thread['item_type'];
+$item_id = $thread['item_id'];
 
 // if action is allow, then prepare value for database
 if ($action == 'allow') {
@@ -77,7 +90,7 @@ if ($action == 'allow') {
 }
 
 // if this is just for a page, not an item, then just update the setting for the page
-if ($item_id == 0) {
+if ($item_id === 0) {
     $query = "UPDATE page SET comments_allow_new_comments = ? WHERE page_id = ?";
     $result = db_q($query, array((string) $allow_new_comments, (string) $page_id)) or output_error('Query failed.');
     
