@@ -13149,6 +13149,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var uploaded = 0;
         var uploadedIds = [];
         var renamedUploads = [];
+        var codecWarnings = [];
         var rootFolderIds = [];
         var folderIds = { '': intoFolderId };
         var queue = entries.slice();
@@ -13211,8 +13212,17 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     // A file name is its address, so a name the server had
                     // to change (taken, or letters an address cannot carry)
                     // is said, and the toast stays until it is closed.
-                    if (renamedUploads.length > 0) {
-                        toast(fmt(L.upload_done, [uploaded]) + ' ' + fmt(L.uploaded_renamed, [renamedUploads.join(', ')]), true, null, { tone: 'warning', sticky: true });
+                    var doneText = fmt(L.upload_done, [uploaded]) + ((renamedUploads.length > 0) ? ' ' + fmt(L.uploaded_renamed, [renamedUploads.join(', ')]) : '');
+
+                    // A video most browsers cannot play was kept; its
+                    // warning stands on the file's own line under the count.
+                    if (codecWarnings.length > 0) {
+                        toast(esc(doneText) + '<ul class="list-unstyled mb-0 mt-2">' + codecWarnings.map(function (warned) {
+                            return '<li class="d-flex gap-2 mt-1"><i class="bi bi-exclamation-triangle flex-shrink-0" aria-hidden="true"></i>' +
+                                '<span class="min-w-0"><span class="fw-semibold">' + esc(warned.name) + '</span>: ' + esc(warned.text) + '</span></li>';
+                        }).join('') + '</ul>', true, null, { html: true, tone: 'warning', sticky: true });
+                    } else if (renamedUploads.length > 0) {
+                        toast(doneText, true, null, { tone: 'warning', sticky: true });
                     } else {
                         toast(fmt(L.upload_done, [uploaded]));
                     }
@@ -13270,6 +13280,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                             // folder that is already on the list.
                             if ((directory === '') && response.file && response.file.id) { uploadedIds.push(response.file.id); }
                             if (response.file && response.file.name && (response.file.name !== file.name)) { renamedUploads.push(file.name + ' → ' + response.file.name); }
+                            if (response.warning) { codecWarnings.push({ name: (response.file && response.file.name) || file.name, text: String(response.warning) }); }
                         } else {
                             toast(response.message || L.request_failed, false);
                         }

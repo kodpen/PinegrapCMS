@@ -335,3 +335,82 @@ function test_video_frame_real()
 
 	pg_image_derivative_remove_tree($root, microtime(true) + 10);
 }
+
+// The codec warning (VF5): a video or sound codec outside what browsers play.
+function test_video_codec_warning()
+{
+	$facts = array('ms' => 3000, 'width' => 64, 'height' => 36, 'video' => 'h264', 'audio' => 'aac');
+
+	foreach (array(array('h264', 'aac'), array('vp8', 'vorbis'), array('vp9', 'opus'), array('av1', ''), array('h264', 'mp3')) as $pair) {
+		pg_assert_same('', pg_video_codec_warning(array_merge($facts, array('video' => $pair[0], 'audio' => $pair[1]))), $pair[0] . '/' . $pair[1] . ': played');
+	}
+
+	pg_assert_same('Most browsers cannot play this video (HEVC). Save it as an H.264 MP4 or a WebM.',
+		pg_video_codec_warning(array_merge($facts, array('video' => 'hevc'))), 'a video codec');
+	pg_assert_same('Most browsers cannot play this video (PRORES, PCM_S16LE). Save it as an H.264 MP4 or a WebM.',
+		pg_video_codec_warning(array_merge($facts, array('video' => 'prores', 'audio' => 'pcm_s16le'))), 'both wrong: both named');
+	pg_assert_same('Most browsers cannot play this video\'s sound (AC3).',
+		pg_video_codec_warning(array_merge($facts, array('audio' => 'ac3'))), 'the sound alone');
+	pg_assert_same('', pg_video_codec_warning(null), 'nothing read: nothing said');
+	pg_assert_same('', pg_video_codec_warning(array()), 'no facts: nothing said');
+}
+
+// A file that is no MP4 or WebM is never read for the warning.
+function test_video_upload_warning_skips_other_files()
+{
+	pg_assert_same('', pg_video_upload_warning('/nowhere/photo.jpg', 1), 'a picture');
+	pg_assert_same('', pg_video_upload_warning('/nowhere/clip.mov', 1), 'a QuickTime file is not read');
+}
+
+// The upload's answer carries the warning; the file is written first.
+function test_video_upload_warning_in_the_answer()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_upload.php');
+	$insert = strpos($source, 'INSERT INTO files');
+	$warning = strpos($source, 'pg_video_upload_warning($file_path, (int) $file_id)');
+
+	pg_assert_true(($insert !== false) && ($warning !== false) && ($warning > $insert), 'read after the file is kept and listed');
+	pg_assert_true(strpos($source, "\$answer['warning'] = \$codec_warning;") !== false, 'a warning, never a refusal');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	pg_assert_true(strpos($screen, 'if (response.warning) { codecWarnings.push(') !== false, 'the screen keeps each file\'s warning');
+	pg_assert_true(strpos($screen, '<i class="bi bi-exclamation-triangle flex-shrink-0" aria-hidden="true"></i>') !== false, 'drawn on the file\'s own line');
+}
+
+// Where this host has ffmpeg: a real HEVC MP4 and an H.264 MP4 with AC-3
+// sound give their warnings, an H.264 MP4 with AAC none.
+function test_video_upload_warning_real()
+{
+	$binary = pg_ffmpeg_binary();
+	$have = ($binary !== '') ? pg_ffmpeg_encoders(pg_ffmpeg_run($binary, array('-hide_banner', '-encoders'), 20)['out']) : array();
+
+	if (!$have || !pg_video_list_frames()) {
+		pg_assert_true(true, 'no ffmpeg that reads clips here');
+
+		return;
+	}
+
+	$root = sys_get_temp_dir() . '/pgvfwarn' . bin2hex(random_bytes(4));
+	$directory = $root . '/cache/img';
+	mkdir($directory, 0755, true);
+
+	$cases = array(
+		'good' => array(array('libx264', 'aac'), ''),
+		'hevc' => array(array('libx265', 'aac'), 'Most browsers cannot play this video (HEVC). Save it as an H.264 MP4 or a WebM.'),
+		'ac3'  => array(array('libx264', 'ac3'), 'Most browsers cannot play this video\'s sound (AC3).'),
+	);
+
+	foreach ($cases as $name => $case) {
+		$video = $root . '/' . $name . '.mp4';
+
+		if (array_diff($case[0], $have) || !video_frame_test_make($binary, $video, $case[0])) {
+			pg_assert_true(true, $name . ': its encoders are not here');
+			continue;
+		}
+
+		pg_assert_same($case[1], pg_video_upload_warning($video, $name, $directory), $name . ': the warning');
+		pg_assert_true(pg_video_facts_kept($video, $name, $directory) !== null, $name . ': facts kept for the lists');
+	}
+
+	pg_image_derivative_remove_tree($root, microtime(true) + 5);
+}
