@@ -381,6 +381,25 @@ function pg_picture_tr_row_doc($row)
 }
 
 /**
+ * The words of a file's newest version, read as its kind is read
+ * (pg_picture_tr_version_kind()): an animation's over its scenes, any other
+ * document's at rest; none without a document. Pure.
+ *
+ * @param array|null $row a file_versions row with source and doc_json
+ * @return array pg_picture_tr_doc_words() rows
+ */
+function pg_picture_tr_row_words($row)
+{
+    $doc = pg_picture_tr_row_doc($row);
+
+    if ($doc === null) {
+        return array();
+    }
+
+    return (pg_picture_tr_version_kind($row, $doc) === 'animation') ? pg_picture_tr_anim_words($doc) : pg_picture_tr_doc_words($doc);
+}
+
+/**
  * Why a file's texts and rows are dropped, or '' when they stay. Pure.
  *
  * @param bool $exists the files row is there
@@ -469,11 +488,15 @@ function pg_picture_tr_store_ready()
  * may be drawn again, so the mark is set, and the save of a signed-in user
  * sends its texts to the languages set to translate on save.
  *
+ * An animation's save (action animation) reads its words over the scenes
+ * it plays (pg_picture_tr_anim_words()); a still's are read at rest.
+ *
  * @param int   $file_id
  * @param mixed $doc     the document kept with the file, null when none was
  * @param int   $user_id who saved it; 0 opens no translation job
+ * @param bool  $motion  true for an animation's document
  */
-function pg_picture_tr_saved($file_id, $doc, $user_id = 0)
+function pg_picture_tr_saved($file_id, $doc, $user_id = 0, $motion = false)
 {
     $file_id = (int) $file_id;
 
@@ -484,7 +507,7 @@ function pg_picture_tr_saved($file_id, $doc, $user_id = 0)
     $words = array();
 
     if (pg_picture_tr_store_ready()) {
-        $words = pg_picture_tr_doc_words($doc);
+        $words = $motion ? pg_picture_tr_anim_words($doc) : pg_picture_tr_doc_words($doc);
         pg_picture_tr_uses_write($file_id, $words);
     }
 
@@ -1886,7 +1909,7 @@ function pg_picture_tr_version_kind($row, $doc)
     if ($source === pg_image_editor_animation_source()) {
         $animation = pg_image_editor_animation_of(isset($row['doc_json']) ? (string) $row['doc_json'] : '');
 
-        return ($animation && in_array($animation['format'], array('gif', 'png', 'webp', 'mp4', 'webm'), true) && (pg_picture_tr_doc_kind($doc) !== '')) ? 'animation' : '';
+        return ($animation && pg_image_editor_animation_copied($animation['format']) && (pg_picture_tr_doc_kind($doc) !== '')) ? 'animation' : '';
     }
 
     return pg_picture_tr_doc_kind($doc);
@@ -2033,7 +2056,7 @@ function pg_picture_tr_rtl($language)
  */
 function pg_picture_tr_languages_answer($request, $user)
 {
-    $file = pg_image_editor_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
+    $file = pg_picture_tr_source_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
 
     if ($file['refusal']) {
         return $file['refusal'];
@@ -2050,12 +2073,6 @@ function pg_picture_tr_languages_answer($request, $user)
     pg_tr_load();
 
     $canvas = pg_picture_tr_live_doc($file_id, $file['row']['name']);
-
-    // An animation's copy is not made yet: it keeps no texts in the store.
-    if ($canvas && ($canvas['kind'] === 'animation')) {
-        $canvas = null;
-    }
-
     $targets = pg_tr_target_languages();
     $words = $canvas ? (int) db_value("SELECT COUNT(*) FROM translation_uses WHERE owner_type = 'file' AND owner_id = '$file_id'") : 0;
 
@@ -2103,7 +2120,225 @@ function pg_picture_tr_languages_answer($request, $user)
 
     return array(array('status' => 'success', 'words' => $words, 'hash' => $canvas['hash'], 'kind' => $canvas['kind'], 'doc' => $canvas['doc'],
         'base' => $canvas['base'] ? (int) $canvas['base']['version_id'] : 0, 'name' => (string) $file['row']['name'], 'languages' => $languages,
-        'words_url' => $words_url), 200);
+        'words_url' => $words_url, 'animation' => ($canvas['kind'] === 'animation') ? pg_picture_tr_animation_facts($canvas, $user) : null), 200);
+}
+
+/**
+ * The file a Languages list or a language's draw is asked for: an
+ * animation the editor made (an MP4 or WebM is no picture, so it is taken
+ * as action animation takes it: the bin, an ERP document and the folder's
+ * edit right checked), else a picture through pg_image_editor_file().
+ *
+ * @param mixed $file_id
+ * @param array $user
+ * @return array refusal (or null), row
+ */
+function pg_picture_tr_source_file($file_id, $user)
+{
+    $made = pg_image_editor_animation_file((int) $file_id);
+
+    if (!$made) {
+        return pg_image_editor_file($file_id, $user);
+    }
+
+    $row = $made['row'];
+
+    if (pg_folder_binned((int) $row['folder'])) {
+        return array('refusal' => pg_image_editor_refusal(lang('Sorry, we could not find the file.')));
+    }
+
+    if (pg_files_include_erp_document(array($row['id']))) {
+        return array('refusal' => pg_image_editor_refusal(lang('ERP documents are read-only in the file manager.'), 403));
+    }
+
+    if (!check_edit_access((int) $row['folder'])) {
+        return array('refusal' => pg_image_editor_refusal(lang('Access denied'), 403));
+    }
+
+    return array('refusal' => null, 'row' => $row);
+}
+
+/**
+ * The Save animation dialog's format key of an animation's format: the
+ * file's extension, APNG's png named apng. Pure.
+ *
+ * @param string $format an extension of pg_image_editor_animation_formats()
+ * @return string gif | apng | webp | mp4 | webm, or ''
+ */
+function pg_picture_tr_animation_key($format)
+{
+    $keys = array('gif' => 'gif', 'png' => 'apng', 'webp' => 'webp', 'mp4' => 'mp4', 'webm' => 'webm');
+
+    return isset($keys[(string) $format]) ? $keys[(string) $format] : '';
+}
+
+/**
+ * What a browser needs to make an animation's copy with the save's own
+ * renderer: its format (the dialog's key), its save (null for one saved
+ * before its save was kept: no copy until it is saved again), and for an
+ * animation drawn on a photo that photo's id and the version_id of the
+ * base row its frames are drawn on (0 for a canvas). A photo whose base
+ * row is gone, or that this user may not open, leaves save null.
+ *
+ * @param array $live pg_picture_tr_live_doc() of kind animation
+ * @param array $user
+ * @return array format, save, source, base
+ */
+function pg_picture_tr_animation_facts($live, $user)
+{
+    $animation = pg_image_editor_animation_of((string) json_encode($live['doc']));
+    $save = $live['save'];
+    $source = 0;
+    $base = 0;
+
+    if ($animation && !pg_image_editor_canvas_is_doc($live['doc'])) {
+        $photo = ($animation['source'] > 0) ? pg_image_editor_file($animation['source'], $user) : null;
+        $source = $photo && !$photo['refusal'] ? (int) $photo['row']['id'] : 0;
+        $base = (($source > 0) && ($animation['base'] > 0)) ? (int) db_value("SELECT version_id FROM file_versions WHERE file_id = '$source' AND version_no = '"
+            . (int) $animation['base'] . "' AND doc_json = '' LIMIT 1") : 0;
+        $kept = ($base > 0) ? pg_file_versions_row($source, $base) : null;
+
+        if (!$kept || !is_file(pg_file_versions_path($kept))) {
+            $save = null;
+        }
+    }
+
+    return array('format' => $animation ? pg_picture_tr_animation_key($animation['format']) : '', 'save' => $save, 'source' => $source, 'base' => $base);
+}
+
+/**
+ * Why a language's copy of an animation is refused, or '' when it is
+ * taken: the draw's own refusals (pg_picture_tr_draw_refusal(); live is the
+ * animation with its save), then the file's format read from its bytes
+ * against the animation's, then the largest file this server takes. Pure.
+ *
+ * @param array $facts pg_picture_tr_draw_refusal()'s, and format (read
+ *                     from the bytes), source (the animation's format),
+ *                     size (bytes) and max (0: no bound)
+ * @return string '' | access | language | rtl | changed | untranslated |
+ *                stamp | format | large
+ */
+function pg_picture_tr_copy_refusal($facts)
+{
+    $why = pg_picture_tr_draw_refusal($facts);
+
+    if ($why !== '') {
+        return $why;
+    }
+
+    $format = isset($facts['format']) ? (string) $facts['format'] : '';
+
+    if (($format === '') || ($format !== (isset($facts['source']) ? (string) $facts['source'] : ''))) {
+        return 'format';
+    }
+
+    return (!empty($facts['max']) && ((int) $facts['size'] > (int) $facts['max'])) ? 'large' : '';
+}
+
+/**
+ * Action picture_language_animation of the Artifact Canvas: a language's
+ * copy of an animation, made in the browser by the save's own renderer
+ * with the animation's save and that language's words, sent as action
+ * animation sends a file (its bytes after the request's line, or in parts
+ * first), kept beside the source as a language's picture is
+ * (pg_picture_tr_keep()).
+ *
+ *   { file_id, language, stamp, fit, upload? } + bytes -> { status, state, url }
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_picture_tr_animation_answer($request, $user)
+{
+    if (!pg_picture_tr_ready() || !pg_picture_tr_store_ready()) {
+        return pg_image_editor_refusal(lang('Invalid request.'));
+    }
+
+    pg_tr_load();
+
+    list($refusal, $bytes, $size, $upload) = pg_image_editor_upload_take($request, $user, 'animation');
+
+    if ($refusal) {
+        return $refusal;
+    }
+
+    // A refused copy's parts are not kept for a day.
+    $drop = function ($answer) use ($upload) {
+        if ($upload !== '') {
+            pg_image_editor_upload_drop($upload);
+        }
+
+        return $answer;
+    };
+    $file = pg_picture_tr_source_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
+
+    if ($file['refusal']) {
+        return $drop($file['refusal']);
+    }
+
+    $file_id = (int) $file['row']['id'];
+    $language = isset($request['language']) ? (string) $request['language'] : '';
+    $targets = pg_tr_target_languages();
+    $live = pg_picture_tr_live_doc($file_id, $file['row']['name']);
+
+    // Only an animation with its save: one saved before is saved again first.
+    if (!$live || ($live['kind'] !== 'animation') || ($live['save'] === null)) {
+        $live = null;
+    }
+
+    $animation = $live ? pg_image_editor_animation_of((string) json_encode($live['doc'])) : null;
+    $texts = ($live && isset($targets[$language])) ? pg_picture_tr_language_texts($file_id, $language) : array();
+    $limits = pg_image_editor_upload_limits();
+    $format = pg_image_editor_animation_type($bytes);
+    $why = pg_picture_tr_copy_refusal(array(
+        'access'   => true,
+        'language' => ($language !== '') && isset($targets[$language]),
+        'rtl'      => pg_picture_tr_rtl($language),
+        'live'     => (bool) $live,
+        'missing'  => pg_picture_tr_untranslated($texts),
+        'sent'     => isset($request['stamp']) ? (string) $request['stamp'] : '',
+        'stamp'    => $live ? pg_picture_tr_stamp($file_id, $language, $live['hash'], $texts) : '',
+        'format'   => $format,
+        'source'   => $animation ? $animation['format'] : '',
+        'size'     => $size,
+        'max'      => $limits['max']));
+
+    if (($why === 'changed') || ($why === 'stamp')) {
+        return $drop(pg_image_editor_refusal(lang('This picture or its translations changed meanwhile. Open the Languages list again.'), 409));
+    }
+
+    if ($why === 'untranslated') {
+        return $drop(pg_image_editor_refusal(lang('Every text of the picture must be translated into this language before it is drawn.'), 409));
+    }
+
+    if ($why === 'large') {
+        return $drop(pg_image_editor_refusal(lang(array('string' => 'The file is larger than this server accepts ({var:1}).', 'vars' => convert_bytes_to_string($limits['max']))), 413));
+    }
+
+    if ($why !== '') {
+        return $drop(pg_image_editor_refusal(lang('Invalid request.')));
+    }
+
+    @set_time_limit(120);
+
+    $path = FILE_DIRECTORY_PATH . '/picture-language.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.' . mt_rand() . '.tmp';
+
+    if (!pg_image_editor_upload_put($path, $bytes, $upload)) {
+        @unlink($path);
+        return $drop(pg_image_editor_refusal(lang('Sorry, the file could not be saved.')));
+    }
+
+    $fit = empty($request['fit']) ? 0 : 1;
+    $kept = pg_picture_tr_keep($file['row'], $language, array('path' => $path, 'extension' => $format), $fit, (string) $live['hash'], (int) $user['id']);
+
+    if ($kept[0]['status'] !== 'success') {
+        @unlink($path);
+        return $kept;
+    }
+
+    return array(array(
+        'status' => 'success',
+        'state'  => pg_picture_tr_list_state(array('state' => pg_picture_tr_state_after(0, 'draw'), 'fit' => $fit), count($texts), count($texts) - pg_picture_tr_untranslated($texts)),
+        'url'    => PATH . encode_url_path($kept[0]['name']) . '?v=' . $kept[0]['drawn_at']), 200);
 }
 
 /**

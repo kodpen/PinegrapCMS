@@ -1703,6 +1703,11 @@
         this.langData = null;
         this.langBusy = false;
         this.langList = null;
+        // An animation's copy being made: its language, step and stop
+        // (langMaking), the languages Draw all has not started (langQueue).
+        this.langMaking = null;
+        this.langQueue = [];
+        this.langRun = null;
     });
 
     // The button shows once the file is known to be a canvas with words.
@@ -1717,7 +1722,9 @@
             return;
         }
 
-        this.langFileId = (r.file && r.file.id) || this.opts.fileId || 0;
+        // An animation opens on the canvas or photo it was made from; its
+        // Languages list is the animation file's own.
+        this.langFileId = (r.animation && r.animation.id) || (r.file && r.file.id) || this.opts.fileId || 0;
         this.loadLanguages().then(function (data) {
             self.langBtn.hidden = !(data && data.words && data.languages && data.languages.length);
         });
@@ -1751,11 +1758,16 @@
             self.drawLanguages(M.languagesToDraw(self.langData ? self.langData.languages : []));
         } });
         this.langStatus = el('p', { class: 'pgie-note pgie-langstatus', role: 'status' });
+        // An animation's note, and the line of one saved before its save
+        // was kept, are set once the list is read (showLanguages()).
+        this.langNoteEl = el('p', { class: 'pgie-note', text: langNote(this.langData) });
+        this.langOldEl = el('p', { class: 'pgie-note pgie-langwarn', text: t('langAnimOld'), hidden: true });
         this.confirmBox = el('div', { class: 'pgie-confirm', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pgie-lang-title' }, [
             el('div', { class: 'pgie-confirm-box pgie-langbox' }, [
                 el('div', { class: 'pgie-importhead' }, [el('h2', { id: 'pgie-lang-title', text: t('languages') }), close]),
-                el('p', { class: 'pgie-note', text: t('langNote') + ' ' + t('langSame') + ' ' + t('langFixNote') }),
+                this.langNoteEl,
                 this.dirty ? el('p', { class: 'pgie-note pgie-langwarn', text: t('langUnsaved') }) : null,
+                this.langOldEl,
                 this.langList,
                 el('div', { class: 'pgie-langfoot' }, [this.langStatus, this.langAll])
             ])
@@ -1765,6 +1777,55 @@
         close.focus();
         this.loadLanguages().then(function () { self.showLanguages(); });
     };
+
+    // The box's note: an animation's copy is made from the last saved
+    // animation, and a text is corrected on the canvas it was made from.
+    function langNote(data) {
+        return (data && (data.kind === 'animation')) ? t('langAnimNote') + ' ' + t('langSame') + ' ' + t('langAnimFix')
+            : t('langNote') + ' ' + t('langSame') + ' ' + t('langFixNote');
+    }
+
+    // An animation copy's thumbnail: its first frame drawn on a canvas (a
+    // GIF, APNG or WebP plays in an img, a video shows nothing until it
+    // loads), with a play mark at its corner.
+    function animThumb(url, video) {
+        var c = el('canvas', { width: '64', height: '44', 'aria-hidden': 'true' });
+
+        function paint(src, w, h) {
+            var k = Math.min(c.width / w, c.height / h), g = c.getContext('2d');
+
+            if (!(w > 0) || !(h > 0)) {
+                return;
+            }
+
+            g.clearRect(0, 0, c.width, c.height);
+            g.drawImage(src, (c.width - w * k) / 2, (c.height - h * k) / 2, w * k, h * k);
+        }
+
+        if (video) {
+            var v = document.createElement('video');
+
+            v.muted = true;
+            v.preload = 'auto';
+            v.playsInline = true;
+            v.addEventListener('loadeddata', function () { paint(v, v.videoWidth, v.videoHeight); v.removeAttribute('src'); v.load(); }, { once: true });
+            v.src = url;
+        } else {
+            var img = new Image();
+
+            img.decoding = 'async';
+            img.onload = function () { paint(img, img.naturalWidth, img.naturalHeight); };
+            img.src = url;
+        }
+
+        return [c, el('span', { class: 'pgie-langplay', 'aria-hidden': 'true' }, [X.icon('play')])];
+    }
+
+    // A row's line while its copy is made: the step over the bar.
+    function makingLine(step) {
+        return (step.key === 'encode') ? t('langAnimEncoding') : ((step.key === 'save') ? t('langAnimSaving')
+            : t('langAnimFrame').replace('{n}', String(step.n)).replace('{m}', String(step.m)));
+    }
 
     // One row per language: the drawn picture beside its name, the state,
     // how many texts are translated, how many are corrected by hand, Draw
@@ -1781,22 +1842,38 @@
         list.textContent = '';
         list.setAttribute('aria-busy', 'false');
 
+        var anim = !!(data && (data.kind === 'animation')), makes = !anim || !!M.languageAnimSet(data.animation);
+
+        if (this.langNoteEl) {
+            this.langNoteEl.textContent = langNote(data);
+            this.langOldEl.hidden = makes;
+        }
+
         if (!data || !data.words || !data.languages.length) {
             list.appendChild(el('p', { class: 'pgie-note', text: t(data ? 'langNone' : 'langError') }));
             this.langAll.disabled = true;
             return;
         }
 
+        this.langProgress = null;
+
         data.languages.forEach(function (lang) {
             var state = lang.rtl ? '' : lang.state;
             var count = t('langCount').replace('{n}', String(lang.translated)).replace('{m}', String(lang.total));
             var missing = Math.max(0, (Number(lang.total) || 0) - (Number(lang.translated) || 0));
-            var draw = el('button', { type: 'button', class: 'pgie-btn', text: t('langDraw'), disabled: !M.languageDrawable(lang) || self.langBusy,
+            var making = anim && self.langMaking && (self.langMaking.code === lang.code) ? self.langMaking : null;
+            var waiting = anim && (self.langQueue.indexOf(lang.code) >= 0);
+            // While a copy is made its row's Draw is Cancel, until the file
+            // is sent (then it is written whatever happens).
+            var draw = making ? el('button', { type: 'button', class: 'pgie-btn', text: t('cancel'), disabled: !making.watch.cancel,
+                'aria-label': t('cancel') + ': ' + lang.name, onclick: function () {
+                    self.stopLanguages();
+                } }) : (makes ? el('button', { type: 'button', class: 'pgie-btn', text: t('langDraw'), disabled: !M.languageDrawable(lang) || self.langBusy,
                 'aria-label': t('langDraw') + ': ' + lang.name, onclick: function () {
                     self.drawLanguages([lang.code]);
-                } });
-            var fixes = Number(lang.corrected) || 0;
-            var correct = (M.languageDrawable(lang) && self.correctLanguage) ? el('button', { type: 'button', class: 'pgie-btn' + ((state === 'look') ? ' pgie-primary' : ''),
+                } }) : null);
+            var fixes = anim ? 0 : (Number(lang.corrected) || 0);
+            var correct = (!anim && M.languageDrawable(lang) && self.correctLanguage) ? el('button', { type: 'button', class: 'pgie-btn' + ((state === 'look') ? ' pgie-primary' : ''),
                 text: t('langCorrect'), disabled: self.langBusy, 'aria-label': t('langCorrect') + ': ' + lang.name, onclick: function () {
                     self.correctLanguage(lang);
                 } }) : null;
@@ -1804,43 +1881,137 @@
             // The row says what a visitor sees where it asks for a draw, and
             // why Draw waits while a text is not translated.
             var note = lang.rtl ? t('langRtl') : (missing ? t((missing === 1) ? 'langMissingOne' : 'langMissing').replace('{n}', String(missing))
-                : ((state === 'look') ? t('langLookNote') : ((state === 'out_of_date') ? t('langOutOfDateNote') : count)));
-            var img = lang.url ? el('img', { src: lang.url, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }) : null;
+                : ((state === 'look') ? t((anim ? 'langAnimLook' : 'langLookNote')) : ((state === 'out_of_date') ? t('langOutOfDateNote') : count)));
+            var open = t(anim ? 'langAnimOpen' : 'langOpen').replace('{name}', lang.name);
+            var thumb = !lang.url ? null : (anim ? animThumb(lang.url, /\.(mp4|webm)(\?|$)/i.test(lang.url))
+                : [el('img', { src: lang.url, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })]);
+            var line = el('span', { class: 'pgie-note', text: waiting ? t('langWaiting') : note });
+            var bar = null;
+
+            // The copy being made: its step and a bar in place of the line.
+            if (making) {
+                bar = el('span');
+                line.textContent = makingLine(making.step);
+                bar.style.width = making.step.pct + '%';
+                self.langProgress = { line: line, bar: bar };
+            }
 
             // A drawn picture opens at full size in a new tab.
-            list.appendChild(el('div', { class: 'pgie-langrow', 'data-lang': lang.code }, [
-                lang.url ? el('a', { class: 'pgie-langthumb pgie-checker', href: lang.url, target: '_blank', rel: 'noopener', 'aria-label': t('langOpen').replace('{name}', lang.name), title: t('langOpen').replace('{name}', lang.name) }, [img])
+            list.appendChild(el('div', { class: 'pgie-langrow' + (making ? ' pgie-langmaking' : ''), 'data-lang': lang.code }, [
+                lang.url ? el('a', { class: 'pgie-langthumb pgie-checker', href: lang.url, target: '_blank', rel: 'noopener', 'aria-label': open, title: open }, thumb)
                     : el('span', { class: 'pgie-langthumb pgie-checker' }),
                 el('span', { class: 'pgie-langname' }, [
                     el('strong', { text: lang.name }),
-                    el('span', { class: 'pgie-note', text: note }),
+                    making ? null : line,
                     fixes ? el('span', { class: 'pgie-note pgie-langfixed', text: (fixes === 1) ? t('langCorrectedOne') : t('langCorrected').replace('{n}', String(fixes)) }) : null
                 ]),
                 state ? el('span', { class: 'pgie-langstate pgie-lang-' + state, text: t(LANG_STATES[state] || 'langNotTranslated') }) : null,
-                el('span', { class: 'pgie-langacts' }, [draw, correct])
+                el('span', { class: 'pgie-langacts' }, [draw, correct]),
+                making ? el('span', { class: 'pgie-langprogress' }, [
+                    el('span', { class: 'pgie-exbar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(making.step.pct), 'aria-label': lang.name }, [bar]),
+                    line
+                ]) : null
             ]));
         });
 
-        this.langAll.disabled = this.langBusy || !M.languagesToDraw(data.languages).length;
+        this.langAll.disabled = this.langBusy || !makes || !M.languagesToDraw(data.languages).length;
     };
 
-    // Draws the languages one after another, then reads the list again.
+    // A copy's step on its row, in place: the line and the bar.
+    Editor.prototype.languageStep = function (stage, done, count) {
+        var making = this.langMaking, step = M.languageAnimStep(stage, done, count), shown = this.langProgress;
+        var hold = !!(making && making.watch.cancel);
+
+        if (!making) {
+            return;
+        }
+
+        making.step = step;
+
+        // Once the file is sent Cancel waits: the row is drawn again.
+        if (making.shown !== hold) {
+            making.shown = hold;
+            this.showLanguages();
+            return;
+        }
+
+        if (shown) {
+            shown.line.textContent = makingLine(step);
+            shown.bar.style.width = step.pct + '%';
+            shown.bar.parentNode.setAttribute('aria-valuenow', String(step.pct));
+        }
+    };
+
+    // Cancel: the copy in hand stops and nothing of it is kept; the
+    // languages Draw all had not started are left.
+    Editor.prototype.stopLanguages = function () {
+        var making = this.langMaking;
+
+        this.langQueue = [];
+
+        if (making && making.watch.cancel) {
+            making.watch.cancel();
+        }
+    };
+
+    // The box closed while a copy is made: it stops, as Cancel stops it.
+    var closeLanguages = Editor.prototype.closeConfirm;
+
+    Editor.prototype.closeConfirm = function () {
+        if (this.langMaking && this.confirmBox && this.langList && this.confirmBox.contains(this.langList)) {
+            this.stopLanguages();
+        }
+
+        return closeLanguages.apply(this, arguments);
+    };
+
+    // Draws the languages one after another, then reads the list again. An
+    // animation's copies are made one at a time with their progress on
+    // their row; the rows not started yet read Waiting, and the foot says
+    // how many are made.
     Editor.prototype.drawLanguages = function (codes) {
-        var self = this, data = this.langData, failed = false;
+        var self = this, data = this.langData, failed = false, anim = !!(data && (data.kind === 'animation')), at = 0;
 
         if (this.langBusy || !data || !codes.length) {
             return;
         }
 
         this.langBusy = true;
+        this.langQueue = anim ? codes.slice() : [];
         this.showLanguages();
         this.langStatus.textContent = t('langDrawing');
+        this.langStatus.classList.remove('pgie-error');
 
         codes.reduce(function (chain, code) {
             return chain.then(function () {
                 var lang = data.languages.filter(function (l) { return l.code === code; })[0];
+                var watch = { progress: function (stage, done, count) { self.languageStep(stage, done, count); } };
 
-                return lang ? self.drawLanguage(data, lang).then(function (r) {
+                // Cancel left this one out.
+                if (anim && (self.langQueue.indexOf(code) < 0)) {
+                    return null;
+                }
+
+                at++;
+
+                if (anim) {
+                    self.langQueue = self.langQueue.filter(function (c) { return c !== code; });
+                    self.langMaking = { code: code, step: M.languageAnimStep('base', 0, 1), watch: watch, shown: false };
+                    self.langStatus.textContent = t('langAnimMaking').replace('{n}', String(at)).replace('{m}', String(codes.length));
+                }
+
+                var made = lang ? self.drawLanguage(data, lang, watch) : null;
+
+                // Cancel works from the start until the file is sent.
+                if (anim && made) {
+                    self.languageStep('base', 0, 1);
+                }
+
+                return made ? made.then(function (r) {
+                    if (r && (r.status === 'cancelled')) {
+                        return;
+                    }
+
                     if (!r || (r.status !== 'success')) {
                         failed = (r && r.message) || t('langDrawError');
                     }
@@ -1849,6 +2020,9 @@
                 }) : null;
             });
         }, Promise.resolve()).then(function () {
+            self.langMaking = null;
+            self.langQueue = [];
+
             return self.loadLanguages();
         }).then(function () {
             self.langBusy = false;
@@ -1938,8 +2112,13 @@
     // between words past its width, smaller only past that, never under the
     // floor of its size on the picture's shorter side) or put where it is
     // corrected by hand for the language, drawn and posted.
-    Editor.prototype.drawLanguage = function (data, lang) {
+    Editor.prototype.drawLanguage = function (data, lang, watch) {
         var self = this, photo = (data.kind === 'photo');
+
+        if (data.kind === 'animation') {
+            return this.drawAnimationLanguage(data, lang, watch);
+        }
+
         var opened = photo ? M.versionOpenDoc(data.doc, this.langFileId) : M.canvasOpenDoc(data.doc);
         var put = opened ? M.languageDoc(opened, lang.texts, lang.code) : null;
 
@@ -1981,6 +2160,79 @@
             body.fit = mark ? 1 : 0;
 
             return self.request(body);
+        });
+    };
+
+    // A painter for an animation's copy: the editor's prototype with the
+    // state the save's renderer reads (animJob(), renderFrame(), the clip
+    // and sound parts), on doc, with no stage. info: the answer's
+    // animation (the photo it is drawn on and that photo's base row).
+    function animPainter(doc, info, name) {
+        var p = Object.create(Editor.prototype);
+
+        p.doc = doc;
+        p.opts = { fileId: Number(info.source) || 0, fileName: name };
+        p.file = { name: name };
+        p.versionBase = Number(info.base) || 0;
+        p.pictures = {};
+        p.textFonts = {};
+        p.layersDirty = true;
+        p.renderView = function () { /* no stage to draw */ };
+        p.showMessage = function () { /* no stage to show it on */ };
+        p.time = null;
+        p.animBase = null;
+        p.animEls = null;
+        p.animVia = null;
+        p.mixVia = null;
+        p.frameCuts = null;
+        p.clipFrames = null;
+        p.soundBufs = {};
+        p.soundCtx = null;
+        p.clipSources = {};
+        p.clipFailed = {};
+        p.clipStates = {};
+        p.clipRests = {};
+        p.clipThumbSets = {};
+        p.clipFrameSets = {};
+
+        return p;
+    }
+
+    // One language's copy of an animation: its words put in every scene it
+    // plays (M.languageDoc() with motion) and fitted scene by scene, then
+    // made by the save's own renderer with the animation's save
+    // (makeAnimationCopy()) and kept by action picture_language_animation.
+    // watch: progress(stage, done, count), and cancel set while it may stop.
+    Editor.prototype.drawAnimationLanguage = function (data, lang, watch) {
+        var self = this, info = data.animation || {}, set = M.languageAnimSet(info), mark = false;
+        var opened = (data.doc && data.doc.artboard) ? M.canvasOpenDoc(data.doc) : M.versionOpenDoc(data.doc, info.source);
+
+        watch = watch || {};
+        // Cancel before the frames start: makeAnimationCopy() reads it.
+        watch.cancel = function () { watch.stopped = true; };
+
+        if (opened) {
+            delete opened.animation;
+        }
+
+        var put = (opened && set) ? M.languageDoc(opened, lang.texts, lang.code, true) : null;
+
+        if (!put) {
+            return Promise.resolve(null);
+        }
+
+        var painter = animPainter(put.doc, info, data.name || ''), size = M.docSize(put.doc);
+
+        return painter.layersReady().then(function () {
+            var fitted = M.languageFitted(put, function (l) { return painter.textLayout(l); }, size);
+
+            mark = !!(fitted && fitted.fit);
+
+            return painter.layersReady();
+        }).then(function () {
+            return painter.makeAnimationCopy(set, {
+                action: 'picture_language_animation', file_id: self.langFileId, language: lang.code, stamp: lang.stamp, fit: mark ? 1 : 0
+            }, watch);
         });
     };
 
@@ -2039,6 +2291,12 @@
         var cache = {};
 
         return pictureLanguages(fileId, cache).then(function (data) {
+            // An animation's copies are made from its Languages list or the
+            // queue view, one at a time, never right after a Save.
+            if (data && (data.kind === 'animation')) {
+                return null;
+            }
+
             return M.languagesWaiting(data ? data.languages : []).reduce(function (chain, code) {
                 return chain.then(function () {
                     return X.drawWaiting(fileId, code, cache);

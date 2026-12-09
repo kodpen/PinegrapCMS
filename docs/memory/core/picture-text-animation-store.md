@@ -21,16 +21,16 @@ module: picture_translation
 ## What does animation.save hold?
 - The Save animation dialog's choices, sent by Save to Files (`saveAnimationFile()`, `pg_image_editor_render.js`) in `doc.animation.save`: `edge` (longest side, whole 1-8000), `fps` (1, 10, 15, 20, 24, 25 or 30), `loop` (0 forever, else 0-65535), `dither` and `sound` (true or false). Edge and fps required; any other name refused.
 - `pg_image_edit_validate()` refuses a bad one (error `animation`); `pg_image_editor_animation_doc_json()` keeps a valid one beside the server's `source`, `base`, `format`; `pg_image_editor_animation_save_of()` reads it.
-- An animation saved before this has none: it gets no copy until it is saved again, and its row says so (PA4 shows it).
+- An animation saved before this has none: it gets no copy until it is saved again, and its Languages list says so (`picture-text-animation-copy.md`).
 
 ## Which kind is an animation?
 - `pg_picture_tr_version_kind($row, $doc)`: `animation` when the newest row's `source` is `animation` and its document's member names GIF, APNG (`png`), WebP, MP4 or WebM; a PDF of the scenes is none. The member alone proves nothing.
 - `pg_picture_tr_live_doc()` answers it, with `save` (the animation's save, or null) and `base` null.
-- Until PA3 the Languages list and the panel's draw treat it as no picture; the server's job leaves it (`kind`).
+- Its copy is made by the Languages list and the queue view (`picture-text-animation-copy.md`); a still's draw refuses it; the server's job leaves it.
 - The prune keeps an animation that holds its newest version's bytes (`pg_picture_tr_holds_version()`, by sha1 or, in the object store, by size; a video's row has no width or height) and drops it once changed; `pg_picture_tr_forget()` deletes its languages' copies as a picture's.
 
-## What is not done yet?
-- The store is not written for an animation: action `animation` calls no `pg_picture_tr_saved()` and the extraction reads a still's words. PA3 turns it on with the first copy made, so no row waits with nothing to make it.
+## When is the store written?
+- At action `animation`'s save and at the extraction, since PA3: `picture-text-animation-copy.md`.
 
 ## Where is it tested?
 - `tests/picture_translation_test.php`: off the artboard, partly on, turned, no artboard; two scenes, a closed scene, a key bringing a layer in, a repeated layer id, one word in two scenes, a group's keys; the node ids; `animation.save`; the kind.

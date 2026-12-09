@@ -3997,8 +3997,45 @@
         });
     }
 
+    // The Save animation settings a language's copy of an animation is made
+    // with: the animation's own save (animation.save, kept by Save to
+    // Files) in its format (the dialog's key: gif, apng, webp, mp4, webm).
+    // Null for an animation saved before its save was kept, or a format no
+    // copy is made in: it is saved again first. Pure.
+    function languageAnimSet(animation) {
+        var save = animation && animation.save, format = animation && animation.format;
+
+        if (!save || (typeof save !== 'object') || ['gif', 'apng', 'webp', 'mp4', 'webm'].indexOf(format) < 0
+            || !(Number(save.edge) >= 1) || !(Number(save.fps) >= 1)) {
+            return null;
+        }
+
+        return {
+            format: format, edge: Math.round(Number(save.edge)), fps: Math.round(Number(save.fps)),
+            loop: Math.max(0, Math.round(Number(save.loop) || 0)), dither: save.dither !== false, sound: save.sound !== false
+        };
+    }
+
+    // A copy's step as its row shows it, from the renderer's stage
+    // (animJob()): the frames with their count (the base and the sound's
+    // mix come before the first frame), then encoding, then saving; pct is
+    // the bar's width. Pure.
+    function languageAnimStep(stage, done, count) {
+        var m = Math.max(1, Number(count) || 1), n = Math.min(m, Math.max(0, Number(done) || 0));
+
+        if ((stage === 'audio') || (stage === 'encode')) {
+            return { key: 'encode', n: m, m: m, pct: 92 };
+        }
+
+        if (stage === 'upload') {
+            return { key: 'save', n: m, m: m, pct: 97 };
+        }
+
+        return { key: 'frames', n: (stage === 'frames') ? n : 0, m: m, pct: Math.round(5 + 85 * ((stage === 'frames') ? n : 0) / m) };
+    }
+
     var ARTBOARD = {
-        LANGUAGE_FLOOR: LANGUAGE_FLOOR, languageFloor: languageFloor, languageFit: languageFit, languageRoom: languageRoom, languagePlace: languagePlace,
+        LANGUAGE_FLOOR: LANGUAGE_FLOOR, languageAnimSet: languageAnimSet, languageAnimStep: languageAnimStep, languageFloor: languageFloor, languageFit: languageFit, languageRoom: languageRoom, languagePlace: languagePlace,
         languageWrap: languageWrap, languageWraps: languageWraps, languageFitted: languageFitted, languageDoc: languageDoc,
         languageScenes: languageScenes, languageNodeId: languageNodeId, languageKeyScale: languageKeyScale, sha1Hex: sha1Hex,
         languageCorrection: languageCorrection, languageCorrect: languageCorrect, languageCorrected: languageCorrected, languageDrawable: languageDrawable, languagesToDraw: languagesToDraw,

@@ -24,4 +24,4 @@ module: picture_translation
 - `tests/picture_language_scenes_test.php` on `tests/fixtures/picture_language/scenes.json` (10 cases: two scenes, a repeat, a size key and the same text without, typed letters, a wrap keeping its motion, a correction in a closed scene, the mark, a long node id, one scene), PHP and Node; the reader's node ids put back; a still unchanged; the key scale.
 
 ## What uses it?
-- Nothing yet: the copy made in the Artifact Canvas (PA3) passes `motion` true.
+- The copy made in the Artifact Canvas passes `motion` true (`drawAnimationLanguage()`, `picture-text-animation-copy.md`).

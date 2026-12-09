@@ -205,6 +205,21 @@
         }
     };
 
+    // A language's copy asks the sound's codecs too before it is made.
+    var animReady = Editor.prototype.animReady;
+
+    Editor.prototype.animReady = function () {
+        var self = this;
+
+        return animReady.call(this).then(function () {
+            return self.mixVia ? null : mixCaps().then(function (via) {
+                self.mixVia = via;
+            }, function () {
+                self.mixVia = {};
+            });
+        });
+    };
+
     // A picture with music saves as a video too, nothing else moving.
     var animMoves = Editor.prototype.animMoves;
 

@@ -6,7 +6,7 @@ module: picture_translation, output
 
 ## When does a panel page draw?
 - `output_footer()` prints `pg_picture_tr_auto_tag()`: the Artifact Canvas's loader (`pg_image_editor_includes()`) and `<script id="pg_picture_auto" defer>` with `data-rows` (file id and language only). Only for a signed-in person, only while the mark is set (`pg_picture_tr_marked()`, no query while it is clear) and the person's queue (`pg_picture_tr_queue()`, folders they may edit, not in the Recycle Bin) is not empty. Never on the site's pages, nor in `output_footer_secure()`.
-- The queue view (`#pg_pq`, "Draw the waiting pictures") draws its own rows: the script does nothing there, though the footer still asks the queue once for its tag.
+- The queue view (`#pg_pq`, "Draw the waiting pictures") draws its own rows: the script does nothing there, though the footer still asks the queue once for its tag. The tag leaves animations out (`pg_picture_tr_queue(200, false)`).
 
 ## How does it draw?
 - 3 s after the page loads, once the tab is visible and the browser idle (`requestIdleCallback`), one tab of the browser takes the lock `pg-picture-draw` (`navigator.locks` with `ifAvailable`; without it, a lease `pg_picture_draw_lease` in `localStorage`, 60 s, renewed every 20 s while it draws; with neither, the tab draws on its own). A tab refused looks again every 30 s while visible.
@@ -19,7 +19,8 @@ module: picture_translation, output
 - Used by the queue view (`picture_queue.js`), the background draw and the Artifact Canvas after a Save: no copy in either script. The background draw reads the languages again in each run.
 
 ## What does the Artifact Canvas do after a Save?
-- A Save of the file its Languages list belongs to (the same file id, so not a copy) draws that picture's rows at once once the editor has closed (`PgImageEditor.parts.drawPicture()`): the languages whose row waits or is out of date (`queued` in the `picture_languages` answer) and whose every text is translated (`M.languagesWaiting()`). A language without a row is shown by no page and is not drawn. Only when the list had words and languages at open.
+- A Save of the file its Languages list belongs to (the same file id, so not a copy) draws that picture's rows at once once the editor has closed (`PgImageEditor.parts.drawPicture()`): the languages whose row waits or is out of date (`queued` in the `picture_languages` answer) and whose every text is translated (`M.languagesWaiting()`). A language without a row is shown by no page and is not drawn.
+- Only when the list had words and languages at open; never an animation (`picture-text-animation-copy.md`).
 - A page that reloads after the save cuts it; the footer's tag on the next page takes the rest.
 
 ## Where is it tested?
