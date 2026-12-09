@@ -943,29 +943,35 @@ function pg_picture_tr_language_place($src, $room, $before, $after)
  * new document, by layer id each text layer whose words changed as it
  * was, to fit the new words to, and with the language's code, by layer id
  * each text's correction by hand (pg_image_edit_correction() of its
- * corrections[code]), drawn in place of the fit. Twin of M.languageDoc(),
- * run on the same fixtures (tests/fixtures/picture_language/doc.json,
- * correct.json). Pure.
+ * corrections[code]), drawn in place of the fit. An animation's document
+ * ($motion) is read over the scenes it plays (pg_picture_tr_anim_scenes()):
+ * each scene's words are put by their node ids
+ * (pg_picture_tr_anim_node_id()), a layer whose word was a repeat takes the
+ * translation of the same text, and scenes lists each scene's source and
+ * corrected (key: null for doc.layers, else its index in doc.scenes); the
+ * open scene's are also the answer's own. Twin of M.languageDoc(), run on
+ * the same fixtures (tests/fixtures/picture_language/doc.json,
+ * correct.json, scenes.json). Pure.
  *
- * @param mixed       $doc   the document, arrays or objects
- * @param array       $texts pg_picture_tr_language_texts(): id, field, text
- *                           (null where none is translated)
- * @param string|null $code  the language, null to read no correction
- * @return array|null doc, source, corrected; null without a list of layers
+ * @param mixed       $doc    the document, arrays or objects
+ * @param array       $texts  pg_picture_tr_language_texts(): id, field, text
+ *                            (null where none is translated)
+ * @param string|null $code   the language, null to read no correction
+ * @param bool        $motion an animation's document
+ * @return array|null doc, source, corrected (and motion, scenes for an
+ *                    animation); null without a list of layers
  */
-function pg_picture_tr_language_doc($doc, $texts, $code = null)
+function pg_picture_tr_language_doc($doc, $texts, $code = null, $motion = false)
 {
     $doc = is_object($doc) ? json_decode((string) json_encode($doc), true) : $doc;
     $layers = (is_array($doc) && isset($doc['layers'])) ? $doc['layers'] : null;
 
     // Array.isArray(): a list, not a keyed object.
-    if (!is_array($layers) || ($layers && (array_keys($layers) !== range(0, count($layers) - 1)))) {
+    if (!pg_picture_tr_language_list($layers)) {
         return null;
     }
 
     $by = array();
-    $source = array();
-    $corrected = array();
 
     foreach ((array) $texts as $text) {
         if (is_array($text) && isset($text['text']) && is_string($text['text']) && ($text['text'] !== '')) {
@@ -973,18 +979,166 @@ function pg_picture_tr_language_doc($doc, $texts, $code = null)
         }
     }
 
+    if (!$motion) {
+        $put = pg_picture_tr_language_put($doc['layers'], $by, $code);
+
+        return array('doc' => $doc, 'source' => $put['source'], 'corrected' => $put['corrected']);
+    }
+
+    $scenes = pg_picture_tr_language_scenes($doc);
+    $repeats = array();
+
+    // A word met again was kept once, at its first node: its translation
+    // is the one of its text (pg_picture_tr_anim_words()).
+    foreach ($scenes as $scene) {
+        $list = ($scene['key'] === null) ? $doc['layers'] : $doc['scenes'][$scene['key']]['layers'];
+
+        foreach ($list as $layer) {
+            $word = pg_picture_tr_language_word($layer);
+            $key = $word ? pg_picture_tr_anim_node_id($scene['id'], $word['id']) . "\n" . $word['field'] : '';
+
+            if ($word && array_key_exists($key, $by) && !array_key_exists($word['text'], $repeats)) {
+                $repeats[$word['text']] = $by[$key];
+            }
+        }
+    }
+
+    $answer = array('doc' => $doc, 'source' => array(), 'corrected' => array(), 'motion' => true, 'scenes' => array());
+
+    foreach ($scenes as $scene) {
+        if ($scene['key'] === null) {
+            $put = pg_picture_tr_language_put($answer['doc']['layers'], $by, $code, $scene['id'], $repeats);
+            $answer['source'] = $put['source'];
+            $answer['corrected'] = $put['corrected'];
+        } else {
+            $put = pg_picture_tr_language_put($answer['doc']['scenes'][$scene['key']]['layers'], $by, $code, $scene['id'], $repeats);
+        }
+
+        $answer['scenes'][] = array('id' => $scene['id'], 'key' => $scene['key'], 'source' => $put['source'], 'corrected' => $put['corrected']);
+    }
+
+    return $answer;
+}
+
+/**
+ * Whether a value is a JSON list (Array.isArray()), not a keyed object.
+ * Pure.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function pg_picture_tr_language_list($value)
+{
+    return is_array($value) && (!$value || (array_keys($value) === range(0, count($value) - 1)));
+}
+
+/**
+ * The scenes of an animation's document a language's words are put in, in
+ * play order, as pg_picture_tr_anim_scenes() reads them: each its id and
+ * where its layers are (key null for doc.layers, the open scene's, else its
+ * index in doc.scenes). The open scene is listed once; an entry whose
+ * layers are no list has none to put. Twin of the editor's
+ * languageScenes(). Pure.
+ *
+ * @param array $doc the array decode
+ * @return array of array(id, key)
+ */
+function pg_picture_tr_language_scenes($doc)
+{
+    $scenes = pg_picture_tr_anim_scenes($doc);
+
+    if (!$scenes || ($scenes[0]['id'] === '') || !pg_picture_tr_language_list($doc['scenes'])) {
+        return array(array('id' => '', 'key' => null));
+    }
+
+    $list = array();
+    $open = false;
+
+    foreach ($doc['scenes'] as $i => $entry) {
+        if (!is_array($entry) || !isset($entry['id']) || !is_string($entry['id']) || ($entry['id'] === '')) {
+            continue;
+        }
+
+        if ($entry['id'] === $doc['scene']) {
+            if (!$open) {
+                $list[] = array('id' => $entry['id'], 'key' => null);
+            }
+
+            $open = true;
+        } elseif (isset($entry['layers']) && pg_picture_tr_language_list($entry['layers'])) {
+            $list[] = array('id' => $entry['id'], 'key' => $i);
+        }
+    }
+
+    return $list;
+}
+
+/**
+ * A layer's word as an animation's reader keys it: a shown text or
+ * sticker's label with a string id of at most 64 bytes, its text
+ * normalized as a page's plain text is (pg_tr_normalize()); null for any
+ * other layer. Twin of the editor's languageWord(). Pure.
+ *
+ * @param mixed $layer
+ * @return array|null id, field, text
+ */
+function pg_picture_tr_language_word($layer)
+{
+    $type = (is_array($layer) && isset($layer['type'])) ? $layer['type'] : '';
+    $field = ($type === 'text') ? 'text' : (($type === 'sticker') ? 'label' : '');
+
+    if (($field === '') || !empty($layer['hidden']) || !isset($layer['id']) || !is_string($layer['id']) || ($layer['id'] === '') || (strlen($layer['id']) > 64)
+        || !isset($layer[$field]) || !is_string($layer[$field])) {
+        return null;
+    }
+
+    pg_tr_load();
+    $text = pg_tr_normalize($layer[$field], 'text');
+
+    return ($text === '') ? null : array('id' => $layer['id'], 'field' => $field, 'text' => $text);
+}
+
+/**
+ * A language's words put into one list of layers: by layer id and field,
+ * or in an animation's scene ($scene_id not null) by the node id
+ * (pg_picture_tr_anim_node_id()) and, for a word kept at another node, by
+ * its text ($repeats). Pure but for the list it changes.
+ *
+ * @param array       $layers   the list, changed in place
+ * @param array       $by       translation by "id\nfield"
+ * @param string|null $code     the language, null to read no correction
+ * @param string|null $scene_id the scene's id, null for a still
+ * @param array       $repeats  translation by normalized source text
+ * @return array source, corrected by layer id
+ */
+function pg_picture_tr_language_put(&$layers, $by, $code, $scene_id = null, $repeats = array())
+{
+    $source = array();
+    $corrected = array();
+
     foreach ($layers as $i => $layer) {
         $type = (is_array($layer) && isset($layer['type'])) ? $layer['type'] : '';
         $field = ($type === 'text') ? 'text' : (($type === 'sticker') ? 'label' : '');
         $id = (is_array($layer) && isset($layer['id']) && is_scalar($layer['id'])) ? (string) $layer['id'] : '';
-        $key = $id . "\n" . $field;
         $fix = (($code !== null) && ($id !== '')) ? pg_picture_tr_language_correction($layer, $code) : null;
 
         if ($fix) {
             $corrected[$id] = $fix;
         }
 
-        if (($field === '') || ($id === '') || !array_key_exists($key, $by) || ($by[$key] === (isset($layer[$field]) ? $layer[$field] : null))) {
+        if (($field === '') || ($id === '')) {
+            continue;
+        }
+
+        $key = (($scene_id === null) ? $id : pg_picture_tr_anim_node_id($scene_id, $id)) . "\n" . $field;
+        $text = array_key_exists($key, $by) ? $by[$key] : null;
+
+        if (($text === null) && ($scene_id !== null)) {
+            $word = pg_picture_tr_language_word($layer);
+            $text = ($word && array_key_exists($word['text'], $repeats)) ? $repeats[$word['text']] : null;
+        }
+
+        if (($text === null) || ($text === (isset($layer[$field]) ? $layer[$field] : null))) {
             continue;
         }
 
@@ -992,10 +1146,10 @@ function pg_picture_tr_language_doc($doc, $texts, $code = null)
             $source[$id] = $layer;
         }
 
-        $doc['layers'][$i][$field] = $by[$key];
+        $layers[$i][$field] = $text;
     }
 
-    return array('doc' => $doc, 'source' => $source, 'corrected' => $corrected);
+    return array('source' => $source, 'corrected' => $corrected);
 }
 
 /**
@@ -1087,7 +1241,11 @@ function pg_picture_tr_language_corrected_put(&$layer, $fix, $layout, $board)
  * size on the artboard's shorter side, and put by
  * pg_picture_tr_language_place(); a text corrected by hand for the
  * language is put by pg_picture_tr_language_corrected_put() instead, and
- * marks the draw only past the picture's edge. Pure but for $layout.
+ * marks the draw only past the picture's edge. An animation's document
+ * (put's motion) is fitted scene by scene, each in its own layers, its
+ * rooms read at rest, a text with size keys fitted at its largest key
+ * (pg_picture_tr_language_key_scale()); its motion is kept. Pure but for
+ * $layout.
  *
  * @param array    $put    pg_picture_tr_language_doc()
  * @param callable $layout a text layer => its laid out box (w, h), null
@@ -1104,19 +1262,57 @@ function pg_picture_tr_language_fitted($put, $layout)
         'w' => (isset($board['width']) && is_numeric($board['width'])) ? (float) $board['width'] : 0.0,
         'h' => (isset($board['height']) && is_numeric($board['height'])) ? (float) $board['height'] : 0.0,
     );
+    $motion = !empty($put['motion']);
+    $scenes = ($motion && isset($put['scenes'])) ? $put['scenes'] : array(array('key' => null, 'source' => $put['source'], 'corrected' => isset($put['corrected']) ? $put['corrected'] : array()));
+
+    foreach ($scenes as $scene) {
+        if ($scene['key'] === null) {
+            $off = pg_picture_tr_language_fit_layers($doc['layers'], $scene['source'], $scene['corrected'], $layout, $size, $motion);
+        } else {
+            $off = pg_picture_tr_language_fit_layers($doc['scenes'][$scene['key']]['layers'], $scene['source'], $scene['corrected'], $layout, $size, $motion);
+        }
+
+        if ($off === null) {
+            return null;
+        }
+
+        $mark = $mark || $off;
+    }
+
+    return array('doc' => $doc, 'fit' => $mark ? 1 : 0);
+}
+
+/**
+ * The changed texts of one list of layers fitted (pg_picture_tr_language_fitted()):
+ * the rooms read first, in this list alone. Twin of the editor's
+ * languageFitLayers(). Pure but for $layout and the list it changes.
+ *
+ * @param array    $layers    the list, changed in place
+ * @param array    $source    by layer id, the text as it was
+ * @param array    $corrected by layer id, its correction by hand
+ * @param callable $layout
+ * @param array    $size      the picture's w, h
+ * @param bool     $motion    an animation's: a text is fitted at its
+ *                            largest size key
+ * @return bool|null whether a text is marked; null when one cannot be
+ *                   laid out
+ */
+function pg_picture_tr_language_fit_layers(&$layers, $source, $corrected, $layout, $size, $motion)
+{
+    $mark = false;
     $side = min($size['w'], $size['h']);
     $rooms = array();
-    $corrected = isset($put['corrected']) ? $put['corrected'] : array();
+    $view = array('layers' => $layers);
 
-    foreach ($doc['layers'] as $layer) {
+    foreach ($layers as $layer) {
         $id = (is_array($layer) && isset($layer['id']) && is_scalar($layer['id'])) ? (string) $layer['id'] : '';
 
-        if (($id !== '') && isset($put['source'][$id]) && !isset($corrected[$id])) {
-            $rooms[$id] = pg_picture_tr_language_room($put['doc'], $id, $size);
+        if (($id !== '') && isset($source[$id]) && !isset($corrected[$id])) {
+            $rooms[$id] = pg_picture_tr_language_room($view, $id, $size);
         }
     }
 
-    foreach ($doc['layers'] as $i => $layer) {
+    foreach ($layers as $i => $layer) {
         $id = (is_array($layer) && isset($layer['id']) && is_scalar($layer['id'])) ? (string) $layer['id'] : '';
 
         if (($id !== '') && isset($corrected[$id])) {
@@ -1128,16 +1324,16 @@ function pg_picture_tr_language_fitted($put, $layout)
 
             // A hidden text is not drawn: its place marks nothing.
             $mark = $mark || ($off && empty($layer['hidden']));
-            $doc['layers'][$i] = $layer;
+            $layers[$i] = $layer;
 
             continue;
         }
 
-        if (($id === '') || !isset($put['source'][$id])) {
+        if (($id === '') || !isset($source[$id])) {
             continue;
         }
 
-        $src = $put['source'][$id];
+        $src = $source[$id];
         $room = $rooms[$id];
         $before = call_user_func($layout, $src);
         $wide = call_user_func($layout, $layer);
@@ -1148,8 +1344,9 @@ function pg_picture_tr_language_fitted($put, $layout)
 
         $w0 = (isset($src['w']) && is_numeric($src['w'])) ? (float) $src['w'] : 0.0;
         $h0 = (isset($src['h']) && is_numeric($src['h'])) ? (float) $src['h'] : 0.0;
-        $roomW = $room ? $before['w'] + $room['w'] - $w0 : 0.0;
-        $roomH = $room ? $before['h'] + $room['h'] - $h0 : 0.0;
+        $grow = $motion ? pg_picture_tr_language_key_scale($src) : 1.0;
+        $roomW = $room ? $before['w'] + max($w0, $room['w'] / $grow) - $w0 : 0.0;
+        $roomH = $room ? $before['h'] + max($h0, $room['h'] / $grow) - $h0 : 0.0;
 
         if ($room && ($wide['w'] > $roomW + 1e-9)) {
             $wide = pg_picture_tr_language_wrapped($layer, $wide, $layout, $roomW, $roomH);
@@ -1170,10 +1367,34 @@ function pg_picture_tr_language_fitted($put, $layout)
         $layer['w'] = $after['w'];
         $layer['h'] = $after['h'];
         $mark = $mark || $fit['mark'];
-        $doc['layers'][$i] = $layer;
+        $layers[$i] = $layer;
     }
 
-    return array('doc' => $doc, 'fit' => $mark ? 1 : 0);
+    return $mark;
+}
+
+/**
+ * The largest size a text reaches by its keys (anim.keys' scale, as
+ * M.keyList() keeps it: a number, 0.05 to 10), never under its rest size
+ * of 1: an animation's translated text is fitted at it, so its room
+ * (read at rest) is shared out by it. Twin of the editor's
+ * languageKeyScale(). Pure.
+ *
+ * @param mixed $layer
+ * @return float
+ */
+function pg_picture_tr_language_key_scale($layer)
+{
+    $keys = (is_array($layer) && isset($layer['anim']['keys']) && is_array($layer['anim']['keys'])) ? $layer['anim']['keys'] : array();
+    $most = 1.0;
+
+    foreach ($keys as $key) {
+        if (is_array($key) && isset($key['scale']) && (is_int($key['scale']) || is_float($key['scale'])) && is_finite((float) $key['scale'])) {
+            $most = max($most, min(10.0, (float) $key['scale']));
+        }
+    }
+
+    return $most;
 }
 
 /**
