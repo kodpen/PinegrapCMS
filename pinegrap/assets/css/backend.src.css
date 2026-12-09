@@ -39137,6 +39137,17 @@ select.pg-input {
   gap: 8px;
   margin-top: 8px;
 }
+/* An animation's copy on a row of "Draw the waiting pictures": the frame
+   count over a thin bar under the row's line. */
+.pg-pq-step {
+  margin-top: 6px;
+  font-size: var(--pg-text-2);
+}
+.pg-pq-progress.progress {
+  height: 4px;
+  margin-top: 4px;
+  background: var(--pg-bg-2);
+}
 .pg-list-row-place {
   font-size: var(--pg-text-meta);
   color: var(--pg-fg-3);

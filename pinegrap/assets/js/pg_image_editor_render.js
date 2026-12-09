@@ -735,12 +735,16 @@
     // its frames, encoder, video path and sound) with the animation's save
     // (set, M.languageAnimSet()) on this editor's document, never the
     // dialog; the file sent as Save to Files sends one (uploadSend()), with
-    // head naming the action. watch.progress(stage, done, count) follows
-    // it; watch.cancel is a function that stops it until the file is sent,
-    // then null (the file is written whatever happens). Answers the
-    // server's answer, { status: 'cancelled' } or { status: 'error', message }.
+    // head naming the action. Before the frames its size is estimated as
+    // the dialog estimates it (animJob() with estimate); one over the
+    // server's limit (animationLimit, M.animFits()) is not made.
+    // watch.progress(stage, done, count) follows it; watch.cancel is a
+    // function that stops it after the frame in hand until the file is
+    // sent, then null (the file is written whatever happens). Answers the
+    // server's answer, { status: 'cancelled' }, { status: 'large', message }
+    // or { status: 'error', message }.
     Editor.prototype.makeAnimationCopy = function (set, head, watch) {
-        var self = this, job = null;
+        var self = this, job = null, LARGE = {};
 
         watch = watch || {};
 
@@ -771,10 +775,34 @@
                 throw new Error(t('langAnimFormat'));
             }
 
+            var limit = Number(config().animationLimit) || 0;
+
+            if (!limit) {
+                return true;
+            }
+
+            job = self.animJob(set, true, function () {});
+
+            return job.promise.then(function (r) {
+                return M.animFits(r && r.bytes, limit);
+            });
+        }).then(function (fits) {
+            if (cancelled || (fits === null)) {
+                return null;
+            }
+
+            if (!fits) {
+                return LARGE;
+            }
+
             job = self.animJob(set, false, progress);
 
             return job.promise;
         }).then(function (blob) {
+            if (blob === LARGE) {
+                return { status: 'large', message: t('langAnimLarge') };
+            }
+
             if (cancelled || !blob) {
                 return { status: 'cancelled' };
             }

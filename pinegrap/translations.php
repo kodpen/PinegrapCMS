@@ -117,18 +117,31 @@ if ($group !== '') {
 // by the translation job (pg_picture_tr_draw_due()). A Look by hand row's
 // button opens the canvas on that language's view (data-pg-image-language).
 if (($group === 'pictures') && !empty($_GET['draw'])) {
-    $queue = pg_picture_tr_queue();
+    $queue = pg_picture_tr_queue_kinds();
     $queue_back = 'translations.php?' . http_build_query(array('language' => $language, 'group' => 'pictures'));
     $queue_rows = '';
     $open_picture_label = lang('Edit in Artifact Canvas');
+    $queue_left = 0;
 
-    foreach ($queue as $queue_item) {
+    // An animation's row names its kind and length and has a thin bar for
+    // its copy's frames; one found too large to copy (its source as saved
+    // now) ends at once with its note and the Artifact Canvas, and is not
+    // tried again until it is saved again.
+    foreach ($queue as $queue_index => $queue_item) {
+        $queue_anim = $queue_item['animation'];
+        $queue_large = !empty($queue_item['large']);
+        $queue_kind = $queue_anim ? '<span class="pg-list-row-time pg-tabular text-nowrap">' . h(str_replace(array('{kind}', '{n}'), array($queue_anim['label'], (string) $queue_anim['seconds']), lang('{kind}, {n} s'))) . '</span>' : '';
+        $queue_language = $queue_anim ? '' : ' data-pg-image-language="' . h($queue_item['language']) . '"';
+        $queue_left += $queue_large ? 0 : 1;
+        $queue[$queue_index]['status'] = $queue_large ? 'large' : 'waiting';
         $queue_rows .= '<li class="pg-list-row" data-pq-row="1">
-                <span class="pg-icon-tile" aria-hidden="true"><i class="bi bi-image"></i></span>
+                <span class="pg-icon-tile" aria-hidden="true"><i class="bi ' . ($queue_anim ? 'bi-film' : 'bi-image') . '"></i></span>
                 <div class="pg-list-row-main">
-                    <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($queue_item['name']) . '</span><span class="pg-pill pg-tone-gray text-nowrap">' . lang('Waiting') . '</span></div>
-                    <div class="pg-list-row-text"><span' . $text_lang($queue_item['language']) . '>' . h($queue_item['label']) . '</span><span data-pq-reason="1"> · ' . (($queue_item['state'] === 2) ? lang('Out of date') : lang('Not drawn yet')) . '</span><span class="d-block" data-pq-note="1" hidden></span></div>
-                    <div class="pg-list-row-actions" data-pq-edit="1" hidden><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-image-edit="' . h($queue_item['name']) . '" data-pg-image-language="' . h($queue_item['language']) . '" title="' . h($open_picture_label) . '">' . pg_design_canvas_icon_one_colour('') . lang('Edit in Artifact Canvas') . '</button></div>
+                    <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($queue_item['name']) . '</span>' . $queue_kind . '<span class="pg-pill ' . ($queue_large ? 'pg-tone-amber' : 'pg-tone-gray') . ' text-nowrap">' . ($queue_large ? lang('Too large to copy') : lang('Waiting')) . '</span></div>
+                    <div class="pg-list-row-text"><span' . $text_lang($queue_item['language']) . '>' . h($queue_item['label']) . '</span><span data-pq-reason="1"' . ($queue_large ? ' hidden' : '') . '> · ' . (($queue_item['state'] === 2) ? lang('Out of date') : lang('Not drawn yet')) . '</span></div>
+                    <div class="pg-text-2 mt-1" data-pq-note="1"' . ($queue_large ? '>' . lang('Save the animation smaller in the Artifact Canvas.') : ' hidden>') . '</div>' . ($queue_anim ? '
+                    <div class="pg-pq-step" data-pq-step="1" hidden><span class="pg-text-2 pg-tabular" data-pq-step-text="1"></span><div class="progress pg-pq-progress" role="progressbar" aria-label="' . h($queue_item['name']) . '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-bar" style="width: 0%"></div></div></div>' : '') . '
+                    <div class="pg-list-row-actions" data-pq-edit="1"' . ($queue_large ? '' : ' hidden') . '><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-image-edit="' . h($queue_item['name']) . '"' . $queue_language . ' title="' . h($open_picture_label) . '">' . pg_design_canvas_icon_one_colour('') . lang('Edit in Artifact Canvas') . '</button></div>
                 </div>
             </li>';
     }
@@ -149,6 +162,11 @@ if (($group === 'pictures') && !empty($_GET['draw'])) {
             'drawn'      => lang('Picture drawn'),
             'look'       => lang('Look by hand'),
             'skipped'    => lang('Not every text is translated'),
+            'large'      => lang('Too large to copy'),
+            'largeNote'  => lang('Save the animation smaller in the Artifact Canvas.'),
+            'frame'      => lang('Frame {n} of {m}'),
+            'encoding'   => lang('Encoding…'),
+            'saving'     => lang('Saving…'),
             'failed'     => lang('The picture could not be drawn.'),
             'left'       => lang('{n} left'),
             'stopped'    => lang('Stopped: {n} left'),
@@ -160,8 +178,8 @@ if (($group === 'pictures') && !empty($_GET['draw'])) {
             'resume'     => lang('Continue'))))) . '">
         <div class="pg-toolbar d-flex flex-wrap align-items-center gap-3 mb-5">
             <a class="pg-button pg-button-quiet" href="' . h($queue_back) . '"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . lang('Back to the pictures') . '</a>
-            <span class="pg-toolbar-grow pg-text-2 pg-tabular" id="pg_pq_left" role="status" aria-live="polite">' . ($queue ? h(str_replace('{n}', (string) count($queue), lang('{n} left'))) : lang('Nothing is waiting to be drawn.')) . '</span>
-            <button type="button" class="pg-button pg-button-quiet" id="pg_pq_stop"' . ($queue ? '' : ' hidden') . '>' . lang('Stop') . '</button>
+            <span class="pg-toolbar-grow pg-text-2 pg-tabular" id="pg_pq_left" role="status" aria-live="polite">' . ($queue ? h(str_replace('{n}', (string) $queue_left, lang('{n} left'))) : lang('Nothing is waiting to be drawn.')) . '</span>
+            <button type="button" class="pg-button pg-button-quiet" id="pg_pq_stop"' . ($queue_left ? '' : ' hidden') . '>' . lang('Stop') . '</button>
         </div>
         <section class="pg-card p-5" aria-labelledby="pg_pq_title">
             <h2 class="pg-title-section" id="pg_pq_title">' . lang('Waiting pictures') . '</h2>
@@ -1348,7 +1366,7 @@ echo pg_page_shell(array(
                         </button>
                     </div>
                     <div class="card-body pt-0 px-0 pg-tr-list">' . $output_index_note . (($group === 'ui') ? '<div class="small fg-secondary py-3 border-bottom"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . lang('The texts of the cookie window: the notice, its settings and what each cookie is for. This language has no language file, so the window is translated here; until a text is translated, the English wording is shown. The rest of the software\'s wording is not translated here.') . '</div>' : '')
-                        . (($group === 'pictures') ? '<div class="small fg-secondary py-3 border-bottom"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . lang('The texts of pictures made in the Artifact Canvas whose words are text layers. A picture is listed once a page that shows it is saved in the Visual Page Editor or opened in another language; a photo or an uploaded picture whose words are in its pixels is not. Once all of a language\'s texts are translated, its picture is drawn by itself: by an open panel, or, with nobody in the panel, by the server where it can. "Draw the waiting pictures" draws them now.') . '</div>' : '')
+                        . (($group === 'pictures') ? '<div class="small fg-secondary py-3 border-bottom"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . lang('The texts of pictures made in the Artifact Canvas whose words are text layers. A picture is listed once a page that shows it is saved in the Visual Page Editor or opened in another language; a photo or an uploaded picture whose words are in its pixels is not. Once all of a language\'s texts are translated, its picture is drawn by itself: by an open panel, or, with nobody in the panel, by the server where it can. "Draw the waiting pictures" draws them now.') . ' ' . lang('An animation or a video is made by an open panel too; a long one only on "Draw the waiting pictures".') . '</div>' : '')
                         . $output_bulk . $output_rows . $output_selection_bar . '
                         ' . ($output_pagination !== '' ? '<div class="d-flex justify-content-center pt-5">' . $output_pagination . '</div>' : '') . '
                     </div>

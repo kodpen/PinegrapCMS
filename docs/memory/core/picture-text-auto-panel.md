@@ -5,12 +5,13 @@ module: picture_translation, output
 ---
 
 ## When does a panel page draw?
-- `output_footer()` prints `pg_picture_tr_auto_tag()`: the Artifact Canvas's loader (`pg_image_editor_includes()`) and `<script id="pg_picture_auto" defer>` with `data-rows` (file id and language only). Only for a signed-in person, only while the mark is set (`pg_picture_tr_marked()`, no query while it is clear) and the person's queue (`pg_picture_tr_queue()`, folders they may edit, not in the Recycle Bin) is not empty. Never on the site's pages, nor in `output_footer_secure()`.
-- The queue view (`#pg_pq`, "Draw the waiting pictures") draws its own rows: the script does nothing there, though the footer still asks the queue once for its tag. The tag leaves animations out (`pg_picture_tr_queue(200, false)`).
+- `output_footer()` prints `pg_picture_tr_auto_tag()`: the Artifact Canvas's loader (`pg_image_editor_includes()`) and `<script id="pg_picture_auto" defer>` with `data-rows` (file id, language, `anim` on an animation's row: `picture-text-animation-queue.md`). Only for a signed-in person, only while the mark is set (`pg_picture_tr_marked()`, no query while it is clear) and the person's queue (folders they may edit, not binned) is not empty.
+- Never on the site's pages, nor in `output_footer_secure()`.
+- The queue view (`#pg_pq`, "Draw the waiting pictures") draws its own rows: the script does nothing there, though the footer still asks the queue once for its tag. The tag reads `pg_picture_tr_queue_kinds(200)`.
 
 ## How does it draw?
 - 3 s after the page loads, once the tab is visible and the browser idle (`requestIdleCallback`), one tab of the browser takes the lock `pg-picture-draw` (`navigator.locks` with `ifAvailable`; without it, a lease `pg_picture_draw_lease` in `localStorage`, 60 s, renewed every 20 s while it draws; with neither, the tab draws on its own). A tab refused looks again every 30 s while visible.
-- It loads the Artifact Canvas bundle (`pgImageEditor.load()`) only then, and draws the rows one at a time in the queue's order (picture name, language), waiting for an idle moment before each.
+- It loads the Artifact Canvas bundle (`pgImageEditor.load()`) only then, and draws the rows one at a time in the queue's order (picture name, language), stills before animations and at most one animation under its bound (`picture-text-animation-queue.md`), waiting for an idle moment before each.
 - Hidden, it stops after the row being drawn and lets the lock go; shown again it goes on from the next row. A row is tried once in a page view: one that failed waits for the next page. Nothing is shown on the page.
 
 ## What is the queue's drawing, and who shares it?

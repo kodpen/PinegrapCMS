@@ -2744,3 +2744,267 @@ function pg_picture_tr_queue($limit = 200, $animations = true)
 
     return $items;
 }
+
+/* ---------------------------------------------------------------------------
+   An animation's row in the queue: its kind, its length, too large to copy
+   ---------------------------------------------------------------------------
+   The queue view names an animation's kind and length beside its name; the
+   panel's background draw takes the stills first and an animation under a
+   bound of its own (assets/js/picture_auto.js). Before a copy is made its
+   size is estimated with the Save animation dialog's numbers; one over the
+   upload limit is recorded here, by the source's document hash, and is not
+   tried again until the source is saved again. The record is a file in
+   data/temp, as the waiting mark: no table. */
+
+/**
+ * The query of the animations among the queue's files: each file's newest
+ * version when it is an animation (pg_image_editor_animation_source()),
+ * with its document and hash. Pure.
+ *
+ * @param array $file_ids
+ * @return string SQL, or '' without a file
+ */
+function pg_picture_tr_queue_kinds_sql($file_ids)
+{
+    $ids = array();
+
+    foreach ((array) $file_ids as $id) {
+        if ((int) $id > 0) {
+            $ids[(int) $id] = (int) $id;
+        }
+    }
+
+    if (!$ids) {
+        return '';
+    }
+
+    return "SELECT v.file_id, v.doc_hash, v.doc_json
+        FROM file_versions v
+        WHERE v.file_id IN (" . implode(', ', $ids) . ") AND v.source = '" . pg_image_editor_animation_source() . "'
+          AND v.version_no = (SELECT MAX(n.version_no) FROM file_versions n WHERE n.file_id = v.file_id)";
+}
+
+/**
+ * An animation's kind and length as its queue row names them, from its
+ * newest version's document: the format (the extension), the label (GIF,
+ * APNG, WebP, or "Video" for an MP4 or WebM), the whole length in seconds
+ * (every scene back to back, pg_picture_motion_total()) and the key its
+ * too large record is kept by (the document's hash). Null for a document
+ * that names no animation a copy is made of (a PDF of the scenes). Pure.
+ *
+ * @param string $json the version's doc_json
+ * @param string $hash the version's doc_hash ('' : the JSON's sha1)
+ * @return array|null format, label, seconds, key
+ */
+function pg_picture_tr_queue_kind($json, $hash = '')
+{
+    $animation = pg_image_editor_animation_of((string) $json);
+
+    if (!$animation || !pg_image_editor_animation_copied($animation['format'])) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_motion.php');
+
+    $labels = array('gif' => 'GIF', 'png' => 'APNG', 'webp' => 'WebP');
+    $doc = json_decode((string) $json, true);
+    $ms = is_array($doc) ? pg_picture_motion_total($doc) : 0.0;
+
+    return array(
+        'format'  => $animation['format'],
+        'label'   => isset($labels[$animation['format']]) ? $labels[$animation['format']] : lang('Video'),
+        'seconds' => max(1, (int) round($ms / 1000)),
+        'key'     => ((string) $hash !== '') ? (string) $hash : sha1((string) $json));
+}
+
+/**
+ * The queue's rows with an animation's facts: each row gets animation (its
+ * pg_picture_tr_queue_kind(), or null for a still) and large (true when its
+ * source, as saved now, was found too large to copy). Pure: the versions'
+ * rows and the record are handed in.
+ *
+ * @param array $items    rows of pg_picture_tr_queue()
+ * @param array $versions rows of pg_picture_tr_queue_kinds_sql()
+ * @param array $large    the record, file id => key (pg_picture_tr_large_read())
+ * @return array the rows with animation and large
+ */
+function pg_picture_tr_queue_with_kinds($items, $versions, $large)
+{
+    $kinds = array();
+
+    foreach (is_array($versions) ? $versions : array() as $row) {
+        $kinds[(int) $row['file_id']] = pg_picture_tr_queue_kind((string) $row['doc_json'], isset($row['doc_hash']) ? (string) $row['doc_hash'] : '');
+    }
+
+    foreach ($items as $i => $item) {
+        $kind = isset($kinds[(int) $item['file_id']]) ? $kinds[(int) $item['file_id']] : null;
+
+        $items[$i]['animation'] = $kind;
+        $items[$i]['large'] = $kind && pg_picture_tr_large_held($large, $item['file_id'], $kind['key']);
+    }
+
+    return $items;
+}
+
+/**
+ * The queue's rows of pg_picture_tr_queue() with their animation facts
+ * (pg_picture_tr_queue_with_kinds()): one more query, only when a row is
+ * listed and the versions table is there.
+ *
+ * @param int $limit
+ * @return array
+ */
+function pg_picture_tr_queue_kinds($limit = 200)
+{
+    $items = pg_picture_tr_queue($limit);
+    $sql = ($items && pg_file_versions_ready()) ? pg_picture_tr_queue_kinds_sql(array_column($items, 'file_id')) : '';
+    $versions = ($sql !== '') ? db_items($sql) : array();
+
+    return pg_picture_tr_queue_with_kinds($items, $versions, pg_picture_tr_large_read());
+}
+
+/**
+ * The record of animations too large to copy: a JSON file in data/temp,
+ * one per site.
+ *
+ * @return string path
+ */
+function pg_picture_tr_large_path()
+{
+    $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : '';
+
+    return PG_FUNCTIONS_DIR . '/data/temp/picture_large_' . md5($database) . '.json';
+}
+
+/**
+ * Whether the record holds the file as saved now (its document's key): a
+ * new save changes the key, so the file is tried again. Pure.
+ *
+ * @param array      $large file id => key
+ * @param int|string $file_id
+ * @param string     $key
+ * @return bool
+ */
+function pg_picture_tr_large_held($large, $file_id, $key)
+{
+    $id = (string) (int) $file_id;
+
+    return ((string) $key !== '') && isset($large[$id]) && ((string) $large[$id] === (string) $key);
+}
+
+/**
+ * The record with the file as saved now added; an older key of the same
+ * file is replaced, and past $most files the oldest go. Pure.
+ *
+ * @param array      $large file id => key
+ * @param int|string $file_id
+ * @param string     $key
+ * @param int        $most
+ * @return array
+ */
+function pg_picture_tr_large_keep($large, $file_id, $key, $most = 500)
+{
+    $large = is_array($large) ? $large : array();
+    $id = (string) (int) $file_id;
+
+    unset($large[$id]);
+    $large[$id] = (string) $key;
+
+    return array_slice($large, -max(1, (int) $most), null, true);
+}
+
+/**
+ * The record as kept; empty when there is none or it cannot be read.
+ *
+ * @param string|null $path pg_picture_tr_large_path() when null
+ * @return array file id => key
+ */
+function pg_picture_tr_large_read($path = null)
+{
+    $path = ($path === null) ? pg_picture_tr_large_path() : (string) $path;
+    $json = is_file($path) ? @file_get_contents($path) : false;
+    $large = is_string($json) ? json_decode($json, true) : null;
+
+    return is_array($large) ? $large : array();
+}
+
+/**
+ * Adds the file as saved now to the record, under a lock of the file so
+ * two tabs writing at once keep both.
+ *
+ * @param int         $file_id
+ * @param string      $key
+ * @param string|null $path
+ * @return bool written
+ */
+function pg_picture_tr_large_write($file_id, $key, $path = null)
+{
+    $path = ($path === null) ? pg_picture_tr_large_path() : (string) $path;
+    $handle = @fopen($path, 'c+');
+
+    if (!$handle) {
+        return false;
+    }
+
+    $written = false;
+
+    if (flock($handle, LOCK_EX)) {
+        $large = json_decode((string) stream_get_contents($handle), true);
+        $json = json_encode(pg_picture_tr_large_keep(is_array($large) ? $large : array(), $file_id, $key));
+
+        $written = ftruncate($handle, 0) && rewind($handle) && (fwrite($handle, (string) $json) !== false);
+        fflush($handle);
+        flock($handle, LOCK_UN);
+    }
+
+    fclose($handle);
+
+    return $written;
+}
+
+/**
+ * Action picture_language_large of the Artifact Canvas: the browser found
+ * a language's copy of an animation over the upload limit before making it
+ * (the Save animation dialog's estimate); the animation as saved now is
+ * recorded, so its rows end as too large and are not tried again until it
+ * is saved again. The stamp the browser read is checked first: a source
+ * saved meanwhile is not recorded.
+ *
+ *   { file_id, language, stamp } -> { status }
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_picture_tr_large_answer($request, $user)
+{
+    if (!pg_picture_tr_ready() || !pg_picture_tr_store_ready()) {
+        return pg_image_editor_refusal(lang('Invalid request.'));
+    }
+
+    pg_tr_load();
+
+    $file = pg_picture_tr_source_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
+
+    if ($file['refusal']) {
+        return $file['refusal'];
+    }
+
+    $file_id = (int) $file['row']['id'];
+    $language = isset($request['language']) ? (string) $request['language'] : '';
+    $targets = pg_tr_target_languages();
+    $live = pg_picture_tr_live_doc($file_id, $file['row']['name']);
+
+    if (!$live || ($live['kind'] !== 'animation') || !isset($targets[$language])) {
+        return pg_image_editor_refusal(lang('Invalid request.'));
+    }
+
+    $stamp = pg_picture_tr_stamp($file_id, $language, $live['hash'], pg_picture_tr_language_texts($file_id, $language));
+    $sent = isset($request['stamp']) ? (string) $request['stamp'] : '';
+
+    if (($sent === '') || !hash_equals($stamp, $sent)) {
+        return pg_image_editor_refusal(lang('This picture or its translations changed meanwhile. Open the Languages list again.'), 409);
+    }
+
+    pg_picture_tr_large_write($file_id, $live['hash']);
+
+    return array(array('status' => 'success'), 200);
+}

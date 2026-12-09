@@ -832,6 +832,7 @@
 - bug-hunt-areas-workspace-delete-trace.md: Bug hunt of the trace a Workspace message deleted for everyone leaves (DT1), 2026-12-09: three faults fixed, what read clean, two decision questions left as bug issues
 - bug-hunt-areas-workspace-file-gate.md: Bug hunt of who get_file.php serves a Workspace channel's or note's file to (2026-12-09): what was read, the three faults fixed (PR #14652), what was read clean and why
 - bug-hunt-areas-workspace-files-sharing.md: Bug hunt 48, Workspace files sharing (2026-11-24, PR #11476): file addresses after leaving, shares, deletes, replaces, guests, limits, previews; four faults fixed
+- bug-hunt-areas-workspace-find-bar.md: Bug hunt of Ctrl+F and the find and replace bar of the Workspace writing boxes (2026-12-09): Replace looped on its own words, Enter on the bar's buttons, Ctrl+H in the bar, matches out of view
 - bug-hunt-areas-workspace-groups.md: Hunt of 2026-12-05 on the Workspace channel groups and the colour palette (includes/workspace/groups.php): what was read, the two faults fixed, what was left
 - bug-hunt-areas-workspace-guests.md: Bug hunt of Workspace guest rooms (2026-12-05, PR #13600): quote before a clear, deleted poll, link time, doubled marks, cookie, task cards; six faults fixed, one question decided after it
 - bug-hunt-areas-workspace-hash-list.md: Bug hunt of the Workspace # list and its Message kind (2026-12-09): Recent lost message picks and showed a stale time; what read clean, what is left
