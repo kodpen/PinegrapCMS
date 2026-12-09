@@ -387,6 +387,7 @@
 - bug-hunt-areas-form-submissions.md: The bug hunt of site form submissions (area 18, 2026-11-24): the three faults fixed, what was read clean, what was not run
 - bug-hunt-areas-form-summary.md: Bug hunt of the Submitted Forms "Summary" tab (2026-12-06, #14056): rich-text answers, exact-text grouping, a cut table label; what read clean, what was left
 - bug-hunt-areas-forms-api-mcp.md: Bug hunt of the forms API and the MCP form tools (2026-12-02): five faults fixed (kind choices, update checks, removed, consent line), what read clean, the screens opened, what was left
+- bug-hunt-areas-ga-cookieless.md: Bug hunt of Google Analytics without cookies (2026-12-09, after PR #14688): what was read, the one fault fixed (the notice's _ga row for a tag ID that prints no tag), what was left
 - bug-hunt-areas-geliver-driver.md: The Geliver label driver bug hunt (2026-12-05, #13699): four faults fixed, what was read clean against the public reference, what was left
 - bug-hunt-areas-general-settings-fold.md: Bug hunt of Site Settings › General's folded rows (2026-12-09): what was read, the Software row's silent failing licence check and the Other host names row's false "Redirected", fixed; what read clean
 - bug-hunt-areas-german-panel.md: Bug hunt of the German panel (2026-12-01, PR #12766): what it fixed, issues #12772 (date pattern) and #12773 (sheet decimal comma), what read clean
