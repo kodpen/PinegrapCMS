@@ -403,6 +403,50 @@ function pg_consent_mode_position($content)
 }
 
 /**
+ * Whether pg_consent_insert() puts the Consent Mode default into a page: it
+ * has a <head> tag before its last </body>. Pure.
+ *
+ * @param string $content the page
+ * @return bool
+ */
+function pg_consent_mode_default_lands($content)
+{
+    $content = (string) $content;
+    $body = strripos($content, '</body>');
+
+    if ($body === false) {
+        return false;
+    }
+
+    $head = pg_consent_mode_position($content);
+
+    return ($head !== false) && ($head <= $body);
+}
+
+/**
+ * Whether this visitor page will get the Consent Mode default: the notice is
+ * on, the request is no crawler's or background render's (pg_consent_inject()
+ * and its caller in get_page_content.php), and the page has a place for it.
+ *
+ * @param string $content the page
+ * @param bool $drawn_for_visitor false while editing
+ * @return bool
+ */
+function pg_consent_default_reaches($content, $drawn_for_visitor)
+{
+    if (!$drawn_for_visitor || !pg_consent_enabled() || (defined('IS_BOT') && IS_BOT)) {
+        return false;
+    }
+
+    if ((function_exists('pg_seo_rendering') && pg_seo_rendering())
+        || (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true)) {
+        return false;
+    }
+
+    return pg_consent_mode_default_lands($content);
+}
+
+/**
  * setcookie() for a cookie of an optional category: set only when the visitor
  * allowed the category. The value the caller also keeps in the session still
  * serves the visit; only remembering it beyond the visit waits for consent.
@@ -590,7 +634,9 @@ function pg_consent_catalogue($content)
     }
 
     if (defined('GOOGLE_ANALYTICS') && GOOGLE_ANALYTICS && defined('GOOGLE_ANALYTICS_WEB_PROPERTY_ID') && (GOOGLE_ANALYTICS_WEB_PROPERTY_ID != '')) {
-        $catalogue['analytics'][] = array('_ga, _ga_*', true, lang('Google Analytics: tells visits apart to measure how the site is used.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
+
+        $catalogue['analytics'][] = array('_ga, _ga_*', true, pg_consent_ga_purpose(pg_ga_cookieless_active()));
     }
 
     if ($tracking && defined('AFFILIATE_PROGRAM') && AFFILIATE_PROGRAM) {
@@ -642,6 +688,25 @@ function pg_consent_catalogue($content)
     }
 
     return $catalogue;
+}
+
+/**
+ * The purpose on the notice's Google Analytics row. While the site measures
+ * refusing visitors without cookies (pg_ga_cookieless_active()) the visitor
+ * is told what still reaches Google.
+ *
+ * @param bool $cookieless
+ * @return string
+ */
+function pg_consent_ga_purpose($cookieless)
+{
+    $purpose = lang('Google Analytics: tells visits apart to measure how the site is used.');
+
+    if ($cookieless) {
+        $purpose .= ' ' . lang('If you refuse, Google Analytics still gets a measurement without cookies: your IP address and browser details reach Google, no cookie is set.');
+    }
+
+    return $purpose;
 }
 
 /**
@@ -859,6 +924,7 @@ function pg_consent_ui_keys()
         'Remembers the tracking code of the link you arrived with.',
         'Remembers the campaign (UTM) that brought you to the site.',
         'Google Analytics: tells visits apart to measure how the site is used.',
+        'If you refuse, Google Analytics still gets a measurement without cookies: your IP address and browser details reach Google, no cookie is set.',
         'Remembers the partner who referred you, so the partner can be credited.',
         'Remembers this browser for 13 months, so the visits you make are kept with your contact record once you send a form, subscribe or sign in.',
         'Checks that a form is sent by a person; loaded only on pages with a form.',

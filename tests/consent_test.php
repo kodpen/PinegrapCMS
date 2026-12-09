@@ -597,3 +597,66 @@ function test_consent_answer_acts_on_a_refusal_over_the_log_limit()
 	pg_assert_same(false, pg_consent_answer_acts(array(), 200), 'no change');
 	pg_assert_same(false, pg_consent_answer_acts(null, 200), 'malformed');
 }
+
+// Measuring refusing visitors without cookies: the software's Google tag
+// runs when statistics are allowed, or when the switch acts and the page
+// gets the Consent Mode default; otherwise it waits held, as before.
+function test_consent_ga_tag_runs_in_every_combination()
+{
+	foreach (array(true, false) as $allowed) {
+		foreach (array(true, false) as $cookieless) {
+			foreach (array(true, false) as $has_default) {
+				pg_assert_same($allowed || ($cookieless && $has_default), pg_ga_tag_runs($allowed, $cookieless, $has_default),
+					'allowed ' . var_export($allowed, true) . ', switch ' . var_export($cookieless, true) . ', default ' . var_export($has_default, true));
+			}
+		}
+	}
+
+	pg_assert_false(pg_ga_tag_runs(false, true, false), 'a page without <head> keeps the hold: the tag would run as granted');
+	pg_assert_false(pg_ga_tag_runs(false, false, true), 'switch off: nothing goes to Google before an answer');
+}
+
+function test_consent_ga_cookieless_acts_only_with_the_tag_and_the_notice()
+{
+	pg_assert_true(pg_ga_cookieless_acts(true, true, 'G-ABC123', true), 'on, with a tag and the notice');
+	pg_assert_false(pg_ga_cookieless_acts(false, true, 'G-ABC123', true), 'off by default');
+	pg_assert_false(pg_ga_cookieless_acts(true, false, 'G-ABC123', true), 'Google Analytics off');
+	pg_assert_false(pg_ga_cookieless_acts(true, true, '', true), 'no valid tag');
+	pg_assert_false(pg_ga_cookieless_acts(true, true, 'G-ABC123', false), 'the notice off: the tag already runs for everyone');
+}
+
+function test_consent_default_lands_only_with_a_head_before_the_body_end()
+{
+	pg_assert_true(pg_consent_mode_default_lands('<html><head><title>x</title></head><body>x</body></html>'), 'a whole page');
+	pg_assert_false(pg_consent_mode_default_lands('<html><body>x</body></html>'), 'no <head> tag');
+	pg_assert_false(pg_consent_mode_default_lands('<html><head></head><p>x</p></html>'), 'no </body>: no notice, no default');
+	pg_assert_false(pg_consent_mode_default_lands('<p>x</p></body><head>'), 'a <head> after the last </body>');
+	pg_assert_false(pg_consent_default_reaches('<html><head></head><body></body></html>', false), 'not while editing');
+}
+
+function test_consent_page_output_unholds_the_tag_only_through_the_switch()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$from = strpos($source, '$google_analytics_tag_id = pg_ga_tag_id(');
+	$section = substr($source, $from, strpos($source, '// if the mode is edit', $from) - $from);
+
+	pg_assert_contains("if (!pg_ga_tag_runs(\n                pg_consent_allows('analytics'),\n                pg_ga_cookieless_active(),\n                pg_consent_default_reaches(\$content, \$mode != 'edit')\n            )) {\n                \$output_google_analytics = pg_consent_hold_scripts(\$output_google_analytics, 'analytics');", $section, 'held unless pg_ga_tag_runs() says it runs');
+	pg_assert_true(strpos($section, "gtag(\\'event\\', \\'purchase\\'") < strpos($section, 'pg_ga_tag_runs('), 'the purchase event is part of the tag the switch unholds');
+
+	// The page with a default ahead of the unheld tag: denied comes first.
+	$page = pg_consent_insert('<html><head><script async src="https://www.googletagmanager.com/gtag/js?id=G-ABC123"></script></head><body><p>x</p></body></html>', array('analytics' => false));
+	pg_assert_true(strpos($page, '"analytics_storage":"denied"') < strpos($page, 'googletagmanager.com/gtag/js'), 'the denied default is queued before the tag loads');
+}
+
+function test_consent_notice_row_says_what_reaches_google_while_the_switch_is_on()
+{
+	$off = pg_consent_ga_purpose(false);
+	$on = pg_consent_ga_purpose(true);
+
+	pg_assert_same(lang('Google Analytics: tells visits apart to measure how the site is used.'), $off, 'switch off: the row as before');
+	pg_assert_contains(lang('If you refuse, Google Analytics still gets a measurement without cookies: your IP address and browser details reach Google, no cookie is set.'), $on, 'switch on: the visitor is told');
+	pg_assert_true(in_array('If you refuse, Google Analytics still gets a measurement without cookies: your IP address and browser details reach Google, no cookie is set.', pg_consent_ui_keys(), true), 'a key of the Cookie window group');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
+	pg_assert_contains("array('_ga, _ga_*', true, pg_consent_ga_purpose(pg_ga_cookieless_active()))", $source, 'the catalogue row follows the switch');
+}

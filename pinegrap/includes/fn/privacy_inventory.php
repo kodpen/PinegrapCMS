@@ -481,7 +481,7 @@ function pg_privacy_inventory_counts()
  * @param array  $registry     id => row (pg_connections_registry())
  * @param array  $states       id => state (pg_connections_screen_state())
  * @param string $site_country the site's two-letter country code
- * @return array id => name, group, uses, country, data, personal, abroad, unknown
+ * @return array id => name, group, uses, country, data, personal, abroad, unknown, note
  */
 function pg_privacy_transfers(array $registry, array $states, $site_country)
 {
@@ -507,6 +507,7 @@ function pg_privacy_transfers(array $registry, array $states, $site_country)
             'personal' => $personal,
             'abroad'   => $personal && ($country !== strtoupper((string) $site_country)),
             'unknown'  => ($state === 'none'),
+            'note'     => isset($row['note']) ? (string) $row['note'] : '',
         );
     }
 
@@ -530,6 +531,22 @@ function pg_privacy_transfers_live($site_country)
 
     foreach ($registry as $id => $row) {
         $states[$id] = pg_connections_screen_state($row, $facts);
+    }
+
+    // The Google tag sends the visitor's address and cookies to Google while
+    // it is on, whether or not a Google account is connected for the
+    // figures (the registry's state reads the account only).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
+
+    if (isset($registry['google_analytics']) && defined('GOOGLE_ANALYTICS') && GOOGLE_ANALYTICS
+        && defined('GOOGLE_ANALYTICS_WEB_PROPERTY_ID') && (pg_ga_tag_id(GOOGLE_ANALYTICS_WEB_PROPERTY_ID) !== '')) {
+        $states['google_analytics'] = 'connected';
+    }
+
+    // Google Analytics also measures the visitors who refuse cookies, without
+    // cookies, while its switch acts (pg_ga_cookieless_active()).
+    if (isset($registry['google_analytics']) && pg_ga_cookieless_active()) {
+        $registry['google_analytics']['note'] = 'Also measures the visitors who refuse cookies, without cookies';
     }
 
     return pg_privacy_transfers($registry, $states, $site_country);

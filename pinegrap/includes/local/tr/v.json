@@ -584,6 +584,7 @@
     "Visitors who are not signed in": "Oturum açmamış ziyaretçiler",
     "Visitors who are not signed in see the bubble only while someone is chosen here. Signed-in members write to the team from their own chat list.": "Oturum açmamış ziyaretçiler balonu yalnızca burada biri seçiliyken görür. Oturum açmış üyeler ekibe kendi sohbet listelerinden yazar.",
     "Visitors who open a page of the site see the maintenance screen - the designed error page, or the classic one - with the 503 answer that tells search engines to come back later. Signed-in managers and administrators, and the addresses below, see the site as usual. Files, the control panel and payment callbacks keep working.": "Sitenin bir sayfasını açan ziyaretçiler bakım ekranını görür (tasarlanmış hata sayfası ya da klasik olanı); arama motorlarına daha sonra gelmelerini söyleyen 503 cevabıyla. Giriş yapmış menajer ve yöneticiler ile aşağıdaki adresler siteyi her zamanki gibi görür. Dosyalar, kontrol paneli ve ödeme geri dönüşleri çalışmaya devam eder.",
+    "Visitors who refuse": "Reddeden ziyaretçiler",
     "Visitors with a cart": "Sepeti olan ziyaretçiler",
     "Visitors without an account": "Hesabı olmayan ziyaretçiler",
     "Visitors without an account can send a request at": "Hesabı olmayan ziyaretçiler başvurularını şu adresten gönderebilir:",

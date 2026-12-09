@@ -1476,8 +1476,17 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 '</script>';
 
             // With cookie consent on, the tag waits as an inert script until
-            // the visitor allows statistics (includes/fn/consent.php).
-            if (!pg_consent_allows('analytics')) {
+            // the visitor allows statistics (includes/fn/consent.php), unless
+            // the site measures refusing visitors without cookies and the
+            // page gets the Consent Mode default (denied) ahead of the tag.
+            // The purchase event goes with it: it names no person.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
+
+            if (!pg_ga_tag_runs(
+                pg_consent_allows('analytics'),
+                pg_ga_cookieless_active(),
+                pg_consent_default_reaches($content, $mode != 'edit')
+            )) {
                 $output_google_analytics = pg_consent_hold_scripts($output_google_analytics, 'analytics');
             }
 

@@ -73,14 +73,20 @@ function pg_privacy_fold_switch_pill($on)
  *
  * @param bool $on           the Record visits switch
  * @param bool $ga_connected the Google tag is on with a valid ID
+ * @param bool $ga_cookieless refusing visitors are measured without cookies
  * @return array line, pill, attention
  */
-function pg_privacy_fold_tracking($on, $ga_connected)
+function pg_privacy_fold_tracking($on, $ga_connected, $ga_cookieless = false)
 {
     $line = $on ? lang('Visits are recorded') : lang('Visits are not recorded');
 
     if ($ga_connected) {
         $line .= ' · ' . lang('Google Analytics connected');
+
+        // Refusing visitors are measured without cookies (pg_ga_cookieless_active()).
+        if ($ga_cookieless) {
+            $line .= ' · ' . lang('without cookies on refusal');
+        }
     }
 
     return array('line' => $line, 'pill' => pg_privacy_fold_switch_pill($on), 'attention' => false);

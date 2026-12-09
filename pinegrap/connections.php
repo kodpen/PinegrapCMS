@@ -960,6 +960,14 @@ if ($_POST) {
 			} elseif (pg_ga_tag_save($ga_tag['values'])) {
 				$liveform->add_notice(lang(array('string' => 'The {var:1} settings were saved.', 'vars' => 'Google Analytics')));
 				log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => 'Google Analytics')), $_SESSION['sessionusername']);
+
+				// The switch for refusing visitors, drawn disabled (never
+				// posted) while the cookie notice is off.
+				$ga_cookieless = pg_ga_cookieless_change(pg_ga_cookieless(), !empty($_POST['ga_cookieless']), pg_consent_enabled());
+
+				if ($ga_cookieless !== null) {
+					pg_ga_cookieless_save($ga_cookieless);
+				}
 			}
 
 		} else {
@@ -3853,13 +3861,22 @@ function connections_ga_page($page, $may_manage) {
 		? '<a href="#connections-app">' . h(lang('Application')) . '</a>'
 		: '<a href="' . h(pg_connections_screen_page_url('google')) . '">' . h(lang('Connections')) . ' › Google</a>';
 
+	$consent_on = pg_consent_enabled();
+	$cookieless = pg_ga_cookieless();
+
 	$page['status_extra'] = '
 			<div class="mt-4">
 				<div class="pg-field-label">' . h(lang('Google tag')) . '</div>
 				<div class="pg-text-2">' . h($tag_on
 					? lang(array('string' => 'On the site\'s pages as {var:1}.', 'vars' => $tag_id))
 					: lang('Not on the site\'s pages.')) . '</div>
-			</div>
+			</div>' . ($tag_on ? '
+			<div class="mt-4">
+				<div class="pg-field-label">' . h(lang('Visitors who refuse')) . '</div>
+				<div class="pg-text-2">' . h(!$consent_on
+					? lang('The cookie notice is off: Google Analytics runs for every visitor.')
+					: (pg_ga_cookieless_acts($cookieless, true, $tag_id, true) ? lang('Measured without cookies') : lang('Not measured'))) . '</div>
+			</div>' : '') . '
 			<div class="mt-4">
 				<div class="pg-field-label">' . h(lang('Google Analytics property')) . '</div>
 				<div class="pg-text-2">' . h(($ga_state['property'] !== '') ? $ga_state['property_name'] : lang('None chosen')) . '</div>
@@ -3936,6 +3953,15 @@ function connections_ga_page($page, $may_manage) {
 					<label class="pg-field-label" for="stats_url">' . h(lang('Website Analytics URL')) . '</label>
 					<input type="text" inputmode="url" class="pg-input" id="stats_url" name="stats_url" value="' . h($stats_url) . '" autocomplete="off" spellcheck="false" autocapitalize="off">
 					<div class="pg-field-help">' . h(lang('Shown as a link in the Visitors menu. Start it with https://.')) . '</div>
+				</div>
+				<div>
+					<div class="d-flex align-items-center gap-3">
+						<input type="checkbox" class="pg-switch" role="switch" name="ga_cookieless" value="1" id="ga_cookieless" aria-describedby="ga_cookieless_help"' . (($cookieless && $consent_on) ? ' checked' : '') . ($consent_on ? '' : ' disabled') . '>
+						<label class="pg-text-2" for="ga_cookieless">' . h(lang('Measure visitors who refuse cookies, without cookies')) . '</label>
+					</div>
+					<div class="pg-field-help" id="ga_cookieless_help">' . ($consent_on
+						? h(lang('A visitor who refuses statistics cookies is still measured: Google Analytics loads and sets no cookie, and the visitor\'s IP address, browser and screen size reach Google. Check that your privacy rules allow it; while it is off nothing goes to Google until the visitor accepts.'))
+						: h(lang('The cookie notice is off: Google Analytics runs for every visitor.')) . ' <a href="' . h(pg_settings_link('privacy', 'pgset-cookies')) . '">' . h(lang('Site Settings')) . ' › ' . h(lang('Visitors and privacy')) . ' › ' . h(lang('Cookie consent')) . '</a>') . '</div>
 				</div>
 				<div class="d-flex flex-wrap align-items-center gap-3">
 					<button type="submit" name="submit_save" value="1" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>
