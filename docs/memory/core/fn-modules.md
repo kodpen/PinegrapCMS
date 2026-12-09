@@ -343,7 +343,7 @@ description: Generated from the module field of the memory files: each includes/
 - `marketplace_pricing_settings`: [[marketplace-pricing-tab]]
 - `marketplace_repricer`: [[marketplace-repricer-robot]]
 - `marketplace_repricing`: [[marketplace-repricing-lists]], [[marketplace-repricing-screen]]
-- `marketplace_status`: [[dashboard-v2-markets-card]]
+- `marketplace_status`: [[bug-hunt-areas-marketplace-status]], [[dashboard-v2-markets-card]]
 - `markets`: [[market-currency-change]], [[markets]], [[markets-overview]]
 - `markets_site`: [[market-site-prices]], [[markets-overview]]
 - `measure_units`: [[measure-units-helpers]]

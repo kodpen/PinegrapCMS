@@ -432,6 +432,7 @@
 - bug-hunt-areas-marketplace-orders-in.md: Bug hunt of the marketplace order import (orders.php, the order part of sync.php, 2026-12-05): three faults fixed in #13587, the order date opened as #13586, what read clean
 - bug-hunt-areas-marketplace-products.md: Bug hunt of the Marketplace products screen (marketplace_products.php and its script, PR #14051): what was read, fixed and left
 - bug-hunt-areas-marketplace-repricer.md: The bug hunt in the marketplace repricer RP1 to RP5 (architect, 2026-11-26, request 3034): what was fixed, what was read clean, what is left [decision: here]
+- bug-hunt-areas-marketplace-status.md: Bug hunt of the marketplace figures of the Marketplaces screen and the dashboard card (2026-12-09): no fault found, what read clean, what is left
 - bug-hunt-areas-marketplace-webhook.md: Bug hunt of the marketplace webhook receiver (marketplace_webhook.php, includes/api/outbound/webhook_receiver.php), 2026-12-06, #14001: two faults fixed, one issue, what read clean
 - bug-hunt-areas-markets-price-lists.md: The bug hunt of markets and price lists (area 4 of 2026-11-29, MK1 to MK3): the express order's base note, the order preview's market, shipping costs converted twice; the issue opened; what read clean [decision: decisions-made-product-125.md]
 - bug-hunt-areas-mass-edit.md: Bug hunt of Pages › Mass Edit (mass_edit.php, 2026-12-06): four faults fixed in Find & Replace and the grid save, what was read clean
