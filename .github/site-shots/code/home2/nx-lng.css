@@ -56,6 +56,7 @@
   .nx-lng-nav > span { display: none; }
   .nx-lng-bar em { padding-right: 0; }
   .nx-lng-card { padding: .9rem; }
+  .nx-lng-tag { top: .45rem; bottom: auto; right: .45rem; padding: .15rem .5rem; font-size: .64rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .nx-lng [data-t], .nx-lng-dir, .nx-lng-ban img, .nx-lng-cov i { transition: none !important; }
