@@ -2989,6 +2989,7 @@
 }
 
 .pgie-langthumb {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3008,6 +3009,42 @@ a.pgie-langthumb:focus-visible {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+
+/* An animation's copy: its first frame, a play mark at the corner. */
+.pgie-langthumb canvas {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.pgie-langplay {
+  position: absolute;
+  inset-inline-end: 3px;
+  bottom: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--pgie-primary);
+  color: var(--pgie-on-primary);
+}
+
+.pgie-langplay svg {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+}
+
+/* The copy being made: the step over a bar, under the name and state. */
+.pgie-langprogress {
+  grid-column: 2 / -1;
+  min-width: 0;
+}
+
+.pgie-langprogress .pgie-exbar {
+  margin: 0 0 4px;
 }
 
 .pgie-langname {
@@ -3094,6 +3131,14 @@ a.pgie-langthumb:focus-visible {
     grid-row: 1 / span 2;
     flex-direction: column;
     align-items: stretch;
+  }
+
+  /* A copy being made: its bar and Cancel under the name, never cut. */
+  .pgie-langrow.pgie-langmaking > .pgie-langacts {
+    grid-column: 2 / -1;
+    grid-row: auto;
+    flex-direction: row;
+    justify-content: flex-start;
   }
 }
 

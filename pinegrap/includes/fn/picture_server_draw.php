@@ -1564,16 +1564,20 @@ function pg_picture_tr_server_draw_row($row, $can, $until)
  *                                 it was left
  * @param string|null   $path      the mark's file
  * @param callable|null $clock     => the time now in seconds
+ * @param bool          $animations false leaves animations' rows out
+ *                                  (pg_picture_tr_queue_sql()); a query
+ *                                  that found nothing then keeps the mark,
+ *                                  as an animation may still wait
  * @return array rows (found), drawn, left, stopped (the budget ended first)
  */
-function pg_picture_tr_draw_due_with($languages, $budget, $query, $draw, $path = null, $clock = null)
+function pg_picture_tr_draw_due_with($languages, $budget, $query, $draw, $path = null, $clock = null, $animations = true)
 {
     $clock = $clock ? $clock : function () {
         return microtime(true);
     };
     $summary = array('rows' => 0, 'drawn' => 0, 'left' => 0, 'stopped' => false);
     $seen = pg_picture_tr_mark_token($path);
-    $sql = pg_picture_tr_queue_sql($languages, 200);
+    $sql = pg_picture_tr_queue_sql($languages, 200, $animations);
     $rows = ($sql !== '') ? call_user_func($query, $sql) : array();
 
     if (!is_array($rows)) {
@@ -1581,7 +1585,9 @@ function pg_picture_tr_draw_due_with($languages, $budget, $query, $draw, $path =
     }
 
     if (!$rows) {
-        pg_picture_tr_mark_clear($seen, $path);
+        if ($animations) {
+            pg_picture_tr_mark_clear($seen, $path);
+        }
 
         return $summary;
     }
@@ -1636,7 +1642,9 @@ function pg_picture_tr_draw_due($budget = 20)
 
     pg_tr_load();
 
+    // An animation's copy is made by an open panel only: its rows are not
+    // read here.
     return pg_picture_tr_draw_due_with(pg_picture_tr_languages(), $budget, 'db_items', function ($row, $until) use ($can) {
         return pg_picture_tr_server_draw_row($row, $can, $until);
-    });
+    }, null, null, !pg_file_versions_ready());
 }

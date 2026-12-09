@@ -921,7 +921,7 @@ function pg_tr_extract_pictures()
             continue;
         }
 
-        $words = pg_picture_tr_doc_words(pg_picture_tr_row_doc(pg_file_versions_newest($file_id)));
+        $words = pg_picture_tr_row_words(pg_file_versions_newest($file_id));
         pg_picture_tr_uses_write($file_id, $words);
         $summary['owners']++;
         $summary['segments'] += count($words);

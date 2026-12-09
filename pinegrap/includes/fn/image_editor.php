@@ -3119,6 +3119,18 @@ function pg_image_editor_strings_artboard()
         'langCorrectedOne'  => lang('Corrected by hand: 1 text'),
         'langCorrected'     => lang('Corrected by hand: {n} texts'),
         'langFixNote'       => lang('A longer translation takes the free room around its text, then wraps and gets smaller; one that still does not fit is moved and sized for that language alone with "Correct by hand", and the source picture stays as it is.'),
+        // An animation's list (its copies made with the save's renderer).
+        'langAnimNote'      => lang('A language\'s animation is made from the last saved animation once all its texts are translated, and shown on the pages in that language; "Draw" makes it now.'),
+        'langAnimFix'       => lang('A longer translation takes the free room around its text, then wraps and gets smaller; a text is corrected by hand on the canvas the animation was made from, and the animation is saved again.'),
+        'langAnimOld'       => lang('Save the animation again to make its language copies.'),
+        'langAnimOpen'      => lang('Open the animation: {name}'),
+        'langAnimLook'      => lang('A text does not fit even wrapped at its smallest size: correct it on the canvas the animation was made from.'),
+        'langAnimFrame'     => lang('Frame {n} of {m}'),
+        'langAnimEncoding'  => lang('Encoding…'),
+        'langAnimSaving'    => lang('Saving…'),
+        'langAnimMaking'    => lang('Animations being made: {n} of {m}. Keep this window open.'),
+        'langAnimFormat'    => lang('Another browser is needed: this one cannot make this animation\'s format.'),
+        'langWaiting'       => lang('Waiting'),
     );
 }
 
@@ -3161,6 +3173,17 @@ function pg_image_editor_action_picture_languages($request, $user)
 function pg_image_editor_action_picture_language_draw($request, $user)
 {
     return pg_picture_tr_draw_answer($request, $user);
+}
+
+/**
+ * Action picture_language_animation: a language's copy of an animation
+ * made in the browser (pg_picture_tr_animation_answer()).
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_action_picture_language_animation($request, $user)
+{
+    return pg_picture_tr_animation_answer($request, $user);
 }
 
 /**
@@ -5515,6 +5538,18 @@ function pg_image_editor_animation_doc_json($doc, $source_id, $base_no, $format)
 }
 
 /**
+ * Whether an animation of this format gets a language's copy: GIF, APNG
+ * (png), WebP, MP4 and WebM; a PDF of the scenes does not. Pure.
+ *
+ * @param string $format an extension of pg_image_editor_animation_formats()
+ * @return bool
+ */
+function pg_image_editor_animation_copied($format)
+{
+    return in_array((string) $format, array('gif', 'png', 'webp', 'mp4', 'webm'), true);
+}
+
+/**
  * The version rows action animation writes are marked by their source, on
  * the server; the document's animation member alone proves nothing. Pure.
  */
@@ -6027,6 +6062,13 @@ function pg_image_editor_action_animation($request, $user)
         if ($mode === 'replace') {
             pg_file_versions_prune((int) $record[0]['id']);
         }
+    }
+
+    // The animation's words enter the site's translation, read over the
+    // scenes it plays; a replace turns its languages' copies out of date.
+    // A PDF of the scenes gets no copy (pg_picture_tr_version_kind()).
+    if (pg_image_editor_animation_copied($format)) {
+        pg_picture_tr_saved((int) $record[0]['id'], ($json !== '') ? json_decode($json, true) : null, (int) $user['id'], true);
     }
 
     $record[0]['format'] = $format;

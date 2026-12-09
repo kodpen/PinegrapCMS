@@ -663,8 +663,8 @@ function test_picture_translation_animation_kind()
 	pg_assert_contains('pg_picture_tr_version_kind(', $live, 'the live document asks the version\'s kind');
 	pg_assert_contains("'save'", $live, 'and answers the animation\'s save');
 
-	// Not drawn yet: the panel's list and draw and the server's job leave an
-	// animation alone until its copy is made.
+	// The Languages list names an animation (its copy is made by its own
+	// action); a still's draw never takes one.
 	pg_assert_contains("'animation'", picture_translation_body('includes/fn/picture_translation.php', 'pg_picture_tr_languages_answer'), 'the Languages list');
 	pg_assert_contains("'animation'", picture_translation_body('includes/fn/picture_translation.php', 'pg_picture_tr_draw_answer'), 'the panel\'s draw');
 

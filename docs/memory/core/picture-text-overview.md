@@ -18,16 +18,16 @@ module: picture_translation
 
 ## Why these ways?
 - A browser draws everything the editor draws, so it draws first; the server (`platform/image-server-draw.md`) draws only a canvas its verdict passes whole (`picture-text-auto-server.md`).
-- A list in the source's document would cost a JSON decode per picture per page and vanish on a restore; a name beside the source breaks on a rename, move or bin; the table is keyed by file id.
+- A list in the source's document costs a JSON decode per picture per page and vanishes on a restore; a name beside it breaks on a rename, move or bin.
 - Right to left: the editor has no text direction and its stage places each letter, which cuts Arabic joining; no waiting row.
 
 ## What does it leave out?
-- A flat picture whose letters are pixels (a photo with no text layer, a scan, a PNG); words in an svg layer; saved animations and videos; pictures in e-mails and RSS; a Workspace canvas (its saves keep no texts).
+- A flat picture whose letters are pixels (a photo with no text layer, a scan, a PNG); words in an svg layer; an animated SVG's words, subtitles; pictures in e-mails and RSS; a Workspace canvas (its saves keep no texts).
 - Places the page pass does not read: a `<style>` block, the design's custom CSS, JSON-LD `image`, a variant's photos in script data.
 - Right-to-left languages; other words, font or colour for one language (`picture-text-fit-correct.md`).
 
 ## Which file holds each part?
-- The store's texts, states, hooks, prune: `picture-text-translation-store.md`; animations' `picture-text-animation-store.md`.
+- The store's texts, states, hooks, prune: `picture-text-translation-store.md`; animations' `picture-text-animation-store.md`, copies `picture-text-animation-copy.md`.
 - The page pass (the swap, waiting rows, one query): `picture-text-translation-page.md`.
 - The automatic draw: `picture-text-auto-draw.md`; rows, jobs, mark, keep: `picture-text-auto-rows.md`; the panel's draw: `picture-text-auto-panel.md`; the server's: `picture-text-auto-server.md`.
 - The Pictures group of the Translations screen: `picture-text-translation-group.md`.

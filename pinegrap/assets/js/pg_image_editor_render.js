@@ -713,6 +713,81 @@
         return job;
     };
 
+    // ---- a language's copy of an animation (the Languages list) ----
+
+    // How this browser makes each video format, asked once per editor as
+    // the dialog asks it (animVia); the sound part adds its own question.
+    Editor.prototype.animReady = function () {
+        var self = this;
+
+        if (this.animVia && Object.keys(this.animVia).length) {
+            return Promise.resolve();
+        }
+
+        return animVideoCaps().then(function (via) {
+            self.animVia = via;
+        }, function () {
+            self.animVia = {};
+        });
+    };
+
+    // A language's copy of an animation: the save's own job (animJob(),
+    // its frames, encoder, video path and sound) with the animation's save
+    // (set, M.languageAnimSet()) on this editor's document, never the
+    // dialog; the file sent as Save to Files sends one (uploadSend()), with
+    // head naming the action. watch.progress(stage, done, count) follows
+    // it; watch.cancel is a function that stops it until the file is sent,
+    // then null (the file is written whatever happens). Answers the
+    // server's answer, { status: 'cancelled' } or { status: 'error', message }.
+    Editor.prototype.makeAnimationCopy = function (set, head, watch) {
+        var self = this, job = null;
+
+        watch = watch || {};
+
+        var cancelled = !!watch.stopped;
+
+        function progress(stage, done, count) {
+            if (watch.progress) {
+                watch.progress(stage, done, count);
+            }
+        }
+
+        watch.cancel = function () {
+            cancelled = true;
+
+            if (job) {
+                job.cancel();
+            }
+        };
+
+        return this.animReady().then(function () {
+            if (cancelled) {
+                return null;
+            }
+
+            // A format this browser cannot make, as the dialog would not
+            // offer it.
+            if (M.animFormats(Object.assign(animCaps(), self.animVia)).indexOf(set.format) < 0) {
+                throw new Error(t('langAnimFormat'));
+            }
+
+            job = self.animJob(set, false, progress);
+
+            return job.promise;
+        }).then(function (blob) {
+            if (cancelled || !blob) {
+                return { status: 'cancelled' };
+            }
+
+            watch.cancel = null;
+            progress('upload', 0, 1);
+
+            return self.uploadSend(blob, 'animation', head, { error: t('langDrawError'), progress: function () {} });
+        }).then(null, function (err) {
+            return (cancelled || !err) ? { status: 'cancelled' } : { status: 'error', message: err.message || t('langDrawError') };
+        });
+    };
+
     // ---- the dialog ----
 
     // Offered where the editor saves into Files; a caller with its own
