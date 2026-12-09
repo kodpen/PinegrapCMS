@@ -480,6 +480,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-193.md: Who submitted the Claude plugin's form? (owner, 2026-12-08, said to the architect)
 - decisions-made-product-194.md: Where are the rules and the earlier parts?
 - decisions-made-product-194.md: May Google Analytics measure a visitor who refused statistics cookies? (owner, 2026-12-08, said to the architect)
+- decisions-made-product-195.md: Where are the rules and the earlier parts?
+- decisions-made-product-195.md: Are a saved animation's and a video's words translated? (owner, 2026-12-09, agent channel messages 1277, 1285, 1286)
+- decisions-made-product-195.md: Do pinegrap.com's pictures stay in English? (owner, 2026-12-09, agent channel message 1285)
 - decisions-made-product-2.md: What happens to a guest order the payment service's message completes? (#2984)
 - decisions-made-product-2.md: Who pays a PayTR instalment's difference? (#3057)
 - decisions-made-product-2.md: Where does a page not on a visual design edit its layout file? (#3071)
