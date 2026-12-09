@@ -17298,6 +17298,20 @@
                     message.trace = (chosen === 'everyone') && !!(data && data.trace);
                     message.html = '';
                     message.file = null;
+                    // The line that stays carries nothing of the message, as
+                    // the server sends it (ws_message_payload()): no
+                    // reactions, discussion bar or assistant's cards.
+                    message.reactions = [];
+                    message.highlights = [];
+                    message.thread = null;
+                    message.claude = null;
+                    message.drafts = [];
+                    message.changes = [];
+                    message.design = [];
+                    message.feedback = null;
+                    message.invite = [];
+                    message.quotes = [];
+                    message.link_preview = '';
                     self.replaceMessage(message);
                 }).catch(fail);
             });

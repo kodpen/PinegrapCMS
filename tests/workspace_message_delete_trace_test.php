@@ -152,3 +152,16 @@ function test_workspace_message_delete_trace_list_draws_it()
 	pg_assert_contains("'message_deleted'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'),
 		'the line\'s words are a translated text');
 }
+
+function test_workspace_message_delete_trace_deleter_line_bare()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$start = strpos($source, "api('ws_delete', { message_id: message.id, scope: chosen })");
+	$part = ($start === false) ? '' : substr($source, $start, 1600);
+
+	// The deleter's own line is drawn from the copy on the screen until the
+	// next sync: it must not keep the reactions or the discussion bar.
+	pg_assert_contains('message.reactions = [];', $part, 'the deleter\'s line drops its reactions');
+	pg_assert_contains('message.thread = null;', $part, 'the deleter\'s line drops its discussion bar');
+	pg_assert_contains('message.quotes = [];', $part, 'the deleter\'s line drops the messages it answered');
+}
