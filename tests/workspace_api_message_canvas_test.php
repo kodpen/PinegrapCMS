@@ -122,9 +122,14 @@ function test_workspace_api_message_canvas_edit_touches_the_message()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
 
-	pg_assert_true(preg_match('/function ws_api_canvas_edit\(.*?\n}\n/s', $source, $match) === 1, 'the edit is found');
-	pg_assert_true(strpos($match[0], 'pg_image_editor_canvas_keep(') < strpos($match[0], "ws_message_touch((int) \$message['id']);"), 'after the version is kept');
-	pg_assert_true(strpos($match[0], 'api_dry_run_stop(') < strpos($match[0], 'ws_message_touch('), 'not on a dry run');
+	pg_assert_true(preg_match('/function ws_api_canvas_edit_keep\(.*?\n}\n/s', $source, $keep) === 1, 'the keeping is found');
+	pg_assert_true(strpos($keep[0], 'pg_image_editor_canvas_keep(') < strpos($keep[0], "ws_message_touch((int) \$message['id']);"), 'after the version is kept');
+
+	// The edit and a placed photo keep only after their dry run stopped.
+	foreach (array('ws_api_canvas_edit', 'ws_api_canvas_photo_place') as $name) {
+		pg_assert_true(preg_match('/function ' . $name . '\(.*?\n}\n/s', $source, $match) === 1, $name . ' is found');
+		pg_assert_true(strpos($match[0], 'api_dry_run_stop(') < strpos($match[0], 'ws_api_canvas_edit_keep('), 'not on a dry run: ' . $name);
+	}
 }
 
 // The routes say what the field means and when the message comes again.

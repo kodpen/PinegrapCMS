@@ -3873,6 +3873,7 @@
     "phone, hotline, emergency, call, fault": "telefon, hat, acil, ara, arıza",
     "phone, mobile, tablet, device, app": "telefon, mobil, tablet, cihaz, uygulama",
     "phone, smartphone, Orbit": "telefon, akıllı telefon, Orbit",
+    "photo is the id of a photo of that source, from GET /workspace/canvas/photos.": "photo, o kaynaktaki bir fotoğrafın GET /workspace/canvas/photos yanıtındaki kimliğidir.",
     "photo, picture, file, upload, request": "fotoğraf, resim, dosya, yükleme, talep",
     "photo-###": "foto-###",
     "photo-journal": "fotograf-gunlugu",

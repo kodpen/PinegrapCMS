@@ -22,6 +22,6 @@ description: An agent's canvas from a design file (.pptx, design and pages), Tab
 ## Which of these are MCP tools?
 - All: the styles read, and the design file as the agent's own canvas, like the route's other kinds. None is an own-words write (`api/api-mcp-no-tool-routes.md`).
 
-## What is not there yet?
-- A stock photo placed from Unsplash or Openverse with its credit line: the panel searches both from the browser only (`pg_image_editor_unsplash.js`, `pg_image_editor_openverse.js`), so the API needs a server-side search first; left by GO9's first PR.
+## Where is the stock photo?
+- A photo from Unsplash or Openverse placed with its credit line: `agent-canvas-stock-photos.md` (GO9's second PR, #14599).
 - Tests: `tests/workspace_agent_canvas_ready_test.php`.

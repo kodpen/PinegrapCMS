@@ -445,7 +445,15 @@ function ws_canvas_write_layer($doc, $op, $file, $catalog)
             $k = 0.4 * min($bw, $bh);
         }
 
-        return $at(array('type' => 'image', 'src' => (string) $found['url'], 'fileId' => (int) $found['id'], 'w' => $fw * $k, 'h' => $fh * $k, 'rot' => 0, 'opacity' => $opacity));
+        $layer = array('type' => 'image', 'src' => (string) $found['url'], 'fileId' => (int) $found['id'], 'w' => $fw * $k, 'h' => $fh * $k, 'rot' => 0, 'opacity' => $opacity);
+
+        // A stock photo (canvas_photos.php) keeps its credit and text, as
+        // the editor's photo layers do; an Unsplash address has no file.
+        if ((int) $found['id'] <= 0) {
+            unset($layer['fileId']);
+        }
+
+        return $at($layer + array_intersect_key($found, array('credit' => 0, 'alt' => 0, 'fileName' => 0)));
     }
 
     if ($type === 'shape') {
