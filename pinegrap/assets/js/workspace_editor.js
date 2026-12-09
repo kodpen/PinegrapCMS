@@ -4172,11 +4172,8 @@
         }
 
         refresh(true);
-
-        var focus = withReplace ? replace : query;
-
-        focus.focus();
-        focus.select();
+        query.focus();
+        query.select();
     }
 
     // Is this key Ctrl+H (Cmd+Option+F on a Mac, where Cmd+H hides the
