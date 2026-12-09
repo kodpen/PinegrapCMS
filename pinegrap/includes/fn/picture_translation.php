@@ -2650,13 +2650,16 @@ function pg_picture_tr_draw_photo($request, $file, $live)
  * A code other than letters, digits and hyphens is dropped. Pure.
  *
  * Without $animations a file whose newest version is an animation
- * (pg_image_editor_animation_source()) is left out: the footer's tag and
- * the server's job do not make an animation's copy; the queue view and the
- * Languages list do.
+ * (pg_image_editor_animation_source()) is left out: the footer's tag does
+ * not make an animation's copy; the queue view and the Languages list do.
+ * With 'server' (the server's job) only a video is left out: the server
+ * makes a GIF, APNG or WebP copy, told by the file's extension, which an
+ * animation's save gives it.
  *
- * @param array $languages  the target languages that are drawn
- * @param int   $limit
- * @param bool  $animations whether animations' rows are listed
+ * @param array       $languages  the target languages that are drawn
+ * @param int         $limit
+ * @param bool|string $animations whether animations' rows are listed, or
+ *                                'server' for all but a video's
  * @return string SQL, or '' without a language
  */
 function pg_picture_tr_queue_sql($languages, $limit, $animations = true)
@@ -2680,10 +2683,12 @@ function pg_picture_tr_queue_sql($languages, $limit, $animations = true)
           AND EXISTS (SELECT 1 FROM translation_uses u WHERE u.owner_type = 'file' AND u.owner_id = ft.file_id)
           AND NOT EXISTS (SELECT 1 FROM translation_uses u
               LEFT JOIN translations t ON t.string_id = u.string_id AND t.language = ft.language
-              WHERE u.owner_type = 'file' AND u.owner_id = ft.file_id AND (t.id IS NULL OR t.text = ''))" . ($animations ? '' : "
-          AND NOT EXISTS (SELECT 1 FROM file_versions v
+              WHERE u.owner_type = 'file' AND u.owner_id = ft.file_id AND (t.id IS NULL OR t.text = ''))" . (($animations === true) ? '' : "
+          AND (NOT EXISTS (SELECT 1 FROM file_versions v
               WHERE v.file_id = ft.file_id AND v.source = '" . pg_image_editor_animation_source() . "'
-                AND v.version_no = (SELECT MAX(n.version_no) FROM file_versions n WHERE n.file_id = ft.file_id))") . "
+                AND v.version_no = (SELECT MAX(n.version_no) FROM file_versions n WHERE n.file_id = ft.file_id))"
+            . (($animations === 'server') ? "
+              OR SUBSTRING_INDEX(LOWER(f.name), '.', -1) IN ('gif', 'png', 'webp')" : '') . ")") . "
         ORDER BY f.name, ft.language
         LIMIT " . max(1, (int) $limit);
 }

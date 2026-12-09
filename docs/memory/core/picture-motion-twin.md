@@ -12,7 +12,7 @@ module: picture_motion
 
 ## What does it not hold?
 - `pg_picture_motion_held($doc)`: `video` for a video clip (its frames and timing are the clip's own), `kind` for an in, loop or out kind not in the model's lists, `field` for an `anim` field beside `in`, `loop`, `out`, `keys`; every scene is read. '' when it holds all.
-- `pg_picture_tr_server_plan(..., $frames = true)` answers error `motion` for such a document: an animation's frames are left to a browser. A still is drawn at rest and is never asked. No caller passes `$frames` yet; the server's frames are plan step PS2.
+- `pg_picture_tr_server_plan(..., $frames = true)` answers error `motion` for such a document: an animation's frames are left to a browser. A still is drawn at rest and is never asked. The translation job passes `$frames` for an animation's row; its frames are painted by `pg_image_draw_film_frame()` from `pg_picture_motion_frame()` (`picture-text-animation-server.md`).
 
 ## How are the twins kept equal?
 - `tests/fixtures/picture_motion/` (ease, motion, keys, groups, frames): inputs with the browser model's answers. `tests/picture_motion_test.php` runs them through the PHP twin and through the model under Node; numbers within a millionth (sine and cosine may part in the last digit).

@@ -1,0 +1,360 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a translated animation made by the server over several runs
+ * (includes/fn/picture_server_frames.php) and its frames painted by
+ * includes/fn/image_draw.php: the frames a save makes, as the editor's
+ * animJob() counts them (PHP and Node on a shared fixture), the limits, the
+ * tiles and the maps that move them, the verdict, the runs that keep the
+ * encoder between them, the folder per row, the queue's switch for the
+ * server's job. Painting is tested only where Imagick is loaded.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
+
+/**
+ * A server that draws shapes and text.
+ *
+ * @return array
+ */
+function picture_frames_can()
+{
+	return array('shapes' => true, 'text' => true, 'icons' => true, 'svg' => false, 'pictures' => array(), 'paused' => 0, 'engine' => 'test');
+}
+
+/**
+ * Two scenes of 1 s with a fade between them: a red square sliding right
+ * in the first, a blue text typed in the second.
+ *
+ * @return array
+ */
+function picture_frames_doc()
+{
+	return array('v' => 1, 'artboard' => array('width' => 200, 'height' => 100, 'background' => '#ffffff'),
+		'motion' => array('duration' => 1000), 'scene' => 's1',
+		'layers' => array(
+			array('id' => 'a', 'type' => 'rect', 'x' => 10, 'y' => 10, 'w' => 40, 'h' => 40, 'color' => '#ff0000', 'fill' => 'solid', 'stroke' => 0,
+				'anim' => array('keys' => array(array('t' => 0, 'x' => 0, 'y' => 0), array('t' => 1000, 'x' => 100, 'y' => 0, 'ease' => 'linear')))),
+		),
+		'scenes' => array(
+			array('id' => 's1', 'transition' => array('kind' => 'fade', 'ms' => 400)),
+			array('id' => 's2', 'duration' => 1000, 'background' => '#000000', 'layers' => array(
+				array('id' => 'b', 'type' => 'text', 'text' => 'Hallo', 'font' => 'g:Roboto', 'size' => 20, 'color' => '#0000ff', 'x' => 10, 'y' => 60, 'w' => 100, 'h' => 30,
+					'anim' => array('in' => array('kind' => 'type', 'ms' => 1000))),
+			)),
+		));
+}
+
+// The frames a save makes, as animJob() counts them: the artboard at the
+// save's edge, every scene at its rate, the repeat and the dithering. The
+// fixture is run by the editor's model too.
+function test_picture_frames_set_twin()
+{
+	$cases = json_decode((string) file_get_contents(dirname(__FILE__) . '/fixtures/picture_language/frames.json'), true);
+
+	foreach ($cases as $case) {
+		pg_assert_same($case['want'], pg_picture_tr_frames_set($case['doc'], $case['save'], $case['format']), 'PHP: ' . $case['name']);
+	}
+
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		pg_assert_true(true, 'Node is not installed here');
+
+		return;
+	}
+
+	$script = 'var M = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js') . ');' . "\n"
+		. 'var cases = require(' . json_encode(dirname(__FILE__) . '/fixtures/picture_language/frames.json') . ');' . "\n"
+		. 'var keys = { gif: "gif", png: "apng", webp: "webp", mp4: "mp4", webm: "webm" };' . "\n"
+		. 'console.log(JSON.stringify(cases.map(function (c) {' . "\n"
+		. '  var set = M.languageAnimSet({ format: keys[c.format], save: c.save });' . "\n"
+		. '  if (!set || ["gif", "apng", "webp"].indexOf(set.format) < 0) { return null; }' . "\n"
+		. '  var size = M.animSize(M.saveSize(c.doc), set.edge, M.ANIM_FORMATS[set.format].even);' . "\n"
+		. '  return { format: set.format, extension: c.format, w: size.w, h: size.h, count: M.animFrames(M.sceneTotal(c.doc), set.fps), fps: set.fps, loop: set.loop, dither: set.dither };' . "\n"
+		. '})));' . "\n";
+	$file = tempnam(sys_get_temp_dir(), 'pgframes');
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+	$node = ($code === 0) ? json_decode(implode("\n", $out), true) : null;
+
+	pg_assert_true(is_array($node), 'the model ran: ' . implode("\n", $out));
+
+	foreach ($cases as $i => $case) {
+		pg_assert_same($case['want'], is_array($node) ? $node[$i] : 'none', 'Node: ' . $case['name']);
+	}
+}
+
+// The limits: frames, and frames times the pixels of one.
+function test_picture_frames_fit()
+{
+	$limits = pg_image_draw_limits();
+
+	pg_assert_true(pg_image_draw_frames_fit(60, 480, 252), 'a usual GIF');
+	pg_assert_false(pg_image_draw_frames_fit($limits['frames'] + 1, 10, 10), 'too many frames');
+	pg_assert_false(pg_image_draw_frames_fit(400, 1080, 1080), 'too many pixels in all');
+	pg_assert_false(pg_image_draw_frames_fit(0, 10, 10), 'no frame');
+}
+
+// A tile holds the layer whatever its turn, a text's laid out box with its
+// size around it, a stroke's width; it is never cut to the artboard.
+function test_picture_frames_tile()
+{
+	pg_assert_same(array(-12, 8, 34, 24), pg_image_draw_film_tile(array('type' => 'rect', 'x' => -10, 'y' => 10, 'w' => 30, 'h' => 20, 'stroke' => 0)), 'a shape off the artboard');
+	pg_assert_same(array(6, 6, 48, 48), pg_image_draw_film_tile(array('type' => 'rect', 'x' => 10, 'y' => 10, 'w' => 40, 'h' => 40, 'stroke' => 2)), 'a stroke');
+
+	$turned = pg_image_draw_film_tile(array('type' => 'line', 'x' => 0, 'y' => 0, 'w' => 100, 'h' => 0, 'rot' => 90, 'stroke' => 0));
+
+	pg_assert_same(array(48, -52, 4, 104), $turned, 'turned around its middle');
+
+	$text = pg_image_draw_film_tile(array('type' => 'text', 'x' => 10, 'y' => 20, 'w' => 5, 'h' => 5), array('size' => 20, 'layout' => array('w' => 50, 'h' => 25)));
+
+	pg_assert_same(array(-12, -2, 94, 69), $text, 'a text by its laid out box and size');
+}
+
+// The maps: a layer at rest is laid by its tile's corner; a turn and a
+// scale keep the layer's centre where its shift puts it; a scene placed
+// in a transition is scaled around the middle.
+function test_picture_frames_affine_and_place()
+{
+	$rest = array('x' => 0.0, 'y' => 0.0, 'scale' => 1.0, 'rot' => 0.0);
+
+	pg_assert_same(array(1.0, 0.0, -0.0, 1.0, 5.0, 7.0), pg_image_draw_film_affine($rest, 30, 30, 5, 7), 'at rest: the tile\'s corner');
+
+	$m = pg_image_draw_film_affine(array('x' => 10.0, 'y' => -4.0, 'scale' => 2.0, 'rot' => 90.0), 30, 30, 5, 7);
+	$centre = array($m[0] * 25 + $m[2] * 23 + $m[4], $m[1] * 25 + $m[3] * 23 + $m[5]);
+
+	pg_assert_true((abs($centre[0] - 40) < 1e-9) && (abs($centre[1] - 26) < 1e-9), 'the centre moved by the shift alone');
+	pg_assert_true((abs($m[0]) < 1e-9) && (abs($m[1] - 2) < 1e-9) && (abs($m[2] + 2) < 1e-9), 'a quarter turn, twice the size');
+
+	pg_assert_same(array(0.5, 0.0, 0.0, 0.5, 35.0, 12.5), pg_image_draw_film_place(array('x' => 10.0, 'y' => 0.0, 'scale' => 0.5), 100, 50), 'a scene zoomed and slid');
+}
+
+// A wipe shows a share of the layer's bounds from its side, as the
+// editor's wipeRect().
+function test_picture_frames_wipe()
+{
+	$l = array('x' => 10, 'y' => 20, 'w' => 100, 'h' => 50);
+
+	pg_assert_same(array(10.0, 20.0, 25.0, 50.0), pg_image_draw_film_wipe($l, array('side' => 'left', 'f' => 0.25)), 'from the left');
+	pg_assert_same(array(85.0, 20.0, 25.0, 50.0), pg_image_draw_film_wipe($l, array('side' => 'right', 'f' => 0.25)), 'from the right');
+	pg_assert_same(array(10.0, 20.0, 100.0, 10.0), pg_image_draw_film_wipe($l, array('side' => 'top', 'f' => 0.2)), 'from the top');
+	pg_assert_same(array(10.0, 60.0, 100.0, 10.0), pg_image_draw_film_wipe($l, array('side' => 'bottom', 'f' => 0.2)), 'from the bottom');
+	pg_assert_same(0.0, pg_image_draw_film_wipe($l, array('side' => 'left', 'f' => -1))[2], 'never below nothing');
+}
+
+// The verdict: every scene planned, each layer on a tile, the motion left
+// out of the plan; a stroke drawn on, a video clip or a field the twin
+// does not hold leaves the document to a browser.
+function test_picture_frames_film_verdict()
+{
+	$film = pg_image_draw_film(picture_frames_doc(), picture_frames_can());
+
+	pg_assert_same('', $film['error'], 'two scenes are planned');
+	pg_assert_same(array(200, 100), array($film['width'], $film['height']), 'the artboard');
+	pg_assert_same(2, count($film['scenes']), 'both scenes');
+	pg_assert_same('#000000', $film['scenes'][1]['background'], 'a closed scene\'s background');
+	pg_assert_same(array(30.0, 30.0), array($film['scenes'][0]['layers'][0]['cx'], $film['scenes'][0]['layers'][0]['cy']), 'the centre it moves around');
+	pg_assert_false(isset($film['scenes'][0]['layers'][0]['layer']['anim']), 'the motion is not drawn');
+	pg_assert_same(array(8, 8), array($film['scenes'][0]['layers'][0]['tile']['x'], $film['scenes'][0]['layers'][0]['tile']['y']), 'the tile\'s corner');
+
+	$doc = picture_frames_doc();
+	$doc['layers'][0]['anim']['in'] = array('kind' => 'draw', 'ms' => 500);
+	pg_assert_same('motion', pg_image_draw_film($doc, picture_frames_can())['error'], 'a stroke drawn on');
+
+	$doc = picture_frames_doc();
+	$doc['scenes'][1]['layers'][] = array('id' => 'v', 'type' => 'video', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10);
+	pg_assert_same('motion', pg_image_draw_film($doc, picture_frames_can())['error'], 'a video clip');
+
+	$doc = picture_frames_doc();
+	$doc['scenes'][1]['layers'][0]['shadow'] = array('blur' => 4);
+	pg_assert_same('text', pg_image_draw_film($doc, picture_frames_can())['error'], 'an effect in a closed scene');
+
+	pg_assert_same('board', pg_image_draw_film(array('v' => 1, 'layers' => array()), picture_frames_can())['error'], 'a photo has no artboard');
+}
+
+// The server's plan of an animation's language: the words over every
+// scene, then the film.
+function test_picture_frames_server_plan()
+{
+	$texts = array(array('id' => 's2:b', 'field' => 'text', 'text' => 'Hello'));
+	$drawn = pg_picture_tr_server_plan(picture_frames_doc(), $texts, picture_frames_can(), 0.0, 'en', true);
+
+	pg_assert_same('', $drawn['error'], 'drawn whole');
+	pg_assert_same('Hello', $drawn['plan']['scenes'][1]['layers'][0]['layer']['text'], 'the closed scene\'s words put back');
+	pg_assert_true(isset($drawn['plan']['doc']['scenes'][1]['layers'][0]['anim']), 'the film keeps the motion to read');
+}
+
+// The runs: the samples first, then the frames in order, while the slowest
+// frame fits in the budget; the encoder goes from one run to the next as
+// the folder keeps it, and the file is whole at the end.
+function test_picture_frames_runs()
+{
+	$dir = sys_get_temp_dir() . '/pgframes' . mt_rand();
+	$count = 12;
+	$job = array('stamp' => 'abc', 'started' => time(), 'count' => $count, 'next' => 0, 'sampled' => 0,
+		'enc' => pg_anim_encoder('gif', array('width' => 4, 'height' => 2, 'fps' => 10)));
+	$painted = array();
+	$paint = function ($i) use (&$painted) {
+		$painted[] = $i;
+
+		return str_repeat(chr(20 * $i) . "\x00\x00\xff", 8);
+	};
+	$now = 0.0;
+	$clock = function () use (&$now) {
+		$now += 1.0;
+
+		return $now;
+	};
+
+	// Each frame takes a second; the ninth starts at 17 and fits by 18.
+	pg_assert_same('', pg_picture_tr_frames_step($job, $paint, 18.0, $clock), 'the first run');
+	pg_assert_same(array(0, 2, 3, 5, 6, 8, 9, 11, 0), $painted, 'eight samples, then the first frame');
+	pg_assert_same(array(8, 1), array($job['sampled'], $job['next']), 'where it stopped');
+	pg_assert_true(pg_picture_tr_frames_write($dir, $job), 'kept');
+
+	$job = pg_picture_tr_frames_read($dir);
+	$now = 0.0;
+	$painted = array();
+
+	pg_assert_same('', pg_picture_tr_frames_step($job, $paint, 100.0, $clock), 'the next run');
+	pg_assert_same(range(1, $count - 1), $painted, 'the frames left, in order');
+
+	$file = pg_anim_encode_end($job['enc']);
+	$gd = function_exists('imagecreatefromstring') ? @imagecreatefromstring($file['bytes']) : true;
+
+	pg_assert_same(array($count, 'image/gif'), array($file['frames'], $file['mime']), 'a GIF of every frame');
+	pg_assert_true($gd !== false, 'GD reads it');
+	pg_assert_same('', pg_picture_tr_frames_step($job, function () {
+		pg_assert_true(false, 'nothing is painted');
+
+		return null;
+	}, 100.0), 'a finished job paints nothing');
+
+	$job['next'] = 0;
+	pg_assert_same('paint', pg_picture_tr_frames_step($job, function () {
+		return null;
+	}, 100.0, function () {
+		return 0.0;
+	}), 'a frame that could not be painted');
+
+	pg_picture_tr_frames_clear($dir);
+	pg_assert_false(is_dir($dir), 'the folder is cleared');
+}
+
+// The folders: one per row, a bad job reads as none, an old folder is
+// swept.
+function test_picture_frames_folders()
+{
+	$root = sys_get_temp_dir() . '/pgframesroot' . mt_rand();
+	$dir = pg_picture_tr_frames_dir(42, "de'/x", $root);
+
+	pg_assert_true(strpos($dir, $root . '/') === 0, 'under its root');
+	pg_assert_true((bool) preg_match('/-42-dex$/', $dir), 'the file and the language, cleaned');
+	pg_assert_contains('/data/temp/picture_frames/', pg_picture_tr_frames_dir(1, 'de'), 'in data/temp');
+
+	@mkdir($dir, 0755, true);
+	file_put_contents($dir . '/job.bin', 'O:8:"stdClass":0:{}');
+	pg_assert_same(null, pg_picture_tr_frames_read($dir), 'an object is never read back');
+
+	$fresh = pg_picture_tr_frames_dir(43, 'de', $root);
+	pg_picture_tr_frames_write($fresh, array('stamp' => 's', 'started' => 1, 'count' => 1, 'next' => 0, 'sampled' => 0, 'enc' => array()));
+	touch($dir . '/job.bin', time() - pg_picture_tr_frames_stale() - 10);
+
+	pg_assert_same(1, pg_picture_tr_frames_sweep($root), 'the stale folder alone');
+	pg_assert_false(is_dir($dir), 'swept');
+	pg_assert_true(is_dir($fresh), 'a fresh one stays');
+
+	pg_picture_tr_frames_clear($fresh);
+	@rmdir($root);
+}
+
+// The switch: the server's job lists every animation but a video's; a
+// query that found nothing then keeps the mark.
+function test_picture_frames_queue_switch()
+{
+	$server = pg_picture_tr_queue_sql(array('de'), 200, 'server');
+	$stills = pg_picture_tr_queue_sql(array('de'), 200, false);
+
+	pg_assert_contains("OR SUBSTRING_INDEX(LOWER(f.name), '.', -1) IN ('gif', 'png', 'webp')", $server, 'a picture animation is let in');
+	pg_assert_contains('AND (NOT EXISTS (SELECT 1 FROM file_versions v', $server, 'a video is still left out');
+	pg_assert_false(strpos($stills, 'SUBSTRING_INDEX') !== false, 'the footer\'s tag still leaves every animation out');
+	pg_assert_false(strpos(pg_picture_tr_queue_sql(array('de'), 200), 'file_versions') !== false, 'the queue view lists them all');
+
+	$mark = tempnam(sys_get_temp_dir(), 'pgpicmark');
+
+	pg_picture_tr_mark_set($mark);
+	pg_picture_tr_draw_due_with(array('de'), 20, function () {
+		return array();
+	}, function () {
+		return '';
+	}, $mark, null, 'server');
+	pg_assert_true(pg_picture_tr_marked($mark), 'a video may still wait: the mark stays');
+	@unlink($mark);
+
+	$body = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
+
+	pg_assert_contains("null, null, pg_file_versions_ready() ? 'server' : true);", $body, 'the job passes the switch');
+	pg_assert_contains('pg_picture_tr_frames_sweep();', $body, 'the job sweeps the old folders');
+	pg_assert_contains("return pg_picture_tr_frames_row(\$row, \$live, \$can, \$until);", $body, 'an animation\'s row is made in runs');
+}
+
+// Where Imagick is loaded: a frame is the save's size; the square slides,
+// the text is typed, the fade lays one scene over the other.
+function test_picture_frames_paint_with_imagick()
+{
+	if (!class_exists('Imagick')) {
+		pg_assert_true(true, 'Imagick is not loaded here');
+
+		return;
+	}
+
+	$film = pg_image_draw_film(picture_frames_doc(), picture_frames_can());
+	$tiles = array();
+	$pixel = function ($image, $x, $y) {
+		$c = $image->getImagePixelColor($x, $y)->getColor();
+
+		return array($c['r'], $c['g'], $c['b']);
+	};
+
+	$start = pg_image_draw_film_frame($film, 0, 200, 100, $tiles);
+	pg_assert_same(array(200, 100), array($start->getImageWidth(), $start->getImageHeight()), 'the frame\'s size');
+	pg_assert_same(array(255, 0, 0), $pixel($start, 30, 30), 'the square at rest');
+
+	$half = pg_image_draw_film_frame($film, 500, 200, 100, $tiles);
+	pg_assert_same(array(255, 255, 255), $pixel($half, 15, 30), 'the square left its place');
+	pg_assert_same(array(255, 0, 0), $pixel($half, 80, 30), 'and slid half its way');
+
+	$fade = pg_image_draw_film_frame($film, 1200, 200, 100, $tiles);
+	$mid = $pixel($fade, 190, 5);
+	pg_assert_true(($mid[0] > 40) && ($mid[0] < 215) && ($mid[0] === $mid[2]), 'the fade lays black over white');
+
+	$small = pg_image_draw_film_frame($film, 1999, 100, 50, $tiles);
+	pg_assert_same(array(100, 50), array($small->getImageWidth(), $small->getImageHeight()), 'brought to the save\'s size');
+	pg_assert_true(count($tiles) > 2, 'the typed text\'s tiles are kept');
+
+	foreach (array($start, $half, $fade, $small) as $image) {
+		$image->clear();
+	}
+
+	pg_image_draw_film_release($tiles);
+	pg_assert_same(array(), $tiles, 'the tiles let go');
+}

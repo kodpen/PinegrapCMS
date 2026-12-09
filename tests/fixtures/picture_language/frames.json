@@ -1,0 +1,45 @@
+[
+	{
+		"name": "a GIF of one scene at its edge",
+		"doc": { "v": 1, "artboard": { "width": 1200, "height": 630 }, "motion": { "duration": 4000 }, "layers": [] },
+		"save": { "edge": 480, "fps": 15, "loop": 0, "dither": true },
+		"format": "gif",
+		"want": { "format": "gif", "extension": "gif", "w": 480, "h": 252, "count": 60, "fps": 15, "loop": 0, "dither": true }
+	},
+	{
+		"name": "an APNG past its picture keeps the picture's size",
+		"doc": { "v": 1, "artboard": { "width": 300, "height": 301 }, "motion": { "duration": 2500 }, "layers": [] },
+		"save": { "edge": 1080, "fps": 24, "loop": 3, "dither": false },
+		"format": "png",
+		"want": { "format": "apng", "extension": "png", "w": 300, "h": 301, "count": 60, "fps": 24, "loop": 3, "dither": false }
+	},
+	{
+		"name": "a WebP over two scenes, odd sides kept",
+		"doc": { "v": 1, "artboard": { "width": 1001, "height": 333 }, "motion": { "duration": 1500 }, "scene": "s1", "layers": [],
+			"scenes": [ { "id": "s1" }, { "id": "s2", "duration": 2200, "layers": [] } ] },
+		"save": { "edge": 641, "fps": 10 },
+		"format": "webp",
+		"want": { "format": "webp", "extension": "webp", "w": 641, "h": 213, "count": 37, "fps": 10, "loop": 0, "dither": true }
+	},
+	{
+		"name": "a short motion is one frame at least",
+		"doc": { "v": 1, "artboard": { "width": 64, "height": 48 }, "motion": { "duration": 10 }, "layers": [] },
+		"save": { "edge": 64, "fps": 1 },
+		"format": "gif",
+		"want": { "format": "gif", "extension": "gif", "w": 64, "h": 48, "count": 1, "fps": 1, "loop": 0, "dither": true }
+	},
+	{
+		"name": "a video is not the server's",
+		"doc": { "v": 1, "artboard": { "width": 640, "height": 360 }, "layers": [] },
+		"save": { "edge": 640, "fps": 25 },
+		"format": "mp4",
+		"want": null
+	},
+	{
+		"name": "a save without its rate is none",
+		"doc": { "v": 1, "artboard": { "width": 640, "height": 360 }, "layers": [] },
+		"save": { "edge": 640 },
+		"format": "gif",
+		"want": null
+	}
+]

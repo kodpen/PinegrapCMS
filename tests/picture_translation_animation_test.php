@@ -21,9 +21,10 @@ if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
 }
 
-// Until the queue's own step an animation's row is made only by the queue
-// view and the Languages list: the switch leaves a file whose newest
-// version is an animation out of the footer's tag and the server's job.
+// The footer's tag leaves an animation's row to the queue view and the
+// Languages list: the switch leaves a file whose newest version is an
+// animation out; the server's job lets all but a video's in
+// (picture_server_frames_test.php).
 function test_picture_translation_animation_queue_switch()
 {
 	$all = pg_picture_tr_queue_sql(array('de'), 200);
@@ -56,7 +57,7 @@ function test_picture_translation_animation_queue_switch()
 	@unlink($mark);
 
 	$server = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
-	pg_assert_contains('null, null, !pg_file_versions_ready());', $server, 'the job passes the switch');
+	pg_assert_contains("null, null, pg_file_versions_ready() ? 'server' : true);", $server, 'the job passes the switch: all but a video\'s');
 
 	$queue = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 	pg_assert_contains('if (is_array($rows) && !$rows && $animations) {', $queue, 'the footer\'s query keeps the mark');

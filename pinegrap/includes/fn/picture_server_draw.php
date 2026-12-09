@@ -13,7 +13,8 @@
  * the server's own letter widths. A row it cannot draw whole (a sticker, an
  * effect, a picture layer, a font it has no file of, a photo) is left as it
  * is for an open panel. A picture drawn here is kept as a browser's is, with
- * drawn_by 0.
+ * drawn_by 0. A GIF, APNG or WebP animation is made over several runs
+ * (includes/fn/picture_server_frames.php).
  *
  * Loaded where it is used (translation_job.php), not by functions.php.
  *
@@ -29,6 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_motion.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_frames.php');
 
 /**
  * A number rounded as the editor's Math.round(n * k) / k rounds it (half
@@ -1410,7 +1412,8 @@ function pg_picture_tr_language_key_scale($layer)
  */
 function pg_picture_tr_server_layout($layer, $can)
 {
-    unset($layer['hidden']);
+    // An animation's motion moves the box, never its letters.
+    unset($layer['hidden'], $layer['anim']);
     $layer['opacity'] = 1;
 
     $plan = pg_image_draw_plan(array('artboard' => array('width' => 1, 'height' => 1), 'layers' => array($layer)), $can);
@@ -1431,9 +1434,11 @@ function pg_picture_tr_server_layout($layer, $can)
  * @param float $until the time the budget ends, 0 for none
  * @param string|null $code the language, whose corrections by hand are
  *                    drawn in place of the fit
- * @param bool  $frames true for an animation's frames: a motion the twin
- *                    does not hold (pg_picture_motion_held()) is left to a
- *                    browser; a still is drawn at rest and is not asked
+ * @param bool  $frames true for an animation's frames: the words put over
+ *                    its scenes, and the plan is pg_image_draw_film(); a
+ *                    motion the twin does not hold (pg_picture_motion_held())
+ *                    is left to a browser; a still is drawn at rest and is
+ *                    not asked
  * @return array error ('' | kind | motion | untranslated | a plan's
  *               error), plan, fit (1 when a text did not fit at the
  *               smallest size)
@@ -1455,7 +1460,7 @@ function pg_picture_tr_server_plan($doc, $texts, $can, $until = 0.0, $code = nul
         return array('error' => 'untranslated') + $none;
     }
 
-    $put = pg_picture_tr_language_doc($doc, $texts, $code);
+    $put = pg_picture_tr_language_doc($doc, $texts, $code, $frames);
 
     if (!$put) {
         return $none;
@@ -1472,14 +1477,15 @@ function pg_picture_tr_server_plan($doc, $texts, $can, $until = 0.0, $code = nul
         return array('error' => ($why !== '') ? $why : 'text') + $none;
     }
 
-    $plan = pg_image_draw_plan($fitted['doc'], $can, null, $until);
+    $plan = $frames ? pg_image_draw_film($fitted['doc'], $can, $until) : pg_image_draw_plan($fitted['doc'], $can, null, $until);
 
     return array('error' => $plan['error'], 'plan' => $plan, 'fit' => $fitted['fit']);
 }
 
 /**
  * One queue row drawn by the server and kept, when its file is a canvas
- * outside the Recycle Bin and no ERP document, every text is translated and
+ * (an animation's go to pg_picture_tr_frames_row()) outside the Recycle
+ * Bin and no ERP document, every text is translated and
  * the server draws the whole document. The words and the document are read
  * again before the picture is kept: a save or a translation meanwhile
  * leaves the row for the next run, as a browser's stale stamp does.
@@ -1499,6 +1505,10 @@ function pg_picture_tr_server_draw_row($row, $can, $until)
     }
 
     $live = pg_picture_tr_live_doc($file_id, (string) $row['name']);
+
+    if ($live && ($live['kind'] === 'animation')) {
+        return pg_picture_tr_frames_row($row, $live, $can, $until);
+    }
 
     if (!$live || ($live['kind'] !== 'canvas')) {
         return 'kind';
@@ -1564,7 +1574,8 @@ function pg_picture_tr_server_draw_row($row, $can, $until)
  *                                 it was left
  * @param string|null   $path      the mark's file
  * @param callable|null $clock     => the time now in seconds
- * @param bool          $animations false leaves animations' rows out
+ * @param bool|string   $animations false leaves animations' rows out,
+ *                                  'server' all but a video's
  *                                  (pg_picture_tr_queue_sql()); a query
  *                                  that found nothing then keeps the mark,
  *                                  as an animation may still wait
@@ -1585,7 +1596,7 @@ function pg_picture_tr_draw_due_with($languages, $budget, $query, $draw, $path =
     }
 
     if (!$rows) {
-        if ($animations) {
+        if ($animations === true) {
             pg_picture_tr_mark_clear($seen, $path);
         }
 
@@ -1641,10 +1652,11 @@ function pg_picture_tr_draw_due($budget = 20)
     }
 
     pg_tr_load();
+    pg_picture_tr_frames_sweep();
 
-    // An animation's copy is made by an open panel only: its rows are not
-    // read here.
+    // A GIF, APNG or WebP animation is made here over several runs; a
+    // video's copy is made by an open panel only, its rows are not read.
     return pg_picture_tr_draw_due_with(pg_picture_tr_languages(), $budget, 'db_items', function ($row, $until) use ($can) {
         return pg_picture_tr_server_draw_row($row, $can, $until);
-    }, null, null, !pg_file_versions_ready());
+    }, null, null, pg_file_versions_ready() ? 'server' : true);
 }

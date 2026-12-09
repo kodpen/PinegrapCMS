@@ -26,7 +26,7 @@ module: picture_translation
 ## Which kind is an animation?
 - `pg_picture_tr_version_kind($row, $doc)`: `animation` when the newest row's `source` is `animation` and its document's member names GIF, APNG (`png`), WebP, MP4 or WebM; a PDF of the scenes is none. The member alone proves nothing.
 - `pg_picture_tr_live_doc()` answers it, with `save` (the animation's save, or null) and `base` null.
-- Its copy is made by the Languages list and the queue view (`picture-text-animation-copy.md`); a still's draw refuses it; the server's job leaves it.
+- Its copy is made by the Languages list and the queue view (`picture-text-animation-copy.md`); a still's draw refuses it; the server's job makes a GIF, APNG or WebP one (`picture-text-animation-server.md`).
 - The prune keeps an animation that holds its newest version's bytes (`pg_picture_tr_holds_version()`, by sha1 or, in the object store, by size; a video's row has no width or height) and drops it once changed; `pg_picture_tr_forget()` deletes its languages' copies as a picture's.
 
 ## When is the store written?
