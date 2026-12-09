@@ -248,7 +248,8 @@ echo pg_page_shell(array(
         if (!input || !root.contains(input)) { return; }
         var key = input.getAttribute("data-pg-audit-switch");
         input.disabled = true;
-        post("search_audits.php", { action: "switch", engine: key, on: input.checked ? "1" : "" }).then(function (json) {
+        // A switch flipped while Run now drives the pass keeps the card drawn running.
+        post("search_audits.php", { action: "switch", engine: key, on: input.checked ? "1" : "", driving: driving[key] ? "1" : "" }).then(function (json) {
             redraw(key, json);
         }).catch(function (error) {
             input.checked = !input.checked;
