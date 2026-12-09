@@ -3535,6 +3535,7 @@
     "Publish the winner": "Kazananı yayımla",
     "Publish this TXT record:": "Bu TXT kaydını yayınlayın:",
     "Publish this draft as version {var:1}? Whoever may run the flow runs this version from now on; runs already started keep theirs.": "Bu taslak {var:1}. sürüm olarak yayınlansın mı? Akışı çalıştırabilenler bundan sonra bu sürümü çalıştırır; başlamış çalışmalar kendi sürümlerinde kalır.",
+    "Publish this draft before marking it as the home page: a draft cannot be the home page.": "Ana sayfa olarak işaretlemeden önce bu taslağı yayınlayın: taslak sayfa ana sayfa olamaz.",
     "Publish this page": "Bu sayfayı yayınla",
     "Publish this variant's design on the live page and end the experiment?": "Bu varyantın tasarımı canlı sayfada yayımlansın ve deney bitirilsin mi?",
     "Publish time": "Yayın zamanı",
