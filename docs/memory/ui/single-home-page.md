@@ -28,6 +28,24 @@ All through `includes/fn/page_home.php`:
 - `add_page.php` writes the literal `no`; the recycle bin
   (`includes/explorer/recycle_names.php`) clears the flag with `'no'`.
 
+## How is the flag claimed?
+
+`pg_page_home_claim()` runs one statement that gives the page the flag and
+takes it from every other page (`pg_page_home_claim_sql()`). Before #14653
+the page's own UPDATE and a separate clearing statement ran apart, so two
+pages saved as home at the same moment each cleared the other and the site
+root answered "The home page cannot be found.".
+
+## Can a draft or a binned page be the home page?
+
+No. The root never serves a binned page and a draft sends visitors to the
+sign-in page. `pg_page_home_claimable()` refuses a page in the Drafts folder
+or the recycle bin: the claim drops that page's own flag and leaves the
+home page where it was; Edit Page saves the page without the flag and warns
+("Publish this draft before marking it as the home page…" / "Move this page
+out of the recycle bin before marking it as the home page."). Before #14653
+such a save took the flag from the live home page.
+
 ## Why never ''?
 
 `page_home` is `ENUM('no','yes')`: a strict server refuses `''`, a loose one
@@ -43,5 +61,6 @@ No migration: they keep them until someone saves a page as the home page.
 
 ## Where is it tested?
 
-`tests/page_home_test.php`: the value, the claim statement, and a source
-check that both writers call the claim and the designer writes no `''`.
+`tests/page_home_test.php`: the value, the one-statement claim, the
+Drafts/bin refusal, and a source check that both writers call the claim,
+Edit Page checks the folder and the designer writes no `''`.

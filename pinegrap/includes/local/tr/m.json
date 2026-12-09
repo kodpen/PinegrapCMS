@@ -1913,6 +1913,7 @@
     "Move the visitors table to InnoDB now? A copy is built next to it a few thousand records at a time while the site keeps running, so the database server needs about {var:1} of free disk until the old table is removed. The general job carries the move on.": "Ziyaretçi tablosu şimdi InnoDB'ye taşınsın mı? Site çalışmaya devam ederken yanına birkaç bin kayıtlık adımlarla bir kopya kurulur; bu yüzden eski tablo kaldırılana kadar veritabanı sunucusunda yaklaşık {var:1} boş disk gerekir. Taşımayı genel görev sürdürür.",
     "Move this entry to the general memory? Every agent channel sees it then.": "Bu kayıt genel belleğe taşınsın mı? Bundan sonra bütün ajan kanalları görür.",
     "Move this note to the channel? It leaves your notes and belongs to the channel: whoever may post here can change it, and it is no longer shared anywhere else.": "Bu not kanala taşınsın mı? Notlarınızdan çıkar ve kanalın olur: burada yazabilen herkes onu değiştirebilir ve başka hiçbir yerde paylaşılmaz.",
+    "Move this page out of the recycle bin before marking it as the home page.": "Ana sayfa olarak işaretlemeden önce bu sayfayı geri dönüşüm kutusundan çıkarın.",
     "Move this page to the Recycle Bin? It can be restored from the file manager.": "Bu sayfa Geri Dönüşüm Kutusuna taşınsın mı? Dosya yöneticisinden geri alınabilir.",
     "Move through the results and add": "Sonuçlarda gezin ve ekleyin",
     "Move to": "Şuraya taşı",

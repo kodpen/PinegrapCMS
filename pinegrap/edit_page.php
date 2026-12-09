@@ -1718,6 +1718,20 @@ if (!$_POST) {
 
         $folder_write = pg_page_form_folder_write($_POST['folder'] ?? '', (int) $current_page_folder, $page_draft_folder);
 
+        // A draft or a page in the recycle bin cannot be the home page: the
+        // site root would send visitors to the sign-in page or find no home
+        // page at all. The page is saved without the flag and the home page
+        // stays where it was.
+        $home_refused = '';
+
+        if (($home_value === 'yes') && !pg_page_home_claimable($folder_write['page_folder'], pg_page_home_off_site_folder_ids())) {
+            $home_value = 'no';
+            $sql_home_page = " page_home = 'no',";
+            $home_refused = pg_page_is_draft($folder_write['page_folder'])
+                ? lang('Publish this draft before marking it as the home page: a draft cannot be the home page.')
+                : lang('Move this page out of the recycle bin before marking it as the home page.');
+        }
+
         // update page
         $query =
             "UPDATE page
@@ -1783,6 +1797,10 @@ if (!$_POST) {
 
         // The site has one home page: a page saved as the home page takes the
         // flag from every other page, and the next screen names them.
+        if ($home_refused !== '') {
+            $renamed_said['warnings'] = array_merge((array) ($renamed_said['warnings'] ?? array()), array($home_refused));
+        }
+
         if ($home_value === 'yes') {
             $no_longer_home = pg_page_home_claim($page_id);
 
