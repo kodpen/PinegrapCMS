@@ -1,4 +1,4 @@
-[id^="eg-"]{--eg-ac:oklch(.69 .18 288);--eg-ac2:oklch(.78 .13 215);--eg-fg:var(--bs-fg-body);--eg-fg3:var(--bs-fg-3);--eg-line:var(--bs-border-color);--eg-card:light-dark(rgba(0,0,0,.035),rgba(255,255,255,.04));--eg-card2:light-dark(rgba(0,0,0,.06),rgba(255,255,255,.07));color:var(--eg-fg)}
+[id^="eg-"]{--eg-ac:light-dark(oklch(.56 .2 288),oklch(.69 .18 288));--eg-ac2:light-dark(oklch(.52 .12 220),oklch(.78 .13 215));--eg-fg:var(--bs-fg-body);--eg-fg3:var(--bs-fg-3);--eg-line:var(--bs-border-color);--eg-card:light-dark(rgba(0,0,0,.035),rgba(255,255,255,.04));--eg-card2:light-dark(rgba(0,0,0,.06),rgba(255,255,255,.07));color:var(--eg-fg)}
 [id^="eg-"] p{margin:0}
 #eg-hero .eg-hero-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:4rem;align-items:center}
 #eg-hero .eg-kicker{font-size:.95rem;color:var(--eg-fg3);letter-spacing:.02em;margin-bottom:1rem}
