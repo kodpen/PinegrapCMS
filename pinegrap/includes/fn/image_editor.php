@@ -3187,6 +3187,17 @@ function pg_image_editor_action_picture_language_animation($request, $user)
 }
 
 /**
+ * Action picture_language_large: an animation found too large to copy
+ * before its copy was made (pg_picture_tr_large_answer()).
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_action_picture_language_large($request, $user)
+{
+    return pg_picture_tr_large_answer($request, $user);
+}
+
+/**
  * The canvas a picture's save is laid on (saveLayout() of the model): w x h
  * whole pixels, the picture's top left x, y on it (below 0: trimmed), its
  * size there pw x ph when it was resized on the canvas (else out_w x out_h)
