@@ -7847,6 +7847,70 @@
         }
     }
 
+    // The field each problem of an assistant's job is about
+    // (ws_step_assist_problem_list()): the tab of the box's panel that holds
+    // it and the data-refocus keys of its control, tried in turn (the box's
+    // id follows each).
+    var ASSIST_PROBLEM_FIELDS = {
+        assistant: { tab: 'settings', keys: ['assist-who-'] },
+        instruction: { tab: 'settings', keys: ['assist-instruction-'] },
+        memory: { tab: 'settings', keys: ['assist-memory-pick-', 'assist-memory-add-'] },
+        channel: { tab: 'limits', keys: ['assist-report-'] },
+        records: { tab: 'settings', keys: ['assist-source-'] }
+    };
+
+    // Where a problem of a box leads (pure): the tab and the refocus keys,
+    // null for a problem that names no field the panel knows.
+    function problemPlace(problem, node) {
+        var place = (node && (node.kind === 'assist') && problem && problem.field) ? ASSIST_PROBLEM_FIELDS[problem.field] : null;
+
+        if (!place) {
+            return null;
+        }
+
+        // The memory choice itself when it shows neither a tag nor entries.
+        var keys = place.keys.concat((problem.field === 'memory') ? ['assist-memory-' + (((node.config || {}).memory || {}).kind || 'none') + '-'] : []);
+
+        return { tab: place.tab, refocus: keys.map(function (key) { return key + node.id; }).join(' ') };
+    }
+
+    // The box's problems that name a field (state.problems), in their order.
+    function fieldProblems(id) {
+        return (state.run ? [] : state.problems).filter(function (problem) {
+            return (problem.node === id) && !!problemPlace(problem, nodeById(id));
+        });
+    }
+
+    // "Go to the box" of a problem: the box chosen and brought into sight;
+    // for a problem that names a field, its panel open on the tab holding
+    // it, the field scrolled into view with the focus; else the box focused.
+    function goToProblem(problem) {
+        var node = nodeById(problem.node);
+        var place = state.outline ? null : problemPlace(problem, node);
+
+        if (!place) {
+            select({ type: 'node', id: problem.node }, { reveal: true, focus: true });
+            return;
+        }
+
+        state.sideTab = place.tab;
+        state.sideTabFlow = state.flow && state.flow.id;
+        state.refocus = place.refocus;
+        select({ type: 'node', id: node.id }, { reveal: true });
+
+        // The control focused (refocus()); a disabled one (one assistant
+        // to choose from, a read-only draft) is still scrolled to.
+        var at = ui.side.contains(document.activeElement) ? document.activeElement : null;
+
+        place.refocus.split(' ').forEach(function (key) {
+            at = at || ui.side.querySelector('[data-refocus="' + key + '"]');
+        });
+
+        if (at) {
+            at.scrollIntoView({ block: 'center', inline: 'nearest' });
+        }
+    }
+
     // A list of problems or warnings: its words, then "Go to the box" (or
     // to the arrow) choosing what it names.
     function problemList(problems, className, icon) {
@@ -7863,7 +7927,7 @@
                 go = K.button('pg-button pg-button-ghost pg-button-sm wsf-problem-go', t('fl_go_box'));
                 go.addEventListener('click', function () {
                     openPop('');
-                    select({ type: 'node', id: problem.node }, { reveal: true, focus: true });
+                    goToProblem(problem);
                 });
             } else if ((problem.edge !== null) && (problem.edge !== undefined) && state.graph.edges[problem.edge]) {
                 go = K.button('pg-button pg-button-ghost pg-button-sm wsf-problem-go', t('fl_go_arrow'));
@@ -7950,6 +8014,14 @@
 
             if (tab === 'links') {
                 button.appendChild(el('span', 'pg-seg-count', String(links.before.length + links.after.length)));
+            }
+
+            // A tab holding a field a problem is about carries the box's mark.
+            var marked = fieldProblems(node.id).filter(function (problem) { return problemPlace(problem, node).tab === tab; }).length;
+
+            if (marked) {
+                button.appendChild(K.icon('bi-exclamation-triangle-fill', 'fg-danger ms-1 wsf-tab-warn'));
+                button.appendChild(el('span', 'visually-hidden', t('fl_problems', marked)));
             }
 
             button.addEventListener('click', function () { showSideTab(tab); });
@@ -13066,6 +13138,12 @@
             refreshNode(node);
         }, true, t('fl_assist_instruction_help'));
 
+        var said = instruction.querySelector('[aria-labelledby]');
+
+        if (said) {
+            said.setAttribute('data-refocus', 'assist-instruction-' + node.id);
+        }
+
         box.appendChild(instruction);
         assistReady(instruction, node);
         assistMemoryField(box, node);
@@ -13534,6 +13612,7 @@
             tag.className = 'pg-input pg-input-sm mt-2';
             tag.disabled = !state.edit;
             tag.setAttribute('aria-label', t('fl_assist_tag_pick'));
+            tag.setAttribute('data-refocus', 'assist-memory-pick-' + node.id);
             tag.addEventListener('change', function () {
                 memory.tag = tag.value;
                 refreshNode(node);
@@ -19504,6 +19583,10 @@
 
         var plus = target.closest('.wsf-out-plus');
 
+        // The box's problem mark: a press that does not move goes to the
+        // field of its first problem (pointerRelease()).
+        drag.warn = !!(box && target.closest('.wsf-node-warn'));
+
         if (space || (event.button === 1)) {
             drag.kind = 'pan';
         } else if (plus && addable() && nodeById(plus.getAttribute('data-plus-node'))) {
@@ -19617,6 +19700,12 @@
                 }
             }
 
+            return;
+        }
+
+        if (drag.item && !drag.moved && drag.warn && fieldProblems(drag.item.id).length) {
+            state.tap = null;
+            goToProblem(fieldProblems(drag.item.id)[0]);
             return;
         }
 

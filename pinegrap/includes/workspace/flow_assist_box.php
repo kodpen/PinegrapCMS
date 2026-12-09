@@ -387,41 +387,55 @@ function ws_step_assist_tokens_budget($tokens, $assistant, $quota)
 }
 
 /**
- * What the box still lacks, in sentences: the assistant, the instruction,
- * the entries or the tag its memory choice names, and the channel it
- * reports to. Pure.
+ * What the box still lacks, by the field each sentence is about (assistant,
+ * instruction, memory, channel, records), so "Go to the box" opens the tab
+ * that holds it (workspace_flow.js, goToProblem()). Pure.
  *
  * @param array  $config ws_step_assist_normalize()
  * @param string $name   the box's name in the sentences
- * @return string[]
+ * @return array field => sentence, in the order the panel draws them
  */
-function ws_step_assist_problems($config, $name)
+function ws_step_assist_problem_list($config, $name)
 {
     $problems = array();
 
     if ($config['assistant'] === '') {
-        $problems[] = lang(array('string' => 'The box {var:1} needs the assistant who does the job.', 'vars' => $name));
+        $problems['assistant'] = lang(array('string' => 'The box {var:1} needs the assistant who does the job.', 'vars' => $name));
     }
 
     if (trim($config['instruction']) === '') {
-        $problems[] = lang(array('string' => 'The box {var:1} needs the instruction that says what to do.', 'vars' => $name));
+        $problems['instruction'] = lang(array('string' => 'The box {var:1} needs the instruction that says what to do.', 'vars' => $name));
     }
 
     $memory = $config['memory'];
 
     if ((in_array($memory['kind'], array('selected', 'one'), true) && empty($memory['ids'])) || (($memory['kind'] === 'tag') && ($memory['tag'] === ''))) {
-        $problems[] = lang(array('string' => 'The box {var:1} needs the memory entries it hands the assistant.', 'vars' => $name));
+        $problems['memory'] = lang(array('string' => 'The box {var:1} needs the memory entries it hands the assistant.', 'vars' => $name));
     }
 
+    // Named as the panel names the place: the last group of its tab.
     if ((int) $config['channel_id'] <= 0) {
-        $problems[] = lang(array('string' => 'The box {var:1} needs the channel it reports to.', 'vars' => $name));
+        $problems['channel'] = lang(array('string' => 'Choose the channel the box {var:1} reports to, in the “Report” group of “Limits and approval”.', 'vars' => $name));
     }
 
     if (($config['mode'] === 'list') && ($config['source'] === '')) {
-        $problems[] = lang(array('string' => 'The box {var:1} needs the records it goes through.', 'vars' => $name));
+        $problems['records'] = lang(array('string' => 'The box {var:1} needs the records it goes through.', 'vars' => $name));
     }
 
     return $problems;
+}
+
+/**
+ * What the box still lacks, in sentences (ws_step_assist_problem_list()).
+ * Pure.
+ *
+ * @param array  $config ws_step_assist_normalize()
+ * @param string $name
+ * @return string[]
+ */
+function ws_step_assist_problems($config, $name)
+{
+    return array_values(ws_step_assist_problem_list($config, $name));
 }
 
 /**

@@ -1443,8 +1443,12 @@ function ws_flow_graph_check($graph)
         }
 
         if ($kinds[$node['kind']]['step']) {
+            // An assistant's job names the field a sentence is about, so
+            // "Go to the box" opens the tab holding it.
+            $fields = (($node['kind'] === 'assist') && function_exists('ws_step_assist_problem_list')) ? array_flip(ws_step_assist_problem_list($node['config'], $name)) : array();
+
             foreach (array_merge(ws_step_config_problems($node['kind'], $node['config'], $name, $joined), ws_flow_retry_problems($node['config'], $name), ws_flow_hours_problems($node['config'], $name)) as $text) {
-                $problems[] = ws_flow_problem('bad_config', $id, null, $text);
+                $problems[] = ws_flow_problem('bad_config', $id, null, $text) + (isset($fields[$text]) ? array('field' => $fields[$text]) : array());
             }
         }
 

@@ -4912,3 +4912,56 @@ JS
 	pg_assert_same(array(null, null), $result['none'], 'another kind or another pass draws nothing');
 	pg_assert_same(array(true, 1), $result['changed'], 'a record that moved on is drawn again');
 }
+
+// An assistant's job's problem names its field (ws_step_assist_problem_list()):
+// "Go to the box" opens the tab holding it and focuses its control by the
+// data-refocus key each field lists, and those keys are drawn.
+function test_workspace_flows_canvas_problem_goes_to_its_field()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$limits = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_limits.js');
+
+	preg_match('/^    var ASSIST_PROBLEM_FIELDS = \{.*?\n    \};$/ms', $source, $fields);
+	pg_assert_true(!empty($fields), 'ASSIST_PROBLEM_FIELDS is declared');
+
+	$result = ws_flows_canvas_test_node(
+		array('problemPlace'),
+		($fields[0] ?? '') . "\n" . <<<'JS'
+var job = { id: 'job', kind: 'assist', config: { memory: { kind: 'tag' } } };
+var out = {};
+['assistant', 'instruction', 'memory', 'channel', 'records', 'other'].forEach(function (field) {
+    out[field] = problemPlace({ node: 'job', field: field }, job);
+});
+out.post = problemPlace({ node: 'p', field: 'channel' }, { id: 'p', kind: 'post', config: {} });
+out.none = problemPlace({ node: 'job' }, job);
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (!is_array($result)) {
+		pg_assert_true(false, 'node ran the problem places');
+		return;
+	}
+
+	pg_assert_same(array('tab' => 'limits', 'refocus' => 'assist-report-job'), $result['channel'], 'the report channel: Limits and approval');
+	pg_assert_same(array('tab' => 'settings', 'refocus' => 'assist-who-job'), $result['assistant']);
+	pg_assert_same(array('tab' => 'settings', 'refocus' => 'assist-instruction-job'), $result['instruction']);
+	pg_assert_same(array('tab' => 'settings', 'refocus' => 'assist-memory-pick-job assist-memory-add-job assist-memory-tag-job'), $result['memory']);
+	pg_assert_same(array('tab' => 'settings', 'refocus' => 'assist-source-job'), $result['records']);
+	pg_assert_same(null, $result['other'], 'a field it does not know: the box as before');
+	pg_assert_same(null, $result['post'], 'another kind: the box as before');
+	pg_assert_same(null, $result['none']);
+
+	// Every key is one a control of the panel carries.
+	foreach (array("'assist-who-' + node.id", "'assist-instruction-' + node.id", "'assist-memory-pick-' + node.id", "'assist-memory-add-' + node.id", "'assist-source-' + node.id") as $key) {
+		pg_assert_contains("setAttribute('data-refocus', " . $key . ')', $source, $key);
+	}
+
+	pg_assert_contains("report.id = 'assist-report-' + node.id;", $limits);
+	pg_assert_contains("report.setAttribute('data-refocus', report.id);", $limits);
+
+	// The list's "Go to the box", the tab's mark and the box's mark lead there.
+	pg_assert_contains('goToProblem(problem);', $source, '"Go to the box"');
+	pg_assert_contains("'fg-danger ms-1 wsf-tab-warn'", $source, 'the tab carries the mark');
+	pg_assert_contains("goToProblem(fieldProblems(drag.item.id)[0]);", $source, 'the box\'s mark');
+}

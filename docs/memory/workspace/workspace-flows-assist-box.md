@@ -15,7 +15,7 @@ description: Flow box "Complete with an assistant" (kind assist): settings, chec
 - The Limits and approval tab's keys (changes_max, time, steps, tokens, overlap, hours, live, quiet_nothing): `workspace-flows-assist-limits.md`; the constants of the file are their defaults and bounds.
 
 ## What does it check?
-- Pure (`_problems()`): assistant, instruction, the entries or tag its memory choice names, report channel. With rights (`_check()`): an assistant of `ws_step_assist_assistants()` not `off` (Pinegrap AI while `ws_ai_ready()`, model assistants of a channel they write in, Claude), each memory entry there and readable, the general memory theirs, a channel they post in; over a list, a source whose kind the assistant's application may not read (`ws_step_assist_source_refusal()`).
+- Pure (`_problem_list()`: `workspace-flows-assist-problem-go.md`): assistant, instruction, memory, report channel, records. With rights (`_check()`): an assistant of `ws_step_assist_assistants()` not `off` (Pinegrap AI while `ws_ai_ready()`, model assistants of a channel they write in, Claude), each memory entry there and readable, the general memory theirs, a channel they post in; over a list, a source whose kind the assistant's application may not read (`ws_step_assist_source_refusal()`).
 - Tier as `agent`; not a role-3 member kind; in `ws_flow_kinds_workspace()`; values held from non-editors.
 
 ## Arrows and values?

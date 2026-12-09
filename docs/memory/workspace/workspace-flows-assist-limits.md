@@ -28,8 +28,8 @@ description: Limits and approval tab of the assistant box: who decides, decision
 - Gate line eight (`ws_assist_gate_answer()`, fact `hours_open`): a change outside the box's hours is `propose` at most, so it waits on the card. `ws_step_assist_hours_open()` uses the zone PHP runs in (the site's); the same time twice is the whole day; an end before the start runs over midnight and belongs to the day it starts on. No day chosen: never applied at once.
 
 ## Report?
-- Report to (`channel_id`) moved here from the Job tab.
+- Report to (`channel_id`), from the Job tab; its problem leads here (`workspace-flows-assist-problem-go.md`).
 - Show progress live off: the Working card shows only "The assistant is at work on the job." and Stop; a record read, skipped or handed over does not redraw it (`ws_assist_card_touch($id, true)`, `ws_assist_card_live()`). A job written before reads as live.
 - No card when there is nothing to do: a list posts its card only once it found a record; a job that ended on nothing has its card deleted (`ws_assist_card_remove()`, the message row kept as deleted) and `card` empty.
 
-Related: docs/memory/workspace/workspace-flows-assist-box.md, docs/memory/workspace/workspace-flows-assist-jobs.md, docs/memory/workspace/workspace-flows-assist-areas.md
+Related: docs/memory/workspace/workspace-flows-assist-box.md, docs/memory/workspace/workspace-flows-assist-jobs.md
