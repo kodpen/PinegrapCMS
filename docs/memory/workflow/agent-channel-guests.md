@@ -15,7 +15,9 @@ description: A guest's line in a channel (2026-11-14): no agent answers, greets 
 - It holds by the product in every channel, not by an agent's good will: the site makes no request for anything a guest does, and every brief and prompt says so; a guest's message carries `outside` in the API (`workspace/workspace-outside-caution.md`).
 
 ## What else holds while a channel is shared?
-- Claude, Pinegrap AI and model agents are not asked in a channel while a share to a guest is open (`ws_channel_share_open()`); registry application agents still wake on a team member's tag.
+- A team member asks there whoever the channel lets them ask unshared: registry agents (application and model), Claude and Pinegrap AI; the @ list, a typed handle, "Ask for approval" and "Who has seen it" list them (owner, 2026-12-09, `decisions-made-workspace-67.md`; SG1, #14683). Their answers are lines of the channel, so the guest reads them.
+- A guest's line still asks nobody: `ws_claude_after_send()`, `ws_ai_after_send()` (`ws_message_by_guest()`) and `ws_agent_after_send()` (the chain's first sender) test the sender, as the channel no longer refuses. A guest's own room (kind `guest`) stays closed to every assistant.
+- Voice messages are still not written out there (`ws_voice_channel_allowed()`).
 - Everything a team member writes there is read by the guest: no secrets, keys or customer data in a shared channel.
 
 Related: docs/memory/workflow/agent-channel-reads.md, docs/memory/workflow/agent-channel-language.md

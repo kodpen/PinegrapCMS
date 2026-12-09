@@ -4,9 +4,9 @@ description: Model assistants, Pinegrap AI (AE4b, #9608) and Claude (AE4c, #9622
 ---
 
 ## Which assistants may be asked to approve?
-- `ws_approval_agent_options($channel)` lists, after the application agents, the channel's active `model` agents that `ws_model_channel_allowed()` allows (never where a guest reads along), then Pinegrap AI as `ai` where `ws_ai_ready()` and `ws_ai_channel_allowed()` say it may be asked.
+- `ws_approval_agent_options($channel)` lists, after the application agents, the channel's active `model` agents that `ws_model_channel_allowed()` allows (never in a guest's own room), then Pinegrap AI as `ai` where `ws_ai_ready()` and `ws_ai_channel_allowed()` say it may be asked.
 - Values: `model:<id>` and `ai` (`ws_approval_agents_clean()`). Pinegrap AI has no registry row: `ws_approval_agent_ai_row()` stands for it (kind `ai`, no handle, name "Pinegrap AI", its application). `ws_approval_agent_value()` gives the value any of them answers under.
-- Claude as `claude` where `ws_claude_ready()` and `ws_claude_channel_allowed()` say it may be asked (never where a guest reads along); `ws_approval_agent_claude_row()` stands for it (handle `claude`, its application).
+- Claude as `claude` where `ws_claude_ready()` and `ws_claude_channel_allowed()` say it may be asked (never in a guest's own room); `ws_approval_agent_claude_row()` stands for it (handle `claude`, its application).
 - Over the API (`approval-agents-api.md`): a model assistant by handle or `model:<id>`, Pinegrap AI as `ai`, Claude as `claude`; `WorkspaceApproval.agents` shows Pinegrap AI with handle null.
 
 ## How is an assistant asked?

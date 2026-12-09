@@ -5,7 +5,7 @@ description: The "Who has seen it" drawer (ws_message_seen_by()): people by last
 
 ## Who is counted?
 - People: `ws_message_seen_by()` (`includes/workspace/messages.php`) reads the channel's members; the writer of a person's message is left out. Seen is `last_read_id` at or past the message.
-- Agents (#9366): `ws_message_seen_agents()` (`includes/workspace/message_seen_agents.php`) for Claude and Pinegrap AI where they can be asked in the channel, and the registry agents (app and model) whose channel row allows them. None in a guest room or a channel shared with guests; the agent that wrote the message is left out. No table or column.
+- Agents (#9366): `ws_message_seen_agents()` (`includes/workspace/message_seen_agents.php`) for Claude and Pinegrap AI where they can be asked in the channel, and the registry agents (app and model) whose channel row allows them. None in a guest's own room; a channel shared with a guest lists them as unshared (SG1, #14683); the agent that wrote the message is left out. No table or column.
 - In a discussion also the channel's allowed agents with no row of the discussion's own, unless the channel is archived, as the wake reaches them (`ws_message_seen_agents_reach()`, pure; bug hunt agent-channel-seen).
 
 ## When has an agent seen a message?

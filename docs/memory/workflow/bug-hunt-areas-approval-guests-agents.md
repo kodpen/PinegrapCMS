@@ -9,7 +9,7 @@ description: Bug hunt of approval links for guests and agents (approval_guests.p
 ## What did it fix?
 - An outsider's note mentioned people: the result line is posted in the asker's name through `ws_message_send()`, which turns a typed `@name` into a mention and rings the channel on `@herkes`. `ws_approval_note_unmentioned()` drops person tags and turns the `@` of a typed mention into `＠`; e-mail addresses stay.
 - An agent's note did the same, raw `<@user:N>` tags included: `ws_approval_agent_note_clean()`.
-- App agents could be asked over the API or a crafted form where a guest reads along (guest room, shared channel, a discussion of one), though the form offers none: `ws_approval_agents_offered_in()` in `ws_approval_agent_options()`.
+- App agents could be asked over the API or a crafted form in a guest's room (or a discussion of one), though the form offers none: `ws_approval_agents_offered_in()` in `ws_approval_agent_options()`. A shared channel offers them since SG1 (#14683).
 - "Send the link again" after the deadline passed (not yet settled by the clock) or on a deleted / earlier-version request mailed a link that opened as closed: `ws_approval_guest_resend_closed()` refuses and settles it.
 - The "Agents who approve" toggle for Pinegrap AI read a bare `@`: `ws_approval_agent_choice_label()` gives its name.
 
