@@ -85,9 +85,11 @@ function test_picture_frames_set_twin()
 		. 'var keys = { gif: "gif", png: "apng", webp: "webp", mp4: "mp4", webm: "webm" };' . "\n"
 		. 'console.log(JSON.stringify(cases.map(function (c) {' . "\n"
 		. '  var set = M.languageAnimSet({ format: keys[c.format], save: c.save });' . "\n"
-		. '  if (!set || ["gif", "apng", "webp"].indexOf(set.format) < 0) { return null; }' . "\n"
-		. '  var size = M.animSize(M.saveSize(c.doc), set.edge, M.ANIM_FORMATS[set.format].even);' . "\n"
-		. '  return { format: set.format, extension: c.format, w: size.w, h: size.h, count: M.animFrames(M.sceneTotal(c.doc), set.fps), fps: set.fps, loop: set.loop, dither: set.dither };' . "\n"
+		. '  if (!set) { return null; }' . "\n"
+		. '  var size = M.animSize(M.saveSize(c.doc), set.edge, M.ANIM_FORMATS[set.format].even), ms = M.sceneTotal(c.doc);' . "\n"
+		. '  var out = { format: set.format, extension: c.format, w: size.w, h: size.h, count: M.animFrames(ms, set.fps), fps: set.fps, loop: set.loop, dither: set.dither };' . "\n"
+		. '  if (M.ANIM_FORMATS[set.format].video) { out.sound = set.sound; out.bitrate = M.animBitrate(size, set.fps); out.ms = ms; }' . "\n"
+		. '  return out;' . "\n"
 		. '})));' . "\n";
 	$file = tempnam(sys_get_temp_dir(), 'pgframes');
 	file_put_contents($file, $script);
@@ -258,6 +260,47 @@ function test_picture_frames_runs()
 
 	pg_picture_tr_frames_clear($dir);
 	pg_assert_false(is_dir($dir), 'the folder is cleared');
+}
+
+// A video's runs: no samples, each frame in order handed to the keep (a
+// PNG in the row's folder), the job written between runs with its
+// failure; a frame not kept stops the run.
+function test_picture_frames_runs_video()
+{
+	$dir = sys_get_temp_dir() . '/pgframesv' . mt_rand();
+	$job = array('stamp' => 'abc', 'started' => time(), 'count' => 5, 'next' => 0, 'sampled' => 0, 'enc' => array('video' => 'mp4'));
+	$kept = array();
+	$keep = function ($i, $image) use (&$kept) {
+		$kept[] = array($i, $image);
+
+		return true;
+	};
+	$paint = function ($i) {
+		return 'frame ' . $i;
+	};
+	$now = 0.0;
+	$clock = function () use (&$now) {
+		$now += 1.0;
+
+		return $now;
+	};
+
+	pg_assert_same('', pg_picture_tr_frames_step($job, $paint, 6.0, $clock, $keep), 'the first run');
+	pg_assert_same(array(array(0, 'frame 0'), array(1, 'frame 1'), array(2, 'frame 2')), $kept, 'no samples, the frames in order');
+	pg_assert_same(array(0, 3), array($job['sampled'], $job['next']), 'where it stopped');
+
+	$job['failed'] = 'run';
+	pg_assert_true(pg_picture_tr_frames_write($dir, $job), 'kept');
+	pg_assert_same('run', pg_picture_tr_frames_read($dir)['failed'], 'a failed ffmpeg is read again');
+
+	pg_assert_same('write', pg_picture_tr_frames_step($job, $paint, 100.0, function () {
+		return 0.0;
+	}, function () {
+		return false;
+	}), 'a frame not kept');
+	pg_assert_same(3, $job['next'], 'and not counted');
+
+	pg_picture_tr_frames_clear($dir);
 }
 
 // The folders: one per row, a bad job reads as none, an old folder is

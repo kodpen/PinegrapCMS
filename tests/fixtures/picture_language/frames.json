@@ -29,11 +29,18 @@
 		"want": { "format": "gif", "extension": "gif", "w": 64, "h": 48, "count": 1, "fps": 1, "loop": 0, "dither": true }
 	},
 	{
-		"name": "a video is not the server's",
+		"name": "a video has even sides, its bit rate, its sound choice and length",
 		"doc": { "v": 1, "artboard": { "width": 640, "height": 360 }, "layers": [] },
-		"save": { "edge": 640, "fps": 25 },
+		"save": { "edge": 640, "fps": 25, "sound": false },
 		"format": "mp4",
-		"want": null
+		"want": { "format": "mp4", "extension": "mp4", "w": 640, "h": 360, "count": 125, "fps": 25, "loop": 0, "dither": true, "sound": false, "bitrate": 576000, "ms": 5000 }
+	},
+	{
+		"name": "a WebM brought to even sides, sound on by default",
+		"doc": { "v": 1, "artboard": { "width": 1001, "height": 333 }, "motion": { "duration": 2500 }, "layers": [] },
+		"save": { "edge": 641, "fps": 30 },
+		"format": "webm",
+		"want": { "format": "webm", "extension": "webm", "w": 640, "h": 212, "count": 75, "fps": 30, "loop": 0, "dither": true, "sound": true, "bitrate": 407040, "ms": 2500 }
 	},
 	{
 		"name": "a save without its rate is none",

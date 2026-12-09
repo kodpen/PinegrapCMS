@@ -289,6 +289,7 @@ function pg_ffmpeg_gain_expr($gains, $when)
  * The argument list that writes a video from numbered PNG frames
  * (f00000.png on) and the mix's sounds. The MP4 is H.264 Constrained
  * Baseline with its index first, the WebM VP9, as the editor's writers;
+ * every path is given as file:, so no name is read as another protocol;
  * both a key frame every 2 s at the editor's bit rate. Sound is AAC or
  * Opus, 48 kHz stereo at 128 kbit/s, each sound cut, ramped and placed by
  * its plan, mixed by sum. Every input is read only through file and pipe.
@@ -296,8 +297,8 @@ function pg_ffmpeg_gain_expr($gains, $when)
  *
  * @param array  $set    format (mp4, webm), w, h, fps, bitrate, ms (the length)
  * @param string $frames the folder of the frames
- * @param array  $mix    per sound: path, when, offset, dur, gains (ms)
- * @param string $out    the file written
+ * @param array  $mix    per sound: path (with file:), when, offset, dur, gains (ms)
+ * @param string $out    the file written (a path; file: is put before it)
  * @return array|null the arguments, null for another format
  */
 function pg_ffmpeg_video_args($set, $frames, $mix, $out)
@@ -312,7 +313,7 @@ function pg_ffmpeg_video_args($set, $frames, $mix, $out)
     $fps = max(1, (int) $set['fps']);
     $args = array('-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
         '-protocol_whitelist', 'file,pipe', '-f', 'image2', '-pattern_type', 'sequence', '-start_number', '0', '-framerate', (string) $fps,
-        '-i', rtrim((string) $frames, '/\\') . '/f%05d.png');
+        '-i', 'file:' . rtrim((string) $frames, '/\\') . '/f%05d.png');
     $mix = array_slice(array_values((array) $mix), 0, pg_ffmpeg_limits()['sounds']);
     $graph = array();
     $total = pg_ffmpeg_seconds($set['ms']);
@@ -353,7 +354,7 @@ function pg_ffmpeg_video_args($set, $frames, $mix, $out)
         $args = array_merge($args, array('-movflags', '+faststart'));
     }
 
-    return array_merge($args, array('-t', $total, '-fs', (string) pg_ffmpeg_limits()['bytes'], '-threads', '2', '-f', $format, (string) $out));
+    return array_merge($args, array('-t', $total, '-fs', (string) pg_ffmpeg_limits()['bytes'], '-threads', '2', '-f', $format, 'file:' . $out));
 }
 
 /**
@@ -483,7 +484,7 @@ function pg_ffmpeg_probe($binary)
     @file_put_contents($dir . '/f00000.png', pg_ffmpeg_fixture_png(16, 16, array(255, 0, 0)));
     @file_put_contents($dir . '/f00001.png', pg_ffmpeg_fixture_png(16, 16, array(0, 0, 255)));
     @file_put_contents($dir . '/tone.wav', pg_ffmpeg_fixture_wav(200));
-    $mix = array(array('path' => $dir . '/tone.wav', 'when' => 0, 'offset' => 0, 'dur' => 200, 'gains' => array(array(0, 0), array(200, 1))));
+    $mix = array(array('path' => 'file:' . $dir . '/tone.wav', 'when' => 0, 'offset' => 0, 'dur' => 200, 'gains' => array(array(0, 0), array(200, 1))));
 
     foreach (pg_ffmpeg_codecs() as $format => $codecs) {
         if (array_diff($codecs, $have)) {
