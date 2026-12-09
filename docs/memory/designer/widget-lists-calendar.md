@@ -12,8 +12,13 @@ module: widgets_lists_calendar
 ## How does each list find its rows?
 - weekdays, weeks and days read `__week_key`: 0 outside a weeks list (a static value: the whole grid; a days list there lists every day, for a CSS grid of seven columns), the week's number (1-6) inside one. Events read the day's `__day_key` (Ymd), so an events list outside a days list draws nothing. No extra static token: check_bindings would want it offered in Bind Data.
 - The renderer publishes `pg_sw_list_calendar_rows()` after the tree is drawn, only when the tree holds a `"source":"calendar.` list and the view is monthly or weekly; the upcoming view publishes none, every grid list is cut.
-- The same probe turns on the event detail read, so an event lasting several days is on each of its days, as in the classic grid.
+- The same probe turns on the event detail read, so an event lasting several days is on each of its days.
 - The grid's days come from `pg_sw_calendar_grid_days()`, each made from its date (at most 42; an event's spread at most 62), never by adding a day: a day starting at 01:00 where clocks jump at midnight made the last day drop (bug hunt 2026-12-08).
+
+## Which occurrences do the month and week views list?
+- One with any of its days in the range (an end at midnight closes the day before), so one started before the month or week is listed (#14587, PR #14608); upcoming unchanged.
+- Listed and counted once (`__event_count`, `has_events`), first by its start, tokens unchanged; in the grids only on its days inside the range.
+- Look-back 62 days (`pg_sw_calendar_lookback_day()`), grid or not (`pg_sw_calendar_view_occurrences()`); earlier occurrences get one times query, no `get_calendar_event()`.
 
 ## Which tokens does a row carry?
 - weekdays: `__weekday_name`, `__weekday_short` (the dictionary's short names, `lang('Mon')`); the widget's `week_start` orders them.
