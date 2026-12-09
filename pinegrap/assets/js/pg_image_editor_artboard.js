@@ -1907,12 +1907,19 @@
                 ]),
                 state ? el('span', { class: 'pgie-langstate pgie-lang-' + state, text: t(LANG_STATES[state] || 'langNotTranslated') }) : null,
                 el('span', { class: 'pgie-langacts' }, [draw, correct]),
-                making ? el('span', { class: 'pgie-langprogress' }, [
-                    el('span', { class: 'pgie-exbar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(making.step.pct), 'aria-label': lang.name }, [bar]),
+                making ? el('div', { class: 'pgie-langprogress' }, [
+                    el('div', { class: 'pgie-exbar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(making.step.pct), 'aria-label': lang.name }, [bar]),
                     line
                 ]) : null
             ]));
         });
+
+        // The row being made stays in sight in a list that scrolls.
+        var now = this.langProgress ? this.langProgress.line.closest('.pgie-langrow') : null;
+
+        if (now && now.scrollIntoView) {
+            now.scrollIntoView({ block: 'nearest' });
+        }
 
         this.langAll.disabled = this.langBusy || !makes || !M.languagesToDraw(data.languages).length;
     };
@@ -2275,6 +2282,11 @@
 
             if (plan !== 'draw') {
                 return { status: plan, message: '' };
+            }
+
+            // An animation saved before its save was kept is saved again first.
+            if ((data.kind === 'animation') && !M.languageAnimSet(data.animation)) {
+                return { status: 'failed', message: t('langAnimOld') };
             }
 
             return drawer(fileId).drawLanguage(data, lang).then(function (r) {
