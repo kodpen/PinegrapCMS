@@ -114,15 +114,13 @@ function get_custom_form_confirmation_screen_content($properties)
     foreach ($fields as $field) {
         // if field has file upload type
         if ($field['type'] == 'file upload') {
-            // get file info
-            $query = "SELECT name
-                     FROM files
-                     WHERE id = ?";
-            $result = db_q($query, array((string) $field['file_id'])) or output_error('Query failed.');
-            
+            // The stored file's name; none when the field was sent without a
+            // file or the file was deleted since.
+            $result = db_q("SELECT name FROM files WHERE id = ?", array((string) $field['file_id'])) or output_error('Query failed.');
             $row = mysqli_fetch_assoc($result);
-            
-            $data = '<a href="' . OUTPUT_PATH . h($row['name']) . '" target="_blank">' . h($row['name']) . '</a>';
+            $file_name = $row ? $row['name'] : '';
+
+            $data = pg_cf_confirmation_file_link_html($file_name, OUTPUT_PATH);
             
         // else field does not have file upload type
         } else {
@@ -166,23 +164,13 @@ function get_custom_form_confirmation_screen_content($properties)
         pg_cf_new_account_link($form_id),
         pg_cf_new_account_for_submitter());
     
-    // if a next page was found prepare continue button
-    if ($next_page_name) {
-        // if a continue button label was entered for the page, then use that
-        if ($continue_button_label) {
-            $output_continue_button_label = h($continue_button_label);
-        
-        // else a continue button label could not be found, so use a default label
-        } else {
-            $output_continue_button_label = lang('Continue');
-        }
-        
-        $output_continue_button = '<div style="text-align: right; margin-bottom: 5px"><a href="' . OUTPUT_PATH . h($next_page_name) . '" class="software_button_primary">' . h($output_continue_button_label) . '</a></div>';
-
-    // else a next page was not found
-    } else {
-        $output_continue_button = '';
+    // The Continue button to the next page; a page in the Recycle Bin is
+    // one the visitor cannot open, so it gets no button.
+    if (($next_page_name != '') && pg_recycle_page_binned($next_page_id)) {
+        $next_page_name = '';
     }
+
+    $output_continue_button = pg_cf_confirmation_continue_html($next_page_name, $continue_button_label, OUTPUT_PATH);
     
     $output =
         '<table style="margin-bottom: 15px">

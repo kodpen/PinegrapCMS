@@ -6256,6 +6256,54 @@ function pg_cf_new_account_html($email_address, $set_password_url, $for_submitte
 }
 
 /**
+ * The link of a file field on the classic confirmation screen
+ * (get_custom_form_confirmation_screen_content.php). A field sent without a
+ * file, or whose file was deleted since, has no name and shows nothing.
+ *
+ * @param string|null $file_name files.name, '' or null when there is none
+ * @param string      $output_path OUTPUT_PATH
+ * @return string
+ */
+function pg_cf_confirmation_file_link_html($file_name, $output_path)
+{
+    $file_name = (string) $file_name;
+
+    if ($file_name === '') {
+        return '';
+    }
+
+    return '<a href="' . h($output_path . $file_name) . '" target="_blank">' . h($file_name) . '</a>';
+}
+
+/**
+ * The Continue button of the classic confirmation screen to the page's next
+ * page, or '' when there is none to open (none set, deleted or binned: the
+ * caller passes ''). The label is the page's own text, escaped here once;
+ * an empty label is the translated default.
+ *
+ * @param string $next_page_name
+ * @param string $label continue_button_label
+ * @param string $output_path OUTPUT_PATH
+ * @return string
+ */
+function pg_cf_confirmation_continue_html($next_page_name, $label, $output_path)
+{
+    $next_page_name = (string) $next_page_name;
+
+    if ($next_page_name === '') {
+        return '';
+    }
+
+    $label = (string) $label;
+
+    if ($label === '') {
+        $label = lang('Continue');
+    }
+
+    return '<div style="text-align: right; margin-bottom: 5px"><a href="' . h($output_path . $next_page_name) . '" class="software_button_primary">' . h($label) . '</a></div>';
+}
+
+/**
  * What a layout's $auto_registration_password (and the designer's
  * __new_account_password token) shows now that no password is handed out.
  * Layouts written before - the ones in data/backups and every layout an
