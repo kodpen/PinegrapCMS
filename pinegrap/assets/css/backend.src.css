@@ -46295,6 +46295,12 @@ main#content.pg-install {
   flex-direction: column;
   min-width: 0;
 }
+/* A card's title wraps; only a row's title keeps to one line. */
+.pg-kind-name > .pg-list-row-title {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .pg-kind-label {
   color: color-mix(in srgb, var(--pg-tone, var(--pg-tone-gray)) 70%, var(--pg-fg-emphasis));
   font-size: var(--pg-text-meta);
@@ -46302,7 +46308,8 @@ main#content.pg-install {
   line-height: 1.3;
 }
 .pg-kind-body {
-  margin: 8px 0 0 38px;
+  margin-top: 8px;
+  margin-inline-start: 38px;
 }
 /* A bar across a list's top (pinned, open): a full-width strip on the
    quiet fill, the icon first, no frame on one side. */

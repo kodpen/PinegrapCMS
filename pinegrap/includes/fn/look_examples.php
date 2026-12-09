@@ -250,13 +250,13 @@ function pg_look_examples($prefix = 'light')
 function pg_look_examples_no_bar_sections($p)
 {
     $note = function ($title, $text, $time, $chosen) {
-        return '<a href="#" class="pg-list-row' . ($chosen ? ' pg-chosen' : '') . '"' . ($chosen ? ' aria-current="true"' : '') . '>'
+        return '<div class="pg-list-row' . ($chosen ? ' pg-chosen' : '') . '"' . ($chosen ? ' aria-current="true"' : '') . '>'
             . '<span class="pg-icon-tile pg-tone-blue" aria-hidden="true"><span class="bi bi-journal-text"></span></span><div class="pg-list-row-main">'
             . '<div class="pg-list-row-head"><span class="pg-list-row-title">' . h($title) . '</span><span class="pg-list-row-time">' . h($time) . '</span></div>'
-            . '<div class="pg-list-row-text">' . h($text) . '</div></div></a>';
+            . '<div class="pg-list-row-text">' . h($text) . '</div></div></div>';
     };
     $link = function ($label, $icon, $chosen) {
-        return '<a href="#" class="pg-list-row' . ($chosen ? ' pg-chosen-fill' : '') . '"' . ($chosen ? ' aria-current="page"' : '') . '>'
+        return '<a href="#" class="pg-list-row text-decoration-none fg-body' . ($chosen ? ' pg-chosen-fill' : '') . '"' . ($chosen ? ' aria-current="page"' : '') . '>'
             . '<span class="bi ' . $icon . '" aria-hidden="true"></span><span>' . h($label) . '</span></a>';
     };
     $kind = function ($tone, $icon, $label, $title, $text) {
