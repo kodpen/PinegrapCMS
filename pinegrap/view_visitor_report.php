@@ -611,7 +611,7 @@ if (!$_POST) {
         $site_time_to = $stop_timestamp;
     } else {
         $site_time_to = time();
-        $site_time_from = (int) db_value("SELECT MIN(start_timestamp) FROM visitors");
+        $site_time_from = (int) db_value("SELECT MIN(start_timestamp) FROM visitors WHERE start_timestamp > 0");
 
         if ($site_time_from <= 0) {
             $site_time_from = $site_time_to;
