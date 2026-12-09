@@ -169,3 +169,25 @@ function test_user_picker_chat_operator_kept()
 	pg_assert_contains('if (($chat_operator_user_id > 0) && !$chat_operator_listed) {', $source, 'an operator outside the list');
 	pg_assert_contains('h(pg_user_picker_label($chat_operator_user_id))', $source, 'is printed as the chosen option');
 }
+
+// The 30 answers are cut after the order: the account whose username or
+// e-mail address is the word typed comes first, then the usernames that
+// start with it, then the rest by username, so "ali" is not lost behind
+// "aaliyah" and 29 more on a site with many customers.
+function test_user_picker_search_order()
+{
+	$one = pg_user_picker_search_order('Ali');
+
+	pg_assert_same('(user.user_username = ?) DESC, (user.user_email = ?) DESC, (user.user_username LIKE ?) DESC, user.user_username', $one['sql'], 'exact, then prefix, then by username');
+	pg_assert_same(array('Ali', 'Ali', 'Ali%'), $one['params'], 'the word as typed');
+
+	$wild = pg_user_picker_search_order(' a_b%"');
+
+	pg_assert_same(array('a_b%', 'a_b%', 'a\\_b\\%%'), $wild['params'], '% and _ typed are plain in the prefix');
+
+	pg_assert_same(array('sql' => 'user.user_username', 'params' => array()), pg_user_picker_search_order('ali veli'), 'two words: by username');
+	pg_assert_same(array('sql' => 'user.user_username', 'params' => array()), pg_user_picker_search_order(''), 'no word: by username');
+	pg_assert_same(array('sql' => 'user.user_username', 'params' => array()), pg_user_picker_search_order(array('ali')), 'a list: by username');
+
+	pg_assert_contains("ORDER BY ' . \$order['sql'] . '", user_picker_search_test_source('includes/fn/user_picker.php'), 'the search uses the order');
+}
