@@ -161,3 +161,13 @@ function test_search_audits_structure_run_marks_records()
 	pg_assert_same(array('page', 'seo_record'), pg_search_audits_structure_tables($tables, true), 'records once the table exists');
 	pg_assert_same(array('page'), pg_search_audits_structure_tables($tables, false), 'before the upgrade step');
 }
+
+// A tick's budget runs out: the SEO score tick then only counts the tables
+// left instead of building their context and scoring a row in each.
+function test_search_audits_seconds_left()
+{
+	pg_assert_same(20, pg_search_audits_seconds_left(20, 0.0), 'fresh tick');
+	pg_assert_same(1, pg_search_audits_seconds_left(20, 19.5), 'part of a second left');
+	pg_assert_same(0, pg_search_audits_seconds_left(20, 20.0), 'spent');
+	pg_assert_same(0, pg_search_audits_seconds_left(20, 31.2), 'past its budget');
+}
