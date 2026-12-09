@@ -9,7 +9,7 @@ description: Which cookies the cookie notice lists (pg_consent_catalogue()), the
   - necessary, while `pg_lang_redirect_enabled()`: `pg_language` (`PG_LANGUAGE_COOKIE`, the language the redirect remembered, 1 year, HttpOnly);
   - necessary, while the page cache is on (`pg_page_cache_ttl() > 0`): `pg_nc` (`PG_PAGE_CACHE_MARKER`, browser session, marks a cart, sign-in or notice for a cache in front, `page-cache-gate.md`);
   - necessary, while `wishlist_items` exists (`pg_wishlist_ready()`): `pg_wishlist` (`PG_WISHLIST_COOKIE`, a visitor's favourites before signing in, set on the first saved product, 1 year, HttpOnly; `commerce/wishlist.md`);
-  - analytics with `VISITOR_TRACKING`: `software[number_of_visits]`, `software[tracking_code]`, `lsid`; with Google Analytics `_ga, _ga_*`;
+  - analytics with `VISITOR_TRACKING`: `software[number_of_visits]`, `software[tracking_code]`, `lsid`; with Google Analytics `_ga, _ga_*` while the page prints the tag (`pg_ga_tag_prints()`: on, with an ID `pg_ga_tag_id()` takes; a `GTM-` ID prints none);
   - marketing with tracking and the affiliate program: `software[affiliate_code]`;
   - marketing with tracking while the journey tables exist (`pg_lead_ready()`): `pg_lead` (`PG_LEAD_COOKIE`, the visitor journey's browser key, 13 months, only with the marketing yes; in `pg_consent_revoke_names()`; `visitors/lead-journey-store.md`);
   - marketing while Auto Dialogs are on (`AUTO_DIALOGS`): `pg_popup, software[auto_dialog_*]` (`pg_consent_popup_row()`): the pop-ups' one cookie and the per-row ones before it, both in `pg_consent_revoke_names()` (PR #9852, `auto-dialog-browser-dialog.md`);
