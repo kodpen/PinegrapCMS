@@ -167,6 +167,7 @@
 - bug-hunt-areas-canvas-chart.md: Bug hunt of the Workspace canvas chart operation (canvas_chart.php, #13672): the eight faults fixed, the issue opened, what read clean
 - bug-hunt-areas-canvas-data-layers.md: The bug hunt of the canvas data layers drawn by the server (image_draw_data.php, 2026-12-05): three port faults fixed, the label sort issue, what read clean
 - bug-hunt-areas-canvas-data-views.md: The bug hunt of the Artifact Canvas data views (DV1-DV6, #11353, 2026-11-24): the four faults fixed, what was read clean, what was not run [decision: here]
+- bug-hunt-areas-canvas-design-styles.md: Bug hunt of a .pptx opened as an agent's canvas and the canvas text styles (2026-12-09): canvas_design.php and canvas_styles.php read clean, no fix; what was tried and what is left
 - bug-hunt-areas-canvas-groups.md: Bug hunt canvas-groups (2026-12-08): an agent's Group and Ungroup on a canvas; the PHP twins fuzzed against the editor's model, a locked layer brought in by its group refused
 - bug-hunt-areas-canvas-guides.md: Bug hunt of the designer's spacing handles, bands and canvas guides (2026-11-26, PR #12003): six faults fixed, one bug issue, what was read clean
 - bug-hunt-areas-canvas-layer-write.md: Bug hunt of an agent's canvas layer writes (canvas_layer_write.php, canvas_edit.php): five faults fixed, what was read clean, what was left
