@@ -135,7 +135,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($rules_posted !== null) {
             $errors = array_merge($errors, $rules_posted['errors']);
-            $feed_rules = pg_supplier_feed_rules_decode(json_encode($rules_posted['rules']));
+            // A refused save draws the rule as it was typed.
+            $feed_rules = $rules_posted['shown'];
         }
 
         if (!$errors) {
@@ -309,7 +310,7 @@ if ($has_keys) {
         $currency_options .= $option($currency['code'], $currency['code'] . ' · ' . $currency['name'], $values['currency']);
     }
 
-    $erp_accounts = pg_supplier_feed_erp_accounts();
+    $erp_accounts = pg_supplier_feed_erp_accounts((int) ($feed['erp_account_id'] ?? 0));
     $erp_field = '';
 
     if (defined('ERP_ENABLED') && ERP_ENABLED) {

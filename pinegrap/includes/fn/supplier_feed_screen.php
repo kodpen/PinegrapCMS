@@ -129,7 +129,8 @@ function pg_supplier_feed_host($url)
  *
  * @param array $post   the posted form
  * @param array $stored the saved secret, array() for a new feed
- * @return array 'feed' (columns), 'secret' (to encrypt), 'errors' (texts)
+ * @return array 'feed' (columns; erp_account_id only when posted), 'secret'
+ *               (to encrypt), 'errors' (texts)
  */
 function pg_supplier_feed_input($post, $stored)
 {
@@ -150,10 +151,15 @@ function pg_supplier_feed_input($post, $stored)
         'interval_hours' => in_array($interval, pg_supplier_feed_intervals(), true) ? $interval : 1,
         'currency'       => preg_match('/^[A-Z]{3}$/', $currency) ? $currency : '',
         'vat_included'   => empty($post['vat_included']) ? 0 : 1,
-        'erp_account_id' => max(0, (int) $text('erp_account_id')),
         'allow_http'     => empty($post['allow_http']) ? 0 : 1,
         'host'           => '',
     );
+
+    // The supplier account box is drawn only with Accounting on; a form
+    // without it keeps the saved account.
+    if (array_key_exists('erp_account_id', $post)) {
+        $feed['erp_account_id'] = max(0, (int) $text('erp_account_id'));
+    }
 
     if ($feed['name'] === '') {
         $errors[] = lang('Enter a name for the feed.');
@@ -429,6 +435,10 @@ function pg_supplier_feed_state($feed, $run)
  * follows missing from the records. Reopened: stock back on a product the
  * feed itself closed. Changed: a tracked product whose stock differs, or a
  * product following the feed's price whose selling price would differ.
+ * The match is the pull's (pg_supplier_feed_match_pick()): a code two
+ * products hold matches none unless the barcode settles it, and such a
+ * record, like one whose barcode belongs to a product not live, is skipped:
+ * the pull writes nothing for it and makes no draft of it.
  *
  * With $pricing each row carries the record's buy price (net of VAT when the
  * feed's prices include it) and the selling price the rule gives, with
@@ -437,9 +447,11 @@ function pg_supplier_feed_state($feed, $run)
  *
  * @param array      $records    flat records
  * @param array      $fields     the mapping's fields
- * @param array      $by_code    lower-case product code => product id
- * @param array      $by_barcode barcode => product id
- * @param array      $products   id => id, name, enabled, inventory,
+ * @param array      $by_code    lower-case product code => product id, or
+ *                               the list of live products holding it
+ * @param array      $by_barcode barcode => product id, or the list of
+ *                               products holding it
+ * @param array      $products   live products: id => id, name, enabled, inventory,
  *                               inventory_quantity, price, tax_rate
  * @param array      $items      this feed's matched items: product_id,
  *                               closed_by_feed, follow_price, buy_price
@@ -534,9 +546,18 @@ function pg_supplier_feed_test_diff($records, $fields, $by_code, $by_barcode, $p
         $stock = pg_supplier_feed_parse_stock($field($record, 'stock'));
         $lower = pg_supplier_feed_lower($code);
         $barcode = $field($record, 'barcode');
-        $id = isset($by_code[$lower]) ? (int) $by_code[$lower] : ((($barcode !== '') && isset($by_barcode[$barcode])) ? (int) $by_barcode[$barcode] : 0);
+        $pick = pg_supplier_feed_match_pick(
+            isset($by_code[$lower]) ? (array) $by_code[$lower] : array(),
+            (($barcode !== '') && isset($by_barcode[$barcode])) ? (array) $by_barcode[$barcode] : array()
+        );
+        $id = (int) $pick['id'];
 
-        if (($id <= 0) || !isset($products[$id])) {
+        if ($pick['ambiguous'] || (($id > 0) && !isset($products[$id]))) {
+            $out['skipped']++;
+            continue;
+        }
+
+        if ($id <= 0) {
             $add('added', $code, $name, lang(array('string' => 'Stock {var:1}', 'vars' => array($stock))), $price_of($record, null));
             continue;
         }
@@ -688,7 +709,9 @@ function pg_supplier_feed_rules_decode($json)
  * @param array $post the posted form: rule_margin, rule_fixed, rule_rounding,
  *                    rule_floor, rule_kind[], rule_name[], rule_row_margin[],
  *                    rule_row_fixed[]
- * @return array 'rules' (to store as JSON), 'errors'
+ * @return array 'rules' (to store as JSON), 'errors', 'shown' (the card's
+ *               values as typed, in pg_supplier_feed_rules_decode()'s shape
+ *               with the fixed amounts as text, to draw after a refused save)
  */
 function pg_supplier_feed_rules_input($post)
 {
@@ -704,6 +727,13 @@ function pg_supplier_feed_rules_input($post)
     $fixed_text = $text($post['rule_fixed'] ?? '');
     $fixed = ($fixed_text === '') ? 0 : pg_supplier_feed_parse_amount($fixed_text, 2);
     $rounding = $text($post['rule_rounding'] ?? '');
+    $shown = array(
+        'margin'       => $text($post['rule_margin'] ?? ''),
+        'fixed'        => $fixed_text,
+        'rounding'     => array_key_exists($rounding, pg_supplier_feed_roundings()) ? $rounding : 'none',
+        'floor_margin' => $text($post['rule_floor'] ?? ''),
+        'specific'     => array(),
+    );
 
     if ($margin === false) {
         $errors[] = lang('The margin must be a percent from 0 to 1000.');
@@ -741,6 +771,9 @@ function pg_supplier_feed_rules_input($post)
         if (($name === '') && ($row_margin_text === '') && ($row_fixed_text === '')) {
             continue;
         }
+
+        // Every row typed is drawn again after a refused save, its error with it.
+        $shown['specific'][] = array('kind' => $kind, 'name' => $name, 'margin' => $row_margin_text, 'fixed' => $row_fixed_text);
 
         if ($name === '') {
             $errors[] = lang('Enter the category or brand of each rule.');
@@ -784,18 +817,30 @@ function pg_supplier_feed_rules_input($post)
         $rules['specific'] = $specific;
     }
 
-    return array('rules' => $rules, 'errors' => $errors);
+    return array('rules' => $rules, 'errors' => $errors, 'shown' => $shown);
 }
 
 /**
- * An amount in minor units as a box shows it, '' for none.
+ * An amount in minor units as a box shows it, '' for none. Text is a value as
+ * typed (a refused save) and is drawn as it is. $zero draws an amount of 0:
+ * a rule row's 0 is a rule of its own (it drops the feed's fixed amount), and
+ * a row drawn empty would be refused at the next save.
  *
- * @param int|null $minor
+ * @param int|string|null $minor
+ * @param bool            $zero
  * @return string
  */
-function pg_supplier_feed_amount_text($minor)
+function pg_supplier_feed_amount_text($minor, $zero = false)
 {
-    return (($minor === null) || ((int) $minor === 0)) ? '' : pg_format_number((int) $minor / 100, 2);
+    if (is_string($minor)) {
+        return $minor;
+    }
+
+    if (($minor === null) || (((int) $minor === 0) && !$zero)) {
+        return '';
+    }
+
+    return pg_format_number((int) $minor / 100, 2);
 }
 
 /**
@@ -871,7 +916,7 @@ function pg_supplier_feed_rule_row_html($row, $currency)
         . '<div class="col-12 md:col-3"><select class="pg-input" name="rule_kind[]" aria-label="' . h(lang('Kind')) . '">' . $kinds . '</select></div>'
         . '<div class="col-12 md:col-4"><input type="text" class="pg-input" name="rule_name[]" maxlength="150" value="' . h($row['name']) . '" aria-label="' . h(lang('Category or brand')) . '" placeholder="' . h(lang('Category or brand')) . '" /></div>'
         . '<div class="col-6 md:col-2"><input type="text" inputmode="decimal" class="pg-input" name="rule_row_margin[]" value="' . h((string) $row['margin']) . '" aria-label="' . h(lang('Margin %')) . '" placeholder="' . h(lang('Margin %')) . '" /></div>'
-        . '<div class="col-6 md:col-3"><input type="text" inputmode="decimal" class="pg-input" name="rule_row_fixed[]" value="' . h(pg_supplier_feed_amount_text($row['fixed'])) . '" aria-label="' . h(lang('Fixed amount')) . ' ' . $currency . '" placeholder="' . h(lang('Fixed amount')) . '" /></div>'
+        . '<div class="col-6 md:col-3"><input type="text" inputmode="decimal" class="pg-input" name="rule_row_fixed[]" value="' . h(pg_supplier_feed_amount_text($row['fixed'], true)) . '" aria-label="' . h(lang('Fixed amount')) . ' ' . $currency . '" placeholder="' . h(lang('Fixed amount')) . '" /></div>'
         . '</div></div><div class="pg-list-row-side"><button type="button" class="pg-icon-button" data-pg-sf-rule-remove aria-label="' . h(lang('Remove the rule')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div></div>';
 }
 
@@ -1191,20 +1236,24 @@ function pg_supplier_feed_matched_count($id)
 }
 
 /**
- * The ERP accounts a feed may name as its supplier, with Accounting on.
+ * The ERP accounts a feed may name as its supplier, with Accounting on. The
+ * feed's saved account is offered too when it was made passive or no longer
+ * a supplier since, so a save does not swap it for None unseen.
  *
+ * @param int $keep_id the feed's saved account, 0 for none
  * @return array id => title
  */
-function pg_supplier_feed_erp_accounts()
+function pg_supplier_feed_erp_accounts($keep_id = 0)
 {
     if (!defined('ERP_ENABLED') || !ERP_ENABLED || !pg_schema_has('erp_accounts')) {
         return array();
     }
 
     $accounts = array();
+    $keep = ((int) $keep_id > 0) ? " OR id = '" . (int) $keep_id . "'" : '';
 
-    foreach ((array) db_items("SELECT id, title FROM erp_accounts WHERE kind IN ('supplier', 'both') AND status = 'active' ORDER BY title, id") as $account) {
-        $accounts[(int) $account['id']] = (string) $account['title'];
+    foreach ((array) db_items("SELECT id, title, status FROM erp_accounts WHERE (kind IN ('supplier', 'both') AND status = 'active')" . $keep . " ORDER BY title, id") as $account) {
+        $accounts[(int) $account['id']] = (string) $account['title'] . (((string) $account['status'] === 'passive') ? ' (' . lang('Passive') . ')' : '');
     }
 
     return $accounts;
@@ -1455,34 +1504,47 @@ function pg_supplier_feed_test_pull($feed)
         unset($list);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_sync.php');
+
+    // Matched as the pull matches (pg_supplier_feed_match()): by code only
+    // live products, every one holding it; by barcode every product holding
+    // it, in the pull's order. Only live products are written.
     $products = array();
     $by_code = array();
     $by_barcode = array();
+    $live = pg_catalog_bin_live_sql('products');
     $columns = "products.id, products.name, products.enabled, products.inventory, products.inventory_quantity, products.price, products.tax_rate";
 
     foreach (array_chunk(array_keys($codes), 500) as $chunk) {
-        foreach ((array) db_items("SELECT " . $columns . " FROM products WHERE products.name IN ('" . implode("', '", array_map('escape', $chunk)) . "')") as $product) {
+        foreach ((array) db_items("SELECT " . $columns . " FROM products WHERE products.name IN ('" . implode("', '", array_map('escape', $chunk)) . "')" . $live . " ORDER BY products.id") as $product) {
             $products[(int) $product['id']] = $product;
-            $by_code[pg_supplier_feed_lower($product['name'])] = (int) $product['id'];
+            $by_code[pg_supplier_feed_lower($product['name'])][] = (int) $product['id'];
         }
     }
 
     foreach (array_chunk(array_keys($barcodes), 500) as $chunk) {
-        foreach ((array) db_items("SELECT product_barcodes.barcode, " . $columns . " FROM product_barcodes INNER JOIN products ON products.id = product_barcodes.product_id WHERE product_barcodes.barcode IN ('" . implode("', '", array_map('escape', $chunk)) . "')") as $product) {
-            $products[(int) $product['id']] = $product;
-            $by_barcode[(string) $product['barcode']] = (int) $product['id'];
+        $ids = array();
+
+        foreach ((array) db_items("SELECT barcode, product_id FROM product_barcodes WHERE barcode IN ('" . implode("', '", array_map('escape', $chunk)) . "') ORDER BY id") as $row) {
+            $by_barcode[(string) $row['barcode']][] = (int) $row['product_id'];
+            $ids[(int) $row['product_id']] = true;
+        }
+
+        if ($ids !== array()) {
+            foreach ((array) db_items("SELECT " . $columns . " FROM products WHERE products.id IN ('" . implode("', '", array_keys($ids)) . "')" . $live) as $product) {
+                $products[(int) $product['id']] = $product;
+            }
         }
     }
 
     $items = (array) db_items("SELECT supplier_feed_items.product_id, supplier_feed_items.closed_by_feed, supplier_feed_items.follow_price, supplier_feed_items.buy_price, " . $columns . "
         FROM supplier_feed_items INNER JOIN products ON products.id = supplier_feed_items.product_id
-        WHERE supplier_feed_items.feed_id = '" . (int) $feed['id'] . "' AND supplier_feed_items.product_id > 0 AND supplier_feed_items.active = 1");
+        WHERE supplier_feed_items.feed_id = '" . (int) $feed['id'] . "' AND supplier_feed_items.product_id > 0 AND supplier_feed_items.active = 1" . $live);
 
     foreach ($items as $item) {
         $products[(int) $item['product_id']] = $item;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_sync.php');
     $context = pg_supplier_feed_context($feed);
 
     return array(
