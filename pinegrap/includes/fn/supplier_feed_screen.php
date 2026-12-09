@@ -688,7 +688,9 @@ function pg_supplier_feed_rules_decode($json)
  * @param array $post the posted form: rule_margin, rule_fixed, rule_rounding,
  *                    rule_floor, rule_kind[], rule_name[], rule_row_margin[],
  *                    rule_row_fixed[]
- * @return array 'rules' (to store as JSON), 'errors'
+ * @return array 'rules' (to store as JSON), 'errors', 'shown' (the card's
+ *               values as typed, in pg_supplier_feed_rules_decode()'s shape
+ *               with the fixed amounts as text, to draw after a refused save)
  */
 function pg_supplier_feed_rules_input($post)
 {
@@ -704,6 +706,13 @@ function pg_supplier_feed_rules_input($post)
     $fixed_text = $text($post['rule_fixed'] ?? '');
     $fixed = ($fixed_text === '') ? 0 : pg_supplier_feed_parse_amount($fixed_text, 2);
     $rounding = $text($post['rule_rounding'] ?? '');
+    $shown = array(
+        'margin'       => $text($post['rule_margin'] ?? ''),
+        'fixed'        => $fixed_text,
+        'rounding'     => array_key_exists($rounding, pg_supplier_feed_roundings()) ? $rounding : 'none',
+        'floor_margin' => $text($post['rule_floor'] ?? ''),
+        'specific'     => array(),
+    );
 
     if ($margin === false) {
         $errors[] = lang('The margin must be a percent from 0 to 1000.');
@@ -741,6 +750,9 @@ function pg_supplier_feed_rules_input($post)
         if (($name === '') && ($row_margin_text === '') && ($row_fixed_text === '')) {
             continue;
         }
+
+        // Every row typed is drawn again after a refused save, its error with it.
+        $shown['specific'][] = array('kind' => $kind, 'name' => $name, 'margin' => $row_margin_text, 'fixed' => $row_fixed_text);
 
         if ($name === '') {
             $errors[] = lang('Enter the category or brand of each rule.');
@@ -784,18 +796,30 @@ function pg_supplier_feed_rules_input($post)
         $rules['specific'] = $specific;
     }
 
-    return array('rules' => $rules, 'errors' => $errors);
+    return array('rules' => $rules, 'errors' => $errors, 'shown' => $shown);
 }
 
 /**
- * An amount in minor units as a box shows it, '' for none.
+ * An amount in minor units as a box shows it, '' for none. Text is a value as
+ * typed (a refused save) and is drawn as it is. $zero draws an amount of 0:
+ * a rule row's 0 is a rule of its own (it drops the feed's fixed amount), and
+ * a row drawn empty would be refused at the next save.
  *
- * @param int|null $minor
+ * @param int|string|null $minor
+ * @param bool            $zero
  * @return string
  */
-function pg_supplier_feed_amount_text($minor)
+function pg_supplier_feed_amount_text($minor, $zero = false)
 {
-    return (($minor === null) || ((int) $minor === 0)) ? '' : pg_format_number((int) $minor / 100, 2);
+    if (is_string($minor)) {
+        return $minor;
+    }
+
+    if (($minor === null) || (((int) $minor === 0) && !$zero)) {
+        return '';
+    }
+
+    return pg_format_number((int) $minor / 100, 2);
 }
 
 /**
@@ -871,7 +895,7 @@ function pg_supplier_feed_rule_row_html($row, $currency)
         . '<div class="col-12 md:col-3"><select class="pg-input" name="rule_kind[]" aria-label="' . h(lang('Kind')) . '">' . $kinds . '</select></div>'
         . '<div class="col-12 md:col-4"><input type="text" class="pg-input" name="rule_name[]" maxlength="150" value="' . h($row['name']) . '" aria-label="' . h(lang('Category or brand')) . '" placeholder="' . h(lang('Category or brand')) . '" /></div>'
         . '<div class="col-6 md:col-2"><input type="text" inputmode="decimal" class="pg-input" name="rule_row_margin[]" value="' . h((string) $row['margin']) . '" aria-label="' . h(lang('Margin %')) . '" placeholder="' . h(lang('Margin %')) . '" /></div>'
-        . '<div class="col-6 md:col-3"><input type="text" inputmode="decimal" class="pg-input" name="rule_row_fixed[]" value="' . h(pg_supplier_feed_amount_text($row['fixed'])) . '" aria-label="' . h(lang('Fixed amount')) . ' ' . $currency . '" placeholder="' . h(lang('Fixed amount')) . '" /></div>'
+        . '<div class="col-6 md:col-3"><input type="text" inputmode="decimal" class="pg-input" name="rule_row_fixed[]" value="' . h(pg_supplier_feed_amount_text($row['fixed'], true)) . '" aria-label="' . h(lang('Fixed amount')) . ' ' . $currency . '" placeholder="' . h(lang('Fixed amount')) . '" /></div>'
         . '</div></div><div class="pg-list-row-side"><button type="button" class="pg-icon-button" data-pg-sf-rule-remove aria-label="' . h(lang('Remove the rule')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div></div>';
 }
 

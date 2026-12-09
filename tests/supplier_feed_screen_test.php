@@ -234,6 +234,50 @@ function test_supplier_feed_screen_rules_decode()
 	pg_assert_same(array(), $none['specific'], 'no rule: no rows');
 }
 
+// A rule row whose fixed amount is 0 (it drops the feed's fixed amount for
+// that category) is drawn with its 0, so the next Save posts it back.
+function test_supplier_feed_screen_rule_row_fixed_zero_round_trip()
+{
+	$input = pg_supplier_feed_rules_input(array('rule_margin' => '20', 'rule_fixed' => '5', 'rule_kind' => array('brand'), 'rule_name' => array('Kodpen'), 'rule_row_margin' => array(''), 'rule_row_fixed' => array('0')));
+	pg_assert_same(array(), $input['errors'], 'a row with a fixed amount of 0 is a rule');
+	pg_assert_same(array(array('brand' => 'Kodpen', 'fixed' => 0)), $input['rules']['specific'], 'kept with its 0');
+
+	$html = pg_supplier_feed_rule_fields_html(pg_supplier_feed_rules_decode(json_encode($input['rules'])), 'USD');
+	$card = preg_replace('/<template.*<\/template>/s', '', $html);
+	pg_assert_true((bool) preg_match('/name="rule_row_fixed\[\]" value="([^"]*)"/', $card, $match), 'the row\'s fixed box');
+	pg_assert_true($match[1] !== '', 'the row\'s 0 is drawn');
+
+	$again = pg_supplier_feed_rules_input(array('rule_margin' => '20', 'rule_fixed' => '5', 'rule_kind' => array('brand'), 'rule_name' => array('Kodpen'), 'rule_row_margin' => array(''), 'rule_row_fixed' => array(html_entity_decode($match[1]))));
+	pg_assert_same(array(), $again['errors'], 'the form saves again as drawn');
+	pg_assert_same($input['rules'], $again['rules'], 'the same rule');
+}
+
+// A refused Save draws the price rule as it was typed: a wrong margin and a
+// row with an error stay in their boxes instead of vanishing.
+function test_supplier_feed_screen_rules_input_shown_after_error()
+{
+	$input = pg_supplier_feed_rules_input(array(
+		'rule_margin'     => 'x',
+		'rule_fixed'      => '12,50',
+		'rule_rounding'   => '99',
+		'rule_floor'      => '',
+		'rule_kind'       => array('category', 'brand', 'category'),
+		'rule_name'       => array('Mutfak', 'Kodpen', ''),
+		'rule_row_margin' => array('30', '', ''),
+		'rule_row_fixed'  => array('', '', ''),
+	));
+	pg_assert_same(2, count($input['errors']), 'the margin and the row with no amount');
+	pg_assert_same('x', $input['shown']['margin'], 'the margin as typed');
+	pg_assert_same('99', $input['shown']['rounding'], 'the rounding');
+	pg_assert_same(2, count($input['shown']['specific']), 'both named rows stay; the empty one goes');
+	pg_assert_same('Kodpen', $input['shown']['specific'][1]['name'], 'the row with the error stays');
+
+	$card = pg_supplier_feed_rule_fields_html($input['shown'], 'USD');
+	pg_assert_contains('id="sf_rule_margin" name="rule_margin" value="x"', $card, 'the margin box keeps what was typed');
+	pg_assert_contains('id="sf_rule_fixed" name="rule_fixed" value="12,50"', $card, 'the fixed box keeps what was typed');
+	pg_assert_contains('value="Kodpen"', $card, 'the row with the error is drawn');
+}
+
 function test_supplier_feed_screen_test_diff_prices()
 {
 	$fields = array('supplier_key' => 'code', 'stock' => 'qty', 'buy_price' => 'cost', 'category' => 'cat');
