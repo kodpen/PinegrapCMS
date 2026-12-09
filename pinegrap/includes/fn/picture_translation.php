@@ -46,11 +46,167 @@ function pg_picture_tr_fields()
 }
 
 /**
+ * A layer's words as they enter the translation: a visible text layer's
+ * text or a sticker's label with an id of at most 64 characters, normalized
+ * as a page's plain text is, without what pg_tr_translatable() rejects (no
+ * letter, a code, a token); null for any other layer. Pure.
+ *
+ * @param mixed $layer
+ * @return array|null id, field, text
+ */
+function pg_picture_tr_layer_word($layer)
+{
+    $fields = pg_picture_tr_fields();
+
+    if (!is_array($layer) || !isset($layer['type']) || !is_string($layer['type']) || !isset($fields[$layer['type']])) {
+        return null;
+    }
+
+    $field = $fields[$layer['type']];
+    $id = isset($layer['id']) ? $layer['id'] : '';
+
+    if (!empty($layer['hidden']) || !is_string($id) || ($id === '') || (strlen($id) > 64) || !isset($layer[$field]) || !is_string($layer[$field])) {
+        return null;
+    }
+
+    $text = pg_tr_normalize($layer[$field], 'text');
+
+    if (($text === '') || !pg_tr_translatable($text)) {
+        return null;
+    }
+
+    return array('id' => $id, 'field' => $field, 'text' => $text);
+}
+
+/**
+ * A document's artboard as width and height, or null for a document with
+ * none (a photo: every layer shows on it) or one whose size is no number.
+ * Pure.
+ *
+ * @param array $doc the array decode
+ * @return array|null array(width, height)
+ */
+function pg_picture_tr_board($doc)
+{
+    $board = (is_array($doc) && isset($doc['artboard']) && is_array($doc['artboard'])) ? $doc['artboard'] : null;
+
+    if (!$board || !isset($board['width'], $board['height']) || !pg_picture_tr_is_number($board['width']) || !pg_picture_tr_is_number($board['height'])) {
+        return null;
+    }
+
+    return array((float) $board['width'], (float) $board['height']);
+}
+
+/**
+ * Whether a JSON value is a finite number. Pure.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function pg_picture_tr_is_number($value)
+{
+    return (is_int($value) || is_float($value)) && is_finite((float) $value);
+}
+
+/**
+ * Whether a layer shows on the artboard, wholly or in part: its box (x, y,
+ * w, h) turned by rot degrees around its centre, as the editor's corners()
+ * places it, with a key's move (x, y), size (scale) and turn (rot) added as
+ * the motion composes them around the centre. A box that only touches an
+ * edge is off. A layer whose box is not known, or a document with no
+ * artboard, counts as on. Pure.
+ *
+ * @param array      $layer
+ * @param array|null $board pg_picture_tr_board()
+ * @param array|null $key   one of the layer's anim.keys, null for the rest
+ * @return bool
+ */
+function pg_picture_tr_layer_on_board($layer, $board, $key = null)
+{
+    if ($board === null) {
+        return true;
+    }
+
+    foreach (array('x', 'y', 'w', 'h') as $name) {
+        if (!isset($layer[$name]) || !pg_picture_tr_is_number($layer[$name])) {
+            return true;
+        }
+    }
+
+    $key = is_array($key) ? $key : array();
+    $scale = (isset($key['scale']) && pg_picture_tr_is_number($key['scale']) && ($key['scale'] > 0)) ? (float) $key['scale'] : 1.0;
+    $half_w = abs((float) $layer['w']) * $scale / 2;
+    $half_h = abs((float) $layer['h']) * $scale / 2;
+    $cx = (float) $layer['x'] + (float) $layer['w'] / 2 + ((isset($key['x']) && pg_picture_tr_is_number($key['x'])) ? (float) $key['x'] : 0.0);
+    $cy = (float) $layer['y'] + (float) $layer['h'] / 2 + ((isset($key['y']) && pg_picture_tr_is_number($key['y'])) ? (float) $key['y'] : 0.0);
+    $rot = ((isset($layer['rot']) && pg_picture_tr_is_number($layer['rot'])) ? (float) $layer['rot'] : 0.0)
+        + ((isset($key['rot']) && pg_picture_tr_is_number($key['rot'])) ? (float) $key['rot'] : 0.0);
+    $cos = cos(deg2rad($rot));
+    $sin = sin(deg2rad($rot));
+
+    // Two convex shapes overlap when no axis of either keeps them apart:
+    // the board's two sides and the turned box's two.
+    $corners = array(array(0.0, 0.0), array($board[0], 0.0), array($board[0], $board[1]), array(0.0, $board[1]));
+    $axes = array(array(1.0, 0.0, $half_w * abs($cos) + $half_h * abs($sin)), array(0.0, 1.0, $half_w * abs($sin) + $half_h * abs($cos)),
+        array($cos, $sin, $half_w), array(-$sin, $cos, $half_h));
+
+    foreach ($axes as $axis) {
+        $centre = $cx * $axis[0] + $cy * $axis[1];
+        $low = INF;
+        $high = -INF;
+
+        foreach ($corners as $corner) {
+            $at = $corner[0] * $axis[0] + $corner[1] * $axis[1];
+            $low = min($low, $at);
+            $high = max($high, $at);
+        }
+
+        if (($centre - $axis[2] >= $high - 1e-9) || ($centre + $axis[2] <= $low + 1e-9)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Whether an animation shows a layer on the artboard: at rest, at one of
+ * its keys (anim.keys), or always when a group it is in moves by keys of
+ * its own (gfx), whose path is not followed here. Pure.
+ *
+ * @param array      $layer
+ * @param array|null $board pg_picture_tr_board()
+ * @return bool
+ */
+function pg_picture_tr_layer_seen($layer, $board)
+{
+    if (pg_picture_tr_layer_on_board($layer, $board)) {
+        return true;
+    }
+
+    $keys = (isset($layer['anim']) && is_array($layer['anim']) && isset($layer['anim']['keys']) && is_array($layer['anim']['keys'])) ? $layer['anim']['keys'] : array();
+
+    foreach ($keys as $key) {
+        if (is_array($key) && pg_picture_tr_layer_on_board($layer, $board, $key)) {
+            return true;
+        }
+    }
+
+    foreach ((isset($layer['gfx']) && is_array($layer['gfx'])) ? $layer['gfx'] : array() as $fx) {
+        if (is_array($fx) && !empty($fx['keys']) && is_array($fx['keys'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The words of a document's layers that enter the translation, bottom layer
- * first: a visible text layer's text and a sticker's label, normalized as a
- * page's plain text is, without what pg_tr_translatable() rejects (no
- * letter, a code, a token). Only doc.layers is read: the picture a still
- * save draws. Works on the array and the object decode alike. Pure.
+ * first (pg_picture_tr_layer_word()), of the layers that show on the
+ * artboard at rest: a text left wholly off it is never seen, so never sent.
+ * Only doc.layers is read: the picture a still save draws. Works on the
+ * array and the object decode alike. Pure.
  *
  * @param mixed $doc the document, or null for a flat version
  * @return array of array(node_id, field, text, hash, position)
@@ -64,34 +220,141 @@ function pg_picture_tr_doc_words($doc)
     }
 
     $layers = (is_array($doc) && isset($doc['layers']) && is_array($doc['layers'])) ? $doc['layers'] : array();
-    $fields = pg_picture_tr_fields();
+    $board = pg_picture_tr_board($doc);
     $words = array();
 
     foreach ($layers as $layer) {
-        if (!is_array($layer) || !isset($layer['type']) || !is_string($layer['type']) || !isset($fields[$layer['type']])) {
-            continue;
-        }
+        $word = pg_picture_tr_layer_word($layer);
 
-        $field = $fields[$layer['type']];
-        $id = isset($layer['id']) ? $layer['id'] : '';
-
-        if (!empty($layer['hidden']) || !is_string($id) || ($id === '') || (strlen($id) > 64) || !isset($layer[$field]) || !is_string($layer[$field])) {
-            continue;
-        }
-
-        $text = pg_tr_normalize($layer[$field], 'text');
-
-        if (($text === '') || !pg_tr_translatable($text)) {
+        if (($word === null) || !pg_picture_tr_layer_on_board($layer, $board)) {
             continue;
         }
 
         $words[] = array(
-            'node_id'  => $id,
-            'field'    => $field,
-            'text'     => $text,
-            'hash'     => pg_tr_hash($text, 'text'),
+            'node_id'  => $word['id'],
+            'field'    => $word['field'],
+            'text'     => $word['text'],
+            'hash'     => pg_tr_hash($word['text'], 'text'),
             'position' => count($words),
         );
+    }
+
+    return $words;
+}
+
+/**
+ * The scenes an animation plays, in order, each with its id and layers: the
+ * open scene's are doc.layers, a closed one's its entry's own. As the
+ * editor opens a canvas (M.canvasOpenDoc()), scenes count only when there
+ * are two or more and the open one is among them; else the document is one
+ * scene of id ''. An entry with no string id is left out. Pure.
+ *
+ * @param array $doc the array decode
+ * @return array of array(id, layers)
+ */
+function pg_picture_tr_anim_scenes($doc)
+{
+    $layers = (isset($doc['layers']) && is_array($doc['layers'])) ? $doc['layers'] : array();
+    $scenes = (isset($doc['scenes']) && is_array($doc['scenes'])) ? array_values($doc['scenes']) : array();
+    $open = (isset($doc['scene']) && is_string($doc['scene'])) ? $doc['scene'] : null;
+    $ids = array();
+
+    foreach ($scenes as $scene) {
+        if (is_array($scene) && isset($scene['id']) && is_string($scene['id'])) {
+            $ids[] = $scene['id'];
+        }
+    }
+
+    if ((count($scenes) < 2) || ($open === null) || !in_array($open, $ids, true)) {
+        return array(array('id' => '', 'layers' => $layers));
+    }
+
+    $list = array();
+
+    foreach ($scenes as $scene) {
+        if (!is_array($scene) || !isset($scene['id']) || !is_string($scene['id']) || ($scene['id'] === '')) {
+            continue;
+        }
+
+        $own = (isset($scene['layers']) && is_array($scene['layers'])) ? $scene['layers'] : array();
+        $list[] = array('id' => $scene['id'], 'layers' => ($scene['id'] === $open) ? $layers : $own);
+    }
+
+    return $list;
+}
+
+/**
+ * The node id of a layer's words in an animation: the layer's own id with
+ * no scenes; else the scene's id, a colon and the layer's id; a pair longer
+ * than 64 characters, or a scene id with a colon, a colon and the sha1 of
+ * the pair, which no plain pair starts with. A language's document puts
+ * the words back by these ids. Pure.
+ *
+ * @param string $scene_id '' for a document with no scenes
+ * @param string $layer_id
+ * @return string
+ */
+function pg_picture_tr_anim_node_id($scene_id, $layer_id)
+{
+    $scene_id = (string) $scene_id;
+    $layer_id = (string) $layer_id;
+
+    if ($scene_id === '') {
+        return $layer_id;
+    }
+
+    $id = $scene_id . ':' . $layer_id;
+
+    return ((strpos($scene_id, ':') === false) && (strlen($id) <= 64)) ? $id : ':' . sha1($scene_id . "\n" . $layer_id);
+}
+
+/**
+ * The words of an animation's document that enter the translation: over
+ * the scenes it plays, in play order and each bottom layer first, the
+ * words of the layers it shows on the artboard (pg_picture_tr_layer_seen());
+ * a word met again, in the same scene or another, is one string and kept
+ * once, at its first node. Works on the array and the object decode alike.
+ * Pure.
+ *
+ * @param mixed $doc
+ * @return array of array(node_id, field, text, hash, position)
+ */
+function pg_picture_tr_anim_words($doc)
+{
+    pg_tr_load();
+
+    if (is_object($doc)) {
+        $doc = json_decode(json_encode($doc), true);
+    }
+
+    if (!is_array($doc)) {
+        return array();
+    }
+
+    $board = pg_picture_tr_board($doc);
+    $words = array();
+    $hashes = array();
+    $nodes = array();
+
+    foreach (pg_picture_tr_anim_scenes($doc) as $scene) {
+        foreach ($scene['layers'] as $layer) {
+            $word = pg_picture_tr_layer_word($layer);
+
+            if (($word === null) || !pg_picture_tr_layer_seen($layer, $board)) {
+                continue;
+            }
+
+            $node = pg_picture_tr_anim_node_id($scene['id'], $word['id']);
+            $hash = pg_tr_hash($word['text'], 'text');
+
+            if (isset($hashes[$hash]) || isset($nodes[$node])) {
+                continue;
+            }
+
+            $hashes[$hash] = true;
+            $nodes[$node] = true;
+            $words[] = array('node_id' => $node, 'field' => $word['field'], 'text' => $word['text'], 'hash' => $hash, 'position' => count($words));
+        }
     }
 
     return $words;
@@ -123,7 +386,8 @@ function pg_picture_tr_row_doc($row)
  * @param bool $exists the files row is there
  * @param bool $binned its folder is the Recycle Bin or below it
  * @param bool $live   its newest version holds a document and the file still
- *                     holds that version's pixels
+ *                     holds that version's pixels (an animation or a video:
+ *                     its bytes, matched the same way)
  * @return string '' | deleted | binned | changed
  */
 function pg_picture_tr_prune_reason($exists, $binned, $live)
@@ -266,7 +530,8 @@ function pg_picture_tr_uses_write($file_id, $words)
 
 /**
  * A file deleted for good, binned or flattened: its uses, its rows and the
- * languages' pictures go. Strings and translations stay, as for a page. A
+ * languages' pictures go; an animation's languages' copies are files rows
+ * of their own as a picture's are, deleted the same way. Strings and translations stay, as for a page. A
  * binned file keeps its uses: restored, its next visit in a language writes
  * a waiting row again, which the page pass asks only of a file with texts.
  *
@@ -1583,15 +1848,41 @@ function pg_picture_tr_doc_kind($doc)
 }
 
 /**
+ * The kind of a version row's document: 'animation' for one the animation
+ * action wrote (its row's source, pg_image_editor_animation_source(), with
+ * the document's animation member) in a format a language's copy is made
+ * in (GIF, APNG, WebP, MP4, WebM; a PDF of the scenes is none), else the
+ * document's own (pg_picture_tr_doc_kind()). The member alone proves
+ * nothing: a browser cannot name an animation. Pure.
+ *
+ * @param array $row a file_versions row (source, doc_json)
+ * @param mixed $doc its decoded document
+ * @return string animation | canvas | photo | ''
+ */
+function pg_picture_tr_version_kind($row, $doc)
+{
+    $source = (is_array($row) && isset($row['source'])) ? (string) $row['source'] : '';
+
+    if ($source === pg_image_editor_animation_source()) {
+        $animation = pg_image_editor_animation_of(isset($row['doc_json']) ? (string) $row['doc_json'] : '');
+
+        return ($animation && in_array($animation['format'], array('gif', 'png', 'webp', 'mp4', 'webm'), true) && (pg_picture_tr_doc_kind($doc) !== '')) ? 'animation' : '';
+    }
+
+    return pg_picture_tr_doc_kind($doc);
+}
+
+/**
  * A picture's live document, its hash and its kind: the newest version's,
- * while the file still holds its pixels. A photo's also names the base row
- * the document is drawn on, which must still be there; null for any other
- * picture.
+ * while the file still holds its pixels (an animation: its bytes). A
+ * photo's also names the base row the document is drawn on, which must
+ * still be there; null for any other picture.
  *
  * @param int    $file_id
  * @param string $name the file's stored name
  * @return array|null doc (decoded as objects), hash, kind, base (the base
- *                    row of a photo, null for a canvas)
+ *                    row of a photo, null for a canvas or an animation),
+ *                    save (an animation's animation.save, else null)
  */
 function pg_picture_tr_live_doc($file_id, $name)
 {
@@ -1610,7 +1901,7 @@ function pg_picture_tr_live_doc($file_id, $name)
     }
 
     $doc = json_decode($json);
-    $kind = is_object($doc) ? pg_picture_tr_doc_kind($doc) : '';
+    $kind = is_object($doc) ? pg_picture_tr_version_kind($newest, $doc) : '';
     $base = null;
 
     if ($kind === '') {
@@ -1630,7 +1921,11 @@ function pg_picture_tr_live_doc($file_id, $name)
 
     $hash = isset($newest['doc_hash']) ? (string) $newest['doc_hash'] : '';
 
-    return array('doc' => $doc, 'hash' => ($hash !== '') ? $hash : sha1($json), 'kind' => $kind, 'base' => $base);
+    // An animation's copy is its own save made again: an animation saved
+    // before its save was kept has none, and no copy until saved again.
+    $save = ($kind === 'animation') ? pg_image_editor_animation_save_of($doc) : null;
+
+    return array('doc' => $doc, 'hash' => ($hash !== '') ? $hash : sha1($json), 'kind' => $kind, 'base' => $base, 'save' => $save);
 }
 
 /**
@@ -1735,6 +2030,12 @@ function pg_picture_tr_languages_answer($request, $user)
     pg_tr_load();
 
     $canvas = pg_picture_tr_live_doc($file_id, $file['row']['name']);
+
+    // An animation's copy is not made yet: it keeps no texts in the store.
+    if ($canvas && ($canvas['kind'] === 'animation')) {
+        $canvas = null;
+    }
+
     $targets = pg_tr_target_languages();
     $words = $canvas ? (int) db_value("SELECT COUNT(*) FROM translation_uses WHERE owner_type = 'file' AND owner_id = '$file_id'") : 0;
 
@@ -1816,6 +2117,12 @@ function pg_picture_tr_draw_answer($request, $user)
     $language = isset($request['language']) ? (string) $request['language'] : '';
     $targets = pg_tr_target_languages();
     $canvas = pg_picture_tr_live_doc($file_id, $file['row']['name']);
+
+    // An animation is never drawn as a still: its copy is not made yet.
+    if ($canvas && ($canvas['kind'] === 'animation')) {
+        $canvas = null;
+    }
+
     $texts = ($canvas && isset($targets[$language])) ? pg_picture_tr_language_texts($file_id, $language) : array();
     $why = pg_picture_tr_draw_refusal(array(
         'access'   => true,
