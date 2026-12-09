@@ -120,7 +120,7 @@ pg_page_shell(
         'extra classes'=>'calendar pg-measure-list',
         'icon'=>'calendar', 
         'heading'=>lang('Calendars'),
-        'heading_description' => lang('All calendars that I can add events too.'),
+        'heading_description' => lang('The calendars you can add events to.'),
     )
 ) . '
 <main id="content" class="container-fluid">
