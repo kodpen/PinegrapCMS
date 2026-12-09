@@ -844,7 +844,7 @@
 - designer-variables-drawing-questions.md: The drawing of the variables' start questions, "Ask me again", Export and Import (DV4 and DV5, `design-variables-overview.md`): the boards and the layout calls
 - designer-variables-drawing.md: The drawing of a design's variables (DV2 and DV3, `design-variables-overview.md`): the two sheets, their boards, the Variables tab, its "More" menu and the Options chip
 - designer-video-autoplay.md: Play by itself on a Video item (B9): the autoplay interaction, muted and looping, its pause button (data-pg-video-toggle, pg-video-toggle rule), still under reduced motion and without script [decision: decisions-made-product-44.md]
-- designer-video-item.md: Palette > Content > Video: a <video> with controls, no autoplay; its panel (file from the Files tab, poster, switches), the "Fill its box" switch for a hero, what a player holds.
+- designer-video-item.md: Palette > Content > Video: a <video> with controls, no autoplay; its panel (file, poster, "Use a frame of the video", switches), "Fill its box", what a player holds
 - designer-widget-ghosts-and-edit-chips.md: Canvas ghost records of listing widgets (designer/widget_ghosts); the edit pencil on records (pg_sw_add_edit_chip()): who sees it, inline !important look, its page stylesheet.
 - document-paragraphs.md: A .docx, .md or .txt turned into the paragraphs the designer's document reader takes (includes/fn/document_paragraphs.php): styles, bold leads, pictures taken out, limits, how much was read
 - document-reader.md: The designer's document reader (assets/js/pg_document_reader.js): paragraphs with their styles in, sections with kinds, items and unsure marks out; pasted text to paragraphs; rules, test
