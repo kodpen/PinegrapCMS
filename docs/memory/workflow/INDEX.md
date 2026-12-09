@@ -479,6 +479,7 @@
 - bug-hunt-areas-my-library.md: Bug hunt of the designer's My library (2026-11-26): an item saved, inserted as a copy, managed, exported and imported as a file; what was fixed, what read clean, what was left [decision: here]
 - bug-hunt-areas-my-notes.md: The bug hunt in My Notes after its redraw (NR1 to NR3, night of 2026-11-29): the two folder faults fixed during a search, what was read clean
 - bug-hunt-areas-my-reviews.md: Bug hunt of the application programmes' "My reviews" code (application_my_reviews.php, 2026-12-05): three faults fixed, what read clean
+- bug-hunt-areas-myself-upsell.md: Bug hunt of myself_upsell.php (2026-12-09): no caller reaches its two functions, so no fault a user meets; the latent "myself" name mismatch, what was read, what is left
 - bug-hunt-areas-n11-connector.md: Bug hunt of the n11 connector (connectors/n11.php, 2026-12-05): zero price, object reasons, thousands marks, the order cursor fixed; what read clean and what is left
 - bug-hunt-areas-new-site-design-choice.md: The bug hunt of the new site's design choice and install steps (ND2-ND10), 2026-12-03, #13101: one fault fixed in the run's percentage; what read clean and what was left
 - bug-hunt-areas-newsletter.md: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open [decision: decisions-made-product-148.md]
