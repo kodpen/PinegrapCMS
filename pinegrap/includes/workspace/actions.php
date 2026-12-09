@@ -2424,6 +2424,11 @@ function ws_handle_action($action, $request)
         case 'ws_message_ref':
             return ws_action_ok(ws_message_ref_popup($viewer, (int) ($request['message_id'] ?? 0)));
 
+        // The # list's Message kind: the box's channel's messages by number,
+        // words or as the latest, behind the tag's right (message_refs.php).
+        case 'ws_message_ref_search':
+            return ws_action_ok(array('items' => ws_message_ref_search($viewer, (string) ($request['q'] ?? ''), (int) ($request['channel_id'] ?? 0))));
+
         // The overview: what is coming, what was written to the person, the
         // latest decisions and the channels they could join.
         case 'ws_home':

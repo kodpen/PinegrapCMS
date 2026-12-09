@@ -5,7 +5,7 @@ description: The message tag <#message:N> (#9816, message_refs.php): a reference
 
 ## What is it?
 - A tag kind `message` beside the record tags: `<#message:N>` in any text (message, discussion, poll, task, note). `ws_tag_type_keys()` lists it, so every token pattern finds it; it takes `#` only.
-- Not a site record: not in `ws_record_kinds()`, no change, drawer or customer, and no `ws_ref_types()` entry (no # picker); made by Copy as reference or a paste (`message-reference.md`).
+- Not a site record: not in `ws_record_kinds()`, no change, drawer or customer, and no `ws_ref_types()` entry; made by Copy as reference, a paste (`message-reference.md`) or the `#` list's Message kind in a message box (`workspace-hash-message-kind.md`, PR #14696).
 - It is no answer and no mention: no discussion opens, nobody is told, no agent wakes. Mentions and application tells read user, dept and app tokens only.
 - Stored in `ws_refs` with `ref_type` 'message' (VARCHAR(20)), no schema change.
 

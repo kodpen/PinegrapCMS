@@ -2296,6 +2296,7 @@
     "Poll result: **{var:1}** ({var:2} of {var:3} voters) - {var:4}": "Oylama sonucu: **{var:1}** ({var:3} kişiden {var:2} oy) - {var:4}",
     "Poll: it reads its requests itself": "Yoklama: isteklerini kendisi okur",
     "Poll: it waits on its queue": "Yoklama: kendi kuyruğunu bekler",
+    "Poll: {var:1}": "Oylama: {var:1}",
     "Poll: {var:1} — {var:2}": "Anket: {var:1} — {var:2}",
     "Polygon": "Çokgen",
     "Polyline": "Çoklu çizgi",

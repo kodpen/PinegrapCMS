@@ -226,3 +226,62 @@ function test_workspace_message_ref_numbers_for_announced_texts()
 	pg_assert_contains('ws_plain_text($viewer, ws_message_refs_as_numbers($body))', pg_test_function_source('ws_message_send'), 'workspace.message.created');
 	pg_assert_contains('ws_plain_text($viewer, ws_message_refs_as_numbers($clean[\'body\']))', pg_test_function_source('ws_task_note_add'), 'workspace.task.note_added');
 }
+
+// The # list's Message kind (ws_message_ref_search()): what is typed decides
+// how the channel's messages are looked for.
+function test_workspace_message_ref_search_ask()
+{
+	pg_assert_same(array('by' => 'latest', 'number' => '', 'words' => ''), ws_message_ref_search_ask('  '), 'nothing typed: the latest');
+	pg_assert_same(array('by' => 'number', 'number' => '120', 'words' => ''), ws_message_ref_search_ask('120'), 'digits: by number');
+	pg_assert_same(array('by' => 'number', 'number' => '120', 'words' => ''), ws_message_ref_search_ask('#120 '), 'with its sign');
+	pg_assert_same(array('by' => 'words', 'number' => '', 'words' => 'kupa 12'), ws_message_ref_search_ask(' kupa 12 '), 'words');
+	pg_assert_same("CAST(id AS CHAR) LIKE '120%'", ws_message_ref_search_prefix_sql('120'), 'a number starting with the digits');
+	pg_assert_same('', ws_message_ref_search_prefix_sql("1' OR 1"), 'digits only');
+}
+
+// The rows: only the messages the tag resolves as shown to this reader, in
+// the order they were found, each once, as the tag's own message.
+function test_workspace_message_ref_search_rows()
+{
+	$shown = workspace_message_ref_test_shown();
+	$other = ws_message_ref(1209, 'shown', array('channel_id' => 7, 'channel' => 'sales', 'sender' => 'Mert Kaya', 'timestamp' => 0, 'text' => 'Offer'), '/pg/');
+	$refs = array(
+		'message:42'   => $shown,
+		'message:1209' => $other,
+		// A number in a channel the reader does not read.
+		'message:43'   => ws_message_ref(43, 'hidden'),
+		// A deleted one, or one the reader deleted for themselves.
+		'message:44'   => ws_message_ref(44, 'gone'),
+	);
+
+	pg_assert_same(array($shown['message'], $other['message']), ws_message_ref_search_rows($refs, array(42, 43, 44, 1209, 42), 8), 'readable ones only, once each');
+	pg_assert_same(array(), ws_message_ref_search_rows($refs, array(43), 8), 'a number in a channel the reader does not read gives nothing');
+	pg_assert_same(array(), ws_message_ref_search_rows($refs, array(44), 8), 'a deleted message gives nothing');
+	pg_assert_same(array($other['message']), ws_message_ref_search_rows($refs, array(1209, 42), 1), 'cut to its count');
+	pg_assert_same(42, $shown['message']['id'], 'the row carries the number the tag is made of');
+}
+
+// The channel's right first, before any message is read; a number found in
+// another channel is kept only through the tag's own right; words through
+// the channel search; nothing written.
+function test_workspace_message_ref_search_reads_the_right_first()
+{
+	$source = pg_test_function_source('ws_message_ref_search');
+	$right = strpos($source, 'ws_can_read_channel($viewer, $channel)');
+	$read = strpos($source, 'db_');
+
+	pg_assert_true(($right !== false) && ($read !== false) && ($right < $read), 'the channel\'s right first');
+	pg_assert_contains('ws_message_refs_resolve($viewer, $ids)', $source, 'every row behind the tag\'s right');
+	pg_assert_contains('ws_message_search($viewer, $ask[\'words\'], $channel_id)', $source, 'words: the channel search');
+	pg_assert_contains('deleted_at = 0', $source, 'no deleted message');
+	pg_assert_contains('LIMIT 10', $source, 'nothing typed: the ten latest');
+
+	foreach (array('INSERT ', 'UPDATE ', 'DELETE ') as $word) {
+		pg_assert_false(strpos($source, $word) !== false, 'a search writes nothing: ' . $word);
+	}
+
+	$actions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	pg_assert_contains("'ws_message_ref_search'", $actions, 'a panel action');
+	pg_assert_contains("ws_message_ref_search(\$viewer, (string) (\$request['q'] ?? ''), (int) (\$request['channel_id'] ?? 0))", file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
+	pg_assert_false(in_array('message', ws_record_type_keys(), true), 'still no site record');
+}

@@ -343,8 +343,134 @@ function ws_message_ref_popup($viewer, $id)
 }
 
 /**
+ * How the # list's Message kind looks for what is typed: nothing, the
+ * latest; digits (with or without #, ws_ref_search_number()), by number;
+ * anything else, by words. Pure.
+ *
+ * @param string $query
+ * @return array by ('latest', 'number' or 'words'), number, words
+ */
+function ws_message_ref_search_ask($query)
+{
+    $query = trim((string) $query);
+    $number = ws_ref_search_number($query);
+
+    if ($query === '') {
+        return array('by' => 'latest', 'number' => '', 'words' => '');
+    }
+
+    if ($number !== '') {
+        return array('by' => 'number', 'number' => $number, 'words' => '');
+    }
+
+    return array('by' => 'words', 'number' => '', 'words' => $query);
+}
+
+/**
+ * The condition of a message whose number starts with the digits; '' for
+ * anything but digits. Pure.
+ *
+ * @param string $number
+ * @return string
+ */
+function ws_message_ref_search_prefix_sql($number)
+{
+    $number = (string) $number;
+
+    return preg_match('/^[0-9]{1,20}$/', $number) ? "CAST(id AS CHAR) LIKE '" . $number . "%'" : '';
+}
+
+/**
+ * The rows of the Message kind: the messages the tag shows this reader
+ * (ws_message_refs_resolve()), in the order they were found, each once, as
+ * the tag's own `message`. A hidden or deleted one is left out. Pure.
+ *
+ * @param array $refs "message:id" => ws_message_ref()
+ * @param int[] $ids  in the order found
+ * @param int   $limit
+ * @return array[]
+ */
+function ws_message_ref_search_rows($refs, $ids, $limit)
+{
+    $out = array();
+    $seen = array();
+
+    foreach ((array) $ids as $id) {
+        $id = (int) $id;
+        $ref = $refs['message:' . $id] ?? null;
+
+        if (isset($seen[$id]) || !$ref || empty($ref['known']) || empty($ref['message'])) {
+            continue;
+        }
+
+        $seen[$id] = true;
+        $out[] = $ref['message'];
+
+        if (count($out) >= $limit) {
+            break;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The # list's Message kind in a channel's or discussion's box: by number,
+ * the message with that number, then the channel's messages whose number
+ * starts with it; by words, the channel's search (ws_message_search()); with
+ * nothing typed, the channel's ten latest. Only what the reader may read:
+ * the box's channel first, then every row behind the tag's own right.
+ *
+ * @param array  $viewer
+ * @param string $query
+ * @param int    $channel_id
+ * @return array[] rows shaped as the `message` of ws_message_refs_resolve()
+ */
+function ws_message_ref_search($viewer, $query, $channel_id)
+{
+    $channel_id = (int) $channel_id;
+    $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
+
+    if (!$channel || !ws_can_read_channel($viewer, $channel)) {
+        return array();
+    }
+
+    $ask = ws_message_ref_search_ask($query);
+    $ids = array();
+    $limit = 8;
+
+    if ($ask['by'] === 'latest') {
+        $limit = 10;
+        $ids = (array) db_values("SELECT id FROM ws_messages
+            WHERE channel_id = " . $channel_id . " AND deleted_at = 0
+            ORDER BY id DESC LIMIT 10");
+    } elseif ($ask['by'] === 'number') {
+        $ids[] = (int) $ask['number'];
+
+        foreach ((array) db_values("SELECT id FROM ws_messages
+            WHERE channel_id = " . $channel_id . " AND deleted_at = 0 AND " . ws_message_ref_search_prefix_sql($ask['number']) . "
+            ORDER BY id DESC LIMIT 20") as $id) {
+            $ids[] = (int) $id;
+        }
+    } else {
+        foreach (ws_message_search($viewer, $ask['words'], $channel_id) as $message) {
+            $ids[] = (int) $message['id'];
+
+            if (count($ids) >= $limit) {
+                break;
+            }
+        }
+    }
+
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+    return empty($ids) ? array() : ws_message_ref_search_rows(ws_message_refs_resolve($viewer, $ids), $ids, $limit);
+}
+
+/**
  * The texts of the message tag in workspace.js and workspace_editor.js: its
- * card, Copy as reference and the chip a pasted reference becomes.
+ * card, Copy as reference, the chip a pasted reference becomes and the #
+ * list's Message kind.
  *
  * @return array key => text
  */
@@ -356,5 +482,9 @@ function ws_message_ref_js_strings()
         'mr_copy'  => lang('Copy as reference'),
         // The chip's words, as ws_message_ref_label() writes them.
         'mr_label' => ws_js_template('Message #{var:1}', 1),
+        // The # list's Message kind (ws_message_ref_search()).
+        'mr_kind'  => lang('Message'),
+        'mr_poll'  => ws_js_template('Poll: {var:1}', 1),
+        'mr_key_go' => lang('to go to the message'),
     );
 }

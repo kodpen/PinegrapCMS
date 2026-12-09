@@ -5,7 +5,7 @@ description: The # list of Workspace writing boxes (PR #14682): Recent, kinds as
 
 ## What does `#` show before a word?
 - "Recently tagged": the last three records tagged from the list, newest first, the kind's name first in the detail; left out while there is none. Kept in `localStorage` (`ws-hash-recent:<panel path>:<user id>`), never on the server; a kind the reader may no longer tag is dropped when read (`hashRecent()`, `hashRemember()`, `hashRecentAdd()`).
-- "Kinds": every kind of `ws_ref_types()` as a cell, tile over name, a grid of eight (`hashKinds()`: the drawing's order and tone, an unnamed kind last in gray). A phone: one strip sliding sideways. One letter typed still shows this; two start a search.
+- "Kinds": every kind of `ws_ref_types()` as a cell, tile over name, a grid of eight (`hashKinds()`: the drawing's order and tone, an unnamed kind last in gray); in a message box Message first (`workspace-hash-message-kind.md`). A phone: one strip sliding sideways. One letter typed still shows this; two start a search.
 
 ## How is a kind picked, and taken off?
 - A cell by click, Enter or Tab, its word and a space (`hashTypedKind()`, "#sip 11"), or Tab on a found row. The head then holds the kind as a quiet button with ×; the list shows its latest eight (`ws_ref_search()` with an empty query).
