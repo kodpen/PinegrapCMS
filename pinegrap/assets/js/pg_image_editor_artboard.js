@@ -2210,17 +2210,27 @@
     // made by the save's own renderer with the animation's save
     // (makeAnimationCopy()) and kept by action picture_language_animation.
     // watch: progress(stage, done, count), and cancel set while it may stop.
-    Editor.prototype.drawAnimationLanguage = function (data, lang, watch) {
-        var self = this, info = data.animation || {}, set = M.languageAnimSet(info), mark = false;
+    // An animation's document as its copy is made from it: a canvas's as
+    // the canvas opens, a photo's on its photo, without the animation
+    // member. Null when it cannot be opened.
+    function animOpened(data) {
+        var info = data.animation || {};
         var opened = (data.doc && data.doc.artboard) ? M.canvasOpenDoc(data.doc) : M.versionOpenDoc(data.doc, info.source);
-
-        watch = watch || {};
-        // Cancel before the frames start: makeAnimationCopy() reads it.
-        watch.cancel = function () { watch.stopped = true; };
 
         if (opened) {
             delete opened.animation;
         }
+
+        return opened || null;
+    }
+
+    Editor.prototype.drawAnimationLanguage = function (data, lang, watch) {
+        var self = this, info = data.animation || {}, set = M.languageAnimSet(info), mark = false;
+        var opened = animOpened(data);
+
+        watch = watch || {};
+        // Cancel before the frames start: makeAnimationCopy() reads it.
+        watch.cancel = function () { watch.stopped = true; };
 
         var put = (opened && set) ? M.languageDoc(opened, lang.texts, lang.code, true) : null;
 
@@ -2274,22 +2284,52 @@
     // One row (a picture and a language) as the Languages list draws it,
     // unless it was drawn meanwhile or a text is no longer translated
     // (M.languageRowPlan()). Answers { status: drawn | look | skipped |
-    // failed, message } with the server's message of a refusal.
-    X.drawWaiting = function (fileId, code, cache) {
+    // failed | large | later | stopped, message } with the server's message
+    // of a refusal. opts: watch, handed to an animation's copy (its
+    // progress, and cancel, which stops it after the frame in hand and
+    // keeps nothing: stopped); bound, the most work (frames times pixels,
+    // M.languageAnimWork()) an animation may take, past which it is left
+    // for later. An animation found over the upload limit before it is made
+    // is recorded on the server (action picture_language_large): large.
+    X.drawWaiting = function (fileId, code, cache, opts) {
+        opts = opts || {};
+
         return pictureLanguages(fileId, cache || {}).then(function (data) {
             var lang = data ? data.languages.filter(function (l) { return l.code === code; })[0] : null;
-            var plan = M.languageRowPlan(lang);
+            var plan = M.languageRowPlan(lang), d = drawer(fileId), set = null;
 
             if (plan !== 'draw') {
                 return { status: plan, message: '' };
             }
 
-            // An animation saved before its save was kept is saved again first.
-            if ((data.kind === 'animation') && !M.languageAnimSet(data.animation)) {
-                return { status: 'failed', message: t('langAnimOld') };
+            if (data.kind === 'animation') {
+                set = M.languageAnimSet(data.animation);
+
+                // An animation saved before its save was kept is saved again first.
+                if (!set) {
+                    return { status: 'failed', message: t('langAnimOld') };
+                }
+
+                if (opts.bound && (M.languageAnimWork(animOpened(data), set) > opts.bound)) {
+                    return { status: 'later', message: '' };
+                }
             }
 
-            return drawer(fileId).drawLanguage(data, lang).then(function (r) {
+            return d.drawLanguage(data, lang, opts.watch).then(function (r) {
+                var large = { status: 'large', message: (r && r.message) || '' };
+
+                if (r && (r.status === 'cancelled')) {
+                    return { status: 'stopped', message: '' };
+                }
+
+                if (r && (r.status === 'large')) {
+                    return d.request({ action: 'picture_language_large', file_id: fileId, language: code, stamp: lang.stamp }).then(function () {
+                        return large;
+                    }, function () {
+                        return large;
+                    });
+                }
+
                 return { status: M.languageRowStatus(r), message: (r && r.message) || '' };
             });
         }).then(null, function () {

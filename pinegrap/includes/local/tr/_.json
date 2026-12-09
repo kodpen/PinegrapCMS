@@ -682,6 +682,7 @@
     "{folders} folders, {files} files": "{folders} klasör, {files} dosya",
     "{from} replaced by {to}": "{from} yerine {to} kullanıldı",
     "{kind} left out: {n}": "Dışarıda bırakılan {kind}: {n}",
+    "{kind}, {n} s": "{kind}, {n} sn",
     "{km} km": "{km} km",
     "{name} (a new group)": "{name} (yeni bir grup)",
     "{name} cannot be imported: Import takes pictures, SVG drawings, MP4 or WebM videos and sounds.": "{name} içe aktarılamıyor: İçe aktar resimleri, SVG çizimleri, MP4 ya da WebM videoları ve sesleri alır.",

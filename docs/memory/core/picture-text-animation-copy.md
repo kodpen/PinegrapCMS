@@ -1,6 +1,6 @@
 ---
 name: picture-text-animation-copy
-description: An animation's language copy made in the Artifact Canvas (PA3, #14699): words written at its save, the Languages list's progress and Cancel, action picture_language_animation, the queue's switch
+description: An animation's language copy made in the Artifact Canvas (PA3, #14699): words written at its save, the Languages list's progress and Cancel, action picture_language_animation, who makes it
 module: picture_translation
 ---
 
@@ -24,9 +24,9 @@ module: picture_translation
 - Action `picture_language_animation` (`pg_picture_tr_animation_answer()`): bytes as action `animation` takes them (one body or parts, `ui/image-editor-upload.md`), `pg_picture_tr_copy_refusal()`: the draw's refusals (an animation with its save, every text translated, the stamp: 409), the format from the bytes equal to the source's, the largest file (413).
 - A refused upload's parts are dropped. Kept by `pg_picture_tr_keep()` (`<stem>-<lang>.<ext>`). A still's `picture_language_draw` still refuses an animation.
 
-## Who makes it, until the queue's step (PA4)?
-- `pg_picture_tr_queue_sql(…, false)` leaves out a file whose newest version's source is `animation`: the footer's tag (`pg_picture_tr_queue(200, false)`) and the server's job pass it. Such a query finding nothing keeps the mark, so one waiting animation keeps the footer's query on each panel page.
-- The queue view lists animations and makes them one at a time through `drawWaiting()` (one saved before ends with `langAnimOld`); the draw after a Save (`drawPicture()`) skips an animation.
+## Who makes it?
+- The Languages list, the queue view and the background draw under its bound (`picture-text-animation-queue.md`, PA4); one saved before ends with `langAnimOld`; the draw after a Save (`drawPicture()`) skips an animation.
+- `pg_picture_tr_queue_sql(…, false)` leaves out a file whose newest version's source is `animation`: the server's job passes it.
 
 ## Where is it tested?
 - `tests/picture_translation_animation_test.php`: the switch, the words, the refusals, the model under Node, the list's hooks.

@@ -3130,6 +3130,7 @@ function pg_image_editor_strings_artboard()
         'langAnimSaving'    => lang('Saving…'),
         'langAnimMaking'    => lang('Animations being made: {n} of {m}. Keep this window open.'),
         'langAnimFormat'    => lang('Another browser is needed: this one cannot make this animation\'s format.'),
+        'langAnimLarge'     => lang('Save the animation smaller in the Artifact Canvas.'),
         'langWaiting'       => lang('Waiting'),
     );
 }
