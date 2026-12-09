@@ -258,7 +258,7 @@ if ((int) $user['role'] === 0) {
         $private_label_values['control_panel_stylesheet_url'] = '';
     }
 
-    $private_label_on = (defined('PRIVATE_LABEL') && PRIVATE_LABEL);
+    $private_label_on = pg_appearance_private_label_on($private_label_saved, defined('PRIVATE_LABEL') && PRIVATE_LABEL);
 
     // The footer links as list rows, each edited in its drawer, whose boxes
     // join the settings form by its id (the drawer sits outside it) and post
