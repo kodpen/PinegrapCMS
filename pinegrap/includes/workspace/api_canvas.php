@@ -38,6 +38,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layouts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_design.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
 
 /**
  * The canvas routes, merged into ws_api_routes().
@@ -89,7 +90,7 @@ function ws_canvas_api_routes()
             'returns'     => ws_api_canvas_returns(),
             'summary'     => 'Read the canvas of a message',
             'description' => 'The canvas a message carries: its artboard, the address of its picture (pending until the server or a member\'s browser has drawn it), its newest version and who made each version kept, and its layers from the bottom up - id, kind, box, name (null when none), grp, a text layer\'s text and colour, an svg layer\'s markup, a data layer\'s description. A canvas of two scenes or more lists them in scenes in playing order; its layers are the open scene\'s. A message whose picture is no canvas, or was changed outside the editor since, answers 404 not_found.',
-            'details'     => 'A Tabler icon\'s svg layer names it in tabler. A layer\'s grp lists the groups it is in, the outermost first ([] outside groups); a group\'s members lie next to each other. The canvas may be drawn by an agent or by a person in the image editor. An agent that sees pictures looks at the picture too. A canvas of two scenes or more is a presentation; each scene gives its id, name, whether it is open, its number of layers, background, duration in ms and the transition into the next one. scenes is empty for a canvas of one scene.',
+            'details'     => 'A Tabler icon\'s svg layer names it in tabler. A layer\'s grp lists the groups it is in, the outermost first ([] outside groups); a group\'s members lie next to each other. The canvas may be drawn by an agent or by a person in the image editor. An agent that sees pictures looks at the picture too. A canvas of two scenes or more is a presentation; each scene gives its id, name, whether it is open, its number of layers, background, duration in ms and the transition into the next one. scenes is empty for a canvas of one scene. A layer\'s keys are its animation keys in time order (null without): t in ms, x and y moved from where it rests, scale and opacity multiplied, rot added in degrees, ease into that key; groups lists the open scene\'s groups with their layers, own opacity and own keys, which move the members as one; motion is the open scene\'s length in ms (duration), its repeats (loop, 0 forever) and the picture\'s base move. Keys are set with POST /workspace/messages/{id}/canvas/motion.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -106,7 +107,7 @@ function ws_canvas_api_routes()
             'returns'      => ws_api_canvas_returns(),
             'summary'      => 'Edit a canvas in place',
             'description'  => 'Changes a canvas of the channel (an agent\'s or a person\'s) with operations applied in order to its newest version, all or none. Layer ids and version come from GET /workspace/messages/{id}/canvas; when somebody saved since, 409 conflict: read again and redo. The edit is a new version; the message comes again in sync with file.canvas at the new version. Only an agent of the channel edits (403 forbidden). A refused operation answers 422 on operations, naming its place (from 0). Draw by the drawing guide: GET /workspace/canvas/guide.',
-            'details'      => 'Changes a canvas of the channel - an agent\'s or a person\'s - with operations applied in order to its newest version, all or none: add (svg; x, y, w, h, rot optional: a new layer on top, its own size made to fit and centred when no box is given; layers split: a layer per top-level element, placed where that one layer would have been), replace (layer, svg: an svg layer\'s drawing, its box kept), remove (layer), text (layer, text; color #rrggbb optional: a text layer\'s words), box (layer; any of x, y, w, h, rot: move, resize or turn a layer), svg (svg; background and layers optional: the whole canvas anew; on a canvas of two scenes or more only the open scene, the drawing fitted to the board it keeps and centred, the other scenes kept), style (layer and the look to change: a text\'s font, size, weight, italic, align, color, bg, lineHeight, spacing; a shape\'s color, fill none, solid or soft, stroke, dash solid, dashed or dotted, radius; an icon\'s color; any layer\'s opacity 0 to 1), order (layer, to front, back, above or below, target for above and below), name (layer, name: 1 to 80 letters no other layer has) and lock (layer, locked true or false; the only change a locked layer takes besides its name); size (preset square 1080 x 1080, portrait 1080 x 1350, story 1080 x 1920, share 1200 x 630 or banner 1920 x 600, or width and height of 16 to 8000: the board keeps its middle, every layer of every scene stays where it is on it), background (background #rrggbb or transparent: the open scene\'s) scene (action add with copy, name and duration optional: a new scene after the open one, empty or a copy of it, opened; choose (scene): open it; remove (scene), never the only one; transition (scene optional, the open one; kind none, fade, slide, zoom or wipe; ms 100 to 2000): the move into the next scene; duration (scene optional; duration 1000 to 60000 ms); rename (scene optional; name up to 80 letters no other scene has, \'\' for none); move (scene optional; position from 1 in playing order)), group (members: two layers or more named by id or name; the items they make in the group they share - a layer, or a whole group inside it - become one group on the place of the topmost, its id the first free g1, g2 ... as grp in the read shows) and ungroup (group: a group\'s id; its layers stay in place, in the groups around it); a group of one layer left ends, and order and remove keep a group\'s members next to each other, as the image editor does, and ' . ws_canvas_chart_op_text() . ' Also ' . ws_canvas_data_op_text() . ' A canvas holds at most 30 scenes; a scene is named by its id or its name; the layer operations work on the open scene. add also takes type: text (text; font from GET /workspace/canvas/fonts, size, weight, italic, align, color, bg, lineHeight, spacing), picture (file_id or file, the address of a file of this channel, or with files:read of a public file), shape (shape rectangle or ellipse with x, y, w, h, or line with x1, y1, x2, y2; color, fill, stroke, dash, radius) or icon (icon, a Bootstrap Icons name such as bar-chart, or a Tabler icon written tabler:<name> such as tabler:chart-bar; color; a Tabler icon also stroke, its line width 0.5 to 3, 2 when left out; a Tabler icon is an svg layer whose color and stroke a style changes); a text also takes preset heading, subheading or body, a text style of GET /workspace/canvas/styles sized to the board, under the look the operation gives; the look\'s defaults are the image editor\'s, a layer without x and y is centred; and name and lock for any type. A layer is named by its id, or by its name when one layer alone has it. Layer ids and the version come from GET /workspace/messages/{id}/canvas. version is the newest version you read: when somebody saved since, the call answers 409 conflict; read again and redo. The edit is a new version made by the agent, kept with the original and the last ten; its picture is pending again until a member\'s browser draws it, or drawn at once where the server draws it. The message counts as changed, so changed_since on GET /workspace/channels/{id}/messages and changed in GET /workspace/sync bring it again with file.canvas at the new version, and once more each time its picture is drawn. A person whose canvas an agent edited is told. Only an agent of the channel edits, as for POST /workspace/channels/{id}/canvases (403 forbidden). Claude edits only in the channel of a request it is working on. A refused operation answers 422 validation_failed on operations, its message naming the operation by its place (from 0); a locked layer is not changed. PATCH is accepted as well. ' . ws_canvas_guide_short(),
+            'details'      => 'Changes a canvas of the channel - an agent\'s or a person\'s - with operations applied in order to its newest version, all or none: add (svg; x, y, w, h, rot optional: a new layer on top, its own size made to fit and centred when no box is given; layers split: a layer per top-level element, placed where that one layer would have been), replace (layer, svg: an svg layer\'s drawing, its box kept), remove (layer), text (layer, text; color #rrggbb optional: a text layer\'s words), box (layer; any of x, y, w, h, rot: move, resize or turn a layer), svg (svg; background and layers optional: the whole canvas anew; on a canvas of two scenes or more only the open scene, the drawing fitted to the board it keeps and centred, the other scenes kept), style (layer and the look to change: a text\'s font, size, weight, italic, align, color, bg, lineHeight, spacing; a shape\'s color, fill none, solid or soft, stroke, dash solid, dashed or dotted, radius; an icon\'s color; any layer\'s opacity 0 to 1), order (layer, to front, back, above or below, target for above and below), name (layer, name: 1 to 80 letters no other layer has) and lock (layer, locked true or false; the only change a locked layer takes besides its name); size (preset square 1080 x 1080, portrait 1080 x 1350, story 1080 x 1920, share 1200 x 630 or banner 1920 x 600, or width and height of 16 to 8000: the board keeps its middle, every layer of every scene stays where it is on it), background (background #rrggbb or transparent: the open scene\'s) scene (action add with copy, name and duration optional: a new scene after the open one, empty or a copy of it, opened; choose (scene): open it; remove (scene), never the only one; transition (scene optional, the open one; kind none, fade, slide, zoom or wipe; ms 100 to 2000): the move into the next scene; duration (scene optional; duration 1000 to 60000 ms); rename (scene optional; name up to 80 letters no other scene has, \'\' for none); move (scene optional; position from 1 in playing order)), group (members: two layers or more named by id or name; the items they make in the group they share - a layer, or a whole group inside it - become one group on the place of the topmost, its id the first free g1, g2 ... as grp in the read shows) and ungroup (group: a group\'s id; its layers stay in place, in the groups around it); a group of one layer left ends, and order and remove keep a group\'s members next to each other, as the image editor does, and ' . ws_canvas_chart_op_text() . ' Also ' . ws_canvas_data_op_text() . ' A canvas holds at most 30 scenes; a scene is named by its id or its name; the layer operations work on the open scene. add also takes type: text (text; font from GET /workspace/canvas/fonts, size, weight, italic, align, color, bg, lineHeight, spacing), picture (file_id or file, the address of a file of this channel, or with files:read of a public file), shape (shape rectangle or ellipse with x, y, w, h, or line with x1, y1, x2, y2; color, fill, stroke, dash, radius) or icon (icon, a Bootstrap Icons name such as bar-chart, or a Tabler icon written tabler:<name> such as tabler:chart-bar; color; a Tabler icon also stroke, its line width 0.5 to 3, 2 when left out; a Tabler icon is an svg layer whose color and stroke a style changes); a text also takes preset heading, subheading or body, a text style of GET /workspace/canvas/styles sized to the board, under the look the operation gives; the look\'s defaults are the image editor\'s, a layer without x and y is centred; and name and lock for any type. A layer is named by its id, or by its name when one layer alone has it. Layer ids and the version come from GET /workspace/messages/{id}/canvas. version is the newest version you read: when somebody saved since, the call answers 409 conflict; read again and redo. The edit is a new version made by the agent, kept with the original and the last ten; its picture is pending again until a member\'s browser draws it, or drawn at once where the server draws it. The message counts as changed, so changed_since on GET /workspace/channels/{id}/messages and changed in GET /workspace/sync bring it again with file.canvas at the new version, and once more each time its picture is drawn. A person whose canvas an agent edited is told. Only an agent of the channel edits, as for POST /workspace/channels/{id}/canvases (403 forbidden). Claude edits only in the channel of a request it is working on. A refused operation answers 422 validation_failed on operations, its message naming the operation by its place (from 0); a locked layer is not changed. It also takes the animation key operations key, key_move and key_remove of POST /workspace/messages/{id}/canvas/motion. PATCH is accepted as well. ' . ws_canvas_guide_short(),
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'version', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The newest version you read.'),
@@ -116,6 +117,24 @@ function ws_canvas_api_routes()
                     'icon' => 'string', 'file' => 'string', 'file_id' => 'integer', 'name' => 'string', 'lock' => 'boolean', 'locked' => 'boolean', 'to' => 'string', 'target' => 'string',
                     'preset' => 'string', 'width' => 'integer', 'height' => 'integer', 'action' => 'string', 'scene' => 'string', 'copy' => 'boolean', 'kind' => 'string', 'ms' => 'integer', 'duration' => 'integer', 'position' => 'integer', 'members' => 'string[]', 'group' => 'string',
                     'theme' => 'string', 'board' => 'string', 'format' => 'string', 'title' => 'string', 'subtitle' => 'string', 'note' => 'string', 'labels' => 'string[]', 'values' => 'number[]', 'series' => array(array('name' => 'string', 'values' => 'number[]')), 'highlight' => 'integer', 'label' => 'string', 'value' => 'string', 'delta' => 'string', 'vs' => 'string', 'data' => 'object'), 'max_items' => 20, 'required' => true, 'description' => 'Objects of {op, ...}, applied in order. A layer is named by its id or its own name; layer operations work on the open scene. add (svg, or type text, picture with file_id or file, shape rectangle or ellipse, or line with x1, y1, x2, y2, or icon (Bootstrap Icons or tabler:<name>); x, y, w, h, rot; layers split; name, lock), replace (layer, svg), remove (layer), text (layer, text, color), box (layer; x, y, w, h, rot), svg (svg; background, layers), style (layer and the look\'s fields, as the details list them), order (layer, to front, back, above or below, target), name (layer, name), lock (layer, locked), size (preset, or width and height), background (#rrggbb or transparent), scene (action add, choose, remove, transition (kind, ms), duration, rename (name) or move (position); at most 30 scenes), group (members), ungroup (group), chart (the chart parameter of a new canvas: drawn anew), data (layer, data; add type data).'),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.messages.canvas.motion',
+            'method'      => 'POST',
+            'path'        => '/workspace/messages/{id}/canvas/motion',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_canvas_motion',
+            'dry_run'     => true,
+            'returns'     => ws_api_canvas_returns(),
+            'summary'     => 'Set animation keys on a canvas',
+            'description' => 'Animation keys of a layer or a group on the open scene, as the image editor\'s Animate tool keeps them: key sets the key at t (added from where it stands then when none is there), key_move moves it to new_t, key_remove takes it away (every key without t). A group\'s keys move its members as one. Times are ms within motion.duration of GET /workspace/messages/{id}/canvas, where keys and groups show. Answers the canvas; a new version as an edit makes, 409 conflict for a stale version.',
+            'details'     => 'Applied in order, all or none, with the same rules as POST /workspace/messages/{id}/canvas, which takes these operations too. A key holds x and y (how far the layer has moved from where it rests, -16000 to 16000), scale (0.05 to 10, multiplied), rot (degrees added, -3600 to 3600), opacity (0 to 1, multiplied) and ease (linear, out, in, in-out, back or bounce: how it moves into that key from the one before). A time lands on 10 ms; a key within 5 ms of t is the one changed. The first key set away from 0 brings a key at rest at 0, so the layer moves from where it was put; before the first key and after the last the layer holds. A layer\'s keys add to its In, Loop and Out motion; a group\'s keys are kept on each of its layers. A locked layer, or a group with one, is refused, and a redaction never moves. Refusals: 422 validation_failed on operations, naming the operation by its place (from 0); any operation other than these three 422 on operations.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'version', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The newest version you read.'),
+                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'layer' => 'string', 'group' => 'string', 't' => 'integer', 'new_t' => 'integer', 'x' => 'number', 'y' => 'number', 'scale' => 'number', 'rot' => 'number', 'opacity' => 'number', 'ease' => 'string'), 'max_items' => 20, 'required' => true, 'description' => 'Objects of {op, ...}, applied in order: key (layer or group, t; any of x, y, scale, rot, opacity, ease), key_move (layer or group, t, new_t), key_remove (layer or group; t, or every key without it). A layer by its id or name, a group by its id from grp.'),
             ),
         ),
 
@@ -275,7 +294,15 @@ function ws_api_canvas_returns()
             'tabler' => 'string?',
             'data'   => 'object?',
             'credit' => 'string?',
+            'keys'   => array(array('t' => 'integer', 'x' => 'number', 'y' => 'number', 'scale' => 'number', 'rot' => 'number', 'opacity' => 'number', 'ease' => 'string')),
         )),
+        'groups'     => array(array(
+            'id'      => 'string',
+            'layers'  => 'string[]',
+            'opacity' => 'number',
+            'keys'    => array(array('t' => 'integer', 'x' => 'number', 'y' => 'number', 'scale' => 'number', 'rot' => 'number', 'opacity' => 'number', 'ease' => 'string')),
+        )),
+        'motion'     => array('duration' => 'integer', 'loop' => 'integer', 'base' => 'string'),
         'scenes'     => array(array(
             'id'         => 'string',
             'name'       => 'string?',
@@ -318,7 +345,8 @@ function ws_canvas_doc_agent($doc)
  * A layer as an agent reads it: what it is, its box, the groups it is in
  * (grp, the outermost first), a text layer's text
  * and colour, an svg layer's markup, a data layer's description, a stock
- * photo's credit line. Pure but for lang().
+ * photo's credit line, its animation keys (null without). Pure but for
+ * lang().
  *
  * @param mixed $layer decoded as arrays
  * @return array|null
@@ -352,6 +380,7 @@ function ws_canvas_layer_read($layer)
         'tabler' => (($type === 'svg') && isset($layer['tabler']) && is_string($layer['tabler'])) ? $layer['tabler'] : null,
         'data'   => (($type === 'data') && isset($layer['data']) && is_array($layer['data'])) ? $layer['data'] : null,
         'credit' => (($type === 'image') && isset($layer['credit']) && function_exists('ws_canvas_photo_credit_line')) ? (ws_canvas_photo_credit_line($layer['credit']) ?: null) : null,
+        'keys'   => ws_canvas_key_list($layer['anim']['keys'] ?? null) ?: null,
     );
 }
 
@@ -359,12 +388,14 @@ function ws_canvas_layer_read($layer)
  * A canvas's document and versions as an agent reads them: the artboard,
  * whether its picture is drawn, the newest version's number, who made each
  * version (the person it was made for; for an agent's version also the
- * agent's id and handle from its document) and the layers. Pure.
+ * agent's id and handle from its document), the layers, the groups with
+ * their own keys and the animation's length. Pure.
  *
  * @param mixed   $doc      the newest version's document, decoded as arrays
  * @param array[] $versions file_versions rows, oldest first, each with an
  *                          agent's document decoded as doc when it is one
- * @return array artboard, picture, version, layers (the open scene's), scenes, versions
+ * @return array artboard, picture, version, layers (the open scene's),
+ *               groups and motion (the open scene's), scenes, versions
  */
 function ws_canvas_read($doc, $versions)
 {
@@ -406,6 +437,8 @@ function ws_canvas_read($doc, $versions)
         'picture'  => ws_canvas_doc_pending($doc, $last ? (string) $last['source'] : 'agent') ? 'pending' : 'drawn',
         'version'  => $last ? (int) $last['version_no'] : 0,
         'layers'   => $layers,
+        'groups'   => ws_canvas_key_groups_read($doc['layers'] ?? null),
+        'motion'   => ws_canvas_board_motion(is_array($doc) ? $doc : array()),
         'scenes'   => ws_canvas_board_scenes_read($doc),
         'versions' => $made,
     );
@@ -860,6 +893,24 @@ function ws_api_canvas_edit($params)
 
     ws_api_canvas_edit_keep($viewer, $target, $doc);
     api_ok(ws_api_canvas_present($message));
+}
+
+/**
+ * The animation keys route: only key operations, then the edit's own path
+ * (the version, the checks, the dry run and the keeping).
+ *
+ * @param array $params
+ * @return void
+ */
+function ws_api_canvas_motion($params)
+{
+    foreach (is_array($params['operations'] ?? null) ? array_values($params['operations']) : array() as $i => $op) {
+        if (!is_array($op) || !in_array((string) ($op['op'] ?? ''), ws_canvas_key_ops(), true)) {
+            api_fail_validation(lang(array('string' => 'Operation {var:1}', 'vars' => $i)) . ': ' . lang('This route takes key, key_move and key_remove; other changes go to POST /workspace/messages/{id}/canvas.'), 'operations');
+        }
+    }
+
+    ws_api_canvas_edit($params);
 }
 
 /**
