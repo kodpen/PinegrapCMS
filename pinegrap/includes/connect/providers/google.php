@@ -54,7 +54,7 @@ return array(
     ),
     'setup'            => array(
         lang('In Google Cloud Console, open APIs & Services, then Credentials, and create an OAuth client ID of the Web application type.'),
-        lang('Add the redirect address below under Authorized redirect URIs.'),
+        lang('Add every redirect address shown below under Authorized redirect URIs.'),
         lang('Copy the client ID and the client secret here.'),
         lang('On the OAuth consent screen, publish the app (In production). While it is in Testing, Google ends every permission after seven days.'),
     ),

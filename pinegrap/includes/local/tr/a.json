@@ -5293,6 +5293,7 @@
     "Add every address to the Microsoft application as Web redirect URIs:": "Her adresi Microsoft uygulamasına Web yönlendirme URI'si olarak ekleyin:",
     "Add every address to the application as Web redirect URIs:": "Her adresi uygulamaya Web yönlendirme URI'si olarak ekleyin:",
     "Add every address to the application's OAuth client in Google Cloud, under Authorized redirect URIs:": "Her adresi Google Cloud'da uygulamanın OAuth istemcisine, Yetkilendirilmiş yönlendirme URI'leri altına ekleyin:",
+    "Add every redirect address shown below under Authorized redirect URIs.": "Aşağıda gösterilen her yönlendirme adresini Authorized redirect URIs altına ekleyin.",
     "Add field": "Alan ekle",
     "Add fields to this custom billing form.": "Bu özel fatura formuna alanlar ekleyin.",
     "Add fields to this custom form.": "Bu özel forma alanlar ekleyin.",
