@@ -16,17 +16,19 @@ description: Plan (owner 2026-12-09): a saved Artifact Canvas animation or video
 - Left out (owner): an animated SVG's words, subtitles. Words and speech inside a video clip are pixels and sound: never translated.
 
 ## Which steps?
-- One after another, each waiting for the one before to land.
+- Owner (2026-12-09): steps that do not clash run at the same time; a step starts once the steps it builds on have landed.
+- From the start: PA1, PA5, PS1, PS3. PA1 and PA5 change different functions of `includes/fn/picture_translation.php`.
+- Then: PA2 after PA1, PA3 after PA2, PA4 after PA3, PA6 after PA4 and PA5; PS2 after PS1, PS3 and PA3, PS4 after PS2, PS5 after PS4, PS6 last.
 - PA1 the store's rules, PA2 a language's document over scenes: `picture-text-animation-steps-store.md`.
 - PA3 the copy made in the Artifact Canvas, PA4 the queue and the open panel: `picture-text-animation-steps-copy.md`.
 - PA5 the page, PA6 the Translations screen, the doors and the close-out: `picture-text-animation-steps-page.md`.
 - Screens in words: `picture-text-animation-screens.md`.
-- Claim as `[plan:picture-text-animation] PA<n> — <topic>`.
+- Claim as `[plan:picture-text-animation] PA<n> — <topic>` (`PS<n>` for the server's).
 
 ## What about the server?
 - Owner: the server makes the copies too. Today it draws only a still of plain text and shapes (`core/picture-text-auto-server.md`) and has no frame, encoder or decoder.
 - Owner (2026-12-09, "ikisi birlikte"): GIF, APNG and WebP by own code on every host; MP4 and WebM by the host's ffmpeg where it is installed, else by an open panel. ffmpeg is called, never shipped or fetched.
-- PS1 the motion's twin, PS2 frames and the job, PS3 own encoders, PS4 the host's ffmpeg, PS5 video clips, PS6 close-out: `picture-text-animation-steps-server.md`. They follow PA6; PS1 may start once PA2 has landed, as it touches no file of PA3 to PA6.
+- PS1 the motion's twin, PS2 frames and the job, PS3 own encoders, PS4 the host's ffmpeg, PS5 video clips, PS6 close-out: `picture-text-animation-steps-server.md`.
 - Until they land an open panel makes every copy and the server's job leaves an animation's row alone.
 
 ## What is not this plan's?
