@@ -57,11 +57,16 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM style WHERE style_id = '"
 // convert the style alone (includes/fn/classic_style_door.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_door.php');
 if (!$_POST) {
-    $door = pg_classic_style_door($id,
-        db_value("SELECT style_layout FROM style WHERE style_id = '" . $id . "' LIMIT 1"),
-        $user['role'], !empty($_GET['classic']), (bool)$component);
+    $door_layout = db_value("SELECT style_layout FROM style WHERE style_id = '" . $id . "' LIMIT 1");
+    $door = pg_classic_style_door($id, $door_layout, $user['role'], !empty($_GET['classic']), (bool)$component);
     if ($door !== '') {
         go(PATH . SOFTWARE_DIRECTORY . '/' . $door);
+    }
+    // A manager or user would get the editor of a classic row and have every
+    // Save refused once the work was done: refused here, before the editor.
+    $door_refusal = pg_classic_style_open_refusal($door_layout, $user['role'], (bool)$component);
+    if ($door_refusal !== '') {
+        output_error(h($door_refusal) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 403);
     }
 }
 
