@@ -382,15 +382,8 @@
         }
     }
 
-    function drawMessage(message) {
-        var row = el('div', 'pg-guest-msg' + (message.mine ? ' pg-guest-mine' : ''));
-        row.setAttribute('data-id', message.id);
-
-        if (!message.mine) {
-            row.appendChild(avatar(message));
-        }
-
-        var bubble = el('div', 'pg-guest-bubble');
+    // The sender's name, an agent's badge and facts, and the time.
+    function drawMeta(message) {
         var meta = el('div', 'pg-guest-meta');
         meta.appendChild(el('b', '', message.mine ? t('you') : message.name));
 
@@ -408,7 +401,43 @@
         }
 
         meta.appendChild(el('span', '', message.time + (message.edited ? ' · ' + t('edited') : '')));
-        bubble.appendChild(meta);
+
+        return meta;
+    }
+
+    // A message deleted for everyone after somebody else wrote: the line
+    // under its sender and time, never its words, files or reactions, and
+    // nothing to act on, as the panel draws it.
+    function drawTrace(message) {
+        var row = el('div', 'pg-guest-msg pg-guest-deleted' + (message.mine ? ' pg-guest-mine' : ''));
+        row.setAttribute('data-id', message.id);
+
+        if (!message.mine) {
+            row.appendChild(avatar(message));
+        }
+
+        var bubble = el('div', 'pg-guest-bubble');
+        bubble.appendChild(drawMeta(message));
+        bubble.appendChild(el('div', 'pg-guest-body', t('deleted')));
+        row.appendChild(bubble);
+
+        return row;
+    }
+
+    function drawMessage(message) {
+        if (message.deleted) {
+            return drawTrace(message);
+        }
+
+        var row = el('div', 'pg-guest-msg' + (message.mine ? ' pg-guest-mine' : ''));
+        row.setAttribute('data-id', message.id);
+
+        if (!message.mine) {
+            row.appendChild(avatar(message));
+        }
+
+        var bubble = el('div', 'pg-guest-bubble');
+        bubble.appendChild(drawMeta(message));
 
         if (message.parent) {
             var quote = el('button', 'pg-guest-quote');

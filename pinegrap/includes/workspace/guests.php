@@ -1631,6 +1631,42 @@ function ws_guest_lines_sql($agent_apps, $alias = '')
 }
 
 /**
+ * The WHERE part of the deleted state the guest page reads: kept lines and,
+ * once deleted messages leave a trace ($from, ws_message_delete_trace_from()),
+ * the ones deleted since, whose trace ws_guest_row_shown() weighs. Pure.
+ *
+ * @param int    $from
+ * @param string $alias table prefix with its dot, e.g. 'm.'
+ * @return string
+ */
+function ws_guest_deleted_sql($from, $alias = '')
+{
+    if ((int) $from <= 0) {
+        return $alias . "deleted_at = 0";
+    }
+
+    return '(' . $alias . "deleted_at = 0 OR " . $alias . "deleted_at >= '" . (int) $from . "')";
+}
+
+/**
+ * How the guest page lists a row it read: a kept line, the bare line "This
+ * message was deleted." of a message deleted for everyone after somebody
+ * else wrote (ws_message_delete_traces_map()), or nothing. Pure.
+ *
+ * @param array  $row    id, deleted_at
+ * @param bool[] $traces ws_message_delete_traces_map() of the page's rows
+ * @return string line | trace | ''
+ */
+function ws_guest_row_shown($row, $traces)
+{
+    if ((int) ($row['deleted_at'] ?? 0) === 0) {
+        return 'line';
+    }
+
+    return !empty($traces[(int) ($row['id'] ?? 0)]) ? 'trace' : '';
+}
+
+/**
  * The messages of the guest's room as the guest reads them: drawn by the
  * same engine the staff's screen uses - formatting, tables, sums, code,
  * titled blocks, checklists - with the files and pictures, the polls and the
@@ -1639,6 +1675,8 @@ function ws_guest_lines_sql($agent_apps, $alias = '')
  * The lines of the channel's agents and of the assistants are listed beside
  * people's, under their name and badge, without their change cards, buttons
  * or request lines; their polls and checklists are read, not answered.
+ * A message deleted for everyone after somebody else wrote is the bare line
+ * "This message was deleted." under its sender and time, as on the panel.
  *
  * @param array $context
  * @param int   $after  only the ones after this id
@@ -1658,7 +1696,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
     // Files sent together are drawn as one message (ws_file_groups.php).
     $group_column = ws_file_group_ready() ? ', file_group' : '';
     $columns = "id, channel_id, deleted_at, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name, edited_at, created_at" . $group_column;
-    $where = "channel_id = '" . $channel_id . "' AND deleted_at = 0
+    $where = "channel_id = '" . $channel_id . "' AND " . ws_guest_deleted_sql(ws_message_delete_trace_from()) . "
         AND kind IN ('message', 'decision', 'note', 'task') AND " . ws_guest_lines_sql(array_keys($agent_apps)) . "
         AND id > '" . $floor . "'";
 
@@ -1673,7 +1711,14 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
     // one without the head that draws the grid.
     $rows = ws_file_group_whole($rows, max((int) $after, $floor), $columns, $where);
 
-    $ids = array_map(function ($row) { return (int) $row['id']; }, $rows);
+    // A deleted message is listed only where it left its line; the line
+    // carries nothing of the message, so only kept lines are read further.
+    $traces = ws_message_delete_traces_map(array_filter($rows, function ($row) { return (int) $row['deleted_at'] > 0; }));
+    $rows = array_values(array_filter($rows, function ($row) use ($traces) { return ws_guest_row_shown($row, $traces) !== ''; }));
+    $kept = array_values(array_filter($rows, function ($row) { return (int) $row['deleted_at'] === 0; }));
+
+    $all_ids = array_map(function ($row) { return (int) $row['id']; }, $rows);
+    $ids = array_map(function ($row) { return (int) $row['id']; }, $kept);
     $reactions = array();
 
     if (!empty($ids)) {
@@ -1695,8 +1740,8 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
     }
 
     // MCP agents' answers are kept in their askers' names (mcp_agent.php).
-    $mcp = function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map($ids) : array();
-    $staff_rows = array_filter($rows, function ($row) { return $row['sender_kind'] !== 'guest'; });
+    $mcp = function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map($all_ids) : array();
+    $staff_rows = array_filter($kept, function ($row) { return $row['sender_kind'] !== 'guest'; });
     $refs = ws_guest_refs(array_map(function ($row) { return (string) $row['body']; }, $staff_rows));
     $checks = function_exists('ws_checks_map') ? ws_checks_map($ids) : array();
     $polls = function_exists('ws_polls_map') ? ws_polls_map($ids, array('id' => 0, 'role' => 3, 'member' => false, 'guest_id' => $guest_id)) : array();
@@ -1722,7 +1767,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
     }
 
     // Files of the page: which are canvases (one query) and which live pages.
-    $file_ids = array_values(array_filter(array_map(function ($row) { return (int) $row['file_id']; }, $rows)));
+    $file_ids = array_values(array_filter(array_map(function ($row) { return (int) $row['file_id']; }, $kept)));
     $canvases = (!empty($file_ids) && function_exists('ws_canvas_message_states')) ? ws_canvas_message_states($file_ids) : array();
     $pages = array();
 
@@ -1774,6 +1819,32 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
             $sender = $staff ? ($people[(int) $row['sender_id']] ?? null) : ws_guest_sender((int) $row['sender_id']);
         }
 
+        // Deleted after somebody else wrote: under its sender and time, never
+        // its words, files or reactions, and nothing to act on.
+        if ((int) $row['deleted_at'] > 0) {
+            $out[] = array(
+                'id'          => $id,
+                'mine'        => $mine,
+                'staff'       => $staff,
+                'agent'       => $agent,
+                'badge'       => $badge,
+                'role'        => $facts['role'],
+                'model'       => $facts['model'],
+                'name'        => (string) ($sender['name'] ?? ''),
+                'avatar'      => (string) ($sender['avatar'] ?? ''),
+                'avatar_kind' => (string) ($sender['avatar_kind'] ?? ''),
+                'initials'    => (string) ($sender['initials'] ?? ''),
+                'tone'        => (int) ($sender['tone'] ?? 0),
+                'time'        => date('d.m.Y H:i', (int) $row['created_at']),
+                // A file of a group whose head is listed goes with the head,
+                // as on the panel.
+                'file_group'  => (int) ($row['file_group'] ?? 0),
+                'deleted'     => true,
+            );
+
+            continue;
+        }
+
         // An agent's checklist and poll ask the team: a guest reads them.
         $can_tick = ($line === 'person') && !isset($listed[$id]);
         $html = $staff ? ws_render_body($body, $refs, $checks[$id] ?? array(), $can_tick) : ws_guest_render($body);
@@ -1794,6 +1865,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
             'html'      => $html,
             'time'      => date('d.m.Y H:i', (int) $row['created_at']),
             'edited'    => ((int) $row['edited_at'] > 0),
+            'deleted'   => false,
             'parent'    => null,
             'file'      => null,
             // The head's id for a file sent with others, 0 alone.
@@ -2643,6 +2715,7 @@ function ws_guest_page_strings()
         'strike'       => lang('Strikethrough'),
         'you'          => lang('You'),
         'edited'       => lang('edited'),
+        'deleted'      => lang('This message was deleted.'),
         'empty'        => lang('No messages yet. Write the first one.'),
         'no_link'      => lang('Open the link you were sent to join the conversation.'),
         'switch_open'  => lang('Open this conversation'),
