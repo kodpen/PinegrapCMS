@@ -16,17 +16,25 @@ description: Plan (owner 2026-12-09): a saved Artifact Canvas animation or video
 - Left out (owner): an animated SVG's words, subtitles. Words and speech inside a video clip are pixels and sound: never translated.
 
 ## Which steps?
-- One after another, each waiting for the one before to land.
-- PA1 the store's rules, PA2 a language's document over scenes: `picture-text-animation-steps-store.md`.
-- PA3 the copy made in the Artifact Canvas, PA4 the queue and the open panel: `picture-text-animation-steps-copy.md`.
-- PA5 the page, PA6 the Translations screen, the doors and the close-out: `picture-text-animation-steps-page.md`.
-- Screens in words: `picture-text-animation-screens.md`.
-- Claim as `[plan:picture-text-animation] PA<n> — <topic>`.
+- Owner (2026-12-09): steps that do not clash run at the same time; a step starts once the steps it builds on have landed.
+- PA1 (M) The store's rules.
+- PA2 (M) After PA1: a language's document over scenes.
+- PA3 (L) After PA2: the copy made in the Artifact Canvas.
+- PA4 (M) After PA3: the queue and the open panel.
+- PA5 (M) The page. Shares `includes/fn/picture_translation.php` with PA1, in other functions.
+- PA6 (M) After PA4 and PA5: the Translations screen, the doors, the panel's close-out.
+- PS1 (L) The motion's twin.
+- PS2 (L) After PS1, PS3 and PA3: frames and the job.
+- PS3 (M) Own encoders.
+- PS4 (M) After PS2: the host's ffmpeg.
+- PS5 (L) After PS4: video clips.
+- PS6 (S) After PS5: close-out.
+- Their texts: `picture-text-animation-steps-store.md` (PA1, PA2), `-steps-copy.md` (PA3, PA4), `-steps-page.md` (PA5, PA6), `-steps-server.md` (PS); screens in words `-screens.md`.
+- Claim as `[plan:picture-text-animation] PA<n> — <topic>` (`PS<n>` for the server's).
 
 ## What about the server?
 - Owner: the server makes the copies too. Today it draws only a still of plain text and shapes (`core/picture-text-auto-server.md`) and has no frame, encoder or decoder.
 - Owner (2026-12-09, "ikisi birlikte"): GIF, APNG and WebP by own code on every host; MP4 and WebM by the host's ffmpeg where it is installed, else by an open panel. ffmpeg is called, never shipped or fetched.
-- PS1 the motion's twin, PS2 frames and the job, PS3 own encoders, PS4 the host's ffmpeg, PS5 video clips, PS6 close-out: `picture-text-animation-steps-server.md`. They follow PA6; PS1 may start once PA2 has landed, as it touches no file of PA3 to PA6.
 - Until they land an open panel makes every copy and the server's job leaves an animation's row alone.
 
 ## What is not this plan's?
