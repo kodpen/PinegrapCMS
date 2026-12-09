@@ -69,6 +69,23 @@ function test_bell_edoc_endpoints_refuse_in_json_before_validate_user()
 	}
 }
 
+// The card is drawn for a store with the ERP module off and for a user
+// without the ERP settings right; validate_erp_access() answered both with
+// an HTML error page, so the card printed only "An error occurred.".
+function test_bell_edoc_test_endpoint_refuses_erp_gate_in_json()
+{
+	$source = bell_edoc_source('get_erp_edoc_test.php');
+	$json = strpos($source, "\$_POST['format'] === 'json'");
+	$gate = strpos($source, "validate_erp_access(\$user, 'settings')");
+	pg_assert_true(($json !== false) && ($gate !== false) && ($json < $gate), 'the ERP gate is asked inside the JSON branch');
+	$branch = substr($source, $json, $gate - $json + 1200);
+	pg_assert_contains('pg_error_throws(true)', $branch);
+	pg_assert_contains('catch (RuntimeException', $branch);
+	pg_assert_contains("lang('The ERP module is not switched on.')", $branch);
+	pg_assert_contains("lang('Your account can read the ERP but not change anything in it.')", $branch);
+	pg_assert_contains("lang('Access denied')", $branch);
+}
+
 function test_bell_edoc_card_handler_reads_refusals_and_prints_no_raw_error()
 {
 	$handler = bell_edoc_card_handler();

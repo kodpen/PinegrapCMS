@@ -51,11 +51,44 @@ if (isset($_POST['format']) && is_string($_POST['format']) && ($_POST['format'] 
     if (($edoc_test_session_token === '') || !hash_equals($edoc_test_session_token, $edoc_test_post_token)) {
         $edoc_test_refuse(lang('Your session expired. Reload the page and try again.'), 403);
     }
+
+    // The card is drawn on the accounting settings with the ERP module off
+    // and for users without the ERP settings right too. validate_erp_access()
+    // answers those with an HTML error page, which the card could only print
+    // as "An error occurred.", so its refusal is caught (it still logs the
+    // denial) and given in the card's own shape with its reason.
+    $edoc_test_allowed = false;
+    pg_error_throws(true);
+
+    try {
+        $user = validate_user();
+        $edoc_test_allowed = validate_erp_access($user, 'settings');
+    } catch (RuntimeException $e) {
+        $edoc_test_allowed = false;
+    }
+
+    pg_error_throws(false);
+
+    if (!$edoc_test_allowed) {
+        if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
+            $edoc_test_refuse(lang('The ERP module is not switched on.'), 403);
+        }
+
+        if (isset($user) && ((int) $user['role'] >= 3) && !empty($user['manage_erp_readonly'])) {
+            $edoc_test_refuse(lang('Your account can read the ERP but not change anything in it.'), 403);
+        }
+
+        $edoc_test_refuse(lang('Access denied') . '.', 403);
+    }
 }
 
-$user = validate_user();
-if (!validate_erp_access($user, 'settings')) {
-    exit();
+// A direct post (the HTML answer) meets the gate's own error page.
+if (empty($edoc_test_allowed)) {
+    $user = validate_user();
+
+    if (!validate_erp_access($user, 'settings')) {
+        exit();
+    }
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');

@@ -22,6 +22,7 @@ description: The E-Invoice card (pgset-invoice, Site Settings › Accounting): e
 
 ## What does the card show when the test or Connect is refused?
 - `get_erp_edoc_test.php` and `parasut_connect.php` answer a `format=json` post before `validate_user()`: no session → 401 "Your session has expired. Reload the page and sign in again.", a token failing `hash_equals()` → 403 "Your session expired. Reload the page and try again.", both as `{tone:'danger', icon:'bi-x-circle', lines:[…]}`. The HTML path (direct post) and `pg_post_body_discarded()` are unchanged.
+- `get_erp_edoc_test.php` runs `validate_erp_access(..., 'settings')` in that branch under `pg_error_throws(true)`: ERP off → 403 "The ERP module is not switched on.", `manage_erp_readonly` → its read-only line, else "Access denied." (it printed "An error occurred.").
 - The `button.pg-edoc-test` handler (`backend.src.js`) reads the JSON body whatever the status; a redirect or a body without `lines` prints `lang('An error occurred.')`. Before, it printed "HTTP Unexpected token '<'…" (`tests/bell_and_edoc_refusal_test.php`).
 
 ## Owner decision: where must the card stay?
