@@ -247,6 +247,18 @@ if ($erp_document === false) {
             WHERE folder_id = '" . (int) $file['folder_id'] . "' AND folder_id > 0 LIMIT 1");
         $ws_row = ($ws_result !== false) ? mysqli_fetch_assoc($ws_result) : null;
 
+        // A channel's own note is read by whoever reads its channel, and no
+        // share of it counts (ws_note_access_of()). Before the channel notes
+        // step there is no owner_channel_id and the query fails.
+        if (!is_array($ws_row)) {
+            $ws_result = @mysqli_query(db::$con, "SELECT c.id AS channel_id, c.kind, 0 AS deleted_at
+                FROM ws_notes n
+                INNER JOIN ws_channels c ON c.id = n.owner_channel_id
+                WHERE n.folder_id = '" . (int) $file['folder_id'] . "' AND n.folder_id > 0 AND n.owner_channel_id > 0
+                LIMIT 1");
+            $ws_row = ($ws_result !== false) ? mysqli_fetch_assoc($ws_result) : null;
+        }
+
         if (!is_array($ws_row)) {
             $ws_result = @mysqli_query(db::$con, "SELECT c.id AS channel_id, c.kind, 0 AS deleted_at
                 FROM ws_notes n
@@ -273,6 +285,8 @@ if ($erp_document === false) {
             initialize_user();
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_file_gate.php');
+
         $ws_user = (USER_LOGGED_IN == true) ? pg_load_user_row((int) USER_ID) : null;
         $ws_member = false;
         $ws_role = 3;
@@ -282,25 +296,25 @@ if ($erp_document === false) {
             $ws_profile = mysqli_query(db::$con, "SELECT excluded FROM ws_profiles WHERE user_id = '" . (int) $ws_user['id'] . "'");
             $ws_profile_row = ($ws_profile !== false) ? mysqli_fetch_assoc($ws_profile) : null;
             $ws_excluded = is_array($ws_profile_row) && ((int) $ws_profile_row['excluded'] === 1);
-            $ws_member = !$ws_excluded && (($ws_role < 3) || !empty($ws_user['manage_workspace']));
+            $ws_member = pg_ws_file_team($ws_role, $ws_excluded, !empty($ws_user['manage_workspace']));
         }
 
         if (!$ws_legacy) {
             // A channel's readers open its file (a public channel's: the
             // whole team). Anyone else is left to the folder's private
             // access, which staff pass for every folder: they are refused.
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_file_gate.php');
-
+            // Membership is asked out of the team too: a user whose
+            // Workspace right was taken keeps the channel's folder right.
             $ws_channel_id = (int) $ws_row['channel_id'];
             $ws_in = false;
             $ws_audit = false;
 
-            if ($ws_member && ((string) $ws_row['kind'] !== 'public')) {
+            if (is_array($ws_user) && ((string) $ws_row['kind'] !== 'public')) {
                 $ws_in_result = mysqli_query(db::$con, "SELECT 1 FROM ws_channel_members
                     WHERE channel_id = '" . $ws_channel_id . "' AND user_id = '" . (int) $ws_user['id'] . "'");
                 $ws_in = ($ws_in_result !== false) && (mysqli_num_rows($ws_in_result) > 0);
 
-                if (!$ws_in && ($ws_role < 3) && !empty($_SESSION['software']['ws_audit'][$ws_channel_id])) {
+                if ($ws_member && !$ws_in && ($ws_role < 3) && !empty($_SESSION['software']['ws_audit'][$ws_channel_id])) {
                     $ws_staff = mysqli_query(db::$con, "SELECT 1 FROM ws_channel_members m
                         JOIN user u ON u.user_id = m.user_id
                         WHERE m.channel_id = '" . $ws_channel_id . "' AND u.user_role < 3 LIMIT 1");
@@ -314,6 +328,7 @@ if ($erp_document === false) {
             if ($ws_verdict === 'open') {
                 $workspace_file = true;
             } elseif ($ws_verdict === 'refuse') {
+                header('Cache-Control: no-store');
                 output_error(get_file_text('Sorry, the file that you requested does not exist. It might have recently been deleted or the address might be incorrect.'), 404);
             }
         } else {
@@ -343,6 +358,7 @@ if ($erp_document === false) {
             }
 
             if (!$ws_allowed) {
+                header('Cache-Control: no-store');
                 output_error(get_file_text('Sorry, the file that you requested does not exist. It might have recently been deleted or the address might be incorrect.'), 404);
             }
         }
@@ -354,8 +370,8 @@ if ($erp_document === false) {
 // pass every private folder, and a note gives them nothing by rank. Staff
 // get it only while they read the note: its owner, a person it is shared
 // with, a member of a channel it is shared in, or for a channel's own note
-// a member of that channel. Before the notes tables the query fails and
-// nothing changes.
+// a member of that channel. Out of the team nobody reads a note. Before
+// the notes tables the query fails and nothing changes.
 if (($erp_document === false) && ($workspace_file === false) && ((int) $file['folder_id'] > 0)) {
     $ws_note_result = @mysqli_query(db::$con, "SELECT id, user_id, owner_channel_id FROM ws_notes
         WHERE folder_id = '" . (int) $file['folder_id'] . "' AND folder_id > 0 LIMIT 1");
@@ -373,10 +389,18 @@ if (($erp_document === false) && ($workspace_file === false) && ((int) $file['fo
             initialize_user();
         }
 
-        if ((USER_LOGGED_IN == true) && ((int) USER_ROLE < 3)) {
+        // A user is asked too: out of the team they keep the view right the
+        // note's readers were given on its folder.
+        $ws_note_user = (USER_LOGGED_IN == true) ? pg_load_user_row((int) USER_ID) : null;
+
+        if (is_array($ws_note_user)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_file_gate.php');
 
             $ws_me = (int) USER_ID;
+            $ws_note_role = (int) $ws_note_user['role'];
+            $ws_note_profile = mysqli_query(db::$con, "SELECT excluded FROM ws_profiles WHERE user_id = '" . $ws_me . "'");
+            $ws_note_profile_row = ($ws_note_profile !== false) ? mysqli_fetch_assoc($ws_note_profile) : null;
+            $ws_note_team = pg_ws_file_team($ws_note_role, is_array($ws_note_profile_row) && ((int) $ws_note_profile_row['excluded'] === 1), !empty($ws_note_user['manage_workspace']));
             $ws_note_id = (int) $ws_note['id'];
             $ws_owner_channel = (int) $ws_note['owner_channel_id'];
 
@@ -392,7 +416,8 @@ if (($erp_document === false) && ($workspace_file === false) && ((int) $file['fo
 
             $ws_reader = ($ws_reader_result === true) || (($ws_reader_result !== false) && (mysqli_num_rows($ws_reader_result) > 0));
 
-            if (pg_ws_note_file_verdict((int) USER_ROLE, $ws_reader) === 'refuse') {
+            if (pg_ws_note_file_verdict($ws_note_role, $ws_reader, $ws_note_team) === 'refuse') {
+                header('Cache-Control: no-store');
                 output_error(get_file_text('Sorry, the file that you requested does not exist. It might have recently been deleted or the address might be incorrect.'), 404);
             }
         }
@@ -417,6 +442,7 @@ if ((int) $file['folder_id'] > 0) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
             if (ws_note_lock_folder_closed((int) $file['folder_id'], (int) USER_ID)) {
+                header('Cache-Control: no-store');
                 output_error(get_file_text('Sorry, the file that you requested does not exist. It might have recently been deleted or the address might be incorrect.'), 404);
             }
         }

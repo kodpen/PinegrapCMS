@@ -92,7 +92,22 @@ function test_workspace_channel_file_gate_user_left_to_the_folder()
 	// A user's view right on the folder follows the channel's members, and
 	// one given by hand on Edit User stays theirs.
 	pg_assert_same('folder', pg_ws_channel_file_verdict('private', 3, true, false, false), 'a user was not left to the folder access');
-	pg_assert_same('folder', pg_ws_channel_file_verdict('private', 3, false, true, false), 'a site member was let past the folder access');
+	pg_assert_same('folder', pg_ws_channel_file_verdict('private', 3, false, false, false), 'a site member with no channel was let past the folder access');
+}
+
+function test_workspace_channel_file_gate_user_out_of_the_team_refused_in_their_channel()
+{
+	if (!function_exists('pg_ws_channel_file_verdict')) {
+		pg_assert_true(false, 'pg_ws_channel_file_verdict() is missing');
+		return;
+	}
+
+	// A user whose Workspace right was taken stays in the channel's members
+	// and keeps the view right the channel gave on its folder: left to the
+	// folder, they opened the channel's files by their address.
+	pg_assert_same('refuse', pg_ws_channel_file_verdict('private', 3, false, true, false), 'a user out of the team opened a file of their private channel');
+	pg_assert_same('refuse', pg_ws_channel_file_verdict('direct', 3, false, true, false), 'a user out of the team opened a file of their direct message');
+	pg_assert_same('refuse', pg_ws_channel_file_verdict('mailbox', 3, false, true, false), 'a user out of the team opened a file of their mailbox room');
 }
 
 function test_workspace_channel_file_gate_member_opens_without_a_folder_right()
@@ -137,6 +152,75 @@ function test_workspace_note_file_gate_staff_outside_the_note_refused()
 	pg_assert_same('refuse', pg_ws_note_file_verdict(2, false), 'a manager who does not read the note opened its file');
 	pg_assert_same('folder', pg_ws_note_file_verdict(1, true), 'staff who read the note were refused');
 	pg_assert_same('folder', pg_ws_note_file_verdict(3, false), 'a user was not left to the folder access');
+	pg_assert_same('folder', pg_ws_note_file_verdict(3, true, true), 'a user of the team who reads the note was not left to the folder access');
+}
+
+function test_workspace_note_file_gate_out_of_the_team_refused()
+{
+	if (!function_exists('pg_ws_note_file_verdict')) {
+		pg_assert_true(false, 'pg_ws_note_file_verdict() is missing');
+		return;
+	}
+
+	// "Not in the team", or a user whose Workspace right was taken: the notes
+	// screen is closed to them, but staff pass the note's private folder and
+	// a user keeps the view right the note's readers were given.
+	pg_assert_same('refuse', pg_ws_note_file_verdict(2, true, false), 'a manager out of the team opened the file of a note they read');
+	pg_assert_same('refuse', pg_ws_note_file_verdict(3, true, false), 'a user out of the team opened the file of a note they read');
+	pg_assert_same('folder', pg_ws_note_file_verdict(3, false, false), 'a site member with no note was not left to the folder access');
+}
+
+function test_workspace_file_gate_team_of_an_account()
+{
+	if (!function_exists('pg_ws_file_team')) {
+		pg_assert_true(false, 'pg_ws_file_team() is missing');
+		return;
+	}
+
+	pg_assert_true(pg_ws_file_team(0, false, false), 'an administrator was left out of the team');
+	pg_assert_true(!pg_ws_file_team(2, true, false), 'a manager marked "Not in the team" is of the team');
+	pg_assert_true(pg_ws_file_team(3, false, true), 'a user with the Workspace right was left out of the team');
+	pg_assert_true(!pg_ws_file_team(3, false, false), 'a site member is of the team');
+	pg_assert_true(!pg_ws_file_team(3, true, true), 'a user marked "Not in the team" is of the team');
+}
+
+function test_workspace_file_gate_channel_note_asks_its_channel()
+{
+	// A channel's own note is read by whoever reads its channel
+	// (ws_note_access_of()): the team a public channel's. Its file was asked
+	// of the channel's member list, so the team outside it got 404 or 403
+	// for the pictures of a note it reads.
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_file.php');
+	$start = strpos($source, '$workspace_file = false;');
+	$end = strpos($source, '// A file of a note behind its reader');
+	$block = substr($source, (int) $start, (int) $end - (int) $start);
+
+	pg_assert_true(strpos($block, 'INNER JOIN ws_channels c ON c.id = n.owner_channel_id') !== false, 'a channel note\'s file is not asked of its channel');
+}
+
+function test_workspace_file_gate_refusals_never_cached()
+{
+	// A refusal answers one person on a file address a CDN may cache by its
+	// extension: kept, it would be served to the channel's or note's readers.
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_file.php');
+	$start = strpos($source, '$workspace_file = false;');
+	$end = strpos($source, '// A file a team chat message carries');
+
+	pg_assert_true(($start !== false) && ($end !== false) && ($start < $end), 'get_file.php has its workspace and notes blocks');
+
+	$lines = explode("\n", substr($source, (int) $start, (int) $end - (int) $start));
+	$refusals = 0;
+
+	foreach ($lines as $i => $line) {
+		if (strpos($line, 'output_error(') === false) {
+			continue;
+		}
+
+		$refusals++;
+		pg_assert_true(($i > 0) && (trim($lines[$i - 1]) === "header('Cache-Control: no-store');"), 'a workspace refusal can be cached: ' . trim($line));
+	}
+
+	pg_assert_true($refusals >= 4, 'the workspace and notes blocks refuse in four places');
 }
 
 function test_workspace_note_file_gate_called_by_get_file()
