@@ -10615,7 +10615,10 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     }
 
     // Occurrences. get_calendar() expands recurrences month by month; a week
-    // that straddles two months asks for both.
+    // that straddles two months asks for both. An occurrence lasting several
+    // days belongs to the range when any of its days does: the months back
+    // to the look-back (two months) are read too, and an earlier occurrence
+    // joins when it runs into the range (pg_sw_calendar_view_occurrences()).
     $events = array();
     if ($calendars) {
         if ($view === 'upcoming') {
@@ -10624,18 +10627,31 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
             // Compared as dates: a week stepped back from a day that starts
             // at 01:00 (clocks forward at midnight) starts at 01:00 too, and
             // its first day's midnight would fall before it.
-            $seen_months = array();
-            $first_day   = date('Y-m-d', $range_start);
-            $last_day    = date('Y-m-d', $range_end);
-            foreach (pg_sw_calendar_grid_days($range_start, $range_end, 42) as $ts) {
-                $mk = date('m-01-Y', $ts);
-                if (isset($seen_months[$mk])) continue;
-                $seen_months[$mk] = true;
+            $first_day = date('Y-m-d', $range_start);
+            $last_day  = date('Y-m-d', $range_end);
+            $lookback  = strtotime(pg_sw_calendar_lookback_day($first_day));
+            $read      = array();
+            $months    = (int)date('Y', $range_end) * 12 + (int)date('n', $range_end) - ((int)date('Y', $lookback) * 12 + (int)date('n', $lookback));
+            for ($i = 0; $i <= $months; $i++) {
+                $mk = date('m-01-Y', mktime(0, 0, 0, (int)date('n', $lookback) + $i, 1, (int)date('Y', $lookback)));
                 foreach ((array)get_calendar($calendar_id ?: '', $calendars, 'monthly', 'published', '', $mk, '', '', 'array') as $ev) {
-                    $d = date('Y-m-d', strtotime($ev['event_start_date']));
-                    if ($d >= $first_day && $d <= $last_day) $events[] = $ev;
+                    $read[] = $ev;
                 }
             }
+            // The stored times of the earlier occurrences' events, in one
+            // query; an event ending on its start day never runs into the
+            // range, so it is not read and its occurrences stay out.
+            $event_times = array();
+            $earlier_ids = pg_sw_calendar_view_earlier_ids($read, $first_day);
+            if ($earlier_ids) {
+                foreach ((array)db_items(
+                    "SELECT id, start_time, end_time FROM calendar_events
+                     WHERE id IN (" . implode(',', array_map('intval', $earlier_ids)) . ")
+                     AND DATE(end_time) > DATE(start_time)") as $row) {
+                    $event_times[(int)$row['id']] = $row;
+                }
+            }
+            $events = pg_sw_calendar_view_occurrences($read, $first_day, $last_day, $event_times);
         }
     }
     $events = array_slice($events, 0, 500);
@@ -10699,14 +10715,11 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
                 array('date_format' => $date_format))
             : $vals;
         $row_events[] = $ev;
-        $first  = strtotime($ev['event_start_date']);
-        $last   = $first;
         $end_ts = is_array($detail) ? strtotime($detail['end_date_and_time']) : false;
-        if ($end_ts) {
-            // An end at midnight closes the previous day.
-            if (date('H:i:s', $end_ts) === '00:00:00') $end_ts--;
-            $last = max($first, strtotime(date('Y-m-d', $end_ts)));
-        }
+        $last   = strtotime(pg_sw_calendar_occurrence_last_day($ev['event_start_date'], $end_ts));
+        // An occurrence that started before the range is written from the
+        // range's first day: the days before it are not drawn.
+        $first  = max(strtotime($ev['event_start_date']), strtotime(date('Y-m-d', $range_start)));
         foreach (pg_sw_calendar_grid_days($first, $last, 62) as $d) {
             $by_day[date('Y-m-d', $d)][] = $vals;
         }

@@ -134,6 +134,74 @@ function pg_sw_calendar_grid_days($start, $end, $max)
     return $days;
 }
 
+// The first day the monthly and weekly views read back to (Y-m-d): an
+// occurrence starting up to 62 days (two months) before the range's first
+// day $first_day is read, so one that runs into the range is shown there.
+// Made from the date, so a clock change does not move it.
+function pg_sw_calendar_lookback_day($first_day)
+{
+    $ts = strtotime((string)$first_day . ' 12:00:00');
+    return date('Y-m-d', mktime(12, 0, 0, (int)date('n', $ts), (int)date('j', $ts) - 62, (int)date('Y', $ts)));
+}
+
+// The last day (Y-m-d) of an occurrence starting on $start_date and ending
+// at $end_ts (false when unknown: its start day). An end at midnight closes
+// the day before; never a day before the start.
+function pg_sw_calendar_occurrence_last_day($start_date, $end_ts)
+{
+    $first = date('Y-m-d', strtotime((string)$start_date));
+    if (!$end_ts) return $first;
+    if (date('H:i:s', (int)$end_ts) === '00:00:00') $end_ts = (int)$end_ts - 1;
+    $last = date('Y-m-d', (int)$end_ts);
+    return ($last > $first) ? $last : $first;
+}
+
+// The events whose times pg_sw_calendar_view_occurrences() needs: those of
+// the occurrences starting in the look-back before $first_day, once each.
+function pg_sw_calendar_view_earlier_ids($occurrences, $first_day)
+{
+    $lookback = pg_sw_calendar_lookback_day($first_day);
+    $ids = array();
+    foreach ((array)$occurrences as $ev) {
+        $d = date('Y-m-d', strtotime($ev['event_start_date']));
+        if ($d >= $lookback && $d < $first_day) $ids[(int)$ev['id']] = (int)$ev['id'];
+    }
+    return array_values($ids);
+}
+
+// The occurrences a monthly or weekly view lists, from get_calendar()'s rows
+// of the months from the look-back to $last_day: those starting in the range
+// ($first_day..$last_day, Y-m-d), and before them those starting in the
+// look-back whose last day falls in the range or after it, each once, in
+// get_calendar()'s order (by start). $event_times: event id => its stored
+// start_time and end_time, for the earlier ones only; an earlier occurrence
+// whose event is not there stays out (it ends on its start day).
+function pg_sw_calendar_view_occurrences($occurrences, $first_day, $last_day, $event_times)
+{
+    $lookback = pg_sw_calendar_lookback_day($first_day);
+    $before = array();
+    $within = array();
+    $seen = array();
+    foreach ((array)$occurrences as $ev) {
+        $key = (int)$ev['id'] . '-' . (isset($ev['recurrence_number']) ? (int)$ev['recurrence_number'] : 0);
+        if (isset($seen[$key])) continue;
+        $d = date('Y-m-d', strtotime($ev['event_start_date']));
+        if ($d >= $first_day && $d <= $last_day) {
+            $seen[$key] = true;
+            $within[] = $ev;
+            continue;
+        }
+        if ($d < $lookback || $d >= $first_day || !isset($event_times[(int)$ev['id']])) continue;
+        $times = $event_times[(int)$ev['id']];
+        list(, $end_ts) = pg_calendar_occurrence_window($d, $times['start_time'], $times['end_time']);
+        if (pg_sw_calendar_occurrence_last_day($d, $end_ts) >= $first_day) {
+            $seen[$key] = true;
+            $before[] = $ev;
+        }
+    }
+    return array_merge($before, $within);
+}
+
 // The rows of the calendar lists, as pg_sw_list_publish('calendar') files
 // them: source => key => rows (raw values; the pass escapes them once).
 // $grid_start and $grid_end are midnights of the first and last day drawn,
