@@ -27,7 +27,7 @@ description: Direct messages on the server: the channel kind direct (step 11.0.2
 - The two message searches give its lines only to its two people.
 
 ## How are files and notices held?
-- `pg_ws_channel_file_verdict()`: open to its two people; staff never by inspection. Its folder is named "Direct message <id>" (`ws_channel_folder_id()`), granted to its members, and `pg_explorer_folder_map()` drops it for everybody else, so staff never meet it in the File Manager.
+- `pg_ws_channel_file_verdict()`: open to its two people while they are of the team, refused once one left it (#14652); staff never by inspection. Its folder is named "Direct message <id>" (`ws_channel_folder_id()`), granted to its members, and `pg_explorer_folder_map()` drops it for everybody else, so staff never meet it in the File Manager.
 - A line notifies the other person as a mention: `ws_message_send()` adds them to the tags `ws_message_notify_mentions()` reads (`ws_direct_notice_tokens()`), then `ws_notify()` writes the inbox line, the bell and the push by notify choice and quiet hours. The place reads "Direct message" (`ws_inbox_place()`).
 - The Privacy centre's inventory and a person's export name no Workspace messages.
 
