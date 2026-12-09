@@ -1900,6 +1900,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/update-beta-builds.md: Beta builds of one version over the Kodpen API (PR #3755): data/update_build.json, when a same-version build is offered (#3204), the re-run after replace, backup/rollback and integrity ref
 - platform/update-channel-stable-beta.md: Update channel (stable/beta): config key, pg_update_channel() for every caller, a beta site also follows stable, download_assistant stays stable, switching, version format.
 - platform/vendor-api-client.md: Kodpen API client base (includes/fn/vendor_api.php, PR #3255): the PG_VENDOR_API_V1 line (platform only), api2 gone (P9), base URL, headers, timeouts, problem reader, canonical site name, vector sums
+- platform/video-frame-facts.md: A video's frame and facts (length, size, codecs) by the host's ffmpeg (VF1, #14731): ?w=&f=webp on an MP4 or WebM in Files, data/cache/img, 404 without ffmpeg
 - platform/visitor-push-app-mode.md: Visitor notifications' App mode (VP7, N17): its own switch, the manifest's standalone display, the worker's offline page for a lost page load
 - platform/visitor-push-read-limit.md: Visitor notifications' read limit at the door site_push.php (#12740): a valid secret counted per subscription, an unknown one per address, 120 an hour each, no schema
 - platform/visitor-push-rules.md: Visitor notifications (11.0.227, #9947): the site_push tables, the switch, endpoints and keys taken, the door site_push.php, the secret, consent log, export and erasure
