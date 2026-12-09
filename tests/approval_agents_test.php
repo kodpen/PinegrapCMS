@@ -140,14 +140,14 @@ function test_approval_agent_note_clean_mentions_nobody()
 	pg_assert_same(255, mb_strlen(ws_approval_agent_note_clean(str_repeat('ğ', 300))));
 }
 
-function test_approval_agents_never_asked_where_a_guest_reads_along()
+function test_approval_agents_offered_as_unshared_but_never_in_a_guest_room()
 {
-	pg_assert_true(ws_approval_agents_offered_in(array('kind' => 'public'), false, false));
-	pg_assert_true(ws_approval_agents_offered_in(array('kind' => 'thread'), false, false));
-	pg_assert_same(false, ws_approval_agents_offered_in(array('kind' => 'guest'), false, false));
-	pg_assert_same(false, ws_approval_agents_offered_in(array('kind' => 'private'), true, false));
-	pg_assert_same(false, ws_approval_agents_offered_in(array('kind' => 'thread'), false, true));
-	pg_assert_same(false, ws_approval_agents_offered_in(null, false, false));
+	pg_assert_true(ws_approval_agents_offered_in(array('kind' => 'public')));
+	pg_assert_true(ws_approval_agents_offered_in(array('kind' => 'private')), 'a channel shared with a guest offers them as unshared');
+	pg_assert_true(ws_approval_agents_offered_in(array('kind' => 'thread'), array('kind' => 'public')));
+	pg_assert_same(false, ws_approval_agents_offered_in(array('kind' => 'guest')), 'a guest\'s own room');
+	pg_assert_same(false, ws_approval_agents_offered_in(array('kind' => 'thread'), array('kind' => 'guest')), 'a discussion of a guest\'s room');
+	pg_assert_same(false, ws_approval_agents_offered_in(null));
 
 	// The options every check reads (the form, ws_approval_input(), the API
 	// and an agent's answer) go through it.

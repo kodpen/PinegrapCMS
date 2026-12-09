@@ -500,9 +500,10 @@ function ws_mentions_typed($body, $agents, $people)
 }
 
 /**
- * ws_mentions_typed() with the channel's own @ list: the agents it offers
- * (none while it is shared with guests, as the picker offers none), and the
- * team, a person reading it when the channel is public or they are in it.
+ * ws_mentions_typed() with the channel's own @ list: the agents it offers,
+ * shared with a guest or not, and the team, a person reading it when the
+ * channel is public or they are in it. A guest's words never pass here
+ * (ws_guest_send()), so a handle a guest types stays text.
  *
  * @param string     $body
  * @param array|null $channel
@@ -519,8 +520,7 @@ function ws_mentions_typed_channel($body, $channel)
     $id = (int) $channel['id'];
 
     if (!isset($lists[$id])) {
-        $shared = function_exists('ws_channel_share_open') && ws_channel_share_open($channel);
-        $agents = (!$shared && function_exists('ws_agent_reach_rows') && function_exists('ws_agent_picker_entries'))
+        $agents = (function_exists('ws_agent_reach_rows') && function_exists('ws_agent_picker_entries'))
             ? ws_agent_picker_entries(ws_agent_reach_rows($channel)) : array();
         $members = ($channel['kind'] === 'public') ? null
             : array_flip(array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . $id . "'")));

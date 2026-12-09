@@ -501,6 +501,13 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
     $chain = ws_agent_chain($message_id, $apps);
     $sender = $chain[0] ?? array('sender_kind' => 'user', 'sender_id' => 0, 'by_agent' => false);
     $parent = $chain[1] ?? null;
+
+    // A guest's line wakes no agent, in a channel shared with a guest either:
+    // it is data from outside the team (workflow/agent-channel-guests.md).
+    if ($sender['sender_kind'] === 'guest') {
+        return array();
+    }
+
     $by_app = ($sender['sender_kind'] === 'app') || !empty($sender['by_agent']);
     $made = array();
     $answer = !empty($extra['answer']);

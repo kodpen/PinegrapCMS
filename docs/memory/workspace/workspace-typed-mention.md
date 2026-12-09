@@ -10,7 +10,7 @@ description: A mention typed by hand (@handle, @username) becomes the tag a pick
 
 ## What stays as typed?
 - `@herkes`, `@everyone`, `@hepsi`, `@ai`, `@claude`, an MCP alias, a model agent without an application, a username two people share, a prefix, a display name, a department's name, a person who may not read the channel (a private channel or a discussion: its members; a public one: the team).
-- In a channel shared with guests no agent handle is taken (the picker offers none there).
+- In a channel shared with a guest a team member's agent handle is taken as unshared (SG1, #14683). A guest's words never pass here (`ws_guest_send()` strips tags and calls no send check), so a handle a guest types stays text.
 - The boundary is `ws_message_tags()`'s: not after a letter, a digit, `@`, `.`, `<` or `-` (an e-mail address, a tag's own text). A dot or hyphen after the name stays after the tag unless the username holds it (`@ayse.yilmaz.`).
 - Never inside a code span, a fenced block (`ws_code_fence_lines()`), a link's address or a bare web address.
 

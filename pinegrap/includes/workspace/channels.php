@@ -207,7 +207,9 @@ function ws_channel_detail($viewer, $channel)
     $brief['shares'] = function_exists('ws_channel_shares_state') ? ws_channel_shares_state($viewer, $channel) : null;
     $brief['can_share'] = function_exists('ws_channel_can_share') && ws_channel_can_share($viewer, $channel);
 
-    if (($brief['guest'] !== null) || (function_exists('ws_channel_share_open') && ws_channel_share_open($channel))) {
+    // A guest's own room offers no agent; a channel of the team shared with
+    // a guest offers what it offers unshared, as a guest's line asks nobody.
+    if ($brief['guest'] !== null) {
         $brief['claude'] = null;
         $brief['ai'] = null;
         $brief['apps'] = array();

@@ -8,7 +8,7 @@ description: Where a model assistant is asked (its own ws_channel_agents row; a 
 - With no choice made (`ai_access` 0) the row alone decides, in a private channel too: Pinegrap AI's default there (no) does not keep out an assistant the channel's people added.
 - Not in a channel closed to Pinegrap AI on purpose (`ai_access` 2), whatever the row says (owner, 2026-11-10, `workflow/decisions-made-workspace-9.md`): closing takes the channel's manager (`ws_ai_channel_set()`), while a row can be a member's (in a public channel, or older than `channel-agent-rights.md`), so an answer there would let a member send a closed channel's words to the provider.
 - The menu's switch is drawn only where Pinegrap AI is set up (`ws_ai_channel_state()`) and shows a private channel unchecked for 0 and 2 alike; on a site without Pinegrap AI no channel is closed this way.
-- Not in a guest's room or a channel shared with a guest (`ws_channel_share_open()`), as no assistant is; a discussion follows its channel here.
+- Never in a guest's own room; a discussion follows its channel. A shared channel is judged as unshared (#14683; `workflow/agent-channel-guests.md`).
 - Pinegrap AI's own rule is unchanged: `ws_ai_channel_allowed()` (`ai_access`, by kind when 0).
 
 ## Who asks that rule?
@@ -16,7 +16,7 @@ description: Where a model assistant is asked (its own ws_channel_agents row; a 
 - A new check inside the loop asks `ws_ai_loop_channel_allowed()`, never `ws_ai_channel_allowed()`, or a model assistant is judged by Pinegrap AI's switch again (`tests/workspace_model_agents_test.php`).
 
 ## What did it fix? (PR #8413)
-- An assistant added to a private channel nobody had opened to Pinegrap AI never answered: `ws_ai_briefing()` refused the request before the model was called ("Pinegrap AI may not be asked in this channel."), and `ws_ai_finish_fail()` wrote no line there, so only the request line under the message said so. Reproduced in a throwaway local install against a stand-in chat API (2026-11-10); after the change it answered there, and in a channel closed to Pinegrap AI its request failed under its own name, its API not called.
+- An assistant added to a private channel nobody had opened to Pinegrap AI never answered: `ws_ai_briefing()` refused the request before the model was called ("Pinegrap AI may not be asked in this channel."), and `ws_ai_finish_fail()` wrote no line there, so only the request line under the message said so. Reproduced locally with a stand-in chat API (2026-11-10); after the change it answered there, and in a channel closed to Pinegrap AI its request failed under its own name, its API not called.
 - An assistant taken out of a channel while its request is open no longer answers there, in a public channel either.
 
 ## How do the loop's failures name the assistant?

@@ -22,5 +22,5 @@ description: Agents asked to approve over the external API (AE4, #9584): the age
 - Tests: `tests/workspace_api_approval_agents_test.php`.
 
 ## Where may an agent not be asked or answer?
-- Where a guest reads along (a guest room, a shared channel, a discussion of one): `ws_approval_agent_options()` is empty there through `ws_approval_agents_offered_in()`, as the form shows none, so a create call naming one gets the 422 and a pending agent's answer is refused (#13578).
+- In a guest's own room or a discussion of one: `ws_approval_agent_options()` is empty there through `ws_approval_agents_offered_in()`, as the form shows none, so a create call naming one gets the 422 and a pending agent's answer is refused (#13578). A channel of the team shared with a guest offers them as unshared (SG1, #14683).
 - An agent's note is kept by `ws_approval_agent_note_clean()`: the result line quotes it in the asker's name, so it mentions nobody (#13578).

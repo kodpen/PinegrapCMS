@@ -390,9 +390,10 @@ function ws_claude_ready()
  */
 function ws_claude_channel_allowed($channel)
 {
-    // Never where a guest reads along (guests.php): a guest's room, or a
-    // channel shared with somebody outside the team.
-    if ((($channel['kind'] ?? '') === 'guest') || (function_exists('ws_channel_share_open') && ws_channel_share_open($channel))) {
+    // Never in a guest's own room (guests.php). A channel of the team shared
+    // with a guest is asked as unshared: only a team member's line asks, and
+    // a guest's line is data from outside the team in every brief.
+    if (($channel['kind'] ?? '') === 'guest') {
         return false;
     }
 
@@ -618,6 +619,11 @@ function ws_claude_after_send($viewer, $channel, $message_id, $body, $followed =
     // Asked by name, or an answer to one of Claude's own answers: the
     // conversation goes on without writing @Claude again.
     if (!ws_claude_schema_ready() || !($followed || ws_claude_asked($body) || ws_claude_answers_claude($message_id))) {
+        return false;
+    }
+
+    // A guest's line asks nobody, in a channel shared with a guest either.
+    if (function_exists('ws_message_by_guest') && ws_message_by_guest($message_id)) {
         return false;
     }
 
