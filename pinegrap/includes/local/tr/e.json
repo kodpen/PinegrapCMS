@@ -1333,6 +1333,7 @@
     "Erase one person for a request under KVKK or GDPR: their account and contact go, orders and invoices stay without their personal fields.": "KVKK ya da GDPR kapsamındaki bir talep için bir kişiyi silin: hesabı ve kişi kaydı silinir, siparişler ve faturalar kişisel alanları olmadan kalır.",
     "Erase personal data": "Kişisel verileri sil",
     "Erased": "Kişisel verileri silindi",
+    "Erased and adjusted areas move with the picture: they are not attached and follow nothing.": "Silinen ve ayarlanan alanlar resimle birlikte hareket eder: bağlanmazlar ve hiçbir şeyi takip etmezler.",
     "Erased area": "Silinen alan",
     "Erased data stays in backups made before the erasure until those backups are removed.": "Silinen veriler, silmeden önce alınmış yedeklerde o yedekler kaldırılana kadar durur.",
     "Eraser": "Silgi",
