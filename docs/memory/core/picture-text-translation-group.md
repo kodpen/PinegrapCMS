@@ -23,7 +23,7 @@ module: picture_translation
 
 ## What does the empty group say?
 - The list reads "None yet" (as the Cookie window), never "Not scanned": Update lists no picture before a page showing it is saved in the Visual Page Editor or opened in another language. The panel carries a note of its own saying which pictures are listed and when, and the empty panel says the same instead of "press Update".
-- Since #10448 the note also says that a language's picture is drawn by itself once all its texts are translated (by an open panel, or with nobody in the panel by the server where it can) and that "Draw the waiting pictures" draws them now (`picture-text-auto-panel.md`, `picture-text-auto-server.md`). Since #14709 a sentence more: an animation or a video is made by an open panel too, a long one only on "Draw the waiting pictures".
+- Since #10448 the note also says that a language's picture is drawn by itself once all its texts are translated (by an open panel, or with nobody in the panel by the server where it can) and that "Draw the waiting pictures" draws them now (`picture-text-auto-panel.md`, `picture-text-auto-server.md`). Since #14709 a sentence more on animations and videos; since #14724 it names the formats the server makes on this host (`picture-text-server-makes.md`).
 - A chosen group is the one current row: All pages is current only with no page and no group, and a page link or All pages leaves the group (before, a page pressed while a group was open stayed in the group).
 
 ## Tests?

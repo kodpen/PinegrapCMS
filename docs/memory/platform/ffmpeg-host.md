@@ -27,7 +27,7 @@ module: ffmpeg
 ## What does the probe say?
 - `pg_ffmpeg_can()`: `mp4`, `webm`, `clips`, `engine` (the version line), `binary`. The probe reads `-version` and `-encoders`, then writes a two-frame 16 x 16 fixture with a tone as MP4 and WebM through `pg_ffmpeg_video()` itself; a format whose encoders are not listed is not tried. `clips`: the first file read back by `pg_ffmpeg_clip_read()` (`core/picture-text-animation-clips.md`).
 - Kept in `data/temp/ffmpeg.json` per binary path, size, time and PHP version (`2|` since #14719: probed again for `clips`); the fixture's folder `data/temp/ffmpeg_probe_*` is removed. About 0.4 s with ffmpeg 6.1.
-- System Status, row Canvas Drawing, while a target language is on: a Videos line (the formats made, Drawn by the server; else Left to browsers) and the ffmpeg version line under the Imagick engine.
+- System Status, row Canvas Drawing, while a target language is on: Animations, Videos and Video clips lines (Drawn by the server; else Left to browsers) and the ffmpeg version line under the Imagick engine (`core/picture-text-server-makes.md`).
 
 ## Tests?
 - `tests/ffmpeg_test.php`: candidates, the encoders list, gain ramps, the argument list, a stand-in shell script (arguments as given, no shell, the kill at the limit, the probe's list), the mix twin, and a real MP4 and WebM with two sounds where ffmpeg is installed (not in CI).
