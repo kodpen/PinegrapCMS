@@ -116,7 +116,9 @@ if (post_value('ap_block_remove')) {
 
 if (post_value('ap_retry')) {
     if (pg_ap_delivery_retry((int) post_value('ap_retry'))) {
-        $liveform->add_notice(lang('The delivery is queued again and goes out with the next scheduled job.'));
+        // pg_ap_enabled() reads the settings as they were when the request
+        // began; the state is taken from the row just saved.
+        $liveform->add_notice(h(pg_ap_delivery_retry_notice($ap_row['enabled'] && pg_ap_handle_valid($ap_row['handle']))));
     } else {
         $liveform->add_warning(h(lang('That delivery is no longer a failed one.')));
     }
