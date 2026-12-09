@@ -1633,6 +1633,7 @@ function pg_seo_recalculate($type, $ids = null, $time_budget = 0)
                 page.page_type,
                 page.sitemap,
                 page.page_folder,
+                page.page_timestamp,
                 " . ($structure_ready ? 'page.seo_struct_score,' : '') . ($link_ready ? ' page.seo_link_score,' : '') . "
                 folder.folder_archived
             FROM page
@@ -1644,6 +1645,7 @@ function pg_seo_recalculate($type, $ids = null, $time_budget = 0)
             "SELECT
                 id, name, title, meta_description, keywords, address_name,
                 enabled, short_description, full_description, image_name,
+                timestamp,
                 $structure_column
                 brand, gtin, mpn
             FROM products";
@@ -1654,7 +1656,8 @@ function pg_seo_recalculate($type, $ids = null, $time_budget = 0)
             "SELECT
                 id, name, title, meta_description, keywords, address_name,
                 $structure_column
-                enabled, short_description, full_description, image_name
+                enabled, short_description, full_description, image_name,
+                timestamp
             FROM product_groups";
     }
 
@@ -1765,6 +1768,11 @@ function pg_seo_recalculate($type, $ids = null, $time_budget = 0)
         $result['analysis']['score'] = $composed;
         $result['score'] = $composed;
 
+        // Written only over the row as it was read. A record saved while this
+        // pass works (it reads up to 500 rows, then spends its budget on
+        // them) was stamped stale by its save; writing the score of the old
+        // text over it set it current, and the edit went unscored until the
+        // weekly refresh.
         db(
             "UPDATE $table
             SET
@@ -1775,7 +1783,7 @@ function pg_seo_recalculate($type, $ids = null, $time_budget = 0)
                 seo_analysis = '" . e(encode_json($result['analysis'])) . "',
                 seo_analysis_current = '1',
                 seo_checked_at = UNIX_TIMESTAMP()
-            WHERE $id_column = '" . (int) $entity['id'] . "'");
+            WHERE $id_column = '" . (int) $entity['id'] . "'" . pg_seo_recalc_write_guard($type, $row));
 
         $items[$entity['id']] = $result;
         $processed++;
