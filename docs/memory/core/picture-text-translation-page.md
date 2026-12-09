@@ -10,6 +10,7 @@ module: picture_translation
 
 ## Which places are swapped, and which are not?
 - Swapped: an `img`'s or a `source`'s `src` and each `srcset` candidate, an `a`'s or a `link`'s `href`, the `content` of `<meta property="og:image">` (also `:url`, `:secure_url`), `url()` in a `style` attribute (plain, quoted or `&quot;`). Root-relative or on the site's hosts (`pg_picture_tr_hosts()`), right below `PATH`, with a picture extension (`pg_picture_tr_extensions()`); `?w=`, `?f=` and the quote stay.
+- Videos (a `video`'s `src` and `poster`, a `source`'s MP4/WebM `src`, `og:video`) and which kind each place takes: `picture-text-translation-page-video.md`.
 - Left alone: `<script>`, `<style>`, `<textarea>`, `<pre>`, `<code>` blocks (the JSON-LD `image`, the variant data's photos), `data-src` and other attributes, other metas, other hosts. The first version leaves them out (`picture-text-overview.md`).
 
 ## What does it cost?
