@@ -24,7 +24,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * The addresses a provider's application must list as redirect URIs: the
  * one Sign in with the provider returns to and connect.php's, without
  * repeats. Both are needed: sign-in and connected accounts come back to
- * different scripts.
+ * different scripts. Sign-in returns to the host the visitor is on, so when
+ * the panel is open on another host than the site address (www and the
+ * bare name both answering), its sign-in address is listed on both hosts.
  *
  * @param string $provider a provider key (google, microsoft)
  * @return string[]
@@ -35,7 +37,48 @@ function pg_google_cloud_redirect_addresses($provider = 'google')
         return array();
     }
 
-    return array_values(array_unique(array(pg_signin_redirect_uri($provider), pg_connect_redirect_uri())));
+    $signin = pg_signin_redirect_uri($provider);
+    $prefix = URL_SCHEME . HOSTNAME;
+    $rest = (strpos($signin, $prefix) === 0) ? substr($signin, strlen($prefix)) : '';
+
+    if ($rest === '') {
+        return array_values(array_unique(array($signin, pg_connect_redirect_uri())));
+    }
+
+    return pg_google_cloud_redirect_list(URL_SCHEME, HOSTNAME, HOSTNAME_SETTING, $rest, pg_connect_redirect_uri());
+}
+
+/**
+ * The redirect addresses from their parts: the sign-in script on the site
+ * address, on the request's host when that is another host (case and a
+ * trailing dot aside), then connect.php's address, without repeats. Pure.
+ *
+ * @param string $scheme       URL_SCHEME (https://)
+ * @param string $request_host the host the panel is open on (HOSTNAME)
+ * @param string $site_host    the site address (HOSTNAME_SETTING)
+ * @param string $signin_path  the sign-in script's path from the host on
+ * @param string $connect      connect.php's full address
+ * @return string[]
+ */
+function pg_google_cloud_redirect_list($scheme, $request_host, $site_host, $signin_path, $connect)
+{
+    $same = function ($a, $b) {
+        return strtolower(rtrim((string) $a, '.')) === strtolower(rtrim((string) $b, '.'));
+    };
+
+    $out = array();
+
+    if ((string) $site_host !== '') {
+        $out[] = $scheme . $site_host . $signin_path;
+    }
+
+    if (((string) $site_host === '') || !$same($request_host, $site_host)) {
+        $out[] = $scheme . $request_host . $signin_path;
+    }
+
+    $out[] = (string) $connect;
+
+    return array_values(array_unique($out));
 }
 
 /**

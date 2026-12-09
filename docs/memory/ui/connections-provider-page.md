@@ -5,17 +5,18 @@ module: google_cloud
 ---
 
 ## Which providers have a page of their own?
-- `connections.php?service=google` and `…=microsoft` (CX10a, #10512). No registry service carries these keys, so `pg_connections_screen_page_providers()` maps page key => provider and `pg_connections_screen_provider_page()` answers the provider when the key is no service and the provider's row is on the list. no service was added (`pg_connections_count()`: `api/connections-registry.md`).
+- `connections.php?service=google` and `…=microsoft` (CX10a, #10512). No registry service carries these keys, so `pg_connections_screen_page_providers()` maps page key => provider and `pg_connections_screen_provider_page()` answers the provider when the key is no service and the provider's row is on the list.
 - Their Account providers rows open the page; Dropbox keeps its drawer. The old addresses `connections.php#connections-google` / `#connections-microsoft` are sent to the page by the list's script (`$moved_drawers`).
 
 ## What does the page show?
 - "Status" ("Durum"): the state, the application's pill, the site's own accounts (`connections_account_items()`: Check, Connect again, Disconnect), "Connect a Google account" (quiet), then Mailboxes' part (`connections-mailboxes-accounts.md`).
 - "Connection details" ("Bağlantı bilgileri", manager, the screen's gate): `connections_app_form()` with the client, secret, options (Microsoft's tenant) and Google's "Use the Sign in with Google application"; writes return to the page.
-- In it, both redirect addresses (`pg_google_cloud_redirect_addresses()`: Sign in's and `connect.php`'s) each with Copy and the "both must be added" note, on both pages. The drawers still show the one connect address.
+- In it, both redirect addresses (`pg_google_cloud_redirect_addresses()`: Sign in's and `connect.php`'s) each with Copy and the "both must be added" note; a drawer shows one.
+- Panel on another host than the site address: Sign in's address on both (`bug-hunt-areas-google-cloud-setup.md`).
 - "Where it is used": `pg_connections_screen_provider_uses()`, each registry service the provider serves by its accounts or as sign-in (`covers.connect`), linking to its page.
 
 ## What does Google's page add?
-- "APIs to turn on in the project" ("Projede açılması gereken API'ler"): `pg_google_cloud_apis()` reads the registry's `apis` (service name => product name) of the Google features, each with the features using it, "In use" when one is connected, and "Turn on" to `console.cloud.google.com/apis/library/<api>`.
+- "APIs to turn on in the project" ("Projede açılması gereken API'ler"): `pg_google_cloud_apis()` reads the registry's `apis` (service name => product name) of the Google features, each with the features using it (Drive: also Picker), "In use" when one is connected, and "Turn on" to `console.cloud.google.com/apis/library/<api>`.
 - "Google's verification warning": `pg_google_cloud_verification_notes()`. The Gmail mailbox form reads the same function with `'gmail'` (restricted scope, security assessment), so its words did not change.
 
 ## How is "API not enabled" shown?

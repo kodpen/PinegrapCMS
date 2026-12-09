@@ -52,7 +52,7 @@ return array(
     ),
     'setup'            => array(
         lang('In the Microsoft Entra admin center, open App registrations and choose New registration.'),
-        lang('Choose who may connect (accounts in any organizational directory and personal Microsoft accounts suits most sites) and add the redirect address below as a Web redirect URI.'),
+        lang('Choose who may connect (accounts in any organizational directory and personal Microsoft accounts suits most sites) and add every redirect address shown below as a Web redirect URI.'),
         lang('Under Certificates & secrets, create a client secret and copy its value here together with the Application (client) ID.'),
         lang('A client secret expires: before it does, create a new one there and enter it here.'),
     ),

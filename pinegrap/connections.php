@@ -4660,8 +4660,8 @@ function connections_app_form($provider_key, $provider, $app, $provider_draft, $
 			<div>
 				<div class="pg-field-label">' . h(($provider_key === 'google') ? lang('Redirect addresses to add in Google Cloud') : lang('Redirect addresses to add to the Microsoft application')) . '</div>
 				<p class="pg-field-help mt-0">' . h(($provider_key === 'google')
-					? lang('Add both addresses to the application\'s OAuth client in Google Cloud, under Authorized redirect URIs:')
-					: lang('Add both addresses to the Microsoft application as Web redirect URIs:')) . '</p>';
+					? ((count($addresses) > 2) ? lang('Add every address to the application\'s OAuth client in Google Cloud, under Authorized redirect URIs:') : lang('Add both addresses to the application\'s OAuth client in Google Cloud, under Authorized redirect URIs:'))
+					: ((count($addresses) > 2) ? lang('Add every address to the Microsoft application as Web redirect URIs:') : lang('Add both addresses to the Microsoft application as Web redirect URIs:'))) . '</p>';
 
 		foreach ($addresses as $index => $address) {
 			$redirect_html .= '
@@ -4674,7 +4674,9 @@ function connections_app_form($provider_key, $provider, $app, $provider_draft, $
 		}
 
 		$redirect_html .= '
-				<p class="pg-field-help mb-0">' . h(lang('Both must be added: signing in and connecting an account come back to different addresses.')) . '</p>
+				<p class="pg-field-help mb-0">' . h((count($addresses) > 2)
+					? lang('Every address must be added: signing in comes back to the host the visitor opened the site on, connecting an account to the site address.')
+					: lang('Both must be added: signing in and connecting an account come back to different addresses.')) . '</p>
 			</div>';
 
 	} else {

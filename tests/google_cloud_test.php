@@ -124,3 +124,36 @@ function test_google_cloud_pages_on_the_screen()
 	$security = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/security.php');
 	pg_assert_contains("pg_connections_lead_url('microsoft', 'security', 'pgset-signin', 'connections-signin')", $security, 'Microsoft sign-in leads to Microsoft\'s sign-in part, and back');
 }
+
+function test_google_cloud_redirect_list_names_every_host()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_cloud.php');
+
+	pg_assert_same(array(
+		'https://example.com/sub/pinegrap/google_auth.php',
+		'https://example.com/sub/pinegrap/connect.php',
+	), pg_google_cloud_redirect_list('https://', 'example.com', 'example.com', '/sub/pinegrap/google_auth.php', 'https://example.com/sub/pinegrap/connect.php'), 'on the site address: sign-in and connect, in a subfolder');
+
+	pg_assert_same(array(
+		'https://example.com/pinegrap/google_auth.php',
+		'https://www.example.com/pinegrap/google_auth.php',
+		'https://example.com/pinegrap/connect.php',
+	), pg_google_cloud_redirect_list('https://', 'www.example.com', 'example.com', '/pinegrap/google_auth.php', 'https://example.com/pinegrap/connect.php'), 'the panel on www: visitors on the site address sign in there too');
+
+	pg_assert_same(array(
+		'http://example.com/pinegrap/signin.php',
+		'http://example.com/pinegrap/connect.php',
+	), pg_google_cloud_redirect_list('http://', 'Example.com.', 'example.com', '/pinegrap/signin.php', 'http://example.com/pinegrap/connect.php'), 'case and a trailing dot are the same host');
+
+	pg_assert_same(array('https://example.com/p/connect.php'),
+		pg_google_cloud_redirect_list('https://', 'example.com', 'example.com', '/p/connect.php', 'https://example.com/p/connect.php'), 'no repeats');
+}
+
+function test_google_cloud_drive_lists_the_picker_api()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_cloud.php');
+
+	$apis = pg_google_cloud_apis(pg_connections_registry());
+
+	pg_assert_same(array('google_drive'), $apis['picker.googleapis.com']['features'] ?? null, 'the file picker opens the Google Picker, whose API must be on');
+}
