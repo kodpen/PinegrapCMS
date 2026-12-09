@@ -263,6 +263,7 @@
 - bug-hunt-areas-designer-tour.md: The bug hunt of the designer's first tour (2026-11-28, area of bug-hunt-areas-7.md): the four faults fixed in style_designer_tour.js, what was read clean
 - bug-hunt-areas-designer-variables.md: Second bug hunt in design variables (2026-12-04, PR #13126): five faults fixed in Clean up, reset, paste and new keys; what was read clean and left
 - bug-hunt-areas-designer-vocab.md: Bug hunt of the designer's Bootstrap vocabulary (2026-12-06): two faults in the JavaScript reader fixed (lost options behind comments, refused data attributes offered); what read clean
+- bug-hunt-areas-developer-lock.md: Bug hunt of the developer PIN lock (2026-12-09): a User role editor shut out of the locked home page, a blank PIN's dead form; what read clean, what is left
 - bug-hunt-areas-development-mode.md: Bug hunt of development mode as a setting (2026-12-08, #14242, plan development-mode-setting DM1): one fault fixed on the switch row, what read clean, the screens on a sandbox
 - bug-hunt-areas-direct-messages.md: Bug hunt of Workspace direct messages (2026-12-02, plan chat-direct-messages CD1-CD6, FU1): five faults fixed, what was read clean, the screens opened on a sandbox with the Workspace on and off
 - bug-hunt-areas-direct-move-timeline.md: Bug hunt of the chat talks moved into direct messages and the conversation timeline, 2026-12-08: one fault fixed (a lone separator line), what read clean, what was left

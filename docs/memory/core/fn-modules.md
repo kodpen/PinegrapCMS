@@ -63,7 +63,7 @@ description: Generated from the module field of the memory files: each includes/
 - `audit_list`: [[audit-log-paging]]
 - `audit_rules`: [[audit-rule-registry]]
 - `audit_view`: [[audit-trail-screen]], [[audit-trail-settings-name]], [[bug-hunt-areas-audit-log-screen]]
-- `auth`: [[bug-hunt-areas-password-pages]], [[cross-site-json-requests]], [[device-limit-and-session-sign-out]], [[email-block-list-sign-in]], [[erp-link-rights]], [[filtered-folder-picker-path]], [[link-rights]], [[list-row-names]], [[login-as-sign-out]], [[member-account-by-session-id]], [[password-min-length]], [[settings-folder-pickers]], [[sign-in-one-message]], [[user-disabled]]
+- `auth`: [[bug-hunt-areas-developer-lock]], [[bug-hunt-areas-password-pages]], [[cross-site-json-requests]], [[device-limit-and-session-sign-out]], [[email-block-list-sign-in]], [[erp-link-rights]], [[filtered-folder-picker-path]], [[link-rights]], [[list-row-names]], [[login-as-sign-out]], [[member-account-by-session-id]], [[password-min-length]], [[settings-folder-pickers]], [[sign-in-one-message]], [[user-disabled]]
 - `auto_dialog_counts`: [[auto-dialog-counts]]
 - `auto_dialogs`: [[api-design-dialogs-regions]], [[auto-dialog-content]], [[auto-dialog-open-settings]], [[auto-dialog-pop-ups]]
 - `automation_contract`: [[automation-contract]]
