@@ -23,4 +23,4 @@ description: Plan (owner 2026-12-09): a deleted Workspace message leaves the lin
 ## What does the step keep?
 - Delete for me, the file a task keeps (`workflow/decisions-made-workspace-58.md`), the message tag's "This message was deleted." (`workspace/message-reference-tag.md`), webhooks and exports.
 - Memory: `workspace/message-delete-trace.md`, written by the step, which also corrects "A deleted message leaves no trace" in `workspace/workspace-app-lines-fold.md` and deletes this plan. No `[NEW]` line.
-- Claim as `[plan:workspace-delete-trace] DT1 — the trace of a deleted message`.
+- DT1 (M) The trace of a deleted message. Claim as `[plan:workspace-delete-trace] DT1 — <topic>`.

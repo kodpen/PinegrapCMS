@@ -5,9 +5,9 @@ description: Plan (owner 2026-12-09): the # list of Workspace writing boxes in a
 
 ## What is asked?
 - Owner (2026-12-09, `workflow/decisions-made-workspace-66.md`): the `#` list gets a Message kind where a message is found by its number; the list is made modern; the better way for Ctrl+F is the architect's to choose; the find box's place and look are remade.
-- Today `drawPicker()` draws the kinds as chips in one sideways-scrolling row and, until something is typed, only a sentence (`workspace/workspace-mention-picker.md`).
-- A message is referenced only by Copy as reference or a paste (`workspace/message-reference-tag.md`); told "message 1208", a person cannot reach it.
-- Ctrl+F in a message box opens find and replace, which reads only the text being written (`workspace/workspace-editor-find-replace.md`): to a word of the channel it answers "No matches".
+- Today `drawPicker()` draws the kinds as chips in one row and, until something is typed, a sentence (`workspace/workspace-mention-picker.md`).
+- A message is referenced only by Copy as reference or a paste (`workspace/message-reference-tag.md`).
+- Ctrl+F in a message box opens find and replace of the text being written only (`workspace/workspace-editor-find-replace.md`).
 
 ## HP1 (M): the list's new make-up
 - The `#` list as `workspace-hash-list-screen.md` describes it (drawing `workspace/workspace-hash-list-drawing/hash-list.html`, boards 2, 3, 5, 8), in every box that uses `drawPicker()`; the `@`, `:`, `;` and `/` lists keep their content and take the new frame, row and foot.
@@ -29,8 +29,11 @@ description: Plan (owner 2026-12-09): the # list of Workspace writing boxes in a
 - The floating tip becomes the bar of boards 6 and 8; in a message box its "No matches" gains "Search in #channel".
 - The shortcut sheet (Ctrl+/) names both; `tests/workspace_editor_find_test.php` holds the wiring; the step corrects `workspace/workspace-editor-find-replace.md`.
 
-## What do the steps keep?
-- One after the other; each a screen step checked on a sandbox at 360 px and wide, dark and light.
+## Which steps, and what do they keep?
+- HP1 (M) The new make-up.
+- HP2 (M) After HP1: the Message kind.
+- HP3 (M) Ctrl+F and the find bar.
+- Together: HP1 and HP3; each a screen step: a sandbox at 360 px and wide, dark and light.
 - The list's place (`pickerPlace()`, `fitPicker()`), the typed kind words, the tags and what each reader may see.
-- Memory: HP1 rewrites the chip part of `workspace/workspace-mention-picker.md`; HP3 deletes this plan and its screen file; the drawing stays. No `[NEW]` line.
+- Memory: HP1 rewrites the chip part of `workspace/workspace-mention-picker.md`; the later of HP2 and HP3 deletes this plan and its screen file; the drawing stays. No `[NEW]` line.
 - Claim as `[plan:workspace-hash-list] HP<n> — <topic>`.
