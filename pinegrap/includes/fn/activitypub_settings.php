@@ -265,6 +265,21 @@ function pg_ap_delivery_retry($id)
 }
 
 /**
+ * The notice after "Try again" queued a failed delivery. The delivery job
+ * sends nothing while the account is off (pg_ap_outbox_run()), so then the
+ * notice says the delivery waits for the switch, as the Deliveries row does.
+ *
+ * @param bool $on the account is on after this save (switch on, valid handle)
+ * @return string
+ */
+function pg_ap_delivery_retry_notice($on)
+{
+    return $on
+        ? lang('The delivery is queued again and goes out with the next scheduled job.')
+        : lang('The delivery is queued again, not sent while the account is off: it goes out once the account is switched on.');
+}
+
+/**
  * The followers, newest first.
  *
  * @param int $limit

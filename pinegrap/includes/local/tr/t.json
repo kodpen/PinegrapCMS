@@ -3980,6 +3980,7 @@
     "The delivery date cannot be before the ship date.": "Teslimat tarihi nakliye tarihinden önce olamaz.",
     "The delivery has not arrived.": "Teslimat gelmedi.",
     "The delivery is queued again and goes out with the next scheduled job.": "Teslimat yeniden sıraya alındı ve bir sonraki zamanlanmış görevle gönderilecek.",
+    "The delivery is queued again, not sent while the account is off: it goes out once the account is switched on.": "Teslimat yeniden sıraya alındı, hesap kapalıyken gönderilmez: hesap açıldığında gönderilir.",
     "The delivery note could not be found.": "İrsaliye bulunamadı.",
     "The delivery note could not be saved.": "İrsaliye kaydedilemedi.",
     "The delivery note has already been sent.": "İrsaliye zaten gönderildi.",

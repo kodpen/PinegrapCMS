@@ -157,3 +157,12 @@ function test_activitypub_settings_block_notice_escaped()
 	pg_assert_contains("'{var:1} is blocked.', 'vars' => h(\$ap_block['value'])", $save, 'the stored value, escaped');
 	pg_assert_contains("if (\$ap_block['ok'])", $save, 'the notice only for a block written');
 }
+
+// The delivery job sends nothing while the account is off
+// (pg_ap_outbox_run()): "Try again" then says the delivery waits for the
+// switch, in the words of the Deliveries row.
+function test_activitypub_settings_retry_notice()
+{
+	pg_assert_same(lang('The delivery is queued again and goes out with the next scheduled job.'), pg_ap_delivery_retry_notice(true), 'account on');
+	pg_assert_same(lang('The delivery is queued again, not sent while the account is off: it goes out once the account is switched on.'), pg_ap_delivery_retry_notice(false), 'account off');
+}
