@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_sync.php');
 
 function supplier_feed_screen_post($values = array())
 {
@@ -204,6 +205,34 @@ function test_supplier_feed_screen_test_diff()
 	pg_assert_same(1, $diff['reopened']['count'], 'only what the feed closed reopens');
 	pg_assert_same(7, $diff['records'], 'every record counted');
 	pg_assert_same(1, $diff['skipped'], 'a record with no code is skipped');
+}
+
+// The test pull matches as the pull does: a code two products hold matches
+// none unless the barcode settles it (no draft either), and a record whose
+// barcode belongs to a product in the Recycle Bin writes nothing and makes
+// no draft.
+function test_supplier_feed_screen_test_diff_matches_as_the_pull()
+{
+	$fields = array('supplier_key' => 'code', 'barcode' => 'ean', 'stock' => 'qty');
+	$products = array(
+		1 => array('id' => 1, 'name' => 'A-1', 'enabled' => 1, 'inventory' => 1, 'inventory_quantity' => 5),
+		2 => array('id' => 2, 'name' => 'a-1', 'enabled' => 1, 'inventory' => 1, 'inventory_quantity' => 5),
+		3 => array('id' => 3, 'name' => 'C-3', 'enabled' => 1, 'inventory' => 1, 'inventory_quantity' => 5),
+		4 => array('id' => 4, 'name' => 'C-3', 'enabled' => 1, 'inventory' => 1, 'inventory_quantity' => 5),
+	);
+	$records = array(
+		array('code' => 'A-1', 'qty' => '9'),
+		array('code' => 'C-3', 'ean' => '869', 'qty' => '8'),
+		array('code' => 'BIN', 'ean' => '111', 'qty' => '3'),
+	);
+	$by_code = array('a-1' => array(1, 2), 'c-3' => array(3, 4));
+	$by_barcode = array('869' => array(4), '111' => array(9));
+
+	$diff = pg_supplier_feed_test_diff($records, $fields, $by_code, $by_barcode, $products, array());
+
+	pg_assert_same(0, $diff['added']['count'], 'neither a code two products hold nor a binned product\'s barcode makes a draft');
+	pg_assert_same(1, $diff['changed']['count'], 'only the code the barcode settles changes');
+	pg_assert_same(2, $diff['skipped'], 'the two records nothing is written for');
 }
 
 function test_supplier_feed_screen_rules_input()

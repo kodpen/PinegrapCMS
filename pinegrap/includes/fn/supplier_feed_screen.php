@@ -435,6 +435,10 @@ function pg_supplier_feed_state($feed, $run)
  * follows missing from the records. Reopened: stock back on a product the
  * feed itself closed. Changed: a tracked product whose stock differs, or a
  * product following the feed's price whose selling price would differ.
+ * The match is the pull's (pg_supplier_feed_match_pick()): a code two
+ * products hold matches none unless the barcode settles it, and such a
+ * record, like one whose barcode belongs to a product not live, is skipped:
+ * the pull writes nothing for it and makes no draft of it.
  *
  * With $pricing each row carries the record's buy price (net of VAT when the
  * feed's prices include it) and the selling price the rule gives, with
@@ -443,9 +447,11 @@ function pg_supplier_feed_state($feed, $run)
  *
  * @param array      $records    flat records
  * @param array      $fields     the mapping's fields
- * @param array      $by_code    lower-case product code => product id
- * @param array      $by_barcode barcode => product id
- * @param array      $products   id => id, name, enabled, inventory,
+ * @param array      $by_code    lower-case product code => product id, or
+ *                               the list of live products holding it
+ * @param array      $by_barcode barcode => product id, or the list of
+ *                               products holding it
+ * @param array      $products   live products: id => id, name, enabled, inventory,
  *                               inventory_quantity, price, tax_rate
  * @param array      $items      this feed's matched items: product_id,
  *                               closed_by_feed, follow_price, buy_price
@@ -540,9 +546,18 @@ function pg_supplier_feed_test_diff($records, $fields, $by_code, $by_barcode, $p
         $stock = pg_supplier_feed_parse_stock($field($record, 'stock'));
         $lower = pg_supplier_feed_lower($code);
         $barcode = $field($record, 'barcode');
-        $id = isset($by_code[$lower]) ? (int) $by_code[$lower] : ((($barcode !== '') && isset($by_barcode[$barcode])) ? (int) $by_barcode[$barcode] : 0);
+        $pick = pg_supplier_feed_match_pick(
+            isset($by_code[$lower]) ? (array) $by_code[$lower] : array(),
+            (($barcode !== '') && isset($by_barcode[$barcode])) ? (array) $by_barcode[$barcode] : array()
+        );
+        $id = (int) $pick['id'];
 
-        if (($id <= 0) || !isset($products[$id])) {
+        if ($pick['ambiguous'] || (($id > 0) && !isset($products[$id]))) {
+            $out['skipped']++;
+            continue;
+        }
+
+        if ($id <= 0) {
             $add('added', $code, $name, lang(array('string' => 'Stock {var:1}', 'vars' => array($stock))), $price_of($record, null));
             continue;
         }
@@ -1489,34 +1504,47 @@ function pg_supplier_feed_test_pull($feed)
         unset($list);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_sync.php');
+
+    // Matched as the pull matches (pg_supplier_feed_match()): by code only
+    // live products, every one holding it; by barcode every product holding
+    // it, in the pull's order. Only live products are written.
     $products = array();
     $by_code = array();
     $by_barcode = array();
+    $live = pg_catalog_bin_live_sql('products');
     $columns = "products.id, products.name, products.enabled, products.inventory, products.inventory_quantity, products.price, products.tax_rate";
 
     foreach (array_chunk(array_keys($codes), 500) as $chunk) {
-        foreach ((array) db_items("SELECT " . $columns . " FROM products WHERE products.name IN ('" . implode("', '", array_map('escape', $chunk)) . "')") as $product) {
+        foreach ((array) db_items("SELECT " . $columns . " FROM products WHERE products.name IN ('" . implode("', '", array_map('escape', $chunk)) . "')" . $live . " ORDER BY products.id") as $product) {
             $products[(int) $product['id']] = $product;
-            $by_code[pg_supplier_feed_lower($product['name'])] = (int) $product['id'];
+            $by_code[pg_supplier_feed_lower($product['name'])][] = (int) $product['id'];
         }
     }
 
     foreach (array_chunk(array_keys($barcodes), 500) as $chunk) {
-        foreach ((array) db_items("SELECT product_barcodes.barcode, " . $columns . " FROM product_barcodes INNER JOIN products ON products.id = product_barcodes.product_id WHERE product_barcodes.barcode IN ('" . implode("', '", array_map('escape', $chunk)) . "')") as $product) {
-            $products[(int) $product['id']] = $product;
-            $by_barcode[(string) $product['barcode']] = (int) $product['id'];
+        $ids = array();
+
+        foreach ((array) db_items("SELECT barcode, product_id FROM product_barcodes WHERE barcode IN ('" . implode("', '", array_map('escape', $chunk)) . "') ORDER BY id") as $row) {
+            $by_barcode[(string) $row['barcode']][] = (int) $row['product_id'];
+            $ids[(int) $row['product_id']] = true;
+        }
+
+        if ($ids !== array()) {
+            foreach ((array) db_items("SELECT " . $columns . " FROM products WHERE products.id IN ('" . implode("', '", array_keys($ids)) . "')" . $live) as $product) {
+                $products[(int) $product['id']] = $product;
+            }
         }
     }
 
     $items = (array) db_items("SELECT supplier_feed_items.product_id, supplier_feed_items.closed_by_feed, supplier_feed_items.follow_price, supplier_feed_items.buy_price, " . $columns . "
         FROM supplier_feed_items INNER JOIN products ON products.id = supplier_feed_items.product_id
-        WHERE supplier_feed_items.feed_id = '" . (int) $feed['id'] . "' AND supplier_feed_items.product_id > 0 AND supplier_feed_items.active = 1");
+        WHERE supplier_feed_items.feed_id = '" . (int) $feed['id'] . "' AND supplier_feed_items.product_id > 0 AND supplier_feed_items.active = 1" . $live);
 
     foreach ($items as $item) {
         $products[(int) $item['product_id']] = $item;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_sync.php');
     $context = pg_supplier_feed_context($feed);
 
     return array(
