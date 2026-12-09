@@ -59,6 +59,15 @@
     // order (includes/fn/contacts.php).
     var AVATAR_THEMES = ['theme-primary', 'theme-info', 'theme-warning', 'theme-accent', 'theme-danger', 'theme-secondary', 'theme-success', 'theme-inverse'];
 
+    // The drawing of readers' highlights, from the same bundle.
+    var Highlights = window.PGWsHighlights || null;
+
+    // A highlight's colour: its maker's tone, as the panel's senderTone()
+    // names it for data-ws-tone.
+    function highlightTone(person) {
+        return AVATAR_THEMES[((parseInt((person || {}).tone, 10) || 0) % 8 + 8) % 8].slice(6);
+    }
+
     // A person as a Bootstrap 6 Avatar: the photo, or their letters on their
     // tone; a picture of letters is drawn as the letters themselves.
     function avatar(person) {
@@ -424,6 +433,12 @@
         var body = el('div', 'pg-guest-body');
         body.innerHTML = message.html;
         wireBody(body, message);
+
+        // Readers' highlights made for everyone, read only: the panel's
+        // drawing (workspace_highlights.js) without its bar, card or note.
+        if (Highlights) {
+            Highlights.drawReadOnly(message, body, highlightTone);
+        }
         bubble.appendChild(body);
 
         var group = groupFiles(message);

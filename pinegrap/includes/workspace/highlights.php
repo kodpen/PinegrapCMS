@@ -757,6 +757,73 @@ function ws_highlights_map($message_ids, $viewer)
 }
 
 /**
+ * The "For everyone" rows of a guest page's messages, in one read: a "For
+ * me" row never reaches a guest.
+ *
+ * @param int[] $message_ids
+ * @return array message id => ws_highlights rows, oldest first
+ */
+function ws_highlights_everyone_rows($message_ids)
+{
+    $message_ids = array_values(array_unique(array_filter(array_map('intval', (array) $message_ids))));
+
+    if (empty($message_ids) || !ws_highlights_ready()) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach ((array) db_items("SELECT id, message_id, user_id, quote, occurrence, scope, note FROM ws_highlights
+        WHERE message_id IN (" . implode(',', $message_ids) . ") AND scope = 'all'
+        ORDER BY id") as $row) {
+        $out[(int) $row['message_id']][] = $row;
+    }
+
+    return $out;
+}
+
+/**
+ * The highlights a guest page draws on one message, read only: the rows
+ * for everyone whose quote is in the text the guest page draws (a quote
+ * over a part drawn only for the team, such as a mention the guest page
+ * resolves otherwise, is left out, so its words never reach the guest),
+ * oldest first so overlaps nest the newer inside. No rights and no user
+ * id: the guest page has no Remove and no note form. Pure.
+ *
+ * @param array[] $rows   ws_highlights rows of the message
+ * @param string  $html   the message's body as the guest page draws it
+ * @param array   $people user id => name, tone
+ * @return array[] id, quote, occurrence, scope, note, name, tone
+ */
+function ws_highlights_guest_list($rows, $html, $people)
+{
+    $plain = ws_highlight_plain((string) $html);
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        if ((ws_highlight_scope($row['scope'] ?? '') !== 'all') || (ws_highlight_find($plain, (string) $row['quote'], (int) $row['occurrence']) === null)) {
+            continue;
+        }
+
+        $person = $people[(int) $row['user_id']] ?? array();
+
+        $out[] = array(
+            'id'         => (int) $row['id'],
+            'quote'      => (string) $row['quote'],
+            'occurrence' => (int) $row['occurrence'],
+            'scope'      => 'all',
+            'note'       => (string) ($row['note'] ?? ''),
+            'name'       => (string) ($person['name'] ?? ''),
+            'tone'       => (int) ($person['tone'] ?? 0),
+        );
+    }
+
+    usort($out, function ($a, $b) { return $a['id'] - $b['id']; });
+
+    return $out;
+}
+
+/**
  * The counts of My highlights' filters, of the rows its list can show: on
  * channels the person still reads. Pure.
  *

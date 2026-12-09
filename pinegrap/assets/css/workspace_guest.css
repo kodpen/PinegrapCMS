@@ -24,6 +24,7 @@
   --pg-fg-body: var(--bs-fg-body);
   --pg-info-bg-subtle: var(--bs-info-bg-subtle);
   --pg-info-fg-emphasis: var(--bs-info-fg-emphasis);
+  --pg-info: var(--bs-info-base);
   --pg-primary: var(--bs-primary-base);
   --pg-primary-bg-subtle: var(--bs-primary-bg-subtle);
   --pg-primary-border-subtle: var(--bs-primary-border);
@@ -496,6 +497,27 @@ body.pg-guest {
   background: var(--pg-bg-1);
   font-size: .85em;
 }
+
+/* A reader's highlight made for everyone (workspace_highlights.js,
+   drawReadOnly()): the panel's <mark> in its maker's colour
+   (backend.src.css), read only, so no pointer and no card. */
+.pg-guest-body .ws-hl {
+  --ws-hl-tone: var(--pg-primary);
+  padding: 0;
+  color: inherit;
+  background: color-mix(in srgb, var(--ws-hl-tone) 24%, transparent);
+  border-radius: .15em;
+}
+html[data-bs-theme="dark"] .pg-guest-body .ws-hl {
+  background: color-mix(in srgb, var(--ws-hl-tone) 34%, transparent);
+}
+.pg-guest-body .ws-hl[data-ws-tone="info"] { --ws-hl-tone: var(--pg-info); }
+.pg-guest-body .ws-hl[data-ws-tone="warning"] { --ws-hl-tone: var(--pg-warning); }
+.pg-guest-body .ws-hl[data-ws-tone="accent"] { --ws-hl-tone: var(--pg-tone-violet); }
+.pg-guest-body .ws-hl[data-ws-tone="danger"] { --ws-hl-tone: var(--pg-danger); }
+.pg-guest-body .ws-hl[data-ws-tone="secondary"] { --ws-hl-tone: var(--pg-secondary); }
+.pg-guest-body .ws-hl[data-ws-tone="success"] { --ws-hl-tone: var(--pg-success); }
+.pg-guest-body .ws-hl[data-ws-tone="inverse"] { --ws-hl-tone: var(--pg-fg-body); }
 
 .ws-chip {
   display: inline-flex;

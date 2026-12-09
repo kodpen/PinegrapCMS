@@ -25,7 +25,8 @@
  * and myList() from My Notes' "My highlights" button.
  * Every text comes from the #ws-config block.
  *
- * Served minified inside assets/js/workspace.min.js (pg_js_bundles(),
+ * Served minified inside assets/js/workspace.min.js and, for drawReadOnly()
+ * on the guest page, assets/js/workspace_guest.min.js (pg_js_bundles(),
  * includes/fn/output.php); after editing run `php tools/build_js.php`.
  *
  * @author      Erdal Güral (Kodpen)
@@ -252,9 +253,10 @@
     /**
      * The highlights of a message drawn into its body, oldest first, so
      * that overlaps nest the newer inside. One whose quote is not in the
-     * drawn text is left out.
+     * drawn text is left out. Read only (the guest page): no keyboard stop,
+     * as no card opens; the maker's name and the note are the mark's title.
      */
-    function draw(message, body) {
+    function draw(message, body, readOnly) {
         var list = (message.highlights || []).slice().sort(function (a, b) { return a.id - b.id; });
 
         list.forEach(function (highlight) {
@@ -283,8 +285,10 @@
                 mark.setAttribute('data-ws-hl', String(highlight.id));
                 mark.setAttribute('data-ws-tone', tone(highlight));
 
-                // One stop per highlight for the keyboard, on its first piece.
-                if (first) {
+                if (readOnly) {
+                    mark.title = [highlight.name || '', highlight.note || ''].filter(Boolean).join(' · ');
+                } else if (first) {
+                    // One stop per highlight for the keyboard, on its first piece.
                     mark.tabIndex = 0;
                     first = false;
                 }
@@ -293,7 +297,7 @@
                 mark.appendChild(node);
             });
 
-            if (state.flash && highlight.id === state.flash) {
+            if (!readOnly && state.flash && highlight.id === state.flash) {
                 state.flash = 0;
                 flashMarks(body, highlight.id);
             }
@@ -768,6 +772,26 @@
         });
     }
 
+    /**
+     * A message's highlights drawn read only, for the guest page
+     * (assets/js/workspace_guest.js): the same marks in their maker's
+     * colour, without the bar on a selection, the card, Remove or the note
+     * form. The server sends only the rows for everyone
+     * (ws_highlights_guest_list()).
+     *
+     * @param {Object}   message     a message with its highlights
+     * @param {Element}  body        its drawn body
+     * @param {Function} senderTone  { tone } => the tone's name
+     */
+    function drawReadOnly(message, body, senderTone) {
+        if (!message || !body || !message.highlights || !message.highlights.length) {
+            return;
+        }
+
+        state.tone = senderTone || state.tone;
+        draw(message, body, true);
+    }
+
     // ── My highlights (My Notes) ───────────────────────────────────────
 
     /**
@@ -1102,7 +1126,7 @@
     }
 
     var api = {
-        fold: fold, plainFromHtml: plainFromHtml, find: find, occurrenceAt: occurrenceAt, textMap: textMap, piecesOf: piecesOf, spanOf: spanOf, attach: attach,
+        fold: fold, plainFromHtml: plainFromHtml, find: find, occurrenceAt: occurrenceAt, textMap: textMap, piecesOf: piecesOf, spanOf: spanOf, attach: attach, drawReadOnly: drawReadOnly,
         barTop: barTop, sentenceAround: sentenceAround, flashParam: flashParam, mineHref: mineHref, mineRemoveRequest: mineRemoveRequest, mineRemoveCount: mineRemoveCount, myList: myList
     };
 
