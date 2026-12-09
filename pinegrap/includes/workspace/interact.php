@@ -786,6 +786,13 @@ function ws_poll_create($viewer, $channel, $data, $app_id = 0)
         db("INSERT INTO ws_poll_options SET poll_id = '" . $poll_id . "', sort = '" . (int) $sort . "', label = '" . e($part['label']) . "'" . ws_poll_part_sql($part));
     }
 
+    // The question's message was written, and could be read by a screen's
+    // look, before its poll existed: its notices, ring and webhooks run in
+    // between. Stamping it now makes the next look send it again with its
+    // poll (ws_channel_news()'s changed list), or the panel keeps it as a
+    // sentence with no options until a reload.
+    ws_message_touch((int) $sent['message_id']);
+
     // An application's poll rings the people it asks.
     if ((int) $app_id > 0) {
         ws_question_ring($channel, (int) $sent['message_id'], ws_tokens($checked['question']));
