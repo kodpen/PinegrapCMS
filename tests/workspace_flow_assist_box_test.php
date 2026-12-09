@@ -198,6 +198,31 @@ function test_workspace_flow_assist_box_settings()
 	pg_assert_same('', ws_step_assist_normalize(array('memory' => array('kind' => 'selected', 'tag' => 'blog')))['memory']['tag']);
 }
 
+// Each sentence names the field it is about, so "Go to the box" opens the
+// tab that holds it; the graph check carries it on the box's problem.
+function test_workspace_flow_assist_box_problem_fields()
+{
+	$all = ws_step_assist_problem_list(ws_step_assist_normalize(array('mode' => 'list', 'memory' => array('kind' => 'tag'))), 'Upkeep');
+
+	pg_assert_same(array('assistant', 'instruction', 'memory', 'channel', 'records'), array_keys($all), 'the five fields, in the order the panel draws them');
+	pg_assert_same(array_values($all), ws_step_assist_problems(ws_step_assist_normalize(array('mode' => 'list', 'memory' => array('kind' => 'tag'))), 'Upkeep'), 'the sentences are the same');
+	pg_assert_contains('“Report” group of “Limits and approval”', $all['channel'], 'the channel named where the panel shows it');
+
+	$fields = array();
+
+	foreach (ws_flow_graph_check(workspace_flow_assist_box_test_graph(array('assistant' => 'ai', 'instruction' => 'Bring the post up to date.'))) as $problem) {
+		if (($problem['node'] === 'job') && empty($problem['warning'])) {
+			$fields[] = $problem['field'] ?? '';
+		}
+	}
+
+	pg_assert_same(array('channel'), $fields, 'the check carries the field');
+
+	foreach (ws_flow_graph_check(ws_flow_graph_normalize(array('nodes' => array(array('id' => 'start', 'kind' => 'manual', 'config' => array()), array('id' => 'p', 'kind' => 'post', 'config' => array())), 'edges' => array(array('from' => 'start', 'to' => 'p', 'on' => 'next'))))) as $problem) {
+		pg_assert_false(isset($problem['field']), 'another kind names no field: ' . $problem['text']);
+	}
+}
+
 function test_workspace_flow_assist_box_problems()
 {
 	$problems = ws_step_assist_problems(ws_step_assist_normalize(array()), 'Upkeep');
@@ -205,7 +230,7 @@ function test_workspace_flow_assist_box_problems()
 	pg_assert_same(array(
 		'The box Upkeep needs the assistant who does the job.',
 		'The box Upkeep needs the instruction that says what to do.',
-		'The box Upkeep needs the channel it reports to.',
+		'Choose the channel the box Upkeep reports to, in the “Report” group of “Limits and approval”.',
 	), $problems);
 
 	$whole = array('assistant' => 'ai', 'instruction' => 'Bring the post up to date.', 'channel_id' => 4);

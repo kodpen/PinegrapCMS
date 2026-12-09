@@ -7847,6 +7847,70 @@
         }
     }
 
+    // The field each problem of an assistant's job is about
+    // (ws_step_assist_problem_list()): the tab of the box's panel that holds
+    // it and the data-refocus keys of its control, tried in turn (the box's
+    // id follows each).
+    var ASSIST_PROBLEM_FIELDS = {
+        assistant: { tab: 'settings', keys: ['assist-who-'] },
+        instruction: { tab: 'settings', keys: ['assist-instruction-'] },
+        memory: { tab: 'settings', keys: ['assist-memory-pick-', 'assist-memory-add-'] },
+        channel: { tab: 'limits', keys: ['assist-report-'] },
+        records: { tab: 'settings', keys: ['assist-source-'] }
+    };
+
+    // Where a problem of a box leads (pure): the tab and the refocus keys,
+    // null for a problem that names no field the panel knows.
+    function problemPlace(problem, node) {
+        var place = (node && (node.kind === 'assist') && problem && problem.field) ? ASSIST_PROBLEM_FIELDS[problem.field] : null;
+
+        if (!place) {
+            return null;
+        }
+
+        // The memory choice itself when it shows neither a tag nor entries.
+        var keys = place.keys.concat((problem.field === 'memory') ? ['assist-memory-' + (((node.config || {}).memory || {}).kind || 'none') + '-'] : []);
+
+        return { tab: place.tab, refocus: keys.map(function (key) { return key + node.id; }).join(' ') };
+    }
+
+    // The box's problems that name a field (state.problems), in their order.
+    function fieldProblems(id) {
+        return (state.run ? [] : state.problems).filter(function (problem) {
+            return (problem.node === id) && !!problemPlace(problem, nodeById(id));
+        });
+    }
+
+    // "Go to the box" of a problem: the box chosen and brought into sight;
+    // for a problem that names a field, its panel open on the tab holding
+    // it, the field scrolled into view with the focus; else the box focused.
+    function goToProblem(problem) {
+        var node = nodeById(problem.node);
+        var place = state.outline ? null : problemPlace(problem, node);
+
+        if (!place) {
+            select({ type: 'node', id: problem.node }, { reveal: true, focus: true });
+            return;
+        }
+
+        state.sideTab = place.tab;
+        state.sideTabFlow = state.flow && state.flow.id;
+        state.refocus = place.refocus;
+        select({ type: 'node', id: node.id }, { reveal: true });
+
+        // The control focused (refocus()); a disabled one (one assistant
+        // to choose from, a read-only draft) is still scrolled to.
+        var at = ui.side.contains(document.activeElement) ? document.activeElement : null;
+
+        place.refocus.split(' ').forEach(function (key) {
+            at = at || ui.side.querySelector('[data-refocus="' + key + '"]');
+        });
+
+        if (at) {
+            at.scrollIntoView({ block: 'center', inline: 'nearest' });
+        }
+    }
+
     // A list of problems or warnings: its words, then "Go to the box" (or
     // to the arrow) choosing what it names.
     function problemList(problems, className, icon) {
@@ -7863,7 +7927,7 @@
                 go = K.button('pg-button pg-button-ghost pg-button-sm wsf-problem-go', t('fl_go_box'));
                 go.addEventListener('click', function () {
                     openPop('');
-                    select({ type: 'node', id: problem.node }, { reveal: true, focus: true });
+                    goToProblem(problem);
                 });
             } else if ((problem.edge !== null) && (problem.edge !== undefined) && state.graph.edges[problem.edge]) {
                 go = K.button('pg-button pg-button-ghost pg-button-sm wsf-problem-go', t('fl_go_arrow'));
@@ -7950,6 +8014,14 @@
 
             if (tab === 'links') {
                 button.appendChild(el('span', 'pg-seg-count', String(links.before.length + links.after.length)));
+            }
+
+            // A tab holding a field a problem is about carries the box's mark.
+            var marked = fieldProblems(node.id).filter(function (problem) { return problemPlace(problem, node).tab === tab; }).length;
+
+            if (marked) {
+                button.appendChild(K.icon('bi-exclamation-triangle-fill', 'fg-danger ms-1 wsf-tab-warn'));
+                button.appendChild(el('span', 'visually-hidden', t('fl_problems', marked)));
             }
 
             button.addEventListener('click', function () { showSideTab(tab); });
@@ -13066,6 +13138,12 @@
             refreshNode(node);
         }, true, t('fl_assist_instruction_help'));
 
+        var said = instruction.querySelector('[aria-labelledby]');
+
+        if (said) {
+            said.setAttribute('data-refocus', 'assist-instruction-' + node.id);
+        }
+
         box.appendChild(instruction);
         assistReady(instruction, node);
         assistMemoryField(box, node);
@@ -13534,6 +13612,7 @@
             tag.className = 'pg-input pg-input-sm mt-2';
             tag.disabled = !state.edit;
             tag.setAttribute('aria-label', t('fl_assist_tag_pick'));
+            tag.setAttribute('data-refocus', 'assist-memory-pick-' + node.id);
             tag.addEventListener('change', function () {
                 memory.tag = tag.value;
                 refreshNode(node);
@@ -15329,6 +15408,8 @@
             var plus = K.button('wsf-plus wsf-out-plus', '', 'bi-plus-lg', t('fl_add_after', nameOf(node)));
 
             plus.tabIndex = -1;
+            plus.setAttribute('data-plus-node', node.id);
+            plus.setAttribute('data-plus-on', on);
             plus.style.left = (node.x + BOX_W + 12) + 'px';
             plus.style.top = (node.y + BOX_H / 2 - 10) + 'px';
             plus.addEventListener('click', function () {
@@ -15643,7 +15724,7 @@
 
         state.selected = { type: 'node', id: from.id };
         markSelected();
-        openAdd({ from: from.id, on: freeOutcome(outs, from.id, state.graph.edges) || outs[0], point: { x: point.x, y: point.y - BOX_H / 2 } }, point);
+        openAdd({ from: from.id, on: port || freeOutcome(outs, from.id, state.graph.edges) || outs[0], point: { x: point.x, y: point.y - BOX_H / 2 } }, point);
     }
 
     // A on the canvas: the add list on the arrow chosen, or after the box
@@ -15720,8 +15801,10 @@
 
     // Whether an arrow may go from one box to another, as the store checks
     // it: not into itself, not into the start, not twice on one outcome.
-    function canConnect(from, to) {
-        var outcome = kindOf(from).out[0];
+    // on: the outcome the arrow leaves by (the "+" pulled, the core's
+    // port), else the box's first.
+    function canConnect(from, to, on) {
+        var outcome = on || kindOf(from).out[0];
 
         return !!(from && to && outcome && (from.id !== to.id) && kindOf(to).into
             && !state.graph.edges.some(function (edge) { return edge.from === from.id && edge.to === to.id && edge.on === outcome; }));
@@ -15731,12 +15814,12 @@
         return orderedNodes().filter(function (node) { return canConnect(from, node); });
     }
 
-    function connect(from, to) {
-        if (!canConnect(from, to)) {
+    function connect(from, to, on) {
+        if (!canConnect(from, to, on)) {
             return false;
         }
 
-        state.graph.edges.push({ from: from.id, to: to.id, on: kindOf(from).out[0] });
+        state.graph.edges.push({ from: from.id, to: to.id, on: on || kindOf(from).out[0] });
         changed(true);
         announce(t('fl_connected', nameOf(from), nameOf(to)));
 
@@ -19368,7 +19451,7 @@
         // A link on a box (the task of a waiting box) and the last run's
         // flag keep their own clicks and keys (Enter follows the link,
         // opens the fold).
-        ownClicks: '.pgc-node a[href], .wsf-counts button, .wsf-flag-canvas, .wsf-plus, .wsf-several, .wsf-note-text, .wsf-note button, .wsf-frame-head input, .wsf-frame-head button',
+        ownClicks: '.pgc-node a[href], .wsf-counts button, .wsf-flag-canvas, .wsf-edge-plus, .wsf-several, .wsf-note-text, .wsf-note button, .wsf-frame-head input, .wsf-frame-head button',
         press: pointerPress,
         move: pointerDrag,
         release: pointerRelease,
@@ -19498,8 +19581,22 @@
             endBinding();
         }
 
+        var plus = target.closest('.wsf-out-plus');
+
+        // The box's problem mark: a press that does not move goes to the
+        // field of its first problem (pointerRelease()).
+        drag.warn = !!(box && target.closest('.wsf-node-warn'));
+
         if (space || (event.button === 1)) {
             drag.kind = 'pan';
+        } else if (plus && addable() && nodeById(plus.getAttribute('data-plus-node'))) {
+            // A box's "+": pulled, the core's arrow from that box on the
+            // outcome it stands for (its port); not moved, its add list.
+            drag.kind = 'plus';
+            drag.from = nodeById(plus.getAttribute('data-plus-node'));
+            drag.port = plus.getAttribute('data-plus-on');
+            drag.plus = plus;
+            event.preventDefault();
         } else if (dot) {
             drag.kind = 'thread';
             drag.from = nodeById(dot.getAttribute('data-node'));
@@ -19527,6 +19624,13 @@
 
     // A thread drawn (move() of the core); a note or frame moved.
     function pointerDrag(event, drag) {
+        if (drag.kind === 'plus') {
+            // Past the core's 4 px: from now on the core's arrow being
+            // drawn, its next move draws it.
+            drag.kind = 'connect';
+            return;
+        }
+
         if (decorDrag(event, drag)) {
             return;
         }
@@ -19554,6 +19658,16 @@
 
     // The drag's pointer up (release() of the core).
     function pointerRelease(event, drag) {
+        if (drag.kind === 'plus') {
+            // The captured pointer sends its click to the canvas, not to
+            // the "+": the press that did not move opens the add list here.
+            if (event.type === 'pointerup') {
+                drag.plus.click();
+            }
+
+            return;
+        }
+
         if (decorRelease(drag)) {
             return;
         }
@@ -19589,6 +19703,12 @@
             return;
         }
 
+        if (drag.item && !drag.moved && drag.warn && fieldProblems(drag.item.id).length) {
+            state.tap = null;
+            goToProblem(fieldProblems(drag.item.id)[0]);
+            return;
+        }
+
         if (drag.item && !drag.moved) {
             clearCard(drag.item);
 
@@ -19612,10 +19732,10 @@
     // the core): the box the arrow leaves is selected, whether or not the
     // arrow may go there (itself, the start, an arrow already drawn), so
     // its highlight and settings show what the keys now act on.
-    function arrowDrawn(from, to) {
+    function arrowDrawn(from, to, on) {
         state.selected = { type: 'node', id: from.id };
 
-        if (!connect(from, to)) {
+        if (!connect(from, to, on)) {
             markSelected();
             drawSettings();
         }

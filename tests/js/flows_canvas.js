@@ -936,6 +936,18 @@ function driver(page, store, setup, url) {
             await page.touches(moves);
         },
 
+        // One finger pressed at a point, moved to another, lifted.
+        touchDrag: async (from, to, steps) => {
+            const moves = [{ type: 'touchStart', points: [{ x: from.x, y: from.y }] }];
+
+            for (let i = 1; i <= (steps || 8); i++) {
+                moves.push({ type: 'touchMove', points: [{ x: from.x + (to.x - from.x) * i / (steps || 8), y: from.y + (to.y - from.y) * i / (steps || 8) }] });
+            }
+
+            moves.push({ type: 'touchEnd', points: [] });
+            await page.touches(moves);
+        },
+
         // A palette entry dragged onto the canvas and dropped at a point
         // (HTML drag and drop, through the browser's drag events).
         dropFrom: async (spec, point) => {
