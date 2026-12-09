@@ -17,8 +17,8 @@ module: picture_translation
 
 ## Why these ways?
 - A browser draws everything the editor draws, so it draws first; the server (`platform/image-server-draw.md`) draws only a canvas its verdict passes whole (`picture-text-auto-server.md`).
-- A list in the source's document costs a JSON decode per picture per page and vanishes on a restore; a name beside it breaks on a rename, move or bin.
-- Right to left: the editor has no text direction and places each letter, which cuts Arabic joining.
+- A list in the source's document costs a JSON decode per picture per page; a name beside it breaks on a rename or move.
+- Right to left: the editor places each letter, which cuts Arabic joining.
 
 ## What does it leave out?
 - A flat picture whose letters are pixels (a scan, a PNG); words in an svg layer; an animated SVG's words, subtitles, words inside a video clip; pictures in e-mails and RSS; a Workspace canvas (its saves keep no texts).
