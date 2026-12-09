@@ -26,7 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * opens it. Only a designer (role 0 or 1) opening a row that is not a visual
  * design is sent on; anyone else keeps the editor's own refusal, and the
  * move's ?classic=1 open and a shared component opened on its own are not
- * this door.
+ * this door. A classic open of a row that is a visual design by now goes to
+ * the editor of that design.
  *
  * @param int         $style_id
  * @param string|null $style_layout   the row's style_layout
@@ -37,10 +38,33 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_classic_style_door($style_id, $style_layout, $role, $classic_open, $component_open)
 {
     $style_id = (int)$style_id;
-    if ($style_id < 1 || $classic_open || $component_open) return '';
-    if ((string)$style_layout === 'visual_designer') return '';
+    if ($style_id < 1 || $component_open) return '';
+    $designed = ((string)$style_layout === 'visual_designer');
+    // A classic open of a row that is a design by now (converted in another
+    // tab, the browser's history, an old link) opens the design itself; the
+    // open would only refuse it as "already a design".
+    if ($classic_open) return $designed ? 'edit_system_style.php?id=' . $style_id : '';
+    if ($designed) return '';
     if ((int)$role > 1) return '';
     return 'legacy_to_designer.php?style=' . $style_id . '#ltd-dry-run';
+}
+
+/**
+ * Why the editor does not open a style row for this operator, or '' when it
+ * does: a manager or user (content level) opening a row that is not a visual
+ * design. The save of such a row converts it, which only a designer may do
+ * (includes/designer_screen.php), so the editor would refuse every Save after
+ * the work was done. A shared component opened on its own draws in a design.
+ *
+ * @param string|null $style_layout   the row's style_layout
+ * @param int         $role           the user's role (0 administrator, 1 designer)
+ * @param bool        $component_open ?component=<id> was asked
+ */
+function pg_classic_style_open_refusal($style_layout, $role, $component_open)
+{
+    if ($component_open || (int)$role <= 1) return '';
+    if ((string)$style_layout === 'visual_designer') return '';
+    return lang('Only a designer can open a classic style in the Page Design Studio.');
 }
 
 /**

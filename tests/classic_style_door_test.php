@@ -52,3 +52,30 @@ function test_classic_style_door_wiring()
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_true(strpos($screen, 'pg_classic_style_convert_refusal(') !== false, 'the save asks before converting');
 }
+
+function test_classic_style_door_converted_style_opens_editor()
+{
+	// A classic=1 open of a style already made a design (converted in another
+	// tab, an old link): the editor of the design, not "already a design".
+	$url = 'edit_system_style.php?id=12';
+	pg_assert_same($url, pg_classic_style_door(12, 'visual_designer', 0, true, false), 'designer, converted style');
+	pg_assert_same($url, pg_classic_style_door(12, 'visual_designer', 2, true, false), 'manager, converted style');
+	pg_assert_same('', pg_classic_style_door(12, 'visual_designer', 0, true, true), 'a shared component opened on its own');
+}
+
+function test_classic_style_open_refusal()
+{
+	$refused = pg_classic_style_open_refusal('', 2, false);
+	pg_assert_true($refused !== '', 'a manager opening a classic row is refused at the open, not after editing');
+	pg_assert_same($refused, pg_classic_style_open_refusal('custom_layout', 3, false), 'a user too, with the same words');
+	pg_assert_same('', pg_classic_style_open_refusal('visual_designer', 2, false), 'a manager opens a design');
+	pg_assert_same('', pg_classic_style_open_refusal('', 2, true), 'a shared component opened on its own');
+	pg_assert_same('', pg_classic_style_open_refusal('', 1, false), 'a designer is the door\'s');
+	pg_assert_same('', pg_classic_style_open_refusal('', 0, false), 'an administrator is the door\'s');
+}
+
+function test_classic_style_open_refusal_wiring()
+{
+	$editor = file_get_contents(PG_FUNCTIONS_DIR . '/edit_system_style.php');
+	pg_assert_true(strpos($editor, 'pg_classic_style_open_refusal(') !== false, 'the editor refuses a classic row it could never save');
+}
