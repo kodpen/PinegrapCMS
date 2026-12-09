@@ -84,6 +84,28 @@ function test_lbs_move_unmapped_parts()
 	$map = json_decode(json_encode((object)array(4 => 40, 9 => 90)), true);
 	pg_assert_same(array(), pg_lbs_move_unmapped_parts($tree, $map), 'the map as trials.json gives it back');
 }
+function test_lbs_move_stranded()
+{
+	// page id => its kept file; page id => the design it is on now
+	$kept = array(
+		1 => array('legacy' => 12, 'trial' => 30),
+		2 => array('legacy' => 12, 'trial' => 30),
+		3 => array('legacy' => 12, 'trial' => 25),
+		4 => array('legacy' => 99, 'trial' => 25),
+		5 => array('legacy' => 12, 'trial' => 30),
+	);
+	$styles = array(1 => 30, 2 => 12, 3 => 25, 4 => 25, 5 => 7);
+	pg_assert_same(array(1, 3), pg_lbs_move_stranded($kept, $styles, 12), 'pages still on a trial they were moved to');
+	pg_assert_same(array(4), pg_lbs_move_stranded($kept, $styles, 99), 'another design\'s pages are its own');
+	pg_assert_same(array(), pg_lbs_move_stranded($kept, array(), 12), 'a page gone is not stranded');
+	pg_assert_same(array(), pg_lbs_move_stranded(array(), $styles, 12));
+
+	$trial = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
+	$make = strpos($trial, 'function pg_lbs_trial_make(');
+	pg_assert_same(true, strpos($trial, 'pg_lbs_move_stranded_pages(', $make) < strpos($trial, 'save_system_style(', $make),
+		'a second trial is refused while pages sit on an earlier one');
+}
+
 function test_lbs_move_wiring()
 {
 	$module = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_move.php');
