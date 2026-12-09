@@ -579,6 +579,7 @@ description: Generated from the module field of the memory files: each includes/
 - `text_search`: [[bug-hunt-areas-find-and-replace]], [[capital-i-search-term]], [[find-and-replace-architecture]], [[find-and-replace-results]]
 - `theme_designer_module`: [[bug-hunt-areas-theme-designer-module]]
 - `theme_list_edit`: [[list-table-quick-edit-themes]]
+- `theme_preview`: [[bug-hunt-areas-themes-list-preview]]
 - `tiktok_shop`: [[marketplace-tiktok]], [[tiktok-shop-categories]], [[tiktok-shop-connection]], [[tiktok-shop-listings]], [[tiktok-shop-orders]], [[tiktok-shop-package-change]], [[tiktok-shop-search-products]], [[tiktok-shop-shipment]], [[tiktok-shop-stock-price]]
 - `translate`: [[content-translation-fallback-engine]], [[content-translation-owner-save-jobs]], [[content-translation-record-save-jobs]], [[error-screen-language-and-status]], [[site-search-translated]], [[translation-sign-in-redirects]], [[translation-source-save]], [[translations-screen-activity]], [[translations-screen-automation]], [[translations-screen-not-served]]
 - `tree_search`: [[tree-search]]

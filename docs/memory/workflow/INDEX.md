@@ -256,6 +256,7 @@
 - bug-hunt-areas-designer-home.md: Bug hunt of the Page Design Studio home and the New design window (2026-11-27): the four faults fixed, the one written as an issue, what was read clean
 - bug-hunt-areas-designer-image-focus.md: Second bug hunt of the designer's image focus (2026-12-08, PR #14372): five fixes in the Focus control, "Set focus" and the focus writers, and what read clean
 - bug-hunt-areas-designer-import.md: The bug hunt of the designer's HTML, ZIP and paste importers on the server (hunt 55, 2026-11-24, #11501): the seven faults fixed, what was read clean, what was not run
+- bug-hunt-areas-designer-messages.md: Bug hunt of the visual editor's Messages node (2026-12-09): the alert boxes of a liveform's errors, notices and warnings, its looks and dismiss button; what was fixed, read clean and left
 - bug-hunt-areas-designer-regions.md: Bug hunt of the designer region screens (2026-12-06, PR #14006): Create, Edit and Duplicate Designer Region; two faults fixed, two issues opened, what read clean [decision: decisions-made-product-179.md]
 - bug-hunt-areas-designer-search.md: Bug hunt of the designer's Select similar, Find and Replace, Options search and tree search (2026-11-28, PR #12242): six faults fixed, what was read clean, one small fault left
 - bug-hunt-areas-designer-shapes-backgrounds.md: Bug hunt of Clip shape, Mask, the easing curve and background layers (2026-11-29, #12494): the five faults fixed, what read clean, what was not tried
@@ -730,6 +731,7 @@
 - bug-hunt-areas-theme-css.md: The bug hunt of Edit CSS (edit_theme_css.php, 2026-12-06, PR #14044): the stale-save refusal, the list-valued link fields, the unreadable file, what read clean
 - bug-hunt-areas-theme-designer-module.md: Bug hunt of the Theme Designer's module loader (get_theme_designer_module.php): what was read, the five faults fixed, the pure helpers in includes/fn/theme_designer_module.php, what was left
 - bug-hunt-areas-theme-picker.md: Bug hunt of the theme picker (plan theme-picker TP3-TP6) on 2026-12-08: four faults fixed, the installer, New design window and theme drawer opened on a sandbox, what read clean, what was left
+- bug-hunt-areas-themes-list-preview.md: The bug hunt of the All Themes list and the page panel's theme and style preview (slug themes-list-preview): ids that name no theme or style, what was fixed, read clean and left
 - bug-hunt-areas-threads.md: Bug hunt of Workspace message discussions (includes/workspace/threads.php, PR #13611): four faults fixed, what read clean
 - bug-hunt-areas-tiktok-events.md: The bug hunt in the TikTok Events API sender (2026-12-06): what was read, the two faults fixed, what was left and why
 - bug-hunt-areas-tiktok-shop-connector.md: Second bug hunt of the TikTok Shop connector, TT1 to TT5b (2026-12-03, PR #13094): orders, shipment and the privacy rule read; two faults fixed, issue #13096 opened, what read clean [decision: decisions-made-product-181.md]
