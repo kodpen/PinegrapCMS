@@ -10,6 +10,6 @@ description: The Language Switcher Button component (COMPONENTS.language_switche
 
 ## How does the editor draw it?
 - The site's languages come in `sdDesign.siteLanguages` (`pg_language_switcher_editor_languages()`, source language first); the canvas and `toHTML()` draw the same markup (`_sdLangSwitcherMarkup()`).
-- The token-based language switcher system widget of 2026.4.6 (`language_switcher` in `SW_TYPES`) is a separate thing and stays.
+- The token-based language switcher system widget of 2026.4.6 (`language_switcher` in `SW_TYPES`) is a separate thing and stays: `language-switcher-widget.md`.
 
 Related: docs/memory/designer/palette-component-atomic.md

@@ -427,6 +427,133 @@ function pg_tr_input_value_is_label($tag, $type)
 }
 
 /**
+ * Whether a tag's attributes (the text after its name) mark it as not to be
+ * translated, by the word walk's rules: translate="no", or notranslate as
+ * one of the class names.
+ *
+ * @param string $attrs
+ * @return bool
+ */
+function pg_tr_attrs_marked($attrs)
+{
+    if (!preg_match_all('~(\s+)([^\s"\'>/=]+)(?:(\s*=\s*)("[^"]*"|\'[^\']*\'|[^\s"\'>]+))?~', (string) $attrs, $found, PREG_SET_ORDER)) {
+        return false;
+    }
+
+    foreach ($found as $m) {
+        $name = strtolower($m[2]);
+
+        if ((($name !== 'translate') && ($name !== 'class')) || !isset($m[4])) {
+            continue;
+        }
+
+        $value = $m[4];
+
+        if (($value[0] === '"') || ($value[0] === "'")) {
+            $value = substr($value, 1, -1);
+        }
+
+        $value = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        if ((($name === 'translate') && (strtolower($value) === 'no'))
+            || (($name === 'class') && preg_match('~(^|\s)notranslate(\s|$)~', $value))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * A piece of HTML with every element marked not to be translated
+ * (pg_tr_attrs_marked()) held out, subtree and all, behind a comment
+ * placeholder: the word passes cannot read its words, and
+ * pg_tr_release_marked() puts it back as it was. A marked element that is
+ * never closed holds the rest of the HTML, as pg_tr_html_attrs_map() leaves
+ * the rest alone.
+ *
+ * @param string $html
+ * @param array  $held filled with the pieces held, by placeholder
+ * @return string
+ */
+function pg_tr_hold_marked($html, &$held)
+{
+    $html = (string) $html;
+    $held = array();
+
+    if (stripos($html, 'translate') === false) {
+        return $html;
+    }
+
+    $void = array_flip(array('area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'));
+    $tag_body = '(?:"[^"]*"|\'[^\']*\'|[^"\'>])*';
+
+    // Tokens: a comment; a closing tag (1: its name); an opening tag (2: its
+    // name, 3: its attributes).
+    if (!preg_match_all('~<!--.*?-->|</([a-zA-Z][a-zA-Z0-9-]*)\s*>|<([a-zA-Z][a-zA-Z0-9-]*)(' . $tag_body . ')>~s', $html, $tokens, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+        return $html;
+    }
+
+    $out = '';
+    $done = 0;
+    $start = -1;
+    $name = '';
+    $depth = 0;
+
+    foreach ($tokens as $t) {
+        $offset = $t[0][1];
+        $closing = (isset($t[1]) && ($t[1][1] >= 0)) ? strtolower($t[1][0]) : '';
+        $opening = (isset($t[2]) && ($t[2][1] >= 0)) ? strtolower($t[2][0]) : '';
+        $self_closing = (substr($t[0][0], -2) === '/>');
+
+        if ($start >= 0) {
+            if (($opening === $name) && !$self_closing) {
+                $depth++;
+            } elseif (($closing === $name) && (--$depth === 0)) {
+                $end = $offset + strlen($t[0][0]);
+                $key = '<!--pg-tr-held:' . count($held) . '-->';
+                $held[$key] = substr($html, $start, $end - $start);
+                $out .= $key;
+                $done = $end;
+                $start = -1;
+            }
+
+            continue;
+        }
+
+        if (($opening === '') || isset($void[$opening]) || $self_closing || !pg_tr_attrs_marked($t[3][0])) {
+            continue;
+        }
+
+        $out .= substr($html, $done, $offset - $done);
+        $start = $offset;
+        $name = $opening;
+        $depth = 1;
+    }
+
+    if ($start >= 0) {
+        $key = '<!--pg-tr-held:' . count($held) . '-->';
+        $held[$key] = substr($html, $start);
+        $out .= $key;
+        $done = strlen($html);
+    }
+
+    return $held ? $out . substr($html, $done) : $html;
+}
+
+/**
+ * The HTML pg_tr_hold_marked() held out, put back.
+ *
+ * @param string $html
+ * @param array  $held
+ * @return string
+ */
+function pg_tr_release_marked($html, $held)
+{
+    return $held ? strtr((string) $html, $held) : (string) $html;
+}
+
+/**
  * Goes over the worded attributes (pg_tr_worded_attrs()) of the tags in a
  * piece of HTML and lets a callback replace each value. The content of a
  * script, style, text area, pre or code element and comments are passed
@@ -461,40 +588,10 @@ function pg_tr_html_attrs_map($html, $callback)
     $skip_name = '';
     $skip_depth = 0;
 
-    // Whether a tag's attributes (the text after its name) mark it as not
-    // to be translated, by the word walk's rules: translate="no", or
-    // notranslate as one of the class names.
-    $marked = function ($attrs) use ($attr_pattern) {
-        if (!preg_match_all($attr_pattern, $attrs, $found, PREG_SET_ORDER)) {
-            return false;
-        }
-
-        foreach ($found as $m) {
-            $name = strtolower($m[2]);
-
-            if ((($name !== 'translate') && ($name !== 'class')) || !isset($m[4])) {
-                continue;
-            }
-
-            $value = $m[4];
-
-            if (($value[0] === '"') || ($value[0] === "'")) {
-                $value = substr($value, 1, -1);
-            }
-
-            $value = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
-            if ((($name === 'translate') && (strtolower($value) === 'no'))
-                || (($name === 'class') && preg_match('~(^|\s)notranslate(\s|$)~', $value))) {
-                return true;
-            }
-        }
-
-        return false;
-    };
+    $marked = 'pg_tr_attrs_marked';
 
     $tag = function ($source) use ($worded, $callback, $attr_pattern, $marked) {
-        if (!preg_match('~^<([a-zA-Z][a-zA-Z0-9-]*)(.*?)(/?>)$~s', $source, $parts) || $marked($parts[2])) {
+        if (!preg_match('~^<([a-zA-Z][a-zA-Z0-9-]*)(.*?)(/?>)$~s', $source, $parts) || call_user_func($marked, $parts[2])) {
             return $source;
         }
 
@@ -563,7 +660,7 @@ function pg_tr_html_attrs_map($html, $callback)
         }
 
         if (($opening !== '') && !isset($void[$opening]) && (substr($m[0], -2) !== '/>')
-            && preg_match('~^<[a-zA-Z][a-zA-Z0-9-]*(.*)>$~s', $m[0], $body) && $marked($body[1])) {
+            && preg_match('~^<[a-zA-Z][a-zA-Z0-9-]*(.*)>$~s', $m[0], $body) && call_user_func($marked, $body[1])) {
             $skip_name = $opening;
             $skip_depth = 1;
 
@@ -1943,12 +2040,22 @@ function pg_tr_render_db_words($html, $lookup = null)
             return $m[0];
         }
 
+        // A block whose words all stand in elements marked translate="no"
+        // (a language switcher's row: its link names a language in that
+        // language) has nothing to translate. A marked word inside a
+        // sentence stays part of the sentence, which is the text stored.
+        if (!preg_match('~\p{L}~u', strip_tags(pg_tr_hold_marked($m[3], $held)))) {
+            return $m[0];
+        }
+
         $translated = pg_tr_render_inline($m[3], $lookup);
 
         return ($translated === null) ? $m[0] : '<' . $m[1] . $m[2] . '>' . $translated . '</' . $m[1] . '>';
     }, $html);
 
-    // Single text nodes.
+    // Single text nodes, those inside an element marked translate="no" held
+    // out of reach.
+    $html = pg_tr_hold_marked($html, $held);
     $html = preg_replace_callback('~>([^<>]+)<~', function ($m) use ($lookup) {
         $raw = $m[1];
 
@@ -1970,6 +2077,7 @@ function pg_tr_render_db_words($html, $lookup = null)
 
         return '>' . $lead[0] . $text . $trail[0] . '<';
     }, $html);
+    $html = pg_tr_release_marked($html, $held);
 
     // The title and description metas a product or group page sets.
     return preg_replace_callback('~(<meta\s+(?:name|property)="(?:description|og:title|og:description|twitter:title|twitter:description)"\s+content=")([^"]*)(")~i', function ($m) use ($lookup) {
