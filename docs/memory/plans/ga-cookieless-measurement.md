@@ -6,7 +6,7 @@ description: Plan (owner 2026-12-08): a switch, off by default, that lets Google
 ## What is asked?
 - Owner (2026-12-08, `workflow/decisions-made-product-194.md`): a site may let Google Analytics count the visitors who refuse statistics cookies, without cookies. Off by default; the site turns it on itself and is told what goes to Google.
 - Today a refusing visitor's Google tag is held and nothing reaches Google (`platform/cookie-consent-new-cookies.md`).
-- Google's advanced consent mode: under `analytics_storage` denied the tag sets and reads no cookie and sends pings without an identifier. The denied default is already queued at the top of `<head>` (`platform/cookie-consent-notice.md`), so the step only stops holding the tag.
+- Google's advanced consent mode: under `analytics_storage` denied the tag sets and reads no cookie and sends pings without an identifier. The denied default is already queued at the top of `<head>` (`platform/cookie-consent-notice.md`), so the step only stops holding it.
 
 ## GC1 (M): the switch and the unheld tag
 - Storage: a `config_text` row `ga_cookieless`, read by `pg_ga_cookieless()` in `includes/fn/google_analytics.php`; no column (`data/config-table-no-varchar.md`).
@@ -26,7 +26,7 @@ description: Plan (owner 2026-12-08): a switch, off by default, that lets Google
 - "Status" on the page gains "Visitors who refuse: measured without cookies" or "not measured". The Visitor tracking row's line in Site Settings adds "· without cookies on refusal" while it is on.
 
 ## What does the step keep?
-- Default off; an upgrade changes no running site. It acts only while Google Analytics is on with a valid tag and the cookie notice is on.
+- Default off; an upgrade changes no running site. Acts only while Google Analytics is on with a valid tag and the cookie notice is on.
 - Only the software's own tag: one the site pastes itself is its author's. The site's own visitor records and the anonymous counts are untouched.
-- Memory: `platform/ga-cookieless-measurement.md`, written by the step; the same PR deletes this plan. No `[NEW]` line. User documentation is the architect's, after the landing.
-- Claim as `[plan:ga-cookieless-measurement] GC1 — the switch and the unheld tag`.
+- Memory: `platform/ga-cookieless-measurement.md`, written by the step, which deletes this plan. No `[NEW]` line. User documentation: the architect, after the landing.
+- GC1 (M) The switch and the unheld tag. Claim as `[plan:ga-cookieless-measurement] GC1 — <topic>`.

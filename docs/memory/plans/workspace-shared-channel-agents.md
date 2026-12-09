@@ -20,4 +20,4 @@ description: Plan (owner 2026-12-09): in a channel shared with a guest a team me
 
 ## What does the step keep?
 - Memory it corrects: `workflow/agent-channel-guests.md` and `workspace/model-assistant-channel-rule.md` (no assistant asked while a share is open), `workspace/workspace-typed-mention.md` (no agent handle taken), `workspace/workspace-claude-key-reads.md`, `workspace/workspace-message-seen-by.md` (none in a shared channel); the comments above the functions. It deletes this plan. No `[NEW]` line.
-- Claim as `[plan:workspace-shared-channel-agents] SG1 — <topic>`.
+- SG1 (S) A shared channel asks as an unshared one. Claim as `[plan:workspace-shared-channel-agents] SG1 — <topic>`.
