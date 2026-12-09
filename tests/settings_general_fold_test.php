@@ -91,7 +91,7 @@ function test_settings_general_fold_lines()
 
 function test_settings_general_site_values()
 {
-	$on = pg_general_site_values(true, true);
+	$on = pg_general_site_values(true, true, 'example.com');
 	$off = pg_general_site_values(false, false);
 
 	pg_assert_same(array(lang('Other host names'), lang('HTTPS')), array($on[0]['name'], $on[1]['name']), 'two rows, in order');
@@ -106,6 +106,41 @@ function test_settings_general_site_values()
 	pg_assert_contains('<div class="pg-card-inner">\' . $general_site_values', $server, 'the value rows in one inner card');
 	pg_assert_true(strpos($server, '$general_site_values') < strpos($server, 'name="proxy_address"'), 'before the outgoing proxy');
 	pg_assert_false(strpos($server, 'name="main_host_redirect"') !== false || strpos($server, 'name="secure_mode"') !== false, 'Site address writes neither setting');
+}
+
+// A saved key with a Hostname the licence check refuses (or a name only this
+// network knows) was a quiet "Licence set" in a closed row, while the card
+// inside warned that every check fails.
+function test_settings_general_fold_software_licence_site()
+{
+	$none = pg_general_fold_software(true, false, 'none');
+	pg_assert_same(lang('Licence set') . ' · ' . lang('the Hostname fails the licence check'), $none['line'], 'the failing check in the line');
+	pg_assert_same(array(lang('Check fails'), 'pg-tone-amber'), $none['pill'], 'a pill');
+	pg_assert_true($none['attention'], 'the row opens');
+
+	$local = pg_general_fold_software(true, true, 'local');
+	pg_assert_same(lang('Licence set') . ' · ' . lang('the Hostname is known only on this network') . ' · ' . lang('verbose database errors on'), $local['line'], 'the local name in the line');
+	pg_assert_same(array(lang('Local hostname'), 'pg-tone-amber'), $local['pill'], 'a pill');
+	pg_assert_false($local['attention'], 'a local name still checks: no attention');
+
+	pg_assert_same(lang('No licence key'), pg_general_fold_software(false, false, 'none')['line'], 'no key, no check to fail');
+	pg_assert_same(null, pg_general_fold_software(true, false, '')['pill'], 'a good name, no pill');
+}
+
+// "Redirected to the site address." while no Hostname was saved, so
+// pg_main_host_redirect_url() redirected nothing.
+function test_settings_general_site_values_redirect_without_hostname()
+{
+	pg_assert_same(lang('Redirected to the site address.'), pg_general_site_values(true, false, 'www.example.com')[0]['line'], 'a Hostname: redirected');
+	pg_assert_same(lang('Redirected to the site address.'), pg_general_site_values(true, false, 'Example.com.')[0]['line'], 'case and a trailing dot aside');
+
+	foreach (array('', '  ', 'http://example.com/shop') as $hostname) {
+		$values = pg_general_site_values(true, false, $hostname);
+		pg_assert_same(lang('Switched on, but no usable Hostname is saved: nothing is redirected.'), $values[0]['line'], 'on, Hostname "' . $hostname . '": nothing redirected');
+		pg_assert_same('amber', $values[0]['tone'], 'in amber');
+	}
+
+	pg_assert_same(lang('Not redirected: each name opens the pages as it is.'), pg_general_site_values(false, false, '')[0]['line'], 'off stays off');
 }
 
 function test_settings_general_fold_pane_is_rows()

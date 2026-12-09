@@ -131,7 +131,7 @@ $general_parts['organization'] = array('html' => '
 // Firewall keeps.
 $general_site_values = '';
 
-foreach (pg_general_site_values(!empty($main_host_redirect), (isset($secure_mode_checked) && ($secure_mode_checked !== ''))) as $general_value) {
+foreach (pg_general_site_values(!empty($main_host_redirect), (isset($secure_mode_checked) && ($secure_mode_checked !== '')), (string) $hostname) as $general_value) {
     $general_site_values .= '
                             <div class="pg-value-row">
                                 <span class="pg-icon-tile pg-tone-' . $general_value['tone'] . '" aria-hidden="true"><i class="bi ' . $general_value['icon'] . '"></i></span>
@@ -204,7 +204,7 @@ $general_parts['software'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_general_fold_software(SUBSCRIPTION_KEY !== '', $debug_checked !== '');
+    </div>') + pg_general_fold_software(SUBSCRIPTION_KEY !== '', $debug_checked !== '', $license_site_warning);
 
 // ── Date and time ──
 // A page served in another language prints dates in that language's own

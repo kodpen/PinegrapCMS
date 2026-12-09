@@ -85,20 +85,36 @@ function pg_general_fold_site($hostname)
 /**
  * Site address's value rows: what the other host names and HTTPS do today.
  * Each is set in its own pane (SEO, Firewall and HTTPS); General only shows
- * it and leads there.
+ * it and leads there. The redirect needs a Hostname to send visitors to:
+ * without one pg_main_host_redirect_url() redirects nothing, so the row says
+ * so rather than "Redirected".
  *
- * @param bool $redirect "Redirect other host names to the site address" is on
- * @param bool $secure   Secure Mode is on
+ * @param bool   $redirect "Redirect other host names to the site address" is on
+ * @param bool   $secure   Secure Mode is on
+ * @param string $hostname the saved Hostname (HOSTNAME_SETTING)
  * @return array[] name, line, icon, tone, href
  */
-function pg_general_site_values($redirect, $secure)
+function pg_general_site_values($redirect, $secure, $hostname = '')
 {
+    // The same answer page requests get: a request on another name would
+    // be sent to this Hostname.
+    $redirects = $redirect
+        && (pg_main_host_redirect_url(true, 'GET', 'pg-other-host.invalid', (string) $hostname, '/', 'https://') !== '');
+
+    if ($redirects) {
+        $redirect_line = lang('Redirected to the site address.');
+    } elseif ($redirect) {
+        $redirect_line = lang('Switched on, but no usable Hostname is saved: nothing is redirected.');
+    } else {
+        $redirect_line = lang('Not redirected: each name opens the pages as it is.');
+    }
+
     return array(
         array(
             'name' => lang('Other host names'),
-            'line' => $redirect ? lang('Redirected to the site address.') : lang('Not redirected: each name opens the pages as it is.'),
+            'line' => $redirect_line,
             'icon' => 'bi-signpost-split',
-            'tone' => 'blue',
+            'tone' => ($redirect && !$redirects) ? 'amber' : 'blue',
             'href' => '#settings/seo/pgset-seo',
         ),
         array(
@@ -112,22 +128,37 @@ function pg_general_site_values($redirect, $secure)
 }
 
 /**
- * Software's line: whether a licence key is set, and verbose database errors
- * while they are on, as visitors then see them.
+ * Software's line: whether a licence key is set, what the licence check makes
+ * of the Hostname, and verbose database errors while they are on, as visitors
+ * then see them. A Hostname the check refuses fails every check: the row asks
+ * for attention, as the card inside warns.
  *
- * @param bool $key_set a subscription key is saved
- * @param bool $verbose Verbose database errors is on
+ * @param bool   $key_set      a subscription key is saved
+ * @param bool   $verbose      Verbose database errors is on
+ * @param string $site_warning pg_license_site_warning() of the Hostname:
+ *                             '', 'local' or 'none'
  * @return array line, pill, attention
  */
-function pg_general_fold_software($key_set, $verbose)
+function pg_general_fold_software($key_set, $verbose, $site_warning = '')
 {
     $line = $key_set ? lang('Licence set') : lang('No licence key');
+    $pill = null;
+    $attention = false;
+
+    if ($key_set && ($site_warning === 'none')) {
+        $line .= ' · ' . lang('the Hostname fails the licence check');
+        $pill = array(lang('Check fails'), 'pg-tone-amber');
+        $attention = true;
+    } elseif ($key_set && ($site_warning === 'local')) {
+        $line .= ' · ' . lang('the Hostname is known only on this network');
+        $pill = array(lang('Local hostname'), 'pg-tone-amber');
+    }
 
     if ($verbose) {
         $line .= ' · ' . lang('verbose database errors on');
     }
 
-    return array('line' => $line, 'pill' => null, 'attention' => false);
+    return array('line' => $line, 'pill' => $pill, 'attention' => $attention);
 }
 
 /**

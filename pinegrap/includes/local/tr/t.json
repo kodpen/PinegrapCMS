@@ -13621,6 +13621,8 @@
     "the Distance Sales Contract": "Mesafeli Satış Sözleşmesini",
     "the GitHub repository {var:1} was linked to the channel #{var:2}": "{var:1} GitHub deposu #{var:2} kanalına bağlandı",
     "the HTML of {var:1} Page Design Studio pages was rebuilt": "{var:1} Sayfa Tasarım Stüdyosu sayfasının HTML'i yeniden oluşturuldu",
+    "the Hostname fails the licence check": "Sunucu Adı lisans denetiminden geçmiyor",
+    "the Hostname is known only on this network": "Sunucu Adı yalnızca bu ağda biliniyor",
     "the JavaScript for theme file ({var:1}) was modified": "tema dosyası için JavaScript ({var:1}) düzenlendi",
     "the MCP agent @{var:1} answered a message in #{var:2}": "MCP ajanı @{var:1}, #{var:2} kanalındaki bir mesajı yanıtladı",
     "the MCP agent @{var:1} answered on task {var:2}": "MCP ajanı @{var:1}, {var:2} görevinde yanıt verdi",
