@@ -763,3 +763,73 @@ function pg_video_list_details($name, $id, $attachment = false)
 
     return $details;
 }
+
+/**
+ * The codecs most browsers play in an MP4 or WebM: video, then sound.
+ * Pure.
+ *
+ * @return array video, audio: ffmpeg's codec names
+ */
+function pg_video_browser_codecs()
+{
+    return array(
+        'video' => array('h264', 'vp8', 'vp9', 'av1'),
+        'audio' => array('aac', 'mp3', 'opus', 'vorbis'));
+}
+
+/**
+ * The warning a video's facts give: its video codec, or its sound's, is
+ * one most browsers do not play. Pure but for lang().
+ *
+ * @param array|null $facts pg_video_facts_from()'s fields
+ * @return string '' when browsers play it or nothing was read
+ */
+function pg_video_codec_warning($facts)
+{
+    if (!is_array($facts) || !isset($facts['video'])) {
+        return '';
+    }
+
+    $codecs = pg_video_browser_codecs();
+    $video = strtolower((string) $facts['video']);
+    $audio = isset($facts['audio']) ? strtolower((string) $facts['audio']) : '';
+    $video_bad = ($video !== '') && !in_array($video, $codecs['video'], true);
+    $audio_bad = ($audio !== '') && !in_array($audio, $codecs['audio'], true);
+
+    if ($video_bad) {
+        // A file whose sound is wrong too names both: saving it again
+        // as the sentence says changes both.
+        $named = strtoupper($video) . ($audio_bad ? ', ' . strtoupper($audio) : '');
+
+        return str_replace('{codec}', $named, lang('Most browsers cannot play this video ({codec}). Save it as an H.264 MP4 or a WebM.'));
+    }
+
+    if ($audio_bad) {
+        return str_replace('{codec}', strtoupper($audio), lang('Most browsers cannot play this video\'s sound ({codec}).'));
+    }
+
+    return '';
+}
+
+/**
+ * The codec warning for a file just uploaded to Files: its facts read
+ * once (within the clip read's limit, kept beside its frames for the
+ * lists), only for an MP4 or WebM and only where the host's ffmpeg reads
+ * clips. A read that fails, runs out of time or finds the reader busy
+ * says nothing. Never a refusal: the file is kept either way.
+ *
+ * @param string      $path      the video on this disk
+ * @param int|string  $key       files.id
+ * @param string|null $directory pg_image_derivative_directory() when null
+ * @return string '' or the warning
+ */
+function pg_video_upload_warning($path, $key, $directory = null)
+{
+    if (!pg_video_frame_source_ok(strtolower(pathinfo((string) $path, PATHINFO_EXTENSION))) || !pg_video_list_frames()) {
+        return '';
+    }
+
+    $state = pg_video_facts_state($path, $key, $directory);
+
+    return pg_video_codec_warning($state['facts']);
+}

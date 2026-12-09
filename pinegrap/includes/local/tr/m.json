@@ -1771,6 +1771,8 @@
     "Most awake in the late afternoon": "En hareketli oldukları zaman öğleden sonranın sonu",
     "Most blocked": "En çok engellenen",
     "Most booked": "En çok tercih edilen",
+    "Most browsers cannot play this video ({codec}). Save it as an H.264 MP4 or a WebM.": "Çoğu tarayıcı bu videoyu oynatamaz ({codec}). H.264 MP4 ya da WebM olarak kaydedin.",
+    "Most browsers cannot play this video's sound ({codec}).": "Çoğu tarayıcı bu videonun sesini oynatamaz ({codec}).",
     "Most cats hate the carrier more than the vet. A few weeks of practice make the visit easier for both of you.": "Çoğu kedi taşıma çantasını veteriner hekimden daha çok sevmez. Birkaç haftalık alıştırma ziyareti ikiniz için de kolaylaştırır.",
     "Most changes": "En çok değişiklik",
     "Most check-ups take two to three hours; breakfast is served after the blood tests.": "Check-up'ların çoğu iki üç saat sürer; kan alındıktan sonra kahvaltı ikram edilir.",

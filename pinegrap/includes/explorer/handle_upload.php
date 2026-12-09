@@ -258,12 +258,26 @@ function pg_explorer_handle_upload($type, $request, $user)
             $_SESSION['sessionusername']);
     }
 
-    respond(array(
+    // An MP4 or WebM whose codec most browsers do not play is kept and
+    // listed; the answer carries a warning drawn on the file's own line.
+    // The facts are read once here, within the clip read's limit, and kept
+    // beside the frames for the lists; no frame is made in this request.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/video_frame.php');
+
+    $codec_warning = pg_video_upload_warning($file_path, (int) $file_id);
+
+    $answer = array(
         'status' => 'success',
         'request' => $type,
         'file' => array(
             'id' => (int) $file_id,
             'name' => $name,
             'size_label' => convert_bytes_to_string(filesize($file_path), 'auto')),
-        'message' => lang(array('string' => 'The file, {var:1}, has been uploaded.', 'vars' => $name))));
+        'message' => lang(array('string' => 'The file, {var:1}, has been uploaded.', 'vars' => $name)));
+
+    if ($codec_warning !== '') {
+        $answer['warning'] = $codec_warning;
+    }
+
+    respond($answer);
 }

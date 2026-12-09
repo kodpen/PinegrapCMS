@@ -20,7 +20,7 @@ module: video_frame
 - `pg_image_panel_thumb_url($url, true)` and its twin `thumbUrl(url, true)` add `w=320&f=webp` to `.mp4`, `.m4v`, `.webm`; without the flag a video's address stays as it is. `window.pgPanelThumbUrl()` in `backend.src.js` takes no flag.
 
 ## Where does the length come from?
-- `pg_video_list_details()` reads only the facts the first frame request kept (`pg_video_facts_kept()`); a list never starts ffmpeg. So a video's first listing draws the frame without the length; the next listing has it.
+- `pg_video_list_details()` reads only the facts already kept (`pg_video_facts_kept()`); a list never starts ffmpeg. A File Manager upload reads them (`video-frame-upload-warning.md`), so its first listing has the length; a video that came another way gets it from its first frame request, at the next listing.
 - `pg_video_length_label()`: "0:42", "12:05", "1:03:20" from an hour on; under a second reads "0:01".
 
 ## Tests?
