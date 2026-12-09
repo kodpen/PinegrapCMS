@@ -1906,6 +1906,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/update-channel-stable-beta.md: Update channel (stable/beta): config key, pg_update_channel() for every caller, a beta site also follows stable, download_assistant stays stable, switching, version format.
 - platform/vendor-api-client.md: Kodpen API client base (includes/fn/vendor_api.php, PR #3255): the PG_VENDOR_API_V1 line (platform only), api2 gone (P9), base URL, headers, timeouts, problem reader, canonical site name, vector sums
 - platform/video-frame-facts.md: A video's frame and facts (length, size, codecs) by the host's ffmpeg (VF1, #14731): ?w=&f=webp on an MP4 or WebM in Files, data/cache/img, 404 without ffmpeg
+- platform/video-frame-upload-warning.md: The codec warning after a File Manager upload of an MP4 or WebM (VF5): facts read once within 5 s, the codecs browsers play, the warning in the answer and on the file's line, never a refusal
 - platform/visitor-push-app-mode.md: Visitor notifications' App mode (VP7, N17): its own switch, the manifest's standalone display, the worker's offline page for a lost page load
 - platform/visitor-push-read-limit.md: Visitor notifications' read limit at the door site_push.php (#12740): a valid secret counted per subscription, an unknown one per address, 120 an hour each, no schema
 - platform/visitor-push-rules.md: Visitor notifications (11.0.227, #9947): the site_push tables, the switch, endpoints and keys taken, the door site_push.php, the secret, consent log, export and erasure
@@ -2059,6 +2060,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/messages-area-shell.md: The Communication area (MA1 #9182, MA7 #9200, MA10b #9453): menu row 9, Incoming e-mail and the five tabs with their gates, its menu pin and dashboard card, the tab strip, doors, the Channels cards
 - ui/messages-area-surveys-tab.md: Communication › Surveys (FD2): the satisfaction survey list, its gate, Add survey's starting points drawer, the row's Send me a test, Delete or Archive
 - ui/messages-area-templates-tab.md: Communication › Templates (MA6 #9294, WA3b #9355): SMS texts edited on their card, WhatsApp templates with state, reason and Refresh, e-mail designs (MA5d)
+- ui/no-side-stripe.md: No coloured bar on a card's or a row's left edge: the three looks that replace it (Chosen item, Card of a kind, State badge on the Design examples screen) and check_look's bar count (SS1 #14744)
 - ui/notifications-menu.md: The bell's drawer #notifications at the right edge: opened by the bell, Ctrl+Q, pgBellOpen(); head, events, focus; only the list scrolls; the poll redraws when the count moves
 - ui/notifications-one-inbox.md: The bell as the one inbox (#3817): filters in bell-filters.md, a flow's runs folded, pgBellOpen(), the bell's count and the menu's Workspace count
 - ui/page-form-number-ranges.md: Page form System Options number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask

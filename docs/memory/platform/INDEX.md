@@ -400,6 +400,7 @@
 - vendor-api-update.md: The Kodpen API's release check (GET /releases/latest, PR #3282): how an answer is read, what it offers, the pin the later steps read, flag and notification, screen texts [decision: decisions-made-product-5.md]
 - video-frame-facts.md: A video's frame and facts (length, size, codecs) by the host's ffmpeg (VF1, #14731): ?w=&f=webp on an MP4 or WebM in Files, data/cache/img, 404 without ffmpeg [decision: here]
 - video-frame-lists.md: A video's frame, play mark and length in the File Manager, the picker (Workspace paperclip too) and the Artifact Canvas's video list (VF2, #14733); where the length comes from, the fallback icon
+- video-frame-upload-warning.md: The codec warning after a File Manager upload of an MP4 or WebM (VF5): facts read once within 5 s, the codecs browsers play, the warning in the answer and on the file's line, never a refusal [decision: here]
 - visitor-push-app-mode.md: Visitor notifications' App mode (VP7, N17): its own switch, the manifest's standalone display, the worker's offline page for a lost page load [decision: here]
 - visitor-push-block.md: Visitor notifications on the site (VP3, #10288): the Features switch, the "Notify me" block, its script pg_site_push.js, the worker site_push_sw.php, where the secret is kept for other forms
 - visitor-push-order.md: Visitor notifications for an order (kind 3, VP6, VP6b): the button "Notify me on this device", the door's order action, who may follow, shipped and delivered sent once, text and link
