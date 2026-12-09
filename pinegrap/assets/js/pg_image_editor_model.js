@@ -3291,22 +3291,45 @@
     // shrinks only past it, never under its floor (then the draw is marked,
     // fit 1), and is put by languagePlace(). A text corrected by hand for
     // the language (put.corrected) is put by languageCorrectedPut() instead
-    // and marks the draw only past the picture's edge. layout: a text layer => its
-    // laid out w, h (null: it cannot be; the answer is null); board: the
-    // picture's w, h. Changes put.doc. Twin of
+    // and marks the draw only past the picture's edge. An animation's
+    // document (put.motion) is fitted scene by scene, each in its own
+    // layers, its rooms read at rest, a text with size keys fitted at its
+    // largest key (languageKeyScale()); its motion is kept. layout: a text
+    // layer => its laid out w, h (null: it cannot be; the answer is null);
+    // board: the picture's w, h. Changes put.doc. Twin of
     // pg_picture_tr_language_fitted().
     function languageFitted(put, layout, board) {
-        var doc = put.doc, mark = false, rooms = {}, failed = false, corrected = put.corrected || {};
+        var doc = put.doc, mark = false, failed = false;
+        var scenes = (put.motion && put.scenes) ? put.scenes : [{ key: null, source: put.source, corrected: put.corrected || {} }];
+
+        scenes.forEach(function (scene) {
+            var off = failed ? null : languageFitLayers((scene.key === null) ? doc.layers : doc.scenes[scene.key].layers,
+                scene.source, scene.corrected, layout, board, !!put.motion);
+
+            failed = (off === null);
+            mark = mark || !!off;
+        });
+
+        return failed ? null : { doc: doc, fit: mark ? 1 : 0 };
+    }
+
+    // The changed texts of one list of layers fitted (languageFitted()), the
+    // rooms read first, in this list alone; motion: an animation's, a text
+    // fitted at its largest size key. Answers whether a text is marked,
+    // null when one cannot be laid out. Changes the layers. Twin of
+    // pg_picture_tr_language_fit_layers().
+    function languageFitLayers(layers, source, corrected, layout, board, motion) {
+        var mark = false, rooms = {}, failed = false, view = { layers: layers };
         var side = Math.min(Number(board && board.w) || 0, Number(board && board.h) || 0);
 
-        doc.layers.forEach(function (l) {
-            if (put.source[l.id] && !corrected[l.id]) {
-                rooms[l.id] = languageRoom(doc, l.id, board);
+        layers.forEach(function (l) {
+            if (source[l.id] && !corrected[l.id]) {
+                rooms[l.id] = languageRoom(view, l.id, board);
             }
         });
 
-        doc.layers.forEach(function (l) {
-            var src = put.source[l.id];
+        layers.forEach(function (l) {
+            var src = source[l.id];
 
             if (failed) {
                 return;
@@ -3334,7 +3357,8 @@
                 return;
             }
 
-            var roomW = room ? before.w + room.w - (Number(src.w) || 0) : 0, roomH = room ? before.h + room.h - (Number(src.h) || 0) : 0;
+            var w0 = Number(src.w) || 0, h0 = Number(src.h) || 0, grow = motion ? languageKeyScale(src) : 1;
+            var roomW = room ? before.w + Math.max(w0, room.w / grow) - w0 : 0, roomH = room ? before.h + Math.max(h0, room.h / grow) - h0 : 0;
 
             if (room && (wide.w > roomW + 1e-9)) {
                 wide = languageWrapped(l, wide, layout, roomW, roomH);
@@ -3361,7 +3385,22 @@
             mark = mark || fit.mark;
         });
 
-        return failed ? null : { doc: doc, fit: mark ? 1 : 0 };
+        return failed ? null : mark;
+    }
+
+    // The largest size a text reaches by its keys (anim.keys' scale, a
+    // number up to 10, as keyList() keeps it), never under its rest size
+    // of 1. Twin of pg_picture_tr_language_key_scale().
+    function languageKeyScale(l) {
+        var keys = (l && l.anim && Array.isArray(l.anim.keys)) ? l.anim.keys : [], most = 1;
+
+        keys.forEach(function (k) {
+            if (k && (typeof k === 'object') && (typeof k.scale === 'number') && isFinite(k.scale)) {
+                most = Math.max(most, Math.min(10, k.scale));
+            }
+        });
+
+        return most;
     }
 
     // A text layer corrected by hand (fix: languageCorrection()) put in
@@ -3651,13 +3690,19 @@
     // copy of each text layer as it was, to fit the new words to, and with
     // the language's code, by layer id each text's correction by hand
     // (languageCorrection()), drawn in place of the fit; null without a
-    // document.
-    function languageDoc(doc, texts, code) {
+    // document. An animation's document (motion) is read over the scenes
+    // it plays (languageScenes()): each scene's words put by their node ids
+    // (languageNodeId()), a layer whose word was a repeat given the
+    // translation of the same text; scenes lists each scene's source and
+    // corrected (key null for doc.layers, else its index in doc.scenes),
+    // the open scene's also the answer's own. Twin of
+    // pg_picture_tr_language_doc().
+    function languageDoc(doc, texts, code, motion) {
         if (!doc || !Array.isArray(doc.layers)) {
             return null;
         }
 
-        var next = clone(doc), byId = {}, source = {}, corrected = {};
+        var next = clone(doc), byId = {};
 
         (texts || []).forEach(function (t) {
             if (t && (typeof t.text === 'string') && (t.text !== '')) {
@@ -3665,26 +3710,239 @@
             }
         });
 
-        next.layers.forEach(function (l) {
-            var field = (l.type === 'text') ? 'text' : ((l.type === 'sticker') ? 'label' : ''), key = l.id + '\n' + field;
-            var fix = (code === undefined) ? null : languageCorrection(l, code);
+        if (!motion) {
+            var put = languagePut(next.layers, byId, code);
 
-            if (fix) {
-                corrected[l.id] = fix;
+            return { doc: next, source: put.source, corrected: put.corrected };
+        }
+
+        var scenes = languageScenes(next), repeats = {}, answer = { doc: next, source: {}, corrected: {}, motion: true, scenes: [] };
+        var layersOf = function (scene) {
+            return (scene.key === null) ? next.layers : next.scenes[scene.key].layers;
+        };
+
+        // A word met again was kept once, at its first node: its
+        // translation is the one of its text.
+        scenes.forEach(function (scene) {
+            layersOf(scene).forEach(function (l) {
+                var word = languageWord(l), key = word ? languageNodeId(scene.id, word.id) + '\n' + word.field : '';
+
+                if (word && byId.hasOwnProperty(key) && !repeats.hasOwnProperty(word.text)) {
+                    repeats[word.text] = byId[key];
+                }
+            });
+        });
+
+        scenes.forEach(function (scene) {
+            var put = languagePut(layersOf(scene), byId, code, scene.id, repeats);
+
+            if (scene.key === null) {
+                answer.source = put.source;
+                answer.corrected = put.corrected;
             }
 
-            if (!field || !byId.hasOwnProperty(key) || (byId[key] === l[field])) {
+            answer.scenes.push({ id: scene.id, key: scene.key, source: put.source, corrected: put.corrected });
+        });
+
+        return answer;
+    }
+
+    // A language's words put into one list of layers: by layer id and
+    // field, or in an animation's scene (sceneId not undefined) by the node
+    // id and, for a word kept at another node, by its text (repeats).
+    // Changes the layers; answers source and corrected by layer id. Twin of
+    // pg_picture_tr_language_put().
+    function languagePut(layers, byId, code, sceneId, repeats) {
+        var source = {}, corrected = {}, scene = (sceneId !== undefined) && (sceneId !== null);
+
+        layers.forEach(function (l) {
+            var field = (l && (l.type === 'text')) ? 'text' : ((l && (l.type === 'sticker')) ? 'label' : '');
+            var id = (l && ((typeof l.id === 'string') || (typeof l.id === 'number') || (typeof l.id === 'boolean'))) ? languageScalar(l.id) : '';
+            var fix = ((code === undefined) || (code === null) || (id === '')) ? null : languageCorrection(l, code);
+
+            if (fix) {
+                corrected[id] = fix;
+            }
+
+            if (!field || (id === '')) {
+                return;
+            }
+
+            var key = (scene ? languageNodeId(sceneId, id) : id) + '\n' + field;
+            var text = byId.hasOwnProperty(key) ? byId[key] : null, word;
+
+            if ((text === null) && scene) {
+                word = languageWord(l);
+                text = (word && repeats.hasOwnProperty(word.text)) ? repeats[word.text] : null;
+            }
+
+            if ((text === null) || (text === l[field])) {
                 return;
             }
 
             if (field === 'text') {
-                source[l.id] = clone(l);
+                source[id] = clone(l);
             }
 
-            l[field] = byId[key];
+            l[field] = text;
         });
 
-        return { doc: next, source: source, corrected: corrected };
+        return { source: source, corrected: corrected };
+    }
+
+    // A scalar layer id as PHP's (string) cast writes it.
+    function languageScalar(v) {
+        return (typeof v === 'boolean') ? (v ? '1' : '') : String(v);
+    }
+
+    // The scenes of an animation's document a language's words are put in,
+    // in play order: [{ id, key }], key null for doc.layers (the open
+    // scene, listed once), else the index in doc.scenes. Scenes count only
+    // with two or more and doc.scene among them, as canvasOpenDoc() opens a
+    // canvas; else one scene of id ''. Twin of
+    // pg_picture_tr_language_scenes().
+    function languageScenes(doc) {
+        var list = Array.isArray(doc.scenes) ? doc.scenes : [], open = (typeof doc.scene === 'string') ? doc.scene : null, out = [], seen = false;
+        var ids = list.filter(function (s) {
+            return s && (typeof s === 'object') && (typeof s.id === 'string');
+        }).map(function (s) {
+            return s.id;
+        });
+
+        if ((list.length < 2) || (open === null) || (ids.indexOf(open) < 0)) {
+            return [{ id: '', key: null }];
+        }
+
+        list.forEach(function (s, i) {
+            if (!s || (typeof s !== 'object') || Array.isArray(s) || (typeof s.id !== 'string') || (s.id === '')) {
+                return;
+            }
+
+            if (s.id === open) {
+                if (!seen) {
+                    out.push({ id: s.id, key: null });
+                }
+
+                seen = true;
+            } else if (Array.isArray(s.layers)) {
+                out.push({ id: s.id, key: i });
+            }
+        });
+
+        return out.length ? out : [{ id: '', key: null }];
+    }
+
+    // A layer's word as an animation's reader keys it: a shown text or a
+    // sticker's label with a string id of at most 64 bytes, its text
+    // normalized as a page's plain text is; null for any other layer. Twin
+    // of pg_picture_tr_language_word().
+    function languageWord(l) {
+        var field = (l && (l.type === 'text')) ? 'text' : ((l && (l.type === 'sticker')) ? 'label' : '');
+
+        if (!field || l.hidden || (typeof l.id !== 'string') || (l.id === '') || (utf8Bytes(l.id).length > 64) || (typeof l[field] !== 'string')) {
+            return null;
+        }
+
+        var text = l[field].replace(/\r\n?/g, '\n').replace(/[ \t\x0B\f]+/g, ' ').replace(/ *\n */g, '\n').replace(/^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, '');
+
+        return (text === '') ? null : { id: l.id, field: field, text: text };
+    }
+
+    // The node id of a layer's words in an animation: the layer's own id
+    // with no scenes; else scene id, a colon and layer id; a pair over 64
+    // bytes, or a scene id with a colon, a colon and the sha1 of scene id,
+    // a new line and layer id. Twin of pg_picture_tr_anim_node_id().
+    function languageNodeId(sceneId, layerId) {
+        var scene = String(sceneId), layer = String(layerId), id = scene + ':' + layer;
+
+        if (scene === '') {
+            return layer;
+        }
+
+        return ((scene.indexOf(':') < 0) && (utf8Bytes(id).length <= 64)) ? id : ':' + sha1Hex(scene + '\n' + layer);
+    }
+
+    // A string's UTF-8 bytes.
+    function utf8Bytes(s) {
+        var out = [];
+
+        Array.from(String(s)).forEach(function (ch) {
+            var c = ch.codePointAt(0);
+
+            if (c < 0x80) {
+                out.push(c);
+            } else if (c < 0x800) {
+                out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+            } else if (c < 0x10000) {
+                out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+            } else {
+                out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+            }
+        });
+
+        return out;
+    }
+
+    // The SHA-1 of a string's UTF-8 bytes in lower-case hex, as PHP's
+    // sha1() writes it (FIPS 180-4).
+    function sha1Hex(s) {
+        var bytes = utf8Bytes(s), n = bytes.length, words = [], h = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0], w = [], i, j;
+        var rol = function (x, k) {
+            return (x << k) | (x >>> (32 - k));
+        };
+
+        bytes.push(0x80);
+
+        while ((bytes.length % 64) !== 56) {
+            bytes.push(0);
+        }
+
+        // The length in bits as a 64-bit big-endian number.
+        bytes.push(0, 0, 0, Math.floor(n / 0x20000000) & 255);
+        bytes.push(((n * 8) >>> 24) & 255, ((n * 8) >>> 16) & 255, ((n * 8) >>> 8) & 255, (n * 8) & 255);
+
+        for (i = 0; i < bytes.length; i += 4) {
+            words.push(((bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3]) | 0);
+        }
+
+        for (i = 0; i < words.length; i += 16) {
+            var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f, k, t;
+
+            for (j = 0; j < 80; j++) {
+                w[j] = (j < 16) ? words[i + j] : rol(w[j - 3] ^ w[j - 8] ^ w[j - 14] ^ w[j - 16], 1);
+
+                if (j < 20) {
+                    f = (b & c) | (~b & d);
+                    k = 0x5a827999;
+                } else if (j < 40) {
+                    f = b ^ c ^ d;
+                    k = 0x6ed9eba1;
+                } else if (j < 60) {
+                    f = (b & c) | (b & d) | (c & d);
+                    k = 0x8f1bbcdc;
+                } else {
+                    f = b ^ c ^ d;
+                    k = 0xca62c1d6;
+                }
+
+                t = (rol(a, 5) + f + e + k + w[j]) | 0;
+                e = d;
+                d = c;
+                c = rol(b, 30);
+                b = a;
+                a = t;
+            }
+
+            h[0] = (h[0] + a) | 0;
+            h[1] = (h[1] + b) | 0;
+            h[2] = (h[2] + c) | 0;
+            h[3] = (h[3] + d) | 0;
+            h[4] = (h[4] + e) | 0;
+        }
+
+        return h.map(function (x) {
+            return ('00000000' + (x >>> 0).toString(16)).slice(-8);
+        }).join('');
     }
 
     // Whether a language may be drawn: every text translated into it, not
@@ -3742,6 +4000,7 @@
     var ARTBOARD = {
         LANGUAGE_FLOOR: LANGUAGE_FLOOR, languageFloor: languageFloor, languageFit: languageFit, languageRoom: languageRoom, languagePlace: languagePlace,
         languageWrap: languageWrap, languageWraps: languageWraps, languageFitted: languageFitted, languageDoc: languageDoc,
+        languageScenes: languageScenes, languageNodeId: languageNodeId, languageKeyScale: languageKeyScale, sha1Hex: sha1Hex,
         languageCorrection: languageCorrection, languageCorrect: languageCorrect, languageCorrected: languageCorrected, languageDrawable: languageDrawable, languagesToDraw: languagesToDraw,
         languageCorrectedPut: languageCorrectedPut, languagePast: languagePast, languageCorrectionAt: languageCorrectionAt, languageView: languageView,
         languageViewSettle: languageViewSettle, languageViewCorrections: languageViewCorrections,

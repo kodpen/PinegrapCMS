@@ -16,7 +16,7 @@ module: picture_translation
 
 ## Which node ids does an animation's word get?
 - `pg_picture_tr_anim_node_id($scene_id, $layer_id)`: no scenes, the layer's own id (as a still); else `<scene id>:<layer id>`, e.g. `s2:l3`; a pair over 64 characters, or a scene id with a colon, `:` and the sha1 of `scene id + "\n" + layer id` (41 characters).
-- A language's document over scenes (PA2) puts the words back by exactly these ids. A layer whose text was dropped as a repeat has no node of its own: it takes the translation of its text's hash, the same string.
+- A language's document over scenes puts the words back by exactly these ids (`picture-text-animation-language.md`). A layer whose text was dropped as a repeat has no node of its own: it takes the translation of the same text.
 
 ## What does animation.save hold?
 - The Save animation dialog's choices, sent by Save to Files (`saveAnimationFile()`, `pg_image_editor_render.js`) in `doc.animation.save`: `edge` (longest side, whole 1-8000), `fps` (1, 10, 15, 20, 24, 25 or 30), `loop` (0 forever, else 0-65535), `dither` and `sound` (true or false). Edge and fps required; any other name refused.

@@ -13,7 +13,7 @@ module: picture_server_draw
 - The editor's readers apply the same rule (`M.languageCorrection()`); a malformed box is not read there, the text is fitted.
 
 ## How is a corrected text drawn?
-- `M.languageDoc(doc, texts, code)` / `pg_picture_tr_language_doc($doc, $texts, $code)` answer `corrected` by layer id, any text layer with a box for the code (its words changed or not). Without a code nothing is read (the old callers' answers are unchanged).
+- `M.languageDoc(doc, texts, code)` / `pg_picture_tr_language_doc($doc, $texts, $code)` answer `corrected` by layer id (an animation's per scene, `picture-text-animation-language.md`), any text layer with a box for the code (its words changed or not). Without a code nothing is read (the old callers' answers are unchanged).
 - `M.languageFitted()` / `pg_picture_tr_language_fitted()` put it with `languageCorrectedPut()` / `pg_picture_tr_language_corrected_put()` in place of the room, wrap and shrink: the correction's size, wrapped between words to its width (`M.languageWrap()`), from its place; narrower than the width it keeps its alignment inside it, moved along its own turned line. No room is read for it; the others' rooms still see its source box.
 - The mark (`fit` 1, "Look by hand") comes from a corrected text only when its turned box runs past the picture by more than half a px; with no picture size never. So a language whose every unfitting text is corrected inside the picture is drawn.
 - The browser (`drawLanguage()` passes `lang.code`) and the server (`pg_picture_tr_server_plan(..., $code)`, its language from the queue row) draw the same numbers; the server's widths are its own.

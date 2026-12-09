@@ -1,0 +1,717 @@
+[
+	{
+		"about": "two scenes: one layer id in each, each scene its own words, put and fitted in its own layers",
+		"code": "de",
+		"motion": true,
+		"doc": {
+			"v": 1,
+			"artboard": {
+				"width": 400,
+				"height": 200
+			},
+			"layers": [
+				{
+					"id": "a",
+					"type": "text",
+					"text": "Sale",
+					"size": 40,
+					"x": 40,
+					"y": 40,
+					"w": 80,
+					"h": 50
+				}
+			],
+			"scene": "s1",
+			"scenes": [
+				{
+					"id": "s1",
+					"name": "One"
+				},
+				{
+					"id": "s2",
+					"name": "Two",
+					"layers": [
+						{
+							"id": "a",
+							"type": "text",
+							"text": "Summer",
+							"size": 20,
+							"x": 40,
+							"y": 100,
+							"w": 60,
+							"h": 25
+						}
+					]
+				}
+			]
+		},
+		"texts": [
+			{
+				"id": "s1:a",
+				"field": "text",
+				"text": "Ausverkauf"
+			},
+			{
+				"id": "s2:a",
+				"field": "text",
+				"text": "Sommer"
+			}
+		],
+		"layers": {
+			"open/a": {
+				"x": 40,
+				"y": 40,
+				"w": 200,
+				"h": 50,
+				"size": 40,
+				"text": "Ausverkauf"
+			},
+			"1/a": {
+				"x": 40,
+				"y": 100,
+				"w": 60,
+				"h": 25,
+				"size": 20,
+				"text": "Sommer"
+			}
+		},
+		"fit": 0
+	},
+	{
+		"about": "a word repeated in a closed scene takes the translation of its text",
+		"code": "de",
+		"motion": true,
+		"doc": {
+			"v": 1,
+			"artboard": {
+				"width": 400,
+				"height": 200
+			},
+			"layers": [
+				{
+					"id": "a",
+					"type": "text",
+					"text": "Sale",
+					"size": 40,
+					"x": 40,
+					"y": 40,
+					"w": 80,
+					"h": 50
+				}
+			],
+			"scene": "s1",
+			"scenes": [
+				{
+					"id": "s1",
+					"name": "One"
+				},
+				{
+					"id": "s2",
+					"name": "Two",
+					"layers": [
+						{
+							"id": "b",
+							"type": "text",
+							"text": " Sale ",
+							"size": 20,
+							"x": 40,
+							"y": 100,
+							"w": 60,
+							"h": 25
+						}
+					]
+				}
+			]
+		},
+		"texts": [
+			{
+				"id": "s1:a",
+				"field": "text",
+				"text": "Rabatt"
+			}
+		],
+		"layers": {
+			"open/a": {
+				"x": 40,
+				"y": 40,
+				"w": 120,
+				"h": 50,
+				"size": 40,
+				"text": "Rabatt"
+			},
+			"1/b": {
+				"x": 40,
+				"y": 100,
+				"w": 60,
+				"h": 25,
+				"size": 20,
+				"text": "Rabatt"
+			}
+		},
+		"fit": 0
+	},
+	{
+		"about": "a text with a size key is fitted at its largest key",
+		"code": "de",
+		"motion": true,
+		"doc": {
+			"v": 1,
+			"artboard": {
+				"width": 400,
+				"height": 200
+			},
+			"layers": [
+				{
+					"id": "a",
+					"type": "text",
+					"text": "Sale",
+					"size": 40,
+					"x": 100,
+					"y": 60,
+					"w": 80,
+					"h": 50,
+					"anim": {
+						"keys": [
+							{
+								"t": 0
+							},
+							{
+								"t": 1000,
+								"scale": 2
+							}
+						]
+					}
+				}
+			],
+			"scene": "s1",
+			"scenes": [
+				{
+					"id": "s1",
+					"name": "One"
+				},
+				{
+					"id": "s2",
+					"name": "Two",
+					"layers": []
+				}
+			]
+		},
+		"texts": [
+			{
+				"id": "s1:a",
+				"field": "text",
+				"text": "Ausverkauf"
+			}
+		],
+		"layers": {
+			"open/a": {
+				"x": 100,
+				"y": 61,
+				"w": 192,
+				"h": 48,
+				"size": 38.4,
+				"text": "Ausverkauf",
+				"anim": {
+					"keys": [
+						{
+							"t": 0
+						},
+						{
+							"t": 1000,
+							"scale": 2
+						}
+					]
+				}
+			}
+		},
+		"fit": 0
+	},
+	{
+		"about": "the same text with no size key grows into its room",
+		"code": "de",
+		"motion": true,
+		"doc": {
+			"v": 1,
+			"artboard": {
+				"width": 400,
+				"height": 200
+			},
+			"layers": [
+				{
+					"id": "a",
+					"type": "text",
+					"text": "Sale",
+					"size": 40,
+					"x": 100,
+					"y": 60,
+					"w": 80,
+					"h": 50
+				}
+			],
+			"scene": "s1",
+			"scenes": [
+				{
+					"id": "s1",
+					"name": "One"
+				},
+				{
+					"id": "s2",
+					"name": "Two",
+					"layers": []
+				}
+			]
+		},
+		"texts": [
+			{
+				"id": "s1:a",
+				"field": "text",
+				"text": "Ausverkauf"
+			}
+		],
+		"layers": {
+			"open/a": {
+				"x": 100,
+				"y": 60,
+				"w": 200,
+				"h": 50,
+				"size": 40,
+				"text": "Ausverkauf"
+			}
+		},
+		"fit": 0
+	},
+	{
+		"about": "typed letters keep their span: the motion is kept, a longer text types faster",
+		"code": "de",
+		"motion": true,
+		"doc": {
+			"v": 1,
+			"artboard": {
+				"width": 400,
+				"height": 200
+			},
+			"layers": [
+				{
+					"id": "a",
+					"type": "text",
+					"text": "Hi",
+					"size": 20,
+					"x": 40,
+					"y": 40,
+					"w": 20,
+					"h": 25,
+					"anim": {
+						"in": {
+							"kind": "type",
+							"ms": 1200,
+							"delay": 0
+						}
+					}
+				}
+			],
+			"scene": "s1",
+			"scenes": [
+				{
+					"id": "s1",
+					"name": "One"
+				},
+				{
+					"id": "s2",
+					"name": "Two",
+					"layers": []
+				}
+			]
+		},
+		"texts": [
+			{
+				"id": "s1:a",
+				"field": "text",
+				"text": "Guten Tag"
+			}
+		],
+		"layers": {
+			"open/a": {
+				"x": 40,
+				"y": 40,
+				"w": 90,
+				"h": 25,
+				"size": 20,
+				"text": "Guten Tag",
+				"anim": {
+					"in": {
+						"kind": "type",
+						"ms": 1200,
+						"delay": 0
+					}
+				}
+			}
+		},
+		"fit": 0
+	},
+	{
+		"about": "a wrapped text keeps its motion",
+		"code": "de",
+		"motion": true,
+		"doc": {
+			"v": 1,
+			"artboard": {
+				"width": 400,
+				"height": 200
+			},
+			"layers": [
+				{
+					"id": "a",
+					"type": "text",
+					"text": "Big summer sale",
+					"size": 40,
+					"x": 20,
+					"y": 40,
+					"w": 300,
+					"h": 50,
+					"anim": {
+						"in": {
+							"kind": "rise",
+							"ms": 600
+						},
+						"loop": {
+							"kind": "pulse",
+							"ms": 1000
+						}
+					}
+				}
+			],
+			"scene": "s1",
+			"scenes": [
+				{
+					"id": "s1",
+					"name": "One"
+				},
+				{
+					"id": "s2",
+					"name": "Two",
+					"layers": []
+				}
+			]
+		},
+		"texts": [
+			{
+				"id": "s1:a",
+				"field": "text",
+				"text": "Grosser Sommer Ausverkauf heute"
+			}
+		],
+		"layers": {
+			"open/a": {
+				"x": 20,
+				"y": 15,
+				"w": 320,
+				"h": 100,
+				"size": 40,
+				"text": "Grosser Sommer\nAusverkauf heute",
+				"anim": {
+					"in": {
+						"kind": "rise",
+						"ms": 600
+					},
+					"loop": {
+						"kind": "pulse",
+						"ms": 1000
+					}
+				}
+			}
+		},
+		"fit": 0
+	},
+	{
+		"about": "a correction in a closed scene is read per layer as in a still",
+		"code": "de",
+		"motion": true,
+		"doc": {
+			"v": 1,
+			"artboard": {
+				"width": 400,
+				"height": 200
+			},
+			"layers": [
+				{
+					"id": "a",
+					"type": "text",
+					"text": "Sale",
+					"size": 40,
+					"x": 40,
+					"y": 40,
+					"w": 80,
+					"h": 50
+				}
+			],
+			"scene": "s1",
+			"scenes": [
+				{
+					"id": "s1",
+					"name": "One"
+				},
+				{
+					"id": "s2",
+					"name": "Two",
+					"layers": [
+						{
+							"id": "a",
+							"type": "text",
+							"text": "Sale now",
+							"size": 40,
+							"x": 150,
+							"y": 80,
+							"w": 160,
+							"h": 50,
+							"corrections": {
+								"de": {
+									"x": 20,
+									"y": 30,
+									"w": 200,
+									"size": 30
+								}
+							}
+						}
+					]
+				}
+			]
+		},
+		"texts": [
+			{
+				"id": "s1:a",
+				"field": "text",
+				"text": "Rabatt"
+			},
+			{
+				"id": "s2:a",
+				"field": "text",
+				"text": "Jetzt grosser Rabatt"
+			}
+		],
+		"layers": {
+			"open/a": {
+				"x": 40,
+				"y": 40,
+				"w": 120,
+				"h": 50,
+				"size": 40,
+				"text": "Rabatt"
+			},
+			"1/a": {
+				"x": 20,
+				"y": 30,
+				"w": 195,
+				"h": 75,
+				"size": 30,
+				"text": "Jetzt grosser\nRabatt"
+			}
+		},
+		"fit": 0
+	},
+	{
+		"about": "a text past its floor in a closed scene marks the copy",
+		"code": "de",
+		"motion": true,
+		"doc": {
+			"v": 1,
+			"artboard": {
+				"width": 400,
+				"height": 200
+			},
+			"layers": [
+				{
+					"id": "a",
+					"type": "text",
+					"text": "Sale",
+					"size": 20,
+					"x": 40,
+					"y": 40,
+					"w": 40,
+					"h": 25
+				}
+			],
+			"scene": "s1",
+			"scenes": [
+				{
+					"id": "s1",
+					"name": "One"
+				},
+				{
+					"id": "s2",
+					"name": "Two",
+					"layers": [
+						{
+							"id": "b",
+							"type": "text",
+							"text": "OK",
+							"size": 40,
+							"x": 180,
+							"y": 80,
+							"w": 40,
+							"h": 50
+						}
+					]
+				}
+			]
+		},
+		"texts": [
+			{
+				"id": "s2:b",
+				"field": "text",
+				"text": "Donaudampfschifffahrtsgesellschaftskapitaenswitwe"
+			}
+		],
+		"layers": {
+			"open/a": {
+				"x": 40,
+				"y": 40,
+				"w": 40,
+				"h": 25,
+				"size": 20,
+				"text": "Sale"
+			},
+			"1/b": {
+				"x": -45,
+				"y": 92.5,
+				"w": 490,
+				"h": 25,
+				"size": 20,
+				"text": "Donaudampfschifffahrtsgesellschaftskapitaenswitwe"
+			}
+		},
+		"fit": 1
+	},
+	{
+		"about": "a scene and layer pair over 64 bytes is put by its sha1 node id",
+		"code": "de",
+		"motion": true,
+		"doc": {
+			"v": 1,
+			"artboard": {
+				"width": 400,
+				"height": 200
+			},
+			"layers": [
+				{
+					"id": "a",
+					"type": "text",
+					"text": "Sale",
+					"size": 40,
+					"x": 40,
+					"y": 40,
+					"w": 80,
+					"h": 50
+				}
+			],
+			"scene": "s1",
+			"scenes": [
+				{
+					"id": "s1",
+					"name": "One"
+				},
+				{
+					"id": "s2",
+					"name": "Two",
+					"layers": [
+						{
+							"id": "lxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+							"type": "text",
+							"text": "Hello",
+							"size": 20,
+							"x": 40,
+							"y": 100,
+							"w": 50,
+							"h": 25
+						}
+					]
+				}
+			]
+		},
+		"texts": [
+			{
+				"id": ":5880070876ec6aa0fcc2f6c94e8df16ea125919a",
+				"field": "text",
+				"text": "Hallo"
+			}
+		],
+		"layers": {
+			"open/a": {
+				"x": 40,
+				"y": 40,
+				"w": 80,
+				"h": 50,
+				"size": 40,
+				"text": "Sale"
+			},
+			"1/lxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": {
+				"x": 40,
+				"y": 100,
+				"w": 50,
+				"h": 25,
+				"size": 20,
+				"text": "Hallo"
+			}
+		},
+		"fit": 0
+	},
+	{
+		"about": "with one scene the node ids are the layer ids",
+		"code": "de",
+		"motion": true,
+		"doc": {
+			"v": 1,
+			"artboard": {
+				"width": 400,
+				"height": 200
+			},
+			"layers": [
+				{
+					"id": "a",
+					"type": "text",
+					"text": "Sale",
+					"size": 40,
+					"x": 40,
+					"y": 40,
+					"w": 80,
+					"h": 50
+				},
+				{
+					"id": "b",
+					"type": "text",
+					"text": "Sale",
+					"size": 20,
+					"x": 40,
+					"y": 120,
+					"w": 40,
+					"h": 25
+				}
+			]
+		},
+		"texts": [
+			{
+				"id": "a",
+				"field": "text",
+				"text": "Rabatt"
+			}
+		],
+		"layers": {
+			"open/a": {
+				"x": 40,
+				"y": 40,
+				"w": 120,
+				"h": 50,
+				"size": 40,
+				"text": "Rabatt"
+			},
+			"open/b": {
+				"x": 40,
+				"y": 120,
+				"w": 60,
+				"h": 25,
+				"size": 20,
+				"text": "Rabatt"
+			}
+		},
+		"fit": 0
+	}
+]
