@@ -235,8 +235,10 @@ if ((isset($_POST['submit_apply_gift_card']) == TRUE) && (ECOMMERCE_GIFT_CARD ==
     // without them (the designer cart saves only the units it drew before a
     // quantity raised in the same post; a visitor may open the checkout
     // without the legacy cart's Checkout button): the order waits for them
-    // instead of issuing cards with no recipient.
-    if (!$is_gateway_return && (ECOMMERCE_GIFT_CARD == true)) {
+    // instead of issuing cards with no recipient. A gift card product issues
+    // its cards whether or not the store accepts gift cards as payment, so
+    // the check does not depend on that switch.
+    if (!$is_gateway_return) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
 
         if (pg_order_gift_card_recipients_missing($_SESSION['ecommerce']['order_id'] ?? 0) > 0) {
