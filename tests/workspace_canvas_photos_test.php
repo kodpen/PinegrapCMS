@@ -180,3 +180,35 @@ function test_workspace_canvas_photos_rows()
 	pg_assert_true(isset($params['version'], $params['photo'], $params['x'], $params['w']), 'version, photo and a box');
 	pg_assert_true(isset($place['returns']['photo']['credit']), 'the answer names the credit');
 }
+
+function test_workspace_canvas_photos_search_page_past_the_end()
+{
+	// Openverse refuses a page past its last one (or past the 240 results a
+	// keyless caller may page through) with 400; that is an empty last page,
+	// not a source that did not answer.
+	foreach (array(400, 404) as $status) {
+		pg_assert_same(array('error' => '', 'photos' => array(), 'more' => false), ws_canvas_photo_search_read('openverse', array('status' => $status, 'body' => '{"detail":"Invalid page."}', 'capped' => false), 13), 'status ' . $status . ': an empty page');
+	}
+
+	pg_assert_same('busy', ws_canvas_photo_search_read('openverse', array('status' => 429, 'body' => '', 'capped' => false), 1)['error'], 'the rate limit stays busy');
+	pg_assert_same('down', ws_canvas_photo_search_read('unsplash', null, 1)['error'], 'nothing came back');
+
+	$answer = json_encode(array('page' => 2, 'page_count' => 3, 'results' => array(workspace_canvas_photos_openverse_raw())));
+	$read = ws_canvas_photo_search_read('openverse', array('status' => 200, 'body' => $answer, 'capped' => false), 2);
+	pg_assert_same(array('', 1, true), array($read['error'], count($read['photos']), $read['more']), 'a usable page');
+}
+
+function test_workspace_canvas_photos_more_within_the_route()
+{
+	$routes = array_column(ws_canvas_api_routes(), null, 'id');
+	$page = array_column($routes['workspace.canvas.photos']['params'], null, 'name')['page'];
+	pg_assert_same(ws_canvas_photo_page_max(), $page['max'], 'the route\'s last page');
+
+	$last = ws_canvas_photo_page_max();
+	$search = json_encode(array('total_pages' => 400, 'results' => array(workspace_canvas_photos_unsplash_raw())));
+	pg_assert_same(false, ws_canvas_photo_search_read('unsplash', array('status' => 200, 'body' => $search, 'capped' => false), $last)['more'], 'no next page the route refuses');
+	pg_assert_same(true, ws_canvas_photo_search_read('unsplash', array('status' => 200, 'body' => $search, 'capped' => false), $last - 1)['more'], 'the page before it has one');
+
+	$popular = json_encode(array_fill(0, 20, workspace_canvas_photos_unsplash_raw()));
+	pg_assert_same(false, ws_canvas_photo_search_read('unsplash', array('status' => 200, 'body' => $popular, 'capped' => false), $last)['more'], 'nor on the popular list');
+}

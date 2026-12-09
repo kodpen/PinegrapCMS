@@ -45,6 +45,17 @@ function ws_canvas_photo_sources()
 }
 
 /**
+ * The last page the search route takes (its page parameter's max): a page
+ * past it is never offered as a next one. Pure.
+ *
+ * @return int
+ */
+function ws_canvas_photo_page_max()
+{
+    return 50;
+}
+
+/**
  * Whether an address may be asked: https on one of the two sources' fixed
  * hosts, without a port, a user or a password. Pure.
  *
@@ -438,6 +449,31 @@ function ws_canvas_stock_refusal($got)
 }
 
 /**
+ * A source's answer to a search page read as the route answers it. A page
+ * the source refuses as unknown (Openverse's 400 past its last page or past
+ * what a keyless caller may page through) is an empty last page; a next page
+ * is offered only within the route's pages. Pure.
+ *
+ * @param string     $source
+ * @param array|null $got  ws_canvas_photo_get()
+ * @param int        $page
+ * @return array error ('' or 'busy', 'down'), photos, more
+ */
+function ws_canvas_photo_search_read($source, $got, $page)
+{
+    $error = ws_canvas_stock_refusal($got);
+
+    if ($error !== '') {
+        return array('error' => ($error === 'missing') ? '' : $error, 'photos' => array(), 'more' => false);
+    }
+
+    $body = json_decode($got['body'], true);
+    $list = ($source === 'unsplash') ? ws_canvas_photo_unsplash_list($body, $page) : ws_canvas_photo_openverse_list($body);
+
+    return array('error' => '', 'photos' => $list['photos'], 'more' => $list['more'] && ((int) $page < ws_canvas_photo_page_max()));
+}
+
+/**
  * A page of a source's search.
  *
  * @param string $source
@@ -450,16 +486,8 @@ function ws_canvas_photo_search($source, $q, $page, $key)
 {
     $unsplash = ($source === 'unsplash');
     $got = ws_canvas_photo_get($unsplash ? ws_canvas_photo_unsplash_search_url($q, $page) : ws_canvas_photo_openverse_search_url($q, $page), $unsplash ? $key : '');
-    $error = ws_canvas_stock_refusal($got);
 
-    if ($error !== '') {
-        return array('error' => ($error === 'missing') ? 'down' : $error, 'photos' => array(), 'more' => false);
-    }
-
-    $body = json_decode($got['body'], true);
-    $list = $unsplash ? ws_canvas_photo_unsplash_list($body, $page) : ws_canvas_photo_openverse_list($body);
-
-    return array('error' => '', 'photos' => $list['photos'], 'more' => $list['more']);
+    return ws_canvas_photo_search_read($source, $got, $page);
 }
 
 /**
