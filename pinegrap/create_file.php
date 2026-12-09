@@ -17,6 +17,15 @@
  */
 
 include('init.php');
+
+// Content over post_max_size empties the whole request; say so instead of
+// drawing the empty form again, which lost the typed content without a word.
+pg_upload_refuse_discarded_body();
+
+// Each field is one value; one sent as a list counts as not given (a type
+// sent as a list ended the request with a fatal error).
+pg_request_single_values(array('name', 'type', 'folder', 'description', 'code', 'design'));
+
 $user = validate_user();
 validate_area_access($user, 'user');
 
@@ -170,7 +179,14 @@ if (!$_POST) {
         function showSummary() {
             var folder = document.getElementById("folder");
             var option = folder.options[folder.selectedIndex];
-            document.getElementById("create_file_summary_name").textContent = document.getElementById("name").value.trim() + "." + document.getElementById("type").value;
+            // A typed copy of the extension is not doubled, as on save.
+            var type = document.getElementById("type").value;
+            var name = document.getElementById("name").value.trim();
+            var suffix = "." + type;
+            if (name.length >= suffix.length && name.slice(-suffix.length).toLowerCase() === suffix) {
+                name = name.slice(0, -suffix.length);
+            }
+            document.getElementById("create_file_summary_name").textContent = name + suffix;
             document.getElementById("create_file_summary_folder").textContent = option ? option.text.trim() : "";
         }
 
@@ -193,20 +209,34 @@ if (!$_POST) {
 
     validate_token_field();
 
-    $type = strtolower($_POST['type']);
-    $name = prepare_file_name($_POST['name'] . '.' . $type);
+    // Only a type of the menu: another posted one ("html") made an empty
+    // file under that extension, with the typed content dropped.
+    $type = pg_create_file_type($_POST['type'] ?? '');
+
+    if ($type === '') {
+        output_error(lang('This file type is not allowed.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
+    $typed_name = pg_create_file_typed_name($_POST['name'] ?? '', $type);
+    $name = prepare_file_name($typed_name);
     $folder = escape($_POST['folder'] ?? '');
     $description = escape($_POST['description'] ?? '');
     $code = isset($_POST['code']) ? $_POST['code'] : '';
+
+    // The file lists join the folder, so a row under a folder that does not
+    // exist (none chosen, or one deleted meanwhile) was a file nobody saw.
+    if (((int) $folder <= 0) || !db_value("SELECT folder_id FROM folder WHERE folder_id = '" . (int) $folder . "'")) {
+        output_error(lang('Sorry, the folder could not be found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
 
     if (!check_edit_access($folder)) {
         output_error(lang('Access denied.'));
     }
 
-    // Creating "shell.php" is uploading it with an extra step. The type is a
-    // posted value, not the menu's, so it is checked with the name.
-    if (pg_upload_name_blocked($_POST['name'] . '.' . $type)) {
-        output_error(h(pg_upload_blocked_message($_POST['name'] . '.' . $type)) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    // Creating "shell.php" is uploading it with an extra step, so the name
+    // as it was typed is checked with its type.
+    if (pg_upload_name_blocked($typed_name)) {
+        output_error(h(pg_upload_blocked_message($typed_name)) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
 
     
@@ -220,7 +250,7 @@ if (!$_POST) {
 
     // Create the file, with the content when the type takes one. A file
     // that could not be written gets no record and no success notice.
-    $content = (is_string($code) && in_array($type, array('json','txt','svg','xml','css','js'))) ? $code : '';
+    $content = is_string($code) ? $code : '';
 
     if (!pg_file_write_whole($file_path, $content)) {
         output_error(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => h($name))) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
