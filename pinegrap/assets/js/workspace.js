@@ -15877,10 +15877,13 @@
             var previous = null;
             var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore);
 
-            // A message deleted leaves no trace in the conversation; a file
-            // of a group is drawn in its head.
+            // A message deleted leaves no trace in the conversation, unless
+            // somebody else had written after it: then its line "This
+            // message was deleted." stays, under its sender and time and
+            // with a name of its own (trace, ws_message_delete_traces()). A
+            // file of a group is drawn in its head.
             self.messages.forEach(function (message) {
-                if (message.deleted || self.drawnInHead(message)) {
+                if ((message.deleted && !message.trace) || self.drawnInHead(message)) {
                     return;
                 }
 
@@ -16052,10 +16055,11 @@
             self.foldAppLines();
         },
 
-        // The newest message still on the screen.
+        // The newest message still on the screen, a deleted one's line
+        // (trace) included.
         lastShown: function () {
             for (var i = this.messages.length - 1; i >= 0; i--) {
-                if (!this.messages[i].deleted && !this.drawnInHead(this.messages[i])) {
+                if ((!this.messages[i].deleted || this.messages[i].trace) && !this.drawnInHead(this.messages[i])) {
                     return this.messages[i];
                 }
             }
@@ -16094,14 +16098,14 @@
             var previous = null;
 
             for (i = index + 1; i < this.messages.length; i++) {
-                if (!this.messages[i].deleted) {
+                if (!this.messages[i].deleted || this.messages[i].trace) {
                     next = this.messages[i];
                     break;
                 }
             }
 
             for (i = index - 1; i >= 0; i--) {
-                if (!this.messages[i].deleted) {
+                if (!this.messages[i].deleted || this.messages[i].trace) {
                     previous = this.messages[i];
                     break;
                 }
@@ -16176,8 +16180,9 @@
             // One author's lines within five minutes read as one group: the
             // face and the name once, a later line's time in the face's
             // column on hover. An answer, a decision, a note, a task and a
-            // voice message start a group of their own.
-            var follow = previous && previous.kind !== 'system' && sameSender(previous, message)
+            // voice message start a group of their own, and so does the line
+            // of a deleted message.
+            var follow = previous && previous.kind !== 'system' && sameSender(previous, message) && !message.deleted
                 && (message.timestamp - previous.timestamp) < 300 && !message.parent_id
                 && message.kind === 'message' && previous.kind !== 'task' && !voiceFile(message.file);
 
@@ -17116,7 +17121,10 @@
 
         // Deleting: in a private channel of one's own there is nobody else,
         // so the message simply goes; elsewhere for oneself only, or - one's
-        // own, or as staff - for everyone. Either way it leaves no trace.
+        // own, or as staff - for everyone. Deleted for everyone after
+        // somebody else wrote, it leaves the line "This message was
+        // deleted." in its place (ws_message_delete_traces()); otherwise it
+        // goes without a trace.
         deleteMessage: function (message) {
             var self = this;
             var alone = self.channel.kind === 'private' && (self.channel.members || []).length <= 1;
@@ -17135,55 +17143,64 @@
             }
 
             var chosen = scopes[scopes.length - 1][0];
-            var details = null;
-
-            if (scopes.length > 1) {
-                details = el('div', 'ws-delete-scopes');
-
-                scopes.forEach(function (scope) {
-                    var id = nextId('ws-del-');
-                    var row = el('div', 'form-field');
-                    var radio = el('input', 'radio');
-                    radio.type = 'radio';
-                    radio.name = 'ws-delete-scope';
-                    radio.id = id;
-                    radio.checked = (scope[0] === chosen);
-                    radio.addEventListener('change', function () { chosen = scope[0]; });
-
-                    var label = el('label', '', scope[1]);
-                    label.htmlFor = id;
-                    row.appendChild(radio);
-                    row.appendChild(label);
-
-                    if (scope[2]) {
-                        row.appendChild(el('div', 'small fg-secondary', scope[2]));
-                    }
-
-                    details.appendChild(row);
-                });
-            }
-
             // A group's head names the files that go with it.
             var group = self.groupFiles(message);
-            var everyone = group ? t('group_delete_confirm', group.length) : t('delete_confirm');
 
-            // A file a task tags stays in the task: the server names the
-            // tasks that keep it, said under the question of a delete for
-            // everyone.
-            var kept = (message.can_delete && (message.file || group))
+            // What a delete for everyone leaves, asked of the server before
+            // the question: the tasks that keep its file, and whether its
+            // line stays.
+            var checked = (message.can_delete && (!alone || message.file || group))
                 ? api('ws_delete_check', { message_id: message.id }).then(function (data) {
-                    return (data && data.kept) || '';
+                    return { kept: (data && data.kept) || '', trace: !!(data && data.trace) };
                 }).catch(function () {
-                    return '';
+                    return { kept: '', trace: false };
                 })
-                : Promise.resolve('');
+                : Promise.resolve({ kept: '', trace: false });
 
-            kept.then(function (line) {
-                if (line) {
+            checked.then(function (found) {
+                var details = null;
+
+                if (scopes.length > 1) {
+                    details = el('div', 'ws-delete-scopes');
+
+                    scopes.forEach(function (scope) {
+                        var id = nextId('ws-del-');
+                        var row = el('div', 'form-field');
+                        var radio = el('input', 'radio');
+                        radio.type = 'radio';
+                        radio.name = 'ws-delete-scope';
+                        radio.id = id;
+                        radio.checked = (scope[0] === chosen);
+                        radio.addEventListener('change', function () { chosen = scope[0]; });
+
+                        var label = el('label', '', scope[1]);
+                        label.htmlFor = id;
+                        row.appendChild(radio);
+                        row.appendChild(label);
+
+                        // "Without a trace" is not said of a message whose
+                        // line stays: the note under the choices says so.
+                        var help = (scope[0] === 'everyone' && found.trace) ? '' : scope[2];
+
+                        if (help) {
+                            row.appendChild(el('div', 'small fg-secondary', help));
+                        }
+
+                        details.appendChild(row);
+                    });
+                }
+
+                // Under the question of a delete for everyone: a file a task
+                // tags stays in the task, and the line that stays.
+                [[found.kept, 'data-ws-delete-kept'], [found.trace ? t('delete_trace') : '', 'data-ws-delete-trace']].forEach(function (pair) {
+                    if (!pair[0]) {
+                        return;
+                    }
+
                     var box = el('div', '');
-                    var note = el('p', 'small fg-secondary mb-0', line);
+                    var note = el('p', 'small fg-secondary mb-0', pair[0]);
 
-                    note.setAttribute('data-ws-delete-kept', '');
+                    note.setAttribute(pair[1], '');
 
                     if (details) {
                         box.appendChild(details);
@@ -17192,7 +17209,9 @@
 
                     box.appendChild(note);
                     details = box;
-                }
+                });
+
+                var everyone = group ? t('group_delete_confirm', group.length) : (found.trace ? t('delete_which') : t('delete_confirm'));
 
                 return ask(scopes.length > 1 ? t('delete_which') : (chosen === 'me' ? t('delete_for_me_confirm') : everyone), t('delete'), true, details);
             }).then(function (yes) {
@@ -17200,11 +17219,12 @@
                     return;
                 }
 
-                api('ws_delete', { message_id: message.id, scope: chosen }).then(function () {
+                api('ws_delete', { message_id: message.id, scope: chosen }).then(function (data) {
                     (group || []).forEach(function (item) {
                         item.deleted = true;
                     });
                     message.deleted = true;
+                    message.trace = (chosen === 'everyone') && !!(data && data.trace);
                     message.html = '';
                     message.file = null;
                     self.replaceMessage(message);
@@ -18503,7 +18523,7 @@
                     previous = null;
 
                     for (var k = i - 1; k >= 0; k--) {
-                        if (!this.messages[k].deleted) {
+                        if (!this.messages[k].deleted || this.messages[k].trace) {
                             previous = this.messages[k];
                             break;
                         }
@@ -18522,8 +18542,10 @@
                 return;
             }
 
-            // Deleted: it goes from the conversation without a trace.
-            if (message.deleted) {
+            // Deleted: it goes from the conversation without a trace, or
+            // stays as its line under its own name and time when somebody
+            // else had written after it.
+            if (message.deleted && !message.trace) {
                 this.removeMessageNode(message.id);
                 return;
             }
@@ -27582,7 +27604,7 @@
                             return;
                         }
 
-                        if (message.deleted) {
+                        if (message.deleted && !message.trace) {
                             return;
                         }
 

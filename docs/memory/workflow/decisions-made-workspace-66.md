@@ -12,7 +12,7 @@ description: Decisions made, workspace part 66 (2026-12-09): a deleted message l
 - His reason: "hatalı yazılan mesaj silinmek istendiğinde iz kalması gereksiz kanalı şişirebilir ancak mesaj eklendikten sonra birisi kanala yazmışsa iz bırakmadan silmek 2. kişinin kafasını karıştırır."
 - Decided: a message deleted while nobody else has written after it leaves nothing; one deleted after somebody else wrote leaves a line that a message was deleted, never its words. Before, every deleted message went without a trace.
 - The architect's part, not his words: who counts as somebody else (a person, a guest, an e-mail, an agent; not a system line or an application that is no agent), the time of the delete as the measure, deletes made before the step left as they are, a staff delete under the same rule, the sentence in the delete confirmation.
-- Plan: `plans/workspace-delete-trace.md`. A finding that a deleted message "still shows" is answered by this entry.
+- Behaviour: `workspace/message-delete-trace.md`. A finding that a deleted message "still shows" is answered by this entry.
 
 ## What changes in the # list and for Ctrl+F? (owner, 2026-12-09, his direct word)
 - What he met: told of "message 1208" he could not reach it by its number, and Ctrl+F pressed in the agent channel to find a word opened the writing box's find and replace: "bu arama kutusu aşağıya yapışık ve mimar defalarca geçmiş olsa bile bulamıyor mesajlarda".

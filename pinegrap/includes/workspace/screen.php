@@ -700,6 +700,8 @@ function ws_js_strings()
         'delete_for_me_confirm'  => lang('Delete this message from your view? The others still see it.'),
         'delete_for_everyone'    => lang('Delete for everyone'),
         'delete_for_everyone_help' => lang('It goes from the conversation for everyone, without a trace.'),
+        // A delete for everyone after somebody else wrote (ws_message_delete_traces()).
+        'delete_trace'           => lang('Somebody wrote after this message: a line saying it was deleted stays in its place.'),
         'seen_by_read'           => lang('Seen'),
         'seen_by_not_yet'        => lang('Not seen yet'),
         'seen_by_none'           => lang('Nobody has seen it yet.'),
