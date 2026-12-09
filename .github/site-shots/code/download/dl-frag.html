@@ -1,0 +1,105 @@
+<section id="ways" class="bg-body bg-gradient bg-c" aria-labelledby="ways-title">
+<div class="container py-100">
+<div class="pg-section-head text-center mb-9">
+<span class="pg-kicker">Four ways in</span>
+<h2 class="text-5xl" id="ways-title">Choose how the files reach your server</h2>
+</div>
+<div id="nx-dl-ways" class="nx-dl-ways">
+<ol class="nx-dl-tabs" role="tablist" aria-label="Ways to install">
+<li><button type="button" role="tab" aria-selected="true" data-way="zip"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i><b>Release archive</b><span class="nx-dl-chip">Recommended</span><small>Download the ZIP of the latest release, unpack it and upload the files over FTP or your hosting panel's file manager.</small><em></em></button></li>
+<li><button type="button" role="tab" aria-selected="false" data-way="assistant"><i class="bi bi-magic" aria-hidden="true"></i><b>Download assistant</b><small>One PHP file in your web root fetches the software onto the server, starts the installer, and later updates the site.</small><em></em></button></li>
+<li><button type="button" role="tab" aria-selected="false" data-way="docker"><i class="bi bi-box-seam" aria-hidden="true"></i><b>Docker</b><span class="nx-dl-chip is-new">2026.11.0</span><small>The site, its web server, the general job and the database start with one command. The first start can install the site without the wizard.</small><em></em></button></li>
+<li><button type="button" role="tab" aria-selected="false" data-way="git"><i class="bi bi-git" aria-hidden="true"></i><b>Clone with Git</b><small>For developers and contributors: clone the repository and serve it from your document root.</small><em></em></button></li>
+</ol>
+<div class="nx-dl-term" role="tabpanel" aria-live="polite">
+<div class="nx-dl-term-bar"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><em class="nx-dl-term-t">Release archive</em><button type="button" class="nx-dl-copy" hidden><i class="bi bi-copy" aria-hidden="true"></i><span>Copy</span></button></div>
+<div class="nx-dl-term-body"><ol class="nx-dl-lines"></ol></div>
+<div class="nx-dl-term-foot"><a class="nx-dl-go theme-accent btn-solid btn-sm rounded-pill" href="https://github.com/kodpen/PinegrapCMS/releases/latest" target="_blank" rel="noopener" role="button"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i><span>Latest release on GitHub</span></a></div>
+</div>
+</div>
+</div>
+</section>
+<section id="requirements" class="bg-body bg-gradient bg-d" aria-labelledby="req-title">
+<div class="container py-100">
+<div class="row g-9 align-items-center">
+<div class="col-12 lg:col-5">
+<span class="pg-kicker">Requirements</span>
+<h2 class="text-5xl mb-4" id="req-title">Ordinary PHP hosting is enough</h2>
+<p class="text-lg fw-light">No Composer, no build step, no node_modules. From a shared cPanel account to a dedicated IIS server, the installer checks your server before it starts.</p>
+<a class="theme-inverse btn-subtle rounded-pill" href="/installation#requirements" role="button"><i class="bi bi-book" aria-hidden="true"></i><span>Requirements in the docs</span></a>
+</div>
+<div class="col-12 lg:col-7">
+<div id="nx-dl-check" class="nx-dl-check">
+<div class="nx-dl-check-h"><i class="bi bi-clipboard-check" aria-hidden="true"></i><b>Server check</b><span class="nx-dl-check-s">Checking…</span></div>
+<ul class="nx-dl-check-list">
+<li style="--i:0"><i class="bi bi-filetype-php" aria-hidden="true"></i><span><b>PHP</b><small>7.1 up to 8.6</small></span><em>Required</em></li>
+<li style="--i:1"><i class="bi bi-database" aria-hidden="true"></i><span><b>Database</b><small>MySQL 5.7 or later, or MariaDB 10.2 or later</small></span><em>Required</em></li>
+<li style="--i:2"><i class="bi bi-hdd-network" aria-hidden="true"></i><span><b>Web server</b><small>Apache, Nginx or IIS; .htaccess and web.config included</small></span><em>Required</em></li>
+<li style="--i:3"><i class="bi bi-puzzle" aria-hidden="true"></i><span><b>Extensions</b><small>mysqli, gd, curl, mbstring</small></span><em>Required</em></li>
+<li style="--i:4" class="is-rec"><i class="bi bi-plus-circle" aria-hidden="true"></i><span><b>zip and openssl</b><small>For updates from the panel</small></span><em>Recommended</em></li>
+<li style="--i:5" class="is-rec"><i class="bi bi-clock" aria-hidden="true"></i><span><b>Cron</b><small>For scheduled jobs, e-mail and backups</small></span><em>Recommended</em></li>
+</ul>
+<div class="nx-dl-check-ok"><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>Ready to install</span></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section id="install" class="bg-body bg-gradient bg-e" aria-labelledby="install-title">
+<div class="container py-100">
+<div class="pg-section-head text-center mb-9">
+<span class="pg-kicker">Installation</span>
+<h2 class="text-5xl" id="install-title">From upload to your first day</h2>
+<p class="text-lg fw-light">The installer creates the database, writes data/config.php with its encryption key, and sets up a starter site or a design of your choice.</p>
+</div>
+<ol class="nx-dl-steps">
+<li><span class="nx-dl-n">1</span><h3>Upload the files</h3><p>Into your document root or a subdirectory. The bundled .htaccess (Apache) and web.config (IIS) handle the addresses.</p></li>
+<li><span class="nx-dl-n">2</span><h3>Create an empty database</h3><p>A MySQL or MariaDB database and a user with full privileges on it.</p></li>
+<li class="is-wide"><span class="nx-dl-n">3</span><h3>Run the installer</h3><p>Open your-domain.com/pinegrap/install/ and follow six short steps.</p>
+<div id="nx-dl-wiz" class="nx-dl-wiz" aria-hidden="true">
+<span>Source</span><span>Language</span><span>Design</span><span>Database</span><span>Administrator</span><span>Install</span>
+</div>
+</li>
+<li><span class="nx-dl-n">4</span><h3>Set up the scheduled jobs</h3><p>The general job publishes on time, sends queued e-mail and webhooks, runs Workspace actions and backups.</p>
+<div class="pg-cmd"><code id="cmd-cron">* * * * * php /path/to/pinegrap/job.php</code><button class="theme-inverse btn-subtle btn-sm rounded-pill pg-copy" type="button" data-pg-copy="#cmd-cron"><i class="bi bi-copy" aria-hidden="true"></i><span class="pg-copy-label">Copy</span></button></div>
+</li>
+</ol>
+<div class="nx-dl-new">
+<p class="nx-dl-new-k"><span class="nx-dl-chip is-new">2026.11.0</span><span>New in the installer</span></p>
+<ul>
+<li><i class="bi bi-palette" aria-hidden="true"></i><b>Ready themes</b><span>A look and a colour palette chosen together, right in the design step.</span></li>
+<li><i class="bi bi-eye" aria-hidden="true"></i><b>Live previews</b><span>Real pages of every template, with a tour of each page and e-mail, before you choose.</span></li>
+<li><i class="bi bi-sunrise" aria-hidden="true"></i><b>Your first day</b><span>The last screen signs you in and opens the new dashboard with "Set up your site".</span></li>
+</ul>
+</div>
+<p class="text-center mt-7 mb-0"><a href="/installation">Read the full installation guide</a></p>
+</div>
+</section>
+<section id="updates" class="bg-body bg-gradient bg-a" aria-labelledby="updates-title">
+<div class="container py-100">
+<div class="row g-9 align-items-center">
+<div class="col-12 lg:col-5">
+<span class="pg-kicker">Staying current</span>
+<h2 class="text-5xl mb-4" id="updates-title">Updates arrive in the panel</h2>
+<p class="text-lg fw-light">Pinegrap updates itself from the control panel. Database changes ship as versioned upgrade steps, so there is no SQL to run by hand. Every release is described in the <a href="/changelog">release notes</a>.</p>
+<a class="theme-inverse btn-subtle rounded-pill" href="/system#software-update" role="button"><i class="bi bi-book" aria-hidden="true"></i><span>Updates in the docs</span></a>
+</div>
+<div class="col-12 lg:col-7">
+<div id="nx-dl-upd" class="nx-dl-upd">
+<div class="nx-dl-upd-h"><i class="bi bi-arrow-repeat" aria-hidden="true"></i><b>Software Update</b><span class="nx-dl-chip">Stable</span></div>
+<ol>
+<li style="--i:0"><b>Package checked</b><span>Verified TLS, file integrity against the release on GitHub</span></li>
+<li style="--i:1"><b>Backup taken</b><span>The files it replaces and the database, saved first</span><span class="nx-dl-chip is-new">2026.11.0</span></li>
+<li style="--i:2"><b>Files installed</b><span>The data folder stays as it is</span></li>
+<li style="--i:3"><b>Upgrade steps run</b><span>Versioned database changes, no manual SQL</span></li>
+</ol>
+<div class="nx-dl-upd-bar"><i></i></div>
+</div>
+<ul class="nx-dl-facts">
+<li><i class="bi bi-signpost-split" aria-hidden="true"></i><span><b>Stable or Beta</b> Pick the channel that suits the site.</span></li>
+<li><i class="bi bi-wrench-adjustable" aria-hidden="true"></i><span><b>Repair Software</b> Reinstall the release over damaged files, or roll back to the backup.</span></li>
+</ul>
+</div>
+</div>
+</div>
+</section>
