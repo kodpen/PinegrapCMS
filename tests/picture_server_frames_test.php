@@ -85,9 +85,11 @@ function test_picture_frames_set_twin()
 		. 'var keys = { gif: "gif", png: "apng", webp: "webp", mp4: "mp4", webm: "webm" };' . "\n"
 		. 'console.log(JSON.stringify(cases.map(function (c) {' . "\n"
 		. '  var set = M.languageAnimSet({ format: keys[c.format], save: c.save });' . "\n"
-		. '  if (!set || ["gif", "apng", "webp"].indexOf(set.format) < 0) { return null; }' . "\n"
-		. '  var size = M.animSize(M.saveSize(c.doc), set.edge, M.ANIM_FORMATS[set.format].even);' . "\n"
-		. '  return { format: set.format, extension: c.format, w: size.w, h: size.h, count: M.animFrames(M.sceneTotal(c.doc), set.fps), fps: set.fps, loop: set.loop, dither: set.dither };' . "\n"
+		. '  if (!set) { return null; }' . "\n"
+		. '  var size = M.animSize(M.saveSize(c.doc), set.edge, M.ANIM_FORMATS[set.format].even), ms = M.sceneTotal(c.doc);' . "\n"
+		. '  var out = { format: set.format, extension: c.format, w: size.w, h: size.h, count: M.animFrames(ms, set.fps), fps: set.fps, loop: set.loop, dither: set.dither };' . "\n"
+		. '  if (M.ANIM_FORMATS[set.format].video) { out.sound = set.sound; out.bitrate = M.animBitrate(size, set.fps); out.ms = ms; }' . "\n"
+		. '  return out;' . "\n"
 		. '})));' . "\n";
 	$file = tempnam(sys_get_temp_dir(), 'pgframes');
 	file_put_contents($file, $script);
@@ -260,6 +262,47 @@ function test_picture_frames_runs()
 	pg_assert_false(is_dir($dir), 'the folder is cleared');
 }
 
+// A video's runs: no samples, each frame in order handed to the keep (a
+// PNG in the row's folder), the job written between runs with its
+// failure; a frame not kept stops the run.
+function test_picture_frames_runs_video()
+{
+	$dir = sys_get_temp_dir() . '/pgframesv' . mt_rand();
+	$job = array('stamp' => 'abc', 'started' => time(), 'count' => 5, 'next' => 0, 'sampled' => 0, 'enc' => array('video' => 'mp4'));
+	$kept = array();
+	$keep = function ($i, $image) use (&$kept) {
+		$kept[] = array($i, $image);
+
+		return true;
+	};
+	$paint = function ($i) {
+		return 'frame ' . $i;
+	};
+	$now = 0.0;
+	$clock = function () use (&$now) {
+		$now += 1.0;
+
+		return $now;
+	};
+
+	pg_assert_same('', pg_picture_tr_frames_step($job, $paint, 6.0, $clock, $keep), 'the first run');
+	pg_assert_same(array(array(0, 'frame 0'), array(1, 'frame 1'), array(2, 'frame 2')), $kept, 'no samples, the frames in order');
+	pg_assert_same(array(0, 3), array($job['sampled'], $job['next']), 'where it stopped');
+
+	$job['failed'] = 'run';
+	pg_assert_true(pg_picture_tr_frames_write($dir, $job), 'kept');
+	pg_assert_same('run', pg_picture_tr_frames_read($dir)['failed'], 'a failed ffmpeg is read again');
+
+	pg_assert_same('write', pg_picture_tr_frames_step($job, $paint, 100.0, function () {
+		return 0.0;
+	}, function () {
+		return false;
+	}), 'a frame not kept');
+	pg_assert_same(3, $job['next'], 'and not counted');
+
+	pg_picture_tr_frames_clear($dir);
+}
+
 // The folders: one per row, a bad job reads as none, an old folder is
 // swept.
 function test_picture_frames_folders()
@@ -297,6 +340,8 @@ function test_picture_frames_queue_switch()
 	pg_assert_contains("OR SUBSTRING_INDEX(LOWER(f.name), '.', -1) IN ('gif', 'png', 'webp')", $server, 'a picture animation is let in');
 	pg_assert_contains('AND (NOT EXISTS (SELECT 1 FROM file_versions v', $server, 'a video is still left out');
 	pg_assert_false(strpos($stills, 'SUBSTRING_INDEX') !== false, 'the footer\'s tag still leaves every animation out');
+	pg_assert_contains("OR SUBSTRING_INDEX(LOWER(f.name), '.', -1) IN ('gif', 'png', 'webp', 'mp4', 'webm')", pg_picture_tr_queue_sql(array('de'), 200, 'video'), 'with ffmpeg a video is let in');
+	pg_assert_false(strpos($server, "'mp4'") !== false, 'without it a video is not');
 	pg_assert_false(strpos(pg_picture_tr_queue_sql(array('de'), 200), 'file_versions') !== false, 'the queue view lists them all');
 
 	$mark = tempnam(sys_get_temp_dir(), 'pgpicmark');
@@ -312,7 +357,8 @@ function test_picture_frames_queue_switch()
 
 	$body = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
 
-	pg_assert_contains("null, null, pg_file_versions_ready() ? 'server' : true);", $body, 'the job passes the switch');
+	pg_assert_contains("null, null, pg_file_versions_ready() ? \$animations : true);", $body, 'the job passes the switch');
+	pg_assert_contains("\$animations = (!empty(\$ffmpeg['mp4']) || !empty(\$ffmpeg['webm'])) ? 'video' : 'server';", $body, 'videos only where ffmpeg makes one');
 	pg_assert_contains('pg_picture_tr_frames_sweep();', $body, 'the job sweeps the old folders');
 	pg_assert_contains("return pg_picture_tr_frames_row(\$row, \$live, \$can, \$until);", $body, 'an animation\'s row is made in runs');
 }
@@ -357,4 +403,49 @@ function test_picture_frames_paint_with_imagick()
 
 	pg_image_draw_film_release($tiles);
 	pg_assert_same(array(), $tiles, 'the tiles let go');
+}
+
+// Where Imagick and ffmpeg are both here: a video's frames kept as PNG
+// files flattened over white, then written by ffmpeg as an MP4 whose
+// first frame is white where the frame was see-through.
+function test_picture_frames_video_png_ffmpeg()
+{
+	$ffmpeg = pg_ffmpeg_can();
+
+	if (!class_exists('Imagick') || empty($ffmpeg['mp4'])) {
+		pg_assert_true(true, 'no Imagick or no ffmpeg making MP4 here');
+
+		return;
+	}
+
+	$dir = sys_get_temp_dir() . '/pgframesff' . mt_rand();
+
+	for ($i = 0; $i < 4; $i++) {
+		$frame = new Imagick();
+		$frame->newImage(32, 18, new ImagickPixel('transparent'));
+		$draw = new ImagickDraw();
+		$draw->setFillColor(new ImagickPixel('#0000ff'));
+		$draw->rectangle(16, 0, 31, 17);
+		$frame->drawImage($draw);
+		pg_assert_true(pg_picture_tr_frames_png($dir, $i, $frame), 'frame ' . $i . ' kept');
+		$frame->clear();
+	}
+
+	$png = new Imagick($dir . '/f00000.png');
+	$left = $png->getImagePixelColor(4, 9)->getColor();
+	pg_assert_same(array(255, 255, 255), array($left['r'], $left['g'], $left['b']), 'flattened over white');
+
+	$out = $dir . '/out.mp4';
+	$set = array('format' => 'mp4', 'w' => 32, 'h' => 18, 'fps' => 10, 'bitrate' => 250000, 'ms' => 400);
+
+	pg_assert_same('', pg_ffmpeg_video($ffmpeg['binary'], $set, $dir, array(), $out), 'written');
+	pg_assert_same('mp4', pg_image_editor_animation_type((string) @file_get_contents($out)), 'an MP4');
+
+	$still = $dir . '/still.png';
+	pg_ffmpeg_run($ffmpeg['binary'], array('-nostdin', '-loglevel', 'error', '-protocol_whitelist', 'file,pipe', '-i', 'file:' . $out, '-frames:v', '1', 'file:' . $still), 20);
+	$first = is_file($still) ? new Imagick($still) : null;
+	$white = $first ? $first->getImagePixelColor(4, 9)->getColor() : array('r' => 0, 'g' => 0, 'b' => 0);
+	pg_assert_true(($white['r'] > 230) && ($white['g'] > 230) && ($white['b'] > 230), 'the see-through half is white in the video');
+
+	pg_picture_tr_frames_clear($dir);
 }

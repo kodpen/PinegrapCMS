@@ -5,9 +5,9 @@ module: picture_server_frames
 ---
 
 ## Which animations does the server make?
-- Owner (2026-12-09, `workflow/decisions-made-product-195.md`): GIF, APNG and WebP by own code on every host. Since PS2 of `plans/picture-text-animation.md` the translation job makes them; MP4 and WebM still wait for an open panel (plan step PS4).
-- The job's query is `pg_picture_tr_queue_sql(…, 'server')`: a file whose newest version is an animation is listed only when its name ends in `.gif`, `.png` or `.webp`. The footer's tag still passes `false` (every animation left out).
-- The row's format is read from the document's `animation.format`; a video that got through answers `save`, not drawn.
+- Owner (2026-12-09, `workflow/decisions-made-product-195.md`): GIF, APNG and WebP by own code on every host. Since PS2 of `plans/picture-text-animation.md` the translation job makes them; MP4 and WebM through the host's ffmpeg since PS4 (`picture-text-animation-video.md`).
+- The job's query is `pg_picture_tr_queue_sql(…, 'server')`: a file whose newest version is an animation is listed only when its name ends in `.gif`, `.png` or `.webp`; with `'video'` (ffmpeg makes MP4 or WebM) `.mp4` and `.webm` too. The footer's tag still passes `false` (every animation left out).
+- The row's format is read from the document's `animation.format`.
 
 ## How is a copy made?
 - `pg_picture_tr_server_draw_row()` sends an animation's row to `pg_picture_tr_frames_row()` (`includes/fn/picture_server_frames.php`, loaded by `picture_server_draw.php`).

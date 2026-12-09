@@ -1,0 +1,233 @@
+[
+ {
+  "name": "one sound inside the timeline",
+  "total": 4000,
+  "sounds": [
+   {
+    "id": "s1",
+    "fileId": 7,
+    "name": "a.mp3",
+    "src": "/files/a.mp3",
+    "length": 10000,
+    "start": 500,
+    "from": 1000,
+    "to": 3000,
+    "volume": 0.8
+   }
+  ],
+  "want": [
+   {
+    "src": "/files/a.mp3",
+    "when": 500,
+    "offset": 1000,
+    "dur": 2000,
+    "gains": [
+     [
+      500,
+      0.8
+     ],
+     [
+      2500,
+      0.8
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "fades, and a sound cut at the end",
+  "total": 3000,
+  "sounds": [
+   {
+    "id": "s1",
+    "fileId": 7,
+    "src": "/files/a.mp3",
+    "length": 5000,
+    "start": 1000,
+    "from": 0,
+    "to": 5000,
+    "volume": 1,
+    "fadeIn": 500,
+    "fadeOut": 1000
+   }
+  ],
+  "want": [
+   {
+    "src": "/files/a.mp3",
+    "when": 1000,
+    "offset": 0,
+    "dur": 2000,
+    "gains": [
+     [
+      1000,
+      0
+     ],
+     [
+      1500,
+      1
+     ],
+     [
+      3000,
+      1
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "muted, silent, past the end and without id left out",
+  "total": 2000,
+  "sounds": [
+   {
+    "id": "m",
+    "fileId": 1,
+    "src": "/files/m.mp3",
+    "length": 1000,
+    "to": 1000,
+    "muted": true
+   },
+   {
+    "id": "q",
+    "fileId": 2,
+    "src": "/files/q.mp3",
+    "length": 1000,
+    "to": 1000,
+    "volume": 0
+   },
+   {
+    "id": "p",
+    "fileId": 3,
+    "src": "/files/p.mp3",
+    "length": 1000,
+    "to": 1000,
+    "start": 2500
+   },
+   {
+    "fileId": 4,
+    "src": "/files/n.mp3",
+    "length": 1000,
+    "to": 1000
+   },
+   {
+    "id": "e",
+    "fileId": 5,
+    "src": "",
+    "length": 1000,
+    "to": 1000
+   },
+   {
+    "id": "k",
+    "fileId": 6,
+    "src": "/files/k.wav",
+    "length": 1500,
+    "to": 1500,
+    "fadeIn": 300,
+    "fadeOut": 300,
+    "volume": 0.5
+   }
+  ],
+  "want": [
+   {
+    "src": "/files/k.wav",
+    "when": 0,
+    "offset": 0,
+    "dur": 1500,
+    "gains": [
+     [
+      0,
+      0
+     ],
+     [
+      300,
+      0.5
+     ],
+     [
+      1200,
+      0.5
+     ],
+     [
+      1500,
+      0
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "numbers put in range",
+  "total": 1000,
+  "sounds": [
+   {
+    "id": "r",
+    "fileId": 9,
+    "src": "/files/r.ogg",
+    "length": "800",
+    "from": -5,
+    "to": 9000,
+    "start": -100,
+    "volume": 3,
+    "fadeIn": 2000
+   }
+  ],
+  "want": [
+   {
+    "src": "/files/r.ogg",
+    "when": 0,
+    "offset": 0,
+    "dur": 800,
+    "gains": [
+     [
+      0,
+      0
+     ],
+     [
+      800,
+      1
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "fades that meet",
+  "total": 5000,
+  "sounds": [
+   {
+    "id": "f",
+    "fileId": 8,
+    "src": "/files/f.mp3",
+    "length": 1000,
+    "to": 1000,
+    "fadeIn": 800,
+    "fadeOut": 800,
+    "volume": 1
+   }
+  ],
+  "want": [
+   {
+    "src": "/files/f.mp3",
+    "when": 0,
+    "offset": 0,
+    "dur": 1000,
+    "gains": [
+     [
+      0,
+      0
+     ],
+     [
+      200,
+      0.25
+     ],
+     [
+      800,
+      0.25
+     ],
+     [
+      1000,
+      0
+     ]
+    ]
+   }
+  ]
+ }
+]
