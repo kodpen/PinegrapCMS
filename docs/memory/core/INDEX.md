@@ -203,6 +203,7 @@
 - php85-log-warnings-already-fixed.md: Four files of the owner's PHP 8.5 error log (duplicate_products, get_file, view_order, designer_ai) whose warnings were already fixed on development between 4 and 13 November 2026, with the PR of each
 - phpmailer-embedding.md: Which PHPMailer the product loads (6.12.0 from includes/phpmailer/src), the unloaded 5.2.22 files beside it, and why both are quiet on PHP 8.5 (#9470)
 - picture-motion-twin.md: The server's PHP twin of the Artifact Canvas motion (#14678): presets, keyframes, a group's keys, Attach to, scenes and transitions at one moment; shared fixtures; what it does not hold
+- picture-text-animation-clips.md: A clip layer in a translated animation the server makes (PS5, #14719): frames read by the host's ffmpeg from the animation's own folder, effects, frame, transition and sound as the browser's
 - picture-text-animation-copy.md: An animation's language copy made in the Artifact Canvas (PA3, #14699): words written at its save, the Languages list's progress and Cancel, action picture_language_animation, who makes it
 - picture-text-animation-language.md: An animation's language document over its scenes (PA2, #14693): words by node id, a repeat by its text, each scene fitted alone, size keys, typed letters, corrections
 - picture-text-animation-queue.md: An animation's copy in "Draw the waiting pictures" and the background draw (PA4, #14709): kind and length, progress, Stop keeping nothing, too large to copy, the bound of frames times pixels

@@ -422,6 +422,7 @@ description: Generated from the module field of the memory files: each includes/
 - `pick_waves`: [[pick-pack-waves]]
 - `picker`: [[bug-hunt-areas-file-picker-search]], [[bug-hunt-areas-picker]], [[office-docx-picture-bar]], [[picker-all-list-dialog]], [[picker-designer-bridge]], [[picker-dialog]], [[picker-editor-bridge]], [[picker-field]], [[picker-folder-zero-and-name-case]], [[picker-overview]], [[picker-page-fields-screens]], [[picker-pages]], [[picker-registry]], [[picker-remaining-screens]], [[picker-site-lists]], [[picker-upload]], [[picker-user-folders]], [[settings-picker-field]]
 - `picker_all`: [[picker-all-list-server]]
+- `picture_clip`: [[picture-text-animation-clips]]
 - `picture_file_actions`: [[picture-tiles-file-actions]]
 - `picture_motion`: [[picture-motion-twin]]
 - `picture_server_draw`: [[picture-text-auto-draw]], [[picture-text-auto-server]], [[picture-text-fit-correct]], [[picture-text-fit-room]], [[picture-text-fit-wrap]]
