@@ -131,7 +131,6 @@
 - workspace-api-catch-up-flows.md: Plan workspace-api-catch-up, the Flows chain GF1 to GF8: catalogue shapes, choice lists, an assistant job read, last and next run, events, draft patch, saved templates, the web address
 - workspace-api-catch-up-rest.md: Plan workspace-api-catch-up, the chain GO1 to GO11: mail fields and reminders, a table's card, office files as cells, canvas groups, .pptx and animation, small reads
 - workspace-api-catch-up.md: Plan (owner 2026-12-07): what the Workspace gained since mid-November and the external API and MCP do not reach yet; four chains of steps (board, Flows, the rest, direct messages)
-- workspace-delete-trace.md: Plan (owner 2026-12-09): a deleted Workspace message leaves the line "This message was deleted." only when somebody else had written after it; one step, DT1
 - workspace-document-note.md: Plan (owner 2026-12-04): a document written in a channel is a note; Insert's "Document" opens the note window with "Save as a note" or "Send as Word"; a note downloads as a Word file; steps DN1-DN3
 - workspace-hash-list-screen.md: How the new # list of Workspace writing boxes is put together (plan workspace-hash-list): Recent, the kinds as cells, grouped results, the row and its end, the key line; the find and replace bar
 - workspace-hash-list.md: Plan (owner 2026-12-09): the # list of Workspace writing boxes in a new make-up, a Message kind found by number, Ctrl+F searching the channel, find and replace as a bar; HP1 to HP3
