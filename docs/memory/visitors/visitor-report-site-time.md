@@ -10,11 +10,12 @@ module: site_time_sql
 
 ## What does pg_site_time_sql() do?
 - `includes/fn/site_time_sql.php`, pure. `pg_site_time_shifts($from, $to, $zone, $now)` lists, from `DateTimeZone::getTransitions()`, the shift (zone offset at that moment minus the session offset `date('Z')` now) per segment of the window, equal neighbours merged.
-- `pg_site_time_sql($column, $format, $from, $to)` gives `FROM_UNIXTIME(col, fmt)` when every shift is 0, `FROM_UNIXTIME(col ± d, fmt)` for one shift (a window wholly in the other season), else `FROM_UNIXTIME(CASE WHEN col < t1 THEN col + d0 ... ELSE col + dn END, fmt)`.
+- `pg_site_time_sql($column, $format, $from, $to)` gives `FROM_UNIXTIME(col, fmt)` when every shift is 0, `FROM_UNIXTIME(col + d, fmt)` for one shift (a window wholly in the other season), else `FROM_UNIXTIME(CASE WHEN col < t1 THEN col + d0 ... ELSE col + dn END, fmt)`.
+- A shift back is written `CAST(col AS SIGNED) - d`: `order_date` and `start_timestamp` are INT UNSIGNED, and MySQL stops the whole query with "BIGINT UNSIGNED value is out of range" when `col - d` goes below 0 (a 0 timestamp). Signed, such a row reads NULL (bug hunt, see `workflow/bug-hunt-areas-site-time-sql.md`).
 - A row outside the window takes the nearest end's shift, so the window must hold every row the query reads.
 
 ## Which window does the report give it?
-- The date changer's `$start_timestamp` / `$stop_timestamp`; with a Date filter (which replaces that range) `MIN(visitors.start_timestamp)` (indexed) through `time()`. Used for the Date filter operand and `get_summarize_by_column()`'s year, month and day.
+- The date changer's `$start_timestamp` / `$stop_timestamp`; with a Date filter (which replaces that range) `MIN(visitors.start_timestamp) WHERE start_timestamp > 0` (indexed) through `time()`: one visit stored with 0 would otherwise collapse the window to now and drop every shift. Used for the Date filter operand and `get_summarize_by_column()`'s year, month and day.
 
 ## Does the Order Report do the same?
 - Yes (PR #8522): `view_order_report.php` reads its Date filter operand and `get_summarize_by_column()`'s year, month and day through `pg_site_time_sql('orders.order_date', ...)`. The window is the date changer's range, or with a Date filter `MIN(order_date) WHERE order_date > 0` (indexed) through `time()`. `get_summarize_by_column()` keeps the same `($summarize_by, $from = null, $to = null)` signature in both reports, since static analysis compares the two. Test: `tests/order_report_site_time_test.php`.
