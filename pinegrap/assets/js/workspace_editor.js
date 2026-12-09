@@ -858,10 +858,20 @@
 
     var PASTE_MARKS = ['bold', 'italic', 'strike', 'highlight'];
 
+    // Elements whose background is the ground of what they hold, never a
+    // highlight: the blocks, lists, tables, quotes and code blocks.
+    var PASTE_GROUNDS = /^(P|DIV|H[1-6]|LI|BLOCKQUOTE|TR|TD|TH|CAPTION|THEAD|TBODY|TFOOT|SECTION|ARTICLE|ASIDE|HEADER|FOOTER|NAV|MAIN|ADDRESS|FIGURE|FIGCAPTION|DL|DT|DD|HR|BODY|HTML|CENTER|DETAILS|SUMMARY|FIELDSET|LEGEND|FORM|UL|OL|TABLE|PRE)$/;
+
+    // Background colours that paint nothing: no highlight, no page colour.
+    var PASTE_NO_COLOUR = ['transparent', 'none', 'inherit', 'initial', 'unset', 'white', 'window', '#fff', '#ffffff', 'rgb(255,255,255)', 'rgba(0,0,0,0)', 'rgba(255,255,255,1)'];
+
     // What an element's style attribute says of the marks: Google Docs marks
     // with font-weight and font-style on spans (its outer <b> says normal),
-    // Word with background and mso-highlight, and Word's list paragraphs
-    // carry mso-list (their bullet in a span of mso-list:Ignore).
+    // Word with mso-highlight, and Word's list paragraphs carry mso-list
+    // (their bullet in a span of mso-list:Ignore). colour is the background
+    // the element paints, '' for none: a browser's copy writes the computed
+    // background on every span, so it is only a highlight where pasteMarks()
+    // finds it on a run and not on what holds it.
     function pasteStyle(node) {
         var style = String((node.getAttribute && node.getAttribute('style')) || '').toLowerCase();
         var read = function (name) {
@@ -880,8 +890,8 @@
             bold: /^(bold|bolder|[6-9]00)$/.test(weight) ? true : (/^(normal|lighter|[1-5]00)$/.test(weight) ? false : null),
             italic: /^(italic|oblique)/.test(slant) ? true : ((slant === 'normal') ? false : null),
             strike: /line-through/.test(read('text-decoration') + ' ' + read('text-decoration-line')),
-            highlight: (!!marker && marker !== 'none') || (/^(#|rgb|hsl|[a-z]+$)/.test(colour)
-                && ['transparent', 'none', 'inherit', 'initial', 'unset', 'white', 'window', '#fff', '#ffffff', 'rgb(255,255,255)', 'rgba(0,0,0,0)', 'rgba(255,255,255,1)'].indexOf(colour) === -1),
+            highlight: !!marker && marker !== 'none',
+            colour: (/^(#|rgb|hsl|[a-z]+$)/.test(colour) && PASTE_NO_COLOUR.indexOf(colour) === -1) ? colour : '',
             keep: space ? /^pre/.test(space) : null,
             ignore: list === 'ignore',
             list: !!list && list !== 'ignore'
@@ -890,8 +900,19 @@
 
     // The marks an element puts on what it holds; its style wins over its
     // tag (Google Docs' <b style="font-weight:normal"> holds the whole text).
+    // A background colour is a highlight only on a run (an inline element)
+    // whose colour differs from the ground it stands on: the colour of the
+    // blocks around it, or the one the whole pasted piece shares (ctx.shared,
+    // the page's own: a dark theme, a tinted card).
     function pasteMarks(name, style, ctx) {
-        var next = { bold: ctx.bold, italic: ctx.italic, strike: ctx.strike, highlight: ctx.highlight, keep: ctx.keep, href: ctx.href };
+        var next = { bold: ctx.bold, italic: ctx.italic, strike: ctx.strike, highlight: ctx.highlight, keep: ctx.keep, href: ctx.href, ground: ctx.ground || '', shared: ctx.shared || '' };
+        var colour = style.colour || '';
+
+        if (colour && name && !PASTE_GROUNDS.test(name)) {
+            next.highlight = next.highlight || ((colour !== next.ground) && (colour !== next.shared));
+        } else if (colour) {
+            next.ground = colour;
+        }
 
         if (/^(B|STRONG|H[1-6])$/.test(name)) {
             next.bold = true;
@@ -1353,6 +1374,47 @@
         return [line(rows[0]), '| ' + rule.join(' | ') + ' |'].concat(rows.slice(1).map(line)).join('\n');
     }
 
+    // The background colour every word of a pasted piece stands on, '' when
+    // the words differ (some on none, or on another colour): the page's own,
+    // which a browser's copy writes on each span of a dark or tinted page.
+    function pasteShared(root) {
+        var seen = null;
+        var mixed = false;
+
+        (function walk(node, colour) {
+            if (mixed) {
+                return;
+            }
+
+            if (node.nodeType === 3) {
+                if (/[^\s\u00a0]/.test(String(node.nodeValue || ''))) {
+                    mixed = (seen !== null) && (seen !== colour);
+                    seen = colour;
+                }
+
+                return;
+            }
+
+            var name = (node.nodeType === 1) ? String(node.nodeName).toUpperCase() : '';
+
+            if (!name || PASTE_DROP.test(name)) {
+                return;
+            }
+
+            var style = pasteStyle(node);
+
+            if (style.ignore) {
+                return;
+            }
+
+            Array.prototype.forEach.call(node.childNodes || [], function (child) {
+                walk(child, style.colour || colour);
+            });
+        })(root, '');
+
+        return (!mixed && seen) ? seen : '';
+    }
+
     // A whole pasted document (its body) as the stored markup: empty lines
     // run together, an empty line after a list that words follow (the
     // server draws a list only where nothing follows it in its paragraph).
@@ -1361,7 +1423,7 @@
 
         out.headings = !!headings;
 
-        pasteWalk(root, out, { bold: false, italic: false, strike: false, highlight: false, keep: false, href: '' });
+        pasteWalk(root, out, { bold: false, italic: false, strike: false, highlight: false, keep: false, href: '', ground: '', shared: pasteShared(root) });
         pasteFlush(out);
 
         var lines = [];
@@ -1893,8 +1955,12 @@
         return !!(found && (found !== surface) && surface.contains(found));
     }
 
-    function shows(node) {
-        return /[^\s\u200b]/.test(node.nodeValue);
+    // The part of a text node a range covers.
+    function pickedText(node, range) {
+        var value = String(node.nodeValue || '');
+        var end = (node === range.endContainer) ? range.endOffset : value.length;
+
+        return value.slice((node === range.startContainer) ? range.startOffset : 0, end);
     }
 
     // Something worth keeping in a piece cut out of a mark: words, a line
@@ -2396,7 +2462,12 @@
             return state;
         }
 
-        var texts = textsIn(surface, range).filter(shows);
+        // Only the selected part of each text node counts, and a part of
+        // spaces alone does not: a double-click takes the word and the space
+        // after it, which starts the next, unmarked node.
+        var texts = textsIn(surface, range).filter(function (node) {
+            return /[^\s\u200b]/.test(pickedText(node, range));
+        });
 
         Object.keys(state).forEach(function (name) {
             state[name] = (texts.length > 0) && texts.every(function (node) { return !!markOf(node, surface, name); });
@@ -4512,12 +4583,25 @@
                 && !this.node.querySelector('[data-token], .ws-rich-block, ul, ol, blockquote, hr, .ws-heading');
         },
 
-        // An emptied box keeps no stray <br>, so the placeholder shows again.
+        // An emptied box keeps no stray <br>, so the placeholder shows again,
+        // and no mark waits in it: neither one turned on at its caret nor the
+        // browser's own style of the words just deleted (a highlight's
+        // background), which the caret put back in place drops.
         tidy: function () {
             var empty = this.isEmpty();
 
             if (empty && this.node.innerHTML !== '') {
                 this.node.innerHTML = '';
+            }
+
+            if (empty && (waitingIn === this.node) && !this.node.wsComposing) {
+                forgetWaiting();
+            }
+
+            var range = empty ? selectionRange() : null;
+
+            if (range && range.collapsed && this.node.contains(range.startContainer) && !this.node.wsComposing) {
+                select(this.node, 0, this.node, 0);
             }
 
             this.node.classList.toggle('is-empty', empty);
