@@ -43,6 +43,7 @@ function panel_search_chips_rights($role, $over = array())
 		'calendars_module'        => true,
 		'forms_module'            => true,
 		'ads_module'              => true,
+		'shipping_module'         => true,
 		'dynamic_regions_module'  => true,
 		'not_found_log_ready'     => true,
 	), $over);
@@ -101,10 +102,10 @@ function test_search_chips_role3_folder_editor()
 
 function test_search_chips_role3_rights_open_their_screens()
 {
+	pg_assert_same(array('ecommerce', 'shipping', 'help'), panel_search_chips_on(panel_search_chips_rights(3, array('manage_ecommerce' => true))), 'commerce right');
 	$cases = array(
 		'visitors'      => array('manage_visitors' => true),
 		'order_reports' => array('manage_ecommerce_reports' => true),
-		'ecommerce'     => array('manage_ecommerce' => true),
 		'contacts'      => array('contact_group' => true),
 		'campaigns'     => array('manage_emails' => true),
 		'calendars'     => array('calendar' => true),
@@ -147,4 +148,28 @@ function test_search_chips_use_the_gates()
 	pg_assert_same('Order Reports', $order_reports['label']);
 	pg_assert_false((bool) preg_match('/if \(\$can_(manage|design|ecommerce|contacts)\) \{\s*\$actions\[\]/', $php), 'no chip under a hand-made gate');
 	pg_assert_false((bool) preg_match('/Sayfalar|Dosyalar|e-Ticaret/', $php), 'section comments in English');
+}
+
+// The Shipping Methods and Shipping Zones chips follow the shipping switch
+// (ECOMMERCE_SHIPPING), as the menu's Shipping entries do: with shipping off
+// they were offered although the menu hides both screens.
+function test_search_chips_shipping_follows_its_switch()
+{
+	$gates = pg_panel_search_chip_gates(panel_search_chips_rights(0, array('shipping_module' => false)));
+	pg_assert_false($gates['shipping'], 'shipping off');
+	pg_assert_true($gates['ecommerce'], 'the rest of the store stays');
+
+	$gates = pg_panel_search_chip_gates(panel_search_chips_rights(0, array('ecommerce_module' => false)));
+	pg_assert_false($gates['shipping'], 'commerce off');
+
+	$gates = pg_panel_search_chip_gates(panel_search_chips_rights(3, array('manage_ecommerce_reports' => true)));
+	pg_assert_false($gates['shipping'], 'the reports right alone');
+
+	$shipping = array();
+	foreach (pg_panel_search_screens() as $screen) {
+		if ($screen['gate'] === 'shipping') {
+			$shipping[] = $screen['url'];
+		}
+	}
+	pg_assert_same(array('view_shipping_methods.php', 'view_zones.php'), $shipping, 'the two shipping screens');
 }

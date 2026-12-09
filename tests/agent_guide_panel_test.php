@@ -30,6 +30,7 @@ function agent_guide_panel_test_gate($role, $over = array())
 		'calendars_module'       => true,
 		'forms_module'           => true,
 		'ads_module'             => true,
+		'shipping_module'        => true,
 		'dynamic_regions_module' => true,
 		'not_found_log_ready'    => ($role < 3)
 	), $over));
