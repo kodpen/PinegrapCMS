@@ -1028,6 +1028,7 @@
 - decisions-made-product-194.md: Decisions made, product part 194 (2026-12-08): a site may let Google Analytics measure visitors who refuse statistics cookies, without cookies; a switch that is off by default
 - decisions-made-product-195.md: Decisions made, product part 195 (2026-12-09): a saved animation or video gets a language's copy, the server makes it too (own code, the host's ffmpeg for video); pinegrap.com's pictures stay
 - decisions-made-product-196.md: Decisions made, product part 196 (2026-12-09): a video's own frame and length in Files, the pickers and the Workspace, a poster that follows the language, a codec warning at upload
+- decisions-made-product-197.md: Decisions made, product part 197 (2026-12-10): the coloured bar on the left edge of a card or a row leaves the panel, the Workspace and the designer's own screens
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers
 - decisions-made-product-20.md: Decisions list, product part 20 (2026-11-02 on): voice to assistants, transactional campaigns and opt-in, converted regions, event copies, till dates, country names, bank statements, untracked scans
 - decisions-made-product-21.md: Decisions list, product part 21 (2026-11-03 on): clearing the performance log, the Migration screen, panel transitions, the panel back/forward cache, WebP behind an unconfirmed CDN

@@ -487,6 +487,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-196.md: What else does the host's ffmpeg give a video? (owner, 2026-12-09, agent channel message 1341)
 - decisions-made-product-196.md: What was not chosen?
 - decisions-made-product-196.md: What is the architect's part, not his words?
+- decisions-made-product-197.md: Where are the rules and the earlier parts?
+- decisions-made-product-197.md: Does a card or a row carry a coloured bar on its left edge? (owner, 2026-12-10, said to the architect directly)
+- decisions-made-product-197.md: What stays?
+- decisions-made-product-197.md: What is still open?
+- decisions-made-product-197.md: What is the architect's part, not his words?
 - decisions-made-product-2.md: What happens to a guest order the payment service's message completes? (#2984)
 - decisions-made-product-2.md: Who pays a PayTR instalment's difference? (#3057)
 - decisions-made-product-2.md: Where does a page not on a visual design edit its layout file? (#3071)

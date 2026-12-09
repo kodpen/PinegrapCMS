@@ -93,6 +93,8 @@
 - shop-desk-first-use-steps-2.md: Steps SM1, SZ1 and CS1 of shop-desk-first-use: the shipping method with no zone, help for the fee fields, the zone form, the product's weight points, the counter's product box
 - shop-desk-first-use-steps.md: Steps OL1 and OS1 of shop-desk-first-use: the Orders list's empty state, the order screen of a counter sale, what the cancel box says and the cancelled order's rows
 - shop-desk-first-use.md: Plan (owner 2026-12-02): what a first counter sale, its cancel and a first shipping method meet in the panel; five steps that share no file, OL1, OS1, SM1, SZ1, CS1
+- side-stripe-recipes.md: Looks of the side-stripe plan in words: a chosen item, a card of a kind and a state badge without a coloured bar on the left edge, and the quotation line that stays
+- side-stripe.md: Plan (owner 2026-12-10): the coloured bar on the left edge of cards and rows leaves the panel, the Workspace and the designer's screens; three looks replace it, check_look counts what is left
 - site-problem-report-steps.md: Steps SR1 to SR6 of the site problem report plan: the summary and its preview, the Kodpen API's intake, consent and the daily send, panel JavaScript errors, the reader's rule
 - site-problem-report.md: Plan (owner 2026-12-02, opened 2026-12-04): an opt-in problem report a site sends to the Kodpen API, a counted summary of its own error records with no personal data
 - site-units-setting.md: Plan (owner 2026-12-01): a site-wide choice of units, kilograms and centimetres or pounds and inches, for the boxes that take a weight or a size; one config column; steps UN1, UN2
