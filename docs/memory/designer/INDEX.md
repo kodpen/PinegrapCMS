@@ -562,7 +562,7 @@
 - designer-canvas-toolbar-in-cards.md: The selected element's toolbar in a card (#9217, #9246): the ratio rule skips chrome, room counts inside the clip, it shows in see-through wrappers [decision: here]
 - designer-chrome-measures.md: The Page Design Studio chrome's sizes beside its colour tokens: type, heights, gaps, corners, shadows, focus ring, changed dot, the Options panel's parts in order and each control's states [decision: here]
 - designer-chrome-tokens.md: The Page Design Studio chrome's --sd-* colour tokens in style_designer.css: which token is for what, the measured ratios, the four areas that read tokens only, and the test that checks them
-- designer-class-dedupe.md: How the designer replaces a class of the same family when one is added (deduplicateCssClass, CLASS_MUTEX_PREFIXES): longest prefix, same breakpoint only, callers, test
+- designer-class-dedupe.md: How the designer replaces a class of the same family when one is added (deduplicateCssClass, _sdClassFamily): breakpoint, bg- colours only, conflict mark, test
 - designer-cleanup-drawing.md: The drawing of the designer's "Clean up" window (built in #11668 and #11864): boards U1 what opens it and U2 the window with its four lists and rows
 - designer-cleanup-removal.md: "Remove" of the Clean up window (#11864): the snapshot first, what the server re-checks and removes, rules and variables saved by the editor, the closing line, rows that stay
 - designer-cleanup-states-drawing.md: The drawing of the designer's "Clean up" window, boards U3 and U4: "Show", ticked rows and the foot, what is not listed, the closing line after "Remove", the states [decision: here]
