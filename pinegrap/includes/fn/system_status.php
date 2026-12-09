@@ -3541,19 +3541,34 @@ function get_system_status_checks()
 
             $draw_detail[] = array('label' => $draw_can['engine'], 'state' => 'info', 'when' => '');
 
-            // A translated MP4 or WebM is made by the host's ffmpeg where it
-            // is installed (includes/fn/ffmpeg.php, probed once per binary
-            // and kept in data/temp), else by an open panel.
-            if ($draw_pictures && is_file(PG_FUNCTIONS_DIR . '/includes/fn/ffmpeg.php')) {
-                require_once(PG_FUNCTIONS_DIR . '/includes/fn/ffmpeg.php');
+            // A translated animation's copy: GIF, APNG and WebP by the own
+            // writers (includes/fn/anim_encode.php), MP4 and WebM and a
+            // video clip layer's frames by the host's ffmpeg where it is
+            // installed (includes/fn/ffmpeg.php, probed once per binary and
+            // kept in data/temp); the rest by an open panel. The rule is the
+            // translation job's own (pg_picture_tr_server_makes()).
+            if ($draw_pictures && is_file(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
 
                 $video_can = pg_ffmpeg_can();
-                $video_made = array_keys(array_filter(array('MP4' => !empty($video_can['mp4']), 'WebM' => !empty($video_can['webm']))));
+                $draw_makes = pg_picture_tr_server_makes_from($draw_can, pg_anim_encode_formats(), $video_can);
+                $draw_made = array(
+                    array(lang('Animations'), $draw_makes['animations'], 'GIF, APNG, WebP'),
+                    array(lang('Videos'), $draw_makes['videos'], 'MP4, WebM'),
+                );
+
+                foreach ($draw_made as $draw_formats) {
+                    $draw_detail[] = array(
+                        'label' => $draw_formats[0] . ' (' . ($draw_formats[1] ? implode(', ', $draw_formats[1]) : $draw_formats[2]) . ')',
+                        'state' => $draw_formats[1] ? 'ok' : 'info',
+                        'when'  => $draw_formats[1] ? lang('Drawn by the server') : lang('Left to browsers'),
+                    );
+                }
 
                 $draw_detail[] = array(
-                    'label' => lang('Videos') . ' (' . ($video_made ? implode(', ', $video_made) : 'MP4, WebM') . ')',
-                    'state' => $video_made ? 'ok' : 'info',
-                    'when'  => $video_made ? lang('Drawn by the server') : lang('Left to browsers'),
+                    'label' => lang('Video clips'),
+                    'state' => $draw_makes['clips'] ? 'ok' : 'info',
+                    'when'  => $draw_makes['clips'] ? lang('Drawn by the server') : lang('Left to browsers'),
                 );
 
                 if ($video_can['engine'] !== '') {

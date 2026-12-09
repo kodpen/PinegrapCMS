@@ -601,7 +601,8 @@ function test_picture_auto_large_not_tried_again()
 	pg_assert_contains("lang('Save the animation smaller in the Artifact Canvas.')", $screen, 'the note');
 	pg_assert_contains("lang('{kind}, {n} s')", $screen, 'an animation\'s kind and length after its name');
 	pg_assert_contains('class="progress pg-pq-progress"', $screen, 'its copy\'s thin bar');
-	pg_assert_contains("lang('An animation or a video is made by an open panel too; a long one only on \"Draw the waiting pictures\".')", $screen, 'the Pictures group\'s note says a long one waits for the queue view');
+	pg_assert_contains('\' . $picture_server_note . \'</div>\'', $screen, 'the Pictures group\'s note says a long one waits for the queue view');
+	pg_assert_contains('$picture_server_note = pg_picture_tr_server_note(pg_picture_tr_server_makes());', $screen, 'the note follows this host');
 
 	$artboard = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
 	pg_assert_contains("action: 'picture_language_large'", $artboard, 'the queue\'s drawing records a copy found too large');

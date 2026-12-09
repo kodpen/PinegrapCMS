@@ -823,3 +823,74 @@ function pg_picture_tr_frames_keep($row, $set, $stamp, $fit, $hash, $path)
 
     return ($kept[0]['status'] === 'success') ? '' : 'keep';
 }
+
+/**
+ * What the translation job makes of a language's copy on this host, from
+ * the probes' answers: stills where the server draws shapes and text, the
+ * animations its own writers write (pg_anim_encode_formats()), the videos
+ * and clips the host's ffmpeg makes (pg_ffmpeg_can()). Nothing while the
+ * drawing is paused or off. A row it makes may still wait for an open
+ * panel for its own reasons (a sticker, a sound, too many frames). Pure.
+ *
+ * @param array $can     pg_image_draw_can()
+ * @param array $formats pg_anim_encode_formats()
+ * @param array $ffmpeg  pg_ffmpeg_can()
+ * @return array stills (bool), animations (labels GIF, APNG, WebP),
+ *               videos (labels MP4, WebM), clips (bool)
+ */
+function pg_picture_tr_server_makes_from($can, $formats, $ffmpeg)
+{
+    $makes = array('stills' => false, 'animations' => array(), 'videos' => array(), 'clips' => false);
+
+    if (!empty($can['paused']) || empty($can['shapes']) || empty($can['text'])) {
+        return $makes;
+    }
+
+    $makes['stills'] = true;
+
+    foreach (array('gif' => 'GIF', 'apng' => 'APNG', 'webp' => 'WebP') as $format => $label) {
+        if (!empty($formats[$format])) {
+            $makes['animations'][] = $label;
+        }
+    }
+
+    foreach (array('mp4' => 'MP4', 'webm' => 'WebM') as $format => $label) {
+        if (!empty($ffmpeg[$format])) {
+            $makes['videos'][] = $label;
+        }
+    }
+
+    $makes['clips'] = !empty($ffmpeg['clips']);
+
+    return $makes;
+}
+
+/**
+ * What the translation job makes on this host: pg_picture_tr_server_makes_from()
+ * over the kept probes (each probed once per build and kept in data/temp).
+ *
+ * @return array stills, animations, videos, clips
+ */
+function pg_picture_tr_server_makes()
+{
+    return pg_picture_tr_server_makes_from(pg_image_draw_can(), pg_anim_encode_formats(), pg_ffmpeg_can());
+}
+
+/**
+ * The Pictures group's sentence on animations and videos for this host:
+ * the formats the server makes of them (pg_picture_tr_server_makes()),
+ * the rest left to an open panel.
+ *
+ * @param array $makes pg_picture_tr_server_makes_from()
+ * @return string
+ */
+function pg_picture_tr_server_note($makes)
+{
+    $formats = array_merge((array) ($makes['animations'] ?? array()), (array) ($makes['videos'] ?? array()));
+
+    if (empty($makes['stills']) || !$formats) {
+        return lang('An animation or a video is made by an open panel too; a long one only on "Draw the waiting pictures".');
+    }
+
+    return str_replace('{formats}', implode(', ', $formats), lang('On this server an animation or a video saved as {formats} is made by the server too, with nobody in the panel; the others by an open panel, a long one only on "Draw the waiting pictures".'));
+}

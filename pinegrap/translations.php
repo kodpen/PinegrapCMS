@@ -663,6 +663,15 @@ $row_pictures = ($group === 'pictures') ? pg_tr_picture_files(array_column($rows
 
 // How many pictures the queue would draw for this user (up to its bound).
 $picture_queue_count = ($group === 'pictures') ? count(pg_picture_tr_queue()) : 0;
+
+// The note's sentence on what this server makes of an animation or a video
+// (its probes run once per build and are kept in data/temp).
+$picture_server_note = '';
+
+if ($group === 'pictures') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');
+    $picture_server_note = pg_picture_tr_server_note(pg_picture_tr_server_makes());
+}
 $open_picture_label = lang('Edit in Artifact Canvas');
 $open_animation_label = lang('Edit this animation in the Artifact Canvas');
 
@@ -1372,7 +1381,7 @@ echo pg_page_shell(array(
                         </button>
                     </div>
                     <div class="card-body pt-0 px-0 pg-tr-list">' . $output_index_note . (($group === 'ui') ? '<div class="small fg-secondary py-3 border-bottom"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . lang('The texts of the cookie window: the notice, its settings and what each cookie is for. This language has no language file, so the window is translated here; until a text is translated, the English wording is shown. The rest of the software\'s wording is not translated here.') . '</div>' : '')
-                        . (($group === 'pictures') ? '<div class="small fg-secondary py-3 border-bottom"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . lang('The texts of pictures made in the Artifact Canvas whose words are text layers. A picture is listed once a page that shows it is saved in the Visual Page Editor or opened in another language; a photo or an uploaded picture whose words are in its pixels is not. Once all of a language\'s texts are translated, its picture is drawn by itself: by an open panel, or, with nobody in the panel, by the server where it can. "Draw the waiting pictures" draws them now.') . ' ' . lang('An animation or a video is made by an open panel too; a long one only on "Draw the waiting pictures".') . '</div>' : '')
+                        . (($group === 'pictures') ? '<div class="small fg-secondary py-3 border-bottom"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . lang('The texts of pictures made in the Artifact Canvas whose words are text layers. A picture is listed once a page that shows it is saved in the Visual Page Editor or opened in another language; a photo or an uploaded picture whose words are in its pixels is not. Once all of a language\'s texts are translated, its picture is drawn by itself: by an open panel, or, with nobody in the panel, by the server where it can. "Draw the waiting pictures" draws them now.') . ' ' . $picture_server_note . '</div>' : '')
                         . $output_bulk . $output_rows . $output_selection_bar . '
                         ' . ($output_pagination !== '' ? '<div class="d-flex justify-content-center pt-5">' . $output_pagination . '</div>' : '') . '
                     </div>

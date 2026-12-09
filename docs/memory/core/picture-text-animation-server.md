@@ -1,11 +1,11 @@
 ---
 name: picture-text-animation-server
-description: A translated GIF, APNG or WebP animation made by the server's translation job (PS2): the frames, the encoder kept between runs in data/temp, the stamp, what waits
+description: A translated GIF, APNG or WebP animation made by the server's translation job (#14711): the frames, the encoder kept between runs in data/temp, the stamp, what waits
 module: picture_server_frames
 ---
 
 ## Which animations does the server make?
-- Owner (2026-12-09, `workflow/decisions-made-product-195.md`): GIF, APNG and WebP by own code on every host. Since PS2 of `plans/picture-text-animation.md` the translation job makes them; MP4 and WebM through the host's ffmpeg since PS4 (`picture-text-animation-video.md`).
+- Owner (2026-12-09, `workflow/decisions-made-product-195.md`): GIF, APNG and WebP by own code on every host. Since #14711 the translation job makes them; MP4 and WebM through the host's ffmpeg since #14715 (`picture-text-animation-video.md`). What it makes on this host: `picture-text-server-makes.md`.
 - The job's query is `pg_picture_tr_queue_sql(…, 'server')`: a file whose newest version is an animation is listed only when its name ends in `.gif`, `.png` or `.webp`; with `'video'` (ffmpeg makes MP4 or WebM) `.mp4` and `.webm` too. The footer's tag still passes `false` (every animation left out).
 - The row's format is read from the document's `animation.format`.
 

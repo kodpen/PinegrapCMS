@@ -608,3 +608,22 @@ function test_picture_frames_clip_paint()
 	pg_image_draw_film_release($tiles);
 	pg_picture_tr_frames_clear($dir);
 }
+
+function test_picture_frames_server_makes()
+{
+	$all = array('gif' => true, 'apng' => true, 'webp' => true);
+	$video = array('mp4' => true, 'webm' => false, 'clips' => true);
+	$makes = pg_picture_tr_server_makes_from(picture_frames_can(), $all, $video);
+
+	pg_assert_same(array('stills' => true, 'animations' => array('GIF', 'APNG', 'WebP'), 'videos' => array('MP4'), 'clips' => true), $makes, 'every writer, ffmpeg making MP4');
+	pg_assert_same(array('GIF'), pg_picture_tr_server_makes_from(picture_frames_can(), array('gif' => true, 'apng' => false, 'webp' => false), array())['animations'], 'GIF on every host');
+
+	$paused = array('paused' => time() + 60) + picture_frames_can();
+	$none = array('stills' => false, 'animations' => array(), 'videos' => array(), 'clips' => false);
+
+	pg_assert_same($none, pg_picture_tr_server_makes_from($paused, $all, $video), 'nothing while paused');
+	pg_assert_same($none, pg_picture_tr_server_makes_from(array('text' => false) + picture_frames_can(), $all, $video), 'nothing without text');
+
+	pg_assert_true(strpos(pg_picture_tr_server_note($makes), 'GIF, APNG, WebP, MP4 is made by the server') !== false, 'the note names the formats');
+	pg_assert_true(strpos(pg_picture_tr_server_note($none), 'made by an open panel too') !== false, 'the open panel makes them all');
+}

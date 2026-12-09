@@ -5,7 +5,7 @@ module: picture_clip
 ---
 
 ## When does the server draw a clip?
-- PS5 of `plans/picture-text-animation.md` (#14719): in any animation's copy (GIF, APNG, WebP, MP4, WebM) where the host's ffmpeg reads clips (`pg_ffmpeg_can()['clips']`, `platform/ffmpeg-host.md`).
+- Since #14719: in any animation's copy (GIF, APNG, WebP, MP4, WebM) where the host's ffmpeg reads clips (`pg_ffmpeg_can()['clips']`, `platform/ffmpeg-host.md`).
 - Without it, a document with a visible clip in any scene answers `clip` in `pg_picture_tr_frames_row()` and waits for an open panel, the mark kept. The queue's query still lists the row: it cannot see the layers.
 
 ## Which files may a clip be read from?
