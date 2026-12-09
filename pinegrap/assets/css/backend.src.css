@@ -24002,6 +24002,8 @@ a.ws-tr-file-name:hover {
 .ws-media-frame:hover .ws-video-frame {
   filter: brightness(.95);
 }
+/* Stronger than .ws-msg-file img, which frames and caps a picture card. */
+.ws-media-frame .ws-video-frame,
 .ws-video-frame {
   display: block;
   width: 100%;

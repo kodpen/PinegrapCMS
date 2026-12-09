@@ -5,12 +5,12 @@ module: video_frame
 ---
 
 ## What is it for?
-- Owner (2026-12-09, `workflow/decisions-made-product-196.md`): a video's cover frame and length in Files, the pickers and the Workspace; plan `plans/video-frame.md`. VF1 (#14731) built the reader and the address; no screen asks for it yet.
+- Owner (2026-12-09, `workflow/decisions-made-product-196.md`): a video's cover frame and length in Files, the pickers and the Workspace; plan `plans/video-frame.md`. VF1 (#14731) built the reader and the address; the Workspace asks for it (#14734).
 
 ## How is a frame asked for?
 - On the video's own address: `/clip.mp4?w=320&f=webp` (`pg_video_frame_request()`: `f=webp` is required, `w` optional, 0 = the video's own width). A width alone, or `f=avif`, sends the video as before.
 - Only `.mp4`, `.m4v`, `.webm` whose first bytes are MP4 (`mov`) or WebM (`matroska`) (`pg_video_demuxer()`); anything else never reaches ffmpeg.
-- `get_file.php` answers it after every access check and after the session and DB connection are closed. ERP documents, form or comment attachments and Workspace files get no frame (Workspace: VF3's own gate). `?f=original` sends the video.
+- `get_file.php` answers it after every access check and after the session and DB connection are closed. ERP documents and form or comment attachments get no frame. A Workspace video: `workspace/workspace-file-video-frame.md`. `?f=original` sends the video.
 - A width rounds up to the derivative widths, never above the video's width (`pg_image_derivative_width()`, `image-derivatives.md`).
 
 ## What is answered when there is none?

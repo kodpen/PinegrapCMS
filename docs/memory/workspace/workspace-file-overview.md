@@ -16,6 +16,7 @@ description: Start file of the workspace-file-* cluster: files in a Workspace ch
 - Groups in the API, MCP, webhooks and agents: `workspace-file-groups-agents.md`.
 - The guest page reading a group its newest lines cut: `workspace-file-groups-guest.md`.
 - A file manager file posted into a channel: `workspace-file-manager-files.md`.
+- A video's frame, play mark and length on the card, a group's tile and the Files tab: `workspace-file-video-frame.md`.
 
 ## What binds every part?
 - A page of messages is made whole by `ws_file_group_whole()` (`includes/fn/ws_file_groups.php`): a group the page's edge cut is read by its key, and the rows between its files come too. A reader with fewer lines (the guest page) passes its columns and filter, so the rows added are ones it may read.

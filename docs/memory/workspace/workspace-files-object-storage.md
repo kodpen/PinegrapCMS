@@ -12,6 +12,7 @@ module: file_storage
 - A screen that only says whether a file is there asks `pg_file_kept($name)` (local file or stored row, no fetch): the quote's signature card. The receipt history (`erp_archive_files()`) counts a stored row as kept and links its address.
 
 ## Which places still name the file directory?
+- One reader that only stats the local file and fetches nothing: a channel video's kept length for a list (`ws_file_video_length()`, `workspace-file-video-frame.md`).
 - Writers only: a new channel file (`ws_store_file_bytes()`) and its discard, a note's new attachment, a text file's save in place (`ws_change_write` for `content`: the reconcile pass sets the row back to local), the archive's new document, and the history list's link path. `tests/object_storage_workspace_test.php` fails on any other line building `FILE_DIRECTORY_PATH . '/'` in `includes/workspace/`, `includes/erp/`, `workspace*.php` or `*erp*.php`.
 
 Tests: `tests/object_storage_workspace_test.php`.

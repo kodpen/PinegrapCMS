@@ -4,7 +4,7 @@ description: A channel's Files tab (drawFiles() in workspace.js): its groups, th
 ---
 
 ## Which groups does the Files tab draw?
-- `drawFiles()` reads `ws_channel_files` and draws, each with its count: Images (a gallery), Videos (a reel), Voice messages and audio (`file.kind === 'audio'`, `t('voice_and_audio')`), Documents (everything else). The two lists share the local `fileRows(title, rows)`.
+- `drawFiles()` reads `ws_channel_files` and draws, each with its count: Images (a gallery), Videos (a reel; an MP4's or WebM's frame and length, `workspace-file-video-frame.md`), Voice messages and audio (`file.kind === 'audio'`, `t('voice_and_audio')`), Documents (everything else). The two lists share the local `fileRows(title, rows)`.
 - Sounds used to fall into Documents, so voice messages (`.weba`) sat between spreadsheets (#5192).
 
 ## How is the gallery drawn?
