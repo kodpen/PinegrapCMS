@@ -586,7 +586,7 @@ description: Generated from the module field of the memory files: each includes/
 - `update`: [[ca-store-choice]], [[migration-screen]], [[update-rollback-installer]], [[update-screens-finish]], [[update-status-tile]], [[vendor-api-update-file-unavailable]]
 - `user_list`: [[user-list-folder-filters]], [[user-screens-names-and-dates]]
 - `user_list_edit`: [[list-table-quick-edit-users]]
-- `user_picker`: [[user-picker-search]]
+- `user_picker`: [[bug-hunt-areas-user-picker-search]], [[user-picker-search]]
 - `user_write`: [[bug-hunt-areas-users]], [[user-write]]
 - `var_chips`: [[variable-chips]]
 - `variant_set_copy`: [[product-group-copy]]

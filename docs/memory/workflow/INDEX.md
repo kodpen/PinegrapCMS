@@ -728,6 +728,7 @@
 - bug-hunt-areas-two-step-sign-in.md: Bug hunt area 45, two-step sign-in (2026-11-24, PR #11452): the two faults fixed, what read clean, issue #11454, two questions for the architect
 - bug-hunt-areas-update-backup-repair.md: Bug hunt of the backup taken before an update and before a repair, and the Repair Software rollback (architect, 2026-12-01, area 5): two faults fixed in PR #12622, one bug issue (#12631) [decision: here]
 - bug-hunt-areas-url-to-absolute.md: Bug hunt of url_to_absolute.php (third-party RFC 3986 resolver) and its callers: what was read, the six faults fixed, what was changed in the library, what was left
+- bug-hunt-areas-user-picker-search.md: Bug hunt of the panel's user pickers (includes/fn/user_picker.php, user_search_action.php): what was read, the answer order fixed, what was read clean
 - bug-hunt-areas-users.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later [decision: here]
 - bug-hunt-areas-vat-number-checkout.md: Bug hunt of the EU VAT number at checkout (2026-12-04): VIES check, reverse charge, billing and express forms, the order's VAT columns; three faults fixed, one issue, what read clean
 - bug-hunt-areas-vendor-api.md: Bug hunt of the Kodpen API client (includes/fn/vendor_api.php, 2026-12-06): what was read, the local-name warning it widened (.localhost, 0.0.0.0/8), what read clean and why
