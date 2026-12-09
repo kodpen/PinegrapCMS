@@ -193,6 +193,17 @@ function test_preview_strips_event_handlers_but_not_text()
 	pg_assert_same('<img src="a.jpg" alt="A > B"><a href="/x" title="on=1">Say onload="hi" here</a>', pg_design_preview_strip_scripts($html));
 }
 
+// A quoted value whose text reads like a handler stays whole, and a handler
+// written right after a quoted value or the tag's slash goes too.
+function test_preview_strip_keeps_quoted_values_and_finds_unspaced_handlers()
+{
+	pg_assert_same('<img alt="Turn onclick=off" src="a.jpg">', pg_design_preview_strip_scripts('<img alt="Turn onclick=off" src="a.jpg">'));
+	pg_assert_same("<img alt='a onerror=\"b\"' src=\"a.jpg\">", pg_design_preview_strip_scripts("<img alt='a onerror=\"b\"' src=\"a.jpg\">"));
+	pg_assert_same('<img src="a.jpg">', pg_design_preview_strip_scripts('<img src="a.jpg"onerror="x()">'));
+	pg_assert_same('<img/ src=a>', pg_design_preview_strip_scripts('<img/onerror="x()" src=a>'));
+	pg_assert_same('<option value="1">One</option>', pg_design_preview_strip_scripts('<option value="1" onselect=\'x("a b")\'>One</option>'));
+}
+
 function test_preview_etag_follows_page_design_and_version()
 {
 	$a = pg_design_preview_etag(5, 100, 200, '2026.11.0');
@@ -212,6 +223,10 @@ function test_preview_etag_matching()
 	pg_assert_true(pg_design_preview_etag_matches('*', $tag));
 	pg_assert_false(pg_design_preview_etag_matches('', $tag));
 	pg_assert_false(pg_design_preview_etag_matches('"dp-abd"', $tag));
+	// Apache's compression sends the tag back with a suffix of its own.
+	pg_assert_true(pg_design_preview_etag_matches('"dp-abc-gzip"', $tag), 'mod_deflate suffix');
+	pg_assert_true(pg_design_preview_etag_matches('W/"dp-abc-br"', $tag), 'mod_brotli suffix');
+	pg_assert_false(pg_design_preview_etag_matches('"dp-ab-gzip"', $tag));
 }
 
 function test_preview_placeholder_is_a_plain_escaped_page()
