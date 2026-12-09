@@ -106,6 +106,7 @@
 - bug-hunt-areas-app-key-mail-send.md: Third bug hunt of an application key sending e-mail under its own permission (2026-12-04, #13132): the row with the Workspace off and its Turkish label fixed, what read clean, the sandbox
 - bug-hunt-areas-app-key-mail.md: Bug hunt of Application Access's Advanced e-mail row (2026-12-02): two faults fixed, a finding left to #12896, what read clean, the screens on a sandbox
 - bug-hunt-areas-app-mail-send.md: The bug hunt of an application key's own e-mail send and the outgoing mail queue, 2026-12-02, #12896: four faults fixed, what read clean
+- bug-hunt-areas-appearance-settings-fold.md: Bug hunt of Site Settings › Appearance folded rows (appearance_settings_fold.php, 2026-12-09): the private label switch drawn stale after a save fixed, what read clean, what was left
 - bug-hunt-areas-application-jurors.md: Bug hunt of the application jurors' link, the correction link and the decisions (2026-12-06, #13880): three faults fixed, what read clean
 - bug-hunt-areas-application-report.md: Bug hunt of an application programme's report and its Excel workbook (includes/fn/application_report.php, 2026-12-09): one fault fixed, what was read clean, what was left
 - bug-hunt-areas-application-review.md: Bug hunt of the application review desk (Forms › Application programmes, named by the architect 2026-11-26, request 3016): five faults fixed in #11757, what was read clean, what was left [decision: here]

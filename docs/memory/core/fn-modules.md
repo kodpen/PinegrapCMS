@@ -46,7 +46,7 @@ description: Generated from the module field of the memory files: each includes/
 - `api_gate`: [[api-panel-gate]]
 - `api_refusals`: [[api-refusals-report]]
 - `app_mail_send`: [[app-mail-send]], [[app-mail-send-screen]], [[app-mail-send-seen]]
-- `appearance_settings_fold`: [[settings-appearance]]
+- `appearance_settings_fold`: [[bug-hunt-areas-appearance-settings-fold]], [[settings-appearance]]
 - `application_decisions`: [[application-review-decisions]]
 - `application_jurors`: [[application-review-correction-link]], [[application-review-jurors]]
 - `application_my_reviews`: [[application-review-my-reviews]], [[bug-hunt-areas-my-reviews]]
