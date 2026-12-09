@@ -43,7 +43,8 @@ function designer_video_item_test_run($cases)
 	$to = strpos($source, '// ── Label Options ──', (int) $from);
 	pg_assert_true(($from !== false) && ($to !== false), 'the designer has the Video helpers and panel');
 
-	$script = 'function _sdT(s) { return s; }'
+	$script = 'var _design = { videoFrames: true }; var window = { OUTPUT_PATH: "/" };'
+		. 'function _sdT(s) { return s; }'
 		. 'function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }'
 		. 'function sect(icon, title, body) { return "<section " + icon + ">" + title + body + "</section>"; }'
 		. 'function row(label, ctrl) { return "<row>" + label + ":" + ctrl + "</row>"; }'
@@ -182,6 +183,44 @@ function test_designer_video_item_panel()
 	pg_assert_true(strpos($r[3], '<div data-sd-focus="video"></div>') !== false, 'a video with a poster has the Focus control');
 }
 
+
+// "Use a frame of the video": offered for this site's MP4 or WebM while the
+// server reads frames; on, the poster is the file's frame at 1440 px as
+// WebP and the poster's picker is hidden; the frame follows a new file.
+function test_designer_video_item_frame_poster()
+{
+	$r = designer_video_item_test_run(array(
+		'[_sdVideoFrameSource("/film.mp4"), _sdVideoFrameSource("/Film.WEBM?x=1"), _sdVideoFrameSource("/film.mov"), _sdVideoFrameSource("https://cdn.example.com/film.mp4"), _sdVideoFrameSource("/sub/film.mp4"), _sdVideoFrameSource("film.mp4"), _sdVideoFrameSource("")]',
+		'[_sdVideoFramePoster("/film.mp4"), _sdVideoFramePoster("/still.jpg")]',
+		'(function () { window.OUTPUT_PATH = "/site/"; var r = [_sdVideoFrameSource("/site/film.mp4"), _sdVideoFrameSource("/film.mp4")]; window.OUTPUT_PATH = "/"; return r; })()',
+		'propsVideoOptions(video("d-block", [{ name: "src", value: "/film.mp4" }]))',
+		'propsVideoOptions(video("d-block", [{ name: "src", value: "/film.mp4" }, { name: "poster", value: "/film.mp4?w=1440&f=webp" }]))',
+		'propsVideoOptions(video("d-block", [{ name: "src", value: "/film.mov" }]))',
+		'(function () { _design = { videoFrames: false }; var r = propsVideoOptions(video("d-block", [{ name: "src", value: "/film.mp4" }])); _design = { videoFrames: true }; return r; })()',
+		'propsVideoOptions(video("d-block", [{ name: "src", value: "/film.mp4" }], { poster: "still" }))',
+		'[_sdVideoUsesFrame(video("d-block", [{ name: "src", value: "/film.mp4" }, { name: "poster", value: "/film.mp4?w=1440&f=webp" }])), _sdVideoUsesFrame(video("d-block", [{ name: "src", value: "/new.mp4" }, { name: "poster", value: "/film.mp4?w=1440&f=webp" }])), _sdVideoUsesFrame(video("d-block", [{ name: "src", value: "/film.mp4" }]))]',
+	));
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('/film.mp4', '/Film.WEBM', '', '', '', '', ''), $r[0], 'only a site MP4 or WebM right below the site path');
+	pg_assert_same(array('/film.mp4?w=1440&f=webp', ''), $r[1], 'the frame poster');
+	pg_assert_same(array('/site/film.mp4', ''), $r[2], 'the site path counts');
+
+	pg_assert_true(strpos($r[3], 'Use a frame of the video:<input type="checkbox" data-video-frame>') !== false, 'the switch is offered, off');
+	pg_assert_true(strpos($r[3], 'The cover follows the video, in every language.') !== false, 'its help text');
+	pg_assert_true(strpos($r[3], 'sd-prop-video-poster') !== false, 'off, the poster picker stays');
+
+	pg_assert_true(strpos($r[4], 'data-video-frame checked') !== false, 'the switch shows the frame poster');
+	pg_assert_true(strpos($r[4], 'sd-prop-video-poster') === false, 'on, the poster picker is hidden');
+
+	pg_assert_true(strpos($r[5], 'data-video-frame') === false, 'no switch for another file type');
+	pg_assert_true(strpos($r[6], 'data-video-frame') === false, 'no switch where the server reads no frames');
+	pg_assert_true(strpos($r[7], 'data-video-frame') === false, 'no switch for a bound poster');
+	pg_assert_same(array(true, false, false), $r[8], 'the poster is the frame of its own file only');
+}
 
 // Play by itself: on, the video gets the autoplay interaction, muted, loop
 // and playsinline, loses its controls and any autoplay attribute, gets an

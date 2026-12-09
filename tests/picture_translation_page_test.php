@@ -269,12 +269,25 @@ function test_picture_translation_page_swaps_video_places()
 	pg_assert_same("<video poster='/banner-en-12.jpg' src='/intro-en.mp4'>", picture_translation_page_video_swap("<video poster='/banner.jpg' src='/intro.mp4'>"), 'single quotes');
 }
 
+// A poster that is the video's own frame (?w=&f=webp, the designer's "Use
+// a frame of the video") follows the language's copy of the video, its
+// width and format kept.
+function test_picture_translation_page_swaps_a_video_frame_poster()
+{
+	pg_assert_same('<video src="/intro-en.mp4" poster="/intro-en.mp4?w=1440&amp;f=webp">',
+		picture_translation_page_video_swap('<video src="/intro.mp4" poster="/intro.mp4?w=1440&amp;f=webp">'), 'the frame follows the video');
+	pg_assert_same('<video src="/intro-en.webm?v=5" poster="/intro-en.webm?w=1440&f=webp&amp;v=5">',
+		picture_translation_page_video_swap('<video src="/intro.webm" poster="/intro.webm?w=1440&f=webp">', array('intro.webm' => 5)), 'a WebM frame, stamped');
+	pg_assert_same('<video poster="/other.mp4?w=1440&amp;f=webp">', picture_translation_page_video_swap('<video poster="/other.mp4?w=1440&amp;f=webp">'), 'a video of no row');
+	pg_assert_same('<img src="/intro.mp4?w=1440&amp;f=webp">', picture_translation_page_video_swap('<img src="/intro.mp4?w=1440&amp;f=webp">'), 'an img takes no video');
+	pg_assert_same(array('intro.mp4'), pg_picture_tr_page_names('<video poster="/intro.mp4?w=1440&amp;f=webp"></video>', '/', picture_translation_page_hosts()), 'the frame names its video');
+}
+
 // The places that take no video, or no picture, and the places the pass
 // never reads keep the source.
 function test_picture_translation_page_leaves_other_video_places()
 {
 	$untouched = array(
-		'a poster is a picture'   => '<video poster="/intro.mp4">',
 		'a video src is a video'  => '<video src="/banner.jpg">',
 		'an img takes no video'   => '<img src="/intro.mp4">',
 		'og:image takes no video' => '<meta property="og:image" content="/intro.mp4">',
