@@ -51,3 +51,20 @@ function test_booking_erase_cancel_where()
 		'condition'
 	);
 }
+
+// An erasure takes the person's lapsed holds out of the deposit's rebooking:
+// a hold cancelled when its time was given back keeps its hold_until
+// (pg_booking_deposit_lapsed()), so without this a deposit paid after the
+// erasure would book the anonymised row again and mail a new manage link.
+function test_booking_erase_unlapse_where()
+{
+	pg_assert_same("(status = 'cancelled') AND (hold_until > 0)", pg_booking_erase_unlapse_where(), 'condition');
+
+	$now = 1800000000;
+	$lapsed = array('status' => 'cancelled', 'hold_until' => $now - 600);
+
+	pg_assert_true(pg_booking_deposit_lapsed($lapsed, $now), 'lapsed before the erasure');
+	$lapsed['hold_until'] = 0;
+	pg_assert_true(!pg_booking_deposit_lapsed($lapsed, $now), 'not lapsed after it');
+	pg_assert_same('record', pg_booking_deposit_outcome($lapsed, $now, true), 'a later payment only records');
+}

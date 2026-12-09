@@ -99,6 +99,22 @@ function pg_booking_erase_cancel_where($now)
 }
 
 /**
+ * The condition, added to the person's rows, of the bookings whose
+ * hold_until an erasure clears beside the ones it cancels: holds already
+ * cancelled when their time was given back keep their hold_until, and so
+ * count as lapsed (pg_booking_deposit_lapsed()). A deposit paid after the
+ * erasure would book such a row again, confirmed, with a new manage link;
+ * with hold_until 0 the payment is only recorded, as for a booking the
+ * erasure cancelled itself. Pure.
+ *
+ * @return string
+ */
+function pg_booking_erase_unlapse_where()
+{
+    return "(status = 'cancelled') AND (hold_until > 0)";
+}
+
+/**
  * Where the daily pass keeps when it last went through.
  *
  * @return string
