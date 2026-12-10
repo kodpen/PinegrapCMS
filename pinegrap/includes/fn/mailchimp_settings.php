@@ -66,11 +66,31 @@ function pg_mailchimp_settings_decide(array $post, $stored_key)
         'key'        => pg_mailchimp_key_for_save($text('mailchimp_key'), (string) $stored_key, !empty($post['mailchimp_key_clear'])),
         'list'       => $text('mailchimp_list_id'),
         'store'      => $text('mailchimp_store_id'),
-        'days'       => pg_parse_whole_number($text('mailchimp_sync_days'), 65535),
-        'limit'      => pg_parse_whole_number($text('mailchimp_sync_limit'), 4294967295),
+        'days'       => 0,
+        'limit'      => 0,
         'automation' => !empty($post['mailchimp_automation']),
         'marks'      => array(),
     );
+
+    // A blank box is no bound; anything else must read as a whole number.
+    // Letters or a sign were read as 0, which syncs all history or every
+    // order in one run.
+    foreach (array(
+        'days'  => array('mailchimp_sync_days', lang('Historical Sync'), 65535),
+        'limit' => array('mailchimp_sync_limit', lang('Limit Sync'), 4294967295),
+    ) as $setting => $box) {
+        if ($text($box[0]) === '') {
+            continue;
+        }
+
+        $number = pg_whole_number_in_range($text($box[0]), 0, $box[2]);
+
+        if ($number === null) {
+            $decision['marks'][$box[0]] = lang(array('string' => '{var:1} must be a whole number from {var:2} to {var:3}.', 'vars' => array($box[1], 0, $box[2])));
+        } else {
+            $decision[$setting] = $number;
+        }
+    }
 
     if (!$decision['enabled']) {
         return $decision;

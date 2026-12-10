@@ -124,3 +124,28 @@ function test_connections_mailchimp_refuses_a_store_of_another_list()
 	pg_assert_contains("pg_mailchimp_store_list_refused(\$answer['mailchimp_response'], \$decision['list'])", $check, 'and a store of another list is refused');
 	pg_assert_contains("'data' => array('is_syncing' => !\$decision['automation'])", $check, 'the automation patch sends only is_syncing');
 }
+
+function test_connections_mailchimp_refuses_a_number_it_cannot_read()
+{
+	$base = array('mailchimp' => '1', 'mailchimp_list_id' => 'abc', 'mailchimp_store_id' => 'shop');
+	$stored = connections_mailchimp_test_key('us6');
+
+	foreach (array('3o', '-5', '1.5', 'ten') as $typed) {
+		$days = pg_mailchimp_settings_decide($base + array('mailchimp_sync_days' => $typed), $stored);
+		pg_assert_true(isset($days['marks']['mailchimp_sync_days']), $typed . ' is no number of days, not all history');
+
+		$limit = pg_mailchimp_settings_decide($base + array('mailchimp_sync_limit' => $typed), $stored);
+		pg_assert_true(isset($limit['marks']['mailchimp_sync_limit']), $typed . ' is no limit, not no limit');
+	}
+
+	$off = pg_mailchimp_settings_decide(array('mailchimp_sync_limit' => 'x'), $stored);
+	pg_assert_true(isset($off['marks']['mailchimp_sync_limit']), 'refused with the sync off too, as it is still written');
+
+	$fine = pg_mailchimp_settings_decide($base + array('mailchimp_sync_days' => '0', 'mailchimp_sync_limit' => '2,500'), $stored);
+	pg_assert_same(array(), $fine['marks'], 'zero and a grouped figure are numbers');
+	pg_assert_same(0, $fine['days']);
+	pg_assert_same(2500, $fine['limit']);
+
+	$over = pg_mailchimp_settings_decide($base + array('mailchimp_sync_days' => '70000'), $stored);
+	pg_assert_true(isset($over['marks']['mailchimp_sync_days']), 'past the column is refused, not cut');
+}
