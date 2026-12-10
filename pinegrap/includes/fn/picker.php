@@ -2218,8 +2218,12 @@ function pg_picker_field_markup($kind_name, $name, $value, $view, $options = arr
         }
     }
 
+    // The icon rides on the picture: pg_picker.js puts it in the picture's
+    // place when the picture will not load (a video's frame the host cannot
+    // read, a binned file's address under its old name).
     if ($view['thumb'] !== '') {
-        $thumb = '<img src="' . h($view['thumb']) . '" alt="" loading="lazy"/>';
+        $thumb = '<img src="' . h($view['thumb']) . '" alt="" loading="lazy"'
+            . (($view['icon'] !== '') ? ' data-pg-picker-icon="' . h($view['icon']) . '"' : '') . '/>';
     } elseif ($view['icon'] !== '') {
         $thumb = '<span class="bi ' . h($view['icon']) . '"></span>';
     }
