@@ -62,7 +62,7 @@ function test_report_tables_percent_follows_panel_language()
 	$source = report_tables_links_source('search_console.php');
 	pg_assert_false(strpos($source, ", \$decimals)) . '%'") !== false, 'search_console_percent glues the sign');
 	pg_assert_false(strpos($source, "pg_format_number(\$change * 100, 0) . '%'") !== false, 'change badge glues the sign');
-	pg_assert_contains("lang(array('string' => '{var:1}%', 'vars' => pg_format_number(abs(\$change) * 100, 0)))", $source, 'change badge sign stays outside the template');
+	pg_assert_contains("(\$change > 0) ? '+' : '-') . lang(array('string' => '{var:1}%', 'vars' => pg_format_number(\$percent, 0)))", $source, 'change badge sign stays outside the template');
 
 	$tr = pg_test_language_map('tr');
 	pg_assert_same('%{var:1}', $tr['{var:1}%']);

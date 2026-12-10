@@ -1,6 +1,6 @@
 ---
 name: search-console-screen-messages
-description: Google Search Console screen and dashboard cards: when the tiles compare with the period before, and the messages its link, download and sitemap buttons leave
+description: Google Search Console screen and dashboard cards: when the tiles compare with the period before, the average position's change in places, and the messages its link, download and sitemap buttons leave
 module: search_console
 ---
 
@@ -10,6 +10,11 @@ module: search_console
 - A tile with no change shows no "against the N days before" note either.
 - The dashboard's Google search card (`pg_dashboard_v2_gsearch_changes()`) and the classic Search Console widget (widget 31) keep the same guard: without it they showed a false "+900%" for about three months after linking or a restore; no change note when it fails (issue #12869).
 - A low-traffic site whose first days have no impressions has no rows for them, so its oldest day is later and the comparison waits a few days longer: the safe side.
+
+## How is a change in the average position written?
+- In places, never as a percentage, on all three screens: "up N places" when the position number fell (a higher rank, good), "down N places" when it rose, "no change" when it rounds to the same tenth. One pure helper words it: `pg_gsc_position_change($now, $before)` (direction, places, good, text; null when either position is 0 or there is none before).
+- Visitors › Google Search tile: `pg_visitors_google_position_change()` (`includes/visitors/google.php`) draws it with the arrow up for a higher rank. Search Console screen: `search_console_change(..., true)`, coloured, before "against the N days before". Dashboard › Google Search card: `pg_dashboard_v2_position_change()`. Clicks, impressions and click rate keep their percentages.
+- Why: owner decision 2026-12-10 (issue #14756, PR #14780). Before, Visitors showed a percentage of the rank with a down arrow for a better rank, and Search Console a signed "+1.2" for a worse one, good or bad by colour only.
 
 ## What does a button that cannot act say?
 - Link the site with an account that is no longer usable (removed in another tab, not connected for Search Console): error "The selected Google account is no longer connected for Search Console."

@@ -467,6 +467,44 @@ function pg_gsc_change($now, $before)
 }
 
 /**
+ * How far the average position moved against the period before, in places.
+ * A position is a rank, so its change is a number of places, never a
+ * percentage, and a smaller number is the higher rank: "up" is better.
+ * Every screen that shows the change (Visitors, Search Console, the
+ * dashboard card) words it from here. Pure but for lang().
+ *
+ * @param float|null $now    0 when the period had no impressions
+ * @param float|null $before the same, or null when not compared
+ * @return array|null direction ('up', 'down' or 'same'), places (one
+ *                    decimal, never negative), good (bool, null for no
+ *                    change) and text; null without both positions
+ */
+function pg_gsc_position_change($now, $before)
+{
+    if (((float) $now <= 0) || ((float) $before <= 0)) {
+        return null;
+    }
+
+    $moved = round((float) $before - (float) $now, 1);
+
+    if ($moved == 0) {
+        return array('direction' => 'same', 'places' => 0.0, 'good' => null, 'text' => lang('no change'));
+    }
+
+    $places = abs($moved);
+    $text = ($moved > 0)
+        ? lang(array('string' => 'up {var:1} places', 'vars' => pg_format_number($places, 1)))
+        : lang(array('string' => 'down {var:1} places', 'vars' => pg_format_number($places, 1)));
+
+    return array(
+        'direction' => ($moved > 0) ? 'up' : 'down',
+        'places'    => $places,
+        'good'      => ($moved > 0),
+        'text'      => $text,
+    );
+}
+
+/**
  * A page address as the screens show it: the path under the site, or the
  * whole address without its scheme when it is another host's.
  *
