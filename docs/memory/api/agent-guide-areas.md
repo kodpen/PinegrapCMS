@@ -8,7 +8,7 @@ module: agent_guide_content, agent_guide_forms, agent_guide_store
 - Each declares four sections: `records` (the area's records, a line each), `jobs` (the tool for each job), `writes` (what a write needs first), `mistakes` (frequent mistakes). The engine and its rules: `agent-guide-engine.md`.
 - content (`pages.`, `folders.`, `files.`): page settings vs layout (a page's text is the designer topic's), folder access rules, upload types, a new page is `design_pages_create` in the drafts folder, `access_widening_refused`, recycle bin and `permanent`.
 - forms (`forms.`): form = page, field by name, submission, collection; read `forms_fields` first; the update writes what the create writes; `removed` names what html_allowed dropped; pictures through `files_create` with `form_id`; `send_notifications` only when asked.
-- store (`products.`, `product_groups.`, `inventory.`, `orders.`, `returns.`, `store.`): SKU name, minor units, stock only through `inventory_write`/`inventory_bulk`, order statuses and types, the settings reads and their create/update by name, Idempotency-Key over REST only (a tool call carries none: read the orders or products before sending again), lists that replace.
+- store (`products.`, `product_groups.`, `inventory.`, `orders.`, `returns.`, `store.`): SKU name, minor units, stock only through `inventory_write`/`inventory_bulk`, order statuses and types, the settings reads (`store_countries` with their states too) and their create/update by name, Idempotency-Key over REST only (a tool call carries none: read the orders or products before sending again), lists that replace.
 - Built in AG3 of plan ai-guide, PR #10722.
 
 ## Which values must follow code?
@@ -21,7 +21,7 @@ module: agent_guide_content, agent_guide_forms, agent_guide_store
 - `returns.` since #14650: `returns_update` refunds a return and was under no topic, so it had no "Guide: store." and no ask-first line.
 
 ## How large are they?
-- Measured at AG3 with every module on: content 2,562 bytes, forms 2,520 (3,552 after FP6), store 2,375 (2,747 after #14650; limit 4,096).
+- Measured at AG3 with every module on: content 2,562 bytes, forms 2,520 (3,552 after FP6), store 2,375 (2,747 after #14650, 2,784 with `store_countries`; limit 4,096).
 - "Guide: <topic>." on the tool list (a space and the line, MCP only): store 82 tools, 1,148 bytes; content 14 tools, 224; forms 11 tools, 154; 1,526 bytes in all. The opening instructions are unchanged (2,859 bytes).
 
 ## What is a test-runner trap here?

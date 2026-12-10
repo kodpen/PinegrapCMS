@@ -64,7 +64,7 @@ function pg_agent_guide_workspace_sections() {
 			'lines'   => array(
 				'Every write takes dry_run: send it true first, then the same call without it.',
 				'What a key or a connection writes, readers see as written by the application; tell the person before writing in their name.',
-				'Propose rather than write: a proposal holds at most 10 changes, and an application makes at most 30 an hour (429 rate_limited). Applying or dismissing one is the person\'s, never a tool\'s.',
+				'Propose rather than write: at most 10 changes a proposal, 30 proposals an hour (429 rate_limited). The person applies it, unless an agent key\'s channel tier covers every change: then it is applied at once.',
 				'Name records and people as tags: <#order:1045>, <@user:12>. A person mentioned is told.',
 				'A canvas or a live page is posted only by an agent of the channel; anyone else is refused.'
 			)

@@ -148,6 +148,43 @@ function test_agent_guide_start_says_the_records_and_rules()
 	}
 }
 
+// Not every tool outside *_list and *_get writes: meta_read, forms_fields or
+// erp_reports_vat only read, so the start topic tells reads from writes by the
+// annotation every tool carries (readOnlyHint, true for a GET route), and an
+// agent does not ask the person's yes before a report.
+function test_agent_guide_start_tells_reads_by_the_annotation()
+{
+	$routes = agent_guide_test_routes();
+	$reads = array();
+
+	foreach (array('start', 'content', 'forms', 'store', 'workspace', 'erp') as $id) {
+		foreach (pg_agent_guide_named_routes(pg_agent_guide_sections(pg_agent_guide_registry(), $id)) as $route_id) {
+			$name = pg_agent_guide_tool_name($route_id);
+
+			if (($routes[$route_id]['method'] === 'GET') && !preg_match('/_(list|get)$/', $name)) {
+				$reads[$name] = true;
+			}
+		}
+	}
+
+	pg_assert_true(isset($reads['meta_read']) && isset($reads['forms_fields']), 'the topics name reads outside *_list and *_get');
+
+	$text = pg_agent_guide_topic_text(pg_agent_guide_registry(), 'start', array('store', 'workspace', 'erp'));
+
+	pg_assert_false(strpos($text, 'the rest write') !== false, 'start does not call every other tool a write');
+	pg_assert_contains('readOnlyHint', $text, 'start names the annotation that tells a read');
+}
+
+// dry_run is a tool argument; over REST it is the X-Dry-Run header or the
+// query string, and a body field called dry_run is refused (unknown_field).
+function test_agent_guide_start_says_how_rest_asks_for_a_dry_run()
+{
+	$text = pg_agent_guide_topic_text(pg_agent_guide_registry(), 'start', array());
+
+	pg_assert_contains('X-Dry-Run', $text, 'start names the dry run header');
+	pg_assert_contains('?dry_run=true', $text, 'start names the dry run query value');
+}
+
 // A line kept for a module is left out while the module is off.
 function test_agent_guide_module_lines_follow_the_module()
 {

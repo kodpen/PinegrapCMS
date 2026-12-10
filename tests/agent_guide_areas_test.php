@@ -175,6 +175,9 @@ function test_agent_guide_store_names_the_settings_writes()
 			pg_assert_contains('store_' . $setting . '_' . $write, $store, 'store names store_' . $setting . '_' . $write);
 		}
 	}
+
+	// The records line names countries and states: their read is named too.
+	pg_assert_contains('store_countries', $store, 'store names store_countries');
 }
 
 function test_agent_guide_areas_say_the_rules_of_their_writes()

@@ -82,3 +82,23 @@ function test_agent_guide_erp_says_its_records_and_rules()
 		pg_assert_contains('(#' . $section . ')', (string)$text, 'section ' . $section);
 	}
 }
+
+// An application key that is an agent of the channel, with a tier covering
+// every change, has its proposal applied at once (agent_tiers.php): the topic
+// says so rather than promising that the person always applies it.
+function test_agent_guide_workspace_says_a_tier_applies_at_once()
+{
+	$text = (string)pg_agent_guide_topic_text(pg_agent_guide_registry(), 'workspace', array('workspace'), 'writes');
+
+	pg_assert_contains('applied at once', $text, 'workspace says a tier applies at once');
+	pg_assert_false(strpos($text, 'never a tool\'s') !== false, 'no promise the person always applies');
+}
+
+// erp_orders_invoice issues the invoice in the same call (a number taken for
+// good), unlike erp_quotes_invoice, which writes a draft.
+function test_agent_guide_erp_says_an_order_invoice_is_issued()
+{
+	$text = (string)pg_agent_guide_topic_text(pg_agent_guide_registry(), 'erp', array('erp'), 'jobs');
+
+	pg_assert_same(1, preg_match('/erp_orders_invoice issues it/', $text), 'erp says the order invoice is issued at once');
+}

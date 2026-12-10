@@ -26,6 +26,10 @@ module: agent_guide, agent_guide_start
 - `pg_mcp_instructions_guide()`: two lines in the opening instructions, between the conventions and the rules.
 - `pg_mcp_tool_guidance()` ends a tool's description with "Guide: <topic>." when its route falls under a listed topic's prefixes (`pg_mcp_tool_guide_line()`); the form lines of `mcp-form-guidance.md` now sit in `pg_mcp_tool_guidance_own()`. MCP only: the OpenAPI document keeps the route text.
 
+## What does start say about tools?
+- A tool's name is its route id with dots as underscores; `*_list` finds, `*_get` reads one, and `readOnlyHint` (true for a GET route) tells a read from a write: not every other tool writes (`meta_read`, `forms_fields`, the reports).
+- dry_run true first; over REST it is `X-Dry-Run: true` or `?dry_run=true`, since a body field `dry_run` is refused (422 unknown_field, `api-dry-run.md`).
+
 ## Which sizes hold?
 - `pg_agent_guide_sizes()`, held by the test: topic list 1,536 bytes, a topic 4,096, the opening instructions 3,072. A subject that needs more is a second topic.
-- Measured at AG1: start 2,448 bytes with every module on; the list of all eight 814; the opening instructions 2,881 (the two guide lines 354).
+- Measured at AG1: start 2,448 bytes with every module on (2,658 with the two lines above); the list of all eight 814; the opening instructions 2,881 (the two guide lines 354).

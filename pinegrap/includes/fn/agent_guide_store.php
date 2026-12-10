@@ -42,7 +42,7 @@ function pg_agent_guide_store_sections() {
 				'Stock: {tool:inventory.write} (op set or adjust), many at once {tool:inventory.bulk}; never through the product update.',
 				'Groups and variants: {tool:product_groups.list}, {tool:product_groups.variant_sets_create} for one article in several forms.',
 				'Orders: {tool:orders.list} (modified_since for what changed), {tool:orders.get}; status and note {tool:orders.update}; tracking numbers {tool:orders.ship}; a return {tool:orders.returns.create}.',
-				'Settings: {tool:store.shipping_methods}, {tool:store.zones}, {tool:store.tax_zones}, {tool:store.currencies}.',
+				'Settings: {tool:store.shipping_methods}, {tool:store.zones}, {tool:store.tax_zones}, {tool:store.countries} (with their states), {tool:store.currencies}.',
 				'Settings writes: {tool:store.shipping_methods.create}, {tool:store.shipping_methods.update}, {tool:store.zones.create}, {tool:store.zones.update}, {tool:store.tax_zones.create}, {tool:store.tax_zones.update}, {tool:store.currencies.create}, {tool:store.currencies.update}.',
 				'These cost, sell or refund, so ask the person before each call: {tool:orders.create} records a counter sale (stock goes down, an invoice may be issued); {tool:orders.labels.create} buys a carrier label; {tool:returns.update} with refund gives a return\'s money back.'
 			)
