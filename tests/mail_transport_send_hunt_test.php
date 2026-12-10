@@ -105,3 +105,13 @@ function test_mail_transport_send_hunt_message_id_reaches_the_service()
 
 	pg_assert_false(isset(pg_mail_transport_message($plain, 'system')['headers']['Message-ID']));
 }
+
+function test_mail_transport_send_hunt_payment_required_is_not_permanent()
+{
+	// 402: the account ran out of credit (Brevo); topping it up sends the
+	// waiting messages, so the queue keeps them.
+	pg_assert_false(pg_mail_transport_status_permanent(402));
+	pg_assert_true(pg_mail_transport_status_permanent(400));
+	pg_assert_true(pg_mail_transport_status_permanent(422));
+	pg_assert_false(pg_mail_transport_status_permanent(429));
+}
