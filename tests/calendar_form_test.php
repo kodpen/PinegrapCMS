@@ -109,3 +109,14 @@ function test_calendar_form_edit_summary_reads_the_last_change()
 	pg_assert_contains("number_format(\$number_of_calendar_events)", $source, 'the event count');
 	pg_assert_contains("get_relative_time(array('timestamp' => (int) \$row['last_modified_timestamp']))", $source, 'when it was last saved');
 }
+
+function test_calendar_form_delete_of_last_assigned_calendar_leaves_for_welcome()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar.php');
+	$delete = substr($source, (int) strpos($source, 'pg_calendar_delete($id)'));
+
+	pg_assert_contains('validate_calendars_access($user, true)', $delete, 'after a delete the screen asks, without stopping, whether the user still reaches the calendars');
+	pg_assert_contains("new liveform('welcome')", $delete, 'a user left without a calendar gets the notice on the welcome screen');
+	pg_assert_contains("'/welcome.php'", $delete, 'and is sent there instead of to an Access denied list');
+	pg_assert_contains("'/view_calendars.php'", $delete, 'everyone else still returns to the calendar list');
+}

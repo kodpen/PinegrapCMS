@@ -141,10 +141,22 @@ if (!$_POST) {
             log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('calendar'), $calendar_name) )), $_SESSION['sessionusername']);
 
             $liveform->remove_form();
-            $liveform_view_calendars = new liveform('view_calendars');
-            $liveform_view_calendars->add_notice(lang(array('string'=>'{var:1} was deleted successfully','vars'=>lang('Calendar') )));
-            
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_calendars.php');
+            $deleted_notice = lang(array('string'=>'{var:1} was deleted successfully','vars'=>lang('Calendar') ));
+
+            // A user-role account reaches the calendars only through the ones
+            // assigned to it: after deleting its last one the calendar list
+            // would answer "Access denied", so it goes to the welcome screen.
+            if (validate_calendars_access($user, true)) {
+                $liveform_view_calendars = new liveform('view_calendars');
+                $liveform_view_calendars->add_notice($deleted_notice);
+
+                header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_calendars.php');
+            } else {
+                $liveform_welcome = new liveform('welcome');
+                $liveform_welcome->add_notice($deleted_notice);
+
+                header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/welcome.php');
+            }
             
             
         
