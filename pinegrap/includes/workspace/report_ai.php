@@ -251,10 +251,51 @@ function ws_report_ai_query($key, $period, $by)
 
         case 'cash_flow':
             return $window;
+
+        case 'seo_issues':
+            // No period. The route's 50 findings, with their pages' names,
+            // addresses and details, pass the tool answer's 12,000
+            // characters and would be cut mid-row with has_more lost.
+            return array('limit' => '20');
     }
 
-    // customer_value and seo_issues have no period.
+    // customer_value has its own periods.
     return array();
+}
+
+/**
+ * The days a report's answer covers, in words for the model: what the
+ * route read with ws_report_ai_query(), which is not always the period
+ * asked (the carrier scorecard reads whole months, the 404 log has no last
+ * day, aging is one day's position). Pure.
+ *
+ * @param string $key    a key of ws_report_ai_catalogue()
+ * @param array  $period ws_report_ai_period()
+ * @param array  $query  ws_report_ai_query() of it
+ * @return string
+ */
+function ws_report_ai_period_read($key, $period, $query)
+{
+    switch ($key) {
+        case 'customer_value':
+        case 'seo_issues':
+            return 'as it is now';
+
+        case 'delivery':
+            if (($query['period'] ?? '') !== 'year') {
+                return 'the month ' . $query['month'];
+            }
+
+            return 'the twelve months ' . date('Y-m', strtotime('-11 months', strtotime($query['month'] . '-01 12:00:00'))) . ' to ' . $query['month'];
+
+        case 'not_found':
+            return $query['since'] . ' up to now (the log keeps 90 days)';
+
+        case 'aging':
+            return 'open on ' . $query['as_of'];
+    }
+
+    return $period['from'] . ' to ' . $period['to'];
 }
 
 /**
@@ -578,7 +619,7 @@ function ws_report_ai_read($row, $asker, &$state, $args)
 
     return array(
         'report'  => $key,
-        'period'  => in_array($key, array('customer_value', 'seo_issues'), true) ? 'as it is now' : $period['from'] . ' to ' . $period['to'],
+        'period'  => ws_report_ai_period_read($key, $period, $query),
         'note'    => 'Money is in minor units (cents) of the currency given.',
         'figures' => $figures,
     );
