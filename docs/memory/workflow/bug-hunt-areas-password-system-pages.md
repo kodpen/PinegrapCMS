@@ -13,7 +13,7 @@ module: auth
 - Test: `tests/password_system_pages_hunt_test.php`.
 
 ## What became an issue?
-- `get_email_preferences_screen()` and the other `get_*_screen()` lookups in `includes/fn/forms.php` still find a binned page by type alone (the file was held by another PR).
+- #14901: `get_email_preferences_screen()` and the other `get_*_screen()` lookups in `includes/fn/forms.php` still find a binned page by type alone (the file was held by another PR).
 
 ## What read clean?
 - `change_random_password_system.php` is drawn by no page: the page type became set password in the legacy migration.
