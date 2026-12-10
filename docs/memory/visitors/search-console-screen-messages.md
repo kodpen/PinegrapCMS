@@ -12,7 +12,8 @@ module: search_console
 - A low-traffic site whose first days have no impressions has no rows for them, so its oldest day is later and the comparison waits a few days longer: the safe side.
 
 ## How is a change in the average position written?
-- In places, never as a percentage, on all three screens: "up N places" when the position number fell (a higher rank, good), "down N places" when it rose, "no change" when it rounds to the same tenth. One pure helper words it: `pg_gsc_position_change($now, $before)` (direction, places, good, text; null when either position is 0 or there is none before).
+- In places, never as a percentage, on all three screens: "up N places" when the position number fell (a higher rank, good), "down N places" when it rose, "no change" when both positions read the same to one decimal.
+- The places are measured between the positions rounded to one decimal, as the tiles show them: before, 7.06 against 7.14 (both shown 7.1) read "up 0.1 places" (bug hunt, `workflow/bug-hunt-areas-visitmap-position.md`). One pure helper words it: `pg_gsc_position_change($now, $before)` (direction, places, good, text; null when either position is 0 or there is none before).
 - Visitors › Google Search tile: `pg_visitors_google_position_change()` (`includes/visitors/google.php`) draws it with the arrow up for a higher rank. Search Console screen: `search_console_change(..., true)`, coloured, before "against the N days before". Dashboard › Google Search card: `pg_dashboard_v2_position_change()`. Clicks, impressions and click rate keep their percentages.
 - Why: owner decision 2026-12-10 (issue #14756, PR #14780). Before, Visitors showed a percentage of the rank with a down arrow for a better rank, and Search Console a signed "+1.2" for a worse one, good or bad by colour only.
 
