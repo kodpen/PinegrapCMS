@@ -485,7 +485,9 @@ function pg_gsc_position_change($now, $before)
         return null;
     }
 
-    $moved = round((float) $before - (float) $now, 1);
+    // Measured between the positions as the tiles show them, to one
+    // decimal: two positions that both read 7.1 are no change.
+    $moved = round(round((float) $before, 1) - round((float) $now, 1), 1);
 
     if ($moved == 0) {
         return array('direction' => 'same', 'places' => 0.0, 'good' => null, 'text' => lang('no change'));
