@@ -691,8 +691,9 @@
 - money-box-focus.md: A money box that opens focused is focused on document ready after the Inputmask binding, never by an inline script while the page parses (gift card Amount, #9047)
 - money-field-input-mask.md: Panel money boxes with the currency input mask: panel-language separators (pg_money_mask_attributes()), filled with pg_format_input_amount(), read with pg_normalize_amount() (#728, #986)
 - name-length-refusal.md: File and Catalog Manager and Pages Find & Replace refuse a name longer than its varchar column instead of letting the non-strict session cut it
-- no-side-stripe-places.md: Which panel and Workspace places took the looks without a coloured left bar: cards of a kind (SS2 #14761), chosen items (SS3 #14787) and states (SS4) with their classes and aria
-- no-side-stripe.md: No coloured bar on a card's or a row's left edge: the three looks that replace it (Chosen item, Card of a kind, State badge on the Design examples screen) and check_look's bar count (SS1 #14744) [decision: here]
+- no-side-stripe-count.md: How tools/check_look.php counts coloured bars on a left edge (pg_look_bar_count(), the sheets, what is not a bar) and the baseline left: one, the list tables' shown row [decision: decisions-made-product-197.md]
+- no-side-stripe-places.md: Which panel and Workspace places took the looks without a coloured left bar (cards of a kind, chosen items, states, PHP screens' own bars) with their classes and aria
+- no-side-stripe.md: No coloured bar on a left edge: the looks that replace it (Chosen item, Card of a kind, State badge on Design examples) and the quotation line that stays [decision: decisions-made-product-197.md]
 - notice-button-names.md: A notice, hint or dialog names the control it means by its label, never "OK", "the button", a colour or a direction
 - notification-links.md: Bell, banner and System Status link only to screens the reader may use: Repair Software for role 0 off hosting; form submissions for the folder's editors
 - notifications-menu.md: The bell's drawer #notifications at the right edge: opened by the bell, Ctrl+Q, pgBellOpen(); head, events, focus; only the list scrolls; the poll redraws when the count moves [decision: decisions-made-panel-4.md]
