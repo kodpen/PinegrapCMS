@@ -327,6 +327,7 @@
 - bug-hunt-areas-erp-fx-rates.md: The ERP exchange rates bug hunt (2026-12-04): fetching, keeping and using a rate on a document; what it fixed, read clean and left
 - bug-hunt-areas-erp-invoice-form.md: The bug hunt of the ERP invoice form shared by a draft, a quote and a purchase order (2026-12-08): two faults fixed in invoice_form.php, what was read clean and what was left
 - bug-hunt-areas-erp-invoice-recurring-late-fee.md: The bug hunt of ERP repeating invoices and the late payment fee (2026-12-04, PR #13162): two faults fixed, what was read clean and what was left
+- bug-hunt-areas-erp-ledger-withholding-drawer.md: The bug hunt of the ERP ledger core, VAT withholding and the lists' side drawer (2026-12-10): what it fixed, what was read clean, what was left
 - bug-hunt-areas-erp-manual-invoice.md: The bug hunt of the ERP invoice typed in by hand (2026-12-05, PR #13671): four faults fixed in invoice_manual.php, what was read clean and what was left
 - bug-hunt-areas-erp-period-lock.md: The bug hunt of the ERP period lock and the accountant pack (architect, 2026-11-26, request 3141): what it fixed, what was read clean, what was left [decision: here]
 - bug-hunt-areas-erp-profit.md: The bug hunt of the ERP Profit and loss screen (2026-12-08): what it fixed, what it read clean, what was left
@@ -423,6 +424,7 @@
 - bug-hunt-areas-integrations-settings-fold.md: Bug hunt of Site Settings › Integrations folded rows (integrations_settings_fold.php, 2026-12-09): a failing Google reviews read, a refused upload folder and a 0-day retention fixed; what read clean
 - bug-hunt-areas-invoices-pdf-documents.md: The bug hunt of order documents made as PDF or print pages (area 38, #11434, 2026-11-24): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-item-index-verdict.md: Bug hunt of item addresses and their index verdict per language and the bare item page's noindex (#14778), 2026-12-10: no fault found, what read clean, what was left
+- bug-hunt-areas-iys-client.md: The bug hunt in the İYS client and its account fields (2026-12-10): what was fixed, what was read clean, what is left
 - bug-hunt-areas-iyzico-driver.md: Bug hunt of the iyzico payment drivers (2026-12-05): Pay With Iyzico completing unpaid orders, nameless basket items, a protected currency without a rate; what read clean
 - bug-hunt-areas-kargonomi-driver.md: Bug hunt of the Kargonomi label driver (2026-12-05, #13670): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-key-code-list-edit.md: Bug hunt of the All Key Codes list and its quick edit (2026-12-06): the two faults fixed, what was read clean and what was left
@@ -466,6 +468,7 @@
 - bug-hunt-areas-mail-transport-webhooks.md: Bug hunt of the mail transport webhooks (2026-12-06, #13910): mail_webhook.php, its key and signature checks, the five readers; four faults fixed, what read clean, what was left
 - bug-hunt-areas-mail-triage.md: Bug hunt of e-mail triage (Pinegrap AI's suggestion) and the Sent folder read from the mail server, 2026-12-08, #14351: four faults fixed; what read clean, what was left
 - bug-hunt-areas-mailbox-add.md: Bug hunt of Site Settings › E-mail › Mailboxes › Add a mailbox, the three-step sheet (2026-12-05, #13655): five faults fixed, what read clean
+- bug-hunt-areas-mailchimp-opt-out-settings.md: Bug hunt of Mailchimp opt-out helpers and settings save (2026-12-10): store of another list, unreadable sync numbers, opt-out record kept across a list change
 - bug-hunt-areas-mailchimp.md: Bug hunt of the MailChimp sync (2026-12-06, PR #13963): four faults fixed (paging, empty titles, two stuck orders), what read clean, issue #13968 settled after it [decision: decisions-made-product-178.md, decisions-made-product-179.md]
 - bug-hunt-areas-main-menu-counts.md: The bug hunt of the main menu's counts (MB1-MB4), night of 2026-11-29: the Forms count kept for one person, the Workspace row's hover after a repaint, what read clean
 - bug-hunt-areas-main-menu-redraw.md: The bug hunt of the main menu after its redraw (MI1-MI3, MZ1), 2026-11-24: the rail's row names for a screen reader, the phone drawer's focus, what read clean

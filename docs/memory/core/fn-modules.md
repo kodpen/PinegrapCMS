@@ -333,7 +333,7 @@ description: Generated from the module field of the memory files: each includes/
 - `mail_webhook`: [[mail-transport-webhook-mapping]], [[mail-transport-webhooks]]
 - `mailchimp_key`: [[mailchimp-key-kept]]
 - `mailchimp_opt_out`: [[mailchimp-site-opt-out]]
-- `mailchimp_settings`: [[connections-mailchimp-page]]
+- `mailchimp_settings`: [[bug-hunt-areas-mailchimp-opt-out-settings]], [[connections-mailchimp-page]]
 - `mailchimp_sync`: [[bug-hunt-areas-mailchimp]], [[mailchimp-sync-lists-and-orders]]
 - `maintenance_cron_list`: [[bug-hunt-areas-maintenance-cron-list]], [[settings-maintenance-cron]]
 - `maintenance_mode`: [[bug-hunt-areas-maintenance-health]]
