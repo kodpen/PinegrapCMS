@@ -72,6 +72,7 @@ function erp_invoice_status_label($status)
  * so the two never disagree about whether anything is left to collect.
  *
  * A return document has nothing to collect against it; it is the credit.
+ * Neither has a draft, which is not a document yet.
  *
  * @param array|int $invoice  Invoice row (needs id), or its id
  * @return int  Kurus. Never negative: an over-covered invoice reads as closed.
@@ -87,7 +88,9 @@ function erp_invoice_open_amount($invoice)
         return 0;
     }
 
-    if ((string) $invoice['status'] === 'cancelled') {
+    // A draft is not a document yet: nothing is owed on it until it is
+    // issued, so no money may close it.
+    if (in_array((string) $invoice['status'], array('cancelled', 'draft'), true)) {
         return 0;
     }
 
@@ -815,13 +818,27 @@ function erp_settlement_allocate($data)
         return $fail(lang('Could not start a database transaction.'));
     }
 
+    // A cancel of the receipt at the same moment takes its allocations off
+    // under the till row's lock (erp_receipt_cancel()); asked only before
+    // the transaction, an allocation written just after that cancel closed
+    // the invoice with money that had been turned round. The till row is
+    // locked first and the reversal asked again under it.
+    $till_id = (int) $txn['doc_id'];
+    db_item("SELECT id FROM erp_cash_transactions WHERE id = '" . $till_id . "' LIMIT 1 FOR UPDATE");
+
+    if ((int) db_value("SELECT id FROM erp_cash_transactions
+        WHERE doc_type = 'cancel' AND doc_id = '" . $till_id . "' LIMIT 1 FOR UPDATE") > 0) {
+        erp_tx_rollback();
+        return $fail($is_payment ? lang('That payment has been cancelled.') : lang('That receipt has been cancelled.'));
+    }
+
     // Two allocations at the same moment (two tabs, the receipt screen and
     // the API) would both read the same open figures and together allocate
-    // more than the invoice is short of or the receipt holds. The receipt's
-    // ledger row and then the invoice are locked, in that fixed order (the
-    // order erp_post_receipt() writes them in), before anything else is read
-    // in the transaction, so the second request waits for the first and
-    // every figure below is read after its commit.
+    // more than the invoice is short of or the receipt holds. After the till
+    // row, the receipt's ledger row and then the invoice are locked, in that
+    // fixed order (the order erp_post_receipt() writes them in), before
+    // anything else is read in the transaction, so the second request waits
+    // for the first and every figure below is read after its commit.
     $locked_txn = db_item("SELECT id FROM erp_account_transactions WHERE id = '" . $txn_id . "' LIMIT 1 FOR UPDATE");
     $invoice = db_item("SELECT id, account_id, direction, doc_type, currency, full_number, grand_total, grand_total_base, paid_total, status
         FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1 FOR UPDATE");

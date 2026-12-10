@@ -542,6 +542,13 @@ function erp_receipt_invoice_refusal($invoice, $account_id, $currency, $is_colle
         return lang('That invoice has been cancelled.');
     }
 
+    // A draft has no number and asks no money yet. Read as open, Record a
+    // Receipt opened from one allocated the money to it, and deleting the
+    // draft left the allocation holding the receipt's money.
+    if ((string) $invoice['status'] === 'draft') {
+        return lang('A draft is not a document yet; issue it first.');
+    }
+
     // A return closes against the invoice it returns, never with money.
     // Read without its doc_type it looked like an invoice whose whole
     // total was open, so the money went to the return (marked paid)
