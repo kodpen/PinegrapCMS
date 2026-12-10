@@ -404,7 +404,7 @@ function pg_tr_ai_instructions($source, $target, $shape = 'batch')
  * a code fence, a sentence, a think block.
  *
  * @param string $text
- * @return array|null id => translation
+ * @return array|null id => translation, null when nothing in it can be read
  */
 function pg_tr_ai_parse_answer($text)
 {
@@ -439,10 +439,25 @@ function pg_tr_ai_parse_answer($text)
     $out = array();
 
     foreach ($decoded as $key => $value) {
+        // The request's own shape, a list of items, which a small model often
+        // answers in: the translation is the item's "translation" or its
+        // translated "text", under its "id".
+        if (is_array($value) && isset($value['id']) && is_scalar($value['id'])) {
+            $words = isset($value['translation']) ? $value['translation'] : (isset($value['text']) ? $value['text'] : null);
+
+            if (is_string($words) || is_numeric($words)) {
+                $out[(string) $value['id']] = (string) $words;
+            }
+
+            continue;
+        }
+
         if (is_string($value) || is_numeric($value)) {
             $out[(string) $key] = (string) $value;
         }
     }
 
-    return $out;
+    // Nothing readable in it: unreadable, so the batch is asked once more
+    // rather than every text of it failing.
+    return $out ? $out : null;
 }

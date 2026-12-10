@@ -66,3 +66,15 @@ function test_translate_engines_ai_max_tokens_follow_the_texts()
 	pg_assert_true(pg_tr_ai_max_tokens($long) > mb_strlen($long[0]['text']), 'a long text gets a token a character');
 	pg_assert_same(8000, pg_tr_ai_max_tokens(array(array('text' => str_repeat('a', 20000)))), 'never past what every provider takes');
 }
+
+// A small model often answers in the request's own shape, a list of items:
+// its translations are read by id. An answer with nothing readable in it is
+// unreadable (null), so the batch is asked once more.
+function test_translate_engines_ai_answer_as_a_list()
+{
+	pg_assert_same(array('12' => 'Merhaba', '15' => 'Sepete ekle'),
+		pg_tr_ai_parse_answer('[{"id":"12","text":"Merhaba","format":"text"},{"id":15,"translation":"Sepete ekle"}]'), 'the request\'s shape');
+	pg_assert_same(array('12' => 'Merhaba'), pg_tr_ai_parse_answer('```json' . "\n" . '{"12": "Merhaba"}' . "\n```"), 'the object asked for');
+	pg_assert_same(null, pg_tr_ai_parse_answer('{"translations": {"12": "Merhaba"}}'), 'nothing readable');
+	pg_assert_same(null, pg_tr_ai_parse_answer('[]'), 'an empty list');
+}
