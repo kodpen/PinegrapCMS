@@ -4844,6 +4844,40 @@ const StyleDesigner = (function () {
         return !!(f && parseInt(f.collection || 0, 10) > 0);
     }
 
+    // The switch itself, as the Custom Form widget's Collection row draws it.
+    // `hint`: the line under it, else the Custom Form widget's.
+    function _swFormCollSwitchHtml(formId, hint) {
+        return '<div class="form-field">' +
+                '<div class="switch"><input class="sd-sw-form-coll" data-form="' + formId + '" type="checkbox" id="sd-sw-fc-collection"' + (_swFormCollOn(formId) ? ' checked' : '') + '></div>' +
+                '<label for="sd-sw-fc-collection" style="font-size:.72rem">' + esc(_sdT('Use as a collection')) + '</label>' +
+            '</div>' +
+            '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.45">' +
+                esc(hint || _sdT('Each field can then be given a kind (number, image, a reference to another form) in Form Field → Kind. The records stay this form\'s submissions.')) +
+            '</div>';
+    }
+
+    // The page's own system region on a classic custom form page: the
+    // switch of the form it draws, for a person who may change that form.
+    function _sdRegionCollectionHtml(n) {
+        var p = _pgActivePage();
+        if (!p || !(p.page_id > 0) || !_sdLegacyRegionOwn(n)) return '';
+        if (!_customFormsCache) { _fetchCustomForms(function () { if (typeof renderProperties === 'function') renderProperties(); }); return ''; }
+        var f = _swFormCollRow(p.page_id);
+        if (!f || parseInt(f.may_collection || 0, 10) !== 1) return '';
+        // The region draws a classic form: its fields get a kind only once
+        // it is converted to design elements.
+        return row(_sdT('Collection'), _swFormCollSwitchHtml(p.page_id,
+            _sdT('Its records become items that other forms\' records can point at. A form designed in the Page Design Studio can also give each field a kind there.')));
+    }
+
+    // One listener for every panel that draws the switch (widget, region).
+    document.addEventListener('change', function (e) {
+        var el = e.target;
+        if (!el || !el.classList || !el.classList.contains('sd-sw-form-coll')) return;
+        _swFormCollSet(el.dataset.form, el.checked);
+        if (typeof _pgTabsRender === 'function') _pgTabsRender();
+    });
+
     function _swFormCollSet(formId, on) {
         formId = parseInt(formId, 10) || 0;
         if (!formId) return;
@@ -42688,7 +42722,7 @@ const StyleDesigner = (function () {
             row(_sdT('Type'), sel('regionType', typeOpts, n.props.regionType)) +
             '<div id="sd-rn" style="' + (show ? '' : 'display:none') + '">' + row(_sdT('Name'), sel('regionName', nameOpts, n.props.regionName)) + '</div>' +
             (n.props.regionType === 'dynamic' ? _sdDregionPropsHtml(n) : '') +
-            (n.props.regionType === 'system' ? _sdClassicConvertPropsHtml(n) + _sdLayoutPropsHtml() + _sdLayoutWidgetPropsHtml(n) : '') +
+            (n.props.regionType === 'system' ? _sdClassicConvertPropsHtml(n) + _sdLayoutPropsHtml() + _sdLayoutWidgetPropsHtml(n) + _sdRegionCollectionHtml(n) : '') +
             (n.props.regionType === 'designer' || n.props.regionType === 'common' ? _sdDesignerRegionPropsHtml(n) : '') +
             (n.props.regionType === 'page' ? _sdPageRegionPropsHtml(n) : '') +
             (n.props.regionType === 'mobile_switch' || n.props.regionType === 'pdf' ? _sdRegionWhyHtml(_sdT('It has no design element; the site draws it as before')) : '') +
@@ -43243,15 +43277,7 @@ const StyleDesigner = (function () {
                 // change that form (`may_collection`, list_custom_forms).
                 var _fcForm = _curFormId ? _swFormCollRow(_curFormId) : null;
                 if (_fcForm && parseInt(_fcForm.may_collection || 0, 10) === 1) {
-                    _sourceRowsHtml += row(_sdT('Collection'),
-                        '<div class="form-field">' +
-                            '<div class="switch"><input class="sd-sw-form-coll" data-form="' + _curFormId + '" type="checkbox" id="sd-sw-fc-collection"' + (_swFormCollOn(_curFormId) ? ' checked' : '') + '></div>' +
-                            '<label for="sd-sw-fc-collection" style="font-size:.72rem">' + esc(_sdT('Use as a collection')) + '</label>' +
-                        '</div>' +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.45">' +
-                            esc(_sdT('Each field can then be given a kind (number, image, a reference to another form) in Form Field → Kind. The records stay this form\'s submissions.')) +
-                        '</div>'
-                    );
+                    _sourceRowsHtml += row(_sdT('Collection'), _swFormCollSwitchHtml(_curFormId));
                 }
                 if (!_curFormId && !_formTabRef) {
                     _sourceWarningHtml =
@@ -45985,14 +46011,6 @@ const StyleDesigner = (function () {
         // ── Form selection dropdown (which custom form to show submissions of) ──
         // On change: PATCH system_region_config.custom_form_page_id → update cache →
         // eagerly fetch the new form's fields → re-render (data binding panel sees new fields).
-        // The shown form's "Use as a collection": kept until the save.
-        document.querySelectorAll('.sd-sw-form-coll').forEach(function (el) {
-            el.addEventListener('change', function () {
-                _swFormCollSet(el.dataset.form, el.checked);
-                if (typeof _pgTabsRender === 'function') _pgTabsRender();
-            });
-        });
-
         var formSel = document.getElementById('sd-sw-form-id');
         if (formSel) formSel.addEventListener('change', function () {
             var sid = parseInt(this.dataset.swId, 10);

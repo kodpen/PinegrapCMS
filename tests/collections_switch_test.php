@@ -7,7 +7,8 @@
  * shown by Form List View and Form Item View widgets
  * (pg_coll_switch_flags()), who may turn the switch
  * (pg_coll_switch_allowed()), and the wiring of the design save, the forms
- * list and the legacy Custom Form page properties.
+ * list, the system region of a classic custom form page, the legacy Custom
+ * Form page properties and the layout convert endpoint.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -64,6 +65,13 @@ function test_collections_switch_wiring()
 	pg_assert_contains("field.name = 'form_collections'", $js, 'the editor posts the switches');
 	pg_assert_contains('class="sd-sw-form-coll"', $js, 'the list and detail widgets draw the switch');
 	pg_assert_contains('if (Object.keys(_swFormColl).length) return true;', $js, 'a switch turned is a change to save');
+
+	pg_assert_contains("+ _sdRegionCollectionHtml(n) : '')", $js, 'a classic custom form page\'s system region draws it');
+
+	$panel = file_get_contents($root . '/includes/panel/designer.php');
+	$convert = substr($panel, strpos($panel, "if (\$sub === 'convert')"));
+	pg_assert_true(strpos($convert, "require_once(PG_FUNCTIONS_DIR . '/generate_layout_content.php')") < strpos($convert, 'generate_form_layout_content(array('),
+		'Convert to design elements loads generate_form_layout_content() before it calls it');
 
 	$form = file_get_contents($root . '/includes/forms/page_form.php');
 	pg_assert_contains("\$field('custom_form_collection_shown', '') === '1'", $form, 'the page save writes it only when drawn');
