@@ -393,6 +393,9 @@ console.log(JSON.stringify({
 	after: days[1].first - days[1].line,
 	text: [timelineDayText("16 Nov", "16", 40), timelineDayText("16 Nov", "16", 34), timelineDayText("16 Nov", "16", 20), timelineDayText("16 Nov", "16", 12), timelineDayText("Today", "", 20)],
 	left: [timelineDayLeft({ first: 100, end: 300 }, 50), timelineDayLeft({ first: 100, end: 300 }, 150), timelineDayLeft({ first: 100, end: 300 }, 270)],
+	fade: [timelineDayLeft({ first: 100, end: 300 }, 85), timelineDayLeft({ first: 100, end: 300 }, 0)],
+	rail: [timelineDayLeft({ first: 17, end: 300 }, 0, DATE_LIFT_RAIL), timelineDayLeft({ first: 17, end: 300 }, 1, DATE_LIFT_RAIL), timelineDayLeft({ first: 200, end: 400 }, 100, DATE_LIFT_RAIL), timelineDayLeft({ first: 200, end: 400 }, 170, DATE_LIFT_RAIL)],
+	lead: [timelineLayout(runs, 5.2, PAD_START_RAIL).days[0].first, timelineLayout(runs, 5.2, PAD_START_RAIL).days[1].first - timelineLayout(runs, 5.2, PAD_START_RAIL).days[0].end, timelineLayout(runs, 5.2, PAD_START_RAIL).width - layout.width, layout.days[0].first],
 	runSteps: [timelineJump(layout, 0, "run", 1), timelineJump(layout, 4, "run", 1), timelineJump(layout, 4, "run", -1), timelineJump(layout, 3, "run", -1), timelineJump(layout, 0, "run", -1), timelineJump(layout, 6, "run", 1)],
 	daySteps: [timelineJump(layout, 0, "day", 1), timelineJump(layout, 4, "day", 1), timelineJump(layout, 6, "day", -1), timelineJump(layout, 4, "day", -1)],
 	plain: timelineRuns(items, 120, 1800).map(function (run) { return run.day; })
@@ -411,6 +414,9 @@ console.log(JSON.stringify({
 	pg_assert_same(9, $result['after'], 'and the hairline and 8 pixels after it');
 	pg_assert_same(array('16 Nov', '16 Nov', '16', '', ''), $result['text'], 'a date shortens to its day number under 34 pixels and goes under 13; today has no number');
 	pg_assert_same(array(100, 172, 100), $result['left'], 'the date of a day cut at the left edge stands inside it while enough of the day is left');
+	pg_assert_same(array(107, 100), $result['fade'], 'a date that would stand in the cut end\'s fade stands just past it; nothing cut, it stays at its day');
+	pg_assert_same(array(17, 36, 200, 205), $result['rail'], 'on the rail a date drawn 13 px before its point stands with its whole height past the 22 px fade');
+	pg_assert_same(array(17, 17, 11, 6), $result['lead'], 'the rail starts its first day after a gap as wide as the one between two days, so the first name has room above it');
 	pg_assert_same(array(3, 5, 3, 0, 0, 6), $result['runSteps'], 'Shift and an arrow step a run');
 	pg_assert_same(array(3, 6, 3, 3), $result['daySteps'], 'Page Up and Down step a day');
 	pg_assert_same(array(false, false, false), $result['plain'], 'without a day the runs are as before');
@@ -522,6 +528,9 @@ function test_workspace_conversation_timeline_rail()
 	pg_assert_contains('width: 8px;', workspace_conversation_timeline_test_block($css, '.ws-ctl-rail .ws-ctl-turn'), 'its bars are 8 px');
 	pg_assert_contains('writing-mode: horizontal-tb;', workspace_conversation_timeline_test_block($css, '.ws-ctl-rail .ws-ctl-date'), 'a day\'s name reads flat');
 	pg_assert_false(strpos($css, 'writing-mode: vertical-rl;') !== false, 'never upright');
+	pg_assert_contains('margin-top: -13px;', workspace_conversation_timeline_test_block($css, '.ws-ctl-rail .ws-ctl-date'), 'a day\'s name stands 13 px before its day');
+	pg_assert_contains('var DATE_LIFT_RAIL = 13;', $source, 'and the script places it with the same lift');
+	pg_assert_contains('border-radius: 0;', workspace_conversation_timeline_test_block($css, '.ws-ctl-rail .ws-ctl-port'), 'the rail\'s ends are square, so no corner clips the first or the last name');
 
 	$here = workspace_conversation_timeline_test_block($css, '.ws-ctl-rail .ws-ctl-here');
 
@@ -592,6 +601,7 @@ console.log(JSON.stringify({
 	snug: timelineLayout(runs, fit * 1.01).width > 560,
 	above: fit > SCALE_TOP,
 	tight: [timelineLayout(crowd, tight).width <= 200, tight < SCALE_OPEN],
+	rail: timelineLayout(runs, timelineFitScale(runs, 560, PAD_START_RAIL), PAD_START_RAIL).width <= 560 && timelineLayout(runs, timelineFitScale(runs, 560, PAD_START_RAIL) * 1.01, PAD_START_RAIL).width > 560,
 	none: [timelineFitScale([], 560), timelineFitScale(runs, 0)]
 }));
 ');
@@ -603,6 +613,7 @@ console.log(JSON.stringify({
 	pg_assert_true($result['fits'] && $result['snug'], 'a conversation whole on the screen runs the rail\'s whole length');
 	pg_assert_true($result['above'], 'above the top zoom where it must');
 	pg_assert_same(array(true, true), $result['tight'], 'and below the opening zoom when the rail is short');
+	pg_assert_true($result['rail'], 'the rail\'s room before its first day is counted in the fit');
 	pg_assert_same(array(0.05, 0.05), $result['none'], 'nothing to lay out stays at the least scale');
 }
 
@@ -643,7 +654,8 @@ function test_workspace_conversation_timeline_switch_and_whole()
 	pg_assert_contains(".ws-ctl.ws-ctl-rail.is-whole .ws-ctl-here {\n  display: none;\n}", $css, 'no window over a whole conversation');
 	pg_assert_contains("view.holder.classList.toggle('is-whole', view.whole);", $source, 'the rail marks the state');
 	pg_assert_contains('return !!pane && (pane.clientHeight > 0) && (pane.scrollHeight <= pane.clientHeight + 1);', $source, 'while the messages pane has nothing to scroll');
-	pg_assert_contains('var layout = timelineLayout(runs, view.whole ? timelineFitScale(runs, width) : view.scale);', $source, 'laid out at the zoom that fills the rail');
+	pg_assert_contains('var layout = timelineLayout(runs, view.whole ? timelineFitScale(runs, width, lead) : view.scale, lead);', $source, 'laid out at the zoom that fills the rail');
+	pg_assert_contains('var lead = view.up ? PAD_START_RAIL : PAD_START;', $source, 'with room for the first day\'s name above it on the rail');
 	pg_assert_contains('view.zoomOut.disabled = view.whole ||', $source, 'zoom out rests');
 	pg_assert_contains('view.zoomIn.disabled = view.whole ||', $source, 'zoom in rests');
 	pg_assert_contains('if (view.whole || !view.layout ||', $source, 'keys, the wheel and a pinch neither zoom nor write the kept zoom');
