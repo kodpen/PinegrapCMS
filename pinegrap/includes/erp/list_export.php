@@ -212,3 +212,32 @@ function erp_list_export_stock_minimum(array $cells, array $row)
         'min_quantity' => array('number', ($minimum > 0) ? $minimum : false),
     ));
 }
+
+/**
+ * Stock plan (erp_stock_plan.php): the count on hand, units a day to the two
+ * decimals the screen shows, days left, the run-out and order-by days as
+ * dates, and the quantity to order. A product with no sales history, and a
+ * day or count the plan has none for, shows a dash that keeps its text. The
+ * season line under units a day is not in the file.
+ *
+ * @param array $cells The row's cells.
+ * @param array $row   The row of erp_stock_plan_screen_rows().
+ *
+ * @return array
+ */
+function erp_list_export_stock_plan(array $cells, array $row)
+{
+    $planned = ((string) ($row['state'] ?? '') !== 'no_history');
+    $day = function ($value) {
+        return (($value === null) || ((string) $value === '')) ? false : (string) $value;
+    };
+
+    return pg_list_cells_export($cells, array(
+        'stock' => array('number', (int) ($row['inventory_quantity'] ?? 0)),
+        'units_day' => array('number', $planned ? round((float) ($row['units_day'] ?? 0), 2) : false),
+        'days_left' => array('number', (($row['days_left'] ?? null) === null) ? false : (int) $row['days_left']),
+        'runout_day' => array('date', $day($row['runout_day'] ?? null)),
+        'order_by_day' => array('date', $day($row['order_by_day'] ?? null)),
+        'quantity' => array('number', (int) ($row['quantity'] ?? 0)),
+    ));
+}

@@ -186,6 +186,37 @@ function test_list_view_export_values_erp_stock_minimum()
 	pg_assert_same(array('type' => 'number', 'value' => 0), list_view_export_values_erp_export($none['stock']), 'no stock is 0');
 	pg_assert_same(null, list_view_export_values_erp_export($none['min_quantity']), 'no minimum keeps its dash');
 }
+
+function test_list_view_export_values_erp_stock_plan()
+{
+	$keys = array('product', 'stock', 'units_day', 'days_left', 'runout_day', 'order_by_day', 'quantity', 'state');
+	$row = array(
+		'state' => 'order_now',
+		'inventory_quantity' => '40',
+		'units_day' => 2.456,
+		'days_left' => 16,
+		'runout_day' => '2026-12-26',
+		'order_by_day' => '2026-12-19',
+		'quantity' => '60',
+	);
+
+	$cells = erp_list_export_stock_plan(list_view_export_values_erp_cells($keys), $row);
+	pg_assert_same(array('type' => 'number', 'value' => 40), list_view_export_values_erp_export($cells['stock']), 'stock');
+	pg_assert_same(array('type' => 'number', 'value' => 2.46), list_view_export_values_erp_export($cells['units_day']), 'units a day as shown, two decimals');
+	pg_assert_same(array('type' => 'number', 'value' => 16), list_view_export_values_erp_export($cells['days_left']), 'days left');
+	pg_assert_same(array('type' => 'date', 'value' => '2026-12-26'), list_view_export_values_erp_export($cells['runout_day']), 'runs out');
+	pg_assert_same(array('type' => 'date', 'value' => '2026-12-19'), list_view_export_values_erp_export($cells['order_by_day']), 'order by date');
+	pg_assert_same(array('type' => 'number', 'value' => 60), list_view_export_values_erp_export($cells['quantity']), 'to order');
+	pg_assert_same(null, list_view_export_values_erp_export($cells['state']), 'the state stays text');
+
+	// No history: units a day, days left and the days are dashes.
+	$none = erp_list_export_stock_plan(list_view_export_values_erp_cells($keys), array('state' => 'no_history', 'units_day' => 0, 'days_left' => null, 'runout_day' => null, 'order_by_day' => null, 'quantity' => 0) + $row);
+	pg_assert_same(null, list_view_export_values_erp_export($none['units_day']), 'no history: units a day keeps its dash');
+	pg_assert_same(null, list_view_export_values_erp_export($none['days_left']), 'no days left keeps its dash');
+	pg_assert_same(null, list_view_export_values_erp_export($none['runout_day']), 'no run-out day keeps its dash');
+	pg_assert_same(null, list_view_export_values_erp_export($none['order_by_day']), 'no order-by day keeps its dash');
+	pg_assert_same(array('type' => 'number', 'value' => 0), list_view_export_values_erp_export($none['quantity']), 'nothing to order is 0');
+}
 // The ERP lists printed whole with an amount, count or date column beside
 // the five above: each screen hands its row to its helper.
 function test_list_view_export_values_erp_more_screens_use_the_helpers()
@@ -193,6 +224,7 @@ function test_list_view_export_values_erp_more_screens_use_the_helpers()
 	$screens = array(
 		'erp_stock.php' => 'erp_list_export_stock(',
 		'erp_stock_minimums.php' => 'erp_list_export_stock_minimum(',
+		'erp_stock_plan.php' => 'erp_list_export_stock_plan(',
 	);
 
 	foreach ($screens as $file => $call) {

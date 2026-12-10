@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_stock_plan');
 
@@ -109,7 +110,7 @@ foreach ($all_rows as $row) {
 
     $list_rows[] = array(
         'id' => $product_id,
-        'cells' => array(
+        'cells' => erp_list_export_stock_plan(array(
             'product' => pg_list_cell(pg_commerce_list_open_link('erp_stock.php?product_id=' . $product_id . '#erp_stock_moves', h($label))
                 . ((($sku !== '') && ($sku !== trim($label))) ? '<div class="pg-text-meta font-monospace">' . h($sku) . '</div>' : ''), 'align-middle text-wrap text-break', array('data-pg-sort-value' => $label)),
             'stock' => pg_list_cell(pg_format_number((int) $row['inventory_quantity'], 0), 'align-middle text-end', array('data-pg-sort-value' => (string) (int) $row['inventory_quantity'])),
@@ -123,7 +124,7 @@ foreach ($all_rows as $row) {
             'state' => pg_list_cell($state_html, 'align-middle', array('data-pg-sort-value' => (string) array_search($row['state'], array_keys($states), true))),
             'supplier' => pg_list_cell(((int) $row['supplier_id'] > 0) ? h((string) $row['supplier_name']) : '<span class="fg-secondary">' . h(lang('No supplier yet')) . '</span>', 'align-middle text-wrap text-break', array('data-pg-sort-value' => (string) $row['supplier_name'])),
             'lead' => pg_list_cell($lead_html, 'align-middle', array('data-pg-sort-value' => ($lead === null) ? '999999' : (string) $lead)),
-        ),
+        ), $row),
     );
 }
 
