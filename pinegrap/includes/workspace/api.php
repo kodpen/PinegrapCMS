@@ -278,6 +278,7 @@ function ws_openapi_objects()
         'WorkspaceChannelEras'      => 'ws_api_channel_eras_schema',
         'WorkspaceChannelActivity'  => 'ws_api_channel_activity_schema',
         'WorkspaceChannelExport'    => 'ws_api_channel_export_schema',
+        'WorkspacePollResult'       => 'ws_api_poll_result_schema',
         'WorkspaceMessage'    => 'ws_api_message_schema',
         'WorkspaceMessageWritten' => 'ws_api_message_written_schema',
         'WorkspaceDecision'   => 'ws_api_decision_schema',

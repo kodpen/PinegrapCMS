@@ -1,23 +1,24 @@
 ---
 name: workspace-ai-reading-tools
-description: What Pinegrap AI and the model assistants read beyond the asking channel (agent-reach AR1-AR6): mail, reports, notes, rows, site records, messages, flow runs, what waits, reach, the reply draft
+description: What Pinegrap AI and the model assistants read beyond the asking channel (agent-reach AR1-AR7): mail, reports, notes, rows, site records, messages, flow runs, what waits, reach, the reply draft
 ---
 
 ## Which reading tools are there?
 - AR1 (PR #14802): `list_mail {box, status, unread, words, limit}` and `read_mail_conversation {id}`, in `includes/workspace/mail_ai.php`, named in `ws_ai_tool_names()`, offered by `ws_ai_tools()` and run by `ws_ai_tool_run()` with the asker `ws_ai_viewer()`. Model assistants take the same list (same loop, `ws_ai_step()`).
-- Offered while the mail tables exist and Pinegrap AI's key holds `workspace:read`, the scope of the mail routes (`ws_mail_ai_offered()`); also on a task or a note request. Never to an MCP server's alias or a flow's "Complete with an assistant" job (its own tools; mail in a job comes after the plan).
+- Offered while the mail tables exist and Pinegrap AI's key holds `workspace:read` (`ws_mail_ai_offered()`); also on a task or a note request. Never to an MCP server's alias or a flow's "Complete with an assistant" job (its own tools; mail in a job comes after the plan).
 - AR2 (PR #14811): `read_report {report, period, by}` (`report_ai.php`), the same way: [[workspace-ai-read-report]].
 - AR3: kinds `note`, `table_row`: [[workspace-ai-read-notes-rows]]. AR4: `comment`, `campaign`, `return`, `subscription`: [[workspace-ai-read-site-records]].
 - AR5: `search_messages` and search_records' filters: [[workspace-ai-search-messages]].
 - AR6: `read_flow_runs` and `list_waiting`: [[workspace-ai-flow-runs-waiting]].
+- AR7: no assistant tool; `GET /workspace/polls/{id}` ([[workspace-polls-api]]), four reads kept off MCP ([[api-mcp-no-tool-routes]]), short links ([[short-link-api]]).
 
 ## Who reaches which conversation?
 - Only through its channel (`ws_mail_ai_channel_reached()`): not a box's own room (kind `mailbox`, a box kept in no channel), `ws_ai_channel_allowed()` (a channel closed to Pinegrap AI or a private one nobody opened stays closed), `ws_ai_loop_channel_allowed()` (a model assistant only where it was added) and `ws_can_read_channel()` for the asker. Stricter than the API route, which reads a room too.
-- A conversation out of reach answers "There is no such conversation, or the person who asked may not read it here." with nothing else.
+- A conversation out of reach answers "There is no such conversation, or the person who asked may not read it here." alone.
 
 ## What does list_mail answer?
 - The E-mails list's own filters: `ws_api_mail_list_filters()` with view `all` (status `all` when left out), then `ws_mail_list_where()` and, for unread, `ws_mail_unread_sql()`. Newest first, 10 by default, at most 30 (`WS_MAIL_AI_LIST_MAX`).
-- Each: id, subject, from (`ws_ai_author_words('mail', …)`, marked as outside the team), box id and name, channel tag, status, holder tag, unread for the asker, answered, last time.
+- Each: id, subject, from (`ws_ai_author_words('mail', …)`, outside the team), box id and name, channel tag, status, holder tag, unread, answered, last time.
 
 ## What does read_mail_conversation answer?
 - The conversation as listed, its card tag and its mails oldest first, drafts left out (`ws_mail_drafts_excluded_sql()`): from, to, cc, subject, time, outside, automatic, an answer's send state, files by name, text only (never HTML).

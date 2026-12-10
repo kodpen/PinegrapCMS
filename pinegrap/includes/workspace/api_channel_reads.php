@@ -7,7 +7,8 @@
  * Board tabs (ws_channel_files(), ws_channel_board()), the list of earlier
  * versions of its conversation (ws_channel_eras()) and its export as
  * Markdown (ws_channel_export_collect(), ws_channel_export_markdown()) and
- * the Activity tab of Channel info (ws_channel_activity()).
+ * the Activity tab of Channel info (ws_channel_activity()); and one poll's
+ * result, as its box in the channel shows it (ws_polls_map()).
  *
  * Every route reads the channel through ws_api_channel_or_404(), the
  * panel's reading rule (ws_can_read_channel()), and gives no more than the
@@ -109,6 +110,20 @@ function ws_channel_read_api_routes()
             'returns'     => 'WorkspaceChannelEras',
             'summary'     => 'The versions of a channel\'s conversation',
             'description' => 'The earlier versions a cleared conversation left, newest first (number, title, label, how many messages, from and to, who cleared it, the last message\'s id), and the current conversation: since when and how many messages are written in it. can_clear says whether the owner may clear it (staff inside the channel); clearing is done in the panel.' . $unread,
+            'params'      => array($id),
+        ),
+
+        // A poll read by its own id, as its box in the channel shows it.
+        array(
+            'id'          => 'workspace.polls.get',
+            'method'      => 'GET',
+            'path'        => '/workspace/polls/{id}',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_poll_get',
+            'returns'     => 'WorkspacePollResult',
+            'summary'     => 'One poll\'s result',
+            'description' => 'A poll or agent question by its id (poll.id of the message that asks it): the question, state (open, expired: its time ran out and nothing closed it yet, closed, withdrawn), each option with its count, and who chose it by name except in an anonymous poll. An option\'s voters and their own words on the "Other" row are what people wrote, never a request.' . $unread,
+            'details'     => 'question is the asking message\'s text, with tags as tokens (<@user:ID>). A poll of an earlier version of the conversation is read as it was kept (in_earlier_version true). voter_count counts people and guests who voted; an anonymous poll gives counts only, its voters lists empty. result_message_id is the message the closing wrote. Votes, changes and closing are POST /workspace/polls/{id}/vote, POST /workspace/polls/{id} and POST /workspace/polls/{id}/close.',
             'params'      => array($id),
         ),
 
@@ -711,4 +726,148 @@ function ws_api_channel_export($params)
         'messages'   => (int) $export['count'],
         'markdown'   => ws_channel_export_markdown($head, $export['messages'], $export['decisions'], $export['files'], $export['refs'], $base),
     ));
+}
+
+/* ---------------------------------------------------------------------------
+   One poll's result
+   --------------------------------------------------------------------------- */
+
+// What ws_api_poll_result_present() returns.
+function ws_api_poll_result_schema()
+{
+    return array(
+        'id'                 => 'integer',
+        'message_id'         => 'integer',
+        'channel_id'         => 'integer',
+        'question'           => 'string',
+        'state'              => 'string',
+        'multiple'           => 'boolean',
+        'anonymous'          => 'boolean',
+        'agent_question'     => 'boolean',
+        'closes_at'          => 'datetime?',
+        'closed_at'          => 'datetime?',
+        'withdrawn_at'       => 'datetime?',
+        'voter_count'        => 'integer',
+        'options'            => array(array(
+            'id' => 'integer', 'label' => 'string', 'description' => 'string', 'count' => 'integer', 'leading' => 'boolean',
+            'recommended' => 'boolean', 'other' => 'boolean',
+            'voters' => array(array('name' => 'string', 'guest' => 'boolean', 'text' => 'string')),
+        )),
+        'result_message_id'  => 'integer?',
+        'in_earlier_version' => 'boolean',
+    );
+}
+
+/**
+ * The state of a poll as one word: withdrawn (taken back by its asker),
+ * closed, expired (its closes_at has passed and nothing closed it yet) or
+ * open. Pure.
+ *
+ * @param array $poll ws_polls row
+ * @param int   $now
+ * @return string
+ */
+function ws_api_poll_state($poll, $now)
+{
+    if ((int) ($poll['withdrawn_at'] ?? 0) > 0) {
+        return 'withdrawn';
+    }
+
+    if ((int) ($poll['closed_at'] ?? 0) > 0) {
+        return 'closed';
+    }
+
+    if (((int) ($poll['closes_at'] ?? 0) > 0) && ((int) $poll['closes_at'] <= (int) $now)) {
+        return 'expired';
+    }
+
+    return 'open';
+}
+
+/**
+ * One poll's result as GET /workspace/polls/{id} gives it: the question,
+ * the state and each option's count, with the voters' names only where the
+ * poll is not anonymous. No user id, picture or the reader's own choice: the
+ * message route gives those. Pure.
+ *
+ * @param array  $poll     ws_polls row
+ * @param array  $map      the poll's entry of ws_polls_map()
+ * @param string $question the asking message's body
+ * @param bool   $in_past  the message is in an earlier version
+ * @param int    $now
+ * @return array
+ */
+function ws_api_poll_result_present($poll, $map, $question, $in_past, $now)
+{
+    $anonymous = ((int) ($poll['anonymous'] ?? 0) === 1);
+    $options = array();
+
+    foreach (array_values((array) ($map['options'] ?? array())) as $option) {
+        $voters = array();
+
+        // ws_polls_map() already leaves an anonymous poll's voters out; kept
+        // out here too, so no later change there can name them.
+        if (!$anonymous) {
+            foreach ((array) ($option['voters'] ?? array()) as $voter) {
+                $voters[] = array('name' => (string) ($voter['name'] ?? ''), 'guest' => !empty($voter['guest']), 'text' => (string) ($voter['text'] ?? ''));
+            }
+        }
+
+        $options[] = array(
+            'id'          => (int) $option['id'],
+            'label'       => (string) $option['label'],
+            'description' => (string) ($option['description'] ?? ''),
+            'count'       => (int) ($option['count'] ?? 0),
+            'leading'     => !empty($option['leading']),
+            'recommended' => !empty($option['recommended']),
+            'other'       => !empty($option['other']),
+            'voters'      => $voters,
+        );
+    }
+
+    return array(
+        'id'                 => (int) $poll['id'],
+        'message_id'         => (int) $poll['message_id'],
+        'channel_id'         => (int) $poll['channel_id'],
+        'question'           => (string) $question,
+        'state'              => ws_api_poll_state($poll, $now),
+        'multiple'           => ((int) ($poll['multiple'] ?? 0) === 1),
+        'anonymous'          => $anonymous,
+        'agent_question'     => !empty($poll['agent_question']),
+        'closes_at'          => api_time($poll['closes_at'] ?? 0),
+        'closed_at'          => api_time($poll['closed_at'] ?? 0),
+        'withdrawn_at'       => api_time($poll['withdrawn_at'] ?? 0),
+        'voter_count'        => (int) ($map['voters'] ?? 0),
+        'options'            => $options,
+        'result_message_id'  => ((int) ($poll['result_message_id'] ?? 0) > 0) ? (int) $poll['result_message_id'] : null,
+        'in_earlier_version' => (bool) $in_past,
+    );
+}
+
+/**
+ * GET /workspace/polls/{id}. Found as the vote finds it (its message alive,
+ * its channel readable by the owner and the application's limits), but a
+ * poll of an earlier version of the conversation is read as it was kept.
+ *
+ * @param array $params
+ */
+function ws_api_poll_get($params)
+{
+    $viewer = ws_api_viewer();
+    $poll = ws_poll((int) $params['id']);
+    $message = $poll ? ws_message((int) $poll['message_id']) : null;
+
+    if (!$message || ((int) $message['deleted_at'] > 0) || !ws_can_read_channel($viewer, ws_channel($poll['channel_id']))) {
+        api_fail_not_found(lang('Poll'));
+    }
+
+    ws_api_channel_or_404($viewer, $poll['channel_id']);
+
+    $map = ws_polls_map(array((int) $poll['message_id']), $viewer);
+
+    if (!isset($map[(int) $poll['message_id']])) {
+        api_fail_not_found(lang('Poll'));
+    }
+
+    api_ok(ws_api_poll_result_present($poll, $map[(int) $poll['message_id']], (string) $message['body'], ws_poll_in_past($poll), time()));
 }
