@@ -154,16 +154,28 @@ function pg_mcp_header_name_decode($value) {
 // session, so a page can only ever act with a token it already has.
 function pg_mcp_cors() {
 
-	api_extra_headers('Access-Control-Allow-Origin', '*');
+	foreach (pg_mcp_cors_headers() as $name => $value) {
 
-	api_extra_headers('Access-Control-Allow-Methods', 'POST, OPTIONS');
+		api_extra_headers($name, $value);
 
-	api_extra_headers('Access-Control-Allow-Headers',
-		'Authorization, Content-Type, Accept, MCP-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, Last-Event-ID');
+	}
 
-	api_extra_headers('Access-Control-Expose-Headers', 'WWW-Authenticate, Mcp-Session-Id');
+}
 
-	api_extra_headers('Access-Control-Max-Age', '86400');
+// The cross-origin headers of pg_mcp_cors(). The exposed list names the
+// API's own (api_exposed_headers(): the request id, Retry-After, the rate
+// limit) beside the challenge: an answer that names its own list replaces the
+// API's, and a browser-based client that cannot read Retry-After on a 429 or
+// 503 has no way to know how long to wait.
+function pg_mcp_cors_headers() {
+
+	return array(
+		'Access-Control-Allow-Origin'   => '*',
+		'Access-Control-Allow-Methods'  => 'POST, OPTIONS',
+		'Access-Control-Allow-Headers'  => 'Authorization, Content-Type, Accept, MCP-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, Last-Event-ID',
+		'Access-Control-Expose-Headers' => implode(', ', array_merge(array('WWW-Authenticate', 'Mcp-Session-Id'), api_exposed_headers())),
+		'Access-Control-Max-Age'        => '86400'
+	);
 
 }
 
