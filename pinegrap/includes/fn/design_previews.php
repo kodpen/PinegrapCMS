@@ -72,6 +72,9 @@ function pg_design_live_picture($src, $opts = array())
 //   tour      true: the tour, starting on the page
 //   still     true: the page without its scripts, for a live picture,
 //             whose frame runs none (the panel only)
+//   stamp     a still's stamp (pg_design_template_still_stamp()), sent as
+//             v=: the browser keeps a still a day, so what the still shows
+//             of the site goes into its address (a still only)
 //   local     the installer's language (the installer only)
 function pg_design_preview_address($where, $args = array())
 {
@@ -100,7 +103,10 @@ function pg_design_preview_address($where, $args = array())
     if ($palette !== '' && isset($palettes[$palette])) $query['palette'] = $palette;
 
     if ($where === 'panel' && !empty($args['tour'])) $query['tour'] = '1';
-    if ($where === 'panel' && !empty($args['still']) && empty($args['tour'])) $query['still'] = '1';
+    if ($where === 'panel' && !empty($args['still']) && empty($args['tour'])) {
+        $query['still'] = '1';
+        if (preg_match('/^[0-9a-f]{1,40}$/', $arg('stamp'))) $query['v'] = $arg('stamp');
+    }
     $local = $arg('local');
     if ($where === 'install' && preg_match('/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/', $local)) $query['local'] = $local;
 
@@ -371,6 +377,20 @@ function pg_design_template_still_etag($parts)
     $text = array();
     foreach ((array)$parts as $part) $text[] = is_scalar($part) ? (string)$part : '';
     return '"dt-' . substr(sha1(implode("\n", $text)), 0, 20) . '"';
+}
+
+// The stamp a template still's address carries (v=, read by nobody): from
+// what the drawn page takes from the template and the site, but the page,
+// look and palette the address names (template, its version and edition,
+// language, site name and e-mail, year, shop, software version). The still
+// is kept a day without asking (PG_DESIGN_TEMPLATE_STILL_MAX_AGE), so its
+// ETag alone would leave the old site name or edition on the cards until
+// then; a new stamp is a new address. Pure.
+function pg_design_template_still_stamp($parts)
+{
+    $text = array();
+    foreach ((array)$parts as $part) $text[] = is_scalar($part) ? (string)$part : '';
+    return substr(sha1(implode("\n", $text)), 0, 12);
 }
 
 // Whether the browser's If-None-Match ($header) names the ETag; '*' and a

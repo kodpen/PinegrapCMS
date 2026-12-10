@@ -2496,7 +2496,40 @@ function pg_designer_template_card_theme($summary, $look, $palette)
 function pg_designer_template_picture_src($tpl, $look = '', $palette = '')
 {
     if (!is_array($tpl) || !isset($tpl['id']) || !pg_design_template_preview_pages($tpl)) return '';
-    return pg_designer_template_theme_query(pg_design_preview_address('panel', array('template' => (string)$tpl['id'], 'still' => true)), $look, $palette);
+    return pg_designer_template_theme_query(pg_designer_template_still_address($tpl), $look, $palette);
+}
+
+/**
+ * The address of a template's still without a look or palette (the card's
+ * data-picture, which the picker's script adds them to), with its stamp.
+ */
+function pg_designer_template_still_address($tpl)
+{
+    if (!is_array($tpl) || !isset($tpl['id'])) return '';
+    return pg_design_preview_address('panel', array('template' => (string)$tpl['id'], 'still' => true, 'stamp' => pg_designer_template_still_stamp($tpl)));
+}
+
+/**
+ * A template still's stamp (pg_design_template_still_stamp()): the parts of
+ * the still's ETag in design_preview.php that the address does not name. A
+ * shipped template's edition is its file's time; a template made from a
+ * design is never changed in place, its version stands for it.
+ */
+function pg_designer_template_still_stamp($tpl)
+{
+    $id = (is_array($tpl) && isset($tpl['id'])) ? (string)$tpl['id'] : '';
+    $file = PG_FUNCTIONS_DIR . '/includes/design_templates/' . $id . '.php';
+    return pg_design_template_still_stamp(array(
+        $id,
+        isset($tpl['version']) ? $tpl['version'] : '',
+        (!empty($tpl['builtin']) && preg_match('/^[a-z0-9-]{1,64}$/', $id) && is_file($file)) ? (string)filemtime($file) : '',
+        lang(array('info' => true)),
+        defined('ORGANIZATION_NAME') ? (string)ORGANIZATION_NAME : '',
+        defined('EMAIL_ADDRESS') ? (string)EMAIL_ADDRESS : '',
+        date('Y'),
+        (defined('ECOMMERCE') && ECOMMERCE) ? 'shop' : '',
+        defined('VERSION') ? VERSION : '',
+    ));
 }
 
 /**
@@ -2555,7 +2588,7 @@ function pg_designer_template_gallery($templates, $from_pages)
         // any other pick opens every card in that one.
         $theme_attrs = ' data-look="' . h(($s['look'] !== null) ? (string)$s['look'] : $look0) . '" data-palette="' . h((string)$s['palette']) . '"'
                      . ' data-has-look="' . ($s['look'] !== null ? '1' : '0') . '" data-has-palette="' . ($s['palette'] !== null ? '1' : '0') . '"'
-                     . ' data-picture="' . h($picture_src !== '' ? pg_design_preview_address('panel', array('template' => $s['id'], 'still' => true)) : '') . '"'
+                     . ' data-picture="' . h($picture_src !== '' ? pg_designer_template_still_address($tpl) : '') . '"'
                      . ' data-tour="' . h($tour_src) . '"';
         $theme_names = '';
         if ($s['look'] !== null || $s['palette'] !== null) {

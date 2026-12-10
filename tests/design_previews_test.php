@@ -243,6 +243,11 @@ function test_preview_address_and_request_still()
 	pg_assert_contains('design_preview.php?template=pinegrap-cafe&still=1', $url);
 	pg_assert_false(strpos(pg_design_preview_address('panel', array('template' => 'pinegrap-cafe', 'still' => true, 'tour' => true)), 'still') !== false, 'a tour keeps its scripts');
 	pg_assert_false(strpos(pg_design_preview_address('install', array('template' => 'pinegrap-cafe', 'still' => true)), 'still') !== false, 'the installer has none');
+	// A still's stamp goes into its address, so a changed site, language or
+	// software version is a new address the browser has not kept.
+	pg_assert_contains('design_preview.php?template=pinegrap-cafe&still=1&v=0a1b2c3d4e5f', pg_design_preview_address('panel', array('template' => 'pinegrap-cafe', 'still' => true, 'stamp' => '0a1b2c3d4e5f')));
+	pg_assert_false(strpos(pg_design_preview_address('panel', array('template' => 'pinegrap-cafe', 'stamp' => '0a1b2c3d4e5f')), 'v=') !== false, 'only on a still');
+	pg_assert_false(strpos(pg_design_preview_address('panel', array('template' => 'pinegrap-cafe', 'still' => true, 'stamp' => '"><x')), 'v=') !== false, 'a bad stamp is dropped');
 	pg_assert_true(pg_design_preview_request(array('template' => 'pinegrap-cafe', 'still' => '1'))['still']);
 	pg_assert_false(pg_design_preview_request(array('template' => 'pinegrap-cafe', 'still' => '1', 'tour' => '1'))['still'], 'not for a tour');
 	pg_assert_false(pg_design_preview_request(array('template' => 'pinegrap-cafe'))['still']);
@@ -264,6 +269,22 @@ function test_template_still_etag_follows_every_input()
 	pg_assert_false(pg_design_template_still_etag(array('ab', 'c')) === pg_design_template_still_etag(array('a', 'bc')), 'parts stay apart');
 	pg_assert_true(pg_design_preview_etag_matches($tag, $tag), 'the browser\'s copy matches');
 	pg_assert_true(PG_DESIGN_TEMPLATE_STILL_MAX_AGE >= 3600, 'kept longer than five minutes');
+}
+
+// The stamp in a still's address: short, the same for the same inputs, and
+// changed by any of them (site name, language, software version...).
+function test_template_still_stamp_follows_every_input()
+{
+	$parts = array('pinegrap-cafe', '1.2.0', '1700000000', 'en', 'Site', 'a@b.c', '2026', 'shop', '2026.11.0');
+	$stamp = pg_design_template_still_stamp($parts);
+	pg_assert_true((bool) preg_match('/^[0-9a-f]{12}$/', $stamp), 'twelve hex digits');
+	pg_assert_same($stamp, pg_design_template_still_stamp($parts));
+	foreach (array_keys($parts) as $i) {
+		$other = $parts;
+		$other[$i] .= 'x';
+		pg_assert_false($stamp === pg_design_template_still_stamp($other), 'input ' . $i . ' changes it');
+	}
+	pg_assert_false(pg_design_template_still_stamp(array('ab', 'c')) === pg_design_template_still_stamp(array('a', 'bc')), 'parts stay apart');
 }
 
 // One template is read from its own file, the same as the list gives it.
