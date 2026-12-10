@@ -1032,22 +1032,19 @@ function api_store_referral_sources_get($params) {
 }
 
 // The field of the first clash pg_referral_source_form_error() reports: per
-// other source the code is compared first, then the name, without case.
-// Pure.
+// other source the code is compared first, then the name, as the table's
+// collation does (pg_referral_source_same()). Pure.
 function api_store_referral_source_taken_field($values, $others) {
-
-	$name = mb_strtolower((string)$values['name'], 'UTF-8');
-	$code = mb_strtolower((string)$values['code'], 'UTF-8');
 
 	foreach ($others as $other) {
 
-		if (mb_strtolower((string)($other['code'] ?? ''), 'UTF-8') === $code) {
+		if (pg_referral_source_same($other['code'] ?? '', $values['code'])) {
 
 			return 'code';
 
 		}
 
-		if (mb_strtolower((string)($other['name'] ?? ''), 'UTF-8') === $name) {
+		if (pg_referral_source_same($other['name'] ?? '', $values['name'])) {
 
 			return 'name';
 

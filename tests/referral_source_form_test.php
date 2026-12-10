@@ -220,3 +220,17 @@ function test_referral_source_screens_escape_the_refusal()
 		pg_assert_true(strpos($source, 'output_error($error') === false, $file . ' prints no raw refusal');
 	}
 }
+
+function test_referral_source_form_error_compares_as_the_table()
+{
+	// utf8mb4_unicode_ci sets accents and the dotted capital İ aside: the
+	// database finds "cafe" for "Café" and "internet" for "İnternet", so the
+	// check refuses them as the same source.
+	$others = array(array('name' => 'İnternet', 'code' => 'CAFÉ'));
+
+	pg_assert_contains('İnternet', pg_referral_source_form_error(array('name' => 'internet', 'code' => 'NEW', 'sort_order' => ''), $others), 'İ and i are one letter to the table');
+	pg_assert_contains('CAFÉ', pg_referral_source_form_error(array('name' => 'Other', 'code' => 'cafe', 'sort_order' => ''), $others), 'an accent does not make another code');
+	pg_assert_same('', pg_referral_source_form_error(array('name' => 'ınternet', 'code' => 'NEW', 'sort_order' => ''), $others), 'the dotless ı stays another letter, as in the table');
+	pg_assert_true(pg_referral_source_same('Straße', 'STRASSE'), 'ß is ss');
+	pg_assert_true(!pg_referral_source_same('Radio', 'Radio ads'), 'another text');
+}
