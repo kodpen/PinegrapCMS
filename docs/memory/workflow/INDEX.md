@@ -540,6 +540,7 @@
 - bug-hunt-areas-offer-screens.md: Bug hunt of the offer screens (2026-12-06): All Offers, the offer editor, duplicate; days left across a clock change and the tier ladder on the wrong order discount fixed
 - bug-hunt-areas-office-docx-edit.md: Bug hunt of Word documents edited in place, server side (DA1-DA7, 2026-11-28): what was fixed, what read clean, what was left [decision: here]
 - bug-hunt-areas-office-docx-kind-link.md: Bug hunt of a Word paragraph's kind (heading, list) and links on its text (2026-12-06, PR #14061): what was fixed, what read clean, what was left
+- bug-hunt-areas-office-docx-paragraphs.md: Bug hunt of Word paragraphs added and deleted in the .docx itself (2026-12-10, office_docx_paragraphs.php): nothing fixed, what read clean, issue #14872 left
 - bug-hunt-areas-office-docx-picture.md: Bug hunt of a picture put into a Word document (2026-12-06): media part, relationship, content type, drawn size, ids (office_docx_picture.php); what was fixed, what read clean, what was left
 - bug-hunt-areas-office-docx-table.md: Bug hunt of Word tables put in, and rows and columns put in or deleted (2026-12-06, office_docx_table.php): what was fixed, what read clean, what was left
 - bug-hunt-areas-office-pptx-design.md: Bug hunt of a .pptx read as a design and opened on the Artifact Canvas (2026-12-08, PR #14331): five faults fixed, what read clean, issue #14333 on bullets, what was left

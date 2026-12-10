@@ -374,7 +374,7 @@ description: Generated from the module field of the memory files: each includes/
 - `office_docx_format`: [[bug-hunt-areas-docx-format]], [[office-docx-bar-look]], [[office-docx-format]], [[office-docx-format-look]]
 - `office_docx_kind`: [[bug-hunt-areas-office-docx-kind-link]], [[office-docx-paragraph-kind]]
 - `office_docx_link`: [[bug-hunt-areas-office-docx-kind-link]], [[office-docx-links]]
-- `office_docx_paragraphs`: [[office-docx-add-delete]]
+- `office_docx_paragraphs`: [[bug-hunt-areas-office-docx-paragraphs]], [[office-docx-add-delete]]
 - `office_docx_picture`: [[bug-hunt-areas-office-docx-picture]], [[office-docx-list-anchor]], [[office-docx-picture-bar]], [[office-docx-pictures]]
 - `office_docx_table`: [[bug-hunt-areas-docx-tables]], [[bug-hunt-areas-office-docx-table]], [[office-docx-list-anchor]], [[office-docx-table-bar]], [[office-docx-table-refusals]], [[office-docx-tables]], [[office-docx-text-width]]
 - `office_edit`: [[office-save-list]], [[office-sheet-formula-save]]
