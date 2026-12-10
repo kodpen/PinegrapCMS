@@ -175,6 +175,16 @@ function test_agent_guide_start_tells_reads_by_the_annotation()
 	pg_assert_contains('readOnlyHint', $text, 'start names the annotation that tells a read');
 }
 
+// dry_run is a tool argument; over REST it is the X-Dry-Run header or the
+// query string, and a body field called dry_run is refused (unknown_field).
+function test_agent_guide_start_says_how_rest_asks_for_a_dry_run()
+{
+	$text = pg_agent_guide_topic_text(pg_agent_guide_registry(), 'start', array());
+
+	pg_assert_contains('X-Dry-Run', $text, 'start names the dry run header');
+	pg_assert_contains('?dry_run=true', $text, 'start names the dry run query value');
+}
+
 // A line kept for a module is left out while the module is off.
 function test_agent_guide_module_lines_follow_the_module()
 {

@@ -57,7 +57,7 @@ function pg_agent_guide_start_sections() {
 			'lines'   => array(
 				'Propose rather than write where a proposal tool exists: the person applies it with their own rights.',
 				'Tell the person what a write will do and wait for their yes.',
-				'Where a write takes dry_run, call it with dry_run true first: everything is checked and nothing is written.'
+				'Where a write takes dry_run, call it with dry_run true first: everything is checked and nothing is written. Over REST that is the X-Dry-Run: true header or ?dry_run=true, never a body field.'
 			)
 		),
 
