@@ -1,6 +1,6 @@
 ---
 name: sign-in-page-recycle-bin
-description: A legacy single-page type's page (sign-in, account, order, affiliate, error screens) in the Recycle Bin is not the site's page: pg_page_type_live_row() and the screens it fixed (#12591, #14901)
+description: A legacy single-page type's page (sign-in, account, order, affiliate, error screens) in the Recycle Bin is not the site's page: pg_page_type_live_row() and the screens it fixed (#12591, #14923)
 module: content
 ---
 
@@ -19,6 +19,6 @@ module: content
 - Test: `tests/page_type_live_page_test.php`.
 
 ## Which other system screens skip a page in the Recycle Bin?
-- Since #14901 every `get_*_screen()` in `includes/fn/forms.php` reads its page with `pg_page_type_live_row()`: membership entrance, registration confirmation, membership confirmation, my account profile, email preferences, view order, update address book, error (after the designed error page), affiliate sign up form, affiliate sign up confirmation and affiliate welcome. A deleted page of these types was still drawn before.
+- Since #14923 (issue #14901) every `get_*_screen()` in `includes/fn/forms.php` reads its page with `pg_page_type_live_row()`: membership entrance, registration confirmation, membership confirmation, my account profile, email preferences, view order, update address book, error (after the designed error page), affiliate sign up form, affiliate sign up confirmation and affiliate welcome. A deleted page of these types was still drawn before.
 - The screens that look the same page up themselves do too: `my_account_profile.php` and `update_address_book.php` (the path after saving), `membership_entrance.php` (the role-3 edit-access folder), `order_history_view_order.php` (the 404 when there is no page) and `email_preferences.php` (its save).
 - `forms.php` holds no `FROM page WHERE page_type = '…'` lookup any more; the test fails if one comes back.
