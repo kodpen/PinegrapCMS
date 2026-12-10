@@ -192,3 +192,23 @@ function erp_list_export_stock(array $cells, array $row, $value)
         'value' => array('money', $tracked ? (int) $value : false),
     ));
 }
+
+/**
+ * Minimum stock (erp_stock_minimums.php): the count on hand and the minimum.
+ * The "Low" badge beside the count is not in the file; a product without a
+ * minimum shows a dash, which keeps its text.
+ *
+ * @param array $cells The row's cells.
+ * @param array $row   The row of erp_stock_minimum_rows().
+ *
+ * @return array
+ */
+function erp_list_export_stock_minimum(array $cells, array $row)
+{
+    $minimum = (int) ($row['min_quantity'] ?? 0);
+
+    return pg_list_cells_export($cells, array(
+        'stock' => array('number', (int) ($row['inventory_quantity'] ?? 0)),
+        'min_quantity' => array('number', ($minimum > 0) ? $minimum : false),
+    ));
+}

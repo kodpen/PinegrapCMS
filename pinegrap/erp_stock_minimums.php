@@ -39,6 +39,7 @@ if (!validate_erp_access($user)) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_stock_minimums');
 
@@ -86,13 +87,13 @@ foreach ($rows as $row) {
     $list_rows[] = array(
         'id' => $product_id,
         'class' => $enabled ? '' : 'opacity-75',
-        'cells' => array(
+        'cells' => erp_list_export_stock_minimum(array(
             'product' => pg_list_cell(pg_commerce_list_open_link('erp_stock.php?product_id=' . $product_id . '#erp_stock_moves', h($label))
                 . ((($sku !== '') && ($sku !== trim($label))) ? '<div class="pg-text-meta font-monospace">' . h($sku) . '</div>' : '')
                 . ($enabled ? '' : pg_pill(lang('Not on sale'), 'secondary')), 'align-middle text-wrap text-break', array('data-pg-sort-value' => $label)),
             'stock' => pg_list_cell($cells['stock']['html'], $cells['stock']['class'], array('data-pg-sort-value' => (string) $cells['stock']['sort'])),
             'min_quantity' => pg_list_cell($cells['min_quantity']['html'], $cells['min_quantity']['class'], pg_list_edit_cell_attributes($quick_edit, 'min_quantity', $product_id, ($minimum > 0) ? $minimum : '') + array('data-pg-sort-value' => (string) $cells['min_quantity']['sort'])),
-        ),
+        ), $row),
     );
 }
 

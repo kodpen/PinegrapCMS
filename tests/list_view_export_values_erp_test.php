@@ -175,12 +175,24 @@ function test_list_view_export_values_erp_stock()
 	pg_assert_same(null, list_view_export_values_erp_export($untracked['value']), 'untracked value keeps its dash');
 	pg_assert_same(array('type' => 'money', 'value' => 2550), list_view_export_values_erp_export($untracked['avg_cost']), 'untracked: the cost is still money');
 }
+
+function test_list_view_export_values_erp_stock_minimum()
+{
+	$cells = erp_list_export_stock_minimum(list_view_export_values_erp_cells(array('product', 'stock', 'min_quantity')), array('inventory_quantity' => '3', 'min_quantity' => '10'));
+	pg_assert_same(array('type' => 'number', 'value' => 3), list_view_export_values_erp_export($cells['stock']), 'stock, without the Low badge');
+	pg_assert_same(array('type' => 'number', 'value' => 10), list_view_export_values_erp_export($cells['min_quantity']), 'minimum');
+
+	$none = erp_list_export_stock_minimum(list_view_export_values_erp_cells(array('stock', 'min_quantity')), array('inventory_quantity' => '0', 'min_quantity' => '0'));
+	pg_assert_same(array('type' => 'number', 'value' => 0), list_view_export_values_erp_export($none['stock']), 'no stock is 0');
+	pg_assert_same(null, list_view_export_values_erp_export($none['min_quantity']), 'no minimum keeps its dash');
+}
 // The ERP lists printed whole with an amount, count or date column beside
 // the five above: each screen hands its row to its helper.
 function test_list_view_export_values_erp_more_screens_use_the_helpers()
 {
 	$screens = array(
 		'erp_stock.php' => 'erp_list_export_stock(',
+		'erp_stock_minimums.php' => 'erp_list_export_stock_minimum(',
 	);
 
 	foreach ($screens as $file => $call) {
