@@ -80,6 +80,7 @@
 - bug-hunt-areas-ai-visibility-crawlers.md: Bug hunt of AI visibility and AI crawlers (2026-12-05): AI fetch figures, unfetched pages, the AI section of robots.txt, llms.txt; what was fixed and what read clean
 - bug-hunt-areas-ai-writing.md: The bug hunt of "Write with AI" (product descriptions, browser title and description), 2026-12-01: the area, what it fixed, what read clean [decision: here]
 - bug-hunt-areas-amazon-connector.md: Bug hunt of the Amazon marketplace connector (2026-12-01, PR #12695): what was read, the three faults fixed, the two issues opened, what read clean
+- bug-hunt-areas-anim-encode.md: Bug hunt of the server's animated picture writers (2026-12-10): GIF, APNG and animated WebP in anim_encode*.php; no fault found, what was decoded and read clean
 - bug-hunt-areas-api-alone.md: Bug hunt of the flow and incoming-mail routes in the external API with the Workspace off (2026-12-08): what was checked against the full declarations in api.php, no fault found, what was left and why
 - bug-hunt-areas-api-board-imports.md: Bug hunt of the Trello import's API routes (POST /workspace/board-imports, /{id}/run in api_board_imports.php), 2026-12-08: four faults fixed, what read clean, what was left
 - bug-hunt-areas-api-calendars.md: Bug hunt of the external API calendars and events (includes/api/resources/calendars.php, 2026-12-05, PR #13609): the three faults fixed and what read clean
