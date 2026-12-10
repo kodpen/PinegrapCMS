@@ -478,6 +478,18 @@ function pg_panel_shared_component($request, $action)
                      WHERE " . pg_form_page_sql('page') . "
                      ORDER BY custom_form_pages.form_name ASC, page.page_name ASC"
             );
+            // Whether this person may turn the form's "Use as a collection"
+            // switch from a Form List View or Form Item View widget
+            // (pg_coll_switch_allowed(), checked again by the save).
+            $sc_folder_edit = array();
+            foreach ($sc_form_rows as $sc_i => $sc_form_row) {
+                $sc_folder = (int)$sc_form_row['page_folder'];
+                if (!isset($sc_folder_edit[$sc_folder])) {
+                    $sc_folder_edit[$sc_folder] = ((int)$user['role'] <= 3) && pg_folder_edit_access($sc_folder, (int)$user['id'], (int)$user['role']);
+                }
+                $sc_form_rows[$sc_i]['may_collection'] = (pg_coll_ready()
+                    && pg_coll_switch_allowed((int)$user['role'], $sc_folder_edit[$sc_folder], $sc_form_row['form_name'] !== null)) ? 1 : 0;
+            }
             respond(array('status' => 'success', 'forms' => _sc_flag_binned_pages($sc_form_rows)));
             break;
 
