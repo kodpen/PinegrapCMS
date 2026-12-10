@@ -469,6 +469,73 @@ function test_picture_frames_clip_pick()
 	pg_assert_same(null, pg_picture_tr_clip_pick(array(array('from' => 0.0, 'to' => 9.0, 'frames' => array())), 1), 'a read with no frame');
 }
 
+/**
+ * A stand-in ffmpeg for a source whose frames start at 0 s and 5 s only
+ * (a still with sound, a slideshow): a read logs and writes the frames
+ * that start inside its -ss/-t, as an accurate seek does.
+ *
+ * @return string the script, '' where it cannot run here
+ */
+function picture_frames_fake_sparse()
+{
+	if ((DIRECTORY_SEPARATOR === '\\') || !pg_ffmpeg_allowed() || !is_file('/bin/sh')) {
+		return '';
+	}
+
+	$dir = sys_get_temp_dir() . '/pgsparse' . bin2hex(random_bytes(4));
+	@mkdir($dir, 0700);
+	$script = $dir . '/ffmpeg';
+	file_put_contents($script, "#!/bin/sh\n"
+		. "ss=0; t=0; prev=''; last=''\n"
+		. "for a in \"\$@\"; do case \"\$prev\" in -ss) ss=\"\$a\" ;; -t) t=\"\$a\" ;; esac; prev=\"\$a\"; last=\"\$a\"; done\n"
+		. "pat=\"\${last#file:}\"; n=0\n"
+		. "for f in 0 5; do\n"
+		. "  if awk -v f=\$f -v s=\$ss -v t=\$t 'BEGIN { exit !((f >= s) && (f < s + t)) }'; then\n"
+		. "    pt=\$(awk -v f=\$f -v s=\$ss 'BEGIN { printf \"%.3f\", f - s }')\n"
+		. "    printf '[Parsed_showinfo_3 @ 0x1] n:   %d pts:   %d pts_time:%s    duration: 1\\n' \$n \$n \$pt >&2\n"
+		. "    printf 'png' > \"\$(printf \"\$pat\" \$n)\"; n=\$((n + 1))\n"
+		. "  fi\n"
+		. "done\n");
+	chmod($script, 0700);
+
+	return $script;
+}
+
+// A source whose frames lie more than three seconds apart: the frame
+// shown is the last one started before the time, read from the source's
+// start when the reads before the time hold none, as videoSeek() shows it.
+function test_picture_frames_clip_file_sparse()
+{
+	$fake = picture_frames_fake_sparse();
+
+	if ($fake === '') {
+		pg_assert_true(true, 'no shell script runs here');
+
+		return;
+	}
+
+	$dir = dirname($fake) . '/row';
+	$source = array('path' => '/f/still.mp4', 'demuxer' => 'mov');
+	$ffmpeg = array('binary' => $fake, 'engine' => 'ffmpeg version 6.1');
+	$job = array();
+	$name = function ($file) {
+		return ($file === null) ? null : basename($file);
+	};
+
+	pg_assert_same('k0-00000.png', $name(pg_picture_tr_clip_file($job, $dir, $source, $ffmpeg, 7, 100, 8, 6)), 'the first frame at the start');
+	pg_assert_same('k3-00000.png', $name(pg_picture_tr_clip_file($job, $dir, $source, $ffmpeg, 7, 4000, 8, 6)), 'the first frame four seconds on, read from the start');
+	pg_assert_same('k6-00001.png', $name(pg_picture_tr_clip_file($job, $dir, $source, $ffmpeg, 7, 9000, 8, 6)), 'the second frame four seconds after it');
+	pg_assert_same(4, count($job['clips']['chunks']), 'four reads kept');
+	pg_assert_false(is_file($dir . '/k0-00000.png'), 'an older read\'s frames removed');
+
+	foreach ((array) glob($dir . '/*') as $file) {
+		@unlink($file);
+	}
+
+	@rmdir($dir);
+	pg_picture_tr_frames_clear(dirname($fake));
+}
+
 // The maps that lay a clip's frame: its box at rest, turned around its
 // centre, a transition's shift and scale, then the motion.
 function test_picture_frames_clip_maps()
