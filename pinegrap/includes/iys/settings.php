@@ -274,7 +274,9 @@ function pg_iys_settings_fields()
  * @return array|null user, password (as typed), password_effective,
  *                    iys_code, brand_code, env, live, email, enabled, action
  *                    ('none', 'save', 'disable' or 'forget'), ask (whether
- *                    İYS is to be asked for the brands), marks
+ *                    İYS is to be asked for the brands), brand_stale (the
+ *                    brand came from the list of another İYS code or
+ *                    environment), marks
  *                    (field => sentence), notices; null when the post has no
  *                    İYS card
  */
@@ -296,6 +298,7 @@ function pg_iys_settings_decide($post, $before, $refusal)
         'enabled'            => !empty($post['iys_enabled']),
         'action'             => 'none',
         'ask'                => false,
+        'brand_stale'        => false,
         'marks'              => array(),
         'notices'            => array(),
     );
@@ -344,6 +347,12 @@ function pg_iys_settings_decide($post, $before, $refusal)
         return $decision;
     }
 
+    // With a stored brand list the card draws a select of the stored İYS
+    // code's brands, so a post for another code or environment still carries
+    // one of them.
+    $decision['brand_stale'] = $before['brands']
+        && (($decision['iys_code'] !== $before['iys_code']) || ($decision['env'] !== $before['env']));
+
     $decision['password_effective'] = ($decision['password'] !== '') ? $decision['password'] : $before['password'];
 
     if ($decision['user'] === '') {
@@ -377,15 +386,17 @@ function pg_iys_settings_decide($post, $before, $refusal)
 
 /**
  * The brand an answer settles on: the chosen one when İYS names it, the only
- * one when none was chosen, '' otherwise.
+ * one when none was chosen, '' otherwise. A choice made from the list of
+ * another İYS code or environment that İYS does not name counts as none.
  *
  * @param string $chosen
  * @param array  $brands code => name
+ * @param bool   $stale  the choice came from another account's list
  * @return string
  */
-function pg_iys_settings_brand_pick($chosen, $brands)
+function pg_iys_settings_brand_pick($chosen, $brands, $stale = false)
 {
-    if ($chosen !== '') {
+    if (($chosen !== '') && (isset($brands[$chosen]) || !$stale)) {
         return isset($brands[$chosen]) ? $chosen : '';
     }
 
@@ -445,17 +456,19 @@ function pg_iys_settings_check($post, $liveform)
         return $decision;
     }
 
-    $picked = pg_iys_settings_brand_pick($decision['brand_code'], $check['brands']);
+    $picked = pg_iys_settings_brand_pick($decision['brand_code'], $check['brands'], $decision['brand_stale']);
 
     if ($picked !== '') {
         $decision['brand_code'] = $picked;
-    } elseif ($decision['brand_code'] !== '') {
+    } elseif (($decision['brand_code'] !== '') && !$decision['brand_stale']) {
         $liveform->mark_error('iys_brand', lang(array(
             'string' => 'İYS does not list the brand {var:1} under this İYS code. Brands: {var:2}',
             'vars'   => array(h($decision['brand_code']), h(implode(', ', array_keys($check['brands'])))))));
     } else {
-        // Several brands and none chosen: the list is stored so the card
-        // offers it, and nothing is sent until one is picked.
+        // Several brands and none chosen (or only one of the old list): the
+        // list is stored so the card offers it, and nothing is sent until one
+        // is picked.
+        $decision['brand_code'] = '';
         $decision['notices'][] = lang('İYS lists several brands under this İYS code. Pick the brand and save again.');
     }
 
@@ -483,11 +496,18 @@ function pg_iys_settings_options($stored, $decision)
     // sandbox would never reach the live İYS and the changes would be read
     // from a cursor the other list never gave.
     $stored_env = ($was('env') === 'test') ? 'test' : 'live';
+    $other_account = ($was('iys_code') !== '') && (($stored_env !== $decision['env']) || ($was('iys_code') !== $decision['iys_code']));
 
-    if (($was('iys_code') !== '') && (($stored_env !== $decision['env']) || ($was('iys_code') !== $decision['iys_code'])
-        || (($was('brand_code') !== '') && ($was('brand_code') !== $decision['brand_code'])))) {
+    if ($other_account || (($was('iys_code') !== '') && ($was('brand_code') !== '') && ($was('brand_code') !== $decision['brand_code']))) {
         $stored['push_id'] = 0;
         $stored['pull_after'] = '';
+    }
+
+    // The brand list was read for the stored İYS code and environment: kept
+    // for another one İYS could not be asked about, the card would offer its
+    // brands and no later save would check the brand again.
+    if ($other_account) {
+        unset($stored['brands']);
     }
 
     $options = array_merge($stored, array(

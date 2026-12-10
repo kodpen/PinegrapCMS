@@ -409,6 +409,22 @@ function pg_iys_sms_refusal_needed($current)
 }
 
 /**
+ * Whether a change pulled from İYS is older than the contact's own latest
+ * answer on the channel here. Such a change is passed over: the newer answer
+ * was pushed to İYS before the pull, so İYS holds it, and an older refusal
+ * read after it would opt out a person whose last word was a yes.
+ *
+ * @param array  $current pg_consent_log_current() of the contact
+ * @param string $key     email:marketing or sms:marketing
+ * @param int    $at      the change's date, 0 when İYS gave none
+ * @return bool
+ */
+function pg_iys_change_outdated($current, $key, $at)
+{
+    return ((int) $at > 0) && isset($current[$key]['created_at']) && ((int) $current[$key]['created_at'] > (int) $at);
+}
+
+/**
  * The first error İYS gave in a body, as "code: message", cut short.
  *
  * @param mixed $data the decoded body
@@ -436,7 +452,8 @@ function pg_iys_error_text($data)
  * Reads an answer.
  *
  * outcome: ok; rejected (İYS read the request and refused this one, the
- * next may pass); stop (credentials, a limit, an outage, no answer: nothing
+ * next may pass); stop (credentials, an unknown İYS code or brand, a limit,
+ * an outage, no answer: nothing
  * after it would pass either, so the job ends the run and tries the same
  * rows again next time).
  *
@@ -462,7 +479,9 @@ function pg_iys_answer($response)
         $error = 'HTTP ' . $status;
     }
 
-    if (in_array($status, array(401, 403, 408, 429), true) || ($status >= 500) || ($status < 400)) {
+    // 404: the İYS code or brand of the path does not exist, which no later
+    // row would pass either.
+    if (in_array($status, array(401, 403, 404, 408, 429), true) || ($status >= 500) || ($status < 400)) {
         return array('outcome' => 'stop', 'data' => $data, 'error' => $error);
     }
 
@@ -858,34 +877,53 @@ function pg_iys_pull($app, $pages = 10, $sms = false)
 }
 
 /**
- * Writes one pulled change to the contacts with its address.
+ * Writes one pulled change to the contacts with its address, leaving out a
+ * contact whose own answer here is newer than the change
+ * (pg_iys_change_outdated()).
  *
  * @param array $change pg_iys_changes_parse() change
  * @return void
  */
 function pg_iys_apply_change($change)
 {
-    $where = "email_address = '" . e($change['email']) . "'";
-    $audit_before = pg_audit_fetch_by('contacts', 'email_address', $change['email']);
+    $ids = array();
+    $logged = false;
 
-    if ($change['status'] === 'refused') {
-        $contact_id = (int) db_value("SELECT id FROM contacts WHERE " . $where . " AND (opt_in = '1') ORDER BY id LIMIT 1");
+    foreach ((array) db_items("SELECT id, opt_in FROM contacts WHERE email_address = '" . e($change['email']) . "' ORDER BY id") as $contact) {
+        $current = pg_consent_log_current(pg_consent_log_rows(array('contact_id' => (int) $contact['id'], 'email' => $change['email'])));
 
-        db("UPDATE contacts SET opt_in = '0' WHERE " . $where . " AND (opt_in = '1')");
+        if (pg_iys_change_outdated($current, 'email:marketing', $change['at'])) {
+            continue;
+        }
 
-        if ($contact_id && function_exists('pg_consent_log_record')) {
+        $ids[] = (int) $contact['id'];
+
+        // One refusal row, for the first contact the refusal opts out.
+        if (($change['status'] === 'refused') && ((string) $contact['opt_in'] === '1') && !$logged && function_exists('pg_consent_log_record')) {
+            $logged = true;
             pg_consent_log_record(array(
                 'channel'    => 'email',
                 'purpose'    => 'marketing',
                 'status'     => 'refused',
                 'source'     => 'iys',
                 'email'      => $change['email'],
-                'contact_id' => $contact_id,
+                'contact_id' => (int) $contact['id'],
                 'created_at' => ($change['at'] > 0) ? $change['at'] : time(),
                 'ip'         => '',
                 'user_agent' => '',
             ));
         }
+    }
+
+    if (!$ids) {
+        return;
+    }
+
+    $where = "id IN ('" . implode("', '", $ids) . "')";
+    $audit_before = pg_audit_fetch_many('contacts', $ids);
+
+    if ($change['status'] === 'refused') {
+        db("UPDATE contacts SET opt_in = '0' WHERE " . $where . " AND (opt_in = '1')");
     }
 
     db("UPDATE contacts SET iys_email_status = '" . e($change['status']) . "' WHERE " . $where);
@@ -961,10 +999,16 @@ function pg_iys_apply_sms_changes($changes)
         $ids = array();
 
         foreach ($contacts[$change['number']] as $contact) {
+            $current = pg_consent_log_current(pg_consent_log_rows(array('contact_id' => (int) $contact['id'])));
+
+            // An answer here newer than the change is what İYS holds now.
+            if (pg_iys_change_outdated($current, 'sms:marketing', $change['at'])) {
+                continue;
+            }
+
             $ids[] = (int) $contact['id'];
 
-            if (($change['status'] === 'refused') && function_exists('pg_consent_log_record')
-                && pg_iys_sms_refusal_needed(pg_consent_log_current(pg_consent_log_rows(array('contact_id' => (int) $contact['id']))))) {
+            if (($change['status'] === 'refused') && function_exists('pg_consent_log_record') && pg_iys_sms_refusal_needed($current)) {
                 pg_consent_log_record(array(
                     'channel'    => 'sms',
                     'purpose'    => 'marketing',
@@ -977,6 +1021,10 @@ function pg_iys_apply_sms_changes($changes)
                     'user_agent' => '',
                 ));
             }
+        }
+
+        if (!$ids) {
+            continue;
         }
 
         $where = "id IN ('" . implode("', '", $ids) . "')";

@@ -221,3 +221,30 @@ function test_iys_sms_checkout_order_skips_open_basket()
 		pg_assert_true(strpos($source, 'WHERE latest.contact_id = orders.contact_id)') === false, $function[1] . ' has no own latest-order rule');
 	}
 }
+
+// A change pulled from İYS that is older than the contact's own latest answer
+// here is passed over: a person who refused through İYS in the morning and
+// opted in again at a checkout that afternoon had the morning refusal read
+// after the afternoon's ONAY was pushed, and was opted out of e-mail (and
+// refused for SMS) although their newest answer was a yes.
+function test_iys_change_older_than_answer_here_is_passed_over()
+{
+	$current = array(
+		'email:marketing' => array('status' => 'granted', 'created_at' => 1793030400),
+		'sms:marketing'   => array('status' => 'granted', 'created_at' => 1793030400),
+	);
+
+	pg_assert_true(pg_iys_change_outdated($current, 'email:marketing', 1793008800), 'older refusal');
+	pg_assert_true(pg_iys_change_outdated($current, 'sms:marketing', 1793008800), 'older SMS refusal');
+	pg_assert_false(pg_iys_change_outdated($current, 'email:marketing', 1793030400), 'the answer pushed from here');
+	pg_assert_false(pg_iys_change_outdated($current, 'email:marketing', 1793052000), 'newer');
+	pg_assert_false(pg_iys_change_outdated($current, 'email:marketing', 0), 'no date: applied as before');
+	pg_assert_false(pg_iys_change_outdated(array(), 'email:marketing', 1793008800), 'no answer here');
+
+	// Both appliers read it for every contact before writing anything.
+	foreach (array('pg_iys_apply_change' => "'email:marketing'", 'pg_iys_apply_sms_changes' => "'sms:marketing'") as $function => $key) {
+		$source = iys_sms_test_function_source('includes/iys/client.php', $function);
+		pg_assert_true(strpos($source, 'pg_iys_change_outdated(') !== false, $function);
+		pg_assert_true(strpos($source, $key) !== false, $function);
+	}
+}
