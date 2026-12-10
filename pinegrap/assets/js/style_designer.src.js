@@ -105713,6 +105713,14 @@ const StyleDesigner = (function () {
             },
             mayEdit: function () { return !!_collab.mayEdit; },
             full: function () { return _sdAccess() === 'full'; },
+            // A saved page this editor has a tab for comes to the front;
+            // false when it has none (a page of another design).
+            openPage: function (pageId) {
+                var p = _pgPageByKey('p' + pageId);
+                if (!p || p.access === 'locked') return false;
+                if (p.key !== _activeKey) _pgTabsSwitch(p.key);
+                return _activeKey === p.key;
+            },
             label: function (node) { return node ? getNodeLabel(node) : ''; },
             select: function (id) {
                 var n = id ? findNodeById(id, tree) : null;

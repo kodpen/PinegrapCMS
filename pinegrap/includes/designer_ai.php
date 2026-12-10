@@ -96,6 +96,9 @@ define('PG_DESIGN_AI_SITE_LIST', 300);
 /** How much of the sentence around a match find_text shows, in characters. */
 define('PG_DESIGN_AI_FIND_AROUND', 200);
 
+/** The most word changes a proposal keeps for its card's before and after. */
+define('PG_DESIGN_AI_WORDS_KEPT', 30);
+
 /* ---------------------------------------------------------------------------
    Readiness and the page
    --------------------------------------------------------------------------- */
@@ -3292,6 +3295,93 @@ function pg_design_ai_markup_words($html)
 }
 
 /**
+ * The words of one element as a visitor reads them, field by field: the
+ * fields the translation reader takes (pg_tr_node_fields()), a condition's
+ * compared value left out. A part the page runs (<pg-keep>) has none.
+ *
+ * @param array $node
+ * @return array field => words
+ */
+function pg_design_ai_node_words($node)
+{
+    if (!is_array($node) || empty($node['props']) || !is_array($node['props']) || !isset($node['type']) || (pg_design_ai_island_kind($node) !== '')) {
+        return array();
+    }
+
+    if (!function_exists('pg_tr_node_fields')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/extract.php');
+    }
+
+    $out = array();
+
+    foreach (pg_tr_node_fields((string) $node['type'], $node['props']) as $spec) {
+        if (strpos($spec[0], '_cond:') === 0) {
+            continue;
+        }
+
+        $value = (string) pg_tr_field_get($node['props'], $spec[0]);
+
+        // A semantic element's text marks where a child element is drawn
+        // with {var:N} (pg_sentence_layout()): a place, never words.
+        if (($spec[0] === 'text') && ($node['type'] === 'semantic')) {
+            $value = preg_replace('/\{var:[1-9][0-9]?\}/', ' ', $value);
+        }
+
+        $value = ($spec[1] === 'inline') ? pg_design_ai_markup_words($value) : trim(preg_replace('/\s+/u', ' ', $value));
+
+        if ($value !== '') {
+            $out[$spec[0]] = $value;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The words a change of a page changes, element by element in the order of
+ * the page after it: before and after ('' for an element added or taken
+ * away), each cut at 200 characters. A proposal keeps them for its card.
+ *
+ * @param array $before the page's tree
+ * @param array $after  the tree with the change made
+ * @param int   $max    the most changes answered
+ * @return array[] id, before, after
+ */
+function pg_design_ai_word_changes($before, $after, $max = PG_DESIGN_AI_WORDS_KEPT)
+{
+    $old = array();
+    $new = array();
+    _pg_dai_collect($before, $old);
+    _pg_dai_collect($after, $new);
+
+    $out = array();
+    $add = function ($id, $was, $now) use (&$out) {
+        if ($was !== $now) {
+            $out[] = array('id' => (string) $id, 'before' => pg_design_ai_cut($was), 'after' => pg_design_ai_cut($now));
+        }
+    };
+
+    foreach ($new as $id => $node) {
+        $was = isset($old[$id]) ? pg_design_ai_node_words($old[$id]) : array();
+        $now = pg_design_ai_node_words($node);
+
+        foreach (array_unique(array_merge(array_keys($was), array_keys($now))) as $field) {
+            $add($id, $was[$field] ?? '', $now[$field] ?? '');
+        }
+    }
+
+    foreach ($old as $id => $node) {
+        if (!isset($new[$id])) {
+            foreach (pg_design_ai_node_words($node) as $words) {
+                $add($id, $words, '');
+            }
+        }
+    }
+
+    return array_slice($out, 0, max(0, (int) $max));
+}
+
+/**
  * A text cut to 200 characters for a step line.
  *
  * @param string $text
@@ -3627,9 +3717,21 @@ function pg_design_ai_ask($user, $args)
 function pg_design_ai_request_present($row)
 {
     $proposals = array();
+    $site = pg_design_ai_is_site_request($row);
+    $rows = (array) db_items("SELECT * FROM design_proposals WHERE request_id = '" . (int) $row['id'] . "' AND " . PG_DESIGN_AI_ROWS . " ORDER BY id");
+    // A site request's proposals are a set: each card says whether its page
+    // is open somewhere now and whether Take all back can still reach it.
+    $open = ($site && $rows) ? pg_design_ai_open_pages() : array();
 
-    foreach ((array) db_items("SELECT * FROM design_proposals WHERE request_id = '" . (int) $row['id'] . "' AND " . PG_DESIGN_AI_ROWS . " ORDER BY id") as $proposal) {
-        $proposals[] = pg_design_ai_proposal_present($proposal);
+    foreach ($rows as $proposal) {
+        $item = pg_design_ai_proposal_present($proposal);
+
+        if ($site) {
+            $item = pg_design_ai_set_item($item, $open);
+            $item['revertible'] = pg_design_ai_revertible($proposal);
+        }
+
+        $proposals[] = $item;
     }
 
     $status = (string) $row['status'];
@@ -3653,22 +3755,30 @@ function pg_design_ai_request_present($row)
 }
 
 /**
- * The editor's latest requests about a page, newest first.
+ * The editor's latest requests about a page, newest first. A request for
+ * the whole site is about every page: the person who asked it sees it on
+ * each page they open, so a set stays in reach while its pages are opened.
  *
  * @param int $page_id
  * @param int $limit
+ * @param int $viewer_id the person whose site requests are added (0: none)
  * @return array[]
  */
-function pg_design_ai_requests_for_page($page_id, $limit = 10)
+function pg_design_ai_requests_for_page($page_id, $limit = 10, $viewer_id = 0)
 {
     if (!pg_design_ai_ready()) {
         return array();
     }
 
     $out = array();
+    $where = "page_id = '" . (int) $page_id . "'";
+
+    if ((int) $viewer_id > 0) {
+        $where = "(" . $where . " OR (node_id = '" . e(PG_DESIGN_AI_SITE) . "' AND requested_by = '" . (int) $viewer_id . "'))";
+    }
 
     foreach ((array) db_items("SELECT * FROM ws_ai_requests
-        WHERE page_id = '" . (int) $page_id . "' AND message_id = 0 AND note_id = 0
+        WHERE " . $where . " AND message_id = 0 AND note_id = 0
         ORDER BY id DESC LIMIT " . max(1, min(50, (int) $limit))) as $row) {
         $out[] = pg_design_ai_request_present($row);
     }
@@ -3880,7 +3990,8 @@ function pg_design_ai_proposal_create($args)
 
     $summary = trim(preg_replace('/\s+/u', ' ', (string) ($args['summary'] ?? '')));
     $summary = mb_substr($summary, 0, 1000);
-    $steps = array('lines' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed']);
+    $steps = array('lines' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed'],
+        'words' => pg_design_ai_word_changes($base, $result['tree']));
     $node_id = mb_substr(trim((string) ($args['node_id'] ?? ($request ? $request['node_id'] : ''))), 0, 64);
 
     // A request for the whole site names no element.
@@ -3941,6 +4052,9 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         'steps'       => isset($steps['lines']) ? array_values((array) $steps['lines']) : array(),
         'dropped'     => isset($steps['dropped']) ? array_values((array) $steps['dropped']) : array(),
         'removed'     => isset($steps['removed']) ? array_values((array) $steps['removed']) : array(),
+        // Before and after of the words it changes; none on a proposal made
+        // before they were kept.
+        'words'       => isset($steps['words']) ? array_values((array) $steps['words']) : array(),
         'whole_page'  => false,
         'error'       => (string) $row['error'],
         'decided_by'  => (int) $row['decided_by'],
@@ -4309,6 +4423,27 @@ function pg_design_ai_revert($user, $id)
 }
 
 /**
+ * Whether pg_design_ai_revert() would take a proposal back for the person
+ * who applied it: applied to the saved page by the person who asked, with
+ * the page as it was left then.
+ *
+ * @param array $row design_proposals row
+ * @return bool
+ */
+function pg_design_ai_revertible($row)
+{
+    if (((string) ($row['status'] ?? '') !== 'applied') || ((string) ($row['applied_to'] ?? '') !== 'page') || ((string) ($row['before_tree'] ?? '') === '')
+        || ((int) ($row['decided_by'] ?? 0) !== (int) ($row['requested_by'] ?? -1))) {
+        return false;
+    }
+
+    $page = pg_design_ai_page($row['page_id']);
+    $tree = $page ? pg_design_ai_tree($page['tree_json']) : null;
+
+    return $tree && (pg_design_ai_hash($tree) === (string) $row['after_hash']);
+}
+
+/**
  * Sets a proposal aside.
  *
  * @param array $user
@@ -4384,8 +4519,8 @@ function pg_design_ai_set_item($item, $open)
 }
 
 /**
- * A request's set: its proposals with page name, state and count of
- * changes.
+ * A request's set: its proposals with page name, state, count of changes
+ * and whether Take all back still reaches each.
  *
  * @param int        $request_id
  * @param array|null $viewer when given, a designer (pg_design_ai_user_may())
@@ -4402,7 +4537,9 @@ function pg_design_ai_set($request_id, $viewer = null)
     $pages = array();
 
     foreach ($rows as $row) {
-        $pages[] = pg_design_ai_set_item(pg_design_ai_proposal_present($row), $open);
+        $item = pg_design_ai_set_item(pg_design_ai_proposal_present($row), $open);
+        $item['revertible'] = pg_design_ai_revertible($row);
+        $pages[] = $item;
     }
 
     return array('ok' => true, 'error' => '', 'request_id' => (int) $request_id, 'pages' => $pages);
@@ -4677,8 +4814,8 @@ function pg_design_ai_ws_action($viewer, $action, $id)
 /**
  * The editor's AI calls. Answers the array api.php sends back as JSON.
  *
- * @param string $sub     ai_state | ai_ask | ai_status | ai_apply | ai_dismiss | ai_cancel |
- *                        ai_set | ai_set_apply | ai_set_revert
+ * @param string $sub     ai_state | ai_ask | ai_status | ai_apply | ai_apply_page | ai_dismiss |
+ *                        ai_cancel | ai_set | ai_set_apply | ai_set_revert
  * @param array  $request the decoded request body
  * @param array  $user
  * @return array
@@ -4704,7 +4841,7 @@ function pg_design_ai_panel($sub, $request, $user)
                 'agents'   => array_values(pg_design_ai_agents()),
                 'page_ok'  => ($page_id > 0) && ($problem === ''),
                 'problem'  => ($page_id <= 0) ? lang('Save the page once before asking an assistant to change it.') : (($problem !== '') ? pg_design_ai_page_problem_text($problem) : ''),
-                'requests' => ($page_id > 0) ? pg_design_ai_requests_for_page($page_id) : array(),
+                'requests' => ($page_id > 0) ? pg_design_ai_requests_for_page($page_id, 10, (int) $user['id']) : array(),
             );
 
         case 'ai_ask':
@@ -4743,6 +4880,24 @@ function pg_design_ai_panel($sub, $request, $user)
                 'dropped' => $applied['dropped'],
                 'removed' => $applied['removed'],
             );
+
+        case 'ai_apply_page':
+            // One card of a set, for a page other than the one on the
+            // canvas: written to the saved page as Apply all does.
+            $applied = pg_design_ai_apply_to_page($user, (int) ($request['proposal_id'] ?? 0));
+
+            if (!$applied['ok'] && ($applied['code'] !== 'held') && ($applied['code'] !== 'stale')) {
+                return $error($applied['error']);
+            }
+
+            $row = pg_design_ai_proposal((int) ($request['proposal_id'] ?? 0));
+            $item = $row ? pg_design_ai_set_item(pg_design_ai_proposal_present($row), pg_design_ai_open_pages()) : null;
+
+            if ($item) {
+                $item['revertible'] = pg_design_ai_revertible($row);
+            }
+
+            return array('status' => 'success', 'outcome' => $applied['ok'] ? 'applied' : $applied['code'], 'message' => $applied['error'], 'proposal' => $item);
 
         case 'ai_dismiss':
             $dismissed = pg_design_ai_dismiss($user, (int) ($request['proposal_id'] ?? 0));
@@ -6665,6 +6820,9 @@ function pg_design_ai_editor_config($user)
             'whole_page'     => lang('The whole page'),
             'use_page'       => lang('Change the whole page instead'),
             'use_selection'  => lang('Select an element on the canvas to change only that.'),
+            'whole_site'     => lang('The whole site'),
+            'use_site'       => lang('Change the whole site instead'),
+            'site_help'      => lang('The assistant looks through every page and proposes its changes. Nothing changes until you apply them.'),
             'placeholder'    => lang('What should change? For example: make this section neon, with a dark background and glowing headings.'),
             'send'           => lang('Send'),
             'sending'        => lang('Sending…'),
@@ -6683,6 +6841,20 @@ function pg_design_ai_editor_config($user)
             'stale'          => lang('No longer fits the page'),
             'reverted'       => lang('Taken back'),
             'changes'        => lang('{n} changes'),
+            'one_change'     => lang('1 change'),
+            // The set of a request for the whole site: one card a page.
+            'set_head'       => lang('Changes on {n} pages'),
+            'set_head_one'   => lang('Changes on 1 page'),
+            'set_done'       => lang('{applied} applied, {waiting} waiting'),
+            'apply_all'      => lang('Apply all'),
+            'dismiss_all'    => lang('Dismiss all'),
+            'take_back_all'  => lang('Take all back'),
+            'open_page'      => lang('Open the page'),
+            'show_all'       => lang('Show all'),
+            'set_applied'    => lang('Applied'),
+            'held'           => lang('Open in another editor: applies when it is free'),
+            'words_added'    => lang('New text'),
+            'words_removed'  => lang('Taken away'),
             'whole'          => lang('Rewrites the whole page'),
             'removes'        => lang('Takes away: {list}'),
             'dropped'        => lang('Left out for safety: {list}'),

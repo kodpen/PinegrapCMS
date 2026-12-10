@@ -4,7 +4,9 @@
  * Visual Page Editor - the assistant panel.
  *
  * A designer asks Claude or Pinegrap AI to change the element selected on the
- * canvas, or the whole page when nothing is selected. The request goes to the
+ * canvas, the whole page when nothing is selected, or the whole site. A
+ * request for the whole site answers with a set: one proposal a page, shown
+ * as one card a page under a head line that applies or dismisses them all. The request goes to the
  * site (api.php, designer/ai_ask) with the tab's tree as it is right now; the
  * answer is a proposal - operations against that tree - that this panel lists
  * under the request. Applying it asks the site to run the operations on the
@@ -50,6 +52,9 @@
         agent: '',
         requests: [],
         wholePage: false,
+        site: false,
+        showAll: {},
+        setBusy: {},
         pollTimer: null,
         polling: false,
         sending: false,
@@ -452,7 +457,7 @@
 
     function target() {
         var b = bridge();
-        var node = (!state.wholePage && b) ? b.selected() : null;
+        var node = (!state.wholePage && !state.site && b) ? b.selected() : null;
 
         return node ? { id: node._id, label: b.label(node) } : null;
     }
@@ -482,6 +487,7 @@
 
         post('ai_ask', {
             page_id: state.pageId,
+            scope: state.site ? 'site' : 'page',
             node_id: tgt ? tgt.id : '',
             agent: state.agent,
             prompt: prompt,
@@ -594,8 +600,14 @@
             var tree = answerTree(resp);
 
             b.apply(tree, proposal.node_id || null);
-            proposal.status = 'applied';
-            proposal.applied_to = 'editor';
+            // The list may have been read again while this was on its way
+            // (a tab opened from a card of a set).
+            [proposal, findProposal(proposal.id)].forEach(function (p) {
+                if (p) {
+                    p.status = 'applied';
+                    p.applied_to = 'editor';
+                }
+            });
             draw();
 
             var notes = [];
@@ -642,6 +654,128 @@
     }
 
     /* ------------------------------------------------------------------
+       The set of a request for the whole site
+       ------------------------------------------------------------------ */
+
+    function inSet(proposal) {
+        for (var i = 0; i < state.requests.length; i++) {
+            var r = state.requests[i];
+
+            if (r.scope === 'site' && (r.proposals || []).some(function (p) { return p.id === proposal.id; })) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // A proposal as the site answers it now, in place of the one drawn.
+    function merge(item) {
+        state.requests.forEach(function (r) {
+            (r.proposals || []).forEach(function (p, i) {
+                if (item && p.id === item.id) {
+                    r.proposals[i] = item;
+                }
+            });
+        });
+    }
+
+    // Opens a card's page with its proposal on the canvas: a tab of this
+    // editor comes to the front, any other page opens in a new window, so
+    // nothing typed here is left behind.
+    function openPage(proposal) {
+        var b = bridge();
+        var onCanvas = (proposal.status === 'pending');
+
+        if (proposal.page_id === state.pageId || (b && typeof b.openPage === 'function' && b.openPage(proposal.page_id))) {
+            if (onCanvas) {
+                apply(proposal);
+            }
+
+            return;
+        }
+
+        if (proposal.edit_url) {
+            window.open(onCanvas ? proposal.edit_url : proposal.edit_url.replace(/&ai_proposal=\d+/, ''), '_blank', 'noopener');
+        }
+    }
+
+    // One card's Apply for a page other than the one on the canvas: written
+    // to the saved page, or held while somebody has it open.
+    function applyToPage(proposal) {
+        return post('ai_apply_page', { proposal_id: proposal.id }).then(function (resp) {
+            merge(resp.proposal);
+            draw();
+
+            if (resp.outcome !== 'applied' && resp.message) {
+                toast(esc(resp.message), 'warning', 8000);
+            }
+        }).catch(function (err) {
+            toast(esc(applyProblem(err)), 'error', 8000);
+        });
+    }
+
+    // Apply all, Dismiss all and Take all back. Each page answers on its
+    // own; what could not be done stays on its card.
+    function setAction(req, act) {
+        if (state.setBusy[req.id]) {
+            return;
+        }
+
+        state.setBusy[req.id] = true;
+        draw();
+
+        var done = function () {
+            state.setBusy[req.id] = false;
+            draw();
+        };
+
+        if (act === 'dismiss-all') {
+            var open = (req.proposals || []).filter(function (p) { return p.status === 'pending' || p.status === 'stale'; });
+
+            Promise.all(open.map(function (p) {
+                return post('ai_dismiss', { proposal_id: p.id }).then(function (resp) {
+                    merge(resp.proposal);
+                }, function (err) {
+                    toast(esc(problem(err)), 'error', 6000);
+                });
+            })).then(done);
+
+            return;
+        }
+
+        post(act === 'apply-all' ? 'ai_set_apply' : 'ai_set_revert', { request_id: req.id }).then(function (resp) {
+            var notes = [];
+            var here = null;
+
+            (resp.pages || []).forEach(function (item) {
+                merge(item);
+
+                // The page on this canvas is held by this editor: its change
+                // goes on the canvas, as its card's Apply does.
+                if (act === 'apply-all' && item.page_id === state.pageId && item.status === 'pending') {
+                    here = item;
+                } else if (item.outcome_error && item.outcome !== 'held' && notes.indexOf(item.outcome_error) < 0) {
+                    notes.push(item.outcome_error);
+                }
+            });
+
+            done();
+
+            if (notes.length) {
+                toast(esc(notes.join(' ')), 'warning', 9000);
+            }
+
+            if (here) {
+                apply(here, true);
+            }
+        }).catch(function (err) {
+            done();
+            toast(esc(problem(err)), 'error', 8000);
+        });
+    }
+
+    /* ------------------------------------------------------------------
        Drawing
        ------------------------------------------------------------------ */
 
@@ -682,7 +816,7 @@
         }
 
         var tgt = target();
-        var key = (tgt ? tgt.id + '|' + tgt.label : '') + '|' + (state.wholePage ? 1 : 0);
+        var key = (tgt ? tgt.id + '|' + tgt.label : '') + '|' + (state.wholePage ? 1 : 0) + '|' + (state.site ? 1 : 0);
 
         if (key === state.lastTarget && el.target.innerHTML !== '') {
             return;
@@ -690,11 +824,18 @@
 
         state.lastTarget = key;
 
-        if (tgt) {
+        var siteLink = '<button type="button" class="sd-ai-link" data-act="site">' + esc(t('use_site')) + '</button>';
+
+        if (state.site) {
+            el.target.innerHTML = '<span class="sd-ai-chip sd-ai-chip-page"><span class="bi bi-globe2" aria-hidden="true"></span>' + esc(t('whole_site')) + '</span>' +
+                '<button type="button" class="sd-ai-link" data-act="page">' + esc(t('use_page')) + '</button>' +
+                '<span class="sd-ai-muted">' + esc(t('site_help')) + '</span>';
+        } else if (tgt) {
             el.target.innerHTML = '<span class="sd-ai-chip"><span class="bi bi-bounding-box" aria-hidden="true"></span>' + esc(t('selected', { name: tgt.label })) + '</span>' +
-                '<button type="button" class="sd-ai-link" data-act="page">' + esc(t('use_page')) + '</button>';
+                '<button type="button" class="sd-ai-link" data-act="page">' + esc(t('use_page')) + '</button>' + siteLink;
         } else {
             el.target.innerHTML = '<span class="sd-ai-chip sd-ai-chip-page"><span class="bi bi-file-earmark-richtext" aria-hidden="true"></span>' + esc(t('whole_page')) + '</span>' +
+                siteLink +
                 '<span class="sd-ai-muted">' + esc(t('use_selection')) + '</span>';
         }
     }
@@ -770,9 +911,13 @@
             html += '<div class="sd-ai-answer">' + esc(req.answer).replace(/\n/g, '<br>') + '</div>';
         }
 
-        (req.proposals || []).forEach(function (p) {
-            html += drawProposal(p, req);
-        });
+        if (req.scope === 'site' && (req.proposals || []).length) {
+            html += drawSet(req);
+        } else {
+            (req.proposals || []).forEach(function (p) {
+                html += drawProposal(p, req);
+            });
+        }
 
         if (!req.waiting && req.status === 'answered' && !(req.proposals || []).length) {
             html += '<div class="sd-ai-muted">' + esc(t('no_proposal')) + '</div>';
@@ -822,6 +967,113 @@
         return html + '</div>';
     }
 
+    function count(list, test) {
+        return list.filter(test).length;
+    }
+
+    // The set of a request for the whole site: a head line with what is
+    // done and the buttons that act on every page, then a card a page.
+    function drawSet(req) {
+        var list = req.proposals || [];
+        var pending = count(list, function (p) { return p.status === 'pending'; });
+        var applied = count(list, function (p) { return p.status === 'applied'; });
+        var open = count(list, function (p) { return p.status === 'pending' || p.status === 'stale'; });
+        var back = count(list, function (p) { return !!p.revertible; });
+        var busy = !!state.setBusy[req.id];
+        var head = (list.length === 1) ? t('set_head_one') : t('set_head', { n: list.length });
+
+        if (applied) {
+            head += ' · ' + t('set_done', { applied: applied, waiting: pending });
+        }
+
+        var html = '<div class="sd-ai-set-head"><span class="sd-ai-set-title">' + esc(head) + '</span>';
+
+        if (pending || open || back) {
+            html += '<span class="sd-ai-prop-btns">' +
+                (pending ? '<button type="button" class="sd-ai-btn-primary" data-act="apply-all"' + (busy ? ' disabled' : '') + '><span class="bi bi-magic" aria-hidden="true"></span> ' + esc(t('apply_all')) + '</button>' : '') +
+                (open ? '<button type="button" class="sd-ai-btn-ghost" data-act="dismiss-all"' + (busy ? ' disabled' : '') + '>' + esc(t('dismiss_all')) + '</button>' : '') +
+                (back ? '<button type="button" class="sd-ai-btn-ghost" data-act="take-back-all"' + (busy ? ' disabled' : '') + '><span class="bi bi-arrow-counterclockwise" aria-hidden="true"></span> ' + esc(t('take_back_all')) + '</button>' : '') +
+                '</span>';
+        }
+
+        html += '</div>';
+
+        list.forEach(function (p) {
+            html += drawSetCard(p);
+        });
+
+        return html;
+    }
+
+    function drawWords(p) {
+        var words = p.words || [];
+        var shown = state.showAll[p.id] ? words : words.slice(0, 3);
+        var html = '';
+
+        shown.forEach(function (w) {
+            html += '<div class="sd-ai-word">';
+
+            if (w.before === '') {
+                html += '<span class="sd-ai-muted">' + esc(t('words_added')) + ':</span> ' + esc(w.after);
+            } else if (w.after === '') {
+                html += '<span class="sd-ai-muted">' + esc(t('words_removed')) + ':</span> <s>' + esc(w.before) + '</s>';
+            } else {
+                html += '<span class="sd-ai-muted">' + esc(w.before) + '</span> <span class="bi bi-arrow-right" aria-hidden="true"></span> ' + esc(w.after);
+            }
+
+            html += '</div>';
+        });
+
+        if (words.length > shown.length) {
+            html += '<button type="button" class="sd-ai-link" data-act="show-all">' + esc(t('show_all')) + '</button>';
+        }
+
+        return html;
+    }
+
+    // One page of a set: its name, its count of changes, the words it
+    // changes, its state in words and what can still be done with it.
+    function drawSetCard(p) {
+        var here = (p.page_id === state.pageId);
+        var n = p.changes || p.ops_count || 0;
+        var html = '<div class="sd-ai-prop" data-proposal="' + p.id + '">' +
+            '<div class="sd-ai-prop-sum"><strong>' + esc(p.page_name || ('#' + p.page_id)) + '</strong> ' +
+            '<span class="sd-ai-muted">· ' + esc(n === 1 ? t('one_change') : t('changes', { n: n })) + '</span></div>';
+
+        html += drawWords(p);
+
+        if (p.removed && p.removed.length) {
+            html += '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(t('removes', { list: p.removed.join(', ') })) + '</div>';
+        }
+
+        if (p.dropped && p.dropped.length) {
+            html += '<div class="sd-ai-warn"><span class="bi bi-shield-exclamation" aria-hidden="true"></span> ' + esc(t('dropped', { list: p.dropped.join(', ') })) + '</div>';
+        }
+
+        var open = '<button type="button" class="sd-ai-btn-ghost" data-act="open"><span class="bi bi-box-arrow-up-right" aria-hidden="true"></span> ' + esc(t('open_page')) + '</button>';
+
+        if (p.status === 'pending') {
+            // The page on this canvas is open here, not somewhere else.
+            if (p.held && !here) {
+                html += '<div class="sd-ai-muted"><span class="bi bi-hourglass-split" aria-hidden="true"></span> ' + esc(t('held')) + '</div>';
+            }
+
+            html += '<div class="sd-ai-prop-btns">' + open +
+                '<button type="button" class="sd-ai-btn-primary" data-act="apply"><span class="bi bi-magic" aria-hidden="true"></span> ' + esc(t('apply')) + '</button>' +
+                '<button type="button" class="sd-ai-btn-ghost" data-act="dismiss">' + esc(t('dismiss')) + '</button>' +
+                '</div>';
+        } else if (p.status === 'applied') {
+            html += '<div class="sd-ai-ok"><span class="bi bi-check2-circle" aria-hidden="true"></span> ' + esc(p.applied_to === 'editor' ? t('applied') : t('set_applied')) + '</div>';
+        } else if (p.status === 'stale') {
+            html += '<div class="sd-ai-muted"><span class="bi bi-exclamation-circle" aria-hidden="true"></span> ' + esc(t('stale')) + '</div>' +
+                '<div class="sd-ai-prop-btns"><button type="button" class="sd-ai-btn-ghost" data-act="dismiss">' + esc(t('dismiss')) + '</button></div>';
+        } else {
+            html += '<div class="sd-ai-muted">' + esc(p.status === 'dismissed' ? t('dismissed') : (p.status === 'reverted' ? t('reverted') : p.status)) + '</div>';
+        }
+
+        return html + '</div>';
+    }
+
     function when(unix) {
         if (!unix) {
             return '';
@@ -848,19 +1100,36 @@
         var propEl = btn.closest('[data-proposal]');
         var reqEl = btn.closest('[data-request]');
 
-        if (propEl && (act === 'apply' || act === 'dismiss')) {
+        if (propEl && (act === 'apply' || act === 'dismiss' || act === 'open' || act === 'show-all')) {
             var proposal = findProposal(parseInt(propEl.getAttribute('data-proposal'), 10));
 
             if (!proposal) {
                 return;
             }
 
-            if (act === 'apply') {
+            if (act === 'show-all') {
+                state.showAll[proposal.id] = true;
+                draw();
+            } else if (act === 'open') {
+                openPage(proposal);
+            } else if (act === 'apply') {
                 btn.disabled = true;
-                apply(proposal).then(function () { btn.disabled = false; });
+                (inSet(proposal) && proposal.page_id !== state.pageId ? applyToPage(proposal) : apply(proposal)).then(function () { btn.disabled = false; });
             } else {
                 dismiss(proposal);
             }
+
+            return;
+        }
+
+        if (reqEl && (act === 'apply-all' || act === 'dismiss-all' || act === 'take-back-all')) {
+            var setId = parseInt(reqEl.getAttribute('data-request'), 10);
+
+            state.requests.forEach(function (r) {
+                if (r.id === setId) {
+                    setAction(r, act);
+                }
+            });
 
             return;
         }
@@ -877,10 +1146,13 @@
     }
 
     function onTargetClick(e) {
-        var btn = e.target.closest ? e.target.closest('[data-act="page"]') : null;
+        var btn = e.target.closest ? e.target.closest('[data-act]') : null;
 
         if (btn) {
-            state.wholePage = true;
+            var site = (btn.getAttribute('data-act') === 'site');
+
+            state.wholePage = !site;
+            state.site = site;
             var b = bridge();
 
             if (b) {
@@ -923,6 +1195,7 @@
 
             if (id && id !== last) {
                 state.wholePage = false;
+                state.site = false;
             }
 
             last = id;
