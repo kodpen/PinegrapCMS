@@ -1,0 +1,585 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the report figures Pinegrap AI and the model assistants read,
+ * as the tool read_report of ws_ai_step() (ai.php): one of the external
+ * API's report routes (/reports/*, /seo/issues, /seo/not-found and the ERP
+ * reports), run in this request through its own handler.
+ *
+ * The person who asked is the caller: the route runs with the scopes of
+ * Pinegrap AI's key narrowed to what that person may delegate
+ * (api_effective_scopes(), api_owner_scopes()), the panel rights the
+ * report's screen opens to. A report out of their reach is refused in
+ * words. A request asked in a channel closed to Pinegrap AI reads none.
+ *
+ * Figures only: the rows that name a customer, an account or a visitor's
+ * referring address are taken out of the answer (ws_report_ai_figures()).
+ * Nothing is written.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The reports read_report reads: key => the API route's id, the scope that
+ * route declares and what it is about (for the model). Pure.
+ *
+ * @return array[]
+ */
+function ws_report_ai_catalogue()
+{
+    return array(
+        'sales'          => array('route' => 'reports.sales', 'scope' => 'orders:read', 'about' => 'orders and sales totals by day or month'),
+        'visitors'       => array('route' => 'reports.visitors', 'scope' => 'visitors:read', 'about' => 'visits split by one dimension (by)'),
+        'traffic'        => array('route' => 'reports.traffic', 'scope' => 'visitors:read', 'about' => 'visits and page views by day'),
+        'search'         => array('route' => 'reports.search', 'scope' => 'visitors:read', 'about' => 'search engine clicks, impressions, queries and pages'),
+        'top_content'    => array('route' => 'reports.top_content', 'scope' => 'visitors:read', 'about' => 'the most viewed pages and items'),
+        'page_clicks'    => array('route' => 'reports.page_clicks', 'scope' => 'visitors:read', 'about' => 'clicks and scroll depth per page'),
+        'lead_sources'   => array('route' => 'reports.lead_sources', 'scope' => 'visitors:read', 'about' => 'where leads and customers came from (by)'),
+        'cart_recovery'  => array('route' => 'reports.cart_recovery', 'scope' => 'orders:read', 'about' => 'carts left, reached, returned and recovered'),
+        'customer_value' => array('route' => 'reports.customer_value', 'scope' => 'orders:read', 'about' => 'repeat purchase, value per customer, cohorts and groups (its own periods)'),
+        'delivery'       => array('route' => 'reports.delivery', 'scope' => 'orders:read', 'about' => 'parcels, on-time share and problems per carrier'),
+        'vitals'         => array('route' => 'reports.vitals', 'scope' => 'visitors:read', 'about' => 'page speed measured in visitors\' browsers'),
+        'seo_issues'     => array('route' => 'seo.issues', 'scope' => 'seo:read', 'about' => 'SEO findings on pages and products (no period)'),
+        'not_found'      => array('route' => 'seo.not_found', 'scope' => 'seo:read', 'about' => 'addresses that answered "not found", most requested first'),
+        'aging'          => array('route' => 'erp.reports.aging', 'scope' => 'erp:read', 'about' => 'open invoices by age at the period\'s end (by: sales or purchase)'),
+        'vat'            => array('route' => 'erp.reports.vat', 'scope' => 'erp:read', 'about' => 'VAT calculated and deductible'),
+        'profit'         => array('route' => 'erp.reports.profit', 'scope' => 'erp:read', 'about' => 'revenue, cost and profit by month and product'),
+        'cash_flow'      => array('route' => 'erp.reports.cashflow', 'scope' => 'erp_cash:read', 'about' => 'money in and out of the tills and bank accounts'),
+    );
+}
+
+/**
+ * The reports an application's scopes reach, in catalogue order. Pure.
+ *
+ * @param string[] $scopes
+ * @param bool     $erp    the ERP module is running
+ * @return string[] keys of ws_report_ai_catalogue()
+ */
+function ws_report_ai_keys_for($scopes, $erp)
+{
+    $out = array();
+
+    foreach (ws_report_ai_catalogue() as $key => $report) {
+        if (!$erp && (strpos($report['route'], 'erp.') === 0)) {
+            continue;
+        }
+
+        if (in_array($report['scope'], (array) $scopes, true)) {
+            $out[] = $key;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Whether the ERP module runs at this site.
+ *
+ * @return bool
+ */
+function ws_report_ai_erp_on()
+{
+    return defined('ERP_ENABLED') && (ERP_ENABLED == true);
+}
+
+/**
+ * The reports offered to this request: none to an MCP server's alias or a
+ * flow's "Complete with an assistant" job (their own tools), else the ones
+ * Pinegrap AI's key reads.
+ *
+ * @param array      $row   ws_ai_requests row
+ * @param array|null $asker
+ * @return string[]
+ */
+function ws_report_ai_offered($row, $asker)
+{
+    if (!$asker || ((int) ($row['mcp_server_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0)) {
+        return array();
+    }
+
+    $app = ws_ai_app();
+
+    return $app ? ws_report_ai_keys_for((array) ($app['scopes'] ?? array()), ws_report_ai_erp_on()) : array();
+}
+
+/**
+ * The tool, in the chat API's function format.
+ *
+ * @param callable $tool ws_ai_tools()'s maker
+ * @param string[] $keys the reports offered
+ * @return array[]
+ */
+function ws_report_ai_tools($tool, $keys)
+{
+    if (empty($keys)) {
+        return array();
+    }
+
+    $catalogue = ws_report_ai_catalogue();
+    $about = array();
+
+    foreach ($keys as $key) {
+        $about[] = $key . ' (' . $catalogue[$key]['about'] . ')';
+    }
+
+    return array(
+        $tool('read_report', 'Read the figures of one of the site\'s reports, as the person who asked may open it in the panel: ' . implode('; ', $about) . '. Figures only, no customer or visitor rows. Nothing is changed.', array(
+            'report' => array('type' => 'string', 'enum' => array_values($keys)),
+            'period' => array('type' => 'string', 'description' => 'last_7_days, last_30_days, this_month, last_month, this_year, last_year, or a month as YYYY-MM. last_30_days when left out.'),
+            'by'     => array('type' => 'string', 'description' => 'Optional. visitors: referrer_host, search_engine, search_terms, channel (when left out), landing_page, utm_source, utm_campaign, country, city, device or another of the report\'s splits. lead_sources: channel, campaign or landing_page. aging: sales (what customers owe, when left out) or purchase.'),
+        ), array('report')),
+    );
+}
+
+/**
+ * The days a period covers, the last one never after today. Pure.
+ *
+ * @param mixed  $period as the model wrote it
+ * @param string $today  Y-m-d in the site's time zone
+ * @return array from, to (Y-m-d), name; error when the period is not one
+ */
+function ws_report_ai_period($period, $today)
+{
+    $name = is_scalar($period) ? strtolower(trim((string) $period)) : '';
+    $name = ($name === '') ? 'last_30_days' : $name;
+    $day = strtotime($today . ' 12:00:00');
+    $year = (int) date('Y', $day);
+    $month_start = date('Y-m-01', $day);
+
+    switch ($name) {
+        case 'last_7_days':
+            $from = date('Y-m-d', strtotime('-6 days', $day));
+            $to = $today;
+            break;
+
+        case 'last_30_days':
+            $from = date('Y-m-d', strtotime('-29 days', $day));
+            $to = $today;
+            break;
+
+        case 'this_month':
+            $from = $month_start;
+            $to = $today;
+            break;
+
+        case 'last_month':
+            $first = strtotime('-1 month', strtotime($month_start . ' 12:00:00'));
+            $from = date('Y-m-01', $first);
+            $to = date('Y-m-t', $first);
+            break;
+
+        case 'this_year':
+            $from = $year . '-01-01';
+            $to = $today;
+            break;
+
+        case 'last_year':
+            $from = ($year - 1) . '-01-01';
+            $to = ($year - 1) . '-12-31';
+            break;
+
+        default:
+            if (!preg_match('/^([0-9]{4})-(0[1-9]|1[0-2])$/', $name, $match) || ($name . '-01' > $today)) {
+                return array('error' => 'The period is not one of last_7_days, last_30_days, this_month, last_month, this_year, last_year or a month up to this one as YYYY-MM.');
+            }
+
+            $from = $name . '-01';
+            $to = date('Y-m-t', strtotime($from . ' 12:00:00'));
+    }
+
+    return array('from' => $from, 'to' => min($to, $today), 'name' => $name);
+}
+
+/**
+ * The route's query for a report and period, as a client would send it.
+ * Pure.
+ *
+ * @param string $key    a key of ws_report_ai_catalogue()
+ * @param array  $period ws_report_ai_period()
+ * @param string $by     the tool's by, '' for the report's own default
+ * @return array
+ */
+function ws_report_ai_query($key, $period, $by)
+{
+    $from = (string) $period['from'];
+    $to = (string) $period['to'];
+    $days = (int) round((strtotime($to . ' 12:00:00') - strtotime($from . ' 12:00:00')) / 86400) + 1;
+    $window = array('from' => $from, 'to' => $to);
+
+    switch ($key) {
+        case 'sales':
+            return $window + array('interval' => ($days > 62) ? 'month' : 'day');
+
+        case 'visitors':
+            return $window + array('by' => ($by !== '') ? $by : 'channel', 'limit' => '20');
+
+        case 'lead_sources':
+            return $window + (($by !== '') ? array('by' => $by) : array());
+
+        case 'search':
+            return $window + array('limit' => '15');
+
+        case 'page_clicks':
+            return $window + array('limit' => '20');
+
+        case 'traffic':
+        case 'top_content':
+        case 'cart_recovery':
+        case 'vitals':
+        case 'vat':
+            return $window;
+
+        case 'profit':
+            return $window + array('limit' => '20');
+
+        case 'delivery':
+            return array('month' => substr($to, 0, 7), 'period' => ($days > 62) ? 'year' : 'month');
+
+        case 'not_found':
+            return array('since' => $from, 'sort' => 'hits', 'limit' => '30');
+
+        case 'aging':
+            return array('direction' => ($by !== '') ? $by : 'sales', 'as_of' => $to);
+
+        case 'cash_flow':
+            return $window;
+    }
+
+    // customer_value and seo_issues have no period.
+    return array();
+}
+
+/**
+ * A report's answer with the rows that name a person taken out: the top
+ * customers of customer value, the accounts of aging and profit, the
+ * referring address of each not-found row; a list's cursor left out. Pure.
+ *
+ * @param string $key
+ * @param array  $body the route's answer
+ * @return array
+ */
+function ws_report_ai_figures($key, $body)
+{
+    $body = (array) $body;
+
+    switch ($key) {
+        case 'customer_value':
+            unset($body['top'], $body['names_shown']);
+            break;
+
+        case 'aging':
+        case 'profit':
+            unset($body['accounts']);
+            break;
+
+        case 'not_found':
+            foreach ((array) ($body['data'] ?? array()) as $index => $row) {
+                unset($body['data'][$index]['referrer']);
+            }
+            break;
+    }
+
+    if (isset($body['page']) && is_array($body['page'])) {
+        $body['has_more'] = !empty($body['page']['has_more']);
+        unset($body['page']);
+    }
+
+    return $body;
+}
+
+/**
+ * The tags of the records an SEO finding is about, so a change may be
+ * proposed for them. Pure.
+ *
+ * @param array $body ws_report_ai_figures() of seo_issues
+ * @return string
+ */
+function ws_report_ai_seen_tags($body)
+{
+    $tags = array();
+
+    foreach ((array) ($body['data'] ?? array()) as $row) {
+        $type = (string) ($row['entity_type'] ?? '');
+
+        if (in_array($type, array('page', 'product', 'product_group'), true) && ((int) ($row['entity_id'] ?? 0) > 0)) {
+            $tags[] = '<#' . $type . ':' . (int) $row['entity_id'] . '>';
+        }
+    }
+
+    return implode(' ', array_unique($tags));
+}
+
+/**
+ * The channel a request was asked in, as stored, whether or not it is open
+ * to Pinegrap AI: a task's channel for a request on a task, none for a
+ * note or a task kept in no channel.
+ *
+ * @param array $row
+ * @return array|null
+ */
+function ws_report_ai_request_channel($row)
+{
+    if ((int) ($row['note_id'] ?? 0) > 0) {
+        return null;
+    }
+
+    if ((int) ($row['task_id'] ?? 0) > 0) {
+        $task = ws_task((int) $row['task_id']);
+
+        return ($task && ((int) $task['channel_id'] > 0)) ? ws_channel((int) $task['channel_id']) : null;
+    }
+
+    return ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
+}
+
+/**
+ * Whether a request's channel lets a report be read: none (a note), or one
+ * open to Pinegrap AI and to the model assistant that answers.
+ *
+ * @param array|null $channel
+ * @return bool
+ */
+function ws_report_ai_channel_passes($channel)
+{
+    if (!is_array($channel) || !$channel) {
+        return true;
+    }
+
+    return ws_ai_channel_allowed($channel) && ws_ai_loop_channel_allowed($channel);
+}
+
+/**
+ * The scopes the report runs with: Pinegrap AI's key narrowed to what the
+ * person who asked may delegate, as the API narrows a key to its owner.
+ *
+ * @param array $owner api_load_owner() of the asker
+ * @return string[]
+ */
+function ws_report_ai_scopes($owner)
+{
+    $app = ws_ai_app();
+
+    return api_effective_scopes((array) ($app['scopes'] ?? array()), $owner);
+}
+
+/**
+ * Loads the external API's routes and handlers into this request. The
+ * API's core files open only behind the entry gate, so it is defined here,
+ * as the PDF writers define it for the vendored library they load.
+ */
+function ws_report_ai_api_load()
+{
+    if (!defined('PG_API_ENTRY')) {
+        define('PG_API_ENTRY', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/bootstrap.php');
+}
+
+/**
+ * One API route by its id.
+ *
+ * @param string $id
+ * @return array|null
+ */
+function ws_report_ai_route($id)
+{
+    foreach (api_schema() as $route) {
+        if (($route['id'] ?? '') === $id) {
+            return $route;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Runs a GET route's handler in this request under the given scopes, as an
+ * entry of POST /batch runs (api_batch_run_entry()): its answer is caught
+ * before api_send() sends it, and the request's own state is put back.
+ *
+ * @param array    $route
+ * @param array    $query
+ * @param string[] $scopes
+ * @return array status, body
+ */
+function ws_report_ai_route_run($route, $query, $scopes)
+{
+    $saved = array(
+        'method'    => api_request_method(),
+        'path'      => api_request_path(),
+        'input'     => api_request_input(),
+        'body_keys' => api_request_body_keys(),
+        'route'     => api_current_route(),
+        'scopes'    => api_current_scopes(),
+        'capture'   => api_send_capture(),
+    );
+
+    $status = 500;
+    $body = null;
+
+    api_request_method('GET');
+    api_request_path((string) $route['path']);
+    api_request_input($query);
+    api_request_body_keys(array());
+    api_current_route($route);
+    api_current_scopes($scopes);
+    api_send_capture(true);
+
+    try {
+        if (!api_has_scope($scopes, (string) $route['scope'])) {
+            api_fail(403, 'insufficient_scope', 'The person who asked may not open this report.');
+        }
+
+        call_user_func($route['handler'], api_validate_input($route, $query));
+        api_fail_server();
+    } catch (ApiAnswerCaptured $answer) {
+        $status = $answer->status;
+        $body = $answer->body;
+    } catch (Exception $fault) {
+        $body = array('error' => array('message' => 'The report could not be read.'));
+    } catch (Error $fault) {
+        $body = array('error' => array('message' => 'The report could not be read.'));
+    } finally {
+        api_send_capture($saved['capture']);
+        api_request_method($saved['method']);
+        api_request_path($saved['path']);
+        api_request_input($saved['input']);
+        api_request_body_keys($saved['body_keys']);
+        api_current_scopes($saved['scopes']);
+
+        if ($saved['route'] !== null) {
+            api_current_route($saved['route']);
+        }
+    }
+
+    return array('status' => (int) $status, 'body' => $body);
+}
+
+/**
+ * The cash flow, read with the functions its route's handler reads. That
+ * handler takes the cash right from the request's application
+ * (erp_api_owner()), which a request of the panel has none of; the same
+ * right is read here from the person who asked (erp_api_owner_from()).
+ *
+ * @param array $owner api_load_owner() of the asker
+ * @param array $query ws_report_ai_query() of cash_flow
+ * @return array status, body
+ */
+function ws_report_ai_cash_flow($owner, $query)
+{
+    if (!function_exists('erp_api_owner_from') || empty(erp_api_owner_from($owner)['cash'])) {
+        return array('status' => 403, 'body' => array('error' => array('message' => 'The person who asked does not hold the ERP cash right.')));
+    }
+
+    try {
+        $options = erp_cashflow_options(array('from' => $query['from'], 'to' => $query['to'], 'group' => '', 'till' => 0));
+
+        return array('status' => 200, 'body' => erp_api_cashflow_report_present($options, erp_cashflow_report($options), erp_cashflow_by_till($options), erp_cashflow_by_method($options)));
+    } catch (Exception $fault) {
+        return array('status' => 500, 'body' => array('error' => array('message' => 'The report could not be read.')));
+    } catch (Error $fault) {
+        return array('status' => 500, 'body' => array('error' => array('message' => 'The report could not be read.')));
+    }
+}
+
+/**
+ * A refusal or failure of the route, in words for the model.
+ *
+ * @param int   $status
+ * @param mixed $body
+ * @param string $key
+ * @return string
+ */
+function ws_report_ai_refusal($status, $body, $key)
+{
+    if (in_array((int) $status, array(401, 403), true)) {
+        return 'The person who asked may not open the ' . $key . ' report in the panel, so it is not read for them. Say so; do not guess its figures.';
+    }
+
+    $message = is_array($body) ? (string) ($body['error']['message'] ?? '') : '';
+
+    return 'The ' . $key . ' report could not be read' . (($message !== '') ? ': ' . $message : '.');
+}
+
+/**
+ * read_report: one report's figures for the person who asked.
+ *
+ * @param array $row   ws_ai_requests row
+ * @param array $asker ws_ai_viewer()
+ * @param array $state by reference
+ * @param array $args  report, period, by
+ * @return array
+ */
+function ws_report_ai_read($row, $asker, &$state, $args)
+{
+    $key = is_scalar($args['report'] ?? null) ? (string) $args['report'] : '';
+
+    if (!in_array($key, ws_report_ai_offered($row, $asker), true)) {
+        return array('error' => 'That report cannot be read here.');
+    }
+
+    if (!ws_report_ai_channel_passes(ws_report_ai_request_channel($row))) {
+        return array('error' => 'Reports are not read for a channel closed to the assistant.');
+    }
+
+    $period = ws_report_ai_period($args['period'] ?? '', date('Y-m-d'));
+
+    if (!empty($period['error'])) {
+        return array('error' => $period['error']);
+    }
+
+    $by = is_scalar($args['by'] ?? null) ? strtolower(trim((string) $args['by'])) : '';
+    $query = ws_report_ai_query($key, $period, $by);
+
+    ws_report_ai_api_load();
+
+    $owner = api_load_owner((int) $asker['id']);
+
+    if ($owner === null) {
+        return array('error' => 'The person who asked is no longer an active user.');
+    }
+
+    $scopes = ws_report_ai_scopes($owner);
+    $catalogue = ws_report_ai_catalogue();
+
+    if (!api_has_scope($scopes, $catalogue[$key]['scope'])) {
+        return array('error' => ws_report_ai_refusal(403, null, $key));
+    }
+
+    // Finding the route loads its module's handlers too (api_schema()).
+    $route = ws_report_ai_route($catalogue[$key]['route']);
+
+    if (!$route) {
+        $done = array('status' => 404, 'body' => null);
+    } elseif ($key === 'cash_flow') {
+        $done = ws_report_ai_cash_flow($owner, $query);
+    } else {
+        $done = ws_report_ai_route_run($route, $query, $scopes);
+    }
+
+    if ($done['status'] !== 200) {
+        return array('error' => ws_report_ai_refusal($done['status'], $done['body'], $key));
+    }
+
+    $figures = ws_report_ai_figures($key, (array) $done['body']);
+
+    if ($key === 'seo_issues') {
+        ws_ai_seen_add($state, ws_report_ai_seen_tags($figures));
+    }
+
+    return array(
+        'report'  => $key,
+        'period'  => in_array($key, array('customer_value', 'seo_issues'), true) ? 'as it is now' : $period['from'] . ' to ' . $period['to'],
+        'note'    => 'Money is in minor units (cents) of the currency given.',
+        'figures' => $figures,
+    );
+}

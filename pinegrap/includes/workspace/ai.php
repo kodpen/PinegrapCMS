@@ -2179,7 +2179,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation');
+    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report');
 }
 
 /**
@@ -4433,6 +4433,9 @@ function ws_ai_tools($row)
         $tools = array_merge($tools, ws_mail_ai_tools($tool));
     }
 
+    // Report figures, read through the API's report routes (report_ai.php).
+    $tools = array_merge($tools, ws_report_ai_tools($tool, ws_report_ai_offered($row, $asker)));
+
     if (!$note && !$task) {
         $tools[] = $tool('propose_task', 'Propose one task, only when the request asks for tasks. It is shown under your answer; somebody in the channel opens it with one click.', array(
             'title'       => array('type' => 'string'),
@@ -4705,6 +4708,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
         case 'read_mail_conversation':
             return ws_mail_ai_offered($row, $asker) ? ws_mail_ai_read($asker, $state, (array) $args) : array('error' => 'E-mails cannot be read here.');
+
+        case 'read_report':
+            return ws_report_ai_read($row, $asker, $state, (array) $args);
 
         case 'propose_task':
             return ($note || $task) ? array('error' => 'Not from a note or a task.') : ws_ai_propose_task($state, $args);
@@ -5748,5 +5754,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
 // Live pages the assistants make and edit (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
 
-// E-mail conversations the assistants read (tools of ws_ai_step()).
+// E-mail conversations and report figures the assistants read (tools of
+// ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
