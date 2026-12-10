@@ -20,7 +20,7 @@ description: The directory's MCP connector submission (read 2026-12-10): the URL
 
 ## What does a site's server meet, and what not?
 - Met: one route a tool, titles and hints on all, names within 64 (`claude-plugin-tool-check.md`); OAuth 2.0 and Streamable HTTP; the documentation, privacy policy and support pages (`claude-plugin-listing-pages.md`); a test site (`claude-plugin-test-site.md`).
-- Not met: a connection by sign-in is offered the routes marked `moves_money` once their scope is ticked (`api-plugin-scopes.md`). Step KS2 of `plans/claude-site-skills-steps.md`.
+- Met since step KS2: a connection by sign-in is offered no route marked `moves_money`, on either address, and is refused one called by name (`api-plugin-scopes.md`).
 - Not for the listing: the compact address `mcp_compact.php`, whose shared write tool stands for many writes (`mcp-compact-list.md`). The pattern names `/mcp.php` only.
 - Not done: every offered tool run once, and the descriptions read against the rejected patterns (step KS3).
 

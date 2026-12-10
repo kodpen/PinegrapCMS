@@ -408,14 +408,21 @@ function pg_mcp_route_path($route, $path_values) {
 // resources and prompts (resources.php, prompts.php) are offered from the
 // same list, so a route that is no tool for the caller is no resource either.
 // $agent is true only for an active application agent's own key
-// (pg_mcp_agent_routes_open()): its own routes join the list then.
-function pg_mcp_routes_for($schema, $scopes, $agent = false) {
+// (pg_mcp_agent_routes_open()): its own routes join the list then. $money
+// false leaves out every route marked 'moves_money' (pg_mcp_money_open()).
+function pg_mcp_routes_for($schema, $scopes, $agent = false, $money = true) {
 
 	$routes = array();
 
 	foreach ($schema as $route) {
 
 		if (!pg_mcp_route_is_offered($route, $agent) || !api_has_scope($scopes, $route['scope'])) {
+
+			continue;
+
+		}
+
+		if (!$money && pg_mcp_route_moves_money($route)) {
 
 			continue;
 
@@ -463,11 +470,65 @@ function pg_mcp_routes() {
 
 	if ($routes === null) {
 
-		$routes = pg_mcp_routes_for(api_schema(), api_current_scopes(), pg_mcp_caller_is_agent());
+		$routes = pg_mcp_routes_for(api_schema(), api_current_scopes(), pg_mcp_caller_is_agent(), pg_mcp_caller_money_open());
 
 	}
 
 	return $routes;
+
+}
+
+// Whether the routes marked 'moves_money' are tools for a caller: never for
+// an OAuth connection ($device with oauth_client_id above 0), whichever app
+// holds the token, on mcp.php and the compact address alike. A refund, a
+// label or a gift card is done by the person in the panel then. An
+// application key ($device null) and a team devices session keep them. The
+// REST API does not read this. Pure.
+function pg_mcp_money_open($device) {
+
+	return !(is_array($device) && isset($device['oauth_client_id']) && ((int)$device['oauth_client_id'] > 0));
+
+}
+
+// pg_mcp_money_open() for this request's caller, read once a request.
+function pg_mcp_caller_money_open() {
+
+	static $open = null;
+
+	if ($open === null) {
+
+		$open = pg_mcp_money_open(function_exists('api_current_device') ? api_current_device() : null);
+
+	}
+
+	return $open;
+
+}
+
+// Whether $name is the tool name of a route marked 'moves_money' that a
+// caller holding $scopes would be offered were money open to it: what a
+// call by that name is refused with, rather than as an unknown tool. Pure.
+function pg_mcp_money_tool_closed($schema, $scopes, $agent, $name) {
+
+	$all = pg_mcp_routes_for($schema, $scopes, $agent, true);
+
+	return isset($all[$name]) && pg_mcp_route_moves_money($all[$name]);
+
+}
+
+// The refusal of a money tool to a caller it is closed to, as
+// array(status, code, message, field).
+function pg_mcp_money_closed_refusal($field = null) {
+
+	return array(403, 'moves_money_closed', 'This tool moves money and is not open to an app connected by sign-in: the person does it in the site\'s panel.', $field);
+
+}
+
+// Whether this request's caller is refused $name as a money tool closed to it.
+function pg_mcp_caller_money_tool_closed($name) {
+
+	return !pg_mcp_caller_money_open()
+		&& pg_mcp_money_tool_closed(api_schema(), api_current_scopes(), pg_mcp_caller_is_agent(), $name);
 
 }
 
@@ -523,6 +584,20 @@ function pg_mcp_tool_call($id, $params, $modern) {
 	}
 
 	$routes = pg_mcp_routes();
+
+	if (!isset($routes[$name]) && pg_mcp_caller_money_tool_closed($name)) {
+
+		api_send_hook(function ($status_code, $body) use ($id, $modern) {
+
+			pg_mcp_tool_result($id, $status_code, $body, $modern);
+
+		});
+
+		list($status, $code, $message, $field) = pg_mcp_money_closed_refusal();
+
+		api_fail($status, $code, $message, $field);
+
+	}
 
 	if (!isset($routes[$name])) {
 
@@ -655,7 +730,8 @@ function pg_mcp_tool_result($id, $status_code, $body, $modern) {
    --------------------------------------------------------------------------- */
 
 // Whether this request came to the compact list's address. Its tools/list
-// names guide_read, the four tools below and the tools that move money; every
+// names guide_read, the four tools below and the caller's tools that move
+// money (none for an OAuth connection, pg_mcp_money_open()); every
 // other tool of the caller is found with tools_find, read with
 // tools_describe and run through tools_read or tools_write. A tool called by
 // its own name runs as on the full address.
@@ -1004,7 +1080,9 @@ function pg_mcp_compact_describe($routes, $names) {
 // route, 'arguments' => arguments) for tools_read and tools_write - the route
 // then runs through pg_mcp_route_run() with its own scope, validation, rate
 // limit and log - or array('refuse' => array(status, code, message, field)).
-function pg_mcp_compact_target($routes, $tool, $arguments) {
+// $closed, when given, is a callable answering true for a name the caller is
+// refused as a money tool closed to it (pg_mcp_caller_money_tool_closed()).
+function pg_mcp_compact_target($routes, $tool, $arguments, $closed = null) {
 
 	$refuse = function ($status, $code, $message, $field = null) {
 
@@ -1078,6 +1156,12 @@ function pg_mcp_compact_target($routes, $tool, $arguments) {
 
 	}
 
+	if (!isset($routes[$name]) && is_callable($closed) && $closed($name)) {
+
+		return array('refuse' => pg_mcp_money_closed_refusal('name'));
+
+	}
+
 	if (!isset($routes[$name])) {
 
 		return $refuse(404, 'not_found', 'There is no tool of that name. Find one with tools_find.', 'name');
@@ -1139,7 +1223,7 @@ function pg_mcp_compact_call($id, $tool, $arguments, $modern) {
 
 	};
 
-	$target = pg_mcp_compact_target(pg_mcp_routes(), $tool, $arguments);
+	$target = pg_mcp_compact_target(pg_mcp_routes(), $tool, $arguments, 'pg_mcp_caller_money_tool_closed');
 
 	if (isset($target['refuse'])) {
 
