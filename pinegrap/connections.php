@@ -71,7 +71,7 @@ function connections_check_account($account, $liveform) {
 
 	} else {
 
-		$liveform->add_error(lang(array('string' => '{var:1} does not work: {var:2}', 'vars' => array(h($account['label']), connections_error_html($check['error'])))));
+		$liveform->add_error(lang(array('string' => '{var:1} does not work: {var:2}', 'vars' => array(h($account['label']), connections_error_html($check['error'], $account['provider'])))));
 
 	}
 
@@ -79,18 +79,41 @@ function connections_check_account($account, $liveform) {
 
 // An error text as the screen shows it: Google's answer for an API the
 // project has not turned on reads as a plain sentence with the API's enable
-// page, Google's own words kept under Details.
-function connections_error_html($text) {
+// page, and Google refusing the application's client ID or secret as the
+// place on Google's page to correct them; Google's own words are kept under
+// Details. $provider_key is the account's provider: only Google's errors
+// are read so.
+function connections_error_html($text, $provider_key = '') {
 
 	$disabled = pg_google_cloud_api_disabled($text);
 
-	if ($disabled === null) {
-		return h($text);
+	if ($disabled !== null) {
+		return h(lang(array('string' => 'The {var:1} is not turned on in your Google Cloud project.', 'vars' => $disabled['name']))) . '
+		<a href="' . h($disabled['url']) . '" target="_blank" rel="noopener noreferrer">' . h(lang('Turn it on')) . ' <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+		' . connections_error_details($text);
 	}
 
-	return h(lang(array('string' => 'The {var:1} is not turned on in your Google Cloud project.', 'vars' => $disabled['name']))) . '
-		<a href="' . h($disabled['url']) . '" target="_blank" rel="noopener noreferrer">' . h(lang('Turn it on')) . ' <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
-		<details class="mt-2"><summary>' . h(lang('Details')) . '</summary><div class="text-break">' . h($text) . '</div></details>';
+	if ($provider_key === 'google') {
+
+		$app = pg_connect_app('google');
+		$refused = pg_google_cloud_client_refused($text, is_array($app) ? $app['source'] : 'connect');
+
+		if ($refused !== null) {
+			return h($refused['text']) . '
+		<a href="' . h($refused['url']) . '">' . h(lang('Correct them')) . '</a>
+		' . connections_error_details($text);
+		}
+
+	}
+
+	return h($text);
+
+}
+
+// A provider's own words under a Details disclosure.
+function connections_error_details($text) {
+
+	return '<details class="mt-2"><summary>' . h(lang('Details')) . '</summary><div class="text-break">' . h($text) . '</div></details>';
 
 }
 
@@ -4902,7 +4925,7 @@ function connections_account_items($provider_key, $accounts, $connect_purpose, $
 						<div class="pg-text-meta">' . h(implode(' · ', $purpose_labels)) . '</div>
 						<div class="pg-text-meta">' . h(implode(' · ', $meta)) . '</div>
 						' . (($account['last_error'] !== '')
-							? '<div class="alert theme-warning small py-3 mt-2 mb-0 text-break">' . connections_error_html($account['last_error']) . '</div>'
+							? '<div class="alert theme-warning small py-3 mt-2 mb-0 text-break">' . connections_error_html($account['last_error'], $provider_key) . '</div>'
 							: '') . '
 					</div>
 				</div>
@@ -5081,7 +5104,7 @@ function connections_service_page($id, $service, $row, $tile, $facts, $providers
 			<div class="mt-4">
 				<div class="pg-field-label">' . h(lang('Last error')) . '</div>
 				' . (($error !== '')
-					? '<div class="alert theme-warning small py-3 mb-0 text-break">' . connections_error_html($error) . '</div>'
+					? '<div class="alert theme-warning small py-3 mb-0 text-break">' . connections_error_html($error, $provider_key) . '</div>'
 					: '<div class="pg-text-2">' . h(lang('No error on file')) . '</div>') . '
 			</div>';
 

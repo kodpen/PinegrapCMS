@@ -931,6 +931,7 @@
     "Details of the report": "Şikâyetin ayrıntıları",
     "Details of your needs": "İhtiyaçlarınızın ayrıntıları",
     "Details step": "Bilgiler adımı",
+    "Details: {var:1}": "Detaylar: {var:1}",
     "Detected delimiter: {var:1}": "Algılanan ayırıcı: {var:1}",
     "Dev Notes": "Geliştirici Notları",
     "Develop designs from concept to technical drawings": "Tasarımları konseptten uygulama çizimlerine geliştirmek",
