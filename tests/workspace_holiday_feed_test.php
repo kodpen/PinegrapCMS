@@ -153,3 +153,34 @@ function test_workspace_holiday_feed_cancelled_day_is_no_day_off()
 		pg_assert_false($event['uid'] === 'picnic@example.com', 'a cancelled day is left out');
 	}
 }
+
+// The same address added twice for the same people read its days twice: a
+// day left out on one row still counted from the other.
+function test_workspace_holiday_feed_same_address_is_known()
+{
+	$feeds = array(
+		array('id' => 4, 'url' => 'https://calendar.example.com/tr.ics', 'department_id' => 0),
+		array('id' => 5, 'url' => 'https://calendar.example.com/de.ics', 'department_id' => 3),
+	);
+
+	pg_assert_same(4, ws_holiday_feed_known('https://calendar.example.com/tr.ics', 0, $feeds), 'the same address for the company');
+	pg_assert_same(4, ws_holiday_feed_known('webcal://calendar.example.com/tr.ics', 0, $feeds), 'webcal names the same address');
+	pg_assert_same(4, ws_holiday_feed_known(' https://calendar.example.com/tr.ics ', 0, $feeds), 'spaces around it');
+	pg_assert_same(0, ws_holiday_feed_known('https://calendar.example.com/tr.ics', 3, $feeds), 'the same address for a department is its own row');
+	pg_assert_same(5, ws_holiday_feed_known('https://calendar.example.com/de.ics', 3, $feeds), 'the department\'s own address again');
+	pg_assert_same(0, ws_holiday_feed_known('https://calendar.example.com/us.ics', 0, $feeds), 'a new address');
+	pg_assert_same(0, ws_holiday_feed_known('', 0, $feeds), 'no address');
+}
+
+function test_workspace_holiday_feed_add_refuses_a_known_address()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/workdays.php');
+	$from = strpos($source, 'function ws_holiday_feed_add(');
+	$add = substr($source, (int) $from, (int) strpos($source, 'INSERT INTO ws_holiday_feeds', (int) $from) - (int) $from);
+
+	pg_assert_contains('ws_holiday_feed_known($url, $department_id, ws_holiday_feeds())', $add, 'asked before the address is stored');
+
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/workspace_team.save.php');
+
+	pg_assert_contains('ws_holiday_feed_known(', substr($save, 0, (int) strpos($save, '$liveform->check_form_errors()')), 'the dialog marks it before anything is written');
+}
