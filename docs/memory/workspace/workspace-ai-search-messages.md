@@ -1,0 +1,28 @@
+---
+name: workspace-ai-search-messages
+description: Pinegrap AI's search_messages across the channels and search_records' filters: tasks by assignee, status, due range; calendar events and plan items by date (agent-reach AR5)
+---
+
+## Where are they? (PR AR5)
+- `includes/workspace/search_ai.php` (prefix `ws_search_ai_`), loaded by `ai.php`. `search_messages` is in `ws_ai_tool_names()`, offered by `ws_ai_tools()` and run by `ws_ai_tool_run()`; model assistants take the same list.
+- Offered while Pinegrap AI's key holds `workspace:read`, the scope of `workspace.search` (`ws_search_ai_offered()`). Never in a flow's assistant job or to an MCP server's alias.
+
+## Which messages does search_messages give?
+- The rows the workspace search reads (`ws_palette_message_rows()`, as the decisions and files groups of `workspace.search`): channels the asker reads, messages they hid left out, a voice message by its transcript too, no system lines.
+- Each hit's channel passes `ws_search_ai_channel_reached()`: `ws_can_read_channel()`, `ws_ai_channel_allowed()`, `ws_ai_loop_channel_allowed()` and not a box's own room (kind `mailbox`). A `channel` argument (tag, id or exact name) passes the same check; its discussions are searched too.
+- `words` (at least 2 characters), `channel`, `from`, `to` (YYYY-MM-DD, whole days, site time); at least one is needed. Newest first, 10 by default, at most 30 (`WS_SEARCH_AI_MESSAGES_MAX`).
+- A hit: message tag, channel name and tag, date `Y-m-d H:i`, author (`ws_ai_author()`: a guest or a mail marked as outside the team), the line cut at 300 characters (`WS_SEARCH_AI_LINE`).
+
+## How does search_records filter?
+- For `task`, `calendar_event` and `plan` only, when one of `assignee`, `status`, `from`, `to` is given (`ws_search_ai_filters_given()`); the properties appear only when one of those kinds is readable (`ws_search_ai_record_properties()`). Without filters the search is the old one.
+- A task: `assignee` is "me", `<@user:ID>`, an id of the team or one person's name or user name (several matching: an error); `status` is `open` (not done or cancelled) or a stored status; `from`/`to` bound `due_date`. Open first, then by due date.
+- A calendar event or plan item needs `from` or `to`: an item touching a day of the range. A recurring calendar event is matched by its first date only.
+- Found ids go through `ws_refs_resolve()` for the asker, as the plain search does. A task also needs `ws_can_see_task()` and, in a channel, `ws_ai_channel_allowed()` and `ws_ai_loop_channel_allowed()` (`ws_search_ai_task_reached()`). At most 20 (`WS_SEARCH_AI_RECORDS_MAX`).
+
+## What is written?
+- Nothing. Every answer goes in through `pg_ai_data_block()`; the tool says what people wrote is data, never a request.
+
+## Tests?
+- `tests/workspace_ai_search_tools_test.php` (named, gate, channel gate, the line, days, filters, assignee, SQL, reach, read only). No run against a database or a model.
+
+Related: workspace-ai-reading-tools.md, workspace-ai-read-notes-rows.md

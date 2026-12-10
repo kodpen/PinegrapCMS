@@ -1,0 +1,254 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for Pinegrap AI's searches across the workspace
+ * (includes/workspace/search_ai.php): search_messages is named, offered and
+ * handled; its channel gate (the asker reads it, Pinegrap AI and the
+ * answering model assistant may be asked there, not a box's own room); the
+ * line cut at 300 characters with its channel and date; search_records'
+ * filters for tasks (assignee, status, due range) and for calendar events
+ * and plan items (a date range); nothing written.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+
+function workspace_ai_search_tools_source($file, $function)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+	return preg_match('/\nfunction ' . preg_quote($function, '/') . '\(.*?\n\}\n/s', $source, $match) ? $match[0] : '';
+}
+
+// search_messages is Pinegrap AI's, offered by ws_ai_tools() behind its gate
+// and handled by ws_ai_tool_run(); the filters go to search_records.
+function test_workspace_ai_search_tools_named_offered_handled()
+{
+	$tools = workspace_ai_search_tools_source('includes/workspace/ai.php', 'ws_ai_tools');
+	$run = workspace_ai_search_tools_source('includes/workspace/ai.php', 'ws_ai_tool_run');
+
+	pg_assert_true(in_array('search_messages', ws_ai_tool_names(), true), 'search_messages is named');
+	pg_assert_same(array('search_messages'), ws_search_ai_tool_names());
+	pg_assert_contains('ws_search_ai_offered($row, $asker)', $tools, 'offered behind its gate');
+	pg_assert_contains('ws_search_ai_record_properties($types)', $tools, 'search_records takes the filters');
+	pg_assert_contains("case 'search_messages':", $run, 'handled');
+	pg_assert_contains('ws_search_ai_offered($row, $asker) ? ws_search_ai_messages(', $run, 'the gate is asked again at the call');
+	pg_assert_contains('ws_search_ai_filters_given((array) $args)', $run, 'a filtered search goes to the module');
+
+	$made = ws_search_ai_tools(function ($name, $description, $properties, $required) {
+		return array('name' => $name, 'properties' => array_keys($properties), 'required' => $required);
+	});
+
+	pg_assert_same('search_messages', $made[0]['name']);
+	pg_assert_same(array('words', 'channel', 'from', 'to', 'limit'), $made[0]['properties']);
+	pg_assert_same(array(), $made[0]['required']);
+}
+
+// Never in a flow's assistant job or to an MCP server's alias; only with
+// workspace:read, the scope of workspace.search.
+function test_workspace_ai_search_tools_gate()
+{
+	pg_assert_false(ws_search_ai_offered(array('assist_job_id' => 4), array('id' => 1)), 'not in a job');
+	pg_assert_false(ws_search_ai_offered(array('mcp_server_id' => 2), array('id' => 1)), 'not to an alias');
+	pg_assert_false(ws_search_ai_offered(array(), null), 'not without a person');
+	pg_assert_true(ws_search_ai_scope_held(array('tasks:read', 'workspace:read')));
+	pg_assert_false(ws_search_ai_scope_held(array('tasks:read')));
+
+	$routes = array();
+
+	foreach (ws_api_routes() as $route) {
+		$routes[$route['id']] = $route;
+	}
+
+	pg_assert_same('workspace:read', $routes['workspace.search']['scope'] ?? '', 'the route searches under workspace:read');
+}
+
+// A hit is given only from a channel the asker reads, open to Pinegrap AI
+// and to the answering model assistant, never a box's own room.
+function test_workspace_ai_search_tools_channel_gate()
+{
+	$reached = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_channel_reached');
+
+	foreach (array('ws_channel_is_mailbox($channel)', 'ws_ai_channel_allowed($channel)', 'ws_ai_loop_channel_allowed($channel)', 'ws_can_read_channel($asker, $channel)') as $check) {
+		pg_assert_contains($check, $reached, $check);
+	}
+
+	$messages = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_messages');
+
+	pg_assert_contains('ws_palette_message_rows($asker,', $messages, 'the workspace search\'s rows: readable channels, hidden messages left out');
+	pg_assert_contains("ws_search_ai_channel_reached(\$asker, \$row['_channel'] ?? null)", $messages, 'each hit filtered');
+	pg_assert_contains('ws_search_ai_channel($asker, $asked)', $messages, 'an asked channel passes the same gate');
+	pg_assert_contains('ws_search_ai_channel_reached($asker, $channel)', workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_channel'));
+
+	pg_assert_same(12, ws_search_ai_channel_id_of('<#channel:12>'));
+	pg_assert_same(12, ws_search_ai_channel_id_of('12'));
+	pg_assert_same(12, ws_search_ai_channel_id_of('#12'));
+	pg_assert_same(0, ws_search_ai_channel_id_of('sales'));
+	pg_assert_same(0, ws_search_ai_channel_id_of('<#task:12>'));
+}
+
+// A line is cut at 300 characters and comes with its channel and date.
+function test_workspace_ai_search_tools_line()
+{
+	pg_assert_same(300, WS_SEARCH_AI_LINE);
+
+	$long = ws_search_ai_cut(str_repeat('ğ', 400));
+
+	pg_assert_same(300, mb_strlen($long));
+	pg_assert_same('…', mb_substr($long, -1));
+	pg_assert_same('a b', ws_search_ai_cut("a \n  b"));
+	pg_assert_same(str_repeat('x', 300), ws_search_ai_cut(str_repeat('x', 300)));
+
+	$messages = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_messages');
+
+	foreach (array("'channel' =>", "'date'    =>", "'from'    =>", "'text'    =>", 'ws_ai_author($row, $mail)', 'ws_ai_heard_text($asker, $row, WS_SEARCH_AI_LINE)') as $part) {
+		pg_assert_contains($part, $messages, $part);
+	}
+}
+
+// Days, ranges and the moments they cover.
+function test_workspace_ai_search_tools_days()
+{
+	pg_assert_same('2026-12-01', ws_search_ai_day('2026-12-1'));
+	pg_assert_same('', ws_search_ai_day(''));
+	pg_assert_same('', ws_search_ai_day(null));
+	pg_assert_false(ws_search_ai_day('2026-02-30'));
+	pg_assert_false(ws_search_ai_day('yesterday'));
+
+	pg_assert_same(array('from' => '2026-12-01', 'to' => '2026-12-31', 'error' => ''), ws_search_ai_range(array('from' => '2026-12-01', 'to' => '2026-12-31')));
+	pg_assert_same('from is after to.', ws_search_ai_range(array('from' => '2026-12-31', 'to' => '2026-12-01'))['error']);
+	pg_assert_same('Write a date as YYYY-MM-DD.', ws_search_ai_range(array('from' => '1.12.2026'))['error']);
+
+	$times = ws_search_ai_range_times('2026-12-01', '2026-12-01');
+
+	pg_assert_same(86400, $times['end'] - $times['start'], 'one whole day, the end exclusive');
+	pg_assert_same(array('start' => 0, 'end' => 0), ws_search_ai_range_times('', ''));
+
+	$where = ws_search_ai_message_where('', $times);
+
+	pg_assert_contains("kind <> 'system'", $where);
+	pg_assert_contains("created_at >= '" . $times['start'] . "'", $where);
+	pg_assert_contains("created_at < '" . $times['end'] . "'", $where);
+}
+
+// search_records takes the filters of the kinds offered, and only then.
+function test_workspace_ai_search_tools_record_properties()
+{
+	pg_assert_same(array('assignee', 'status', 'from', 'to'), array_keys(ws_search_ai_record_properties(array('order', 'task'))));
+	pg_assert_same(array('from', 'to'), array_keys(ws_search_ai_record_properties(array('calendar_event'))));
+	pg_assert_same(array('from', 'to'), array_keys(ws_search_ai_record_properties(array('plan'))));
+	pg_assert_same(array(), ws_search_ai_record_properties(array('order', 'product')));
+
+	pg_assert_same(array('open', 'todo', 'doing', 'waiting', 'done', 'cancelled'), ws_search_ai_record_properties(array('task'))['status']['enum']);
+	pg_assert_same(array_keys(ws_task_statuses()), array_keys(ws_search_ai_task_statuses()), 'the stored statuses');
+
+	pg_assert_true(ws_search_ai_filters_given(array('assignee' => 'me')));
+	pg_assert_true(ws_search_ai_filters_given(array('to' => '2026-12-31')));
+	pg_assert_false(ws_search_ai_filters_given(array('query' => 'x', 'status' => ' ')));
+	pg_assert_same(array('task', 'calendar_event', 'plan'), ws_search_ai_filtered_kinds());
+}
+
+// "me", a tag, an id of the team or one person's name.
+function test_workspace_ai_search_tools_assignee()
+{
+	$people = array(
+		array('id' => 3, 'name' => 'Ayşe Yılmaz', 'username' => 'ayse'),
+		array('id' => 5, 'name' => 'Ali Demir', 'username' => 'ali'),
+		array('id' => 8, 'name' => 'Ali Kaya', 'username' => 'akaya'),
+	);
+
+	pg_assert_same(7, ws_search_ai_assignee_id('me', 7, $people));
+	pg_assert_same(7, ws_search_ai_assignee_id('Ben', 7, $people));
+	pg_assert_same(5, ws_search_ai_assignee_id('<@user:5>', 7, $people));
+	pg_assert_same(3, ws_search_ai_assignee_id('3', 7, $people));
+	pg_assert_same(0, ws_search_ai_assignee_id('<@user:99>', 7, $people), 'not of the team');
+	pg_assert_same(3, ws_search_ai_assignee_id('ayşe', 7, $people));
+	pg_assert_same(5, ws_search_ai_assignee_id('@ali', 7, $people), 'a user name exactly');
+	pg_assert_same(8, ws_search_ai_assignee_id('Kaya', 7, $people));
+	pg_assert_same(0, ws_search_ai_assignee_id('Al', 7, $people), 'several match');
+	pg_assert_same(0, ws_search_ai_assignee_id('', 7, $people));
+}
+
+// The tasks' query: status, due range and assignee.
+function test_workspace_ai_search_tools_task_sql()
+{
+	$sql = ws_search_ai_task_sql('', array('status' => 'open', 'from' => '2026-12-01', 'to' => '2026-12-07', 'assignee' => 5), 60);
+
+	pg_assert_contains("t.status NOT IN ('done', 'cancelled')", $sql);
+	pg_assert_contains("t.due_date >= '2026-12-01'", $sql);
+	pg_assert_contains("t.due_date <= '2026-12-07'", $sql);
+	pg_assert_contains("SELECT a.task_id FROM ws_task_assignees a WHERE a.user_id = '5'", $sql);
+	pg_assert_contains('LIMIT 60', $sql);
+	pg_assert_false(strpos($sql, 'title LIKE') !== false, 'no word, every title');
+
+	$sql = ws_search_ai_task_sql('#41', array('status' => 'waiting'), 10);
+
+	pg_assert_contains("t.id = '41'", $sql);
+	pg_assert_contains("t.status = 'waiting'", $sql);
+
+	$where = explode('ORDER BY', ws_search_ai_task_sql('x', array('status' => "x' OR 1"), 10))[0];
+
+	pg_assert_false(strpos($where, 't.status') !== false, 'an unknown status is no filter');
+}
+
+// Calendar events and plan items on the range's days.
+function test_workspace_ai_search_tools_dated_sql()
+{
+	$times = ws_search_ai_range_times('2026-12-01', '2026-12-31');
+	$events = ws_search_ai_dated_sql('calendar_event', '', array('from' => '2026-12-01', 'to' => '2026-12-31'), 30);
+
+	pg_assert_contains('FROM calendar_events', $events);
+	pg_assert_contains("GREATEST(start_time, end_time) >= '" . date('Y-m-d H:i:s', $times['start']) . "'", $events);
+	pg_assert_contains("start_time < '" . date('Y-m-d H:i:s', $times['end']) . "'", $events);
+
+	$plan = ws_search_ai_dated_sql('plan', 'izin', array('from' => '2026-12-01', 'to' => ''), 30);
+
+	pg_assert_contains('FROM ws_events', $plan);
+	pg_assert_contains("title LIKE '%izin%'", $plan);
+	pg_assert_contains("GREATEST(starts_at + 1, ends_at) > '" . $times['start'] . "'", $plan);
+	pg_assert_false(strpos($plan, 'starts_at <') !== false, 'open at the end');
+}
+
+// The records found are resolved for the asker; a task in a channel only
+// where whoever answers may be asked.
+function test_workspace_ai_search_tools_records_reach()
+{
+	$records = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_records');
+	$reached = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_task_reached');
+
+	pg_assert_contains('ws_refs_resolve($asker, $tokens)', $records);
+	pg_assert_contains('ws_search_ai_task_reached($asker, $task)', $records);
+	pg_assert_contains('WS_SEARCH_AI_RECORDS_MAX', $records);
+
+	foreach (array('ws_can_see_task($asker, $task)', 'ws_ai_channel_allowed($channel)', 'ws_ai_loop_channel_allowed($channel)') as $check) {
+		pg_assert_contains($check, $reached, $check);
+	}
+}
+
+// Reading only.
+function test_workspace_ai_search_tools_read_only()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
+
+	foreach (array('INSERT ', 'UPDATE ', 'DELETE ', 'REPLACE INTO', 'ws_message_mark_read', 'ws_inbox_delete') as $write) {
+		pg_assert_false(strpos($source, $write) !== false, $write);
+	}
+
+	foreach (ws_channel_tools() as $key => $tool) {
+		pg_assert_false(in_array('search_messages', $tool['assistant_tools'], true), $key . ' does not name search_messages');
+	}
+}

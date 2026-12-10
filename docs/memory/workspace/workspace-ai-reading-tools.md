@@ -1,6 +1,6 @@
 ---
 name: workspace-ai-reading-tools
-description: What Pinegrap AI and the model assistants read beyond the asking channel (agent-reach AR1-AR4): mail, reports, notes, Data rows, site records, who reaches what, the reply draft
+description: What Pinegrap AI and the model assistants read beyond the asking channel (agent-reach AR1-AR5): mail, reports, notes, Data rows, site records, message search, who reaches what, the reply draft
 ---
 
 ## Which reading tools are there?
@@ -9,6 +9,7 @@ description: What Pinegrap AI and the model assistants read beyond the asking ch
 - AR2 (PR #14811): `read_report {report, period, by}`, in `includes/workspace/report_ai.php`, the same way; its enum holds the reports whose route scope the key holds (`ws_report_ai_offered()`), never in an alias or a job. Detail: [[workspace-ai-read-report]].
 - AR3: record kinds `note` and `table_row` (`record_ai.php`): [[workspace-ai-read-notes-rows]].
 - AR4: record kinds `comment`, `campaign`, `return`, `subscription`: [[workspace-ai-read-site-records]].
+- AR5: `search_messages` and search_records' filters: [[workspace-ai-search-messages]].
 
 ## Who reaches which conversation?
 - Only through its channel (`ws_mail_ai_channel_reached()`): not a box's own room (kind `mailbox`, a box kept in no channel), `ws_ai_channel_allowed()` (a channel closed to Pinegrap AI or a private one nobody opened stays closed), `ws_ai_loop_channel_allowed()` (a model assistant only where it was added) and `ws_can_read_channel()` for the asker. Stricter than the API route, which reads a room too.
@@ -17,7 +18,6 @@ description: What Pinegrap AI and the model assistants read beyond the asking ch
 ## What does list_mail answer?
 - The E-mails list's own filters: `ws_api_mail_list_filters()` with view `all` (status `all` when left out), then `ws_mail_list_where()` and, for unread, `ws_mail_unread_sql()`. Newest first, 10 by default, at most 30 (`WS_MAIL_AI_LIST_MAX`).
 - Each: id, subject, from (`ws_ai_author_words('mail', …)`, marked as outside the team), box id and name, channel tag, status, holder tag, unread for the asker, answered, last time.
-- `api_mail.php` is loaded at call time (`ws_mail_ai_api_load()`) for its pure helpers.
 
 ## What does read_mail_conversation answer?
 - The conversation as listed, its card tag and its mails oldest first, drafts left out (`ws_mail_drafts_excluded_sql()`): from, to, cc, subject, time, outside, automatic, an answer's send state, files by name, text only (never HTML).
@@ -29,7 +29,7 @@ description: What Pinegrap AI and the model assistants read beyond the asking ch
 - Nothing is sent, marked read, assigned or written: `tests/workspace_ai_mail_tools_test.php` guards the module's source.
 
 ## What did the Privacy Centre say when AR1 landed?
-- Its Transfers list names Pinegrap AI (TR) with "Messages and notes" only (`includes/fn/connections_registry.php`); the mailbox tables are not lines of the inventory. Reported to the architect in PR #14802; no text changed.
+- Its Transfers list names Pinegrap AI (TR) with "Messages and notes" only (`includes/fn/connections_registry.php`); the mailbox tables are not lines of the inventory. Reported in PR #14802; no text changed.
 
 ## Tests?
-- `tests/workspace_ai_mail_tools_test.php` (gate, rights, filters, fit, read only, draft, not in a job), `tests/workspace_channel_tool_list_test.php` (no channel tool names a reading tool).
+- `tests/workspace_ai_mail_tools_test.php` (gate, rights, filters, fit, read only, draft, not in a job); `tests/workspace_channel_tool_list_test.php`: no channel tool names a reading tool.
