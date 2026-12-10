@@ -209,6 +209,28 @@ function pg_tr_node_texts($type, $props)
 }
 
 /**
+ * The texts of a node's value conditions alone (pg_tr_node_texts()): what a
+ * custom HTML block, a placed component or a region is translated by, as
+ * their other props draw no words.
+ *
+ * @param string $type
+ * @param array  $props
+ * @return array of array(field, text, format)
+ */
+function pg_tr_node_cond_texts($type, $props)
+{
+    $out = array();
+
+    foreach (pg_tr_node_texts($type, $props) as $text) {
+        if (strpos($text[0], '_cond:') === 0) {
+            $out[] = $text;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * Reads a field named by pg_tr_node_fields() from a props array.
  */
 function pg_tr_field_get($props, $field)
@@ -337,23 +359,30 @@ function pg_tr_walk_tree($node, &$segments, &$refs, &$position, $path = '0')
         if (in_array($region_type, array('menu', 'menu_sequence'), true) && ($region_name !== '')) {
             $refs['menu'][$region_name] = true;
         }
-    } elseif (($type === 'content') && isset($props['contentType']) && ($props['contentType'] === 'custom_html') && isset($props['html']) && is_string($props['html'])) {
+    } elseif (pg_tr_render_custom_html($type, $props)) {
         // A custom HTML block: its leaf blocks, drawn by the finished-page
         // pass (includes/translate/content.php).
         $segments = array_merge($segments, pg_tr_custom_html_segments($props['html'], $node_id, $position));
-    } else {
-        foreach (pg_tr_node_texts($type, $props) as $text) {
-            list($field, $normalized, $format) = $text;
+    }
 
-            $segments[] = array(
-                'hash'     => pg_tr_hash($normalized, $format),
-                'text'     => $normalized,
-                'format'   => $format,
-                'node_id'  => $node_id,
-                'field'    => $field,
-                'position' => $position++,
-            );
-        }
+    // A placed component, a region and a custom HTML block draw no words of
+    // their own from their props, but the words their value condition
+    // compares with are read in the page's language on every node
+    // (pg_tr_condition_props()).
+    $own = (in_array($type, array('shared_ref', 'region'), true) || pg_tr_render_custom_html($type, $props))
+        ? pg_tr_node_cond_texts($type, $props) : pg_tr_node_texts($type, $props);
+
+    foreach ($own as $text) {
+        list($field, $normalized, $format) = $text;
+
+        $segments[] = array(
+            'hash'     => pg_tr_hash($normalized, $format),
+            'text'     => $normalized,
+            'format'   => $format,
+            'node_id'  => $node_id,
+            'field'    => $field,
+            'position' => $position++,
+        );
     }
 
     if (!empty($node['children']) && is_array($node['children'])) {
@@ -446,13 +475,15 @@ function pg_tr_node_segments($node)
     $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
     $position = 0;
 
-    if (($type === 'content') && isset($props['contentType']) && ($props['contentType'] === 'custom_html') && isset($props['html']) && is_string($props['html'])) {
-        return pg_tr_custom_html_segments($props['html'], 'node', $position);
+    $segments = array();
+    $texts = pg_tr_node_texts($type, $props);
+
+    if (pg_tr_render_custom_html($type, $props)) {
+        $segments = pg_tr_custom_html_segments($props['html'], 'node', $position);
+        $texts = pg_tr_node_cond_texts($type, $props);
     }
 
-    $segments = array();
-
-    foreach (pg_tr_node_texts($type, $props) as $text) {
+    foreach ($texts as $text) {
         list($field, $normalized, $format) = $text;
 
         $segments[] = array(

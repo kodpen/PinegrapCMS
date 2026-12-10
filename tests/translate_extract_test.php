@@ -68,3 +68,20 @@ function test_translate_extract_title_and_tooltip()
 	pg_assert_same('Laden', pg_tr_field_get($props, '_prop:title'), 'read and written as the prop');
 	pg_assert_same('Laden', $props['title'], 'the prop itself');
 }
+
+// The words a value condition compares with are read in the page's language
+// on every node (pg_tr_condition_props()), a custom HTML block, a placed
+// component and a region included.
+function test_translate_extract_condition_on_every_node()
+{
+	pg_tr_load();
+	$html = array('type' => 'content', '_id' => 'h1', 'props' => array_merge(translate_extract_cond('Kültür'), array('contentType' => 'custom_html', 'html' => '<p>Merhaba dünya</p>', '_attrs' => array(array('name' => 'title', 'value' => 'Not drawn')))));
+	pg_assert_same(array(array('html', 'Merhaba dünya'), array('_cond:show_if', 'Kültür')), translate_extract_walk($html), 'a custom HTML block');
+	pg_assert_same(array(array('html', 'Merhaba dünya', 'text'), array('_cond:show_if', 'Kültür', 'text')),
+		array_map(function ($s) { return array($s['field'], $s['text'], $s['format']); }, pg_tr_node_segments($html)), 'the editor\'s Translate section');
+
+	pg_assert_same(array(array('_cond:show_if', 'Sanat')),
+		translate_extract_walk(array('type' => 'region', 'props' => array_merge(translate_extract_cond('Sanat'), array('regionType' => 'common', 'regionName' => 'Footer')))), 'a region');
+	pg_assert_same(array(array('_cond:show_if', 'Spor')),
+		translate_extract_walk(array('type' => 'shared_ref', 'props' => array_merge(translate_extract_cond('Spor'), array('sharedId' => 0)))), 'a placed component');
+}
