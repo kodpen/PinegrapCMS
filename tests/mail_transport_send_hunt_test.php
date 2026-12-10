@@ -78,3 +78,30 @@ function test_mail_transport_send_hunt_ses_addresses_are_seven_bit()
 
 	pg_assert_same(trim($long), mail_transport_send_hunt_name($encoded));
 }
+
+function test_mail_transport_send_hunt_message_id_reaches_the_service()
+{
+	$mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+	$mail->isSMTP();
+	$mail->setFrom('box@example.com');
+	$mail->addAddress('ana@example.org');
+	$mail->Subject = 'Re: Order [#T7]';
+	$mail->Body = 'Answer';
+	$mail->MessageID = '<pg.c7.abc@example.com>';
+	$mail->addCustomHeader('In-Reply-To', '<x@example.org>');
+
+	$message = pg_mail_transport_message($mail, 'system');
+
+	// The Workspace answers by its own Message-ID; the service sends it.
+	pg_assert_same('<pg.c7.abc@example.com>', $message['headers']['Message-ID']);
+	pg_assert_same('<x@example.org>', $message['headers']['In-Reply-To']);
+
+	$plain = new \PHPMailer\PHPMailer\PHPMailer(true);
+	$plain->isSMTP();
+	$plain->setFrom('shop@example.com');
+	$plain->addAddress('ana@example.org');
+	$plain->Subject = 'Order';
+	$plain->Body = 'Plain';
+
+	pg_assert_false(isset(pg_mail_transport_message($plain, 'system')['headers']['Message-ID']));
+}
