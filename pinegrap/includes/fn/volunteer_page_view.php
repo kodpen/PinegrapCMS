@@ -53,7 +53,29 @@ function pg_volunteer_page_secure_classes()
         'input'  => 'pg-input',
         'field_label' => 'pg-field-label',
         'link'   => 'small ms-2',
+        'expired' => 'small fg-danger',
     );
+}
+
+/**
+ * A document's date as the volunteer reads it: "Valid until" to its last
+ * day, "Expired on" after it (it no longer counts for a role), "No end
+ * date" without one. Pure.
+ *
+ * @param string|null $valid_until 'YYYY-MM-DD'
+ * @param string      $today       'YYYY-MM-DD'
+ * @return array text, expired
+ */
+function pg_volunteer_document_date_text($valid_until, $today)
+{
+    if ($valid_until === null) {
+        return array(lang('No end date'), false);
+    }
+
+    $day = get_absolute_time(array('timestamp' => strtotime((string) $valid_until), 'type' => 'date', 'format' => 'plain_text'));
+    $expired = (substr((string) $valid_until, 0, 10) < substr((string) $today, 0, 10));
+
+    return array(lang(array('string' => $expired ? 'Expired on {var:1}' : 'Valid until {var:1}', 'vars' => array($day))), $expired);
 }
 
 /**
@@ -206,8 +228,9 @@ function pg_volunteer_page_html(array $views, array $form, array $classes)
                 $open = ((string) ($document['file_name'] ?? '') !== '')
                     ? ' <a class="' . $c['link'] . '" href="' . h(OUTPUT_PATH . encode_url_path($document['file_name'])) . '" target="_blank" rel="noopener">' . h(lang('Open')) . '</a>'
                     : '';
-                $rows .= '<div class="' . $c['item'] . '"><span>' . h($document['kind']) . $open . '</span><span class="' . $c['meta'] . '">'
-                    . h(($document['valid_until'] !== null) ? lang(array('string' => 'Valid until {var:1}', 'vars' => array(get_absolute_time(array('timestamp' => strtotime($document['valid_until']), 'type' => 'date', 'format' => 'plain_text'))))) : lang('No end date')) . '</span></div>';
+                $date = pg_volunteer_document_date_text($document['valid_until'], date('Y-m-d'));
+                $rows .= '<div class="' . $c['item'] . '"><span>' . h($document['kind']) . $open . '</span><span class="' . ($date[1] ? $c['expired'] : $c['meta']) . '">'
+                    . h($date[0]) . '</span></div>';
             }
 
             $html .= ($rows !== '') ? '<div class="' . $c['list'] . ' mb-0">' . $rows . '</div>' : '<p class="' . $c['meta'] . ' mb-0">' . h(lang('No documents yet.')) . '</p>';
