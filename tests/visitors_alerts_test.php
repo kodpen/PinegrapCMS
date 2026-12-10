@@ -155,3 +155,22 @@ function test_visitors_alerts_text_carries_the_figures()
 
 	pg_assert_true(strpos($text, '40') !== false && strpos($text, '60') !== false && strpos($text, '100') !== false, $text);
 }
+
+function test_visitors_alerts_section_always_carries_its_anchor()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_periods.php');
+
+	$period = pg_visitor_period(array('period' => '7d'), strtotime('2026-11-20 12:00:00'));
+
+	$quiet = pg_visitors_alerts_section(array(), $period);
+
+	pg_assert_true(strpos($quiet, 'id="alerts"') !== false, 'no rule fires: the menu entry still lands on the section');
+	pg_assert_true(strpos($quiet, 'pg-visitors-empty') !== false, 'no rule fires: one quiet empty-state line');
+	pg_assert_true(strpos($quiet, 'pg-visitors-alert-list') === false, 'no rule fires: no list');
+
+	$firing = pg_visitors_alerts_section(array(pg_visitors_alerts_visits(array('visits' => 60), array('visits' => 100))), $period);
+
+	pg_assert_true(strpos($firing, 'id="alerts"') !== false, 'a rule fires: the section is drawn');
+	pg_assert_true(strpos($firing, 'pg-visitors-alert-list') !== false, 'a rule fires: its line is listed');
+	pg_assert_true(strpos($firing, 'pg-visitors-empty') === false, 'a rule fires: no empty-state line');
+}
