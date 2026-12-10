@@ -102,3 +102,13 @@ function test_walk_in_queue_screens_pages_are_wired()
 	pg_assert_true(strpos($kiosk, "pg_waiting_way_open(\$qk_place, 'kiosk')") !== false, 'the Kiosk switch');
 	pg_assert_true(strpos($module, 'SELECT id, letter, number, state, desk_id, called_at FROM waiting_tickets') !== false, 'the board reads no name');
 }
+
+function test_walk_in_queue_screens_lobby_read_keeps_every_called_number()
+{
+	$sql = pg_waiting_lobby_calls_sql(3, 20261210);
+
+	pg_assert_true(strpos($sql, "place_id = '3'") !== false);
+	pg_assert_true(strpos($sql, "day = '20261210'") !== false);
+	pg_assert_true(strpos($sql, "state <> 'waiting'") !== false, 'a moved-back number is left out');
+	pg_assert_true(strpos($sql, "ORDER BY (state = 'called') DESC, called_at DESC, id DESC LIMIT " . PG_WAITING_LOBBY_ROWS) !== false, 'a desk serving a long case stays on the board after many calls at other desks');
+}
