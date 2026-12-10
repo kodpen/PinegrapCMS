@@ -127,3 +127,16 @@ function test_variant_set_delete_helpers_count_kept_components()
 
 	pg_assert_contains('pg_variant_set_delete_messages(', $action, 'the action prints the messages');
 }
+
+// A set already in the Recycle Bin (a list left open in another tab) is not
+// one the actions take: Enable said it was updated while the status helper
+// left it alone, and Delete called it the root product group.
+function test_variant_set_action_leaves_binned_sets_out()
+{
+	$action = (string) file_get_contents(PG_FUNCTIONS_DIR . '/variant_set_action.php');
+	$start = strpos($action, '$is_variant_set = db_value(');
+	$check = substr($action, $start, strpos($action, ');', $start) - $start);
+
+	pg_assert_contains("display_type = 'select'", $check, 'only variant sets');
+	pg_assert_contains("pg_catalog_bin_live_sql('product_groups')", $check, 'only sets outside the Recycle Bin');
+}

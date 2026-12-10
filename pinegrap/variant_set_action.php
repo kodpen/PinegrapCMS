@@ -40,7 +40,10 @@ $action = isset($_POST['action']) ? $_POST['action'] : '';
 // The ids come from the browser, so every one of them is re-checked against
 // "is this actually a variant set" before anything is written. Without that,
 // a crafted post reaches any product group, including browse categories that
-// this screen never lists.
+// this screen never lists. A set in the Recycle Bin is left out too, as the
+// list leaves it out: from a page opened before it was binned, Enable said it
+// was updated though the status helper skips it, and Delete called it the
+// root product group.
 $group_ids = array();
 
 if (!empty($_POST['group_ids']) && is_array($_POST['group_ids'])) {
@@ -56,7 +59,7 @@ if (!empty($_POST['group_ids']) && is_array($_POST['group_ids'])) {
         $is_variant_set = db_value(
             "SELECT COUNT(*)
             FROM product_groups
-            WHERE id = '$group_id' AND display_type = 'select'");
+            WHERE (product_groups.id = '$group_id') AND (product_groups.display_type = 'select')" . pg_catalog_bin_live_sql('product_groups'));
 
         if ($is_variant_set) {
             $group_ids[] = $group_id;
