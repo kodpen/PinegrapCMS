@@ -800,6 +800,7 @@
 - bug-hunt-areas-visitor-statistics.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
 - bug-hunt-areas-visitor-texts.md: Hunt of the visit's referring address and browser kept once in visitor_texts: what was read (writer, race, prune, readers, escaping), the referrer link fixed on Visit Details, what was read clean
 - bug-hunt-areas-visitors-table-retention.md: The bug hunt of the visitors table retention (2026-12-08, #14301): which rows and tables visitor_retention.php removes and which never; one fault fixed, what read clean
+- bug-hunt-areas-visits-no-page.md: Bug hunt of visits that showed no page (2026-12-10): the empty landing name of #14789 and the Visits tile's "N of them saw no page" of #14805; no fault found, what was read and what is left
 - bug-hunt-areas-volunteer-documents-events.md: Bug hunt of a volunteer's document upload and the volunteer events (2026-12-08): two faults fixed in volunteer_documents.php, what read clean in volunteer_events.php
 - bug-hunt-areas-volunteer-hours.md: Bug hunt of volunteer check-in and hours (2026-12-06, PR #13879): what it fixed in volunteer_hours.php, the issues it opened, what read clean [decision: decisions-made-product-172.md]
 - bug-hunt-areas-volunteer-shifts-tab.md: Bug hunt of a volunteer programme's Shifts tab (2026-12-06, PR #14146): the board, the place filter, Add shift, a shift's drawer; four faults fixed, what read clean
