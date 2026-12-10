@@ -114,7 +114,7 @@ description: Generated from the module field of the memory files: each includes/
 - `cloudflare_tools`: [[cloudflare-dns-dialog]], [[cloudflare-image-vary-rule]], [[cloudflare-image-vary-rule-plan]], [[cloudflare-tools-failed-reads]], [[cloudflare-tools-page]], [[cloudflare-tools-read-dates]], [[cloudflare-tools-token-refused]], [[panel-turkish-terms-2]]
 - `collection_pages`: [[collection-pages]], [[collection-pages-made]]
 - `collection_rows`: [[collection-rows]], [[collection-rows-delete-history]], [[collection-rows-list]], [[collection-rows-outside]], [[collection-rows-site-form]], [[collection-rows-writer]]
-- `collections`: [[collection-references]]
+- `collections`: [[collection-references]], [[collection-switch]]
 - `comment_list_edit`: [[bug-hunt-areas-comment-list-edit]], [[list-table-quick-edit-comments]]
 - `comments`: [[bug-hunt-areas-comments-allow]], [[bug-hunt-areas-comments-reviews]], [[comment-anonymous-name]], [[comment-label-stored-and-mail-line]], [[comment-moderation-recycle-bin]], [[comment-replies]], [[comment-thread-rules]], [[comment-thread-verify]], [[comments-moderation-counters]], [[comments-widget-item-threads]], [[comments-widget-pages]], [[comments-widget-product-page]], [[designed-page-comment-names]], [[product-review-order]], [[scheduled-comment-claim]]
 - `commerce_list`: [[bug-hunt-areas-commerce-list-columns]], [[list-table-commerce-lists]], [[list-table-order-side-lists]]
