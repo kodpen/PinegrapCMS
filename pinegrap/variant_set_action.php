@@ -27,6 +27,7 @@ validate_ecommerce_access($user);
 
 include_once('liveform.class.php');
 include_once('product_builder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_list.php');
 
 validate_token_field();
 
@@ -103,6 +104,7 @@ switch ($action) {
 
         $deleted_sets     = 0;
         $deleted_products = 0;
+        $kept_products    = 0;
         $refused          = 0;
 
         // To the Recycle Bin when the catalogue has one, set and variants
@@ -119,6 +121,7 @@ switch ($action) {
             if ($result['group']) {
                 $deleted_sets++;
                 $deleted_products += $result['products'];
+                $kept_products += $result['kept'];
                 log_activity(
                     $binning
                         ? lang(array('string' => 'The product group, {var:1}, was moved to the Recycle Bin.', 'vars' => $result['name']))
@@ -129,25 +132,16 @@ switch ($action) {
             }
         }
 
-        if ($deleted_sets && $binning) {
-            $liveform->add_notice(
-                lang(array(
-                    'string' => '{var:1} variant set{suffix:1} and {var:2} product{suffix:2} were moved to the Recycle Bin.',
-                    'vars'   => array($deleted_sets, $deleted_products),
-                    'suffix' => array(($deleted_sets === 1) ? '' : 's', ($deleted_products === 1) ? '' : 's'))));
-        } elseif ($deleted_sets) {
-            $liveform->add_notice(
-                lang(array(
-                    'string' => '{var:1} variant set{suffix:1} and {var:2} product{suffix:2} were deleted.',
-                    'vars'   => array($deleted_sets, $deleted_products),
-                    'suffix' => array(($deleted_sets === 1) ? '' : 's', ($deleted_products === 1) ? '' : 's'))));
+        // Silence here would read as "it worked": a product left because it
+        // is in a bundle and a refused selection are both told.
+        $messages = pg_variant_set_delete_messages($binning, $deleted_sets, $deleted_products, $kept_products, $refused);
+
+        if ($messages['notice'] !== '') {
+            $liveform->add_notice($messages['notice']);
         }
 
-        // Silence here would read as "it worked". The root group refusal is
-        // inherited from edit_product_group.php and the operator has to be told
-        // which of their selections did nothing.
-        if ($refused) {
-            $liveform->mark_error('', lang('This product group could not be deleted because it is the root product group.'));
+        foreach ($messages['errors'] as $field => $message) {
+            $liveform->mark_error($field, $message);
         }
 
         break;
