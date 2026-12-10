@@ -48,3 +48,11 @@ function test_form_item_view_if_unknown_operator()
 	pg_assert_same(null, pg_form_item_view_if_holds('Gold', '<=>', 'Gold'), '<=> is not a condition');
 	pg_assert_same(null, pg_form_item_view_if_holds('Gold', 'is', 'Gold'), 'a word');
 }
+
+// The Hints dialog lists only the operators the page compares with.
+function test_form_item_view_if_hints_list_known_operators()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_form_item_view.php');
+	pg_assert_true(strpos($screen, '"<=>"') === false, 'the Hints do not offer <=>');
+	pg_assert_contains('"<=",">="', $screen, 'the Hints keep the operators the page knows');
+}
