@@ -123,43 +123,111 @@
         body.appendChild(block);
     }
 
-    // The daily summary as Claude's message: the avatar beside a bubble with
-    // the kicker (when it was written) and three lines, each opening the
-    // message in its channel.
-    function summary(body, data) {
+    // The digest's rows: each opens the record it names, else the message.
+    function digestRows(rows) {
         var el = pgDash.el;
-        var part = data.summary;
-
-        if (!part || !(part.lines || []).length) {
-            return;
-        }
-
-        var chat = el("div", "pg-dash-ai-chat");
-        var avatar = el("span", "pg-dash-ai-avatar");
-        avatar.setAttribute("aria-hidden", "true");
-        avatar.appendChild(el("i", "bi bi-stars"));
-        chat.appendChild(avatar);
-
-        var bubble = el("div", "pg-dash-ai-bubble");
-        var head = el("h3", "pg-dash-rows-title", part.title);
-        if (part.when) {
-            head.appendChild(el("span", "pg-dash-ai-summary-when", " · " + part.when));
-        }
-        bubble.appendChild(head);
-
         var list = el("ul", "pg-dash-ai-summary");
-        part.lines.forEach(function (line) {
+
+        rows.forEach(function (row) {
             var item = el("li", "");
-            var link = el("a", "pg-dash-ai-summary-line");
-            link.href = line.url;
-            link.appendChild(el("span", "pg-dash-ai-summary-text", line.text));
-            if (part.open) {
-                link.appendChild(el("span", "pg-dash-ai-summary-open", part.open));
-            }
+            var link = el("a", "pg-dash-ai-summary-line", row.text);
+            link.href = row.url;
             item.appendChild(link);
             list.appendChild(item);
         });
-        bubble.appendChild(list);
+
+        return list;
+    }
+
+    // The writer's face: Pinegrap AI's picture as it is, or Claude's round
+    // gradient with the sparkle. The name is in the head line beside it.
+    function digestFace(part) {
+        var el = pgDash.el;
+
+        if (part.avatar) {
+            var picture = el("img", "pg-dash-ai-picture");
+            picture.src = part.avatar;
+            picture.alt = "";
+            picture.width = 32;
+            picture.height = 32;
+            return picture;
+        }
+
+        var avatar = el("span", "pg-dash-ai-avatar");
+        avatar.setAttribute("aria-hidden", "true");
+        avatar.appendChild(el("i", "bi bi-stars"));
+        return avatar;
+    }
+
+    // The daily digest, the card's first part, as its writer's message: the
+    // face beside a bubble with the head line ("Today's digest · 08:00 ·
+    // Pinegrap AI") and the rows, then "Ask about it" (the chat box answers
+    // in the digest's thread) and "Open it". Before its hour, or while it is
+    // written, yesterday's rows; failed, the reason. Off, for an
+    // administrator, one line and the way to switch it on.
+    function digest(body, data, hooks) {
+        var el = pgDash.el;
+        var part = data.digest;
+
+        if (!part) {
+            return;
+        }
+
+        if (part.state === "off") {
+            var off = el("p", "pg-dash-card-note pg-dash-ai-digest-off", part.text);
+            if (part.button && part.button.url) {
+                off.appendChild(document.createTextNode(" "));
+                var on = el("a", "", part.button.label);
+                on.href = part.button.url;
+                off.appendChild(on);
+            }
+            body.appendChild(off);
+            return;
+        }
+
+        var chat = el("section", "pg-dash-ai-chat pg-dash-ai-digest");
+        chat.setAttribute("data-state", part.state);
+        chat.setAttribute("aria-labelledby", "pg_dash_ai_digest_title");
+        chat.appendChild(digestFace(part));
+
+        var bubble = el("div", "pg-dash-ai-bubble");
+        var head = el("h3", "pg-dash-rows-title", part.title);
+        head.id = "pg_dash_ai_digest_title";
+        bubble.appendChild(head);
+
+        if (part.state === "today") {
+            bubble.appendChild(digestRows(part.rows || []));
+
+            var actions = el("div", "pg-dash-ai-digest-actions");
+            if (part.ask) {
+                var ask = el("button", "pg-dash-btn-sm", part.ask.label);
+                ask.type = "button";
+                ask.addEventListener("click", function () {
+                    if (hooks.chat) {
+                        hooks.chat.thread(part.ask.option, part.ask.root);
+                    }
+                });
+                actions.appendChild(ask);
+            }
+            if (part.open) {
+                var open = el("a", "pg-dash-btn-sm", part.open.label);
+                open.href = part.open.url;
+                actions.appendChild(open);
+            }
+            bubble.appendChild(actions);
+        } else {
+            bubble.appendChild(el("p", "pg-dash-ai-digest-text", part.text));
+
+            if (part.reason) {
+                bubble.appendChild(el("p", "pg-dash-ai-digest-reason", part.reason));
+            }
+
+            if (part.yesterday && (part.yesterday.rows || []).length) {
+                bubble.appendChild(el("h4", "pg-dash-ai-digest-sub", part.yesterday.title));
+                bubble.appendChild(digestRows(part.yesterday.rows));
+            }
+        }
+
         chat.appendChild(bubble);
         body.appendChild(chat);
     }
@@ -183,12 +251,13 @@
             return;
         }
 
-        body.appendChild(el("h3", "pg-dash-rows-title", part.title));
-
+        // Nothing waiting: one line, no heading counting none.
         if (!(part.chips || []).length) {
-            body.appendChild(el("p", "pg-dash-card-empty", part.none));
+            body.appendChild(el("p", "pg-dash-card-empty pg-dash-ai-none", part.none));
             return;
         }
+
+        body.appendChild(el("h3", "pg-dash-rows-title", part.title));
 
         var list = el("ul", "pg-dash-ai-chips");
         part.chips.forEach(function (chip) {
@@ -479,7 +548,7 @@
 
         if (!(part.options || []).length) {
             body.appendChild(el("p", "pg-dash-card-note", part.none));
-            return;
+            return null;
         }
 
         var section = el("section", "pg-dash-ai-talk");
@@ -732,6 +801,30 @@
 
         restore();
 
+        // "Ask about it" on the digest: the next line replies to the digest,
+        // asking its writer in its channel. Kept in the browser once a line
+        // is sent.
+        function thread(index, root) {
+            var option = part.options[index];
+
+            if (!option || !positive(root)) {
+                return;
+            }
+
+            forget();
+            if (picker) {
+                picker.value = String(index);
+            }
+            ui.input.maxLength = option.max;
+            ui.say(option.note, "");
+            talk = {key: option.key, channel_id: option.channel_id, root: root, ids: [root], last: root, at: Date.now(), sent: 0};
+            fresh.hidden = false;
+            if (section.scrollIntoView) {
+                section.scrollIntoView({block: "nearest"});
+            }
+            ui.input.focus();
+        }
+
         ui.onSend(function (text, done) {
             var option = chosen();
 
@@ -782,9 +875,14 @@
                 ui.say(part.failed, "bad");
             });
         });
+
+        return {thread: thread};
     }
 
     pgDash.renderers.ai = function (body, data) {
+        // The digest's "Ask about it" reaches the chat box drawn after it.
+        var hooks = {chat: null};
+
         headChip(body, data.chip);
 
         // Claude not connected: the notice above what the agents bring, or
@@ -792,18 +890,19 @@
         if (!data.connected) {
             if (data.notice) {
                 notice(body, data.notice);
+                digest(body, data, hooks);
                 questions(body, data);
                 proposals(body, data);
-                chat(body, data);
+                hooks.chat = chat(body, data);
             } else {
                 offline(body, data);
             }
         } else {
-            summary(body, data);
+            digest(body, data, hooks);
             questions(body, data);
             proposals(body, data);
             job(body, data);
-            chat(body, data);
+            hooks.chat = chat(body, data);
         }
 
         agentNote(body, data.agent);

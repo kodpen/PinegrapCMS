@@ -5716,9 +5716,10 @@
     text-decoration: none;
   }
 
-  /* The summary as Claude's message: a round gradient avatar beside a
-     bubble whose first corner is tight, its lines ruled apart, each with
-     its link word on the right. */
+  /* The daily digest as its writer's message: Claude's round gradient
+     avatar, or Pinegrap AI's picture as it is (a rounded square of its
+     own, no tile behind it), beside a bubble whose first corner is tight,
+     its rows ruled apart. */
   .pg-dash-ai-chat {
     display: flex;
     align-items: flex-start;
@@ -5736,6 +5737,13 @@
     background: linear-gradient(135deg, #0e7490, #4f46e5, #a21caf);
     color: #fff;
     font-size: .9375rem;
+  }
+
+  .pg-dash-ai-picture {
+    display: block;
+    flex: 0 0 2rem;
+    width: 2rem;
+    height: 2rem;
   }
 
   .pg-dash-ai-bubble {
@@ -5762,39 +5770,54 @@
   }
 
   .pg-dash-ai-summary-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .25rem .75rem;
+    display: block;
     padding: .5rem 0;
+    overflow-wrap: anywhere;
     color: var(--pgd-fg);
     text-decoration: none;
-  }
-
-  .pg-dash-ai-summary-text {
-    flex: 1 1 12.5rem;
-    min-width: 0;
-  }
-
-  .pg-dash-ai-summary-open {
-    font-size: .8125rem;
-    white-space: nowrap;
-    color: var(--pgd-accent);
   }
 
   .pg-dash-ai-summary-line:hover,
   .pg-dash-ai-summary-line:focus-visible {
     color: var(--pgd-strong);
-  }
-
-  .pg-dash-ai-summary-line:hover .pg-dash-ai-summary-open,
-  .pg-dash-ai-summary-line:focus-visible .pg-dash-ai-summary-open {
     text-decoration: underline;
   }
 
-  .pg-dash-ai-summary-when {
+  /* Ask about it and Open it: two quiet small buttons under the rows. */
+  .pg-dash-ai-digest-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .375rem;
+  }
+
+  .pg-dash .pg-dash-ai-digest-actions > .pg-dash-btn-sm {
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .pg-dash-ai-digest-text,
+  .pg-dash-ai-digest-reason {
+    margin: .375rem 0 0;
+    color: var(--pgd-fg);
+  }
+
+  .pg-dash-ai-digest-reason {
+    font-size: .8125rem;
+    color: var(--pgd-soft);
+  }
+
+  /* "Yesterday" over yesterday's rows while today's is not written. */
+  .pg-dash-ai-digest-sub {
+    margin: .75rem 0 0;
+    font-size: .8125rem;
     font-weight: 600;
-    text-transform: none;
+    color: var(--pgd-soft);
+  }
+
+  .pg-dash-ai-digest-off {
+    margin: 0;
   }
 
   .pg-dash-ai-chips {
