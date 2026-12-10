@@ -253,7 +253,8 @@ function pg_mail_transport_message($mail, $type, $raw = false)
         'cc'          => array_values($mail->getCcAddresses()),
         'bcc'         => array_values($mail->getBccAddresses()),
         'reply_to'    => array_values($mail->getReplyToAddresses()),
-        'subject'     => (string) $mail->Subject,
+        // Line breaks removed as PHPMailer does when it writes the header.
+        'subject'     => $mail->secureHeader((string) $mail->Subject),
         'text'        => $html ? (string) $mail->AltBody : (string) $mail->Body,
         'html'        => $html ? (string) $mail->Body : '',
         'headers'     => $headers,
