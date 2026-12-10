@@ -44,6 +44,7 @@ function pg_volunteer_page_site_classes()
         'input'  => 'form-control form-control-sm',
         'field_label' => 'form-label small',
         'link'   => 'small ms-2',
+        'expired' => 'small text-danger',
     );
 }
 

@@ -53,7 +53,29 @@ function pg_volunteer_page_secure_classes()
         'input'  => 'pg-input',
         'field_label' => 'pg-field-label',
         'link'   => 'small ms-2',
+        'expired' => 'small fg-danger',
     );
+}
+
+/**
+ * A document's date as the volunteer reads it: "Valid until" to its last
+ * day, "Expired on" after it (it no longer counts for a role), "No end
+ * date" without one. Pure.
+ *
+ * @param string|null $valid_until 'YYYY-MM-DD'
+ * @param string      $today       'YYYY-MM-DD'
+ * @return array text, expired
+ */
+function pg_volunteer_document_date_text($valid_until, $today)
+{
+    if ($valid_until === null) {
+        return array(lang('No end date'), false);
+    }
+
+    $day = get_absolute_time(array('timestamp' => strtotime((string) $valid_until), 'type' => 'date', 'format' => 'plain_text'));
+    $expired = (substr((string) $valid_until, 0, 10) < substr((string) $today, 0, 10));
+
+    return array(lang(array('string' => $expired ? 'Expired on {var:1}' : 'Valid until {var:1}', 'vars' => array($day))), $expired);
 }
 
 /**
@@ -149,7 +171,10 @@ function pg_volunteer_page_html(array $views, array $form, array $classes)
 
             foreach ($signup['actions'] as $action) {
                 if ($action === 'cancel') {
-                    $buttons .= _pg_volunteer_page_button($form, $c['danger'], ($signup['state'] === 'waiting') ? lang('Leave the waitlist') : lang('Cancel'), $fields + array('action' => 'cancel'),
+                    // A waiting row with swap_from asks to take an offered
+                    // place: it is no waitlist place.
+                    $leave = ((int) $signup['swap_from'] > 0) ? lang('Withdraw my request') : lang('Leave the waitlist');
+                    $buttons .= _pg_volunteer_page_button($form, $c['danger'], ($signup['state'] === 'waiting') ? $leave : lang('Cancel'), $fields + array('action' => 'cancel'),
                         ($signup['state'] === 'signed') ? lang('Cancel this shift? Your place goes to the next volunteer.') : '');
                 } elseif ($action === 'offer') {
                     $buttons .= _pg_volunteer_page_button($form, $c['quiet'], lang('Offer my place'), $fields + array('action' => 'offer'));
@@ -159,7 +184,8 @@ function pg_volunteer_page_html(array $views, array $form, array $classes)
             }
 
             $rows .= '<div class="' . $c['item'] . '"><span><span class="fw-semibold">' . h(pg_volunteer_shift_when($signup['shift'])) . '</span>'
-                . '<span class="d-block ' . $c['meta'] . '">' . h(pg_volunteer_role_name($programme, $signup['role'])) . ' ' . $pill($label[0], $label[1]) . '</span></span>'
+                . '<span class="d-block ' . $c['meta'] . '">' . h(pg_volunteer_role_name($programme, $signup['role'])) . ' ' . $pill($label[0], $label[1]) . '</span>'
+                . (((string) ($signup['shift']['note'] ?? '') !== '') ? '<span class="d-block ' . $c['meta'] . '">' . h($signup['shift']['note']) . '</span>' : '') . '</span>'
                 . (($buttons !== '') ? '<span class="d-flex flex-wrap gap-2">' . $buttons . '</span>' : '') . '</div>';
         }
 
@@ -202,8 +228,9 @@ function pg_volunteer_page_html(array $views, array $form, array $classes)
                 $open = ((string) ($document['file_name'] ?? '') !== '')
                     ? ' <a class="' . $c['link'] . '" href="' . h(OUTPUT_PATH . encode_url_path($document['file_name'])) . '" target="_blank" rel="noopener">' . h(lang('Open')) . '</a>'
                     : '';
-                $rows .= '<div class="' . $c['item'] . '"><span>' . h($document['kind']) . $open . '</span><span class="' . $c['meta'] . '">'
-                    . h(($document['valid_until'] !== null) ? lang(array('string' => 'Valid until {var:1}', 'vars' => array(get_absolute_time(array('timestamp' => strtotime($document['valid_until']), 'type' => 'date', 'format' => 'plain_text'))))) : lang('No end date')) . '</span></div>';
+                $date = pg_volunteer_document_date_text($document['valid_until'], date('Y-m-d'));
+                $rows .= '<div class="' . $c['item'] . '"><span>' . h($document['kind']) . $open . '</span><span class="' . ($date[1] ? $c['expired'] : $c['meta']) . '">'
+                    . h($date[0]) . '</span></div>';
             }
 
             $html .= ($rows !== '') ? '<div class="' . $c['list'] . ' mb-0">' . $rows . '</div>' : '<p class="' . $c['meta'] . ' mb-0">' . h(lang('No documents yet.')) . '</p>';
@@ -300,6 +327,7 @@ function pg_volunteer_answer_text($answer)
         'waiting'   => lang('You are on the waitlist. We will e-mail you when a place opens.'),
         'asked'     => lang('You asked to take the place. The coordinator will answer.'),
         'cancelled' => lang('Your place was cancelled.'),
+        'waitlist_left' => lang('You are no longer waiting for this shift.'),
         'offered'   => lang('Your place is offered to the other volunteers. You keep it until someone takes it.'),
         'kept'      => lang('You kept your place.'),
         'paused'    => lang('Your volunteering is paused and your coming shifts were given up. Ask the coordinator to make it active again.'),

@@ -53073,7 +53073,8 @@ const StyleDesigner = (function () {
             var buttons = '';
             if (r.__volunteering_state === 'signed') buttons = button(danger, _sdT('Cancel'), _sdT('Cancel this shift? Your place goes to the next volunteer.'));
             else if (r.__volunteering_state === 'offered') buttons = button(quiet, _sdT('Keep my place'));
-            else if (r.__volunteering_state === 'waiting' || r.__volunteering_state === 'swap') buttons = button(danger, _sdT('Leave the waitlist'));
+            else if (r.__volunteering_state === 'waiting') buttons = button(danger, _sdT('Leave the waitlist'));
+            else if (r.__volunteering_state === 'swap') buttons = button(danger, _sdT('Withdraw my request'));
             return '<div class="' + item + '"><span><span class="fw-semibold">' + esc(r.__volunteering_when) + '</span>'
                 + '<span class="d-block ' + meta + '">' + esc(r.__volunteering_role) + ' <span class="badge text-bg-' + esc(r.__volunteering_tone) + '">' + esc(r.__volunteering_state_label) + '</span></span></span>'
                 + (buttons ? '<span class="d-flex flex-wrap gap-2">' + buttons + '</span>' : '') + '</div>';
