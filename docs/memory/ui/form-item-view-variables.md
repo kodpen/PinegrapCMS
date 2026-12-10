@@ -10,7 +10,7 @@ description: Variables form layouts and e-mails can use: ^^field^^, conditional 
 
 ## How does a conditional block work?
 - `[[shown when there is a value: ^^name^^ || shown when there is not]]`; the `|| ...` part is optional. A `^^reference_code^^` inside is skipped when another variable follows it (every form has a reference code).
-- The item view also has `{if ^^name^^ == 'VALUE'} ... {else} ... {endif}`.
+- The item view also has `{if ^^name^^ == 'VALUE'} ... {else} ... {endif}`; an empty field compares as `''` (`pg_form_item_view_if_holds()`; list view: #14873).
 
 ## What does `%%...%%` after a variable do?
 - On date and date & time fields it is a PHP `date()` format or `relative`: `^^submitted_date_and_time^^%%d.m.Y H:i%%`. Passed to `prepare_form_data_for_output()` as `$date_format`.
@@ -23,4 +23,4 @@ description: Variables form layouts and e-mails can use: ^^field^^, conditional 
 - The form settings (`includes/forms/page_form.php`) fold the card under "E-mail Administrator" (#8578, `'id'`, `'hints' => false`, `'open' => false`): a click goes to the e-mail subject or body focused last; form fields only for a custom form with an id.
 - All three: `pg_form_item_view_form_variables($help, $options)` and `pg_form_item_view_form_insert_script($card_id, $ids, $options)` (`includes/forms/form_item_view_form.php`; `'transient'` drops its focus listener once the card is gone, for the designer pane): `pgCodeEditors[id].insertAtCursor()`, else the field, else the clipboard. Tests `tests/form_list_view_variables_test.php`.
 - The data is `pg_cf_variables_help($page_id)` (DB read + type labels) over the pure `pg_cf_variables_help_build($fields, $standard_fields, $yes, $no, $mail_links)`: entries `token`, `label` (falls back to the name), `type`, `example`, plus `syntax` samples (`conditional`, `date`, `checkbox`) taken from the form's first fitting fields.
-- The two form view screens' Hints dialog describes every format, the check box pair included.
+- Both screens' Hints describe every format.
