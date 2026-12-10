@@ -1253,6 +1253,9 @@ function ws_ai_tick()
     }
 
     ws_ai_watchdog();
+
+    // Today's daily digest, once its hour has come (digest_ai.php).
+    ws_digest_ai_queue(time());
 }
 
 /**
@@ -1261,6 +1264,11 @@ function ws_ai_tick()
  */
 function ws_ai_job()
 {
+    // A site nobody opens still gets its daily digest (digest_ai.php).
+    if (ws_ai_schema_ready() && ws_ai_config()['enabled']) {
+        ws_digest_ai_queue(time());
+    }
+
     ws_ai_kick(300);
 }
 
@@ -2040,7 +2048,11 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
 
     // A request that asks for a task, answered without proposing one: sent
     // back once, since a task written only in the words cannot be opened.
-    if ((int) ($row['mcp_server_id'] ?? 0) > 0) {
+    if (ws_digest_ai_is_request($row)) {
+        // The daily digest: its lines are the answer, with nothing to
+        // propose or to ask for (digest_ai.php).
+        $result = ws_ai_deliver($row, $text, array());
+    } elseif ((int) ($row['mcp_server_id'] ?? 0) > 0) {
         // Written to an MCP server's alias: the words are the answer, with the
         // calls of its tools that write waiting under it (mcp_ask.php).
         $result = ws_ai_deliver($row, $text, array('mcp_calls' => (array) ($state['proposals']['mcp_calls'] ?? array())));
@@ -2579,7 +2591,9 @@ function ws_ai_finish_fail($row, $reason)
     // An assistant's job shows its failure on its work card instead
     // (assist_card.php).
     $app = ws_ai_app();
-    $job = ((int) ($row['assist_job_id'] ?? 0) > 0);
+    // The daily digest's failure is kept on its request for the Assistant
+    // card: a line in the channel would mention the person it was asked for.
+    $job = ((int) ($row['assist_job_id'] ?? 0) > 0) || ws_digest_ai_is_request($row);
     $writer = (!$job && ($channel && $app && ws_ai_loop_channel_allowed($channel)))
         ? ws_assistant_writer(ws_ai_owner(), ws_ai_viewer((int) $row['requested_by']), $channel)
         : null;
@@ -2702,6 +2716,12 @@ function ws_ai_deliver($row, $text, $proposals)
 
     if (!$row || !in_array($row['status'], array('queued', 'sent', 'running'), true)) {
         return array('ok' => true, 'error' => '');
+    }
+
+    // The daily digest is posted on its own, under no message
+    // (digest_ai.php).
+    if (ws_digest_ai_is_request($row)) {
+        return ws_digest_ai_deliver($row, (string) $text);
     }
 
     $text = ws_ai_clean((string) $text);
@@ -4303,6 +4323,12 @@ function ws_ai_start($row)
         return pg_design_ai_start($row, $asker);
     }
 
+    // The daily digest: its instruction and no channel's words
+    // (digest_ai.php).
+    if (ws_digest_ai_is_request($row)) {
+        return ws_digest_ai_start($row, $asker);
+    }
+
     // A flow's assistant job: its brief and nothing of a channel
     // (assist_jobs.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
@@ -4600,7 +4626,9 @@ function ws_ai_tools($row)
         }
     }
 
-    return $tools;
+    // The daily digest reads and writes its lines, nothing more
+    // (digest_ai.php).
+    return ws_digest_ai_is_request($row) ? ws_digest_ai_tools($tools, ws_digest_config()['topics']) : $tools;
 }
 
 /**
@@ -4618,6 +4646,12 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if (!$asker) {
         return array('error' => 'The person who asked is no longer a member of the workspace.');
+    }
+
+    // The daily digest calls only its reading tools, whatever the model
+    // wrote (digest_ai.php).
+    if (ws_digest_ai_is_request($row) && !in_array($name, ws_digest_ai_tool_names(ws_digest_config()['topics']), true)) {
+        return array('error' => 'The daily digest only reads: ' . $name . ' is not one of its tools.');
     }
 
     if ((int) ($row['mcp_server_id'] ?? 0) > 0) {
@@ -5868,6 +5902,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
 
 // A flow's last runs and what waits for a person (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
+
+// The daily digest Pinegrap AI writes (ws_ai_tick() queues it).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
 
 // Notes and Data table rows the assistants read as record kinds (tools of
 // ws_ai_step()).

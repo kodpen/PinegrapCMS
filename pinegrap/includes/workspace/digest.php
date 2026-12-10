@@ -68,7 +68,8 @@ function ws_digest_topics_offered($tool_names)
  * but for lang().
  *
  * @param mixed $value the decoded JSON row, or anything else for the defaults
- * @return array on, writer (claude|ai), hour (0-23), channel_id, topics
+ * @return array on, writer (claude|ai), hour (0-23), channel_id, topics, by
+ *               (the administrator who switched it on, 0 when not known)
  */
 function ws_digest_normalize($value)
 {
@@ -87,6 +88,7 @@ function ws_digest_normalize($value)
         'hour'       => $hour,
         'channel_id' => max(0, (int) ($value['channel_id'] ?? 0)),
         'topics'     => $topics,
+        'by'         => max(0, (int) ($value['by'] ?? 0)),
     );
 }
 
@@ -323,8 +325,28 @@ function ws_digest_check($input, $stored, $writers, $channels, $offered)
             'hour'       => $hour_ok ? (int) $hour : $stored['hour'],
             'channel_id' => ((int) $input['channel_id'] > 0) ? (int) $input['channel_id'] : $stored['channel_id'],
             'topics'     => array_merge($topics, $kept),
+            'by'         => (int) ($stored['by'] ?? 0),
         )),
     );
+}
+
+/**
+ * Who the digest is written for: the administrator who switches it on is
+ * kept until it is switched off and on again, so a Save by another
+ * administrator does not change whose rights it reads with. Pure.
+ *
+ * @param array $digest  the checked digest
+ * @param array $stored  ws_digest_config()
+ * @param int   $user_id the administrator saving
+ * @return int
+ */
+function ws_digest_by($digest, $stored, $user_id)
+{
+    if (empty($digest['on'])) {
+        return (int) ($stored['by'] ?? 0);
+    }
+
+    return (empty($stored['on']) || ((int) ($stored['by'] ?? 0) <= 0)) ? max(0, (int) $user_id) : (int) $stored['by'];
 }
 
 /**

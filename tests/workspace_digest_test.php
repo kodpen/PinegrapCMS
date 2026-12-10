@@ -31,15 +31,15 @@ function test_workspace_digest_normalize_and_seed()
 {
 	$all = array('mail', 'orders', 'approvals', 'flows', 'figures');
 
-	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 0, 'topics' => $all), ws_digest_normalize(null), 'nothing stored: off at 08:00, every topic');
-	pg_assert_same(array('on' => true, 'writer' => 'ai', 'hour' => 0, 'channel_id' => 3, 'topics' => array('orders', 'figures')),
+	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 0, 'topics' => $all, 'by' => 0), ws_digest_normalize(null), 'nothing stored: off at 08:00, every topic');
+	pg_assert_same(array('on' => true, 'writer' => 'ai', 'hour' => 0, 'channel_id' => 3, 'topics' => array('orders', 'figures'), 'by' => 0),
 		ws_digest_normalize(array('on' => 1, 'writer' => 'ai', 'hour' => '0', 'channel_id' => '3', 'topics' => array('figures', 'orders', 'gossip'))), 'midnight, the topics in their order, an unknown one left out');
 	pg_assert_same(8, ws_digest_normalize(array('hour' => 24))['hour'], 'no such hour');
 	pg_assert_same('claude', ws_digest_normalize(array('writer' => 'bard'))['writer'], 'no such writer');
 
 	// Claude's daily summary as config held it.
-	pg_assert_same(array('on' => true, 'writer' => 'claude', 'hour' => 9, 'channel_id' => 4, 'topics' => $all), ws_digest_seed(9, 4), 'an hour and a channel: on');
-	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => $all), ws_digest_seed(WS_CLAUDE_SUMMARY_OFF, 4), 'off keeps the channel');
+	pg_assert_same(array('on' => true, 'writer' => 'claude', 'hour' => 9, 'channel_id' => 4, 'topics' => $all, 'by' => 0), ws_digest_seed(9, 4), 'an hour and a channel: on');
+	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => $all, 'by' => 0), ws_digest_seed(WS_CLAUDE_SUMMARY_OFF, 4), 'off keeps the channel');
 	pg_assert_false(ws_digest_seed(9, 0)['on'], 'no channel: off');
 }
 
@@ -62,7 +62,7 @@ function test_workspace_digest_input_and_check()
 
 	$checked = ws_digest_check($input, $stored, $writers, $channels, $offered);
 	pg_assert_same(array(), $checked['refused'], 'all fine');
-	pg_assert_same(array('on' => true, 'writer' => 'ai', 'hour' => 7, 'channel_id' => 7, 'topics' => array('orders', 'approvals', 'figures')), $checked['digest'], 'a topic not offered keeps what is stored, in the topics\' order');
+	pg_assert_same(array('on' => true, 'writer' => 'ai', 'hour' => 7, 'channel_id' => 7, 'topics' => array('orders', 'approvals', 'figures'), 'by' => 0), $checked['digest'], 'a topic not offered keeps what is stored, in the topics\' order');
 	pg_assert_true(ws_digest_changed($checked['digest'], $stored), 'it differs');
 
 	$refused = ws_digest_check(array('writer' => 'claude') + $input, $stored, $writers, $channels, $offered)['refused'];
@@ -77,9 +77,21 @@ function test_workspace_digest_input_and_check()
 	// Off, nothing is refused and what is valid is kept.
 	$off = ws_digest_check(array('on' => false, 'writer' => '', 'hour' => '', 'channel_id' => 0, 'topics' => array()) + $input, $stored, array(), array(), $offered);
 	pg_assert_same(array(), $off['refused'], 'off is never refused');
-	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => array('approvals')), $off['digest'], 'the stored writer, hour and channel stay');
+	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => array('approvals'), 'by' => 0), $off['digest'], 'the stored writer, hour and channel stay');
 
 	pg_assert_false(ws_digest_changed(array('topics' => array('approvals', 'mail')) + $stored, $stored), 'the same topics in another order');
+}
+
+function test_workspace_digest_by()
+{
+	$off = ws_digest_normalize(array('on' => false, 'by' => 5));
+	$on = ws_digest_normalize(array('on' => true, 'by' => 5));
+
+	pg_assert_same(5, ws_digest_normalize(array('by' => '5'))['by'], 'kept in the row');
+	pg_assert_same(9, ws_digest_by($on, $off, 9), 'switched on: the administrator saving');
+	pg_assert_same(5, ws_digest_by($on, $on, 9), 'saved again while on: whoever switched it on stays');
+	pg_assert_same(9, ws_digest_by($on, ws_digest_normalize(array('on' => true)), 9), 'on before it was kept: the administrator saving');
+	pg_assert_same(5, ws_digest_by($off, $on, 9), 'switched off: kept as it was');
 }
 
 function test_workspace_digest_fold_line()

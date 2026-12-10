@@ -82,6 +82,9 @@ if ($ws_admin && ws_claude_schema_ready() && (post_value('ws_digest_card') !== n
         return;
     }
 
+    // Pinegrap AI writes it with the rights of the administrator who
+    // switched it on (digest_ai.php).
+    $ws_digest['digest']['by'] = ws_digest_by($ws_digest['digest'], $ws_digest_stored, (int) $ws_viewer['id']);
     $ws_digest = ws_digest_changed($ws_digest['digest'], $ws_digest_stored) ? $ws_digest['digest'] : null;
 }
 
