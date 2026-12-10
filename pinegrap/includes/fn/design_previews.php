@@ -357,6 +357,22 @@ function pg_design_preview_etag($page_id, $page_changed, $style_changed, $versio
     return '"dp-' . substr(sha1((int)$page_id . '|' . (int)$page_changed . '|' . (int)$style_changed . '|' . (string)$version), 0, 20) . '"';
 }
 
+// How long the browser keeps a template's still before it asks again with
+// its ETag, in seconds: a day.
+if (!defined('PG_DESIGN_TEMPLATE_STILL_MAX_AGE')) define('PG_DESIGN_TEMPLATE_STILL_MAX_AGE', 86400);
+
+// The ETag of a template's still (design_preview.php ?template=&still=1):
+// from everything the drawn page depends on, in a fixed order (template,
+// its edition, page, look, palette, the theme's links, language, site name
+// and e-mail, year, software version). The cache is private, so the
+// operator is not part of it. Pure.
+function pg_design_template_still_etag($parts)
+{
+    $text = array();
+    foreach ((array)$parts as $part) $text[] = is_scalar($part) ? (string)$part : '';
+    return '"dt-' . substr(sha1(implode("\n", $text)), 0, 20) . '"';
+}
+
 // Whether the browser's If-None-Match ($header) names the ETag; '*' and a
 // weak form (W/"...") count, and so does the tag with the suffix Apache's
 // compression adds to it ("...-gzip", "...-br"): the browser sends back the
