@@ -1,0 +1,18 @@
+---
+name: claude-site-skills-steps-2
+description: Plan claude-site-skills, steps KS5 to KS9: the connector form with a URL pattern, the bundle leaves the directory, the plugin's repository and the pinegrap.com pages after it, the close-out
+---
+
+## In which order do they run?
+- As `claude-site-skills-steps.md` says: the plan's holder marks lines `free`, and a line without the word waits.
+
+## Which steps are there?
+- KS5 (S, the owner's listing) The connector form. First its Connection step alone: is "URL pattern" offered to Kodpen? The pattern is `^https://[a-z0-9.-]+/mcp\.php$`, the test site the server the tools sync from, the name "Pinegrap CMS", 2026.11.0 named as what a site needs. If the pattern is not offered, the question goes to `mcp-review@anthropic.com` from the owner's mail and the step waits.
+  - The listing's texts and the answers of Use cases, Data handling and Compliance are proposed to the owner in Turkish beside the English; he confirms and submits.
+  - An MCP Registry entry waits for the release of 2026.11.0, as before.
+- KS6 (S, the owner's listing) The bundle leaves the directory: once KS4 shows the skills arriving, the owner presses "Withdraw submission". If KS4 shows Claude's chat loading no skill from a custom connector, this step waits for KS5's listing and the architect decides again.
+- KS7 (S) The plugin's repository after KS6: the README says the skills come with the site and from which version; `documentationUrl`, `supportUrl`, `privacyPolicyUrl` and `icon` leave `plugin.json` (`api/claude-plugin-refusal.md`); the bundle stays installable by hand for apps that load no skill over MCP.
+- KS8 (S, the owner's pages) pinegrap.com: `/claude` says the skills come with the connection and from which version, and its note on the directory goes; `/claude-privacy` speaks of the connection, and the owner reads its changed claims first (`api/claude-plugin-listing-pages.md`).
+- KS9 (S) Close-out: the lasting rules into `api/`, `api/claude-plugin-overview.md` rewritten for skills the site serves, this plan and `claude-plugin-bundle*.md` deleted.
+
+Related: docs/memory/plans/claude-site-skills.md, docs/memory/plans/claude-site-skills-steps.md, docs/memory/api/claude-connector-form.md, docs/memory/api/claude-plugin-refusal.md

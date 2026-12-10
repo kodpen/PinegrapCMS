@@ -26,6 +26,7 @@ description: A connector listing in Claude's directory for a server whose addres
 - Owner (2026-11-14): a plugin bundle (`workflow/decisions-made-product-51.md`). That stays.
 - Architect (2026-11-17, agent channel message 7524): the "Connect to Claude" button built from the install link (done, CB4a); the MCP Registry entry joins the plan.
 - Owner (2026-12-08, `workflow/decisions-made-product-189.md`): the site's server is submitted as a connector beside the skills-only plugin, once Anthropic answers.
+- Architect (2026-12-10): the connector no longer waits for that answer; the form's own first step shows it (`plans/claude-site-skills.md`, `claude-connector-form.md`).
 - The question is written for him and he sends it to `directory@anthropic.com` from his own mail: whether a non-partner may use a URL pattern, whether a pattern may take any customer domain, and how policy 3F reads an address the person types.
 
 Related: docs/memory/api/claude-plugin-census.md, docs/memory/api/api-mcp-server.md, docs/memory/api/claude-org-automatic-connection.md

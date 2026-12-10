@@ -1,6 +1,6 @@
 ---
 name: claude-plugin-bundle-steps
-description: Plan claude-plugin-bundle, steps CB1 to CB5: the census, the checks, the bundle and the "Connect to Claude" button (done), the first submission as skills only, the connector, the second submission
+description: Plan claude-plugin-bundle, steps CB1 to CB4: the census, the checks, the bundle, the "Connect to Claude" button, the first submission (refused); the rest moved to the plan claude-site-skills
 ---
 
 ## Which steps are there?
@@ -14,13 +14,10 @@ description: Plan claude-plugin-bundle, steps CB1 to CB5: the census, the checks
 - CB4a (S) Done #10130: a "Connect to Claude" button on the panel's connection guide (`api_settings_oauth_guide()`), built from the install link with the site's own address (`api/claude-connector-listing.md`). It needs no listing and waits for no other step. Owner (2026-11-17, agent channel message 8096): the look as shown (`api/claude-connect-button.md`).
   - A new control: its sheet (the guide's card with the button, 1440 and 390, light and dark) goes to the architect, who asks the owner.
   - The click is tried by somebody signed in to Claude; until then it stands under "Could not verify" in the PR body.
-- CB4 (S, the owner's listing) The first submission: the bundle of `main`, skills and commands only (`workflow/decisions-made-product-189.md`). Prepared on 2026-12-08: the pages, the test site, the form's answers proposed to him (`api/claude-plugin-directory-form.md`, `api/claude-plugin-test-site.md`). The repository is public and validated as `pinegrap-cms`. Submitted on 2026-12-08; scan passed, publishing requested on 2026-12-09, a reviewer is awaited (`api/claude-plugin-submission.md`).
-  - Once listed: the note on `pinegrap.com/claude` goes, and the panel's connection guide (`api_settings_oauth_guide()`) names the plugin, a product PR of its own.
-- CB4b (S, on Anthropic's answer and the owner's yes) The site's server as a connector with a URL pattern, and an MCP Registry entry (`api/claude-connector-listing.md`).
-- CB4c (M, some time after the approval) The second, fuller submission, from the version on `site-connection`; policy 3F is taken up then.
-- CB5 (S) Close-out, after CB4c: the rules into `api/`, this plan deleted.
+- CB4 (S, the owner's listing) The first submission: the bundle of `main`, skills and commands only (`workflow/decisions-made-product-189.md`). Prepared on 2026-12-08: the pages, the test site, the form's answers proposed to him (`api/claude-plugin-directory-form.md`, `api/claude-plugin-test-site.md`). The repository is public and validated as `pinegrap-cms`. Submitted on 2026-12-08; refused by an automatic check on 2026-12-09 (`api/claude-plugin-refusal.md`).
+- Moved on 2026-12-10 to the plan `claude-site-skills`: the connector (was CB4b) is its KS5, the second, fuller bundle (was CB4c) is dropped, the close-out (was CB5) is its KS9.
 
 ## What waits for the release of 2026.11.0?
-- Owner (2026-11-17, `workflow/decisions-made-product-69.md`): the connector preparations are made now and left until after the release.
+- Owner (2026-11-17, `workflow/decisions-made-product-69.md`): the connector preparations are made now and left until after the release. On 2026-12-10 he asked for the connector now (`claude-site-skills.md`).
 - Since 2026-12-08 he prepares the first submission himself, before the release: the skills-only bundle works with a site of 2026.4.10 or newer. The form went on 2026-12-08.
-- The line in the panel's connection guide lands with 2026.11.0 or later; the MCP Registry entry waits for the release.
+- The MCP Registry entry waits for the release.

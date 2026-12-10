@@ -6,7 +6,7 @@ description: The Claude plugin "Pinegrap CMS" as a whole (2026-12-08): what it i
 ## What is it?
 - A plugin bundle for Claude's directory, named `pinegrap-cms` and shown as "Pinegrap CMS": eight skills and two commands that work on a person's own Pinegrap site through that site's MCP server, with the person's own rights there.
 - It lives in its own public repository, `kodpen/pinegrap-claude-plugin`, outside the product: no file of it is under `pinegrap/`, and a running site changes in nothing.
-- Plan: `plans/claude-plugin-bundle.md`, steps in `plans/claude-plugin-bundle-steps.md`. Submitted to the directory on 2026-12-08.
+- Plan: `plans/claude-plugin-bundle.md`, steps in `plans/claude-plugin-bundle-steps.md`. Submitted to the directory on 2026-12-08, refused on 2026-12-09; what follows is `plans/claude-site-skills.md`.
 
 ## Which decisions bind it?
 - A bundle, asked by the owner on 2026-11-14 (`workflow/decisions-made-product-51.md`).
@@ -28,7 +28,8 @@ description: The Claude plugin "Pinegrap CMS" as a whole (2026-12-08): what it i
 - The repository, its files, each skill's tools: `claude-plugin-folder.md`. What was tried: `claude-plugin-folder-tried.md`.
 - The pages: `claude-plugin-listing-pages.md`. The test site: `claude-plugin-test-site.md`.
 - The form's steps and questions: `claude-plugin-directory-form.md`. What Validate says: `claude-plugin-directory-validate.md`. The facts behind each answer: `claude-plugin-folder-submission.md`.
-- The submission, its stages and what follows: `claude-plugin-submission.md`.
+- The submission, its stages and what follows: `claude-plugin-submission.md`. The refusal and the manifest warnings: `claude-plugin-refusal.md`.
+- Skills a server serves itself: `claude-skills-over-mcp.md`. The connector form: `claude-connector-form.md`.
 - The connector listing and the question to Anthropic: `claude-connector-listing.md`.
 
 ## How is a part added?
