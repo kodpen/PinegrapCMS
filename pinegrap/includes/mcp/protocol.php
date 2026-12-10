@@ -355,14 +355,24 @@ function pg_mcp_server_info() {
 }
 
 // Tools, resources and prompts; none of the lists is announced as changed
-// (no notifications are sent) and no resource can be subscribed to.
+// (no notifications are sent) and no resource can be subscribed to. The
+// Skills extension on the addresses that serve skills (skills.php), in both
+// generations: a client that does not know it ignores the entry.
 function pg_mcp_capabilities() {
 
-	return array(
+	$capabilities = array(
 		'tools'     => array('listChanged' => false),
 		'resources' => array('listChanged' => false),
 		'prompts'   => array('listChanged' => false)
 	);
+
+	if (function_exists('pg_mcp_skills_served') && pg_mcp_skills_served()) {
+
+		$capabilities['extensions'] = array(pg_mcp_skills_extension() => pg_mcp_skills_capability());
+
+	}
+
+	return $capabilities;
 
 }
 
@@ -701,6 +711,19 @@ function pg_mcp_run() {
 		case 'prompts/get':
 
 			pg_mcp_prompt_get($id, $params, $modern);
+
+		case 'skills/list':
+		case 'skills/get':
+
+			$skills = function_exists('pg_mcp_skills_answer') ? pg_mcp_skills_answer($method, $params, pg_mcp_routes()) : null;
+
+			if ($skills !== null) {
+
+				pg_mcp_answer($id, $skills, $modern);
+
+			}
+
+			break;
 
 	}
 
