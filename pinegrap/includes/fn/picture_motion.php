@@ -150,6 +150,12 @@ function pg_picture_motion_ease($name, $p)
 {
     $p = pg_picture_motion_clamp((float) $p, 0, 1);
 
+    // JavaScript's switch compares strictly; PHP's switch compares loosely,
+    // so true (and 0 on PHP 7) would match 'out'. Only a name is an ease.
+    if (!is_string($name)) {
+        return $p;
+    }
+
     switch ($name) {
         case 'out':
             return 1 - pow(1 - $p, 3);
