@@ -1181,7 +1181,13 @@ function ws_recurrence_spawn($series, $date)
         'estimate_minutes' => (int) $template['estimate_minutes'],
         'department_id'    => (int) $template['department_id'],
         'channel_id'       => $channel_id,
-        'assignees'        => ws_task_assignee_ids($template['id']),
+        'assignees'        => ws_recurrence_copy_assignees(
+            ws_task_assignee_ids($template['id']),
+            ws_team_ids(),
+            (int) $actor['id'],
+            !empty($actor['assign']),
+            empty($actor['assign']) ? ws_led_people((int) $actor['id']) : array()
+        ),
         'refs'             => $refs,
         // A copy keeps the mark of the task it repeats.
         'app_id'           => (int) ($template['app_id'] ?? 0),
@@ -1218,6 +1224,44 @@ function ws_recurrence_spawn($series, $date)
     }
 
     return $task_id;
+}
+
+/**
+ * The people a copy is handed to: the newest copy's, less the ones who left
+ * the team and the ones the person who set the repeat may no longer give
+ * work to (themselves always; anybody with the right to assign; otherwise the
+ * people of the departments they lead, as ws_can_assign_to() asks). One of
+ * them refused would make ws_task_create() refuse the copy and stop the
+ * whole series. Pure.
+ *
+ * @param int[] $assignee_ids the newest copy's people
+ * @param int[] $team_ids     the members of the team
+ * @param int   $actor_id     the person who set the repeat
+ * @param bool  $assign_all   they may give work to anybody
+ * @param int[] $led          the people of the departments they lead
+ * @return int[]
+ */
+function ws_recurrence_copy_assignees($assignee_ids, $team_ids, $actor_id, $assign_all, $led)
+{
+    $team = array_map('intval', (array) $team_ids);
+    $led = array_map('intval', (array) $led);
+    $kept = array();
+
+    foreach ((array) $assignee_ids as $user_id) {
+        $user_id = (int) $user_id;
+
+        if (($user_id <= 0) || isset($kept[$user_id]) || !in_array($user_id, $team, true)) {
+            continue;
+        }
+
+        if (!$assign_all && ($user_id !== (int) $actor_id) && !in_array($user_id, $led, true)) {
+            continue;
+        }
+
+        $kept[$user_id] = $user_id;
+    }
+
+    return array_values($kept);
 }
 
 /**
