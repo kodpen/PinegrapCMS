@@ -274,6 +274,28 @@ function test_iys_settings_brand_pick()
 	pg_assert_same('', pg_iys_settings_brand_pick('4', array('2' => 'A')));
 }
 
+// The brand select lists the brands of the stored İYS code and environment.
+// Pointed at another İYS code or environment, the brand it still posts is one
+// of the old list: it is not held against the new list. The only brand of the
+// new list is taken, with several none is, so the card offers the new list.
+function test_iys_settings_brand_from_old_list_is_not_held()
+{
+	foreach (array(array('iys_code' => '999999'), array('iys_env' => 'live')) as $change) {
+		$decision = pg_iys_settings_decide(iys_test_post($change), iys_test_before(), '');
+		pg_assert_true($decision['brand_stale'], json_encode($change));
+		pg_assert_true($decision['ask'], json_encode($change));
+	}
+
+	pg_assert_same('7', pg_iys_settings_brand_pick('654321', array('7' => 'Yeni'), true));
+	pg_assert_same('', pg_iys_settings_brand_pick('654321', array('7' => 'A', '8' => 'B'), true));
+	pg_assert_same('654321', pg_iys_settings_brand_pick('654321', array('7' => 'A', '654321' => 'B'), true));
+
+	// The same target, or a brand typed in the box (no list yet), is checked as typed.
+	pg_assert_false(pg_iys_settings_decide(iys_test_post(array('iys_password' => 'new')), iys_test_before(), '')['brand_stale']);
+	pg_assert_false(pg_iys_settings_decide(iys_test_post(array('iys_code' => '999999')), iys_test_before(array('brands' => array())), '')['brand_stale']);
+	pg_assert_same('', pg_iys_settings_brand_pick('654321', array('7' => 'Yeni')));
+}
+
 // A save keeps the job's cursors and replaces only the card's own options.
 function test_iys_settings_options_keep_cursors()
 {
