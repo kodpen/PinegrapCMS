@@ -196,6 +196,38 @@ function pg_cache_control_shared_safe($value)
 }
 
 /**
+ * How long a browser or a CDN may keep a stored file without asking again:
+ * the Cache-Control directive that follows public or private.
+ *
+ * A .css or .js file is saved again under the same name (Edit JS, Edit CSS,
+ * Upload over it), and a style prints it by its bare address
+ * ("{path}site.js"): kept for a week, visitors would run the old script
+ * until the week is over. Such an address is answered no-cache, so the
+ * browser and a CDN ask each time and get 304 Not Modified while the file's
+ * Last-Modified is the same. An address with a change stamp (?v= as
+ * pg_file_stamped_address() and the designer print it, ?_t= on the designer
+ * canvas) changes on every save and keeps the week.
+ *
+ * @param string $extension the file's extension, lower case, without the dot
+ * @param array  $query     the request's query parameters ($_GET)
+ * @return string "no-cache" or "max-age=604800"
+ */
+function pg_file_cache_lifetime($extension, $query)
+{
+    if (in_array((string) $extension, array('css', 'js'), true)) {
+        foreach (array('v', '_t') as $stamp) {
+            if (isset($query[$stamp]) && is_string($query[$stamp]) && ($query[$stamp] !== '')) {
+                return 'max-age=604800';
+            }
+        }
+
+        return 'no-cache';
+    }
+
+    return 'max-age=604800';
+}
+
+/**
  * The Content-Disposition of a file answer (RFC 6266): inline or attachment,
  * the name in quotes, and the name in UTF-8 (RFC 8187) beside it when it is
  * not plain ASCII.
