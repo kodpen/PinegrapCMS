@@ -1,6 +1,6 @@
 ---
 name: designer-assistant-site-request
-description: The designer Assistant asked about the whole site (SW1, PR #PRNUM): scope site, list_pages, find_text, read_page, 30 pages read and 200 places, the site prompt
+description: The designer Assistant asked about the whole site (SW1, PR #14803): scope site, list_pages, find_text, read_page, 30 pages read and 200 places, the site prompt
 ---
 
 ## How is a request for the whole site asked?
