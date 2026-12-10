@@ -16,6 +16,7 @@ description: The key code create and edit screens share includes/forms/key_code_
 
 ## What stays in the screens?
 - Create: the quantity checks (1,000 limit, `limit=false` bypass), the generate loop and INSERT, the notices.
+- Create with a Quantity above 1 empties the typed code before the checks (`pg_key_code_form_batch_code()`): every code is generated, so the typed one is neither written nor checked.
 - Edit: the not-found guard (`panel_id_gate_test.php`), the row load, delete, 'Key Code is required', the UPDATE.
 - Test: `tests/key_code_form_test.php`.
 
