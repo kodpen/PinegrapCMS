@@ -4387,13 +4387,14 @@ function ws_ai_tools($row)
         }
     }
 
-    // A request from the Visual Page Editor: its page, and nothing else.
+    // A request from the Visual Page Editor: its page, and nothing else;
+    // one for the whole site also has the tools that find the places.
     if (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
         $tools[0] = $tool('answer', 'Say what you propose, once, at the end, after changing the page with the page tools: only what the page tools did can be applied.', array(
             'text' => array('type' => 'string', 'description' => 'One or two plain sentences in the language of the request on what the proposal changes, as the person will see it. No code, HTML, CSS, element ids or tool calls: the change itself is shown next to it.'),
         ), array('text'));
 
-        return array_merge($tools, pg_design_ai_tools());
+        return array_merge($tools, pg_design_ai_tools($row));
     }
 
     // Written to an MCP server's alias: that server's tools, and none of the
@@ -4564,7 +4565,8 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         return ws_page_ai_tool_run($row, $state, $name, $args, $asker);
     }
 
-    if (($name === 'read_page') || (strpos($name, 'page_') === 0)) {
+    if (($name === 'read_page') || (strpos($name, 'page_') === 0)
+        || (ws_design_ai() && in_array($name, pg_design_ai_site_tool_names(), true))) {
         return ws_design_ai() ? pg_design_ai_tool_run($row, $state, $name, $args, $asker) : array('error' => 'Pages cannot be changed on this site.');
     }
 

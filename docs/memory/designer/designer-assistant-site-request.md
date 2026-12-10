@@ -16,7 +16,7 @@ description: The designer Assistant asked about the whole site (SW1, PR #14803):
 - `pg_design_ai_tools($row)` puts `list_pages` and `find_text` (`pg_design_ai_site_tool_names()`) before the page tools for a site request only; `pg_design_ai_tool_run()` refuses them for any other request.
 - `list_pages`: the visual-design pages out of the Recycle Bin by name (page_id, name, address, title, `open` when `designer_page_lock` has a live holder) and the shared components, system widgets left out, with the number of pages that place each directly.
 - `find_text {words}`: every visual-design page (the editor tab's tree for the page the person stands on), then every shared component, through `pg_tree_search_texts()` node by node. Each place: page_id and page (or component_id and component), the element's data-pg id, the sentence around the match cut at 200 characters (`pg_design_ai_find_excerpt()`). Capitals do not matter; letters are not folded.
-- Not yet reached by Pinegrap AI's loop: `includes/workspace/ai.php` calls `pg_design_ai_tools()` without the row and routes only `read_page` and `page_*` to `pg_design_ai_tool_run()`, so `list_pages` and `find_text` wait for that wiring.
+- Pinegrap AI's loop (`includes/workspace/ai.php`) offers an editor request `pg_design_ai_tools($row)` and routes `list_pages` and `find_text` with `read_page` and `page_*` to `pg_design_ai_tool_run()` (SW2).
 - `read_page {page_id}` reads any listed page and says what it is built on. The page tools change any page after it is read, named by `page_id` (none: the page the person stands on); each changed page becomes a proposal of the request's set (`designer-assistant-site-set.md`).
 
 ## What are the limits?

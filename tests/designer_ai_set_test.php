@@ -184,3 +184,25 @@ function test_designer_ai_set_proposal_is_never_applied_by_its_application()
 	pg_assert_true(pg_design_ai_proposal_in_set($row), 'made for a request');
 	pg_assert_same('proposal_not_yours', pg_design_ai_app_apply_refusal($row, 7, 3), 'a proposal of a set: the person who asked applies it');
 }
+
+// Pinegrap AI's loop (includes/workspace/ai.php) offers a request from the
+// editor the tools of its own kind, the site tools included, and hands
+// list_pages and find_text to the designer's tool runner.
+function test_designer_ai_set_pinegrap_ai_loop_reaches_the_site_tools()
+{
+	$ai = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+
+	pg_assert_contains('return array_merge($tools, pg_design_ai_tools($row));', $ai, 'the editor request\'s tools are chosen by its row');
+	pg_assert_contains("|| (ws_design_ai() && in_array(\$name, pg_design_ai_site_tool_names(), true))) {\n        return ws_design_ai() ? pg_design_ai_tool_run(", $ai, 'the site tools run through the designer');
+
+	$site = array('page_id' => 4, 'message_id' => 0, 'note_id' => 0, 'node_id' => PG_DESIGN_AI_SITE);
+	$names = array();
+
+	foreach (pg_design_ai_tools($site) as $tool) {
+		$names[] = $tool['function']['name'];
+	}
+
+	foreach (pg_design_ai_site_tool_names() as $name) {
+		pg_assert_true(in_array($name, $names, true), $name . ' is offered');
+	}
+}
