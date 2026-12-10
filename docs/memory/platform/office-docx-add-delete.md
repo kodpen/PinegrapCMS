@@ -16,7 +16,7 @@ module: office_docx_paragraphs
 - Order of the save: texts, formats, then added paragraphs (with their own text, format) and pictures (`office-docx-pictures.md`), then table changes (`office-docx-tables.md`), then deletes from the last up, each checked as the document then stands, then kinds in the order paragraphs now read. Nothing is written when any is refused.
 
 ## Which kind does a new paragraph take?
-- The paragraph properties of the file's paragraph it follows are copied (`pg_office_docx_paragraph_add()`): its style, numbering, alignment and mark formatting, so a list item continues its list and its text takes the mark's look. Not copied: `sectPr`, `pageBreakBefore`, `pPrChange`, and tracked marks in the mark's rPr. A kind the anchor is being given in the same save is sent for the new one too.
+- The pPr of the file's paragraph it follows is copied (`pg_office_docx_paragraph_add()`): style, numbering, alignment, mark formatting, so a list item continues its list. Not copied: `sectPr` (it moves, `office-docx-section-end.md`), `pageBreakBefore`, `pPrChange`, tracked marks in the mark's rPr. A kind the anchor gets in the same save goes to the new one too.
 
 ## What is not deleted, and why?
 - `pg_office_docx_delete_refusal()`: a section break (`sectPr` in its pPr: the section's page layout), a drawing other than a plain picture (`office-docx-pictures.md`), a legacy picture or an object, anything that keeps the text from changing (`office-paragraph-edits.md`),
