@@ -127,8 +127,9 @@ function pg_picture_motion_clamp($v, $a, $b)
 }
 
 /**
- * Whether $a[$k] holds a phase with a kind: a['in'] && a['in'].kind.
- * Pure.
+ * Whether $a[$k] holds a phase with a kind: a['in'] && a['in'].kind,
+ * the kind as JavaScript tests it, so '0' and an empty list are set
+ * (PHP's empty() calls them unset). Pure.
  *
  * @param mixed  $a
  * @param string $k
@@ -136,7 +137,13 @@ function pg_picture_motion_clamp($v, $a, $b)
  */
 function pg_picture_motion_phase($a, $k)
 {
-    return is_array($a) && isset($a[$k]) && is_array($a[$k]) && !empty($a[$k]['kind']);
+    if (!is_array($a) || !isset($a[$k]) || !is_array($a[$k]) || !isset($a[$k]['kind'])) {
+        return false;
+    }
+
+    $kind = $a[$k]['kind'];
+
+    return !($kind === false || $kind === '' || $kind === 0 || (is_float($kind) && ($kind == 0 || is_nan($kind))));
 }
 
 /**
