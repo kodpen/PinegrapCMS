@@ -24,4 +24,4 @@ description: The classic photo gallery page (get_photo_gallery.php): which files
 - System layout: two `.album_frame` boxes behind an album picture, placed by inline `position: absolute` in `get_photo_gallery.php`; only a system theme's stylesheet (`generate_system_theme_css.php`) placed them before, so under any other theme they stacked below the picture, the box three pictures tall (#12935). Their border and colour still come from a system theme only.
 - `software_init_photo_gallery()` (`frontend.src.js` and the hand-patched `frontend.min.js`) sizes them to the picture on its load event, or at once when it has loaded (was a 250 ms timer).
 
-Related: docs/memory/designer/photo-gallery-widget.md, docs/memory/workflow/bug-hunt-areas-photo-gallery.md
+Related: docs/memory/designer/photo-gallery-widget.md

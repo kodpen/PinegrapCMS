@@ -14,7 +14,7 @@ module: record_edit
 
 ## How does the changed-meanwhile check work?
 - Each change is `{field_id, value, base}`; `base` is the value the Preview read. `pg_rec_edit_plan()` (pure): stored = value → nothing; stored = base → written; otherwise a conflict `{mine, theirs}`. Any conflict writes nothing and answers `conflict` (409) with both values; keeping either one resends it with `base` = theirs. Compared byte for byte.
-- A formatted text is read, compared and written as `pg_rec_edit_rich_out()` gives it: cleaned as staff text, `{path}` filled, so a handler stored in it never runs in the Preview (bug hunt, `workflow/bug-hunt-areas-record-edit-in-place.md`).
+- A formatted text is read, compared and written as `pg_rec_edit_rich_out()` gives it: cleaned as staff text, `{path}` filled, so a handler stored in it never runs in the Preview (bug hunt, #11751).
 - A picture's value is its `files.id` as a string, '' for none.
 
 ## In which order does a save write?

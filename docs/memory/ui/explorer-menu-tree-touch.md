@@ -13,4 +13,4 @@ module: explorer_side
 - Bug hunt (2026-12-09): on a phone a row is one link the width of the panel with a 15 x 15 px arrow beside it. A tap meant to open a branch landed on the link and left the page for that folder; opening a branch took several tries.
 - Test: `tests/explorer_side_test.php` (`test_explorer_side_tree_has_finger_sized_arrows_on_touch`).
 
-Related: docs/memory/ui/explorer-menu-tree.md, docs/memory/workflow/bug-hunt-areas-explorer-side.md
+Related: docs/memory/ui/explorer-menu-tree.md

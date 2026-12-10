@@ -13,6 +13,6 @@ description: Decisions made, product part 134 (2026-12-01): the Create User noti
 - Owner: "Evet, bağlantı göstersin".
 - Decided: no screen prints an account's password. With "Notify User" off the notice shows the single-use set password link (24 hours, as the e-mailed one) with a button to copy it; the administrator passes it on.
 - Running sites: accounts already created keep their passwords; no schema change; "Notify User" on is unchanged.
-- Plan: `plans/new-user-notice-link.md`, step NU1.
+- Plan: `new-user-notice-link`, step NU1.
 
-Related: docs/memory/workflow/decisions-made-product-133.md, docs/memory/plans/new-user-notice-link.md, docs/memory/core/admin-new-account-email-link.md
+Related: docs/memory/workflow/decisions-made-product-133.md, docs/memory/core/admin-new-account-email-link.md

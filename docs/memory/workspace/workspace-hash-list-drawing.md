@@ -39,4 +39,4 @@ description: Drawing of the # list of Workspace writing boxes and of find and re
 ## What does the list need that the product lacks?
 - `ws_ref_search()` answers an end text and a status with its tone for the kinds that have them; the tone classes and the pill are the look's.
 
-Related: docs/memory/plans/workspace-hash-list.md, docs/memory/plans/workspace-hash-list-screen.md, docs/memory/workflow/decisions-made-workspace-66.md, docs/memory/workflow/drawing-is-real.md, docs/memory/workspace/workspace-mention-picker.md
+Related: docs/memory/workflow/decisions-made-workspace-66.md, docs/memory/workflow/drawing-is-real.md, docs/memory/workspace/workspace-mention-picker.md

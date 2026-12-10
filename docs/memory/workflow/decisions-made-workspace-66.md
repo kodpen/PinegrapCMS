@@ -21,6 +21,6 @@ description: Decisions made, workspace part 66 (2026-12-09): a deleted message l
 - Decided: the `#` list gets a Message kind in which a message is found by its number; the list gets a new make-up; the better way for Ctrl+F is the architect's to choose; the find box's place and look are remade.
 - Not chosen: a number typed into the search palette, the architect's first proposal.
 - The architect's choice for Ctrl+F: in a message box it searches the channel's messages, as chat applications do; find and replace moves to Ctrl+H there and stays on Ctrl+F in notes and the long boxes; its floating tip becomes a bar inside the box.
-- The architect's part: the list's make-up (`plans/workspace-hash-list-screen.md`), words as well as numbers in the Message kind, "Go to the message" on its rows.
+- The architect's part: the list's make-up (the finished plan `workspace-hash-list-screen`), words as well as numbers in the Message kind, "Go to the message" on its rows.
 - The drawing: of a first sheet, a made-up channel in an empty frame, he said "beğenmedim yeterince iyi değil, çizimler". Shown the second, pictures of the real screen with the look's own parts (`workspace/workspace-hash-list-drawing.md`), he said "Evet, işle".
-- Plan: `plans/workspace-hash-list.md`.
+- Plan: `workspace-hash-list`.

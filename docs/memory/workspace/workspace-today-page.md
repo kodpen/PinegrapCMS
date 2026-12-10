@@ -26,4 +26,4 @@ description: The Workspace's first page, Today (?view=home, was Overview): the g
 
 ## Why?
 - Owner (2026-10-31, `workflow/decisions-made-workspace-5.md`): the drawn design; the name Today because the page leads with today's greeting, tasks and calendar.
-- Tests: `tests/workspace_overview_test.php`, `tests/workspace_today_test.php`. Fixes of #13683: `workflow/bug-hunt-areas-workspace-home.md`.
+- Tests: `tests/workspace_overview_test.php`, `tests/workspace_today_test.php`. Fixes of #13683: bug hunt #13683.

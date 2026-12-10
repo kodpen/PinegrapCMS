@@ -14,7 +14,7 @@ module: video_frame
 - `pg_video_facts_state()` (`video-frame-facts.md`): ffmpeg `-i` alone within the clip read's limit (5 s), under the facts' lock and an encode slot. A timeout, a failed read, a busy slot: no warning. The facts are kept as `video-<signature>.json`, so the first listing already has the length. No frame is made in the upload's request.
 
 ## Which codecs pass?
-- `pg_video_browser_codecs()`: video `h264`, `vp8`, `vp9`, `av1`; sound `aac`, `mp3`, `opus`, `vorbis`, `flac` (ffmpeg's names). FLAC was added by a bug hunt (`workflow/bug-hunt-areas-video-upload-codec-warning.md`): Chrome, Edge, Firefox and Safari play it in MP4 and WebM, and it was warned of. No sound passes.
+- `pg_video_browser_codecs()`: video `h264`, `vp8`, `vp9`, `av1`; sound `aac`, `mp3`, `opus`, `vorbis`, `flac` (ffmpeg's names). FLAC was added by a bug hunt (#14767): Chrome, Edge, Firefox and Safari play it in MP4 and WebM, and it was warned of. No sound passes.
 - `pg_video_codec_warning()`: a video codec outside the list: "Most browsers cannot play this video ({codec}). Save it as an H.264 MP4 or a WebM.", `{codec}` the name in capitals (HEVC), with the sound's after a comma when that is wrong too. The sound alone: "Most browsers cannot play this video's sound ({codec})."
 
 ## How is it drawn?

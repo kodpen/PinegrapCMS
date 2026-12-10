@@ -16,7 +16,7 @@ module: reviews
 
 ## Does a refunded purchase open a review?
 - No: the review form (`pg_review_eligibility()`) counts an order only while it holds a line of the item whose quantity no refunded return took back in whole (`pg_review_order_item_stands_sql()`, sharing `pg_review_refunded_quantity_sql()` with the condition above). A customer whose every purchase of it was refunded gets `not_bought`.
-- Before, such an order opened a review that hid at once, and as the newest free order it was taken over an older one whose purchase stands (bug hunt of agent channel message 10333, `workflow/bug-hunt-customer-reviews.md`).
+- Before, such an order opened a review that hid at once, and as the newest free order it was taken over an older one whose purchase stands (bug hunt of agent channel message 10333, #10652).
 
 ## When are the ratings worked out again?
 - `process_order_cancellation()` and `pg_order_restore_cancelled()` call `pg_review_refresh_order()` (every product on the order); `pg_return_refund()` refreshes the returned lines' products once the refund stands (also an unclear one).

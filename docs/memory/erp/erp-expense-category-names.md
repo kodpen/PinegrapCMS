@@ -15,4 +15,4 @@ description: Expense Categories names: each is its own (case and spacing ignored
 ## Which row does a refusal mark?
 - The save returns `id`: the category's id, or -1 for the New row; the screen marks that name box `is-invalid` and keeps what was typed.
 
-Related: docs/memory/erp/erp-expenses.md, docs/memory/workflow/bug-hunt-areas-erp-expense-categories.md
+Related: docs/memory/erp/erp-expenses.md

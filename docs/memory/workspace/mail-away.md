@@ -24,7 +24,7 @@ description: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11
 
 ## What stands on My calendar?
 - Saving writes an all-day plan "Away" with visibility `team` through `ws_personal_plan_save()` (its id in `plan_id`; updated in place, or made again when it was deleted on the calendar). Clearing deletes it through `ws_personal_plan_delete()` while the range is not over; a past range's plan stays.
-- `ws_mail_away_plan_kept()`: a new range after a past one gets its own plan (`workflow/bug-hunt-areas-mail-away-forward.md`).
+- `ws_mail_away_plan_kept()`: a new range after a past one gets its own plan (bug hunt #14292).
 
 ## Tests?
 - `tests/workspace_mail_away_test.php`: input, decode, the range, the day in a zone, due, hand-to, the step and the wiring. The ingest's send and the holder change against a database were not run.

@@ -10,7 +10,7 @@ description: How an application's proposal is shown: its name on cards, bells, p
 - A proposed task note is written as the application (`ws_proposal_app_id()`: the key's while it exists, else the person who applies it; or the shared OAuth application). A record-side sentence (an order's cancellation reason) names the person who applied it (`ws_change_sentence()`).
 
 ## Which request rows are proposals?
-- An `oauth:`/`app:` agent on a row no message asked (`message_id` 0, `ws_proposal_where()`, `ws_proposal_row_is()`). A registry app agent's older `app:<ws_agents.id>` request sits on its waking message: before the 2026-12-08 hunt its cards were named after the API application sharing that number (bug-hunt-areas-proposals.md).
+- An `oauth:`/`app:` agent on a row no message asked (`message_id` 0, `ws_proposal_where()`, `ws_proposal_row_is()`). A registry app agent's older `app:<ws_agents.id>` request sits on its waking message: before the 2026-12-08 hunt its cards were named after the API application sharing that number (bug hunt #14483).
 
 ## How does a task's drawer draw it?
 - As a run with `proposal` set (`ws_task_run_is_proposal()`): "Proposed for <person>, <time>" (`dg_proposed`), the person its cards wait for, and no instruction line. Not "<person> asked" with "No instruction: the task itself.": nobody asked, and that read as if the person had handed the task over.

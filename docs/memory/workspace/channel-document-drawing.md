@@ -4,7 +4,7 @@ description: Drawing in words of a document written in a channel as a note: boar
 ---
 
 ## What is it?
-- The drawing the owner chose (2026-12-04, agent channel message 364, `workflow/decisions-made-workspace-56.md`), line by line. Built by plan `plans/workspace-document-note.md`.
+- The drawing the owner chose (2026-12-04, agent channel message 364, `workflow/decisions-made-workspace-56.md`), line by line. Built by plan `workspace-document-note`.
 
 ## Board B1: Insert's "Document"
 1. The writing box's Insert menu gets the item "Document" right after "Table", with the note icon. It is offered where "Write a note" is offered today.
@@ -29,4 +29,4 @@ description: Drawing in words of a document written in a channel as a note: boar
 5. What Word has no part for (a formula cell, a live block) is written as the text the note shows.
 6. No head or foot text, no page numbers; the default font and A4. The file opens in the product's own Word preview without a warning.
 
-Related: docs/memory/plans/workspace-document-note.md, docs/memory/workspace/channel-notes-written.md, docs/memory/workspace/workspace-notes-export.md
+Related: docs/memory/workspace/channel-notes-written.md, docs/memory/workspace/workspace-notes-export.md

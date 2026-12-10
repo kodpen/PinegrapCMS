@@ -14,7 +14,7 @@ description: The share card (og:image drawn from the title, logo and site name):
 - `<PATH><SOFTWARE_DIRECTORY>/get_share_card.php?k=<page|record|product>&i=<id>&s=<32 hex>` (`pg_share_card_root()`), beside `get_file.php`, so `router.php` does not change. No text travels in it. OG1 built it at the site root, where it answered 404; fixed in OG2 before any page printed it.
 - The signature is an HMAC with `ENCRYPTION_KEY` over the kind, the id, the title, the logo's stamp (name, mtime, size), both colours and the site's name: any change of what the card shows is a new address (`pg_share_card_signature()`).
 - The logo's stamp is read from the file alone (`pg_share_card_logo_file()`); whether the host reads it decides only the drawing. #13554: a drawing pause made every card with a logo 404.
-- A logo in the object store signs from its `files` row (`pg_share_card_logo_stored()`) and is fetched only to draw (`pg_share_card_logo_ready()`). A logo over 12 MB is left out; a logo side keeps 1 px. Why: `workflow/bug-hunt-areas-share-card.md`.
+- A logo in the object store signs from its `files` row (`pg_share_card_logo_stored()`) and is fetched only to draw (`pg_share_card_logo_ready()`). A logo over 12 MB is left out; a logo side keeps 1 px. Why: bug hunt #13701.
 - `pg_share_card_address()` gives a page the address and keeps the title it printed in the order file `cache/share/<kind>-<id>.json`: `share-card-order.md`.
 
 ## When is the answer 404?

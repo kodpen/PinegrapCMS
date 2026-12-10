@@ -13,4 +13,4 @@ description: POST /product-groups/variant-sets holds its variant rows against ea
 ## Test?
 - `tests/api_variant_set_rows_test.php`.
 
-Related: docs/memory/commerce/catalog-variant-set-writer.md, docs/memory/workflow/bug-hunt-areas-mcp-job-product.md
+Related: docs/memory/commerce/catalog-variant-set-writer.md

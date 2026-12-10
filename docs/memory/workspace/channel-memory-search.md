@@ -24,4 +24,4 @@ description: Memory search (search= on the two memory lists) and GET /workspace/
 - The fold key is `ws_memory_project_key()`: İ taken as i before lowering, since `mb_strtolower()` makes it i and a combining dot; "İK" and "ik" were two headings and two counts (#12035). 403 / 503 for the general memory as its list. A list with `project` is that project's index.
 - All are MCP tools (route rows); schemas `WorkspaceMemoryIndexEntry` (`snippet` string?) and `WorkspaceMemoryProject`.
 
-Related: docs/memory/workspace/channel-memory.md, docs/memory/workspace/channel-memory-general.md, docs/memory/plans/agent-memory-search.md
+Related: docs/memory/workspace/channel-memory.md, docs/memory/workspace/channel-memory-general.md

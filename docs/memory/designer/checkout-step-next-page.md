@@ -11,6 +11,7 @@ module: checkout_next_page
 - Architect (2026-12-02, PR #12916): a step's next page is missing when it is 0, deleted or in the Recycle Bin (`pg_recycle_page_binned()`), the custom form's rule ([[custom-form-email-and-confirmation-fallbacks]]). Then the step finds the next step's page itself: a designed page holding that step's widget which the visitor may open, one of the step page's design first (`_pg_sw_open_widget_page_name()`), else the site's live classic page of the type (`pg_page_type_live_row()`).
 - Shipping address finds shipping method, shipping method finds billing information, billing information finds order preview (`pg_checkout_next_step_map()`).
 - Architect (2026-12-02): the editor does not make Next page required; no table or column changes.
+- A set Next page that is live but in a folder the shopper may not open (a draft, a member folder) is still used: only 0, deleted or binned counts as missing (architect 2026-12-02, the checkout bug hunt).
 
 ## Where is it used?
 - One function, `pg_checkout_next_page_id($step, $page_id, $next_page_id)` in `includes/fn/checkout_next_page.php` (pure parts: `pg_checkout_next_page_missing()`, `pg_checkout_next_page_pick()`).

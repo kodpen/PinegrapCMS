@@ -12,4 +12,4 @@ module: shipping, store_lookups
 ## Which shipping cut-off counts?
 - `pg_arrival_date_cutoff($day, $method_id)` (`includes/fn/store_lookups.php`): the latest cut-off of the method on an offered arrival date of that day. `get_shipping_methods()`, the forced-method check in `shipping.php` and both lists in `get_shipping_method.php` use it. Before PR #13926 a disabled or ended arrival date on the same day could take the method away.
 
-Related: docs/memory/commerce/checkout-requested-arrival-date.md, docs/memory/workflow/bug-hunt-areas-arrival-dates.md
+Related: docs/memory/commerce/checkout-requested-arrival-date.md

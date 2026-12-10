@@ -6,6 +6,7 @@ description: tools/memory_mirror.php (MS4, #11895): docs/memory mirrored one way
 ## What does it do?
 - `php tools/memory_mirror.php [--dry-run] [--full] [--root=PATH]` writes each memory file as a record of the general memory (channel_id 0, `workspace/channel-memory-general.md`) through the external API, with the key of `PG_WS_SITE`, `PG_WS_KEY`, `PG_WS_SECRET` (`tools/ws_client.php`, as the `ws_*` tools). The application's owner must be able to post in an agent channel, or the routes answer 403.
 - One way: git stays the record (`decisions-made-workspace-49.md`). After a reset of dev one run fills the memory again. Nobody runs it after a landing yet.
+- Moving the record itself out of git is the owner's call, once the mirror has run for a time; the agent channel's last home is meant to be pinegrap.com (plan agent-memory-search, 2026-11-26).
 
 ## What is a record of a file?
 - Project the folder (`workspace`), title the file name without `.md`, text the body without the frontmatter (line ends `\n`, blank lines around it trimmed), tags the frontmatter's `module:` names (one word, at most 32 characters, nine at most) and last the tag `mirror-<10 hex>`.

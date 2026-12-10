@@ -23,4 +23,4 @@ description: Direct messages on first use: the list's "Direct messages are off. 
 ## Which Turkish word?
 - "direkt mesaj" everywhere the Workspace says it ("Direkt mesajda yalnızca mesajlaşılır.", "Direkt mesajlar açık değil."); "doğrudan mesaj" is not used.
 
-Tests: `tests/workspace_direct_first_use_test.php`. Related: docs/memory/workspace/direct-messages-screen.md, docs/memory/plans/first-use-dead-ends.md
+Tests: `tests/workspace_direct_first_use_test.php`. Related: docs/memory/workspace/direct-messages-screen.md

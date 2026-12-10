@@ -16,4 +16,4 @@ description: What an assistant's run on a task reads and may answer once the tas
 - Before, the block carried the title, description and last ten notes of a task to an assistant the channel's managers had just shut out; only the channel id was held back.
 - Test: `tests/workspace_delegation_test.php`.
 
-Related: docs/memory/workspace/agent-tasks.md, docs/memory/workflow/bug-hunt-areas-task-delegation.md
+Related: docs/memory/workspace/agent-tasks.md

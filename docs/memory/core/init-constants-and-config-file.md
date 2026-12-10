@@ -26,6 +26,7 @@ description: Constants defined in init.php (CONFIG_FILE_PATH, OUTPUT_PATH, ECOMM
 - E-mail sending and the Private Label card save values as typed minus control characters and surrounding space (the card through `pg_config_form_value()`, `pg_mail_settings_save()` with the same rule inline); both used to strip `'`, which turned `O'Neil` into `ONeil` (smtp: #741, private label: #800).
 - The Private Label card builds the file with `pg_private_label_config_content()` (`core.php`, fields in `pg_private_label_config_keys()`): empty removes the define, a value equal to the loaded constant leaves the file alone (a hand-written double-quoted line is not duplicated), private label off removes all twelve. Test: `tests/private_label_config_test.php`.
 - The panel prints these values with `h()`: `CONTROL_PANEL_STYLESHEET_URL` (`<link href>`), `LOGO_URL` (`output.php` header and `theme_designer.php` with `PRIVATE_LABEL`; default `assets/images/logo.png`, the square mascot), footer links (`pg_account_menu()`).
+- Only the Unsplash key and the Cloudflare token left config.php for Connections (owner 2026-12-06, `decisions-made-product-181.md`); the other constants stay until the owner opens a later round.
 
 ## Where does a new line go?
 - `pg_config_insert_line()`: before the closing tag at the very end only, or after the last line when the file has none; text that does not start with `<?php` is returned unchanged.

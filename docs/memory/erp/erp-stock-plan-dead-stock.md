@@ -23,4 +23,4 @@ description: When Stock Planning calls a product dead stock (erp_stock_plan_dead
 
 Tests: `tests/erp_stock_plan_forecast_test.php`, `tests/erp_stock_plan_test.php`.
 
-Related: docs/memory/erp/erp-stock-plan-forecast.md, docs/memory/erp/erp-stock-days.md, docs/memory/workflow/bug-hunt-areas-stock-planning.md
+Related: docs/memory/erp/erp-stock-plan-forecast.md, docs/memory/erp/erp-stock-days.md

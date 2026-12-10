@@ -14,4 +14,4 @@ description: Decisions made, product part 101 (2026-11-24 on): the agency summar
 - Yes. His words: "birde dosya istiyoruz ancak metin kutusu çıkıyor onun yerine müşteri siteye direkt dosyaları yükleyebilse nasıl olur? logo ve galeri gibi. tekli veya çoklu seçim ile? dosya mı input mu ajans özeti penceresinde seçeriz".
 - The agency chooses per line in the summary drawer: text, one file or several files.
 - The architect's reading, not his words: a closed folder, the kept file types, 20 files a line, nothing placed on the site by the upload.
-- Plan: `plans/launch-summary-files.md`; the column: `decisions-made-schema-50.md`.
+- Plan: `launch-summary-files`; the column: `decisions-made-schema-50.md`.

@@ -20,7 +20,7 @@ description: İleti Merkezi SMS driver (includes/sms/iletimerkezi.php, PR #3623)
 
 ## When may a send be retried?
 - Only code 429 or 503 (`pg_sms_iletimerkezi_code_retries()`), a bare HTTP 429/503, or a transport error where `pg_sms_http_never_sent()` says nothing left. A timeout after the request, a 500/502/504 (bare or as a JSON code, `pg_sms_iletimerkezi_code_server_error()`) or an unreadable 2xx is `uncertain`, never resent (same rule as `sms-netgsm-driver.md`). 451 is a refusal, not retried: an earlier copy already went.
-- Until the 2026-12-08 hunt a JSON code 429 was a final refusal and a JSON code 500 a clean failure the operator could Retry into a second copy (`workflow/bug-hunt-areas-sms-iletimerkezi.md`).
+- Until the 2026-12-08 hunt a JSON code 429 was a final refusal and a JSON code 500 a clean failure the operator could Retry into a second copy (bug hunt #14545).
 - The sender check: `refused` for a refusal code only; 429, any 5xx, no answer or an unreadable one is "could not ask" (saved unchecked).
 
 Related: docs/memory/platform/sms-provider-layer.md, docs/memory/platform/sms-netgsm-driver.md

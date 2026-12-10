@@ -22,4 +22,4 @@ module: ecommerce
 ## What about a gift whose product is deleted?
 - An offer's gift line (`added_by_offer = 1`) whose product row is gone is taken off the cart by `apply_offers_to_cart()` (`pg_offer_gift_line_product_gone()`). Before, it stayed at price 0 with no product, while a line an offer discounted was already removed when its product went.
 
-Related: docs/memory/commerce/order-completion.md, docs/memory/commerce/offer-gift-lines.md, docs/memory/workflow/bug-hunt-areas-coupons-discounts.md
+Related: docs/memory/commerce/order-completion.md, docs/memory/commerce/offer-gift-lines.md

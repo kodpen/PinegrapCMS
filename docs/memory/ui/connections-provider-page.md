@@ -12,7 +12,7 @@ module: google_cloud
 - "Status" ("Durum"): the state, the application's pill, the site's own accounts (`connections_account_items()`: Check, Connect again, Disconnect), "Connect a Google account" (quiet), then Mailboxes' part (`connections-mailboxes-accounts.md`).
 - "Connection details" ("Bağlantı bilgileri", manager, the screen's gate): `connections_app_form()` with the client, secret, options (Microsoft's tenant) and Google's "Use the Sign in with Google application"; writes return to the page.
 - In it, both redirect addresses (`pg_google_cloud_redirect_addresses()`: Sign in's and `connect.php`'s) each with Copy and the "both must be added" note; a drawer shows one.
-- Panel on another host than the site address: Sign in's address on both (`bug-hunt-areas-google-cloud-setup.md`).
+- Panel on another host than the site address: Sign in's address on both (bug hunt #14616).
 - "Where it is used": `pg_connections_screen_provider_uses()`, each registry service the provider serves by its accounts or as sign-in (`covers.connect`), linking to its page.
 
 ## What does Google's page add?

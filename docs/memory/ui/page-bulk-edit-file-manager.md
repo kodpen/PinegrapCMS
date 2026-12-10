@@ -10,4 +10,4 @@ module: page_bulk
 - Before, every allowed page was counted, audited and stamped, and a refusal replaced the count in the toast (`tests/explorer_handle_bulk_edit_test.php`).
 - It writes styles to the page even while a theme is previewed, as the page screen does; only Modify Selected writes `preview_styles`.
 
-Related: docs/memory/ui/page-bulk-edit.md, docs/memory/workflow/bug-hunt-areas-page-bulk-edit.md
+Related: docs/memory/ui/page-bulk-edit.md

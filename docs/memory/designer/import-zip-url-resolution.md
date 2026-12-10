@@ -19,7 +19,7 @@ description: How the Import ZIP File screen resolves relative references (url_to
 - Dot segments follow RFC 3986 5.2.4 byte by byte: empty segments stay (`x//y.png`), a Latin-1 name resolves, `./g/.` -> `.../g/`. The base path is cut at its last `/` byte (`strrpos()`).
 - An empty reference resolves to the base; a base without a path (`<base href="http://example.com">`) merges from the root.
 - A `<base href>` that gives false: `import_zip.php` keeps the entry's own URL as the base.
-- What differs from the published library, and what was left: `workflow/bug-hunt-areas-url-to-absolute.md`.
+- What differs from the published library, and what was left: bug hunt #14566.
 
 ## How is a tag's reference read and rewritten?
 - Through `pg_imported_tag_pattern($tag, $attribute)` (the first attribute of that name with white space before it) and `pg_imported_tag_set_attribute()` (that one attribute, once, value taken literally). Before #5121 the patterns took the last `src=` of the tag and rewrote every `…src=`, so `<img data-src="photo.jpg" src="placeholder.gif">` came out with both pointing at the placeholder (lazy-loading themes lost their images). Tests: `tests/imported_tag_attribute_test.php`.

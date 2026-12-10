@@ -6,7 +6,7 @@ description: A logic walk (owner 2026-11-29): one screen opened on a sandbox wit
 ## What is a logic walk, and why?
 - Owner (2026-11-29, agent channel message 15991): "bu tarz küçük görünen ama etkileyen mantıksal hataları da tespit etmemiz gerekiyor nasıl bir yol izlemeyi önerirsin? welcome dan başlayalım."
 - "This kind": a count of 48 that stayed after its notifications were deleted, a count on a row that did not explain it, a row he had removed come back (`decisions-made-workspace-53.md`). Code reading finds none: each part did what it was written to do.
-- Architect (2026-11-29): a third round beside the bug hunt (`bug-hunt.md`, the code) and the hunt of a screen (`bug-hunt-areas-11.md`, the look): one screen, one worker, a person's task done on it from start to end.
+- Architect (2026-11-29): a third round beside the bug hunt (`bug-hunt.md`, the code) and the hunt of a screen (`bug-hunt.md`, "What does a hunt of a screen do?", the look): one screen, one worker, a person's task done on it from start to end.
 
 ## Which six questions does it ask?
 - Count: does every number, badge and "N new" open exactly that many rows, and is an action in sight that brings it to zero?
@@ -17,7 +17,7 @@ description: A logic walk (owner 2026-11-29): one screen opened on a sandbox wit
 - State: nothing, one row, many rows; the module switched off; a role that may not see a part.
 
 ## How does a walk work?
-- The architect names the area in the agent channel: a screen and the tasks a person does on it. A coordinator gives it out like a hunt, inside its places; it is not counted in the round of 30 (`bug-hunt-areas-10.md`).
+- The architect names the area in the agent channel: a screen and the tasks a person does on it. A coordinator gives it out like a hunt, inside its places; it is not counted in the round of 30 (`bug-hunt.md`).
 - The worker seeds what the tasks need, so that every count is above zero, opens the screen on a sandbox (`screen-step-opens-screen.md`) and does each task as the person would, once in each state.
 - A fault with one right fix is fixed in the walk's own PR, its failing test first, as a hunt does; the PR's "Screen check" carries the picture before and after, and the body says for each of the six questions what was done and seen.
 - A fault whose fix is a choice (where a count belongs, what a part should show, an old feature not carried over) is not fixed: it is asked of the architect in the agent channel with its picture (`architect-asking.md`). The architect decides it or asks the owner by a poll.
@@ -32,4 +32,4 @@ description: A logic walk (owner 2026-11-29): one screen opened on a sandbox wit
 - Not a finding there: an old dashboard part with no card on the new one, and the Online Engagement card's last visits. The architect plans both.
 - After the plan workspace-notification-places and issue #12514 have landed: the bell with the Workspace list and the main menu's counts.
 
-Related: docs/memory/workflow/bug-hunt.md, docs/memory/workflow/bug-hunt-areas-11.md, docs/memory/workflow/screen-step-opens-screen.md
+Related: docs/memory/workflow/bug-hunt.md, docs/memory/workflow/screen-step-opens-screen.md

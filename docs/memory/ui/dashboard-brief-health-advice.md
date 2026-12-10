@@ -18,4 +18,4 @@ description: The brief's low system health advice (score under 70) names and lin
 - Architect (2026-12-05): it linked "the security checks" to Site Settings > Security > Passwords and sessions, where no check is listed, while the score was usually low because of backup, update, cron, firewall, server rules or permissions. "usually" left the sentence since the check is now known.
 - PR #13668. Tests: `tests/dashboard_brief_health_advice_test.php`.
 
-Related: docs/memory/ui/dashboard-v2-brief.md, docs/memory/workflow/bug-hunt-areas-dashboard-brief.md
+Related: docs/memory/ui/dashboard-v2-brief.md

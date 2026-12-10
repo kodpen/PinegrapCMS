@@ -12,7 +12,7 @@ description: What the Pay With Iyzico return checks before the order is paid: to
 
 ## Why is paymentStatus read?
 - `status` is the request's result. The payment's own is `paymentStatus` (SUCCESS, FAILURE, INIT_THREEDS, CALLBACK_THREEDS, …). A card refused on iyzico's page or a 3-D Secure the buyer never finished still answers success with a payment id and the price.
-- Before (fixed in the iyzico bug hunt, `workflow/bug-hunt-areas-iyzico-driver.md`), such an answer completed the order as paid with no money taken; the token is in iyzico's page address, so a buyer could post it back after a refused card.
+- Before (fixed in the iyzico bug hunt, #13650), such an answer completed the order as paid with no money taken; the token is in iyzico's page address, so a buyer could post it back after a refused card.
 
 ## What was not verified?
 - No iyzico sandbox run: the values follow iyzico's checkout form documentation and the bundled SDK's `PayWithIyzico::getPaymentStatus()`.

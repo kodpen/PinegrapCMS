@@ -25,4 +25,4 @@ description: Products file round trip: fixed headings win over custom field labe
 - `tests/products_file_round_trip_test.php`.
 
 Decision: docs/memory/workflow/decisions-made-product-178.md
-Related: docs/memory/workflow/bug-hunt-areas-product-export.md, docs/memory/platform/list-excel-export-limits.md
+Related: docs/memory/platform/list-excel-export-limits.md

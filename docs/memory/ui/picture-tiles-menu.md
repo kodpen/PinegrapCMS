@@ -31,4 +31,4 @@ description: A picture's menu on the Pictures card (PT3): facts printed with eac
 ## How is it pinned?
 - `tests/product_picture_tiles_test.php`: the facts of a present file, a missing file, an outside address; the tile's attributes and marks; the entries by state and the facts line run in node.
 
-Related: docs/memory/ui/picture-tiles-card.md, docs/memory/ui/picture-tiles-upload-undo.md, docs/memory/plans/product-picture-tiles-screens.md
+Related: docs/memory/ui/picture-tiles-card.md, docs/memory/ui/picture-tiles-upload-undo.md

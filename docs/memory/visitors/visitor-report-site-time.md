@@ -11,7 +11,7 @@ module: site_time_sql
 ## What does pg_site_time_sql() do?
 - `includes/fn/site_time_sql.php`, pure. `pg_site_time_shifts($from, $to, $zone, $now)` lists, from `DateTimeZone::getTransitions()`, the shift (zone offset at that moment minus the session offset `date('Z')` now) per segment of the window, equal neighbours merged.
 - `pg_site_time_sql($column, $format, $from, $to)` gives `FROM_UNIXTIME(col, fmt)` when every shift is 0, `FROM_UNIXTIME(col + d, fmt)` for one shift (a window wholly in the other season), else `FROM_UNIXTIME(CASE WHEN col < t1 THEN col + d0 ... ELSE col + dn END, fmt)`.
-- A shift back is written `CAST(col AS SIGNED) - d`: `order_date` and `start_timestamp` are INT UNSIGNED, and MySQL stops the whole query with "BIGINT UNSIGNED value is out of range" when `col - d` goes below 0 (a 0 timestamp). Signed, such a row reads NULL (bug hunt, see `workflow/bug-hunt-areas-site-time-sql.md`).
+- A shift back is written `CAST(col AS SIGNED) - d`: `order_date` and `start_timestamp` are INT UNSIGNED, and MySQL stops the whole query with "BIGINT UNSIGNED value is out of range" when `col - d` goes below 0 (a 0 timestamp). Signed, such a row reads NULL (bug hunt, see #14630).
 - A row outside the window takes the nearest end's shift, so the window must hold every row the query reads.
 
 ## Which window does the report give it?

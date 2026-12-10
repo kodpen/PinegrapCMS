@@ -14,4 +14,4 @@ description: The task read page's saves (#12491): only the latest answer draws, 
 ## What does a refused tagged record show?
 - The store's sentence under the Tagged records search, with that part open; the focus comes back to the search (`data-ws-tr-key="refs"`). Before, the chip just went back without a word.
 
-Related: docs/memory/workspace/workspace-task-read-page.md, docs/memory/workflow/bug-hunt-areas-task-read.md
+Related: docs/memory/workspace/workspace-task-read-page.md

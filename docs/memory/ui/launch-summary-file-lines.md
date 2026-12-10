@@ -8,7 +8,7 @@ module: launch_summary
 - In the "Agency summary" drawer every line has an "Answer" select: Text, One file, Several files (panel action `launch_summary`, op `kind`; `answer_kind` 0/1/2, `launch-summary-lines.md`). A changed kind clears the line's answer after a confirm; files already sent stay in their folder.
 - On `launch_summary.php` a file line draws the files sent (name, size, a quiet remove) as `.pg-gather` rows and, while the line takes more, a file field (`multiple` for several) with the kept types and the server's limit under it. No textarea. A one-file line with its file drawn has no field.
 - The drawer lists the files sent under the line, each a link through `get_file.php`.
-- Owner asked for it in `workflow/decisions-made-product-101.md`; the column in `workflow/decisions-made-schema-50.md`. LS2 of `plans/launch-summary-files.md`.
+- Owner asked for it in `workflow/decisions-made-product-101.md`; the column in `workflow/decisions-made-schema-50.md`. LS2 of the finished plan `launch-summary-files`.
 
 ## What does an upload check?
 - On the server, whatever the page drew: the link is open (`pg_launch_summary_link_state()`), the form token, the line's kind (`pg_launch_summary_upload_gate()`: `link`, `kind`, `none`, `count`), then each file on its own.

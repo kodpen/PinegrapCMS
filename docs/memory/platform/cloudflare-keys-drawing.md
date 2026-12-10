@@ -10,7 +10,7 @@ description: The drawing of the Unsplash and Cloudflare rows on Connections and 
 
 ## How does a worker read it?
 - Under each board a list of number, part, today, new; a red pin names the line. A step builds every line of its boards and ticks each number in its PR's "Screen check".
-- Where the sheet and `plans/config-keys-to-settings-steps.md` differ the sheet wins. Zone names, figures, dates and the key are examples.
+- Where the sheet and the finished plan `config-keys-to-settings-steps` differ the sheet wins. Zone names, figures, dates and the key are examples.
 
 ## Which board belongs to which step?
 - A, "Unsplash" not connected, the row and its page: CK1. B, the same connected, with "Disconnect" and "Where it is used": CK1.
@@ -27,4 +27,4 @@ description: The drawing of the Unsplash and Cloudflare rows on Connections and 
 - "Traffic" keeps the segmented period control with three choices. "Clear Cloudflare's cache" stays a rose button at the top of "Cache".
 - "Write the cache rule" shows only while the rule is missing or changed, as today; the sheet draws it for its place.
 
-Related: docs/memory/plans/config-keys-to-settings.md, docs/memory/plans/config-keys-to-settings-steps.md, docs/memory/workflow/decisions-made-product-183.md, docs/memory/platform/cloudflare-dns-dialog.md
+Related: docs/memory/workflow/decisions-made-product-183.md, docs/memory/platform/cloudflare-dns-dialog.md

@@ -17,4 +17,4 @@ description: The task timer's guards (PR #11413): a drawer's Stop stops only its
 ## Can one task get two repeat series?
 - No. `ws_recurrence_save()` ties a new series with `ws_recurrence_attach_where()`: only while the task still holds the series it was read with. A save that loses the race deletes its series and answers unchanged.
 
-Related: docs/memory/workspace/workspace-api-task-time.md, docs/memory/workspace/workspace-command-plan-items.md, docs/memory/workflow/bug-hunt-areas-workspace-tasks-time.md
+Related: docs/memory/workspace/workspace-api-task-time.md, docs/memory/workspace/workspace-command-plan-items.md
