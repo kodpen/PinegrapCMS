@@ -1,12 +1,12 @@
 ---
 name: designer-assistant-site-request
-description: The designer Assistant asked about the whole site (SW1, PR #14803): scope site, list_pages, find_text, read_page, 30 pages read, 20 changed and 200 places, the site prompt
+description: The designer Assistant asked about the whole site (SW1, PR #14803): scope site, who answers, list_pages, find_text, read_page, 30 pages read, 20 changed and 200 places, the site prompt
 ---
 
 ## How is a request for the whole site asked?
 - `pg_design_ai_ask()` with `scope` `site` (the panel's `ai_ask` passes `scope`); `node_id` is ignored and `page_id` is only the page the person stands on.
 - The same people may ask (`pg_design_ai_user_may()`), with the same waiting limit per person (`WS_AI_PER_PERSON`).
-- Only Pinegrap AI is asked: with Claude the answer is "Ask Pinegrap AI about the whole site: Claude works on one page at a time." Claude reads pages through the API, which has no site search before SW5.
+- Claude or Pinegrap AI. Claude answers it through the API (`designer-assistant-site-api.md`): `GET /design/search` in place of find_text, and each page's proposal with `set`.
 
 ## How is it stored without a new column?
 - `ws_ai_requests.node_id` holds `PG_DESIGN_AI_SITE` (`*site`); a data-pg id never starts with `*`. `pg_design_ai_is_site_request()` tells it apart; it is still a request from the editor (`pg_design_ai_is_design_request()`).

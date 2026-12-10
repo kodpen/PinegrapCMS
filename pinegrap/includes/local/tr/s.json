@@ -7052,6 +7052,8 @@
     "session token was revoked": "oturum belirteci iptal edilmiş",
     "sessions ended because the email address was blocked ({var:1})": "e-posta adresi engellendiği için oturumlar sonlandırıldı ({var:1})",
     "set": "takım",
+    "set and request_id name two requests; send one of them.": "set ve request_id iki ayrı isteği belirtiyor; bunlardan birini gönderin.",
+    "set names a request for the whole site; a request about one page is sent as request_id.": "set, tüm site için bir isteği belirtir; tek bir sayfa hakkındaki istek request_id ile gönderilir.",
     "set the Paraşüt environment to {var:1}": "Paraşüt ortamını {var:1} olarak ayarladı",
     "set the QuickBooks environment to {var:1}": "QuickBooks ortamını {var:1} olarak ayarladı",
     "set the assistant {var:1} to use the {var:2} connection": "{var:1} asistanını {var:2} bağlantısını kullanacak şekilde ayarladı",

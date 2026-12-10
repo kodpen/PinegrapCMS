@@ -3244,6 +3244,7 @@
     "A reporting tool such as Power BI or Tableau": "Power BI veya Tableau gibi bir raporlama aracı",
     "A request about a street, a service or a bill is answered faster as a citizen request.": "Bir sokak, bir hizmet ya da bir fatura hakkındaki talep, vatandaş talebi olarak daha hızlı yanıtlanır.",
     "A request closed without an answer takes no text, tasks or changes.": "Cevapsız kapatılan bir istek metin, görev ya da değişiklik almaz.",
+    "A request for the whole site changes at most {var:1} pages.": "Tüm site için bir istek en çok {var:1} sayfayı değiştirir.",
     "A request from a note is answered with text only: no tasks, no changes.": "Nottan gelen istek yalnız metinle yanıtlanır: görev de değişiklik de önerilmez.",
     "A request from the Page Design Studio is answered with text only; the page change is proposed with POST /design/pages/{id}/proposals.": "Sayfa Tasarım Stüdyosu'ndan gelen istek yalnız metinle yanıtlanır; sayfa değişikliği POST /design/pages/{id}/proposals ile önerilir.",
     "A request is not a booking: the fitter reads it and writes back with a time.": "Talep bir randevu değildir: fit uzmanı okur ve bir saatle yanıt yazar.",

@@ -433,8 +433,8 @@ function ws_api_claude_request_present($viewer, $row)
         $design = array(
             'page_id'     => (int) $row['page_id'],
             'page_name'   => is_array($page) ? (string) $page['page_name'] : '',
-            'node_id'     => (string) $row['node_id'],
-            'scope'       => ((string) $row['node_id'] !== '') ? 'node' : 'page',
+            'node_id'     => pg_design_ai_is_site_request($row) ? '' : (string) $row['node_id'],
+            'scope'       => pg_design_ai_is_site_request($row) ? 'site' : (((string) $row['node_id'] !== '') ? 'node' : 'page'),
             'from_editor' => $from_editor,
         );
     }
