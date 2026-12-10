@@ -333,6 +333,6 @@ function test_agent_guide_tool_guidance_line()
 		pg_assert_same(($topic === '') ? '' : 'Guide: ' . $topic . '.', $line, $route_id);
 	}
 
-	pg_assert_contains('Read the form\'s fields first', pg_mcp_tool_guidance('forms.submission_create'), 'the form line stays');
+	pg_assert_contains('Answers go by field name, as forms_fields', pg_mcp_tool_guidance('forms.submission_create'), 'the form line stays');
 	pg_assert_same('', pg_mcp_tool_guide_line('meta.read'), 'start names no tools of its own');
 }
