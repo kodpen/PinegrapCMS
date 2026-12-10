@@ -67,3 +67,64 @@ function test_explorer_short_link_destination_columns()
 		pg_explorer_short_link_destination_columns(array('product_id' => 7, 'product_group_id' => 3)),
 		'product link keeps its product and group, in the written order');
 }
+
+// A copy is a new link, so it is held to the checks a new one is: the request
+// read back from the stored row names the same destination, with the page in
+// the field its type uses.
+function test_explorer_short_link_copy_request()
+{
+	pg_assert_same(
+		array('destination_type' => 'page', 'page_id' => '4', 'catalog_page_id' => '', 'catalog_detail_page_id' => '', 'product_group_id' => '0', 'product_id' => '0', 'url' => '', 'file_id' => '0'),
+		pg_explorer_short_link_copy_request(array('destination_type' => 'page', 'page_id' => 4, 'product_group_id' => 0, 'product_id' => 0, 'url' => '', 'file_id' => 0), 'standard'),
+		'page link');
+
+	pg_assert_same(
+		array('destination_type' => 'product_group', 'page_id' => '', 'catalog_page_id' => '9', 'catalog_detail_page_id' => '', 'product_group_id' => '3', 'product_id' => '0', 'url' => '', 'file_id' => '0'),
+		pg_explorer_short_link_copy_request(array('destination_type' => 'product_group', 'page_id' => 9, 'product_group_id' => 3, 'product_id' => 0, 'url' => '', 'file_id' => 0), 'catalog'),
+		'product group link on a catalog page');
+
+	pg_assert_same(
+		array('destination_type' => 'product', 'page_id' => '', 'catalog_page_id' => '', 'catalog_detail_page_id' => '9', 'product_group_id' => '0', 'product_id' => '7', 'url' => '', 'file_id' => '0'),
+		pg_explorer_short_link_copy_request(array('destination_type' => 'product', 'page_id' => 9, 'product_group_id' => 0, 'product_id' => 7, 'url' => '', 'file_id' => 0), 'catalog_detail'),
+		'product link');
+
+	pg_assert_same(
+		array('destination_type' => 'file', 'page_id' => '', 'catalog_page_id' => '', 'catalog_detail_page_id' => '', 'product_group_id' => '0', 'product_id' => '0', 'url' => '', 'file_id' => '12'),
+		pg_explorer_short_link_copy_request(array('destination_type' => 'file', 'page_id' => 0, 'product_group_id' => 0, 'product_id' => 0, 'url' => '', 'file_id' => 12), ''),
+		'file link');
+}
+
+// Duplicate (and paste) refused a copy only for a one-time link: a link to a
+// page, product, group or file in the Recycle Bin was copied into a new link
+// to it, which Create refuses.
+function test_explorer_short_link_duplicate_checks_the_destination()
+{
+	$handlers = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_short_links.php');
+	$start = strpos($handlers, 'function pg_explorer_handle_short_link_duplicate(');
+	$body = substr($handlers, $start, strpos($handlers, 'function pg_explorer_handle_short_link_delete(') - $start);
+
+	pg_assert_contains('pg_short_link_read_request(pg_explorer_short_link_copy_request(', $body, 'the copy is read as a new link');
+	pg_assert_true(strpos($body, "pg_short_link_read_request(") < strpos($body, 'INSERT INTO short_links'), 'checked before the row is written');
+}
+
+// A short link in the Recycle Bin keeps its name and is off the list: Rename
+// and the window's name field said only "already in use", pointing at no link
+// the screen shows. They say what the classic screens say.
+function test_explorer_short_link_name_held_in_the_bin()
+{
+	$handlers = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_short_links.php');
+
+	foreach (array('pg_explorer_handle_short_link_rename(' => 'function pg_explorer_handle_short_link_update(', 'pg_explorer_handle_short_link_update(' => 'function pg_explorer_handle_short_link_duplicate(') as $from => $to) {
+		$start = strpos($handlers, 'function ' . $from);
+		$body = substr($handlers, $start, strpos($handlers, $to) - $start);
+
+		pg_assert_contains('pg_explorer_short_link_name_taken($short_link_name, $short_link_row[\'id\'])', $body, $from . ' names a binned holder');
+		pg_assert_false(strpos($body, "lang('The name that you entered is already in use") !== false, $from . ' has no plain message of its own');
+	}
+
+	$start = strpos($handlers, 'function pg_explorer_short_link_name_taken(');
+	pg_assert_true($start !== false, 'helper defined');
+	$body = substr($handlers, $start, 900);
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');", $body, 'asks the classic form');
+	pg_assert_contains('pg_short_link_form_name_binned(', $body, 'the classic check');
+}

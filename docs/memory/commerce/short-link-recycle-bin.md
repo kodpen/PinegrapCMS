@@ -30,7 +30,8 @@ pages and files by folder: the bin folder or a folder sent into it
   link's target is not on the cached lists.
 - Save refuses any other binned target ("The page is in the Recycle Bin.
   Restore it in the File Manager or choose another page." and the product,
-  group, file twins): create always; change unless it is the stored one
+  group, file twins): create and the File Manager's Duplicate/Paste (#14815)
+  always; change unless it is the stored one
   (`pg_short_link_read_request($request, $user, $current)`; classic edit
   compares with `$short_link`; the API passes its stored `$row`).
 - Symptom before (#482 for products/groups, #487 for pages/files): the

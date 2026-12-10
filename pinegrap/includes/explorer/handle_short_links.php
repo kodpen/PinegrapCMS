@@ -35,6 +35,44 @@ function pg_explorer_short_link_destination_columns($read_columns)
     return $short_link_columns;
 }
 
+// The wizard's request a stored link would post, for pg_short_link_read_request():
+// a copy is a new link and is held to the checks Create applies, so a link
+// whose page, product, group or file is in the Recycle Bin is not copied into a
+// new link to it. The page goes to the field its destination type and the
+// page's type use (pg_short_link_page_slots()). Pure.
+function pg_explorer_short_link_copy_request($row, $page_type)
+{
+    $slots = pg_short_link_page_slots($row['destination_type'], $row['page_id'] ?? 0, $page_type);
+    $page = function ($slot) use ($slots) {
+        return ($slots[$slot] > 0) ? (string) $slots[$slot] : '';
+    };
+
+    return array(
+        'destination_type' => (string) $row['destination_type'],
+        'page_id' => $page('page'),
+        'catalog_page_id' => $page('catalog_page'),
+        'catalog_detail_page_id' => $page('catalog_detail_page'),
+        'product_group_id' => (string) (int) ($row['product_group_id'] ?? 0),
+        'product_id' => (string) (int) ($row['product_id'] ?? 0),
+        'url' => (string) ($row['url'] ?? ''),
+        'file_id' => (string) (int) ($row['file_id'] ?? 0));
+}
+
+// What Rename and the window's name field say when the name is taken. A short
+// link in the Recycle Bin keeps its name and is off the list, so the classic
+// screens' message (pg_short_link_form_name_binned()) points at the bin rather
+// than at a link the screen does not show.
+function pg_explorer_short_link_name_taken($name, $short_link_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
+
+    if (pg_short_link_form_name_binned($name, $short_link_id)) {
+        return lang('A short link in the Recycle Bin has this name: restore it, or delete it for good, in the File Manager.');
+    }
+
+    return lang('The name that you entered is already in use, so please enter a different name.');
+}
+
 // ── Short links: the names that stand for something else ─────────
 function pg_explorer_handle_short_links_list($type, $request, $user)
 {
@@ -309,7 +347,7 @@ function pg_explorer_handle_short_link_rename($type, $request, $user)
             'ignore_item_id' => $short_link_row['id'],
             'ignore_item_type' => 'short_link')) == false) {
 
-        respond(array('status' => 'error', 'message' => lang('The name that you entered is already in use, so please enter a different name.')));
+        respond(array('status' => 'error', 'message' => pg_explorer_short_link_name_taken($short_link_name, $short_link_row['id'])));
     }
 
     // A new name can be the address the link sends visitors to, or a
@@ -395,7 +433,7 @@ function pg_explorer_handle_short_link_update($type, $request, $user)
                 respond(array(
                     'status' => 'error',
                     'field' => 'name',
-                    'message' => lang('The name that you entered is already in use, so please enter a different name.')));
+                    'message' => pg_explorer_short_link_name_taken($short_link_name, $short_link_row['id'])));
             }
 
             $short_link_sql_name = "name = '" . e($short_link_name) . "',";
@@ -498,6 +536,16 @@ function pg_explorer_handle_short_link_duplicate($type, $request, $user)
         // is made new, with an address of its own.
         if ((string) $short_link_row['name'] === '') {
             $short_link_failed[] = lang('A one-time link cannot be copied. Create a new one.');
+            continue;
+        }
+
+        // Its destination is checked as Create checks a new one: gone or in
+        // the Recycle Bin, the copy is refused with the reason.
+        $short_link_page_type = ((int) $short_link_row['page_id'] > 0) ? (string) db_value("SELECT page_type FROM page WHERE page_id = '" . e((int) $short_link_row['page_id']) . "'") : '';
+        $short_link_read = pg_short_link_read_request(pg_explorer_short_link_copy_request($short_link_row, $short_link_page_type), $user);
+
+        if (isset($short_link_read['error'])) {
+            $short_link_failed[] = $short_link_read['message'];
             continue;
         }
 
