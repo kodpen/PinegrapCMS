@@ -16,4 +16,4 @@ description: approve_affiliate.php draws its request card, Summary and save bar 
 - The Cancel button is gone: the back arrow and the breadcrumb lead back (`back-arrow-no-copies.md`).
 
 ## Which website is linked?
-- `pg_approve_affiliate_form_website_url()`: an `http://`/`https://` address as typed, a bare host with `https://` before it; another scheme (`javascript:`, `data:`), a `//host` start or text with spaces is printed as plain text. The website is what a visitor typed in the sign-up form.
+- `pg_approve_affiliate_form_website_url()`: an `http://`/`https://` address as typed, a bare host with `https://` before it, a host with a dot (or localhost) and a port too (`example.com:8080/shop`; before, it read as a scheme and was printed as text); another scheme (`javascript:`, `data:`), a `//host` start or text with spaces is printed as plain text. The website is what a visitor typed in the sign-up form.
