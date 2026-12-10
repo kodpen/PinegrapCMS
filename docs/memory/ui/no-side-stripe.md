@@ -1,27 +1,26 @@
 ---
 name: no-side-stripe
-description: No coloured bar on a card's or a row's left edge: the three looks that replace it (Chosen item, Card of a kind, State badge on the Design examples screen) and check_look's bar count (SS1 #14744)
+description: No coloured bar on a left edge: the looks that replace it (Chosen item, Card of a kind, State badge on Design examples) and the quotation line that stays
 ---
 
 ## What replaces the coloured bar on a left edge?
-- Owner (2026-12-10, `workflow/decisions-made-product-197.md`): no card or row in the panel, the Workspace or the designer's own screens carries one. Each meaning has a look on the Design examples screen (`design_examples.php`, `pg_look_examples_no_bar_sections()`), recipes in the "Look A: without a side bar." block of `backend.src.css`.
-- Chosen item ("Chosen item"): `.pg-chosen`, a light accent fill (`--pg-tint-select`, stronger than hover in both themes) and a 1 px inset frame in the accent; `.pg-chosen-fill`, the fill alone and the heavier name, for a side list's link. Inset, so nothing moves. The item carries `aria-current="true"` (`"page"` for a link to a screen).
-- Card of a kind ("Card of a kind"): `.pg-kind-card` (1 px border colour frame, `--pg-kind-radius` or the card radius), head `.pg-kind-head` with a `.pg-icon-tile` and `.pg-kind-name` holding `.pg-kind-label` (the kind's word in the tone's text colour) over the title; `.pg-kind-body` under it. The tone class (`.pg-tone-*`) sits on the card. A bar across a list's top (pinned, open) is `.pg-kind-strip`: full width, quiet fill, icon first, `.pg-kind-strip-text`.
-- State ("State badge"): `.pg-pill` with the state's tone and word beside the title ("Urgent" rose, "High" amber); with no room `.pg-state-dot` (8 px, `role="img"`, the word as `aria-label` and `title`); unread `.pg-unread-title` with `.pg-unread-dot` first; a status line `.pg-status-line`, quiet text, icon first.
-- What stays: a quotation's 2 px line in the border colour, a drag's drop line, a gap in the surface colour between segments, and the list tables' shown-row accent edge until the owner answers (`list-table-modern-look.md`).
-- The designer's own screens (SS5 #14765) take the same looks in their own tokens: `designer/designer-screens-without-side-bar.md`.
+- Owner (2026-12-10, `workflow/decisions-made-product-197.md`): no card or row in the panel, the Workspace or the designer's own screens carries one. A bar said one of three things; each has a look on the Design examples screen (`design_examples.php`, `pg_look_examples_no_bar_sections()`), recipes in the "Look A: without a side bar." block of `backend.src.css`.
+- Every place takes the look from there, never draws it again. The card or row keeps its size, padding and radius (the look is inset, nothing moves); colours are tokens; no look says its meaning by colour alone.
 
-## How are bars counted?
-- `pg_look_bar_count()` in `tools/look_rules.php`: a rule drawing the left or inline-start edge 2 px or wider in a colour (`border-left`, `border-inline-start`, their `-width` with a colour in the same rule), a rule recolouring that edge with a token, or `box-shadow: inset <n>px 0 0` with n ≥ 2. The look's own blocks are counted too.
-- Not a bar: a line token colour (`--pg-border-color*`, `--pg-rule`, any `*-line`, the designer's `--sd-panel-border`, `--sd-input-border`, `--sd-border*` since SS5 #14765), a surface token (`--pg-bg-*`, `--pg-surface*`, `--pgie-surface`), transparent, a `var()` width, under 2 px, a selector naming a drag or a drop. Tests on small sheets: `tests/check_look_test.php`.
-- Sheets (`pg_look_bar_stylesheets()`): the panel stylesheets of `look-check.md`, plus `workspace_guest.css`, `workspace_approval.css` and the designer's `style_designer.css`, `style_designer_theme_drawer.css`, `style_designer_console.css` (bar only there).
-- `tools/check_look.php` keeps `bar` per sheet in `check_look_baseline.json`: a new bar fails, a removed one is a notice and `--update` lowers it. `php tools/check_look.php --bars assets/css/<file>.css` lists a sheet's bars by selector.
+## Which look for which meaning?
+- Chosen item ("Chosen item": a note in a list, a channel or person in a side list, a settings link): `.pg-chosen`, a light accent fill (`--pg-tint-select`, stronger than hover in both themes) and a 1 px inset frame in the accent; `.pg-chosen-fill`, the fill alone and the heavier name, for a side list's link without a frame. Hover stays the quiet fill. The item carries `aria-current="true"` (`"page"` for a link to a screen).
+- Card of a kind (a decision, a shared note, a link preview, a check-in): `.pg-kind-card` (1 px border colour frame, `--pg-kind-radius` or the card radius), head `.pg-kind-head` with a `.pg-icon-tile` and `.pg-kind-name` holding `.pg-kind-label` (the kind's word in the tone's text colour) over the title; `.pg-kind-body` under it; the tone class (`.pg-tone-*`) on the card.
+- A bar across a list's top (pinned, open) is `.pg-kind-strip`: full width, quiet fill, icon first, `.pg-kind-strip-text`.
+- State ("State badge": urgent, high, unread, a log entry's level): `.pg-pill` with the state's tone and word beside the title ("Urgent" rose, "High" amber); with no room `.pg-state-dot` (8 px, `role="img"`, the word as `aria-label` and `title`); unread `.pg-unread-title` with `.pg-unread-dot` first; a message's status line `.pg-status-line`, quiet text, icon first.
+- A state said by the bar alone gets a word a screen reader reads: the badge's word or `aria-current`.
 
-## Which places took the looks?
-- `ui/no-side-stripe-places.md`: the Workspace's cards of a kind (SS2 #14761), the chosen items (SS3 #14787) and the states (SS4).
+## What stays on a left edge?
+- A quotation: a quoted or forwarded message (`.ws-msg-quote`, `.ws-fwd`), a block quote, a mail signature, the quote in a sent mail (`mail_compose.php`, `#d0d7de` as mail takes no tokens): a 2 px line in the border colour, square ends, no radius, no frame. Never the accent or a state colour, hover included.
+- A guide line of a nested list in the border colour (`.ws-side-subgroup`; the group's colour is on its icon tile), a drag's drop line, a transparent edge kept for a hover, a gap in the surface colour between segments (`pg_visitors.src.css`, `pg_image_editor.src.css`).
+- The list tables' shown-row accent edge until the owner answers (`list-table-modern-look.md`, `decisions-made-product-197.md`).
+- Out of the rule: site output (design templates, site widgets, the Messages node's "accent" look in `designer_messages.php`, `generate_system_theme_css.php`), exported documents, `excel_reader2.php`.
 
-## What is the count now?
-- SS1 (2026-12-10): 58. After SS2 (#14761), SS5 (#14765), SS3 (#14787) and SS4: `backend.src.css` 5 (listed in `no-side-stripe-places.md`), `style_designer.css` 0, `workspace_guest.css` 0, `ws_today.src.css` 0, `pg_visitors.src.css` 0 counted against a baseline of 2. SS6 takes the rest down.
-- The Design examples screen draws no bar of its own; its "Workspace list row" pattern shows the side menu's `.ws-channel-link.active` (raised fill, no edge).
+## Where are the rest?
+- How bars are counted and the count now: `no-side-stripe-count.md`. Which places took which look: `no-side-stripe-places.md`. The designer's own screens: `designer/designer-screens-without-side-bar.md`.
 
-Related: docs/memory/ui/no-side-stripe-places.md, docs/memory/ui/look-check.md, docs/memory/ui/look-design-examples.md
+Related: docs/memory/ui/no-side-stripe-count.md, docs/memory/ui/no-side-stripe-places.md, docs/memory/ui/look-design-examples.md

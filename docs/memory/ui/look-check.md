@@ -6,7 +6,7 @@ description: tools/check_look.php (#8905): off-recipe CSS sizes, weights, colour
 ## What does it count?
 - In the panel stylesheets of `pg_look_stylesheets()` (`tools/look_rules.php`): `backend.src.css`, `pg_dash.src.css`, `pg_visitors.src.css`, `ws_today.src.css`, `pg_image_editor.src.css`, `pg_tour.css`, `pg_datetime.css`.
 - `size`: a `font-size` in px, rem or pt that is not on the scale (11, 12, 13, 14, 15, 17, 24 px; rem at 16 px). `weight`: a `font-weight` other than 400, 500, 550, 650 or `normal`. `colour`: each hex, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `white` or `black` in a value.
-- `bar`: a coloured bar on a left edge, also in guest, approval and designer sheets (`no-side-stripe.md`).
+- `bar`: a coloured bar on a left edge, also in guest, approval and designer sheets (`no-side-stripe-count.md`).
 - Skipped: comments, custom property declarations (they define tokens), the look's own blocks, relative sizes (em, %, keywords), anything read through `var()`, the `font` shorthand, inline `<style>` blocks of PHP screens.
 - A look block is a banner comment opening with a row of `=` and naming `Look A:`; it runs to the next banner or the end of the file. A new recipe block gets such a banner.
 

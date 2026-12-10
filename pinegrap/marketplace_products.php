@@ -1983,9 +1983,6 @@ a.mpp-title:hover { text-decoration: underline; }
 	border-radius: var(--pg-radius-lg); background: var(--pg-card-bg); transition: border-color .15s, opacity .2s; }
 .mpa-card:has(.mpa-check:checked) { border-color: var(--pg-primary); box-shadow: 0 0 0 1px var(--pg-primary); }
 .mpa-card.is-busy { opacity: .55; pointer-events: none; }
-.mpa-card.is-ready { border-left: 3px solid var(--pg-success); }
-.mpa-card.is-error { border-left: 3px solid var(--pg-danger); }
-.mpa-card.is-missing { border-left: 3px solid var(--pg-warning); }
 .mpa-check { position: absolute; top: 18px; left: 18px; z-index: 1; width: 1.2em; height: 1.2em; }
 .mpa-card .mpp-img-btn, .mpa-card > .mpp-img { width: 100%; }
 .mpa-card .mpp-img { width: 100%; height: auto; aspect-ratio: 4 / 3; flex: none; }

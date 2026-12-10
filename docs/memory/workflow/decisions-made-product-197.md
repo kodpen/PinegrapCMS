@@ -26,4 +26,4 @@ description: Decisions made, product part 197 (2026-12-10): the coloured bar on 
 ## What is the architect's part, not his words?
 - The three looks are drawn once on the Design examples screen and every place takes them from there.
 - `tools/check_look.php` counts the bars per stylesheet with the baseline that may only fall, so a new one fails.
-- Plan: `plans/side-stripe.md`, the looks in words `plans/side-stripe-recipes.md`.
+- The looks and what stays: `ui/no-side-stripe.md`; the count: `ui/no-side-stripe-count.md`.

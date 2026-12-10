@@ -272,13 +272,14 @@ function pg_site_log_list_row($entry)
     $location = $entry['log_location'] ?? h(lang('Database'));
     $class = 'unselectable';
 
-    if ($type === 'site') {
-        $badge = '<span title="' . $location . '" class="badge theme-success me-1">' . lang('Site Log') . '</span>';
-    } else {
-        // The warning badge needs dark text: white is unreadable on yellow.
-        $class .= ($type === 'warn') ? ' pg-log-row-warn' : ' pg-log-row-error';
-        $badge = '<span title="' . $location . '" class="badge ' . (($type === 'warn') ? 'theme-warning fg-black' : 'theme-danger') . ' me-1">' . h(lang('Error Log')) . '</span>';
-    }
+    // The type is the state badge: its word says the kind of entry, a
+    // warning apart from an error, the same words as the type filter.
+    $pills = array(
+        'site' => array('pg-tone-teal', lang('Site Log')),
+        'warn' => array('pg-tone-amber', lang('Warning')),
+        'error' => array('pg-tone-rose', lang('Error Log')),
+    );
+    $badge = '<span title="' . $location . '" class="pg-pill ' . $pills[$type][0] . ' me-1">' . h($pills[$type][1]) . '</span>';
 
     return array('id' => (string) $entry['log_id'], 'class' => $class, 'cells' => array(
         'time' => pg_list_cell_export(pg_list_cell(get_relative_time(array('timestamp' => $entry['log_timestamp'])), '', array('data-pg-sort-value' => (string) (int) $entry['log_timestamp'])), 'datetime', pg_list_export_time($entry['log_timestamp'] ?? null)),

@@ -583,7 +583,7 @@ $rail_row = function ($href, $current, $icon, $name, $count, $share, $mark = '',
         $rail_current = array('icon' => $icon, 'name' => $name, 'count' => $count);
     }
 
-    return '<a class="pg-tr-rail-row' . ($current ? ' active" aria-current="page' : '') . '" href="' . h($href) . '"' . ($page ? ' data-pg-tr-page="1"' : '') . '>'
+    return '<a class="pg-tr-rail-row' . ($current ? ' active pg-chosen-fill" aria-current="page' : '') . '" href="' . h($href) . '"' . ($page ? ' data-pg-tr-page="1"' : '') . '>'
         . (($icon !== '') ? '<i class="bi ' . h($icon) . '" aria-hidden="true"></i>' : '')
         . '<span class="pg-tr-rail-name"' . (($title !== '') ? ' title="' . h($title) . '"' : '') . '>' . $name . '</span>'
         . '<span class="pg-tr-rail-count pg-tabular">' . $count . '</span>'
@@ -1229,7 +1229,6 @@ echo pg_page_shell(array(
     .pg-tr-rail-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 14px 8px 4px; color: var(--pg-fg-3); }
     .pg-tr-rail-row { position: relative; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 6px 8px 9px; border-radius: 9px; color: var(--pg-fg-body); text-decoration: none; }
     .pg-tr-rail-row:hover { background: var(--pg-quiet); }
-    .pg-tr-rail-row.active { background: color-mix(in srgb, var(--pg-accent) 10%, transparent); box-shadow: inset 3px 0 0 var(--pg-accent); }
     .pg-tr-rail-row > .bi { flex: none; color: var(--pg-fg-2); }
     .pg-tr-rail-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pg-tr-rail-count { flex: none; color: var(--pg-fg-2); font-size: var(--pg-text-meta); }

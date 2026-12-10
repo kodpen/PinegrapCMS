@@ -28,7 +28,7 @@ function test_current_state_translations_links()
 	pg_assert_contains("(\$code === \$language) ? ' active\" aria-current=\"page' : ''", $source, 'language menu');
 	pg_assert_contains("(\$key === \$filter) ? ' active\" aria-current=\"true' : ''", $source, 'filter tiles');
 	// The rail's rows are drawn by one closure: the current one is marked there.
-	pg_assert_contains("(\$current ? ' active\" aria-current=\"page' : '')", $source, 'rail row');
+	pg_assert_contains("(\$current ? ' active pg-chosen-fill\" aria-current=\"page' : '')", $source, 'rail row: the Chosen item fill and aria-current');
 	// All texts only with no page and no group: a chosen group is the one current row.
 	pg_assert_contains("(\$page_id === 0) && (\$group === ''), 'bi-collection'", $source, 'all texts');
 	pg_assert_contains("\$pid === \$page_id, ", $source, 'page list');
