@@ -248,6 +248,8 @@ function designer_panels_html_tree_js()
 		. ' this.classList = new Cls(["sd-ht-row"].concat(opts.cls || [])); this.chev = null; this.scrolled = 0;'
 		. ' if (opts.chev) { this.chev = { parentNode: this, classList: new Cls([opts.chev === "down" ? "bi-chevron-down" : "bi-chevron-right"]) }; } }'
 		. 'HtRow.prototype.scrollIntoView = function () { this.scrolled++; };'
+		. 'HtRow.prototype.setAttribute = function (k, v) { this[k] = String(v); };'
+		. 'HtRow.prototype.removeAttribute = function (k) { delete this[k]; };'
 		. 'function HtPanel(rows) { this.rows = rows; }'
 		. 'HtPanel.prototype.querySelectorAll = function (sel) {'
 		. ' var m = sel.match(/data-nid="([^"]*)"/);'
@@ -277,6 +279,7 @@ function test_designer_selection_html_tree_in_place()
 		. 'panel.getClientRects = function () { return [1]; }; panel.closest = function () { return null; }; hosts["sd-html-tree"] = panel;'
 		. 'var res = {};'
 		. 'selectedNode = b; res.ok = _sdHtmlTreeSelectInPlace(); res.marked = marked(panel); res.scrolled = rows[2].scrolled;'
+		. ' res.current = rows.filter(function (r) { return r["aria-current"] === "true"; }).map(function (r) { return r.nid; });'
 		. 'selectedNode = tree; tree.type = "root"; res.root = _sdHtmlTreeSelectInPlace(); res.rootMarked = rows.filter(function (r) { return r.classList.contains("sd-ht-selected"); }).length;'
 		. 'selectedNode = b;'
 		. '_sdEditEpoch++; res.edited = _sdHtmlTreeSelectInPlace(); panel._sdHtEpoch = _sdEditEpoch;'
@@ -296,6 +299,7 @@ function test_designer_selection_html_tree_in_place()
 	pg_assert_same(true, $answer['ok'], 'a current tree is marked in place');
 	pg_assert_same(array('b'), $answer['marked'], 'the old row loses the mark, the new row gets it');
 	pg_assert_same(1, $answer['scrolled'], 'the new row is scrolled into view');
+	pg_assert_same(array('b'), $answer['current'], 'only the chosen row carries aria-current');
 	pg_assert_same(true, $answer['root'], 'the root is marked in place');
 	pg_assert_same(2, $answer['rootMarked'], 'on the <html> and <body> rows');
 	pg_assert_same(false, $answer['edited'], 'a tree drawn before the last edit is drawn whole');
