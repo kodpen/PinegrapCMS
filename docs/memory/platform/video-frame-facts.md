@@ -1,11 +1,11 @@
 ---
 name: video-frame-facts
-description: A video's frame and facts (length, size, codecs) by the host's ffmpeg (VF1, #14731): ?w=&f=webp on an MP4 or WebM in Files, data/cache/img, 404 without ffmpeg
+description: A video's frame and facts (length, size, codecs) by the host's ffmpeg (#14731): ?w=&f=webp on an MP4 or WebM in Files, data/cache/img, 404 without ffmpeg
 module: video_frame
 ---
 
 ## What is it for?
-- Owner (2026-12-09, `workflow/decisions-made-product-196.md`): a video's cover frame and length in Files, the pickers and the Workspace; plan `plans/video-frame.md`. VF1 (#14731) built the reader and the address; the Workspace asks for it (#14734). Upload read: `video-frame-upload-warning.md`.
+- Owner (2026-12-09, `workflow/decisions-made-product-196.md`): a video's cover frame and length in Files, the pickers and the Workspace; the whole feature: `video-frame.md`. Upload read: `video-frame-upload-warning.md`.
 
 ## How is a frame asked for?
 - On the video's own address: `/clip.mp4?w=320&f=webp` (`pg_video_frame_request()`: `f=webp` is required, `w` optional, 0 = the video's own width). A width alone, or `f=avif`, sends the video as before.

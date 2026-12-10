@@ -6,7 +6,7 @@ module: picture_translation
 
 ## Which video places does the page pass swap?
 - Since #14681: a `video`'s `src`, a `source`'s `src` ending in `mp4` or `webm`, and the `content` of `<meta property="og:video">` (also `:url`, `:secure_url`) point at the language's copy where its row is drawn.
-- A `video`'s `poster` takes a picture or a video (`any`) since VF4 (#14735): a poster naming a site MP4 or WebM, the video's own frame (`?w=1440&f=webp`, the designer's "Use a frame of the video", `designer/designer-video-item.md`), points at the language's copy with `w` and `f` kept, so the copy's own frame is shown.
+- A `video`'s `poster` takes a picture or a video (`any`) since #14735: a poster naming a site MP4 or WebM, the video's own frame (`?w=1440&f=webp`, the designer's "Use a frame of the video", `designer/designer-video-item.md`), points at the language's copy with `w` and `f` kept, so the copy's own frame is shown.
 - The same address rule, `?v=<drawn_at>` stamp and folder join (`p.folder = f.folder`) as a picture's (`picture-text-translation-page.md`); `get_file.php` already answers ranges for any file.
 
 ## Which kind does each place take?

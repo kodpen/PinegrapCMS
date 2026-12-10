@@ -13,7 +13,7 @@ description: Palette > Content > Video: a <video> with controls, no autoplay; it
 - A src or poster bound to a record field (in a widget, [[bound-media-src]]) shows "From a record field" instead of its field; it is edited in the Data panel.
 
 ## What does "Use a frame of the video" do?
-- Since VF4 (#14735): a switch under Poster image, help text "The cover follows the video, in every language." On, the poster is the file's own frame, `<file>?w=1440&f=webp` (`_sdVideoFramePoster()`), answered by `get_file.php` (`platform/video-frame-facts.md`); the Poster image row is hidden and the canvas shows the frame.
+- Since #14735: a switch under Poster image, help text "The cover follows the video, in every language." On, the poster is the file's own frame, `<file>?w=1440&f=webp` (`_sdVideoFramePoster()`), answered by `get_file.php` (`platform/video-frame-facts.md`); the Poster image row is hidden and the canvas shows the frame.
 - Offered only while the file is this site's MP4 or WebM, root-relative right below the site path (`_sdVideoFrameSource()`, the page pass's rule), the server reads frames (`sdDesign.videoFrames` = `pg_ffmpeg_can()['clips']`, `includes/designer_screen.php`), and neither src nor poster is bound. Else the panel is as before.
 - The switch reads the poster: on when it equals the frame address of the current file (`_sdVideoUsesFrame()`). A new file picked while on moves the poster to the new file's frame, or clears it for a file with no frame. Off clears the poster.
 - In another language the page pass swaps that poster with the video's copy (`core/picture-text-translation-page-video.md`), so each language shows its own copy's frame.

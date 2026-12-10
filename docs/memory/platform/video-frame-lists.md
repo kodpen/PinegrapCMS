@@ -1,11 +1,11 @@
 ---
 name: video-frame-lists
-description: A video's frame, play mark and length in the File Manager, the picker (Workspace paperclip too) and the Artifact Canvas's video list (VF2, #14733); where the length comes from, the fallback icon
+description: A video's frame, play mark and length in the File Manager, the picker (Workspace paperclip too) and the Artifact Canvas's video list (#14733); where the length comes from, the fallback icon
 module: video_frame
 ---
 
 ## What does a list draw for a video?
-- An MP4, M4V or WebM in Files: its frame (`?w=320&f=webp`, `video-frame-facts.md`) cut to the box (`object-fit: cover`), a play mark (`bi-play-fill` in a round dark scrim) in the middle and the length as a small dark pill in the lower right corner, left of the access badge or lock. Plan `plans/video-frame.md`, VF2 (#14733).
+- An MP4, M4V or WebM in Files: its frame (`?w=320&f=webp`, `video-frame-facts.md`) cut to the box (`object-fit: cover`), a play mark (`bi-play-fill` in a round dark scrim) in the middle and the length as a small dark pill in the lower right corner, left of the access badge or lock. Since #14733; the whole feature: `video-frame.md`.
 - The marks show only once the frame has loaded (`is-loaded` / `is-ready`). A frame that fails (no ffmpeg on that request, a `.skip`, 404) gives the file icon back with no mark; the access badge is kept.
 - The `img` has an empty `alt` (the name stands beside it); the length is said as "Length: 1 minute 3 seconds" (`pg_video_length_spoken()`) from a `visually-hidden` span, the "0:42" shown is `aria-hidden`.
 
