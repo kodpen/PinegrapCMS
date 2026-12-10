@@ -1197,6 +1197,10 @@
             node.setAttribute('data-ws-channel', channel.id);
             node.setAttribute('data-pg-menu-label', channel.name);
 
+            if (now.channel === channel.id) {
+                node.setAttribute('aria-current', 'page');
+            }
+
             // A joined channel is a stop of the keys, in drawn order; one not
             // joined while it holds a notification.
             if (channel.joined || notices) {
@@ -1565,6 +1569,10 @@
 
                 item.title = thread.title + ' · #' + thread.channel;
                 item.classList.add('no-popover');
+
+                if (now.thread === thread.id) {
+                    item.setAttribute('aria-current', 'page');
+                }
                 item.setAttribute('data-pg-menu-label', thread.title);
                 item.appendChild(icon('bi-chat-square-dots', 'ws-ch-icon'));
 
