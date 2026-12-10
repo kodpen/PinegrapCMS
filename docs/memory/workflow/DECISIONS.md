@@ -496,6 +496,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-198.md: What must be fixed before 2026.11.0 is released?
 - decisions-made-product-198.md: What did the owner see?
 - decisions-made-product-198.md: What is the fix, and what is not decided?
+- decisions-made-product-199.md: Where are the rules and the earlier parts?
+- decisions-made-product-199.md: What does "Connected" say for Google Analytics? (owner, 2026-12-10, channel message 1393, issue #14758)
+- decisions-made-product-199.md: How is a change in the average Google position written? (owner, 2026-12-10, channel message 1394, issue #14756)
+- decisions-made-product-199.md: What is "abroad" on the Visitor map card, and when does it show the world? (owner, 2026-12-10, channel message 1395 and said to the architect directly, issue #14751)
 - decisions-made-product-2.md: What happens to a guest order the payment service's message completes? (#2984)
 - decisions-made-product-2.md: Who pays a PayTR instalment's difference? (#3057)
 - decisions-made-product-2.md: Where does a page not on a visual design edit its layout file? (#3071)
