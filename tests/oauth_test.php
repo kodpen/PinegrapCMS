@@ -22,6 +22,7 @@ if (!defined('PG_OAUTH_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/oauth/rules.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/oauth/endpoints.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/oauth/authorize.php');
 
 // https anywhere, http only on the loopback, and an application's own
 // scheme, reversed domain name or single word.
@@ -405,4 +406,17 @@ function test_oauth_issued_resource()
 	pg_assert_same($mcp, pg_oauth_issued_resource($mcp, ''), 'named only on the authorization request');
 	pg_assert_same($mcp, pg_oauth_issued_resource($mcp, 'https://site.com/pinegrap/mcp.php'), 'the code keeps its own spelling');
 	pg_assert_same('', pg_oauth_issued_resource('', ''), 'named nowhere');
+}
+
+// An operator who used "Log in as" on Edit User is signed in as somebody
+// else: a connection made from that session would outlive it, a token in the
+// other person's name, so the consent screen refuses it as device pairing
+// does. The person's own session and one without rights are told apart.
+function test_oauth_authorize_refuses_a_log_in_as_session()
+{
+	pg_assert_same('', pg_oauth_authorize_account_refusal(array('sessionuserid' => '5'), true), 'own session');
+	pg_assert_same('', pg_oauth_authorize_account_refusal(array('software' => array('logged_in_as_different_user' => false)), true), 'flag cleared');
+	pg_assert_true(pg_oauth_authorize_account_refusal(array('software' => array('logged_in_as_different_user' => true)), true) !== '', 'log in as');
+	pg_assert_true(pg_oauth_authorize_account_refusal(array(), false) !== '', 'no rights');
+	pg_assert_true(pg_oauth_authorize_account_refusal(null, true) === '', 'no session array');
 }
