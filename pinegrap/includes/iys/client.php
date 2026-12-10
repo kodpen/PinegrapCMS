@@ -436,7 +436,8 @@ function pg_iys_error_text($data)
  * Reads an answer.
  *
  * outcome: ok; rejected (İYS read the request and refused this one, the
- * next may pass); stop (credentials, a limit, an outage, no answer: nothing
+ * next may pass); stop (credentials, an unknown İYS code or brand, a limit,
+ * an outage, no answer: nothing
  * after it would pass either, so the job ends the run and tries the same
  * rows again next time).
  *
@@ -462,7 +463,9 @@ function pg_iys_answer($response)
         $error = 'HTTP ' . $status;
     }
 
-    if (in_array($status, array(401, 403, 408, 429), true) || ($status >= 500) || ($status < 400)) {
+    // 404: the İYS code or brand of the path does not exist, which no later
+    // row would pass either.
+    if (in_array($status, array(401, 403, 404, 408, 429), true) || ($status >= 500) || ($status < 400)) {
         return array('outcome' => 'stop', 'data' => $data, 'error' => $error);
     }
 

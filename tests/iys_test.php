@@ -134,7 +134,9 @@ function test_iys_answer_outcomes()
 	pg_assert_same('rejected', pg_iys_answer(iys_test_response(400, ''))['outcome']);
 	pg_assert_same('HTTP 400', pg_iys_answer(iys_test_response(400, ''))['error']);
 
-	foreach (array(401, 403, 429, 500, 503, 302) as $status) {
+	// 404: the İYS code or brand in the path is not there, so no row would
+	// pass; passed over, every answer of the run would be lost.
+	foreach (array(401, 403, 404, 429, 500, 503, 302) as $status) {
 		pg_assert_same('stop', pg_iys_answer(iys_test_response($status, array('message' => 'no')))['outcome'], (string) $status);
 	}
 
