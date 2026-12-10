@@ -1698,16 +1698,18 @@ function pg_page_cache_referer($raw)
  * the favourites, whose hearts a page's script fills in for each visitor,
  * a back-in-stock request, which no page shows, and the workspace, whose
  * page and product changes are announced (pg_page_cache_announce_dirties()).
- * An API client's POST /batch only reads (pg_page_cache_api_path_reads()).
+ * An API client's POST /batch only reads (pg_page_cache_api_path_reads()),
+ * and its rehearsal writes nothing (pg_page_cache_api_rehearsal()).
  *
  * @param string $method
  * @param string $script SCRIPT_NAME
  * @param bool   $signed_in
- * @param bool   $api_client integration.php
- * @param string $api_path   the API path as the server gave it (PATH_INFO)
+ * @param bool   $api_client    integration.php
+ * @param string $api_path      the API path as the server gave it (PATH_INFO)
+ * @param bool   $api_rehearsal the API request asked for a dry run
  * @return bool
  */
-function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client, $api_path = '')
+function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client, $api_path = '', $api_rehearsal = false)
 {
     $method = strtoupper((string) $method);
 
@@ -1726,7 +1728,34 @@ function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client
         return false;
     }
 
+    if ($api_client && $api_rehearsal) {
+        return false;
+    }
+
     return (bool) $signed_in || (bool) $api_client;
+}
+
+/**
+ * Whether an API request asked for a dry run (X-Dry-Run, or dry_run in the
+ * query string), read by the rule of api_dry_run_value() in
+ * includes/api/dry_run.php, which init.php runs before. A rehearsal answers
+ * 200 and writes nothing, so it must not make every stored page old; a value
+ * that is neither true nor false is refused with 400, which marks nothing
+ * either.
+ *
+ * @param mixed $header the X-Dry-Run header
+ * @param mixed $query  dry_run of the query string
+ * @return bool
+ */
+function pg_page_cache_api_rehearsal($header, $query)
+{
+    foreach (array($header, $query) as $raw) {
+        if (is_scalar($raw) && in_array(strtolower(trim((string) $raw)), array('1', 'true', 'yes', 'on'), true)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
