@@ -766,7 +766,7 @@ function pg_video_list_details($name, $id, $attachment = false)
 
 /**
  * The codecs most browsers play in an MP4 or WebM: video, then sound.
- * Pure.
+ * FLAC is played in both by Chrome, Edge, Firefox and Safari. Pure.
  *
  * @return array video, audio: ffmpeg's codec names
  */
@@ -774,7 +774,7 @@ function pg_video_browser_codecs()
 {
     return array(
         'video' => array('h264', 'vp8', 'vp9', 'av1'),
-        'audio' => array('aac', 'mp3', 'opus', 'vorbis'));
+        'audio' => array('aac', 'mp3', 'opus', 'vorbis', 'flac'));
 }
 
 /**

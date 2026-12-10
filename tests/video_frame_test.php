@@ -341,7 +341,7 @@ function test_video_codec_warning()
 {
 	$facts = array('ms' => 3000, 'width' => 64, 'height' => 36, 'video' => 'h264', 'audio' => 'aac');
 
-	foreach (array(array('h264', 'aac'), array('vp8', 'vorbis'), array('vp9', 'opus'), array('av1', ''), array('h264', 'mp3')) as $pair) {
+	foreach (array(array('h264', 'aac'), array('vp8', 'vorbis'), array('vp9', 'opus'), array('av1', ''), array('h264', 'mp3'), array('h264', 'flac'), array('vp9', 'flac')) as $pair) {
 		pg_assert_same('', pg_video_codec_warning(array_merge($facts, array('video' => $pair[0], 'audio' => $pair[1]))), $pair[0] . '/' . $pair[1] . ': played');
 	}
 
