@@ -3,7 +3,7 @@ name: workspace-ai-read-report
 description: Pinegrap AI's read_report (agent-reach AR2): the reports and routes it reads, periods, the asker as the caller, a closed channel, figures only, the cash flow apart
 ---
 
-## Which reports does read_report read?
+## Which reports does read_report read? (PR #14811)
 - `ws_report_ai_catalogue()`: sales, visitors, traffic, search, top_content, page_clicks, lead_sources, cart_recovery, customer_value, delivery, vitals (`/reports/*`), seo_issues (`seo.issues`), not_found (`seo.not_found`), aging, vat, profit (`erp.reports.*`, `erp:read`), cash_flow (`erp.reports.cashflow`, `erp_cash:read`). ERP ones only while the ERP runs.
 - period: last_7_days, last_30_days (default), this_month, last_month, this_year, last_year or YYYY-MM, never past today (`ws_report_ai_period()`); `ws_report_ai_query()` turns it into the route's query (sales by month and delivery by year over 62 days). customer_value and seo_issues have no period. by: visitors' split (channel by default), lead_sources' split, aging's direction.
 
