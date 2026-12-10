@@ -14,7 +14,7 @@ module: visitor_pages
 - `includes/fn/visitor_pages.php` (loaded by its callers, not by `functions.php`; it loads `search_console.php` and `seo.php`): `pg_visitor_page_key()`, `pg_visitor_pages_join()` (pure), `pg_visitor_pages_sort()`, `pg_visitor_pages_window()`, `pg_visitor_pages($from, $to, $google)`. Callers: the section and `GET /reports/pages` (`api/api-visitor-reports.md`). The section keeps only the drawing and its sort switch.
 
 ## How is a page matched?
-- `pg_visitor_page_key($address, $home_names)`: path without scheme, host, query, fragment, slashes at either end or `.html`, `rawurldecode()`d and `mb_strtolower()`ed; `''`, `index.php`, `example.com` and every `page_home = 'yes'` name are `''` (the home page). A Google address goes through `pg_gsc_page_label()` first, which cuts the property's own path prefix.
+- `pg_visitor_page_key($address, $home_names)`: path without scheme, host, query, fragment, slashes at either end or `.html`, `rawurldecode()`d and `mb_strtolower()`ed; an empty path, `index.php`, `example.com` and every `page_home = 'yes'` name are `''` (the home page); an empty stored name is `PG_VISITOR_PAGE_KEY_NONE` and has no row (`visit-without-page.md`). A Google address goes through `pg_gsc_page_label()` first, which cuts the property's own path prefix.
 - Landing names, content rollup `page_name` (pretty paths included) and page records go through the same function. Two Google addresses of one key (with and without the slash) add up; the position is weighted by impressions.
 
 ## Which window?

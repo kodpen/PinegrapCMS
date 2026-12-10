@@ -107,6 +107,38 @@ if ($request['kind'] !== 'page') {
             $page = $pages ? (string) key($pages) : '';
         }
 
+        // A still is the same for one template edition, page, look,
+        // palette, site name and software version: the browser keeps it a
+        // day and asks again with its tag, and a match costs no drawing
+        // (the New design window shows every template's still at once).
+        if ($request['still'] && ($page !== '')) {
+            $builtin_file = PG_FUNCTIONS_DIR . '/includes/design_templates/' . $request['template'] . '.php';
+            $etag = pg_design_template_still_etag(array(
+                $request['template'],
+                $template['version'],
+                !empty($template['builtin']) && is_file($builtin_file) ? (string) filemtime($builtin_file) : sha1(serialize($template['pages'])),
+                $page,
+                $request['look'],
+                $request['palette'],
+                function_exists('pg_design_theme_links') ? pg_design_theme_links($request['look'], $request['palette'], $template['framework']) : '',
+                lang(array('info' => true)),
+                defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '',
+                defined('EMAIL_ADDRESS') ? (string) EMAIL_ADDRESS : '',
+                date('Y'),
+                // Pages and parts a template keeps for a store.
+                (defined('ECOMMERCE') && ECOMMERCE) ? 'shop' : '',
+                defined('VERSION') ? VERSION : '',
+            ));
+
+            header('Cache-Control: private, max-age=' . PG_DESIGN_TEMPLATE_STILL_MAX_AGE);
+            header('ETag: ' . $etag);
+
+            if (pg_design_preview_etag_matches($_SERVER['HTTP_IF_NONE_MATCH'] ?? '', $etag)) {
+                http_response_code(304);
+                exit();
+            }
+        }
+
         $link = pg_design_preview_address('panel', array(
             'template' => $request['template'],
             'look' => $request['look'],
@@ -123,7 +155,9 @@ if ($request['kind'] !== 'page') {
         $pg_design_preview_end(404, lang('This page of the template cannot be previewed.'));
     }
 
-    header('Cache-Control: private, max-age=300');
+    if (!$request['still']) {
+        header('Cache-Control: private, max-age=300');
+    }
     print $request['still'] ? pg_design_preview_strip_scripts($html) : $html;
     exit();
 }

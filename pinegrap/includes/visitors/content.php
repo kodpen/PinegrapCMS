@@ -201,13 +201,14 @@ function pg_visitors_content_rows(array $rows, $before_rows, $limit)
 
 /**
  * The names the home page is recorded under, lower-cased: the root's
- * aliases and the name of every page marked as home.
+ * aliases and the name of every page marked as home. An empty name is none
+ * of them: it is a visit that never showed a page.
  *
  * @return array
  */
 function pg_visitors_content_home_names()
 {
-    $names = array('', '/', 'index.php', 'example.com/');
+    $names = array('/', 'index.php', 'example.com/');
     $rows = db_items("SELECT page_name FROM page WHERE page_home = 'yes'");
 
     foreach (is_array($rows) ? $rows : array() as $row) {
@@ -238,7 +239,10 @@ function pg_visitors_content_lower_names(array $names)
 /**
  * Landing page rows added up by page: every home name is one row with the
  * value '', the rest meet without regard to case, the first spelling kept;
- * largest first, then by name. Pure.
+ * largest first, then by name. A row with an empty name is left out: the
+ * visit ended before a page was drawn ("Page cannot be found.", a redirect,
+ * a page the visitor may not open), so it landed on no page, and folding it
+ * into the home page gave the home page more visits than views. Pure.
  *
  * @param array $rows       pg_visitor_breakdown('landing_page_name') rows
  * @param array $home_names pg_visitors_content_home_names()
@@ -250,6 +254,11 @@ function pg_visitors_content_fold_landing(array $rows, array $home_names)
 
     foreach ($rows as $row) {
         $value = trim((string) $row['value']);
+
+        if ($value === '') {
+            continue;
+        }
+
         $key = function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
 
         if (in_array($key, $home_names, true)) {

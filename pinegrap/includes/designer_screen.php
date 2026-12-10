@@ -1586,7 +1586,7 @@ function pg_designer_start_screen($ctx)
     $can_create = pg_designer_is_full($user);
 
     // The templates this installation ships (includes/design_templates/).
-    $templates = $can_create ? pg_design_templates() : array();
+    $templates = $can_create ? pg_design_templates_light() : array();
 
     // A design is deleted from its menu or from the editor's toolbar, one at
     // a time: its pages go to the recycle bin and the folders using it are
@@ -1773,7 +1773,7 @@ function pg_designer_components_rows()
 
     $comp_usage     = pg_shared_component_usage(null);
     $comp_types     = pg_sw_type_labels();
-    $comp_templates = pg_design_templates();
+    $comp_templates = pg_design_templates_light();
 
     $comp_output_rows = '';
     foreach ($comp_rows as $r) {
@@ -2319,7 +2319,7 @@ function pg_designer_start_pane($kind, $templates, $from_pages)
  * The home's start cards open it on their own start (data-sd-start), and
  * ?start=<key> opens it on load (assets/js/designer_home.js).
  *
- * @param array       $templates pg_design_templates()
+ * @param array       $templates pg_design_templates_light()
  * @param bool        $from_pages
  * @param string|null $describe  why "Describe it" cannot be offered, ''
  *                               when it can; null asks the site

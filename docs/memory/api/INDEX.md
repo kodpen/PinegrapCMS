@@ -200,6 +200,7 @@
 - claude-plugin-submission.md: The Claude plugin's first submission to the directory (2026-12-08): what went, the scan's findings, the publishing request, the stages it passes, what follows the result [decision: decisions-made-product-193.md]
 - claude-plugin-test-site.md: The test site Anthropic's reviewers sign in to for the Claude plugin (2026-12-08): what it holds, how Claude was connected to it, what was not tried, what the owner still does [decision: decisions-made-product-193.md]
 - claude-plugin-tool-check.md: The site's MCP tools checked against Claude's directory rules (2026-11-14): name length, annotations, and the routes that move money or issue stored value, by route id and scope [decision: decisions-made-product-188.md]
+- connect-google-client-refused.md: Google's invalid_client / unauthorized_client read as the place on Connections › Google to correct the application: the helper, the connect message, the screen (#14788)
 - connections-registry-rows.md: Every row of the registry of outside services by group: the place of its setting (Site Settings card or screen) and how its state is read, and the services that show no state, with why
 - connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (92 + 12 MCP connectors), the difference from the census's 79, adding a service [decision: here]
 - design-proposal-apply.md: POST /design/proposals/{id}/apply: an application applies its own words-only proposal; which ones, the 409 codes, the dry run, the activity line, taking it back

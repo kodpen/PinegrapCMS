@@ -245,6 +245,30 @@ function test_workspace_flow_assist_ready_instructions()
 	}
 }
 
+// The four texts that speak of one record need a list and name the source
+// that suits them; the translation works over the chosen languages.
+function test_workspace_flow_assist_ready_instructions_needs()
+{
+	$ready = array_column(ws_assist_ready_instructions(), null, 'key');
+
+	pg_assert_same(array('post' => true, 'translation' => false, 'seo' => true, 'reply' => true, 'redirect' => true), array_map(function ($item) {
+		return $item['records'];
+	}, $ready));
+	pg_assert_same('', $ready['translation']['suits']);
+
+	foreach (array('post', 'seo', 'reply', 'redirect') as $key) {
+		pg_assert_true($ready[$key]['suits'] !== '', $key . ' names its source');
+	}
+
+	$list = array_values($ready);
+
+	pg_assert_true(ws_assist_ready_needs_records($ready['post']['text'], $list), 'the post text as written');
+	pg_assert_true(ws_assist_ready_needs_records("  " . $ready['reply']['text'] . "\n", $list), 'spaces around it');
+	pg_assert_false(ws_assist_ready_needs_records($ready['translation']['text'], $list), 'the translation needs no list');
+	pg_assert_false(ws_assist_ready_needs_records($ready['post']['text'] . ' The post: Spring news.', $list), 'a text changed by hand');
+	pg_assert_false(ws_assist_ready_needs_records('', $list), 'empty');
+}
+
 // The canvas is handed the ready instructions with the box's offer.
 function test_workspace_flow_assist_ready_instructions_reach_the_canvas()
 {

@@ -14,8 +14,8 @@ description: The "reviewed" policy's one rule for a translated page's robots met
 - `pg_tr_render_finalize()` writes the robots meta and keeps what it says (`pg_tr_robots_says_noindex()`, so `page.noindex` counts) in `page_translations.indexable` (`pg_tr_page_verdict_keep()`, schema 2026.4.9). Readers: `pg_tr_indexable()` (sitemap.xml, other languages' alternates); the drawn language uses the value just kept.
 
 ## What if no answer is kept?
-- Not offered: out of sitemap.xml and every page's alternates (no fallback count since PR #1176).
-- No answer: an address below a page (a record's own page), a query string, a non-200 answer, an un-upgraded schema, a page not drawn since its answer was dropped.
+- Not offered: out of sitemap.xml and every page's alternates (no fallback count, PR #1176).
+- No answer: a query string, a path deeper than an item, a non-200 answer, an un-upgraded schema, an address not drawn since its answer was dropped. An item: `translation-item-verdict.md`.
 
 ## How does the home page map?
 - Canonical `scheme://host` + `PATH`; `pg_tr_page_id_of_path()` maps the root (slash or not, subfolder too) to `pg_tr_page_index()['home']` (`tests/translate_index_test.php`).

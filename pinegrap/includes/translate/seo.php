@@ -94,15 +94,64 @@ function pg_tr_page_id_of_path($url, $root, $index)
 }
 
 /**
+ * The item an address of this site is, when it is one: one segment below a
+ * page (/blog-detay/<item>, a record or a product on its own address), given
+ * the site's root path and its pages (pg_tr_page_index()). The segment is
+ * decoded and lower-cased, as page_item_translations keeps it; one longer
+ * than the column (255 letters) is no item, so it keeps no answer.
+ *
+ * @param string $url   absolute address, unescaped
+ * @param string $root  PATH, with its closing slash
+ * @param array  $index names (lower-cased name => page id), home (page id)
+ * @return array|null page_id, item; null when the address is no item
+ */
+function pg_tr_item_of_path($url, $root, $index)
+{
+    $path = rawurldecode((string) parse_url($url, PHP_URL_PATH));
+    $root = (string) $root;
+
+    if (($root === '') || (strpos($path, $root) !== 0)) {
+        return null;
+    }
+
+    $parts = explode('/', trim(substr($path, strlen($root)), '/'));
+
+    if ((count($parts) !== 2) || ($parts[0] === '') || ($parts[1] === '')) {
+        return null;
+    }
+
+    $name = mb_strtolower($parts[0], 'UTF-8');
+    $item = mb_strtolower($parts[1], 'UTF-8');
+
+    if (!isset($index['names'][$name]) || (mb_strlen($item, 'UTF-8') > 255)) {
+        return null;
+    }
+
+    return array('page_id' => (int) $index['names'][$name], 'item' => $item);
+}
+
+/**
+ * pg_tr_item_of_path() for this site.
+ *
+ * @param string $url absolute address, unescaped
+ * @return array|null page_id, item
+ */
+function pg_tr_item_of_url($url)
+{
+    return pg_tr_item_of_path($url, PATH, pg_tr_page_index());
+}
+
+/**
  * Whether a language's address of a page may be offered to the search
  * engines - listed in sitemap.xml, named as an alternate on any page - under
  * the language's index policy (pg_tr_index_decide()). For "reviewed" the
  * page answers with its own robots meta, which weighs the page's own words as
  * drawn (shared components, menus, a record view's record); what it
  * answered the last time it was drawn in the language is kept
- * (pg_tr_page_verdict_keep()) and read here. An address below a page, one
- * with a query string, and a page not drawn in the language since its answer
- * was dropped have none, and are not offered.
+ * (pg_tr_page_verdict_keep()) and read here, for a page's own address and
+ * for an item one segment below a page (page_item_translations). An address
+ * with a query string, a deeper one, and an address not drawn in the
+ * language since its answer was dropped have none, and are not offered.
  *
  * @param array  $row      site_languages row
  * @param string $url      the source address, unescaped
@@ -119,9 +168,14 @@ function pg_tr_indexable($row, $url, $one_page = false)
     if (($policy !== 'none') && ($policy !== 'all')) {
         $page_id = pg_tr_page_id_of_url($url);
 
-        if (($page_id > 0) && ((string) parse_url($url, PHP_URL_QUERY) === '')) {
+        if ((string) parse_url($url, PHP_URL_QUERY) !== '') {
+            $verdict = null;
+        } elseif ($page_id > 0) {
             $verdicts = pg_tr_page_verdicts((string) $row['code'], $one_page ? $page_id : 0);
             $verdict = isset($verdicts[$page_id]) ? $verdicts[$page_id] : null;
+        } elseif ($item = pg_tr_item_of_url($url)) {
+            $verdicts = pg_tr_item_verdicts((string) $row['code'], $item['page_id']);
+            $verdict = isset($verdicts[$item['item']]) ? $verdicts[$item['item']] : null;
         }
     }
 
@@ -267,11 +321,71 @@ function pg_tr_page_verdicts($language, $page_id = 0)
 }
 
 /**
+ * Whether the schema keeps what an item address answered
+ * (page_item_translations, 2026.11.0). A site that has not run the step
+ * keeps no item answer, so its item addresses stay not offered.
+ *
+ * @return bool
+ */
+function pg_tr_item_verdict_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = pg_tr_page_verdict_ready() && pg_schema_has('page_item_translations');
+    }
+
+    return $ready;
+}
+
+/**
+ * What the items below a page answered the search engines the last time each
+ * was drawn in a language under the reviewed policy: 1 indexable, 0 noindex.
+ * Read a page at a time (with its other languages), so sitemap.xml reads one
+ * query per page that lists items. Dropped with the page's answers
+ * (pg_tr_invalidate_pages()).
+ *
+ * @param string $language
+ * @param int    $page_id
+ * @return array item (lower-cased segment) => 0|1
+ */
+function pg_tr_item_verdicts($language, $page_id)
+{
+    static $by_page = array();
+
+    $page_id = (int) $page_id;
+
+    if (($page_id <= 0) || !pg_tr_item_verdict_ready()) {
+        return array();
+    }
+
+    // Answers given under older rules are not read.
+    pg_tr_render_rules_check();
+
+    if (!isset($by_page[$page_id])) {
+        $by_page[$page_id] = array();
+
+        $rows = db_q("SELECT language, item, indexable FROM page_item_translations WHERE page_id = ?", array($page_id));
+
+        if ($rows) {
+            while ($row = mysqli_fetch_assoc($rows)) {
+                $by_page[$page_id][(string) $row['language']][(string) $row['item']] = (int) $row['indexable'];
+            }
+        }
+    }
+
+    $language = (string) $language;
+
+    return isset($by_page[$page_id][$language]) ? $by_page[$page_id][$language] : array();
+}
+
+/**
  * Keeps what a page drawn in a language answered the search engines, for
- * pg_tr_indexable(). Only a page's own address answered in full counts: an
- * address with a query string (a filtered list, one event), one below a page
- * (a catalog item) or an error answer is not the page's. Written only when
- * the answer changed.
+ * pg_tr_indexable(). Only an address answered in full counts: a page's own,
+ * or an item one segment below a page (a record or a product on its own
+ * address, kept in page_item_translations); one with a query string (a
+ * filtered list, one event, ?r=), a deeper one or an error answer keeps
+ * none. Written only when the answer changed.
  *
  * @param string $url       the source address of the page, unescaped
  * @param string $language
@@ -292,12 +406,11 @@ function pg_tr_page_verdict_keep($url, $language, $indexable)
     }
 
     $page_id = pg_tr_page_id_of_url($url);
+    $value = $indexable ? 1 : 0;
 
     if ($page_id === 0) {
-        return null;
+        return pg_tr_item_verdict_keep($url, $language, $value);
     }
-
-    $value = $indexable ? 1 : 0;
     $known = pg_tr_page_verdicts($language, $page_id);
 
     if (isset($known[$page_id]) && ($known[$page_id] === $value)) {
@@ -310,6 +423,39 @@ function pg_tr_page_verdict_keep($url, $language, $indexable)
     db("INSERT INTO page_translations (page_id, language, tree_code, indexable)
         VALUES ('$page_id', '" . e($language) . "', '', '$value')
         ON DUPLICATE KEY UPDATE indexable = VALUES(indexable)");
+
+    return $value;
+}
+
+/**
+ * pg_tr_page_verdict_keep() for an item address: the answer goes into
+ * page_item_translations under the page and the item's segment.
+ *
+ * @param string $url      the source address, unescaped, without a query string
+ * @param string $language
+ * @param int    $value    1 index, 0 noindex
+ * @return int|null the answer the address now holds; null when it is no
+ *                  item or the schema has no table for it
+ */
+function pg_tr_item_verdict_keep($url, $language, $value)
+{
+    $item = pg_tr_item_verdict_ready() ? pg_tr_item_of_url($url) : null;
+
+    if (!$item) {
+        return null;
+    }
+
+    $value = $value ? 1 : 0;
+    $known = pg_tr_item_verdicts($language, $item['page_id']);
+
+    if (isset($known[$item['item']]) && ($known[$item['item']] === $value)) {
+        return $value;
+    }
+
+    db_q("INSERT INTO page_item_translations (page_id, language, item, indexable)
+          VALUES (?, ?, ?, ?)
+          ON DUPLICATE KEY UPDATE indexable = VALUES(indexable)",
+        array($item['page_id'], (string) $language, $item['item'], $value));
 
     return $value;
 }

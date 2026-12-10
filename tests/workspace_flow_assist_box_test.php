@@ -218,6 +218,27 @@ function test_workspace_flow_assist_box_problem_fields()
 
 	pg_assert_same(array('channel'), $fields, 'the check carries the field');
 
+	// "One job" with a ready text that needs the records of a list: a
+	// problem on the instruction, which stops publishing; over a list, or
+	// with the record named, none.
+	$post = array_column(ws_assist_ready_instructions(), 'text', 'key')['post'];
+	$one = ws_step_assist_problem_list(ws_step_assist_normalize(array('assistant' => 'ai', 'instruction' => $post, 'channel_id' => 4)), 'Upkeep');
+
+	pg_assert_same(array('instruction'), array_keys($one), 'the ready text on one job');
+	pg_assert_same('The ready instruction of the box Upkeep works on records of a list: choose “Over a list” and its records, or name the record in the instruction.', $one['instruction']);
+	pg_assert_same(array(), ws_step_assist_problem_list(ws_step_assist_normalize(array('assistant' => 'ai', 'instruction' => $post, 'channel_id' => 4, 'mode' => 'list', 'source' => 'page')), 'Upkeep'), 'over a list');
+	pg_assert_same(array(), ws_step_assist_problem_list(ws_step_assist_normalize(array('assistant' => 'ai', 'instruction' => $post . ' The post: Spring news.', 'channel_id' => 4)), 'Upkeep'), 'the record named');
+
+	$fields = array();
+
+	foreach (ws_flow_graph_check(workspace_flow_assist_box_test_graph(array('assistant' => 'ai', 'instruction' => $post, 'channel_id' => 4))) as $problem) {
+		if (($problem['node'] === 'job') && empty($problem['warning'])) {
+			$fields[] = $problem['field'] ?? '';
+		}
+	}
+
+	pg_assert_same(array('instruction'), $fields, 'the check stops publishing on the instruction');
+
 	foreach (ws_flow_graph_check(ws_flow_graph_normalize(array('nodes' => array(array('id' => 'start', 'kind' => 'manual', 'config' => array()), array('id' => 'p', 'kind' => 'post', 'config' => array())), 'edges' => array(array('from' => 'start', 'to' => 'p', 'on' => 'next'))))) as $problem) {
 		pg_assert_false(isset($problem['field']), 'another kind names no field: ' . $problem['text']);
 	}

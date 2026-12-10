@@ -63,6 +63,31 @@ function test_google_cloud_api_disabled_answer()
 	pg_assert_same('https://console.cloud.google.com/apis/library/gmail.googleapis.com', pg_google_cloud_enable_url('gmail.googleapis.com'), 'the enable page');
 }
 
+// Google refusing the application itself (a wrong client secret, a client
+// not allowed the grant) names the place on Connections it is corrected.
+function test_google_cloud_client_refused_names_the_place()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_cloud.php');
+
+	$connect = pg_google_cloud_client_refused('invalid_client: The provided client secret is invalid.', 'connect');
+	pg_assert_same('connections.php?service=google#connections-details', $connect['url'] ?? null, 'the Connected accounts application');
+	pg_assert_same('Connected accounts application', $connect['place'] ?? null, 'named by its heading');
+	pg_assert_contains('Connections › Google › Connected accounts application', $connect['text'] ?? '', 'the sentence names the place');
+
+	$signin = pg_google_cloud_client_refused('unauthorized_client: Unauthorized', 'signin');
+	pg_assert_same('connections.php?service=google#connections-signin', $signin['url'] ?? null, 'the Sign in with Google application, which connecting fell back to');
+	pg_assert_contains('Connections › Google › Sign in with Google application', $signin['text'] ?? '', 'its heading');
+
+	pg_assert_true(is_array(pg_google_cloud_client_refused('HTTP 401: invalid_client', 'connect')), 'after a status');
+	pg_assert_true(is_array(pg_google_cloud_client_refused('The provided client secret is invalid.', 'connect', 'invalid_client')), 'the code the token request returned');
+	pg_assert_true(is_array(pg_google_cloud_client_refused('', 'connect', 'unauthorized_client')), 'the redirect\'s error code alone');
+
+	pg_assert_same(null, pg_google_cloud_client_refused('invalid_grant: Token has been expired or revoked.', 'connect'), 'the account\'s fault stays as it is');
+	pg_assert_same(null, pg_google_cloud_client_refused('invalid_client_metadata: x', 'connect'), 'another code that starts alike');
+	pg_assert_same(null, pg_google_cloud_client_refused('', 'connect'), 'no error');
+	pg_assert_same(null, pg_google_cloud_client_refused('invalid_client: x', 'connect', 'invalid_grant'), 'the code given wins over the text');
+}
+
 function test_google_cloud_verification_notes()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_cloud.php');
@@ -114,7 +139,7 @@ function test_google_cloud_pages_on_the_screen()
 	pg_assert_contains("lang('Both must be added: signing in and connecting an account come back to different addresses.')", $source, 'the note');
 	pg_assert_contains('connections_google_cloud_parts($registry, $rows)', $source, 'Google\'s APIs and warning');
 	pg_assert_contains('pg_google_cloud_verification_notes()', $source, 'the warning shared with the mailbox form');
-	pg_assert_contains("connections_error_html(\$account['last_error'])", $source, 'an account\'s error is read');
+	pg_assert_contains("connections_error_html(\$account['last_error'], \$provider_key)", $source, 'an account\'s error is read, with its provider');
 	pg_assert_contains("window.location.replace(pages[named[1]])", $source, 'the old drawer address leads to the page');
 
 	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');

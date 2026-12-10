@@ -509,6 +509,7 @@ function _widget_fill_run_js($script)
 		. "function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\n"
 		. "function row(label, ctrl) { return '<row label=\"' + label + '\">' + ctrl + '</row>'; }\n"
 		. "var _sharedCache = {}, _sharedDirty = {};\n"
+		. "function _sdVideoBindingDropsFrame() { return false; }\n"
 		. "function _isInsideSystemWidget(node) { return (node && node.sid) ? node.sid : 0; }\n"
 		. "var _sdPartDrawing = 0;\n"
 		. "function _sdValueSidOf(node) { return _isInsideSystemWidget(node) || _sdPartDrawing; }\n"

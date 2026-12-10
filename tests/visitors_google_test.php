@@ -121,3 +121,19 @@ function test_visitors_google_query_cell_escapes()
 	pg_assert_true(strpos($cell['html'], '<b>') === false, 'the query is never printed raw');
 	pg_assert_contains('rel="noopener"', $cell['html']);
 }
+
+function test_visitors_google_position_change_in_places()
+{
+	$better = pg_visitors_google_position_change(11.7, 12.2);
+	pg_assert_true(strpos($better, 'bi-arrow-up-right') !== false, 'the arrow points up for a higher rank');
+	pg_assert_true(strpos($better, 'is-good') !== false, 'a higher rank is good');
+	pg_assert_true(strpos($better, 'places') !== false, 'in places');
+	pg_assert_true(strpos($better, '%') === false, 'never a percentage');
+
+	$worse = pg_visitors_google_position_change(11.1, 9.9);
+	pg_assert_true(strpos($worse, 'bi-arrow-down-right') !== false, 'the arrow points down for a lower rank');
+	pg_assert_true(strpos($worse, 'is-bad') !== false, 'a lower rank is bad');
+
+	pg_assert_true(strpos(pg_visitors_google_position_change(5.0, null), 'is-none') !== false, 'not compared');
+	pg_assert_true(strpos(pg_visitors_google_position_change(4.02, 4.0), 'is-same') !== false, 'no change');
+}

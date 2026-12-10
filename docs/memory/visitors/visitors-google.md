@@ -4,7 +4,8 @@ description: The Google search section of visitors.php: its window ending on the
 ---
 
 ## What does the section show?
-- `pg_visitors_section_google()` (V9, #6472): tiles for clicks, impressions, click rate and average position (lower is better) with `pg_visitors_change()`, a note with the dates read and the dates compared, clicks and impressions by day (impressions dashed on the right axis), top searches and top pages (10 each, `pg_gsc_top()`), and two opportunity tables. Read only from `seo_search_daily` through `pg_gsc_*` (`includes/fn/search_console.php`, required by the file).
+- `pg_visitors_section_google()` (V9, #6472): tiles for clicks, impressions and click rate with `pg_visitors_change()` and average position with its change in places (`pg_visitors_google_position_change()`, the arrow up for a higher rank; `search-console-screen-messages.md`).
+- Under the tiles: a note with the dates read and the dates compared, clicks and impressions by day (impressions dashed on the right axis), top searches and top pages (10 each, `pg_gsc_top()`), and two opportunity tables. Read only from `seo_search_daily` through `pg_gsc_*` (`includes/fn/search_console.php`, required by the file).
 - A page links to its address (label `pg_gsc_page_label()`); a search links to Search Console's performance report filtered on it (`pg_visitors_google_query_url()`: `resource_id`, `query=*<query>` meaning "contains", `start_date`/`end_date` as Ymd).
 
 ## Which days does it read?

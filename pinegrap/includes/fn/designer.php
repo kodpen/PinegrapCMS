@@ -8639,28 +8639,94 @@ function pg_design_templates()
     $files = glob(PG_FUNCTIONS_DIR . '/includes/design_templates/*.php');
     if ($files) sort($files);
     foreach ($files ? $files : array() as $file) {
-        $id = basename($file, '.php');
-        if (!preg_match('/^[a-z0-9-]{1,64}$/', $id)) continue;
-        $tpl = _pg_tpl_include($file);
-        if (!is_array($tpl) || empty($tpl['pages']) || !is_array($tpl['pages'])) continue;
-        // A template made for a feature the site does not use (a store
-        // without the shop) is not offered at all.
+        $tpl = _pg_tpl_builtin_load($file);
+        if ($tpl) $templates[$tpl['id']] = $tpl;
+    }
+    _pg_tpl_add_custom($templates);
+    _pg_tpl_sort($templates);
+    return $templates;
+}
+
+// One shipped template file as the list offers it, or null: a bad file
+// name, a file without pages, or a template made for a feature the site
+// does not use (a store without the shop), which is not offered at all.
+function _pg_tpl_builtin_load($file)
+{
+    $id = basename((string)$file, '.php');
+    if (!preg_match('/^[a-z0-9-]{1,64}$/', $id) || !is_file($file)) return null;
+    $tpl = _pg_tpl_include($file);
+    if (!is_array($tpl) || empty($tpl['pages']) || !is_array($tpl['pages'])) return null;
+    if (!_pg_tpl_requirement_met(isset($tpl['requires']) ? $tpl['requires'] : '')) return null;
+    $tpl['builtin'] = true;
+    return _pg_tpl_normalize($tpl, $id);
+}
+
+// Adds the templates made from a design to $templates; a shipped template
+// keeps its id.
+function _pg_tpl_add_custom(&$templates)
+{
+    if (!function_exists('pg_design_templates_custom') || !pg_design_template_custom_ready()) return;
+    foreach (pg_design_templates_custom() as $id => $tpl) {
+        if (isset($templates[$id])) continue;
         if (!_pg_tpl_requirement_met(isset($tpl['requires']) ? $tpl['requires'] : '')) continue;
-        $tpl['builtin'] = true;
         $templates[$id] = _pg_tpl_normalize($tpl, $id);
     }
-    if (function_exists('pg_design_templates_custom') && pg_design_template_custom_ready()) {
-        foreach (pg_design_templates_custom() as $id => $tpl) {
-            // A shipped template keeps its id.
-            if (isset($templates[$id])) continue;
-            if (!_pg_tpl_requirement_met(isset($tpl['requires']) ? $tpl['requires'] : '')) continue;
-            $templates[$id] = _pg_tpl_normalize($tpl, $id);
-        }
-    }
+}
+
+// The order the templates are offered in: their 'order', 100 by default.
+function _pg_tpl_sort(&$templates)
+{
     uasort($templates, function ($a, $b) {
         return (isset($a['order']) ? (int)$a['order'] : 100) - (isset($b['order']) ? (int)$b['order'] : 100);
     });
-    return $templates;
+}
+
+// Every template as the editor home lists it, keyed and ordered as
+// pg_design_templates(): each without its pages' trees, its widgets, shared
+// components and assets, with the pages a preview can show worked out first
+// ('preview_pages', which pg_design_template_preview_pages() then gives).
+// Whole, the shipped templates take some 250 MB of memory; read and
+// thinned one at a time, the list takes a few. Enough for
+// pg_design_template_summary(), pg_design_template_theme() and the
+// template cards; never for drawing or opening a template.
+function pg_design_templates_light()
+{
+    static $light = null;
+    if ($light !== null) return $light;
+    $light = array();
+    $files = glob(PG_FUNCTIONS_DIR . '/includes/design_templates/*.php');
+    if ($files) sort($files);
+    foreach ($files ? $files : array() as $file) {
+        $tpl = _pg_tpl_builtin_load($file);
+        if ($tpl) $light[$tpl['id']] = pg_design_template_thin($tpl);
+        unset($tpl);
+    }
+    $custom = array();
+    _pg_tpl_add_custom($custom);
+    foreach ($custom as $id => $tpl) {
+        if (!isset($light[$id])) $light[$id] = pg_design_template_thin($tpl);
+    }
+    unset($custom);
+    _pg_tpl_sort($light);
+    return $light;
+}
+
+// A template without what only drawing or opening it needs: its pages keep
+// every setting but the tree, and the pages a preview can show are kept
+// beside them. Pure.
+function pg_design_template_thin($tpl)
+{
+    if (!is_array($tpl)) return $tpl;
+    $preview = pg_design_template_preview_pages($tpl);
+    unset($tpl['widgets'], $tpl['shared'], $tpl['assets']);
+    $pages = array();
+    foreach ((isset($tpl['pages']) && is_array($tpl['pages'])) ? $tpl['pages'] : array() as $p) {
+        if (is_array($p)) $p['tree'] = array();
+        $pages[] = $p;
+    }
+    $tpl['pages'] = $pages;
+    $tpl['preview_pages'] = $preview;
+    return $tpl;
 }
 
 // Runs a template file in a scope of its own: the variables it sets while
@@ -8670,15 +8736,27 @@ function _pg_tpl_include($file)
     return include $file;
 }
 
-// One template, or null. A template made from a design and written in this
-// request is not in the cached list yet (the Migration installs one per
-// design it carries), so it is read from its row.
+// One template, or null, read alone: its own file, or its own row for one
+// made from a design (so one written earlier in this request, as the
+// Migration installs them, is found too). Reading the whole list to find
+// one cost every template picture of the New design window some 250 MB and
+// seconds.
 function pg_design_template($id)
 {
-    $all = pg_design_templates();
-    $id  = is_scalar($id) ? (string)$id : '';
-    if (isset($all[$id])) return $all[$id];
-    return function_exists('pg_design_template_custom_get') ? pg_design_template_custom_get($id) : null;
+    static $one = array();
+    $id = is_scalar($id) ? (string)$id : '';
+    if (!preg_match('/^[a-z0-9-]{1,64}$/', $id)) return null;
+    if (array_key_exists($id, $one)) return $one[$id];
+    $file = PG_FUNCTIONS_DIR . '/includes/design_templates/' . $id . '.php';
+    if (is_file($file)) {
+        $tpl = _pg_tpl_builtin_load($file);
+    } else {
+        $tpl = function_exists('pg_design_template_custom_get') ? pg_design_template_custom_get($id) : null;
+        if ($tpl && !_pg_tpl_requirement_met(isset($tpl['requires']) ? $tpl['requires'] : '')) $tpl = null;
+    }
+    // A template written later in this request is read again.
+    if ($tpl) $one[$id] = $tpl;
+    return $tpl;
 }
 
 // What the gallery shows of a template - no trees.
@@ -10556,6 +10634,8 @@ function pg_design_template_preview_pages($tpl, $any_folder = false)
 {
     $out = array();
     if (!is_array($tpl) || empty($tpl['pages'])) return $out;
+    // A thinned template (pg_design_template_thin()) brings them along.
+    if (!$any_folder && isset($tpl['preview_pages']) && is_array($tpl['preview_pages'])) return $tpl['preview_pages'];
     $starter = function ($node) use (&$starter, $tpl) {
         if (!is_array($node)) return false;
         if (isset($node['type']) && $node['type'] === 'shared_ref' && isset($node['props']['templateWidget'])) {

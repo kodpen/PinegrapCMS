@@ -8,7 +8,7 @@ description: Bug hunt of a video in a Workspace message (#14734's frame, play ma
 - Read: `get_file.php` (the frame branch, the object store answer, cache headers), `includes/workspace/files.php` (`ws_file_frame_url()`, `ws_file_frames_read()`, `ws_file_video_length()`), `messages.php` (the `frame` and `length` payload), `screen.php` (the strings), and, read only, `workspace.js` and `backend.src.css` (held by SS3) and `includes/fn/video_frame.php` (held by two open hunts).
 
 ## What did it find?
-- Issue #14777: a video under half a second shows "0:00" and is read as "Length: 0 seconds", while the File Manager shows "0:01". `videoClock()` and `videoLengthSpoken()` in `workspace.js` round to 0 below 500 ms; the PHP twins take at least 1 s. Not fixed here: `workspace.js` was held by SS3.
+- Issue #14777: a video under half a second shows "0:00" and is read as "Length: 0 seconds", while the File Manager shows "0:01". `videoClock()` and `videoLengthSpoken()` in `workspace.js` round to 0 below 500 ms; the PHP twins take at least 1 s. Fixed by its own PR after the hunt (`workspace.js` was held by SS3 then).
 - Nothing in the files the hunt could edit; its PR holds this file alone.
 
 ## What was read clean?

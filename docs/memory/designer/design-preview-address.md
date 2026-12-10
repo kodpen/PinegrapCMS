@@ -24,7 +24,7 @@ module: design_previews
 - A page type that needs a request behind it (`pg_seo_render_page()` gives NULL) or a render that throws gives the placeholder.
 
 ## What headers does it send?
-- `X-Robots-Tag: noindex`, `X-Frame-Options: SAMEORIGIN`, `Cache-Control: private, max-age=300`; refusals and placeholders `no-store`.
+- `X-Robots-Tag: noindex`, `X-Frame-Options: SAMEORIGIN`, `Cache-Control: private, max-age=300`; refusals and placeholders `no-store`. A template still: a day and its own ETag, 304 before drawing (#14771, `design-live-pictures.md`).
 - A design page carries an ETag from the page id, `page_timestamp`, the design's `style_timestamp` and `VERSION` (`pg_design_preview_etag()`); a matching `If-None-Match` gets 304, also with the `-gzip`/`-br` suffix Apache's compression adds to the tag (`pg_design_preview_etag_matches()`). A shared component's change does not change it: the 5 minute cache bounds that.
 
 Tests: `tests/design_previews_test.php`.

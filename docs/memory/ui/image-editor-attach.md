@@ -17,7 +17,7 @@ module: image_editor
 ## What happens when the target is edited at rest?
 - `M.attachKeep(before, doc, fit)` runs in every `change()` (one undo step with the change): a follower the change left alone goes with its target's move, turn and proportional size; a size out of proportion only moves it. Followers of followers go too. A follower moved by the same change keeps its own place. A text's letters are rescaled by its type's resize (`attachFit()`).
 - A group target carries only when every member moved as one (a group drag, size or turn); one member moved alone carries nothing.
-- A deleted target, an ended group, a follower put into its target group or a circle: the follower lets go where it stands.
+- A deleted target, an ended group, a follower put into its target group or a circle: the follower lets go where it stands. Opening another scene carries nothing (#14799).
 
 ## Where is it offered?
 - Attach to for one free layer (not a picked group, a locked or a fixed layer): the context menu's submenu, the same menu the More button of the bar over one object opens, and first on the Path tab (`keysTop()`, the pane's `top`, above Record), a select whose Not attached detaches. Targets in the layers list's order, named as there (`attachLabel()`); refused: itself, a group it is in, a gone target, a circle (`M.attachTargets()`).

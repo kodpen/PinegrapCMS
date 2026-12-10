@@ -364,24 +364,25 @@ function pg_picture_tr_clip_pick($chunks, $ms)
 }
 
 /**
- * A clip's frame at source time $ms stretched to $w x $h, read through
- * ffmpeg in runs of frames kept in the row's folder and named in the job
- * (clips: n, chunks), so the frames after it come from the same read. A
- * read starts a quarter second before $ms, as a frame shown at $ms may
- * start before it, and again three seconds before for a source with few
- * frames. At most four reads are kept, the oldest's files removed.
+ * The file of a clip's frame at source time $ms stretched to $w x $h, read
+ * through ffmpeg in runs of frames kept in the row's folder and named in
+ * the job (clips: n, chunks), so the frames after it come from the same
+ * read. A read starts a quarter second before $ms, as a frame shown at $ms
+ * may start before it, again three seconds before for a source with few
+ * frames, then from the source's start for one whose frames lie further
+ * apart. At most four reads are kept, the oldest's files removed.
  *
  * @param array  $job     changed in place
  * @param string $dir     the row's folder
  * @param array  $source  pg_picture_tr_clip_sources()'s entry
- * @param array  $ffmpeg  pg_ffmpeg_can()
+ * @param array  $ffmpeg  pg_ffmpeg_can(): binary, engine
  * @param int    $file_id
  * @param float  $ms
  * @param int    $w
  * @param int    $h
- * @return Imagick|null null when it could not be read
+ * @return string|null null when it could not be read
  */
-function pg_picture_tr_clip_frame(&$job, $dir, $source, $ffmpeg, $file_id, $ms, $w, $h)
+function pg_picture_tr_clip_file(&$job, $dir, $source, $ffmpeg, $file_id, $ms, $w, $h)
 {
     $key = (int) $file_id . ':' . (int) $w . 'x' . (int) $h;
     $job['clips'] = (isset($job['clips']) && is_array($job['clips'])) ? $job['clips'] : array('n' => 0, 'chunks' => array());
@@ -390,7 +391,10 @@ function pg_picture_tr_clip_frame(&$job, $dir, $source, $ffmpeg, $file_id, $ms, 
     });
     $file = pg_picture_tr_clip_pick($mine, $ms);
 
-    foreach (($file === null) ? array(250, 3000) : array() as $back) {
+    // The last read starts at the source's start: a source whose frames lie
+    // further apart (a still with sound, a slideshow) shows its frame from
+    // before both earlier reads, as the browser's seek shows it.
+    foreach (($file === null) ? array(250, 3000, max(0, (float) $ms)) : array() as $back) {
         $from = max(0, $ms - $back);
         $prefix = 'k' . (int) $job['clips']['n']++ . '-';
         $frames = pg_ffmpeg_clip_read($ffmpeg['binary'], $ffmpeg['engine'], $source['path'], $source['demuxer'], $from, $back + 2000, $w, $h, $dir, $prefix);
@@ -416,7 +420,28 @@ function pg_picture_tr_clip_frame(&$job, $dir, $source, $ffmpeg, $file_id, $ms, 
         }
     }
 
-    if (($file === null) || !is_file($file)) {
+    return (($file !== null) && is_file($file)) ? $file : null;
+}
+
+/**
+ * A clip's frame at source time $ms stretched to $w x $h
+ * (pg_picture_tr_clip_file()) as an image.
+ *
+ * @param array  $job     changed in place
+ * @param string $dir     the row's folder
+ * @param array  $source  pg_picture_tr_clip_sources()'s entry
+ * @param array  $ffmpeg  pg_ffmpeg_can()
+ * @param int    $file_id
+ * @param float  $ms
+ * @param int    $w
+ * @param int    $h
+ * @return Imagick|null null when it could not be read
+ */
+function pg_picture_tr_clip_frame(&$job, $dir, $source, $ffmpeg, $file_id, $ms, $w, $h)
+{
+    $file = pg_picture_tr_clip_file($job, $dir, $source, $ffmpeg, $file_id, $ms, $w, $h);
+
+    if ($file === null) {
         return null;
     }
 

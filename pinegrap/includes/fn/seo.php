@@ -580,17 +580,19 @@ function pg_visitor_backfill_step($budget_seconds = 5, $chunk = 20000, $recheck 
     $max_id = $state['max_id'];
 
     // The site root and the page that serves it are one page recorded under
-    // several names: '', '/', 'index.php', and a legacy 'example.com/'. Left
+    // several names: '/', 'index.php', and a legacy 'example.com/'. Left
     // alone they become separate rows that split the home page's traffic
     // between them, and one of them renders as "Homepage" while the other
     // shows the real page name — the same page listed twice.
     //
-    // Live tracking is not affected: get_page.php resolves the home page
-    // before tracking runs, so it always records the actual page name. This
-    // is only needed for history.
+    // An empty landing_page_name is not one of them: init_tracking() opens
+    // the row before the address is resolved, and the name is written only
+    // once a page is drawn, so '' is a visit that ended on "Page cannot be
+    // found.", a redirect or a page the visitor may not open. Such a row has
+    // no page and stays out of the content rollup (the WHERE below).
     $home = db_item("SELECT page_id, page_name FROM page WHERE page_home = 'yes' ORDER BY page_id LIMIT 1");
 
-    $home_aliases    = "'', '/', 'index.php', 'example.com/'";
+    $home_aliases    = "'/', 'index.php', 'example.com/'";
     $sql_home_page_id   = '0';
     $sql_home_page_name = "''";
 
@@ -682,6 +684,7 @@ function pg_visitor_backfill_step($budget_seconds = 5, $chunk = 20000, $recheck 
                  LEFT JOIN page p ON p.page_name = v.landing_page_name
                  WHERE v.id > " . (int) $cursor . " AND v.id <= " . (int) $upper . "
                    AND v.start_timestamp > 0
+                   AND v.landing_page_name <> ''
                  GROUP BY d, h, pid, pname
              ) x
              ON DUPLICATE KEY UPDATE views = views + VALUES(views)"

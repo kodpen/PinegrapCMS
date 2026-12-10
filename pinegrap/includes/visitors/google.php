@@ -206,6 +206,33 @@ function pg_visitors_google_figure($text, $sort)
 }
 
 /**
+ * The change of the average position on its tile: in places, never a
+ * percentage (pg_gsc_position_change()), the arrow up for a higher rank,
+ * which is a smaller number. The words carry good or bad as well as the
+ * colour, so a screen reader hears "up 0.5 places".
+ *
+ * @param float      $now
+ * @param float|null $before null when the period before is not compared
+ * @return string HTML
+ */
+function pg_visitors_google_position_change($now, $before)
+{
+    $change = pg_gsc_position_change($now, $before);
+
+    if ($change === null) {
+        return pg_visitors_change($now, null);
+    }
+
+    if ($change['direction'] === 'same') {
+        return '<span class="pg-visitors-change is-same">' . h($change['text']) . '</span>';
+    }
+
+    return '<span class="pg-visitors-change ' . ($change['good'] ? 'is-good' : 'is-bad') . '">'
+        . '<i class="bi ' . (($change['direction'] === 'up') ? 'bi-arrow-up-right' : 'bi-arrow-down-right') . '" aria-hidden="true"></i>'
+        . h($change['text']) . '</span>';
+}
+
+/**
  * The section.
  *
  * @param array $period pg_visitor_period()
@@ -240,23 +267,23 @@ function pg_visitors_section_google(array $period, array $user)
         $before = pg_gsc_totals($window['previous_from'], $window['previous_to']);
     }
 
-    $change = function ($key, $lower_is_better = false) use ($period, $now, $before) {
+    $change = function ($key) use ($period, $now, $before) {
         if (!$period['compare']) {
             return '';
         }
 
-        if (($key === 'position') && (!is_array($before) || ($before['impressions'] <= 0))) {
-            return pg_visitors_change($now['position'], null);
+        if ($key === 'position') {
+            return pg_visitors_google_position_change($now['position'], (is_array($before) && ($before['impressions'] > 0)) ? $before['position'] : null);
         }
 
-        return pg_visitors_change($now[$key], is_array($before) ? $before[$key] : null, $lower_is_better);
+        return pg_visitors_change($now[$key], is_array($before) ? $before[$key] : null);
     };
 
     $tiles = '<div class="pg-visitors-tiles">'
         . pg_visitors_tile(lang('Clicks'), pg_format_number($now['clicks'], 0), $change('clicks'))
         . pg_visitors_tile(lang('Impressions'), pg_format_number($now['impressions'], 0), $change('impressions'))
         . pg_visitors_tile(lang('Click rate'), pg_visitors_google_percent($now['ctr']), $change('ctr'))
-        . pg_visitors_tile(lang('Average position'), pg_format_number($now['position'], 1), $change('position', true))
+        . pg_visitors_tile(lang('Average position'), pg_format_number($now['position'], 1), $change('position'))
         . '</div>';
 
     $range = function ($from, $to) {

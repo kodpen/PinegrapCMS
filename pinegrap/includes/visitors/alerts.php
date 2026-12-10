@@ -100,8 +100,9 @@ function pg_visitors_alerts_visits(array $now, $before)
 }
 
 /**
- * Breakdown rows added up by value without regard to case, '' and '/'
- * meeting as the home page. Pure.
+ * Breakdown rows added up by value without regard to case, '/' standing
+ * for the home page as ''. A row with an empty value is left out: it is a
+ * visit that ended before a page was drawn, no home page entrance. Pure.
  *
  * @param array  $rows   pg_visitor_breakdown() rows, or pg_gsc_top() rows
  * @param string $figure the figure to add up (visits, clicks)
@@ -114,6 +115,10 @@ function pg_visitors_alerts_fold(array $rows, $figure, $name = 'value')
 
     foreach ($rows as $row) {
         $value = trim(isset($row[$name]) ? (string) $row[$name] : '');
+
+        if ($value === '') {
+            continue;
+        }
 
         if ($value === '/') {
             $value = '';

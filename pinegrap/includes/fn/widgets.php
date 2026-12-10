@@ -4065,6 +4065,9 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
             }
         }
         if ($asked) pg_sw_item_missing(true);
+        // The bare record page (/blog-detay) asked for none: it shows only
+        // the not-found text, so it stays out of the index.
+        if (!$asked && $reference_code === '' && pg_sw_request_segment() === '') pg_sw_item_view_bare(true);
     }
 
     // The record shown here counts one view on this page. Only registered:
@@ -8520,6 +8523,29 @@ function pg_sw_item_missing($mark = null)
         set_response_code(404);
         header('X-Robots-Tag: noindex');
     }
+    return true;
+}
+
+// Whether this request drew an item view (a record view or a product view)
+// on its page with no item asked for: the bare page (/blog-detay, /arac)
+// shows only the not-found text, and get_page_content() gives it a noindex
+// robots meta (not on the home page, which sitemap.xml lists whatever widget
+// it carries). Pass true to mark, false to clear (get_page_content() before
+// its widget pass), nothing to read. An e-mail body and a render inside
+// another request (SEO pass) mark nothing, as for pg_sw_item_missing().
+function pg_sw_item_view_bare($mark = null)
+{
+    static $bare = false;
+    if ($mark === null) return $bare;
+    if (!$mark) {
+        $bare = false;
+        return false;
+    }
+    $sw_ctx = pg_sw_render_context();
+    if (!empty($sw_ctx['email']) || (function_exists('pg_seo_rendering') && pg_seo_rendering())) {
+        return false;
+    }
+    $bare = true;
     return true;
 }
 

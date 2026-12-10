@@ -81,9 +81,9 @@ function test_visitors_content_rows_carry_the_earlier_views()
 
 function test_visitors_content_landing_folds_the_home_page()
 {
-	$home = pg_visitors_content_lower_names(array('', '/', 'index.php', 'example.com/', 'Ana-Sayfa'));
+	$home = pg_visitors_content_lower_names(array('/', 'index.php', 'example.com/', 'Ana-Sayfa'));
 	$now = array(
-		array('value' => '', 'visits' => 30, 'forms_submitted' => 1, 'orders_completed' => 2),
+		array('value' => '/', 'visits' => 30, 'forms_submitted' => 1, 'orders_completed' => 2),
 		array('value' => 'ana-sayfa', 'visits' => 15, 'forms_submitted' => 0, 'orders_completed' => 1),
 		array('value' => 'Hakkımızda', 'visits' => 20, 'forms_submitted' => 3, 'orders_completed' => 0),
 		array('value' => 'hakkımızda', 'visits' => 5, 'forms_submitted' => 1, 'orders_completed' => 0),
@@ -107,6 +107,26 @@ function test_visitors_content_landing_folds_the_home_page()
 
 	pg_assert_same(array('', 'Hakkımızda'), array_column(pg_visitors_content_landing_rows($now, null, $home, 2), 'value'), 'cut to the limit');
 	pg_assert_same(array(), pg_visitors_content_landing_rows(array(array('value' => 'x', 'visits' => 0)), null, $home, 10), 'a page without a visit is left out');
+}
+
+function test_visitors_content_landing_keeps_visits_without_a_page_out()
+{
+	// A visit that ended before a page was drawn (a 404, a redirect) is
+	// stored with an empty landing name; it is no home page entrance, even
+	// when '' is passed among the home names.
+	foreach (array(array('/', 'ana-sayfa'), array('', '/', 'ana-sayfa')) as $home) {
+		$rows = array(
+			array('value' => '', 'visits' => 50, 'forms_submitted' => 0, 'orders_completed' => 0),
+			array('value' => ' ', 'visits' => 7),
+			array('value' => 'ana-sayfa', 'visits' => 10, 'forms_submitted' => 1, 'orders_completed' => 0),
+			array('value' => 'blog', 'visits' => 4),
+		);
+		$folded = pg_visitors_content_fold_landing($rows, $home);
+
+		pg_assert_same(array('', 'blog'), array_map('strval', array_keys($folded)), 'only the home page and blog');
+		pg_assert_same(10, $folded['']['visits'], 'the home row holds only its own visits');
+		pg_assert_same(array(10, 4), array_column(pg_visitors_content_landing_rows($rows, $rows, $home, 10), 'before'), 'the earlier period too');
+	}
 }
 
 function test_visitors_content_tables_escape_names()

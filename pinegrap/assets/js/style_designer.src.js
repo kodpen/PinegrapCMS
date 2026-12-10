@@ -56671,6 +56671,8 @@ const StyleDesigner = (function () {
         if (!p._bindings) p._bindings = {};
         var before = p._bindings[propName] || '';
         if (value) {
+            // A frame poster of the file the binding replaces goes with it.
+            _sdVideoBindingDropsFrame(node, propName, value);
             p._bindings[propName] = value;
             // Remove any same-named _attrs entry so a stale literal value
             // (e.g. an href the user pasted earlier) doesn't shadow the
@@ -58297,6 +58299,18 @@ const StyleDesigner = (function () {
     function _sdVideoFrameOffered(n) {
         var b = n.props._bindings || {};
         return !!(_design && _design.videoFrames) && !b.src && !b.poster && _sdVideoFrameSource(getNodeAttr(n, 'src')) !== '';
+    }
+
+    // A video's file bound to a record field (`value` set for `prop` src)
+    // while its poster is the frame of that file: the poster is removed,
+    // since each record plays another file and the old file's frame would
+    // be every record's cover. Called before the binding removes the src
+    // attribute. A picture of its own stays. Whether it removed one.
+    function _sdVideoBindingDropsFrame(n, prop, value) {
+        if (!n || !n.props || prop !== 'src' || !value) return false;
+        if (String(n.props.tag || '').toLowerCase() !== 'video' || !_sdVideoUsesFrame(n)) return false;
+        setNodeAttr(n, 'poster', '');
+        return true;
     }
 
     // Whether the video plays by itself.
