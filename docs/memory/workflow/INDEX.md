@@ -165,6 +165,7 @@
 - bug-hunt-areas-calendar-event-form.md: Bug hunt of the calendar event form (2026-12-05): two faults of the repeating event's room check fixed, what was read clean, the repeat count left as a bug issue
 - bug-hunt-areas-calendar-event-locations.md: Bug hunt of calendar event locations (2026-12-06, #13956): two room check faults fixed, what was read clean, the Workspace move left as bug issue #13960
 - bug-hunt-areas-calendar-events.md: Bug hunt 29 of calendar events, repeats and the calendar feeds (.ics, Workspace subscription): four faults fixed, what was read clean, what was left
+- bug-hunt-areas-calendar-form.md: Bug hunt of the calendar create and edit screens (2026-12-10): the delete of a user-role account's last calendar fixed, what was read clean
 - bug-hunt-areas-calendar-sync.md: Bug hunt of calendar sync (2026-12-01): tasks and plans written to a person's Google or Outlook calendar; three faults fixed, what was read clean, what was left
 - bug-hunt-areas-calendar-view-screen.md: Bug hunt of the calendar view page (get_calendar_view_screen_content.php and get_calendar(), 2026-12-09, #14663): four faults fixed, what read clean, what was left
 - bug-hunt-areas-campaign-profile-flows.md: Bug hunt of e-mail campaign profiles switched to flows (campaign_profile_switch.php, campaign_profile_flow.php, PR #13762): three faults fixed, what read clean
@@ -432,6 +433,7 @@
 - bug-hunt-areas-install-run-continues.md: Bug hunt of a new installation continued across requests (IR1-IR3, #12603, #12632, #12672), 2026-12-04: the cut request, the owed last steps, a restore; what was fixed and what read clean
 - bug-hunt-areas-installer-continued-run.md: Bug hunt of the installer's continued run (2026-12-01): an installation stopped half-way and opened again, its owed last steps and result screen; four faults fixed, what read clean
 - bug-hunt-areas-integrations-settings-fold.md: Bug hunt of Site Settings › Integrations folded rows (integrations_settings_fold.php, 2026-12-09): a failing Google reviews read, a refused upload folder and a 0-day retention fixed; what read clean
+- bug-hunt-areas-invoice-order-form.md: The bug hunt of the Invoice an Order screen (add_erp_invoice.php, invoice_order_form.php) and the order-to-invoice writer it calls (2026-12-10): three faults fixed, what was read clean, what was left
 - bug-hunt-areas-invoices-pdf-documents.md: The bug hunt of order documents made as PDF or print pages (area 38, #11434, 2026-11-24): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-item-index-verdict.md: Bug hunt of item addresses and their index verdict per language and the bare item page's noindex (#14778), 2026-12-10: no fault found, what read clean, what was left
 - bug-hunt-areas-iys-client.md: The bug hunt in the İYS client and its account fields (2026-12-10): what was fixed, what was read clean, what is left
