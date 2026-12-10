@@ -332,7 +332,7 @@ function pg_volunteer_self_view($volunteer_id, $now)
     $programme = $volunteer['programme'];
     $mine = array();
 
-    foreach ((array) db_items("SELECT volunteer_signups.*, volunteer_shifts.place, volunteer_shifts.start_time, volunteer_shifts.end_time FROM volunteer_signups INNER JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
+    foreach ((array) db_items("SELECT volunteer_signups.*, volunteer_shifts.place, volunteer_shifts.start_time, volunteer_shifts.end_time, volunteer_shifts.note AS shift_note FROM volunteer_signups INNER JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
         WHERE volunteer_signups.volunteer_id = '" . $volunteer['id'] . "' AND volunteer_signups.state IN ('signed', 'waiting') AND volunteer_shifts.end_time >= '" . escape($now) . "' ORDER BY volunteer_shifts.start_time, volunteer_signups.id") as $row) {
         $mine[(int) $row['shift_id']] = $row;
     }
@@ -361,7 +361,8 @@ function pg_volunteer_self_view($volunteer_id, $now)
 
     foreach ($mine as $id => $row) {
         $asked = pg_volunteer_swaps_pending($mine_signups[$id] ?? array());
-        $mine[$id]['shift'] = array('id' => $id, 'start' => $row['start_time'], 'end' => $row['end_time'], 'place' => $row['place']);
+        // The shift's own note (volunteer_signups.note is the hours note).
+        $mine[$id]['shift'] = array('id' => $id, 'start' => $row['start_time'], 'end' => $row['end_time'], 'place' => $row['place'], 'note' => (string) $row['shift_note']);
         $mine[$id]['actions'] = pg_volunteer_signup_actions($row, $mine[$id]['shift'], $now, $programme['cutoff_hours'], isset($asked[(int) $row['id']]));
         $mine[$id]['asked'] = isset($asked[(int) $row['id']]);
     }

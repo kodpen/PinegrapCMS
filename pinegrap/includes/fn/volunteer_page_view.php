@@ -159,7 +159,8 @@ function pg_volunteer_page_html(array $views, array $form, array $classes)
             }
 
             $rows .= '<div class="' . $c['item'] . '"><span><span class="fw-semibold">' . h(pg_volunteer_shift_when($signup['shift'])) . '</span>'
-                . '<span class="d-block ' . $c['meta'] . '">' . h(pg_volunteer_role_name($programme, $signup['role'])) . ' ' . $pill($label[0], $label[1]) . '</span></span>'
+                . '<span class="d-block ' . $c['meta'] . '">' . h(pg_volunteer_role_name($programme, $signup['role'])) . ' ' . $pill($label[0], $label[1]) . '</span>'
+                . (((string) ($signup['shift']['note'] ?? '') !== '') ? '<span class="d-block ' . $c['meta'] . '">' . h($signup['shift']['note']) . '</span>' : '') . '</span>'
                 . (($buttons !== '') ? '<span class="d-flex flex-wrap gap-2">' . $buttons . '</span>' : '') . '</div>';
         }
 
