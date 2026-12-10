@@ -324,8 +324,9 @@ function ws_mail_triage_draft_of($body)
 
 /**
  * The draft a reader may open from Pinegrap AI's suggestion under a
- * conversation's card: only on the assistant's own message holding one,
- * for a reader who may write there.
+ * conversation's card, or from its answer to a line of the card's thread:
+ * only on the assistant's own message holding one, for a reader who may
+ * write there.
  *
  * @param array $row      ws_messages row
  * @param bool  $can_post
@@ -346,7 +347,15 @@ function ws_mail_triage_draft_offer($row, $can_post)
 
     $conversation = db_item("SELECT id, customer_email FROM ws_mail_conversations WHERE message_id = '" . (int) $row['parent_id'] . "' LIMIT 1");
 
-    return is_array($conversation)
+    // Asked in the card's thread (mail_ai.php), Pinegrap AI answers under
+    // the line that asked, whose own parent is the card.
+    if (!is_array($conversation) || !$conversation) {
+        $card_id = (int) db_value("SELECT parent_id FROM ws_messages
+            WHERE id = '" . (int) $row['parent_id'] . "' AND channel_id = '" . (int) ($row['channel_id'] ?? 0) . "' AND sender_kind <> 'app'");
+        $conversation = ($card_id > 0) ? db_item("SELECT id, customer_email FROM ws_mail_conversations WHERE message_id = '" . $card_id . "' LIMIT 1") : null;
+    }
+
+    return (is_array($conversation) && $conversation)
         ? array('conversation_id' => (int) $conversation['id'], 'to' => (string) $conversation['customer_email'], 'text' => $text)
         : null;
 }
