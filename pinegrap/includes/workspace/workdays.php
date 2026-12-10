@@ -685,11 +685,16 @@ function ws_holiday_feed_sync($feed_id)
     }
 
     $scope = ((int) $feed['department_id'] > 0) ? 'department' : 'company';
-    $existing = array();
+    $existing = ws_holiday_feed_existing(db_items("SELECT id, feed_uid FROM ws_events WHERE feed_id = '" . (int) $feed['id'] . "' ORDER BY id"));
 
-    foreach ((array) db_items("SELECT id, feed_uid FROM ws_events WHERE feed_id = '" . (int) $feed['id'] . "'") as $row) {
-        $existing[(string) $row['feed_uid']] = (int) $row['id'];
+    // Two reads that overlapped (the scheduled run and Read now, or two runs)
+    // each inserted the same day: the later rows go, or they would stay a
+    // day off after the calendar dropped it.
+    if (!empty($existing['twins'])) {
+        db("DELETE FROM ws_events WHERE feed_id = '" . (int) $feed['id'] . "' AND id IN (" . implode(',', $existing['twins']) . ")");
     }
+
+    $existing = $existing['keep'];
 
     foreach ($events as $uid => $event) {
         list($starts_at, $ends_at) = ws_holiday_feed_stored_times($event, $from);
@@ -715,6 +720,32 @@ function ws_holiday_feed_sync($feed_id)
         WHERE id = '" . (int) $feed['id'] . "'");
 
     return array('ok' => true, 'error' => '', 'events' => count($events));
+}
+
+/**
+ * The days a calendar address already holds, one row per UID: the first row
+ * of each is kept, the others are twins left by two reads that overlapped.
+ * Pure.
+ *
+ * @param array[] $rows id, feed_uid, in id order
+ * @return array keep (uid => id), twins (ids)
+ */
+function ws_holiday_feed_existing($rows)
+{
+    $keep = array();
+    $twins = array();
+
+    foreach ((array) $rows as $row) {
+        $uid = (string) $row['feed_uid'];
+
+        if (isset($keep[$uid])) {
+            $twins[] = (int) $row['id'];
+        } else {
+            $keep[$uid] = (int) $row['id'];
+        }
+    }
+
+    return array('keep' => $keep, 'twins' => $twins);
 }
 
 /**
