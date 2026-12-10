@@ -267,6 +267,35 @@ function pg_api_refusals_guide_topic($guide, $listed) {
 
 }
 
+// The application column of the Refused calls card: the name, or what the
+// row is when the name says nothing to the reader. The documentation
+// screen's trial credential (api_docs.php names it __test__<user id>) is
+// hidden from the Applications list and replaced each time that screen
+// opens, so it is named by what it is.
+function pg_api_refusals_app_label($app_id, $app_name) {
+
+	if ((int)$app_id === 0) {
+
+		return lang('Before the key was known');
+
+	}
+
+	if ((string)$app_name === '') {
+
+		return lang('A removed application');
+
+	}
+
+	if (strpos((string)$app_name, '__test__') === 0) {
+
+		return lang('Calls tried on the documentation screen');
+
+	}
+
+	return (string)$app_name;
+
+}
+
 // The report for the last $days days against $routes; a log that cannot be
 // read reports nothing refused (db_items() answers an empty list).
 function pg_api_refusals_report($routes, $days = 30, $now = null) {

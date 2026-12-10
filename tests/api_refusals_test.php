@@ -245,3 +245,14 @@ function test_api_refusals_total_counts_past_the_read_cap()
 	pg_assert_same(1, api_refusals_answer($rows, 30, 50, 1700086400)['total'], 'the rows\' sum when none is given');
 	pg_assert_same(1, api_refusals_answer($rows, 30, 50, 1700086400, 0)['total'], 'never below the rows');
 }
+
+// The Refused calls card names an application as the Applications list
+// does: the documentation screen's trial credential (__test__<user id>),
+// which that list hides, by what it is rather than by its internal name.
+function test_api_refusals_application_label()
+{
+	pg_assert_same('Shop sync', pg_api_refusals_app_label(3, 'Shop sync'), 'an application by its name');
+	pg_assert_same('Calls tried on the documentation screen', pg_api_refusals_app_label(7, '__test__12'), 'the trial credential');
+	pg_assert_same('A removed application', pg_api_refusals_app_label(5, ''), 'a removed application');
+	pg_assert_same('Before the key was known', pg_api_refusals_app_label(0, ''), 'no application');
+}
