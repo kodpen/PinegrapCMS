@@ -39,11 +39,15 @@ function pg_tr_node_fields($type, $props)
     $bound = (!empty($props['_bindings']) && is_array($props['_bindings'])) ? $props['_bindings'] : array();
 
     $add = function ($field, $format) use (&$fields, $props, $bound) {
-        if (isset($bound[$field]) && ($bound[$field] !== '')) {
+        // "_prop:<name>": a prop drawn as an attribute, not as the
+        // element's own words (pg_tr_render_lang_mark() skips it).
+        $prop = (strpos($field, '_prop:') === 0) ? substr($field, 6) : $field;
+
+        if (isset($bound[$prop]) && ($bound[$prop] !== '')) {
             return;
         }
 
-        if (!isset($props[$field]) || !is_string($props[$field]) || (trim($props[$field]) === '')) {
+        if (!isset($props[$prop]) || !is_string($props[$prop]) || (trim($props[$prop]) === '')) {
             return;
         }
 
@@ -101,6 +105,19 @@ function pg_tr_node_fields($type, $props)
                     break;
             }
             break;
+    }
+
+    // An element's Title, or its Tooltip while that is on: drawn as its
+    // title attribute on content, semantic and grid nodes
+    // (_pg_node_title_attrs()), unless the Attributes panel writes one,
+    // which is read below. A component's title is its heading text.
+    $titled = in_array($type, array('semantic', 'container', 'row', 'col'), true)
+        || (($type === 'content') && !in_array(isset($props['contentType']) ? (string) $props['contentType'] : '', array('custom_html', 'custom_php'), true));
+
+    if ($titled && !pg_tr_attrs_have($props, 'title')) {
+        $tip = !empty($props['tooltipEnabled']) && isset($props['tooltipTitle']) && is_string($props['tooltipTitle'])
+            && ($props['tooltipTitle'] !== '') && !pg_tr_attrs_have($props, 'data-bs-toggle');
+        $add($tip ? '_prop:tooltipTitle' : '_prop:title', 'text');
     }
 
     // The two captions of a catalog row's adaptive link: written on the node
@@ -217,6 +234,10 @@ function pg_tr_field_get($props, $field)
             ? (string) $props['_bindParams'][$name]['value'] : '';
     }
 
+    if (strpos($field, '_prop:') === 0) {
+        $field = substr($field, 6);
+    }
+
     return isset($props[$field]) ? (string) $props[$field] : '';
 }
 
@@ -249,7 +270,31 @@ function pg_tr_field_set(&$props, $field, $value)
         return;
     }
 
+    if (strpos($field, '_prop:') === 0) {
+        $field = substr($field, 6);
+    }
+
     $props[$field] = $value;
+}
+
+/**
+ * Whether a node's Attributes panel holds an attribute of this name.
+ *
+ * @param array  $props
+ * @param string $name lowercase
+ * @return bool
+ */
+function pg_tr_attrs_have($props, $name)
+{
+    if (!empty($props['_attrs']) && is_array($props['_attrs'])) {
+        foreach ($props['_attrs'] as $attr) {
+            if (is_array($attr) && isset($attr['name']) && (strtolower((string) $attr['name']) === $name)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
 }
 
 /**
