@@ -39,9 +39,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php');
 // an error page. The screen shows the file as text and Save writes over it,
 // so the record must also be a design file stored under a plain .js name in
 // the files folder: an image, a font or any other file is not found either,
-// on opening and on saving alike.
+// on opening and on saving alike. A file in the Recycle Bin is not found
+// either, as on Edit Design File: Save wrote over the binned file and
+// Duplicate put a copy into the bin with no restore record.
 $id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
-$file = ($id > 0) ? db_item("SELECT id, name, folder, description FROM files WHERE (id = '" . $id . "') AND (design = '1')") : null;
+$file = ($id > 0) ? db_item("SELECT id, name, folder, description FROM files WHERE (id = '" . $id . "') AND (design = '1')" . pg_design_files_bin_where()) : null;
 $file_name = is_array($file) ? (string) $file['name'] : '';
 if (
     pg_design_file_name_unsafe($file_name)

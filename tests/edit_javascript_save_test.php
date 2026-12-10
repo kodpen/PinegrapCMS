@@ -32,3 +32,16 @@ function test_edit_javascript_refuses_a_stale_save()
 	pg_assert_contains("lang(array('string' => '{var:1} was changed after you opened it. Your text is kept here: save again to write it over that change.', 'vars' => h(\$file_name)))", $source, 'the refusal says what happened and keeps the typed code');
 	pg_assert_contains("\$liveform->assign_field_value('code', \$_POST['code']);\n            \$liveform->add_error(lang(array('string' => '{var:1} was changed after you opened it.", $source, 'the typed code is kept for the reopened editor');
 }
+
+// A .js design file in the Recycle Bin opened from an old link: Save wrote
+// over the binned file and Duplicate put a copy into the bin with no restore
+// record. Edit Design File already leaves the bin out of its gate.
+function test_edit_javascript_leaves_the_recycle_bin_out()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_javascript.php');
+
+	pg_assert_contains("db_item(\"SELECT id, name, folder, description FROM files WHERE (id = '\" . \$id . \"') AND (design = '1')\" . pg_design_files_bin_where())", $source, 'the record gate leaves the bin and its sub-folders out');
+	pg_assert_true(strpos($source, 'pg_design_files_bin_where()') < strpos($source, 'if (!$_POST)'), 'both opening and saving are gated');
+	pg_assert_same('', pg_design_files_bin_where(array()), 'no bin, no condition');
+	pg_assert_same(' AND (files.folder NOT IN (7, 9))', pg_design_files_bin_where(array('7', 9, 7)), 'the bin and its sub-folders');
+}
