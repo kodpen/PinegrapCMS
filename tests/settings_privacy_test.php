@@ -22,6 +22,7 @@ if (!defined('PG_SETTINGS_MENU')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_settings_fold.php');
 
 function settings_privacy_test_source($file)
 {
@@ -167,4 +168,33 @@ function test_settings_privacy_links_name_the_new_place()
 {
 	pg_assert_contains('settings_privacy.php#pgset-retention', settings_privacy_test_source('database_engine.php'), 'the Database Engine link opens How long we keep data');
 	pg_assert_contains('connections.php?service=google_analytics', settings_privacy_test_source('includes/dashboard/widgets/widget_32.php'), 'the dashboard widget leads to Google Analytics\' page');
+}
+
+// The help under "Ask visitors for cookie consent" while Google Analytics
+// does not measure refusing visitors: today's text, no link.
+function test_settings_privacy_cookie_consent_help_without_cookieless()
+{
+	$help = pg_privacy_cookie_consent_help(false, 'connections.php?service=google_analytics');
+
+	pg_assert_same(lang('A small notice in the bottom-left corner lists the cookies the site uses. Necessary cookies are always on; Google Analytics, the visitor statistics cookies and the referral cookie start only after the visitor allows them. Turned off, every cookie is set as before.'), $help, 'today\'s text');
+	pg_assert_same(false, strpos($help, '<a '), 'no link');
+}
+
+// While cookieless measurement acts, the help says refusing visitors reach
+// Google and leads to Google Analytics' page of Connections.
+function test_settings_privacy_cookie_consent_help_with_cookieless()
+{
+	$help = pg_privacy_cookie_consent_help(true, 'connections.php?service=google_analytics&from=privacy%2Fpgset-cookies');
+
+	pg_assert_contains(h(lang('A small notice in the bottom-left corner lists the cookies the site uses. Necessary cookies are always on; the Google Analytics cookies, the visitor statistics cookies and the referral cookie are set only after the visitor allows them. Turned off, every cookie is set as before.')), $help, 'the cookie sentence speaks of cookies only');
+	pg_assert_contains(h(lang('Google Analytics also measures visitors who refuse, without cookies: their IP address and browser details reach Google.')), $help, 'refusing visitors reach Google');
+	pg_assert_contains('<a href="connections.php?service=google_analytics&amp;from=privacy%2Fpgset-cookies">' . h(lang('Manage in Connections')) . '</a>', $help, 'the link to Google Analytics\' page, escaped');
+	pg_assert_same(false, strpos($help, 'start only after the visitor allows them'), 'not today\'s promise');
+}
+
+function test_settings_privacy_cookie_consent_help_reads_the_switch()
+{
+	$privacy = settings_privacy_test_source('includes/settings/privacy.php');
+
+	pg_assert_contains("pg_privacy_cookie_consent_help(pg_ga_cookieless_active(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_lead_url('google_analytics', 'privacy', 'pgset-cookies'))", $privacy, 'the card asks the switch');
 }

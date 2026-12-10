@@ -658,6 +658,7 @@
     "Google": "Google",
     "Google Account › Security": "Google Hesabı › Güvenlik",
     "Google Analytics": "Google Analytics",
+    "Google Analytics also measures visitors who refuse, without cookies: their IP address and browser details reach Google.": "Google Analytics, reddeden ziyaretçileri de çerezsiz ölçer: IP adresleri ve tarayıcı bilgileri Google'a ulaşır.",
     "Google Analytics connected": "Google Analytics bağlı",
     "Google Analytics figures": "Google Analytics rakamları",
     "Google Analytics figures are no longer read. The Google account stays connected until you disconnect it under Status.": "Google Analytics rakamları artık okunmuyor. Google hesabı, Durum bölümünden bağlantısını kesene kadar bağlı kalır.",
