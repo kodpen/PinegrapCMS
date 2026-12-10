@@ -226,6 +226,13 @@ function pg_mail_transport_message($mail, $type, $raw = false)
         $headers[(string) $header[0]] = (string) $header[1];
     }
 
+    // A Message-ID of the caller's own (a Workspace answer, which the
+    // customer's reply names in In-Reply-To) is a PHPMailer property, not a
+    // custom header; without it the service would give the message its own.
+    if ((string) $mail->MessageID !== '') {
+        $headers['Message-ID'] = (string) $mail->MessageID;
+    }
+
     $attachments = array();
 
     foreach ($mail->getAttachments() as $attachment) {
