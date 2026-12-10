@@ -185,14 +185,21 @@ function search_console_change($now, $before, $is_position = false) {
 			return '';
 		}
 
+		// A change that rounds to 0 % has no sign and no colour: "-0 %" read
+		// as a fall.
+		$percent = round(abs($change) * 100);
+
+		if ($percent == 0) {
+			return '<span class="fg-secondary">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(0, 0)))) . '</span>';
+		}
+
 		$good = ($change > 0);
 		// The sign stays outside the template, which Turkish words as %12.
-		$sign = ($change > 0) ? '+' : (($change < 0) ? '-' : '');
-		$text = $sign . lang(array('string' => '{var:1}%', 'vars' => pg_format_number(abs($change) * 100, 0)));
+		$text = (($change > 0) ? '+' : '-') . lang(array('string' => '{var:1}%', 'vars' => pg_format_number($percent, 0)));
 
 	}
 
-	$class = (abs($now - $before) < 0.00001) ? 'fg-secondary' : ($good ? 'fg-success' : 'fg-danger');
+	$class = $good ? 'fg-success' : 'fg-danger';
 
 	return '<span class="' . $class . '">' . h($text) . '</span>';
 
