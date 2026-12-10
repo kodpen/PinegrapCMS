@@ -2183,7 +2183,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages');
+    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting');
 }
 
 /**
@@ -4507,6 +4507,9 @@ function ws_ai_tools($row)
         $tools = array_merge($tools, ws_search_ai_tools($tool));
     }
 
+    // A flow's last runs and what waits for the person who asked (runs_ai.php).
+    $tools = array_merge($tools, ws_runs_ai_tools($tool, ws_runs_ai_flows_offered($row, $asker), ws_runs_ai_waiting_offered($row, $asker)));
+
     if (!$note && !$task) {
         $tools[] = $tool('propose_task', 'Propose one task, only when the request asks for tasks. It is shown under your answer; somebody in the channel opens it with one click.', array(
             'title'       => array('type' => 'string'),
@@ -4805,6 +4808,12 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
         case 'search_messages':
             return ws_search_ai_offered($row, $asker) ? ws_search_ai_messages($asker, $state, (array) $args) : array('error' => 'Messages cannot be searched here.');
+
+        case 'read_flow_runs':
+            return ws_runs_ai_flows_offered($row, $asker) ? ws_runs_ai_read_flow_runs($asker, $state, (array) $args) : array('error' => 'Flow runs cannot be read here.');
+
+        case 'list_waiting':
+            return ws_runs_ai_waiting_offered($row, $asker) ? ws_runs_ai_list_waiting($asker, $state, (array) $args) : array('error' => 'What waits cannot be read here.');
 
         case 'propose_task':
             return ($note || $task) ? array('error' => 'Not from a note or a task.') : ws_ai_propose_task($state, $args);
@@ -5856,6 +5865,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 // Messages searched across the channels, tasks and dated records by filter
 // (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
+
+// A flow's last runs and what waits for a person (tools of ws_ai_step()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
 
 // Notes and Data table rows the assistants read as record kinds (tools of
 // ws_ai_step()).

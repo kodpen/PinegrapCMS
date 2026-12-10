@@ -97,6 +97,9 @@ function workspace_mail_room_hidden_test_readers()
 		// The inbox lines a key or a connection passes over, by the kind.
 		'includes/workspace/api_direct.php::ws_api_direct_inbox_rows'      => array('direct'),
 		'includes/workspace/api_inbox.php::ws_api_inbox_reach_where'       => array('direct'),
+		// Pinegrap AI's list_waiting passes over a direct message's lines,
+		// as a key does; a room's lines by ws_runs_ai_channel_reached().
+		'includes/workspace/runs_ai.php::ws_runs_ai_inbox'                 => array('direct'),
 		'includes/workspace/direct.php::ws_direct_event_quiet'             => array('id'),
 		// Moving a chat talk: its direct message locked by its id.
 		'includes/workspace/direct_move.php::ws_direct_move_conversation'  => array('id'),
