@@ -61,6 +61,20 @@ function test_oauth_redirect_registration_refuses_the_rest()
 	pg_assert_false(pg_oauth_redirect_uri_is_acceptable(array('https://example.com/cb')), 'not a string');
 }
 
+// The consent screen names an http(s) address by its host, so the host is
+// plain ASCII: a lookalike letter from another alphabet, a full-width dot or a
+// percent-escape would show one host while the browser goes to another.
+function test_oauth_redirect_registration_refuses_a_host_that_reads_as_another()
+{
+	pg_assert_false(pg_oauth_redirect_uri_is_acceptable("https://\xD1\x81laude.ai/cb"), 'a Cyrillic letter in the host');
+	pg_assert_false(pg_oauth_redirect_uri_is_acceptable("https://claude.ai\xE3\x80\x82evil.com/cb"), 'an ideographic full stop in the host');
+	pg_assert_false(pg_oauth_redirect_uri_is_acceptable('https://claude.ai%2eevil.com/cb'), 'a percent-escaped dot in the host');
+	pg_assert_false(pg_oauth_redirect_uri_is_acceptable('https://cl%61ude.ai/cb'), 'a percent-escaped letter in the host');
+	pg_assert_false(pg_oauth_redirect_uri_is_acceptable('http://[localhost]/cb'), 'a loopback name in brackets');
+	pg_assert_true(pg_oauth_redirect_uri_is_acceptable('https://xn--laude-6ve.ai/cb'), 'the same name in its ASCII form');
+	pg_assert_true(pg_oauth_redirect_uri_is_acceptable("https://claude.ai/cb/\xC3\xA7"), 'other characters after the host are left to the exact match');
+}
+
 // Exact match, except a loopback address, compared by path and query alone.
 function test_oauth_redirect_matching_is_exact()
 {
