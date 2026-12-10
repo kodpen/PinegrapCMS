@@ -19,7 +19,7 @@ description: Bug hunt of the Workspace repeating tasks job (2026-12-10): a copy 
 - A deleted or archived channel: the copy is made without it.
 
 ## What was left, and why?
-- The person who set the repeat leaving the team stops the series with only a Site Log line: who a copy is made as then is product behaviour, issue #14887.
+- The person who set the repeat leaving the team stops the series with only a Site Log line: who a copy is made as then, and who is told, is product behaviour (issue #14887). It waits on the architect's answer; until then the series closes with `ended_reason = 'failed'` as before.
 - A screen's `ws_tick` stamps `workspace_recurring_job` as run after the copies alone, so a site without a scheduler shows the job healthy while its other parts (holiday reads, sweeps) never run. Documented in `ws_recurrence_tick()` as the run without a scheduler; not changed.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workflow/bug-hunt-areas-working-calendar.md
