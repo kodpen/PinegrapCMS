@@ -21,6 +21,8 @@ description: The Working calendar card in Site Settings (Team and working hours)
 
 ## Where are the checks?
 - `ws_holiday_input()` (name, first and last day; pure, refused field named) and `ws_holiday_feed_address()` (https or webcal, at most 2,000 characters) are what `ws_holiday_add()` and `ws_holiday_feed_add()` ask. `ws_holidays_settings_refused()` asks them before the dialog writes anything; a refusal is marked on the drawer's field and nothing is stored.
+- An address already kept for the same people (the company, or one department) is refused: "This calendar address is already added." (`ws_holiday_feed_known()`, PR #14840); `ws_holiday_feed_add()` asks it, and the dialog marks it on the drawer's field before anything is written. Before, its days were read twice and a day left out on one row still counted from the other.
+- A first or last day typed but not read gets "Write the date as day.month.year." on its field (`ws_holiday_input()`), not "A holiday needs a name and a first day."
 - The card's parts: `ws_holidays_list_rows()` (list rows by id), `ws_holidays_next_html()`, `ws_holiday_feed_row_html()`, `ws_holiday_feed_days_html()`, `ws_holidays_add_fields_html()`; a row action's button comes from the caller's callback (a named button of the settings form). How the opened row looks: `ui/settings-team.md`.
 - The card lists the site-wide calendar addresses only (`ws_holiday_feeds()`, `user_id` 0); a person's own stay on Calendar subscription (`workspace-personal-ical.md`).
 
