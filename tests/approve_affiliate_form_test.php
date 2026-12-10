@@ -41,6 +41,10 @@ function test_approve_affiliate_form_website_url()
 	pg_assert_same('', pg_approve_affiliate_form_website_url('//evil.test'), 'a //host start is not linked');
 	pg_assert_same('', pg_approve_affiliate_form_website_url('my site'), 'text with spaces is not linked');
 	pg_assert_same('', pg_approve_affiliate_form_website_url('https://'), 'a scheme with no host is not linked');
+	pg_assert_same('https://example.test:8080/shop', pg_approve_affiliate_form_website_url('example.test:8080/shop'), 'a host with a port is no scheme');
+	pg_assert_same('https://localhost:3000', pg_approve_affiliate_form_website_url('localhost:3000'), 'a bare host with a port');
+	pg_assert_same('', pg_approve_affiliate_form_website_url('data:text/html,x'), 'data: is still not linked');
+	pg_assert_same('', pg_approve_affiliate_form_website_url('javascript:1'), 'a scheme with a number after it is not a port without a dot or a slash');
 }
 
 function test_approve_affiliate_form_columns()

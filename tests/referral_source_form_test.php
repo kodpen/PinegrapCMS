@@ -205,3 +205,32 @@ function test_referral_source_pick_lists_follow_sort_order()
 
 	pg_assert_same(8, $lists, 'every pick list was read');
 }
+
+function test_referral_source_screens_escape_the_refusal()
+{
+	// The "already used" refusal names another source's name or code, typed
+	// by any user with store rights or an API key: the screens print it as
+	// text, while the quick edit and the API hand the plain message on.
+	$message = pg_referral_source_form_error(array('name' => 'New', 'code' => 'a<b', 'sort_order' => ''), array(array('name' => 'Old', 'code' => 'A<B')));
+	pg_assert_contains('A<B', $message, 'the message itself stays plain text');
+
+	foreach (array('add_referral_source.php', 'edit_referral_source.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('output_error(h($error)', $source, $file . ' prints the refusal escaped');
+		pg_assert_true(strpos($source, 'output_error($error') === false, $file . ' prints no raw refusal');
+	}
+}
+
+function test_referral_source_form_error_compares_as_the_table()
+{
+	// utf8mb4_unicode_ci sets accents and the dotted capital İ aside: the
+	// database finds "cafe" for "Café" and "internet" for "İnternet", so the
+	// check refuses them as the same source.
+	$others = array(array('name' => 'İnternet', 'code' => 'CAFÉ'));
+
+	pg_assert_contains('İnternet', pg_referral_source_form_error(array('name' => 'internet', 'code' => 'NEW', 'sort_order' => ''), $others), 'İ and i are one letter to the table');
+	pg_assert_contains('CAFÉ', pg_referral_source_form_error(array('name' => 'Other', 'code' => 'cafe', 'sort_order' => ''), $others), 'an accent does not make another code');
+	pg_assert_same('', pg_referral_source_form_error(array('name' => 'ınternet', 'code' => 'NEW', 'sort_order' => ''), $others), 'the dotless ı stays another letter, as in the table');
+	pg_assert_true(pg_referral_source_same('Straße', 'STRASSE'), 'ß is ss');
+	pg_assert_true(!pg_referral_source_same('Radio', 'Radio ads'), 'another text');
+}

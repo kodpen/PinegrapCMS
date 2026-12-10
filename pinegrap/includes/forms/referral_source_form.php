@@ -44,7 +44,8 @@ function pg_referral_source_form_values($post)
  * session's sql_mode would clip or zero it silently), or another source
  * already uses the name or the code (an order keeps only the code, and the
  * checkout options are keyed by the name). Names and codes are compared
- * without case, as the table's collation does. Empty when all is well.
+ * as the table's collation does (pg_referral_source_same()). Empty when all
+ * is well.
  *
  * @param array $values pg_referral_source_form_values()
  * @param array $others 'name' and 'code' of every other stored source
@@ -65,19 +66,49 @@ function pg_referral_source_form_error($values, $others = array())
         return lang(array('string' => '{var:1} must be a whole number from 0 to 999.', 'vars' => array(lang('Sort Order'))));
     }
 
-    $name = mb_strtolower($values['name'], 'UTF-8');
-    $code = mb_strtolower($values['code'], 'UTF-8');
-
     foreach ($others as $other) {
-        if (mb_strtolower((string) ($other['code'] ?? ''), 'UTF-8') === $code) {
+        if (pg_referral_source_same($other['code'] ?? '', $values['code'])) {
             return lang(array('string' => 'The code {var:1} is already used by another referral source.', 'vars' => array($other['code'])));
         }
-        if (mb_strtolower((string) ($other['name'] ?? ''), 'UTF-8') === $name) {
+        if (pg_referral_source_same($other['name'] ?? '', $values['name'])) {
             return lang(array('string' => 'The name {var:1} is already used by another referral source.', 'vars' => array($other['name'])));
         }
     }
 
     return '';
+}
+
+/**
+ * Whether two names or codes are one to the referral_sources table, whose
+ * utf8mb4_unicode_ci collation sets case and accents aside ("Café" is
+ * "cafe", the dotted capital "İ" is "i", "ß" is "ss"): a primary-strength
+ * comparison where intl is there, else the lower case of both.
+ *
+ * @param string $a
+ * @param string $b
+ * @return bool
+ */
+function pg_referral_source_same($a, $b)
+{
+    static $collator = null;
+
+    $a = (string) $a;
+    $b = (string) $b;
+
+    if (class_exists('Collator')) {
+        if ($collator === null) {
+            $collator = new Collator('root');
+            $collator->setStrength(Collator::PRIMARY);
+        }
+
+        $compared = $collator->compare($a, $b);
+
+        if ($compared !== false) {
+            return $compared === 0;
+        }
+    }
+
+    return mb_strtolower($a, 'UTF-8') === mb_strtolower($b, 'UTF-8');
 }
 
 /**

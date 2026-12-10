@@ -58,8 +58,9 @@ function pg_approve_affiliate_form_facts($contact)
 
 /**
  * The address a website fact links to: the text as typed when it starts
- * with http:// or https://, else https:// before it. Anything with a scheme
- * other than those two, or spaces, is not linked ('').
+ * with http:// or https://, else https:// before it (a host with a port
+ * too). Anything with a scheme other than those two, or spaces, is not
+ * linked ('').
  *
  * @param string $website The website as the contact typed it
  * @return string  the URL, or '' when it is not linked
@@ -74,6 +75,12 @@ function pg_approve_affiliate_form_website_url($website)
 
     if (preg_match('~^https?://[^/]~i', $website)) {
         return $website;
+    }
+
+    // A host with a port ("example.com:8080/shop", "localhost:3000") reads
+    // like a scheme below; a host has a dot or is localhost.
+    if (preg_match('~^(localhost|[a-z0-9-]+(\.[a-z0-9-]+)+):[0-9]{1,5}(/|$)~i', $website)) {
+        return 'https://' . $website;
     }
 
     // A scheme of its own (javascript:, data:, mailto:) or a //host start.
