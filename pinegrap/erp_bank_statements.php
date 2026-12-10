@@ -105,16 +105,19 @@ foreach ((array) db_items("SELECT id, name, currency, kind FROM erp_cash_account
 
 $output_rows = '';
 
-// Read in the status column: how many statements were taken in, how many
-// lines they hold and how many of those lines are still to deal with.
-$summary_statements = 0;
-$summary_lines = 0;
-$summary_open = 0;
+// The list holds the latest 200 statements (erp_bank_statements_list()).
+// The summary counts every statement: summed from the drawn rows, it left
+// out the lines still to do of the older ones.
+$statements_shown = 200;
+$summary = $ready ? db_item("SELECT COUNT(*) AS statements, COALESCE(SUM(line_count), 0) AS line_count FROM erp_bank_statements") : null;
+$summary_statements = is_array($summary) ? (int) $summary['statements'] : 0;
+$summary_lines = is_array($summary) ? (int) $summary['line_count'] : 0;
+$summary_open = $ready ? (int) db_value("SELECT COUNT(*) FROM erp_bank_statement_lines l
+    INNER JOIN erp_bank_statements s ON s.id = l.statement_id
+    WHERE l.status = 'new'") : 0;
+$statements = erp_bank_statements_list();
 
-foreach (erp_bank_statements_list() as $row) {
-    $summary_statements++;
-    $summary_lines += (int) $row['line_count'];
-    $summary_open += (int) $row['open_lines'];
+foreach ($statements as $row) {
     $output_rows .= '
         <tr>
             <td class="text-nowrap" data-sort="' . (int) $row['created_at'] . '"><a class="pg-link-body-emphasis fw-semibold" href="erp_bank_statement.php?id=' . (int) $row['id'] . '">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $row['created_at']), 'date and time')) . '</a></td>
@@ -165,6 +168,7 @@ pg_page_shell([
                         <tbody>' . $output_rows . '</tbody>
                     </table>
                 </div>
+                ' . ((count($statements) >= $statements_shown) ? '<div class="form-text px-5 pb-5">' . h(lang(array('string' => 'The latest {var:1} statements are shown.', 'vars' => $statements_shown))) . '</div>' : '') . '
             </div>
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">
