@@ -19,5 +19,8 @@ module: auth
 - No cookie, an invalid or expired one, or a disabled operator: both accounts are signed out and the logout page (or the site's designed logout page) follows as for any sign-out.
 - A sign-in without remember me still sets the token cookie for the browser session, so the operator comes back the same way until the browser closes (sandbox, 2026-11-13).
 
+## What keeps the mark during the session?
+- A path that signs the session in again for the same member reads `logged_in_as_different_user` before `pg_session_sign_in()` clears it, puts it back after, and mints no token: `change_password.php` minted the member's token into the operator's cookie and lost the mark (hunt 2026-12-10, `tests/password_system_pages_hunt_test.php`).
+
 ## Tests?
 - `tests/logout_login_as_test.php`: an ordinary sign-out and one without the cookie return nothing; a later sign-in drops the mark; `logout.php` reads the return before `logout()` and acts on it before `send_to`. The landing itself was checked on a sandbox (#9091).

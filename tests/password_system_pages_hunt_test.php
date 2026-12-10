@@ -36,3 +36,12 @@ function test_change_password_keeps_the_log_in_as_mark()
 	pg_assert_contains('if (!$pg_logged_in_as_other) {', $code, 'no token is minted in a log in as session');
 	pg_assert_false(strpos($code, "if ((\$_SESSION['software']['logged_in_as_different_user'] ?? false) == false) {") !== false, 'the mark is not read after the sign-in');
 }
+
+// The save looked the page up by its type alone and led back to a deleted
+// e-mail preferences page in the Recycle Bin, which answers as not found.
+function test_email_preferences_save_leads_to_the_live_page()
+{
+	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/email_preferences.php');
+	pg_assert_contains("pg_page_type_live_row('email preferences', 'page_name')", $code, 'the live lookup');
+	pg_assert_false(strpos($code, "WHERE page_type = 'email preferences'\"") !== false, 'raw lookup gone');
+}
