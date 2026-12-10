@@ -56,6 +56,26 @@ function pg_api_refusals_sql($since) {
 
 }
 
+// Every refusal since $since, counted without the grouping and the cap of
+// pg_api_refusals_sql(): the report's total, also when an id walk wrote more
+// raw groups than the read hands back.
+function pg_api_refusals_total_sql($since) {
+
+	return "SELECT COUNT(*) FROM api_request_log
+		WHERE api_request_log.timestamp >= " . (int)$since . "
+			AND api_request_log.status_code >= 400";
+
+}
+
+// The total refusals of the last $days days before $now.
+function pg_api_refusals_total($days, $now) {
+
+	$days = max(1, min(pg_api_refusals_days_max(), (int)$days));
+
+	return (int)db_value(pg_api_refusals_total_sql((int)$now - $days * 86400));
+
+}
+
 // Method => list of array(regex, route id, path template) for the routes
 // given, each placeholder narrowed as the router narrows it: an int
 // parameter to digits, anything else to one segment.

@@ -224,3 +224,24 @@ function test_api_refusals_rows_without_a_code_kept_apart_by_status()
 
 	pg_assert_contains('api_request_log.app_id, api_request_log.status_code', pg_api_refusals_sql(1700000000), 'the read keeps statuses apart');
 }
+
+// total counts every refusal in the window, also those the capped read left
+// out: a client walking thousands of ids writes more raw groups than
+// pg_api_refusals_read_max(), and the rows hold only the busiest of them.
+function test_api_refusals_total_counts_past_the_read_cap()
+{
+	$sql = pg_api_refusals_total_sql(1700000000);
+
+	pg_assert_contains('COUNT(*)', $sql, 'one count');
+	pg_assert_contains('timestamp >= 1700000000', $sql, 'same window');
+	pg_assert_contains('status_code >= 400', $sql, 'refused only');
+	pg_assert_true(strpos($sql, 'LIMIT') === false && strpos($sql, 'GROUP BY') === false, 'not capped, not grouped');
+
+	$rows = pg_api_refusals_fold(array(
+		api_refusals_test_row('GET', '/orders/12', 'not_found', 3, 404, 1, 1700000000)
+	), api_refusals_test_routes(), array());
+
+	pg_assert_same(5000, api_refusals_answer($rows, 30, 50, 1700086400, 5000)['total'], 'the counted total');
+	pg_assert_same(1, api_refusals_answer($rows, 30, 50, 1700086400)['total'], 'the rows\' sum when none is given');
+	pg_assert_same(1, api_refusals_answer($rows, 30, 50, 1700086400, 0)['total'], 'never below the rows');
+}

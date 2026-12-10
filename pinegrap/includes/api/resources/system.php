@@ -127,21 +127,26 @@ function api_reports_api_refusals($params) {
 
 	$rows = pg_api_refusals_report(api_all_routes(), $days, $now);
 
-	api_ok(api_refusals_answer($rows, $days, $limit, $now));
+	api_ok(api_refusals_answer($rows, $days, $limit, $now, pg_api_refusals_total($days, $now)));
 
 }
 
 // The report's rows as the answer: the window, the totals and the first
-// $limit rows. Apart from the handler so a test reaches it without a database.
-function api_refusals_answer($rows, $days, $limit, $now) {
+// $limit rows. $total is the counted total (pg_api_refusals_total()): the rows
+// come from a capped read, so their sum falls short when an id walk filled
+// the cap; without it, or below the rows' sum, the sum stands. Apart from the
+// handler so a test reaches it without a database.
+function api_refusals_answer($rows, $days, $limit, $now, $total = null) {
 
-	$total = 0;
+	$sum = 0;
 
 	foreach ($rows as $row) {
 
-		$total += (int)$row['refusals'];
+		$sum += (int)$row['refusals'];
 
 	}
+
+	$total = max($sum, (int)$total);
 
 	$data = array();
 
