@@ -345,7 +345,7 @@ function pg_whatsapp_cloud_debug_parse($answer, $app, $now)
         return $refuse(lang('This access token belongs to another Meta app. Generate it for the app whose App ID is entered above.'));
     }
 
-    // 0 is "never"; a token made in the app's API Setup lasts a day.
+    // 0 is "never"; a token from the app's Try it out page lasts a day.
     $expires = isset($data['expires_at']) ? (int) $data['expires_at'] : 0;
 
     if ($expires > 0) {

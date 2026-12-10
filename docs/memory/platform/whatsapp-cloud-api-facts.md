@@ -1,15 +1,15 @@
 ---
 name: whatsapp-cloud-api-facts
-description: Meta's WhatsApp Cloud API on 2026-11-12: Graph version, ids and permanent token, sending a template, the 24-hour window, template limits, categories, prices, media
+description: Meta's WhatsApp Cloud API (2026-11-12; app screens 2026-12-03): Graph version, ids, permanent token, sending a template, the 24-hour window, template limits, prices, media
 ---
 
 ## Which API and version?
-- `https://graph.facebook.com/<version>/`. On 2026-11-12 Graph's changelog named v26.0 (2026-07-29) the latest; the WhatsApp examples use v27.0, which the API answers but the changelog does not list. Docs: `developers.facebook.com/documentation/business-messaging/whatsapp/` (`.md` for text).
+- `https://graph.facebook.com/<version>/`. On 2026-11-12 Graph's changelog named v26.0 (2026-07-29) the latest; WhatsApp's examples use v27.0, which the API answers. Docs: `developers.facebook.com/documentation/business-messaging/whatsapp/`.
 - Meta now calls the WABA a "Messaging account"; endpoints still say `WABA-ID`.
 
 ## What does a site need from Meta?
 - An app (App ID, App secret in App settings › Basic) made with the use case Connect on WhatsApp (2026-12-03), ids under its Customize › Step 1. Try it out; a business phone number registered on it (its Phone number ID, not the number, is the sender); the Messaging account id.
-- A system user token (Business settings › System users › Generate token, "Never" expires) with `whatsapp_business_messaging`, `whatsapp_business_management`; the system user needs full control of the app (Manage app) and WhatsApp account (Everything), else error 200. Tokens are opaque, of any length.
+- A system user token (Business settings › System users › Generate token, "Never" expires) with `whatsapp_business_messaging`, `whatsapp_business_management` (no `business_management` offered); the system user needs full control of the app (Manage app) and WhatsApp account (Everything), else error 200. Tokens are opaque, of any length.
 - `GET /debug_token?input_token=<token>` with the app token `<app id>|<app secret>` gives `app_id`, `is_valid`, `expires_at`, `scopes`, `granular_scopes` (`target_ids`): checks the pair and the token in one call. A wrong app answers HTTP 400 code 190.
 - `appsecret_proof` = HMAC-SHA256 of the token with the app secret, sent beside the token on each call.
 - `GET /<phone number id>` gives `display_phone_number`, `verified_name`, `quality_rating` (GREEN, YELLOW, RED, NA); `GET /<waba id>/phone_numbers` lists the account's numbers.
