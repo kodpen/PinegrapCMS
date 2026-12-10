@@ -1525,6 +1525,68 @@ function pg_legal_documents_inject($html, array $values = array())
 }
 
 /**
+ * Whether a rendered checkout page carries the terms and conditions checkbox
+ * (a field named exactly "terms"). Pure.
+ *
+ * @param string $html
+ * @return bool
+ */
+function pg_checkout_terms_drawn($html)
+{
+    return (bool) preg_match('/<input\b[^>]*\sname\s*=\s*(["\']?)terms\1(?=[\s\/>])/i', (string) $html);
+}
+
+/**
+ * Keep, for the checkout page just drawn, whether it carried the terms
+ * checkbox. A layout may leave the control out although the page has a terms
+ * page; submit_order.php then does not ask for it (pg_checkout_terms_required()).
+ * The record lives in the session, so a visitor cannot change it by posting.
+ * Only a draw with a purchase button counts: an empty cart says nothing about
+ * the form the visitor posts.
+ *
+ * @param int    $page_id  the express order or order preview page
+ * @param string $html     its rendered output
+ */
+function pg_checkout_terms_note($page_id, $html)
+{
+    $page_id = (int) $page_id;
+    $html = (string) $html;
+
+    if (($page_id <= 0) || (strpos($html, 'name="submit_purchase_now"') === false)) {
+        return;
+    }
+
+    $_SESSION['ecommerce']['terms_drawn'][$page_id] = pg_checkout_terms_drawn($html);
+}
+
+/**
+ * Whether an order posted from a checkout page must carry the ticked terms
+ * checkbox: the page has a terms page and was not last drawn without the
+ * control. Nothing recorded (an old session, a post that no draw preceded)
+ * asks for it, as before. Pure.
+ *
+ * @param string     $terms_page_name  the checkout page's terms page, '' for none
+ * @param int|string $page_id          the posted checkout page id
+ * @param mixed      $ecommerce        $_SESSION['ecommerce']
+ * @return bool
+ */
+function pg_checkout_terms_required($terms_page_name, $page_id, $ecommerce)
+{
+    if ((string) $terms_page_name === '') {
+        return false;
+    }
+
+    $drawn = is_array($ecommerce) ? ($ecommerce['terms_drawn'] ?? null) : null;
+    $page_id = (int) $page_id;
+
+    if (!is_array($drawn) || !array_key_exists($page_id, $drawn)) {
+        return true;
+    }
+
+    return $drawn[$page_id] !== false;
+}
+
+/**
  * The script tag of assets/js/pg_legal_documents.js, stamped with the file's
  * time: a click on a document link posts the checkout form's billing fields
  * and payment method to the document page, so the document is filled with

@@ -1038,6 +1038,8 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
         // the form: the totals posted back, the payment method chosen; the
         // checkbox and radio values the visitor posted before.
         $rendered = $form->prepare($rendered);
+        // Whether the tree drew the terms checkbox, for submit_order.php.
+        pg_checkout_terms_note($page_id, $rendered);
     }
     $form->remove();
     return $rendered . pg_sw_currency_form_html($widget_id, $currencies, get_request_uri());
