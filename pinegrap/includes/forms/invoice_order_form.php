@@ -20,15 +20,21 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * How many of the listed orders wait for an invoice, and how many of those
- * are still awaiting payment (pg_order_awaiting_payment()).
+ * How many orders wait for an invoice, how many of those are still awaiting
+ * payment (pg_order_awaiting_payment()), and how many the picker lists.
  *
- * @param array $open_orders The orders rows the picker offers
- * @return array  ['orders' => int, 'awaiting' => int]
+ * The picker lists the newest $limit orders. When it is full, more may wait
+ * than it shows, so the screen's count query ($all) gives the two counts.
+ *
+ * @param array      $open_orders The orders rows the picker offers
+ * @param int        $limit       The most rows the picker's query returns (0: no limit)
+ * @param array|null $all         ['orders' => n, 'awaiting' => n] over every order
+ *                                waiting, read when the list is full; null if not read
+ * @return array  ['orders' => int, 'awaiting' => int, 'listed' => int]
  */
-function pg_invoice_order_form_counts($open_orders)
+function pg_invoice_order_form_counts($open_orders, $limit = 0, $all = null)
 {
-    $counts = array('orders' => 0, 'awaiting' => 0);
+    $counts = array('orders' => 0, 'awaiting' => 0, 'listed' => 0);
 
     foreach ((array) $open_orders as $order) {
         if (!is_array($order)) {
@@ -42,7 +48,41 @@ function pg_invoice_order_form_counts($open_orders)
         }
     }
 
+    $counts['listed'] = $counts['orders'];
+
+    if (((int) $limit > 0) && ($counts['listed'] >= (int) $limit) && is_array($all)
+        && ((int) ($all['orders'] ?? 0) >= $counts['listed'])) {
+        $counts['orders'] = (int) $all['orders'];
+        $counts['awaiting'] = (int) ($all['awaiting'] ?? 0);
+    }
+
     return $counts;
+}
+
+/**
+ * The notice shown on the new invoice when its order's money has not
+ * arrived: the invoice then has no payment date until the payment is
+ * recorded (erp_order_payment_date()).
+ *
+ * @param array|null $order orders row: status, payment_method, transaction_id,
+ *                          paid_at, erp_on_account (optional)
+ * @return string  The notice, plain text; '' when the order is paid
+ */
+function pg_invoice_order_form_created_notice($order)
+{
+    if (!is_array($order) || !pg_order_awaiting_payment($order)) {
+        return '';
+    }
+
+    if ((int) ($order['erp_on_account'] ?? 0) === 1) {
+        return lang('This order was put on the customer\'s account; the invoice has no payment date until it is paid.');
+    }
+
+    if (pg_order_payment_may_pend((string) ($order['payment_method'] ?? ''), (string) ($order['transaction_id'] ?? ''))) {
+        return lang('This order\'s payment is still pending with its payment service; the invoice has no payment date yet.');
+    }
+
+    return lang('This order is still awaiting its bank transfer; the invoice has no payment date yet.');
 }
 
 /**
@@ -72,7 +112,8 @@ function pg_invoice_order_form_card($order_field)
  * The sticky status column: the Summary with the order counts, what the
  * invoice takes from the order, and a link to type an invoice in instead.
  *
- * @param array  $counts     pg_invoice_order_form_counts()
+ * @param array  $counts     pg_invoice_order_form_counts(); with more orders than
+ *                           listed, a note says older ones are invoiced from their screen
  * @param string $manual_url The typed invoice screen (add_erp_manual_invoice.php)
  * @return string  HTML
  */
@@ -80,6 +121,7 @@ function pg_invoice_order_form_status($counts, $manual_url)
 {
     $orders = (int) ($counts['orders'] ?? 0);
     $awaiting = (int) ($counts['awaiting'] ?? 0);
+    $listed = (int) ($counts['listed'] ?? $orders);
 
     return '
                         <div class="col-12 lg:col-4 2xl:col-3 order-2">
@@ -93,7 +135,10 @@ function pg_invoice_order_form_status($counts, $manual_url)
                                         <dl class="mb-3">'
         . pg_invoice_order_form_status_row(lang('Orders to invoice'), (string) $orders, false)
         . pg_invoice_order_form_status_row(lang('Awaiting payment'), ($awaiting > 0) ? '<span class="badge theme-warning">' . $awaiting . '</span>' : '0', true) . '
-                                        </dl>
+                                        </dl>' . (($orders > $listed)
+            ? '
+                                        <p class="form-text mt-0">' . lang(array('string' => 'The list shows the newest {var:1} of them. Invoice an older order from its order screen.', 'vars' => $listed)) . '</p>'
+            : '') . '
                                         <p class="form-text mt-0">' . lang('The invoice takes its figures from the order. Shipping and any surcharge become lines; an order discount is spread over the lines it applied to.') . '</p>
                                         <p class="form-text">' . lang('For a sale outside the shop or a supplier\'s bill, type the invoice in instead:') . '</p>
                                         <a href="' . h($manual_url) . '" class="btn btn-sm btn-outline theme-secondary w-100"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>' . lang('New Invoice') . '</a>

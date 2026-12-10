@@ -45,6 +45,13 @@ if (!$_POST) {
     // A bank transfer order may be complete without being paid; the picker
     // says so on the option rather than hiding the order, because an invoice
     // is sometimes what the customer needs before they pay.
+    $where = erp_order_billable_sql('orders.status') . "
+          AND (contacts.id IS NOT NULL
+               OR COALESCE(orders.erp_account_id, 0) > 0
+               OR EXISTS (SELECT 1 FROM erp_accounts linked WHERE linked.contact_id = orders.contact_id AND orders.contact_id > 0))
+          AND COALESCE(orders.erp_invoice_id, 0) = 0";
+    $limit = 500;
+
     $open_orders = (array) db_items("SELECT orders.id, orders.order_number, orders.total, orders.order_date,
             orders.billing_first_name, orders.billing_last_name, orders.billing_company,
             orders.status, orders.payment_method, orders.transaction_id, orders.paid_at, orders.type,
@@ -55,13 +62,22 @@ if (!$_POST) {
         FROM orders
         LEFT JOIN contacts ON contacts.id = orders.contact_id
         LEFT JOIN erp_accounts ON erp_accounts.id = orders.erp_account_id
-        WHERE " . erp_order_billable_sql('orders.status') . "
-          AND (contacts.id IS NOT NULL
-               OR COALESCE(orders.erp_account_id, 0) > 0
-               OR EXISTS (SELECT 1 FROM erp_accounts linked WHERE linked.contact_id = orders.contact_id AND orders.contact_id > 0))
-          AND COALESCE(orders.erp_invoice_id, 0) = 0
+        WHERE " . $where . "
         ORDER BY orders.order_date DESC
-        LIMIT 500");
+        LIMIT " . $limit);
+
+    // A full list may leave older orders out, and the Summary counts every
+    // order waiting, so the counts are read over all of them; awaiting
+    // payment is pg_order_awaiting_payment() for a billable order.
+    $all_counts = null;
+    if (count($open_orders) >= $limit) {
+        $all_counts = db_item("SELECT COUNT(*) AS orders,
+                SUM(CASE WHEN ((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ")
+                    AND COALESCE(orders.paid_at, 0) = 0 THEN 1 ELSE 0 END) AS awaiting
+            FROM orders
+            LEFT JOIN contacts ON contacts.id = orders.contact_id
+            WHERE " . $where);
+    }
 
     // An empty first choice: the list opened on the newest order, and one
     // click on Create the Invoice numbered an invoice for it.
@@ -94,7 +110,7 @@ if (!$_POST) {
         $order_options[$label] = (string) (int) $order['id'];
     }
 
-    $order_counts = pg_invoice_order_form_counts($open_orders);
+    $order_counts = pg_invoice_order_form_counts($open_orders, $limit, is_array($all_counts) ? $all_counts : null);
 
     if (empty($open_orders)) {
         $order_options = array(lang('There are no orders waiting to be invoiced.') => '');
@@ -178,14 +194,16 @@ if (!$_POST) {
     $liveform_document = new liveform('edit_erp_invoice');
     $liveform_document->add_notice(lang(array('string' => 'Invoice {var:1} created.', 'vars' => h($result['full_number']))));
 
-    // The invoice was raised from an order whose bank transfer has not
-    // arrived; its payment date stays empty until the receipt is posted, and
-    // the operator should hear that now rather than find it on the document.
-    $invoiced_order = ($order_id <= 0) ? null
-        : db_item("SELECT status, payment_method, paid_at FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
+    // The invoice was raised from an order whose money has not arrived; its
+    // payment date stays empty until the payment is recorded, and the
+    // operator should hear that now rather than find it on the document.
+    // The whole row: the notice reads the transaction id and erp_on_account,
+    // a column of a later version.
+    $created_notice = pg_invoice_order_form_created_notice(
+        db_item("SELECT * FROM orders WHERE id = '" . $order_id . "' LIMIT 1"));
 
-    if (is_array($invoiced_order) && pg_order_awaiting_payment($invoiced_order)) {
-        $liveform_document->add_notice(lang('This order is still awaiting its bank transfer; the invoice has no payment date yet.'));
+    if ($created_notice !== '') {
+        $liveform_document->add_notice(h($created_notice));
     }
 
     go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $result['invoice_id']);
