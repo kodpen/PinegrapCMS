@@ -143,3 +143,18 @@ function test_visitors_places_country_label_names_codes_and_keeps_names()
 	pg_assert_same(pg_geo_country_name('TR'), pg_visitors_places_country_label('tr'));
 	pg_assert_same('Narnia', pg_visitors_places_country_label('Narnia'));
 }
+
+function test_visitors_places_city_hint_drawn_when_visits_are_located_and_no_city_exists()
+{
+	$html = pg_visitors_places_city_hint(120, array());
+	pg_assert_contains('pg-visitors-places-note', $html);
+	pg_assert_contains('Cloudflare', $html);
+	pg_assert_contains('Add visitor location headers', $html, 'names the Cloudflare setting by its own label');
+}
+
+function test_visitors_places_city_hint_not_drawn_with_a_city_or_no_located_visit()
+{
+	$cities = pg_visitors_places_top(array(array('value' => 'Ankara', 'visits' => 3)), 120, 10);
+	pg_assert_same('', pg_visitors_places_city_hint(120, $cities), 'a city exists');
+	pg_assert_same('', pg_visitors_places_city_hint(0, array()), 'no visit is located');
+}

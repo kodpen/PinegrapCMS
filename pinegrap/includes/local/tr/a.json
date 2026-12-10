@@ -722,6 +722,7 @@
     "A counter, a room or a chair people are called to.": "Kişilerin çağrıldığı bir gişe, oda ya da koltuk.",
     "A country belongs to one market.": "Bir ülke yalnızca bir pazarda olur.",
     "A country is in one market only. Take these out of their market first: {var:1}": "Bir ülke yalnızca bir pazarda olabilir. Önce bunları pazarlarından çıkarın: {var:1}",
+    "A country is known for {var:1} of {var:2} visits: it comes from the visitor's connection, and an order's billing address replaces it.": "{var:2} ziyaretin {var:1} tanesinde ülke biliniyor: ziyaretçinin bağlantısından gelir, bir siparişin fatura adresi onun yerine geçer.",
     "A country road seen from a bicycle in the morning light": "Sabah ışığında bisikletten görülen bir köy yolu",
     "A couple and a planner around a table with samples": "Örneklerle dolu bir masanın başında bir çift ve organizatör",
     "A couple laughing in soft evening light": "Yumuşak akşam ışığında gülen bir çift",
