@@ -29,4 +29,4 @@ description: A shared component as a place of its own in a site request to the d
 - `tests/designer_ai_component_test.php`: node_id round trip, place keys, grouping and limits with a component, component_id only for a site request, the prompt line. The site prompt hash in `tests/agent_guide_designer_test.php` changed with the new line.
 
 ## What was fixed on the way?
-- A set card's Apply for a page other than the open one posts `ai_apply_page` (SW3), which `includes/panel/designer.php` did not route: it answered "Unknown action." and nothing was applied. The sub-action is now in the route's list beside `ai_apply` (found on the sandbox in this step's screen check).
+- A set card's Apply for a page other than the open one posts `ai_apply_page` (SW3), which `includes/panel/designer.php` did not route: it answered "Unknown action." and nothing was applied. The sub-action is now in the route's list beside `ai_apply`, and among the page cache's writing sub-actions (`pg_page_cache_panel_sub_actions()`, beside `ai_set_apply`), as it writes a page or a component every page shows (found on the sandbox in this step's screen check).
