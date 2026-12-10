@@ -11,7 +11,7 @@ description: A note's card in a channel and its windows: look (plain card, full 
 - Look A's plain card (`pg-card ws-cn-card`): thin line, surface, 16 px corners, no strip; as wide as the message column, on a phone too (no max-width). Its own `.ws-cn-*` rules in `backend.src.css` only place the parts.
 - Head: the note icon and the title, the ⋯ menu at its end; no "Note" label (the `notes_card` string went with it).
 - Inside the note: a heading of level 1 is 15 px (`--pg-text-status-title`), levels 2 and 3 are the text's 14 px in bold; paragraphs and lists close together (an empty line is a 6 px `.ws-cn-gap`, `tightGaps()`). A first line opening "Written up to" (`writtenUpTo()`, `metaLine()`) is drawn as `pg-text-meta`.
-- The group card (`workspace_note_group_shares.js`) still draws the old `.ws-nb-msg-card` with its strip and label.
+- The group card (`workspace_note_group_shares.js`, `.ws-nb-msg-card`): `workspace-cards-of-a-kind.md`.
 
 ## How does the fold work?
 - The note is drawn whole; taller than 18rem it is folded (`.ws-cn-fold.is-folded`, a fade at the foot) with "Show all" / "Show less": a small quiet button (`pg-button-quiet pg-button-sm`) centred under the note in its row `.ws-cn-more`, hidden while the note fits. The inner scroll of the old card is gone.

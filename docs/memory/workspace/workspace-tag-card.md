@@ -16,7 +16,7 @@ description: A Workspace message that is one record tag and nothing else drawn a
 ## Where is it drawn?
 - `ws_message_payload()` (`messages.php`) puts the card in `html` instead of `ws_render_body()`, so every channel and thread list, the live updates and an edited message get it.
 - The card head carries `data-ws-ref`; `chipMenus()` in `workspace.js` offers the tag menu on it as on a chip, reading its words as the record's name.
-- Styles: `.ws-tag-card*` in `backend.src.css`, beside `.ws-form-card`.
+- Styles: `.ws-tag-card*` in `backend.src.css`, beside `.ws-form-card`. A framed card (`pg-tone-blue`), the icon in a `.pg-icon-tile` inside the head; no side bar (SS2 #14761, `ui/no-side-stripe.md`).
 
 ## What stays as before?
 - `ws_plain_text()` (push, e-mail, API `text`), API `body`, MCP, search and export: the tag's words or the raw token.

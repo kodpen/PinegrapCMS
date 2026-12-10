@@ -15488,6 +15488,12 @@ html[data-bs-theme="dark"] .ws-group-icon {
   border-radius: var(--ws-radius-sm);
   font-size: .85rem;
 }
+/* The strip of a kind comes later in the same layer: its full width would
+   add to the margins and run past the pane's edge. */
+.ws-pin-bar.pg-kind-strip,
+.ws-open-bar.pg-kind-strip {
+  width: auto;
+}
 .ws-pin-text {
   display: flex;
   flex: 1 1 auto;
