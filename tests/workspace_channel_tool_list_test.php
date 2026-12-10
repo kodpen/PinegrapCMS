@@ -293,3 +293,15 @@ function test_ws_channel_tool_list_mail_reads()
 		}
 	}
 }
+
+// Pinegrap AI's report tool reads the report routes Claude and the channel
+// agents read over the API; it makes nothing in a channel, so the list of
+// what is made there does not name it.
+function test_ws_channel_tool_list_report_reads()
+{
+	pg_assert_true(in_array('read_report', ws_ai_tool_names(), true), 'read_report is a tool of Pinegrap AI');
+
+	foreach (ws_channel_tools() as $key => $tool) {
+		pg_assert_false(in_array('read_report', $tool['assistant_tools'], true), $key . ' does not name read_report');
+	}
+}
