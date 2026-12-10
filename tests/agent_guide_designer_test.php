@@ -51,12 +51,15 @@ function agent_guide_designer_test_text()
 
 // The assistant's instructions up to its rules, as they read before their
 // page lines moved into pg_design_ai_page_lines(): a selected element on a
-// Bootstrap page, and a whole custom page.
+// Bootstrap page, a whole custom page, and a request for the whole site.
 function test_agent_guide_designer_assistant_prompt_stays_word_for_word()
 {
 	$cases = array(
 		array(array('node_id' => 'sd_4'), array('page_name' => 'home', 'page_id' => 7, 'framework' => 'bootstrap5'), '437cd2de01579df2fe65c4da91ff7b662f9c325d1770cdcb8d86da0a32917efb'),
-		array(array('node_id' => ''), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'custom'), '56cdc47f7c1f17e7f6293c30556418604a8597f72ae86277a92ccc5c5affc47f')
+		array(array('node_id' => ''), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'custom'), '56cdc47f7c1f17e7f6293c30556418604a8597f72ae86277a92ccc5c5affc47f'),
+		// A request for the whole site, standing on a page (its own lines,
+		// changed on purpose when they change).
+		array(array('node_id' => PG_DESIGN_AI_SITE, 'page_id' => 9, 'message_id' => 0, 'note_id' => 0), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'bootstrap5'), '3e72f90e84a8cfe9b51ac2da9e42981938e6d10cdc37e1716ab1019dfc80f42c')
 	);
 
 	foreach ($cases as $case) {
