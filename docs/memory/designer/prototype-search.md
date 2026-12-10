@@ -11,7 +11,7 @@ description: The Prototype view's search (PX4, #10561): Ctrl+F or the bar's magn
 ## What does it find?
 - `PGProtoHotspots.searchOf(layout, query, label)`: a frame by the name it shows (`_sdProtoFrameName()`: "Untitled page", "Shared component 5"), each link by its row's text (a menu item as "Menu › Item"), a chip by its address ("Hidden page" for a hidden one). Frames in reading order (top to bottom, then left), each frame's name before its links, then the chips.
 - Folded by `foldWord()`, the fold Suggest targets uses in the same file: case, the marks (ş s, ü u, é e) and the Turkish İ I ı i alike. No second fold.
-- The frames with a match get a yellow ring (`.sd-proto-found`), the one gone to a wider one (`-found-on`); the links panel's matching rows a yellow edge. The count reads "5 matches", "2 of 5" or "No match" (the box's edge amber).
+- The frames with a match get a yellow ring (`.sd-proto-found`), the one gone to a wider one (`-found-on`); the links panel's matching rows a light yellow fill, the one gone to a stronger fill, a 1 px yellow frame and `aria-current="true"` (no edge since SS5 #14765, `designer-screens-without-side-bar.md`). The count reads "5 matches", "2 of 5" or "No match" (the box's edge amber).
 
 ## How does one go through the matches?
 - Enter or ArrowDown: the next; Shift+Enter or ArrowUp: the one before, round at either end (`searchKey()`, `searchStep()`). Typing alone moves nothing.
