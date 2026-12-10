@@ -57,13 +57,6 @@ $tones = array(
     'dismissed' => array('pg-tone-gray', lang('Dismissed')),
 );
 
-// The page settings by the names the page settings panel gives them.
-$field_labels = array(
-    'page_title'            => lang('Title'),
-    'page_meta_description' => lang('Description'),
-    'page_search_keywords'  => lang('Keywords'),
-);
-
 $form = function ($row, $action, $label, $class) {
     return '<form method="post">' . get_token_field()
         . '<input type="hidden" name="proposal_id" value="' . (int) $row['id'] . '"/>'
@@ -118,7 +111,8 @@ foreach (pg_content_proposals_order(pg_content_proposals_list(), time()) as $row
             $lines .= pg_content_proposals_compare_line(lang('Page'), lang('As on the site'), lang('Rewritten by the editor'));
         } elseif ($name === 'fields') {
             foreach ((array) $op['fields'] as $key => $value) {
-                $lines .= pg_content_proposals_compare_line($field_labels[$key] ?? $key, $op['was'][$key] ?? '', $value);
+                $lines .= pg_content_proposals_compare_line(pg_content_proposals_compare_field_label($key),
+                    pg_content_proposals_compare_field_shown($key, $op['was'][$key] ?? null), pg_content_proposals_compare_field_shown($key, $value));
             }
         }
     }
@@ -138,7 +132,8 @@ foreach (pg_content_proposals_order(pg_content_proposals_list(), time()) as $row
     }
 
     $note = '';
-    $decider = (string) $row['decider_name'];
+    $decider = pg_content_proposals_compare_person($row['decider_name']);
+    $editor = pg_content_proposals_compare_person($row['editor_name']);
 
     // The page row is gone (LEFT JOIN): deleted, or the Recycle Bin emptied.
     $page_gone = ($row['page_name'] === null);
@@ -164,11 +159,11 @@ foreach (pg_content_proposals_order(pg_content_proposals_list(), time()) as $row
         ? '<a href="edit_system_style.php?id=' . (int) $row['page_style'] . '&amp;page=' . (int) $row['page_id'] . '">' . h((string) $row['page_name']) . '</a>'
         : h($page_gone ? lang('Deleted page') : (string) $row['page_name']);
 
-    $rows_html .= '<div class="pg-list-row is-read"><span class="pg-initials" aria-hidden="true">' . h(mb_strtoupper(mb_substr((string) $row['editor_name'], 0, 2))) . '</span><div class="pg-list-row-main">'
-        . '<div class="pg-list-row-title text-break">' . $page_link . ' <span class="pg-list-row-title-verb">' . h(lang(array('string' => 'by {var:1}', 'vars' => array((string) $row['editor_name'])))) . '</span></div>'
+    $rows_html .= '<div class="pg-list-row is-read"><span class="pg-initials" aria-hidden="true">' . h(mb_strtoupper(mb_substr($editor, 0, 2))) . '</span><div class="pg-list-row-main">'
+        . '<div class="pg-list-row-title text-break">' . $page_link . ' <span class="pg-list-row-title-verb">' . h(lang(array('string' => 'by {var:1}', 'vars' => array($editor)))) . '</span></div>'
         . '<div class="d-flex flex-wrap align-items-center gap-2"><span class="pg-pill ' . $tone[0] . '">' . h($tone[1]) . '</span>'
         . '<span class="pg-text-meta">' . get_relative_time(array('timestamp' => (int) $row['created_at'])) . '</span>'
-        . '<span class="pg-text-meta">' . h(lang(array('string' => '{var:1} changes', 'vars' => array(is_array($ops) ? count($ops) : 0)))) . '</span></div>'
+        . '<span class="pg-text-meta">' . h(pg_content_proposals_compare_count_text(pg_content_proposals_compare_count($ops))) . '</span></div>'
         . (($note !== '') ? '<div class="pg-list-row-text">' . h($note) . '</div>' : '')
         . '<details><summary class="pg-text-2">' . h(lang('Compare')) . '</summary><div class="mt-2">' . $lines . '</div></details>'
         . (($actions !== '') ? '<div class="pg-list-row-actions d-flex flex-wrap align-items-start gap-2">' . $actions . '</div>' : '')

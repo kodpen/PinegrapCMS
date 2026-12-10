@@ -172,3 +172,111 @@ function pg_content_proposals_compare_line($label, $was, $now, $picture = false)
         . '<div class="col-12 md:col-5"><div class="pg-text-meta">' . h(lang('Proposed')) . '</div>' . pg_content_proposals_compare_value($now, $picture, $kind, $width) . '</div>'
         . '</div>';
 }
+
+/**
+ * A page setting's name on a Compare line, as the page settings panel of the
+ * Page Design Studio names it; a key the list does not know stays as it is.
+ *
+ * @param string $key a key of pg_content_proposals_field_keys()
+ * @return string
+ */
+function pg_content_proposals_compare_field_label($key)
+{
+    $labels = array(
+        'page_title'                   => 'Page Title',
+        'page_meta_description'        => 'Meta Description',
+        'page_search'                  => 'Include in site search',
+        'page_search_keywords'         => 'Search Keywords',
+        'page_sitemap'                 => 'Include in the site map',
+        'page_noindex'                 => 'Close to Search Engines (noindex)',
+        'page_nofollow'                => 'Do Not Follow Links on This Page (nofollow)',
+        'page_noarchive'               => 'Do Not Keep a Cached Copy (noarchive)',
+        'page_max_snippet'             => 'Snippet Length (max-snippet)',
+        'page_canonical_url'           => 'Canonical Address',
+        'page_custom_jsonld'           => 'Structured Data',
+        'page_meta_tags'               => 'Meta Tags',
+        'pg_comments'                  => 'Comments',
+        'pg_comments_label'            => 'Comment title',
+        'pg_comments_allow_new'        => 'New Comment',
+        'pg_comments_rating'           => 'Scoring',
+        'pg_comments_auto_publish'     => 'Publish at once',
+        'pg_comments_show_date'        => 'Show the date',
+        'pg_comments_login'            => 'Signed-in visitors only',
+        'pg_comments_email_page'       => 'E-mail page',
+        'pg_comments_email_subject'    => 'E-mail subject',
+        'pg_comments_notify_email'     => 'Notify the staff',
+        'pg_comments_attachments'      => 'File attachments',
+        'pg_comments_select_name'      => 'Members choose their name',
+        'pg_comments_message'          => 'Intro message',
+        'pg_comments_closed_message'   => 'Closed message',
+        'pg_comments_watchers_managed' => 'Sender manages watchers',
+    );
+
+    return isset($labels[$key]) ? lang($labels[$key]) : (string) $key;
+}
+
+/**
+ * A page setting's value as a Compare line shows it: a switch as On or Off
+ * (the editor sends true or false, the page keeps '1' or '0'), any other
+ * setting as it is.
+ *
+ * @param string $key
+ * @param mixed  $value
+ * @return mixed
+ */
+function pg_content_proposals_compare_field_shown($key, $value)
+{
+    $switches = array(
+        'page_search', 'page_sitemap', 'page_noindex', 'page_nofollow', 'page_noarchive',
+        'pg_comments', 'pg_comments_allow_new', 'pg_comments_rating', 'pg_comments_auto_publish',
+        'pg_comments_show_date', 'pg_comments_login', 'pg_comments_attachments',
+        'pg_comments_select_name', 'pg_comments_watchers_managed',
+    );
+
+    if (!in_array((string) $key, $switches, true) || !(is_scalar($value) || ($value === null))) {
+        return $value;
+    }
+
+    return (pg_content_proposals_field_value($value) === '1') ? lang('On') : lang('Off');
+}
+
+/**
+ * The number of lines Compare shows for a change's operations: one for each
+ * page setting of a 'fields' operation, one for every other operation.
+ *
+ * @param mixed $ops the decoded operations
+ * @return int
+ */
+function pg_content_proposals_compare_count($ops)
+{
+    $count = 0;
+
+    foreach (is_array($ops) ? $ops : array() as $op) {
+        $count += (is_array($op) && (($op['op'] ?? '') === 'fields')) ? count((array) ($op['fields'] ?? array())) : 1;
+    }
+
+    return $count;
+}
+
+/**
+ * "1 change" or "{n} changes".
+ *
+ * @param int $count
+ * @return string
+ */
+function pg_content_proposals_compare_count_text($count)
+{
+    return ((int) $count === 1) ? lang('1 change') : lang(array('string' => '{var:1} changes', 'vars' => array((int) $count)));
+}
+
+/**
+ * A person's name on the list; an account deleted since (the join finds no
+ * row) reads "Former user" instead of nothing.
+ *
+ * @param mixed $name
+ * @return string
+ */
+function pg_content_proposals_compare_person($name)
+{
+    return ((string) $name !== '') ? (string) $name : lang('Former user');
+}
