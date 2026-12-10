@@ -15,6 +15,7 @@ module: widgets_language
 ## Which row is current inside "Smart active state"?
 - `pg_apply_smart_active()` (`includes/fn/designer.php`) compares a link carrying `hreflang` by its language, never by its address: it is current exactly when its `hreflang` is the language served (`pg_tr_active() ? pg_tr_language() : pg_tr_source_language()`, or `$ctx['language']`).
 - Such a row lights its link and its `nav-item` / `list-group-item` item only, never the dropdown button around it.
+- A row drawn as a button (`btn`, EN | TR side by side) is compared the same way; before the bug hunt of 2026-12-10 the `btn` skip came first, so such rows lost the marking their tokens set and none was marked.
 - Why: the request is compared without its language directory, so on `/tr/`, `/tr/index`, `/tr/?x=1` the source row (`/`, `/index`) matched and was marked current, the Turkish row not (#14737).
 - Outside a smart-active fragment the row keeps what its tokens set.
 
