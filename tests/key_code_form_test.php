@@ -311,3 +311,46 @@ function test_key_code_template_wide_layout()
 	pg_assert_contains("'id' => 'report_key_code'", $status, 'the report choice sits in the status column');
 	pg_assert_false(strpos($status, "'id' => 'notes'") !== false, 'the notes stay in the form column');
 }
+
+function test_key_code_form_batch_leaves_the_typed_code_out_of_the_checks()
+{
+	$saved = isset($_SESSION) ? $_SESSION : null;
+	$_SESSION = array();
+
+	// Several codes are generated and the typed code is not used, so a code
+	// already taken (or an offer's own code) must not stop the batch.
+	$liveform = new liveform('key_code_form_batch_test');
+	$liveform->set('code', 'TAKEN');
+	$liveform->set('offer_code', 'SUMMER');
+	pg_key_code_form_batch_code($liveform, 5);
+
+	$calls = array();
+	pg_key_code_form_validate($liveform, null, function ($table, $code, $except_id) use (&$calls) {
+		$calls[] = array($table, $code);
+
+		return ($code === 'TAKEN') || ($code === 'SUMMER');
+	});
+
+	pg_assert_same('', (string) $liveform->get_field_value('code'), 'typed code dropped for a batch');
+	pg_assert_false($liveform->check_field_error('code'), 'no error on the unused code');
+	pg_assert_false(in_array(array('key_codes', 'TAKEN'), $calls, true), 'unused code not looked up');
+
+	// One code: the typed code is the one created, so it stays and is checked.
+	$_SESSION = array();
+	$liveform = new liveform('key_code_form_batch_test');
+	$liveform->set('code', 'TAKEN');
+	$liveform->set('offer_code', 'SUMMER');
+	pg_key_code_form_batch_code($liveform, 1);
+	pg_key_code_form_validate($liveform, null, function ($table, $code, $except_id) {
+		return ($code === 'TAKEN') || ($code === 'SUMMER');
+	});
+
+	pg_assert_same('TAKEN', (string) $liveform->get_field_value('code'), 'typed code kept for one');
+	pg_assert_true($liveform->check_field_error('code'), 'a taken code is still refused for one');
+
+	$_SESSION = $saved;
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_key_code.php');
+	$batch = strpos($source, 'pg_key_code_form_batch_code($liveform, $quantity)');
+	pg_assert_true(($batch !== false) && ($batch < strpos($source, 'pg_key_code_form_validate($liveform, null)')), 'create screen drops the code before the checks');
+}

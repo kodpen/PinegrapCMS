@@ -99,6 +99,23 @@ function pg_key_code_form_validate($liveform, $id = null, $taken = null)
 }
 
 /**
+ * Leaves the typed code out when the create screen makes several key codes:
+ * each of them gets a generated code and the typed one is never written, so
+ * it must not be checked either. A typed code already in use (or an offer's
+ * own code, or one too long) stopped the whole batch with an error on a
+ * field the screen had folded away.
+ *
+ * @param liveform $liveform
+ * @param int      $quantity  the number of key codes asked for
+ */
+function pg_key_code_form_batch_code($liveform, $quantity)
+{
+    if ((int) $quantity > 1) {
+        $liveform->assign_field_value('code', '');
+    }
+}
+
+/**
  * The seven key code values a save writes, in INSERT/UPDATE order: code,
  * offer code, enabled, expiration date (as stored), notes, single use,
  * report. The screens add the user and the timestamp after them.
