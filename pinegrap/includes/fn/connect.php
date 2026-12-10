@@ -1611,6 +1611,25 @@ function pg_connect_grant_lost($response)
 }
 
 /**
+ * Whether a connection's stored error says the provider refused the site's
+ * application itself (a wrong client secret, a client not allowed the
+ * grant) rather than the account. The row stays active, since connecting
+ * the account again cannot fix it; the screen shows it as the
+ * application's fault. Reads the code pg_connect_token_request() puts in
+ * front of the error ("invalid_client: …"). Pure.
+ *
+ * @param string $last_error connect_accounts.last_error
+ *
+ * @return bool
+ */
+function pg_connect_app_rejected($last_error)
+{
+    $code = strtok(trim((string) $last_error), ':');
+
+    return in_array($code, array('invalid_client', 'unauthorized_client'), true);
+}
+
+/**
  * Notes that a connection was used, at most once a minute.
  *
  * @param array $row

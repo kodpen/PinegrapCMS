@@ -83,6 +83,12 @@ function pg_connections_screen_state($row, $facts)
                     $reauth = true;
                 } elseif ($account['status'] === 'active') {
                     $active = true;
+
+                    // The provider refused the site's application: the row
+                    // stays active, but no call needing a new token works.
+                    if (pg_connect_app_rejected(isset($account['last_error']) ? $account['last_error'] : '')) {
+                        $reauth = true;
+                    }
                 }
             }
 
@@ -189,9 +195,11 @@ function pg_connections_screen_reader_key($state)
 
 /**
  * The state of an account provider's row: its own accounts (the site's) and
- * its application. Pure.
+ * its application. An account in reauth, or one whose last error says the
+ * provider refused the application (pg_connect_app_rejected()), needs
+ * attention. Pure.
  *
- * @param array  $accounts the provider's accounts of the site (status)
+ * @param array  $accounts the provider's accounts of the site (status, last_error)
  * @param string $app      ready, off or not_set_up
  * @return string
  */
@@ -205,6 +213,10 @@ function pg_connections_screen_provider_state($accounts, $app)
         }
 
         if ($account['status'] === 'active') {
+            if (pg_connect_app_rejected(isset($account['last_error']) ? $account['last_error'] : '')) {
+                return 'attention';
+            }
+
             $active = true;
         }
     }

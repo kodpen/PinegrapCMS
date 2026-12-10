@@ -306,3 +306,21 @@ function test_connections_other_side_counts_the_errors_without_a_table()
 
 	pg_assert_true(array_key_exists('errors', $other) && ($other['errors'] === 0), 'no table installed counts none');
 }
+
+function test_connections_screen_state_rejected_application()
+{
+	$row = array('state' => array('kind' => 'account', 'provider' => 'google', 'purpose' => 'backup', 'attention' => true));
+	$facts = function ($error) {
+		return array('accounts' => array(
+			array('provider' => 'google', 'purposes' => array('account', 'backup'), 'status' => 'active', 'last_error' => $error),
+		));
+	};
+
+	pg_assert_same('attention', pg_connections_screen_state($row, $facts('invalid_client: Unauthorized')), 'a client secret Google refused needs attention');
+	pg_assert_same('attention', pg_connections_screen_state($row, $facts('unauthorized_client: Unauthorized')), 'a client Google does not allow needs attention');
+	pg_assert_same('connected', pg_connections_screen_state($row, $facts('Operation timed out after 20000 milliseconds')), 'a timeout stays connected');
+	pg_assert_same('connected', pg_connections_screen_state($row, $facts('')), 'a clean row is connected');
+
+	pg_assert_same('attention', pg_connections_screen_provider_state(array(array('status' => 'active', 'last_error' => 'invalid_client: Unauthorized')), 'ready'), 'a provider whose application was refused');
+	pg_assert_same('connected', pg_connections_screen_provider_state(array(array('status' => 'active', 'last_error' => 'Operation timed out')), 'ready'), 'a provider with a timed-out account');
+}
