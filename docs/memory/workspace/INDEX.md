@@ -354,8 +354,9 @@
 - workspace-ai-read-notes-rows.md: Pinegrap AI's record kinds note and table_row (agent-reach AR3): who reaches which note or row, the channel gate, the word search, 20 rows an answer, the notes lock
 - workspace-ai-read-report.md: Pinegrap AI's read_report (agent-reach AR2): the reports and routes it reads, periods, the asker as the caller, a closed channel, figures only, the cash flow apart
 - workspace-ai-read-site-records.md: Pinegrap AI's record kinds comment, campaign, return and subscription (agent-reach AR4): scope and panel right of each, the API row rules, a comment answered through the comment change kind
-- workspace-ai-reading-tools.md: What Pinegrap AI and the model assistants read beyond the asking channel (agent-reach AR1-AR4): mail, reports, notes, Data rows, site records, who reaches what, the reply draft
+- workspace-ai-reading-tools.md: What Pinegrap AI and the model assistants read beyond the asking channel (agent-reach AR1-AR5): mail, reports, notes, Data rows, site records, message search, who reaches what, the reply draft
 - workspace-ai-rewrite.md: "Rewrite with AI" in the Workspace composer (ai_write target ws_message): what the model reads, the button, Use as one undo step, tags kept, no AI mark
+- workspace-ai-search-messages.md: Pinegrap AI's search_messages across the channels and search_records' filters: tasks by assignee, status, due range; calendar events and plan items by date (agent-reach AR5)
 - workspace-ai-token-counter.md: Pinegrap AI's daily token counter of the licence under the licence card's days and on the Pinegrap AI settings row: where the figure comes from, when it is asked again, when the day ends [decision: here]
 - workspace-ai-turn-calls.md: How ws_ai_step() makes one model turn's tool calls: answer, fail and decide last; a failed canvas, live page or page tool holds the turn's answer back; why
 - workspace-api-bin-flow-blocks-followup.md: Workspace API routes of CA16 (#9831): a binned table row deleted for good (person only, no MCP tool), a draft flow from a table, titled blocks searched and read, a customer channel's follow-up

@@ -308,6 +308,7 @@
 - bug-hunt-areas-edit-javascript.md: Bug hunt of Edit JS (edit_javascript.php, 2026-12-10): stale save refused, Recycle Bin files not found, an unreadable file named; what read clean, issues #14859-#14861
 - bug-hunt-areas-efatura-threshold.md: The bug hunt in the ERP e-Fatura threshold warning (2026-12-08): last year's day cache read before the year ended, fixed; what was read clean and what was left
 - bug-hunt-areas-email-a-friend.md: The bug hunt of Email a Friend (2026-12-06, PR #14015): five faults fixed in email_a_friend.php and its screen, what was read clean and what was left
+- bug-hunt-areas-email-campaign-profile-edit.md: Bug hunt of Edit Campaign Profile and Duplicate (edit_, duplicate_, add_email_campaign_profile.php and their shared form, 2026-12-10): four faults fixed, what read clean
 - bug-hunt-areas-email-design-copies.md: Bug hunt of the pages offered as copies of a new e-mail design (includes/fn/email_design_copies.php, PR #14575): what was checked, fixed and left
 - bug-hunt-areas-email-designs-ready.md: The bug hunt of the ready e-mail designs (2026-12-08): two faults fixed (greeting "Hello ," with no first name, a stock photo as logo), what read clean, the palette Greeting left as an issue
 - bug-hunt-areas-email-designs.md: The bug hunt of e-mail designs (2026-12-06): includes/fn/email_designs.php read, two faults fixed (no unsubscribe link, a name the save refuses), what read clean
@@ -824,6 +825,7 @@
 - bug-hunt-areas-visitor-partitions.md: Bug hunt of the visitors table monthly partitions (2026-12-05): bounds, names, plan, SQL, layout, month turns; two faults fixed (#13803), one issue (#13810) [decision: decisions-made-product-171.md]
 - bug-hunt-areas-visitor-push.md: Bug hunt of visitor push notifications (2026-12-05, #13752): sign-up, renewal, the sender, read limits, the panel screen; four fixes, what read clean, what is left
 - bug-hunt-areas-visitor-report.md: Visitor report screen hunt (#13966): what was read, the four faults fixed (detail page, empty shares, Currency with commerce off, export links), what was left
+- bug-hunt-areas-visitor-reports-list.md: Saved visitor reports list hunt: what was read, the Website Analytics button fixed (no http(s) check, old look, no noopener), the dashboard links left as an issue
 - bug-hunt-areas-visitor-retention.md: The bug hunt of visitor row retention (2026-12-05): the retention boundary, the daily summary's day, the pruning run and the rows it keeps; three faults fixed, one left for a bug issue
 - bug-hunt-areas-visitor-statistics.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
 - bug-hunt-areas-visitor-texts.md: Hunt of the visit's referring address and browser kept once in visitor_texts: what was read (writer, race, prune, readers, escaping), the referrer link fixed on Visit Details, what was read clean
@@ -831,6 +833,7 @@
 - bug-hunt-areas-visits-no-page.md: Bug hunt of visits that showed no page (2026-12-10): the empty landing name of #14789 and the Visits tile's "N of them saw no page" of #14805; no fault found, what was read and what is left
 - bug-hunt-areas-volunteer-documents-events.md: Bug hunt of a volunteer's document upload and the volunteer events (2026-12-08): two faults fixed in volunteer_documents.php, what read clean in volunteer_events.php
 - bug-hunt-areas-volunteer-hours.md: Bug hunt of volunteer check-in and hours (2026-12-06, PR #13879): what it fixed in volunteer_hours.php, the issues it opened, what read clean [decision: decisions-made-product-172.md]
+- bug-hunt-areas-volunteer-self-view.md: Bug hunt of a volunteer's own shifts page (2026-12-10): volunteer_page_view.php and the actions it posts to; four faults fixed, what read clean
 - bug-hunt-areas-volunteer-shifts-tab.md: Bug hunt of a volunteer programme's Shifts tab (2026-12-06, PR #14146): the board, the place filter, Add shift, a shift's drawer; four faults fixed, what read clean
 - bug-hunt-areas-volunteer-shifts.md: The bug hunt of volunteer shifts (VS1 to VS8, 2026-11-24): sign-up, waitlist, swaps, calls and reminders, organiser screens, erasure and export, the signed page; what it fixed and what read clean
 - bug-hunt-areas-volunteers.md: The second bug hunt of volunteer programmes, sign-up and shifts (2026-12-05, PR #13795): three faults fixed, two issues, what read clean [decision: decisions-made-product-170.md]
@@ -890,6 +893,7 @@
 - bug-hunt-areas-workspace-notice-counts.md: The bug hunt of the Workspace's notification places (2026-12-01): the menu's Workspace count that did not fall or lost its direct messages, what was read clean, the discussion question and its answer
 - bug-hunt-areas-workspace-one-table.md: Bug hunt of the Workspace one table (2026-12-05, PR #13583): the channel table card's store and read (OT1), Data table store, rows, bin, starters; three fixes, what read clean, what is left
 - bug-hunt-areas-workspace-phone.md: The bug hunt of a Workspace channel at phone width after the writing box change (#10495), 2026-11-20: what it fixed, the issues it opened, what read clean
+- bug-hunt-areas-workspace-recurring-job.md: Bug hunt of the Workspace repeating tasks job (2026-12-10): a copy stopped by an assignee who left, twin holiday days from overlapping reads; the setter who left (#14887)
 - bug-hunt-areas-workspace-search.md: Bug hunt of the Workspace search box (Ctrl+K, palette.php, PR #13658): direct message named "#", task search and the Turkish i, people order; what read clean and was left
 - bug-hunt-areas-workspace-shared-channel-agents.md: Bug hunt of the agents in a Workspace channel shared with a guest (2026-12-09, after SG1 #14683): the API switch fault fixed, what read clean, what was left and why
 - bug-hunt-areas-workspace-tags.md: Bug hunt of Workspace tags (refs.php, 2026-12-05, PR #13591): five faults fixed in how tags and a record's Workspace drawer are drawn and searched, what read clean, issue #13594
