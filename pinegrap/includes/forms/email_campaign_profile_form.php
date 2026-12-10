@@ -123,11 +123,7 @@ function pg_email_campaign_profile_group_options($user, $keep_id = 0)
     $options = array('-' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('Contact Group')))) . '-' => '');
 
     foreach ((array) $groups as $group) {
-        $label = (string) $group['name'];
-
-        if ((string) $group['kind'] === 'dynamic') {
-            $label = lang(array('string' => '{var:1} (filled by rules)', 'vars' => array($label)));
-        }
+        $label = pg_email_campaign_profile_group_label($group['name'], $group['kind']);
 
         // Two groups of one name stay two options.
         while (isset($options[$label])) {
@@ -138,6 +134,26 @@ function pg_email_campaign_profile_group_options($user, $keep_id = 0)
     }
 
     return $options;
+}
+
+/**
+ * A contact group's label in the group picker, escaped: liveform prints a
+ * select option's label as it is, so a name such as "Kids <5" broke the
+ * option and markup in a name reached the page. Pure.
+ *
+ * @param string $name
+ * @param string $kind  'dynamic' for a group filled by rules
+ * @return string  HTML
+ */
+function pg_email_campaign_profile_group_label($name, $kind)
+{
+    $label = h((string) $name);
+
+    if ((string) $kind === 'dynamic') {
+        $label = lang(array('string' => '{var:1} (filled by rules)', 'vars' => array($label)));
+    }
+
+    return $label;
 }
 
 /**
