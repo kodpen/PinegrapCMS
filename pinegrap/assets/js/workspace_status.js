@@ -87,10 +87,14 @@
     function checkinCard(message, info, view, h) {
         var t = h.t;
         var el = h.el;
-        var box = el('div', 'ws-checkin');
+        var box = el('div', 'ws-checkin pg-tone-teal');
         var head = el('div', 'ws-checkin-head');
+        var tile = el('span', 'pg-icon-tile');
 
-        head.appendChild(h.icon('bi-person-raised-hand'));
+        // The kind's icon tile (Design examples, "Card of a kind").
+        tile.setAttribute('aria-hidden', 'true');
+        tile.appendChild(h.icon('bi-person-raised-hand'));
+        head.appendChild(tile);
         head.appendChild(el('span', 'fw-semibold', t('ci_card')));
         head.appendChild(el('span', 'ws-checkin-count', t('ci_count', info.count, info.total)));
         box.appendChild(head);

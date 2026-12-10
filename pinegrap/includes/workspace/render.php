@@ -76,7 +76,8 @@ function ws_tag_card_html($body, $refs)
     }
 
     $type = preg_replace('/[^a-z_]/', '', $ref['type']);
-    $icon = ($ref['icon'] !== '') ? ws_icon_badged_html($ref['icon'], (string) ($ref['badge'] ?? '')) : '';
+    // The record's icon in the kind's tile (Design examples, "Card of a kind").
+    $icon = ($ref['icon'] !== '') ? '<span class="pg-icon-tile" aria-hidden="true">' . ws_icon_badged_html($ref['icon'], (string) ($ref['badge'] ?? '')) . '</span>' : '';
     $data = ' data-ws-ref="' . h($ref['type'] . ':' . $ref['id']) . '"';
     // The head holds only the icon and the name: the tag menu reads its
     // words as the record's name (chipMenus() in workspace.js).
@@ -85,7 +86,7 @@ function ws_tag_card_html($body, $refs)
         ? '<a class="ws-tag-card-head" href="' . h($ref['url']) . '"' . $data . '>' . $head . '</a>'
         : '<span class="ws-tag-card-head"' . $data . '>' . $head . '</span>';
 
-    return '<div class="ws-tag-card ws-tag-card-' . str_replace('_', '-', $type) . '"><div class="ws-tag-card-top">' . $head
+    return '<div class="ws-tag-card ws-tag-card-' . str_replace('_', '-', $type) . ' pg-tone-blue"><div class="ws-tag-card-top">' . $head
         . (($ref['status'] !== '') ? '<span class="ws-tag-card-status">' . h($ref['status']) . '</span>' : '') . '</div>'
         . (($ref['meta'] !== '') ? '<div class="ws-tag-card-meta">' . h($ref['meta']) . '</div>' : '')
         . '</div>';

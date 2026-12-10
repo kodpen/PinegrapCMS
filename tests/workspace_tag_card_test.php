@@ -45,7 +45,7 @@ function test_workspace_tag_card_lone_tag_is_a_card()
 	foreach (array('<#order:7>', "  <#order:7>\n", "\n<#order:7>\n\n") as $body) {
 		$html = ws_tag_card_html($body, $refs);
 
-		pg_assert_contains('class="ws-tag-card ws-tag-card-order"', $html, 'a card for ' . json_encode($body));
+		pg_assert_contains('class="ws-tag-card ws-tag-card-order pg-tone-blue"', $html, 'a card for ' . json_encode($body));
 		pg_assert_contains('href="/pinegrap/view_order.php?id=7"', $html);
 		pg_assert_contains('data-ws-ref="order:7"', $html);
 		pg_assert_contains('Order #1007', $html);

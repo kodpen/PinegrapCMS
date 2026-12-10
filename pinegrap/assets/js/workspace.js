@@ -190,6 +190,20 @@
         return node;
     }
 
+    // A card of a kind's icon tile (Design examples, "Card of a kind"): the
+    // kind's icon on the tint of the tone (.pg-tone-*) its card carries.
+    function kindTile(name, extra) {
+        var tile = el('span', 'pg-icon-tile');
+
+        tile.setAttribute('aria-hidden', 'true');
+        tile.appendChild(icon(name, extra));
+        return tile;
+    }
+
+    // A scheduled action's tone by its state; the state's word is in the
+    // card's head (.ws-sa-state), the tone never says it alone.
+    var SA_TONES = { paused: 'pg-tone-amber', failed: 'pg-tone-rose', done: 'pg-tone-gray', cancelled: 'pg-tone-gray' };
+
     // Lets a row drawn as a div act as a button: it takes focus, and Enter or
     // Space on the row itself runs its action. A control inside the row keeps
     // its own keys, and Space does not scroll the page.
@@ -11702,14 +11716,14 @@
 
             // One line: the pin, who wrote it and its text; a click opens it
             // in the conversation. Who pinned it is the line's tooltip.
-            var bar = el('div', 'ws-pin-bar');
+            var bar = el('div', 'ws-pin-bar pg-kind-strip pg-tone-amber');
             var text = el('button', 'ws-pin-text');
             var words = el('span', 'ws-pin-words');
 
             text.type = 'button';
             text.title = t('pin_go') + (pin.pinned_by ? ' · ' + t('pin_by', pin.pinned_by) : '');
             text.setAttribute('aria-label', text.title);
-            text.appendChild(icon('bi-pin-angle-fill', 'ws-pin-icon'));
+            text.appendChild(kindTile('bi-pin-angle-fill', 'ws-pin-icon'));
 
             // Files sent together: their first picture's thumb.
             if (pin.thumb) {
@@ -11777,14 +11791,14 @@
             }
 
             var first = items[0];
-            var bar = el('div', 'ws-open-bar' + (items.length === 1 ? ' ws-open-single' : '') + (first.mine ? ' ws-open-mine' : ''));
+            var bar = el('div', 'ws-open-bar pg-kind-strip ' + (first.mine ? 'pg-tone-amber ws-open-mine' : 'pg-tone-teal') + (items.length === 1 ? ' ws-open-single' : ''));
             var text = el('button', 'ws-open-text');
             var words = el('span', 'ws-open-words');
             var go = function (item) { self.jumpTo(item.message_id, true); };
 
             text.type = 'button';
             text.title = t('open_go_title');
-            text.appendChild(icon(icons[first.kind] || 'bi-dot', 'ws-open-icon'));
+            text.appendChild(kindTile(icons[first.kind] || 'bi-dot', 'ws-open-icon'));
             words.appendChild(el('b', 'me-1', t('open_kind_' + first.kind) + ':'));
             words.appendChild(document.createTextNode(first.text));
             text.appendChild(words);
@@ -29079,12 +29093,12 @@
     // The card of one scheduled action: in its channel, in its note and in
     // the list. onChange(item) is told of the new state after a button.
     function scheduledCard(item, onChange) {
-        var card = el('div', 'ws-sa-card ws-sa-' + item.status);
+        var card = el('div', 'ws-sa-card ws-sa-' + item.status + ' ' + (SA_TONES[item.status] || 'pg-tone-violet'));
         var head = el('div', 'ws-sa-card-head');
         var eventIcon = (window.PGWsEvents && window.PGWsEvents.icon) || 'bi-broadcast';
         var whenIcon = item.joins ? 'bi-person-plus' : (item.on_event ? eventIcon : (item.trigger_only ? 'bi-diagram-3' : 'bi-alarm'));
 
-        head.appendChild(icon(whenIcon, 'ws-sa-card-icon'));
+        head.appendChild(kindTile(whenIcon, 'ws-sa-card-icon'));
         head.appendChild(el('b', 'ws-sa-card-name', item.name));
         head.appendChild(el('span', 'ws-sa-state ws-sa-state-' + item.status, item.status_label));
         card.appendChild(head);
@@ -29478,10 +29492,10 @@
     // says, and what can be done with it. onChange() is told after a change;
     // onEdit(item) (on the channel screen) takes its text into the box.
     function scheduledMessageCard(item, onChange, onEdit) {
-        var card = el('div', 'ws-sm-card' + (item.status === 'failed' ? ' ws-sm-failed' : ''));
+        var card = el('div', 'ws-sm-card ' + (item.status === 'failed' ? 'ws-sm-failed pg-tone-rose' : 'pg-tone-blue'));
         var head = el('div', 'ws-sm-head');
 
-        head.appendChild(icon(item.status === 'failed' ? 'bi-send-exclamation' : 'bi-clock', 'ws-sm-icon'));
+        head.appendChild(kindTile(item.status === 'failed' ? 'bi-send-exclamation' : 'bi-clock', 'ws-sm-icon'));
         head.appendChild(el('b', '', item.status === 'failed' ? t('sm_failed') : t('sm_at', item.when)));
 
         if (item.channel) {

@@ -15475,22 +15475,18 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-strip:not(:has(.ws-catchup, .ws-pin-bar, .ws-open-bar)) {
   display: none;
 }
-/* The pinned message: one line, a click opens it in the conversation. */
+/* The pinned message: one line, a click opens it in the conversation.
+   The strip of a kind (.pg-kind-strip in its markup) gives the quiet fill;
+   no frame, the pin's icon tile first. The padding takes the width the
+   frame and the old side bar took, so the text does not move. */
 .ws-pin-bar {
   display: flex;
   align-items: center;
   gap: .5rem;
   margin: .5rem 1rem 0;
-  padding: .3rem .4rem .3rem .65rem;
-  border: 1px solid var(--pg-border-color-translucent);
-  border-left: 3px solid var(--ws-accent);
+  padding: calc(.3rem + 1px) calc(.4rem + 1px) calc(.3rem + 1px) calc(.65rem + 4px);
   border-radius: var(--ws-radius-sm);
-  background: var(--pg-bg-1);
   font-size: .85rem;
-}
-.ws-pin-icon {
-  flex: 0 0 auto;
-  color: var(--ws-accent);
 }
 .ws-pin-text {
   display: flex;
@@ -15519,25 +15515,16 @@ html[data-bs-theme="dark"] .ws-group-icon {
   white-space: nowrap;
 }
 /* The open items line under the pin (drawOpenItems()): the pin bar's look,
-   the first item with Go and, for more than one, the count that lists them. */
+   the first item with Go and, for more than one, the count that lists them.
+   One waiting for the reader takes the amber tile beside its "Waiting for you" badge. */
 .ws-open-bar {
   display: flex;
   align-items: center;
   gap: .5rem;
   margin: .5rem 1rem 0;
-  padding: .3rem .4rem .3rem .65rem;
-  border: 1px solid var(--pg-border-color-translucent);
-  border-left: 3px solid var(--ws-accent);
+  padding: calc(.3rem + 1px) calc(.4rem + 1px) calc(.3rem + 1px) calc(.65rem + 4px);
   border-radius: var(--ws-radius-sm);
-  background: var(--pg-bg-1);
   font-size: var(--pg-text-2);
-}
-.ws-open-mine {
-  border-left-color: var(--pg-warning);
-}
-.ws-open-icon {
-  flex: 0 0 auto;
-  color: var(--ws-accent);
 }
 .ws-open-text {
   display: flex;
@@ -17869,9 +17856,8 @@ button.pg-pill:disabled {
 .ws-checkin {
   max-width: 34rem;
   margin-top: .4rem;
-  padding: .55rem .65rem .5rem;
+  padding: .55rem .65rem .5rem calc(.65rem + 2px);
   border: 1px solid var(--pg-border-color);
-  border-left: 3px solid rgb(var(--ws-accent-rgb));
   border-radius: var(--ws-radius-sm);
   background: var(--pg-bg-body);
 }
@@ -17881,9 +17867,6 @@ button.pg-pill:disabled {
   gap: .4rem;
   margin-bottom: .4rem;
   font-size: .8rem;
-}
-.ws-checkin-head > .bi {
-  color: rgb(var(--ws-accent-rgb));
 }
 .ws-checkin-count {
   margin-left: auto;
@@ -19027,26 +19010,19 @@ button.pg-pill:disabled {
   color: var(--pg-danger-fg-emphasis);
 }
 /* Scheduled actions: the card (in its channel, its note and the list) and
-   the form. */
+   the form. A plain framed card: its icon tile takes the state's tone and
+   the state's word (.ws-sa-state) stands in its head. */
 .ws-sa-card {
   max-width: 40rem;
   margin: .25rem 0;
-  padding: .6rem .75rem;
+  padding: .6rem .75rem .6rem calc(.75rem + 2px);
   border: 1px solid var(--pg-border-color);
-  border-left: 3px solid var(--ws-accent);
   border-radius: var(--ws-radius-sm);
   background: var(--pg-bg-body);
   font-size: .85rem;
 }
-.ws-sa-card.ws-sa-paused {
-  border-left-color: var(--pg-warning);
-}
-.ws-sa-card.ws-sa-failed {
-  border-left-color: var(--pg-danger);
-}
 .ws-sa-card.ws-sa-done,
 .ws-sa-card.ws-sa-cancelled {
-  border-left-color: var(--pg-fg-2);
   opacity: .85;
 }
 .ws-sa-card-head {
@@ -19054,9 +19030,6 @@ button.pg-pill:disabled {
   align-items: center;
   gap: .45rem;
   margin-bottom: .3rem;
-}
-.ws-sa-card-icon {
-  color: var(--ws-accent);
 }
 .ws-sa-card-name {
   flex: 1 1 auto;
@@ -19427,19 +19400,19 @@ html[data-bs-theme="dark"] .ws-hl {
 .ws-msg-edited .bi {
   font-size: 11px;
 }
-/* The card of a message's first web address (link_preview.php): site
-   name, title and a description of two lines, the whole card one link. It
-   never widens the list: a long title or address breaks inside it. */
+/* The card of a message's first web address (link_preview.php): the link
+   icon tile, then site name, title and a description of two lines, the
+   whole card one link. It never widens the list: a long title or address
+   breaks inside it. */
 .ws-link-card {
   display: flex;
-  flex-direction: column;
-  gap: .1rem;
+  align-items: flex-start;
+  gap: .6rem;
   max-width: 32rem;
   min-width: 0;
   margin: .3rem 0 .15rem;
-  padding: .45rem .7rem;
+  padding: .45rem .7rem .45rem calc(.7rem + 2px);
   border: 1px solid var(--pg-border-color);
-  border-left: 3px solid var(--pg-primary);
   border-radius: .5rem;
   background: var(--pg-bg-2);
   color: inherit;
@@ -19450,6 +19423,13 @@ html[data-bs-theme="dark"] .ws-hl {
 .ws-link-card:focus-visible {
   border-color: var(--pg-fg-2);
   text-decoration: none;
+}
+.ws-link-card-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: .1rem;
+  min-width: 0;
 }
 .ws-link-card-site {
   font-size: .75rem;
@@ -20838,15 +20818,13 @@ a.ws-chip-message:hover,
   flex-direction: column;
   gap: .6rem;
 }
+/* A scheduled message: a plain framed card; a failed one says so in its
+   head ("Could not be posted") beside the rose icon tile. */
 .ws-sm-card {
-  padding: .6rem .75rem;
+  padding: .6rem .75rem .6rem calc(.75rem + 2px);
   border: 1px solid var(--pg-border-color);
-  border-left: 3px solid var(--ws-accent);
   border-radius: var(--ws-radius);
   background: var(--pg-bg-body);
-}
-.ws-sm-card.ws-sm-failed {
-  border-left-color: var(--pg-danger);
 }
 .ws-sm-head {
   display: flex;
@@ -20854,12 +20832,6 @@ a.ws-chip-message:hover,
   align-items: center;
   gap: .4rem;
   font-size: .85rem;
-}
-.ws-sm-icon {
-  color: var(--ws-accent);
-}
-.ws-sm-failed .ws-sm-icon {
-  color: var(--pg-danger);
 }
 .ws-sm-where {
   color: var(--pg-fg-2);
@@ -30358,12 +30330,12 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     outline: 0;
     box-shadow: none;
 }
-/* A note shared in a channel, as its card in the conversation */
+/* A note group shared in a channel, as its card in the conversation: a
+   plain framed card, its kind said by the icon tile and the label. */
 .ws-nb-msg-card {
     max-width: 34rem;
-    padding: .6rem .75rem;
+    padding: .6rem .75rem .6rem calc(.75rem + 2px);
     border: 1px solid var(--pg-border-color);
-    border-left: 3px solid var(--pg-primary);
     border-radius: var(--ws-radius-sm);
     background: var(--pg-bg-1);
 }
@@ -31938,13 +31910,13 @@ a.ws-form-card-head:hover span {
     margin: 0;
     overflow-wrap: anywhere;
 }
-/* A message that is one record tag (ws_tag_card_html()). */
+/* A message that is one record tag (ws_tag_card_html()): a plain framed
+   card, the record's icon in a tile before its name. */
 .ws-tag-card {
     max-width: 34rem;
     margin-top: .15rem;
-    padding: .5rem .7rem;
+    padding: .5rem .7rem .5rem calc(.7rem + 2px);
     border: 1px solid var(--pg-border-color);
-    border-left: 3px solid var(--pg-primary);
     border-radius: var(--ws-radius-sm);
     background: var(--pg-bg-body);
     font-size: .8125rem;
@@ -31968,6 +31940,11 @@ a.ws-form-card-head:hover span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+/* The tile keeps the badge of a badged icon whole. */
+.ws-tag-card-head .pg-icon-tile,
+.ws-tag-card-head .pg-icon-tile span {
+    overflow: visible;
 }
 a.ws-tag-card-head:hover span {
     text-decoration: underline;
@@ -32366,9 +32343,8 @@ a.ws-tag-card-head:hover span {
     display: flex;
     align-items: center;
     gap: .6rem;
-    padding: .5rem .65rem;
+    padding: .5rem .65rem .5rem calc(.65rem + 2px);
     border: 1px solid var(--pg-border-color);
-    border-left: 3px solid rgb(var(--ws-accent-rgb));
     border-radius: var(--ws-radius-sm);
     background: var(--pg-bg-body);
     font-size: .85rem;

@@ -343,10 +343,14 @@
     // notes, each read where it was shared (view(noteId)); the group itself
     // in My Notes for whoever has it there.
     function card(kit, data, view) {
-        var box = kit.el('div', 'ws-nb-msg-card ws-nb-group-card');
+        var box = kit.el('div', 'ws-nb-msg-card ws-nb-group-card pg-tone-blue');
         var top = kit.el('div', 'ws-nb-msg-card-head');
+        var tile = kit.el('span', 'pg-icon-tile');
 
-        top.appendChild(kit.icon('bi-folder2'));
+        // The kind's icon tile (Design examples, "Card of a kind").
+        tile.setAttribute('aria-hidden', 'true');
+        tile.appendChild(kit.icon('bi-folder2'));
+        top.appendChild(tile);
         top.appendChild(kit.el('span', 'ws-nb-msg-card-kind', kit.t('notes_group_card')));
         top.appendChild(dot(kit, data));
         top.appendChild(kit.el('b', 'ws-grow text-truncate', data.name));

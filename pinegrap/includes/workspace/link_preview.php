@@ -986,11 +986,12 @@ function ws_link_preview_card_html($row)
         return '';
     }
 
-    return '<a class="ws-link-card" href="' . h($card['url']) . '" target="_blank" rel="noopener noreferrer">'
+    return '<a class="ws-link-card pg-tone-blue" href="' . h($card['url']) . '" target="_blank" rel="noopener noreferrer">'
+        . '<span class="pg-icon-tile" aria-hidden="true"><i class="bi bi-link-45deg"></i></span><span class="ws-link-card-body">'
         . (($card['site_name'] !== '') ? '<span class="ws-link-card-site">' . h($card['site_name']) . '</span>' : '')
         . '<span class="ws-link-card-title">' . h($card['title']) . '</span>'
         . (($card['description'] !== '') ? '<span class="ws-link-card-text">' . h($card['description']) . '</span>' : '')
-        . '</a>';
+        . '</span></a>';
 }
 
 /**
