@@ -68,6 +68,28 @@ function pg_privacy_fold_switch_pill($on)
 }
 
 /**
+ * The help under "Ask visitors for cookie consent". While Google Analytics
+ * measures refusing visitors without cookies (pg_ga_cookieless_active()),
+ * the help says only its cookies wait for consent, that the IP address and
+ * browser details still reach Google, and leads to Google Analytics' page of
+ * Connections. HTML; pure but for lang().
+ *
+ * @param bool   $ga_cookieless refusing visitors are measured without cookies
+ * @param string $ga_url        Google Analytics' page of Connections
+ * @return string
+ */
+function pg_privacy_cookie_consent_help($ga_cookieless, $ga_url)
+{
+    if (!$ga_cookieless) {
+        return lang('A small notice in the bottom-left corner lists the cookies the site uses. Necessary cookies are always on; Google Analytics, the visitor statistics cookies and the referral cookie start only after the visitor allows them. Turned off, every cookie is set as before.');
+    }
+
+    return h(lang('A small notice in the bottom-left corner lists the cookies the site uses. Necessary cookies are always on; the Google Analytics cookies, the visitor statistics cookies and the referral cookie are set only after the visitor allows them. Turned off, every cookie is set as before.'))
+        . ' ' . h(lang('Google Analytics also measures visitors who refuse, without cookies: their IP address and browser details reach Google.'))
+        . ' <a href="' . h($ga_url) . '">' . h(lang('Manage in Connections')) . '</a>';
+}
+
+/**
  * Visitor tracking's line: whether visits are recorded, and Google
  * Analytics when it is connected.
  *
