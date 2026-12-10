@@ -10,4 +10,4 @@ description: Dashboard Assistant card chat box after a reload: the browser keeps
 - Polling goes on after a reload when the last line is the person's and inside its ten minutes. The pure helpers are tested in Node (`tests/dashboard_v2_ai_test.php`).
 
 ## Why does a link say "Open it"?
-- `lang('Open')` is the state ("Açık"). The card's links (sent note, chat lines, daily summary) and the Team cards' Open links (`queue.php`, `waiting.php`) use `lang('Open it')` ("Aç"); the key "Open" stays for its other users.
+- `lang('Open')` is the state ("Açık"). The card's links (sent note, chat lines, the daily digest's Open it) and the Team cards' Open links (`queue.php`, `waiting.php`) use `lang('Open it')` ("Aç"); the key "Open" stays for its other users.

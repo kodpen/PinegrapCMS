@@ -5783,6 +5783,14 @@
     text-decoration: underline;
   }
 
+  /* The digest's head line names the writer, so it keeps its own case. */
+  .pg-dash-ai-digest-head {
+    margin: 0 0 .125rem;
+    font-size: .9375rem;
+    font-weight: 650;
+    color: var(--pgd-strong);
+  }
+
   /* Ask about it and Open it: two quiet small buttons under the rows. */
   .pg-dash-ai-digest-actions {
     display: flex;
@@ -5812,7 +5820,7 @@
   .pg-dash-ai-digest-sub {
     margin: .75rem 0 0;
     font-size: .8125rem;
-    font-weight: 600;
+    font-weight: 550;
     color: var(--pgd-soft);
   }
 

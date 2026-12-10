@@ -1,6 +1,6 @@
 ---
 name: dashboard-v2-ai-card
-description: New dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js): connected or not, proposals, giving Claude a job through ws_send, the chat box; the daily summary
+description: New dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js): connected or not, proposals, giving Claude a job through ws_send, the chat box; where the daily digest is
 ---
 
 ## Where is it?
@@ -11,12 +11,12 @@ description: New dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant
 
 ## What does the card show while Claude is off?
 - The notice, the pitch and the agent note: `dashboard-v2-ai-card-claude-off.md`.
-- Agent note as built (architect, 2026-11-20; lines under 110 characters): "An agent is an application with its own key. It answers under its own name in the channels it is added to." / "A channel takes an agent from its menu, Agents in this channel. A channel for agents shows what each does."
+- The agent note's two lines (architect, 2026-11-20; under 110 characters) are in that file.
 
 ## Which proposals are counted?
 - Agent questions sit above them: `workspace/poll-agent-question-reach.md`.
 - Record changes `ws_ai_changes` pending with `requested_by` the person (only they apply them, `ws_change_apply_check()`), in a channel they may post in, or on a task they still see; task drafts `ws_ai_drafts` pending from the person's own `ws_ai_requests`, in a channel they may post in. Any agent's, not only Claude's.
-- Chips "Task: …" / "Change: …" (a change's reason, else "Update/New/Delete <kind>"), newest four, cut to 60 characters; each opens its card (`workspace.php?channel=&message=`, or `workspace_tasks.php?task=`). The title carries the full count, "n more in the Workspace" below.
+- Chips "Task: …" / "Change: …" (a change's reason, else "Update/New/Delete <kind>"), newest four, cut to 60 characters; each opens its card (`workspace.php?channel=&message=`, or `workspace_tasks.php?task=`). The title carries the full count, "n more in the Workspace" below; with none, only the line "Nothing is waiting for your approval.".
 
 ## How is a job given?
 - The box posts `<@app:N> text` with the Workspace's own `ws_send` (api.php, checks channel, person and Claude's per-person limit), then `ws_claude_kick`. Nothing in the card writes.
@@ -30,5 +30,5 @@ description: New dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant
 - Answers: `ws_sync` (`since_id`, `panel`) every 8 s for 10 minutes after the last line; a message replying to one of the chain joins it and shows as plain text (DOMParser) with an Open link. Only what the person may read comes back. Then "No answer yet…".
 - After a reload, "Open it": `dashboard-v2-ai-chat-keep.md`. While Claude is off it offers the other assistants.
 
-## Where is the daily summary?
-- Above the proposals when it is on (question 3: a setting with an hour, off by default; #5080): `workspace/workspace-claude-daily-summary.md`.
+## Where is the daily digest?
+- The card's first part, Claude's or Pinegrap AI's, with its states and "Ask about it": `dashboard-v2-ai-card-digest.md`. Its setting: `workspace/workspace-daily-digest-setting.md`.

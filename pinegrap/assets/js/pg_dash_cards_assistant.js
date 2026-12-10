@@ -191,7 +191,7 @@
         chat.appendChild(digestFace(part));
 
         var bubble = el("div", "pg-dash-ai-bubble");
-        var head = el("h3", "pg-dash-rows-title", part.title);
+        var head = el("h3", "pg-dash-ai-digest-head", part.title);
         head.id = "pg_dash_ai_digest_title";
         bubble.appendChild(head);
 
