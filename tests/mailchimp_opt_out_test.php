@@ -178,3 +178,14 @@ function test_mailchimp_opt_out_step_runs_after_the_orders_under_the_claim()
 	pg_assert_contains('pg_mailchimp_answer_missing(', $step);
 	pg_assert_contains('log_activity(', $step);
 }
+
+function test_mailchimp_opt_out_record_is_dropped_with_a_new_list()
+{
+	pg_assert_true(pg_mailchimp_opt_out_record_stale('old123', 'new456'), 'the record was made against the old audience');
+	pg_assert_false(pg_mailchimp_opt_out_record_stale('abc', 'abc'), 'the same list keeps it');
+	pg_assert_true(pg_mailchimp_opt_out_record_stale('', 'abc'), 'a first list starts from an empty record');
+
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_settings.php');
+	pg_assert_contains('pg_mailchimp_opt_out_record_stale($old_list, $decision[\'list\'])', $save, 'the settings save compares the lists');
+	pg_assert_contains('pg_mailchimp_opt_out_forget()', $save, 'and drops the record');
+}

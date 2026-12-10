@@ -285,3 +285,30 @@ function pg_mailchimp_opt_out_log_message($count)
 
     return lang(array('string' => '{var:1} addresses opted out on the site were set to unsubscribed in MailChimp.', 'vars' => pg_format_number((int) $count, 0)));
 }
+
+/**
+ * Whether a settings save that changes the List ID drops the record: it
+ * lists the addresses sent to the old audience, so with it kept the new
+ * audience would never get those opt-outs. Pure.
+ *
+ * @param string $old_list the List ID stored before the save
+ * @param string $new_list the List ID saved
+ * @return bool
+ */
+function pg_mailchimp_opt_out_record_stale($old_list, $new_list)
+{
+    return (string) $old_list !== (string) $new_list;
+}
+
+/**
+ * Drops the record of addresses already sent, so the next run sends every
+ * opted-out address again.
+ */
+function pg_mailchimp_opt_out_forget()
+{
+    if (!pg_schema_has('config_text')) {
+        return;
+    }
+
+    db_q("DELETE FROM config_text WHERE name LIKE ?", array(escape_like(PG_MAILCHIMP_OPT_OUT_ROW) . '%'));
+}

@@ -20,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_key.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_opt_out.php');
 
 /**
  * The settings as stored. The store id falls back to the site's host name,
@@ -66,11 +67,31 @@ function pg_mailchimp_settings_decide(array $post, $stored_key)
         'key'        => pg_mailchimp_key_for_save($text('mailchimp_key'), (string) $stored_key, !empty($post['mailchimp_key_clear'])),
         'list'       => $text('mailchimp_list_id'),
         'store'      => $text('mailchimp_store_id'),
-        'days'       => pg_parse_whole_number($text('mailchimp_sync_days'), 65535),
-        'limit'      => pg_parse_whole_number($text('mailchimp_sync_limit'), 4294967295),
+        'days'       => 0,
+        'limit'      => 0,
         'automation' => !empty($post['mailchimp_automation']),
         'marks'      => array(),
     );
+
+    // A blank box is no bound; anything else must read as a whole number.
+    // Letters or a sign were read as 0, which syncs all history or every
+    // order in one run.
+    foreach (array(
+        'days'  => array('mailchimp_sync_days', lang('Historical Sync'), 65535),
+        'limit' => array('mailchimp_sync_limit', lang('Limit Sync'), 4294967295),
+    ) as $setting => $box) {
+        if ($text($box[0]) === '') {
+            continue;
+        }
+
+        $number = pg_whole_number_in_range($text($box[0]), 0, $box[2]);
+
+        if ($number === null) {
+            $decision['marks'][$box[0]] = lang(array('string' => '{var:1} must be a whole number from {var:2} to {var:3}.', 'vars' => array($box[1], 0, $box[2])));
+        } else {
+            $decision[$setting] = $number;
+        }
+    }
 
     if (!$decision['enabled']) {
         return $decision;
@@ -144,7 +165,7 @@ function pg_mailchimp_settings_check(array $post, $liveform)
 
     // A store that is not there yet is not an error: it is created here.
     $answer = mailchimp_request(array(
-        'path'  => '/ecommerce/stores/' . $decision['store'] . '?fields=id,is_syncing',
+        'path'  => '/ecommerce/stores/' . $decision['store'] . '?fields=id,is_syncing,list_id',
         'key'   => $key,
         'quiet' => true));
 
@@ -177,14 +198,21 @@ function pg_mailchimp_settings_check(array $post, $liveform)
         return $decision;
     }
 
+    // A store's list never changes at Mailchimp: with another list typed, the
+    // orders would still go to the store's list while the opt-outs went to
+    // the list typed.
+    if (pg_mailchimp_store_list_refused($answer['mailchimp_response'], $decision['list'])) {
+        $liveform->mark_error('mailchimp_store_id', lang('The store is linked to another list. Type a new Store ID to create a store for this list.'));
+
+        return $decision;
+    }
+
     // is_syncing is the opposite of automation: while the store is syncing
     // its history, Mailchimp holds the automations back.
     $store = $answer['mailchimp_response'];
 
     if (isset($store['is_syncing']) && ($store['is_syncing'] == $decision['automation'])) {
-        $store['is_syncing'] = !$decision['automation'];
-
-        $answer = mailchimp_request(array('method' => 'patch', 'path' => '/ecommerce/stores/' . $decision['store'], 'data' => $store, 'key' => $key));
+        $answer = mailchimp_request(array('method' => 'patch', 'path' => '/ecommerce/stores/' . $decision['store'], 'data' => array('is_syncing' => !$decision['automation']), 'key' => $key));
 
         if ($answer['status'] == 'error') {
             $liveform->mark_error('mailchimp_automation', lang('Sorry, automation could not be updated') . '. ' . $reason($answer));
@@ -195,6 +223,22 @@ function pg_mailchimp_settings_check(array $post, $liveform)
 }
 
 /**
+ * Whether a store Mailchimp has belongs to another list than the one typed.
+ * Pure.
+ *
+ * @param mixed  $store the store as Mailchimp answered it
+ * @param string $list  the List ID typed
+ * @return bool
+ */
+function pg_mailchimp_store_list_refused($store, $list)
+{
+    return is_array($store)
+        && isset($store['list_id'])
+        && ((string) $store['list_id'] !== '')
+        && ((string) $store['list_id'] !== (string) $list);
+}
+
+/**
  * Writes a decision to the config row.
  *
  * @param array $decision of pg_mailchimp_settings_decide()
@@ -202,6 +246,8 @@ function pg_mailchimp_settings_check(array $post, $liveform)
  */
 function pg_mailchimp_settings_save(array $decision, $user_id)
 {
+    $old_list = (string) db_value("SELECT mailchimp_list_id FROM config");
+
     db("UPDATE config
         SET
             mailchimp = '" . ($decision['enabled'] ? 1 : 0) . "',
@@ -213,6 +259,11 @@ function pg_mailchimp_settings_save(array $decision, $user_id)
             mailchimp_automation = '" . ($decision['automation'] ? 1 : 0) . "',
             last_modified_user_id = '" . (int) $user_id . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
+
+    // The record of opt-outs already sent belongs to the old audience.
+    if (pg_mailchimp_opt_out_record_stale($old_list, $decision['list'])) {
+        pg_mailchimp_opt_out_forget();
+    }
 }
 
 /**

@@ -64,8 +64,11 @@ function test_settings_whole_numbers_save_modules_use_the_reader()
 	pg_assert_contains("pg_parse_whole_number(post_value('ecommerce_reward_program_membership_days'), 4294967295)", $commerce);
 
 	$mailchimp = settings_whole_numbers_test_source('includes/fn/mailchimp_settings.php');
-	pg_assert_contains('pg_parse_whole_number($text(\'mailchimp_sync_days\'), 65535)', $mailchimp);
-	pg_assert_contains('pg_parse_whole_number($text(\'mailchimp_sync_limit\'), 4294967295)', $mailchimp);
+	// Read by pg_whole_number_in_range(), which takes the same grouped figure
+	// and refuses letters or a sign instead of reading them as 0.
+	pg_assert_contains("'days'  => array('mailchimp_sync_days', lang('Historical Sync'), 65535)", $mailchimp);
+	pg_assert_contains("'limit' => array('mailchimp_sync_limit', lang('Limit Sync'), 4294967295)", $mailchimp);
+	pg_assert_contains('pg_whole_number_in_range($text($box[0]), 0, $box[2])', $mailchimp);
 
 	foreach (array($features, $firewall, $security) as $source) {
 		pg_assert_true(!preg_match("/\\(int\\) post_value\\('(image_|waf_|login_throttle_|form_limit_)/", $source), 'no (int) read of a whole-number box is left');

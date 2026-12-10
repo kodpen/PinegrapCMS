@@ -8574,6 +8574,7 @@
     "The store does not issue it on its own while the two differ: check them, then issue it here.": "İkisi farklıyken fatura kendiliğinden kesilmez: ikisini kontrol edip faturayı buradan kesin.",
     "The store has no e-mail address to send from. Set one under Settings.": "Mağazanın gönderim yapacağı bir e-posta adresi yok. Ayarlar'dan bir adres tanımlayın.",
     "The store has no second orders yet to judge them by": "Mağazada onları değerlendirecek ikinci sipariş henüz yok",
+    "The store is linked to another list. Type a new Store ID to create a store for this list.": "Mağaza başka bir listeye bağlı. Bu liste için mağaza oluşturmak üzere yeni bir Mağaza ID yazın.",
     "The store is off. These settings are kept but nothing on the site uses them until Commerce is enabled.": "Mağaza kapalı. Bu ayarlar saklanır ama Ticaret açılmadıkça sitede hiçbir yer onları kullanmaz.",
     "The store is off: no feed is built": "Mağaza kapalı: besleme oluşturulmuyor",
     "The store is turned off on this site.": "Bu sitede mağaza kapalı.",

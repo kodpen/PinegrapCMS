@@ -13,6 +13,7 @@ module: mailchimp_opt_out
 ## How is an address sent once per opt-out?
 - The addresses already handled (member changed, already not taking mail, or no member) are recorded in config_text rows `mailchimp_opt_out_sent_<2 hex>`: the row is named by the first two characters of the member hash and holds the next eight of each address, sorted, fixed width (`pg_mailchimp_opt_out_sent_rows()`). About 8,000 addresses a row, two million in all; one row would stop at 65,535 bytes.
 - Each run reads every opted-out address, drops the recorded ones and prunes the record to addresses still opted out (`pg_mailchimp_opt_out_plan()`): an address that opted in again leaves it, so its next opt-out is sent again.
+- A save on Connections › Mailchimp that changes the List ID drops the record (`pg_mailchimp_opt_out_record_stale()`, `pg_mailchimp_opt_out_forget()`): it lists what the old audience got, so the new audience gets every opt-out again. Before, the new audience never got them.
 - The record starts empty, so opt-outs made before the step existed are sent by the first runs. An opt-in and a new opt-out between two runs are seen as no change.
 - Why a record and not a cursor: most opt-out paths (preferences form, bounces, staff edits, imports, the API, IYS) set `contacts.opt_in` without touching `contacts.timestamp`, so no column tells when an address opted out.
 
