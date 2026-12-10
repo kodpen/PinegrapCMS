@@ -1704,10 +1704,15 @@ if ($image_negotiation['private']) {
 // The original sent in place of a derivative that is still being made, or
 // that the cache folder cannot hold yet, must not be kept under the
 // derivative's address: the next request should get the derivative.
+// A .css or .js file at its bare address (a style's "{path}site.js") is
+// asked for again on every use: Edit JS and Edit CSS save it under the same
+// name, and a week's copy would keep the old one in browsers and CDNs. The
+// 304 above answers it while Last-Modified is the same.
 if ($derivative_status === 'busy') {
     header('Cache-Control: no-store');
 } else {
-    header('Cache-Control: ' . (($erp_document || $chat_attachment || $volunteer_document) ? 'private, no-store' : ($cache_control_type . ', max-age=604800')));
+    require_once(dirname(__FILE__) . '/includes/http_range.php');
+    header('Cache-Control: ' . (($erp_document || $chat_attachment || $volunteer_document) ? 'private, no-store' : ($cache_control_type . ', ' . pg_file_cache_lifetime($extension, $_GET))));
 }
 
 // Set the pragma cache.  Technically, this header should not be necessary,
