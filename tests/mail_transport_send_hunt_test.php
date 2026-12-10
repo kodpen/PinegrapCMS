@@ -115,3 +115,17 @@ function test_mail_transport_send_hunt_payment_required_is_not_permanent()
 	pg_assert_true(pg_mail_transport_status_permanent(422));
 	pg_assert_false(pg_mail_transport_status_permanent(429));
 }
+
+function test_mail_transport_send_hunt_subject_is_one_line()
+{
+	// A subject filled from a form's text area: SMTP sends it on one line
+	// (PHPMailer's secureHeader()); the service gets the same.
+	$mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+	$mail->isSMTP();
+	$mail->setFrom('shop@example.com');
+	$mail->addAddress('ana@example.org');
+	$mail->Subject = "Request from Ana\r\nSecond line\n";
+	$mail->Body = 'Plain';
+
+	pg_assert_same('Request from AnaSecond line', pg_mail_transport_message($mail, 'system')['subject']);
+}
