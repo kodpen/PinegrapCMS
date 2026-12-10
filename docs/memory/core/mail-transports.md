@@ -13,7 +13,7 @@ module: mail_transport
 ## When does email() use one?
 - Order: the message's own `smtp`, its own `connection`, the connected account E-mail sending chose for its kind, then the transport switched on (`pg_mail_transport()`), then the SMTP server or `mail()` as before. Nothing switched on: legacy behaviour unchanged. Campaigns: `mail-campaign-way.md`.
 - The message is still built by PHPMailer (as SMTP), read back by `pg_mail_transport_message()` (addresses, text/html, custom headers including `List-Unsubscribe` and threading, attachments with their bytes, inline ones with their cid) and handed to the driver. The site's DKIM key is not used: the provider signs for the domain verified with it. `keep_mime` still gets the SMTP form of the message.
-- A refusal is permanent (the queue gives up) for a 4xx except 401, 403, 408 and 429 (`pg_mail_transport_status_permanent()`): a wrong key can be fixed, a rate limit passes. A connection failure is not permanent.
+- A refusal is permanent (the queue gives up) for a 4xx except 401, 402, 403, 408 and 429 (`pg_mail_transport_status_permanent()`): a wrong key can be fixed, credit topped up, a rate limit passes. A connection failure is not permanent.
 
 ## Where is the account?
 - `connect_apps` row `mail_<key>` (no schema, as `platform/sms-provider-layer.md`): the driver's one `secret` field sealed as `client_secret`, the other fields in `options`, `enabled` = in use. The step line named `config.mail_transport`; a column would have been a schema change, and the enabled row already says which one is in use.

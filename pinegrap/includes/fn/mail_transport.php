@@ -280,7 +280,8 @@ function pg_mail_transport_result($ok, $id = '', $error = '', $permanent = false
 /**
  * Whether a refusal with this HTTP status is the message's own fault, so the
  * queue gives it up: a 4xx, except a key the operator can still fix (401,
- * 403), a timeout (408) and a rate limit (429).
+ * 403), an account out of credit (402), a timeout (408) and a rate limit
+ * (429).
  *
  * @param int $status
  * @return bool
@@ -289,7 +290,7 @@ function pg_mail_transport_status_permanent($status)
 {
     $status = (int) $status;
 
-    return ($status >= 400) && ($status < 500) && !in_array($status, array(401, 403, 408, 429), true);
+    return ($status >= 400) && ($status < 500) && !in_array($status, array(401, 402, 403, 408, 429), true);
 }
 
 /**

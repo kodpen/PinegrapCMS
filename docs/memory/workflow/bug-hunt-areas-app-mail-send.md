@@ -17,7 +17,7 @@ description: The bug hunt of an application key's own e-mail send and the outgoi
 ## What read clean?
 - Every API way a key gets a mail out goes through the gate with the mailbox it leaves from: reply (plain, HTML or files, WhatsApp closed), new mail, draft send (a reply draft's box is its conversation's, which never changes). The panel's Send again, Send later and Undo send are no API routes; flow publishing is the person's own.
 - The day: the site's time zone (`init.php`), failed and bounced mails counted, two calls at once may pass (a guard, not a lock, as decided).
-- The queue: permanent only for what the stored message decides (no recipient, empty body, a refused address, a gone connected account, an unreadable server password, a 4xx of a sending service but 401, 403, 408, 429); a stale `sending` row counts the lost attempt once; the outcome hook after every final state; Delete tells `failed`; Retry resets the attempts.
+- The queue: permanent only for what the stored message decides (no recipient, empty body, a refused address, a gone connected account, an unreadable server password, a 4xx of a sending service but 401, 402, 403, 408, 429); a stale `sending` row counts the lost attempt once; the outcome hook after every final state; Delete tells `failed`; Retry resets the attempts.
 - The API's `send_state` and the Sends row agree but for a Retry in flight (Sends reads queued, the item failed until the outcome comes).
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workspace/app-mail-send.md, docs/memory/core/mail-queue-outcome.md
