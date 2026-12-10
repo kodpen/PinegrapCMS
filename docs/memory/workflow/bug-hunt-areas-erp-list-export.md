@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-erp-list-export
-description: Bug hunt of the ERP lists' typed cells for "Export this view to Excel" (2026-12-10, PR #PR): four stock and price lists typed, what read clean, what was left
+description: Bug hunt of the ERP lists' typed cells for "Export this view to Excel" (2026-12-10, PR #14863): four stock and price lists typed, what read clean, what was left
 ---
 
 ## What was read?
