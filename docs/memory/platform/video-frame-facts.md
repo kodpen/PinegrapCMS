@@ -23,9 +23,9 @@ module: video_frame
 - Signature (`pg_video_signature()`): md5 of recipe `video1`, the source's mtime and size, 12 hex. A replaced video gets new names; the next frame of a width prunes the old one.
 
 ## How is it made?
-- `pg_video_facts($path, $key)`: ffmpeg `-i` alone (`pg_video_facts_args()`), its text read by `pg_video_facts_from()` (pure): Duration, the first video stream that is not an `(attached pic)`, its size turned by a display matrix or `rotate` tag of ±90°, the first audio stream.
-- `pg_video_frame($path, $key, $width)`: facts first, then one frame as PNG at the width (`pg_video_frame_args()`, `scale=<w>:-1`), encoded to WebP (quality 82) by `pg_process_image_file()`. ffmpeg turns the frame upright itself.
-- Frame time (`pg_video_frame_time()`): 1 s; a tenth of the length under 10 s; 1 s when no length is named (a browser-recorded WebM), read again at 0 when that gives none.
+- `pg_video_facts($path, $key)`: ffmpeg `-i` alone (`pg_video_facts_args()`), its text read by `pg_video_facts_from()` (pure): Duration, the first video stream that is not an `(attached pic)`, its size widened by a SAR not 1:1 (720x576 at 16:15 is 768 wide), then turned by a display matrix or `rotate` tag of ±90°, the first audio stream.
+- `pg_video_frame($path, $key, $width)`: facts first, then one frame as PNG at the width and the shown ratio's height (`pg_video_frame_args()`, `pg_video_frame_height()`), encoded to WebP (quality 82) by `pg_process_image_file()`. ffmpeg turns the frame upright itself.
+- Frame time (`pg_video_frame_time()`): 1 s; a tenth of the length under 10 s; 1 s when no length is named (a browser-recorded WebM). Nothing there and no timeout: read again at 0 (a song under one cover picture).
 - Each under its own `<name>.lock` and an encode slot (`pg_image_encode_slot_take()`), with `<name>.try` as a picture's; a failed or timed-out read leaves `<name>.skip`. No ffmpeg or no WebP writer leaves none (server state).
 - Only through `includes/fn/ffmpeg.php`: `pg_ffmpeg_run()`, `-protocol_whitelist file`, `-f` the demuxer, `file:` paths, the clip read's time limit (`pg_ffmpeg_limits()['clip']`). `pg_ffmpeg_can()` is not called here (no probe in a visitor's request).
 
@@ -34,4 +34,4 @@ module: video_frame
 - Clear caches renames the whole `cache/img` folder, frames and facts with it.
 
 ## Tests?
-- `tests/video_frame_test.php`: the parser (MP4, WebM without length, cover picture, turned, no video), the frame time, the request, names, the argument lists, the sweep and purge, and where ffmpeg and a WebP writer are here a real MP4 and WebM (facts, frame size, nothing left behind, cache hit), a turned MP4, a broken MP4 left with its `.skip`.
+- `tests/video_frame_test.php`: the parser (WebM without length, cover picture, turned, SAR), frame time and height, request, names, arguments, sweep; with ffmpeg and WebP here real MP4 and WebM (facts, frame, cache hit), turned, SAR 2 and still-picture MP4s, a broken MP4's `.skip`.

@@ -17,5 +17,4 @@ module: video_frame
 
 ## What is left?
 - Facts and frames already kept for a non-square video keep the old shape until the file changes: the recipe `video1` was not bumped, as the feature is not in a released version yet.
-- `platform/video-frame-facts.md` still says `scale=<w>:-1` and the read at 0 only for an unknown length: it is held by open PR #14746, to be corrected after it lands.
 - An MP4 whose first box is not `ftyp` (an old QuickTime-style file) is no video for `pg_video_demuxer()`: rare, left.
