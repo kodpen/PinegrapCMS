@@ -20,7 +20,7 @@ description: How a change typed in the designer's code view reaches the tree: di
 - A CSS/JS/JSON entry of the assets panel opens as a tab beside the page (`_sdCodeTabOpen(spec)`: `load`, `save`, `url` of an external link, `readOnly`). Ctrl+S in a file tab saves that file (`_sdCodeSaveShortcut()`), elsewhere the design. Search in all tabs: [[code-view-tab-search]]. Props panel code fields: `window.openCodeEditor()` (`codemirror_modal.js`).
 
 ## How do undo, selection and locks work?
-- A redraw while typed text waits and the tree is unchanged keeps the text ([[bug-hunt-areas-code-view]]).
+- A redraw while typed text waits and the tree is unchanged keeps the text (bug hunt #12006).
 - `saveState('run:code')` once per apply, then `render()`; the refresh writes back the tree's spelling (quotes, entities, indentation) with a cursor-preserving diff. Ctrl+Z in the editor undoes typed text and applies again; outside it restores the tree and the text follows.
 - `selectedNode` is dropped when its node left every tree (`_sdCodeNodeExists`). A refused keystroke shows one toast per 2.5 s naming the lock (`_sdCodeOnLockHit`).
 - Read-only follows `_collab.mayEdit` (`_sdCodeSyncMode()`); the switch reads Edit when typing is allowed, else Code.

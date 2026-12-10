@@ -13,4 +13,4 @@ module: widgets_parts_forms
 - `pg_sw_form_send_to_field($send_to)` writes the hidden `send_to` of the cancel form, the return request form and a return's moves: escaped once, carets as `&#94;`.
 - Why (#14094): send_to is the visitor's address; a `^^token^^` in it was filled by the row values or cut out by the sweep, and after sending the customer landed elsewhere. The comments, filter and fill code write visitor text the same way.
 
-Related: designer/widget-default-parts-order-forms.md, workflow/bug-hunt-areas-order-view-forms.md
+Related: designer/widget-default-parts-order-forms.md

@@ -13,7 +13,7 @@ description: Decisions made, product part 135 (2026-12-01): a product's "Short D
 - Owner: "Evet, \"Ürün adı\" olsun".
 - Decided: in the panel a product's `short_description` is "Product Name" (Turkish "Ürün adı"), the first box of the product screen; "Product ID / SKU" comes second and stays the required one.
 - Running sites: nothing stored changes; the API's field names, import and export keys and the site's templates stay.
-- Plan: `plans/product-name-field.md`, step PN1.
+- Plan: `product-name-field`, step PN1.
 
 ## When does a move to the Recycle Bin ask for the typed word? (owner, 2026-12-01, agent channel poll 15, message 256)
 - Before: the File Manager asked for the word "CONFIRM" for every move to the Recycle Bin, one document included, while emptying the bin asked without it.
@@ -22,6 +22,6 @@ description: Decisions made, product part 135 (2026-12-01): a product's "Short D
 - Owner: "Evet, dosyada yalnız düğme".
 - Decided: a selection of plain files is moved to the bin with the window's button alone. The word stays when the selection holds a folder, a page, a short link, a product or a product group, and for a delete that skips the bin. Emptying the bin is unchanged.
 - Running sites: nothing stored changes.
-- Plan: `plans/file-bin-confirm-word.md`, step BW1.
+- Plan: `file-bin-confirm-word`, step BW1.
 
-Related: docs/memory/workflow/decisions-made-product-133.md, docs/memory/plans/product-name-field.md, docs/memory/plans/file-bin-confirm-word.md
+Related: docs/memory/workflow/decisions-made-product-133.md

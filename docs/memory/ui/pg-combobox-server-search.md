@@ -14,7 +14,7 @@ description: data-pg-source combobox (google_product_category) on Bootstrap 6 Co
 - `pg_pb_google_taxonomy_search()` (product_builder.php) folds the query and each path with `fold_keyword_for_matching()` (paths folded once per request in a static) and compares with `mb_strpos()`: "interkom" finds "İnterkomlar", "ışık" finds "Işık".
 - Leaf matches first, the scan running on until they fill the limit (a stop at 4 × limit matches of any kind hid "Lawn & Garden" for "garden"). A whole id or Google's "371 - path" line answers that one category; a number never matches by its digits. The query is spaced as the list (" > ").
 - Before, `mb_stripos()` missed İ and I/ı, in a Turkish taxonomy where every segment starts with a capital. Tests: `tests/google_taxonomy_test.php`, a source scan in `tests/marketplace_listing_articles_test.php`.
-- A signed-out caller gets 401 and `{error}`, not the login redirect the combobox read as "No results" (`workflow/bug-hunt-areas-google-taxonomy-pick.md`).
+- A signed-out caller gets 401 and `{error}`, not the login redirect the combobox read as "No results" (bug hunt #14661).
 
 ## What does a pick write?
 - A pick writes the select (`keepChosenOptions()`: the empty option and the chosen one with the item's text stay, the rest go) and fires the native change. Opening shows the empty item and the stored choice again; the cursor goes into the search box.

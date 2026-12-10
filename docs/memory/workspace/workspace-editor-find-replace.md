@@ -34,4 +34,4 @@ description: Ctrl+F in Workspace writing boxes (the channel's search in a messag
 ## How was it checked?
 - `tests/workspace_editor_find_test.php`: `findFold()`, `findMatches()`, `findReplace()`, `findAfter()`, `findScrollBy()`, `findReplaceKey()` under Node, and the wiring.
 
-Related: docs/memory/workflow/bug-hunt-areas-workspace-find-bar.md, docs/memory/workspace/workspace-editor-link-keys.md, docs/memory/workspace/workspace-composer-later.md, docs/memory/workspace/workspace-channel-search-scope.md
+Related: docs/memory/workspace/workspace-editor-link-keys.md, docs/memory/workspace/workspace-composer-later.md, docs/memory/workspace/workspace-channel-search-scope.md

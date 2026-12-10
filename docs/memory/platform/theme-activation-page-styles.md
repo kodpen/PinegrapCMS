@@ -17,4 +17,4 @@ description: What turning a theme file on or off does to the pages' styles: prev
 ## What is left as it was?
 - A page with no style of its own (0) gets no row: after a round trip through another theme it keeps the style the other theme gave it. The preview screens read "no row" as "the activated style", so writing 0 rows would change what they show; left alone.
 
-Related: docs/memory/ui/page-bulk-edit.md, docs/memory/workflow/bug-hunt-areas-site-themes-and-style-switch.md
+Related: docs/memory/ui/page-bulk-edit.md

@@ -22,4 +22,4 @@ description: A guest link opened in a browser already in another guest room (#13
 - Owner (2026-12-05): the person chooses (decisions list, workspace part 60). Before, the claim asked `ws_guest_context()` first, so the browser was shown room A again and B's link stayed unspent with no word why.
 - Tests: `tests/workspace_guest_other_room_test.php`.
 
-Related: docs/memory/workflow/bug-hunt-areas-workspace-guests.md, docs/memory/workspace/workspace-guest-request-input.md
+Related: docs/memory/workspace/workspace-guest-request-input.md

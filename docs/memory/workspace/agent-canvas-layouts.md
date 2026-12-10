@@ -20,7 +20,7 @@ description: Ready layouts (DG4): four canvas templates shipped with Pinegrap, d
 
 ## What could change later?
 - The layouts' charts are fixed shape and text layers, not the `chart` operation (`agent-canvas-chart.md`), which had not landed when they were built (#9464); a later step can draw them through it.
-- Axis and value numbers are grouped with a dot (31.200) whatever the channel's language, with up to three decimals after a comma only when the number has them (0,25, 1,4; `ws_canvas_layout_number()`); before the bug hunt of `workflow/bug-hunt-areas-canvas-layouts-binding.md` they were rounded whole, so values under a few units drew an axis of 0 · 1 · 1 · 2 · 2. The agent can overwrite them through fill.
+- Axis and value numbers are grouped with a dot (31.200) whatever the channel's language, with up to three decimals after a comma only when the number has them (0,25, 1,4; `ws_canvas_layout_number()`); before the bug hunt of #14410 they were rounded whole, so values under a few units drew an axis of 0 · 1 · 1 · 2 · 2. The agent can overwrite them through fill.
 
 ## Tests?
 - `tests/workspace_canvas_layouts_test.php`: boards, palettes, type sizes and names of every layout in both themes; the list; fill, chart values and refusals; every text box and the document's fields through the editor's model in Node; the route rows and the prompt.

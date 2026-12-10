@@ -9,7 +9,7 @@ description: Editing buttons over a site page (get_page.php): top-right corner b
 - It is staff-only editing chrome: nothing changes for visitors or site data.
 
 ## What is fixed inside it?
-- The arrow `#softwareminimizebuttons` is fixed at `right: 0; top: 49px` above the box, rotated 90deg when collapsed and -90deg when open. The save/cancel pair `#software_inline_editing_buttons` sits under the box (`right: 35px; top: 46px`; collapsed `right: 1px; top: 68px`). On a touch screen (`pointer: coarse`) the arrow is 24 px and the folded pair sits at `top: 76px` (`workflow/bug-hunt-areas-site-page-toolbar.md`).
+- The arrow `#softwareminimizebuttons` is fixed at `right: 0; top: 49px` above the box, rotated 90deg when collapsed and -90deg when open. The save/cancel pair `#software_inline_editing_buttons` sits under the box (`right: 35px; top: 46px`; collapsed `right: 1px; top: 68px`). On a touch screen (`pointer: coarse`) the arrow is 24 px and the folded pair sits at `top: 76px` (bug hunt #12780).
 - The box has no transform: a transformed element becomes the containing block of its fixed descendants, and the arrow and pair are fixed children.
 
 ## When is it open?

@@ -29,6 +29,6 @@ module: sms_codes
 
 ## How does it reach the queue?
 - `pg_sms_code_queue_options($purpose, $subject, $now, $nonce)`: a reference per send (`code:<purpose>:<subject>:<time>:<nonce>`, the queue's characters only, at most 64), since the queue dedupes a reference; `expires_at` at the code's end, so a send the queue could not make in time is dropped (decided in #2432: the normal SMS route, kind `otp`).
-- The number goes in as `pg_sms_dial($number)` (`workflow/bug-hunt-areas-sms.md`).
+- The number goes in as `pg_sms_dial($number)` (bug hunt #12734).
 
 Related: docs/memory/platform/sms-outbox-queue.md, docs/memory/platform/sms-order-messages.md, docs/memory/platform/sms-and-iys-rules.md

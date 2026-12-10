@@ -18,4 +18,4 @@ description: An agent's brief tells a memory of more than 40 live records by its
 ## Does the size bound still hold?
 - Yes: project lines are laid out inside `WS_MEMORY_DIGEST_MAX` like any line; one left out is counted in the closing "(N more not shown: …)", which names `workspace.memory.general.list` when a general line was left out.
 
-Related: docs/memory/workspace/channel-memory.md, docs/memory/workspace/channel-memory-search.md, docs/memory/plans/agent-memory-search.md
+Related: docs/memory/workspace/channel-memory.md, docs/memory/workspace/channel-memory-search.md

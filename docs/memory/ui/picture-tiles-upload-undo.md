@@ -17,4 +17,4 @@ description: The Pictures card's uploads as tiles with their own bars, refused t
 - After a remove the focus goes to the same tool of the next tile (else the previous one, else Undo); after Undo to the tile's grip.
 - Home on a grip makes the tile the cover (first place) and reads out "Position 1 of N. Cover".
 
-Related: docs/memory/ui/picture-tiles-card.md, docs/memory/plans/product-picture-tiles-screens.md
+Related: docs/memory/ui/picture-tiles-card.md

@@ -30,7 +30,7 @@ description: Drawing of the lists and the Details panel on the real screens (202
 - The driver's columns, sorting, quick edit, selection, the phone cards below 768 px (`list-table-phone.md`), the panel's label column of 8rem, what each list's buttons do and their names.
 
 ## Who decided, and where is it built?
-- Owner (2026-12-08): `workflow/decisions-made-product-185.md`. Steps: `plans/list-modern.md`.
+- Owner (2026-12-08): `workflow/decisions-made-product-185.md`. Steps: the finished plan `list-modern`.
 - The first drawing of 2026-12-08 (14 px rows and plain buttons only, agent channel messages 1047 and 1048) was answered "a little more modern" and is not kept.
 
 Related: docs/memory/ui/details-panel-rule.md, docs/memory/ui/list-seo-details.md, docs/memory/ui/list-table-overview.md, docs/memory/workflow/drawing-is-real.md

@@ -11,7 +11,7 @@ module: app_mail_send
 
 ## What does the gate do?
 - `ws_api_mail_send_gate($box_id)` (`includes/workspace/api_mail.php`): a device session or an OAuth connection (`api_current_device()` set) passes as before. A key: 403 `forbidden` for a WhatsApp or SMS box (the old person-only words); otherwise it reads the two columns and asks the verdict.
-- Before 11.0.295 has added its columns a key is not allowed (`ws_api_mail_app_send_ready()`); a failed query would end the request, so no reader touches them before (`workflow/bug-hunt-areas-app-mail-send.md`).
+- Before 11.0.295 has added its columns a key is not allowed (`ws_api_mail_app_send_ready()`); a failed query would end the request, so no reader touches them before (bug hunt #12896).
 - A dry run at the limit gets the 429 and tells nobody.
 - Refusals: 403 `forbidden` "This application is not allowed to send e-mail from this mailbox by itself; keep a draft, or ask an administrator to allow it in Application Access."; 429 `rate_limited` "This application has reached its daily limit of {var:1} e-mails set in Application Access; keep a draft, or send again tomorrow."
 - It runs once the mailbox is known: reply after the conversation is read (its `box_id`), new mail with the body's `box_id`, a draft after the draft is read. So a key not allowed gets 404 for an unknown conversation or draft before the 403.

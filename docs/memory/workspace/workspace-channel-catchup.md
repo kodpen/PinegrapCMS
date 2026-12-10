@@ -19,7 +19,7 @@ description: Over a channel's conversation: the catch-up line (a quiet pill that
 
 ## Where does the line come from?
 - `ws_channel_catchup()` (`includes/workspace/briefing.php`), called at the end of `ws_channel_briefing()`: null when no message came, nobody mentioned the reader and no task is late; `go` is the first unread mention, else the first unread message; it also sends every unread mention id and the newest message it stands for. `tests/workspace_channel_catchup_test.php`.
-- Every member's unread count, a new member's too (#13639, `workflow/bug-hunt-areas-workspace-briefing.md`); a non-member has none.
+- Every member's unread count, a new member's too (#13639); a non-member has none.
 - "Unread" counts from `ws_channel_members.last_read_id`, moved by `ws_channel_mark_read()` (`includes/workspace/channels.php`) and the clear in `eras.php` with `GREATEST(last_read_id, <bare int>)`. A quoted id made MySQL 8 compare as text ('9' > '157') and the mark never moved (#3938, `tests/workspace_read_mark_test.php`).
 - `ws_channel_briefing()` still builds the greeting and its advice as data; the channel no longer draws them (they stay on the overview and in the morning mail).
 

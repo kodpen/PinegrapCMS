@@ -13,6 +13,6 @@ description: Ctrl (Cmd) shortcuts of the panel (window.pgCtrlShortcut(), backend
 - Handlers that compare `event.key` with a letter are safe: AltGr gives the typed character as the key. The Workspace's Ctrl+K already left Alt alone.
 
 ## And the site pages' toolbar?
-- Same rule: its Ctrl+D/E/G/S handler in `frontend.src.js` (and the hand-patched `frontend.min.js`) switches on `software_ctrl_shortcut(event)`, the site's twin of `pgCtrlShortcut()`: site pages do not load `backend.src.js`. AltGr+E (`€`) toggled edit mode before (#12935; keyboard hunt, `workflow/bug-hunt-areas-keyboard.md`). Pinned by `tests/site_toolbar_ctrl_shortcut_altgr_test.php`, both files run under Node.
+- Same rule: its Ctrl+D/E/G/S handler in `frontend.src.js` (and the hand-patched `frontend.min.js`) switches on `software_ctrl_shortcut(event)`, the site's twin of `pgCtrlShortcut()`: site pages do not load `backend.src.js`. AltGr+E (`€`) toggled edit mode before (#12935; keyboard hunt, #12933). Pinned by `tests/site_toolbar_ctrl_shortcut_altgr_test.php`, both files run under Node.
 
 Related: docs/memory/ui/notifications-menu.md, docs/memory/ui/panel-save-shortcut.md

@@ -19,4 +19,4 @@ description: Decisions made, product part 148 (2026-12-02): a visitor not signed
 - Running sites: nothing stored changes and no update step is needed; only the moment of the change moves, from the save to the confirmation.
 - Built in EP1: `core/email-preferences-address-proof.md`.
 
-Related: docs/memory/workflow/decisions-made-product-147.md, docs/memory/core/email-preferences-address-proof.md, docs/memory/core/form-double-opt-in.md, docs/memory/workflow/bug-hunt-areas-newsletter.md
+Related: docs/memory/workflow/decisions-made-product-147.md, docs/memory/core/email-preferences-address-proof.md, docs/memory/core/form-double-opt-in.md

@@ -13,4 +13,4 @@ description: Decisions made, workspace part 64 (2026-12-07): what the API catch-
 - The architect's readings, not his words: a direct message is reached only from the team devices session of one of its two people, never by a key, an OAuth connection or an MCP tool; the Trello import and the web start address are no MCP tools either (the export's size; the address is a secret).
 - For running sites: nothing changes for a site that calls none of the new routes; a key that reads a channel list still never sees a direct message.
 
-Related: docs/memory/plans/workspace-api-catch-up.md, docs/memory/plans/workspace-api-catch-up-direct.md, docs/memory/workspace/direct-messages-scope.md
+Related: docs/memory/workspace/direct-messages-scope.md

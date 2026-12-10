@@ -16,4 +16,4 @@ description: The products and campaign profiles CSV exports guard their text cel
 - `view_email_campaign_profiles.php` writes every text cell (name, action item, subject, body, page, from, reply, bcc, user names) with `csv_cell()`; Import Campaign Profiles runs `pg_csv_formula_unguard()` on each trimmed cell.
 - Tests: `tests/csv_import_export_hunt_test.php`.
 
-Related: docs/memory/core/csv-formula-guard.md, docs/memory/workflow/bug-hunt-areas-csv-import-export.md
+Related: docs/memory/core/csv-formula-guard.md

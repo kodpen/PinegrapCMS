@@ -24,7 +24,7 @@ description: Decisions made, workspace part 49 (2026-11-23 on): a note written i
 
 ## Do agents get an index of the memory and a search in it? (owner, 2026-11-23, in the architect's window)
 - Yes, for the later move of this project's work into the agent channel, not for today: "bellek kısmı bizim ileriki tam ajan kanalı geçişimiz için ayarlamalıyız, bugün için değil".
-- Plan: `plans/agent-memory-search.md`; no step of it is given out until he opens it.
+- Plan: `agent-memory-search`; no step of it is given out until he opens it.
 
 ## Do this project's memory and plans leave git for the agent channel? (owner, 2026-11-23, in the architect's window)
 - Not now. He asked whether keeping them in git slows the work. The architect's answer, which he accepted ("makul", "önerilerinin büyük bölümü yerindeydi. bu şekilde ilerleriz"): the texts stay in git, where most PRs change memory together with code; what slows is a docs-only PR's full check and the plan file shared by workers and the architect.

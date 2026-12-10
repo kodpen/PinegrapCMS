@@ -14,4 +14,4 @@ description: A variant row's picture strip on Add Product (PT6): imageChip() sma
 - "Choose from Files" opens the picker for that strip (`pickerTarget`); "Upload" sends the files like the card (`sendBatch()`, the switch read once) with a bar in a busy tile. Either way the picture joins that variant only, never the card.
 - Pure part: `pgPicsMenu.pure.variantMove/variantToggle/variantBring/variantSheet`, pinned by `tests/picture_variant_strip_test.php`. Below 576 px the sheet is the phone sheet.
 
-Related: docs/memory/ui/picture-tiles-card.md, docs/memory/ui/look-mark-over-picture.md, docs/memory/plans/product-picture-tiles-screens.md
+Related: docs/memory/ui/picture-tiles-card.md, docs/memory/ui/look-mark-over-picture.md

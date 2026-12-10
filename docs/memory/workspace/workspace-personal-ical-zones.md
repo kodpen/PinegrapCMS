@@ -12,7 +12,7 @@ description: How a TZID of a person's own iCal calendar or a mail invitation is 
 
 ## Why?
 - Outlook and Exchange write Windows zone names that PHP does not know; they were read in the site's zone, so a 10:00 London meeting showed at 10:00 on a Europe/Istanbul site instead of 13:00 (#9707, issue #9664).
-- The prefixed names and GMT labels were read in the site's zone the same way, until the meetings and iCalendar zones bug hunt (`workflow/bug-hunt-areas-meetings-ical.md`).
+- The prefixed names and GMT labels were read in the site's zone the same way, until the meetings and iCalendar zones bug hunt (#14437).
 
 ## Why does an entry hold two names?
 - A zone renamed by tz (Kyiv, Nuuk, Yangon) is written `new|old`; the first one PHP knows wins. An older database knows only the old name; a system database without the backward links (Ubuntu's PHP 8.3) knows only the new one.

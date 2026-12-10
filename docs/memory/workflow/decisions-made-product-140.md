@@ -14,6 +14,6 @@ description: Decisions made, product part 140 (2026-12-02): the Orders list open
 - Decided: with no Order Type in the session the Orders list shows every type (`any`). Whoever picks one type sees only that, as before.
 - Not changed: the Status the list opens on ("Complete or Exported") and its period; links that name a type themselves (the dashboard's pass `type=any`); the reports and the sales watch, which count their own types.
 - Running sites: nothing stored changes; a session that already holds a type keeps it until the list is reset.
-- Plan: `plans/shop-desk-first-use.md`, step OL1.
+- Plan: `shop-desk-first-use`, step OL1.
 
-Related: docs/memory/workflow/decisions-made-product-139.md, docs/memory/plans/shop-desk-first-use.md, docs/memory/ui/dashboard-list-links.md
+Related: docs/memory/workflow/decisions-made-product-139.md, docs/memory/ui/dashboard-list-links.md

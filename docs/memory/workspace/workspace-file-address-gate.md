@@ -8,7 +8,7 @@ module: workspace_file_gate
 - `pg_ws_channel_file_verdict()` (`includes/fn/workspace_file_gate.php`, loaded by `get_file.php` only) for a file in a channel's folder (`ws_channels.folder_id`).
 - `open` for a reader of the channel - the team (Workspace right, not "Not in the team") for a public channel; a member for a private channel, guest room, mailbox room or direct message; staff who opened a private channel or guest room for inspection while no staff member is in it (never a mailbox room or direct message, `direct-messages.md`).
 - Anyone else: staff `refuse` (404), a user or a visitor `folder` (the folder's private access; a view right an administrator gave by hand on Edit User stays theirs).
-- A user out of the team (Workspace right taken, or "Not in the team") who is still among the channel's members: `refuse`. Their view right on the folder is the channel's, kept while they are out of the team (#14652, `workflow/bug-hunt-areas-workspace-file-gate.md`).
+- A user out of the team (Workspace right taken, or "Not in the team") who is still among the channel's members: `refuse`. Their view right on the folder is the channel's, kept while they are out of the team (#14652).
 - In the team is `pg_ws_file_team()`, the same answer as `ws_rights()['member']`.
 - A discussion's file sits in its channel's folder (`ws_store_file_bytes()`), so it follows the channel's readers, not the discussion's people.
 

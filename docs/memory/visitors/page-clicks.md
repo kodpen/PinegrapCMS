@@ -34,7 +34,7 @@ module: page_clicks
 
 ## What did the bug hunts find?
 - Message 10214 (#10604): counted with the switch off; `telegram:` and the other kinds folded to ''; a part over 8 KB. Clean: bound, signature, forged body, figures, sweep, API.
-- Message 10776: `workflow/bug-hunt-areas-click-scroll-map.md`.
+- Message 10776: bug hunt #10784.
 
 ## Tested?
 - `tests/page_clicks_test.php`; step, record, bound, figures, sweep on MariaDB.

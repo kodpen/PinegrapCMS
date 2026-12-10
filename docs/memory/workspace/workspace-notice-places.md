@@ -10,7 +10,7 @@ description: Where a Workspace notification counts in the main menu's Workspace 
 
 ## Which line counts on which row?
 - A line with `channel_id` above zero: on that channel's row, or the discussion's row when the channel is a discussion. `ws_notice_lines($user_id)` reads them in one grouped query.
-- A discussion "My discussions" does not list (closed, past 50, reader not in it) gets its own row while its line stands (`ws_notice_thread_rows()`, `ws_notice_thread_order()`, #12828; the architect's answer to the hunt's question, `workflow/bug-hunt-areas-workspace-notice-counts.md`), when its parent is a channel row and it is not archived. A non-member's row (`mine` false, `can_join`) is staff-only; opening it joins first (`threadGo()`). Its parent counts only its own lines.
+- A discussion "My discussions" does not list (closed, past 50, reader not in it) gets its own row while its line stands (`ws_notice_thread_rows()`, `ws_notice_thread_order()`, #12828; the architect's answer to the hunt's question, #12783), when its parent is a channel row and it is not archived. A non-member's row (`mine` false, `can_join`) is staff-only; opening it joins first (`threadGo()`). Its parent counts only its own lines.
 - Before #12828 it counted on the parent: gone on opening it, back on the next sync.
 
 ## Which line counts on which cell?

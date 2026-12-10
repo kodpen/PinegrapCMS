@@ -19,4 +19,4 @@ module: db_maintenance
 ## Does the hourly sweep repair it?
 - No: `check_and_repair_database_tables()` still reports an empty-engine table as `error` and skips it. Whether it may REPAIR such a table unattended was asked of the architect in the fixing PR; until answered, the repair is the operator's from the screen.
 
-Related: docs/memory/data/table-engines-and-row-size.md, docs/memory/workflow/bug-hunt-areas-database-engine.md
+Related: docs/memory/data/table-engines-and-row-size.md

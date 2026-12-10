@@ -25,6 +25,6 @@ module: booking_settings
 - How hours and exceptions are typed and stored (until midnight, day ranges): `ui/booking-settings-staff-rows.md`.
 
 ## What does the save refuse?
-- Every box is checked before any write; a refused save writes nothing: a service without a name, a length outside 5-1440, a price above the column, a time range with one box or an end not after its start, a bad exception row, a user to add who is not a panel user or already staff, a bad rule number (`ui/booking-settings-rule-boxes.md`), a bad Reminders figure (`workflow/bug-hunt-areas-booking-settings.md`). Lists are declared in the registry (`booking_service` 2 levels, `booking_staff` 3).
+- Every box is checked before any write; a refused save writes nothing: a service without a name, a length outside 5-1440, a price above the column, a time range with one box or an end not after its start, a bad exception row, a user to add who is not a panel user or already staff, a bad rule number (`ui/booking-settings-rule-boxes.md`), a bad Reminders figure (bug hunt #13667). Lists are declared in the registry (`booking_service` 2 levels, `booking_staff` 3).
 
 Related: docs/memory/ui/booking-settings-rows.md, docs/memory/ui/booking-settings-staff-rows.md, docs/memory/ui/booking-settings-messages.md

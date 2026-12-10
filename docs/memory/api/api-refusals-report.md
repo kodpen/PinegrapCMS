@@ -23,7 +23,7 @@ module: api_refusals
 
 ## Why is the read capped?
 - SQL groups by method, raw path, code, application and status (range on `idx_timestamp`), busiest first, at most 2,000 groups (`pg_api_refusals_read_max()`); a client walking thousands of ids would otherwise return a row per id before PHP folds them.
-- The cap can leave groups out, so the rows' counts can fall short in an id walk; the API's `total` is counted on its own without the cap (`pg_api_refusals_total()`, bug hunt PR named in `workflow/bug-hunt-areas-api-refusals.md`). Before, it was the sum of the capped rows.
+- The cap can leave groups out, so the rows' counts can fall short in an id walk; the API's `total` is counted on its own without the cap (`pg_api_refusals_total()`, bug hunt #14877). Before, it was the sum of the capped rows.
 
 ## How are refusals without an error code shown?
 - The MCP endpoint logs its own refusals (401 with no token, 400 for a body that is no JSON-RPC, 405, 406 ...) with no code (`pg_mcp_send()`). Such a row is keyed by its status, so a 401 and a 400 of `POST /mcp` are two rows; the card shows the status in the Error code column.

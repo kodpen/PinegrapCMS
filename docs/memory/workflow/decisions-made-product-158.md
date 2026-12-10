@@ -9,7 +9,7 @@ description: Decisions made, product part 158 (2026-12-04), record pages: a cont
 ## What was asked?
 - Owner (2026-12-04, agent channel message 325, then to the architect): the blog is measured wrongly. A post shows as a form to be answered, and every reader of a post is counted on the one page that shows the posts.
 - His direction: each record page is measured as a page of its own, "hangi blog gönderisi ziyaret aldıysa o üst sıraya çıksın", and "her bir blog sayfası gibi form içeriği kapsayan sayfanın da SEO için denetlenebilmesini istiyorum".
-- What was found: `visitors/record-pages-measured-today.md`. Plan: `plans/record-pages-measured.md`.
+- What was found: `visitors/record-pages-measured-today.md`. Plan: `record-pages-measured`.
 
 ## Does a post wait for a reply? (owner, 2026-12-04, agent channel poll 19, message 338)
 - Before: every complete `forms` row no other member commented on counted as not answered, a blog post and a collection record too.
@@ -30,4 +30,4 @@ description: Decisions made, product part 158 (2026-12-04), record pages: a cont
 - Schema approved with this answer: the audit tables take the kind "record", and a record gets a place for its scores. The architect's shape: a side table, since `forms` holds every submission (step RP4).
 - Built by steps RP4 to RP6.
 
-Related: docs/memory/plans/record-pages-measured.md, docs/memory/visitors/record-pages-measured-today.md, docs/memory/workflow/decisions-made-product-157.md
+Related: docs/memory/visitors/record-pages-measured-today.md, docs/memory/workflow/decisions-made-product-157.md

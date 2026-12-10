@@ -14,4 +14,4 @@ description: A flex column that must shrink takes Bootstrap 6's min-w-0; min-wid
 - `.pg-list-row-title` is nowrap with an ellipsis; on an inline element (`<strong>`, `<span>` outside a flex head) neither applies, so it needs `d-block` (the queue place's desk and screen rows, #11382).
 - A pill inside such a title is cut off by the ellipsis: put it beside the title in a `pg-list-row-head pg-list-row-head-wrap`. The launch card's "Must be fixed" pill is drawn so (`pg_dash_cards_launch.js`, #11382): on a phone it takes a line of its own.
 
-Related: docs/memory/ui/admin-screen-toolbar-rules.md, docs/memory/workflow/bug-hunt-areas-phone-dark-new-screens.md
+Related: docs/memory/ui/admin-screen-toolbar-rules.md

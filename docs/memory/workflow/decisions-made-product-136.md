@@ -14,6 +14,6 @@ description: Decisions made, product part 136 (2026-12-01): Create Contact opens
 - Decided: Create Contact opens with "Opt-In Status" off. Whoever adds the contact turns it on for a person who agreed to receive commercial messages.
 - Not changed: contacts already saved, Edit Contact, the list's opt-in actions, the per-group switches, import, the API, the checkout's and the forms' tick boxes.
 - Running sites: nothing stored changes; only the screen's starting position.
-- Plan: `plans/contact-opt-in-default.md`, step OD1.
+- Plan: `contact-opt-in-default`, step OD1.
 
-Related: docs/memory/workflow/decisions-made-product-133.md, docs/memory/plans/contact-opt-in-default.md, docs/memory/ui/email-campaign-recipients-by-purpose.md
+Related: docs/memory/workflow/decisions-made-product-133.md, docs/memory/ui/email-campaign-recipients-by-purpose.md

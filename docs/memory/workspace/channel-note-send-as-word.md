@@ -30,4 +30,4 @@ description: A channel's document as Word: Insert's "Document", the note window'
 ## How is it tested?
 - `tests/workspace_channel_notes_test.php` (the fields, the file read back with `pg_office_docx_read()`, the action's gate and routes) and `tests/workspace_channel_notes_js_test.php` (`emptyField()`, `sendChoices()`, the Insert item after Table, the card's Word lines `test_workspace_channel_notes_js_card_word_lines`; the card's action `test_workspace_channel_notes_card_word_action`).
 
-Related: docs/memory/workspace/channel-document-drawing.md, docs/memory/workspace/channel-note-card.md, docs/memory/plans/workspace-document-note.md
+Related: docs/memory/workspace/channel-document-drawing.md, docs/memory/workspace/channel-note-card.md

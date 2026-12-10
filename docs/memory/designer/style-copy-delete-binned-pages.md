@@ -14,4 +14,4 @@ module: style_usage
 - A page's mobile style still holds it (nothing brings that back with the page), and folders in the bin still count. Before the bin holds styles the style is deleted for good, so every page holds it.
 - Before #11474 a style used only by pages in the bin was refused with "not deleted because it is being used by a folder or page", and no page on the site used it.
 
-Related: docs/memory/core/explorer-restore-notes.md, docs/memory/workflow/bug-hunt-areas-site-themes-and-style-switch.md
+Related: docs/memory/core/explorer-restore-notes.md

@@ -21,6 +21,6 @@ description: Decisions made, product part 118 (2026-11-27 on): panel languages s
 
 ## What else did he say in that message?
 - "soru gerekmeyenleri kendin çözdürt" and "çizim gerekirse çizersin": what needs no decision of his is settled by the architect, who also draws a part that needs a drawing (`workflow/architect-draws-new-part.md`).
-- The night of 2026-11-27 ends as the one before it (`workflow/bug-hunt-areas-6.md`, "How does the night end?"): work first, one short hunt round when none is left, then the coordinators end; the merging session lands what is left and removes its timer too.
+- The night of 2026-11-27 ends as the one before it: work first, one short hunt round when none is left, then the coordinators end; the merging session lands what is left and removes its timer too.
 
 Related: docs/memory/workflow/decisions-made-product-117.md, docs/memory/core/software-languages.md

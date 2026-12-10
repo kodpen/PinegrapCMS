@@ -18,6 +18,6 @@ module: designer_theme_vars
 - `_themeSetDecl()` puts a `;` after it (after a trailing comment too) before it appends a variable; without it the new variable became part of the old one's value and both were lost.
 
 ## Why?
-- Bug hunt of 2026-12-08 (`workflow/bug-hunt-areas-designer-theme-vars.md`); tests in `tests/designer_theme_vars_test.php` (`test_designer_theme_vars_hunt_faults()` and the twin parity of writes and reads).
+- Bug hunt of 2026-12-08 (#14321); tests in `tests/designer_theme_vars_test.php` (`test_designer_theme_vars_hunt_faults()` and the twin parity of writes and reads).
 
 Related: docs/memory/designer/designer-theme-light-selector-upgrade.md, docs/memory/designer/designer-theme-panel-light-selector.md

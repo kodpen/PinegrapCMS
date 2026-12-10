@@ -28,4 +28,4 @@ module: markdown
 
 ## What was measured?
 - PR #11797: `style_designer.min.js` grew by 1,398 bytes; the part bundle `style_designer_markdown.min.js` (7,150 bytes) is fetched only when a Markdown element is drawn.
-- Bug hunts fixed rules above: PR #12475 four, PR #14311 six (`workflow/bug-hunt-areas-markdown-component.md`).
+- Bug hunts fixed rules above: PR #12475 four, PR #14311 six (bug hunt #14311).

@@ -19,4 +19,4 @@ description: Decisions made, product part 183 (2026-12-06): Unsplash and Cloudfl
 - The architect's readings, not his words: while the card is folded the records are not read from Cloudflare; the token therefore still needs the DNS edit permission.
 - The reasons given for what leaves came from reading the code, not from a live Cloudflare account.
 
-Related: docs/memory/plans/config-keys-to-settings.md, docs/memory/platform/cloudflare-keys-drawing.md
+Related: docs/memory/platform/cloudflare-keys-drawing.md

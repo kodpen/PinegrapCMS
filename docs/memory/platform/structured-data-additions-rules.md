@@ -21,4 +21,4 @@ description: Rules an addition to the JSON-LD or the ?rss=true feeds keeps, what
 - Product page: `designer/product-page-jsonld.md`. List pages' `ItemList`: `designer/list-page-itemlist-jsonld.md`.
 - Feeds: the channel in `designer/catalog-rss-structured-data.md`, pictures in `designer/feed-pictures.md`, full text in `designer/feed-full-text.md`, a feed for each list of a page in `designer/page-list-feeds.md`.
 - Share picture size: `share-image-size.md`. The switch and a new installation's value: `structured-data-switch.md`.
-- Faults hunted afterwards: `workflow/bug-hunt-areas-structured-data.md`.
+- Faults hunted afterwards: #12949.

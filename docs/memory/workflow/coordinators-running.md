@@ -23,7 +23,7 @@ description: Who gives out work: every running coordinator keeps 10 workers, pla
 - Two PRs on one file all the same: the merging session holds one back and says so in the channel; the coordinator of the later one has it done again on the landed file.
 
 ## What else stands?
-- Earlier hunts: `bug-hunt-areas-*.md`. Design templates stay paused (`coordinator-no-plans.md`).
+- Earlier hunts: the `[iş] Bug hunt — …` PRs in development's log (`bug-hunt.md`). Design templates stay paused (`coordinator-no-plans.md`).
 - A decision question goes to the architect (`architect-asking.md`); the architect looks at landed screens where the owner assigned it (`architect-looks-at-landed-screen.md`).
 
 Related: docs/memory/workflow/coordinator.md, docs/memory/workflow/coordinator-workers.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/workflow/bug-hunt.md, docs/memory/workflow/memory-names-no-agent.md, docs/memory/workflow/queue-limit.md, docs/memory/workflow/claim-work.md

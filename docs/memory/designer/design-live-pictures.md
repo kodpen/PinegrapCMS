@@ -22,7 +22,7 @@ module: design_previews
 
 ## How is a template still cached?
 - `design_preview.php?template=&still=1`: `Cache-Control: private, max-age=86400` (`PG_DESIGN_TEMPLATE_STILL_MAX_AGE`) and an ETag (`pg_design_template_still_etag()`): template, its edition (file mtime, or a custom template's pages), page, look, palette, theme links, language, site name and e-mail, year, shop, `VERSION`. A match: 304 before drawing (#14771).
-- The card's address carries `&v=<stamp>` (`pg_design_template_still_stamp()`, the ETag's parts the address lacks), so a change is a new address, not a day-old still (`workflow/bug-hunt-areas-new-design-template-tab.md`).
+- The card's address carries `&v=<stamp>` (`pg_design_template_still_stamp()`, the ETag's parts the address lacks), so a change is a new address, not a day-old still (bug hunt #14824).
 - The sandboxed page has an opaque origin: fonts served from the site without CORS would not load; the templates' icons come from jsDelivr (`pg_design_icons_url()`), which sends CORS.
 
 ## How is a preview address built?

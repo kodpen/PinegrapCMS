@@ -18,4 +18,4 @@ module: shipping
 - The district lives on the recipient only (the address book has none) and is taken from the order's recipient.
 - A renamed or removed address book row stays in the session's ship to pick list until the session ends; picking it gives an empty form.
 
-Related: docs/memory/commerce/express-order-notes-address-book.md, docs/memory/workflow/bug-hunt-areas-customer-accounts-addresses.md
+Related: docs/memory/commerce/express-order-notes-address-book.md

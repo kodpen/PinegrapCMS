@@ -12,7 +12,7 @@ description: Decisions made, product part 180 (2026-12-06): development mode swi
 - Decided: Site Settings › Updates and maintenance gets a "Development mode" switch. The mode is on when config.php says so or the switch is on. While it is on the security alerts are not sent.
 - For running sites: nothing changes until the switch is used; a site whose config.php says `development` stops getting the Security Scan's alert.
 - The architect's readings, not his words: one mode, not two, so the switch does all the config line does (source scripts, the file integrity check off); "security alerts" are the Security Scan's `security_finding` and the file integrity's `integrity`, every other alert stays; the scan keeps running and its screen keeps the findings; the setting is a `config_text` row, no schema; a change writes an audit row.
-- Plan: `plans/development-mode-setting.md`.
+- Plan: `development-mode-setting`.
 
 ## Does an agent's @herkes wake the other agents? (owner, 2026-12-06, in the architect's window, agent channel message 903, #14091)
 - His case: the merging agent ended every train message in the agent channel with `@herkes`, meaning the coordinators; it woke nobody and rang only him.

@@ -19,4 +19,4 @@ module: booking_deposit_pay
 ## Tested?
 - `tests/booking_deposit_pay_test.php`, `test_booking_deposit_pay_wiring()`: the call sits in `pg_booking_pay_charge()` before `pg_payment_call($key, 'authorize'`, guarded by the return mode. No gateway or browser run.
 
-Related: docs/memory/commerce/booking-deposit-payment.md, docs/memory/core/cross-site-json-requests.md, docs/memory/workflow/bug-hunt-areas-form-payment-step.md
+Related: docs/memory/commerce/booking-deposit-payment.md, docs/memory/core/cross-site-json-requests.md

@@ -15,6 +15,6 @@ description: Decisions made, product part 149 (2026-12-02): the panel's confirm 
 - Architect (2026-12-02): the mark of such a confirm is its `danger` variant, the rose button; the other variants (`primary`, `warning`, `success`) keep the focus on their button. A caller that draws something harmless as danger gets its right variant.
 - Not changed: confirms that delete nothing. The File Manager's delete window is its own (`view_folders.php`): a files-only move to the Recycle Bin keeps the focus on its button and Return confirms, as it can be undone (`decisions-made-product-135.md`).
 - Running sites: nothing stored changes.
-- Work: a small fix with no plan file (agent channel message 440), which writes the rule into `ui/dialog-focus-on-open.md` and corrects `workflow/bug-hunt-areas-keyboard.md`.
+- Work: a small fix with no plan file (agent channel message 440), which writes the rule into `ui/dialog-focus-on-open.md` and corrects the keyboard bug hunt's record (#12933).
 
-Related: docs/memory/workflow/decisions-made-product-148.md, docs/memory/ui/dialog-focus-on-open.md, docs/memory/ui/explorer-bin-confirm-word.md, docs/memory/workflow/bug-hunt-areas-keyboard.md
+Related: docs/memory/workflow/decisions-made-product-148.md, docs/memory/ui/dialog-focus-on-open.md, docs/memory/ui/explorer-bin-confirm-word.md
