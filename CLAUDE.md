@@ -6,10 +6,10 @@ needs. The detail is in memory files, opened when a task needs them.
 ## Memory
 
 - `docs/memory/<folder>/README.md` holds the area's key rules: read the one
-  your task needs (table below) and follow them. Its `INDEX.md` lists the
-  folder's files one line each: search it, never read it whole
-  (`grep -i 'word' docs/memory/<folder>/INDEX.md`, or
-  `docs/memory/*/INDEX.md`), then open only the files that match. Give a
+  your task needs (table below) and follow them. Find the files with
+  `php tools/memory_search.php <words>` (the best dozen, ranked;
+  `--folder=<folder>` narrows it), or grep the folder's `INDEX.md` (one line
+  a file; never read it whole), then open only the files that match. Give a
   sub-agent the README's path.
 - What must be remembered, and what a PR changes (the behaviour now, why,
   the symptom it fixed, the PR number), goes into `docs/memory/<folder>/`:
