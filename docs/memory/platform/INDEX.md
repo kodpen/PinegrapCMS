@@ -111,6 +111,7 @@
 - gd-webp-read.md: Reading WebP with GD: bundled GD ends the request on an animated or cut-short WebP before PHP 8.2 and decodes the first frame on 8.6; pg_image_webp_gd_readable(), pg_image_from_string()
 - get-file-attachment-cache.md: get_file.php sends a submitted-form or comment attachment Cache-Control private in any folder (#7667); a list view whose item view page is gone grants nothing through it (#7668)
 - get-file-byte-ranges.md: Range/206 in get_file.php and the external API from one copy (includes/http_range.php): what is answered 206, 416 or 200, If-Range by Last-Modified, which send paths take no range
+- get-file-script-revalidate.md: get_file.php answers a .css or .js file at its bare address no-cache (pg_file_cache_lifetime()), so a file saved in Edit JS or Edit CSS reaches browsers and CDNs at once (#14861)
 - get-file-served-types.md: Which content type get_file.php sends a stored file with, inline or as a download; .json and .webmanifest are shown in place since #13082
 - get-file-user-once.md: get_file.php's initialize_user() returns when the visitor is already read; a private channel's file reached it twice and the PHP warnings broke its picture (#7724)
 - guarded-frame-anchors-store.md: The guarded frame's mail pictures in the object store (the store origin in img-src) and anchor links (#name written as about:srcdoc#name), both #13872
@@ -236,6 +237,7 @@
 - office-docx-paragraph-kind.md: A .docx paragraph's kind (normal, heading 1-3, bulleted or numbered list) set from the format bar (office_docx_kind.php, OD2): save entry, styles and numbering used or added, refusals
 - office-docx-picture-bar.md: The document bar's Picture button (pg_office_view.js, DA7): the file window's picker kind office_picture, a channel's picture window with Upload, the checks before drawing, Undo and the save entry
 - office-docx-pictures.md: A PNG, JPEG or GIF put into a .docx after a paragraph (office_docx_picture.php, DA6): save entry, parts written, size drawn, refusals, picture paragraphs deleted
+- office-docx-section-end.md: A paragraph, table or picture added after a Word section's last paragraph stays in that section: the section break moves after it (pg_office_docx_section_move(), #14872)
 - office-docx-table-bar.md: The document bar's Table button and size grid, Tab between cells, Insert or Delete row, column and table with the caret in a table (pg_office_view.js, DA5); what a save sends
 - office-docx-table-refusals.md: What a Word table change is refused with (office_docx_table.php): table_merged, table_locked, table_delete, table_wide, add_locked, and why
 - office-docx-tables.md: Word tables put in after a paragraph, rows and columns put in or deleted, a table deleted (office_docx_table.php, DA4): the save entries, the new table's look and widths, the refusals
