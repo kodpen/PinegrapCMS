@@ -14,6 +14,9 @@ module: picture_motion
 - `pg_picture_motion_held($doc, $clips = false)`: `video` for a video clip unless the caller reads clips' frames (`$clips`, since #14719: `picture-text-animation-clips.md`), `kind` for an in, loop or out kind not in the model's lists, `field` for an `anim` field beside `in`, `loop`, `out`, `keys`; every scene is read. '' when it holds all.
 - `pg_picture_tr_server_plan(..., $frames = true)` answers error `motion` for such a document: an animation's frames are left to a browser. A still is drawn at rest and is never asked. The translation job passes `$frames` for an animation's row; its frames are painted by `pg_image_draw_film_frame()` from `pg_picture_motion_frame()` (`picture-text-animation-server.md`).
 
+## How does it read a value the editor never writes?
+- As JavaScript does (bug hunt #14798): an in or out `ease` that is not a string runs linear (PHP's loose `switch` matched `true`, and `0` on PHP 7, to `out`); a phase `kind` of `'0'` or a list is set, as JavaScript's truthiness reads it, so its span and `out.at` count and `pg_picture_motion_held()` answers `kind`.
+
 ## How are the twins kept equal?
 - `tests/fixtures/picture_motion/` (ease, motion, keys, groups, frames): inputs with the browser model's answers. `tests/picture_motion_test.php` runs them through the PHP twin and through the model under Node; numbers within a millionth (sine and cosine may part in the last digit).
 - A change to one side changes the other and the fixtures' answers. The Node side composes the frame from `M.sceneAt()`, `M.sceneView()`, `M.groupMotionAt()` and `M.sceneTransitionAt()` as `renderFrame()` does; a change to that composition in the editor changes the test's script too.
