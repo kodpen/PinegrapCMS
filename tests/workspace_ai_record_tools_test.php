@@ -68,8 +68,8 @@ function test_workspace_ai_record_tools_handed_over()
 
 	pg_assert_contains('$kinds = ws_record_ai_kinds($row, $asker);', $run);
 	pg_assert_contains('$readable += $kinds;', $run);
-	pg_assert_contains('return ws_record_ai_search($asker, $state, $type, array_values(array_unique($tries)));', $run);
-	pg_assert_contains('return ws_record_ai_read($asker, $state, $type, (int) ($args[\'id\'] ?? 0));', $run);
+	pg_assert_contains('return ws_record_ai_search($asker, $state, $type, array_values(array_unique($tries)), $row);', $run);
+	pg_assert_contains('return ws_record_ai_read($asker, $state, $type, (int) ($args[\'id\'] ?? 0), $row);', $run);
 	pg_assert_true(strpos($run, 'ws_record_ai_read(') < strpos($run, '$present = ws_ai_record_present($asker, $type'), 'before the tagged record\'s present (note is also a change kind)');
 
 	$start = workspace_ai_record_tools_source('includes/workspace/ai.php', 'ws_ai_start');

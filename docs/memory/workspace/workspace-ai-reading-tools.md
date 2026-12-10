@@ -1,13 +1,14 @@
 ---
 name: workspace-ai-reading-tools
-description: What Pinegrap AI and the model assistants read beyond the asking channel (agent-reach AR1-AR3): mail, report figures, notes and Data rows, who reaches what, the reply draft
+description: What Pinegrap AI and the model assistants read beyond the asking channel (agent-reach AR1-AR4): mail, reports, notes, Data rows, site records, who reaches what, the reply draft
 ---
 
 ## Which reading tools are there?
 - AR1 (PR #14802): `list_mail {box, status, unread, words, limit}` and `read_mail_conversation {id}`, in `includes/workspace/mail_ai.php`, named in `ws_ai_tool_names()`, offered by `ws_ai_tools()` and run by `ws_ai_tool_run()` with the asker `ws_ai_viewer()`. Model assistants take the same list (same loop, `ws_ai_step()`).
 - Offered while the mail tables exist and Pinegrap AI's key holds `workspace:read`, the scope of the mail routes (`ws_mail_ai_offered()`); also on a task or a note request. Never to an MCP server's alias or a flow's "Complete with an assistant" job (its own tools; mail in a job comes after the plan).
 - AR2 (PR #14811): `read_report {report, period, by}`, in `includes/workspace/report_ai.php`, the same way; its enum holds the reports whose route scope the key holds (`ws_report_ai_offered()`), never in an alias or a job. Detail: [[workspace-ai-read-report]].
-- AR3: kinds `note` and `table_row` of `search_records` / `read_record` (`record_ai.php`): [[workspace-ai-read-notes-rows]].
+- AR3: record kinds `note` and `table_row` (`record_ai.php`): [[workspace-ai-read-notes-rows]].
+- AR4: record kinds `comment`, `campaign`, `return`, `subscription`: [[workspace-ai-read-site-records]].
 
 ## Who reaches which conversation?
 - Only through its channel (`ws_mail_ai_channel_reached()`): not a box's own room (kind `mailbox`, a box kept in no channel), `ws_ai_channel_allowed()` (a channel closed to Pinegrap AI or a private one nobody opened stays closed), `ws_ai_loop_channel_allowed()` (a model assistant only where it was added) and `ws_can_read_channel()` for the asker. Stricter than the API route, which reads a room too.
@@ -31,4 +32,4 @@ description: What Pinegrap AI and the model assistants read beyond the asking ch
 - Its Transfers list names Pinegrap AI (TR) with "Messages and notes" only (`includes/fn/connections_registry.php`); the mailbox tables are not lines of the inventory. Reported to the architect in PR #14802; no text changed.
 
 ## Tests?
-- `tests/workspace_ai_mail_tools_test.php` (names, gate, rights, filters, fit, read only, draft offer, not in a job), `tests/workspace_channel_tool_list_test.php` (no channel-tool entry names a reading tool).
+- `tests/workspace_ai_mail_tools_test.php` (gate, rights, filters, fit, read only, draft, not in a job), `tests/workspace_channel_tool_list_test.php` (no channel tool names a reading tool).
