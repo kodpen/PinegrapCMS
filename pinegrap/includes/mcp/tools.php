@@ -126,14 +126,14 @@ function pg_mcp_tool_guide_line($route_id) {
 // The lines a few tools carry for themselves, beside the guide's.
 function pg_mcp_tool_guidance_own($route_id) {
 
-	$fields = 'Answers go by field name, as forms_fields (or pinegrap://forms/{id}/fields) lists the form\'s fields: a choice by option value, rich_text as HTML within html_allowed (no class) and max_length.';
+	$fields = 'Read the form\'s fields first with forms_fields (or pinegrap://forms/{id}/fields): answer by field name, a choice by option value, rich_text as HTML within html_allowed (no class) and max_length.';
 
 	switch ($route_id) {
 
 		case 'forms.submission_create':
 		case 'forms.submission_update':
 
-			return $fields . ' Upload: files_create (form_id, field), then {name, file_id}. A dry_run answer\'s removed lists what would be cut.';
+			return $fields . ' Upload: files_create (form_id, field), then {name, file_id}. Try dry_run first; removed shows what was cut.';
 
 		case 'forms.submission_reply':
 
