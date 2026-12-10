@@ -523,7 +523,9 @@
 - bug-hunt-areas-notes-lock.md: Bug hunt in the notes lock (2026-11-29, PR #12492): locked notes named by their first line, table headers in the import picker, the notes import compare; fixed
 - bug-hunt-areas-notes-screen.md: The bug hunt in the My Notes screen as redrawn by NR1 to NR3 (2026-12-04, #13138): two folder faults fixed, three workspace.js faults opened as issues and fixed by #13154, what read clean
 - bug-hunt-areas-notifications-bell.md: The bug hunt of the panel's bell and the mails it sends (2026-11-24, #11438): the seven faults fixed, what was read clean, what was judged decided [decision: here]
+- bug-hunt-areas-oauth-authorize.md: Bug hunt of the OAuth server doors (oauth.php, authorize.php, endpoints.php, 2026-12-10): consent under "Log in as" fixed, look-alike redirect host as #14833; what read clean
 - bug-hunt-areas-oauth-connected-accounts.md: The bug hunt of OAuth and connected accounts (2026-11-24, area 42): the two faults fixed, what was read clean
+- bug-hunt-areas-oauth-server-rules.md: The bug hunt of the OAuth server's rules, server helpers and Connected applications (rules.php, server.php, connected_apps.php), 2026-12-10, #14832: two faults fixed, what read clean
 - bug-hunt-areas-offer-screens.md: Bug hunt of the offer screens (2026-12-06): All Offers, the offer editor, duplicate; days left across a clock change and the tier ladder on the wrong order discount fixed
 - bug-hunt-areas-office-docx-edit.md: Bug hunt of Word documents edited in place, server side (DA1-DA7, 2026-11-28): what was fixed, what read clean, what was left [decision: here]
 - bug-hunt-areas-office-docx-kind-link.md: Bug hunt of a Word paragraph's kind (heading, list) and links on its text (2026-12-06, PR #14061): what was fixed, what read clean, what was left
