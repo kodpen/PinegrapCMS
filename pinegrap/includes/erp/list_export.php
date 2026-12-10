@@ -241,3 +241,26 @@ function erp_list_export_stock_plan(array $cells, array $row)
         'quantity' => array('number', (int) ($row['quantity'] ?? 0)),
     ));
 }
+
+/**
+ * An account's prices (erp_account_prices.php): the list price and the
+ * account's own price in the home currency, and the discount as a percent
+ * (12.5 for 12.5 %). An account price or a discount the account does not have
+ * shows a dash, which keeps its text.
+ *
+ * @param array $cells The row's cells.
+ * @param array $row   The row of erp_account_price_rows().
+ *
+ * @return array
+ */
+function erp_list_export_account_price(array $cells, array $row)
+{
+    $price = (int) ($row['price'] ?? 0);
+    $rate = round((float) ($row['discount_rate'] ?? 0), 3);
+
+    return pg_list_cells_export($cells, array(
+        'list_price' => array('money', (int) ($row['list_price'] ?? 0)),
+        'price' => array('money', ($price > 0) ? $price : false),
+        'discount' => array('number', ($rate > 0) ? $rate : false),
+    ));
+}

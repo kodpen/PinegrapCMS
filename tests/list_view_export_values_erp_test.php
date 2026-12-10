@@ -217,6 +217,20 @@ function test_list_view_export_values_erp_stock_plan()
 	pg_assert_same(null, list_view_export_values_erp_export($none['order_by_day']), 'no order-by day keeps its dash');
 	pg_assert_same(array('type' => 'number', 'value' => 0), list_view_export_values_erp_export($none['quantity']), 'nothing to order is 0');
 }
+
+function test_list_view_export_values_erp_account_price()
+{
+	$keys = array('product', 'list_price', 'price', 'discount');
+	$cells = erp_list_export_account_price(list_view_export_values_erp_cells($keys), array('list_price' => '15000', 'price' => '12000', 'discount_rate' => '12.5'));
+	pg_assert_same(array('type' => 'money', 'value' => 15000), list_view_export_values_erp_export($cells['list_price']), 'list price');
+	pg_assert_same(array('type' => 'money', 'value' => 12000), list_view_export_values_erp_export($cells['price']), 'account price');
+	pg_assert_same(array('type' => 'number', 'value' => 12.5), list_view_export_values_erp_export($cells['discount']), 'discount percent');
+
+	$none = erp_list_export_account_price(list_view_export_values_erp_cells($keys), array('list_price' => '15000', 'price' => '0', 'discount_rate' => '0.000'));
+	pg_assert_same(null, list_view_export_values_erp_export($none['price']), 'no account price keeps its dash');
+	pg_assert_same(null, list_view_export_values_erp_export($none['discount']), 'no discount keeps its dash');
+}
+
 // The ERP lists printed whole with an amount, count or date column beside
 // the five above: each screen hands its row to its helper.
 function test_list_view_export_values_erp_more_screens_use_the_helpers()
@@ -225,6 +239,7 @@ function test_list_view_export_values_erp_more_screens_use_the_helpers()
 		'erp_stock.php' => 'erp_list_export_stock(',
 		'erp_stock_minimums.php' => 'erp_list_export_stock_minimum(',
 		'erp_stock_plan.php' => 'erp_list_export_stock_plan(',
+		'erp_account_prices.php' => 'erp_list_export_account_price(',
 	);
 
 	foreach ($screens as $file => $call) {
