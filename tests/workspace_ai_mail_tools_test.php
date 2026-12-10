@@ -181,6 +181,35 @@ function test_workspace_ai_mail_tools_fit()
 	pg_assert_true(WS_MAIL_AI_TEXT_BUDGET + 2000 < 12000, 'under the tool message\'s limit');
 }
 
+// A long conversation of short mails: each mail's addresses, subject and
+// escapes count, so the answer stays under the tool message's cut and the
+// newest mail, the one a reply answers, is never the part cut away.
+function test_workspace_ai_mail_tools_fit_counts_whole_mail()
+{
+	$mails = array();
+
+	for ($id = 1; $id <= WS_MAIL_AI_ITEMS_MAX; $id++) {
+		$mails[] = array('id' => $id, 'direction' => 'in', 'from' => 'Ali Veli <ali.veli@example.com> (e-mail from outside the team)',
+			'to' => 'support@shop.test, sales@shop.test', 'cc' => 'manager@shop.test, accounts@shop.test',
+			'subject' => 'Re: Where is my order #10' . $id . '? It has not arrived yet', 'at' => '2026-12-01 10:00', 'outside' => true,
+			'automatic' => false, 'state' => '', 'files' => array('photo.jpg'),
+			'text' => str_repeat("He said \"no\".\n", 8), 'text_cut' => false);
+	}
+
+	$fit = ws_mail_ai_mails_fit($mails, WS_MAIL_AI_TEXT_BUDGET, WS_MAIL_AI_TEXT_ONE);
+	$size = mb_strlen((string) json_encode($fit['mails'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+
+	pg_assert_true($size <= WS_MAIL_AI_TEXT_BUDGET, 'the mails as the answer carries them stay in the budget (' . $size . ')');
+	pg_assert_same(WS_MAIL_AI_ITEMS_MAX, (int) end($fit['mails'])['id'], 'the newest mail is kept, last');
+	pg_assert_same(WS_MAIL_AI_ITEMS_MAX - count($fit['mails']), $fit['left_out'], 'the older ones left out are counted');
+
+	// One mail of quotes and line breaks: each escapes to two characters.
+	$one = ws_mail_ai_mails_fit(array(array('id' => 1, 'text' => str_repeat("\"\n", 4000), 'text_cut' => false)), 3000, 4000);
+
+	pg_assert_true(mb_strlen((string) json_encode($one['mails'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) <= 3000, 'escapes counted');
+	pg_assert_true($one['mails'][0]['text_cut'], 'cut');
+}
+
 // Reading only: nothing sent, marked read, assigned or written.
 function test_workspace_ai_mail_tools_read_only()
 {

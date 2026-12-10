@@ -34,7 +34,7 @@ define('WS_MAIL_AI_LIST_MAX', 30);
 /** The most mails read_mail_conversation reads, the newest. */
 define('WS_MAIL_AI_ITEMS_MAX', 50);
 
-/** The characters of mail text one answer carries, under ws_ai_tool_message()'s 12,000. */
+/** The characters the mails of one answer take as JSON, under ws_ai_tool_message()'s 12,000. */
 define('WS_MAIL_AI_TEXT_BUDGET', 9000);
 
 /** The characters of one mail's text at most. */
@@ -421,10 +421,13 @@ function ws_mail_ai_mail_present($item, $files = array())
 /**
  * Mails fitted into the tool answer: read newest first, each text cut to
  * $one characters, until $budget characters are given; the older mails
- * past it are left out and counted. Answered oldest first. Pure.
+ * past it are left out and counted. Answered oldest first. A mail counts
+ * whole, as the answer carries it (its addresses, subject and the JSON
+ * escapes of its text), so the answer stays under ws_ai_tool_message()'s
+ * cut, which would take the newest mails, written last, away. Pure.
  *
  * @param array[] $mails  ws_mail_ai_mail_present(), in any order
- * @param int     $budget characters of text in all
+ * @param int     $budget characters of the mails in all, as JSON
  * @param int     $one    characters of one mail's text
  * @return array mails (oldest first), left_out
  */
@@ -438,21 +441,64 @@ function ws_mail_ai_mails_fit($mails, $budget, $one)
     $left = max(0, (int) $budget);
 
     foreach ($mails as $mail) {
-        if (($left <= 0) && $kept) {
+        $text = (string) $mail['text'];
+        $length = mb_strlen($text, 'UTF-8');
+        // A mail is not cut below 200 characters: past that it is left out.
+        $floor = min(200, $length);
+        $room = min(max($floor, (int) $one), $length);
+
+        while (true) {
+            $cut = ws_mail_ai_mail_cut($mail, $text, $room);
+            $size = ws_mail_ai_mail_size($cut);
+
+            if (($size <= $left) || ($room <= $floor)) {
+                break;
+            }
+
+            $room = max($floor, $room - ($size - $left));
+        }
+
+        if ($kept && ($size > $left)) {
             break;
         }
 
-        $room = max(200, min((int) $one, $left));
-        $text = (string) $mail['text'];
-
-        if (mb_strlen($text, 'UTF-8') > $room) {
-            $mail['text'] = rtrim(mb_substr($text, 0, $room, 'UTF-8')) . ' …';
-            $mail['text_cut'] = true;
-        }
-
-        $left -= mb_strlen((string) $mail['text'], 'UTF-8');
-        $kept[] = $mail;
+        $left -= $size;
+        $kept[] = $cut;
     }
 
     return array('mails' => array_reverse($kept), 'left_out' => count($mails) - count($kept));
+}
+
+/**
+ * A mail with its text cut to $room characters, marked when cut. Pure.
+ *
+ * @param array  $mail
+ * @param string $text its whole text
+ * @param int    $room
+ * @return array
+ */
+function ws_mail_ai_mail_cut($mail, $text, $room)
+{
+    if (mb_strlen($text, 'UTF-8') > $room) {
+        $mail['text'] = rtrim(mb_substr($text, 0, $room, 'UTF-8')) . ' …';
+        $mail['text_cut'] = true;
+    }
+
+    return $mail;
+}
+
+/**
+ * The characters a mail takes in the tool answer's JSON, with the comma
+ * after it. Pure.
+ *
+ * @param array $mail
+ * @return int
+ */
+function ws_mail_ai_mail_size($mail)
+{
+    // Measured with the flags ws_ai_tool_message() encodes with; a text that
+    // is not valid UTF-8 is counted as null rather than as nothing.
+    $json = json_encode($mail, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+    return mb_strlen((string) $json, 'UTF-8') + 1;
 }
