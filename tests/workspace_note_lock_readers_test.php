@@ -40,6 +40,7 @@ function workspace_note_lock_readers()
 		'includes/workspace/notes.php'              => 'ws_note_lock_present(',
 		'includes/workspace/notes_io.php'           => 'ws_note_lock_leave_out(',
 		'includes/workspace/refs.php'               => 'ws_note_lock_closed(',
+		'includes/workspace/record_ai.php'          => 'ws_note_lock_closed(',
 		'includes/workspace/wtable_import.php'      => 'ws_note_lock_closed(',
 		'includes/workspace/note_lock.php'          => 'none: the lock itself',
 		'includes/workspace/frame.php'              => 'none: probes the notes tables for the menu; reads no note',

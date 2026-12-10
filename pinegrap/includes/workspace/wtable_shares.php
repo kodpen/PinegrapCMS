@@ -188,6 +188,46 @@ function ws_wtable_share_rows($table_id)
 }
 
 /**
+ * Whether a table the person reads reaches them other than only through a
+ * channel $allowed refuses: their own table, a person's share at edit or
+ * to them by name, or a channel the table belongs to or is shared in that
+ * $allowed passes. For an application kept out of some channels (Claude,
+ * Pinegrap AI). Pure but for $allowed and the shares.
+ *
+ * @param array    $viewer
+ * @param array    $table   with access
+ * @param callable $allowed channel id => the person reads it and the
+ *                          application may be there
+ * @return bool
+ */
+function ws_wtable_reach_through($viewer, $table, $allowed)
+{
+    $home = ws_wtable_home($table);
+
+    // The owner's own table, a person's share at edit, or the table of a
+    // channel that passes.
+    if (($home === null) ? ((string) $table['access'] !== 'view') : (bool) $allowed((int) $home['id'])) {
+        return true;
+    }
+
+    foreach (ws_wtable_share_rows((int) $table['id']) as $share) {
+        if ((string) $share['target_type'] === 'user') {
+            if ((int) $share['target_id'] === (int) $viewer['id']) {
+                return true;
+            }
+
+            continue;
+        }
+
+        if ($allowed((int) $share['target_id'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * One share of a table.
  *
  * @param int $table_id
