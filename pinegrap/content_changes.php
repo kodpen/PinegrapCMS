@@ -85,6 +85,13 @@ foreach (pg_content_proposals_order(pg_content_proposals_list(), time()) as $row
     $ops = json_decode((string) $row['ops'], true);
     $steps = json_decode((string) $row['steps'], true);
     $lines = '';
+    $names = array();
+
+    foreach (pg_content_proposals_compare_page_ids($ops) as $page_id) {
+        $names[$page_id] = (string) db_value((string) pg_db_bind("SELECT page_name FROM page WHERE page_id = ?", array($page_id), 'escape'));
+    }
+
+    $names = array_filter($names, 'strlen');
 
     foreach (is_array($ops) ? $ops : array() as $op) {
         $name = (string) ($op['op'] ?? '');
@@ -112,7 +119,7 @@ foreach (pg_content_proposals_order(pg_content_proposals_list(), time()) as $row
         } elseif ($name === 'fields') {
             foreach ((array) $op['fields'] as $key => $value) {
                 $lines .= pg_content_proposals_compare_line(pg_content_proposals_compare_field_label($key),
-                    pg_content_proposals_compare_field_shown($key, $op['was'][$key] ?? null), pg_content_proposals_compare_field_shown($key, $value));
+                    pg_content_proposals_compare_field_shown($key, $op['was'][$key] ?? null, $names), pg_content_proposals_compare_field_shown($key, $value, $names));
             }
         }
     }

@@ -77,3 +77,16 @@ function test_content_changes_deleted_account_is_named()
 	pg_assert_contains("pg_content_proposals_compare_person(\$row['decider_name'])", $screen, 'the designer is named through it');
 	pg_assert_contains('pg_content_proposals_compare_count(', $screen, 'the count is the lines of Compare');
 }
+
+function test_content_changes_email_page_is_named()
+{
+	$names = array(12 => 'Thanks', 15 => 'Replies');
+
+	pg_assert_same('Replies', pg_content_proposals_compare_field_shown('pg_comments_email_page', 15, $names), 'the page by its name');
+	pg_assert_same('— No e-mail —', pg_content_proposals_compare_field_shown('pg_comments_email_page', 0, $names), 'none chosen');
+	pg_assert_same('#40', pg_content_proposals_compare_field_shown('pg_comments_email_page', '40', $names), 'a page deleted since by its number');
+	pg_assert_same(array(12, 15), pg_content_proposals_compare_page_ids(array(
+		array('op' => 'fields', 'fields' => array('pg_comments_email_page' => 15), 'was' => array('pg_comments_email_page' => 12)),
+		array('op' => 'text', 'text' => 'x', 'was' => 'y'),
+	)));
+}

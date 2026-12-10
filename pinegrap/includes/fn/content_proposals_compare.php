@@ -217,15 +217,27 @@ function pg_content_proposals_compare_field_label($key)
 
 /**
  * A page setting's value as a Compare line shows it: a switch as On or Off
- * (the editor sends true or false, the page keeps '1' or '0'), any other
+ * (the editor sends true or false, the page keeps '1' or '0'), the comments'
+ * e-mail page by its name (a page deleted since by its number), any other
  * setting as it is.
  *
  * @param string $key
  * @param mixed  $value
+ * @param array  $names page id => page name (pg_content_proposals_compare_page_ids())
  * @return mixed
  */
-function pg_content_proposals_compare_field_shown($key, $value)
+function pg_content_proposals_compare_field_shown($key, $value, $names = array())
 {
+    if ((string) $key === 'pg_comments_email_page') {
+        $id = is_scalar($value) ? (int) $value : 0;
+
+        if ($id <= 0) {
+            return lang('— No e-mail —');
+        }
+
+        return isset($names[$id]) ? (string) $names[$id] : '#' . $id;
+    }
+
     $switches = array(
         'page_search', 'page_sitemap', 'page_noindex', 'page_nofollow', 'page_noarchive',
         'pg_comments', 'pg_comments_allow_new', 'pg_comments_rating', 'pg_comments_auto_publish',
@@ -238,6 +250,36 @@ function pg_content_proposals_compare_field_shown($key, $value)
     }
 
     return (pg_content_proposals_field_value($value) === '1') ? lang('On') : lang('Off');
+}
+
+/**
+ * The page ids a change's operations name as the comments' e-mail page, on
+ * either side, for the names Compare shows them by.
+ *
+ * @param mixed $ops the decoded operations
+ * @return int[]
+ */
+function pg_content_proposals_compare_page_ids($ops)
+{
+    $ids = array();
+
+    foreach (is_array($ops) ? $ops : array() as $op) {
+        if (!is_array($op) || (($op['op'] ?? '') !== 'fields')) {
+            continue;
+        }
+
+        foreach (array('was', 'fields') as $side) {
+            $value = $op[$side]['pg_comments_email_page'] ?? null;
+
+            if (is_scalar($value) && ((int) $value > 0)) {
+                $ids[] = (int) $value;
+            }
+        }
+    }
+
+    sort($ids);
+
+    return array_values(array_unique($ids));
 }
 
 /**
