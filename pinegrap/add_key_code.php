@@ -96,7 +96,10 @@ if (!$_POST) {
     ) {
         $liveform->mark_error('quantity', lang('Sorry, the maximum quantity is 1,000.'));
     }
-    
+
+    // Several codes are generated: the typed code is not used, so not checked.
+    pg_key_code_form_batch_code($liveform, $quantity);
+
     pg_key_code_form_validate($liveform, null);
 
     if ($liveform->check_form_errors()) {
