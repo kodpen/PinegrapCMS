@@ -1190,7 +1190,6 @@
 - decisions-made-schema-64.md: Decisions made, schema part 64 (2026-12-05): the exchange_rate column of the six ERP document and ledger tables is widened from DECIMAL(15,6) to DECIMAL(18,8)
 - decisions-made-schema-65.md: Decisions made, schema part 65 (2026-12-05): applying an ERP stock count keeps the sales and purchases made while it was open; a count line keeps the store's stock at its scan in a new column
 - decisions-made-schema-66.md: Decisions list, schema part 66 (2026-12-10): table page_item_translations keeps whether a translated item address (a record's page) may be indexed
-- decisions-made-schema-67.md: Decisions list, schema part 67 (2026-12-10): table ws_digest keeps the daily digest's setting (who writes it, hour, channel, what it covers), as config has no room for a column
 - decisions-made-schema-7.md: Decisions list, schema part 7 (2026-10-31 on): SMS campaign tables; image versions table in principle; ws_file_edits.redacted for a redacted Workspace replace
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
