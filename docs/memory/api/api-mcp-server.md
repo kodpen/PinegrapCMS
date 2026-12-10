@@ -28,5 +28,5 @@ description: The site as an MCP server (mcp.php, includes/mcp/, 2026.4.10): tool
 - Callers: an OAuth token issued for `mcp` (not one for `integration`), a team devices token or an application key, with the API's rate limit and request log. No session (`PG_NO_SESSION`); a call without credentials gets a 401 whose challenge says where to sign in.
 
 ## Which protocol?
-- Streamable HTTP: one POST, one JSON-RPC message, one complete JSON answer; no session id, nothing streamed (no SSE) (`includes/mcp/protocol.php`).
+- Streamable HTTP: one POST, one JSON-RPC message, one complete JSON answer; no session id, no SSE (`includes/mcp/protocol.php`, `api-mcp-transport.md`).
 - Two generations: 2026-07-28 (no `initialize`; the version in `MCP-Protocol-Version` or `_meta`, the method and the tool or prompt name or resource uri repeated in `Mcp-Method`/`Mcp-Name`, which must match the body) and 2024-11-05 to 2025-11-25, which open with `initialize`.
