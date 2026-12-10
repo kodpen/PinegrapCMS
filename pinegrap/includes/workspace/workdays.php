@@ -379,7 +379,12 @@ function ws_holiday_input($data)
     $missing = ($name === '') ? 'name' : (!$from ? 'from' : (!$to ? 'to' : ''));
 
     if ($missing !== '') {
-        return array_merge($out, array('error' => lang('A holiday needs a name and a first day.'), 'field' => $missing));
+        // A day typed but not read (ws_date_or_null() gives false, an empty
+        // one null) asks for the date, not for a name and a first day the
+        // operator has given.
+        $unread = (($missing === 'from') && ($from === false)) || ($missing === 'to');
+
+        return array_merge($out, array('error' => $unread ? lang('Write the date as day.month.year.') : lang('A holiday needs a name and a first day.'), 'field' => $missing));
     }
 
     if ($to < $from) {
