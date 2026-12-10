@@ -26,29 +26,58 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The ready instructions, in the menu's order: a sign, the words of the
- * menu row and the text written into the instruction. General texts that
- * name no site. Pure but for the words.
+ * menu row, the text written into the instruction, and what the text needs.
+ * General texts that name no site. A text that speaks of one record ("the
+ * post", "the comment") needs a job "Over a list" whose records hand it
+ * over: `records` says so and `suits` names the source that fits it, shown
+ * under its row ("Over a list: …"). Pure but for the words.
  *
- * @return array[] key, icon, label, text
+ * @return array[] key, icon, label, text, records (bool), suits ('' when
+ *                 the text needs no list)
  */
 function ws_assist_ready_instructions()
 {
-    $item = function ($key, $icon, $label, $text) {
-        return array('key' => $key, 'icon' => $icon, 'label' => $label, 'text' => $text);
+    $item = function ($key, $icon, $label, $text, $suits = '') {
+        return array('key' => $key, 'icon' => $icon, 'label' => $label, 'text' => $text, 'records' => ($suits !== ''), 'suits' => $suits);
     };
 
     return array(
         $item('post', 'bi-journal-text', lang('Update a blog post'),
-            lang('Read the post. Where its information is out of date, update it from its sources and write the date of the source at its end. Where you are not sure, change nothing and ask a question.')),
+            lang('Read the post. Where its information is out of date, update it from its sources and write the date of the source at its end. Where you are not sure, change nothing and ask a question.'),
+            lang('a blog or a collection')),
         $item('translation', 'bi-translate', lang('Write the missing translation'),
             lang('Write the translation of each text that has none in the chosen languages. Keep the meaning, the tone and the names as they are; leave a text you cannot translate well with a question.')),
         $item('seo', 'bi-search', lang('Correct the SEO title and description'),
-            lang('Correct the page\'s search title and description: a title of at most 60 characters and a description of at most 160 that say what the page is about. Change nothing else.')),
+            lang('Correct the page\'s search title and description: a title of at most 60 characters and a description of at most 160 that say what the page is about. Change nothing else.'),
+            lang('Pages with SEO problems')),
         $item('reply', 'bi-chat-left-text', lang('Draft a reply to a comment'),
-            lang('Read the comment and draft a short, polite reply that answers it. Promise nothing you cannot keep; a person approves the reply before it is published.')),
+            lang('Read the comment and draft a short, polite reply that answers it. Promise nothing you cannot keep; a person approves the reply before it is published.'),
+            lang('Comments')),
         $item('redirect', 'bi-signpost', lang('Propose a redirect for an address not found'),
-            lang('Find the page of the site closest to the address not found and propose a redirect to it. When no page fits, propose nothing and say why.')),
+            lang('Find the page of the site closest to the address not found and propose a redirect to it. When no page fits, propose nothing and say why.'),
+            lang('Addresses not found')),
     );
+}
+
+/**
+ * Whether an instruction is still a ready text as written that needs the
+ * records of a list (ws_assist_ready_instructions()). Pure.
+ *
+ * @param string  $instruction
+ * @param array[] $ready ws_assist_ready_instructions()
+ * @return bool
+ */
+function ws_assist_ready_needs_records($instruction, $ready)
+{
+    $text = trim((string) $instruction);
+
+    foreach ((array) $ready as $item) {
+        if (!empty($item['records']) && ($text !== '') && (trim((string) $item['text']) === $text)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**

@@ -319,6 +319,10 @@ function ws_assist_system_prompt($asker, $readable, $changes_max, $list = false)
     // A list hands each record over in a conversation of its own.
     if ($list) {
         $lines[] = '- This conversation is about one record of a list, given in the first message with its fields: propose changes and ask questions about that record only. The other records of the list are handed over in their own turns.';
+    } else {
+        // One job is handed no record: only what its instruction names. A
+        // run started by hand is about a customer at most, never a page.
+        $lines[] = '- This is one job: no record comes with it but those the instruction names. When it speaks of one record ("the post", "the comment") without naming which, call fail and say that the box needs "Over a list" with its records, or the record named in its instruction; never propose to start the flow by hand about a page.';
     }
 
     $lines[] = '';

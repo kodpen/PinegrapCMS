@@ -10,7 +10,8 @@ description: "Ready instructions" over the assist box's instruction and the nine
 ## What is "Ready instructions"?
 - A ghost button "Ready instructions" on the instruction's name line (Job tab), beside the field's "Add a value". It opens a list of five rows with a sign: Update a blog post, Write the missing translation, Correct the SEO title and description, Draft a reply to a comment, Propose a redirect for an address not found; under them "The chosen text is written into the instruction; then change it by hand."
 - A pick replaces the instruction. A text of the person's own (not empty, not a ready text as written) is replaced only after "Replace the instruction you wrote with this ready text?".
-- The texts are `lang()` sentences that name no site, served with the box's offer as `ready` (`ws_step_assist_form()`).
+- The texts are `lang()` sentences that name no site, served as `ready` (`ws_step_assist_form()`).
+- Four texts need a job "Over a list": workspace-flows-assist-ready-needs.md.
 
 ## Which templates, and when is each offered?
 - Category `assist` "Ready flows with an assistant" (`ws_flow_template_categories()`). None while `assist` is null: no jobs' tables, the site's jobs off or its highest level "Reads", a role the site leaves out, or no assistant the person may use (Pinegrap AI first, else the first not dimmed).
@@ -29,4 +30,4 @@ description: "Ready instructions" over the assist box's instruction and the nine
 - The areas it needs at "Proposes", every other area "Reads"; none applies. "No card when there is nothing to do" on. The setup asks the report channel, the start's time and the summary's address.
 
 ## Why do two of them start on a time?
-- The drawing shows "Event: record published" and "Event: new comment"; the event catalogue has neither, so those two run daily and hourly. A later event can take their place.
+- The drawing shows "Event: record published" and "Event: new comment"; the catalogue has neither, so those two run daily and hourly.
