@@ -434,6 +434,7 @@
 - bug-hunt-areas-iyzico-driver.md: Bug hunt of the iyzico payment drivers (2026-12-05): Pay With Iyzico completing unpaid orders, nameless basket items, a protected currency without a rate; what read clean
 - bug-hunt-areas-kargonomi-driver.md: Bug hunt of the Kargonomi label driver (2026-12-05, #13670): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-key-code-list-edit.md: Bug hunt of the All Key Codes list and its quick edit (2026-12-06): the two faults fixed, what was read clean and what was left
+- bug-hunt-areas-key-codes-edit.md: Bug hunt of Create Key Code, Edit Key Code and Delete Key Codes (2026-12-10): the two faults fixed, what was read clean and what was left
 - bug-hunt-areas-key-reseal.md: Bug hunt of Reset Encryption Key's reseal (includes/fn/reseal.php, 2026-12-06): the three faults it fixed and what read clean
 - bug-hunt-areas-keyboard.md: Bug hunt of the panel by keyboard (2026-12-02): shortcuts, menus, dialogs, list rows, focus rings on a sandbox at 1440 and 390 px; four faults fixed, what read clean, what was left [decision: decisions-made-product-149.md]
 - bug-hunt-areas-lang-files.md: Bug hunt of the language file shards and their compiled cache (2026-12-08): shard of a key, exact text, three-way merge, shard checks, data/temp/lang_<code>.php; read clean, nothing fixed, no issue
@@ -800,6 +801,7 @@
 - bug-hunt-areas-url-to-absolute.md: Bug hunt of url_to_absolute.php (third-party RFC 3986 resolver) and its callers: what was read, the six faults fixed, what was changed in the library, what was left
 - bug-hunt-areas-user-picker-search.md: Bug hunt of the panel's user pickers (includes/fn/user_picker.php, user_search_action.php): what was read, the answer order fixed, what was read clean
 - bug-hunt-areas-users.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later [decision: here]
+- bug-hunt-areas-variant-sets.md: The variant sets bug hunt (2026-12-10): two faults fixed in the Variant Sets list's Delete and Enable/Disable, what read clean in the list, the action and the set copy
 - bug-hunt-areas-vat-number-checkout.md: Bug hunt of the EU VAT number at checkout (2026-12-04): VIES check, reverse charge, billing and express forms, the order's VAT columns; three faults fixed, one issue, what read clean
 - bug-hunt-areas-vendor-api.md: Bug hunt of the Kodpen API client (includes/fn/vendor_api.php, 2026-12-06): what was read, the local-name warning it widened (.localhost, 0.0.0.0/8), what read clean and why
 - bug-hunt-areas-verified-shipping-addresses.md: Bug hunt of the verified shipping addresses (2026-12-06, #13927): what was read, the one fault fixed (a deleted state saved from Create/Edit), what read clean

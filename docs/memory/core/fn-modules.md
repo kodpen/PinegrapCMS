@@ -598,7 +598,7 @@ description: Generated from the module field of the memory files: each includes/
 - `user_write`: [[bug-hunt-areas-users]], [[user-write]]
 - `var_chips`: [[variable-chips]]
 - `variant_set_copy`: [[product-group-copy]]
-- `variant_set_list`: [[list-table-variant-sets]]
+- `variant_set_list`: [[bug-hunt-areas-variant-sets]], [[list-table-variant-sets]]
 - `vat_check`: [[eu-vat-check]]
 - `vat_checkout`: [[eu-vat-checkout]], [[eu-vat-customer-views]]
 - `vendor_api`: [[bug-hunt-areas-vendor-api]], [[vendor-api-client]]
