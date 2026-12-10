@@ -72,6 +72,7 @@ function erp_invoice_status_label($status)
  * so the two never disagree about whether anything is left to collect.
  *
  * A return document has nothing to collect against it; it is the credit.
+ * Neither has a draft, which is not a document yet.
  *
  * @param array|int $invoice  Invoice row (needs id), or its id
  * @return int  Kurus. Never negative: an over-covered invoice reads as closed.
@@ -87,7 +88,9 @@ function erp_invoice_open_amount($invoice)
         return 0;
     }
 
-    if ((string) $invoice['status'] === 'cancelled') {
+    // A draft is not a document yet: nothing is owed on it until it is
+    // issued, so no money may close it.
+    if (in_array((string) $invoice['status'], array('cancelled', 'draft'), true)) {
         return 0;
     }
 
