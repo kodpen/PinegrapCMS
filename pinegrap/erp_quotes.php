@@ -73,7 +73,7 @@ if ($account_id > 0) {
             <div class="alert theme-secondary d-flex align-items-center gap-3 py-3 mb-5" role="status">
                 <i class="bi bi-funnel" aria-hidden="true"></i>
                 <span>' . h(lang(array('string' => 'Showing: {var:1}', 'vars' => ($account_title !== '') ? $account_title : ('#' . $account_id)))) . '</span>
-                <span class="fg-secondary">(' . count($rows) . ')</span>
+                <span class="fg-secondary">(' . ((count($rows) >= 300) ? '300+' : count($rows)) . ')</span>
                 <a href="erp_quotes.php' . (($clear_query !== '') ? '?' . h($clear_query) : '') . '" class="ms-auto pg-link-body-emphasis">' . lang('Clear the filter') . '</a>
             </div>';
 }
