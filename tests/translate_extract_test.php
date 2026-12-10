@@ -106,3 +106,24 @@ function test_translate_extract_place_text_attributes()
 		array('p1.of_t', 'text@aria-label#0', 'Read the story'),
 	), $rows, 'the place\'s text and its attribute, not the component\'s own');
 }
+
+// A place's own picture description is drawn as the picture's alt, so it is
+// a text of the place; a picture whose place keeps the component's alt, and
+// the component's own alt, are not.
+function test_translate_extract_place_picture_alt()
+{
+	pg_tr_load();
+	$tree = array('_id' => 'r', 'type' => 'root', 'props' => array(), 'children' => array(
+		array('_id' => 'i', 'type' => 'content', 'props' => array('contentType' => 'image', 'src' => '/a.jpg', 'alt' => 'The component\'s own', '_open' => array(array('id' => 'of_p', 'kind' => 'picture', 'label' => 'Picture'))), 'children' => array()),
+		array('_id' => 'j', 'type' => 'content', 'props' => array('contentType' => 'image', 'src' => '/b.jpg', 'alt' => 'Kept', '_open' => array(array('id' => 'of_q', 'kind' => 'picture', 'label' => 'Second'))), 'children' => array()),
+	));
+	$position = 0;
+	$rows = array();
+
+	foreach (pg_tr_place_segments($tree, array('of_p' => array('src' => '/boots.jpg', 'alt' => 'Autumn boots'), 'of_q' => '/c.jpg'), 'p1', $position) as $segment) {
+		$rows[] = array($segment['node_id'], $segment['field'], $segment['text']);
+	}
+
+	pg_assert_same(array(array('p1.of_p', 'alt', 'Autumn boots')), $rows, 'the place\'s alt under the place and the field');
+	pg_assert_same(array(), pg_tr_place_segments($tree, array('of_p' => array('src' => 'javascript:x', 'alt' => 'Unsafe')), 'p1', $position), 'a picture not drawn gives no text');
+}

@@ -419,9 +419,13 @@ function pg_tr_place_segments($tree, $values, $node_id, &$position)
             list($field, $normalized, $format) = $text;
 
             // The place's text and the worded attributes of its own tags
-            // ("text@<attribute>#n"); the node's other texts are the
-            // component's, stored with it.
-            if (($field !== 'text') && (strpos($field, 'text@') !== 0)) {
+            // ("text@<attribute>#n"), or a picture's description; the
+            // node's other texts are the component's, stored with it.
+            if ($place['kind'] === 'picture') {
+                if ($field !== 'alt') {
+                    continue;
+                }
+            } elseif (($field !== 'text') && (strpos($field, 'text@') !== 0)) {
                 continue;
             }
 
