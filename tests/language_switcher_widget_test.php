@@ -217,3 +217,19 @@ function test_language_switcher_stamps_names_translate_no()
 		array('name' => 'lang', 'value' => '^^__language_code^^'),
 	), $tree['children'][2]['props']['_attrs'], 'the operator\'s own translate attribute is kept');
 }
+
+// A switcher whose rows are drawn as buttons (EN | TR side by side): the
+// served language's row keeps its marking, the other row loses the one its
+// tokens set by hand.
+function test_language_switcher_smart_active_button_rows()
+{
+	$html = '<!--pg-active:begin--><div class="btn-group">'
+		. '<a class="btn btn-sm btn-outline-secondary active" href="/about" hreflang="en" aria-current="page">EN</a>'
+		. '<a class="btn btn-sm btn-outline-secondary" href="/tr/about" hreflang="tr">TR</a>'
+		. '</div><!--pg-active:end-->';
+
+	pg_assert_same('<div class="btn-group">'
+		. '<a class="btn btn-sm btn-outline-secondary" href="/about" hreflang="en">EN</a>'
+		. '<a class="btn btn-sm btn-outline-secondary active" href="/tr/about" hreflang="tr" aria-current="page">TR</a>'
+		. '</div>', pg_apply_smart_active($html, array('page_name' => 'about', 'language' => 'tr')));
+}

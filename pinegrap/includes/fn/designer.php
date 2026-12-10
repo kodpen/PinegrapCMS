@@ -8296,18 +8296,22 @@ function _pg_smart_active_fragment($html, $target)
             $edit($i, array(), array(), 'remove');
         }
 
-        if (!$is_nav_link || $is_toggle || in_array('navbar-brand', $el['class'], true) || in_array('btn', $el['class'], true)) {
+        if (!$is_nav_link || $is_toggle || in_array('navbar-brand', $el['class'], true)) {
             continue;
         }
         // A link carrying hreflang is this page in another language: it is
         // the current one exactly when its language is the one served,
         // whatever its address (the source row's address is the address the
-        // request is compared by on a translated page).
+        // request is compared by on a translated page). Also when it is drawn
+        // as a button (EN | TR side by side): its marking was cleared above.
         $hreflang = _pg_smart_active_attr($el['attrs'], 'hreflang');
         if ($hreflang !== null) {
             if ((trim($hreflang) !== '') && isset($target['language']) && (strtolower(trim($hreflang)) === $target['language'])) {
                 $languages[] = $i;
             }
+            continue;
+        }
+        if (in_array('btn', $el['class'], true)) {
             continue;
         }
         $href = _pg_smart_active_attr($el['attrs'], 'href');
