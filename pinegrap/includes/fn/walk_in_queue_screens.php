@@ -24,6 +24,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /** Past calls the lobby lists under the numbers now served. */
 const PG_WAITING_LOBBY_PAST = 5;
 
+/** Rows of today's calls the lobby reads: every number still called, then the newest others. */
+const PG_WAITING_LOBBY_ROWS = 40;
+
 /** Seconds between two reads of the lobby screen. */
 const PG_WAITING_LOBBY_READ_SECONDS = 5;
 
@@ -159,6 +162,22 @@ function pg_waiting_lobby_board($calls, $desk_names)
 }
 
 /**
+ * The statement that reads a day's calls for the lobby board. The numbers
+ * still called come first, so a desk serving a long case keeps its number
+ * on the board however many calls the other desks made since; the rest are
+ * the newest calls, enough for the calls before. Pure.
+ *
+ * @param int $place_id
+ * @param int $day YYYYMMDD
+ * @return string
+ */
+function pg_waiting_lobby_calls_sql($place_id, $day)
+{
+    return "SELECT id, letter, number, state, desk_id, called_at FROM waiting_tickets WHERE place_id = '" . (int) $place_id . "' AND day = '" . (int) $day . "' AND called_at > 0 AND state <> 'waiting'"
+        . " ORDER BY (state = 'called') DESC, called_at DESC, id DESC LIMIT " . PG_WAITING_LOBBY_ROWS;
+}
+
+/**
  * The lobby board of a place now: today's calls and its desks' names.
  *
  * @param array    $place pg_waiting_place_get()
@@ -167,7 +186,7 @@ function pg_waiting_lobby_board($calls, $desk_names)
  */
 function pg_waiting_lobby_read($place, $now = null)
 {
-    $calls = (array) db_items("SELECT id, letter, number, state, desk_id, called_at FROM waiting_tickets WHERE place_id = '" . (int) $place['id'] . "' AND day = '" . pg_waiting_today($now) . "' AND called_at > 0 AND state <> 'waiting' ORDER BY called_at DESC, id DESC LIMIT 40");
+    $calls = (array) db_items(pg_waiting_lobby_calls_sql($place['id'], pg_waiting_today($now)));
 
     return array(
         'place' => (string) $place['name'],
@@ -212,4 +231,20 @@ function pg_waiting_count_by_service($waiting)
     }
 
     return $counts;
+}
+
+/**
+ * How many stand before a number the kiosk would take now for a service,
+ * with no priority: the estimate on the service's card. A booking that came
+ * early waits but stands at its booked time, so it is not ahead. Pure.
+ *
+ * @param array  $waiting       pg_waiting_place_waiting() rows
+ * @param string $service
+ * @param int    $now
+ * @param int    $grace_seconds
+ * @return int
+ */
+function pg_waiting_kiosk_ahead($waiting, $service, $now, $grace_seconds)
+{
+    return pg_waiting_join_ahead((array) $waiting, (string) $service, '', 0, (int) $now, (int) $grace_seconds);
 }

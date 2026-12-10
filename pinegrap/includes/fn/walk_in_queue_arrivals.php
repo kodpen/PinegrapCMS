@@ -138,6 +138,28 @@ function pg_waiting_day_bounds($now)
 }
 
 /**
+ * The bookings that already have a number in the queue: every number naming
+ * one but those that left it. A person who pressed "Leave the queue" may
+ * come back with the same booking; a number waiting, called, served or not
+ * here keeps it. Pure.
+ *
+ * @param array $tickets rows with booking_id, state
+ * @return int[]
+ */
+function pg_waiting_bookings_in_queue($tickets)
+{
+    $ids = array();
+
+    foreach ((array) $tickets as $ticket) {
+        if (is_array($ticket) && ((int) ($ticket['booking_id'] ?? 0) > 0) && (($ticket['state'] ?? '') !== 'left')) {
+            $ids[] = (int) $ticket['booking_id'];
+        }
+    }
+
+    return $ids;
+}
+
+/**
  * Today's booking with one of the place's Bookings staff made with this
  * phone or e-mail and not yet in the queue, or null.
  *
@@ -166,7 +188,7 @@ function pg_waiting_booking_find($place, $phone, $email, $now = null)
         return null;
     }
 
-    $in_queue = array_column((array) db_items("SELECT booking_id FROM waiting_tickets WHERE booking_id IN (" . implode(',', array_map('intval', array_column($rows, 'id'))) . ")"), 'booking_id');
+    $in_queue = pg_waiting_bookings_in_queue((array) db_items("SELECT booking_id, state FROM waiting_tickets WHERE booking_id IN (" . implode(',', array_map('intval', array_column($rows, 'id'))) . ")"));
 
     return pg_waiting_booking_pick($rows, $in_queue, $now);
 }

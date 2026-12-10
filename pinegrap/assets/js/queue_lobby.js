@@ -17,6 +17,30 @@
 (function () {
     'use strict';
 
+    // Whether a board's stamp (called_at-id of its newest call) is a newer
+    // call than the one before. Not here moving the newest call back, or
+    // Send to another service, drops it from the board, so the stamp falls
+    // back to an older call: no chime then, as nobody new is called.
+    function newer(next, last) {
+        var a = String(next || '').split('-');
+        var b = String(last || '').split('-');
+
+        if (a.length !== 2) {
+            return false;
+        }
+
+        if (b.length !== 2) {
+            return true;
+        }
+
+        var at = [parseInt(a[0], 10) || 0, parseInt(a[1], 10) || 0];
+        var bt = [parseInt(b[0], 10) || 0, parseInt(b[1], 10) || 0];
+
+        return (at[0] > bt[0]) || ((at[0] === bt[0]) && (at[1] > bt[1]));
+    }
+
+    window.PGQueueLobby = {newer: newer};
+
     var main = document.querySelector('[data-pg-lobby-read]');
 
     if (!main) {
@@ -135,11 +159,8 @@
             closed.hidden = !!board.open;
         }
 
-        if (board.stamp !== stamp) {
-            if (board.stamp !== '') {
-                chime();
-            }
-
+        if (newer(board.stamp, stamp)) {
+            chime();
             stamp = board.stamp;
         }
     }
