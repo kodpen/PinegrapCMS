@@ -129,3 +129,41 @@ function test_mail_transport_send_hunt_subject_is_one_line()
 
 	pg_assert_same('Request from AnaSecond line', pg_mail_transport_message($mail, 'system')['subject']);
 }
+
+function test_mail_transport_send_hunt_text_is_utf8_for_json_services()
+{
+	// A body cut inside a character (the first byte of "ş" left) and a page
+	// that names another charset: SMTP sends both, a JSON service has to get
+	// UTF-8 or the message is given up.
+	$mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+	$mail->isSMTP();
+	$mail->setFrom('shop@example.com', "Ma\xC4");
+	$mail->addAddress('ana@example.org', 'Ay' . "\xC5");
+	$mail->Subject = "Sipari\xC5";
+	$mail->Body = "Te\xC5";
+	$mail->CharSet = 'utf-8';
+
+	$message = pg_mail_transport_message($mail, 'system');
+
+	foreach (array($message['from_name'], $message['to'][0][1], $message['subject'], $message['text']) as $text) {
+		pg_assert_true(mb_check_encoding($text, 'UTF-8'), bin2hex($text));
+	}
+
+	$settings = array('values' => array('stream' => 'outbound', 'campaign_stream' => ''), 'secret' => 't', 'secret_stored' => true, 'enabled' => true);
+	pg_assert_true(is_string(pg_mail_postmark_request($message, $settings)['body']));
+
+	$latin = new \PHPMailer\PHPMailer\PHPMailer(true);
+	$latin->isSMTP();
+	$latin->setFrom('shop@example.com');
+	$latin->addAddress('ana@example.org');
+	$latin->Subject = 'Order';
+	$latin->isHTML(true);
+	$latin->Body = "<p>Te\xFEekk\xFCrler</p>";
+	$latin->AltBody = "Te\xFEekk\xFCrler";
+	$latin->CharSet = 'iso-8859-9';
+
+	$message = pg_mail_transport_message($latin, 'system');
+
+	pg_assert_same('<p>Teşekkürler</p>', $message['html']);
+	pg_assert_same('Teşekkürler', $message['text']);
+}
