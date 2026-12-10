@@ -8,6 +8,7 @@ description: VAT withholding (tevkifat, migration 4.68) on ERP documents: what t
 - `tax_total`: the whole VAT. `withholding_total`: the part the buyer pays to the tax office. `grand_total` = subtotal − discount_total + tax_total − withholding_total: what the account owes, so the ledger, settlements, aging and due dates read the document unchanged.
 - A new totals calculation must subtract the withholding; one that forgets it puts the withheld VAT on the account as debt.
 - The document prints the VAT-inclusive total as `grand_total + withholding_total` (`tax_inclusive` in `includes/erp/document.php`).
+- The lists' side drawer (`erp_drawer_invoice()`) shows the whole VAT, then "VAT withholding" with the part taken off, beside the amount payable (bug hunt 2026-12-10).
 
 ## What does a line carry?
 - `withholding_code`, `withholding_rate` (percentage of the line's VAT: 4/10 = 40; `erp_withholding_rate_text()` prints it back as "4/10"), `withholding_amount` = `erp_apply_rate(line VAT, rate)`; the amount column is written only when it exists (`erp_invoice_lines_have_withholding()`).
