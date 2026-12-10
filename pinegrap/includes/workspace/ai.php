@@ -941,11 +941,15 @@ function ws_ai_boot()
     $connected = ws_ai_config()['enabled'] && (ws_ai_config()['app_id'] > 0);
 
     return array(
-        'token'  => $connected ? ws_ai_tag() : '',
-        'name'   => 'Pinegrap AI',
-        'handle' => '@ai',
-        'ready'  => ws_ai_ready(),
-        'avatar' => PATH . SOFTWARE_DIRECTORY . '/assets/images/ws-ai.svg',
+        'token'   => $connected ? ws_ai_tag() : '',
+        'name'    => 'Pinegrap AI',
+        'handle'  => '@ai',
+        'ready'   => ws_ai_ready(),
+        'app_id'  => $connected ? (int) ws_ai_config()['app_id'] : 0,
+        // Its picture where it repeats, and the moving one where it stands
+        // once on a screen (agentFace() in workspace.js).
+        'avatar'  => PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai-static.svg',
+        'picture' => PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai.svg',
     );
 }
 

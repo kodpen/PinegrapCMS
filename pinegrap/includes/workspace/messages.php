@@ -701,7 +701,7 @@ function ws_app_sender($app_id)
             'username' => '',
             'role'     => 3,
             'title'    => lang('AI assistant'),
-            'avatar'   => PATH . SOFTWARE_DIRECTORY . '/assets/images/ws-ai.svg',
+            'avatar'   => PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai-static.svg',
             'presence' => 'offline',
             'app'      => true,
             'ai'       => true,
