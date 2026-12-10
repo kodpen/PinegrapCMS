@@ -20,6 +20,8 @@
 - agent-channel.md: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace channel from which the owner runs coordinators and agents: registry with @handles, wake rules and doors, scheduled wakes, queue, memory
 - agent-memory-search.md: Plan (owner 2026-11-23, opened 2026-11-26): text search and a per-project index in the channel and general memory for agents, this repository's memory mirrored there; steps MS1 to MS4
 - agent-page-words.md: Plan (owner 2026-12-02): an AI agent changes a page's words without clicking the canvas: the guide names Find and Replace, one operation replaces words in a proposal; steps PW1-PW3
+- agent-reach-steps.md: Steps AR1-AR7 of the plan agent-reach: what each adds to Pinegrap AI's tools and record kinds (mail, reports, notes, Data rows, comments, search, flow runs) and to the API
+- agent-reach.md: Plan (owner 2026-12-10): Pinegrap AI and the model assistants read what the API already serves and they cannot reach: mail, report figures, notes, Data rows, comments, other channels; steps AR1-AR7
 - automation-platforms-features.md: Plan automation-platforms, features A1 to A13: the contract the apps rely on, newest-first lists, the subscription limit, event fields and samples, the panel's subscription form, the guide
 - automation-platforms-rules.md: Plan automation-platforms: what the API and Application Access do today that no step may lose (K1 to K9), the rules every step keeps, what a step's PR body carries
 - automation-platforms-steps-2.md: Plan automation-platforms, steps AU8 to AU10 and the order of all ten: the panel's sheet for the owner, the panel build (starting point, subscription form, sample, guide), the pages and close-out
@@ -98,6 +100,8 @@
 - site-problem-report-steps.md: Steps SR1 to SR6 of the site problem report plan: the summary and its preview, the Kodpen API's intake, consent and the daily send, panel JavaScript errors, the reader's rule
 - site-problem-report.md: Plan (owner 2026-12-02, opened 2026-12-04): an opt-in problem report a site sends to the Kodpen API, a counted summary of its own error records with no personal data
 - site-units-setting.md: Plan (owner 2026-12-01): a site-wide choice of units, kilograms and centimetres or pounds and inches, for the boxes that take a weight or a size; one config column; steps UN1, UN2
+- site-wide-agent-edit-steps.md: Steps SW1-SW5 of the plan site-wide-agent-edit: what each changes in the designer's Assistant (the site request, the set of proposals, the panel, shared components, the API)
+- site-wide-agent-edit.md: Plan (owner 2026-12-10): one instruction to the designer's Assistant for the whole site: the agent finds every place, proposes a change per page, a person approves; steps SW1-SW5
 - storefront-api-acp-ucp.md: Storefront API design note: OpenAI ACP checkout_sessions mapped onto the storefront routes, the UCP manifest after checkout exists, MCP tools under the customer's consent, WAF agent verification
 - storefront-api-agentic-commerce.md: Plan (approved 2026-10-19; design note first, code after 2026.11.0 ships, #3798): public storefront API (cart, checkout, customer auth), base for OpenAI ACP and Google UCP bindings
 - storefront-api-callers.md: Storefront API design note: who calls it (application key + optional cart or customer token), the storefront:* scopes, rate buckets, Idempotency-Key and dry-run rules shared by every route

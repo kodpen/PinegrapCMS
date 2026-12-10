@@ -1038,6 +1038,7 @@
 - decisions-made-product-199.md: Decisions made, product part 199 (2026-12-10): Google Analytics' state in two parts; a change in Google position in places; the Visitor map card's abroad and its world map
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers
 - decisions-made-product-20.md: Decisions list, product part 20 (2026-11-02 on): voice to assistants, transactional campaigns and opt-in, converted regions, event copies, till dates, country names, bank statements, untracked scans
+- decisions-made-product-200.md: Decisions made, product part 200 (2026-12-10): the Visits tile counts every visit and says in a line under it how many saw no page
 - decisions-made-product-21.md: Decisions list, product part 21 (2026-11-03 on): clearing the performance log, the Migration screen, panel transitions, the panel back/forward cache, WebP behind an unconfirmed CDN
 - decisions-made-product-22.md: Decisions list, product part 22 (2026-11-01 evening on): the panel's own table driver replacing DataTables
 - decisions-made-product-23.md: Decisions list, product part 23 (2026-11-03 on): page cache copies under an experiment and audience conditions, designer page links by id outside widgets, the classic styles' bulk run
@@ -1186,6 +1187,7 @@
 - decisions-made-schema-63.md: Decisions made, schema part 63 (2026-12-04): an order line keeps the pre-order date it was sold with, in a new order_items.preorder_date column; no backfill
 - decisions-made-schema-64.md: Decisions made, schema part 64 (2026-12-05): the exchange_rate column of the six ERP document and ledger tables is widened from DECIMAL(15,6) to DECIMAL(18,8)
 - decisions-made-schema-65.md: Decisions made, schema part 65 (2026-12-05): applying an ERP stock count keeps the sales and purchases made while it was open; a count line keeps the store's stock at its scan in a new column
+- decisions-made-schema-66.md: Decisions list, schema part 66 (2026-12-10): table page_item_translations keeps whether a translated item address (a record's page) may be indexed
 - decisions-made-schema-7.md: Decisions list, schema part 7 (2026-10-31 on): SMS campaign tables; image versions table in principle; ws_file_edits.redacted for a redacted Workspace replace
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp

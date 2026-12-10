@@ -513,6 +513,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-20.md: The country name an administrator edited wins (2026-11-02, #5650)
 - decisions-made-product-20.md: An imported bank statement can be deleted while nothing is recorded (2026-11-02, #5649)
 - decisions-made-product-20.md: A scan on an untracked product writes the count and says so (2026-11-02, #5788)
+- decisions-made-product-200.md: Where are the rules and the earlier parts?
+- decisions-made-product-200.md: Does the Visits tile count a visit that showed no page? (owner, 2026-12-10, channel message 1416, after issue #14755)
 - decisions-made-product-21.md: Where are the rules and the earlier parts?
 - decisions-made-product-21.md: Clearing the performance log follows the activity log's rule (2026-11-03, #5843)
 - decisions-made-product-21.md: The Migration screen carries classic content only (2026-11-03, #6006)
@@ -1098,6 +1100,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-65.md: Where are the rules and the earlier parts?
 - decisions-made-schema-65.md: What does applying a stock count do with movements made while it was open? (owner, 2026-12-05, agent channel poll 47, message 574)
 - decisions-made-schema-65.md: What are the architect's readings, not his words?
+- decisions-made-schema-66.md: Where are the rules and the earlier parts?
+- decisions-made-schema-66.md: Where is the index verdict of a translated item address kept? (owner, 2026-12-10, channel message 1412, issue #13081)
 - decisions-made-schema-7.md: Where are the rules and the earlier parts?
 - decisions-made-schema-7.md: SMS campaign storage (#3847)
 - decisions-made-schema-7.md: A table for image versions (owner, 2026-10-31; columns #4202)
