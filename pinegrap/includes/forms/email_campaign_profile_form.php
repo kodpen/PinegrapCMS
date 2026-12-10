@@ -818,6 +818,30 @@ function pg_email_campaign_profile_downstream($profile_id, $follows)
 }
 
 /**
+ * The profiles the "campaign sent" picker leaves out: the edited profile and
+ * those downstream of it (a ring), and every profile a flow was made of,
+ * which the save refuses to follow. Pure.
+ *
+ * @param int   $profile_id The profile being edited, 0 for a new one
+ * @param array $follows    pg_email_campaign_profile_follow_map()
+ * @param array $converted  pg_profile_flow_converted(), keyed by profile id
+ * @return int[]  Sorted ids
+ */
+function pg_email_campaign_profile_follow_picker_left_out($profile_id, $follows, $converted)
+{
+    $ids = pg_email_campaign_profile_downstream($profile_id, $follows);
+
+    foreach (array_keys((array) $converted) as $id) {
+        $ids[] = (int) $id;
+    }
+
+    $ids = array_values(array_unique($ids));
+    sort($ids);
+
+    return $ids;
+}
+
+/**
  * Whether following $pick would close a ring: walks up from the pick along
  * what each profile follows until it meets the edited profile, a profile
  * that follows nothing, or one already visited (a ring elsewhere).
@@ -936,14 +960,17 @@ function pg_email_campaign_profile_calendar_options($options, $keep_id, $row)
  *                              more (empty on the create screen)
  * @param int      $profile_id  The profile being edited, 0 for a new one; it
  *                              and the profiles downstream of it are left out
- *                              of the "campaign sent" picker
+ *                              of the "campaign sent" picker, as are the
+ *                              profiles a flow was made of
  * @return string  HTML
  */
 function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0, $keep_pages = array(), $profile_id = 0)
 {
     $rows = pg_email_campaign_profile_action_rows($liveform->get_field_value('action'));
 
-    $exclude_ids = $profile_id ? pg_email_campaign_profile_downstream($profile_id, pg_email_campaign_profile_follow_map()) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+    $exclude_ids = pg_email_campaign_profile_follow_picker_left_out($profile_id, pg_email_campaign_profile_follow_map(), pg_profile_flow_converted());
 
     // The stored trigger item was deleted: its picker falls back to the
     // placeholder, so say why above it.
