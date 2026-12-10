@@ -1926,6 +1926,7 @@
     "{var:1} of them are over the limit and will not be sent": "{var:1} tanesi sınırın üzerinde, gönderilmeyecek",
     "{var:1} of them cannot be read and will not be sent": "{var:1} tanesi okunamıyor, gönderilmeyecek",
     "{var:1} of them cannot go in a backup folder and will not be sent": "{var:1} tanesi yedek klasörüne konulamaz ve gönderilmeyecek",
+    "{var:1} of them saw no page": "{var:1} tanesi sayfa görmedi",
     "{var:1} of them wait for another person.": "{var:1} tanesi başka bir kişiyi bekliyor.",
     "{var:1} of them were not sent.": "Bunlardan {var:1} tanesi gönderilemedi.",
     "{var:1} of these pages have a mobile style: on a phone they are still drawn with that style, not with the design.": "Bu sayfalardan {var:1} tanesinin mobil stili var: telefonda tasarımla değil, yine o stille çizilirler.",

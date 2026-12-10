@@ -55,7 +55,7 @@
 
     pgDash.el = el;
 
-    // Figure tiles: label, value and a toned note. A tile with a url is a
+    // Figure tiles: label, value, a toned note and a quiet detail line. A tile with a url is a
     // link with an arrow after its label; tone_value tones the value too.
     pgDash.tiles = function (tiles) {
         var box = el("div", "pg-dash-figs");
@@ -80,6 +80,11 @@
                     note.setAttribute("data-tone", tile.tone);
                 }
                 item.appendChild(note);
+            }
+            // A quiet untoned line under the note, such as how many of the
+            // visits saw no page.
+            if (tile.detail) {
+                item.appendChild(el("span", "pg-dash-fig-note", tile.detail));
             }
             box.appendChild(item);
         });

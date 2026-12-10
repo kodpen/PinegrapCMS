@@ -9,6 +9,7 @@ description: The traffic section of visitors.php (includes/visitors/traffic.php)
 
 ## Where do the figures come from?
 - Tiles: `pg_visitor_totals(from_ts, to_ts - 1)` and the same for the previous window, so today is set against yesterday up to the same time.
+- Under the Visits figure a quiet line (`.pg-visitors-tile-note`) says "N of them saw no page" when N > 0: `pg_visitor_no_page_visits(from_ts, to_ts - 1)`, the same window and sources as the tile (`visit-without-page.md`). The tile still counts those visits.
 - A one-day period ending now draws no hours after the present one (null, not 0: `pg_visitors_traffic_cut()`); the dashed yesterday is drawn whole.
 
 ## What is in the tooltip?

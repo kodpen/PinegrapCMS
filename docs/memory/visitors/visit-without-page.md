@@ -1,7 +1,7 @@
 ---
 name: visit-without-page
-description: A visit that showed no page (404, redirect, closed page) keeps an empty landing_page_name; it is no home page entrance and stays out of the landing page lists (#14789)
-module: visitor_pages
+description: A visit that showed no page (404, redirect, closed page) keeps an empty landing_page_name; not a home page entrance (#14789); the Visits tile says how many (#14805)
+module: visitor_pages, visitor_figures
 ---
 
 ## What is a visit without a page?
@@ -17,8 +17,11 @@ module: visitor_pages
 - The content rollup backfill (`includes/fn/seo.php`) skips rows with an empty name.
 - No "No page shown" row is drawn: the visits are left out of the lists, so a page can no longer have more visits than views.
 
-## What is still open?
-- Whether such visits count in the Visits tile at all is a product question for the owner, named in PR #14789; the tile still counts them.
+## How does the Visits tile show them?
+- The tile counts every visit (owner, `decisions-made-product-200.md`); a quiet line under the figure says "N of them saw no page" when N > 0 (PR #14805): the Visitors screen's Traffic tile and the dashboard's Visitor summaries card.
+- `pg_visitor_no_page_visits($from, $to)` (`includes/fn/visitor_figures.php`) splits the window as `pg_visitor_totals()` does: summary days sum the `landing_page_name` dimension's `''` row (`is_rest = 0`), raw days count rows with `landing_page_name = ''`; a summary day without that dimension is read from the rows. Pure parts: `pg_visitor_no_page_sql()`, `pg_visitor_no_page_line()` (`tests/visitor_no_page_test.php`).
+- The dashboard card counts from its first day up to now; its figure tile carries the line as `detail` (`pgDash.tiles()`).
+- A summary day keeps the top 100 values: a day whose `''` fell outside them counts 0 such visits.
 
 ## Why?
 - Symptom (issue #14755, fixed by PR #14789): on a live site the home page had 898 visits against 664 page views in 7 days; 459 visits had no landing page and 0 views, all folded into the home page.

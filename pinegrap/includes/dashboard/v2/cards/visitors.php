@@ -3,11 +3,12 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The Visitor summaries card: visits, page views and pages per visit for
- * the period, a line of visits (hours for today, days for 7 and 30 days)
+ * the period (under the visits, how many saw no page), a line of visits (hours for today, days for 7 and 30 days)
  * with the previous period or last year dashed beside it, and the most read
  * content. Read from the hourly rollups widget 5 reads
- * (pg_visitor_stats_range(), pg_visitor_top_content()), never from the raw
- * visitors table.
+ * (pg_visitor_stats_range(), pg_visitor_top_content()); only the visits that
+ * saw no page come from the figures module (pg_visitor_no_page_visits():
+ * the daily summary, the raw rows for the days it does not cover).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -176,6 +177,11 @@ function pg_dashboard_v2_card_visitors($user, $period, $compare)
         1 => lang('Last year'),
     );
 
+    // How many of the visits saw no page (not found, a redirect, a closed
+    // page), from the first day of the period up to now: the same visitor
+    // rows the hourly rollup counted.
+    $no_page = ($visits > 0) ? pg_visitor_no_page_line(pg_visitor_no_page_visits(reset($range['dates']), $now)) : '';
+
     $rows = array();
     // Records rank among the pages by their titles; the page drawing them
     // is left out.
@@ -201,7 +207,7 @@ function pg_dashboard_v2_card_visitors($user, $period, $compare)
 
     return array('status' => 'success', 'data' => array(
         'tiles' => array(
-            array('label' => lang('Visits'), 'text' => pg_format_number($visits, 0), 'note' => ($change === null) ? '' : $change['text'], 'tone' => ($change === null) ? '' : $change['tone']),
+            array('label' => lang('Visits'), 'text' => pg_format_number($visits, 0), 'note' => ($change === null) ? '' : $change['text'], 'tone' => ($change === null) ? '' : $change['tone'], 'detail' => $no_page),
             array('label' => lang('Page views'), 'text' => pg_format_number($current['views'], 0), 'note' => '', 'tone' => ''),
             array('label' => lang('Pages per visit'), 'text' => pg_format_number($per_visit, 1), 'note' => '', 'tone' => ''),
         ),
