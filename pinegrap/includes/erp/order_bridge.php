@@ -733,7 +733,8 @@ function erp_order_shipment($order_id)
  * orders.paid_at is the record of it. Orders placed before that column was
  * written have only the transaction reference: a gateway that returned one
  * confirmed the payment at the moment the order was placed, so the order date
- * is the payment date. Without either there is no confirmed payment to date.
+ * is the payment date. Without either there is no confirmed payment to date,
+ * nor with a payment its service left pending (pg_order_payment_may_pend()).
  *
  * @param array $order  The orders row
  * @return string  'Y-m-d', or '0000-00-00'
@@ -742,6 +743,14 @@ function erp_order_payment_date($order)
 {
     if ((int) ($order['paid_at'] ?? 0) > 0) {
         return date('Y-m-d', (int) $order['paid_at']);
+    }
+    // A Stripe payment still processing or a pending PayPal capture has its
+    // transaction id at checkout but no money yet; such orders came after
+    // paid_at, so an empty one means unpaid. Settlement fills the date in
+    // when the payment is recorded (erp_invoice_payment_date_next()).
+    if (function_exists('pg_order_payment_may_pend')
+        && pg_order_payment_may_pend((string) ($order['payment_method'] ?? ''), (string) ($order['transaction_id'] ?? ''))) {
+        return '0000-00-00';
     }
     if (trim((string) ($order['transaction_id'] ?? '')) !== '' && (int) ($order['order_date'] ?? 0) > 0) {
         return date('Y-m-d', (int) $order['order_date']);
