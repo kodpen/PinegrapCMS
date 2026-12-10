@@ -251,9 +251,15 @@ function ws_report_ai_query($key, $period, $by)
 
         case 'cash_flow':
             return $window;
+
+        case 'seo_issues':
+            // No period. The route's 50 findings, with their pages' names,
+            // addresses and details, pass the tool answer's 12,000
+            // characters and would be cut mid-row with has_more lost.
+            return array('limit' => '20');
     }
 
-    // customer_value and seo_issues have no period.
+    // customer_value has its own periods.
     return array();
 }
 

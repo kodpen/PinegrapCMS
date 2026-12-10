@@ -159,7 +159,7 @@ function test_workspace_ai_report_tools_query()
 	pg_assert_same(array('direction' => 'sales', 'as_of' => '2026-03-10'), ws_report_ai_query('aging', $month, ''));
 	pg_assert_same('purchase', ws_report_ai_query('aging', $month, 'purchase')['direction']);
 	pg_assert_same(array(), ws_report_ai_query('customer_value', $month, ''), 'its own periods');
-	pg_assert_same(array(), ws_report_ai_query('seo_issues', $month, ''), 'no period');
+	pg_assert_same(array('limit' => '20'), ws_report_ai_query('seo_issues', $month, ''), 'no period; 20 findings, not the route\'s 50, which pass the tool answer\'s 12,000 characters');
 	pg_assert_same($month, ws_report_ai_query('cash_flow', $month, ''));
 }
 
