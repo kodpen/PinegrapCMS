@@ -516,3 +516,39 @@ function test_shipping_method_variable_base_rate_blank_rate_is_zero()
 	pg_assert_same(0, $rates['base_rate_2'], 'its empty rate is 0');
 	pg_assert_same(50000, $rates['base_rate_2_subtotal'], 'from its subtotal');
 }
+
+function test_shipping_method_form_errors_amount_limits()
+{
+	$post = array(
+		'name' => 'Standart',
+		'start_time' => shipping_method_form_test_date(27, 10, 2026) . ' 12:00 AM',
+		'end_time' => shipping_method_form_test_date(31, 12, 2099) . ' 11:59 PM',
+		'base_rate' => '42949672,95',
+		'item_rate' => '999999999999',
+	);
+	$errors = pg_shipping_method_form_errors($post);
+
+	pg_assert_same(array('item_rate'), array_keys($errors), 'the column\'s largest amount passes, one above it is named');
+	pg_assert_contains(lang('Item Rate'), $errors['item_rate'], 'the message names its field');
+
+	// The band boxes are checked while the switch is on: an amount typed
+	// there was dropped without a word, or clamped by the column.
+	$bands = array(
+		'variable_base_rate' => '1',
+		'base_rate_2' => 'abc',
+		'base_rate_2_subtotal' => '100',
+		'base_rate_3' => '5',
+		'base_rate_3_subtotal' => '999999999999',
+		'base_rate_4' => '',
+		'base_rate_4_subtotal' => '',
+	);
+	$errors = pg_shipping_method_form_errors($bands + array('item_rate' => '') + $post);
+
+	pg_assert_same(array('base_rate_2', 'base_rate_3_subtotal'), array_keys($errors), 'the unreadable rate and the too large subtotal are named, the empty band is not');
+
+	$errors = pg_shipping_method_form_errors(array('variable_base_rate' => '') + $bands + array('item_rate' => '') + $post);
+	pg_assert_same(array(), $errors, 'switch off: the bands are not saved, so not checked');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
+	pg_assert_same(4, substr_count($source, 'data-inputmask-max="\' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . \'"'), 'each amount box stops at the column\'s largest amount');
+}
