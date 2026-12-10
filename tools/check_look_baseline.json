@@ -3,7 +3,7 @@
         "size": 432,
         "weight": 222,
         "colour": 373,
-        "bar": 31
+        "bar": 17
     },
     "assets/css/backend_health_flow.src.css": {
         "size": 0,
@@ -1114,7 +1114,7 @@
         "field": 1
     },
     "assets/css/workspace_guest.css": {
-        "bar": 4
+        "bar": 2
     },
     "assets/css/workspace_approval.css": {
         "bar": 0

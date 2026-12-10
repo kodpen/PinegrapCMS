@@ -16,8 +16,11 @@ description: No coloured bar on a card's or a row's left edge: the three looks t
 - Sheets (`pg_look_bar_stylesheets()`): the panel stylesheets of `look-check.md`, plus `workspace_guest.css`, `workspace_approval.css` and the designer's `style_designer.css`, `style_designer_theme_drawer.css`, `style_designer_console.css` (bar only there).
 - `tools/check_look.php` keeps `bar` per sheet in `check_look_baseline.json`: a new bar fails, a removed one is a notice and `--update` lowers it. `php tools/check_look.php --bars assets/css/<file>.css` lists a sheet's bars by selector.
 
+## Which places took the looks?
+- The Workspace's cards of a kind (SS2 #14761): `workspace/workspace-cards-of-a-kind.md`.
+
 ## What is the count now?
-- 58 at SS1 (2026-12-10): `backend.src.css` 31, `style_designer.css` 19, `workspace_guest.css` 4, `pg_visitors.src.css` 2 (`.pg-visitors-alert`), `ws_today.src.css` 2. The side-stripe plan's later steps take them down.
+- SS1 (2026-12-10): 58. After SS2: `backend.src.css` 17, `style_designer.css` 19, `workspace_guest.css` 2, `pg_visitors.src.css` 2 (`.pg-visitors-alert`), `ws_today.src.css` 2. Later steps take the rest down.
 - The Design examples screen draws no bar of its own; its "Workspace list row" pattern shows the Workspace's `.ws-channel-link.active`, which changes with that rule.
 
 Related: docs/memory/ui/look-check.md, docs/memory/ui/look-design-examples.md

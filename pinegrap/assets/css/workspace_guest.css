@@ -268,15 +268,18 @@ body.pg-guest {
   color: var(--pg-fg-2);
 }
 
+/* A quoted message and the reply line over the box: the quotation line,
+   2 px in the border colour with square ends, as the panel's .ws-msg-quote;
+   never the accent. The padding keeps the text where the 3 px bar left it. */
 .pg-guest-quote {
   display: block;
   width: 100%;
   margin: .25rem 0;
-  padding: .25rem .5rem;
+  padding: .25rem .5rem .25rem calc(.5rem + 1px);
   border: 0;
-  border-left: 3px solid var(--pg-primary);
-  border-radius: .35rem;
-  background: var(--pg-bg-body);
+  border-left: 2px solid var(--pg-border-color);
+  border-radius: 0;
+  background: transparent;
   color: inherit;
   font-size: .8rem;
   text-align: left;
@@ -376,9 +379,9 @@ body.pg-guest {
   align-items: center;
   gap: .5rem;
   margin-bottom: .4rem;
-  padding: .3rem .5rem;
-  border-left: 3px solid var(--pg-primary);
-  border-radius: .35rem;
+  padding: .3rem .5rem .3rem calc(.5rem + 1px);
+  border-left: 2px solid var(--pg-border-color);
+  border-radius: 0;
   background: var(--pg-bg-2);
   font-size: .8rem;
 }

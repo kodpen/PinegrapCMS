@@ -6,7 +6,7 @@ description: The open items line under a channel's pin (OI1 #9783) and on GET /w
 ## What does the line show?
 - Under the pinned line in `.ws-strip` (`drawCenter()`), `drawOpenItems()` (workspace.js) draws one line when the channel has open items: the first one's kind (Poll, Agent question, Check-in, Approval request) and its short text, Go (`jumpTo(message_id, true)`). A click on the text goes there too.
 - More than one: a button with the count (`.ws-open-count`) opens the list in the panel's context menu (`ctxMenu()`), one row per item, each going to its own message.
-- An item waiting for the reader's own answer carries a "Waiting for you" pill and a warning left border; such items come first. No item, or an earlier version of the conversation open: no line.
+- An item waiting for the reader's own answer carries a "Waiting for you" pill and the amber icon tile (teal otherwise); such items come first. No item, or an earlier version of the conversation open: no line.
 - Phone: beside the catch-up line or the pin it shares their row and keeps only the count button, which opens the list (one item too). Alone it keeps its text; Go keeps its icon.
 
 ## Where does the list come from?

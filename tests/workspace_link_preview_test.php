@@ -123,9 +123,10 @@ function test_workspace_link_preview_card_html()
 	$row = array('url' => 'https://example.com/a?b=1&c=2', 'title' => 'A <b>title</b>', 'description' => 'Say "hi" & go', 'site_name' => 'Ex<ample>', 'state' => 'shown');
 	$html = ws_link_preview_card_html($row);
 
-	pg_assert_same('<a class="ws-link-card" href="https://example.com/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">'
+	pg_assert_same('<a class="ws-link-card pg-tone-blue" href="https://example.com/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">'
+		. '<span class="pg-icon-tile" aria-hidden="true"><i class="bi bi-link-45deg"></i></span><span class="ws-link-card-body">'
 		. '<span class="ws-link-card-site">Ex&lt;ample&gt;</span><span class="ws-link-card-title">A &lt;b&gt;title&lt;/b&gt;</span>'
-		. '<span class="ws-link-card-text">Say &quot;hi&quot; &amp; go</span></a>', $html, 'every text escaped, a new tab, no opener');
+		. '<span class="ws-link-card-text">Say &quot;hi&quot; &amp; go</span></span></a>', $html, 'every text escaped, a new tab, no opener');
 
 	pg_assert_same(false, strpos(ws_link_preview_card_html(array('description' => '', 'site_name' => '') + $row), 'ws-link-card-text'), 'no description, no line for it');
 
