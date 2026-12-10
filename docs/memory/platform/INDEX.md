@@ -116,6 +116,7 @@
 - guarded-frame-anchors-store.md: The guarded frame's mail pictures in the object store (the store origin in img-src) and anchor links (#name written as about:srcdoc#name), both #13872
 - guarded-frame.md: The guarded frame (#8802): how a stored page or a mail's HTML is shown in the panel: the shell, srcdoc, the three modes and their policies, the messages, live_page.php, the browser proofs [decision: decisions-made-workspace-16.md, decisions-made-workspace-17.md]
 - home-page-website-jsonld.md: What JSON-LD the home page writes (2026.11.0): Organization with @id and an ImageObject logo, and a WebSite block beside it naming the site and its language.
+- host-403-after-burst.md: The web server's own 403 page on every address after a burst of heavy requests is the host blocking the client's address, not Pinegrap's firewall; how to tell them apart (2026-12-10)
 - hostname-in-mail-links.md: HOSTNAME (request Host header) for redirects back to the visitor, HOSTNAME_SETTING for links that leave the request (e-mails, documents); the mails that used the request host [decision: decisions-made-product-39.md]
 - image-accent-colour.md: get_dominant_area_color(), the accent colour the Edit file and order screens take from a picture: palette images and transparent pixels.
 - image-color-profile.md: ICC colour profiles in the image engine: Imagick and GD keep a non-sRGB RGB profile, GD writes it into JPEG/PNG/WebP itself and refuses (color_profile) only what it cannot carry; how a profile is read
@@ -413,7 +414,7 @@
 - visitor-push-wake.md: Visitor notifications' read when the worker wakes (#13752): a row on its way read as unread, the claim that gives two wakes two messages, counts of a dropped or stopped subscription
 - visitor-push-watch.md: Visitor notifications to one device (11.0.229, VP6): the site_push_watch table a browser waits for one record in, its moments sent once, who deletes its rows, the helpers VP5 and VP6 share [decision: here]
 - visitor-push.md: Visitor notifications start file: the "Notify me" block, the Features switch, Send a notification; its decisions, which file holds each part, the known gap [decision: here]
-- whatsapp-cloud-api-facts.md: Meta's WhatsApp Cloud API on 2026-11-12: Graph version, ids and permanent token, sending a template, the 24-hour window, template limits, categories, prices, media
+- whatsapp-cloud-api-facts.md: Meta's WhatsApp Cloud API (2026-11-12; app screens 2026-12-03): Graph version, ids, permanent token, sending a template, the 24-hour window, template limits, prices, media
 - whatsapp-cloud-api-webhooks.md: Meta's WhatsApp webhooks and error codes on 2026-11-12: verify call, X-Hub-Signature-256, retries, fields, delivery and template states, BSUIDs, which codes may be retried
 - whatsapp-connection.md: WhatsApp account (WA1, #9067): its six steps on WhatsApp's page of Connections (CX11d), connect_apps storage, the save check with Meta, the test message, whatsapp_webhook.php verify and signature
 - whatsapp-form-messages.md: A custom form's WhatsApp message to its sender (WA6, #9374): number field, template, a field per variable, connect_apps whatsapp_forms, sent with the e-mails, off by default

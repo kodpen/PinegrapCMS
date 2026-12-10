@@ -96,8 +96,8 @@ StyleDesigner.definePart('fonts', function (K) {
         // forced the user to type to find them.
         el.innerHTML = fonts.map(function(f) {
             var added = addedFams.indexOf(f) !== -1;
-            var activeCls = (_gfOpenFamily === f) ? ' active' : '';
-            return '<div class="sd-gf-item' + (added ? ' sd-gf-added-mark' : '') + activeCls + '" data-gf-pick="' + f + '" role="button" tabindex="0"><span class="sd-gf-item-name">' + f + '</span>' + (added ? '<span class="bi bi-check2-circle sd-gf-icon-ok"></span>' : '<span class="bi bi-plus-circle sd-gf-icon-add"></span>') + '</div>';
+            var isOpen = (_gfOpenFamily === f);
+            return '<div class="sd-gf-item' + (added ? ' sd-gf-added-mark' : '') + (isOpen ? ' active' : '') + '"' + (isOpen ? ' aria-current="true"' : '') + ' data-gf-pick="' + f + '" role="button" tabindex="0"><span class="sd-gf-item-name">' + f + '</span>' + (added ? '<span class="bi bi-check2-circle sd-gf-icon-ok"></span>' : '<span class="bi bi-plus-circle sd-gf-icon-add"></span>') + '</div>';
         }).join('');
         el.querySelectorAll('[data-gf-pick]').forEach(function(item) {
             item.addEventListener('click', function() { openGfPicker(item.dataset.gfPick, item); });
@@ -116,7 +116,7 @@ StyleDesigner.definePart('fonts', function (K) {
         // click was lost. Now clicking a font always opens (or refreshes)
         // its detail panel; selection is cleared only by the modal close.
         _gfOpenFamily = family;
-        document.querySelectorAll('.sd-gf-item.active').forEach(function(el) { el.classList.remove('active'); });
+        document.querySelectorAll('.sd-gf-item.active').forEach(function(el) { el.classList.remove('active'); el.removeAttribute('aria-current'); });
         // Active class derives from `_gfOpenFamily` rather than the
         // anchorEl reference — that way a stale anchorEl from an old
         // render (e.g. after Add re-renders the list) still highlights
@@ -125,7 +125,7 @@ StyleDesigner.definePart('fonts', function (K) {
         if (!liveAnchor || !liveAnchor.isConnected) {
             liveAnchor = document.querySelector('.sd-gf-item[data-gf-pick="' + family.replace(/"/g, '\\"') + '"]');
         }
-        if (liveAnchor) liveAnchor.classList.add('active');
+        if (liveAnchor) { liveAnchor.classList.add('active'); liveAnchor.setAttribute('aria-current', 'true'); }
         var gfAdded = H.added();
         var existing = null; for (var i=0; i<gfAdded.length; i++) { if (gfAdded[i].family === family) { existing = gfAdded[i]; break; } }
         var selWts = existing ? existing.weights.slice() : [400];

@@ -247,3 +247,49 @@ function test_preview_address_and_request_still()
 	pg_assert_false(pg_design_preview_request(array('template' => 'pinegrap-cafe', 'still' => '1', 'tour' => '1'))['still'], 'not for a tour');
 	pg_assert_false(pg_design_preview_request(array('template' => 'pinegrap-cafe'))['still']);
 }
+
+// A template's still has one tag for one set of inputs; any input changes it.
+function test_template_still_etag_follows_every_input()
+{
+	$parts = array('pinegrap-cafe', '1.2.0', '1700000000', 'home', 'soft', 'ocean', '<link>', 'en', 'Site', 'a@b.c', '2026', 'shop', '2026.11.0');
+	$tag = pg_design_template_still_etag($parts);
+	pg_assert_true((bool) preg_match('/^"dt-[0-9a-f]{20}"$/', $tag), 'a quoted tag');
+	pg_assert_same($tag, pg_design_template_still_etag($parts), 'the same inputs, the same tag');
+	foreach (array_keys($parts) as $i) {
+		$other = $parts;
+		$other[$i] .= 'x';
+		pg_assert_false($tag === pg_design_template_still_etag($other), 'input ' . $i . ' changes it');
+	}
+	// Two inputs cannot run into each other.
+	pg_assert_false(pg_design_template_still_etag(array('ab', 'c')) === pg_design_template_still_etag(array('a', 'bc')), 'parts stay apart');
+	pg_assert_true(pg_design_preview_etag_matches($tag, $tag), 'the browser\'s copy matches');
+	pg_assert_true(PG_DESIGN_TEMPLATE_STILL_MAX_AGE >= 3600, 'kept longer than five minutes');
+}
+
+// One template is read from its own file, the same as the list gives it.
+function test_design_template_reads_one_file_like_the_list()
+{
+	$one = pg_design_template('pinegrap-cafe');
+	pg_assert_true(is_array($one) && $one['id'] === 'pinegrap-cafe', 'found alone');
+	pg_assert_true(!empty($one['builtin']), 'a shipped template');
+	pg_assert_same(null, pg_design_template('../functions'), 'a path is no id');
+	pg_assert_same(null, pg_design_template('no-such-template'), 'unknown');
+	$all = pg_design_templates();
+	pg_assert_same($all['pinegrap-cafe'], $one, 'the same as in the list');
+}
+
+// The home's thinned list: no trees, the same summary and preview pages.
+function test_design_template_thin_keeps_what_the_cards_read()
+{
+	$tpl = pg_design_template('pinegrap-cafe');
+	$thin = pg_design_template_thin($tpl);
+	pg_assert_same(pg_design_template_summary($tpl), pg_design_template_summary($thin), 'same summary');
+	pg_assert_same(pg_design_template_preview_pages($tpl), pg_design_template_preview_pages($thin), 'same preview pages');
+	pg_assert_false(isset($thin['widgets']) || isset($thin['shared']), 'no widgets or shared parts');
+	foreach ($thin['pages'] as $p) {
+		pg_assert_same(array(), $p['tree'], 'no tree');
+	}
+	pg_assert_true(strlen(serialize($thin)) * 20 < strlen(serialize($tpl)), 'a small part of the whole');
+	$light = pg_design_templates_light();
+	pg_assert_same(array_keys(pg_design_templates()), array_keys($light), 'the same templates in the same order');
+}

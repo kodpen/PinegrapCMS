@@ -1611,6 +1611,25 @@ function pg_connect_grant_lost($response)
 }
 
 /**
+ * Whether a connection's stored error says the provider refused the site's
+ * application itself (a wrong client secret, a client not allowed the
+ * grant) rather than the account. The row stays active, since connecting
+ * the account again cannot fix it; the screen shows it as the
+ * application's fault. Reads the code pg_connect_token_request() puts in
+ * front of the error ("invalid_client: …"). Pure.
+ *
+ * @param string $last_error connect_accounts.last_error
+ *
+ * @return bool
+ */
+function pg_connect_app_rejected($last_error)
+{
+    $code = strtok(trim((string) $last_error), ':');
+
+    return in_array($code, array('invalid_client', 'unauthorized_client'), true);
+}
+
+/**
  * Notes that a connection was used, at most once a minute.
  *
  * @param array $row
@@ -1956,6 +1975,30 @@ function pg_connect_save_account($provider, $purpose, $purposes, $owner_id, $use
 }
 
 /**
+ * A failed connection's error as the person reads it: when Google refused
+ * the site's application (pg_google_cloud_client_refused()), the sentence
+ * naming the place on Connections to correct it, Google's own words after
+ * it; any other error as it is. Plain text: the message is shown escaped.
+ *
+ * @param array  $provider
+ * @param array  $app   pg_connect_app() of the provider
+ * @param string $code  the error code (the redirect's error, the token
+ *                      request's error_code)
+ * @param string $error the error text
+ * @return string
+ */
+function pg_connect_refused_text($provider, $app, $code, $error)
+{
+    if (($provider['key'] !== 'google') || !function_exists('pg_google_cloud_client_refused')) {
+        return $error;
+    }
+
+    $refused = pg_google_cloud_client_refused($error, isset($app['source']) ? $app['source'] : 'connect', $code);
+
+    return ($refused === null) ? $error : $refused['text'] . ' ' . lang(array('string' => 'Details: {var:1}', 'vars' => $error));
+}
+
+/**
  * Finishes connecting an account, from the provider's redirect.
  *
  * @param array $query the callback's query parameters
@@ -2005,7 +2048,8 @@ function pg_connect_finish($query, $user)
             ? lang('The permission was not given, so nothing was connected.')
             : lang(array('string' => '{var:1} did not connect the account: {var:2}', 'vars' => array(
                 $provider['label'],
-                pg_connect_clip($error . ((isset($query['error_description']) && is_string($query['error_description'])) ? ' - ' . $query['error_description'] : '')))))
+                pg_connect_refused_text($provider, $app, $error,
+                    pg_connect_clip($error . ((isset($query['error_description']) && is_string($query['error_description'])) ? ' - ' . $query['error_description'] : ''))))))
             , $return);
     }
 
@@ -2047,7 +2091,7 @@ function pg_connect_finish($query, $user)
 
         return $fail(lang(array(
             'string' => '{var:1} did not connect the account: {var:2}',
-            'vars'   => array($provider['label'], $response['error']))), $return);
+            'vars'   => array($provider['label'], pg_connect_refused_text($provider, $app, $response['error_code'], $response['error'])))), $return);
     }
 
     $now = time();

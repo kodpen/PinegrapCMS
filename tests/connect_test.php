@@ -637,3 +637,30 @@ function test_connect_revoke_spares_a_shared_grant()
 	pg_assert_true(pg_connect_revoke_allowed($anonymous, 2), 'a provider that names no account: each owner is its own sign-in');
 	pg_assert_false(pg_connect_revoke_allowed(null, 0), 'an unknown provider');
 }
+
+function test_connect_app_rejected_reads_the_stored_error_code()
+{
+	pg_assert_true(pg_connect_app_rejected('invalid_client: Unauthorized'), 'a wrong client secret');
+	pg_assert_true(pg_connect_app_rejected('unauthorized_client: Unauthorized'), 'a client not allowed the grant');
+	pg_assert_true(pg_connect_app_rejected('invalid_client'), 'the code alone');
+	pg_assert_false(pg_connect_app_rejected('Operation timed out after 20000 milliseconds'), 'a timeout');
+	pg_assert_false(pg_connect_app_rejected('invalid_grant: Token has been expired or revoked.'), 'a withdrawn grant is the account\'s fault');
+	pg_assert_false(pg_connect_app_rejected('HTTP 500: invalid_client'), 'the code only counts at the start');
+	pg_assert_false(pg_connect_app_rejected(''), 'no error');
+}
+
+// A connection Google refused for the site's application names the place to
+// correct it, Google's words after it; other errors and providers stay.
+function test_connect_refused_text_names_the_place()
+{
+	$google = array('key' => 'google', 'label' => 'Google');
+	$raw = 'invalid_client: The provided client secret is invalid.';
+
+	$text = pg_connect_refused_text($google, array('source' => 'signin'), 'invalid_client', $raw);
+	pg_assert_contains('Connections › Google › Sign in with Google application', $text, 'the application connecting used');
+	pg_assert_contains($raw, $text, 'Google\'s own words kept');
+
+	pg_assert_contains('Connected accounts application', pg_connect_refused_text($google, array('source' => 'connect'), 'unauthorized_client', 'unauthorized_client'), 'the redirect\'s error code');
+	pg_assert_same('invalid_grant: Bad Request', pg_connect_refused_text($google, array('source' => 'connect'), 'invalid_grant', 'invalid_grant: Bad Request'), 'the account\'s fault stays');
+	pg_assert_same($raw, pg_connect_refused_text(array('key' => 'microsoft', 'label' => 'Microsoft'), array('source' => 'connect'), 'invalid_client', $raw), 'another provider\'s page has no such part');
+}

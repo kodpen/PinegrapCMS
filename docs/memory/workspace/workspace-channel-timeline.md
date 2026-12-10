@@ -16,7 +16,7 @@ description: Conversation timeline as an upright rail beside the conversation, w
 - A turn is one writer's messages each within 120 s of the one before; a wait of 30 min or more, or a new day in the site's time zone, starts a run (`timelineRuns()`).
 - `timelineLayout(runs, scale)`: x starts at 6 px; a turn is √(its seconds / 240 + its messages) × scale wide, at least 6 px (2 px under scale 2), 1 px between turns; runs stand √(wait / 1800) × scale × 1.4 apart, 8 to 26 px (3 px under scale 2); a new day is 8 px, a 1 px hairline, 9 px; 8 px after the last turn.
 - A run is one 6 px bar of its turns, round only at its two ends, flat colour (the writer's tone at 82 % over the surface). A writer's colour is their face's theme (`people[].theme`, #14249), grey for system lines. A decision is an amber diamond on its turn from scale 2, the strip's only mark.
-- A day's date over its column: the short date from 34 px of column, the day number alone from 13 px (none for Today and Yesterday), else none; today's a step stronger. A long day's date stays 22 px from the port's left while its column passes, until 40 px before its end (`timelineDayLeft()`).
+- A day's date over its column: the short date from 34 px of column, the day number alone from 13 px (none for Today and Yesterday), else none; today's a step stronger. Scrolled, a date stays past the 22 px fade until 40 px before its column's end (`timelineDayLeft()`).
 - The part of the conversation on the screen: a 2 px accent line under the bars (`.ws-ctl-here`, `visibleMessages()` in workspace.js); on the rail the window.
 
 ## Which read is behind it?

@@ -652,7 +652,7 @@ function designer_fonts_part_js()
 	return 'var factory = null; var StyleDesigner = { definePart: function (n, f) { if (n === "fonts") factory = f; } };'
 		. 'var byId = {}; var built = 0; var keydowns = 0;'
 		. 'function el(tag) { var e = { tag: tag, id: "", value: "", dataset: {}, style: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {} },'
-		. ' listeners: {}, children: [], _html: "", isConnected: true, focus: function () {},'
+		. ' listeners: {}, children: [], _html: "", isConnected: true, focus: function () {}, setAttribute: function () {}, removeAttribute: function () {},'
 		. ' addEventListener: function (t, f) { this.listeners[t] = f; }, appendChild: function (c) { this.children.push(c); if (c.id) byId[c.id] = c; return c; },'
 		. ' querySelectorAll: function (s) { return (this.q && this.q[s]) || []; }, querySelector: function (s) { var l = this.querySelectorAll(s); return l.length ? l[0] : (byId[s.replace("#", "")] || null); } };'
 		. ' Object.defineProperty(e, "innerHTML", { get: function () { return this._html; }, set: function (h) { this._html = h; if (this.id === "sd-gf-modal") { built++; ["sd-gf-modal-close", "sd-gf-search", "sd-gf-list", "sd-gf-detail"].forEach(function (id) { var c = el("div"); c.id = id; byId[id] = c; }); } } });'

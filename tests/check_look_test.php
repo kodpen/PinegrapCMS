@@ -155,6 +155,8 @@ function test_look_bar_count_leaves_what_is_not_a_bar()
 		'.ws-quote { border-left: 3px solid var(--pg-border-color); }' => 'a quotation\'s line in the border colour',
 		'.a { border-inline-start: 2px solid color-mix(in srgb, var(--pg-border-color) 70%, transparent); }' => 'a mix of the border colour',
 		'.a { border-left: 2px solid var(--pg-field-line); }' => 'a line token',
+		'.sd-pc-answers { border-left: 2px solid var(--sd-border-strong); }' => 'a reply thread\'s line in the designer\'s border colour',
+		'.sd-sp-bps { border-left: 2px solid var(--sd-panel-border); }' => 'a nested list\'s guide in the designer\'s panel border',
 		'.a { border-left: 2px solid var(--pg-bg-body); }' => 'a gap in the surface colour',
 		'.pgie-x { border-left: 2px dashed var(--pgie-surface); }' => 'a gap in the image editor\'s surface',
 		'.a { border-left: .3em solid transparent; }' => 'a transparent edge kept for a hover',

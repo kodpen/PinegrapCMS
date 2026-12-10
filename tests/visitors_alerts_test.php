@@ -57,8 +57,9 @@ function test_visitors_alerts_landing_page_lost_more_than_half()
 	$before = array(
 		array('value' => 'products', 'visits' => 100),
 		array('value' => 'about', 'visits' => 60),
-		array('value' => '', 'visits' => 30),
 		array('value' => '/', 'visits' => 30),
+		array('value' => '/', 'visits' => 30),
+		array('value' => '', 'visits' => 500),
 		array('value' => 'gone', 'visits' => 55),
 		array('value' => 'small', 'visits' => 49),
 	);
@@ -69,7 +70,7 @@ function test_visitors_alerts_landing_page_lost_more_than_half()
 	pg_assert_same(80, $alerts[0]['percent']);
 	pg_assert_same(20, $alerts[0]['now']);
 	pg_assert_same(0, $alerts[1]['now'], 'a page with no visit now');
-	pg_assert_same(60, $alerts[2]['before'], "'' and '/' are one page");
+	pg_assert_same(60, $alerts[2]['before'], "'/' is the home page; '' (no page shown) is left out");
 	pg_assert_same('content', $alerts[0]['section']);
 	pg_assert_same(array(), pg_visitors_alerts_landing($now, null));
 }
@@ -154,4 +155,23 @@ function test_visitors_alerts_text_carries_the_figures()
 	$text = pg_visitors_alerts_text(array('rule' => 'visits', 'now' => 60, 'before' => 100, 'percent' => 40));
 
 	pg_assert_true(strpos($text, '40') !== false && strpos($text, '60') !== false && strpos($text, '100') !== false, $text);
+}
+
+function test_visitors_alerts_section_always_carries_its_anchor()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_periods.php');
+
+	$period = pg_visitor_period(array('period' => '7d'), strtotime('2026-11-20 12:00:00'));
+
+	$quiet = pg_visitors_alerts_section(array(), $period);
+
+	pg_assert_true(strpos($quiet, 'id="alerts"') !== false, 'no rule fires: the menu entry still lands on the section');
+	pg_assert_true(strpos($quiet, 'pg-visitors-empty') !== false, 'no rule fires: one quiet empty-state line');
+	pg_assert_true(strpos($quiet, 'pg-visitors-alert-list') === false, 'no rule fires: no list');
+
+	$firing = pg_visitors_alerts_section(array(pg_visitors_alerts_visits(array('visits' => 60), array('visits' => 100))), $period);
+
+	pg_assert_true(strpos($firing, 'id="alerts"') !== false, 'a rule fires: the section is drawn');
+	pg_assert_true(strpos($firing, 'pg-visitors-alert-list') !== false, 'a rule fires: its line is listed');
+	pg_assert_true(strpos($firing, 'pg-visitors-empty') === false, 'a rule fires: no empty-state line');
 }

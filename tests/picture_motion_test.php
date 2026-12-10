@@ -231,6 +231,9 @@ function test_picture_motion_held()
 	pg_assert_same('video', pg_picture_motion_held($doc(array($rect, array('id' => 'v', 'type' => 'video', 'fileId' => 3)))), 'a video clip');
 	pg_assert_same('kind', pg_picture_motion_held($doc(array($rect + array('anim' => array('in' => array('kind' => 'bounce')))))), 'an in kind it does not know');
 	pg_assert_same('kind', pg_picture_motion_held($doc(array($rect + array('anim' => array('loop' => array('kind' => 'fade')))))), 'an in kind as a loop');
+	// A kind JavaScript reads as set (a '0', a list) is a phase there.
+	pg_assert_same('kind', pg_picture_motion_held($doc(array($rect + array('anim' => array('out' => array('kind' => '0', 'at' => 900)))))), 'a kind of "0"');
+	pg_assert_same('kind', pg_picture_motion_held($doc(array($rect + array('anim' => array('in' => array('kind' => array())))))), 'a kind of an empty list');
 	pg_assert_same('field', pg_picture_motion_held($doc(array($rect + array('anim' => array('path' => array()))))), 'a field it does not know');
 	pg_assert_same('video', pg_picture_motion_held($doc(array($rect), array('scene' => 's1', 'scenes' => array(array('id' => 's1'), array('id' => 's2', 'layers' => array(array('id' => 'v', 'type' => 'video'))))))), 'a closed scene is read');
 	pg_assert_same('kind', pg_picture_motion_held(json_decode(json_encode($doc(array($rect + array('anim' => array('out' => array('kind' => 'x')))))))), 'objects are read');

@@ -5997,6 +5997,10 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         }
         if ($asked) pg_sw_item_missing(true);
     }
+    // The bare product page asked for none: noindex (pg_sw_item_view_bare()).
+    if (!$p && $product_address_name === '' && $product_id_direct === 0 && pg_sw_request_segment() === '') {
+        pg_sw_item_view_bare(true);
+    }
 
     $base_path       = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
     $currency_symbol = defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '$';

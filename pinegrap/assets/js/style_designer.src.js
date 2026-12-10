@@ -398,6 +398,12 @@ const StyleDesigner = (function () {
         toast.setAttribute('aria-atomic', 'true');
         var row = document.createElement('div');
         row.className = 'd-flex align-items-start';
+        // The tone's icon first: the toast's kind is never said by its colour alone.
+        var icons = { success: 'bi-check-circle', danger: 'bi-x-octagon', warning: 'bi-exclamation-triangle', info: 'bi-info-circle' };
+        var icon = document.createElement('span');
+        icon.className = 'sd-toast-icon bi ' + icons[tones[type] || 'info'];
+        icon.setAttribute('aria-hidden', 'true');
+        row.appendChild(icon);
         var body = document.createElement('div');
         body.className = 'toast-body flex-grow-1';
         body.innerHTML = msg;
@@ -12007,8 +12013,8 @@ const StyleDesigner = (function () {
             if (!rows.length) return false;
         }
         if (isRoot) rows = Array.prototype.slice.call(panel.querySelectorAll('[data-ht-root]'));
-        Array.prototype.forEach.call(panel.querySelectorAll('.sd-ht-selected'), function (r) { r.classList.remove('sd-ht-selected'); });
-        rows.forEach(function (r) { r.classList.add('sd-ht-selected'); });
+        Array.prototype.forEach.call(panel.querySelectorAll('.sd-ht-selected'), function (r) { r.classList.remove('sd-ht-selected'); r.removeAttribute('aria-current'); });
+        rows.forEach(function (r) { r.classList.add('sd-ht-selected'); r.setAttribute('aria-current', 'true'); });
         if (rows.length && !isRoot && rows[0].scrollIntoView) {
             if (_sdMeasureBatch) _sdMeasureBatch.htmlRow = rows[0];
             else rows[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -35638,7 +35644,7 @@ const StyleDesigner = (function () {
         var row = document.createElement('div');
         row.className = 'sd-ht-row sd-ht-locked-row';
         if (opts.onClick) row.classList.add('sd-ht-clickable');
-        if (opts.selected) row.classList.add('sd-ht-selected');
+        if (opts.selected) { row.classList.add('sd-ht-selected'); row.setAttribute('aria-current', 'true'); }
         // The rows a selection of the root marks (_sdHtmlTreeSelectInPlace()).
         if (opts.root) row.setAttribute('data-ht-root', '1');
         row.style.paddingLeft = (indent * 14 + 4) + 'px';
@@ -35654,7 +35660,7 @@ const StyleDesigner = (function () {
         var closeRow = document.createElement('div');
         closeRow.className = 'sd-ht-row sd-ht-locked-row sd-ht-close-row';
         if (opts.onClick) closeRow.classList.add('sd-ht-clickable');
-        if (opts.selected) closeRow.classList.add('sd-ht-selected');
+        if (opts.selected) { closeRow.classList.add('sd-ht-selected'); closeRow.setAttribute('aria-current', 'true'); }
         if (opts.root) closeRow.setAttribute('data-ht-root', '1');
         closeRow.style.paddingLeft = (indent * 14 + 4) + 'px';
         closeRow.innerHTML = '<span class="sd-ht-chev-ph"></span>' +
@@ -36222,6 +36228,7 @@ const StyleDesigner = (function () {
 
         var line = document.createElement('div');
         line.className = 'sd-ht-row' + (isSelected ? ' sd-ht-selected' : '');
+        if (isSelected) line.setAttribute('aria-current', 'true');
         line.style.paddingLeft = (depth * 14 + 4) + 'px';
         line.dataset.nid = node._id;
         // Its chevron is checked against the node by _sdHtmlTreeSelectInPlace().
@@ -42596,9 +42603,9 @@ const StyleDesigner = (function () {
             return [k, SD_LEGACY_REGIONS[k] ? _sdT('{var} (legacy)', regionLabels[k]) : regionLabels[k]];
         });
         var legacyNote = SD_LEGACY_REGIONS[n.props.regionType]
-            ? '<div style="font-size:.72rem;color:#6c757d;background:rgba(108,117,125,.08);padding:6px 8px;border-radius:4px;' +
-              'border-left:3px solid #adb5bd;margin-bottom:6px;line-height:1.45">' +
-                  '<strong>' + esc(_sdT('Legacy region')) + '</strong><br>' +
+            ? '<div style="font-size:.72rem;color:#6c757d;background:rgba(108,117,125,.08);padding:6px 8px 6px 10px;border-radius:4px;' +
+              'border:1px solid rgba(173,181,189,.35);margin-bottom:6px;line-height:1.45">' +
+                  '<strong><span class="bi bi-archive me-1" aria-hidden="true"></span>' + esc(_sdT('Legacy region')) + '</strong><br>' +
                   esc(_sdT('It keeps working on the site. For new designs, build the same thing as a shared component: designed once, it updates on every page together.')) +
               '</div>'
             : '';
@@ -42828,7 +42835,7 @@ const StyleDesigner = (function () {
 
         var _hiddenNote = _laHidden
             ? '<div style="font-size:.75rem;color:#b45309;background:rgba(245,158,11,.1);' +
-              'padding:8px 10px;border-radius:4px;line-height:1.45;border-left:3px solid #f59e0b;margin-bottom:6px">' +
+              'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(245,158,11,.35);margin-bottom:6px">' +
                   '<strong><span class="bi bi-eye-slash me-1"></span>' + esc(_sdT('Hidden on the canvas')) + '</strong><br>' +
                   '<span style="color:#555;font-size:.72rem">' + _laHiddenReason + '</span>' +
               '</div>'
@@ -42837,8 +42844,8 @@ const StyleDesigner = (function () {
         var _mainNote = _laHidden
             ? ''
             : '<div style="font-size:.75rem;color:#6366f1;background:rgba(99,102,241,.08);' +
-              'padding:8px 10px;border-radius:4px;line-height:1.45;border-left:3px solid #6366f1">' +
-                  '<strong>🔁 ' + esc(_sdT('This area is repeated for every form record.')) + '</strong><br>' +
+              'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(99,102,241,.35)">' +
+                  '<strong><span class="bi bi-arrow-repeat me-1" aria-hidden="true"></span>' + esc(_sdT('This area is repeated for every form record.')) + '</strong><br>' +
                   '<span style="color:#555;font-size:.72rem">' +
                       _sdT('The design inside it is repeated for every submitted record. Elements bound in Bind Data show that record\'s values.') +
                   '</span>' +
@@ -42868,7 +42875,7 @@ const StyleDesigner = (function () {
     function propsRecipientLoopArea(n) {
         var _mainNote =
             '<div style="font-size:.75rem;color:#0d9488;background:rgba(13,148,136,.08);' +
-              'padding:8px 10px;border-radius:4px;line-height:1.45;border-left:3px solid #0d9488">' +
+              'padding:8px 10px 8px 12px;border-radius:4px;line-height:1.45;border:1px solid rgba(13,148,136,.35)">' +
                 '<strong><span class="bi bi-people me-1"></span>' + esc(_sdT('This area is shown again for every recipient.')) + '</strong><br>' +
                 '<span style="color:#555;font-size:.72rem">' +
                     _sdT('The design inside it is repeated for every recipient. Bind the form inputs to the shipping address fields (first name, last name and so on); each recipient gets its own copy of them.') + ' ' +
@@ -56664,6 +56671,8 @@ const StyleDesigner = (function () {
         if (!p._bindings) p._bindings = {};
         var before = p._bindings[propName] || '';
         if (value) {
+            // A frame poster of the file the binding replaces goes with it.
+            _sdVideoBindingDropsFrame(node, propName, value);
             p._bindings[propName] = value;
             // Remove any same-named _attrs entry so a stale literal value
             // (e.g. an href the user pasted earlier) doesn't shadow the
@@ -58290,6 +58299,18 @@ const StyleDesigner = (function () {
     function _sdVideoFrameOffered(n) {
         var b = n.props._bindings || {};
         return !!(_design && _design.videoFrames) && !b.src && !b.poster && _sdVideoFrameSource(getNodeAttr(n, 'src')) !== '';
+    }
+
+    // A video's file bound to a record field (`value` set for `prop` src)
+    // while its poster is the frame of that file: the poster is removed,
+    // since each record plays another file and the old file's frame would
+    // be every record's cover. Called before the binding removes the src
+    // attribute. A picture of its own stays. Whether it removed one.
+    function _sdVideoBindingDropsFrame(n, prop, value) {
+        if (!n || !n.props || prop !== 'src' || !value) return false;
+        if (String(n.props.tag || '').toLowerCase() !== 'video' || !_sdVideoUsesFrame(n)) return false;
+        setNodeAttr(n, 'poster', '');
+        return true;
     }
 
     // Whether the video plays by itself.
@@ -88890,6 +88911,7 @@ const StyleDesigner = (function () {
         var hit = (found && s.at >= 0) ? found.hits[s.at] : null;
         Array.prototype.slice.call(ui.root.querySelectorAll('.sd-proto-found, .sd-proto-found-on')).forEach(function (n) {
             n.classList.remove('sd-proto-found', 'sd-proto-found-on');
+            if (n.classList.contains('sd-proto-li')) n.removeAttribute('aria-current');
         });
         ui.searchCount.textContent = _sdProtoSearchCount();
         ui.searchRow.classList.toggle('sd-proto-search-none', !!(found && found.query !== '' && !found.hits.length));
@@ -88903,6 +88925,7 @@ const StyleDesigner = (function () {
             if (h.kind !== 'link') return;
             Array.prototype.slice.call(ui.list.querySelectorAll('.sd-proto-li[data-link="' + (h.frame + '|' + h.port).replace(/"/g, '') + '"]')).forEach(function (li) {
                 li.classList.add(hit === h ? 'sd-proto-found-on' : 'sd-proto-found');
+                if (hit === h) li.setAttribute('aria-current', 'true');
             });
         });
     }

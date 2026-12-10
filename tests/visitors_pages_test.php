@@ -39,12 +39,41 @@ function test_visitors_pages_key_folds_the_home_page()
 {
 	$home = array('ana-sayfa', 'Home');
 
-	foreach (array('', '/', 'index.php', 'https://example.com/', 'https://example.com', 'example.com/', '/Ana-Sayfa', 'home.html') as $address) {
+	foreach (array('/', 'index.php', 'https://example.com/', 'https://example.com', 'example.com/', '/Ana-Sayfa', 'home.html') as $address) {
 		pg_assert_same('', pg_visitor_page_key($address, $home), 'home alias: ' . $address);
 	}
 
 	pg_assert_same('ana-sayfa', pg_visitor_page_key('/ana-sayfa'), 'a name is a home name only when given');
 	pg_assert_same('ana-sayfa/alt', pg_visitor_page_key('/ana-sayfa/alt', $home), 'a path under a home name is its own page');
+}
+
+function test_visitors_pages_key_of_an_empty_name_is_no_page()
+{
+	$home = array('ana-sayfa');
+
+	// An empty stored landing name is a visit that never showed a page.
+	pg_assert_same(PG_VISITOR_PAGE_KEY_NONE, pg_visitor_page_key('', $home), 'an empty stored name');
+	pg_assert_same(PG_VISITOR_PAGE_KEY_NONE, pg_visitor_page_key('  ', $home), 'a blank stored name');
+	pg_assert_true(PG_VISITOR_PAGE_KEY_NONE !== '', 'not the root key');
+
+	// An empty path cut from a Google address is still the root.
+	pg_assert_same('', pg_visitor_page_key('https://www.example.com', $home), 'a bare Google address');
+	pg_assert_same('', pg_visitor_page_key(pg_gsc_page_label('https://www.example.com/', 'https://www.example.com/'), $home), 'the root Google page');
+}
+
+function test_visitors_pages_join_leaves_out_visits_without_a_page()
+{
+	$landing = array(
+		array('value' => '', 'visits' => 459),
+		array('value' => 'ana-sayfa', 'visits' => 359),
+	);
+	$views = array(array('page_name' => 'ana-sayfa', 'views' => 664));
+	$pages = array(array('page_id' => 1, 'page_name' => 'ana-sayfa', 'page_home' => 'yes', 'seo_score' => 80, 'scored' => 1));
+	$rows = pg_visitor_pages_join(array(), $landing, $views, $pages, 'https://www.example.com/', array('ana-sayfa'));
+
+	pg_assert_same(array(''), array_map('strval', array_keys($rows)), 'one row, the home page');
+	pg_assert_same(359, $rows['']['visits'], 'no more visits than views');
+	pg_assert_same(664, $rows['']['page_views']);
 }
 
 function test_visitors_pages_join_keeps_rows_one_side_alone_knows()
@@ -57,7 +86,7 @@ function test_visitors_pages_join_keeps_rows_one_side_alone_knows()
 	);
 	$landing = array(
 		array('value' => 'About-Us', 'visits' => 30, 'forms_submitted' => 2, 'orders_completed' => 1),
-		array('value' => '', 'visits' => 70, 'forms_submitted' => 0, 'orders_completed' => 3),
+		array('value' => '/', 'visits' => 70, 'forms_submitted' => 0, 'orders_completed' => 3),
 		array('value' => 'only-visits', 'visits' => 4, 'forms_submitted' => 0, 'orders_completed' => 0),
 	);
 	$views = array(

@@ -496,6 +496,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-198.md: What must be fixed before 2026.11.0 is released?
 - decisions-made-product-198.md: What did the owner see?
 - decisions-made-product-198.md: What is the fix, and what is not decided?
+- decisions-made-product-199.md: Where are the rules and the earlier parts?
+- decisions-made-product-199.md: What does "Connected" say for Google Analytics? (owner, 2026-12-10, channel message 1393, issue #14758)
+- decisions-made-product-199.md: How is a change in the average Google position written? (owner, 2026-12-10, channel message 1394, issue #14756)
+- decisions-made-product-199.md: What is "abroad" on the Visitor map card, and when does it show the world? (owner, 2026-12-10, channel message 1395 and said to the architect directly, issue #14751)
 - decisions-made-product-2.md: What happens to a guest order the payment service's message completes? (#2984)
 - decisions-made-product-2.md: Who pays a PayTR instalment's difference? (#3057)
 - decisions-made-product-2.md: Where does a page not on a visual design edit its layout file? (#3071)
@@ -509,6 +513,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-20.md: The country name an administrator edited wins (2026-11-02, #5650)
 - decisions-made-product-20.md: An imported bank statement can be deleted while nothing is recorded (2026-11-02, #5649)
 - decisions-made-product-20.md: A scan on an untracked product writes the count and says so (2026-11-02, #5788)
+- decisions-made-product-200.md: Where are the rules and the earlier parts?
+- decisions-made-product-200.md: Does the Visits tile count a visit that showed no page? (owner, 2026-12-10, channel message 1416, after issue #14755)
+- decisions-made-product-201.md: Where are the rules and the earlier parts?
+- decisions-made-product-201.md: Which wider uses of Pinegrap AI are built, and when? (owner, 2026-12-10, said to the architect directly)
+- decisions-made-product-201.md: Does a small setting get a table of its own? (owner, 2026-12-10, said to the architect directly)
 - decisions-made-product-21.md: Where are the rules and the earlier parts?
 - decisions-made-product-21.md: Clearing the performance log follows the activity log's rule (2026-11-03, #5843)
 - decisions-made-product-21.md: The Migration screen carries classic content only (2026-11-03, #6006)
@@ -1094,6 +1103,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-65.md: Where are the rules and the earlier parts?
 - decisions-made-schema-65.md: What does applying a stock count do with movements made while it was open? (owner, 2026-12-05, agent channel poll 47, message 574)
 - decisions-made-schema-65.md: What are the architect's readings, not his words?
+- decisions-made-schema-66.md: Where are the rules and the earlier parts?
+- decisions-made-schema-66.md: Where is the index verdict of a translated item address kept? (owner, 2026-12-10, channel message 1412, issue #13081)
 - decisions-made-schema-7.md: Where are the rules and the earlier parts?
 - decisions-made-schema-7.md: SMS campaign storage (#3847)
 - decisions-made-schema-7.md: A table for image versions (owner, 2026-10-31; columns #4202)
@@ -1658,7 +1669,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off
 - designer/design-colour-mode.md: A design's colour mode (style.style_color_mode, 11.0.186): light, dark or the system on <html>, the early script's order (a visitor's stored choice wins), canvas and Preview
 - designer/design-delete-template-parts.md: What a deleted design takes to the Recycle Bin besides its pages (TF7): its template's components and folders left empty, how they are told apart, how a restore brings them back
-- designer/design-live-pictures.md: Live pictures of templates and designs (the real page in a scaled, script-free frame), the preview address of a template page or tour, the tour page; what the browser side does
+- designer/design-live-pictures.md: Live pictures of templates and designs (the real page in a scaled, script-free frame): the box, the frame queue (two at a time), the template still's browser cache, the preview address
 - designer/design-template-bookshop-events.md: Bookshop template (1.3.0) events as records of a collection form, the Café way: New Event page, sample events dated from today, home and events lists from today on, no fixed dates
 - designer/design-template-feature-requirements.md: A template part whose `requires` its own `features` switch on opens with the template for a role 0 to 2 user (shop pages on a shop-off site)
 - designer/design-template-forum-blog.md: Forum template 1.3.0: the standard blog pages in the forum's look (blog, blog_post, blog_new, home_posts), the Blog Posts form and its samples, the post comments thread
@@ -1725,6 +1736,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/designer-publish-overview.md: Start file of the visual designer's Publish sheet and its Publish check: what they are, the decisions that bind them, their parts by label, which file holds each part
 - designer/designer-publish-sheet-held-row.md: The Publish sheet's held row: where the hold comes from (an open experiment's variant, a release bundle's draft, a draft waiting for a prototype link's approval), the labels and texts, Publish anyway
 - designer/designer-right-column.md: The designer's right column (Options and Design tabs, 336 px default, kept width, narrow form under 300 px) and the bottom panel's closed strip and remembered state
+- designer/designer-screens-without-side-bar.md: The designer's own screens without a coloured left-edge bar (side-stripe SS5 #14765): which rows are chosen, kind cards or states, the look each took in the --sd tokens, and what stays
 - designer/designer-select-similar-matcher.md: Why "Select similar" exists in the designer, what is never chosen, the pure matcher PGSelectSimilar.find() (ways of alike, places, left out), not across pages; SE1 #11530, SE2 #11649
 - designer/designer-shared-marks-drawing.md: The drawing of shared components and system widgets on the canvas, boards Q1 to Q4: nothing at rest, the frame and tag under the pointer and when chosen, the View switch "Shared parts"
 - designer/designer-side-by-side.md: "Side by side" in the designer's View menu (SS2, SS3): the switch, the row of canvas and two mirrors, its room, the heads, the chosen element followed, a click choosing, Edit at this size
@@ -1965,6 +1977,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/dashboard-v2-overview.md: The new dashboard as a whole: the per-person switch beside the untouched old dashboard, welcome.php's page branch, its files and bundles, SVG charts, refresh rules, string card ids
 - ui/dashboard-v2-salesmap-world.md: The Sales map card's world map when the home country has no region map: countries that sold shaded in four steps, tips, links, unknown countries
 - ui/dashboard-v2-status-card-look.md: New dashboard System Status card's look (2026-11-10): dash palette, score in the arc's sweep, light by card style, lights off keeps the twinkle, only failed checks in sight, Changes button
+- ui/dashboard-v2-visitmap-home.md: Visitor map card: home is the site's own country, "abroad" is measured against it, a foreign country 1.5 times ahead turns the card to the world map (#14751)
 - ui/dashboard-v2-visitmap-world.md: The Visitor map card's world map when no city can be placed (#8713): countries shaded in four steps, why shading, tips and keys, the card's hue, countries the map file has no outline for
 - ui/dashboard-welcome-card.md: The dashboard top card (welcome.php, .pg-clockbar): greeting on the left, time and date on the right in one full-width card; phone stacking, themes, ids the scripts read
 - ui/design-canvas-icon.md: The canvas's own icon (two sheets and a wave, owner 2026-11-20): pg_design_canvas_icon() in two colours, pg_design_canvas_icon_one_colour() (#9250), and where each form is shown
@@ -2123,8 +2136,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - visitors/page-clicks.md: Clicks and scroll depth counter (page_click_daily, #9902): row kinds, the beacon in page_view.php and its gate, the fold, the 200-element bound, figures, 400-day sweep, the hunt of 10214
 - visitors/record-pages-measured-today.md: How a record page (blog post, collection record) is measured as a page of its own: no reply wait, its own landing, ranked by title, its own SEO audit; the shared rules and where each part is
 - visitors/robots-txt-disallow-rules.md: robots.txt names no page: noindex pages get no Disallow line (#13079); which User-agent group the catch-all lines go into; the byte-identical guarantee.
+- visitors/search-console-screen-messages.md: Google Search Console screen and dashboard cards: when the tiles compare with the period before, the average position's change in places, and the messages its link, download and sitemap buttons leave
 - visitors/site-search-term-turkish-i.md: How a site search term is lower-cased for the rollup on a Turkish page (I becomes ı, İ becomes i) and elsewhere; why the four letters are not folded to one key (#13804)
 - visitors/translation-index-verdict.md: The "reviewed" policy's one rule for a translated page's robots meta, alternates and sitemap.xml: only the page's own words count; no kept answer means not offered; what drops or keeps it
+- visitors/translation-item-verdict.md: The reviewed policy's kept answer for an item address below a page (/blog-detay/<item>): page_item_translations, who writes, reads and drops it, the schema probe (#13081)
 - visitors/visitor-pmax-overflow-move.md: A visitors table split into months whose pmax holds over 50,000 rows gets its months back by the copy-and-rename move (kind split), started by the general job, no button (#13810)
 - visitors/web-vitals-ai-visibility-decisions.md: Decisions behind the page speed figures and the AI visibility view (owner 2026-11-02, #5040): privacy, where the beacon is off, derived data, table shapes, unverified bots, where the screens go
 - waf/security-scan-accounts-settings.md: Security Scan rules on accounts and settings: new staff account, new application key, world-writable core folder, risky PHP settings, PHP security fixes; places, severities, detail
@@ -2445,7 +2460,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-channel-screen.md: The Workspace channel screen as redrawn (C1–C8) and its card look (CL1-CL4, what it left alone): what every change keeps, the phone rules, who changes the design, where each part is
 - workspace/workspace-channel-summary-board-memory.md: The channel's Summary tab as cards (pinned message, Time spent) and the channel panes' empty states as a dashed card (CL3 #8703); Board look in workspace-channel-board-look.md
 - workspace/workspace-channel-timeline-card.md: The conversation timeline's card: head, the decision or note line, shortcut rows to what a message carries, where each row opens, pointer, keyboard, phone
-- workspace/workspace-channel-timeline-rail.md: The conversation timeline's upright rail (RL5, #13399): 34 px, no tube, 20 px under 992 px, its switch, the whole state, days flat, the quiet window, the counts, wheel and keys, the card at its left
+- workspace/workspace-channel-timeline-rail.md: The conversation timeline's upright rail (RL5, #13399): 34 px, 20 px under 992 px, its switch, the whole state, day names and their room at the top, the window, counts, wheel, keys, card
 - workspace/workspace-channel-timeline-zoom.md: The conversation timeline's zoom and movement: buttons in the well, Ctrl+wheel, Shift+wheel, pinch, the keys, where a strip opens, the zoom kept per channel
 - workspace/workspace-channel-timeline.md: Conversation timeline as an upright rail beside the conversation, with a switch (Channel info on the other tabs): days, runs as bars, writer colours, the window, the counts, the read, live updates
 - workspace/workspace-command-flow.md: The channel's flows in the composer's "/" list and /flow (/akış) (CC5 of channel-commands, #10301): which flows, read when, what a pick does, a typed name, the customer of a channel about one

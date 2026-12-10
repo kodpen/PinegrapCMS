@@ -16812,8 +16812,10 @@ html[data-bs-theme="dark"] .ws-group-icon {
   background: none;
   box-shadow: none;
 }
+/* Square ends: a round top on the 34 px port is a half circle that would
+   clip the corners of the first day's name standing there. */
 .ws-ctl-rail .ws-ctl-port {
-  border-radius: var(--pg-radius-round) var(--pg-radius-round) 0 0;
+  border-radius: 0;
   touch-action: none;
 }
 .ws-ctl-rail .ws-ctl-port.is-cut-l {

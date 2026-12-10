@@ -306,6 +306,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_erp_stock_count_scan_stock(); // 11.0.66
 	upgrade_2026_11_0_ws_share_links_board();    // 11.0.318
 	upgrade_2026_11_0_ws_convert_refused();      // 11.0.319
+	upgrade_2026_11_0_page_item_translations(); // 11.0.320
 
 }
 
@@ -2294,6 +2295,34 @@ function upgrade_2026_11_0_workspace_scheduled_anchor() {
 	db("UPDATE ws_scheduled_actions SET anchor = 'hidden' WHERE flow_id <> 0 AND anchor = ''");
 
 	install_note('Workspace: every scheduled action of the staff becomes a flow in the first minutes after this update, keeping its card, its history and its state; it is then changed on the flow canvas. Scheduled messages stay as they are.');
+
+}
+
+// What an item address answered the search engines in a language (2026.11.0,
+// 11.0.320; pg_tr_page_verdict_keep() and pg_tr_indexable() in
+// includes/translate/seo.php).
+//
+// page_translations keeps the reviewed policy's answer of a page's own
+// address under PRIMARY KEY (page_id, language), so an address below a page
+// (a record or a product on its own address, /blog-detay/<item>) had no row,
+// got no hreflang alternates and was left out of sitemap.xml's alternates.
+// One row per page, language and item: item is the address segment below
+// the page, decoded and lower-cased; indexable is 1 when the item drawn in
+// the language said index, 0 when it said noindex. Derived data like
+// page_translations: dropped with the page's answers and written again on
+// the item's next draw in the language. The code probes the table first, so
+// a site that has not run this step keeps not offering item addresses.
+function upgrade_2026_11_0_page_item_translations() {
+
+	install_create_table('page_item_translations', "CREATE TABLE page_item_translations (
+		page_id   INT UNSIGNED NOT NULL,
+		language  VARCHAR(16) NOT NULL,
+		item      VARCHAR(255) NOT NULL,
+		indexable TINYINT(1) UNSIGNED NOT NULL,
+		PRIMARY KEY (page_id, language, item)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note('Languages: a translated record or product page that may be indexed now names its language versions (hreflang) and is listed with them in sitemap.xml once it has been opened in that language.');
 
 }
 

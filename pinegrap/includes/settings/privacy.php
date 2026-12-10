@@ -181,7 +181,7 @@ $privacy_parts['cookies'] = array('html' => '
                                                 <input type="checkbox" class="pg-switch" value="1"' . ($cookie_consent ? ' checked="checked"' : '') . ' id="cookie_consent" name="cookie_consent" aria-describedby="cookie_consent_help"/>
                                                 <label class="pg-text-2" for="cookie_consent">' . lang('Ask visitors for cookie consent') . '</label>
                                             </div>
-                                            <div class="form-text" id="cookie_consent_help">' . lang('A small notice in the bottom-left corner lists the cookies the site uses. Necessary cookies are always on; Google Analytics, the visitor statistics cookies and the referral cookie start only after the visitor allows them. Turned off, every cookie is set as before.') . '</div>
+                                            <div class="form-text" id="cookie_consent_help">' . pg_privacy_cookie_consent_help(pg_ga_cookieless_active(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_lead_url('google_analytics', 'privacy', 'pgset-cookies')) . '</div>
                                         </div>
                                         <div class="pg-f-lg">
                                             <label for="cookie_consent_policy_url" class="form-label">' . lang('Cookie Policy Address') . '</label>

@@ -71,7 +71,7 @@ function connections_check_account($account, $liveform) {
 
 	} else {
 
-		$liveform->add_error(lang(array('string' => '{var:1} does not work: {var:2}', 'vars' => array(h($account['label']), connections_error_html($check['error'])))));
+		$liveform->add_error(lang(array('string' => '{var:1} does not work: {var:2}', 'vars' => array(h($account['label']), connections_error_html($check['error'], $account['provider'])))));
 
 	}
 
@@ -79,18 +79,41 @@ function connections_check_account($account, $liveform) {
 
 // An error text as the screen shows it: Google's answer for an API the
 // project has not turned on reads as a plain sentence with the API's enable
-// page, Google's own words kept under Details.
-function connections_error_html($text) {
+// page, and Google refusing the application's client ID or secret as the
+// place on Google's page to correct them; Google's own words are kept under
+// Details. $provider_key is the account's provider: only Google's errors
+// are read so.
+function connections_error_html($text, $provider_key = '') {
 
 	$disabled = pg_google_cloud_api_disabled($text);
 
-	if ($disabled === null) {
-		return h($text);
+	if ($disabled !== null) {
+		return h(lang(array('string' => 'The {var:1} is not turned on in your Google Cloud project.', 'vars' => $disabled['name']))) . '
+		<a href="' . h($disabled['url']) . '" target="_blank" rel="noopener noreferrer">' . h(lang('Turn it on')) . ' <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+		' . connections_error_details($text);
 	}
 
-	return h(lang(array('string' => 'The {var:1} is not turned on in your Google Cloud project.', 'vars' => $disabled['name']))) . '
-		<a href="' . h($disabled['url']) . '" target="_blank" rel="noopener noreferrer">' . h(lang('Turn it on')) . ' <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
-		<details class="mt-2"><summary>' . h(lang('Details')) . '</summary><div class="text-break">' . h($text) . '</div></details>';
+	if ($provider_key === 'google') {
+
+		$app = pg_connect_app('google');
+		$refused = pg_google_cloud_client_refused($text, is_array($app) ? $app['source'] : 'connect');
+
+		if ($refused !== null) {
+			return h($refused['text']) . '
+		<a href="' . h($refused['url']) . '">' . h(lang('Correct them')) . '</a>
+		' . connections_error_details($text);
+		}
+
+	}
+
+	return h($text);
+
+}
+
+// A provider's own words under a Details disclosure.
+function connections_error_details($text) {
+
+	return '<details class="mt-2"><summary>' . h(lang('Details')) . '</summary><div class="text-break">' . h($text) . '</div></details>';
 
 }
 
@@ -2079,7 +2102,14 @@ function connections_ago($timestamp) {
 
 }
 
-function connections_status_badge($status) {
+// An account's pill. An active row whose last error says the provider
+// refused the site's application (pg_connect_app_rejected()) stays active,
+// since connecting it again cannot help, but no longer reads Working.
+function connections_status_badge($status, $last_error = '') {
+
+	if (($status === 'active') && pg_connect_app_rejected($last_error)) {
+		return '<span class="pg-pill pg-tone-amber">' . h(lang('Application rejected')) . '</span>';
+	}
 
 	if ($status === 'active') {
 		return '<span class="pg-pill pg-tone-teal">' . h(lang('Working')) . '</span>';
@@ -2090,6 +2120,39 @@ function connections_status_badge($status) {
 	}
 
 	return '<span class="pg-pill pg-tone-gray">' . h(lang('Off')) . '</span>';
+
+}
+
+// Whether the provider refused the application on one of these accounts.
+function connections_app_rejected($accounts) {
+
+	foreach ((array) $accounts as $account) {
+		if (($account['status'] === 'active') && pg_connect_app_rejected($account['last_error'])) {
+			return true;
+		}
+	}
+
+	return false;
+
+}
+
+// An application's pill: Rejected by the provider while one of its accounts
+// says so, Ready, Off or Not set up.
+function connections_app_pill($app, $accounts, $provider) {
+
+	if (pg_connect_app_ready($app) && connections_app_rejected($accounts)) {
+		return '<span class="pg-pill pg-tone-amber">' . h(lang(array('string' => 'Rejected by {var:1}', 'vars' => $provider['label']))) . '</span>';
+	}
+
+	if (pg_connect_app_ready($app)) {
+		return '<span class="pg-pill pg-tone-teal">' . h(lang('Ready')) . '</span>';
+	}
+
+	if (is_array($app) && !$app['enabled']) {
+		return '<span class="pg-pill pg-tone-gray">' . h(lang('Off')) . '</span>';
+	}
+
+	return '<span class="pg-pill pg-tone-gray">' . h(lang('Not set up')) . '</span>';
 
 }
 
@@ -2284,6 +2347,10 @@ foreach ($providers as $provider_key => $provider) {
 	}
 
 	$accounts = isset($site_accounts[$provider_key]) ? $site_accounts[$provider_key] : array();
+
+	if (($app_state === 'ready') && connections_app_rejected($accounts)) {
+		$app_text = lang(array('string' => 'Rejected by {var:1}', 'vars' => $provider['label']));
+	}
 
 	$line = lang('Application') . ': ' . $app_text;
 
@@ -4853,12 +4920,12 @@ function connections_account_items($provider_key, $accounts, $connect_purpose, $
 					<div class="flex-grow-1 min-w-0">
 						<div class="d-flex flex-wrap align-items-center column-gap-3 row-gap-1">
 							<span class="fw-semibold text-break">' . pg_connections_screen_address_html($account['label']) . '</span>
-							' . connections_status_badge($account['status']) . '
+							' . connections_status_badge($account['status'], $account['last_error']) . '
 						</div>
 						<div class="pg-text-meta">' . h(implode(' · ', $purpose_labels)) . '</div>
 						<div class="pg-text-meta">' . h(implode(' · ', $meta)) . '</div>
 						' . (($account['last_error'] !== '')
-							? '<div class="alert theme-warning small py-3 mt-2 mb-0 text-break">' . connections_error_html($account['last_error']) . '</div>'
+							? '<div class="alert theme-warning small py-3 mt-2 mb-0 text-break">' . connections_error_html($account['last_error'], $provider_key) . '</div>'
 							: '') . '
 					</div>
 				</div>
@@ -4925,13 +4992,7 @@ function connections_provider_drawer($provider_key, $provider, $app, $accounts, 
 	$app_form = connections_app_form($provider_key, $provider, $app, $provider_draft, $can_seal, $redirect_uri);
 	$hint = connections_app_hint($app);
 
-	if ($ready) {
-		$app_pill = '<span class="pg-pill pg-tone-teal">' . h(lang('Ready')) . '</span>';
-	} elseif (is_array($app) && !$app['enabled']) {
-		$app_pill = '<span class="pg-pill pg-tone-gray">' . h(lang('Off')) . '</span>';
-	} else {
-		$app_pill = '<span class="pg-pill pg-tone-gray">' . h(lang('Not set up')) . '</span>';
-	}
+	$app_pill = connections_app_pill($app, $accounts, $provider);
 
 	$sub = lang('Account provider') . (count($accounts) ? ' · ' . lang(array('string' => '{var:1} connected', 'vars' => pg_format_number(count($accounts), 0))) : '');
 
@@ -5024,7 +5085,7 @@ function connections_service_page($id, $service, $row, $tile, $facts, $providers
 				<div class="pg-card-inner-row d-block">
 					<div class="d-flex flex-wrap align-items-center column-gap-3 row-gap-1">
 						<span class="fw-semibold text-break">' . pg_connections_screen_address_html($account['label']) . '</span>
-						' . connections_status_badge($account['status']) . '
+						' . connections_status_badge($account['status'], $account['last_error']) . '
 					</div>
 					' . $buttons . '
 				</div>';
@@ -5043,7 +5104,7 @@ function connections_service_page($id, $service, $row, $tile, $facts, $providers
 			<div class="mt-4">
 				<div class="pg-field-label">' . h(lang('Last error')) . '</div>
 				' . (($error !== '')
-					? '<div class="alert theme-warning small py-3 mb-0 text-break">' . connections_error_html($error) . '</div>'
+					? '<div class="alert theme-warning small py-3 mb-0 text-break">' . connections_error_html($error, $provider_key) . '</div>'
 					: '<div class="pg-text-2">' . h(lang('No error on file')) . '</div>') . '
 			</div>';
 
@@ -5155,13 +5216,7 @@ function connections_provider_page($provider_key, $provider, $row, $app, $accoun
 	$ready = pg_connect_app_ready($app);
 	$connect_purpose = !empty($provider['connect_purpose']) ? (string) $provider['connect_purpose'] : 'account';
 
-	if ($ready) {
-		$app_pill = '<span class="pg-pill pg-tone-teal">' . h(lang('Ready')) . '</span>';
-	} elseif (is_array($app) && !$app['enabled']) {
-		$app_pill = '<span class="pg-pill pg-tone-gray">' . h(lang('Off')) . '</span>';
-	} else {
-		$app_pill = '<span class="pg-pill pg-tone-gray">' . h(lang('Not set up')) . '</span>';
-	}
+	$app_pill = connections_app_pill($app, $accounts, $provider);
 
 	$account_rows = connections_account_items($provider_key, $accounts, $connect_purpose, $ready && $can_seal);
 	$hint = connections_app_hint($app);

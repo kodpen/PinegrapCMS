@@ -63,6 +63,18 @@ function test_video_facts_from_webm_and_edges()
 
 	pg_assert_same(1280, pg_video_facts_from($old)['width'], 'a half turn keeps the edges');
 
+	// Pixels that are not square (a PAL DVD, HDV): the width as a player
+	// shows it, with the turn after it.
+	$wide = "  Duration: 00:00:03.00, start: 0.000000\n"
+		. "  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 720x576 [SAR 16:15 DAR 4:3], 74 kb/s, 25 fps (default)\n";
+
+	pg_assert_same(array(768, 576), array_slice(array_values(pg_video_facts_from($wide)), 1, 2), 'SAR 16:15: shown 768 wide');
+
+	$hdv = "  Stream #0:0: Video: h264, yuv420p, 1440x1080, SAR 4:3 DAR 16:9, 25 fps\n"
+		. "    Side data:\n      displaymatrix: rotation of 90.00 degrees\n";
+
+	pg_assert_same(array(1080, 1920), array_slice(array_values(pg_video_facts_from($hdv)), 1, 2), 'SAR without brackets, then turned');
+
 	pg_assert_same(null, pg_video_facts_from("  Duration: 00:00:02.00\n  Stream #0:0: Audio: aac (LC), 44100 Hz\n"), 'no video stream');
 	pg_assert_same(null, pg_video_facts_from(''), 'nothing read');
 	pg_assert_same(null, pg_video_facts_from("file:/x: Invalid data found when processing input\n"), 'unreadable');
@@ -101,7 +113,7 @@ function test_video_frame_request_and_names()
 function test_video_args_read_only_files()
 {
 	$facts = pg_video_facts_args('/x/a.mp4', 'mov');
-	$frame = pg_video_frame_args('/x/a.mp4', 'matroska', 300, 320, '/c/1/320-x.webp.tmp1png');
+	$frame = pg_video_frame_args('/x/a.mp4', 'matroska', 300, 320, 180, '/c/1/320-x.webp.tmp1png');
 
 	foreach (array($facts, $frame) as $args) {
 		$at = array_search('-i', $args, true);
@@ -112,8 +124,12 @@ function test_video_args_read_only_files()
 	}
 
 	pg_assert_same('0.3', $frame[array_search('-ss', $frame, true) + 1], 'the time');
-	pg_assert_true(in_array('scale=320:-1:flags=bicubic,setsar=1', $frame, true), 'the width');
+	pg_assert_true(in_array('scale=320:180:flags=bicubic,setsar=1', $frame, true), 'the width and the height as shown');
 	pg_assert_same('file:/c/1/320-x.webp.tmp1png', end($frame), 'the PNG');
+
+	pg_assert_same(240, pg_video_frame_height(320, array('width' => 768, 'height' => 576)), 'height from the shown size');
+	pg_assert_same(569, pg_video_frame_height(320, array('width' => 1080, 'height' => 1920)), 'upright, rounded');
+	pg_assert_same(320, pg_video_frame_height(320, array('width' => 0, 'height' => 0)), 'no size: square');
 }
 
 function test_video_sweep_names()
@@ -319,6 +335,26 @@ function test_video_frame_real()
 		pg_assert_true(true, 'this ffmpeg does not turn a copy');
 	}
 
+	if (is_file($root . '/a.mp4')) {
+		// Pixels twice as wide as tall: the frame as a player shows it.
+		$wide = $root . '/wide.mp4';
+
+		if (pg_ffmpeg_run($binary, array('-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', $root . '/a.mp4', '-vf', 'setsar=2', '-c:v', 'libx264', '-an', $wide), 30)['code'] === 0) {
+			$frame = pg_video_frame($wide, 'wide', 0, $directory);
+			$size = ($frame['status'] === 'frame') ? @getimagesize($frame['path']) : false;
+			pg_assert_same(array(128, 36), is_array($size) ? array($size[0], $size[1]) : null, 'SAR 2: frame as shown');
+		}
+
+		// One picture under twelve seconds of sound (a song with its
+		// cover): nothing at 1 s, so the frame is the one at 0.
+		$still = $root . '/still.mp4';
+
+		if (pg_ffmpeg_run($binary, array('-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
+			'-f', 'lavfi', '-i', 'testsrc2=s=64x36:r=10:d=0.1', '-f', 'lavfi', '-i', 'sine=d=12', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', $still), 30)['code'] === 0) {
+			pg_assert_same('frame', pg_video_frame($still, 'still', 320, $directory)['status'], 'a picture shorter than the frame time: its first frame');
+		}
+	}
+
 	// An MP4's first box over nothing a demuxer reads: none, with a .skip.
 	$broken = $root . '/broken.mp4';
 	file_put_contents($broken, "\0\0\0\x18ftypisom\0\0\x02\0isomiso2" . str_repeat("\0", 200));
@@ -341,7 +377,7 @@ function test_video_codec_warning()
 {
 	$facts = array('ms' => 3000, 'width' => 64, 'height' => 36, 'video' => 'h264', 'audio' => 'aac');
 
-	foreach (array(array('h264', 'aac'), array('vp8', 'vorbis'), array('vp9', 'opus'), array('av1', ''), array('h264', 'mp3')) as $pair) {
+	foreach (array(array('h264', 'aac'), array('vp8', 'vorbis'), array('vp9', 'opus'), array('av1', ''), array('h264', 'mp3'), array('h264', 'flac'), array('vp9', 'flac')) as $pair) {
 		pg_assert_same('', pg_video_codec_warning(array_merge($facts, array('video' => $pair[0], 'audio' => $pair[1]))), $pair[0] . '/' . $pair[1] . ': played');
 	}
 

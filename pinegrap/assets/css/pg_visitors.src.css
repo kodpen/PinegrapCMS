@@ -389,13 +389,8 @@
     gap: .25rem .625rem;
     padding: .625rem .875rem;
     border: var(--pg-border-width) solid var(--pg-border-color-translucent);
-    border-inline-start: .25rem solid var(--pg-warning-ink);
     border-radius: var(--pg-radius);
     background: var(--pg-bg-body);
-  }
-
-  .pg-visitors-alert.is-quiet {
-    border-inline-start-color: var(--pg-danger-ink);
   }
 
   .pg-visitors-alert > .bi {
@@ -710,6 +705,11 @@
     margin: .75rem 0 1.5rem;
     font-size: .8125rem;
     color: var(--pg-fg-2);
+  }
+
+  /* The line under an empty Cities list: the visits note below keeps the gap. */
+  .pg-visitors-places-hint {
+    margin-bottom: 0;
   }
 
   .pg-visitors-split {

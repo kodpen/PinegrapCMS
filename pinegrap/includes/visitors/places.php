@@ -8,8 +8,11 @@
  * against return visits as another. Every figure comes from
  * pg_visitor_breakdown(), so the daily summary answers the days it holds.
  *
- * A visit carries a country and a city only once it gave a billing address,
- * so the lists say how many visits they know a place for.
+ * A visit's country comes from its connection (the edge's country header,
+ * a server variable or the IP country list) and its city from Cloudflare's
+ * CF-IPCity header only; a completed order replaces both with the billing
+ * address. The lists say how many visits they know a country for, and an
+ * empty Cities list says why it is empty.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -83,10 +86,11 @@ function pg_visitors_section_places(array $period, array $user)
             <div>
                 <h3 class="pg-visitors-places-heading">' . h(lang('Cities')) . '</h3>
                 ' . pg_visitors_bars($city_rows, array('label' => lang('Cities'))) . '
+                ' . pg_visitors_places_city_hint($known, $city_rows) . '
             </div>
         </div>
         <p class="pg-visitors-places-note">' . h(lang(array(
-            'string' => 'A place is known for {var:1} of {var:2} visits: it is saved from the billing address a visit gives.',
+            'string' => 'A country is known for {var:1} of {var:2} visits: it comes from the visitor\'s connection, and an order\'s billing address replaces it.',
             'vars'   => array(pg_format_number($known, 0), pg_format_number($total, 0)),
         ))) . '</p>
         <div class="pg-visitors-places-splits">
@@ -138,6 +142,28 @@ function pg_visitors_places_top(array $rows, $total, $limit, $label = null)
     }
 
     return $out;
+}
+
+/**
+ * The line under an empty Cities list while visits are located: a city is
+ * only stored from Cloudflare's CF-IPCity header (pg_geo_city()), which the
+ * zone sends once "Add visitor location headers" is on. The setting keeps
+ * Cloudflare's own English label. Pure apart from lang().
+ *
+ * @param int   $known     visits with a known country
+ * @param array $city_rows pg_visitors_places_top() rows of the cities
+ * @return string HTML, '' when a city exists or no visit is located
+ */
+function pg_visitors_places_city_hint($known, array $city_rows)
+{
+    if (((int) $known <= 0) || $city_rows) {
+        return '';
+    }
+
+    return '<p class="pg-visitors-places-note pg-visitors-places-hint">' . h(lang(array(
+        'string' => 'Cities are only recorded when the site runs behind Cloudflare with "{var:1}" turned on.',
+        'vars'   => 'Add visitor location headers',
+    ))) . '</p>';
 }
 
 /**

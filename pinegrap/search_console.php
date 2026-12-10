@@ -156,18 +156,26 @@ function search_console_percent($fraction, $decimals = 1) {
 }
 
 // The movement against the period before, coloured by whether it is good
-// news: more clicks is, a higher position number is not.
-function search_console_change($now, $before, $lower_is_better = false) {
+// news: more clicks is. The average position is a rank: its change is
+// worded in places ("up 2.1 places" for a smaller, better number), as on
+// Visitors and the dashboard card, so the words carry good or bad as well
+// as the colour.
+function search_console_change($now, $before, $is_position = false) {
 
-	if ($lower_is_better) {
+	if ($is_position) {
 
-		if (($now <= 0) || ($before <= 0)) {
+		$change = pg_gsc_position_change($now, $before);
+
+		if ($change === null) {
 			return '';
 		}
 
-		$difference = $now - $before;
-		$good = ($difference < 0);
-		$text = (($difference > 0) ? '+' : '') . pg_format_number($difference, 1);
+		$good = ($change['good'] === true);
+		$text = $change['text'];
+
+		if ($change['good'] === null) {
+			return '<span class="fg-secondary">' . h($text) . '</span>';
+		}
 
 	} else {
 
@@ -177,14 +185,21 @@ function search_console_change($now, $before, $lower_is_better = false) {
 			return '';
 		}
 
+		// A change that rounds to 0 % has no sign and no colour: "-0 %" read
+		// as a fall.
+		$percent = round(abs($change) * 100);
+
+		if ($percent == 0) {
+			return '<span class="fg-secondary">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(0, 0)))) . '</span>';
+		}
+
 		$good = ($change > 0);
 		// The sign stays outside the template, which Turkish words as %12.
-		$sign = ($change > 0) ? '+' : (($change < 0) ? '-' : '');
-		$text = $sign . lang(array('string' => '{var:1}%', 'vars' => pg_format_number(abs($change) * 100, 0)));
+		$text = (($change > 0) ? '+' : '-') . lang(array('string' => '{var:1}%', 'vars' => pg_format_number($percent, 0)));
 
 	}
 
-	$class = (abs($now - $before) < 0.00001) ? 'fg-secondary' : ($good ? 'fg-success' : 'fg-danger');
+	$class = $good ? 'fg-success' : 'fg-danger';
 
 	return '<span class="' . $class . '">' . h($text) . '</span>';
 

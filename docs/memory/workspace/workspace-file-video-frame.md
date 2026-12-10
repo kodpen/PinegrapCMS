@@ -5,7 +5,7 @@ module: video_frame
 ---
 
 ## What does a channel's MP4 or WebM look like?
-- Where the server reads frames, the message file card draws the video's frame (cut to a 16 / 9 box, `.ws-media-frame`) with a play mark in a round dark scrim in the middle and the length as a dark pill at the lower right ("0:42", "1:03:20"); the bar with the name, Preview and Download stays under it.
+- Where the server reads frames, the message file card draws the video's frame (cut to a 16 / 9 box, `.ws-media-frame`) with a play mark in a round dark scrim in the middle and the length as a dark pill at the lower right ("0:42", "1:03:20"; a length of 1-499 ms reads "0:01" and "Length: 1 second", as the PHP twins `pg_video_length_label()` / `pg_video_length_spoken()` do, fixed in #14777); the bar with the name, Preview and Download stays under it.
 - A click on the frame puts today's player in its place and plays it, focused. The channel loads no video bytes until then (`preload` none).
 - A group's tile (`groupTile()`, files sent together) draws the frame with the same marks; under "+N" the frame alone.
 - The Files tab's Videos draw the frame with the play mark in each tile; the length stands in the caption after the time.

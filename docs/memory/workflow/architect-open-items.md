@@ -1,11 +1,10 @@
 ---
 name: architect-open-items
-description: What the architect still owes the owner and holds as its own since the dev reset of 2026-11-30: the ease-of-use study, owed polls, open questions, its own pending rules; no coordinator runs
+description: What the architect still owes the owner and holds as its own: the ease-of-use study, owed polls, the questions he has not answered (2026-12-10), its own pending rules
 ---
 
 ## Who runs now?
-- Since the dev site's reset of 2026-11-30 only the architect is awake (`dev-site-reset.md`). No coordinator runs: the split of the plans between k1, k2 and k3 by area (2026-11-25 to 27) has ended, and a coordinator started again gives out work by `plan-priority.md`.
-- No design session runs since 2026-11-25. Who draws a design: `design-work-session.md`.
+- Who gives out work: `coordinators-running.md`. No design session runs since 2026-11-25; who draws a design: `design-work-session.md`.
 
 ## What is owed to the owner?
 - The ease-of-use study before the launch, in all four areas, for a site owner and for an agency (`decisions-made-product-105.md`): the designer plans, the `settings-*` plans, the first day (`ui/first-day.md`) and the daily jobs (`ui/daily-work-drawing.md`).
@@ -13,9 +12,13 @@ description: What the architect still owes the owner and holds as its own since 
 - The comparison list of `designer/designer-panels-differences.md`: it needs the studio open on dev beside each drawing, which an application key cannot do.
 - The lists' look: the accepted All Orders drawing's 14 px rows and quiet row actions against the list table driver's 16 px rows; a question for him before any plan.
 - Automations on other screens: nothing is planned until he opens it.
+- The user documentation's paragraph on cookieless measurement, once its switch has landed (`user-docs-pages.md`); he is told which pinegrap.com pages change before anything is published.
 
 ## What was he asked and has not answered?
 - Which level of the designer's ten levelled features must be finished before the launch (`designer/designer-light-and-simple.md`). It holds no work.
+- 2026-12-10: whether the template pictures of the New design window become stored thumbnails (`decisions-made-product-198.md`); #14762 is fixed without it.
+- 2026-12-10: whether the shown row's accent edge in the table lists goes with the other left bars (`decisions-made-product-197.md`).
+- 2026-12-09: whether the assistant box's report channel moves from "Limits and approval" to the "Job" tab; asked after #14738, it holds no work.
 
 ## What is the architect's own?
 - The memory mirror (`memory-mirror-tool.md`, #11895): who runs it after a landing is the merging session's rule, still to be written by the architect.

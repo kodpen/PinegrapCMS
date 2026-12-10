@@ -208,6 +208,7 @@ function _widget_cond_panel_run_js($script)
 	$stubs = "var _sharedDirty = {};\n"
 		. "var SW_DATE_FIELD_TOKENS = {};\n"
 		. "function _sdIsFilterChain() { return false; }\n"
+		. "function _sdVideoBindingDropsFrame() { return false; }\n"
 		. "var INSIDE = 7, KIND = 'catalog_item_view';\n"
 		. "function _isInsideSystemWidget(n) { return INSIDE; }\n"
 		. "function _getSystemWidgetRegionType(n) { return KIND; }\n"

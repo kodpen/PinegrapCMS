@@ -267,3 +267,29 @@ function test_ws_channel_tools_agent_of_reach_rows()
 	$body = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
 	pg_assert_contains('ws_channel_tools_agent_of(ws_agent_reach_rows($channel)', $body, 'the canvas and live page routes read the reaching rows');
 }
+
+// Pinegrap AI's mail tools read what Claude and the channel agents read over
+// the mail routes, under the same scope; they make nothing in a channel, so
+// the list of what is made there does not name them.
+function test_ws_channel_tool_list_mail_reads()
+{
+	$routes = array();
+
+	foreach (ws_api_routes() as $route) {
+		$routes[$route['id']] = $route;
+	}
+
+	foreach (array('workspace.mail_conversations.list', 'workspace.mail_conversations.get') as $id) {
+		pg_assert_true(isset($routes[$id]), $id . ' is declared');
+		pg_assert_same('workspace:read', $routes[$id]['scope'] ?? '', $id . ' reads under workspace:read');
+		pg_assert_true(($routes[$id]['mcp'] ?? true) !== false, $id . ' is an MCP tool');
+	}
+
+	foreach (array('list_mail', 'read_mail_conversation') as $name) {
+		pg_assert_true(in_array($name, ws_ai_tool_names(), true), $name . ' is a tool of Pinegrap AI');
+
+		foreach (ws_channel_tools() as $key => $tool) {
+			pg_assert_false(in_array($name, $tool['assistant_tools'], true), $key . ' does not name ' . $name);
+		}
+	}
+}

@@ -1,11 +1,11 @@
 ---
 name: no-side-stripe-places
-description: Which panel and Workspace places took the looks without a coloured left bar: cards of a kind (SS2 #14761) and chosen items (SS3) with their classes and aria
+description: Which panel and Workspace places took the looks without a coloured left bar: cards of a kind (SS2 #14761) and chosen items (SS3 #14787) with their classes and aria
 ---
 
 ## Which places took the looks?
 - The Workspace's cards of a kind (SS2 #14761): `workspace/workspace-cards-of-a-kind.md`.
-- Chosen items (SS3): the class sits in the markup beside the item's state class, and the item rule keeps no fill or edge of its own.
+- Chosen items (SS3 #14787): the class sits in the markup beside the item's state class, and the item rule keeps no fill or edge of its own.
   - Notes list's open note `.ws-nb-item.is-chosen`: `.pg-chosen`, `aria-current="true"` (`workspace/workspace-notes-list-layout.md`).
   - The `/` command's argument popup, the row Tab writes (`.ws-picker-next`): `.pg-chosen`, `aria-selected` (an option); once picked with the arrows the row's `.active` look of the `#` frame wins (`workspace/workspace-command-picker.md`).
   - The Calendar's chosen person `.ws-person-row.active` and the chat frame's open row (`.pg-chat-frame-row.active`, `chat_backend.src.js`): `.pg-chosen-fill`, `aria-current`.
@@ -15,5 +15,6 @@ description: Which panel and Workspace places took the looks without a coloured 
 
 ## What did SS3 leave as it was?
 - The side menu's raised fill and the shared `.pg-gather` line: neither is a bar. SS4 takes the states, SS6 the bars written in PHP screens.
+- Left in `backend.src.css` outside SS4's list: `.ws-side-subgroup`, `.ws-fwd`, `.ws-msg-quote:hover`, a keyframe (`0%, 35%`) and the list tables' shown row (owner's answer awaited).
 
 Related: docs/memory/ui/no-side-stripe.md, docs/memory/workspace/workspace-cards-of-a-kind.md

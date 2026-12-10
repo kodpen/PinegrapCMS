@@ -374,3 +374,63 @@ function test_workspace_canvas_attach_match_the_editors_model()
 	pg_assert_same($model['sounds'], $made['doc']['sounds'], 'the editor\'s model makes the same sounds');
 	pg_assert_same($model['layers'], $made['doc']['layers'], 'the editor\'s model makes the same layers');
 }
+
+// Two scenes sharing layer ids (a copied scene): a is at x 0 in the first
+// and at 200 in the second, b is attached to a in both at x 100.
+function workspace_canvas_attach_scenes_doc()
+{
+	$a = array('id' => 'a', 'type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 20, 'h' => 20);
+	$b = array('id' => 'b', 'type' => 'rect', 'x' => 100, 'y' => 100, 'w' => 20, 'h' => 20, 'att' => 'a');
+
+	return array(
+		'v'        => 1,
+		'artboard' => array('width' => 400, 'height' => 300, 'background' => '#ffffff'),
+		'motion'   => array('duration' => 4000),
+		'scene'    => 's1',
+		'scenes'   => array(
+			array('id' => 's1', 'name' => '', 'transition' => array('kind' => 'none', 'ms' => 500)),
+			array('id' => 's2', 'name' => '', 'transition' => array('kind' => 'none', 'ms' => 500), 'layers' => array(array('x' => 200) + $a, $b), 'background' => '#ffffff', 'duration' => 4000),
+		),
+		'layers'   => array($a, $b),
+	);
+}
+
+function test_workspace_canvas_attach_scene_switch_carries_nothing()
+{
+	$made = ws_canvas_edit_apply(workspace_canvas_attach_scenes_doc(), array(array('op' => 'scene', 'action' => 'choose', 'scene' => 's2')));
+	pg_assert_same('', $made['error'], 'the scene opens');
+	pg_assert_same(array(200, 100), array($made['doc']['layers'][0]['x'], $made['doc']['layers'][1]['x']), 'a follower of the scene opened stays where it stands: its target stands elsewhere in the scene left, which is no move');
+
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	// The editor's openScene(): M.sceneOpen() inside change(), which runs
+	// M.attachKeep().
+	$script = 'var M = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js') . ');' . "\n"
+		. 'var doc = ' . json_encode(workspace_canvas_attach_scenes_doc()) . ', before = M.clone(doc);' . "\n"
+		. 'M.sceneOpen(doc, "s2"); M.attachKeep(before, doc, null);' . "\n"
+		. 'console.log(JSON.stringify(doc.layers.map(function (l) { return l.x; })));';
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgattach');
+
+	if ($file === false) {
+		return;
+	}
+
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, 'the model ran: ' . implode("\n", array_slice($out, 0, 8)));
+	pg_assert_same(array(200, 100), json_decode(implode("\n", $out), true), 'the editor\'s model carries nothing over a scene switch either');
+}

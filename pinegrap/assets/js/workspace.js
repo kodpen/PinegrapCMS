@@ -1924,7 +1924,9 @@
 
     // A video's length as a clock: "0:42", "1:03:20" from an hour on. Pure.
     function videoClock(ms) {
-        var all = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+        // A video of half a second reads 0:01, not 0:00, as pg_video_length_label() does.
+        var length = Number(ms) || 0;
+        var all = length > 0 ? Math.max(1, Math.round(length / 1000)) : 0;
         var hours = Math.floor(all / 3600);
         var minutes = Math.floor((all % 3600) / 60);
         var seconds = all % 60;
@@ -1935,7 +1937,9 @@
 
     // The same length for a screen reader: "Length: 1 minute 3 seconds".
     function videoLengthSpoken(ms) {
-        var all = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+        // A video of half a second is said as "1 second", as pg_video_length_spoken() does.
+        var length = Number(ms) || 0;
+        var all = length > 0 ? Math.max(1, Math.round(length / 1000)) : 0;
         var parts = [];
         var say = function (value, one, many) {
             if (value) {
