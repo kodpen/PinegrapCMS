@@ -12,7 +12,7 @@ description: The content section of visitors.php: most viewed pages with records
 ## Where do the figures come from?
 - Views: `visitor_content_hourly`, read by `pg_visitors_content_read()`. A page is one row per `page_id` (per recorded name when 0, a deleted page); an item one row per `item_id`, whichever page showed it; the pages read holds `item_type = 'form'` rows too. Labels and links: `pg_visitor_label_content_rows()`, as the dashboard's content widget, then `pg_visitor_record_rows()`.
 - The window is cut by hour (`pg_visitors_content_window()`): the earlier period of a period ending today stops at the same hour, as the totals do.
-- Landing pages: `pg_visitor_breakdown('landing_page_name', ...)` 200 deep, folded by `pg_visitors_content_landing_rows()` (home aliases `''`, `/`, `index.php`, `example.com/` and every `page_home = 'yes'` name; the rest without regard to case), then cut to ten. Forms is `forms_submitted`, orders `orders_completed`.
+- Landing pages: `pg_visitor_breakdown('landing_page_name', ...)` 200 deep, folded by `pg_visitors_content_landing_rows()` (home aliases `/`, `index.php`, `example.com/` and every `page_home = 'yes'` name; an empty name is left out, `visit-without-page.md`; the rest without regard to case), then cut to ten. Forms is `forms_submitted`, orders `orders_completed`.
 - The earlier list is read 200 deep so a row new in the top still finds its figure; rows meet by item, page id or name (`pg_visitors_content_key()`).
 
 ## Why do views and visits not add up?
