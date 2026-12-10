@@ -11,7 +11,7 @@ module: files
 - `pg_image_editor_includes()` prints its ~19 KB `<script>` only once; called in a row, it landed in the first image's Action cell. DataTables sized the column by that text (3,341 px, a 4,688 px table) and the list search matched it ("css", "Kaydet"). The list prints it once before `</main>` (#5821), whenever it has a row: a quick edit rename can make any file an image (#14156).
 
 ## Are Recycle Bin files listed?
-- No. `pg_design_files_bin_where()` adds `files.folder NOT IN (bin and its sub-folders)` (`pg_recycle_bin_folder_ids()`) to the list and the count, and to Edit Design File's not-found gate. `select_folder()` leaves the bin out, so a Save posted the first folder and moved a private bin file to the public root (#5823). Restoring stays the bin's own job.
+- No. `pg_design_files_bin_where()` adds `files.folder NOT IN (bin and its sub-folders)` (`pg_recycle_bin_folder_ids()`) to the list and the count, and to the not-found gate of Edit Design File, Edit JS and Edit CSS (`edit_theme_css.php`, #14860: Save wrote over a binned file, Duplicate put an unrestorable copy in the bin). `select_folder()` leaves the bin out, so a Save posted the first folder and moved a private bin file to the public root (#5823). Restoring stays the bin's own job.
 
 ## How does Edit Design File pick its branch?
 - On the method (`$_SERVER['REQUEST_METHOD'] !== 'POST'` draws the form), not on `empty($_POST['name'])`: a POST with an empty name drew a blank form ("not on the disk", 0 B) and Delete never ran. Every read uses the gated `$id`, never `$_GET['id']` (#5822).

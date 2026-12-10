@@ -89,3 +89,16 @@ function test_edit_theme_css_does_not_open_an_unreadable_file()
 
 	pg_assert_true(($read !== false) && ($stop !== false) && ($read < $stop), 'an unreadable file stops the screen instead of opening empty');
 }
+
+// A design file moved to the Recycle Bin opened in Edit CSS from an old
+// link: Save wrote over the binned file and Duplicate put a copy in the bin
+// with no restore record. The record gate leaves the bin out, as Edit
+// Design File and Edit JS do, so it is "Record not found." (404).
+function test_edit_theme_css_leaves_the_recycle_bin_out()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
+
+	pg_assert_contains("db_item(\"SELECT id, name, folder, description, theme FROM files WHERE (id = '\" . \$id . \"') AND (design = '1')\" . pg_design_files_bin_where())", $source, 'the record gate leaves the bin and its sub-folders out');
+	pg_assert_true(strpos($source, 'pg_design_files_bin_where()') < strpos($source, 'if (!$_POST)'), 'both opening and saving are gated');
+	pg_assert_true(strpos($source, 'pg_design_files_bin_where()') < strpos($source, "output_error(lang('Record not found.')"), 'a binned file is not found');
+}
