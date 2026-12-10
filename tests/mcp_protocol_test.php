@@ -92,3 +92,12 @@ function test_mcp_read_message()
 	pg_assert_same(array('id' => 2, 'code' => -32600, 'message' => 'Invalid request: no method.'), pg_mcp_read_message('{"jsonrpc":"2.0","id":2}')['error']);
 	pg_assert_same(null, pg_mcp_read_message('{"jsonrpc":"2.0","id":1.5,"method":"ping"}')['error']['id'], 'an id that is no string or integer');
 }
+
+// An MCP request id is a string or an integer, never null: an answer under a
+// null id cannot be told from the answer to a message that could not be read.
+function test_mcp_read_message_refuses_a_null_request_id()
+{
+	pg_assert_same(array('id' => null, 'code' => -32600, 'message' => 'Invalid request: the id must be a string or a number.'), pg_mcp_read_message('{"jsonrpc":"2.0","id":null,"method":"tools/list"}')['error']);
+	pg_assert_same(array('accepted' => true), pg_mcp_read_message('{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}'), 'an error response under null is still accepted');
+	pg_assert_same(0, pg_mcp_read_message('{"jsonrpc":"2.0","id":0,"method":"ping"}')['id'], 'the id 0 is a request');
+}

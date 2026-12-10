@@ -487,6 +487,14 @@ function pg_mcp_read_message($raw) {
 
 	}
 
+	// A request's id is never null in MCP: an answer under null cannot be
+	// told from the answer to a body that could not be read at all.
+	if ($has_id && ($id === null)) {
+
+		return array('error' => array('id' => null, 'code' => -32600, 'message' => 'Invalid request: the id must be a string or a number.'));
+
+	}
+
 	return array(
 		'id'     => $id,
 		'has_id' => $has_id,
