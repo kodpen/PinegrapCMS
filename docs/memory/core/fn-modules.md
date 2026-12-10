@@ -169,7 +169,7 @@ description: Generated from the module field of the memory files: each includes/
 - `design_file_list_edit`: [[bug-hunt-areas-design-file-list-edit]], [[list-table-quick-edit-design-files]]
 - `design_later`: [[install-design-later]]
 - `design_leftovers`: [[bug-hunt-areas-design-leftovers]], [[design-delete-template-parts]]
-- `design_previews`: [[bug-hunt-areas-design-previews]], [[design-live-pictures]], [[design-preview-address]], [[design-tour-page]], [[designer-home-pictures]]
+- `design_previews`: [[bug-hunt-areas-design-previews]], [[bug-hunt-areas-new-design-template-tab]], [[design-live-pictures]], [[design-preview-address]], [[design-tour-page]], [[designer-home-pictures]]
 - `design_style_guide`: [[bug-hunt-areas-designer-accessibility-style-guide]], [[bug-hunt-designer-accessibility-style-guide]], [[bug-hunt-style-guide-theme]], [[design-style-guide-model]], [[designer-style-guide-rules]], [[designer-style-guide-sheet]]
 - `design_template_booking`: [[design-template-booking]]
 - `design_template_events`: [[design-template-events-key]]
