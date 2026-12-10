@@ -351,7 +351,8 @@
 - workspace-agent-replies.md: Replies over the API (parent_id on workspace.messages.create, parent_id on the message object) and "no answer needed" on Claude's answer route (no_answer): what each takes and refuses
 - workspace-agent-settings.md: Workspace agents card in Site Settings (Assistants and agents) and Workspace Settings: rows, drawers, field and button names, form by kind, what a save keeps, shared check and write [decision: decisions-made-panel-9.md]
 - workspace-ai-call-timeout.md: How long one Pinegrap AI model call may take (500 s, PG_AI_CALL_TIMEOUT 20-600), why it is no longer 55 s, what still cuts a call off, the levers to measure before changing limits [decision: here]
-- workspace-ai-reading-tools.md: What Pinegrap AI and the model assistants read beyond the asking channel (plan agent-reach): list_mail and read_mail_conversation (AR1), who reaches what, the reply draft, what is never done
+- workspace-ai-read-report.md: Pinegrap AI's read_report (agent-reach AR2): the reports and routes it reads, periods, the asker as the caller, a closed channel, figures only, the cash flow apart
+- workspace-ai-reading-tools.md: What Pinegrap AI and the model assistants read beyond the asking channel (agent-reach): list_mail, read_mail_conversation (AR1), read_report (AR2), who reaches what, the reply draft
 - workspace-ai-rewrite.md: "Rewrite with AI" in the Workspace composer (ai_write target ws_message): what the model reads, the button, Use as one undo step, tags kept, no AI mark
 - workspace-ai-token-counter.md: Pinegrap AI's daily token counter of the licence under the licence card's days and on the Pinegrap AI settings row: where the figure comes from, when it is asked again, when the day ends [decision: here]
 - workspace-ai-turn-calls.md: How ws_ai_step() makes one model turn's tool calls: answer, fail and decide last; a failed canvas, live page or page tool holds the turn's answer back; why
@@ -821,7 +822,7 @@
 - workspace-notes-import-upload.md: The notes import's upload: picked list, checks, unreadable files, XHR progress, cancel, reading step, focus, request_max cap, per-file sentences, session closed before staging
 - workspace-notes-import-zip-names.md: How the notes import reads zip entry names (UTF-8 flag, CP857 from Windows/7-Zip on a Turkish system, libzip's CP437 guess) and why "Toplantì notlarì" happened
 - workspace-notes-import.md: Notes brought in from other apps (workspace_notes_import.php, notes_import.php): Markdown/text or a zip staged, previewed, written in batches; how an export of ours updates its own note
-- workspace-notes-list-layout.md: My Notes list: a card beside the note card (widths, sticky, own scroll), its head, each note a .pg-list-row with a hairline, the open row's 3 px edge, bands that fold, the order [decision: decisions-made-workspace-53.md]
+- workspace-notes-list-layout.md: My Notes list: a card beside the note card (widths, sticky, own scroll), its head, each note a .pg-list-row with a hairline, the open row's chosen look, bands that fold, the order [decision: decisions-made-workspace-53.md]
 - workspace-notes-revision.md: A note's revision (ws_notes.revision, schema 11.0.84, PR #1663): which writes move it, the API's revision field and 409, the panel's revision, why code checks for the column, base kept
 - workspace-notes-slash-inserts.md: "/" in a note's writing box lists the box's own inserts (lists, quote, checklist, table, calculation, code block, highlight); where it opens, keys, undo, what it never does
 - workspace-notes-sources.md: Where an imported note came from (ws_note_sources, schema 11.0.86, PR #1812): the id per provider, how the import plan turns a known file into "same" or "update", when rows are written and dropped [decision: here]

@@ -1,0 +1,289 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for Pinegrap AI's report tool (includes/workspace/report_ai.php):
+ * read_report is named, offered and handled; its reports are the API's
+ * report routes under their own scopes; the periods and each route's query;
+ * the rights (a person without the report's panel right, a channel closed to
+ * Pinegrap AI, a scope the key lacks); the route run in this request with its
+ * state put back; figures only; nothing written.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_ENTRY')) {
+	define('PG_API_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/api/response.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+
+function workspace_ai_report_tools_source($file, $function)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+	return preg_match('/\nfunction ' . preg_quote($function, '/') . '\(.*?\n\}\n/s', $source, $match) ? $match[0] : '';
+}
+
+// A route answering as a report handler does, for the run below.
+function workspace_ai_report_tools_fake_handler($params)
+{
+	api_ok(array('from' => $params['from'] ?? null, 'scopes' => api_current_scopes(), 'method' => api_request_method()));
+}
+
+function workspace_ai_report_tools_fake_error($params)
+{
+	throw new Error('broken');
+}
+
+// The tool is Pinegrap AI's, offered by ws_ai_tools() and handled by
+// ws_ai_tool_run(), with flat arguments.
+function test_workspace_ai_report_tools_named_offered_handled()
+{
+	$tools = workspace_ai_report_tools_source('includes/workspace/ai.php', 'ws_ai_tools');
+	$run = workspace_ai_report_tools_source('includes/workspace/ai.php', 'ws_ai_tool_run');
+
+	pg_assert_true(in_array('read_report', ws_ai_tool_names(), true), 'read_report is named');
+	pg_assert_contains("case 'read_report':", $run, 'handled');
+	pg_assert_contains('ws_report_ai_tools($tool, ws_report_ai_offered($row, $asker))', $tools, 'offered behind its gate');
+
+	$tool = function ($name, $description, $properties, $required) {
+		return array('name' => $name, 'description' => $description, 'properties' => $properties, 'required' => $required);
+	};
+
+	pg_assert_same(array(), ws_report_ai_tools($tool, array()), 'no report, no tool');
+
+	$made = ws_report_ai_tools($tool, array('sales', 'vat'));
+
+	pg_assert_same(1, count($made));
+	pg_assert_same('read_report', $made[0]['name']);
+	pg_assert_same(array('report', 'period', 'by'), array_keys($made[0]['properties']), 'its arguments');
+	pg_assert_same(array('sales', 'vat'), $made[0]['properties']['report']['enum'], 'the enum is the reports offered');
+	pg_assert_same(array('report'), $made[0]['required']);
+	pg_assert_contains('Figures only', $made[0]['description']);
+	pg_assert_contains('Nothing is changed', $made[0]['description']);
+
+	foreach ($made[0]['properties'] as $key => $property) {
+		pg_assert_true(in_array($property['type'], array('string', 'integer', 'boolean'), true), $key . ' is flat');
+	}
+}
+
+// Each report is one of the API's report routes, under the scope that route
+// declares; the step's list is whole.
+function test_workspace_ai_report_tools_routes_and_scopes()
+{
+	$routes = array();
+
+	foreach (array_merge(api_schema(), erp_api_routes()) as $route) {
+		$routes[$route['id']] = $route;
+	}
+
+	$catalogue = ws_report_ai_catalogue();
+
+	pg_assert_same(array('sales', 'visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'lead_sources', 'cart_recovery', 'customer_value', 'delivery', 'vitals', 'seo_issues', 'not_found', 'aging', 'vat', 'profit', 'cash_flow'), array_keys($catalogue));
+
+	foreach ($catalogue as $key => $report) {
+		pg_assert_true(isset($routes[$report['route']]), $key . ': ' . $report['route'] . ' is declared');
+		pg_assert_same('GET', $routes[$report['route']]['method'] ?? '', $key . ' is a read');
+		pg_assert_same($routes[$report['route']]['scope'] ?? '', $report['scope'], $key . ' reads under its route\'s scope');
+		pg_assert_true(function_exists($routes[$report['route']]['handler'] ?? ''), $key . ': the handler is loaded');
+	}
+}
+
+// The reports a key's scopes reach; the ERP's only while it runs; none to
+// an MCP server's alias or a flow's job.
+function test_workspace_ai_report_tools_offered()
+{
+	pg_assert_same(array(), ws_report_ai_keys_for(array('workspace:read', 'tasks:read'), true), 'a key reading no report');
+	pg_assert_same(array('seo_issues', 'not_found'), ws_report_ai_keys_for(array('seo:read'), true));
+	pg_assert_same(array('aging', 'vat', 'profit'), ws_report_ai_keys_for(array('erp:read'), true), 'the cash flow needs its own scope');
+	pg_assert_same(array('cash_flow'), ws_report_ai_keys_for(array('erp_cash:read'), true));
+	pg_assert_same(array(), ws_report_ai_keys_for(array('erp:read', 'erp_cash:read'), false), 'the ERP switched off');
+	pg_assert_same(array('sales', 'cart_recovery', 'customer_value', 'delivery'), ws_report_ai_keys_for(array('orders:read'), false));
+
+	$asker = array('id' => 1, 'member' => true);
+
+	pg_assert_same(array(), ws_report_ai_offered(array('mcp_server_id' => 0), null), 'no asker');
+	pg_assert_same(array(), ws_report_ai_offered(array('mcp_server_id' => 3), $asker), 'an MCP server\'s alias');
+	pg_assert_same(array(), ws_report_ai_offered(array('assist_job_id' => 3), $asker), 'a flow\'s job');
+}
+
+// The periods, the last day never after today.
+function test_workspace_ai_report_tools_period()
+{
+	$today = '2026-03-10';
+
+	pg_assert_same(array('from' => '2026-02-09', 'to' => '2026-03-10', 'name' => 'last_30_days'), ws_report_ai_period('', $today), 'last 30 days when left out');
+	pg_assert_same(array('from' => '2026-03-04', 'to' => '2026-03-10', 'name' => 'last_7_days'), ws_report_ai_period('Last_7_Days', $today));
+	pg_assert_same(array('from' => '2026-03-01', 'to' => '2026-03-10', 'name' => 'this_month'), ws_report_ai_period('this_month', $today));
+	pg_assert_same(array('from' => '2026-02-01', 'to' => '2026-02-28', 'name' => 'last_month'), ws_report_ai_period('last_month', $today));
+	pg_assert_same(array('from' => '2026-01-01', 'to' => '2026-03-10', 'name' => 'this_year'), ws_report_ai_period('this_year', $today));
+	pg_assert_same(array('from' => '2025-01-01', 'to' => '2025-12-31', 'name' => 'last_year'), ws_report_ai_period('last_year', $today));
+	pg_assert_same(array('from' => '2025-12-01', 'to' => '2025-12-31', 'name' => '2025-12'), ws_report_ai_period('2025-12', $today), 'a month');
+	pg_assert_same(array('from' => '2026-03-01', 'to' => '2026-03-10', 'name' => '2026-03'), ws_report_ai_period('2026-03', $today), 'this month as a month');
+	pg_assert_same(array('from' => '2025-12-01', 'to' => '2025-12-31', 'name' => 'last_month'), ws_report_ai_period('last_month', '2026-01-31'), 'last month across a year');
+
+	pg_assert_true(isset(ws_report_ai_period('2026-04', $today)['error']), 'a month to come');
+	pg_assert_true(isset(ws_report_ai_period('2026-13', $today)['error']), 'no such month');
+	pg_assert_true(isset(ws_report_ai_period('yesterday', $today)['error']), 'not a period');
+	pg_assert_true(isset(ws_report_ai_period(array('x'), $today)['error']) === false, 'an array is left out');
+}
+
+// Each route's query, as a client would send it.
+function test_workspace_ai_report_tools_query()
+{
+	$month = array('from' => '2026-03-01', 'to' => '2026-03-10');
+	$year = array('from' => '2025-01-01', 'to' => '2025-12-31');
+
+	pg_assert_same(array('from' => '2026-03-01', 'to' => '2026-03-10', 'interval' => 'day'), ws_report_ai_query('sales', $month, ''));
+	pg_assert_same('month', ws_report_ai_query('sales', $year, '')['interval'], 'a year by month');
+	pg_assert_same('channel', ws_report_ai_query('visitors', $month, '')['by'], 'visitors by channel when left out');
+	pg_assert_same('country', ws_report_ai_query('visitors', $month, 'country')['by']);
+	pg_assert_same(array('from' => '2026-03-01', 'to' => '2026-03-10'), ws_report_ai_query('lead_sources', $month, ''));
+	pg_assert_same(array('month' => '2026-03', 'period' => 'month'), ws_report_ai_query('delivery', $month, ''));
+	pg_assert_same(array('month' => '2025-12', 'period' => 'year'), ws_report_ai_query('delivery', $year, ''));
+	pg_assert_same(array('since' => '2026-03-01', 'sort' => 'hits', 'limit' => '30'), ws_report_ai_query('not_found', $month, ''));
+	pg_assert_same(array('direction' => 'sales', 'as_of' => '2026-03-10'), ws_report_ai_query('aging', $month, ''));
+	pg_assert_same('purchase', ws_report_ai_query('aging', $month, 'purchase')['direction']);
+	pg_assert_same(array(), ws_report_ai_query('customer_value', $month, ''), 'its own periods');
+	pg_assert_same(array(), ws_report_ai_query('seo_issues', $month, ''), 'no period');
+	pg_assert_same($month, ws_report_ai_query('cash_flow', $month, ''));
+}
+
+// Figures only: no customer, account or referring address; no cursor.
+function test_workspace_ai_report_tools_figures_only()
+{
+	$value = ws_report_ai_figures('customer_value', array('customers' => 4, 'names_shown' => true, 'top' => array('all' => array(array('name' => 'Ayşe')))));
+
+	pg_assert_same(array('customers' => 4), $value, 'top customers left out');
+
+	pg_assert_same(array('total' => 10), ws_report_ai_figures('aging', array('total' => 10, 'accounts' => array(array('title' => 'Acme')))), 'aging accounts left out');
+	pg_assert_same(array('products' => array()), ws_report_ai_figures('profit', array('products' => array(), 'accounts' => array(array('title' => 'Acme')))), 'profit accounts left out');
+
+	$missing = ws_report_ai_figures('not_found', array('data' => array(array('path' => '/old', 'hits' => 3, 'referrer' => 'https://x.example/?mail=a@b.c')), 'page' => array('has_more' => true, 'next_cursor' => 'abc')));
+
+	pg_assert_same(array('data' => array(array('path' => '/old', 'hits' => 3)), 'has_more' => true), $missing, 'referrer and cursor left out');
+	pg_assert_same(array('periods' => array()), ws_report_ai_figures('sales', array('periods' => array())), 'a report of figures as it is');
+}
+
+// The pages and products of SEO findings become known records.
+function test_workspace_ai_report_tools_seen_tags()
+{
+	$tags = ws_report_ai_seen_tags(array('data' => array(
+		array('entity_type' => 'page', 'entity_id' => 4),
+		array('entity_type' => 'product', 'entity_id' => 9),
+		array('entity_type' => 'page', 'entity_id' => 4),
+		array('entity_type' => 'user', 'entity_id' => 2),
+	)));
+
+	pg_assert_same('<#page:4> <#product:9>', $tags);
+}
+
+// A person without the report's panel right: the key's scopes narrowed to
+// what they may delegate leave the report out, and the answer says so.
+function test_workspace_ai_report_tools_rights_person()
+{
+	$key = array('orders:read', 'visitors:read', 'seo:read', 'workspace:write');
+	$user = array('id' => 5, 'username' => 'u', 'role' => 3, 'manage_ecommerce' => false, 'manage_contacts' => false, 'manage_forms' => false, 'manage_visitors' => 'no');
+	$visitors = $user;
+	$visitors['manage_visitors'] = 'yes';
+
+	$scopes = api_effective_scopes($key, $user);
+
+	pg_assert_false(api_has_scope($scopes, 'visitors:read'), 'a user without the visitors right');
+	pg_assert_false(api_has_scope($scopes, 'seo:read'), 'a user is not a manager');
+	pg_assert_false(api_has_scope($scopes, 'orders:read'), 'a user without the commerce right');
+	pg_assert_true(api_has_scope(api_effective_scopes($key, $visitors), 'visitors:read'), 'given the visitors right');
+
+	$refusal = ws_report_ai_refusal(403, null, 'traffic');
+
+	pg_assert_contains('may not open the traffic report in the panel', $refusal);
+	pg_assert_contains('do not guess', $refusal);
+	pg_assert_contains('could not be read: Choose a month.', ws_report_ai_refusal(422, array('error' => array('message' => 'Choose a month.')), 'vat'));
+
+	$read = workspace_ai_report_tools_source('includes/workspace/report_ai.php', 'ws_report_ai_read');
+
+	pg_assert_contains('api_load_owner((int) $asker[\'id\'])', $read, 'the asker is the caller');
+	pg_assert_contains('ws_report_ai_scopes($owner)', $read, 'under the key narrowed to the asker');
+	pg_assert_contains('ws_report_ai_route_run($route, $query, $scopes)', $read);
+	pg_assert_contains('in_array($key, ws_report_ai_offered($row, $asker), true)', $read, 'the gate again at each call');
+	pg_assert_contains('api_effective_scopes(', workspace_ai_report_tools_source('includes/workspace/report_ai.php', 'ws_report_ai_scopes'));
+
+	$cash = workspace_ai_report_tools_source('includes/workspace/report_ai.php', 'ws_report_ai_cash_flow');
+
+	pg_assert_contains('erp_api_owner_from($owner)[\'cash\']', $cash, 'the cash right of the asker');
+}
+
+// A channel closed to Pinegrap AI, a guest's room: no report.
+function test_workspace_ai_report_tools_rights_channel()
+{
+	pg_assert_true(ws_report_ai_channel_passes(null), 'a note');
+	pg_assert_false(ws_report_ai_channel_passes(array('id' => 4, 'kind' => 'channel', 'ai_access' => 2)), 'closed to Pinegrap AI');
+	pg_assert_false(ws_report_ai_channel_passes(array('id' => 5, 'kind' => 'guest', 'ai_access' => 1)), 'a guest\'s room');
+	pg_assert_same(null, ws_report_ai_request_channel(array('note_id' => 3, 'channel_id' => 9)), 'a note has none');
+
+	$read = workspace_ai_report_tools_source('includes/workspace/report_ai.php', 'ws_report_ai_read');
+
+	pg_assert_contains('ws_report_ai_channel_passes(ws_report_ai_request_channel($row))', $read);
+	pg_assert_contains('ws_ai_loop_channel_allowed($channel)', workspace_ai_report_tools_source('includes/workspace/report_ai.php', 'ws_report_ai_channel_passes'), 'and the model assistant answering');
+}
+
+// A scope the key lacks refuses; a handler's answer is caught, never sent;
+// the request's own state is put back.
+function test_workspace_ai_report_tools_route_run()
+{
+	$route = array('id' => 'test.report', 'method' => 'GET', 'path' => '/test/report', 'scope' => 'visitors:read', 'handler' => 'workspace_ai_report_tools_fake_handler',
+		'params' => array(array('name' => 'from', 'in' => 'query', 'type' => 'datetime')));
+
+	api_request_method('POST');
+	api_current_scopes(array('orders:read'));
+
+	$lacking = ws_report_ai_route_run($route, array('from' => '2026-03-01'), array('orders:read'));
+
+	pg_assert_same(403, $lacking['status'], 'a scope the key lacks');
+
+	$done = ws_report_ai_route_run($route, array('from' => '2026-03-01'), array('visitors:read'));
+
+	pg_assert_same(200, $done['status']);
+	pg_assert_same(array('visitors:read'), $done['body']['scopes'], 'run under the scopes given');
+	pg_assert_same('GET', $done['body']['method'], 'as a GET');
+	pg_assert_true($done['body']['from'] !== null, 'the query validated');
+	pg_assert_same('POST', api_request_method(), 'the method put back');
+	pg_assert_same(array('orders:read'), api_current_scopes(), 'the scopes put back');
+	pg_assert_false(api_send_capture(), 'the capture put back');
+
+	$refused = ws_report_ai_route_run($route, array('from' => 'not a date'), array('visitors:read'));
+
+	pg_assert_same(422, $refused['status'], 'the route\'s own validation');
+
+	$route['handler'] = 'workspace_ai_report_tools_fake_error';
+	$broken = ws_report_ai_route_run($route, array(), array('visitors:read'));
+
+	pg_assert_same(500, $broken['status'], 'a fault is an error, not a crash');
+	pg_assert_same(array('orders:read'), api_current_scopes());
+
+	api_current_scopes(array());
+}
+
+// Nothing is written, and no application is left set on the request.
+function test_workspace_ai_report_tools_read_only()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+
+	pg_assert_same(0, preg_match('/\b(INSERT|UPDATE|DELETE|REPLACE)\s/', $source), 'no write');
+	pg_assert_same(0, preg_match('/api_current_app\(\s*\$/', $source), 'api_current_app() never set');
+	pg_assert_contains("case 'read_report':\n            return ws_report_ai_read(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php'));
+}

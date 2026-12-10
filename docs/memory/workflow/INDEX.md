@@ -310,6 +310,7 @@
 - bug-hunt-areas-erp-account-prices-quote-templates.md: The bug hunt in an ERP account's own prices and the quote templates (2026-12-04): three faults fixed, one issue opened (#13176), what was read clean [decision: decisions-made-product-9.md]
 - bug-hunt-areas-erp-accounts-import-forms.md: The bug hunt of the ERP account forms, quick add, the accounts list, the accounts CSV import and the tax number lookup (2026-12-04): what it fixed, what it read clean
 - bug-hunt-areas-erp-aging-overdue-reminders.md: The bug hunt of ERP aging, due dates and the overdue reminders (2026-12-04): what it fixed, what was read clean, what became an issue
+- bug-hunt-areas-erp-api-reports.md: The bug hunt of the ERP reports through the API (2026-12-10): profit, cash flow, cash forecast, late fee and dashboard routes; what it fixed, read clean and left
 - bug-hunt-areas-erp-bank-statement-lines.md: The bug hunt in ERP bank statement lines, matching and suggestions (agent channel request 3141, 2026-11-26): what was fixed, what was read clean, what is left
 - bug-hunt-areas-erp-cash-vat-reports.md: Bug hunt of the ERP money reports (2026-12-04): cash forecast, cash flow, VAT report, account reconciliation; what was fixed, what read clean, what was left
 - bug-hunt-areas-erp-cheques.md: The bug hunt of ERP cheques and promissory notes (2026-11-26, PR #11844): the five faults fixed, the product question asked, what was read clean and what was left [decision: here]
@@ -418,6 +419,7 @@
 - bug-hunt-areas-installer-continued-run.md: Bug hunt of the installer's continued run (2026-12-01): an installation stopped half-way and opened again, its owed last steps and result screen; four faults fixed, what read clean
 - bug-hunt-areas-integrations-settings-fold.md: Bug hunt of Site Settings › Integrations folded rows (integrations_settings_fold.php, 2026-12-09): a failing Google reviews read, a refused upload folder and a 0-day retention fixed; what read clean
 - bug-hunt-areas-invoices-pdf-documents.md: The bug hunt of order documents made as PDF or print pages (area 38, #11434, 2026-11-24): four faults fixed, what was read clean, what was left
+- bug-hunt-areas-item-index-verdict.md: Bug hunt of item addresses and their index verdict per language and the bare item page's noindex (#14778), 2026-12-10: no fault found, what read clean, what was left
 - bug-hunt-areas-iyzico-driver.md: Bug hunt of the iyzico payment drivers (2026-12-05): Pay With Iyzico completing unpaid orders, nameless basket items, a protected currency without a rate; what read clean
 - bug-hunt-areas-kargonomi-driver.md: Bug hunt of the Kargonomi label driver (2026-12-05, #13670): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-key-code-list-edit.md: Bug hunt of the All Key Codes list and its quick edit (2026-12-06): the two faults fixed, what was read clean and what was left
@@ -798,6 +800,7 @@
 - bug-hunt-areas-visitor-statistics.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
 - bug-hunt-areas-visitor-texts.md: Hunt of the visit's referring address and browser kept once in visitor_texts: what was read (writer, race, prune, readers, escaping), the referrer link fixed on Visit Details, what was read clean
 - bug-hunt-areas-visitors-table-retention.md: The bug hunt of the visitors table retention (2026-12-08, #14301): which rows and tables visitor_retention.php removes and which never; one fault fixed, what read clean
+- bug-hunt-areas-visits-no-page.md: Bug hunt of visits that showed no page (2026-12-10): the empty landing name of #14789 and the Visits tile's "N of them saw no page" of #14805; no fault found, what was read and what is left
 - bug-hunt-areas-volunteer-documents-events.md: Bug hunt of a volunteer's document upload and the volunteer events (2026-12-08): two faults fixed in volunteer_documents.php, what read clean in volunteer_events.php
 - bug-hunt-areas-volunteer-hours.md: Bug hunt of volunteer check-in and hours (2026-12-06, PR #13879): what it fixed in volunteer_hours.php, the issues it opened, what read clean [decision: decisions-made-product-172.md]
 - bug-hunt-areas-volunteer-shifts-tab.md: Bug hunt of a volunteer programme's Shifts tab (2026-12-06, PR #14146): the board, the place filter, Add shift, a shift's drawer; four faults fixed, what read clean

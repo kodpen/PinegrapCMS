@@ -5255,8 +5255,8 @@ a.link-top-row {
 #notifications .pg-bell-run .pg-gather-line {
   align-items: center;
   margin: 0 20px 0 59px;
-  padding: 3px 0 3px 10px;
-  border-left: 2px solid var(--pg-border-color-translucent);
+  padding-block: 3px;
+  padding-inline: 12px 0;
 }
 #notifications .pg-bell-run .pg-bell-title {
   flex: 1;
@@ -10493,14 +10493,9 @@ html:has(.mpp-bulk:not(.d-none)) {
   background: var(--pg-tint);
   color: var(--pg-fg-body);
 }
-/* The section under the reading line. Marked by weight, a tint and an edge
-   rather than by a fill: the rail sits beside twelve cards that all carry
-   tints of their own, and a filled row would read as a thirteenth. */
-.pg-settings-link.is-active {
-  background: var(--pg-tint-strong);
-  box-shadow: inset 2px 0 0 var(--pg-primary);
-  font-weight: 600;
-}
+/* The section under the reading line carries .pg-chosen-fill (Look A's
+   "Chosen item": the accent's light fill and the heavier name) and
+   aria-current, set by the rail's script; its icon takes the accent. */
 .pg-settings-link.is-active i {
   opacity: 1;
   color: var(--pg-primary);
@@ -15159,11 +15154,11 @@ button.ws-thread-bar:focus-visible {
 .ws-channel-link:hover {
   background: var(--pg-bg-2);
 }
+/* The open row: a row outside the side menu (the chat frame's list)
+   carries .pg-chosen-fill, Look A's "Chosen item" fill; the side menu
+   draws its own raised fill below. */
 .ws-channel-link.active {
-  background: rgba(var(--ws-accent-rgb), .16);
   color: var(--pg-fg-emphasis);
-  font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--ws-accent);
 }
 .ws-channel-link .ws-pin {
   display: none;
@@ -21385,10 +21380,8 @@ a.ws-chip-message:hover,
   color: var(--pg-fg-2);
 }
 /* The argument popup after a command picks no row by itself; the row Tab
-   writes carries a mark, and the keys are named under the list. */
-.ws-picker-item.ws-picker-next {
-  box-shadow: inset 2px 0 0 var(--pg-primary);
-}
+   writes carries .pg-chosen (Look A's "Chosen item") beside
+   .ws-picker-next, and the keys are named under the list. */
 .ws-picker-keys {
   padding: .25rem .65rem;
   border-top: 1px solid var(--pg-border-color);
@@ -27419,12 +27412,9 @@ button.ws-cal-more {
   color: var(--pg-fg-body);
   font-size: .84rem;
 }
-.ws-person-row:hover,
-.ws-person-row.active {
+/* The chosen person carries .pg-chosen-fill (Look A's "Chosen item"). */
+.ws-person-row:hover {
   background: var(--ws-soft);
-}
-.ws-person-row.active {
-  box-shadow: inset 3px 0 0 var(--ws-accent);
 }
 .ws-person-row .avatar {
   --bs-avatar-size: 1.8rem;
@@ -29795,9 +29785,9 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 /* A note's row is a .pg-list-row (workspace.js, drawItem()) with a hairline
    under it, square in the card: the open note is the chosen row, set in
-   6 px from the card's sides with the chip's corners, the raised fill and
-   a 3 px accent line at its start that follows the corner; its ⋯ stays
-   shown. Its text stays where an unchosen row's stands.
+   6 px from the card's sides with the chip's corners and .pg-chosen
+   (Look A's "Chosen item": the accent's light fill and a 1 px frame in
+   it); its ⋯ stays shown. Its text stays where an unchosen row's stands.
    Scoped to the list so it outweighs .pg-list-row, defined later. */
 .ws-nb-list .ws-nb-item {
     padding: 12px;
@@ -29815,11 +29805,6 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     padding-inline: 10px 6px;
     border-bottom-color: transparent;
     border-radius: var(--pg-radius-chip);
-    background: var(--pg-thumb);
-    box-shadow: inset 3px 0 0 var(--pg-accent), var(--pg-thumb-shadow);
-}
-[dir="rtl"] .ws-nb-list .ws-nb-item.is-chosen {
-    box-shadow: inset -3px 0 0 var(--pg-accent), var(--pg-thumb-shadow);
 }
 /* In a folder, set in 30 px: the chosen row's text stays there too. */
 .ws-nb-list .ws-nb-group-body > .ws-nb-item.is-chosen {

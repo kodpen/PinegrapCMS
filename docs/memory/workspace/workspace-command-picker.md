@@ -12,7 +12,7 @@ description: What ws_commands($viewer) gives the / picker, /help, palette and AP
 ## How does the argument popup work? (assets/js/workspace.js)
 - `pickerCheck()` → `commandArgument(before)`: entry from the typed name, word being typed, expected arg. Each word or chip fills the next arg; a `multiple` one keeps the rest. A leading text (/task's title) takes words; then `extras` = the `anywhere` args the line lacks (`commandExtras()`). Poll options start at `|`. Not while editing.
 - Picker mode `arg` (`openArgument()`): people → `BOOT.people` (+ departments for /task); task → `ws_ref_search` type task, written "G-42 "; products → a chip; dates/estimates/priorities/statuses/kinds → `BOOT.command_values` by folded prefix. /task extras: `@`, the top days, `~`, `!`, `#`.
-- Keys: no row picked at first (row 0 marked `.ws-picker-next`, footer "Tab: write · ↑↓: choose · Esc: close"). Tab writes the marked row plus a space; Enter writes only an arrow-picked row, else sends. Esc dismisses that arg; Tab (`commandTab()`) brings it back.
+- Keys: no row picked at first (row 0 marked `.ws-picker-next` with the "Chosen item" look `.pg-chosen` and `aria-selected="true"`, no edge line since SS3, footer "Tab: write · ↑↓: choose · Esc: close"). Tab writes the marked row plus a space; Enter writes only an arrow-picked row, else sends. Esc dismisses that arg; Tab (`commandTab()`) brings it back.
 - `drawCommandStrip()` (`.ws-cmd-strip`): typed name, args `<required>` `[optional]`, current ones highlighted, "e.g. …".
 - Known: the / picker can open while a message is edited, where no command runs (`pickerCheck()` does not look at `editing`). A saved reply whose body is a command comes into the box as text and runs when sent; that stays (plan channel-commands).
 

@@ -81,6 +81,7 @@
 - panel-ask-assistant.md: Plan (owner 2026-12-10), not given out before the launch: "Ask the assistant" on every panel screen, a drawer that asks Pinegrap AI or Claude about the screen's record or list; steps PA1-PA4
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
+- pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - product-name-field.md: Plan (owner 2026-12-01): the product screen's "Short Description" box is called "Product Name" and comes first, before "Product ID / SKU"; label and order only; one step, PN1
 - product-picture-tiles-screens.md: Plan product-picture-tiles: its screens in words by the drawing's boards: card, tile states, menu, options sheet, status line, variant strip
 - product-picture-tiles-steps.md: Plan product-picture-tiles: what each step PT1-PT7 changes, where, and what it leaves to the next

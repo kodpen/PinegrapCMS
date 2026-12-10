@@ -2175,6 +2175,18 @@ function connections_state_pill($state) {
 
 }
 
+// A list row's pill: the row's own words when it carries them (Google
+// Analytics' two-part state, pg_ga_two_part_state()), else its state's.
+function connections_row_pill($row) {
+
+	if (isset($row['pill']['tone'], $row['pill']['text'])) {
+		return '<span class="pg-pill pg-tone-' . h($row['pill']['tone']) . '">' . h($row['pill']['text']) . '</span>';
+	}
+
+	return connections_state_pill($row['state']);
+
+}
+
 /* The places the user may open: the Site Settings categories and the
    System tools screens, each under its own gate. */
 
@@ -2227,6 +2239,8 @@ function connections_place($place, $category_list, $tool_labels) {
 
 /* The rows: the account providers first (what this screen sets up itself),
    then every service of the registry the user may see. */
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
 
 $facts = pg_connections_screen_facts();
 $registry = pg_connections_registry();
@@ -2291,6 +2305,17 @@ foreach ($registry as $id => $service) {
 
 	if (isset($service['state']['kind']) && ($service['state']['kind'] === 'account')) {
 		$provider_uses[$service['state']['provider']][] = $name;
+	}
+
+	// Google Analytics' state names its two parts, the tag and the figures'
+	// account, as on Site Settings' Visitor tracking card.
+	if ($id === 'google_analytics') {
+		$ga_two_parts = pg_ga_two_part_state(
+			defined('GOOGLE_ANALYTICS') && GOOGLE_ANALYTICS && defined('GOOGLE_ANALYTICS_WEB_PROPERTY_ID') && (pg_ga_tag_id(GOOGLE_ANALYTICS_WEB_PROPERTY_ID) !== ''),
+			$rows[$id]['state']
+		);
+		$rows[$id]['state'] = $ga_two_parts['state'];
+		$rows[$id]['pill'] = $ga_two_parts;
 	}
 
 	// On a hosted or demonstration site the Cloudflare row stays, closed:
@@ -5046,7 +5071,7 @@ function connections_service_page($id, $service, $row, $tile, $facts, $providers
 	$accounts = pg_connections_screen_accounts_for($state, $facts['accounts']);
 	$extra = '';
 
-	$facts_html = '<dt>' . h(lang('Status')) . '</dt><dd>' . connections_state_pill($row['state']) . '</dd>';
+	$facts_html = '<dt>' . h(lang('Status')) . '</dt><dd>' . connections_row_pill($row) . '</dd>';
 
 	if ($row['state'] === 'none') {
 		$facts_html .= '<dt>' . h(lang('Why it shows no state')) . '</dt><dd>' . h(lang($service['no_state'])) . '</dd>';
@@ -5159,7 +5184,7 @@ function connections_service_page($id, $service, $row, $tile, $facts, $providers
 						<span class="connections-row-name">' . h($row['uses']) . '</span>
 						<span class="pg-text-meta d-block">' . h(($page['own'] !== '') ? lang('On this page') : $row['line']) . '</span>
 					</span>
-					<span class="connections-row-side">' . connections_state_pill($row['state']) . '</span>';
+					<span class="connections-row-side">' . connections_row_pill($row) . '</span>';
 
 	if ($page['uses'] !== '') {
 		$use_row = $page['uses'];
@@ -5228,7 +5253,7 @@ function connections_provider_page($provider_key, $provider, $row, $app, $accoun
 				<h2 class="pg-title-section mb-0" id="connections-page-status">' . h(lang('Status')) . '</h2>
 			</div>
 			<dl class="pg-kv mb-0">
-				<dt>' . h(lang('Status')) . '</dt><dd>' . connections_state_pill($row['state']) . '</dd>
+				<dt>' . h(lang('Status')) . '</dt><dd>' . connections_row_pill($row) . '</dd>
 				<dt>' . h(lang('Application')) . '</dt><dd>' . $app_pill . '</dd>
 			</dl>
 			' . (($hint === '') ? '' : '<p class="pg-field-help mt-3 mb-0">' . h($hint) . '</p>') . '
@@ -5257,7 +5282,7 @@ function connections_provider_page($provider_key, $provider, $row, $app, $accoun
 						<span class="connections-row-name">' . h($rows[$id]['name']) . '</span>
 						<span class="pg-text-meta d-block">' . h($rows[$id]['uses']) . '</span>
 					</span>
-					<span class="connections-row-side">' . connections_state_pill($rows[$id]['state']) . '</span>
+					<span class="connections-row-side">' . connections_row_pill($rows[$id]) . '</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
 				</a>';
 	}
@@ -5525,7 +5550,7 @@ foreach ($order as $group_key => $ids) {
 					<span class="pg-text-meta d-block">' . h($row['line']) . '</span>
 					' . (($row['uses'] !== '') ? '<span class="pg-text-2 d-block">' . h($row['uses']) . '</span>' : '') . '
 				</span>
-				<span class="connections-row-side">' . connections_state_pill($row['state']) . '
+				<span class="connections-row-side">' . connections_row_pill($row) . '
 					<span class="pg-button pg-button-sm pg-button-quiet">' . h((($row['kind'] !== 'settings') && (pg_connections_screen_action($row['state']) === 'connect')) ? lang('Connect') : lang('Manage')) . '</span>
 				</span>';
 

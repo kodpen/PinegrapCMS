@@ -291,3 +291,36 @@ function test_google_analytics_state_merge_keeps_the_property()
 	pg_assert_same('333', pg_ga_state_merge($fresh, array('property' => '333', 'unknown' => 1), null)['property']);
 	pg_assert_false(isset(pg_ga_state_merge($fresh, array('unknown' => 1), null)['unknown']));
 }
+
+function test_google_analytics_two_part_state()
+{
+	// The tag on, no account reads the figures: one line names both parts,
+	// and the row is not offered as unconnected.
+	$state = pg_ga_two_part_state(true, 'not_connected');
+	pg_assert_same('connected', $state['state']);
+	pg_assert_same('teal', $state['tone']);
+	pg_assert_same('Tag on · figures not connected', $state['text']);
+
+	$state = pg_ga_two_part_state(true, 'connected');
+	pg_assert_same('connected', $state['state']);
+	pg_assert_same('Tag on · figures connected', $state['text']);
+
+	$state = pg_ga_two_part_state(false, 'connected');
+	pg_assert_same('connected', $state['state'], 'the figures alone are a connection');
+	pg_assert_same('Tag off · figures connected', $state['text']);
+
+	$state = pg_ga_two_part_state(false, 'not_connected');
+	pg_assert_same('not_connected', $state['state']);
+	pg_assert_same('gray', $state['tone']);
+	pg_assert_same('Tag off · figures not connected', $state['text']);
+
+	// An account that must sign in again wins, whatever the tag.
+	$state = pg_ga_two_part_state(true, 'attention');
+	pg_assert_same('attention', $state['state']);
+	pg_assert_same('amber', $state['tone']);
+	pg_assert_same('Tag on · figures need attention', $state['text']);
+	pg_assert_same('Tag off · figures need attention', pg_ga_two_part_state(false, 'attention')['text']);
+
+	// Anything else read for the account counts as not connected.
+	pg_assert_same('Tag off · figures not connected', pg_ga_two_part_state(false, 'none')['text']);
+}

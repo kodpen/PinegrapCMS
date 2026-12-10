@@ -351,18 +351,20 @@ function erp_api_cashflow_report_schema()
     );
 }
 
-function erp_api_reports_cashflow($params)
+/**
+ * The period a cash flow call names, refused rather than trimmed: the screen
+ * cuts what it cannot show, a caller is told instead, so the figures never
+ * cover less than was asked for.
+ *
+ * @param array  $params  from, to (unix, as the router gives them)
+ * @param string $today   Y-m-d
+ * @return array ['from' => Y-m-d, 'to' => Y-m-d]
+ */
+function erp_api_cashflow_period($params, $today)
 {
-    if (!erp_api_owner()['cash']) {
-        api_fail(403, 'forbidden', lang('The application owner does not hold the ERP cash right.'));
-    }
-
-    $today = date('Y-m-d');
     $to = isset($params['to']) ? erp_api_day($params['to']) : $today;
     $from = isset($params['from']) ? erp_api_day($params['from']) : substr($to, 0, 7) . '-01';
 
-    // The screen trims what it cannot show; a caller is told instead, so the
-    // figures never cover less than was asked for.
     if ($to > $today) {
         api_fail_validation(lang('The cash flow covers what has happened, so the end date cannot be after today.'), 'to');
     }
@@ -371,12 +373,28 @@ function erp_api_reports_cashflow($params)
         api_fail_validation(lang('Choose a start date on or before the end date.'), 'from');
     }
 
-    if (((int) ((strtotime($to) - strtotime($from)) / 86400) + 1) > ERP_CASHFLOW_MAX_DAYS) {
+    // Calendar days, as erp_cashflow_options() counts them: seconds over
+    // 86400 came up a day short across a daylight saving change, so one day
+    // too many passed here and the screen's function cut the start date.
+    if (((int) date_diff(date_create($from), date_create($to))->days + 1) > ERP_CASHFLOW_MAX_DAYS) {
         api_fail_validation(lang(array(
             'string' => 'The report covers at most {var:1} days at a time.',
             'vars' => ERP_CASHFLOW_MAX_DAYS,
         )), 'from');
     }
+
+    return array('from' => $from, 'to' => $to);
+}
+
+function erp_api_reports_cashflow($params)
+{
+    if (!erp_api_owner()['cash']) {
+        api_fail(403, 'forbidden', lang('The application owner does not hold the ERP cash right.'));
+    }
+
+    $period = erp_api_cashflow_period($params, date('Y-m-d'));
+    $from = $period['from'];
+    $to = $period['to'];
 
     $till = (int) ($params['cash_account_id'] ?? 0);
 

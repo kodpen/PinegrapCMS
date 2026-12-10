@@ -3735,6 +3735,12 @@ function erp_api_report_period($params)
         }
 
         $period = erp_profit_period(array('range' => 'month', 'month' => $month));
+
+        // A year the report does not reach comes back as this month with an
+        // error; answering it would give this month's figures for the month asked.
+        if ($period['error'] !== '') {
+            api_fail_validation($period['error'], 'month');
+        }
     } elseif (($from !== '') || ($to !== '')) {
         if (($from === '') || ($to === '') || ($from > $to)) {
             api_fail_validation(lang('Choose a month, or a start date on or before the end date.'), ($from === '') ? 'from' : 'to');
@@ -3747,6 +3753,13 @@ function erp_api_report_period($params)
         }
 
         $period = erp_profit_period(array('range' => 'dates', 'from' => $from, 'to' => $to));
+
+        // The years the report reaches; outside them erp_profit_period()
+        // falls back to this month.
+        if ($period['error'] !== '') {
+            $from_year = (int) substr($from, 0, 4);
+            api_fail_validation($period['error'], (($from_year < ERP_PROFIT_FIRST_YEAR) || ($from_year > ERP_PROFIT_LAST_YEAR)) ? 'from' : 'to');
+        }
     } else {
         $period = erp_profit_period(array('range' => 'month', 'month' => date('Y-m')));
     }
