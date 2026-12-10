@@ -1035,8 +1035,11 @@ function ws_canvas_attach_keep($before, $doc)
 
     $old = array();
     $moved = array();
+    // Another scene's layers are no earlier state of these, even where a
+    // copied scene shares their ids: after a scene switch nothing is carried.
+    $same = (($before['scene'] ?? null) === ($doc['scene'] ?? null));
 
-    foreach ((isset($before['layers']) && is_array($before['layers'])) ? $before['layers'] : array() as $layer) {
+    foreach (($same && isset($before['layers']) && is_array($before['layers'])) ? $before['layers'] : array() as $layer) {
         if (is_array($layer) && isset($layer['id'])) {
             $old[(string) $layer['id']] = $layer;
         }

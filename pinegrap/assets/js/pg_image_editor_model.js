@@ -13502,7 +13502,10 @@
             return doc;
         }
 
-        ((before && before.layers) || []).forEach(function (l) {
+        // Another scene's layers are no earlier state of these, even where a
+        // copied scene shares their ids: after a scene switch nothing is
+        // carried.
+        ((before && (before.scene === doc.scene) && before.layers) || []).forEach(function (l) {
             old[l.id] = l;
         });
 

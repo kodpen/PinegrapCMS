@@ -14,6 +14,7 @@ description: An agent's Attach to, Follow and Detach sound on a canvas (GO11): a
 
 ## What happens after every edit?
 - `ws_canvas_attach_keep()` (twin of `M.attachKeep()`) runs after each operation of an edit, as the editor's `change()` does: a follower left alone goes with its target's move, turn and proportional size (a text's `size` scaled with its height, as `attachFit()`); a follower moved by the same operation keeps its place; a removed target or a circle lets it go. So a `box` on a target carries its followers since GO11.
+- A scene switch (`scene` choose, add, remove) carries nothing: before #14799 a copied scene's shared ids made the scene left count as a move, so opening a scene moved a follower whose target stood elsewhere there.
 
 ## What is refused?
 - 422 on `operations`: `attach` for a missing `to`, the layer itself, a group it is in, a target that follows it, a gone target; `fixed` for an erased or adjusted area; `locked`; `follow` for a bad `video`, a video layer as `layer`, a hidden video, points out of shape; `follow_span` when the video does not show at the first point, the span is under 200 ms, or a point lies past the first of the video's, the layer's and the scene's end; `still` for a redaction.
