@@ -774,6 +774,7 @@
 - bug-hunt-areas-vat-number-checkout.md: Bug hunt of the EU VAT number at checkout (2026-12-04): VIES check, reverse charge, billing and express forms, the order's VAT columns; three faults fixed, one issue, what read clean
 - bug-hunt-areas-vendor-api.md: Bug hunt of the Kodpen API client (includes/fn/vendor_api.php, 2026-12-06): what was read, the local-name warning it widened (.localhost, 0.0.0.0/8), what read clean and why
 - bug-hunt-areas-verified-shipping-addresses.md: Bug hunt of the verified shipping addresses (2026-12-06, #13927): what was read, the one fault fixed (a deleted state saved from Create/Edit), what read clean
+- bug-hunt-areas-video-frame-facts.md: Bug hunt of a video's frame and facts by the host's ffmpeg (2026-12-10): ?w=&f=webp in get_file.php, the facts parser, the frame read, the cache and sweep; two fixes, what read clean, what is left
 - bug-hunt-areas-video-frame-lists.md: Bug hunt of a video's frame and length in Files, the picker and the canvas video list (#14733), 2026-12-10: one fault fixed, what read clean, what was left
 - bug-hunt-areas-video-upload-codec-warning.md: Bug hunt of 2026-12-10 on the codec warning after a File Manager upload of an MP4 or WebM (#14746): FLAC sound warned of though browsers play it; what read clean and what was left
 - bug-hunt-areas-view-calendars.md: Bug hunt of Calendars > All calendars (view_calendars.php, 2026-12-09): who sees which calendar, empty list, escaping, phone look read clean; the heading's text fixed; what was left
