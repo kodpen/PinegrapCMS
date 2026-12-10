@@ -21,6 +21,8 @@
  *   pinegrap://guide                             GET /guide
  *   pinegrap://guide/{topic}                     GET /guide?topic=
  *
+ * The skills' skill://<name>/SKILL.md files are read here too (skills.php).
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -433,6 +435,17 @@ function pg_mcp_resource_answer($uri, $status_code, $body, $modern) {
 
 // resources/read.
 function pg_mcp_resource_read($id, $params, $modern) {
+
+	// A skill's SKILL.md is a file of the software, not a route's answer
+	// (skills.php); any other uri, or a skill the caller may not use, goes on
+	// to the routes and is not found there.
+	$skill = function_exists('pg_mcp_skill_resource_answer') ? pg_mcp_skill_resource_answer($params, pg_mcp_routes()) : null;
+
+	if ($skill !== null) {
+
+		pg_mcp_answer($id, $skill, $modern);
+
+	}
 
 	$target = pg_mcp_resource_target($params, pg_mcp_routes(), $modern);
 

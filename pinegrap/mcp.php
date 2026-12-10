@@ -50,6 +50,7 @@ require_once(dirname(__FILE__) . '/includes/mcp/protocol.php');
 require_once(dirname(__FILE__) . '/includes/mcp/tools.php');
 require_once(dirname(__FILE__) . '/includes/mcp/resources.php');
 require_once(dirname(__FILE__) . '/includes/mcp/prompts.php');
+require_once(dirname(__FILE__) . '/includes/mcp/skills.php');
 
 // A fault that escapes a handler answers the API's 500 envelope with its
 // request id rather than the site's HTML error text (includes/api/fault.php).
