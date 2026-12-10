@@ -306,7 +306,7 @@ function test_dashboard_v2_figure_url_opens_the_counted_day()
 	pg_assert_same(array('11', '29', '2026', '11', '29', '2026'),
 		array($orders['start_month'] ?? '', $orders['start_day'] ?? '', $orders['start_year'] ?? '', $orders['stop_month'] ?? '', $orders['stop_day'] ?? '', $orders['stop_year'] ?? ''), 'today');
 
-	pg_assert_same('view_visitor_reports.php', pg_dashboard_v2_figure_url('visits', 'view_visitor_reports.php', $midnight, $now));
+	pg_assert_same('view_visitor_report.php?ready=visitors_over_time&p=today', pg_dashboard_v2_figure_url('visits', 'view_visitor_report.php?ready=visitors_over_time&p=today', $midnight, $now));
 	pg_assert_same('view_pages.php', pg_dashboard_v2_figure_url('seo', 'view_pages.php', $midnight, $now));
 }
 
@@ -320,4 +320,18 @@ function test_dashboard_v2_tasks_done_chip_opens_the_closed_tasks()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_true(strpos($source, "status: (/^(closed|all)$/.test(params().status || '')) ? params().status : 'open'") !== false, 'My Tasks reads ?status=');
+}
+
+// Visits today, Online now and the visits chip open the ready report that
+// shows their figure, not the saved reports list, which shows none of them.
+function test_dashboard_v2_visit_figures_open_ready_reports()
+{
+	$figures = pg_dashboard_v2_figures();
+	pg_assert_same('view_visitor_report.php?ready=visitors_over_time&p=today', $figures['visits']['url'], 'Visits today');
+	pg_assert_same('view_visitor_report.php?ready=visitors_by_page&p=today', $figures['online']['url'], 'Online now');
+	pg_assert_same('view_visitor_report.php?ready=visitors_over_time&p=30d', pg_dashboard_v2_chip_list()['visits']['url'], 'visits chip');
+
+	foreach (array_merge(array_values($figures), array_values(pg_dashboard_v2_chip_list())) as $entry) {
+		pg_assert_true(strpos($entry['url'], 'view_visitor_reports.php') === false, $entry['url']);
+	}
 }
