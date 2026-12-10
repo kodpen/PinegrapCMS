@@ -334,6 +334,7 @@
 - bug-hunt-areas-erp-ledger-withholding-drawer.md: The bug hunt of the ERP ledger core, VAT withholding and the lists' side drawer (2026-12-10): what it fixed, what was read clean, what was left
 - bug-hunt-areas-erp-list-export.md: Bug hunt of the ERP lists' typed cells for "Export this view to Excel" (2026-12-10, PR #14863): four stock and price lists typed, what read clean, what was left
 - bug-hunt-areas-erp-manual-invoice.md: The bug hunt of the ERP invoice typed in by hand (2026-12-05, PR #13671): four faults fixed in invoice_manual.php, what was read clean and what was left
+- bug-hunt-areas-erp-money-screens.md: The bug hunt of the ERP Expenses, Bank statements, Purchase orders and Quotes list screens (2026-12-10): three silent list limits fixed, what was read clean and what was left
 - bug-hunt-areas-erp-period-lock.md: The bug hunt of the ERP period lock and the accountant pack (architect, 2026-11-26, request 3141): what it fixed, what was read clean, what was left [decision: here]
 - bug-hunt-areas-erp-profit.md: The bug hunt of the ERP Profit and loss screen (2026-12-08): what it fixed, what it read clean, what was left
 - bug-hunt-areas-erp-quotes-purchase-orders.md: The bug hunt in ERP sales quotes and purchase orders (k2, 2026-11-26): the guest link, a quote invoiced twice, an order received twice, rights; two faults fixed, what was read clean, what is left [decision: here]
@@ -836,6 +837,7 @@
 - bug-hunt-areas-waf-rate-limits.md: The bug hunt in the WAF and rate limits (2026-12-01, PR #12691): the two faults fixed, what was read clean and what was seen and left
 - bug-hunt-areas-waf-self-rescue.md: Bug hunt of the firewall self-rescue (waf_rescue.php, waf_unban.php, 2026-12-08): --all deleted the hand-written block row of a banned address; what read clean, what was left
 - bug-hunt-areas-walk-in-desk-report.md: Bug hunt of the walk-in queue desk at work and the queue's report, 2026-12-06: one fault fixed (Call next at a desk closed meanwhile), what was left and why, what read clean
+- bug-hunt-areas-walk-in-queue-arrivals.md: Bug hunt of walk-in queue arrivals, the lobby and kiosk screens and the queue's store, 2026-12-10: four faults fixed, what read clean
 - bug-hunt-areas-walk-in-queue.md: Bug hunt of the walk-in queue (WQ1-WQ9, area 6 named by the architect, 2026-11-24): six faults fixed in #11352, one decision question, what was read clean [decision: here]
 - bug-hunt-areas-walk-in-tickets.md: Bug hunt of walk-in queue tickets (taking a number, the notices, the number page), 2026-12-05: three faults fixed in #13705, issue #13709 for a decision, what read clean
 - bug-hunt-areas-watchers.md: Bug hunt of Watchers (add_or_remove_watcher.php, PR #14062): the four faults it fixed and what read clean
