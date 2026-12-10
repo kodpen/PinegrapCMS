@@ -333,6 +333,7 @@
 - bug-hunt-areas-erp-profit.md: The bug hunt of the ERP Profit and loss screen (2026-12-08): what it fixed, what it read clean, what was left
 - bug-hunt-areas-erp-quotes-purchase-orders.md: The bug hunt in ERP sales quotes and purchase orders (k2, 2026-11-26): the guest link, a quote invoiced twice, an order received twice, rights; two faults fixed, what was read clean, what is left [decision: here]
 - bug-hunt-areas-erp-receipts-tills-transfers.md: The bug hunt of ERP receipts, payments, tills and transfers (2026-12-04): the four faults fixed, what was read clean and what was left
+- bug-hunt-areas-erp-settlement.md: The bug hunt of ERP settlement (2026-12-10): closing invoices with received money; the two faults fixed, what was read clean and what was left
 - bug-hunt-areas-erp-share-links-signatures.md: The bug hunt in ERP links sent to counterparties and the signed quote (2026-12-04): invoice public link, quote guest link, quote signature; three faults fixed, what was read clean, what is left
 - bug-hunt-areas-erp-stock-counts.md: Bug hunt of ERP stock counts (2026-12-04): untracked and bundle lines on apply, products a location kept above the count, the API refusal codes; issue #13161
 - bug-hunt-areas-erp-stock-minimums.md: Bug hunt of ERP Minimum stock (erp_stock_minimums.php, 2026-12-06, PR #14000): the two faults fixed (Recycle Bin, Low badge off sale), the API issue opened, what read clean [decision: decisions-made-product-179.md]
