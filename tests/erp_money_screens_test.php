@@ -44,3 +44,15 @@ function test_erp_expenses_list_says_when_it_stops()
 	pg_assert_contains('array_slice($expenses, 0, $list_limit)', $source, 'only the limit is drawn');
 	pg_assert_contains("'The latest {var:1} expenses of the period are shown; the figures count them all. Narrow the period or search to see the others.'", $source, 'a cut list says so');
 }
+
+function test_erp_purchase_order_and_quote_filter_note_counts_are_not_capped_silently()
+{
+	foreach (array('erp_purchase_orders.php', 'erp_quotes.php') as $file) {
+		$source = erp_money_screens_source($file);
+
+		// The note above one account's list showed "(300)" for an account
+		// with more, as if that were all of them.
+		pg_assert_false(strpos($source, "'(' . count(\$rows) . ')'") !== false, $file . ': the note does not print the capped row count as the total');
+		pg_assert_contains("(count(\$rows) >= 300) ? '300+'", $source, $file . ': a full list reads as 300+');
+	}
+}
