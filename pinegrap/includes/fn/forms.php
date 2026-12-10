@@ -1156,11 +1156,10 @@ function get_registration_entrance_screen()
 function get_membership_entrance_screen()
 {
     // find if there is a membership entrance page
-    $query = "SELECT page_id FROM page WHERE page_type = 'membership entrance'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed'));
+    // A page in the Recycle Bin keeps its type and is not counted.
+    $row = pg_page_type_live_row('membership entrance');
     // if there is a membership entrance page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
         $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
@@ -1183,11 +1182,10 @@ function get_membership_entrance_screen()
 function get_registration_confirmation_screen($host = null)
 {
     // find if there is a registration confirmation page
-    $query = "SELECT page_id FROM page WHERE page_type = 'registration confirmation'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed'));
+    // A page in the Recycle Bin keeps its type and is not counted.
+    $row = pg_page_type_live_row('registration confirmation');
     // if there is a registration confirmation page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         require_once(PG_FUNCTIONS_DIR . '/get_registration_confirmation_screen_content.php');
         // The page's system region renders this content itself on the
@@ -1213,11 +1211,10 @@ function get_registration_confirmation_screen($host = null)
 function get_membership_confirmation_screen($host = null)
 {
     // find if there is a membership confirmation page
-    $query = "SELECT page_id FROM page WHERE page_type = 'membership confirmation'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed'));
+    // A page in the Recycle Bin keeps its type and is not counted.
+    $row = pg_page_type_live_row('membership confirmation');
     // if there is a membership confirmation page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         require_once(PG_FUNCTIONS_DIR . '/get_membership_confirmation_screen_content.php');
         // The page's system region renders this content itself on the
@@ -1235,11 +1232,10 @@ function get_membership_confirmation_screen($host = null)
 function get_my_account_profile_screen()
 {
     // find if there is a my account profile page
-    $query = "SELECT page_id FROM page WHERE page_type = 'my account profile'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed'));
+    // A page in the Recycle Bin keeps its type and is not counted.
+    $row = pg_page_type_live_row('my account profile');
     // if there is a my account profile page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
         $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
@@ -1253,11 +1249,10 @@ function get_my_account_profile_screen()
 function get_email_preferences_screen()
 {
     // find if there is an e-mail preferences page
-    $query = "SELECT page_id FROM page WHERE page_type = 'email preferences'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed'));
+    // A page in the Recycle Bin keeps its type and is not counted.
+    $row = pg_page_type_live_row('email preferences');
     // if there is an e-mail preferences page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
         $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
@@ -1271,11 +1266,10 @@ function get_email_preferences_screen()
 function get_view_order_screen()
 {
     // find if there is a view order page
-    $query = "SELECT page_id FROM page WHERE page_type = 'view order'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+    // A page in the Recycle Bin keeps its type and is not counted.
+    $row = pg_page_type_live_row('view order');
     // if there is a view order page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
         $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
@@ -1289,11 +1283,10 @@ function get_view_order_screen()
 function get_update_address_book_screen()
 {
     // find if there is an update address book page
-    $query = "SELECT page_id FROM page WHERE page_type = 'update address book'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+    // A page in the Recycle Bin keeps its type and is not counted.
+    $row = pg_page_type_live_row('update address book');
     // if there is an update address book page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
         $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
@@ -1324,11 +1317,10 @@ function get_error_screen($content)
             }
         }
         // find if there is an error page
-        $query = "SELECT page_id FROM page WHERE page_type = 'error'";
-        $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed'));
+        // A page in the Recycle Bin keeps its type and is not counted.
+        $row = pg_page_type_live_row('error');
         // if there is an error page
-        if (mysqli_num_rows($result) > 0) {
-            $row = mysqli_fetch_assoc($result);
+        if ($row !== null) {
             require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
             // get page content
             $output = get_page_content($row['page_id'], $content, $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
@@ -1457,11 +1449,10 @@ function get_logout_screen()
 function get_affiliate_sign_up_form_screen()
 {
     // find if there is an affiliate sign up form page
-    $query = "SELECT page_id FROM page WHERE page_type = 'affiliate sign up form'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed'));
+    // A page in the Recycle Bin keeps its type and is not counted.
+    $row = pg_page_type_live_row('affiliate sign up form');
     // if there is an affiliate sign up form page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
         $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
@@ -1484,11 +1475,10 @@ function get_affiliate_sign_up_form_screen()
 function get_affiliate_sign_up_confirmation_screen()
 {
     // check if there is a affiliate sign up confirmation page
-    $query = "SELECT page_id FROM page WHERE page_type = 'affiliate sign up confirmation'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed'));
+    // A page in the Recycle Bin keeps its type and is not counted.
+    $row = pg_page_type_live_row('affiliate sign up confirmation');
     // if there is an affiliate sign up confirmation page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
         $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
@@ -1502,11 +1492,10 @@ function get_affiliate_sign_up_confirmation_screen()
 function get_affiliate_welcome_screen()
 {
     // find if there is an affiliate welcome page
-    $query = "SELECT page_id FROM page WHERE page_type = 'affiliate welcome'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+    // A page in the Recycle Bin keeps its type and is not counted.
+    $row = pg_page_type_live_row('affiliate welcome');
     // if there is an affiliate welcome page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
         $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
