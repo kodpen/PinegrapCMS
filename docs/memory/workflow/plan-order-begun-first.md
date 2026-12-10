@@ -24,4 +24,4 @@ description: Order of work after the owner's message of 2026-11-16 (agent channe
 ## What is the architect's part, not his words?
 - "Begun" read as a landed step or an open PR; the file rule; the list of what counts as look modernisation.
 
-Related: docs/memory/workflow/plan-priority.md, docs/memory/workflow/coordinator.md, docs/memory/plans/website-features.md
+Related: docs/memory/workflow/plan-priority.md, docs/memory/workflow/coordinator.md
