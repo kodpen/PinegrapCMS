@@ -20,6 +20,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The largest amount in minor units the rate and subtotal columns hold
+// (INT UNSIGNED); the list's quick edit refuses above it too.
+if (!defined('PG_SHIPPING_METHOD_AMOUNT_MAX')) {
+    define('PG_SHIPPING_METHOD_AMOUNT_MAX', 4294967295);
+}
+
 /**
  * Short day name => long day name, Monday first, as the form lists them.
  *
@@ -333,7 +339,8 @@ function pg_shipping_method_amount_cents($value)
 
 /**
  * The variable base rates of a post: each "rate if the subtotal is at
- * least" pair with a rate of 0 or more and a subtotal above 0, ordered by
+ * least" pair with a rate of 0 or more (an empty box is 0) and a subtotal
+ * above 0, ordered by
  * subtotal and stored from base_rate_2 on. Without a valid pair (or with
  * the switch off) the variable base rate is off and every pair 0.
  *
@@ -361,6 +368,13 @@ function pg_shipping_method_variable_base_rates($post)
         // Read with either separator, as the money mask posts them in the
         // panel language (1.234,56 or 1,234.56).
         $rate_value = pg_normalize_amount(is_scalar($post['base_rate_' . $number] ?? '') ? (string) ($post['base_rate_' . $number] ?? '') : '');
+
+        // An empty rate box is 0, as the Base Rate box is: "free over 500"
+        // is a subtotal with no rate, and was dropped as no pair at all.
+        if ($rate_value === '') {
+            $rate_value = '0';
+        }
+
         $subtotal_value = pg_normalize_amount(is_scalar($post['base_rate_' . $number . '_subtotal'] ?? '') ? (string) ($post['base_rate_' . $number . '_subtotal'] ?? '') : '');
 
         if (
@@ -668,6 +682,29 @@ function pg_shipping_method_form_amount_valid($value)
 }
 
 /**
+ * The message for an amount box that holds no amount of 0 or more, or one
+ * above what its INT UNSIGNED column holds (MySQL clamped it without a
+ * word): field => message, empty when the box is fine. A blank box is 0.
+ *
+ * @param string $field The box's name
+ * @param string $label The box's label (translated)
+ * @param mixed  $value The posted value
+ * @return array
+ */
+function pg_shipping_method_form_amount_error($field, $label, $value)
+{
+    if (!pg_shipping_method_form_amount_valid($value)) {
+        return array($field => lang(array('string' => '{var:1} takes an amount, such as {var:2}.', 'vars' => array($label, pg_format_number(12.5, 2)))));
+    }
+
+    if (pg_shipping_method_amount_cents($value) > PG_SHIPPING_METHOD_AMOUNT_MAX) {
+        return array($field => lang(array('string' => '{var:1} is too large.', 'vars' => array($label))));
+    }
+
+    return array();
+}
+
+/**
  * Whether a posted day count is a whole number from 0 to $max; a blank box
  * is 0. A decimal was rounded by the column (2.5 became 3) and a negative
  * or non-numeric count stored as 0.
@@ -723,8 +760,17 @@ function pg_shipping_method_form_errors($post)
         'secondary_weight_rate' => lang('Secondary Weight Rate'),
         'item_rate' => lang('Item Rate'),
     ) as $field => $label) {
-        if (!pg_shipping_method_form_amount_valid($post[$field] ?? '')) {
-            $errors[$field] = lang(array('string' => '{var:1} takes an amount, such as {var:2}.', 'vars' => array($label, pg_format_number(12.5, 2))));
+        $errors += pg_shipping_method_form_amount_error($field, $label, $post[$field] ?? '');
+    }
+
+    // The bands are saved only while the switch is on (an unticked box is
+    // not posted). An unreadable amount there was dropped without a word.
+    if (($post['variable_base_rate'] ?? '') == 1) {
+        for ($number = 2; $number <= 4; $number++) {
+            $band = lang(array('string' => 'Base Rate {var:1}', 'vars' => $number));
+
+            $errors += pg_shipping_method_form_amount_error('base_rate_' . $number, $band, $post['base_rate_' . $number] ?? '');
+            $errors += pg_shipping_method_form_amount_error('base_rate_' . $number . '_subtotal', lang(array('string' => '{var:1} subtotal', 'vars' => $band)), $post['base_rate_' . $number . '_subtotal'] ?? '');
         }
     }
 
@@ -936,12 +982,12 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                                             <label class="form-label" for="base_rate_' . $number . '">' . lang('or') . '</label>
                                                             <div class="d-flex flex-wrap gap-1">
                                                                 <div class="input-group w-auto flex-grow-1">
-                                                                    <input value="' . $value('base_rate_' . $number) . '" style="min-width: 90px;" type="text" name="base_rate_' . $number . '" id="base_rate_' . $number . '" class="form-control text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" />
+                                                                    <input value="' . $value('base_rate_' . $number) . '" style="min-width: 90px;" type="text" name="base_rate_' . $number . '" id="base_rate_' . $number . '" class="form-control text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" />
                                                                     <label class="input-group-text" for="base_rate_' . $number . '">' . BASE_CURRENCY_SYMBOL . '</label>
                                                                 </div>
                                                                 <div class="input-group w-auto flex-grow-1">
                                                                     <label class="input-group-text text-wrap" for="base_rate_' . $number . '_subtotal">' . lang('if recipient subtotal is at least') . '</label>
-                                                                    <input value="' . $value('base_rate_' . $number . '_subtotal') . '" style="min-width: 90px;" type="text" name="base_rate_' . $number . '_subtotal" id="base_rate_' . $number . '_subtotal" class="form-control text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" />
+                                                                    <input value="' . $value('base_rate_' . $number . '_subtotal') . '" style="min-width: 90px;" type="text" name="base_rate_' . $number . '_subtotal" id="base_rate_' . $number . '_subtotal" class="form-control text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" />
                                                                     <label class="input-group-text" for="base_rate_' . $number . '_subtotal">' . BASE_CURRENCY_SYMBOL . '</label>
                                                                 </div>
                                                             </div>
@@ -963,7 +1009,7 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                                 <label class="form-label" id="' . $rate . '_label" for="' . $rate . '">' . $label . '</label>
                                                 <label class="form-control form-adorn form-adorn-end">
                                                     <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                    <input value="' . $value($rate) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" aria-describedby="' . $rate . '_help" />
+                                                    <input value="' . $value($rate) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" aria-describedby="' . $rate . '_help" />
                                                 </label>
                                                 <div class="form-text" id="' . $rate . '_help">' . h($fee_help[$rate]) . '</div>
                                                 <div class="form-field mt-3">
@@ -1076,7 +1122,7 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                                     <label class="form-label" for="base_rate">' . lang('Base Rate') . '</label>
                                                     <label class="form-control form-adorn form-adorn-end">
                                                         <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                        <input value="' . $value('base_rate') . '" type="text" name="base_rate" id="base_rate" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" aria-describedby="base_rate_help" />
+                                                        <input value="' . $value('base_rate') . '" type="text" name="base_rate" id="base_rate" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" aria-describedby="base_rate_help" />
                                                     </label>
                                                     <div class="form-text" id="base_rate_help">' . h($fee_help['base_rate']) . '</div>
                                                     <div class="form-field mt-3">
