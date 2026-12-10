@@ -50,3 +50,45 @@ function test_mcp_origin_of_any_scheme()
 	pg_assert_false(pg_mcp_origin_is_valid('1http://a.com'), 'a scheme starts with a letter');
 	pg_assert_false(pg_mcp_origin_is_valid(''), 'empty');
 }
+
+// JSON that is not one request object is an invalid request, not a parse
+// error, and a batch is told by the body being a JSON array, never by a key.
+function test_mcp_read_message_tells_parse_errors_from_batches()
+{
+	foreach (array('', '{"jsonrpc":', 'not json') as $raw) {
+		pg_assert_same(-32700, pg_mcp_read_message($raw)['error']['code'], var_export($raw, true) . ' is no JSON');
+	}
+
+	foreach (array('5', '"tools/list"', 'true', 'null') as $raw) {
+		$read = pg_mcp_read_message($raw);
+		pg_assert_same(-32600, $read['error']['code'], $raw . ' is JSON but no request object');
+		pg_assert_same(null, $read['error']['id']);
+	}
+
+	foreach (array('[]', '[null]', ' [{"jsonrpc":"2.0","id":1,"method":"ping"}]') as $raw) {
+		$read = pg_mcp_read_message($raw);
+		pg_assert_same(-32600, $read['error']['code'], $raw);
+		pg_assert_true(strpos($read['error']['message'], 'Batches') === 0, $raw . ' is a batch');
+	}
+
+	$read = pg_mcp_read_message('{"0":"x","jsonrpc":"2.0","id":3,"method":"ping"}');
+	pg_assert_false(isset($read['error']), 'an object with a key "0" is no batch');
+	pg_assert_same('ping', $read['method']);
+	pg_assert_same(3, $read['id']);
+}
+
+function test_mcp_read_message()
+{
+	$read = pg_mcp_read_message('{"jsonrpc":"2.0","id":"a","method":"tools/call","params":{"name":"x"}}');
+	pg_assert_same(array('id' => 'a', 'has_id' => true, 'method' => 'tools/call', 'params' => array('name' => 'x')), $read);
+
+	$read = pg_mcp_read_message('{"jsonrpc":"2.0","method":"notifications/initialized"}');
+	pg_assert_same(array('id' => null, 'has_id' => false, 'method' => 'notifications/initialized', 'params' => array()), $read, 'a notification');
+
+	pg_assert_same(array('accepted' => true), pg_mcp_read_message('{"jsonrpc":"2.0","id":4,"result":{}}'), 'a response is accepted');
+	pg_assert_same(array('accepted' => true), pg_mcp_read_message('{"jsonrpc":"2.0","id":4,"error":{"code":1,"message":"x"}}'), 'so is an error response');
+
+	pg_assert_same(array('id' => 2, 'code' => -32600, 'message' => 'Invalid request: jsonrpc must be "2.0".'), pg_mcp_read_message('{"jsonrpc":"1.0","id":2,"method":"ping"}')['error']);
+	pg_assert_same(array('id' => 2, 'code' => -32600, 'message' => 'Invalid request: no method.'), pg_mcp_read_message('{"jsonrpc":"2.0","id":2}')['error']);
+	pg_assert_same(null, pg_mcp_read_message('{"jsonrpc":"2.0","id":1.5,"method":"ping"}')['error']['id'], 'an id that is no string or integer');
+}

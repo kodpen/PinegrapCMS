@@ -426,6 +426,76 @@ function pg_mcp_instructions_rules() {
    The request
    --------------------------------------------------------------------------- */
 
+// A request body read as one JSON-RPC message, without side effects:
+// array('error' => array('id', 'code', 'message')) for a refusal,
+// array('accepted' => true) for a response sent to the server (the answer to
+// something it asked; this server never asks anything, so it is dropped),
+// otherwise array('id', 'has_id', 'method', 'params'). Text that is no JSON
+// is a parse error; JSON that is not one request object is an invalid request
+// (JSON-RPC 2.0, 5.1). A batch - allowed by 2025-03-26 only and answered by
+// no one now - is told by the body being a JSON array: a decoded array alone
+// cannot tell [{...}] from an object with a key "0".
+function pg_mcp_read_message($raw) {
+
+	$message = json_decode($raw, true);
+
+	if (json_last_error() !== JSON_ERROR_NONE) {
+
+		return array('error' => array('id' => null, 'code' => -32700, 'message' => 'Parse error: the body is not JSON.'));
+
+	}
+
+	if (substr(ltrim($raw), 0, 1) === '[') {
+
+		return array('error' => array('id' => null, 'code' => -32600, 'message' => 'Batches are not supported. Send one message per request.'));
+
+	}
+
+	if (!is_array($message)) {
+
+		return array('error' => array('id' => null, 'code' => -32600, 'message' => 'Invalid request: the body is not a JSON object.'));
+
+	}
+
+	$has_id = array_key_exists('id', $message);
+
+	$id = $has_id ? $message['id'] : null;
+
+	if (($id !== null) && !is_string($id) && !is_int($id)) {
+
+		return array('error' => array('id' => null, 'code' => -32600, 'message' => 'Invalid request: the id must be a string or a number.'));
+
+	}
+
+	if ((!isset($message['jsonrpc'])) || ($message['jsonrpc'] !== '2.0')) {
+
+		return array('error' => array('id' => $id, 'code' => -32600, 'message' => 'Invalid request: jsonrpc must be "2.0".'));
+
+	}
+
+	$method = (isset($message['method']) && is_string($message['method'])) ? $message['method'] : '';
+
+	if ($method === '') {
+
+		if (isset($message['result']) || isset($message['error'])) {
+
+			return array('accepted' => true);
+
+		}
+
+		return array('error' => array('id' => $id, 'code' => -32600, 'message' => 'Invalid request: no method.'));
+
+	}
+
+	return array(
+		'id'     => $id,
+		'has_id' => $has_id,
+		'method' => $method,
+		'params' => (isset($message['params']) && is_array($message['params'])) ? $message['params'] : array()
+	);
+
+}
+
 // The answer to tools/list, resources/list, resources/templates/list or
 // prompts/list for a caller whose tools are $routes (pg_mcp_routes()), or
 // null for any other method. The lists depend on who asks, so each is cached
@@ -511,54 +581,27 @@ function pg_mcp_run() {
 
 	pg_mcp_gate();
 
-	$message = json_decode((string)file_get_contents('php://input'), true);
+	$read = pg_mcp_read_message((string)file_get_contents('php://input'));
 
-	if (!is_array($message)) {
+	if (isset($read['error'])) {
 
-		pg_mcp_error(null, -32700, 'Parse error: the body is not a JSON object.');
-
-	}
-
-	// A batch was allowed by 2025-03-26 only and is answered by no one now.
-	if (isset($message[0])) {
-
-		pg_mcp_error(null, -32600, 'Batches are not supported. Send one message per request.');
+		pg_mcp_error($read['error']['id'], $read['error']['code'], $read['error']['message']);
 
 	}
 
-	$has_id = array_key_exists('id', $message);
+	if (isset($read['accepted'])) {
 
-	$id = $has_id ? $message['id'] : null;
-
-	if (($id !== null) && !is_string($id) && !is_int($id)) {
-
-		pg_mcp_error(null, -32600, 'Invalid request: the id must be a string or a number.');
+		pg_mcp_send(202, null);
 
 	}
 
-	$method = (isset($message['method']) && is_string($message['method'])) ? $message['method'] : '';
+	$has_id = $read['has_id'];
 
-	if ((!isset($message['jsonrpc'])) || ($message['jsonrpc'] !== '2.0')) {
+	$id = $read['id'];
 
-		pg_mcp_error($id, -32600, 'Invalid request: jsonrpc must be "2.0".');
+	$method = $read['method'];
 
-	}
-
-	// A response sent to the server (the answer to something it asked) is
-	// accepted and dropped: this server never asks the client anything.
-	if ($method === '') {
-
-		if (isset($message['result']) || isset($message['error'])) {
-
-			pg_mcp_send(202, null);
-
-		}
-
-		pg_mcp_error($id, -32600, 'Invalid request: no method.');
-
-	}
-
-	$params = (isset($message['params']) && is_array($message['params'])) ? $message['params'] : array();
+	$params = $read['params'];
 
 	$version = ($method === 'initialize') ? '' : pg_mcp_request_version(api_header('MCP-Protocol-Version'), $params);
 
