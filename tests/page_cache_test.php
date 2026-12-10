@@ -512,6 +512,27 @@ function test_page_cache_request_dirties()
 	}
 }
 
+// An API rehearsal (X-Dry-Run or ?dry_run, read as api_dry_run_value()
+// reads them) writes nothing, so it leaves the stored pages as they are, as
+// the MCP server's dry run does (pg_page_cache_mcp_dirties()).
+function test_page_cache_api_rehearsal_keeps_pages()
+{
+	pg_assert_true(pg_page_cache_api_rehearsal('true', ''), 'the header');
+	pg_assert_true(pg_page_cache_api_rehearsal('', ' YES '), 'the query, any case');
+	pg_assert_true(pg_page_cache_api_rehearsal('on', '1'));
+	pg_assert_false(pg_page_cache_api_rehearsal('', ''), 'neither');
+	pg_assert_false(pg_page_cache_api_rehearsal('false', 'no'));
+	pg_assert_false(pg_page_cache_api_rehearsal('maybe', ''), 'refused with 400 before any write');
+	pg_assert_false(pg_page_cache_api_rehearsal(array('true'), null));
+
+	pg_assert_false(pg_page_cache_request_dirties('POST', 'integration.php', false, true, '/products', true), 'an API rehearsal');
+	pg_assert_true(pg_page_cache_request_dirties('POST', 'integration.php', false, true, '/products', false), 'an API write');
+	pg_assert_true(pg_page_cache_request_dirties('POST', 'edit_page.php', true, false, '', true), 'not an API request');
+
+	$init = (string) file_get_contents(PG_FUNCTIONS_DIR . '/init.php');
+	pg_assert_true(strpos($init, "pg_page_cache_api_rehearsal(") !== false, 'init.php passes the rehearsal');
+}
+
 function test_page_cache_panel_action_dirties()
 {
 	pg_assert_true(pg_page_cache_panel_dirties('update_style', array('file' => 'designer.php', 'write' => true)));

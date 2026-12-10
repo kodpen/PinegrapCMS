@@ -17,4 +17,5 @@ description: Making an external API write rehearsable (X-Dry-Run or ?dry_run=tru
 
 ## How is a panel function made rehearsable?
 - When it checks inside its write, move the checks into a `*_check()` function and let the real function call it first; the endpoint calls the same check and stops. The panel and both API calls then meet one set of refusals. The Workspace's checks: `workspace-api-dry-run.md`.
+- The page cache: a REST rehearsal leaves the stored pages as they are (`pg_page_cache_api_rehearsal()`, `platform/page-cache-invalidation.md`), as an MCP one does.
 - A side effect that closes an expired record on the way (a poll, an approval request) is skipped in a rehearsal: `if ($checked['expired'] && !api_dry_run_requested())`.
