@@ -4,7 +4,7 @@ description: What Pinegrap AI and the model assistants read beyond the asking ch
 ---
 
 ## Which reading tools are there?
-- AR1 (PR #PRNUM): `list_mail {box, status, unread, words, limit}` and `read_mail_conversation {id}`, in `includes/workspace/mail_ai.php`, named in `ws_ai_tool_names()`, offered by `ws_ai_tools()` and run by `ws_ai_tool_run()` with the asker `ws_ai_viewer()`. Model assistants take the same list: they run the same loop (`ws_ai_step()`).
+- AR1 (PR #14802): `list_mail {box, status, unread, words, limit}` and `read_mail_conversation {id}`, in `includes/workspace/mail_ai.php`, named in `ws_ai_tool_names()`, offered by `ws_ai_tools()` and run by `ws_ai_tool_run()` with the asker `ws_ai_viewer()`. Model assistants take the same list: they run the same loop (`ws_ai_step()`).
 - Offered while the mail tables exist and Pinegrap AI's key holds `workspace:read`, the scope of the mail routes (`ws_mail_ai_offered()`); also on a task or a note request. Never to an MCP server's alias or a flow's "Complete with an assistant" job (its own tools; mail in a job comes after the plan).
 
 ## Who reaches which conversation?
@@ -26,7 +26,7 @@ description: What Pinegrap AI and the model assistants read beyond the asking ch
 - Nothing is sent, marked read, assigned or written: `tests/workspace_ai_mail_tools_test.php` guards the module's source.
 
 ## What did the Privacy Centre say when AR1 landed?
-- Its Transfers list names Pinegrap AI (TR) with the category "Messages and notes" only, used for "Writing help and translation on the licence key" (`includes/fn/connections_registry.php`); the mailbox tables are not lines of the inventory. Reported to the architect in the PR; no text changed.
+- Its Transfers list names Pinegrap AI (TR) with the category "Messages and notes" only, used for "Writing help and translation on the licence key" (`includes/fn/connections_registry.php`); the mailbox tables are not lines of the inventory. Reported to the architect in PR #14802; no text changed.
 
 ## Tests?
 - `tests/workspace_ai_mail_tools_test.php` (names, gate, rights, filters, fit, read only, draft offer, not in a job), `tests/workspace_channel_tool_list_test.php` (the mail routes Claude reads; no channel-tool entry names a reading tool). No run against a database or a model.
