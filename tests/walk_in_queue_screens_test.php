@@ -112,3 +112,53 @@ function test_walk_in_queue_screens_lobby_read_keeps_every_called_number()
 	pg_assert_true(strpos($sql, "state <> 'waiting'") !== false, 'a moved-back number is left out');
 	pg_assert_true(strpos($sql, "ORDER BY (state = 'called') DESC, called_at DESC, id DESC LIMIT " . PG_WAITING_LOBBY_ROWS) !== false, 'a desk serving a long case stays on the board after many calls at other desks');
 }
+
+// Runs `$code` in Node with queue_lobby.js loaded on a page without the
+// board, its window.PGQueueLobby as L; `out` comes back decoded. Null when
+// Node cannot run.
+function walk_in_queue_screens_lobby_js($code)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$status = 1;
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	$script = "var window = {};\nvar document = { querySelector: function () { return null; } };\n"
+		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/queue_lobby.js') . "\n"
+		. "var L = window.PGQueueLobby || {}, out = null;\n" . $code . "\nconsole.log(JSON.stringify(out));";
+	$tmp = @tempnam(sys_get_temp_dir(), 'pgql');
+
+	if ($tmp === false) {
+		return null;
+	}
+
+	file_put_contents($tmp, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($tmp) . ' 2>&1', $out, $status);
+	@unlink($tmp);
+
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+function test_walk_in_queue_screens_lobby_chimes_only_on_a_newer_call()
+{
+	$out = walk_in_queue_screens_lobby_js("out = typeof L.newer !== 'function' ? 'missing' : [L.newer('300-11', ''), L.newer('360-11', '300-11'), L.newer('300-12', '300-11'), L.newer('300-11', '350-14'), L.newer('300-11', '300-11'), L.newer('', '300-11'), L.newer('1000-2', '999-9')];");
+
+	if ($out === null) {
+		return;
+	}
+
+	// A new call, Call again, a later id at the same second, then Not here
+	// moving the newest call back: the stamp falls back to an older call
+	// and nobody new is called.
+	pg_assert_same(array(true, true, true, false, false, false, true), $out);
+}
