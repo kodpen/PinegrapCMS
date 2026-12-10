@@ -7,7 +7,7 @@ module: legal_documents
 ## When is the terms checkbox required?
 - `submit_order.php` asks for the posted `terms` ("Agreement to the terms and conditions is required.") when `pg_checkout_terms_required()` says so: the express order or order preview page has a **Terms Page** and was not last drawn without the control.
 - Nothing recorded for the page (an old session, a post no draw preceded) still asks for it.
-- Before #14889 a Terms Page alone was enough, so a classic Order Preview whose layout dropped the control refused every order.
+- Before PR #14894 (issue #14889) a Terms Page alone was enough, so a classic Order Preview whose layout dropped the control refused every order.
 
 ## How does the server know the control was drawn?
 - `pg_checkout_terms_note($page_id, $html)` keeps `$_SESSION['ecommerce']['terms_drawn'][page_id]` = `pg_checkout_terms_drawn($html)` (an `<input>` named exactly `terms`; `agree_terms` does not count).
