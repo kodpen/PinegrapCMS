@@ -1326,8 +1326,9 @@ function submit_order($type) {
             }
         }
 
-        // if a terms page name was found, then require terms checkbox to be checked
-        if ($terms_page_name) {
+        // The terms checkbox is required when the page has a terms page and
+        // drew the control: a layout without it cannot refuse every order.
+        if (pg_checkout_terms_required($terms_page_name, $page_id, $_SESSION['ecommerce'] ?? null)) {
             $liveform->validate_required_field('terms', lang('Agreement to the terms and conditions is required.'));
         }
 

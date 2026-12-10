@@ -3808,11 +3808,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     // purchase button; the page itself is not changed.
                     $legal_values = pg_legal_documents_form_values('express_order');
 
-                    $system_output .= pg_legal_documents_inject(get_express_order(array(
+                    $express_order_output = get_express_order(array(
                         'page_id'=>$system_region_properties['page_id'],
                         'editable'=>$editable,
                         'device_type' => $device_type,
-                        'folder_id_for_default_value' => $page_folder)), $legal_values);
+                        'folder_id_for_default_value' => $page_folder));
+
+                    // Whether the layout drew the terms checkbox, for submit_order.php.
+                    pg_checkout_terms_note($system_region_properties['page_id'], $express_order_output);
+
+                    $system_output .= pg_legal_documents_inject($express_order_output, $legal_values);
 
                     break;
 
@@ -3947,9 +3952,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
                     $legal_values = pg_legal_documents_form_values('order_preview');
 
-                    $system_output .= pg_legal_documents_inject(get_order_preview(array(
+                    $order_preview_output = get_order_preview(array(
                         'page_id' => $system_region_properties['page_id'],
-                        'device_type' => $device_type)), $legal_values);
+                        'device_type' => $device_type));
+
+                    // Whether the layout drew the terms checkbox, for submit_order.php.
+                    pg_checkout_terms_note($system_region_properties['page_id'], $order_preview_output);
+
+                    $system_output .= pg_legal_documents_inject($order_preview_output, $legal_values);
 
                     break;
 
