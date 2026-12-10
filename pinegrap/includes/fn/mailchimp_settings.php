@@ -20,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_key.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_opt_out.php');
 
 /**
  * The settings as stored. The store id falls back to the site's host name,
@@ -245,6 +246,8 @@ function pg_mailchimp_store_list_refused($store, $list)
  */
 function pg_mailchimp_settings_save(array $decision, $user_id)
 {
+    $old_list = (string) db_value("SELECT mailchimp_list_id FROM config");
+
     db("UPDATE config
         SET
             mailchimp = '" . ($decision['enabled'] ? 1 : 0) . "',
@@ -256,6 +259,11 @@ function pg_mailchimp_settings_save(array $decision, $user_id)
             mailchimp_automation = '" . ($decision['automation'] ? 1 : 0) . "',
             last_modified_user_id = '" . (int) $user_id . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
+
+    // The record of opt-outs already sent belongs to the old audience.
+    if (pg_mailchimp_opt_out_record_stale($old_list, $decision['list'])) {
+        pg_mailchimp_opt_out_forget();
+    }
 }
 
 /**
