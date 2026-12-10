@@ -204,6 +204,41 @@ function pg_mail_transport_address($address, $name = '')
 }
 
 /**
+ * Text of a built message as UTF-8, which the JSON services take only
+ * (json_encode() refuses anything else, and the message would be given up
+ * though SMTP sends it): text in another charset PHPMailer was given is
+ * converted, a broken sequence (a text cut inside a character) becomes "?".
+ *
+ * @param string $text
+ * @param string $charset PHPMailer's CharSet
+ * @return string
+ */
+function pg_mail_transport_utf8($text, $charset)
+{
+    $text = (string) $text;
+
+    if (mb_check_encoding($text, 'UTF-8')) {
+        return $text;
+    }
+
+    $charset = strtoupper(trim((string) $charset));
+
+    if (($charset !== '') && ($charset !== 'UTF-8') && ($charset !== 'UTF8')) {
+        try {
+            $converted = @mb_convert_encoding($text, 'UTF-8', $charset);
+        } catch (\Throwable $e) {
+            $converted = false;
+        }
+
+        if (is_string($converted) && mb_check_encoding($converted, 'UTF-8')) {
+            return $converted;
+        }
+    }
+
+    return mb_convert_encoding($text, 'UTF-8', 'UTF-8');
+}
+
+/**
  * A message PHPMailer was given, as the drivers take it
  * (includes/mail/driver.php). Attachments named by a path are read here.
  *
@@ -220,10 +255,23 @@ function pg_mail_transport_address($address, $name = '')
 function pg_mail_transport_message($mail, $type, $raw = false)
 {
     $html = ($mail->ContentType === 'text/html');
+    $charset = (string) $mail->CharSet;
+    $utf8 = function ($text) use ($charset) {
+        return pg_mail_transport_utf8($text, $charset);
+    };
+    $addresses = function ($list) use ($utf8) {
+        $out = array();
+
+        foreach ($list as $entry) {
+            $out[] = array((string) $entry[0], $utf8(isset($entry[1]) ? $entry[1] : ''));
+        }
+
+        return $out;
+    };
     $headers = array();
 
     foreach ($mail->getCustomHeaders() as $header) {
-        $headers[(string) $header[0]] = (string) $header[1];
+        $headers[(string) $header[0]] = $utf8($header[1]);
     }
 
     // A Message-ID of the caller's own (a Workspace answer, which the
@@ -239,7 +287,7 @@ function pg_mail_transport_message($mail, $type, $raw = false)
         $content = $attachment[5] ? (string) $attachment[0] : (string) @file_get_contents($attachment[0]);
 
         $attachments[] = array(
-            'name'    => (string) $attachment[2],
+            'name'    => $utf8($attachment[2]),
             'type'    => (string) $attachment[4],
             'content' => $content,
             'cid'     => ((string) $attachment[6] === 'inline') ? (string) $attachment[7] : '',
@@ -248,15 +296,15 @@ function pg_mail_transport_message($mail, $type, $raw = false)
 
     return array(
         'from'        => (string) $mail->From,
-        'from_name'   => (string) $mail->FromName,
-        'to'          => array_values($mail->getToAddresses()),
-        'cc'          => array_values($mail->getCcAddresses()),
-        'bcc'         => array_values($mail->getBccAddresses()),
-        'reply_to'    => array_values($mail->getReplyToAddresses()),
+        'from_name'   => $utf8($mail->FromName),
+        'to'          => $addresses($mail->getToAddresses()),
+        'cc'          => $addresses($mail->getCcAddresses()),
+        'bcc'         => $addresses($mail->getBccAddresses()),
+        'reply_to'    => $addresses($mail->getReplyToAddresses()),
         // Line breaks removed as PHPMailer does when it writes the header.
-        'subject'     => $mail->secureHeader((string) $mail->Subject),
-        'text'        => $html ? (string) $mail->AltBody : (string) $mail->Body,
-        'html'        => $html ? (string) $mail->Body : '',
+        'subject'     => $utf8($mail->secureHeader((string) $mail->Subject)),
+        'text'        => $utf8($html ? $mail->AltBody : $mail->Body),
+        'html'        => $html ? $utf8($mail->Body) : '',
         'headers'     => $headers,
         'attachments' => $attachments,
         'type'        => ($type === 'campaign') ? 'campaign' : 'system',

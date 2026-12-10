@@ -239,7 +239,7 @@ function test_email_carries_cc()
 	pg_assert_contains('$mail->addCC($ccAddr);', $source, 'a list');
 	pg_assert_contains('$mail->addCC($cc);', $source, 'one address');
 	pg_assert_contains("pg_log_lang(array('string' => 'CC'))", $source, 'in the log of a mail that could not be sent');
-	pg_assert_contains("'cc'          => array_values(\$mail->getCcAddresses()),", workspace_mail_send_test_source('includes/fn/mail_transport.php'), 'a provider\'s API reads it');
+	pg_assert_contains("'cc'          => \$addresses(\$mail->getCcAddresses()),", workspace_mail_send_test_source('includes/fn/mail_transport.php'), 'a provider\'s API reads it');
 }
 
 // An answer from any recipient finds the conversation by its references;
