@@ -9,11 +9,12 @@ description: GET /erp/orders/{id}/profit and GET /erp/profitability (#10736): er
 - Before the tables of 11.0.250 both answer 503 `service_unavailable`. Read only: no row is computed or written.
 
 ## What does the order route answer?
-- `ErpOrderProfit`: order_id, computed, currency, channel, state (final, estimate, incomplete), stale, revenue, the five costs, net, margin, and the cost rows (kind, source, source_ref, amount). An order not worked out yet: computed false, figures null, no rows. No order: 404.
+- `ErpOrderProfit`: order_id, computed, currency, channel, state (final, estimate, incomplete), stale, revenue, the five costs, net, margin, and the cost rows (kind, source, source_ref, amount). An order not worked out yet, or no finished sale (cancelled, still open; `erp_api_order_profit_counted()`, as the card, #14813): computed false, figures null, no rows. No order: 404.
 
 ## What does the profitability route answer?
 - `ErpProfitability`: the Profitability screen's figures (`erp_profitability_report()`): totals, channels, products (most profitable first) with estimate and incomplete order counts, uncomputed, capped, target_margin.
 - Filters: `month` or `from` and `to` (`erp_api_report_period()`, at most two years, this month by default); `channel` web or `marketplace:<id>` (anything else 422); `product_id` (`erp_profitability_for_product()`, totals of that product only); `limit` 1-1000, default 50, `products_count` before it.
+- `orders` with `product_id` is that product's orders; `channels[].orders` counts each order once (`erp_api_profitability_channel_orders_sql()`), not the product groups' sum (#14813).
 - Each product row has `break_even` (price, target_price, average_price) from the last 90 days (`erp/erp-order-profit-break-even-bell.md`).
 
 ## Where is it tested?
