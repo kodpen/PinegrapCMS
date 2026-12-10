@@ -114,7 +114,7 @@ function workspace_video_frame_test_run($values)
 
 function test_workspace_video_frame_clock_and_spoken_length()
 {
-	$run = workspace_video_frame_test_run(array(42000, 63400, 3800000, 1000, 0));
+	$run = workspace_video_frame_test_run(array(42000, 63400, 3800000, 1000, 400, 0));
 
 	pg_assert_true($run !== null, 'workspace.js defines videoClock() and videoLengthSpoken()');
 
@@ -126,6 +126,7 @@ function test_workspace_video_frame_clock_and_spoken_length()
 		array('0:42', 'Length: 42 seconds'),
 		array('1:03', 'Length: 1 minute 3 seconds'),
 		array('1:03:20', 'Length: 1 hour 3 minutes 20 seconds'),
+		array('0:01', 'Length: 1 second'),
 		array('0:01', 'Length: 1 second'),
 		array('0:00', 'Length: 0 seconds'),
 	), $run, 'the clock from an hour on and the words a screen reader hears');
