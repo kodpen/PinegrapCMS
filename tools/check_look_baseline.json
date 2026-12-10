@@ -1092,7 +1092,7 @@
         "tabs": 0
     },
     "view_visitor_reports.php": {
-        "button": 1,
+        "button": 0,
         "tabs": 0
     },
     "view_waf_log.php": {
