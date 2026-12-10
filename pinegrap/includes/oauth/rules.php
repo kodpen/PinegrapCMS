@@ -263,10 +263,11 @@ function pg_oauth_state_is_acceptable($state) {
 }
 
 // A code_challenge for S256 is the base64url form of a SHA-256 digest: 43
-// characters, nothing else.
+// characters, nothing else. The D modifier keeps $ from matching before a
+// final line break, which would let "<43 characters>\n" through.
 function pg_oauth_challenge_is_valid($challenge) {
 
-	return is_string($challenge) && (preg_match('/^[A-Za-z0-9_\-]{43}$/', $challenge) === 1);
+	return is_string($challenge) && (preg_match('/^[A-Za-z0-9_\-]{43}$/D', $challenge) === 1);
 
 }
 
@@ -275,7 +276,7 @@ function pg_oauth_challenge_is_valid($challenge) {
 // on the front channel and OAuth 2.1 drops it.
 function pg_oauth_pkce_verify($verifier, $challenge) {
 
-	if (!is_string($verifier) || (preg_match('/^[A-Za-z0-9\-._~]{43,128}$/', $verifier) !== 1)) {
+	if (!is_string($verifier) || (preg_match('/^[A-Za-z0-9\-._~]{43,128}$/D', $verifier) !== 1)) {
 
 		return false;
 

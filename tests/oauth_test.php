@@ -237,6 +237,8 @@ function test_oauth_pkce_matches_the_rfc_example()
 	pg_assert_false(pg_oauth_pkce_verify('short', $challenge), 'verifier too short');
 	pg_assert_false(pg_oauth_pkce_verify($verifier, $verifier), 'plain method is not accepted');
 	pg_assert_false(pg_oauth_challenge_is_valid('abc'), 'short challenge');
+	pg_assert_false(pg_oauth_challenge_is_valid($challenge . "\n"), 'challenge with a line break after it');
+	pg_assert_false(pg_oauth_pkce_verify($verifier . "\n", pg_oauth_base64url(hash('sha256', $verifier . "\n", true))), 'verifier with a line break after it');
 }
 
 function test_oauth_scope_parse_and_string()
