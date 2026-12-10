@@ -7,8 +7,9 @@
  * and the mailboxes' set-up drawers (ws_mail_setup_steps()): the redirect
  * addresses the OAuth client must list, the APIs each Google feature calls
  * (read from the registry's 'apis'), Google's "API has not been used in
- * project ... or it is disabled" answer read as a plain sentence, and the
- * notes on Google's verification warning.
+ * project ... or it is disabled" answer read as a plain sentence, Google
+ * refusing the application's client ID or secret read as the place to
+ * correct them, and the notes on Google's verification warning.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -153,6 +154,46 @@ function pg_google_cloud_api_disabled($text)
         'url'  => ($api !== '')
             ? pg_google_cloud_enable_url($api, $match[2])
             : 'https://console.cloud.google.com/apis/library?project=' . rawurlencode($match[2]),
+    );
+}
+
+/**
+ * Reads Google refusing the site's application itself: invalid_client (a
+ * wrong client ID or secret) or unauthorized_client (a client not allowed
+ * the grant), which connecting the account again cannot fix. Names the
+ * place on Connections the application is corrected: the Sign in with
+ * Google application when connecting fell back to it (pg_connect_app()'s
+ * source 'signin'), else the Connected accounts application. Pure.
+ *
+ * @param string $text   an error text as a call or the account stored it
+ * @param string $source pg_connect_app('google')['source']: signin or connect
+ * @param string $code   the error code alone when the caller has it
+ *                       (pg_connect_token_request()'s error_code, the
+ *                       redirect's error); it wins over the text
+ * @return array|null text (the sentence), place (the part's heading), url
+ *                    (relative to the panel), or null for any other error
+ */
+function pg_google_cloud_client_refused($text, $source = 'connect', $code = '')
+{
+    $refused = array('invalid_client', 'unauthorized_client');
+
+    if ((string) $code !== '') {
+        if (!in_array((string) $code, $refused, true)) {
+            return null;
+        }
+    } elseif (!preg_match('/(?:^|[\s:(])(?:invalid_client|unauthorized_client)(?![A-Za-z0-9_])/', (string) $text)) {
+        return null;
+    }
+
+    $signin = ((string) $source === 'signin');
+    $place = $signin ? lang('Sign in with Google application') : lang('Connected accounts application');
+
+    return array(
+        'text'  => lang(array(
+            'string' => 'Google refused the application\'s client ID or client secret. Correct them on Connections › Google › {var:1}.',
+            'vars'   => $place)),
+        'place' => $place,
+        'url'   => 'connections.php?service=google#' . ($signin ? 'connections-signin' : 'connections-details'),
     );
 }
 
