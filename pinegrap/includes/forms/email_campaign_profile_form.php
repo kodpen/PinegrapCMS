@@ -65,6 +65,19 @@ function pg_email_campaign_profile_credit_actions()
 }
 
 /**
+ * Whether an action needs commerce access: the order, product and
+ * subscription actions and the store credit actions. Pure.
+ *
+ * @param string $action
+ * @return bool
+ */
+function pg_email_campaign_profile_action_needs_commerce($action)
+{
+    return in_array($action, pg_email_campaign_profile_commerce_actions(), true)
+        || in_array($action, pg_email_campaign_profile_credit_actions(), true);
+}
+
+/**
  * The contact group actions: one mail per contact put into the group the
  * profile names (pg_contact_group_joined_heard()), whatever the commerce
  * access. Offered once the upgrade has added the value to both action
@@ -391,7 +404,7 @@ function pg_email_campaign_profile_values_problem($values, $commerce)
         return $invalid('action');
     }
 
-    if (!$commerce && (in_array($action, pg_email_campaign_profile_commerce_actions(), true) || in_array($action, pg_email_campaign_profile_credit_actions(), true))) {
+    if (!$commerce && pg_email_campaign_profile_action_needs_commerce($action)) {
         return lang('Sorry, you do not have access to that action.');
     }
 
@@ -1266,10 +1279,11 @@ function pg_email_campaign_profile_form_validate($liveform, $profile_id = 0)
         }
     }
 
-    // If a commerce action was selected, and the user is not allowed to select a commerce action,
-    // then clear value in order to generate an error.
+    // If a commerce action (store credit included) was selected, and the user
+    // is not allowed to select one, then clear value in order to generate an
+    // error, as the import and the API refuse it.
     if (
-        in_array($liveform->get('action'), pg_email_campaign_profile_commerce_actions(), true)
+        pg_email_campaign_profile_action_needs_commerce($liveform->get('action'))
         and (!ECOMMERCE or !USER_MANAGE_ECOMMERCE)
     ) {
         $liveform->set('action', '');
