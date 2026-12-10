@@ -36,7 +36,9 @@ function pg_api_refusals_read_max() {
 }
 
 // The one read: refused requests since $since, grouped by method, raw path,
-// code and application. The range on timestamp walks idx_timestamp; the
+// code, application and status. The status keeps apart the refusals logged
+// with no code (the MCP endpoint's own 400, 401, 405 ...), which the code
+// alone would merge. The range on timestamp walks idx_timestamp; the
 // application's name comes along by its primary key.
 function pg_api_refusals_sql($since) {
 
@@ -48,7 +50,7 @@ function pg_api_refusals_sql($since) {
 		LEFT JOIN api_apps ON api_apps.id = api_request_log.app_id
 		WHERE api_request_log.timestamp >= " . (int)$since . "
 			AND api_request_log.status_code >= 400
-		GROUP BY api_request_log.method, api_request_log.path, api_request_log.error_code, api_request_log.app_id
+		GROUP BY api_request_log.method, api_request_log.path, api_request_log.error_code, api_request_log.app_id, api_request_log.status_code
 		ORDER BY refusals DESC
 		LIMIT " . pg_api_refusals_read_max();
 
@@ -144,7 +146,8 @@ function pg_api_refusals_fold_path($method, $path, $patterns) {
 // The read's rows folded into the report's rows, busiest first: route, method,
 // path, error_code, status (the highest one seen), app_id, app_name,
 // refusals, last_at and guide (topic#section, '' for a code without a hint).
-// $guides is code => topic#section.
+// $guides is code => topic#section. A row with no code is keyed by its status
+// as well, so a 401 and a 400 of one path stay two rows.
 function pg_api_refusals_fold($rows, $routes, $guides) {
 
 	$patterns = pg_api_refusals_patterns($routes);
@@ -161,7 +164,7 @@ function pg_api_refusals_fold($rows, $routes, $guides) {
 
 		$app_id = (int)$row['app_id'];
 
-		$key = $method . ' ' . $path . "\n" . $code . "\n" . $app_id;
+		$key = $method . ' ' . $path . "\n" . (($code !== '') ? $code : '#' . (int)$row['status_code']) . "\n" . $app_id;
 
 		if (!isset($folded[$key])) {
 
