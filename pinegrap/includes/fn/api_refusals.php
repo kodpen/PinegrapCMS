@@ -36,7 +36,9 @@ function pg_api_refusals_read_max() {
 }
 
 // The one read: refused requests since $since, grouped by method, raw path,
-// code and application. The range on timestamp walks idx_timestamp; the
+// code, application and status. The status keeps apart the refusals logged
+// with no code (the MCP endpoint's own 400, 401, 405 ...), which the code
+// alone would merge. The range on timestamp walks idx_timestamp; the
 // application's name comes along by its primary key.
 function pg_api_refusals_sql($since) {
 
@@ -48,9 +50,29 @@ function pg_api_refusals_sql($since) {
 		LEFT JOIN api_apps ON api_apps.id = api_request_log.app_id
 		WHERE api_request_log.timestamp >= " . (int)$since . "
 			AND api_request_log.status_code >= 400
-		GROUP BY api_request_log.method, api_request_log.path, api_request_log.error_code, api_request_log.app_id
+		GROUP BY api_request_log.method, api_request_log.path, api_request_log.error_code, api_request_log.app_id, api_request_log.status_code
 		ORDER BY refusals DESC
 		LIMIT " . pg_api_refusals_read_max();
+
+}
+
+// Every refusal since $since, counted without the grouping and the cap of
+// pg_api_refusals_sql(): the report's total, also when an id walk wrote more
+// raw groups than the read hands back.
+function pg_api_refusals_total_sql($since) {
+
+	return "SELECT COUNT(*) FROM api_request_log
+		WHERE api_request_log.timestamp >= " . (int)$since . "
+			AND api_request_log.status_code >= 400";
+
+}
+
+// The total refusals of the last $days days before $now.
+function pg_api_refusals_total($days, $now) {
+
+	$days = max(1, min(pg_api_refusals_days_max(), (int)$days));
+
+	return (int)db_value(pg_api_refusals_total_sql((int)$now - $days * 86400));
 
 }
 
@@ -144,7 +166,8 @@ function pg_api_refusals_fold_path($method, $path, $patterns) {
 // The read's rows folded into the report's rows, busiest first: route, method,
 // path, error_code, status (the highest one seen), app_id, app_name,
 // refusals, last_at and guide (topic#section, '' for a code without a hint).
-// $guides is code => topic#section.
+// $guides is code => topic#section. A row with no code is keyed by its status
+// as well, so a 401 and a 400 of one path stay two rows.
 function pg_api_refusals_fold($rows, $routes, $guides) {
 
 	$patterns = pg_api_refusals_patterns($routes);
@@ -161,7 +184,7 @@ function pg_api_refusals_fold($rows, $routes, $guides) {
 
 		$app_id = (int)$row['app_id'];
 
-		$key = $method . ' ' . $path . "\n" . $code . "\n" . $app_id;
+		$key = $method . ' ' . $path . "\n" . (($code !== '') ? $code : '#' . (int)$row['status_code']) . "\n" . $app_id;
 
 		if (!isset($folded[$key])) {
 
@@ -241,6 +264,35 @@ function pg_api_refusals_guide_topic($guide, $listed) {
 	$topic = strtok((string)$guide, '#');
 
 	return (($topic !== false) && ($topic !== '') && in_array($topic, (array)$listed, true)) ? $topic : '';
+
+}
+
+// The application column of the Refused calls card: the name, or what the
+// row is when the name says nothing to the reader. The documentation
+// screen's trial credential (api_docs.php names it __test__<user id>) is
+// hidden from the Applications list and replaced each time that screen
+// opens, so it is named by what it is.
+function pg_api_refusals_app_label($app_id, $app_name) {
+
+	if ((int)$app_id === 0) {
+
+		return lang('Before the key was known');
+
+	}
+
+	if ((string)$app_name === '') {
+
+		return lang('A removed application');
+
+	}
+
+	if (strpos((string)$app_name, '__test__') === 0) {
+
+		return lang('Calls tried on the documentation screen');
+
+	}
+
+	return (string)$app_name;
 
 }
 

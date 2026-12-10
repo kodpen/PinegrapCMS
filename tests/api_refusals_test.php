@@ -201,3 +201,58 @@ function test_api_refusals_route_declared()
 	pg_assert_same('/reports/api-refusals', $found['path'], 'path');
 	pg_assert_true(function_exists($found['handler']), 'handler');
 }
+
+// A refusal logged without an error code (the MCP endpoint's own answers:
+// 401 with no token, 400 for a body that is no JSON-RPC) is told apart by
+// its status: a 401 and a 400 of one path stay two rows, each with its own
+// status, instead of one row with the highest.
+function test_api_refusals_rows_without_a_code_kept_apart_by_status()
+{
+	$folded = pg_api_refusals_fold(array(
+		api_refusals_test_row('POST', '/mcp', '', 0, 401, 7, 100),
+		api_refusals_test_row('POST', '/mcp', '', 0, 400, 2, 200),
+		api_refusals_test_row('GET', '/orders/12', 'not_found', 3, 404, 1, 50),
+		api_refusals_test_row('GET', '/orders/13', 'not_found', 3, 404, 1, 60)
+	), api_refusals_test_routes(), array());
+
+	pg_assert_same(3, count($folded), 'one row per status when there is no code');
+	pg_assert_same(401, $folded[0]['status'], 'the 401s');
+	pg_assert_same(7, $folded[0]['refusals'], 'counted alone');
+	pg_assert_same(400, $folded[1]['status'], 'the 400s');
+	pg_assert_same(2, $folded[1]['refusals'], 'counted alone too');
+	pg_assert_same(2, $folded[2]['refusals'], 'a coded row still adds up its ids');
+
+	pg_assert_contains('api_request_log.app_id, api_request_log.status_code', pg_api_refusals_sql(1700000000), 'the read keeps statuses apart');
+}
+
+// total counts every refusal in the window, also those the capped read left
+// out: a client walking thousands of ids writes more raw groups than
+// pg_api_refusals_read_max(), and the rows hold only the busiest of them.
+function test_api_refusals_total_counts_past_the_read_cap()
+{
+	$sql = pg_api_refusals_total_sql(1700000000);
+
+	pg_assert_contains('COUNT(*)', $sql, 'one count');
+	pg_assert_contains('timestamp >= 1700000000', $sql, 'same window');
+	pg_assert_contains('status_code >= 400', $sql, 'refused only');
+	pg_assert_true(strpos($sql, 'LIMIT') === false && strpos($sql, 'GROUP BY') === false, 'not capped, not grouped');
+
+	$rows = pg_api_refusals_fold(array(
+		api_refusals_test_row('GET', '/orders/12', 'not_found', 3, 404, 1, 1700000000)
+	), api_refusals_test_routes(), array());
+
+	pg_assert_same(5000, api_refusals_answer($rows, 30, 50, 1700086400, 5000)['total'], 'the counted total');
+	pg_assert_same(1, api_refusals_answer($rows, 30, 50, 1700086400)['total'], 'the rows\' sum when none is given');
+	pg_assert_same(1, api_refusals_answer($rows, 30, 50, 1700086400, 0)['total'], 'never below the rows');
+}
+
+// The Refused calls card names an application as the Applications list
+// does: the documentation screen's trial credential (__test__<user id>),
+// which that list hides, by what it is rather than by its internal name.
+function test_api_refusals_application_label()
+{
+	pg_assert_same('Shop sync', pg_api_refusals_app_label(3, 'Shop sync'), 'an application by its name');
+	pg_assert_same('Calls tried on the documentation screen', pg_api_refusals_app_label(7, '__test__12'), 'the trial credential');
+	pg_assert_same('A removed application', pg_api_refusals_app_label(5, ''), 'a removed application');
+	pg_assert_same('Before the key was known', pg_api_refusals_app_label(0, ''), 'no application');
+}

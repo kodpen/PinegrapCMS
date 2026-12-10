@@ -1792,13 +1792,11 @@ $refusal_lines = '';
 
 foreach (array_slice($refusal_rows, 0, 20) as $refusal) {
 
+	$refusal_app = h(pg_api_refusals_app_label($refusal['app_id'], $refusal['app_name']));
+
 	if ($refusal['app_id'] === 0) {
 
-		$refusal_app = '<span class="fg-2">' . h(lang('Before the key was known')) . '</span>';
-
-	} else {
-
-		$refusal_app = h(($refusal['app_name'] !== '') ? $refusal['app_name'] : lang('A removed application'));
+		$refusal_app = '<span class="fg-2">' . $refusal_app . '</span>';
 
 	}
 

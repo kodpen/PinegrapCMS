@@ -280,6 +280,7 @@
     "Calls go to the booths, the library stays silent and the buzz stays on the open floor.": "Görüşmeler kabinlere gider, kütüphane sessiz kalır, uğultu açık alanda kalır.",
     "Calls to every supplier the week before": "Bir hafta önce her tedarikçiyle görüşme",
     "Calls to the object storage failed in the last hour. Files already there are not served until it answers again.": "Son bir saatte nesne depolamaya yapılan çağrılar başarısız oldu. Oradaki dosyalar, depolama yeniden yanıt verene kadar sunulamaz.",
+    "Calls tried on the documentation screen": "Dokümantasyon ekranında denenen çağrılar",
     "Calls {var:1} with the key of its connection.": "{var:1} hizmetini bağlantısındaki anahtarla çağırır.",
     "Calm Studio": "Sakin Stüdyo",
     "Calm and gentle": "Sakin ve nazik",
