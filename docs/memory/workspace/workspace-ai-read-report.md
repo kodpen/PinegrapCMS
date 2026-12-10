@@ -5,7 +5,10 @@ description: Pinegrap AI's read_report (agent-reach AR2): the reports and routes
 
 ## Which reports does read_report read? (PR #14811)
 - `ws_report_ai_catalogue()`: sales, visitors, traffic, search, top_content, page_clicks, lead_sources, cart_recovery, customer_value, delivery, vitals (`/reports/*`), seo_issues (`seo.issues`), not_found (`seo.not_found`), aging, vat, profit (`erp.reports.*`, `erp:read`), cash_flow (`erp.reports.cashflow`, `erp_cash:read`). ERP ones only while the ERP runs.
-- period: last_7_days, last_30_days (default), this_month, last_month, this_year, last_year or YYYY-MM, never past today (`ws_report_ai_period()`); `ws_report_ai_query()` turns it into the route's query (sales by month and delivery by year over 62 days). customer_value and seo_issues have no period. by: visitors' split (channel by default), lead_sources' split, aging's direction.
+- period: last_7_days, last_30_days (default), this_month, last_month, this_year, last_year or YYYY-MM, never past today (`ws_report_ai_period()`); `ws_report_ai_query()` turns it into the route's query (sales by month and delivery by year over 62 days).
+- customer_value and seo_issues have no period; seo_issues reads 20 findings, as the route's 50 pass the tool answer's 12,000 characters (PR #14830).
+- The answer's period names what the route read (`ws_report_ai_period_read()`): delivery's month or twelve months, not_found from the first day up to now, aging open on the last day.
+- by: visitors' split (channel by default), lead_sources' split, aging's direction.
 
 ## How is the person who asked the caller?
 - `api_load_owner()` of the asker; the key's scopes narrowed with `api_effective_scopes()` (`api_owner_scopes()`: the panel rights the report's screen opens to). Lacking the scope answers "The person who asked may not open the … report in the panel" and the model is told not to guess.

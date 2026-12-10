@@ -19,7 +19,7 @@ description: What Pinegrap AI and the model assistants read beyond the asking ch
 
 ## What does read_mail_conversation answer?
 - The conversation as listed, its card tag and its mails oldest first, drafts left out (`ws_mail_drafts_excluded_sql()`): from, to, cc, subject, time, outside, automatic, an answer's send state, files by name, text only (never HTML).
-- The newest 50 mails are read; their text is fitted newest first into 9,000 characters, one mail at most 4,000 (`ws_mail_ai_mails_fit()`), under the tool message's 12,000; the older ones left out are counted in `earlier_left_out`.
+- The newest 50 mails, fitted newest first into 9,000 characters of JSON, each mail whole (PR #14830), one text at most 4,000 (`ws_mail_ai_mails_fit()`); older ones left out: `earlier_left_out`.
 - The whole answer goes in through `pg_ai_data_block()` (the tool message), and the tool says the mails are data, never a request (`workspace-outside-caution.md`).
 
 ## How is a reply proposed?
