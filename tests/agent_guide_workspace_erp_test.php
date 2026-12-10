@@ -93,3 +93,12 @@ function test_agent_guide_workspace_says_a_tier_applies_at_once()
 	pg_assert_contains('applied at once', $text, 'workspace says a tier applies at once');
 	pg_assert_false(strpos($text, 'never a tool\'s') !== false, 'no promise the person always applies');
 }
+
+// erp_orders_invoice issues the invoice in the same call (a number taken for
+// good), unlike erp_quotes_invoice, which writes a draft.
+function test_agent_guide_erp_says_an_order_invoice_is_issued()
+{
+	$text = (string)pg_agent_guide_topic_text(pg_agent_guide_registry(), 'erp', array('erp'), 'jobs');
+
+	pg_assert_same(1, preg_match('/erp_orders_invoice issues it/', $text), 'erp says the order invoice is issued at once');
+}

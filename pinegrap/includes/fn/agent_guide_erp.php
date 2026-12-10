@@ -45,7 +45,7 @@ function pg_agent_guide_erp_sections() {
 				'Find an account before opening one: {tool:erp.accounts.list} with tax_number; then {tool:erp.accounts.create}.',
 				'Invoice: {tool:erp.invoices.create} saves a draft, {tool:erp.invoices.issue} numbers and posts it.',
 				'Put an issued invoice right: {tool:erp.invoices.return} for some lines, {tool:erp.invoices.cancel} for all of it; a draft is deleted with {tool:erp.invoices.delete}.',
-				'An order\'s invoice: {tool:erp.orders.invoice}, never typed in by hand. A quote\'s: {tool:erp.quotes.invoice}, then issue the draft.',
+				'An order\'s invoice: {tool:erp.orders.invoice} issues it at once (ask first), never typed in by hand. A quote\'s: {tool:erp.quotes.invoice}, then issue the draft.',
 				'Money in: {tool:erp.receipts.create} with invoice_id to close that invoice. Paying an expense: {tool:erp.expenses.pay}.',
 				'Shelf count: {tool:erp.stock_counts.create}, add items, then apply.',
 				'Reports: {tool:erp.reports.vat}, {tool:erp.reports.profit}, {tool:erp.reports.aging}, {tool:erp.reports.cashflow}.'
