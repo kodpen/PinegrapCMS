@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Site Settings - what Assistants and agents writes: Claude's and Pinegrap
- * AI's connections, the voice message transcripts and spoken answers
+ * AI's connections, the daily digest (ws_digest_*), the voice message
+ * transcripts and spoken answers
  * (ws_voice_*), the bulk delete switch and the assistant jobs of flows
  * (ws_assist_*, "Stop all" as ws_assist_stop_all) with the pane's Save, an agent
  * from its drawer
@@ -57,9 +58,31 @@ $ws_claude = null;
 if ($ws_admin && ws_claude_schema_ready() && isset($_POST['ws_claude_app_id'])) {
     $ws_claude = ws_claude_settings_input($_POST, 'ws_');
 
-    if (!ws_claude_settings_changed($ws_claude, ws_claude_config(true), ws_claude_summary_ready() ? ws_claude_summary_config(true) : null)) {
+    if (!ws_claude_settings_changed($ws_claude, ws_claude_config(true))) {
         $ws_claude = null;
     }
+}
+
+// The daily digest: the hidden ws_digest_card says the card was posted, as
+// an unticked switch is not. Checked before anything is written; written
+// only when it differs.
+$ws_digest = null;
+
+if ($ws_admin && ws_claude_schema_ready() && (post_value('ws_digest_card') !== null)) {
+    $ws_digest_writers = ws_digest_writers();
+    $ws_digest_stored = ws_digest_config(true);
+    $ws_digest = ws_digest_check(ws_digest_input($_POST), $ws_digest_stored, $ws_digest_writers, ws_digest_channels(array_keys($ws_digest_writers)),
+        ws_digest_topics_offered(function_exists('ws_ai_tool_names') ? ws_ai_tool_names() : array()));
+
+    foreach ($ws_digest['refused'] as $ws_field => $ws_sentence) {
+        $liveform->mark_error('ws_digest_' . $ws_field, $ws_sentence);
+    }
+
+    if ($ws_digest['refused']) {
+        return;
+    }
+
+    $ws_digest = ws_digest_changed($ws_digest['digest'], $ws_digest_stored) ? $ws_digest['digest'] : null;
 }
 
 // The bulk delete switch: the hidden ws_bulk_card says the card was posted,
@@ -147,6 +170,11 @@ if ($ws_claude !== null) {
 
 if ($ws_bulk !== null) {
     ws_bulk_settings_save($ws_bulk);
+}
+
+if ($ws_digest !== null) {
+    ws_digest_save($ws_digest);
+    log_activity(lang('the daily digest of the workspace was changed'), (string) ($_SESSION['sessionusername'] ?? ''));
 }
 
 // Assistant jobs in flows: the hidden ws_assist_card says the card was

@@ -103,6 +103,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_setup.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_catalogue.php');

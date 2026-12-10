@@ -1,0 +1,546 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the daily digest's setting: whether an assistant writes a
+ * few lines on the site each day, which one (Claude or Pinegrap AI, only
+ * one that is ready), at which hour, in which channel and on which topics.
+ * One JSON row of config_text (ws_daily_digest); the first read copies
+ * Claude's daily summary hour and channel from config into it. Drawn as
+ * the row "Daily digest" of Site Settings > Assistants and agents.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** The config_text row that holds the setting. */
+define('WS_DIGEST_SETTING', 'ws_daily_digest');
+
+/** The hour a digest is written at when none was chosen. */
+define('WS_DIGEST_DEFAULT_HOUR', 8);
+
+/**
+ * The topics a digest may cover, in the order they are offered, each with
+ * the Pinegrap AI tool it reads them with: a topic whose tool has not landed
+ * is not offered.
+ *
+ * @return array key => array(label, tool)
+ */
+function ws_digest_topics()
+{
+    return array(
+        'mail'      => array('label' => lang('E-mail'), 'tool' => 'list_mail'),
+        'orders'    => array('label' => lang('Orders'), 'tool' => 'read_record'),
+        'approvals' => array('label' => lang('Waiting for approval'), 'tool' => 'list_waiting'),
+        'flows'     => array('label' => lang('Flows that failed'), 'tool' => 'read_flow_runs'),
+        'figures'   => array('label' => lang('Figures'), 'tool' => 'read_report'),
+    );
+}
+
+/**
+ * The topics offered: those whose tool is among the assistant's tools. Pure
+ * but for lang().
+ *
+ * @param string[] $tool_names ws_ai_tool_names()
+ * @return string[] topic keys
+ */
+function ws_digest_topics_offered($tool_names)
+{
+    $out = array();
+
+    foreach (ws_digest_topics() as $key => $topic) {
+        if (in_array($topic['tool'], (array) $tool_names, true)) {
+            $out[] = $key;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The setting with every key in place and every value in its range. Pure
+ * but for lang().
+ *
+ * @param mixed $value the decoded JSON row, or anything else for the defaults
+ * @return array on, writer (claude|ai), hour (0-23), channel_id, topics
+ */
+function ws_digest_normalize($value)
+{
+    $value = is_array($value) ? $value : array();
+    $hour = $value['hour'] ?? WS_DIGEST_DEFAULT_HOUR;
+    $hour = (is_numeric($hour) && ((int) $hour >= 0) && ((int) $hour <= 23)) ? (int) $hour : WS_DIGEST_DEFAULT_HOUR;
+    $topics = array_keys(ws_digest_topics());
+
+    if (isset($value['topics']) && is_array($value['topics'])) {
+        $topics = array_values(array_intersect($topics, array_map('strval', $value['topics'])));
+    }
+
+    return array(
+        'on'         => !empty($value['on']),
+        'writer'     => (($value['writer'] ?? '') === 'ai') ? 'ai' : 'claude',
+        'hour'       => $hour,
+        'channel_id' => max(0, (int) ($value['channel_id'] ?? 0)),
+        'topics'     => $topics,
+    );
+}
+
+/**
+ * The setting copied from Claude's daily summary in config: on when it had
+ * an hour and a channel, written by Claude, every topic. Pure but for
+ * lang().
+ *
+ * @param int $hour       config.ws_claude_summary_hour (255 when off)
+ * @param int $channel_id config.ws_claude_summary_channel_id
+ * @return array ws_digest_normalize()
+ */
+function ws_digest_seed($hour, $channel_id)
+{
+    $hour = (int) $hour;
+    $on = ($hour >= 0) && ($hour <= 23) && ((int) $channel_id > 0);
+
+    return ws_digest_normalize(array(
+        'on'         => $on,
+        'writer'     => 'claude',
+        'hour'       => (($hour >= 0) && ($hour <= 23)) ? $hour : WS_DIGEST_DEFAULT_HOUR,
+        'channel_id' => (int) $channel_id,
+    ));
+}
+
+/**
+ * The setting as stored. The first read on a site writes the row from
+ * Claude's daily summary columns of config, which are not read after that.
+ *
+ * @param bool $fresh read the row again (after a save)
+ * @return array ws_digest_normalize()
+ */
+function ws_digest_config($fresh = false)
+{
+    static $config = null;
+
+    if (($config !== null) && !$fresh) {
+        return $config;
+    }
+
+    if (!pg_schema_has('config_text')) {
+        $config = ws_digest_normalize(null);
+
+        return $config;
+    }
+
+    // Read past pg_config_text()'s cache: a save in this request changes it.
+    $stored = (string) db_value("SELECT value FROM config_text WHERE name = '" . e(WS_DIGEST_SETTING) . "'");
+
+    if ($stored === '') {
+        $row = (function_exists('ws_claude_summary_ready') && ws_claude_summary_ready())
+            ? (array) db_item("SELECT ws_claude_summary_hour, ws_claude_summary_channel_id FROM config LIMIT 1")
+            : array();
+        $config = ws_digest_seed($row['ws_claude_summary_hour'] ?? 255, $row['ws_claude_summary_channel_id'] ?? 0);
+
+        // Only the first of two requests that both found no row writes it.
+        pg_config_text_claim(WS_DIGEST_SETTING, '', json_encode($config));
+
+        return $config;
+    }
+
+    $config = ws_digest_normalize(json_decode($stored, true));
+
+    return $config;
+}
+
+/**
+ * Stores the setting.
+ *
+ * @param array $digest ws_digest_normalize()
+ * @return bool
+ */
+function ws_digest_save($digest)
+{
+    $ok = pg_config_text_save(WS_DIGEST_SETTING, json_encode(ws_digest_normalize($digest)));
+    ws_digest_config(true);
+
+    return $ok;
+}
+
+/**
+ * The writers that are ready, by key.
+ *
+ * @return array key => name
+ */
+function ws_digest_writers()
+{
+    $out = array();
+
+    if (function_exists('ws_claude_ready') && ws_claude_schema_ready() && ws_claude_ready()) {
+        $out['claude'] = lang('Claude');
+    }
+
+    if (function_exists('ws_ai_ready') && function_exists('ws_ai_schema_ready') && ws_ai_schema_ready() && ws_ai_ready()) {
+        $out['ai'] = lang('Pinegrap AI');
+    }
+
+    return $out;
+}
+
+/**
+ * A writer's name, ready or not.
+ *
+ * @param string $writer claude or ai
+ * @return string
+ */
+function ws_digest_writer_name($writer)
+{
+    return ($writer === 'ai') ? lang('Pinegrap AI') : lang('Claude');
+}
+
+/**
+ * May a writer be asked in a channel?
+ *
+ * @param string $writer
+ * @param array  $channel ws_channel()
+ * @return bool
+ */
+function ws_digest_channel_allowed($writer, $channel)
+{
+    if ($writer === 'ai') {
+        return function_exists('ws_ai_channel_allowed') && ws_ai_channel_allowed($channel);
+    }
+
+    return function_exists('ws_claude_channel_allowed') && ws_claude_channel_allowed($channel);
+}
+
+/**
+ * The channels a digest may be written in, for each writer: open, not
+ * archived, and the writer may be asked there.
+ *
+ * @param string[] $writers writer keys
+ * @return array writer => array(id => name)
+ */
+function ws_digest_channels($writers)
+{
+    $out = array_fill_keys((array) $writers, array());
+
+    if (!$out) {
+        return $out;
+    }
+
+    foreach ((array) db_values("SELECT id FROM ws_channels WHERE kind IN ('public', 'private') AND archived_at = 0 ORDER BY name LIMIT 200") as $id) {
+        $channel = ws_channel($id);
+
+        if (!$channel) {
+            continue;
+        }
+
+        foreach (array_keys($out) as $writer) {
+            if (ws_digest_channel_allowed($writer, $channel)) {
+                $out[$writer][(int) $channel['id']] = (string) $channel['name'];
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The card's fields as posted.
+ *
+ * @param array $source $_POST
+ * @return array on, writer, hour, channel_id, topics
+ */
+function ws_digest_input($source)
+{
+    $read = function ($name) use ($source) {
+        $value = $source['ws_digest_' . $name] ?? null;
+
+        return is_scalar($value) ? trim((string) $value) : '';
+    };
+
+    $topics = array();
+
+    foreach ((array) ($source['ws_digest_topic'] ?? array()) as $topic) {
+        if (is_scalar($topic)) {
+            $topics[] = (string) $topic;
+        }
+    }
+
+    return array(
+        'on'         => ($read('on') !== '') && ($read('on') !== '0'),
+        'writer'     => $read('writer'),
+        'hour'       => $read('hour'),
+        'channel_id' => (int) $read('channel'),
+        'topics'     => $topics,
+    );
+}
+
+/**
+ * Checks the posted setting. On, it needs a writer that is ready, a channel
+ * that writer may be asked in, an hour and one topic offered. A topic not
+ * offered keeps what is stored, as its box is not drawn. Off, the values are
+ * kept as far as they are valid. Pure but for lang().
+ *
+ * @param array    $input    ws_digest_input()
+ * @param array    $stored   ws_digest_config()
+ * @param array    $writers  ws_digest_writers()
+ * @param array    $channels ws_digest_channels()
+ * @param string[] $offered  ws_digest_topics_offered()
+ * @return array refused (field => sentence), digest (ws_digest_normalize())
+ */
+function ws_digest_check($input, $stored, $writers, $channels, $offered)
+{
+    $refused = array();
+    $writer = (string) $input['writer'];
+    $hour = (string) $input['hour'];
+    $hour_ok = preg_match('/^[0-9]{1,2}$/', $hour) && ((int) $hour <= 23);
+    $topics = array_values(array_intersect((array) $input['topics'], (array) $offered));
+    $kept = array_values(array_diff((array) $stored['topics'], (array) $offered));
+
+    if ($input['on']) {
+        if (!isset($writers[$writer])) {
+            $refused['writer'] = lang('Choose who writes the digest: Claude or Pinegrap AI, once it is ready.');
+        } elseif (!isset($channels[$writer][(int) $input['channel_id']])) {
+            $refused['channel'] = lang('Choose a channel the writer may be asked in.');
+        }
+
+        if (!$hour_ok) {
+            $refused['hour'] = lang('Choose the hour the digest is written at.');
+        }
+
+        if (!$topics) {
+            $refused['topic'] = lang('Choose at least one topic.');
+        }
+    }
+
+    return array(
+        'refused' => $refused,
+        'digest'  => ws_digest_normalize(array(
+            'on'         => $input['on'],
+            'writer'     => in_array($writer, array('claude', 'ai'), true) ? $writer : $stored['writer'],
+            'hour'       => $hour_ok ? (int) $hour : $stored['hour'],
+            'channel_id' => ((int) $input['channel_id'] > 0) ? (int) $input['channel_id'] : $stored['channel_id'],
+            'topics'     => array_merge($topics, $kept),
+        )),
+    );
+}
+
+/**
+ * Does the posted setting differ from the stored one? Pure.
+ *
+ * @param array $digest the checked digest
+ * @param array $stored ws_digest_config()
+ * @return bool
+ */
+function ws_digest_changed($digest, $stored)
+{
+    $a = ws_digest_normalize($digest);
+    $b = ws_digest_normalize($stored);
+    sort($a['topics']);
+    sort($b['topics']);
+
+    return $a !== $b;
+}
+
+/**
+ * The row's line of state: "Off", or "Every day at 08:00 · Pinegrap AI ·
+ * #channel"; on with a writer that is not ready or no channel, what is
+ * missing, with attention. Pure but for lang().
+ *
+ * @param array  $digest       ws_digest_config()
+ * @param bool   $writer_ready
+ * @param string $channel_name '' when the channel is gone
+ * @return array line, pill, attention
+ */
+function ws_digest_fold($digest, $writer_ready, $channel_name)
+{
+    if (empty($digest['on'])) {
+        return array('line' => lang('Off'), 'pill' => array(lang('Off'), 'pg-tone-gray'), 'attention' => false);
+    }
+
+    $writer = ws_digest_writer_name($digest['writer']);
+
+    if (!$writer_ready) {
+        return array('line' => lang(array('string' => '{var:1} is not ready, so no digest is written.', 'vars' => $writer)), 'pill' => array(lang('Not ready'), 'pg-tone-amber'), 'attention' => true);
+    }
+
+    if ($channel_name === '') {
+        return array('line' => lang('Choose the channel the digest is written in.'), 'pill' => array(lang('Not ready'), 'pg-tone-amber'), 'attention' => true);
+    }
+
+    return array(
+        'line'      => lang(array('string' => 'Every day at {var:1}', 'vars' => sprintf('%02d:00', (int) $digest['hour']))) . ' · ' . $writer . ' · #' . $channel_name,
+        'pill'      => array(lang('On'), 'pg-tone-teal'),
+        'attention' => false,
+    );
+}
+
+/**
+ * The name of the digest's channel, '' when it is gone or archived.
+ *
+ * @param array $digest
+ * @return string
+ */
+function ws_digest_channel_name($digest)
+{
+    $channel = ((int) $digest['channel_id'] > 0) ? ws_channel((int) $digest['channel_id']) : null;
+
+    return ($channel && ((int) ($channel['archived_at'] ?? 0) === 0)) ? (string) $channel['name'] : '';
+}
+
+/**
+ * The row's facts, read once a request while the setting stays the same:
+ * Claude's row and the digest's own both draw from them.
+ *
+ * @return array digest, writers, channels, channel_name, offered, fold
+ */
+function ws_digest_settings_values()
+{
+    static $values = array();
+
+    $digest = ws_digest_config();
+    $key = json_encode($digest);
+
+    if (isset($values[$key])) {
+        return $values[$key];
+    }
+
+    $writers = ws_digest_writers();
+    $channels = ws_digest_channels(array_keys($writers));
+    $offered = ws_digest_topics_offered(function_exists('ws_ai_tool_names') ? ws_ai_tool_names() : array());
+
+    $channel_name = ws_digest_channel_name($digest);
+
+    return $values[$key] = array(
+        'digest'       => $digest,
+        'writers'      => $writers,
+        'channels'     => $channels,
+        'channel_name' => $channel_name,
+        'offered'      => $offered,
+        'fold'         => ws_digest_fold($digest, isset($writers[$digest['writer']]), $channel_name),
+    );
+}
+
+/**
+ * The card of the row "Daily digest", one column: the switch, Written by,
+ * Hour, Channel and What it covers. An administrator's; for anybody else
+ * the fields are drawn disabled and not posted. Pure but for lang().
+ *
+ * @param array $v     ws_digest_settings_values()
+ * @param bool  $admin
+ * @return string HTML
+ */
+function ws_digest_settings_card_html($v, $admin)
+{
+    $digest = $v['digest'];
+    $disabled = $admin ? '' : ' disabled';
+
+    $select = function ($name, $id, $options, $help_id = '') use ($disabled) {
+        return '<select class="pg-input pg-input-sm" name="' . h($name) . '" id="' . h($id) . '"'
+            . (($help_id !== '') ? ' aria-describedby="' . h($help_id) . '"' : '') . $disabled . '>' . $options . '</select>';
+    };
+
+    // Written by: the writers that are ready; a stored one that is not stays
+    // listed, so a Save does not change it unasked.
+    $writers = (array) $v['writers'];
+    $options = '';
+
+    if (!$writers && !$digest['on']) {
+        $options .= '<option value="">' . h(lang('Nobody is ready yet')) . '</option>';
+    }
+
+    foreach (array('claude', 'ai') as $key) {
+        if (isset($writers[$key])) {
+            $options .= '<option value="' . $key . '"' . (($digest['writer'] === $key) ? ' selected' : '') . '>' . h($writers[$key]) . '</option>';
+        } elseif ($digest['on'] && ($digest['writer'] === $key)) {
+            $options .= '<option value="' . $key . '" selected>' . h(ws_digest_writer_name($key)) . ' (' . h(lang('not ready')) . ')</option>';
+        }
+    }
+
+    $writer_help = $writers ? '' : '<div class="pg-field-help" id="ws_digest_writer-help">' . h(lang('Connect Claude or Pinegrap AI above first.')) . '</div>';
+
+    $hours = '';
+
+    for ($hour = 0; $hour <= 23; $hour++) {
+        $hours .= '<option value="' . $hour . '"' . (((int) $digest['hour'] === $hour) ? ' selected' : '') . '>' . sprintf('%02d:00', $hour) . '</option>';
+    }
+
+    // Channel: where any ready writer may be asked; the save checks it
+    // against the writer chosen.
+    $names = array();
+
+    foreach ((array) $v['channels'] as $list) {
+        $names += (array) $list;
+    }
+
+    // A stored channel the writers may not be asked in now stays listed, so a
+    // Save does not change it unasked; the save checks it when on.
+    if (((int) $digest['channel_id'] > 0) && !isset($names[(int) $digest['channel_id']]) && ((string) ($v['channel_name'] ?? '') !== '')) {
+        $names[(int) $digest['channel_id']] = (string) $v['channel_name'];
+    }
+
+    asort($names, SORT_NATURAL | SORT_FLAG_CASE);
+    $channels = '<option value="0">' . h(lang('Choose a channel')) . '</option>';
+
+    foreach ($names as $id => $name) {
+        $channels .= '<option value="' . (int) $id . '"' . (((int) $digest['channel_id'] === (int) $id) ? ' selected' : '') . '>#' . h($name) . '</option>';
+    }
+
+    $topics = '';
+
+    foreach ((array) $v['offered'] as $key) {
+        $topic = ws_digest_topics()[$key];
+        $topics .= '<span class="d-inline-flex align-items-center gap-2"><input type="checkbox" class="pg-checkbox" name="ws_digest_topic[]" value="' . h($key) . '" id="ws_digest_topic_' . h($key) . '"'
+            . (in_array($key, (array) $digest['topics'], true) ? ' checked' : '') . $disabled . '><label class="pg-text-2" for="ws_digest_topic_' . h($key) . '">' . h($topic['label']) . '</label></span>';
+    }
+
+    return '
+    <div id="pgset-ws-digest" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">' . h(lang('Daily digest')) . '</div>
+            <div class="card-body">
+                ' . ($admin ? '<input type="hidden" name="ws_digest_card" value="1">' : '') . '
+                <div class="d-flex flex-column gap-5">
+                    <div class="d-flex align-items-start gap-3">
+                        <input class="pg-switch" type="checkbox" name="ws_digest_on" value="1" id="ws_digest_on" aria-describedby="ws_digest_on-help"' . ($digest['on'] ? ' checked' : '') . $disabled . '>
+                        <div><label class="pg-text-2" for="ws_digest_on">' . h(lang('Write a daily digest')) . '</label>
+                        <div class="pg-field-help m-0" id="ws_digest_on-help">' . h(lang('A few lines on what waits today, written into a channel and shown on the dashboard.')) . '</div></div>
+                    </div>
+                    <div>
+                        <label class="pg-field-label" for="ws_digest_writer">' . h(lang('Written by')) . '</label>
+                        ' . $select('ws_digest_writer', 'ws_digest_writer', $options, $writers ? '' : 'ws_digest_writer-help') . $writer_help . '
+                    </div>
+                    <div>
+                        <label class="pg-field-label" for="ws_digest_hour">' . h(lang('Hour')) . '</label>
+                        ' . $select('ws_digest_hour', 'ws_digest_hour', $hours) . '
+                    </div>
+                    <div>
+                        <label class="pg-field-label" for="ws_digest_channel">' . h(lang('Channel')) . '</label>
+                        ' . $select('ws_digest_channel', 'ws_digest_channel', $channels, 'ws_digest_channel-help') . '
+                        <div class="pg-field-help" id="ws_digest_channel-help">' . h(lang('Everybody who reads the channel sees the digest.')) . '</div>
+                    </div>'
+                    . (($topics !== '') ? '
+                    <fieldset id="ws_digest_topic">
+                        <legend class="pg-field-label">' . h(lang('What it covers')) . '</legend>
+                        <div class="d-flex flex-wrap gap-4">' . $topics . '</div>
+                    </fieldset>' : '') . '
+                </div>
+                ' . ($admin ? '' : '<div class="pg-field-help">' . h(lang('Only an administrator can change this.')) . '</div>') . '
+            </div>
+        </div>
+    </div>';
+}
+
+/**
+ * The digest's line on Claude's row, where its hour and channel were: what
+ * the digest does now, and a link to its row.
+ *
+ * @param array $fold ws_digest_fold()
+ * @return string HTML
+ */
+function ws_digest_claude_line_html($fold)
+{
+    return '<div class="pg-field-help m-0">' . h((string) $fold['line']) . ' · <a href="#settings/workspace_assistants/pgset-ws-digest">' . h(lang('Set in Daily digest')) . '</a></div>';
+}

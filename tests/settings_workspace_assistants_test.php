@@ -87,7 +87,7 @@ function test_settings_workspace_assistants_claude_names_read_alike()
 {
 	$old = array(
 		'claude_enabled' => '1', 'claude_app_id' => '7', 'claude_routine_url' => ' https://api.anthropic.com/v1/claude_code/routines/trig_1/fire ',
-		'claude_token' => 'tok', 'claude_token_clear' => '1', 'claude_summary_hour' => '9', 'claude_summary_channel' => '4',
+		'claude_token' => 'tok', 'claude_token_clear' => '1',
 	);
 	$new = array();
 
@@ -100,12 +100,11 @@ function test_settings_workspace_assistants_claude_names_read_alike()
 	pg_assert_same($read, ws_claude_settings_input($new, 'ws_'), 'both screens read alike');
 	pg_assert_same(array(
 		'enabled' => true, 'app_id' => 7, 'routine_url' => 'https://api.anthropic.com/v1/claude_code/routines/trig_1/fire',
-		'token' => 'tok', 'token_clear' => true, 'summary_hour' => '9', 'summary_channel' => 4,
-	), $read, 'the values');
+		'token' => 'tok', 'token_clear' => true,
+	), $read, 'the values: the summary\'s hour and channel are the daily digest\'s');
 
 	$empty = ws_claude_settings_input(array('ws_claude_routine_url' => '', 'ws_claude_enabled' => array('1')), 'ws_');
 	pg_assert_false($empty['enabled'], 'a list is no tick');
-	pg_assert_same(null, $empty['summary_hour'], 'a summary not posted is left alone');
 	pg_assert_false($empty['token_clear'], 'no clear');
 
 	// The row posts no routine address: it is typed on Connections, and the
@@ -116,23 +115,15 @@ function test_settings_workspace_assistants_claude_names_read_alike()
 function test_settings_workspace_assistants_claude_unchanged_writes_nothing()
 {
 	$config = array('enabled' => true, 'app_id' => 7, 'routine_url' => 'https://x/fire', 'token_set' => true, 'hold_until' => 0, 'error' => 'late');
-	$summary = array('hour' => 9, 'channel_id' => 4, 'message_id' => 0);
-	$input = array('enabled' => true, 'app_id' => 7, 'routine_url' => 'https://x/fire', 'token' => '', 'token_clear' => false, 'summary_hour' => '9', 'summary_channel' => 4);
+	$input = array('enabled' => true, 'app_id' => 7, 'routine_url' => 'https://x/fire', 'token' => '', 'token_clear' => false);
 
-	pg_assert_false(ws_claude_settings_changed($input, $config, $summary), 'the same values');
-	pg_assert_true(ws_claude_settings_changed(array('token' => 'new') + $input, $config, $summary), 'a new token');
-	pg_assert_true(ws_claude_settings_changed(array('token_clear' => true) + $input, $config, $summary), 'the token removed');
-	pg_assert_true(ws_claude_settings_changed(array('enabled' => false) + $input, $config, $summary), 'switched off');
-	pg_assert_true(ws_claude_settings_changed(array('app_id' => 8) + $input, $config, $summary), 'another application');
-	pg_assert_true(ws_claude_settings_changed(array('routine_url' => 'https://y/fire') + $input, $config, $summary), 'another address');
-	pg_assert_true(ws_claude_settings_changed(array('summary_hour' => '') + $input, $config, $summary), 'the summary off');
-	pg_assert_true(ws_claude_settings_changed(array('summary_channel' => 5) + $input, $config, $summary), 'another summary channel');
-	pg_assert_false(ws_claude_settings_changed(array('summary_hour' => null, 'summary_channel' => 5) + $input, $config, $summary), 'no summary posted');
-	pg_assert_false(ws_claude_settings_changed(array('routine_url' => null) + $input, $config, $summary), 'no address posted');
-	pg_assert_false(ws_claude_settings_changed(array('summary_channel' => 5) + $input, $config, null), 'before the summary upgrade');
-
-	$off = array('hour' => WS_CLAUDE_SUMMARY_OFF, 'channel_id' => 4, 'message_id' => 0);
-	pg_assert_false(ws_claude_settings_changed(array('summary_hour' => '', 'summary_channel' => 0) + $input, $config, $off), 'off stays off, whatever the channel');
+	pg_assert_false(ws_claude_settings_changed($input, $config), 'the same values');
+	pg_assert_true(ws_claude_settings_changed(array('token' => 'new') + $input, $config), 'a new token');
+	pg_assert_true(ws_claude_settings_changed(array('token_clear' => true) + $input, $config), 'the token removed');
+	pg_assert_true(ws_claude_settings_changed(array('enabled' => false) + $input, $config), 'switched off');
+	pg_assert_true(ws_claude_settings_changed(array('app_id' => 8) + $input, $config), 'another application');
+	pg_assert_true(ws_claude_settings_changed(array('routine_url' => 'https://y/fire') + $input, $config), 'another address');
+	pg_assert_false(ws_claude_settings_changed(array('routine_url' => null) + $input, $config), 'no address posted');
 }
 
 function test_settings_workspace_assistants_save_module()
@@ -180,7 +171,7 @@ function test_settings_workspace_assistants_cards_have_no_form_in_the_dialog()
 	}
 
 	// The selects are drawn by the row's $select, which takes the name.
-	foreach (array('app_id', 'summary_hour', 'summary_channel') as $field) {
+	foreach (array('app_id') as $field) {
 		pg_assert_contains("\$select(\$field_name('" . $field . "'), ", $card, $field . ' named for the screen');
 	}
 

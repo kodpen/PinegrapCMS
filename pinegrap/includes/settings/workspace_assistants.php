@@ -5,7 +5,8 @@
  * Site Settings - Assistants and agents: Claude in the channels (its
  * connection, its key, the connection test, the latest requests and the
  * setup steps), Pinegrap AI in the channels (its switch, application, key,
- * connection test and the latest requests), the Workspace agents (each edited in a drawer with
+ * connection test and the latest requests), the daily digest (who writes it,
+ * when, where and on what), the Workspace agents (each edited in a drawer with
  * its waiting and failed requests), the MCP servers, the voice message
  * transcripts and spoken answers (the services' addresses, models and keys),
  * the canvas templates, the assistants' bulk changes and the assistant jobs
@@ -75,6 +76,13 @@ if ($ws_card !== '') {
     $pg_settings_modals[] = ws_settings_claude_setup_drawer(!empty($pg_settings_in_dialog), (int) $ws_viewer['role'] === 0);
     // The newest requests and the instructions' version, opened from the row.
     $pg_settings_modals[] = ws_settings_claude_requests_drawer($ws_viewer, !empty($pg_settings_in_dialog));
+}
+
+// ── Daily digest ──
+// Who writes it, at which hour, in which channel and on what (digest.php).
+if (ws_claude_schema_ready()) {
+    $ws_digest = ws_digest_settings_values();
+    $ws_parts['ws-digest'] = array('html' => ws_digest_settings_card_html($ws_digest, (int) $ws_viewer['role'] === 0)) + $ws_digest['fold'];
 }
 
 // ── Workspace agents ──

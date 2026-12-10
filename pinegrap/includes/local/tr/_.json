@@ -1610,6 +1610,7 @@
     "{var:1} is not listed on TikTok Shop yet.": "{var:1} henüz TikTok Shop'ta listelenmedi.",
     "{var:1} is not listed on this eBay site yet.": "{var:1} bu eBay sitesinde henüz listelenmiyor.",
     "{var:1} is not read by the action {var:2}.": "{var:1}, {var:2} işleminde okunmaz.",
+    "{var:1} is not ready, so no digest is written.": "{var:1} hazır değil, bu yüzden özet yazılmıyor.",
     "{var:1} is not registered for e-Invoice at GİB; a document for this buyer goes as an e-Archive.": "{var:1} GİB'de e-Fatura mükellefi değil; bu alıcıya kesilen belge e-Arşiv olarak gider.",
     "{var:1} is not set to run ({var:2}).": "{var:1} çalışmaya ayarlı değil ({var:2}).",
     "{var:1} is not switched on on this site.": "Bu sitede {var:1} açık değil.",

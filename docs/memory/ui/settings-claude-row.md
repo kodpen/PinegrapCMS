@@ -10,8 +10,8 @@ description: Claude's opened row in Site Settings › Assistants and agents as d
 ## What does Claude's opened row hold?
 - `ws_claude_row_html()`, values read by `ws_claude_settings_card()`. Notices one line each, only when true (not HTTPS; an old prompt, "Show the new prompt" opening the set-up drawer; the last error; "Requests wait until …").
 - `.ws-claude-lead`: the switch, then "When @claude is written in a channel, your routine on claude.ai answers." and the link "How does this work?" (`data-ws-claude-how`), which opens the set-up drawer at `#ws-claude-how-title`. Under it `.ws-claude-makes` (`workspace/channel-tools-list.md`).
-- `.ws-claude-grid`, two columns (one under 576 px): Application (select; help "The record that holds who connects…" with the link Application Access) | Summary channel (channel select and the hour select side by side, help "Claude writes its daily summary to this channel.").
-- Without the summary's upgrade the second cell is empty, so Application keeps its column.
+- `.ws-claude-grid`, two columns (one under 576 px): Application (select; help "The record that holds who connects…" with the link Application Access) | Daily digest: its row's line and the link "Set in Daily digest" (`ws_digest_claude_line_html()`); the summary's hour and channel moved there (DD1).
+- Without the digest's line the second cell is empty, so Application keeps its column.
 - Under the grid `.ws-claude-routine`: "Routine address and token", Connected or Not connected, "Manage in Connections" / "Connect in Connections" (`ws_claude_connections_url()`). The fields moved there: `connections-claude-page.md`.
 - `.ws-claude-acts`: Try (ready, administrator), Set up on claude.ai / Finish the set-up (`ws_claude_setup_button()`), the grey last line opening "The latest requests".
 - Last the fold "Key and secret" (`.pg-gather-toggle`, `ws_claude_fold_script()`): Create Claude's key with no application; else Key with Copy, the secret's last four, Reset secret, the permissions. Open with no application, one lacking a permission, or a new secret.

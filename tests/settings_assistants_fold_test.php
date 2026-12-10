@@ -264,7 +264,7 @@ function test_settings_assistants_fold_pane_order_and_names()
 	$pane = settings_assistants_fold_test_source('includes/settings/workspace_assistants.php');
 
 	pg_assert_contains('pg_settings_fold(', $pane, 'the pane is drawn as folded rows');
-	pg_assert_same(array('ws-claude', 'ws-ai', 'ws-agents', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-bulk', 'ws-assist'), ws_assistants_fold_order(), 'the rows in the drawing\'s order');
+	pg_assert_same(array('ws-claude', 'ws-ai', 'ws-digest', 'ws-agents', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-bulk', 'ws-assist'), ws_assistants_fold_order(), 'the rows in the drawing\'s order, the daily digest after the two assistants');
 
 	// The cards and drawers are still drawn by their own functions, so field
 	// names, button names, values and drawer ids do not change.

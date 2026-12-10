@@ -19,8 +19,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The rows' keys in reading order: Claude, Pinegrap AI, Agents, MCP servers,
- * Voice, Canvas templates, Bulk changes, Assistant jobs in flows. A key is
+ * The rows' keys in reading order: Claude, Pinegrap AI, Daily digest,
+ * Agents, MCP servers, Voice, Canvas templates, Bulk changes, Assistant jobs
+ * in flows. A key is
  * its card's id without
  * pgset-.
  *
@@ -28,7 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_assistants_fold_order()
 {
-    return array('ws-claude', 'ws-ai', 'ws-agents', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-bulk', 'ws-assist');
+    return array('ws-claude', 'ws-ai', 'ws-digest', 'ws-agents', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-bulk', 'ws-assist');
 }
 
 /**
@@ -44,6 +45,8 @@ function ws_assistants_fold_face($key)
             return array('name' => lang('Claude'), 'icon' => 'bi-stars', 'tone' => 'pg-tone-violet');
         case 'ws-ai':
             return array('name' => lang('Pinegrap AI'), 'icon' => 'bi-cpu', 'tone' => 'pg-tone-blue');
+        case 'ws-digest':
+            return array('name' => lang('Daily digest'), 'icon' => 'bi-journal-text', 'tone' => 'pg-tone-teal');
         case 'ws-agents':
             // "Agents" alone is the real-estate template's estate agents.
             return array('name' => lang('Workspace agents'), 'icon' => 'bi-robot', 'tone' => 'pg-tone-teal');

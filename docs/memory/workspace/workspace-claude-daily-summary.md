@@ -4,8 +4,9 @@ description: The daily summary Claude writes for the dashboard's Assistant card:
 ---
 
 ## What is it? (N11c, #5080)
-- At an hour an administrator picks on the "Claude in the channels" card (Workspace settings), Claude writes three lines on what is waiting into a chosen channel; the new dashboard's `ai` card shows them above the proposals, each line opening the message. Off by default (`config.ws_claude_summary_hour` = 255, `WS_CLAUDE_SUMMARY_OFF`); architect issue #5014.
-- Only channels Claude may be asked in are offered (`ws_claude_summary_channels()`); the card shows the summary only to people who read its channel.
+- At the hour of the daily digest's row (Site Settings › Assistants and agents › Daily digest, `workspace-daily-digest-setting.md`), when that row is on and "Written by" is Claude, Claude writes three lines on what is waiting into the row's channel; the new dashboard's `ai` card shows them above the proposals, each line opening the message. Off by default; architect issue #5014.
+- `ws_claude_summary_config()` reads the digest's row (`ws_digest_config()`): hour `WS_CLAUDE_SUMMARY_OFF` when the digest is off or written by Pinegrap AI. Until DD1 (2026-12-10) the hour and channel were two selects on Claude's row, stored in `config.ws_claude_summary_hour` / `_channel_id`; the first read of the digest copies them and they are not read again.
+- The dashboard card shows the summary only to people who read its channel.
 
 ## How is it queued and answered?
 - `ws_claude_tick()` (hourly job and screen opens) calls `ws_claude_summary_queue()`: once the hour has passed today and no summary request exists since midnight, it inserts one `ws_ai_requests` row: the channel, `message_id` 0, `note_text` = `WS_CLAUDE_SUMMARY_MARK`, `requested_by` = the owner of Claude's application. It runs through `ws_claude_dispatch()` like any request, so the daily allowance and the hold apply.
