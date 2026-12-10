@@ -830,31 +830,11 @@ function ws_api_wtable_reachable($viewer, $table)
         return true;
     }
 
-    $home = ws_wtable_home($table);
+    return ws_wtable_reach_through($viewer, $table, function ($channel_id) use ($viewer) {
+        $channel = ws_channel((int) $channel_id);
 
-    // The owner's own table, a person's share at edit, or the table of a
-    // channel where Claude may be asked.
-    if (($home === null) ? ((string) $table['access'] !== 'view') : (ws_can_read_channel($viewer, $home) && ws_claude_channel_allowed($home))) {
-        return true;
-    }
-
-    foreach (ws_wtable_share_rows((int) $table['id']) as $share) {
-        if ((string) $share['target_type'] === 'user') {
-            if ((int) $share['target_id'] === (int) $viewer['id']) {
-                return true;
-            }
-
-            continue;
-        }
-
-        $channel = ws_channel((int) $share['target_id']);
-
-        if ($channel && ws_can_read_channel($viewer, $channel) && ws_claude_channel_allowed($channel)) {
-            return true;
-        }
-    }
-
-    return false;
+        return $channel && ws_can_read_channel($viewer, $channel) && ws_claude_channel_allowed($channel);
+    });
 }
 
 /**
