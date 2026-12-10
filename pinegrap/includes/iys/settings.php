@@ -496,11 +496,18 @@ function pg_iys_settings_options($stored, $decision)
     // sandbox would never reach the live İYS and the changes would be read
     // from a cursor the other list never gave.
     $stored_env = ($was('env') === 'test') ? 'test' : 'live';
+    $other_account = ($was('iys_code') !== '') && (($stored_env !== $decision['env']) || ($was('iys_code') !== $decision['iys_code']));
 
-    if (($was('iys_code') !== '') && (($stored_env !== $decision['env']) || ($was('iys_code') !== $decision['iys_code'])
-        || (($was('brand_code') !== '') && ($was('brand_code') !== $decision['brand_code'])))) {
+    if ($other_account || (($was('iys_code') !== '') && ($was('brand_code') !== '') && ($was('brand_code') !== $decision['brand_code']))) {
         $stored['push_id'] = 0;
         $stored['pull_after'] = '';
+    }
+
+    // The brand list was read for the stored İYS code and environment: kept
+    // for another one İYS could not be asked about, the card would offer its
+    // brands and no later save would check the brand again.
+    if ($other_account) {
+        unset($stored['brands']);
     }
 
     $options = array_merge($stored, array(

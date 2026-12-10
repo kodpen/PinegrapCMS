@@ -98,6 +98,31 @@ function test_iys_consent_body()
 	pg_assert_same(null, pg_iys_consent_body('ayse@example.com', 'granted', 0), 'no date');
 }
 
+// The stored brand list belongs to the İYS code and environment it was read
+// for: a save pointed at another one that İYS could not be asked about drops
+// it, so the card draws the brand box and the next save asks İYS again
+// instead of trusting a brand of the old list.
+function test_iys_settings_options_new_target_drops_old_brand_list()
+{
+	$stored = array('iys_code' => '123456', 'brand_code' => '654321', 'env' => 'test', 'brands' => array('654321' => 'Mağaza'));
+
+	foreach (array(array('iys_env' => 'live'), array('iys_code' => '999999')) as $change) {
+		$decision = pg_iys_settings_decide(iys_test_post($change), iys_test_before(), '');
+		$decision['brands'] = null;
+
+		pg_assert_false(isset(pg_iys_settings_options($stored, $decision)['brands']), json_encode($change));
+	}
+
+	// The same target keeps its list; a new list replaces it.
+	$decision = pg_iys_settings_decide(iys_test_post(array('iys_live' => '1')), iys_test_before(), '');
+	$decision['brands'] = null;
+	pg_assert_same(array('654321' => 'Mağaza'), pg_iys_settings_options($stored, $decision)['brands']);
+
+	$decision = pg_iys_settings_decide(iys_test_post(array('iys_code' => '999999')), iys_test_before(), '');
+	$decision['brands'] = array('7' => 'Yeni');
+	pg_assert_same(array('7' => 'Yeni'), pg_iys_settings_options($stored, $decision)['brands']);
+}
+
 // A refusal of one row lets the next go; credentials, limits, outages and no answer stop the run.
 function test_iys_answer_outcomes()
 {
