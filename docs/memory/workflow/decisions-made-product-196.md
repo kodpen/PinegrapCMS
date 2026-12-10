@@ -26,4 +26,4 @@ description: Decisions made, product part 196 (2026-12-09): a video's own frame 
 - It is made on the first request, never in the upload's request; only the codec warning reads the file at upload, within the reader's short limit.
 - The warning never refuses an upload: a site that keeps such files goes on keeping them.
 - A translated video's cover is the frame of the language's copy: the page pass swaps a poster that names the video itself, and the designer's video options offer that poster.
-- Plan: `plans/video-frame.md`, its screens `plans/video-frame-screens.md`.
+- Built by #14731, #14733, #14734, #14735 and #14746: `platform/video-frame.md`.

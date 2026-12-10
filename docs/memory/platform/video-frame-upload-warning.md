@@ -1,11 +1,11 @@
 ---
 name: video-frame-upload-warning
-description: The codec warning after a File Manager upload of an MP4 or WebM (VF5): facts read once within 5 s, the codecs browsers play, the warning in the answer and on the file's line, never a refusal
+description: The codec warning after a File Manager upload of an MP4 or WebM (#14746): facts read once within 5 s, the codecs browsers play, the warning in the answer and on the file's line, never a refusal
 module: video_frame
 ---
 
 ## What does an upload of a video answer?
-- Owner (2026-12-09, `workflow/decisions-made-product-196.md`): a video whose codec browsers do not play gets a warning at upload. Plan `plans/video-frame.md`, VF5 (PR in its title).
+- Owner (2026-12-09, `workflow/decisions-made-product-196.md`): a video whose codec browsers do not play gets a warning at upload. Since #14746; the whole feature: `video-frame.md`.
 - File Manager upload (`pg_explorer_handle_upload()`, `includes/explorer/handle_upload.php`): after the `files` row is written, `pg_video_upload_warning()` reads the facts of an `.mp4`, `.m4v` or `.webm`. A warning goes into the answer as `warning`; the answer is `success` either way. Never a refusal: the file is kept and listed.
 - Only the File Manager's upload window and a drop onto it. Upload File (`add_file.php`), the picker's Upload and the Workspace do not read it.
 

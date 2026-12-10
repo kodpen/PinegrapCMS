@@ -9,7 +9,7 @@ module: video_frame
 - A click on the frame puts today's player in its place and plays it, focused. The channel loads no video bytes until then (`preload` none).
 - A group's tile (`groupTile()`, files sent together) draws the frame with the same marks; under "+N" the frame alone.
 - The Files tab's Videos draw the frame with the play mark in each tile; the length stands in the caption after the time.
-- Owner (2026-12-09, `workflow/decisions-made-product-196.md`); plan `plans/video-frame.md`.
+- Owner (2026-12-09, `workflow/decisions-made-product-196.md`); the whole feature: `platform/video-frame.md`.
 
 ## When is it drawn as before?
 - No frame without ffmpeg's clip read (`pg_ffmpeg_can()['clips']`, `platform/ffmpeg-host.md`), for a .mov or .ogv, and when the frame answers 404 (a broken file, the object store with no local copy): the card keeps its player, the tile and the Files tab the browser's own still. A failed frame is swapped back on its `error`.

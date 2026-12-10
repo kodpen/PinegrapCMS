@@ -8,7 +8,7 @@ module: image
 - File Manager tiles, the product table and the image pickers loaded each original (a camera photo is megabytes) to draw a box 36 to 116 px wide.
 
 ## Which address does a list ask for?
-- `pg_image_panel_thumb_url($url)` (`includes/image_engine.php`, pure; JS twin `thumbUrl()` in `view_folders.php`): JPEG/PNG get `w=320&f=webp`, WebP `w=320`; GIF (may move), SVG and anything else, or an address with `w=`/`f=` already, stay as they are. A `#fragment` stays last. With its second argument true, an MP4, M4V or WebM gets `w=320&f=webp` too: its frame (`video-frame-lists.md`, VF2 #14733).
+- `pg_image_panel_thumb_url($url)` (`includes/image_engine.php`, pure; JS twin `thumbUrl()` in `view_folders.php`): JPEG/PNG get `w=320&f=webp`, WebP `w=320`; GIF (may move), SVG and anything else, or an address with `w=`/`f=` already, stay as they are. A `#fragment` stays last. With its second argument true, an MP4, M4V or WebM gets `w=320&f=webp` too: its frame (`video-frame-lists.md`, #14733).
 - Used by: File Manager and Catalog Manager tiles and list (files, product and group pictures; ERP pictures keep their own address), the product table cell (`pg_product_image_cell()` in `includes/fn/ecommerce.php`), the picker (`pg_picker_file_details()`). Quick Look, the preview pane and the lightbox keep the original.
 - A refused or busy derivative sends the original, so a tile never breaks for it.
 
