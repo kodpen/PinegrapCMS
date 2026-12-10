@@ -125,6 +125,11 @@ function test_settings_workspace_calendar_add_checks()
 	pg_assert_same(array('name'), array_keys($refused('holiday_add', array('name' => ' ', 'from' => '2026-12-01'))), 'no name');
 	pg_assert_same(array('from'), array_keys($refused('holiday_add', array('name' => 'A', 'from' => 'soon'))), 'no first day');
 	pg_assert_same(array('to'), array_keys($refused('holiday_add', array('name' => 'A', 'from' => '2026-12-01', 'to' => '2026-13-01'))), 'an unreadable last day');
+	// A day typed but not read is not a missing one: the sentence asked for
+	// a name and a first day the operator had both given.
+	pg_assert_same(array('to' => lang('Write the date as day.month.year.')), $refused('holiday_add', array('name' => 'A', 'from' => '2026-12-01', 'to' => '31.02.2026')), 'the last day not read says so');
+	pg_assert_same(array('from' => lang('Write the date as day.month.year.')), $refused('holiday_add', array('name' => 'A', 'from' => '2026-02-30')), 'the first day not read says so');
+	pg_assert_same(array('from' => lang('A holiday needs a name and a first day.')), $refused('holiday_add', array('name' => 'A', 'from' => '')), 'no first day at all');
 	pg_assert_same(array('to' => lang('The last day cannot be before the first day.')), $refused('holiday_add', array('name' => 'A', 'from' => '2026-12-02', 'to' => '2026-12-01')), 'a last day before the first');
 
 	$checked = ws_holiday_input(array('name' => "  Two\n words ", 'from' => '2026-12-01', 'to' => ''));
