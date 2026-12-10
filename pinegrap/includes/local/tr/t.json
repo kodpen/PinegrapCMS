@@ -5611,6 +5611,7 @@
     "The latest requests": "Son istekler",
     "The latest status update; click to read it": "Son durum güncellemesi; okumak için tıklayın",
     "The latest stories with a picture, section and time, beside a numbered list of the most read.": "Görsel, bölüm ve saatiyle son haberler; yanında en çok okunanların numaralı listesi.",
+    "The latest {var:1} expenses of the period are shown; the figures count them all. Narrow the period or search to see the others.": "Dönemin son {var:1} gideri gösteriliyor; rakamlar hepsini sayar. Diğerlerini görmek için dönemi daraltın veya arayın.",
     "The latest {var:1} purchase orders; search or pick a status to narrow the list.": "Son {var:1} satın alma siparişi; listeyi daraltmak için arayın ya da durum seçin.",
     "The latest {var:1} quotes; search or pick a status to narrow the list.": "Son {var:1} teklif; listeyi daraltmak için arayın ya da durum seçin.",
     "The latest {var:1} statements are shown.": "Son {var:1} ekstre gösteriliyor.",

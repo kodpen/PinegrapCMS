@@ -142,7 +142,12 @@ if ($ready && !$readonly && erp_expense_recurring_ready()) {
     }
 }
 
-$expenses = $ready ? erp_expenses_list($filters) : array();
+// The list draws the newest 1000 expenses of the period; one more is asked
+// for to know it was cut, since the figure cards count every expense.
+$list_limit = 1000;
+$expenses = $ready ? erp_expenses_list($filters + array('limit' => $list_limit + 1)) : array();
+$expenses_cut = (count($expenses) > $list_limit);
+$expenses = array_slice($expenses, 0, $list_limit);
 $totals = $ready ? erp_expense_totals($period['from'], $period['to']) : array('categories' => array(), 'total' => array('count' => 0, 'net' => 0, 'tax' => 0, 'deductible_tax' => 0, 'total' => 0, 'cost' => 0, 'unpaid' => 0));
 
 // Everything still to pay, whatever its date: that is what the operator has
@@ -398,6 +403,7 @@ pg_page_shell([
                                 <tbody>' . $output_rows . '</tbody>
                             </table>
                         </div>
+                        ' . ($expenses_cut ? '<div class="form-text px-5 pb-5">' . h(lang(array('string' => 'The latest {var:1} expenses of the period are shown; the figures count them all. Narrow the period or search to see the others.', 'vars' => $list_limit))) . '</div>' : '') . '
                     </div>
                 </div>
                 <div class="col-12 xl:col-3">

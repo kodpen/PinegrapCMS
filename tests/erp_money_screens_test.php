@@ -33,3 +33,14 @@ function test_erp_bank_statements_summary_counts_every_statement()
 	pg_assert_contains("'The latest {var:1} statements are shown.'", $source, 'a full list says it stops');
 	pg_assert_contains('$statements_shown = 200;', $source, 'the screen knows the list limit');
 }
+
+function test_erp_expenses_list_says_when_it_stops()
+{
+	$source = erp_money_screens_source('erp_expenses.php');
+
+	// The list drew the newest 1000 expenses with no word, while the figure
+	// cards and By category count every expense of the period.
+	pg_assert_contains("'limit' => \$list_limit + 1", $source, 'one more row than shown is asked for, to know the list is cut');
+	pg_assert_contains('array_slice($expenses, 0, $list_limit)', $source, 'only the limit is drawn');
+	pg_assert_contains("'The latest {var:1} expenses of the period are shown; the figures count them all. Narrow the period or search to see the others.'", $source, 'a cut list says so');
+}
