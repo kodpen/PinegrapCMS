@@ -1,6 +1,6 @@
 ---
 name: designer-assistant-site-request
-description: The designer Assistant asked about the whole site (SW1, PR #14803): scope site, list_pages, find_text, read_page, 30 pages read and 200 places, the site prompt
+description: The designer Assistant asked about the whole site (SW1, PR #14803): scope site, list_pages, find_text, read_page, 30 pages read, 20 changed and 200 places, the site prompt
 ---
 
 ## How is a request for the whole site asked?
@@ -17,10 +17,10 @@ description: The designer Assistant asked about the whole site (SW1, PR #14803):
 - `list_pages`: the visual-design pages out of the Recycle Bin by name (page_id, name, address, title, `open` when `designer_page_lock` has a live holder) and the shared components, system widgets left out, with the number of pages that place each directly.
 - `find_text {words}`: every visual-design page (the editor tab's tree for the page the person stands on), then every shared component, through `pg_tree_search_texts()` node by node. Each place: page_id and page (or component_id and component), the element's data-pg id, the sentence around the match cut at 200 characters (`pg_design_ai_find_excerpt()`). Capitals do not matter; letters are not folded.
 - Not yet reached by Pinegrap AI's loop: `includes/workspace/ai.php` calls `pg_design_ai_tools()` without the row and routes only `read_page` and `page_*` to `pg_design_ai_tool_run()`, so `list_pages` and `find_text` wait for that wiring.
-- `read_page {page_id}` reads any listed page and says what it is built on. The page tools change only the page the person stands on, after it is read; another page_id is refused with "say in your answer what should change". Changes on other pages come with SW2.
+- `read_page {page_id}` reads any listed page and says what it is built on. The page tools change any page after it is read, named by `page_id` (none: the page the person stands on); each changed page becomes a proposal of the request's set (`designer-assistant-site-set.md`).
 
 ## What are the limits?
-- Constants beside the file's others: `PG_DESIGN_AI_SITE_READS` 30 pages read with read_page, `PG_DESIGN_AI_SITE_MATCHES` 200 places of find_text, `PG_DESIGN_AI_SITE_LIST` 300 pages named by list_pages, `PG_DESIGN_AI_FIND_AROUND` 200 characters of a sentence.
+- Constants beside the file's others: `PG_DESIGN_AI_SITE_READS` 30 pages read with read_page, `PG_DESIGN_AI_SITE_PAGES` 20 pages changed, `PG_DESIGN_AI_SITE_MATCHES` 200 places of find_text, `PG_DESIGN_AI_SITE_LIST` 300 pages named by list_pages, `PG_DESIGN_AI_FIND_AROUND` 200 characters of a sentence.
 - Past a limit the tool answers it in words (`limit`), ending "say in your answer …", so the answer names what was left out. A page already read may be read again.
 
 ## What do the instructions say?

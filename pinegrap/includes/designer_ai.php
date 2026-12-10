@@ -80,6 +80,13 @@ define('PG_DESIGN_AI_SITE', '*site');
 /** The most pages one request for the whole site reads with read_page. */
 define('PG_DESIGN_AI_SITE_READS', 30);
 
+/**
+ * The most pages one request for the whole site changes: each changed page
+ * is a proposal of its own, and they are reviewed together as the request's
+ * set (pg_design_ai_set()).
+ */
+define('PG_DESIGN_AI_SITE_PAGES', 20);
+
 /** The most places find_text answers in one request for the whole site. */
 define('PG_DESIGN_AI_SITE_MATCHES', 200);
 
@@ -4029,20 +4036,21 @@ function pg_design_ai_page_fields($page)
  * @param array $user
  * @param array $page
  * @param array $tree
- * @return array ok, error, hash (of the page as stored after)
+ * @return array ok, error, code (held: open in the editor; failed), hash
+ *               (of the page as stored after)
  */
 function pg_design_ai_write_page($user, $page, $tree)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
 
     if (!pg_collab_may_edit_page('', $page['page_id'])) {
-        return array('ok' => false, 'error' => lang('Somebody has this page open in the Page Design Studio. Open the proposal in the Studio instead, or try again when they are done.'), 'hash' => '');
+        return array('ok' => false, 'error' => lang('Somebody has this page open in the Page Design Studio. Open the proposal in the Studio instead, or try again when they are done.'), 'code' => 'held', 'hash' => '');
     }
 
     $fields = pg_design_ai_page_fields($page);
 
     if (!$fields) {
-        return array('ok' => false, 'error' => lang('The page could not be read.'), 'hash' => '');
+        return array('ok' => false, 'error' => lang('The page could not be read.'), 'code' => 'failed', 'hash' => '');
     }
 
     $fields['tree_json'] = pg_designer_tree_encode($tree);
@@ -4050,13 +4058,13 @@ function pg_design_ai_write_page($user, $page, $tree)
     $saved = pg_designer_save_page($page['style_id'], $fields, $user);
 
     if (!$saved['ok']) {
-        return array('ok' => false, 'error' => implode(' ', $saved['errors']), 'hash' => '');
+        return array('ok' => false, 'error' => implode(' ', $saved['errors']), 'code' => 'failed', 'hash' => '');
     }
 
     $after = pg_design_ai_page($page['page_id']);
     $stored = $after ? pg_design_ai_tree($after['tree_json']) : null;
 
-    return array('ok' => true, 'error' => '', 'hash' => $stored ? pg_design_ai_hash($stored) : '');
+    return array('ok' => true, 'error' => '', 'code' => '', 'hash' => $stored ? pg_design_ai_hash($stored) : '');
 }
 
 /**
@@ -4147,8 +4155,10 @@ function pg_design_ai_ops_keep_markup($tree, $ops)
  */
 function pg_design_ai_app_apply_refusal($row, $app_id, $owner_id)
 {
+    // A proposal of a request's set is applied by the person who asked,
+    // never by the application that made it.
     if (((int) $app_id <= 0) || ((int) $row['app_id'] !== (int) $app_id) || ((string) $row['agent'] !== 'app')
-        || ((int) $row['request_id'] > 0) || ((int) $row['requested_by'] !== (int) $owner_id)) {
+        || pg_design_ai_proposal_in_set($row) || ((int) $row['requested_by'] !== (int) $owner_id)) {
         return 'proposal_not_yours';
     }
 
@@ -4173,8 +4183,8 @@ function pg_design_ai_app_apply_refusal($row, $app_id, $owner_id)
  */
 function pg_design_ai_apply_to_page($user, $id)
 {
-    $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'proposal' => null);
+    $fail = function ($error, $code = 'refused') {
+        return array('ok' => false, 'error' => $error, 'code' => $code, 'proposal' => null);
     };
 
     if (!pg_design_ai_user_may($user)) {
@@ -4184,7 +4194,7 @@ function pg_design_ai_apply_to_page($user, $id)
     $row = pg_design_ai_proposal($id);
 
     if (!$row) {
-        return $fail(lang('The proposal was not found.'));
+        return $fail(lang('The proposal was not found.'), 'closed');
     }
 
     // Written to the live page, like a record change: by the person who
@@ -4194,13 +4204,13 @@ function pg_design_ai_apply_to_page($user, $id)
     }
 
     if ($row['status'] !== 'pending') {
-        return $fail(lang('This proposal is closed.'));
+        return $fail(lang('This proposal is closed.'), 'closed');
     }
 
     $page = pg_design_ai_page($row['page_id']);
 
     if (!$page) {
-        return $fail(pg_design_ai_page_problem_text(pg_design_ai_page_problem($row['page_id'])));
+        return $fail(pg_design_ai_page_problem_text(pg_design_ai_page_problem($row['page_id'])), 'gone');
     }
 
     $tree = pg_design_ai_tree($page['tree_json']);
@@ -4215,27 +4225,27 @@ function pg_design_ai_apply_to_page($user, $id)
 
     if ($whole && (pg_design_ai_hash($tree) !== (string) $row['base_hash'])) {
         db("UPDATE design_proposals SET status = 'stale', error = 'page changed' WHERE id = '" . (int) $row['id'] . "'");
-        return $fail(lang('The page was changed after this proposal was made. Open it in the editor, or ask again.'));
+        return $fail(lang('The page was changed after this proposal was made. Open it in the editor, or ask again.'), 'stale');
     }
 
     $result = pg_design_ai_apply_ops($tree, $ops);
 
     if (!$result['ok']) {
         pg_design_ai_mark_stale($row['id'], $result['error']);
-        return $fail(lang('The proposal no longer fits the page as it is now; ask again.'));
+        return $fail(lang('The proposal no longer fits the page as it is now; ask again.'), 'stale');
     }
 
     $written = pg_design_ai_write_page($user, $page, $result['tree']);
 
     if (!$written['ok']) {
-        return $fail($written['error']);
+        return $fail($written['error'], $written['code']);
     }
 
     db("UPDATE design_proposals SET status = 'applied', applied_to = 'page', before_tree = '" . e(pg_designer_tree_encode($tree)) . "',
             after_hash = '" . e($written['hash']) . "', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "', error = ''
         WHERE id = '" . (int) $row['id'] . "'");
 
-    return array('ok' => true, 'error' => '', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
+    return array('ok' => true, 'error' => '', 'code' => 'applied', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
 }
 
 /**
@@ -4260,8 +4270,8 @@ function pg_design_ai_mark_stale($id, $error)
  */
 function pg_design_ai_revert($user, $id)
 {
-    $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'proposal' => null);
+    $fail = function ($error, $code = 'refused') {
+        return array('ok' => false, 'error' => $error, 'code' => $code, 'proposal' => null);
     };
 
     if (!pg_design_ai_user_may($user)) {
@@ -4282,20 +4292,20 @@ function pg_design_ai_revert($user, $id)
     $tree = $page ? pg_design_ai_tree($page['tree_json']) : null;
 
     if (!$tree || (pg_design_ai_hash($tree) !== (string) $row['after_hash'])) {
-        return $fail(lang('The page was saved again after this change, so it cannot be taken back here. Use the editor instead.'));
+        return $fail(lang('The page was saved again after this change, so it cannot be taken back here. Use the editor instead.'), 'changed');
     }
 
     $before = pg_design_ai_tree((string) $row['before_tree']);
-    $written = $before ? pg_design_ai_write_page($user, $page, $before) : array('ok' => false, 'error' => lang('The page could not be read.'));
+    $written = $before ? pg_design_ai_write_page($user, $page, $before) : array('ok' => false, 'error' => lang('The page could not be read.'), 'code' => 'failed');
 
     if (!$written['ok']) {
-        return $fail($written['error']);
+        return $fail($written['error'], $written['code']);
     }
 
     db("UPDATE design_proposals SET status = 'reverted', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "'");
 
-    return array('ok' => true, 'error' => '', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
+    return array('ok' => true, 'error' => '', 'code' => 'reverted', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
 }
 
 /**
@@ -4321,6 +4331,213 @@ function pg_design_ai_dismiss($user, $id)
         WHERE id = '" . (int) $row['id'] . "'");
 
     return array('ok' => true, 'error' => '', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
+}
+
+/* ---------------------------------------------------------------------------
+   The set: the proposals of one request, reviewed together
+   --------------------------------------------------------------------------- */
+
+/**
+ * Whether a proposal belongs to a request's set. A set is the proposals one
+ * request made, one a page; a request for the whole site makes several.
+ * Only the person who asked applies them: never the application that made
+ * them (pg_design_ai_app_apply_refusal()).
+ *
+ * @param array $row design_proposals row
+ * @return bool
+ */
+function pg_design_ai_proposal_in_set($row)
+{
+    return (int) ($row['request_id'] ?? 0) > 0;
+}
+
+/**
+ * The proposal rows of one request, in the order they were made.
+ *
+ * @param int $request_id
+ * @return array[]
+ */
+function pg_design_ai_set_rows($request_id)
+{
+    if (!pg_design_ai_ready() || ((int) $request_id <= 0)) {
+        return array();
+    }
+
+    return (array) db_items("SELECT * FROM design_proposals WHERE request_id = '" . (int) $request_id . "' AND " . PG_DESIGN_AI_ROWS . " ORDER BY id");
+}
+
+/**
+ * One proposal of a set as the set's review shows it: the page's name, its
+ * state, its count of changes, and whether somebody has the page open now
+ * (a pending change then waits until they are done).
+ *
+ * @param array $item pg_design_ai_proposal_present()
+ * @param array $open page_id => true (pg_design_ai_open_pages())
+ * @return array
+ */
+function pg_design_ai_set_item($item, $open)
+{
+    $item['changes'] = (int) ($item['ops_count'] ?? 0);
+    $item['held'] = (($item['status'] ?? '') === 'pending') && !empty($open[(int) ($item['page_id'] ?? 0)]);
+
+    return $item;
+}
+
+/**
+ * A request's set: its proposals with page name, state and count of
+ * changes.
+ *
+ * @param int        $request_id
+ * @param array|null $viewer when given, a designer (pg_design_ai_user_may())
+ * @return array ok, error, request_id, pages
+ */
+function pg_design_ai_set($request_id, $viewer = null)
+{
+    if (($viewer !== null) && !pg_design_ai_user_may($viewer)) {
+        return array('ok' => false, 'error' => lang('Permission denied.'), 'request_id' => (int) $request_id, 'pages' => array());
+    }
+
+    $rows = pg_design_ai_set_rows($request_id);
+    $open = empty($rows) ? array() : pg_design_ai_open_pages();
+    $pages = array();
+
+    foreach ($rows as $row) {
+        $pages[] = pg_design_ai_set_item(pg_design_ai_proposal_present($row), $open);
+    }
+
+    return array('ok' => true, 'error' => '', 'request_id' => (int) $request_id, 'pages' => $pages);
+}
+
+/**
+ * Runs one action over the proposals of a set that are in one of the given
+ * states, one page at a time: each page answers on its own, and a page
+ * that cannot be done stays as it was. Never all or nothing.
+ *
+ * @param array[]  $rows     design_proposals rows
+ * @param string[] $statuses the states the action takes
+ * @param callable $run      function ($row): array ok, error, code
+ * @return array pages (id, page_id, outcome, error), counts (outcome => n)
+ */
+function pg_design_ai_set_run($rows, $statuses, $run)
+{
+    $pages = array();
+    $counts = array();
+
+    foreach ((array) $rows as $row) {
+        $outcome = 'unchanged';
+        $error = '';
+
+        if (in_array((string) $row['status'], (array) $statuses, true)) {
+            $result = call_user_func($run, $row);
+            $outcome = (string) ($result['code'] ?? '');
+            $error = !empty($result['ok']) ? '' : (string) ($result['error'] ?? '');
+
+            if ($outcome === '') {
+                $outcome = !empty($result['ok']) ? 'done' : 'failed';
+            }
+        }
+
+        $pages[] = array('id' => (int) $row['id'], 'page_id' => (int) $row['page_id'], 'outcome' => $outcome, 'error' => $error);
+        $counts[$outcome] = ($counts[$outcome] ?? 0) + 1;
+    }
+
+    return array('pages' => $pages, 'counts' => $counts);
+}
+
+/**
+ * Runs pg_design_ai_set_run() over a request's set for a person and answers
+ * the set as it is after, each page with what happened to it.
+ *
+ * @param array    $user
+ * @param int      $request_id
+ * @param string[] $statuses
+ * @param callable $run
+ * @return array ok, error, request_id, pages, counts
+ */
+function _pg_dai_set_action($user, $request_id, $statuses, $run)
+{
+    $fail = function ($error) use ($request_id) {
+        return array('ok' => false, 'error' => $error, 'request_id' => (int) $request_id, 'pages' => array(), 'counts' => array());
+    };
+
+    if (!pg_design_ai_user_may($user)) {
+        return $fail(lang('Only designers can apply a page change an assistant proposes.'));
+    }
+
+    $rows = pg_design_ai_set_rows($request_id);
+
+    if (empty($rows)) {
+        return $fail(lang('This request proposed no page changes.'));
+    }
+
+    $ran = pg_design_ai_set_run($rows, $statuses, $run);
+    $by_id = array();
+
+    foreach ($ran['pages'] as $item) {
+        $by_id[$item['id']] = $item;
+    }
+
+    $set = pg_design_ai_set($request_id);
+    $pages = array();
+    $messages = array();
+
+    foreach ($set['pages'] as $item) {
+        $item['outcome'] = isset($by_id[$item['id']]) ? $by_id[$item['id']]['outcome'] : 'unchanged';
+        $item['outcome_error'] = isset($by_id[$item['id']]) ? $by_id[$item['id']]['error'] : '';
+        $pages[] = $item;
+    }
+
+    // The answers the proposals hang under are drawn again for everybody.
+    foreach ($rows as $row) {
+        if ((int) $row['message_id'] > 0) {
+            $messages[(int) $row['message_id']] = true;
+        }
+    }
+
+    if (function_exists('ws_message_touch')) {
+        foreach (array_keys($messages) as $message_id) {
+            ws_message_touch($message_id);
+        }
+    }
+
+    return array('ok' => true, 'error' => '', 'request_id' => (int) $request_id, 'pages' => $pages, 'counts' => $ran['counts']);
+}
+
+/**
+ * Applies every pending proposal of a request's set to its saved page
+ * (pg_design_ai_apply_to_page()). Each page answers on its own: applied,
+ * held (open in the editor; it stays pending and applies when free), stale
+ * (no longer fits the page).
+ *
+ * @param array $user
+ * @param int   $request_id
+ * @return array ok, error, request_id, pages (with outcome), counts
+ */
+function pg_design_ai_set_apply($user, $request_id)
+{
+    return _pg_dai_set_action($user, $request_id, array('pending'), function ($row) use ($user) {
+        return pg_design_ai_apply_to_page($user, $row['id']);
+    });
+}
+
+/**
+ * Takes back every proposal of a request's set that was applied to its
+ * saved page (pg_design_ai_revert()). Each page answers on its own:
+ * reverted, held (open in the editor), changed (saved again since).
+ *
+ * @param array $user
+ * @param int   $request_id
+ * @return array ok, error, request_id, pages (with outcome), counts
+ */
+function pg_design_ai_set_revert($user, $request_id)
+{
+    return _pg_dai_set_action($user, $request_id, array('applied'), function ($row) use ($user) {
+        if ((string) $row['applied_to'] !== 'page') {
+            return array('ok' => false, 'error' => lang('Only a change applied to the saved page can be taken back here.'), 'code' => 'unchanged');
+        }
+
+        return pg_design_ai_revert($user, $row['id']);
+    });
 }
 
 /**
@@ -4460,7 +4677,8 @@ function pg_design_ai_ws_action($viewer, $action, $id)
 /**
  * The editor's AI calls. Answers the array api.php sends back as JSON.
  *
- * @param string $sub     ai_state | ai_ask | ai_status | ai_apply | ai_dismiss | ai_cancel
+ * @param string $sub     ai_state | ai_ask | ai_status | ai_apply | ai_dismiss | ai_cancel |
+ *                        ai_set | ai_set_apply | ai_set_revert
  * @param array  $request the decoded request body
  * @param array  $user
  * @return array
@@ -4530,6 +4748,18 @@ function pg_design_ai_panel($sub, $request, $user)
             $dismissed = pg_design_ai_dismiss($user, (int) ($request['proposal_id'] ?? 0));
 
             return $dismissed['ok'] ? array('status' => 'success', 'proposal' => $dismissed['proposal']) : $error($dismissed['error']);
+
+        case 'ai_set':
+            $set = pg_design_ai_set((int) ($request['request_id'] ?? 0), $user);
+
+            return $set['ok'] ? array('status' => 'success', 'pages' => $set['pages']) : $error($set['error']);
+
+        case 'ai_set_apply':
+        case 'ai_set_revert':
+            $request_id = (int) ($request['request_id'] ?? 0);
+            $done = ($sub === 'ai_set_apply') ? pg_design_ai_set_apply($user, $request_id) : pg_design_ai_set_revert($user, $request_id);
+
+            return $done['ok'] ? array('status' => 'success', 'pages' => $done['pages'], 'counts' => $done['counts']) : $error($done['error']);
     }
 
     return $error(lang('Sorry, we could not accept your request.'));
@@ -4851,8 +5081,9 @@ function pg_design_ai_site_prompt_lines($name, $page)
         '',
         'How to work:',
         '- You cannot change the site yourself: what you do with the page tools is a proposal the person who asked previews and applies. Call the tools themselves; a tool call written as text does nothing.',
-        '- The page tools change page ' . (int) $page['page_id'] . ', the page the person stands on, after you read it. For every other place, say in the answer which page and what should change there.',
-        '- When it is done, call answer with a few plain sentences: what you propose, and the other places you found and what should change there. No code, HTML or CSS in the answer.',
+        '- The page tools change any page after you read it: give its page_id. The calls for one page add up to one proposal for that page; the person reviews the pages together and applies each. One request changes at most ' . PG_DESIGN_AI_SITE_PAGES . ' pages; for the rest, say in the answer which page and what should change there.',
+        '- A page somebody has open in the editor is changed all the same: the change waits until they are done.',
+        '- When it is done, call answer with a few plain sentences: what you propose on which pages, and the places you left out and what should change there. No code, HTML or CSS in the answer.',
         '- Prefer the smallest change that does what was asked: page_set for words and small changes.',
         '- Write real words in the language of the page, never placeholder text. Keep existing images and links unless asked.',
         '- Answer in the language of the request, briefly, without headings.'
@@ -5084,11 +5315,10 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     $page_id = (int) ($args['page_id'] ?? 0);
 
     // A request from the editor is about its own page. One for the whole
-    // site reads any page; it changes the page the person stands on.
-    if ($site && ($name === 'read_page')) {
+    // site reads and changes any page, named by page_id; without one it is
+    // the page the person stands on.
+    if ($site) {
         $page_id = ($page_id > 0) ? $page_id : (int) $row['page_id'];
-    } elseif ($site && ($page_id > 0) && ($page_id !== (int) $row['page_id'])) {
-        return array('error' => 'Only page ' . (int) $row['page_id'] . ', the page the person stands on, is changed in this request. Say in your answer what should change on page ' . $page_id . '. Nothing was changed.', 'nothing_changed' => true);
     } elseif (pg_design_ai_is_design_request($row)) {
         $page_id = (int) $row['page_id'];
     }
@@ -5160,6 +5390,16 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         return array('error' => 'Read the page first with read_page (page_id ' . (int) $page['page_id'] . '): the ids and classes the change names are there. Nothing was changed.', 'nothing_changed' => true);
     }
 
+    // A request for the whole site proposes a change for each page it
+    // changes, up to its limit of pages.
+    if ($site) {
+        $limit = pg_design_ai_site_change_limit((array) ($state['proposals']['pages'] ?? array()), (int) $page['page_id']);
+
+        if ($limit !== '') {
+            return array('error' => $limit, 'limit' => true, 'nothing_changed' => true);
+        }
+    }
+
     $op = pg_design_ai_tool_op($name, $args);
 
     if (isset($op['error'])) {
@@ -5196,6 +5436,16 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     $state['proposals']['pages'] = $kept;
 
     $out = array('ok' => true, 'done' => end($result['lines']));
+
+    // Another page somebody has open is proposed all the same: it is
+    // applied once they are done with it.
+    if ($site && ((int) $page['page_id'] !== (int) $row['page_id'])) {
+        $open = pg_design_ai_open_pages();
+
+        if (!empty($open[(int) $page['page_id']])) {
+            $out['note'] = 'Somebody has page ' . (int) $page['page_id'] . ' open in the editor: the change is proposed all the same and can be applied when they are done.';
+        }
+    }
 
     if (!empty($result['dropped'])) {
         $out['left_out'] = $result['dropped'];
@@ -5643,6 +5893,69 @@ function pg_design_ai_site_read_limit($pages_read, $page_id, $limit = PG_DESIGN_
     }
 
     return 'Page ' . (int) $page_id . ' was not read: this request has read ' . (int) $limit . ' pages, the most one request may read. Change what you have read, and say in your answer which pages you left out.';
+}
+
+/**
+ * Why a request for the whole site may not change one more page, or '' when
+ * it may: a page it already changes always may, a new one while fewer than
+ * the limit are changed.
+ *
+ * @param array[] $pages   the conversation's page proposals (page_id, ops)
+ * @param int     $page_id
+ * @param int     $limit
+ * @return string
+ */
+function pg_design_ai_site_change_limit($pages, $page_id, $limit = PG_DESIGN_AI_SITE_PAGES)
+{
+    $changed = array();
+
+    foreach ((array) $pages as $item) {
+        $changed[(int) ($item['page_id'] ?? 0)] = 1;
+    }
+
+    if (!empty($changed[(int) $page_id]) || (count($changed) < (int) $limit)) {
+        return '';
+    }
+
+    return 'Page ' . (int) $page_id . ' was not changed: this request changes ' . (int) $limit . ' pages, the most one request may change. Say in your answer which pages you left out and what should change there.';
+}
+
+/**
+ * Groups page changes by page, in the order each page was first changed:
+ * the operations of one page add up to one proposal. Past the limit of
+ * pages the rest are left out.
+ *
+ * @param array[] $pages page_id, ops, summary
+ * @param int     $limit
+ * @return array[] page_id, ops, summary
+ */
+function pg_design_ai_group_pages($pages, $limit = PG_DESIGN_AI_SITE_PAGES)
+{
+    $out = array();
+
+    foreach ((array) $pages as $item) {
+        $page_id = (int) ($item['page_id'] ?? 0);
+
+        if ($page_id <= 0) {
+            continue;
+        }
+
+        if (!isset($out[$page_id])) {
+            if (count($out) >= (int) $limit) {
+                continue;
+            }
+
+            $out[$page_id] = array('page_id' => $page_id, 'ops' => array(), 'summary' => '');
+        }
+
+        $out[$page_id]['ops'] = array_merge($out[$page_id]['ops'], array_values((array) ($item['ops'] ?? array())));
+
+        if (($out[$page_id]['summary'] === '') && ((string) ($item['summary'] ?? '') !== '')) {
+            $out[$page_id]['summary'] = (string) $item['summary'];
+        }
+    }
+
+    return array_values($out);
 }
 
 /**
@@ -6208,10 +6521,21 @@ function pg_design_ai_tool_op($name, $args)
  * @param int    $app_id
  * @param int    $channel_id
  * @param int    $message_id
- * @return array ok, error
+ * @return array ok, error, left_out (page_id, error: the pages of a set that
+ *               could not be proposed)
  */
 function pg_design_ai_store_proposals($row, $pages, $agent, $app_id, $channel_id = 0, $message_id = 0)
 {
+    $site = pg_design_ai_is_site_request($row);
+    $left_out = array();
+    $kept = 0;
+
+    // A request for the whole site makes one proposal a page, each with the
+    // request's id: together they are its set.
+    if ($site) {
+        $pages = pg_design_ai_group_pages($pages);
+    }
+
     foreach ((array) $pages as $page) {
         $ops = (array) $page['ops'];
 
@@ -6237,11 +6561,24 @@ function pg_design_ai_store_proposals($row, $pages, $agent, $app_id, $channel_id
         ));
 
         if (!$created['ok']) {
-            return array('ok' => false, 'error' => $created['error']);
+            // One page that cannot be proposed does not take the others of
+            // a set with it.
+            if ($site) {
+                $left_out[] = array('page_id' => (int) $page['page_id'], 'error' => $created['error']);
+                continue;
+            }
+
+            return array('ok' => false, 'error' => $created['error'], 'left_out' => array());
         }
+
+        $kept++;
     }
 
-    return array('ok' => true, 'error' => '');
+    if ($site && ($kept === 0) && !empty($left_out)) {
+        return array('ok' => false, 'error' => $left_out[0]['error'], 'left_out' => $left_out);
+    }
+
+    return array('ok' => true, 'error' => '', 'left_out' => $left_out);
 }
 
 /**
@@ -6272,6 +6609,18 @@ function pg_design_ai_deliver($row, $text, $proposals)
 
     if (!$stored['ok']) {
         return array('ok' => false, 'error' => 'page change: ' . $stored['error']);
+    }
+
+    // The answer names the pages of a set that could not be proposed.
+    if (!empty($stored['left_out'])) {
+        $names = array();
+
+        foreach ($stored['left_out'] as $item) {
+            $target = pg_design_ai_page($item['page_id']);
+            $names[] = $target ? (string) $target['page_name'] : (string) $item['page_id'];
+        }
+
+        $text = trim($text . "\n\n" . lang('These pages could not be proposed, as they no longer fit the change:') . ' ' . implode(', ', $names));
     }
 
     pg_design_ai_request_answer($row, $text);
