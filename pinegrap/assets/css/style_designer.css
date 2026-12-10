@@ -8606,6 +8606,13 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-muted { color: var(--sd-text-muted); line-height: 1.45; }
 .sd-ai-warn { color: #fdba74; margin-top: .25rem; line-height: 1.45; }
 .sd-ai-ok { color: #86efac; margin-top: .3rem; line-height: 1.45; }
+/* The set of a request for the whole site: a head line above a card a page. */
+.sd-ai-set-head { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
+.sd-ai-set-title { flex: 1 1 auto; font-weight: 600; }
+.sd-ai-set-head .sd-ai-prop-btns { margin-top: 0; }
+.sd-ai-word { margin-top: .2rem; line-height: 1.45; word-break: break-word; }
+.sd-ai-word .bi { color: var(--sd-text-muted); font-size: .75em; }
+.sd-ai-prop .sd-ai-link { margin-top: .2rem; }
 .sd-ai-btn-primary, .sd-ai-btn-ghost, .sd-ai-send {
     display: inline-flex; align-items: center; gap: .35rem;
     border-radius: 6px; padding: .3rem .7rem; font-size: .8rem; cursor: pointer;
