@@ -15,7 +15,7 @@ description: The Claude plugin's first submission to the directory (2026-12-08):
 - The submission's page says of it: "Doesn't apply for now: each version can go live or wait for an Anthropic reviewer".
 
 ## Which stages does a submission pass?
-- Submitted, Security scan, In review, Live. Since 2026-12-09 it stands at In review: the scan passed and v1.0.0 waits for an Anthropic reviewer.
+- Submitted, Security scan, In review, Live. The scan passed on 2026-12-09; the same day an automatic check refused v1.0.0 (`claude-plugin-refusal.md`).
 - The review can hold or refuse the version; approval is not promised. Results and a reviewer's questions go to the contact e-mail.
 - Its page is under Submissions in the portal: tabs Overview, Usage, Listing, Review, Versions, Settings; buttons Edit, "Submit latest version", "Copy public link", "Withdraw submission".
 
@@ -31,11 +31,10 @@ description: The Claude plugin's first submission to the directory (2026-12-08):
 ## How does a later commit reach the directory?
 - The directory reads the repository for new commits about every six hours. "Set up push updates" (a push webhook) is offered and was not set up.
 - A new version is sent with "Submit latest version".
-- Not known: whether a commit pushed during the review changes the version under review. Until it is, `main` of the plugin's repository is left alone but for a fix the review asks for.
+- Every commit on `main` is scanned as a new version, so `main` is left alone (`claude-plugin-refusal.md`).
 
 ## What follows the result?
-- Approved: not known whether the request alone makes it live or one more Publish is needed; the owner looks at its page. Once live, the note on `pinegrap.com/claude` goes and the panel's connection guide names the plugin (CB4 of `plans/claude-plugin-bundle-steps.md`).
-- Held or refused: the reason comes to the contact e-mail; the owner passes it to the architect.
+- It was refused on 2026-12-09. No appeal and no second try with the bundle: the skills move into the site's server and the server goes to the directory as a connector (`plans/claude-site-skills.md`).
 - A reviewer who asks for the test account gets it from the owner (`claude-plugin-test-site.md`); no session writes a password into a form or a message.
 
 Related: docs/memory/api/claude-plugin-directory-form.md, docs/memory/api/claude-plugin-directory-validate.md, docs/memory/api/claude-plugin-test-site.md, docs/memory/workflow/decisions-made-product-193.md, docs/memory/plans/claude-plugin-bundle.md

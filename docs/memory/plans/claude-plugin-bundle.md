@@ -14,7 +14,7 @@ description: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's dire
 ## Which steps?
 - The steps and their state: `claude-plugin-bundle-steps.md`. CB1, CB2, CB3 and CB4a are done.
 - Owner (2026-12-08, `workflow/decisions-made-product-189.md`): the first submission is the bundle with skills and commands only, no server; the site's server is submitted as a connector beside it once Anthropic answers on the URL pattern.
-- The plan stays open: some time after the approval a second, fuller version is submitted, and policy 3F (the developer controls every endpoint, against sites that are their owners') is taken up then. CB5 closes the plan after that.
+- The directory refused the bundle on 2026-12-09 over that very point, policy 3F (`api/claude-plugin-refusal.md`). What follows is the plan `claude-site-skills.md`: no second bundle; its close-out deletes this plan too.
 
 ## What is asked of the owner along the way?
 - The repository `kodpen/pinegrap-claude-plugin` is public since 2026-12-08 on his word. The plugin is named `pinegrap-cms`, "Pinegrap CMS" (`workflow/decisions-made-product-190.md`), and the form's check passes.
