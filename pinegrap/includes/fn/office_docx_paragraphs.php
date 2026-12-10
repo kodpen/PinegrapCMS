@@ -197,6 +197,49 @@ function pg_office_docx_paragraph_add($anchor, $after)
 }
 
 /**
+ * Moves the section break of a paragraph that ends a section to the last
+ * node added after it, so that what was added stays in the section: onto
+ * that paragraph, or onto a new empty paragraph after a table. The
+ * paragraph's properties are dropped when the break was all they held.
+ *
+ * @param DOMElement $anchor the paragraph things were added after
+ * @param DOMElement $tail   the last node added after it (a paragraph or a table)
+ * @return bool whether a section break was moved
+ */
+function pg_office_docx_section_move($anchor, $tail)
+{
+    $properties = pg_office_docx_child($anchor, 'pPr');
+    $section = ($properties !== null) ? pg_office_docx_child($properties, 'sectPr') : null;
+
+    if (($section === null) || $tail->isSameNode($anchor)) {
+        return false;
+    }
+
+    if ($tail->localName !== 'p') {
+        $table = $tail;
+        $tail = pg_office_docx_table_element($table, 'p');
+        $table->parentNode->insertBefore($tail, $table->nextSibling);
+    }
+
+    $properties->removeChild($section);
+
+    if (!$properties->hasChildNodes()) {
+        $anchor->removeChild($properties);
+    }
+
+    $target = pg_office_docx_child($tail, 'pPr');
+
+    if ($target === null) {
+        $target = pg_office_docx_table_element($tail, 'pPr');
+        $tail->insertBefore($target, $tail->firstChild);
+    }
+
+    pg_office_docx_ppr_put($target, $section);
+
+    return true;
+}
+
+/**
  * Gives a new paragraph its asked text, format and alignment, and queues
  * its kind.
  *
@@ -301,6 +344,13 @@ function pg_office_docx_paragraphs_add($paragraphs, $added, &$kinds, &$links = n
         if ($code !== '') {
             return array('ok' => false, 'code' => $code, 'paragraph' => (string) ($position + 1), 'added' => $made);
         }
+    }
+
+    // What is added after a section's last paragraph stays in that section,
+    // as Enter does in Word: the section break moves to the last paragraph
+    // added, or to a new empty one after a table added last.
+    foreach ($tails as $position => $tail) {
+        pg_office_docx_section_move($paragraphs[$position], $tail);
     }
 
     // Once everything is in place, a paragraph follows each new table: one

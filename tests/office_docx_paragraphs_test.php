@@ -192,20 +192,61 @@ function test_office_docx_paragraphs_save()
 	pg_assert_contains('<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:rPr><w:b/></w:rPr></w:pPr></w:p>', $xml, 'an empty paragraph takes the properties and the mark of the one before');
 	pg_assert_contains('<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Üç</w:t></w:r></w:p>', $xml, 'the new text in a run');
 	pg_assert_contains('<w:r><w:rPr><w:i/><w:iCs/></w:rPr><w:t>Dört</w:t></w:r>', $xml, 'the added paragraph\'s format');
-	pg_assert_contains('<w:p><w:r><w:t>Yeni bölüm</w:t></w:r></w:p>', $xml, 'neither the section break nor the page break before is copied');
+	pg_assert_contains('<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>Bölüm sonu</w:t></w:r></w:p>', $xml, 'the section\'s last paragraph gives its section break up');
+	pg_assert_contains('<w:p><w:pPr><w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:pPr><w:r><w:t>Yeni bölüm</w:t></w:r></w:p>', $xml, 'Enter at a section\'s end stays in the section, as in Word: the break moves to the new paragraph; the page break before is not copied');
+	pg_assert_same(1, substr_count($xml, '<w:pgSz w:w="11906" w:h="16838"/>'), 'one section break, not two');
 	pg_assert_contains('<w:tc><w:tcPr/><w:p><w:r><w:t>Hücre bir</w:t></w:r></w:p><w:p><w:r><w:t>Hücre yeni</w:t></w:r></w:p></w:tc>', $xml, 'a cell\'s last paragraph deleted once another took its place');
 	pg_assert_same(false, strpos($xml, 'Silinecek'), 'the deleted paragraph is gone');
 
 	// Untouched paragraphs and parts byte for byte.
 	$body = office_docx_paragraphs_test_body();
 
-	foreach (array(0, 1, 2, 4, 6, 7, 8, 9) as $index) {
+	foreach (array(0, 1, 2, 4, 7, 8, 9) as $index) {
 		pg_assert_contains($body[$index], $xml, 'paragraph ' . $index . ' as it was');
 	}
 
 	foreach (array('word/numbering.xml', 'word/_rels/document.xml.rels', '[Content_Types].xml', '_rels/.rels') as $name) {
 		pg_assert_same($parts[$name], office_docx_paragraphs_test_part($path, $name), $name . ' untouched');
 	}
+
+	office_docx_paragraphs_test_done($path);
+}
+
+// Enter at the end of a section's last paragraph stays in that section, as
+// in Word: the section break moves to what was added after the paragraph.
+// A table put there stays in it too, with the section's width, and a
+// paragraph after the table holds the break.
+function test_office_docx_paragraphs_section_end()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$landscape = '<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:left="1440" w:right="1440"/></w:sectPr>';
+	list($path) = office_docx_paragraphs_test_file(array(
+		'<w:p><w:pPr><w:jc w:val="center"/>' . $landscape . '</w:pPr><w:r><w:t>Yatay</w:t></w:r></w:p>',
+		'<w:p><w:pPr>' . $landscape . '</w:pPr><w:r><w:t>Tablolu</w:t></w:r></w:p>',
+		'<w:p><w:r><w:t>Dikey</w:t></w:r></w:p>',
+	));
+	$read = pg_office_read($path, 'bolum.docx', true);
+	$saved = pg_office_docx_save($path, array(
+		array('after' => 0, 'text' => 'Bir'),
+		array('after' => 0, 'text' => 'İki'),
+		array('after' => 1, 'table' => array('rows' => 1, 'columns' => 2, 'cells' => array(array('A', 'B')))),
+	), $read['version'], sys_get_temp_dir());
+
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+
+	$xml = office_docx_paragraphs_test_part($path, 'word/document.xml');
+	pg_assert_contains('<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>Yatay</w:t></w:r></w:p>'
+		. '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>Bir</w:t></w:r></w:p>'
+		. '<w:p><w:pPr><w:jc w:val="center"/>' . $landscape . '</w:pPr><w:r><w:t>İki</w:t></w:r></w:p>',
+		$xml, 'the break on the last paragraph added, after its other properties');
+	pg_assert_contains('<w:p><w:r><w:t>Tablolu</w:t></w:r></w:p><w:tbl>', $xml, 'the table right after the paragraph, whose emptied properties go');
+	pg_assert_contains('</w:tbl><w:p><w:pPr>' . $landscape . '</w:pPr></w:p><w:p><w:r><w:t>Dikey</w:t></w:r></w:p>', $xml, 'a paragraph after the table ends the section');
+	pg_assert_contains('<w:gridCol w:w="6979"/>', $xml, 'the table shares the landscape section\'s width');
+	pg_assert_same(2, substr_count($xml, 'w:orient="landscape"'), 'still two landscape sections');
 
 	office_docx_paragraphs_test_done($path);
 }
