@@ -10,7 +10,7 @@ module: variant_set_list
 
 ## Where are its sort and bulk actions?
 - List name `view_products_variant_sets` (`PG_VARIANT_SET_LIST`): its `pg_list_state()` key, so the products list beside it keeps its own sort; it is in `pg_list_table_printed_lists()`. The toolbar sort menu links back to `view_products.php` with `mode=variant_sets`.
-- Enable, Disable and Delete sit in the driver's bar; the selection posts as `group_ids[]` (`ids_field`) in the one `form[name=form]` to `variant_set_action.php`, which checks each id is a variant set. Delete goes through the shared `Delete Selected` button router; Enable/Disable are the screen's own `.pg-vs-status` script.
+- Enable, Disable and Delete sit in the driver's bar; the selection posts as `group_ids[]` (`ids_field`) in the one `form[name=form]` to `variant_set_action.php`, which checks each id is a variant set outside the Recycle Bin. Delete's notice and errors (a bundle product that stayed, the root refusal) come from `pg_variant_set_delete_messages()`. Delete goes through the shared `Delete Selected` button router; Enable/Disable are the screen's own `.pg-vs-status` script.
 - The status and parent filters stay a GET form in the toolbar (kept in the session); the list prints only when it has rows, the two empty states say why there is none.
 
 Related: docs/memory/ui/list-table-printed.md, docs/memory/ui/list-table-driver-browser.md

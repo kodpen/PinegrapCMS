@@ -81,3 +81,62 @@ function test_variant_set_list_screen()
 	pg_assert_contains('pg_list_table_search_box(PG_VARIANT_SET_LIST)', $screen, 'search box');
 	pg_assert_contains("pg_js_bundle_tags('assets/js/pg_list_table.min.js')", $screen, 'driver loaded');
 }
+
+// Delete leaves a product that is part of a bundle in the shop, as every
+// other delete does, and says so instead of counting it as gone.
+function test_variant_set_delete_messages_kept_components()
+{
+	$binned = pg_variant_set_delete_messages(true, 1, 2, 1, 0);
+
+	pg_assert_contains('1 variant set and 2 products were moved to the Recycle Bin.', $binned['notice'], 'the binned set and products');
+	pg_assert_same(array('bundle_component' => pg_bundle_bulk_delete_refusal(1)), $binned['errors'], 'the product left in the shop is named');
+
+	$deleted = pg_variant_set_delete_messages(false, 2, 0, 3, 0);
+
+	pg_assert_contains('2 variant sets and 0 products were deleted.', $deleted['notice'], 'the deleted sets');
+	pg_assert_same(pg_bundle_bulk_delete_refusal(3), $deleted['errors']['bundle_component'], 'three products stayed');
+
+	$clean = pg_variant_set_delete_messages(true, 1, 4, 0, 0);
+
+	pg_assert_same(array(), $clean['errors'], 'nothing kept, nothing refused: no error');
+}
+
+// The root refusal stays an error of its own; nothing deleted, no notice.
+function test_variant_set_delete_messages_refused()
+{
+	$refused = pg_variant_set_delete_messages(true, 0, 0, 0, 1);
+
+	pg_assert_same('', $refused['notice'], 'nothing deleted: no notice');
+	pg_assert_true(isset($refused['errors']['']), 'the refusal is told');
+}
+
+// The helpers count the bundle components they leave, for the message above.
+function test_variant_set_delete_helpers_count_kept_components()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+
+	foreach (array('pg_pb_delete_variant_set', 'pg_pb_bin_variant_set') as $helper) {
+		$start = strpos($source, 'function ' . $helper . '(');
+		$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
+
+		pg_assert_contains('pg_bundle_is_component(', $body, $helper . ' checks for bundle components');
+		pg_assert_contains("\$result['kept']++", $body, $helper . ' counts them');
+	}
+
+	$action = (string) file_get_contents(PG_FUNCTIONS_DIR . '/variant_set_action.php');
+
+	pg_assert_contains('pg_variant_set_delete_messages(', $action, 'the action prints the messages');
+}
+
+// A set already in the Recycle Bin (a list left open in another tab) is not
+// one the actions take: Enable said it was updated while the status helper
+// left it alone, and Delete called it the root product group.
+function test_variant_set_action_leaves_binned_sets_out()
+{
+	$action = (string) file_get_contents(PG_FUNCTIONS_DIR . '/variant_set_action.php');
+	$start = strpos($action, '$is_variant_set = db_value(');
+	$check = substr($action, $start, strpos($action, ');', $start) - $start);
+
+	pg_assert_contains("display_type = 'select'", $check, 'only variant sets');
+	pg_assert_contains("pg_catalog_bin_live_sql('product_groups')", $check, 'only sets outside the Recycle Bin');
+}

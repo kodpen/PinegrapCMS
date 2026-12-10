@@ -120,3 +120,48 @@ function pg_variant_set_list_cells(array $set, array $attributes)
         'actions' => pg_list_cell($duplicate),
     );
 }
+
+/**
+ * What the list says after Delete: the notice for the sets and products
+ * moved to the Recycle Bin (or deleted for good before the bin), and the
+ * errors for what stayed. A product that is part of a bundle stays in the
+ * shop, as every other delete leaves it, and is named here rather than
+ * dropped from the count without a word. Pure but for lang().
+ *
+ * @param bool $binning  the sets went to the Recycle Bin
+ * @param int  $sets     sets moved or deleted
+ * @param int  $products their products moved or deleted
+ * @param int  $kept     their products left because they are in a bundle
+ * @param int  $refused  sets that could not be deleted
+ * @return array notice (string, '' for none), errors (liveform field => message)
+ */
+function pg_variant_set_delete_messages($binning, $sets, $products, $kept, $refused)
+{
+    $sets = (int) $sets;
+    $products = (int) $products;
+    $notice = '';
+    $errors = array();
+
+    if ($sets > 0) {
+        $notice = lang(array(
+            'string' => $binning
+                ? '{var:1} variant set{suffix:1} and {var:2} product{suffix:2} were moved to the Recycle Bin.'
+                : '{var:1} variant set{suffix:1} and {var:2} product{suffix:2} were deleted.',
+            'vars' => array($sets, $products),
+            'suffix' => array(($sets === 1) ? '' : 's', ($products === 1) ? '' : 's')));
+    }
+
+    $refusal = pg_bundle_bulk_delete_refusal($kept);
+
+    if ($refusal !== '') {
+        $errors['bundle_component'] = $refusal;
+    }
+
+    // The root group is the catalogue itself; edit_product_group.php refuses
+    // it with the same words.
+    if ((int) $refused > 0) {
+        $errors[''] = lang('This product group could not be deleted because it is the root product group.');
+    }
+
+    return array('notice' => $notice, 'errors' => $errors);
+}

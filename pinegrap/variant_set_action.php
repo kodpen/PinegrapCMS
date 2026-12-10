@@ -27,6 +27,7 @@ validate_ecommerce_access($user);
 
 include_once('liveform.class.php');
 include_once('product_builder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_list.php');
 
 validate_token_field();
 
@@ -39,7 +40,10 @@ $action = isset($_POST['action']) ? $_POST['action'] : '';
 // The ids come from the browser, so every one of them is re-checked against
 // "is this actually a variant set" before anything is written. Without that,
 // a crafted post reaches any product group, including browse categories that
-// this screen never lists.
+// this screen never lists. A set in the Recycle Bin is left out too, as the
+// list leaves it out: from a page opened before it was binned, Enable said it
+// was updated though the status helper skips it, and Delete called it the
+// root product group.
 $group_ids = array();
 
 if (!empty($_POST['group_ids']) && is_array($_POST['group_ids'])) {
@@ -55,7 +59,7 @@ if (!empty($_POST['group_ids']) && is_array($_POST['group_ids'])) {
         $is_variant_set = db_value(
             "SELECT COUNT(*)
             FROM product_groups
-            WHERE id = '$group_id' AND display_type = 'select'");
+            WHERE (product_groups.id = '$group_id') AND (product_groups.display_type = 'select')" . pg_catalog_bin_live_sql('product_groups'));
 
         if ($is_variant_set) {
             $group_ids[] = $group_id;
@@ -103,6 +107,7 @@ switch ($action) {
 
         $deleted_sets     = 0;
         $deleted_products = 0;
+        $kept_products    = 0;
         $refused          = 0;
 
         // To the Recycle Bin when the catalogue has one, set and variants
@@ -119,6 +124,7 @@ switch ($action) {
             if ($result['group']) {
                 $deleted_sets++;
                 $deleted_products += $result['products'];
+                $kept_products += $result['kept'];
                 log_activity(
                     $binning
                         ? lang(array('string' => 'The product group, {var:1}, was moved to the Recycle Bin.', 'vars' => $result['name']))
@@ -129,25 +135,16 @@ switch ($action) {
             }
         }
 
-        if ($deleted_sets && $binning) {
-            $liveform->add_notice(
-                lang(array(
-                    'string' => '{var:1} variant set{suffix:1} and {var:2} product{suffix:2} were moved to the Recycle Bin.',
-                    'vars'   => array($deleted_sets, $deleted_products),
-                    'suffix' => array(($deleted_sets === 1) ? '' : 's', ($deleted_products === 1) ? '' : 's'))));
-        } elseif ($deleted_sets) {
-            $liveform->add_notice(
-                lang(array(
-                    'string' => '{var:1} variant set{suffix:1} and {var:2} product{suffix:2} were deleted.',
-                    'vars'   => array($deleted_sets, $deleted_products),
-                    'suffix' => array(($deleted_sets === 1) ? '' : 's', ($deleted_products === 1) ? '' : 's'))));
+        // Silence here would read as "it worked": a product left because it
+        // is in a bundle and a refused selection are both told.
+        $messages = pg_variant_set_delete_messages($binning, $deleted_sets, $deleted_products, $kept_products, $refused);
+
+        if ($messages['notice'] !== '') {
+            $liveform->add_notice($messages['notice']);
         }
 
-        // Silence here would read as "it worked". The root group refusal is
-        // inherited from edit_product_group.php and the operator has to be told
-        // which of their selections did nothing.
-        if ($refused) {
-            $liveform->mark_error('', lang('This product group could not be deleted because it is the root product group.'));
+        foreach ($messages['errors'] as $field => $message) {
+            $liveform->mark_error($field, $message);
         }
 
         break;

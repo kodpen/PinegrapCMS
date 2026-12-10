@@ -2576,13 +2576,14 @@ function pg_pb_delete_product($product_id)
  *
  * @param int  $group_id
  * @param bool $delete_products
- * @return array counts: group (0/1) and products
+ * @return array counts: group (0/1), products and kept (bundle components
+ *               left in the shop)
  */
 function pg_pb_delete_variant_set($group_id, $delete_products = TRUE)
 {
     $group_id = (int) $group_id;
 
-    $result = array('group' => 0, 'products' => 0);
+    $result = array('group' => 0, 'products' => 0, 'kept' => 0);
 
     if (!$group_id) {
         return $result;
@@ -2603,6 +2604,13 @@ function pg_pb_delete_variant_set($group_id, $delete_products = TRUE)
 
     if ($delete_products) {
         foreach (pg_pb_group_products($group_id) as $product) {
+            // A bundle component stays in the shop (pg_pb_delete_product()
+            // refuses it); it is counted so the screen says why.
+            if (pg_bundle_is_component($product['id'])) {
+                $result['kept']++;
+                continue;
+            }
+
             if (pg_pb_delete_product($product['id'])) {
                 $result['products']++;
             }
@@ -2675,13 +2683,14 @@ function pg_pb_delete_variant_set($group_id, $delete_products = TRUE)
  *
  * @param int $group_id
  * @param int $user_id
- * @return array counts: group (0/1) and products, plus the set's name
+ * @return array counts: group (0/1), products and kept (bundle components
+ *               left in the shop), plus the set's name
  */
 function pg_pb_bin_variant_set($group_id, $user_id)
 {
     $group_id = (int) $group_id;
 
-    $result = array('group' => 0, 'products' => 0);
+    $result = array('group' => 0, 'products' => 0, 'kept' => 0);
 
     // Read before the group is flagged: the products are found through it,
     // and the root refusal is the group helper's.
@@ -2694,6 +2703,13 @@ function pg_pb_bin_variant_set($group_id, $user_id)
     }
 
     foreach ($products as $product) {
+        // A bundle component stays in the shop (pg_catalog_bin_product()
+        // refuses it); it is counted so the screen says why.
+        if (pg_bundle_is_component($product['id'])) {
+            $result['kept']++;
+            continue;
+        }
+
         $audit_before = pg_audit_fetch('products', $product['id']);
 
         if (pg_catalog_bin_product($product['id'], $user_id, $group_id) !== false) {
