@@ -121,12 +121,11 @@ if (!$_POST) {
     }
     
     // get update address book page, if one exists
-    $query = "SELECT page_id FROM page WHERE page_type = 'update address book'";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+    // (a page in the Recycle Bin keeps its type and is not counted)
+    $row = pg_page_type_live_row('update address book');
 
     // if there is a update address book page, prepare path with page name
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    if ($row !== null) {
         $update_address_book_path = PATH . encode_url_path(get_page_name($row['page_id']));
         
     // else there is not a update address book, so prepare default path

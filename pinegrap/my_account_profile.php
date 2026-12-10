@@ -70,12 +70,11 @@ if (!$_POST) {
     }
     
     // get my account profile page, if one exists
-    $query = "SELECT page_id FROM page WHERE page_type = 'my account profile'";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+    // (a page in the Recycle Bin keeps its type and is not counted)
+    $row = pg_page_type_live_row('my account profile');
 
     // if there is a my account profile page, prepare path with page name
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    if ($row !== null) {
         $my_account_profile_path = PATH . encode_url_path(get_page_name($row['page_id']));
         
     // else there is not a my account profile page, so prepare default path

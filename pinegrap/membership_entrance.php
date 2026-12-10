@@ -32,10 +32,9 @@ if (
 ) {
     // Get the folder for the membership entrance page, so we can determine if
     // the user has edit access to the page.
-    $query = "SELECT page_folder AS folder_id FROM page WHERE page_type = 'membership entrance'";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-    $row = mysqli_fetch_assoc($result);
-    $folder_id = $row['folder_id'];
+    // A page in the Recycle Bin keeps its type and is not counted.
+    $row = pg_page_type_live_row('membership entrance', 'page_folder AS folder_id');
+    $folder_id = ($row !== null) ? $row['folder_id'] : '';
 
     // If there is not a membership entrance page or if the user does not have
     // edit access to the membership entrance page, then send user to login home.
