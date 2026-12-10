@@ -473,7 +473,7 @@ function ws_mail_markup_parts($viewer, $markup)
     }, $markup);
 
     $html = strtr(ws_render_body($words, array()), array(
-        ' class="ws-quote"'             => ' style="margin: 0 0 0 .5em; padding-left: .75em; border-left: 3px solid #d0d7de; color: #57606a;"',
+        ' class="ws-quote"'             => ' style="margin: 0 0 0 .5em; padding-left: .75em; border-left: 2px solid #d0d7de; color: #57606a;"',
         ' class="table table-sm ws-table"' => ' border="1" cellpadding="6" style="border-collapse: collapse; border-color: #d0d7de;"',
     ));
 

@@ -77,9 +77,9 @@ function test_site_log_list_error_row()
 		'log_user' => '[SYSTEM]', 'log_location' => 'Software error log', 'log_timestamp' => (string) time(),
 	)));
 
-	pg_assert_contains('pg-log-row-warn', $html);
 	pg_assert_contains('data-pg-filter="warn"', $html);
-	pg_assert_contains('theme-warning fg-black', $html);
+	pg_assert_contains('pg-pill pg-tone-amber', $html, 'a warning is an amber state badge');
+	pg_assert_contains('>' . h(lang('Warning')) . '</span>', $html, 'the badge says the state in a word');
 	pg_assert_contains('pg-log-copy', $html);
 	pg_assert_contains('pg-log-clip', $html, 'a long trace is clipped');
 	pg_assert_contains('id="pg_log_msg_error_php_errors_3"', $html);
@@ -88,8 +88,9 @@ function test_site_log_list_error_row()
 		'log_id' => 'error_x_1', 'log_type' => 'Error Log', 'log_description' => 'PHP Fatal error: y', 'log_ip' => '',
 		'log_user' => '[SYSTEM]', 'log_location' => '', 'log_timestamp' => (string) time(),
 	)));
-	pg_assert_contains('pg-log-row-error', $html);
+	pg_assert_contains('pg-pill pg-tone-rose', $html, 'an error is a rose state badge');
 	pg_assert_contains('data-pg-filter="error"', $html);
+	pg_assert_false(strpos($html, 'pg-log-row-') !== false, 'no row class draws an edge');
 }
 
 function test_site_log_list_is_a_driver_list()

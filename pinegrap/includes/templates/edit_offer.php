@@ -34,7 +34,7 @@ if (!defined('PG_INIT_LOADED')) {
             </div>
         </div>
 
-        <div class="card border-0 border-start border-4 rounded-0 border-primary shadow-sm mb-5">
+        <div class="card mb-5">
             <div class="card-body py-5 px-5">
                 <div class="small fw-bold text-uppercase fg-secondary mb-1"><?=lang('Summary')?></div>
                 <div class="fs-md lh-md" id="pg-if-sentence"></div>

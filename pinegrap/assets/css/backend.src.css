@@ -15242,14 +15242,16 @@ html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="flows"] > .bi,
 html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="mcp"] > .bi { color: #86c4d4; }
 html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="wtables"] > .bi { color: #c3d27a; }
 html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="mail"] > .bi { color: #e2a1b8; }
-/* Groups of channels: a heading with its colour, one inside another. */
+/* Groups of channels: a heading with its colour, one inside another. The
+   colour sits on the group's icon tile; the inner group's guide line is in
+   the border colour, never a coloured bar. */
 .ws-side-group {
   margin-bottom: .2rem;
 }
 .ws-side-subgroup {
   margin-left: .6rem;
   padding-left: .3rem;
-  border-left: 2px solid var(--ws-group, var(--pg-border-color));
+  border-left: 2px solid var(--pg-border-color);
 }
 .ws-group-title {
   justify-content: flex-start;
@@ -15639,12 +15641,13 @@ html[data-bs-theme="dark"] .ws-group-icon {
   gap: .4rem;
   margin-top: .3rem;
 }
+/* A forwarded message is a quotation: the 2 px line in the border colour
+   on its start edge, square ends, no frame. */
 .ws-fwd {
-  padding: .45rem .6rem;
-  border: 1px solid var(--pg-border-color);
-  border-left: 3px solid var(--pg-fg-2);
-  border-radius: var(--ws-radius-sm);
-  background: var(--pg-bg-1);
+  padding: .2rem 0 .2rem .6rem;
+  border: 0;
+  border-left: 2px solid var(--pg-border-color);
+  border-radius: 0;
 }
 .ws-fwd-head {
   display: flex;
@@ -18984,7 +18987,6 @@ button.pg-pill:disabled {
 }
 .ws-msg-quote:hover {
   color: var(--pg-fg-body);
-  border-left-color: var(--ws-accent);
 }
 /* A task's priority (high or urgent) in the Today card and every task
    list (homeDue(), taskRows() in workspace.js): the kit's .pg-pill with
@@ -19455,8 +19457,8 @@ html[data-bs-theme="dark"] .ws-hl {
 }
 /* The messages a reply answers, lit up for a moment when it is followed. */
 @keyframes ws-msg-flash {
-  0%, 35% { background: rgba(var(--ws-accent-rgb), .28); box-shadow: inset 3px 0 0 var(--ws-accent); }
-  100% { background: transparent; box-shadow: inset 3px 0 0 transparent; }
+  0%, 35% { background: color-mix(in srgb, var(--ws-accent) 28%, transparent); }
+  100% { background: transparent; }
 }
 .ws-msg.ws-msg-flash {
   animation: ws-msg-flash 2.6s ease-out;

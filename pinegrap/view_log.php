@@ -650,9 +650,6 @@ if (!$_POST) {
             pointer-events: none;
         }
         .pg-log-tools { margin-top: .25rem; }
-        /* Severity stripe on the first cell, subtler than tinting the whole row. */
-        tr.pg-log-row-error > td:first-child { box-shadow: inset 3px 0 0 var(--pg-danger); }
-        tr.pg-log-row-warn > td:first-child { box-shadow: inset 3px 0 0 var(--pg-warning); }
     }</style>
     <script>
         // Delegated handlers so they keep working on rows the list loads later.

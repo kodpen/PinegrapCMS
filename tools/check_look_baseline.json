@@ -3,7 +3,7 @@
         "size": 432,
         "weight": 222,
         "colour": 373,
-        "bar": 5
+        "bar": 1
     },
     "assets/css/backend_health_flow.src.css": {
         "size": 0,
@@ -33,7 +33,7 @@
         "size": 3,
         "weight": 6,
         "colour": 0,
-        "bar": 2
+        "bar": 0
     },
     "assets/css/ws_today.src.css": {
         "size": 0,
