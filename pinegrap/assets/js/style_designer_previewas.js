@@ -230,8 +230,8 @@ StyleDesigner.definePart('previewas', function (K) {
         '.pg-pva-ckh{display:flex;align-items:flex-start;gap:8px;padding:10px 10px 8px 14px;border-bottom:1px solid #2a313b}' +
         '.pg-pva-ckh>div{flex:1}.pg-pva-ckh b{display:block;font-weight:600;color:#e6edf3}.pg-pva-ckh small{display:block;color:#8c96a4}' +
         '.pg-pva-ckl{flex:1;overflow:auto;padding:6px}' +
-        '.pg-pva-ckr{display:flex;align-items:flex-start;gap:6px;border-radius:8px;box-shadow:inset 3px 0 0 transparent}' +
-        '.pg-pva-ckr.on{box-shadow:inset 3px 0 0 #f5b54a;background:#262c35}' +
+        '.pg-pva-ckr{display:flex;align-items:flex-start;gap:6px;border-radius:8px}' +
+        '.pg-pva-ckr.on{box-shadow:inset 0 0 0 1px #f5b54a;background:#262c35}' +
         '#pg-pva .pg-pva-ckr>button:first-child{flex:1;min-width:0;display:block;padding:7px 8px 7px 10px;border-radius:8px;text-align:left}' +
         '.pg-pva-ckr>button:first-child:hover,.pg-pva-ckr>button:first-child:focus{background:#2a313b;outline:0}' +
         '.pg-pva-ckr>button[aria-disabled="true"]{cursor:default}' +
@@ -470,7 +470,7 @@ StyleDesigner.definePart('previewas', function (K) {
         R.results.forEach(function (x, i) {
             var run = R.runs[x.at];
             var title = names[run.case][0] + ' · ' + visitorValue(run);
-            h += '<div class="pg-pva-ckr' + (R.open === i ? ' on' : '') + '"><button type="button" data-pva-res="' + i + '"' + (R.busy || x.failed ? ' aria-disabled="true"' : '') + '><b>' + esc(title) + '</b>';
+            h += '<div class="pg-pva-ckr' + (R.open === i ? ' on' : '') + '"><button type="button" data-pva-res="' + i + '"' + (R.open === i ? ' aria-current="true"' : '') + (R.busy || x.failed ? ' aria-disabled="true"' : '') + '><b>' + esc(title) + '</b>';
             if (x.failed) {
                 h += '<span class="bad">' + svg(IC.dot, 10) + esc(_sdT('Could not be drawn')) + '</span></button>' +
                     (R.busy ? '' : '<button type="button" class="pg-pva-b q" data-pva-retry="' + i + '">' + esc(_sdT('Try again')) + '</button>');

@@ -374,7 +374,9 @@ function pg_look_bar_colour_kind($colour)
 	if (!preg_match('/var\(\s*(--[a-z0-9-]+)/', $colour, $m)) {
 		return 'other';
 	}
-	if (preg_match('/^--(?:pg|bs)-border-color|^--pg-rule$|-line$/', $m[1])) {
+	// The designer's own line tokens (--sd-panel-border, --sd-border-strong,
+	// --sd-input-border) are lines too: a reply thread's or a nested list's guide.
+	if (preg_match('/^--(?:pg|bs)-border-color|^--pg-rule$|-line$|^--sd-(?:panel-|input-)?border/', $m[1])) {
 		return 'line';
 	}
 	if (preg_match('/^--(?:pg-bg-|pg-surface|bs-body-bg$|pgie-surface$)/', $m[1])) {

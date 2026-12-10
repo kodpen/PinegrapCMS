@@ -670,8 +670,9 @@ StyleDesigner.definePart('variables', function (K) {
                 return r.getAttribute('data-var-row') === key;
             })[0];
             if (!row) return;
-            Array.prototype.forEach.call(H.el.querySelectorAll('.sd-vars-row.is-marked'), function (r) { r.classList.remove('is-marked'); });
+            Array.prototype.forEach.call(H.el.querySelectorAll('.sd-vars-row.is-marked'), function (r) { r.classList.remove('is-marked'); r.removeAttribute('aria-current'); });
             row.classList.add('is-marked');
+            row.setAttribute('aria-current', 'true');
             row.scrollIntoView({ block: 'center' });
             var f = row.querySelector('input, select');
             if (f) f.focus({ preventScroll: true });
