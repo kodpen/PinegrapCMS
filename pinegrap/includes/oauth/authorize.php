@@ -86,6 +86,32 @@ function pg_oauth_authorize_return($redirect_uri, $params, $state) {
 
 }
 
+// Why the signed-in person may not connect an application, as English for
+// the client's developer (RFC 6749 4.1.2.1), or '' when they may. $session is
+// the session ($_SESSION); $has_rights is api_device_account_has_rights().
+//
+// An operator who used "Log in as" holds the other person's session: a
+// connection made from it would leave them a token in that person's name
+// that outlives the session and that the person never agreed to, which is
+// why device pairing refuses it too (api_pairing_refusal()). Pure.
+function pg_oauth_authorize_account_refusal($session, $has_rights) {
+
+	if (is_array($session) && !empty($session['software']['logged_in_as_different_user'])) {
+
+		return 'An application cannot be connected while signed in as another user.';
+
+	}
+
+	if (!$has_rights) {
+
+		return 'This account cannot connect applications.';
+
+	}
+
+	return '';
+
+}
+
 function pg_oauth_authorize() {
 
 	$post = ($_SERVER['REQUEST_METHOD'] === 'POST');
@@ -253,9 +279,11 @@ function pg_oauth_authorize() {
 
 	$owner = api_load_owner($user_id);
 
-	if (($owner === null) || !api_device_account_has_rights($owner)) {
+	$refusal = pg_oauth_authorize_account_refusal($_SESSION, ($owner !== null) && api_device_account_has_rights($owner));
 
-		$fail('access_denied', 'This account cannot connect applications.');
+	if ($refusal !== '') {
+
+		$fail('access_denied', $refusal);
 
 	}
 
