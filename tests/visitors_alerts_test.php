@@ -57,8 +57,9 @@ function test_visitors_alerts_landing_page_lost_more_than_half()
 	$before = array(
 		array('value' => 'products', 'visits' => 100),
 		array('value' => 'about', 'visits' => 60),
-		array('value' => '', 'visits' => 30),
 		array('value' => '/', 'visits' => 30),
+		array('value' => '/', 'visits' => 30),
+		array('value' => '', 'visits' => 500),
 		array('value' => 'gone', 'visits' => 55),
 		array('value' => 'small', 'visits' => 49),
 	);
@@ -69,7 +70,7 @@ function test_visitors_alerts_landing_page_lost_more_than_half()
 	pg_assert_same(80, $alerts[0]['percent']);
 	pg_assert_same(20, $alerts[0]['now']);
 	pg_assert_same(0, $alerts[1]['now'], 'a page with no visit now');
-	pg_assert_same(60, $alerts[2]['before'], "'' and '/' are one page");
+	pg_assert_same(60, $alerts[2]['before'], "'/' is the home page; '' (no page shown) is left out");
 	pg_assert_same('content', $alerts[0]['section']);
 	pg_assert_same(array(), pg_visitors_alerts_landing($now, null));
 }

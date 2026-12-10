@@ -8112,17 +8112,22 @@ function output_toolbar($toolbar)
  * with ORDER BY RAND() — so the site root can serve a different page on each
  * request, by design.
  *
- * Visitor tracking stores whatever the visitor asked for, so the same page is
- * recorded under two different names: an empty landing_page_name when someone
- * opened the site root, and its own name when someone opened it directly or
- * followed a link to it. Reports then showed the same page twice, splitting
- * its traffic and pushing it down the ranking.
+ * Older installs recorded the home page under the root's aliases ('/',
+ * 'index.php', a legacy 'example.com/') beside its own name, so reports
+ * showed the same page twice, splitting its traffic and pushing it down the
+ * ranking. get_page.php now records the home page's own name for the root.
+ *
+ * An empty landing_page_name is no home alias: the visitors row is opened
+ * before the address is resolved and named only once a page is drawn, so ''
+ * is a visit that ended on "Page cannot be found.", a redirect or a page the
+ * visitor may not open. It groups as NULL, apart from the home page.
  *
  * Read from the database on every call rather than cached in config, because
  * the operator can change which page is home at any time and a stale answer
  * would merge the wrong rows — a subtler wrong than not merging at all.
  *
- * Returns an expression to GROUP BY, mapping every home alias to ''.
+ * Returns an expression to GROUP BY, mapping every home alias to '' and an
+ * empty name to NULL.
  */
 function pg_home_page_group_expression($column = 'landing_page_name')
 {
@@ -8145,10 +8150,10 @@ function pg_home_page_group_expression($column = 'landing_page_name')
 
     // Always-present aliases for the root, whatever the home page happens to
     // be. 'example.com/' is a legacy value some installs recorded.
-    $aliases = array("''", "'/'", "'index.php'", "'example.com/'");
+    $aliases = array("'/'", "'index.php'", "'example.com/'");
     $all = array_merge($aliases, $names);
 
-    $expression = "CASE WHEN landing_page_name IN (" . implode(', ', $all) . ") THEN '' ELSE landing_page_name END";
+    $expression = "CASE WHEN landing_page_name = '' THEN NULL WHEN landing_page_name IN (" . implode(', ', $all) . ") THEN '' ELSE landing_page_name END";
 
     return str_replace('landing_page_name', $column, $expression);
 }

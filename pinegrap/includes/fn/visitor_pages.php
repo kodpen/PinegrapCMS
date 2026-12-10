@@ -30,10 +30,21 @@ require_once(PG_FUNCTIONS_DIR . '/seo.php');
 const PG_VISITOR_PAGES_DEPTH = 1000;
 
 /**
+ * The key of an empty stored landing name: a visit that ended before a page
+ * was drawn ("Page cannot be found.", a redirect, a page the visitor may not
+ * open). No address can give it, since the query is cut from every key and
+ * a reference code is never empty; it is not '' so such a visit is never
+ * counted as a home page entrance.
+ */
+const PG_VISITOR_PAGE_KEY_NONE = '?';
+
+/**
  * The key a page is known by on both sides: the path under the site root
  * without scheme, host, query, fragment, slashes at either end or an .html
  * ending, decoded and lower-cased. The root, its aliases (index.php, a bare
- * host) and every name in $home_names are ''. A record's reference code
+ * host) and every name in $home_names are ''. An empty $address is a stored
+ * landing name of a visit that showed no page: PG_VISITOR_PAGE_KEY_NONE,
+ * while an address whose path is empty is still the root. A record's reference code
  * (?r=) is the one part of the query kept, as ?r=<code> after the path: a
  * record shown without pretty URLs is a page of its own, and its visits
  * land on that name (pg_visitor_record_landing_name()). A Google address
@@ -47,6 +58,10 @@ const PG_VISITOR_PAGES_DEPTH = 1000;
 function pg_visitor_page_key($address, array $home_names = array())
 {
     $key = trim((string) $address);
+
+    if ($key === '') {
+        return PG_VISITOR_PAGE_KEY_NONE;
+    }
 
     // A scheme and host, or a protocol-relative host, is cut down to the
     // path.
@@ -129,8 +144,14 @@ function pg_visitor_pages_join(array $google, array $landing, array $views, arra
         $rows[$key]['weighted'] += (float) $item['position'] * $impressions;
     }
 
+    // A visit that showed no page has no row: it landed on no page.
     foreach ($landing as $item) {
         $key = pg_visitor_page_key((string) $item['value'], $home_names);
+
+        if ($key === PG_VISITOR_PAGE_KEY_NONE) {
+            continue;
+        }
+
         $row($key);
         $rows[$key]['visits'] += isset($item['visits']) ? (int) $item['visits'] : 0;
         $rows[$key]['forms'] += isset($item['forms_submitted']) ? (int) $item['forms_submitted'] : 0;
@@ -139,6 +160,11 @@ function pg_visitor_pages_join(array $google, array $landing, array $views, arra
 
     foreach ($views as $item) {
         $key = pg_visitor_page_key((string) $item['page_name'], $home_names);
+
+        if ($key === PG_VISITOR_PAGE_KEY_NONE) {
+            continue;
+        }
+
         $row($key);
         $rows[$key]['page_views'] += (int) $item['views'];
     }
