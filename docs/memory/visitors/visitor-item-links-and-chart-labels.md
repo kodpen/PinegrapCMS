@@ -16,7 +16,7 @@ The recorded `page_name` is the template that SHOWS the item, not the item's add
 - Both are right; side by side without labels they look contradictory (reported defect: tooltip "article - 10", chart 0). The widget tooltip prints both numbers with their names.
 
 ## Why is the home page stored under many names?
-- `''`, `'/'`, `'index.php'`, legacy `'example.com/'` and the page's own name are all the same page.
+- `'/'`, `'index.php'`, legacy `'example.com/'` and the page's own name are all the same page. An empty name is a visit that showed no page, never the home page (`visit-without-page.md`).
 - Live tracking is unaffected (`get_page.php` resolves the home page before tracking and writes the real name). Only the BACKFILL must merge them, otherwise the home page shows as two rows and its traffic splits. `pg_home_page_group_expression()` did this; since rollup groups by `page_id` it is no longer needed.
 
 Related: docs/memory/visitors/visitor-rollup-tables.md
