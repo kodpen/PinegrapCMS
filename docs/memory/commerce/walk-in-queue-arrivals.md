@@ -10,7 +10,7 @@ module: walk_in_queue_arrivals
 
 ## How does a booking join? ("I have a booking")
 - Offered where the place's Calling order names Bookings staff and the bookings are installed (`pg_waiting_takes_bookings()`): a switch on `queue.php` and "Has a booking today" in staff's drawer. The e-mail field then shows on the public page even with e-mail notices off.
-- `pg_waiting_booking_find()`: bookings of those staff starting today in the site's zone (`pg_waiting_day_bounds()`), confirmed or requested, made with the phone (compared as `pg_sms_number()`) or the e-mail (no case); one already named by a number is passed; the nearest to now wins (`pg_waiting_booking_pick()`).
+- `pg_waiting_booking_find()`: bookings of those staff starting today in the site's zone (`pg_waiting_day_bounds()`), confirmed or requested, made with the phone (compared as `pg_sms_number()`) or the e-mail (no case); one already named by a number is passed, but not by a number that left the queue (`pg_waiting_bookings_in_queue()`), so a person who pressed Leave the queue by mistake comes back with the booking; the nearest to now wins (`pg_waiting_booking_pick()`).
 - The number gets `booking_id` and `booking_at`; the order rule stands it at the booked time within the grace window. The booking row is never written.
 - A booking is held back only by the hours, not by the daily cap or the closing estimate. None found: refused with "No booking for today was found…" (code `booking`).
 - The desk's Booked pill shows the booked time.
