@@ -122,14 +122,13 @@ if (!$_POST) {
 
     $liveform->validate_required_field('email_address', lang('Email is required.'));
     
-    // get email preferences page, if one exists
-    $query = "SELECT page_id FROM page WHERE page_type = 'email preferences'";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+    // The site's e-mail preferences page, if it has one outside the Recycle
+    // Bin: a deleted page keeps its type there and answers as not found.
+    $email_preferences_page = pg_page_type_live_row('email preferences', 'page_name');
 
     // if there is a email preferences page, prepare path with page name
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
-        $email_preferences_path = PATH . encode_url_path(get_page_name($row['page_id']));
+    if ($email_preferences_page && ((string) $email_preferences_page['page_name'] !== '')) {
+        $email_preferences_path = PATH . encode_url_path($email_preferences_page['page_name']);
         
     // else there is not a email preferences, so prepare default path
     } else {
