@@ -155,3 +155,23 @@ function test_erp_order_profit_api_order_not_a_finished_sale()
 	pg_assert_same(null, erp_api_order_profit_counted('complete', null), 'no row: not computed');
 	pg_assert_same(null, erp_api_order_profit_counted('complete', false), 'a failed read: not computed');
 }
+
+function test_erp_order_profit_api_profitability_product_orders()
+{
+	$groups = array(
+		erp_order_profit_api_test_group(10, 'web', 1000, 300),
+		erp_order_profit_api_test_group(11, 'web', 500, -50),
+		erp_order_profit_api_test_group(10, 'marketplace:3', 2000, 100),
+	);
+	$groups[1]['orders'] = 5;
+	$report = array('from' => '2026-11-01', 'to' => '2026-11-30', 'channel' => '', 'groups' => $groups,
+		'totals' => erp_profitability_totals($groups), 'orders' => 6, 'capped' => false, 'products' => array(), 'uncomputed' => 0);
+
+	// An order has one channel and a group counts it once, so one product's
+	// groups add up to the orders it was sold in.
+	$out = erp_api_profitability_present(erp_profitability_for_product($report, 10), array(), 50, null, array(), 10);
+	pg_assert_same(2, $out['orders'], 'the orders of the product asked for');
+
+	$out = erp_api_profitability_present($report, array(), 50, null, array(), 0);
+	pg_assert_same(6, $out['orders'], 'every product: the period\'s orders');
+}

@@ -212,7 +212,9 @@ function erp_api_profitability_present($report, $evens, $limit, $target, $accoun
         'channel' => ((string) $report['channel'] !== '') ? (string) $report['channel'] : null,
         'product_id' => ((int) $product_id > 0) ? (int) $product_id : null,
         'target_margin' => ($target === null) ? null : (float) $target,
-        'orders' => (int) $report['orders'],
+        // One product's orders, not the period's: an order has one channel
+        // and a group counts it once, so its groups add up to them.
+        'orders' => ((int) $product_id > 0) ? (int) $report['totals']['all']['orders'] : (int) $report['orders'],
         'capped' => (bool) $report['capped'],
         'uncomputed' => (int) $report['uncomputed'],
         'totals' => array_merge(array(
