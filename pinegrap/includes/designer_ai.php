@@ -3617,13 +3617,10 @@ function pg_design_ai_ask($user, $args)
         return $fail($agents[$agent]['problem']);
     }
 
+    // Claude answers a request for the whole site through the API: it finds
+    // places with GET /design/search and sends each page's proposal with the
+    // request's id as its set.
     $site = ((string) ($args['scope'] ?? 'page') === 'site');
-
-    // Claude reads a page through the API, which has no search of the site
-    // yet: the whole site is asked of Pinegrap AI.
-    if ($site && ($agent !== 'ai')) {
-        return $fail(lang('Ask Pinegrap AI about the whole site: Claude works on one page at a time.'));
-    }
 
     $page_id = (int) ($args['page_id'] ?? 0);
 
@@ -5129,14 +5126,14 @@ function pg_design_ai_ops_guide()
     return array(
         'update'    => '{"op":"update","node":"ID","text":"…","classes":"…","add_classes":"…","remove_classes":"…","style":"…","attrs":{"href":"…"},"name":"…"}: one element; give only what changes. classes replaces them all, add_classes / remove_classes change some; name: its editor name.',
         'set_props' => '{"op":"set_props","node":"ID","props":{…}}: a <pg-keep> part\'s settings (its data-pg-props).',
-        'replace'   => '{"op":"replace","node":"ID","html":"…"}: the element and everything inside it, rewritten.',
+        'replace'   => '{"op":"replace","node":"ID","html":"…"}: the element and its inside, rewritten.',
         'replace_text' => '{"op":"replace_text","find":"…","replace":"…"}: words wherever shown; + "node":"ID", "match_case":false, "whole_word":true.',
-        'insert'    => '{"op":"insert","parent":"ID","index":0,"html":"…"}, or "before":"ID" / "after":"ID" instead of parent: new elements.',
+        'insert'    => '{"op":"insert","parent":"ID","index":0,"html":"…"} (or "before" / "after":"ID"): new elements.',
         'remove'    => '{"op":"remove","node":"ID"}.',
         'move'      => '{"op":"move","node":"ID","before":"ID"} (or "after", or "parent" with "index").',
         'page'      => '{"op":"page","html":"<body class=\\"…\\">…</body>"}: the whole page, only to redo the page.',
         'css'       => '{"op":"css","css":"…"}: this page\'s own CSS, replacing what it had; "" removes it.',
-        'html'      => 'In html: keep data-pg="ID" on each element you keep (it stays that element, with its settings), none on new ones, and each <pg-keep data-pg="ID"></pg-keep> where it belongs; one left out is removed. <script>, event handlers, <iframe>, <form> and <style> are removed (use css).',
+        'html'      => 'In html: keep data-pg="ID" on each element you keep (it keeps its settings), none on new ones, and each <pg-keep data-pg="ID"></pg-keep> where it belongs; one left out is removed. <script>, event handlers, <iframe>, <form> and <style> are removed (use css).',
     );
 }
 

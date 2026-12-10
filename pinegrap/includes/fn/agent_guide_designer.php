@@ -156,7 +156,8 @@ function pg_agent_guide_designer_sections() {
 			'id'      => 'ops',
 			'heading' => 'Operations',
 			'lines'   => array_merge(
-				array('Send them to {tool:design.proposals.create} as ops, run in order, all or nothing, dry_run true first; a failing one is refused with field ops[N].'),
+				array('Send them to {tool:design.proposals.create} as ops: in order, all or nothing, dry_run true first; a refusal names field ops[N].'),
+				array('Words on every page: {tool:design.search}. A request for the whole site: one proposal a page, set = its id.'),
 				array_values($ops),
 				array($html)
 			)
@@ -166,7 +167,7 @@ function pg_agent_guide_designer_sections() {
 			'id'      => 'classes',
 			'heading' => 'Classes that work',
 			'lines'   => array(
-				'{tool:design.designs.list} gives each design\'s framework, colours and font families; the page\'s design_id names its design.',
+				'{tool:design.designs.list}: each design\'s framework, colours and fonts; a page\'s design_id names it.',
 				'bootstrap5: ' . pg_design_ai_framework_line(array('framework' => 'bootstrap5')),
 				'custom or legacy: no framework; use the css operation and your own classes.'
 			)

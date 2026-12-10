@@ -76,7 +76,7 @@ function api_design_page_or_fail($id) {
 }
 
 // The request a call names, when it may: Claude's own application and a request
-// about this page that is still open.
+// about this page, or for the whole site, that is still open.
 function api_design_request_for($request_id, $page) {
 
 	if ((int)$request_id <= 0) {
@@ -105,7 +105,9 @@ function api_design_request_for($request_id, $page) {
 
 	}
 
-	if (pg_design_ai_is_design_request($row) && ((int)$row['page_id'] !== (int)$page['page_id'])) {
+	// A request for the whole site is answered on any page: its proposals
+	// are its set (pg_design_ai_set()).
+	if (pg_design_ai_is_design_request($row) && !pg_design_ai_is_site_request($row) && ((int)$row['page_id'] !== (int)$page['page_id'])) {
 
 		api_fail_validation(lang('The request is about another page.'), 'request_id');
 
@@ -989,7 +991,30 @@ function api_design_proposals_create($params) {
 
 	$page = api_design_page_or_fail($params['id']);
 
-	$request = api_design_request_for(isset($params['request_id']) ? $params['request_id'] : 0, $page);
+	$named = api_design_set_request_id(isset($params['request_id']) ? (int)$params['request_id'] : 0, isset($params['set']) ? (int)$params['set'] : 0);
+
+	if ($named['error'] !== '') {
+
+		api_fail_validation($named['error'], 'set');
+
+	}
+
+	$request = api_design_request_for($named['id'], $page);
+
+	// set names a set, which only a request for the whole site has.
+	if ($request && (isset($params['set']) && ((int)$params['set'] > 0)) && !pg_design_ai_is_site_request($request)) {
+
+		api_fail_validation(lang('set names a request for the whole site; a request about one page is sent as request_id.'), 'set');
+
+	}
+
+	// A set holds at most PG_DESIGN_AI_SITE_PAGES pages, as Pinegrap AI's.
+	if ($request && pg_design_ai_is_site_request($request)
+		&& !api_design_set_has_room(pg_design_ai_set_rows((int)$request['id']), (int)$page['page_id'])) {
+
+		api_fail_validation(lang(array('string' => 'A request for the whole site changes at most {var:1} pages.', 'vars' => PG_DESIGN_AI_SITE_PAGES)), 'set');
+
+	}
 
 	$app = api_current_app();
 
@@ -1057,6 +1082,130 @@ function api_design_proposals_create($params) {
 	}
 
 	api_ok(api_design_proposal_out(pg_design_ai_proposal($created['id'])), 201);
+
+}
+
+// The request a proposal names: request_id, or set (the id of a request
+// for the whole site, whose set it joins). Both may be sent only alike.
+function api_design_set_request_id($request_id, $set) {
+
+	$request_id = max(0, (int)$request_id);
+	$set = max(0, (int)$set);
+
+	if (($request_id > 0) && ($set > 0) && ($request_id !== $set)) {
+
+		return array('id' => 0, 'error' => lang('set and request_id name two requests; send one of them.'));
+
+	}
+
+	return array('id' => ($set > 0) ? $set : $request_id, 'error' => '');
+
+}
+
+// Whether a set may take a proposal for this page: one it already
+// proposes, or a new one while it has fewer than the limit's pages.
+function api_design_set_has_room($rows, $page_id, $limit = PG_DESIGN_AI_SITE_PAGES) {
+
+	$places = array();
+
+	foreach ((array)$rows as $row) {
+
+		$places[pg_design_ai_place_key((int)$row['page_id'], pg_design_ai_proposal_component_id($row))] = true;
+
+	}
+
+	return isset($places[pg_design_ai_place_key((int)$page_id)]) || (count($places) < (int)$limit);
+
+}
+
+// GET /design/search: find_text of the designer's Assistant
+// (pg_design_ai_site_find()) for an agent working through the API.
+function api_design_search($params) {
+
+	api_design_ready();
+
+	$request = null;
+
+	if (isset($params['request']) && ((int)$params['request'] > 0)) {
+
+		// Read through the page the request was asked on, so the editor
+		// tab's words are searched there.
+		$asked = pg_design_ai_request((int)$params['request']);
+		$page = $asked ? pg_design_ai_page((int)$asked['page_id']) : null;
+
+		$request = api_design_request_for((int)$params['request'], $page ? $page : array('page_id' => 0));
+
+		if (!pg_design_ai_is_site_request($request)) {
+
+			api_fail_validation(lang('request names a request for the whole site.'), 'request');
+
+		}
+
+	}
+
+	$found = pg_design_ai_site_find($request, array('words' => isset($params['q']) ? (string)$params['q'] : ''));
+
+	if (isset($found['error'])) {
+
+		api_fail_validation(lang('Give words of at least two characters.'), 'q');
+
+	}
+
+	api_ok(api_design_search_out($found));
+
+}
+
+// find_text's answer as the API gives it: a page's place and a shared
+// component's place carry the same fields, the other one's null.
+function api_design_search_out($found) {
+
+	$places = array();
+
+	foreach ((array)(isset($found['places']) ? $found['places'] : array()) as $place) {
+
+		$component = isset($place['component_id']);
+
+		$places[] = array(
+			'page_id'        => $component ? null : (int)$place['page_id'],
+			'page_name'      => $component ? null : (string)$place['page'],
+			'component_id'   => $component ? (int)$place['component_id'] : null,
+			'component_name' => $component ? (string)$place['component'] : null,
+			'node_id'        => (string)$place['node'],
+			'text'           => (string)$place['text']
+		);
+
+	}
+
+	return array(
+		'q'      => isset($found['words']) ? (string)$found['words'] : '',
+		'count'  => count($places),
+		'more'   => isset($found['limit']),
+		'places' => $places
+	);
+
+}
+
+function api_design_search_schema() {
+
+	return array(
+		'q'      => 'string',
+		'count'  => 'integer',
+		'more'   => 'boolean',
+		'places' => 'DesignSearchPlace[]'
+	);
+
+}
+
+function api_design_search_place_schema() {
+
+	return array(
+		'page_id'        => 'integer?',
+		'page_name'      => 'string?',
+		'component_id'   => 'integer?',
+		'component_name' => 'string?',
+		'node_id'        => 'string',
+		'text'           => 'string'
+	);
 
 }
 
