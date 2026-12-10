@@ -18,7 +18,7 @@ description: External API manners (#10142): HEAD as GET without a body, Location
 
 ## What may a cross-origin page read?
 - Where an answer carries `Access-Control-Allow-Origin` (`GET /discovery`, or any answer to an origin on the allow-list, `api-cors-allow-list.md`) and names no list of its own, `api_send()` adds `Access-Control-Expose-Headers`: `X-Request-Id`, `Content-Language`, `Location`, `ETag`, `Retry-After`, `Idempotent-Replay`, `X-RateLimit-*` (`api_exposed_headers()`).
-- With the allow-list empty the rest of the REST API sends no CORS header (a key does not belong in a web page). MCP keeps its own list in `pg_mcp_cors()`.
+- With the allow-list empty the rest of the REST API sends no CORS header (a key does not belong in a web page). MCP keeps its own CORS headers in `pg_mcp_cors_headers()`; its exposed list is `WWW-Authenticate`, `Mcp-Session-Id` and all of `api_exposed_headers()`, so a browser-based MCP client reads `Retry-After` and the rate limit too.
 
 ## Which 401s carry WWW-Authenticate?
 - `credentials_missing` (nothing sent) and `unauthorized` (wrong key) both carry `Basic realm="Pinegrap API"` through `api_basic_challenge()`, unless `X-Requested-With: XMLHttpRequest` marks a script-made call (the /docs console). Before, `credentials_missing` carried none while OAuth was off.
