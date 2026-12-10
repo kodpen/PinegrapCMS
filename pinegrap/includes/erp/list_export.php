@@ -167,3 +167,100 @@ function erp_list_export_inbox(array $cells, array $row, $money_typed)
 
     return $cells;
 }
+
+/**
+ * Stock and cost (erp_stock.php): the count on hand, the average and the last
+ * purchase cost, and the stock's value, in the home currency. A product whose
+ * stock is not tracked shows a word for its count and a dash for its value:
+ * those cells keep their text. The last purchase's date under its cost is
+ * not in the file: the cell is the amount.
+ *
+ * @param array $cells The row's cells.
+ * @param array $row   The costed product row (erp_stock_costed_products()).
+ * @param int   $value The stock value the row shows.
+ *
+ * @return array
+ */
+function erp_list_export_stock(array $cells, array $row, $value)
+{
+    $tracked = ((int) ($row['inventory'] ?? 0) === 1);
+
+    return pg_list_cells_export($cells, array(
+        'stock' => array('number', $tracked ? (int) ($row['inventory_quantity'] ?? 0) : false),
+        'avg_cost' => array('money', (int) ($row['avg_cost'] ?? 0)),
+        'last_cost' => array('money', (int) ($row['last_cost'] ?? 0)),
+        'value' => array('money', $tracked ? (int) $value : false),
+    ));
+}
+
+/**
+ * Minimum stock (erp_stock_minimums.php): the count on hand and the minimum.
+ * The "Low" badge beside the count is not in the file; a product without a
+ * minimum shows a dash, which keeps its text.
+ *
+ * @param array $cells The row's cells.
+ * @param array $row   The row of erp_stock_minimum_rows().
+ *
+ * @return array
+ */
+function erp_list_export_stock_minimum(array $cells, array $row)
+{
+    $minimum = (int) ($row['min_quantity'] ?? 0);
+
+    return pg_list_cells_export($cells, array(
+        'stock' => array('number', (int) ($row['inventory_quantity'] ?? 0)),
+        'min_quantity' => array('number', ($minimum > 0) ? $minimum : false),
+    ));
+}
+
+/**
+ * Stock plan (erp_stock_plan.php): the count on hand, units a day to the two
+ * decimals the screen shows, days left, the run-out and order-by days as
+ * dates, and the quantity to order. A product with no sales history, and a
+ * day or count the plan has none for, shows a dash that keeps its text. The
+ * season line under units a day is not in the file.
+ *
+ * @param array $cells The row's cells.
+ * @param array $row   The row of erp_stock_plan_screen_rows().
+ *
+ * @return array
+ */
+function erp_list_export_stock_plan(array $cells, array $row)
+{
+    $planned = ((string) ($row['state'] ?? '') !== 'no_history');
+    $day = function ($value) {
+        return (($value === null) || ((string) $value === '')) ? false : (string) $value;
+    };
+
+    return pg_list_cells_export($cells, array(
+        'stock' => array('number', (int) ($row['inventory_quantity'] ?? 0)),
+        'units_day' => array('number', $planned ? round((float) ($row['units_day'] ?? 0), 2) : false),
+        'days_left' => array('number', (($row['days_left'] ?? null) === null) ? false : (int) $row['days_left']),
+        'runout_day' => array('date', $day($row['runout_day'] ?? null)),
+        'order_by_day' => array('date', $day($row['order_by_day'] ?? null)),
+        'quantity' => array('number', (int) ($row['quantity'] ?? 0)),
+    ));
+}
+
+/**
+ * An account's prices (erp_account_prices.php): the list price and the
+ * account's own price in the home currency, and the discount as a percent
+ * (12.5 for 12.5 %). An account price or a discount the account does not have
+ * shows a dash, which keeps its text.
+ *
+ * @param array $cells The row's cells.
+ * @param array $row   The row of erp_account_price_rows().
+ *
+ * @return array
+ */
+function erp_list_export_account_price(array $cells, array $row)
+{
+    $price = (int) ($row['price'] ?? 0);
+    $rate = round((float) ($row['discount_rate'] ?? 0), 3);
+
+    return pg_list_cells_export($cells, array(
+        'list_price' => array('money', (int) ($row['list_price'] ?? 0)),
+        'price' => array('money', ($price > 0) ? $price : false),
+        'discount' => array('number', ($rate > 0) ? $rate : false),
+    ));
+}

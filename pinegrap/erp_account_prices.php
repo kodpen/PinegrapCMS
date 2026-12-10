@@ -42,6 +42,7 @@ if (!validate_erp_access($user)) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_account_prices');
 
@@ -205,12 +206,12 @@ foreach (erp_account_price_rows($account_id) as $row) {
 
     $list_rows[] = array(
         'id' => $product_id,
-        'cells' => array(
+        'cells' => erp_list_export_account_price(array(
             'product' => pg_list_cell($cells['product']['html'], 'align-middle text-wrap text-break'),
             'list_price' => pg_list_cell(h(erp_money_out((int) $row['list_price'])), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) (int) $row['list_price'])),
             'price' => pg_list_cell($cells['price']['html'], 'align-middle ' . $cells['price']['class'], pg_list_edit_cell_attributes($quick_edit, 'price', $product_id, erp_account_price_input($row['price'])) + array('data-pg-sort-value' => (string) $cells['price']['sort'])),
             'discount' => pg_list_cell($cells['discount']['html'], 'align-middle ' . $cells['discount']['class'], pg_list_edit_cell_attributes($quick_edit, 'discount', $product_id, erp_account_rate_input($row['discount_rate'])) + array('data-pg-sort-value' => (string) $cells['discount']['sort'])),
-        ),
+        ), $row),
     );
 }
 

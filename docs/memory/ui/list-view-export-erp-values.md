@@ -1,11 +1,11 @@
 ---
 name: list-view-export-erp-values
-description: Typed cells of the ERP lists in the view export (VX5): which columns are numbers, money and dates, the one-currency rule, the signed account balance
+description: Typed cells of the ERP lists in the view export (VX5 and the list export hunt): number, money and date columns, the one-currency rule, the signed balance
 ---
 
 ## Where are the values given?
-- `includes/erp/list_export.php` (gate `PG_ERP_ENTRY`, loaded by the five screens, not by the ERP bootstrap): one helper per list wraps the row's cells and adds `pg_list_cell_export()` values read from the record. The cell's HTML, the sort values and the queries stay as they were.
-- `erp_list_export_account()`, `erp_list_export_invoice()`, `erp_list_export_waybill()`, `erp_list_export_till()`, `erp_list_export_inbox()`. A column the row lacks (the e-Document column without a provider) gets nothing.
+- `includes/erp/list_export.php` (gate `PG_ERP_ENTRY`, loaded by the nine screens, not by the ERP bootstrap): one helper per list wraps the row's cells and adds `pg_list_cell_export()` values read from the record. The cell's HTML, the sort values and the queries stay as they were.
+- `erp_list_export_account()`, `erp_list_export_invoice()`, `erp_list_export_waybill()`, `erp_list_export_till()`, `erp_list_export_inbox()`, `erp_list_export_stock()`, `erp_list_export_stock_minimum()`, `erp_list_export_stock_plan()`, `erp_list_export_account_price()`. A column the row lacks (the e-Document column without a provider) gets nothing.
 - Test: `tests/list_view_export_values_erp_test.php` (rows from made-up records, and each screen calls its helper).
 
 ## Which columns are typed?
@@ -14,6 +14,11 @@ description: Typed cells of the ERP lists in the view export (VX5): which column
 - Delivery Notes: Date and Shipment Date as dates, Lines as a number.
 - Tills: Movements as a number, Balance as money.
 - Incoming e-invoices: Date as a date, Total as money.
+- Stock and cost: Stock as a number, Average cost, Last purchase and Stock value as money (home currency; the purchase date line is not in the file). A product whose stock is not tracked keeps "Stock not tracked" and the value's dash.
+- Minimum stock: Stock and Minimum as numbers (the Low badge is not in the file; no minimum keeps its dash).
+- Stock plan: Stock, Units a day (two decimals, as shown), Days left and To order as numbers; Runs out and Order by date as dates. A dash (no history, no day) keeps its text.
+- An account's prices: List price and Account price as money, Discount % as a number (12.5); no price or discount keeps its dash.
+- Until #14863 these four lists wrote every figure as shown text ("1.250,00 ₺", "12 Low"): the VX5 step had typed only the five lists above.
 - Account matching (`erp_account_sync_*`): no number, money or date column; nothing to type.
 
 ## When does an amount stay text?
