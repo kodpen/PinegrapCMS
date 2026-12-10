@@ -162,3 +162,21 @@ function test_walk_in_queue_screens_lobby_chimes_only_on_a_newer_call()
 	// and nobody new is called.
 	pg_assert_same(array(true, true, true, false, false, false, true), $out);
 }
+
+function test_walk_in_queue_screens_kiosk_estimate_counts_only_those_ahead_of_a_new_number()
+{
+	$now = 1800000000;
+	$waiting = array(
+		array('id' => 1, 'service' => 's1', 'joined_at' => $now - 600, 'priority' => '', 'booking_at' => 0),
+		array('id' => 2, 'service' => 's1', 'joined_at' => $now - 300, 'priority' => '', 'booking_at' => $now + 3600),
+		array('id' => 3, 'service' => 's2', 'joined_at' => $now - 900, 'priority' => '', 'booking_at' => 0),
+		array('id' => 4, 'service' => 's1', 'joined_at' => $now - 60, 'priority' => 'p', 'booking_at' => 0),
+	);
+
+	// The booking that came an hour early stands at its booked time, after
+	// a number taken now: it waits, but is not ahead.
+	pg_assert_same(2, pg_waiting_kiosk_ahead($waiting, 's1', $now, 600));
+	pg_assert_same(1, pg_waiting_kiosk_ahead($waiting, 's2', $now, 600));
+	pg_assert_same(0, pg_waiting_kiosk_ahead(array(), 's1', $now, 600));
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/queue_kiosk.php'), 'pg_waiting_estimate($qk_place, $qk_service[\'key\'], pg_waiting_kiosk_ahead(') !== false, 'the card\'s estimate');
+}

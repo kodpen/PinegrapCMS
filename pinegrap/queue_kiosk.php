@@ -111,8 +111,8 @@ if (!pg_waiting_way_open($qk_place, 'kiosk')) {
     exit;
 }
 
-// Each service's card says how many wait for it, with the estimate once
-// there is one.
+// Each service's card says how many wait for it, with the estimate for a
+// number taken now once there is one.
 $qk_waiting = pg_waiting_place_waiting($qk_place['id'], pg_waiting_today());
 $qk_counts = pg_waiting_count_by_service($qk_waiting);
 $qk_single = (count($qk_place['services']) === 1);
@@ -120,7 +120,7 @@ $qk_cards = '';
 
 foreach ($qk_place['services'] as $qk_service) {
     $qk_count = $qk_counts[$qk_service['key']] ?? 0;
-    $qk_minutes = $qk_count ? pg_waiting_estimate_minutes(pg_waiting_estimate($qk_place, $qk_service['key'], $qk_count, time())) : null;
+    $qk_minutes = $qk_count ? pg_waiting_estimate_minutes(pg_waiting_estimate($qk_place, $qk_service['key'], pg_waiting_kiosk_ahead($qk_waiting, $qk_service['key'], time(), (int) $qk_place['settings']['grace_minutes'] * 60), time())) : null;
     $qk_id = 'qk_service_' . h($qk_service['key']);
     $qk_cards .= '<div class="col-12 sm:col-6"><div class="form-field form-field-card h-100">'
         . '<input class="radio" type="radio" name="service" value="' . h($qk_service['key']) . '" id="' . $qk_id . '" aria-describedby="' . $qk_id . '_line" required'

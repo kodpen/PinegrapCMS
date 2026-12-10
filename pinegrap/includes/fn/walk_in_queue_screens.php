@@ -232,3 +232,19 @@ function pg_waiting_count_by_service($waiting)
 
     return $counts;
 }
+
+/**
+ * How many stand before a number the kiosk would take now for a service,
+ * with no priority: the estimate on the service's card. A booking that came
+ * early waits but stands at its booked time, so it is not ahead. Pure.
+ *
+ * @param array  $waiting       pg_waiting_place_waiting() rows
+ * @param string $service
+ * @param int    $now
+ * @param int    $grace_seconds
+ * @return int
+ */
+function pg_waiting_kiosk_ahead($waiting, $service, $now, $grace_seconds)
+{
+    return pg_waiting_join_ahead((array) $waiting, (string) $service, '', 0, (int) $now, (int) $grace_seconds);
+}
