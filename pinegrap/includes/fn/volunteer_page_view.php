@@ -149,7 +149,10 @@ function pg_volunteer_page_html(array $views, array $form, array $classes)
 
             foreach ($signup['actions'] as $action) {
                 if ($action === 'cancel') {
-                    $buttons .= _pg_volunteer_page_button($form, $c['danger'], ($signup['state'] === 'waiting') ? lang('Leave the waitlist') : lang('Cancel'), $fields + array('action' => 'cancel'),
+                    // A waiting row with swap_from asks to take an offered
+                    // place: it is no waitlist place.
+                    $leave = ((int) $signup['swap_from'] > 0) ? lang('Withdraw my request') : lang('Leave the waitlist');
+                    $buttons .= _pg_volunteer_page_button($form, $c['danger'], ($signup['state'] === 'waiting') ? $leave : lang('Cancel'), $fields + array('action' => 'cancel'),
                         ($signup['state'] === 'signed') ? lang('Cancel this shift? Your place goes to the next volunteer.') : '');
                 } elseif ($action === 'offer') {
                     $buttons .= _pg_volunteer_page_button($form, $c['quiet'], lang('Offer my place'), $fields + array('action' => 'offer'));
