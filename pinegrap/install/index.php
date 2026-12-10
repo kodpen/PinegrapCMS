@@ -8963,6 +8963,7 @@ function get_tables() {
 		'translation_job_items',
 		'translation_glossary',
 		'page_translations',
+		'page_item_translations',
 		'page_drafts',
 		'page_revisions',
 		'record_revisions',

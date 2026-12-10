@@ -644,6 +644,10 @@ function pg_tr_language_purge($code)
     db("DELETE FROM translations WHERE language = '$code'");
     db("DELETE FROM translation_glossary WHERE language = '$code'");
     db("DELETE FROM page_translations WHERE language = '$code'");
+
+    if (function_exists('pg_tr_item_verdict_ready') && pg_tr_item_verdict_ready()) {
+        db("DELETE FROM page_item_translations WHERE language = '$code'");
+    }
     db("DELETE FROM site_languages WHERE code = '$code'");
 }
 
@@ -1075,9 +1079,9 @@ function pg_tr_clear($language, $scope = 'all', $with_reviewed = false)
 /**
  * Drops the drawn bodies of a language (or of one page in every language),
  * so the next visit draws them again with the translations as they are now,
- * and with them what the pages answered the search engines
- * (pg_tr_page_verdicts()): until a page is drawn again its language address
- * is offered nowhere. With $verdicts false (a change that can only let pages
+ * and with them what the pages and the items below them answered the search
+ * engines (pg_tr_page_verdicts(), pg_tr_item_verdicts()): until a page or an
+ * item is drawn again its language address is offered nowhere. With $verdicts false (a change that can only let pages
  * be indexed) a page that answered "index" keeps that answer; only its body
  * goes. Many writes in one request drop them once.
  *
@@ -1116,7 +1120,36 @@ function pg_tr_invalidate_pages($language = '', $page_id = 0, $verdicts = true)
         $count += (int) mysqli_affected_rows(db::$con);
     }
 
+    // The answers of the items below the page go the same way; they are not
+    // drawn bodies, so they stay out of the count.
+    if (function_exists('pg_tr_item_verdict_ready') && pg_tr_item_verdict_ready()) {
+        foreach (pg_tr_item_invalidate_sql($where, $verdicts) as $sql) {
+            db($sql);
+        }
+    }
+
     return $count;
+}
+
+/**
+ * The statements pg_tr_invalidate_pages() runs on page_item_translations.
+ * Dropping the answers deletes the rows; keeping them deletes only the
+ * "noindex" answers, as for a page's own row (an item row has no body to
+ * empty).
+ *
+ * @param array $where    SQL conditions on page_id and language, escaped
+ * @param bool  $verdicts whether the answers go as well
+ * @return array of SQL statements
+ */
+function pg_tr_item_invalidate_sql($where, $verdicts)
+{
+    $where = array_values((array) $where);
+
+    if (!$verdicts) {
+        $where[] = 'indexable = 0';
+    }
+
+    return array("DELETE FROM page_item_translations" . ($where ? ' WHERE ' . implode(' AND ', $where) : ''));
 }
 
 /**
