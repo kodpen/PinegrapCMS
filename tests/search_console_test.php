@@ -238,6 +238,19 @@ function test_gsc_position_change_in_places()
 	pg_assert_same(null, $same['good'], 'no change is neither good nor bad');
 }
 
+// The change is read between the positions as the tiles show them, to one
+// decimal: 7.06 and 7.14 both read 7.1, so no change; 7.04 reads 7.0 and
+// 7.06 reads 7.1, so up 0.1 places.
+function test_gsc_position_change_between_shown_positions()
+{
+	$same = pg_gsc_position_change(7.06, 7.14);
+	pg_assert_same('same', $same['direction'], 'both read 7.1');
+
+	$up = pg_gsc_position_change(7.04, 7.06);
+	pg_assert_same('up', $up['direction'], '7.1 to 7.0 is a higher rank');
+	pg_assert_same(0.1, $up['places'], 'one tenth of a place');
+}
+
 function test_gsc_page_label()
 {
 	pg_assert_same('/blog/post?x=1', pg_gsc_page_label('https://example.com/blog/post?x=1', 'https://example.com/'), 'a page of this site');
