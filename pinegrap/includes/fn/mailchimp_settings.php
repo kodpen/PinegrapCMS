@@ -144,7 +144,7 @@ function pg_mailchimp_settings_check(array $post, $liveform)
 
     // A store that is not there yet is not an error: it is created here.
     $answer = mailchimp_request(array(
-        'path'  => '/ecommerce/stores/' . $decision['store'] . '?fields=id,is_syncing',
+        'path'  => '/ecommerce/stores/' . $decision['store'] . '?fields=id,is_syncing,list_id',
         'key'   => $key,
         'quiet' => true));
 
@@ -177,14 +177,21 @@ function pg_mailchimp_settings_check(array $post, $liveform)
         return $decision;
     }
 
+    // A store's list never changes at Mailchimp: with another list typed, the
+    // orders would still go to the store's list while the opt-outs went to
+    // the list typed.
+    if (pg_mailchimp_store_list_refused($answer['mailchimp_response'], $decision['list'])) {
+        $liveform->mark_error('mailchimp_store_id', lang('The store is linked to another list. Type a new Store ID to create a store for this list.'));
+
+        return $decision;
+    }
+
     // is_syncing is the opposite of automation: while the store is syncing
     // its history, Mailchimp holds the automations back.
     $store = $answer['mailchimp_response'];
 
     if (isset($store['is_syncing']) && ($store['is_syncing'] == $decision['automation'])) {
-        $store['is_syncing'] = !$decision['automation'];
-
-        $answer = mailchimp_request(array('method' => 'patch', 'path' => '/ecommerce/stores/' . $decision['store'], 'data' => $store, 'key' => $key));
+        $answer = mailchimp_request(array('method' => 'patch', 'path' => '/ecommerce/stores/' . $decision['store'], 'data' => array('is_syncing' => !$decision['automation']), 'key' => $key));
 
         if ($answer['status'] == 'error') {
             $liveform->mark_error('mailchimp_automation', lang('Sorry, automation could not be updated') . '. ' . $reason($answer));
@@ -192,6 +199,22 @@ function pg_mailchimp_settings_check(array $post, $liveform)
     }
 
     return $decision;
+}
+
+/**
+ * Whether a store Mailchimp has belongs to another list than the one typed.
+ * Pure.
+ *
+ * @param mixed  $store the store as Mailchimp answered it
+ * @param string $list  the List ID typed
+ * @return bool
+ */
+function pg_mailchimp_store_list_refused($store, $list)
+{
+    return is_array($store)
+        && isset($store['list_id'])
+        && ((string) $store['list_id'] !== '')
+        && ((string) $store['list_id'] !== (string) $list);
 }
 
 /**

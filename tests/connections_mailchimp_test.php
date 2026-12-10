@@ -112,3 +112,15 @@ function test_connections_mailchimp_registry_and_anchors_follow_the_move()
 	pg_assert_contains("data-pgaway=", connections_mailchimp_test_source('includes/settings/modal.php'), 'the dialog carries the map');
 	pg_assert_contains("away = JSON.parse(el.getAttribute('data-pgaway') || '{}');", connections_mailchimp_test_source('assets/js/backend.src.js'), 'and its script reads it');
 }
+
+function test_connections_mailchimp_refuses_a_store_of_another_list()
+{
+	pg_assert_true(pg_mailchimp_store_list_refused(array('id' => 'shop', 'list_id' => 'old123'), 'new456'), 'a store keeps the list it was made for');
+	pg_assert_false(pg_mailchimp_store_list_refused(array('id' => 'shop', 'list_id' => 'new456'), 'new456'), 'the store of the list typed');
+	pg_assert_false(pg_mailchimp_store_list_refused(array('id' => 'shop'), 'new456'), 'an answer without a list says nothing');
+
+	$check = connections_mailchimp_test_source('includes/fn/mailchimp_settings.php');
+	pg_assert_contains("'?fields=id,is_syncing,list_id'", $check, 'the store is asked for its list');
+	pg_assert_contains("pg_mailchimp_store_list_refused(\$answer['mailchimp_response'], \$decision['list'])", $check, 'and a store of another list is refused');
+	pg_assert_contains("'data' => array('is_syncing' => !\$decision['automation'])", $check, 'the automation patch sends only is_syncing');
+}
