@@ -767,6 +767,7 @@
 - bug-hunt-areas-tax-automatic.md: Bug hunt of automatic tax (TX1-TX3, night of 2026-11-29): the EU rate list, its change notice, the switch, the One-Stop Shop Report; one fault fixed, one issue, what read clean
 - bug-hunt-areas-tax-rates-calculation.md: Bug hunt of tax rates calculation (area 50, 2026-11-24): zone and product rates, tax-inclusive prices, per-rate rounding; two cart widget faults fixed, what read clean
 - bug-hunt-areas-tax-zones-first-use.md: Bug hunt of tax zones after plan tax-zones-first-use TZ1-TZ3 (2026-12-03): the address lookup, the whole-country rule, the tax zone form, All Tax Zones, the ERP readers, the 11.0.301 notice
+- bug-hunt-areas-team-settings-save.md: Bug hunt of the Team and working hours save (2026-12-10, #14840): a calendar address added twice, an unread holiday day; archived department leads left
 - bug-hunt-areas-template-publish.md: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, a site with pages, palettes, a deleted design; four fixes, one issue, what read clean [decision: decisions-made-product-181.md]
 - bug-hunt-areas-template-refresh-1.md: Bug hunt of the template-refresh features TR1, TR3-TR8 (2026-12-08, PR #14233): the booking widget's focus on load fixed, what read clean on a sandbox install of the seven templates
 - bug-hunt-areas-template-refresh-2.md: Bug hunt of template refresh TR23–TR46 (eight sector templates), 2026-12-08, #14234: three faults fixed, issues #14245 and #14247, what read clean on a sandbox
