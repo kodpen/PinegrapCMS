@@ -2486,6 +2486,7 @@
     "Circle badge": "Daire rozet",
     "Circumference": "Çevre",
     "Cities": "Şehirler",
+    "Cities are only recorded when the site runs behind Cloudflare with \"{var:1}\" turned on.": "Şehirler yalnızca site Cloudflare arkasında çalışıp \"{var:1}\" açık olduğunda kaydedilir.",
     "Cities take shape again, through light and architecture.": "Kentler yeniden biçim buluyor; ışık ve mimariyle.",
     "Citizen Desk": "Çözüm Masası",
     "Citizen Desk Officer": "Çözüm Masası Görevlisi",
