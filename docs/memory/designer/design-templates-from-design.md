@@ -19,6 +19,6 @@ description: Templates made from a design (2026.4.8): design_template table, cus
 - A new key added to the template array is added to this export too, or templates made from designs lose it.
 
 ## What trap does the template list hold?
-- `pg_design_templates()` caches its list in a `static`: a template written in the same request is not in it. Read it with `pg_design_template_custom_get('custom-<n>')`.
+- `pg_design_templates()` caches its list in a `static`: a template written in the same request is not in it. Read it with `pg_design_template_custom_get('custom-<n>')` or `pg_design_template()`, which reads one template alone (`design-template-read-alone.md`).
 
 Related: docs/memory/designer/design-templates-file-format.md
