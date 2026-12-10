@@ -303,6 +303,10 @@ function erp_drawer_invoice($invoice_id)
         lang('Order') => erp_order_link_html($invoice['order_id'], $invoice['order_number'], $invoice['order_exists'] !== null, 'pg-link-body-emphasis'),
         erp_tax_label('tax') => h(erp_money_out_currency((int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0), $currency)),
         ((erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax')) => ((int) ($invoice['tax2_total'] ?? 0) !== 0) ? h(erp_money_out_currency((int) $invoice['tax2_total'], $currency)) : '',
+        // The VAT above is the whole VAT and the big figure what the account
+        // owes, so the part the buyer pays to the tax office is named, as the
+        // invoice screen and the document print it.
+        lang('VAT withholding') => ((int) ($invoice['withholding_total'] ?? 0) !== 0) ? '&minus;' . h(erp_money_out_currency((int) $invoice['withholding_total'], $currency)) : '',
     ));
 
     // The lines as they were written; a draft's are whatever the editor saved.
