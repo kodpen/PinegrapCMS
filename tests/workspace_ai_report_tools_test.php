@@ -163,6 +163,27 @@ function test_workspace_ai_report_tools_query()
 	pg_assert_same($month, ws_report_ai_query('cash_flow', $month, ''));
 }
 
+// The answer names the days the route read, not the period asked: the
+// carrier scorecard reads whole months, the 404 log up to now, aging one day.
+function test_workspace_ai_report_tools_period_read()
+{
+	$thirty = ws_report_ai_period('last_30_days', '2026-03-10');
+	$year = ws_report_ai_period('this_year', '2026-03-10');
+	$last = ws_report_ai_period('last_month', '2026-03-10');
+	$said = function ($key, $period) {
+		return ws_report_ai_period_read($key, $period, ws_report_ai_query($key, $period, ''));
+	};
+
+	pg_assert_same('2026-02-09 to 2026-03-10', $said('sales', $thirty), 'a window as asked');
+	pg_assert_same('the month 2026-03', $said('delivery', $thirty), 'the scorecard reads the month of the last day');
+	pg_assert_same('the twelve months 2025-04 to 2026-03', $said('delivery', $year), 'or the twelve months ending with it');
+	pg_assert_same('the month 2026-02', $said('delivery', $last));
+	pg_assert_same('2026-02-01 up to now (the log keeps 90 days)', $said('not_found', $last), 'the 404 log has no last day');
+	pg_assert_same('open on 2026-02-28', $said('aging', $last), 'aging is one day\'s position');
+	pg_assert_same('as it is now', $said('customer_value', $thirty));
+	pg_assert_same('as it is now', $said('seo_issues', $thirty));
+}
+
 // Figures only: no customer, account or referring address; no cursor.
 function test_workspace_ai_report_tools_figures_only()
 {
