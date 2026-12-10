@@ -1120,9 +1120,28 @@ function ws_api_flow_templates_list($params)
 
     ws_api_flows_ready();
 
-    $templates = array_map('ws_api_flow_template_present', ws_flow_templates_for($viewer));
+    $templates = array_map('ws_api_flow_template_present', ws_api_flow_templates_only(ws_flow_templates_for($viewer), $params));
 
     api_ok_list($templates, count($templates));
+}
+
+/**
+ * The templates GET /workspace/flow-templates was asked for: the one of key,
+ * those of category, or all when neither is sent. Pure.
+ *
+ * @param array[] $templates ws_flow_templates_for() rows
+ * @param array   $params    key and category
+ * @return array[]
+ */
+function ws_api_flow_templates_only($templates, $params)
+{
+    $key = (string) ($params['key'] ?? '');
+    $category = (string) ($params['category'] ?? '');
+
+    return array_values(array_filter((array) $templates, function ($template) use ($key, $category) {
+        return ($key === '' || (string) $template['key'] === $key)
+            && ($category === '' || (string) $template['category'] === $category);
+    }));
 }
 
 /**
@@ -1313,7 +1332,13 @@ function ws_api_flow_kinds_list($params)
     ws_api_flows_ready();
 
     $subjects = function_exists('ws_scheduled_record_types') ? array_keys(ws_scheduled_record_types()) : array();
-    $kinds = array_map('ws_api_flow_kind_present', ws_flow_kind_catalogue_hinted(ws_flow_kind_catalogue(), $subjects));
+    $catalogue = ws_flow_kind_catalogue_only(ws_flow_kind_catalogue(), (string) ($params['kind'] ?? ''));
+
+    if (empty($catalogue)) {
+        api_fail_not_found(lang('Flow box kind'));
+    }
+
+    $kinds = array_map('ws_api_flow_kind_present', ws_flow_kind_catalogue_hinted($catalogue, $subjects));
 
     api_ok_list($kinds, count($kinds));
 }
@@ -1362,7 +1387,8 @@ function ws_api_flow_choices_get($params)
         return ws_flow_js_config($viewer, 'flows');
     });
 
-    api_ok(ws_flow_choices($config, array_keys(ws_flow_kinds())));
+    api_ok(ws_flow_choices_part(ws_flow_choices($config, array_keys(ws_flow_kinds())),
+        (string) ($params['part'] ?? ''), (string) ($params['event'] ?? ''), (string) ($params['type'] ?? '')));
 }
 
 // A draft looked at as publishing would look at it, as GET

@@ -602,3 +602,82 @@ function ws_flow_choices($config, $kinds)
         'limits'          => $limits,
     );
 }
+
+/**
+ * The lists of ws_flow_choices() a caller may read one at a time (part of
+ * GET /workspace/flow-choices); build, member and workspace always come.
+ *
+ * @return string[]
+ */
+function ws_flow_choice_parts()
+{
+    return array('kinds', 'events', 'channels', 'start_outputs', 'subjects', 'records', 'changes', 'operators', 'count_operators',
+        'counts', 'repeats', 'leave', 'retry', 'hours_kinds', 'limits');
+}
+
+/**
+ * The part of ws_flow_choices() a caller asked for, so a client that needs
+ * one list does not read all of them: part keeps that list beside build,
+ * member and workspace; event keeps the one start event of that name in
+ * events; type keeps the one record kind of that type in records and
+ * changes. Each left empty narrows nothing, so the whole answer stays the
+ * default. Pure.
+ *
+ * @param array  $choices ws_flow_choices()
+ * @param string $part    one of ws_flow_choice_parts(), or '' for all
+ * @param string $event   an event name, or '' for all
+ * @param string $type    a record type, or '' for all
+ * @return array
+ */
+function ws_flow_choices_part($choices, $part = '', $event = '', $type = '')
+{
+    $part = (string) $part;
+    $event = (string) $event;
+    $type = (string) $type;
+
+    if ($event !== '' && isset($choices['events'])) {
+        $choices['events'] = array_values(array_filter((array) $choices['events'], function ($row) use ($event) {
+            return (string) ($row['event'] ?? '') === $event;
+        }));
+    }
+
+    if ($type !== '') {
+        foreach (array('records', 'changes') as $list) {
+            if (isset($choices[$list])) {
+                $choices[$list] = array_values(array_filter((array) $choices[$list], function ($row) use ($type) {
+                    return (string) ($row['type'] ?? '') === $type;
+                }));
+            }
+        }
+    }
+
+    if ($part === '' || !in_array($part, ws_flow_choice_parts(), true)) {
+        return $choices;
+    }
+
+    $keep = array('build' => true, 'member' => true, 'workspace' => true, $part => true);
+
+    return array_intersect_key($choices, $keep);
+}
+
+/**
+ * The kinds of a box catalogue a caller asked for (kind of GET
+ * /workspace/flow-kinds): the one kind of that name, or every kind when
+ * kind is empty. Pure.
+ *
+ * @param array[] $catalogue ws_flow_kind_catalogue() rows, each with kind
+ * @param string  $kind
+ * @return array[]
+ */
+function ws_flow_kind_catalogue_only($catalogue, $kind = '')
+{
+    $kind = (string) $kind;
+
+    if ($kind === '') {
+        return array_values($catalogue);
+    }
+
+    return array_values(array_filter($catalogue, function ($row) use ($kind) {
+        return (string) ($row['kind'] ?? '') === $kind;
+    }));
+}

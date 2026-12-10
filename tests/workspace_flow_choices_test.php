@@ -166,3 +166,74 @@ function test_workspace_flow_choices_route()
 	pg_assert_contains("ws_flow_js_config(\$viewer, 'flows')", $source);
 	pg_assert_contains('ws_flow_choices($config, array_keys(ws_flow_kinds()))', $source);
 }
+
+// A part, an event or a record type narrows the answer; none sent leaves it
+// whole, as the canvas and the clients read it.
+function test_workspace_flow_choices_part()
+{
+	$choices = array(
+		'build'     => true,
+		'member'    => false,
+		'workspace' => true,
+		'kinds'     => array('task', 'post'),
+		'events'    => array(array('event' => 'order.paid', 'outputs' => array()), array('event' => 'form.submitted', 'outputs' => array())),
+		'records'   => array(array('type' => 'order', 'fields' => array()), array('type' => 'contact', 'fields' => array())),
+		'changes'   => array(array('type' => 'order', 'fields' => array()), array('type' => 'product', 'fields' => array())),
+		'limits'    => array('nodes' => 200),
+	);
+
+	pg_assert_same($choices, ws_flow_choices_part($choices), 'nothing sent: the whole answer');
+	pg_assert_same($choices, ws_flow_choices_part($choices, 'nope'), 'an unknown part narrows nothing');
+
+	$events = ws_flow_choices_part($choices, 'events');
+	pg_assert_same(array('build', 'member', 'workspace', 'events'), array_keys($events));
+	pg_assert_same(2, count($events['events']));
+
+	$one = ws_flow_choices_part($choices, 'events', 'form.submitted');
+	pg_assert_same(array(array('event' => 'form.submitted', 'outputs' => array())), $one['events']);
+	pg_assert_same(array(), ws_flow_choices_part($choices, 'events', 'missing.event')['events'], 'no such event: an empty list');
+
+	$typed = ws_flow_choices_part($choices, '', '', 'order');
+	pg_assert_same(array('order'), array_column($typed['records'], 'type'));
+	pg_assert_same(array('order'), array_column($typed['changes'], 'type'));
+	pg_assert_same($choices['events'], $typed['events'], 'type leaves events alone');
+	pg_assert_same(array('build', 'member', 'workspace', 'changes'), array_keys(ws_flow_choices_part($choices, 'changes', '', 'product')));
+}
+
+// The route's part values are the lists of the answer's schema but the three
+// flags, and ws_flow_choice_parts() names the same.
+function test_workspace_flow_choices_part_values_follow_the_schema()
+{
+	$parts = array_values(array_diff(array_keys(ws_api_flow_choices_schema()), array('build', 'member', 'workspace')));
+	pg_assert_same($parts, ws_flow_choice_parts());
+
+	$values = null;
+
+	foreach (ws_api_routes() as $route) {
+		if ($route['id'] === 'workspace.flow_choices.get') {
+			foreach ($route['params'] as $param) {
+				if ($param['name'] === 'part') {
+					$values = $param['values'];
+				}
+			}
+		}
+	}
+
+	pg_assert_same($parts, $values, 'the route offers every part');
+}
+
+// GET /workspace/flow-kinds reads one kind; GET /workspace/flow-templates
+// one key or one group.
+function test_workspace_flow_kinds_and_templates_narrowed()
+{
+	$catalogue = array(array('kind' => 'task'), array('kind' => 'post'), array('kind' => 'end'));
+	pg_assert_same($catalogue, ws_flow_kind_catalogue_only($catalogue));
+	pg_assert_same(array(array('kind' => 'post')), ws_flow_kind_catalogue_only($catalogue, 'post'));
+	pg_assert_same(array(), ws_flow_kind_catalogue_only($catalogue, 'nope'));
+
+	$templates = array(array('key' => 'a', 'category' => 'team'), array('key' => 'b', 'category' => 'sales'), array('key' => 'site_3', 'category' => 'saved'));
+	pg_assert_same($templates, ws_api_flow_templates_only($templates, array()));
+	pg_assert_same(array(array('key' => 'b', 'category' => 'sales')), ws_api_flow_templates_only($templates, array('category' => 'sales')));
+	pg_assert_same(array(array('key' => 'site_3', 'category' => 'saved')), ws_api_flow_templates_only($templates, array('key' => 'site_3')));
+	pg_assert_same(array(), ws_api_flow_templates_only($templates, array('key' => 'a', 'category' => 'sales')));
+}

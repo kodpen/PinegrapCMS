@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-choices
-description: GET /workspace/flow-choices (ws_flow_choices()): the start events, channels, record fields, counts, leave events, limits and box kinds a flow editor chooses from, read from the canvas's own config
+description: GET /workspace/flow-choices (ws_flow_choices()): what a flow editor chooses from, read from the canvas config; its part/event/type filters and those of flow-kinds and flow-templates
 ---
 
 ## What does it answer?
@@ -14,5 +14,11 @@ description: GET /workspace/flow-choices (ws_flow_choices()): the start events, 
 ## How is `kinds` decided?
 - `ws_flow_choice_kinds()` copies `paletteItems()` and `memberKind()` of `workspace_flow.js`: never `ws_flow_kinds_not_offered()`; a role-3 member only `member_kinds`; Workspace off, none of `ws_flow_kinds_workspace()`; a box whose list is empty for the person (tables, edit tables, MCP servers, reads, list pages, groups, agents, AI, SMS, WhatsApp, assist, no-order) left out. `build` false: empty lists.
 - A new palette condition in the JS goes into `ws_flow_choice_kinds()` too.
+
+## Can a caller read a part? (#14915)
+- Yes, since the whole answers were too large for an MCP tool (flow-choices ~112 KB, flow-kinds ~61 KB, flow-templates ~44 KB, each sent twice in an MCP answer). Nothing sent: the whole answer, as before.
+- flow-choices: `part` (one of `ws_flow_choice_parts()`, the schema keys but build, member, workspace, which always come), `event` (one start event in `events`), `type` (one record kind in `records` and `changes`); pure `ws_flow_choices_part()`. A new list goes into `ws_flow_choice_parts()` and the route's `part` values (tested against the schema).
+- flow-kinds: `kind` (`ws_flow_kind_catalogue_only()`), 404 for an unknown one. flow-templates: `key`, `category` (team, site, sales, assist, saved; `ws_api_flow_templates_only()`).
+- Tests: `tests/workspace_flow_choices_test.php`.
 
 Related: docs/memory/workspace/workspace-flows-catalogue.md
