@@ -47,8 +47,9 @@ function pg_dashboard_v2_gsearch_url($period)
 }
 
 /**
- * The change of an average position. A smaller position is better, so the
- * tone is the other way round from a count; null without one to compare.
+ * The change of an average position, in places as every screen words it
+ * (pg_gsc_position_change()): a smaller position is better, so the tone is
+ * the other way round from a count; null without one to compare.
  *
  * @param float $now
  * @param float $before
@@ -56,21 +57,18 @@ function pg_dashboard_v2_gsearch_url($period)
  */
 function pg_dashboard_v2_position_change($now, $before)
 {
-    if (((float) $now <= 0) || ((float) $before <= 0)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/search_console.php');
+
+    $change = pg_gsc_position_change($now, $before);
+
+    if ($change === null) {
         return null;
     }
 
-    $moved = round((float) $before - (float) $now, 1);
-
-    if ($moved > 0) {
-        return array('tone' => 'good', 'text' => lang(array('string' => 'up {var:1} places', 'vars' => pg_format_number($moved, 1))));
-    }
-
-    if ($moved < 0) {
-        return array('tone' => 'bad', 'text' => lang(array('string' => 'down {var:1} places', 'vars' => pg_format_number(-$moved, 1))));
-    }
-
-    return array('tone' => '', 'text' => lang('no change'));
+    return array(
+        'tone' => ($change['good'] === null) ? '' : ($change['good'] ? 'good' : 'bad'),
+        'text' => $change['text'],
+    );
 }
 
 /**

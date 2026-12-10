@@ -213,6 +213,33 @@ function test_gsc_figures_helpers()
 	pg_assert_same(-0.25, pg_gsc_change(75, 100), 'down by a quarter');
 	pg_assert_same(null, pg_gsc_change(10, 0), 'nothing to compare with');
 
+}
+
+function test_gsc_position_change_in_places()
+{
+	pg_assert_same(null, pg_gsc_position_change(5.0, 0.0), 'no position before');
+	pg_assert_same(null, pg_gsc_position_change(0.0, 5.0), 'no position now');
+	pg_assert_same(null, pg_gsc_position_change(5.0, null), 'not compared');
+
+	$better = pg_gsc_position_change(11.7, 12.2);
+	pg_assert_same('up', $better['direction'], 'a smaller position is a higher rank');
+	pg_assert_same(0.5, $better['places'], 'in places, not in percent');
+	pg_assert_same(true, $better['good'], 'a higher rank is good');
+	pg_assert_true(strpos($better['text'], 'up') === 0, 'worded as up N places');
+
+	$worse = pg_gsc_position_change(11.1, 9.9);
+	pg_assert_same('down', $worse['direction'], 'a larger position is a lower rank');
+	pg_assert_same(1.2, $worse['places'], 'the places are never negative');
+	pg_assert_same(false, $worse['good'], 'a lower rank is bad');
+	pg_assert_true(strpos($worse['text'], 'down') === 0, 'worded as down N places');
+
+	$same = pg_gsc_position_change(4.02, 4.0);
+	pg_assert_same('same', $same['direction'], 'rounds to one decimal');
+	pg_assert_same(null, $same['good'], 'no change is neither good nor bad');
+}
+
+function test_gsc_page_label()
+{
 	pg_assert_same('/blog/post?x=1', pg_gsc_page_label('https://example.com/blog/post?x=1', 'https://example.com/'), 'a page of this site');
 	pg_assert_same('/post', pg_gsc_page_label('https://example.com/tr/post', 'https://example.com/tr/'), 'under the site path');
 	pg_assert_same('/', pg_gsc_page_label('https://example.com', 'https://example.com/'), 'the home page');

@@ -156,18 +156,26 @@ function search_console_percent($fraction, $decimals = 1) {
 }
 
 // The movement against the period before, coloured by whether it is good
-// news: more clicks is, a higher position number is not.
-function search_console_change($now, $before, $lower_is_better = false) {
+// news: more clicks is. The average position is a rank: its change is
+// worded in places ("up 2.1 places" for a smaller, better number), as on
+// Visitors and the dashboard card, so the words carry good or bad as well
+// as the colour.
+function search_console_change($now, $before, $is_position = false) {
 
-	if ($lower_is_better) {
+	if ($is_position) {
 
-		if (($now <= 0) || ($before <= 0)) {
+		$change = pg_gsc_position_change($now, $before);
+
+		if ($change === null) {
 			return '';
 		}
 
-		$difference = $now - $before;
-		$good = ($difference < 0);
-		$text = (($difference > 0) ? '+' : '') . pg_format_number($difference, 1);
+		$good = ($change['good'] === true);
+		$text = $change['text'];
+
+		if ($change['good'] === null) {
+			return '<span class="fg-secondary">' . h($text) . '</span>';
+		}
 
 	} else {
 
