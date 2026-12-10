@@ -3,10 +3,11 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The Visitor map card: where the period's visits came from. The home
- * country (the one most visits came from) drawn by province with a bubble
- * per place sized by its visits, when a map of it ships and its visits carry
- * cities (Cloudflare's CF-IPCity, includes/geo.php); otherwise the world map
- * with the visitors' countries shaded by their share, the countries as bars
+ * country (the site's own, else the one most visits came from) drawn by
+ * province with a bubble per place sized by its visits, when a map of it
+ * ships, its visits carry cities (Cloudflare's CF-IPCity, includes/geo.php)
+ * and no foreign country is far ahead of it; otherwise the world map with
+ * the visitors' countries shaded by their share, the countries as bars
  * under it. The headline says how many visits came from abroad.
  *
  * Read through pg_visitor_breakdown() (includes/fn/visitor_figures.php): the
@@ -28,6 +29,44 @@ define('PG_DASHBOARD_V2_VISITMAP_DEPTH', 100);
 
 // The world map the card draws when no city can be placed.
 define('PG_DASHBOARD_V2_VISITMAP_WORLD', 'world-countries.svg');
+
+// A foreign country with this many times the home country's located visits
+// turns the card to the world map.
+define('PG_DASHBOARD_V2_VISITMAP_AHEAD', 1.5);
+
+/**
+ * The home country and whether the world map replaces its region map.
+ * Home is the site's own country (pg_erp_store_country()), the busiest
+ * country only while the site names none; it never moves to a foreign
+ * country. The world map is drawn once the busiest foreign country has at
+ * least PG_DASHBOARD_V2_VISITMAP_AHEAD times the home country's located
+ * visits. Pure.
+ *
+ * @param array  $by_country code => visits, most first
+ * @param string $own        the site's country, two letters or ''
+ * @return array home (code or ''), world (bool)
+ */
+function pg_dashboard_v2_visitmap_home($by_country, $own)
+{
+    $by_country = (array) $by_country;
+    $own = strtoupper(trim((string) $own));
+    $home = ($own !== '') ? $own : (string) key($by_country);
+
+    if ($home === '') {
+        return array('home' => '', 'world' => false);
+    }
+
+    $home_visits = (int) ($by_country[$home] ?? 0);
+    $foreign = 0;
+
+    foreach ($by_country as $code => $n) {
+        if ((string) $code !== $home) {
+            $foreign = max($foreign, (int) $n);
+        }
+    }
+
+    return array('home' => $home, 'world' => ($foreign > 0) && ($foreign >= PG_DASHBOARD_V2_VISITMAP_AHEAD * $home_visits));
+}
 
 /**
  * The world map's marks: each country with visits in one of four steps
@@ -95,10 +134,11 @@ function pg_dashboard_v2_visitmap_countries($rows)
  * @param string $period    the period's name, "Last 30 Days"
  * @param string $maps_url  the address of assets/maps/, with a trailing slash
  * @param string $url       See all: the ready report by country for the period
+ * @param string $own       the site's country (pg_erp_store_country()), or ''
  * @param int    $limit     bars drawn
  * @return array
  */
-function pg_dashboard_v2_visitmap_data($countries, $cities, $period, $maps_url, $url, $limit = 6)
+function pg_dashboard_v2_visitmap_data($countries, $cities, $period, $maps_url, $url, $own = '', $limit = 6)
 {
     $visits = (int) ($countries['totals']['visits'] ?? 0);
 
@@ -112,8 +152,9 @@ function pg_dashboard_v2_visitmap_data($countries, $cities, $period, $maps_url, 
 
     $by_country = pg_dashboard_v2_visitmap_countries($countries['rows'] ?? array());
     $known = array_sum($by_country);
-    $home = $known ? (string) key($by_country) : '';
-    $home_visits = $known ? (int) reset($by_country) : 0;
+    $choice = pg_dashboard_v2_visitmap_home($by_country, $own);
+    $home = $known ? $choice['home'] : '';
+    $home_visits = (int) ($by_country[$home] ?? 0);
 
     $sub = array($period, $count($visits));
 
@@ -126,7 +167,7 @@ function pg_dashboard_v2_visitmap_data($countries, $cities, $period, $maps_url, 
     $bubbles = array();
     $places = array();
 
-    if (($home !== '') && isset($maps[$home])) {
+    if (($home !== '') && !$choice['world'] && isset($maps[$home])) {
         $regions = array();
 
         foreach ((array) ($cities['rows'] ?? array()) as $row) {
@@ -231,5 +272,6 @@ function pg_dashboard_v2_card_visitmap($user, $period, $compare)
         $cities,
         pg_dashboard_v2_periods()[$period],
         OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/maps/',
-        pg_ready_report_url('visitors_by_country', $days[$period])));
+        pg_ready_report_url('visitors_by_country', $days[$period]),
+        (string) pg_erp_store_country()));
 }

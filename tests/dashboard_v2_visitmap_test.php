@@ -125,3 +125,37 @@ function test_dashboard_v2_visitmap_empty()
 
 	pg_assert_same(array('empty' => 'No visits in this period yet.'), $data);
 }
+
+// Home is the site's own country; the busiest country only while none is
+// set. The world map replaces the home country's map once a foreign country
+// has at least 1.5 times the home country's located visits.
+function test_dashboard_v2_visitmap_home_is_the_sites_own_country()
+{
+	$by_country = array('US' => 750, 'DE' => 200, 'TR' => 110);
+
+	pg_assert_same(array('home' => 'TR', 'world' => true), pg_dashboard_v2_visitmap_home($by_country, 'TR'), 'own country set, a foreign one far ahead');
+	pg_assert_same(array('home' => 'US', 'world' => false), pg_dashboard_v2_visitmap_home($by_country, ''), 'no own country: the busiest');
+	pg_assert_same(array('home' => 'TR', 'world' => false), pg_dashboard_v2_visitmap_home(array('TR' => 100, 'US' => 149), 'tr'), 'below 1.5 times');
+	pg_assert_same(array('home' => 'TR', 'world' => true), pg_dashboard_v2_visitmap_home(array('US' => 150, 'TR' => 100), 'TR'), 'at 1.5 times');
+	pg_assert_same(array('home' => 'TR', 'world' => true), pg_dashboard_v2_visitmap_home(array('US' => 5), 'TR'), 'no located visit from the own country');
+	pg_assert_same(array('home' => '', 'world' => false), pg_dashboard_v2_visitmap_home(array(), ''), 'nothing known');
+}
+
+// A Turkish site whose busiest country is the United States: abroad is
+// measured against Türkiye, and the world map is drawn.
+function test_dashboard_v2_visitmap_abroad_against_own_country()
+{
+	$countries = dashboard_v2_visitmap_list(1000, array('US' => 750, 'TR' => 110, 'DE' => 140));
+	$cities = dashboard_v2_visitmap_list(1000, array('Istanbul' => 100, '' => 900));
+	$data = pg_dashboard_v2_visitmap_data($countries, $cities, 'Today', '/m/', '', 'TR');
+
+	pg_assert_same('Today · 1,000 visits · abroad 89%', $data['sub'], '890 of 1,000 placed visits are not from Türkiye');
+	pg_assert_same('world', $data['map'], 'a foreign country far ahead: the world map');
+	pg_assert_same('Countries', $data['rows_title']);
+
+	$countries = dashboard_v2_visitmap_list(1000, array('TR' => 700, 'US' => 300));
+	$data = pg_dashboard_v2_visitmap_data($countries, $cities, 'Today', '/m/', '', 'TR');
+
+	pg_assert_same('region', $data['map'], 'home ahead: the home country\'s map');
+	pg_assert_same('Today · 1,000 visits · abroad 30%', $data['sub']);
+}
