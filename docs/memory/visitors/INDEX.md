@@ -39,7 +39,7 @@
 - robots-large-image-preview.md: The site switch that adds max-image-preview:large to every indexed page's robots meta (config.max_image_preview_large, 11.0.51, #2175): default, new installs, where it is written
 - robots-txt-disallow-rules.md: robots.txt names no page: noindex pages get no Disallow line (#13079); which User-agent group the catch-all lines go into; the byte-identical guarantee. [decision: decisions-made-product-167.md]
 - search-console-download.md: Search Console daily download: the 97-day first window, the 3-day re-read, synced_to as the last day Google gave figures for, top lists grouped by row_key
-- search-console-screen-messages.md: Google Search Console screen and dashboard cards: when the tiles compare with the period before, and the messages its link, download and sitemap buttons leave
+- search-console-screen-messages.md: Google Search Console screen and dashboard cards: when the tiles compare with the period before, the average position's change in places, and the messages its link, download and sitemap buttons leave [decision: decisions-made-product-199.md]
 - seo-impact-window-days.md: The SEO screens' recent-views column starts its window with pg_seo_impact_since(): calendar days, not 86400-second blocks, so a clock change does not move the first day.
 - seo-link-graph-self-links.md: SEO link graph: a page's link to itself is neither an incoming link nor a click-path step, so a page only its own menu item links to is an orphan
 - seo-link-router-parity.md: SEO link graph beyond the name lookup: short links the router skips, * patterns, archived or binned pages and files, a path after a custom-layout page, the home page never orphan
@@ -55,6 +55,7 @@
 - translation-head-alternates.md: When a drawn page names its language versions (hreflang links) in its head: own address, none named yet, and not noindex under any language policy
 - translation-index-verdict.md: The "reviewed" policy's one rule for a translated page's robots meta, alternates and sitemap.xml: only the page's own words count; no kept answer means not offered; what drops or keeps it [decision: decisions-made-product-38.md, decisions-made-schema-66.md]
 - translation-source-save.md: How a Languages and Translation save tells a changed source language: both sides resolved (an empty setting is the panel language), so an unchanged save keeps the kept index answers
+- visit-without-page.md: A visit that showed no page (404, redirect, closed page) keeps an empty landing_page_name; it is no home page entrance and stays out of the landing page lists (#14789) [decision: decisions-made-product-200.md]
 - visitor-channel-rule.md: The channel of a visit (paid, email, ai, organic, social, referral, direct), the search-engine table of init_tracking() and the ENUM step that appended today's engines [decision: decisions-made-schema-10.md]
 - visitor-counter-dedup-key.md: Why http_referer is not part of the visitor dedup key in init_tracking(), how the visitor IP is resolved, and the defensive user_agent column probe (2026.2.5).
 - visitor-daily-summary.md: The daily visitor summary written for every day through yesterday: what a day holds, the day order of a run, where the raw rows take over (pg_visitor_rows_from), who reads it
