@@ -449,7 +449,8 @@
 - designer-ai-known-class.md: How the designer AI decides a class is one the framework ships (pg_design_ai_known_class()): the Bootstrap 5 vocabulary, state/pg-*/Bootstrap Icons classes, custom designs, the class-family fallback
 - designer-aspect-ratio-object-fit.md: Aspect Ratio as CSS aspect-ratio on any element (DO9): the prop, presets, per size, today's ratio box kept until changed; Object Fit and Focus on a video
 - designer-assistant-apply-answers.md: Assistant Apply's "Unexpected token '<'" (#8970): its cause, class names sent as lists (#9093), what an operation's fields accept, how the Assistant actions keep their answer JSON (#9093)
-- designer-assistant-site-request.md: The designer Assistant asked about the whole site (SW1, PR #14803): scope site, list_pages, find_text, read_page, 30 pages read and 200 places, the site prompt
+- designer-assistant-site-request.md: The designer Assistant asked about the whole site (SW1, PR #14803): scope site, list_pages, find_text, read_page, 30 pages read, 20 changed and 200 places, the site prompt
+- designer-assistant-site-set.md: The set of a site request to the designer Assistant (SW2): one proposal a page, 20 pages, pg_design_ai_set / set_apply / set_revert answering per page, the open page, the guard against self-apply
 - designer-assistant-unreadable-answer.md: The designer Assistant panel (designer_ai.js, #9112) when an answer cannot be read: its own translated sentence once per click, never the browser's parse text; a failed Apply keeps the proposal
 - designer-audit-contrast-opacity.md: How the designer audit's contrast check (PgContrast.check(), assets/js/pg_contrast.js) counts opacity on the text and its ancestors, and why
 - designer-audit-contrast.md: Designer audit's text contrast check (WCAG 1.4.3): measured on the canvas with PgContrast, what it leaves alone (pictures, hidden, disabled, editor chrome), findings on templates, cost
