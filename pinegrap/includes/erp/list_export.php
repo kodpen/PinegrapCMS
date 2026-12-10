@@ -167,3 +167,28 @@ function erp_list_export_inbox(array $cells, array $row, $money_typed)
 
     return $cells;
 }
+
+/**
+ * Stock and cost (erp_stock.php): the count on hand, the average and the last
+ * purchase cost, and the stock's value, in the home currency. A product whose
+ * stock is not tracked shows a word for its count and a dash for its value:
+ * those cells keep their text. The last purchase's date under its cost is
+ * not in the file: the cell is the amount.
+ *
+ * @param array $cells The row's cells.
+ * @param array $row   The costed product row (erp_stock_costed_products()).
+ * @param int   $value The stock value the row shows.
+ *
+ * @return array
+ */
+function erp_list_export_stock(array $cells, array $row, $value)
+{
+    $tracked = ((int) ($row['inventory'] ?? 0) === 1);
+
+    return pg_list_cells_export($cells, array(
+        'stock' => array('number', $tracked ? (int) ($row['inventory_quantity'] ?? 0) : false),
+        'avg_cost' => array('money', (int) ($row['avg_cost'] ?? 0)),
+        'last_cost' => array('money', (int) ($row['last_cost'] ?? 0)),
+        'value' => array('money', $tracked ? (int) $value : false),
+    ));
+}

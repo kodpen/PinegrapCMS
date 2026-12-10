@@ -156,3 +156,36 @@ function test_list_view_export_values_erp_screens_use_the_helpers()
 	$sync = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_account_sync.php');
 	pg_assert_false((bool) preg_match("/'kind' => '(money|number|date|datetime)'/", $sync), 'account sync has no typed column');
 }
+
+function test_list_view_export_values_erp_stock()
+{
+	$keys = array('product', 'stock', 'avg_cost', 'last_cost', 'value');
+	$row = array('inventory' => '1', 'inventory_quantity' => '12', 'avg_cost' => '2550', 'last_cost' => '2600');
+
+	$cells = erp_list_export_stock(list_view_export_values_erp_cells($keys), $row, 30600);
+	pg_assert_same(array('type' => 'number', 'value' => 12), list_view_export_values_erp_export($cells['stock']), 'stock count');
+	pg_assert_same(array('type' => 'money', 'value' => 2550), list_view_export_values_erp_export($cells['avg_cost']), 'average cost');
+	pg_assert_same(array('type' => 'money', 'value' => 2600), list_view_export_values_erp_export($cells['last_cost']), 'last purchase, without its date line');
+	pg_assert_same(array('type' => 'money', 'value' => 30600), list_view_export_values_erp_export($cells['value']), 'stock value');
+	pg_assert_same(null, list_view_export_values_erp_export($cells['product']), 'the product stays text');
+
+	// Stock not tracked: "Stock not tracked" and the dash have no figure behind them.
+	$untracked = erp_list_export_stock(list_view_export_values_erp_cells($keys), array('inventory' => '0') + $row, 0);
+	pg_assert_same(null, list_view_export_values_erp_export($untracked['stock']), 'untracked stock keeps its word');
+	pg_assert_same(null, list_view_export_values_erp_export($untracked['value']), 'untracked value keeps its dash');
+	pg_assert_same(array('type' => 'money', 'value' => 2550), list_view_export_values_erp_export($untracked['avg_cost']), 'untracked: the cost is still money');
+}
+// The ERP lists printed whole with an amount, count or date column beside
+// the five above: each screen hands its row to its helper.
+function test_list_view_export_values_erp_more_screens_use_the_helpers()
+{
+	$screens = array(
+		'erp_stock.php' => 'erp_list_export_stock(',
+	);
+
+	foreach ($screens as $file => $call) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains("/includes/erp/list_export.php'", $source, $file . ' loads the helpers');
+		pg_assert_contains($call, $source, $file . ' gives its row the export values');
+	}
+}
