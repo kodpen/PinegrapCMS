@@ -290,3 +290,83 @@ function test_mcp_compact_instructions()
 
 	pg_assert_true(strlen($compact) <= $sizes['instructions'], 'the compact instructions are ' . strlen($compact) . ' bytes');
 }
+
+// Who is offered a money route: an application key (no device) and a team
+// devices session keep them; an OAuth connection never, whichever client.
+function test_mcp_money_open_by_caller()
+{
+	pg_assert_true(pg_mcp_money_open(null), 'an application key keeps the money tools');
+	pg_assert_true(pg_mcp_money_open(array('id' => 4, 'oauth_client_id' => 0)), 'a team devices session keeps them');
+	pg_assert_true(pg_mcp_money_open(array('id' => 4)), 'a device row without a client keeps them');
+	pg_assert_true(!pg_mcp_money_open(array('id' => 9, 'oauth_client_id' => 3)), 'an OAuth connection is offered none');
+	pg_assert_true(!pg_mcp_money_open(array('id' => 9, 'oauth_client_id' => '12')), 'the column read as text counts too');
+}
+
+// With money closed no marked route is a tool, so it is neither on the full
+// nor on the compact list, nor found, described or run through tools_write;
+// every other route stays.
+function test_mcp_money_closed_leaves_out_every_marked_route()
+{
+	$all = array_merge(api_schema(), erp_api_routes(), ws_api_routes(), translate_api_routes());
+
+	$scopes = array();
+
+	foreach ($all as $route) {
+		if (isset($route['scope']) && ($route['scope'] !== '')) {
+			$scopes[$route['scope']] = true;
+		}
+	}
+
+	$scopes = array_keys($scopes);
+
+	$open = pg_mcp_routes_for($all, $scopes);
+
+	$closed = pg_mcp_routes_for($all, $scopes, false, false);
+
+	$money = array();
+
+	foreach ($open as $name => $route) {
+		if (pg_mcp_route_moves_money($route)) {
+			$money[] = $name;
+		}
+	}
+
+	pg_assert_true(in_array('orders_create', $money, true), 'orders.create is a money tool when open');
+	pg_assert_same(array(), array_values(array_intersect($money, array_keys($closed))), 'no money tool when closed');
+	pg_assert_same(count($open) - count($money), count($closed), 'every other tool stays');
+
+	pg_assert_same(array('guide_read', 'tools_find', 'tools_describe', 'tools_read', 'tools_write'), mcp_compact_test_names(pg_mcp_compact_tools_list($closed)));
+
+	foreach ($money as $name) {
+		pg_assert_true(pg_mcp_money_tool_closed($all, $scopes, false, $name), $name . ' is refused as closed');
+	}
+
+	pg_assert_true(!pg_mcp_money_tool_closed($all, $scopes, false, 'products_list'), 'a tool that moves no money is not refused as one');
+	pg_assert_true(!pg_mcp_money_tool_closed($all, array('products:read'), false, 'orders_create'), 'a money tool the caller holds no scope for is unknown, not closed');
+
+	$is_closed = function ($name) use ($all, $scopes) {
+		return pg_mcp_money_tool_closed($all, $scopes, false, $name);
+	};
+
+	foreach (array('tools_write', 'tools_read') as $tool) {
+		$target = pg_mcp_compact_target($closed, $tool, array('name' => 'orders_create', 'arguments' => array()), $is_closed);
+
+		pg_assert_same(403, $target['refuse'][0], $tool);
+		pg_assert_same('moves_money_closed', $target['refuse'][1], $tool);
+		pg_assert_contains('panel', $target['refuse'][2]);
+	}
+
+	$unknown = pg_mcp_compact_target($closed, 'tools_write', array('name' => 'no_such_tool'), $is_closed);
+
+	pg_assert_same('not_found', $unknown['refuse'][1], 'an unknown name stays not_found');
+
+	$described = pg_mcp_compact_describe($closed, array('orders_create'));
+
+	pg_assert_same(array('orders_create'), $described['unknown']);
+
+	$found = pg_mcp_compact_find($closed, 'refund return gift card label', '');
+
+	foreach ($found['tools'] as $tool) {
+		pg_assert_true(!in_array($tool['name'], $money, true), $tool['name'] . ' is not found when closed');
+	}
+}
