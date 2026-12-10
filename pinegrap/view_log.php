@@ -650,6 +650,10 @@ if (!$_POST) {
             pointer-events: none;
         }
         .pg-log-tools { margin-top: .25rem; }
+        /* The delete buttons and the Show Error Logs switch share one form:
+           it may shrink to the toolbar, so on a phone the switch wraps under
+           the button instead of running past the edge of the screen. */
+        #view_log_controls { min-width: 0; max-width: 100%; }
     }</style>
     <script>
         // Delegated handlers so they keep working on rows the list loads later.
