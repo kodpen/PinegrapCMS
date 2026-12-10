@@ -114,7 +114,7 @@
 - api-notifications-group-fold.md: GET /notifications group filter (site or workspace, applied in SQL before paging) and the fold key on every Notification row, the panel bell's chips and flow-run folding (#5085)
 - api-oauth-client-compat.md: What keeps real OAuth/MCP clients (Cursor, VS Code, Gemini CLI, Codex, mcp-remote, Claude) connecting: lenient registration, app schemes, loopback matching, unknown scopes, discovery, panel guide
 - api-oauth-consent-log-in-as.md: The OAuth consent screen refuses a connection while an operator is signed in as another person through "Log in as" (bug hunt 2026-12-10), as device pairing does
-- api-oauth-consent-presets.md: OAuth consent screen presets (Workspace, Design, Content, Store, Accounting, All; #1716, #10709): what each ticks, why record writes are ticked by hand [decision: here]
+- api-oauth-consent-presets.md: OAuth consent screen presets (Workspace, Design, Content, Store, Accounting, All; #1716, #10709): what each ticks, why record writes are ticked by hand [decision: decisions-made-product-202.md]
 - api-oauth-server.md: The site as an OAuth 2.1 server (oauth.php, includes/oauth/, 2026.4.10): api_devices tokens, the oauth app, scopes, resources, error format, CIMD clients, switching clients off, ending connections [decision: decisions-made-product-35.md]
 - api-offers-create.md: POST /offers and POST /offers/{id}/duplicate through the offer editor's validate and save: body shape, refusals before the editor, key code 409, offer.* events
 - api-openapi-declarations.md: How a route and an object are declared for the OpenAPI document: returns, field schemas beside presenters, nested nullable objects, list item types, 201/204, the panel's loader, check_api_schema.php
@@ -130,7 +130,7 @@
 - api-panel-coverage-channels.md: The API beside the panel for channels and the agent channel (compared 2026-11-15, #9764, #9761; CA2-CA16 by 2026-11-16): each covered part and its topic file [decision: here]
 - api-panel-coverage.md: How far the external API covers what the panel manages (gap list #5239, X1-X13 landed; audit #7967), how a new write route reuses the screen's write path, and what deliberately has no endpoint
 - api-pick-pack-routes.md: GET /pick-waves, GET /pick-waves/{id} (the pick list), GET /orders/{id}/packs and POST /products/{id}/shelf (PUT too): scopes, fields, status words, MCP tools, what is not built
-- api-plugin-scopes.md: The 'moves_money' route mark and api_plugin_scopes(), the scopes an assistant plugin is meant to hold: marked routes, offered writes, and the test that keeps them apart [decision: here]
+- api-plugin-scopes.md: The 'moves_money' route mark and api_plugin_scopes(), the scopes an assistant plugin is meant to hold: marked routes, offered writes, and the test that keeps them apart [decision: decisions-made-product-202.md]
 - api-privacy-routes.md: The read-only privacy API (KV6, #10897): GET /privacy/inventory, /privacy/requests and /privacy/requests/{id}, the privacy:read scope, views, cursor, steps [decision: here]
 - api-product-bundles.md: Product bundles in the external API: the bundle block on Product, the bundle fields POST /products/{id} writes, what it refuses, the price batch and inventory answers for a bundle
 - api-product-question-answer.md: POST /comments/{id}/answer writes, changes or removes the staff answer to a product question through the comment screen's save (comments:write, dry_run); refusals, the asker's mail
@@ -188,7 +188,7 @@
 - channel-api-differences.md: Where a /workspace/ route for a channel or its agents still differs from the panel action it mirrors: who may call it, what it lacks, the function it calls
 - channel-api-not-built.md: What of channels and their agents has no API route, on purpose or by its nature (comparison 2026-11-15): private channel opened by an admin, templates, guest links, settings cards [decision: here]
 - claude-connect-button.md: The "Connect to Claude" button on the panel's OAuth connection guide: Claude's install link with the site's name and MCP file address, who sees it, the https rule [decision: here]
-- claude-connector-form.md: The directory's MCP connector submission (read 2026-12-10): the URL pattern for per-customer addresses, the form's ten steps, what reviewers reject, what a site's server meets and lacks
+- claude-connector-form.md: The directory's MCP connector submission (read 2026-12-10): the URL pattern for per-customer addresses, the form's ten steps, what reviewers reject, what a site's server meets and lacks [decision: decisions-made-product-202.md]
 - claude-connector-listing.md: A connector listing in Claude's directory for a server whose address is each customer's own: Anthropic's pages (2026-11-17), the form (2026-12-08), the URL pattern, sign-in, what is asked of Anthropic [decision: decisions-made-product-189.md]
 - claude-console-agents.md: Claude Console's agents (Claude Managed Agents) as Anthropic's pages state them (read 2026-11-20): MCP and vault credentials, the sandbox, waking a session, long runs; what was not found [decision: here]
 - claude-org-automatic-connection.md: Claude's organization setting "Automatic connection" fails against a Pinegrap site with 401 invalid_client at the token exchange: a site signs each person in by browser only; how a member connects

@@ -518,6 +518,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-201.md: Where are the rules and the earlier parts?
 - decisions-made-product-201.md: Which wider uses of Pinegrap AI are built, and when? (owner, 2026-12-10, said to the architect directly)
 - decisions-made-product-201.md: Does a small setting get a table of its own? (owner, 2026-12-10, said to the architect directly)
+- decisions-made-product-202.md: Where are the rules and the earlier parts?
+- decisions-made-product-202.md: May an AI app that connects by sign-in move money? (owner, 2026-12-10)
 - decisions-made-product-21.md: Where are the rules and the earlier parts?
 - decisions-made-product-21.md: Clearing the performance log follows the activity log's rule (2026-11-03, #5843)
 - decisions-made-product-21.md: The Migration screen carries classic content only (2026-11-03, #6006)
