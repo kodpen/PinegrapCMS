@@ -22,6 +22,6 @@ module: translate
 - The fallback engine: only the call that closes an update hands on, and an update on the fallback engine has none.
 
 ## What was left as an issue?
-- A server engine that answers nothing with a lasting error (a wrong Google key, a refused language pair) keeps the update waiting for a day before it fails and the fallback engine takes over (`pg_tr_job_run_server()`); which errors end an update at once is a behaviour decision.
+- A server engine that answers nothing with a lasting error (a wrong Google key, a refused language pair) keeps the update waiting for a day before it fails and the fallback engine takes over (`pg_tr_job_run_server()`); which errors end an update at once is a behaviour decision: issue #14818.
 
 Related: docs/memory/core/content-translation-fallback-engine.md, docs/memory/workflow/bug-hunt.md
