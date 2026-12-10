@@ -10,7 +10,8 @@
  * its figures and a link to the section that shows them. Nothing is stored:
  * the alerts are worked out on every render from the same figures the other
  * sections read (pg_visitor_totals(), pg_visitor_breakdown(), pg_gsc_*()).
- * With nothing to report the section draws nothing.
+ * With nothing to report the section draws one quiet line, so the Visitors
+ * menu's "Alerts" entry always has its anchor to land on.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -417,7 +418,25 @@ function pg_visitors_alerts_google(array $period)
 }
 
 /**
- * The section: '' when there is nothing to report.
+ * The section's frame around the alerts, or around one quiet line when
+ * there are none: always drawn, so the menu's "Alerts" entry
+ * (visitors.php#alerts) lands on it whatever the period.
+ *
+ * @param array $alerts the rules' answers
+ * @param array $period pg_visitor_period()
+ * @return string HTML
+ */
+function pg_visitors_alerts_section(array $alerts, array $period)
+{
+    $body = $alerts
+        ? pg_visitors_alerts_list($alerts, $period)
+        : pg_visitors_empty(lang('No alerts for this period.'));
+
+    return pg_visitors_section('alerts', lang('Alerts'), $body);
+}
+
+/**
+ * The section, with its empty-state line when nothing is to report.
  *
  * @param array $period pg_visitor_period()
  * @param array $user   validate_user()
@@ -426,7 +445,7 @@ function pg_visitors_alerts_google(array $period)
 function pg_visitors_section_alerts(array $period, array $user)
 {
     if (!function_exists('pg_visitor_totals') || !function_exists('pg_visitor_breakdown')) {
-        return '';
+        return pg_visitors_alerts_section(array(), $period);
     }
 
     $from = (int) $period['from_ts'];
@@ -481,9 +500,5 @@ function pg_visitors_section_alerts(array $period, array $user)
         }
     }
 
-    if (!$alerts) {
-        return '';
-    }
-
-    return pg_visitors_section('alerts', lang('Alerts'), pg_visitors_alerts_list($alerts, $period));
+    return pg_visitors_alerts_section($alerts, $period);
 }
