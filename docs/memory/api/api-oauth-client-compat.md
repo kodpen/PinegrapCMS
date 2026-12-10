@@ -13,6 +13,7 @@ description: What keeps real OAuth/MCP clients (Cursor, VS Code, Gemini CLI, Cod
 ## Which redirect addresses are accepted, and how are they matched?
 - https anywhere, plain http only to the loopback, or a private app scheme, which may be a single word (`cursor://`, `vscode://`, `kiro://`) rather than a reversed domain; no fragment, no user part, no backslash, no dangerous scheme (`pg_oauth_redirect_uri_is_acceptable()`), checked at registration and again at authorize.
 - Why no backslash (bug hunt, 2026-12-05): a browser reads it as a slash in an http(s) address, so `https://evil.com\.claude.ai/cb` sent the code to evil.com while the consent screen's "Answer goes to" named `evil.com\.claude.ai`. PKCE is what keeps a claimed scheme safe.
+- ASCII host only (bug hunt, 2026-12-10): a Cyrillic letter, full-width dot or `%2e` in the host showed one host on the consent screen and sent the browser to another. An IDN registers its `xn--` form.
 - Matched as exact strings, except a loopback http address, compared by path and query alone: its port and which loopback name it uses are ignored (`pg_oauth_redirect_uri_matches()`, RFC 8252).
 
 ## What about scopes the site does not have?

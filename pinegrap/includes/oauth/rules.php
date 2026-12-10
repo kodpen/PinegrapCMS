@@ -59,7 +59,13 @@ function pg_oauth_forbidden_redirect_schemes() {
 // how https://site.com@evil.com/ reads as the site at a glance. No backslash
 // either: it is no URI character (RFC 3986), and a browser reads it as a slash
 // in an http(s) address, so https://evil.com\.site.com/ goes to evil.com while
-// the consent screen would name the whole string as its host.
+// the consent screen would name the whole string as its host. The host of an
+// http(s) address is plain ASCII letters, digits, dots, hyphens and
+// underscores, or a bracketed IPv6 address: the consent screen names it, and
+// a letter from another alphabet (https://\u0441laude.ai/), a full-width dot
+// or a percent-escape (claude.ai%2eevil.com) would show one host while the
+// browser goes to another. A client on an international domain registers it
+// in its xn-- form.
 function pg_oauth_redirect_uri_is_acceptable($uri) {
 
 	if (!is_string($uri) || ($uri === '') || (strlen($uri) > 1000)) {
@@ -93,6 +99,12 @@ function pg_oauth_redirect_uri_is_acceptable($uri) {
 	if (($scheme === 'https') || ($scheme === 'http')) {
 
 		if (!isset($parts['host']) || ($parts['host'] === '') || isset($parts['user']) || isset($parts['pass'])) {
+
+			return false;
+
+		}
+
+		if (preg_match('/^(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._\-]+)$/D', $parts['host']) !== 1) {
 
 			return false;
 
@@ -251,10 +263,11 @@ function pg_oauth_state_is_acceptable($state) {
 }
 
 // A code_challenge for S256 is the base64url form of a SHA-256 digest: 43
-// characters, nothing else.
+// characters, nothing else. The D modifier keeps $ from matching before a
+// final line break, which would let "<43 characters>\n" through.
 function pg_oauth_challenge_is_valid($challenge) {
 
-	return is_string($challenge) && (preg_match('/^[A-Za-z0-9_\-]{43}$/', $challenge) === 1);
+	return is_string($challenge) && (preg_match('/^[A-Za-z0-9_\-]{43}$/D', $challenge) === 1);
 
 }
 
@@ -263,7 +276,7 @@ function pg_oauth_challenge_is_valid($challenge) {
 // on the front channel and OAuth 2.1 drops it.
 function pg_oauth_pkce_verify($verifier, $challenge) {
 
-	if (!is_string($verifier) || (preg_match('/^[A-Za-z0-9\-._~]{43,128}$/', $verifier) !== 1)) {
+	if (!is_string($verifier) || (preg_match('/^[A-Za-z0-9\-._~]{43,128}$/D', $verifier) !== 1)) {
 
 		return false;
 
