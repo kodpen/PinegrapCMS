@@ -15,7 +15,8 @@ description: ERP late payment fee (10.61): the rate setting, the pure day-by-day
 ## How is it written?
 - Only as a one-line sales invoice draft by `erp_late_fee_draft()`, dated today, in the base currency, with each invoice's days and fee in the notes. The fee panel (`erp_late_fee_panel()`) on the account screen (`edit_erp_account.php`) and the reconciliation screen (`erp_reconciliation.php`) posts to `add_erp_late_fee_invoice.php`. Nothing reaches the ledger until the draft is issued; deleting it charges nothing.
 - With a fee draft of the account already waiting, no second one is written: that draft is returned. The look and the write run under the account's `erp_start_lock('late_fee', …)`: a button pressed twice wrote two drafts, and issuing both charged the same days twice.
+- `erp_late_fee_draft()` answers `'created' => false` when it found a waiting draft instead of writing one; the panel (`add_erp_late_fee_invoice.php`) and the API log "late payment fee draft was written" only on `'created' => true`.
 - An issued fee invoice carries `erp_invoices.late_fee_through` (the period's last day); the next fee starts the day after (`erp_late_fee_charged_through()`), so no day is charged twice. A fee invoice itself earns no fee.
 
 ## What does the API do? (`includes/erp/api_reports.php`)
-- `GET /erp/accounts/{id}/late-fee` and `POST /erp/accounts/{id}/late-fee-invoice` call the same functions. A waiting draft is answered with 200 instead of 201; `as_of` cannot be after today; 422 while fees are off or nothing is owed.
+- `GET /erp/accounts/{id}/late-fee` and `POST /erp/accounts/{id}/late-fee-invoice` call the same functions. A waiting draft is answered with 200 instead of 201, also when two calls sent at once both passed the handler's look and the second found the first one's draft under the lock (before PR fixing #14809 that one answered 201 and logged a second write); `as_of` cannot be after today; 422 while fees are off or nothing is owed.

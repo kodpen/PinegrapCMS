@@ -724,6 +724,13 @@ function erp_api_accounts_late_fee_invoice($params)
         api_fail_validation((string) $made['error']);
     }
 
+    // A second call sent at once passes the look above before the first has
+    // written, then finds its draft under the account's lock: answered like
+    // any waiting draft, with nothing logged.
+    if (empty($made['created'])) {
+        erp_api_invoice_answer((int) $made['invoice_id'], 200);
+    }
+
     erp_api_log(lang(array(
         'string' => 'erp late payment fee draft (#{var:1}) was written for account #{var:2}',
         'vars' => array((int) $made['invoice_id'], $account_id),

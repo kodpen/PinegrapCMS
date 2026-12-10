@@ -500,12 +500,13 @@ function erp_late_fee_panel($account, $from = '', $as_of = '', $back = 'account'
  * @param string $from     Y-m-d, '' for the default
  * @param string $as_of    Y-m-d, '' for today
  * @param int    $user_id
- * @return array ['success' => bool, 'invoice_id' => int, 'error' => string]
+ * @return array ['success' => bool, 'invoice_id' => int, 'error' => string,
+ *               'created' => bool: false when a waiting draft was found]
  */
 function erp_late_fee_draft($account_id, $from, $as_of, $user_id)
 {
     $fail = function ($message) {
-        return array('success' => false, 'invoice_id' => 0, 'error' => $message);
+        return array('success' => false, 'invoice_id' => 0, 'error' => $message, 'created' => false);
     };
 
     if (!erp_late_fee_ready()) {
@@ -545,8 +546,10 @@ function erp_late_fee_draft_locked($account, $from, $as_of, $user_id, $fail)
 {
     $open = erp_late_fee_open_draft((int) $account['id']);
 
+    // A call sent at the same moment may have written it while this one
+    // waited on the lock: nothing is written, and the caller says so.
     if ($open > 0) {
-        return array('success' => true, 'invoice_id' => $open, 'error' => '');
+        return array('success' => true, 'invoice_id' => $open, 'error' => '', 'created' => false);
     }
 
     $fee = erp_late_fee_account((int) $account['id'], $from, $as_of);
@@ -593,5 +596,5 @@ function erp_late_fee_draft_locked($account, $from, $as_of, $user_id, $fail)
         return $fail((string) $saved['error']);
     }
 
-    return array('success' => true, 'invoice_id' => (int) $saved['invoice_id'], 'error' => '');
+    return array('success' => true, 'invoice_id' => (int) $saved['invoice_id'], 'error' => '', 'created' => true);
 }
