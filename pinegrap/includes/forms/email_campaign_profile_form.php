@@ -65,6 +65,19 @@ function pg_email_campaign_profile_credit_actions()
 }
 
 /**
+ * Whether an action needs commerce access: the order, product and
+ * subscription actions and the store credit actions. Pure.
+ *
+ * @param string $action
+ * @return bool
+ */
+function pg_email_campaign_profile_action_needs_commerce($action)
+{
+    return in_array($action, pg_email_campaign_profile_commerce_actions(), true)
+        || in_array($action, pg_email_campaign_profile_credit_actions(), true);
+}
+
+/**
  * The contact group actions: one mail per contact put into the group the
  * profile names (pg_contact_group_joined_heard()), whatever the commerce
  * access. Offered once the upgrade has added the value to both action
@@ -123,11 +136,7 @@ function pg_email_campaign_profile_group_options($user, $keep_id = 0)
     $options = array('-' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('Contact Group')))) . '-' => '');
 
     foreach ((array) $groups as $group) {
-        $label = (string) $group['name'];
-
-        if ((string) $group['kind'] === 'dynamic') {
-            $label = lang(array('string' => '{var:1} (filled by rules)', 'vars' => array($label)));
-        }
+        $label = pg_email_campaign_profile_group_label($group['name'], $group['kind']);
 
         // Two groups of one name stay two options.
         while (isset($options[$label])) {
@@ -138,6 +147,26 @@ function pg_email_campaign_profile_group_options($user, $keep_id = 0)
     }
 
     return $options;
+}
+
+/**
+ * A contact group's label in the group picker, escaped: liveform prints a
+ * select option's label as it is, so a name such as "Kids <5" broke the
+ * option and markup in a name reached the page. Pure.
+ *
+ * @param string $name
+ * @param string $kind  'dynamic' for a group filled by rules
+ * @return string  HTML
+ */
+function pg_email_campaign_profile_group_label($name, $kind)
+{
+    $label = h((string) $name);
+
+    if ((string) $kind === 'dynamic') {
+        $label = lang(array('string' => '{var:1} (filled by rules)', 'vars' => array($label)));
+    }
+
+    return $label;
 }
 
 /**
@@ -375,7 +404,7 @@ function pg_email_campaign_profile_values_problem($values, $commerce)
         return $invalid('action');
     }
 
-    if (!$commerce && (in_array($action, pg_email_campaign_profile_commerce_actions(), true) || in_array($action, pg_email_campaign_profile_credit_actions(), true))) {
+    if (!$commerce && pg_email_campaign_profile_action_needs_commerce($action)) {
         return lang('Sorry, you do not have access to that action.');
     }
 
@@ -789,6 +818,30 @@ function pg_email_campaign_profile_downstream($profile_id, $follows)
 }
 
 /**
+ * The profiles the "campaign sent" picker leaves out: the edited profile and
+ * those downstream of it (a ring), and every profile a flow was made of,
+ * which the save refuses to follow. Pure.
+ *
+ * @param int   $profile_id The profile being edited, 0 for a new one
+ * @param array $follows    pg_email_campaign_profile_follow_map()
+ * @param array $converted  pg_profile_flow_converted(), keyed by profile id
+ * @return int[]  Sorted ids
+ */
+function pg_email_campaign_profile_follow_picker_left_out($profile_id, $follows, $converted)
+{
+    $ids = pg_email_campaign_profile_downstream($profile_id, $follows);
+
+    foreach (array_keys((array) $converted) as $id) {
+        $ids[] = (int) $id;
+    }
+
+    $ids = array_values(array_unique($ids));
+    sort($ids);
+
+    return $ids;
+}
+
+/**
  * Whether following $pick would close a ring: walks up from the pick along
  * what each profile follows until it meets the edited profile, a profile
  * that follows nothing, or one already visited (a ring elsewhere).
@@ -849,6 +902,47 @@ function pg_email_campaign_profile_follow_problem($profile_id, $pick, $follows, 
 }
 
 /**
+ * The calendar event picker's options with the stored event kept: an event
+ * whose reservations were turned off is added, marked, so the picker shows
+ * what is saved. Pure.
+ *
+ * @param array      $options  get_calendar_event_options(), each 'label', 'value'
+ * @param int        $keep_id  The stored event, 0 for none
+ * @param array|null $row      Its 'name' and 'short_description', null when
+ *                             the row is gone or not the user's to see
+ * @return array
+ */
+function pg_email_campaign_profile_calendar_options($options, $keep_id, $row)
+{
+    $keep_id = (int) $keep_id;
+
+    if (($keep_id < 1) || !is_array($row)) {
+        return $options;
+    }
+
+    foreach ($options as $option) {
+        if ((string) ($option['value'] ?? '') === (string) $keep_id) {
+            return $options;
+        }
+    }
+
+    $name = (string) ($row['name'] ?? '');
+    $short_description = (string) ($row['short_description'] ?? '');
+    $label = h($name);
+
+    if (($short_description !== '') && ($short_description !== $name)) {
+        $label .= ' - ' . h($short_description);
+    }
+
+    $options[] = array(
+        'label' => $label . ' (' . h(lang('reservations off')) . ')',
+        'value' => (string) $keep_id,
+    );
+
+    return $options;
+}
+
+/**
  * The form column (four field cards) and the sticky status column (status
  * and purpose) of the form; the screen wraps them in a row with its save bar.
  *
@@ -866,14 +960,17 @@ function pg_email_campaign_profile_follow_problem($profile_id, $pick, $follows, 
  *                              more (empty on the create screen)
  * @param int      $profile_id  The profile being edited, 0 for a new one; it
  *                              and the profiles downstream of it are left out
- *                              of the "campaign sent" picker
+ *                              of the "campaign sent" picker, as are the
+ *                              profiles a flow was made of
  * @return string  HTML
  */
 function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0, $keep_pages = array(), $profile_id = 0)
 {
     $rows = pg_email_campaign_profile_action_rows($liveform->get_field_value('action'));
 
-    $exclude_ids = $profile_id ? pg_email_campaign_profile_downstream($profile_id, pg_email_campaign_profile_follow_map()) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+    $exclude_ids = pg_email_campaign_profile_follow_picker_left_out($profile_id, pg_email_campaign_profile_follow_map(), pg_profile_flow_converted());
 
     // The stored trigger item was deleted: its picker falls back to the
     // placeholder, so say why above it.
@@ -896,6 +993,16 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
     $page_gone_notice = !empty($keep_pages['page_gone'])
         ? '<div class="form-text fg-danger mb-1">' . h(lang('The page this profile was set to send has been deleted, so the profile sends nothing until another page is picked.')) . '</div>'
         : '';
+
+    // The stored calendar event stays in its picker after its reservations
+    // were turned off; get_calendar_event_options() lists only events taking
+    // reservations, so the picker fell back to its placeholder.
+    $calendar_keep_id = ($liveform->get_field_value('action') == 'calendar_event_reserved') ? (int) $liveform->get_field_value('calendar_event_id') : 0;
+    $calendar_keep_row = null;
+
+    if (($calendar_keep_id > 0) && validate_calendar_event_access($calendar_keep_id)) {
+        $calendar_keep_row = db_item("SELECT name, short_description FROM calendar_events WHERE id = '" . $calendar_keep_id . "'");
+    }
 
     $output_body_preview_iframe_source = '';
 
@@ -1039,7 +1146,7 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
                                 <div class="col-12 md:col-6 my-3 collapse ' . $rows['calendar_event_id'] . '" id="calendar_event_id_row">
                                     <label for="calendar_event_id" class="form-label">' . lang('Calendar Event') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                     ' . $gone_notices['calendar_event_id'] . '
-                                    ' . $liveform->output_field(array('type'=>'select', 'name'=>'calendar_event_id', 'id'=>'calendar_event_id', 'class'=>'form-control', 'required'=>($rows['calendar_event_id'] == 'show' ? 'required' : ''), 'options'=>get_calendar_event_options(array('reservations' => true)) )) . '
+                                    ' . $liveform->output_field(array('type'=>'select', 'name'=>'calendar_event_id', 'id'=>'calendar_event_id', 'class'=>'form-control', 'required'=>($rows['calendar_event_id'] == 'show' ? 'required' : ''), 'options'=>pg_email_campaign_profile_calendar_options(get_calendar_event_options(array('reservations' => true)), $calendar_keep_id, $calendar_keep_row) )) . '
                                 </div>
                                 <div class="col-12 md:col-6 my-3 collapse ' . $rows['custom_form_page_id'] . '" id="custom_form_page_id_row">
                                     <label for="custom_form_page_id" class="form-label">' . lang('Custom Form') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
@@ -1250,10 +1357,11 @@ function pg_email_campaign_profile_form_validate($liveform, $profile_id = 0)
         }
     }
 
-    // If a commerce action was selected, and the user is not allowed to select a commerce action,
-    // then clear value in order to generate an error.
+    // If a commerce action (store credit included) was selected, and the user
+    // is not allowed to select one, then clear value in order to generate an
+    // error, as the import and the API refuse it.
     if (
-        in_array($liveform->get('action'), pg_email_campaign_profile_commerce_actions(), true)
+        pg_email_campaign_profile_action_needs_commerce($liveform->get('action'))
         and (!ECOMMERCE or !USER_MANAGE_ECOMMERCE)
     ) {
         $liveform->set('action', '');
