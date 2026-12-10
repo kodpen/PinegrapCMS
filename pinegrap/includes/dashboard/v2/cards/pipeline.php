@@ -135,7 +135,19 @@ function pg_dashboard_v2_pipeline_window($per, $compare, $now)
         $before = array(strtotime('-1 year', $start), strtotime('-1 year', $now));
     }
 
-    return array('start' => $start, 'stop' => $now, 'edges' => $edges, 'before' => $before);
+    return array('start' => $start, 'stop' => $now, 'edges' => $edges, 'before' => $before, 'days' => $days[min(2, max(0, (int) $per))] + 1);
+}
+
+/**
+ * Where the Visits and Page views boxes lead: Visitors over time for the
+ * window's 1, 7 or 30 days. Pure.
+ *
+ * @param array $win pg_dashboard_v2_pipeline_window()
+ * @return string
+ */
+function pg_dashboard_v2_pipeline_visits_url($win)
+{
+    return pg_ready_report_url('visitors_over_time', (int) ($win['days'] ?? 0));
 }
 
 /**
@@ -347,13 +359,13 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
                 $note = ($total > 0)
                     ? lang(array('string' => '{var:1} pages per visit', 'vars' => pg_format_number(array_sum($views) / $total, 1)))
                     : lang('Pages read in the period');
-                return pg_dashboard_v2_pipeline_box($key, lang('Page views'), $views, $note, 'view_visitor_reports.php');
+                return pg_dashboard_v2_pipeline_box($key, lang('Page views'), $views, $note, pg_dashboard_v2_pipeline_visits_url($win));
             }
 
             $change = ($win['before'] !== null) ? pg_dashboard_v2_change($total, pg_dashboard_v2_pipeline_rollup_total($win['before'], 'visitors')) : null;
             return pg_dashboard_v2_pipeline_box($key, lang('Visits'), $points,
                 ($change !== null) ? $change['text'] : lang('Visitors in the period'),
-                'view_visitor_reports.php', null, null, ($change !== null) ? $change['tone'] : '');
+                pg_dashboard_v2_pipeline_visits_url($win), null, null, ($change !== null) ? $change['tone'] : '');
 
         case 'forms':
             return pg_dashboard_v2_pipeline_box($key, lang('Forms'),

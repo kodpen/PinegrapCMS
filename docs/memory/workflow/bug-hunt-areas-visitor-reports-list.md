@@ -17,7 +17,7 @@ module: visitor_reports_list
 - Access is the report screen's own gate (`validate_visitors_access()`), so Create never leads to Access denied. Names are trimmed and required on save, so no row has an empty link. Sort codes and columns agree; the empty list says "No records found.".
 
 ## What was left, and why?
-- The dashboard v2 figures Visits today and Online now, the Visits chip and the Visits and Page views pipeline boxes lead to this list, which shows none of those figures; the visitor cards already lead to ready reports (`visitors/visitor-report-ready-reports.md`). Outside the area: issue #14886.
+- The dashboard v2 figures Visits today and Online now, the Visits chip and the Visits and Page views pipeline boxes led to this list, which shows none of those figures. Left as issue #14886, since fixed: they open ready reports (`visitors/visitor-report-ready-reports.md`).
 - "Select all" stands over a list with no bulk action, as on the order reports list: the list table's shared bar, not this screen's.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workflow/bug-hunt-areas-visitor-report.md, docs/memory/visitors/visitor-report-ready-reports.md

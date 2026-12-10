@@ -80,8 +80,8 @@ function pg_dashboard_v2_figure_gate($gate, $user)
 function pg_dashboard_v2_figures()
 {
     return array(
-        'visits'      => array('label' => lang('Visits today'), 'gate' => 'visitors', 'url' => 'view_visitor_reports.php'),
-        'online'      => array('label' => lang('Online now'), 'gate' => 'visitors', 'url' => 'view_visitor_reports.php'),
+        'visits'      => array('label' => lang('Visits today'), 'gate' => 'visitors', 'url' => pg_ready_report_url('visitors_over_time', 1)),
+        'online'      => array('label' => lang('Online now'), 'gate' => 'visitors', 'url' => pg_ready_report_url('visitors_by_page', 1)),
         'forms'       => array('label' => lang('Pending forms'), 'gate' => 'forms', 'url' => 'view_submitted_forms.php'),
         'orders'      => array('label' => lang('Orders today'), 'gate' => 'shop', 'url' => 'view_orders.php'),
         'seo'         => array('label' => lang('Average SEO score'), 'gate' => 'staff', 'url' => 'view_pages.php'),
@@ -469,7 +469,9 @@ function pg_dashboard_v2_figure_raw($key, $user)
 function pg_dashboard_v2_chip_list()
 {
     return array(
-        'visits'      => array('gate' => 'visitors', 'tone' => 'good', 'url' => 'view_visitor_reports.php'),
+        // The span since the last sign-in varies: the report's own 30 days
+        // hold it, a row per day.
+        'visits'      => array('gate' => 'visitors', 'tone' => 'good', 'url' => pg_ready_report_url('visitors_over_time')),
         'orders'      => array('gate' => 'shop', 'tone' => 'good', 'url' => 'view_orders.php'),
         'forms'       => array('gate' => 'forms', 'tone' => 'warn', 'url' => 'view_submitted_forms.php'),
         'comments'    => array('gate' => 'staff', 'tone' => 'plain', 'url' => 'view_comments.php'),

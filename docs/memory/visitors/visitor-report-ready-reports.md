@@ -1,6 +1,6 @@
 ---
 name: visitor-report-ready-reports
-description: The visitor report's ready reports (over time, by source, by landing page, by country), the &p= period, the strip, and the Visitor Summaries, Visitor map and On the site now cards' See all (#8800)
+description: The visitor report's ready reports (over time, by source, by landing page, by country), the &p= period, the strip, and where the visitor cards and dashboard visit figures lead (#8800, #14886)
 module: ready_reports
 ---
 
@@ -23,9 +23,10 @@ module: ready_reports
 - Visitor Summaries: `visitors_over_time` with the card's 1, 7 or 30 days; before, the saved reports list.
 - Visitor map: `visitors_by_country` with its days; before, the overview `visitors.php?p=…`.
 - On the site now: `visitors_by_page` for today (its rows are the pages people came in on); before, the saved reports list.
+- Dashboard figures (#14886): the Visits today tile opens `visitors_over_time` for today, Online now `visitors_by_page` for today, the "since your last sign-in" visits chip `visitors_over_time` on its own 30 days (the span since a sign-in varies), the Pipeline card's Visits and Page views boxes `visitors_over_time` for the card's 1, 7 or 30 days (`pg_dashboard_v2_pipeline_visits_url()`). Before, all led to the saved reports list. Only the Get report shortcut still opens that list.
 - The cards and the screen share one gate (role below 3 or `manage_visitors`), so a link never leads to Access denied.
 
 ## What does Save do?
 - Inserts a new saved report: the form posts to `view_visitor_report.php` with no `id` or `ready`.
 
-Tests: `tests/visitor_report_ready_test.php`.
+Tests: `tests/visitor_report_ready_test.php`, `tests/dashboard_v2_figures_test.php`, `tests/dashboard_v2_pipeline_test.php`.

@@ -150,3 +150,16 @@ function test_dashboard_v2_pipeline_carts_url_holds_the_period()
 	pg_assert_same(array('true', 'incomplete', 'any'), array($query['reset'], $query['status'], $query['type']));
 	pg_assert_same(array('12', '02', '2026', '12', '02', '2026'), array($query['start_month'], $query['start_day'], $query['start_year'], $query['stop_month'], $query['stop_day'], $query['stop_year']));
 }
+
+// The Visits and Page views boxes open Visitors over time for the card's
+// period: today, 7 or 30 days.
+function test_dashboard_v2_pipeline_visit_boxes_open_visitors_over_time()
+{
+	$now = mktime(15, 0, 0, 3, 10, 2026);
+	pg_assert_same('view_visitor_report.php?ready=visitors_over_time&p=today', pg_dashboard_v2_pipeline_visits_url(pg_dashboard_v2_pipeline_window(0, 0, $now)), 'today');
+	pg_assert_same('view_visitor_report.php?ready=visitors_over_time&p=7d', pg_dashboard_v2_pipeline_visits_url(pg_dashboard_v2_pipeline_window(1, 0, $now)), '7 days');
+	pg_assert_same('view_visitor_report.php?ready=visitors_over_time&p=30d', pg_dashboard_v2_pipeline_visits_url(pg_dashboard_v2_pipeline_window(2, 0, $now)), '30 days');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/pipeline.php');
+	pg_assert_true(strpos($source, 'view_visitor_reports.php') === false, 'no box opens the saved reports list');
+}
