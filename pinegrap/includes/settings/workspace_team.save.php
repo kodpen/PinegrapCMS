@@ -94,6 +94,14 @@ if ($ws_calendar !== null) {
     foreach (ws_holidays_settings_refused($ws_calendar[0], $ws_calendar[1]) as $ws_field => $ws_sentence) {
         $liveform->mark_error(ws_holidays_settings_field($ws_calendar[0], $ws_field), $ws_sentence);
     }
+
+    // An address already kept for the same people is refused on its field
+    // too, before the rest of the pane is written (an address that is none
+    // is never known, so it is not marked twice).
+    if (($ws_calendar[0] === 'feed_add')
+        && (ws_holiday_feed_known($ws_calendar[1]['url'] ?? '', (int) ($ws_calendar[1]['department_id'] ?? 0), ws_holiday_feeds()) > 0)) {
+        $liveform->mark_error(ws_holidays_settings_field('feed_add', 'url'), lang('This calendar address is already added.'));
+    }
 }
 
 if ($liveform->check_form_errors()) {

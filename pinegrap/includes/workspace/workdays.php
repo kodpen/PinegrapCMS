@@ -517,6 +517,34 @@ function ws_holiday_feed_address($url)
 }
 
 /**
+ * The calendar address already kept for the same people: its id, or 0. The
+ * same address read twice for the company (or one department) stored its
+ * days twice, and a day left out on one row still counted from the other.
+ * The same address for another department is that department's own. Pure.
+ *
+ * @param mixed   $url           as typed (webcal:// reads as https://)
+ * @param int     $department_id 0 for the whole company
+ * @param array[] $feeds         rows with id, url, department_id (ws_holiday_feeds())
+ * @return int
+ */
+function ws_holiday_feed_known($url, $department_id, $feeds)
+{
+    $url = ws_holiday_feed_address($url);
+
+    if ($url === '') {
+        return 0;
+    }
+
+    foreach ((array) $feeds as $feed) {
+        if (((string) ($feed['url'] ?? '') === $url) && ((int) ($feed['department_id'] ?? 0) === (int) $department_id)) {
+            return (int) ($feed['id'] ?? 0);
+        }
+    }
+
+    return 0;
+}
+
+/**
  * Adds a calendar address and reads it.
  *
  * @param array $viewer
@@ -531,16 +559,20 @@ function ws_holiday_feed_add($viewer, $data)
         return array('ok' => false, 'error' => lang('Write the address of an iCal calendar (https://…).'), 'feed_id' => 0, 'events' => 0);
     }
 
-    $name = mb_substr(trim((string) ($data['name'] ?? '')), 0, 120);
-
-    if ($name === '') {
-        $name = (string) parse_url($url, PHP_URL_HOST);
-    }
-
     $department_id = (int) ($data['department_id'] ?? 0);
 
     if (($department_id > 0) && !ws_department($department_id)) {
         $department_id = 0;
+    }
+
+    if (ws_holiday_feed_known($url, $department_id, ws_holiday_feeds()) > 0) {
+        return array('ok' => false, 'error' => lang('This calendar address is already added.'), 'feed_id' => 0, 'events' => 0);
+    }
+
+    $name = mb_substr(trim((string) ($data['name'] ?? '')), 0, 120);
+
+    if ($name === '') {
+        $name = (string) parse_url($url, PHP_URL_HOST);
     }
 
     db("INSERT INTO ws_holiday_feeds (name, url, department_id, public_only, created_by, created_at, updated_at)
