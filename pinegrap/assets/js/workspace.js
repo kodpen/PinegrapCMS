@@ -26568,9 +26568,13 @@
                     return;
                 }
 
-                var row = el('button', 'ws-picker-item' + ((index === 0) ? (argMode ? ' ws-picker-next' : ' active') : '') + (item.flow ? ' ws-picker-flow-row' : '') + (item.wrap ? ' ws-picker-wrap' : '') + (item.tone ? ' ws-hash-row' : ''));
+                var row = el('button', 'ws-picker-item' + ((index === 0) ? (argMode ? ' ws-picker-next pg-chosen' : ' active') : '') + (item.flow ? ' ws-picker-flow-row' : '') + (item.wrap ? ' ws-picker-wrap' : '') + (item.tone ? ' ws-hash-row' : ''));
                 row.type = 'button';
                 row.setAttribute('role', 'option');
+
+                if (argMode && (index === 0)) {
+                    row.setAttribute('aria-selected', 'true');
+                }
 
                 // A record of the # list: its tile, two lines, the end.
                 if (item.tone) {
@@ -26874,6 +26878,8 @@
 
                     if (argMode) {
                         row.classList.toggle('ws-picker-next', index === this.pickerIndex);
+                        row.classList.toggle('pg-chosen', index === this.pickerIndex);
+                        row.setAttribute('aria-selected', (index === this.pickerIndex) ? 'true' : 'false');
                     }
 
                     // The chosen row stays in view, with its group's header
@@ -31539,8 +31545,12 @@
             }
 
             data.people.forEach(function (item) {
-                var row = el('button', 'ws-person-row' + (state.person_id === item.person.id ? ' active' : ''));
+                var row = el('button', 'ws-person-row' + (state.person_id === item.person.id ? ' active pg-chosen-fill' : ''));
                 row.type = 'button';
+
+                if (state.person_id === item.person.id) {
+                    row.setAttribute('aria-current', 'true');
+                }
                 row.appendChild(avatar(item.person));
 
                 var text = el('div', 'ws-grow');
@@ -33658,10 +33668,14 @@
             // is being read.
             var open = current && current.id === note.id;
             var unread = !open && !!note.unread;
-            var item = el('div', 'pg-list-row ws-nb-item' + (open ? ' is-chosen' : '') + (unread ? ' ws-nb-item-unread' : ''));
+            var item = el('div', 'pg-list-row ws-nb-item' + (open ? ' is-chosen pg-chosen' : '') + (unread ? ' ws-nb-item-unread' : ''));
 
             // Found again after a redraw (keyboard focus), in every section.
             item.dataset.noteId = String(note.id);
+
+            if (open) {
+                item.setAttribute('aria-current', 'true');
+            }
             var tile = el('span', 'pg-icon-tile ' + (note.access === 'owner' ? 'pg-tone-amber' : 'pg-tone-blue'));
             var main = el('div', 'pg-list-row-main');
 

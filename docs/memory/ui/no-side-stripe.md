@@ -17,10 +17,11 @@ description: No coloured bar on a card's or a row's left edge: the three looks t
 - `tools/check_look.php` keeps `bar` per sheet in `check_look_baseline.json`: a new bar fails, a removed one is a notice and `--update` lowers it. `php tools/check_look.php --bars assets/css/<file>.css` lists a sheet's bars by selector.
 
 ## Which places took the looks?
-- The Workspace's cards of a kind (SS2 #14761): `workspace/workspace-cards-of-a-kind.md`.
+- `ui/no-side-stripe-places.md`: the Workspace's cards of a kind (SS2 #14761) and the chosen items (SS3).
 
 ## What is the count now?
-- SS1 (2026-12-10): 58. After SS2: `backend.src.css` 17, `style_designer.css` 19, `workspace_guest.css` 2, `pg_visitors.src.css` 2 (`.pg-visitors-alert`), `ws_today.src.css` 2. Later steps take the rest down.
-- The Design examples screen draws no bar of its own; its "Workspace list row" pattern shows the Workspace's `.ws-channel-link.active`, which changes with that rule.
+- SS1 (2026-12-10): 58. After SS3: `backend.src.css` 12, `style_designer.css` 19, `workspace_guest.css` 2, `pg_visitors.src.css` 2 (`.pg-visitors-alert`), `ws_today.src.css` 2. Later steps take the rest down.
+- Left in `backend.src.css` outside SS4's list: `.ws-side-subgroup`, `.ws-fwd`, `.ws-msg-quote:hover`, a keyframe (`0%, 35%`) and the list tables' shown row (owner's answer awaited).
+- The Design examples screen draws no bar of its own; its "Workspace list row" pattern shows the side menu's `.ws-channel-link.active` (raised fill, no edge).
 
-Related: docs/memory/ui/look-check.md, docs/memory/ui/look-design-examples.md
+Related: docs/memory/ui/no-side-stripe-places.md, docs/memory/ui/look-check.md, docs/memory/ui/look-design-examples.md

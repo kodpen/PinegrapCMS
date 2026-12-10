@@ -177,7 +177,8 @@ function test_workspace_note_list_row_is_a_list_row()
 	$main = workspace_note_list_test_source('assets/js/workspace.js');
 	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
-	pg_assert_contains("el('div', 'pg-list-row ws-nb-item' + (open ? ' is-chosen' : '')", $main);
+	pg_assert_contains("el('div', 'pg-list-row ws-nb-item' + (open ? ' is-chosen pg-chosen' : '')", $main, 'the open note takes the Chosen item look');
+	pg_assert_contains("item.setAttribute('aria-current', 'true');", $main, 'the open note is named to a screen reader');
 	pg_assert_contains("el('span', 'pg-list-row-quick')", $main, 'the ⋯ sits in the quick actions');
 	pg_assert_contains("el('div', 'pg-list-row-text ws-nb-item-excerpt', note.excerpt)", $main, 'the two-line excerpt');
 	pg_assert_contains("el('span', 'pg-unread-dot ws-nb-item-dot')", $main, 'the unread dot');
@@ -190,9 +191,9 @@ function test_workspace_note_list_row_is_a_list_row()
 
 	$rule = substr($css, $at, (int) strpos($css, '}', (int) $at) - $at);
 
-	pg_assert_contains('background: var(--pg-thumb);', $rule, 'the raised fill');
 	pg_assert_contains('border-radius: var(--pg-radius-chip);', $rule, 'rounded, no square edge');
-	pg_assert_contains('box-shadow: inset 3px 0 0 var(--pg-accent), var(--pg-thumb-shadow);', $rule, 'the 3 px accent line');
+	pg_assert_false(strpos($rule, 'box-shadow') !== false, 'no accent line on its edge: .pg-chosen draws the fill and frame');
+	pg_assert_false(strpos($rule, 'background') !== false, 'no fill of its own');
 	pg_assert_false(strpos($css, '.ws-nb-item.active') !== false, 'no rule for the old filled box');
 	pg_assert_same(1, substr_count($css, "\n.pg-list-row {"), 'one definition of the list row');
 }

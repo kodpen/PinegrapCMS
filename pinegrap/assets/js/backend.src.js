@@ -9727,6 +9727,13 @@ function initSettingsNav() {
             var on = link.getAttribute('data-pgset') === id;
 
             link.classList.toggle('is-active', on);
+            link.classList.toggle('pg-chosen-fill', on);
+
+            if (on) {
+                link.setAttribute('aria-current', 'true');
+            } else {
+                link.removeAttribute('aria-current');
+            }
 
             if (on && toggleText) {
                 toggleText.textContent = link.textContent.trim();

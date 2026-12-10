@@ -4,7 +4,7 @@ description: My Notes after the redraw, checked against the sheet at 1440, 1024 
 ---
 
 ## What was checked?
-- Measured on a sandbox at 1440, 1024 and 390 px in both themes: list card 372 px / 300 px, 20 px / 16 px between the cards, both heads 46 px, bands 34 px, tile 28 px, the open row's tint and 3 px edge, the hairlines, sticky list: as drawn.
+- Measured on a sandbox at 1440, 1024 and 390 px in both themes: list card 372 px / 300 px, 20 px / 16 px between the cards, both heads 46 px, bands 34 px, tile 28 px, the open row's tint (since SS3 the "Chosen item" fill and frame, `workspace-notes-list-layout.md`), the hairlines, sticky list: as drawn.
 - The no-match search reads as board C draws it (said in the list card, the open note kept); a shared note opens with its blue tile in Shared with me.
 
 ## What was fixed?

@@ -1,6 +1,6 @@
 ---
 name: workspace-notes-list-layout
-description: My Notes list: a card beside the note card (widths, sticky, own scroll), its head, each note a .pg-list-row with a hairline, the open row's 3 px edge, bands that fold, the order
+description: My Notes list: a card beside the note card (widths, sticky, own scroll), its head, each note a .pg-list-row with a hairline, the open row's chosen look, bands that fold, the order
 ---
 
 ## How wide is the note list?
@@ -18,7 +18,7 @@ description: My Notes list: a card beside the note card (widths, sticky, own scr
 - Under it the two-line excerpt (`.pg-list-row-text`) and `.ws-nb-item-meta`: the time first (kept off the head so the title has it, #5194), then the faces or owner, the channel and the Claude tag. A read note is not dimmed; an unread one has the dot and a heavier title (`--pg-weight-title`), never a tint.
 
 ## How does the open note look in the list?
-- It is the chosen row, `.is-chosen` (RL10, board L4): set in 6 px with `--pg-radius-chip` corners, the raised fill (`--pg-thumb`, `--pg-thumb-shadow`) and a 3 px accent line (`inset 3px 0 0 var(--pg-accent)`, mirrored in RTL) following the corner. Its text stays put (padding less 6 px). The screen is `.pg-round`.
+- It is the chosen row, `.is-chosen` with `.pg-chosen` and `aria-current="true"` (SS3): set in 6 px with `--pg-radius-chip` corners, Design examples' "Chosen item" (accent fill and 1 px frame, `ui/no-side-stripe.md`), no start line. Its text stays put (padding less 6 px). The screen is `.pg-round`.
 
 ## How do the sections and folders fold?
 - My notes and Shared with me each stand under a band across the card (34 px, a line under it) holding the group label (#12109): `PGWsNoteList.section()` in `assets/js/workspace_note_list.js` draws an `h2` holding a `button.pg-group-label.ws-nb-fold` (chevron, name, `.pg-group-label-count`) over `.ws-nb-section-body`.

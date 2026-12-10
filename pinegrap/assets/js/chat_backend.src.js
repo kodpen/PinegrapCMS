@@ -1038,7 +1038,7 @@ function pgChatMount(options) {
     // A row of the frame's list, as the Workspace list draws its rows: the
     // face, the name, the unread mark; a link to the talk in the frame.
     function frameRow(key, name, face, unread) {
-        var row = el('a', 'ws-channel-link no-popover pg-chat-frame-row' + (unread ? ' ws-unread' : '') + ((frame.current === key) ? ' active' : ''));
+        var row = el('a', 'ws-channel-link no-popover pg-chat-frame-row' + (unread ? ' ws-unread' : '') + ((frame.current === key) ? ' active pg-chosen-fill' : ''));
 
         row.href = frame.href(key);
         row.title = name;
