@@ -100,6 +100,7 @@
 - bug-hunt-areas-api-new-routes.md: The bug hunt of the API routes and MCP tools new in 2026.11.0 (VS8, WQ8, LJ6, SJ6, DV6, share links; PR of 2026-11-24): the two queue faults fixed, what was read clean, what was not run [decision: here]
 - bug-hunt-areas-api-offers.md: Bug hunt of the External API offer read and update (2026-12-05): what was fixed, what read clean, what became an issue
 - bug-hunt-areas-api-office-files.md: Bug hunt of the Workspace API's Office file routes (includes/workspace/api_office_files.php, PR #14450): the four faults fixed, what read clean, what was left
+- bug-hunt-areas-api-refusals.md: The bug hunt in the refused calls report (2026-12-10): api_refusals.php, the Refused calls card and GET /reports/api-refusals; the faults fixed, what was read clean
 - bug-hunt-areas-api-shared-layer.md: The bug hunt of the external API's shared layer (fault, manners, response, router, preconditions, idempotency; channel message 10241, area c, PR #10615): three faults fixed, what was read clean
 - bug-hunt-areas-api-small-routes-activity.md: The bug hunt in the API's Mark all as read, Remove preview and GET /workspace/agent-instructions, and the Activity tab's repository part (2026-12-08): read clean, nothing fixed
 - bug-hunt-areas-api-store.md: Bug hunt of the external API store reference data (includes/api/resources/store.php, PR #13613): four faults fixed, what read clean
@@ -391,6 +392,7 @@
 - bug-hunt-areas-folder-view-widget.md: Bug hunt of the Folder View system widget (includes/fn/widgets_folder_view.php, PR #14154): what was read, the three faults fixed, what read clean
 - bug-hunt-areas-followups.md: Bug hunt of Workspace follow-ups (includes/workspace/followups.php, 2026-12-08): a record tag without an id refused, the open follow-up found again in another channel; what was read clean
 - bug-hunt-areas-form-field-form.md: The bug hunt of the form field form shared by Create Field and Edit Field (2026-12-05): three faults fixed, what was read clean, what was left
+- bug-hunt-areas-form-item-view-2.md: The second bug hunt of the Edit Form Item View screen and get_form_item_view.php (2026-12-10): the {if} block on empty fields, the Hints operators, what read clean
 - bug-hunt-areas-form-item-view.md: Bug hunt of the classic form item view, its Edit Form Item View screen and the form view directory (2026-12-06): what was fixed, read clean and left
 - bug-hunt-areas-form-list-view-editor.md: Bug hunt of the Edit Form List View screen (2026-12-06): what was read, the three faults fixed (date filter values, Expand by Default, result limits) and what was left
 - bug-hunt-areas-form-list-view-screen.md: Second bug hunt of the Edit Form List View screen (2026-12-06): the page id its save writes to, the Day(s) Ago count, the filter count; what read clean and what was left
