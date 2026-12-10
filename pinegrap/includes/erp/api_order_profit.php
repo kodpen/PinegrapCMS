@@ -109,6 +109,24 @@ function erp_api_order_profit_present($order_id, $profit, $costs)
     return $out;
 }
 
+/**
+ * The order's profit row as the Profit card counts it: none for an order that
+ * is no finished sale (cancelled, still open), even while the row worked out
+ * before it was cancelled waits for the recheck. Pure.
+ *
+ * @param string     $status  orders.status
+ * @param array|null $profit  erp_order_profit row
+ * @return array|null
+ */
+function erp_api_order_profit_counted($status, $profit)
+{
+    if (!is_array($profit) || !in_array((string) $status, erp_order_billable_statuses(), true)) {
+        return null;
+    }
+
+    return $profit;
+}
+
 // What erp_api_order_profit_present() returns, declared for the OpenAPI document.
 function erp_api_order_profit_schema()
 {
@@ -146,9 +164,11 @@ function erp_api_order_profit_schema()
  * @param float|null $target    The target margin
  * @param array      $accounts    erp_profitability_accounts()
  * @param int        $product_id  The product asked for, 0 for all
+ * @param array|null $channel_orders  channel => orders, erp_api_profitability_channel_orders_sql();
+ *                                    null adds up the groups (right for one product only)
  * @return array
  */
-function erp_api_profitability_present($report, $evens, $limit, $target, $accounts, $product_id)
+function erp_api_profitability_present($report, $evens, $limit, $target, $accounts, $product_id, $channel_orders = null)
 {
     $channels = array();
 
@@ -156,7 +176,8 @@ function erp_api_profitability_present($report, $evens, $limit, $target, $accoun
         $channels[] = array_merge(array(
             'channel' => (string) $channel,
             'name' => erp_profitability_channel_label($channel, $accounts),
-            'orders' => (int) $figures['orders'],
+            // The groups count an order of two products twice.
+            'orders' => is_array($channel_orders) ? (int) ($channel_orders[$channel] ?? 0) : (int) $figures['orders'],
             'units' => (float) $figures['units'],
         ), erp_api_profit_figures_out($figures));
     }
@@ -194,7 +215,9 @@ function erp_api_profitability_present($report, $evens, $limit, $target, $accoun
         'channel' => ((string) $report['channel'] !== '') ? (string) $report['channel'] : null,
         'product_id' => ((int) $product_id > 0) ? (int) $product_id : null,
         'target_margin' => ($target === null) ? null : (float) $target,
-        'orders' => (int) $report['orders'],
+        // One product's orders, not the period's: an order has one channel
+        // and a group counts it once, so its groups add up to them.
+        'orders' => ((int) $product_id > 0) ? (int) $report['totals']['all']['orders'] : (int) $report['orders'],
         'capped' => (bool) $report['capped'],
         'uncomputed' => (int) $report['uncomputed'],
         'totals' => array_merge(array(
@@ -204,6 +227,28 @@ function erp_api_profitability_present($report, $evens, $limit, $target, $accoun
         'products' => $products,
         'products_count' => count((array) $report['groups']),
     );
+}
+
+/**
+ * The SQL counting each channel's orders the report reads: the same period,
+ * finished orders and first ERP_PROFITABILITY_MAX_ORDERS rows as
+ * erp_profitability_report(). Pure.
+ *
+ * @param string $from     Y-m-d
+ * @param string $to       Y-m-d
+ * @param string $channel  '' for all, web or marketplace:<id>
+ * @return string  rows: channel, orders
+ */
+function erp_api_profitability_channel_orders_sql($from, $to, $channel)
+{
+    $start = (int) strtotime($from . ' 00:00:00');
+    $end = (int) strtotime($to . ' 00:00:00 +1 day');
+
+    return "SELECT counted.channel, COUNT(*) AS orders FROM (SELECT erp_order_profit.channel
+        " . erp_profitability_profit_from($start, $end, $channel) . "
+        ORDER BY erp_order_profit.order_date ASC, erp_order_profit.order_id ASC
+        LIMIT " . ERP_PROFITABILITY_MAX_ORDERS . ") AS counted
+        GROUP BY counted.channel";
 }
 
 // What erp_api_profitability_present() returns, declared for the OpenAPI document.
@@ -263,20 +308,22 @@ function erp_api_orders_profit($params)
 
     $order_id = (int) $params['id'];
 
-    if (db_value("SELECT id FROM orders WHERE id = '" . $order_id . "' LIMIT 1") === null) {
+    $order = db_item("SELECT id, status FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
+
+    if (!is_array($order)) {
         api_fail_not_found(lang('Order'));
     }
 
-    $profit = db_item("SELECT order_id, channel, state, stale, revenue, cost_product, cost_payment, cost_marketplace,
-            cost_shipping, cost_other, net, margin
-        FROM erp_order_profit WHERE order_id = '" . $order_id . "' LIMIT 1");
+    $profit = erp_api_order_profit_counted($order['status'], db_item("SELECT order_id, channel, state, stale, revenue,
+            cost_product, cost_payment, cost_marketplace, cost_shipping, cost_other, net, margin
+        FROM erp_order_profit WHERE order_id = '" . $order_id . "' LIMIT 1"));
 
     $costs = is_array($profit)
         ? (array) db_items("SELECT kind, source, source_ref, amount FROM erp_order_costs
             WHERE order_id = '" . $order_id . "' ORDER BY FIELD(kind, 'product', 'payment', 'marketplace', 'shipping', 'other'), id ASC")
         : array();
 
-    api_ok(erp_api_order_profit_present($order_id, is_array($profit) ? $profit : null, $costs));
+    api_ok(erp_api_order_profit_present($order_id, $profit, $costs));
 }
 
 function erp_api_profitability($params)
@@ -296,5 +343,15 @@ function erp_api_profitability($params)
     $report = erp_profitability_for_product(erp_profitability_report($period['from'], $period['to'], $channel), $product_id);
     $evens = erp_profitability_break_evens(date('Y-m-d'), $target);
 
-    api_ok(erp_api_profitability_present($report, $evens, (int) ($params['limit'] ?? 50), $target, erp_profitability_accounts(), $product_id));
+    $channel_orders = null;
+
+    if ($product_id <= 0) {
+        $channel_orders = array();
+
+        foreach ((array) db_items(erp_api_profitability_channel_orders_sql($period['from'], $period['to'], $channel)) as $row) {
+            $channel_orders[(string) $row['channel']] = (int) $row['orders'];
+        }
+    }
+
+    api_ok(erp_api_profitability_present($report, $evens, (int) ($params['limit'] ?? 50), $target, erp_profitability_accounts(), $product_id, $channel_orders));
 }

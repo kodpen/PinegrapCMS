@@ -140,3 +140,62 @@ function test_erp_order_profit_api_profitability_filters()
 	pg_assert_same(null, $out['products'][1]['break_even']['price'], 'no 90-day sales: no break-even');
 	pg_assert_same(15.0, $out['target_margin'], 'target margin');
 }
+
+function test_erp_order_profit_api_order_not_a_finished_sale()
+{
+	$profit = array('order_id' => '7', 'net' => '2000');
+
+	// The Profit card shows nothing for an order that is no finished sale,
+	// even while the row worked out before it was cancelled waits for the
+	// recheck; the route answers it as not computed.
+	pg_assert_same($profit, erp_api_order_profit_counted('complete', $profit), 'a complete order keeps its row');
+	pg_assert_same($profit, erp_api_order_profit_counted('exported', $profit), 'an exported order keeps its row');
+	pg_assert_same(null, erp_api_order_profit_counted('cancelled', $profit), 'a cancelled order has no profit');
+	pg_assert_same(null, erp_api_order_profit_counted('incomplete', $profit), 'an open cart has no profit');
+	pg_assert_same(null, erp_api_order_profit_counted('complete', null), 'no row: not computed');
+	pg_assert_same(null, erp_api_order_profit_counted('complete', false), 'a failed read: not computed');
+}
+
+function test_erp_order_profit_api_profitability_product_orders()
+{
+	$groups = array(
+		erp_order_profit_api_test_group(10, 'web', 1000, 300),
+		erp_order_profit_api_test_group(11, 'web', 500, -50),
+		erp_order_profit_api_test_group(10, 'marketplace:3', 2000, 100),
+	);
+	$groups[1]['orders'] = 5;
+	$report = array('from' => '2026-11-01', 'to' => '2026-11-30', 'channel' => '', 'groups' => $groups,
+		'totals' => erp_profitability_totals($groups), 'orders' => 6, 'capped' => false, 'products' => array(), 'uncomputed' => 0);
+
+	// An order has one channel and a group counts it once, so one product's
+	// groups add up to the orders it was sold in.
+	$out = erp_api_profitability_present(erp_profitability_for_product($report, 10), array(), 50, null, array(), 10);
+	pg_assert_same(2, $out['orders'], 'the orders of the product asked for');
+
+	$out = erp_api_profitability_present($report, array(), 50, null, array(), 0);
+	pg_assert_same(6, $out['orders'], 'every product: the period\'s orders');
+}
+
+function test_erp_order_profit_api_profitability_channel_orders()
+{
+	// One web order of two products: each product's group counts it.
+	$groups = array(
+		erp_order_profit_api_test_group(10, 'web', 1000, 300),
+		erp_order_profit_api_test_group(11, 'web', 500, 50),
+		erp_order_profit_api_test_group(10, 'marketplace:3', 2000, 100),
+	);
+	$report = array('from' => '2026-11-01', 'to' => '2026-11-30', 'channel' => '', 'groups' => $groups,
+		'totals' => erp_profitability_totals($groups), 'orders' => 2, 'capped' => false, 'products' => array(), 'uncomputed' => 0);
+
+	$out = erp_api_profitability_present($report, array(), 50, null, array(), 0, array('web' => 1, 'marketplace:3' => 1));
+	$orders = array();
+	foreach ($out['channels'] as $row) {
+		$orders[$row['channel']] = $row['orders'];
+	}
+	pg_assert_same(array('web' => 1, 'marketplace:3' => 1), $orders, 'each channel counts an order once');
+
+	$sql = erp_api_profitability_channel_orders_sql('2026-11-01', '2026-11-30', '');
+	pg_assert_true(strpos($sql, 'GROUP BY counted.channel') !== false, 'counted by channel');
+	pg_assert_true(strpos($sql, 'LIMIT ' . ERP_PROFITABILITY_MAX_ORDERS . ')') !== false, 'the orders the report reads');
+	pg_assert_true(strpos($sql, erp_profitability_profit_from(strtotime('2026-11-01 00:00:00'), strtotime('2026-11-30 00:00:00 +1 day'), '')) !== false, 'the report\'s period and finished orders');
+}
