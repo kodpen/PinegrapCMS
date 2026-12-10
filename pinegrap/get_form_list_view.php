@@ -2952,11 +2952,13 @@ function get_form_list_view($properties) {
             // loop through all conditional
             foreach ($operators as $operator) {
                 $whole_string = $operator[0];
-                $operator_string = $operator[4];
-                $positive_string = $operator[8];
-                $negative_string = $operator[10];
+                // A block without {else} has no tenth group, and PREG_SET_ORDER
+                // leaves trailing groups that did not take part out of the set.
+                $operator_string = $operator[4] ?? '';
+                $positive_string = $operator[8] ?? '';
+                $negative_string = $operator[10] ?? '';
                 $field_name = mb_strtolower($operator[2]);
-                $secondary_field_val = $operator[6];
+                $secondary_field_val = $operator[6] ?? '';
                 
                 // assume that the field name is not valid, until we find out otherwise
                 // we don't want to replace the conditional if the field name is not valid,
@@ -3003,78 +3005,13 @@ function get_form_list_view($properties) {
                     } else {
                         $select_name = 'field_' . $field_id;
                     }
-                    //supported operators.
-                    switch($operator_string){
-                        case "=":
-                        case "==":
-                            if($form[$select_name] == $secondary_field_val){
-                              $form['content'] = str_replace($whole_string, $positive_string, $form['content']);
-                            }else{
-                              $form['content'] = str_replace($whole_string, $negative_string, $form['content']);
-                            }
-                            break;
-                        case "===":
-                            if($form[$select_name] === $secondary_field_val){
-                              $form['content'] = str_replace($whole_string, $positive_string, $form['content']);
-                            }else{
-                              $form['content'] = str_replace($whole_string, $negative_string, $form['content']);
-                            }
-                            break;
-                        case "!=":
-                            if($form[$select_name] != $secondary_field_val){
-                              $form['content'] = str_replace($whole_string, $positive_string, $form['content']);
-                            }else{
-                              $form['content'] = str_replace($whole_string, $negative_string, $form['content']);
-                            }
-                            break;
-                        case "<>":
-                            if($form[$select_name] <> $secondary_field_val){
-                              $form['content'] = str_replace($whole_string, $positive_string, $form['content']);
-                            }else{
-                              $form['content'] = str_replace($whole_string, $negative_string, $form['content']);
-                            }
-                            break;
-                        case "!==":
-                            if($form[$select_name] !== $secondary_field_val){
-                              $form['content'] = str_replace($whole_string, $positive_string, $form['content']);
-                            }else{
-                              $form['content'] = str_replace($whole_string, $negative_string, $form['content']);
-                            }
-                            break;
-                        case "<":
-                            if($form[$select_name] < $secondary_field_val){
-                              $form['content'] = str_replace($whole_string, $positive_string, $form['content']);
-                            }else{
-                              $form['content'] = str_replace($whole_string, $negative_string, $form['content']);
-                            }
-                            break;
-                        case ">":
-                            if($form[$select_name] > $secondary_field_val){
-                              $form['content'] = str_replace($whole_string, $positive_string, $form['content']);
-                            }else{
-                              $form['content'] = str_replace($whole_string, $negative_string, $form['content']);
-                            }
-                            break;
-                        case "<=":
-                            if($form[$select_name] <= $secondary_field_val){
-                              $form['content'] = str_replace($whole_string, $positive_string, $form['content']);
-                            }else{
-                              $form['content'] = str_replace($whole_string, $negative_string, $form['content']);
-                            }
-                            break;
-                        case ">=":
-                            if($form[$select_name] >= $secondary_field_val){
-                              $form['content'] = str_replace($whole_string, $positive_string, $form['content']);
-                            }else{
-                              $form['content'] = str_replace($whole_string, $negative_string, $form['content']);
-                            }
-                            break;
-                       
-                        default:
-                            //default is do not output.
-                            $form['content'] = str_replace($whole_string, '', $form['content']);
-                            break;
-                    }                   
+                    // A field left empty has no value here and compares as ''.
+                    $holds = pg_form_item_view_if_holds($form[$select_name] ?? '', $operator_string, $secondary_field_val);
+                    if ($holds === null) {
+                        $form['content'] = str_replace($whole_string, '', $form['content']);
+                    } else {
+                        $form['content'] = str_replace($whole_string, $holds ? $positive_string : $negative_string, $form['content']);
+                    }
                 }     
             }
 

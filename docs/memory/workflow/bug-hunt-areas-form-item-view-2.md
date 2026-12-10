@@ -16,7 +16,7 @@ module: forms
 - On the page: the `[[...||...]]` conditional, `%%...%%` formats, the check box pair, the in-place edit form's field list, the Back and Edit links.
 
 ## What was left?
-- The form list view has the same `{if}` faults and the same `<=>` in its Hints: #14873.
+- The form list view had the same `{if}` faults and the same `<=>` in its Hints; fixed the same way in #14873 (`get_form_list_view.php`, `edit_form_list_view.php`).
 
 ## What was not run?
 - No database or sandbox: the rule is a pure function with unit tests; the Hints change is one line of text in a dialog, so no screen was opened.

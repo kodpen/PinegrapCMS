@@ -56,3 +56,16 @@ function test_form_item_view_if_hints_list_known_operators()
 	pg_assert_true(strpos($screen, '"<=>"') === false, 'the Hints do not offer <=>');
 	pg_assert_contains('"<=",">="', $screen, 'the Hints keep the operators the page knows');
 }
+
+// The form list view compares through the same rule and offers the same
+// operators in its Hints.
+function test_form_list_view_if_uses_shared_rule()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_form_list_view.php');
+	pg_assert_contains('pg_form_item_view_if_holds($form[$select_name] ?? \'\'', $page, 'an empty field compares as empty text');
+	pg_assert_contains('$negative_string = $operator[10] ?? \'\';', $page, 'a block without {else} reads no missing group');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_form_list_view.php');
+	pg_assert_true(strpos($screen, '"<=>"') === false, 'the Hints do not offer <=>');
+	pg_assert_contains('"<=",">="', $screen, 'the Hints keep the operators the page knows');
+}
