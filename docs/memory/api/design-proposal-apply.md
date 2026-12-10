@@ -8,7 +8,7 @@ description: POST /design/proposals/{id}/apply: an application applies its own w
 - Route `design.proposals.apply`, scope `design:write`, dry run, answers `DesignProposal` (status `applied`, `applied_to` page).
 
 ## Which proposals may an application apply?
-- `pg_design_ai_app_apply_refusal($row, $app_id, $owner_id)` in `includes/designer_ai.php`, '' when it may: the row's `app_id` is the caller's, `agent` is `app`, no `request_id` (a workspace request belongs to the person who asked), `requested_by` is the owner, `status` pending, and `pg_design_ai_ops_words_only()` holds.
+- `pg_design_ai_app_apply_refusal($row, $app_id, $owner_id)` in `includes/designer_ai.php`, '' when it may: the row's `app_id` is the caller's, `agent` is `app`, no `request_id` (a proposal of a request's set, `pg_design_ai_proposal_in_set()`, belongs to the person who asked; `designer/designer-assistant-site-set.md`), `requested_by` is the owner, `status` pending, and `pg_design_ai_ops_words_only()` holds.
 - Words only: every operation is `replace_text`, or `update` whose keys are only `op`, `node` and `text`. Any other key (even an empty `classes`), and every other operation, is a layout change.
 - And against the page as it is now, `pg_design_ai_ops_keep_markup()`: an update's text on a content element keeps the element's tags with their attributes, in order, as `pg_design_ai_clean_inline()` keeps them. A new or changed link, class or style, or a link taken away, is 409 `proposal_not_words` (#13135; before, a words-only update could put `<a href>`, `class` or `style` on the live page with no designer).
 - The owner must still be a full designer (`api_design_designer_or_fail()`, 403 `forbidden`).
