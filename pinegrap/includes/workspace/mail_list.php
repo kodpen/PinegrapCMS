@@ -425,7 +425,9 @@ function ws_mail_list_rows_html($rows, $filters, $now, $open = 0)
         $current = (((int) $open > 0) && ((int) $row['id'] === (int) $open)) ? ' aria-current="true"' : '';
 
         $html .= '<a href="' . h($url) . '" class="' . $classes . '"' . $current . ' data-ws-mail-row="' . (int) $row['id'] . '">'
-            . '<span class="ws-mail-row-head"><span class="ws-mail-who">' . h($who) . '</span>'
+            . '<span class="ws-mail-row-head">'
+            . (!empty($row['unread']) ? '<span class="pg-unread-dot" aria-hidden="true"></span>' : '')
+            . '<span class="ws-mail-who">' . h($who) . '</span>'
             . (!empty($row['unread']) ? '<span class="visually-hidden">' . h(lang('Unread')) . '</span>' : '')
             . (((int) ($row['mails'] ?? 0) > 1) ? '<span class="ws-count" title="' . h(lang('E-mails')) . '">' . (int) $row['mails'] . '</span>' : '')
             . '<span class="ws-mail-time">' . h(ws_time_label($last)) . '</span></span>'

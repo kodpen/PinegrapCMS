@@ -105,6 +105,7 @@ function test_workspace_mail_list_rows_html()
 
 	pg_assert_contains('<a href="messages_mail.php?conversation=4" class="ws-mail-row ws-mail-unread ws-mail-overdue" data-ws-mail-row="4">', $html, 'opens the mail on this screen');
 	pg_assert_same(false, strpos($html, 'workspace.php?channel='), 'never a channel');
+	pg_assert_contains('<span class="ws-mail-row-head"><span class="pg-unread-dot" aria-hidden="true"></span><span class="ws-mail-who">', $html, 'an unread row starts with the accent dot, no edge');
 	pg_assert_contains('class="ws-mail-row ws-mail-unread ws-mail-overdue" aria-current="true" data-ws-mail-row="4">',
 		ws_mail_list_rows_html(array(workspace_mail_list_test_row()), workspace_mail_list_test_filters(), 100000, 4), 'the row whose mail is open');
 	pg_assert_contains('href="messages_mail.php?view=sent&amp;before=500-9&amp;conversation=4"',

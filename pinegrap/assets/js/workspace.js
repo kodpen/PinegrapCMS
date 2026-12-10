@@ -169,6 +169,19 @@
         return node;
     }
 
+    // A state where there is no room for its word (Look A's "State badge"):
+    // the 8 px dot in the state's tone, the word as its accessible name and
+    // its tooltip.
+    function stateDot(tone, word) {
+        var dot = el('span', 'pg-state-dot ' + tone);
+
+        dot.setAttribute('role', 'img');
+        dot.setAttribute('aria-label', word);
+        dot.title = word;
+
+        return dot;
+    }
+
     function icon(name, extra) {
         // The Design Canvas's drawn icon (CFG.canvas_icon, server markup).
         if ((name === 'pg-design-canvas') && CFG && CFG.canvas_icon) {
@@ -11384,6 +11397,9 @@
             customerPicker: eventCustomerPicker,
             planItem: featurePlanItem,
             statusName: function (status) { return BOOT.statuses[status] || ''; },
+            // A task's priority word (BOOT.priorities) and the state's dot.
+            priorityName: function (priority) { return (BOOT.priorities || {})[priority] || ''; },
+            stateDot: stateDot,
             dmy: dmy,
             // The team (ws_team_members()), for a picker of its own people.
             team: function () { return (BOOT && BOOT.people) || []; },
@@ -13529,7 +13545,7 @@
                 head.appendChild(el('span', 'ws-today-row-title', task.title));
 
                 if (hot) {
-                    head.appendChild(el('span', 'ws-priority ws-priority-' + task.priority, (BOOT.priorities || {})[task.priority] || task.priority));
+                    head.appendChild(el('span', 'pg-pill ws-priority ' + (task.priority === 'urgent' ? 'pg-tone-rose' : 'pg-tone-amber'), (BOOT.priorities || {})[task.priority] || task.priority));
                 }
 
                 text.appendChild(head);
@@ -16665,10 +16681,10 @@
                 main.appendChild(window.PGWsApprovals.card(message, self, featureHelpers()));
             }
 
-            // A status update's colour, or a check-in's card
+            // A status update's state line, or a check-in's card
             // (workspace_status.js).
             if (message.status_card && window.PGWsStatus) {
-                var statusCard = window.PGWsStatus.card(message, self, featureHelpers(), node);
+                var statusCard = window.PGWsStatus.card(message, self, featureHelpers());
 
                 if (statusCard) {
                     main.appendChild(statusCard);
@@ -29720,9 +29736,9 @@
             }
 
             if (task.priority === 'urgent' || task.priority === 'high') {
-                // The same badge as the Today card: high in the warning
-                // colour, urgent in the danger colour.
-                row.appendChild(el('span', 'ws-priority ws-priority-' + task.priority, BOOT.priorities[task.priority]));
+                // The same badge as the Today card (the kit's .pg-pill with
+                // the priority's word): high amber, urgent rose.
+                row.appendChild(el('span', 'pg-pill ws-priority ' + (task.priority === 'urgent' ? 'pg-tone-rose' : 'pg-tone-amber'), BOOT.priorities[task.priority]));
             }
 
             row.appendChild(avatarStack('', task.assignees, 4));
@@ -30586,8 +30602,16 @@
                             return;
                         }
 
-                        var item = button('ws-board-item' + (task.due ? ' ws-item-due' : '') + (task.priority === 'urgent' ? ' ws-item-urgent' : ''), task.title);
+                        var item = button('ws-board-item' + (task.due ? ' ws-item-due' : ''), task.title);
                         item.title = task.title + ' · ' + t('minutes_short', task.minutes) + (task.estimated ? '' : ' · ' + t('not_estimated'));
+
+                        // An urgent card in the narrow column: the state's
+                        // dot before the title, its word as name and tooltip.
+                        if (task.priority === 'urgent') {
+                            var urgentWord = (BOOT.priorities || {}).urgent || task.priority;
+                            item.insertBefore(stateDot('pg-tone-rose', urgentWord), item.firstChild);
+                            item.title += ' · ' + urgentWord;
+                        }
 
                         // The labels' tone dots before the title, which the
                         // cell cuts with three dots.
@@ -31025,14 +31049,22 @@
         // this piece carries the title (the first day, and the first day of
         // every week row it reaches).
         function taskChip(task, seg) {
-            var chip = el('button', 'ws-cal-task' + (task.upcoming ? ' ws-cal-upcoming' : '') + (task.waits_for ? ' ws-cal-waits' : '') + (task.overdue ? ' ws-cal-late' : '') + (task.open ? '' : ' ws-cal-closed') + ((task.priority === 'urgent' || task.priority === 'high') ? ' ws-cal-hot' : '')
+            var chip = el('button', 'ws-cal-task' + (task.upcoming ? ' ws-cal-upcoming' : '') + (task.waits_for ? ' ws-cal-waits' : '') + (task.overdue ? ' ws-cal-late' : '') + (task.open ? '' : ' ws-cal-closed')
                 + (seg ? ' ws-cal-span' + (seg.left ? ' ws-cal-span-l' : '') + (seg.right ? ' ws-cal-span-r' : '') + (seg.label ? '' : ' ws-cal-span-rest') : ''));
             chip.type = 'button';
+
+            var hot = (task.priority === 'urgent' || task.priority === 'high');
+            var hotWord = hot ? ((BOOT.priorities || {})[task.priority] || task.priority) : '';
 
             if (seg && !seg.label) {
                 chip.appendChild(el('span', 'ws-cal-task-title visually-hidden', task.title));
             } else {
                 chip.appendChild(task.upcoming ? icon('bi-arrow-repeat') : el('span', 'ws-status-dot ws-s-' + task.status));
+
+                // A high or urgent task: the state's dot before the title.
+                if (hot) {
+                    chip.appendChild(stateDot(task.priority === 'urgent' ? 'pg-tone-rose' : 'pg-tone-amber', hotWord));
+                }
                 chip.appendChild(el('span', 'ws-cal-task-title', task.title));
 
                 var calDots = window.PGWsTaskLabels ? window.PGWsTaskLabels.dots(task.labels) : null;
@@ -31047,6 +31079,7 @@
             chip.title = task.upcoming
                 ? comingText(task) + ' · ' + task.title + (task.people && task.people.length ? ' · ' + peopleNames(task.people) : '') + '\n' + t('upcoming_hint')
                 : task.number + ' · ' + task.title + (task.people && task.people.length ? ' · ' + peopleNames(task.people) : '') + ' · ' + BOOT.statuses[task.status]
+                    + (hot ? ' · ' + hotWord : '')
                     + (task.span_start ? '\n' + t('task_span', dmy(task.span_start), dmy(task.span_end)) : '');
             chip.addEventListener('click', function (event) {
                 event.stopPropagation();

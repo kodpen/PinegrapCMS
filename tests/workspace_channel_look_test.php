@@ -212,7 +212,9 @@ function test_workspace_channel_panes_decisions_are_one_list()
 	pg_assert_false(strpos($css, '.ws-pane-decisions > .ws-msg-decision') !== false, 'no green start edge on a decision');
 	pg_assert_false(strpos($css, '.ws-pane-decisions > .ws-msg-note') !== false, 'no blue one on a note');
 	pg_assert_false((bool) preg_match('/\.ws-pane-decisions[^{]*\{[^}]*border-(inline-start|left)/', $css), 'no coloured start edge on the tab at all');
-	pg_assert_contains('border-left: 3px solid var(--pg-success);', workspace_channel_look_block($css, '.ws-msg-status'), 'a status update in the conversation keeps its edge');
+	pg_assert_false((bool) preg_match('/\.ws-msg-status[^{]*\{[^}]*border-left/', $css), 'a status update in the conversation has no coloured edge');
+	$status = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/workspace_status.js');
+	pg_assert_contains("h.el('div', 'pg-status-line ws-msg-status-line ' + TONES[info.health])", $status, 'it says its state in a status line under the text');
 	pg_assert_contains('margin-inline-start: auto;', workspace_channel_look_block($css, '.ws-pane-decisions > .ws-msg .ws-msg-meta > .btn'), 'Show in conversation ends the head line');
 	pg_assert_false((bool) preg_match('/\.ws-pane-decisions[^{]*\.btn[^{]*\{[^}]*(opacity: 0|visibility: hidden|display: none)/', $css), 'and is always shown, not only on hover');
 

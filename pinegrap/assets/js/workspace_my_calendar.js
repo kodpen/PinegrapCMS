@@ -312,18 +312,27 @@
 
         function taskChip(task, seg) {
             var chip = el('button', 'ws-cal-task' + (task.upcoming ? ' ws-cal-upcoming' : '') + (task.overdue ? ' ws-cal-late' : '') + (task.open ? '' : ' ws-cal-closed')
-                + ((task.priority === 'urgent' || task.priority === 'high') ? ' ws-cal-hot' : '')
                 + (seg ? ' ws-cal-span' + (seg.left ? ' ws-cal-span-l' : '') + (seg.right ? ' ws-cal-span-r' : '') + (seg.label ? '' : ' ws-cal-span-rest') : ''));
+            var hot = (task.priority === 'urgent' || task.priority === 'high');
+            var hotWord = hot ? (h.priorityName(task.priority) || task.priority) : '';
+
             chip.type = 'button';
 
             if (seg && !seg.label) {
                 chip.appendChild(el('span', 'ws-cal-task-title visually-hidden', task.title));
             } else {
                 chip.appendChild(task.upcoming ? h.icon('bi-arrow-repeat') : el('span', 'ws-status-dot ws-s-' + task.status));
+
+                // A high or urgent task: the state's dot before the title,
+                // its word as name and tooltip (Look A's "State badge").
+                if (hot) {
+                    chip.appendChild(h.stateDot(task.priority === 'urgent' ? 'pg-tone-rose' : 'pg-tone-amber', hotWord));
+                }
                 chip.appendChild(el('span', 'ws-cal-task-title', (task.time ? task.time + ' ' : '') + task.title));
             }
 
             chip.title = (task.upcoming ? task.repeat : task.number + ' · ' + h.statusName(task.status)) + ' · ' + task.title
+                + (hot ? ' · ' + hotWord : '')
                 + (task.span_start ? '\n' + h.dmy(task.span_start) + ' – ' + h.dmy(task.span_end) : '');
             chip.addEventListener('click', function (event) {
                 event.stopPropagation();

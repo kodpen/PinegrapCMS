@@ -16260,15 +16260,10 @@ html[data-bs-theme="dark"] .ws-group-icon {
   flex: 1 1 0;
   min-width: 0;
 }
-/* While a link is open the row stands out: an edge in the warning colour
-   and its mark in a filled circle. With no link open there is no row; the
-   head carries a small button with an exclamation mark instead. */
-.ws-share-bar-open {
-  box-shadow: inset 4px 0 0 var(--bs-warning-base);
-}
-[dir="rtl"] .ws-share-bar-open {
-  box-shadow: inset -4px 0 0 var(--bs-warning-base);
-}
+/* While a link is open the row stands out by the warning alert's fill and
+   its mark in a filled circle, no edge of its own. With no link open there
+   is no row; the head carries a small button with an exclamation mark
+   instead. */
 .ws-share-bar-open .ws-share-bar-icon {
   display: inline-flex;
   flex: 0 0 auto;
@@ -17762,14 +17757,10 @@ button.pg-pill:disabled {
   margin-top: .35rem;
 }
 /* ── Workspace: status updates and check-ins (assets/js/workspace_status.js) ── */
-.ws-msg-status {
-  border-left: 3px solid var(--pg-success);
-}
-.ws-msg-status-at_risk {
-  border-left-color: var(--pg-warning);
-}
-.ws-msg-status-off_track {
-  border-left-color: var(--pg-danger);
+/* A status update says its state under the text in a .pg-status-line
+   (Look A's "State badge"): the icon in the state's tone, then its word. */
+.ws-msg-status-line {
+  margin-top: .35rem;
 }
 .ws-status-pill {
   display: inline-flex;
@@ -18995,22 +18986,12 @@ button.pg-pill:disabled {
   color: var(--pg-fg-body);
   border-left-color: var(--ws-accent);
 }
-/* A task's priority badge (high or urgent) in the Today card and every
-   task list (homeDue(), taskRows() in workspace.js). */
+/* A task's priority (high or urgent) in the Today card and every task
+   list (homeDue(), taskRows() in workspace.js): the kit's .pg-pill with
+   the priority's word, high amber, urgent rose; this class only places it. */
 .ws-priority {
-  display: inline-block;
-  margin-left: .35rem;
-  padding: 0 .4rem;
-  border-radius: 999px;
-  font-size: .68rem;
-  font-weight: 700;
+  margin-inline-start: .35rem;
   vertical-align: middle;
-  background: color-mix(in srgb, var(--pg-warning) 20%, transparent);
-  color: var(--pg-warning-fg-emphasis);
-}
-.ws-priority-urgent {
-  background: color-mix(in srgb, var(--pg-danger) 16%, transparent);
-  color: var(--pg-danger-fg-emphasis);
 }
 /* Scheduled actions: the card (in its channel, its note and the list) and
    the form. A plain framed card: its icon tile takes the state's tone and
@@ -20990,10 +20971,8 @@ a.ws-chip-message:hover,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Unread: the name and subject in bold, and a bar in the accent. */
-.ws-mail-unread {
-  box-shadow: inset 3px 0 0 var(--ws-accent);
-}
+/* Unread: the accent dot before the name (.pg-unread-dot, Look A's
+   "State badge"), the name and subject in bold. */
 .ws-mail-unread .ws-mail-who,
 .ws-mail-unread .ws-mail-subject {
   font-weight: 600;
@@ -23786,8 +23765,10 @@ a.ws-tr-file-name:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ws-board-item.ws-item-urgent {
-  box-shadow: inset 3px 0 0 var(--pg-danger);
+/* An urgent card in a narrow column: the state's 8 px dot
+   (.pg-state-dot) before its title, the word as its name and tooltip. */
+.ws-board-item > .pg-state-dot {
+  margin-inline-end: .3rem;
 }
 .ws-board-item.ws-item-event {
   background: color-mix(in srgb, var(--pg-info) 15%, transparent);
@@ -26398,6 +26379,11 @@ html[data-bs-theme="dark"] .ws-cal-today .ws-cal-num {
   width: .5rem;
   height: .5rem;
 }
+/* A high or urgent task: the state's 8 px dot (.pg-state-dot) before
+   its title, the word as its name and in the tooltip. */
+.ws-cal-task > .pg-state-dot {
+  flex: none;
+}
 .ws-cal-task-title {
   flex: 1 1 auto;
   min-width: 0;
@@ -26407,9 +26393,6 @@ html[data-bs-theme="dark"] .ws-cal-today .ws-cal-num {
 .ws-cal-task.ws-cal-late {
   background: color-mix(in srgb, var(--pg-danger) 12%, transparent);
   color: var(--pg-danger-fg-emphasis);
-}
-.ws-cal-task.ws-cal-hot {
-  box-shadow: inset 2px 0 0 var(--pg-danger);
 }
 .ws-cal-task.ws-cal-closed .ws-cal-task-title {
   text-decoration: line-through;

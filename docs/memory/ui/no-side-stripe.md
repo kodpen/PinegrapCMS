@@ -18,10 +18,10 @@ description: No coloured bar on a card's or a row's left edge: the three looks t
 - `tools/check_look.php` keeps `bar` per sheet in `check_look_baseline.json`: a new bar fails, a removed one is a notice and `--update` lowers it. `php tools/check_look.php --bars assets/css/<file>.css` lists a sheet's bars by selector.
 
 ## Which places took the looks?
-- `ui/no-side-stripe-places.md`: the Workspace's cards of a kind (SS2 #14761) and the chosen items (SS3 #14787).
+- `ui/no-side-stripe-places.md`: the Workspace's cards of a kind (SS2 #14761), the chosen items (SS3 #14787) and the states (SS4).
 
 ## What is the count now?
-- SS1 (2026-12-10): 58. After SS2 (#14761), SS5 (#14765) and SS3 (#14787): `backend.src.css` 12, `style_designer.css` 0, `workspace_guest.css` 2, `pg_visitors.src.css` 2 (`.pg-visitors-alert`), `ws_today.src.css` 2. Later steps take the rest down.
+- SS1 (2026-12-10): 58. After SS2 (#14761), SS5 (#14765), SS3 (#14787) and SS4: `backend.src.css` 5 (listed in `no-side-stripe-places.md`), `style_designer.css` 0, `workspace_guest.css` 0, `ws_today.src.css` 0, `pg_visitors.src.css` 0 counted against a baseline of 2. SS6 takes the rest down.
 - The Design examples screen draws no bar of its own; its "Workspace list row" pattern shows the side menu's `.ws-channel-link.active` (raised fill, no edge).
 
 Related: docs/memory/ui/no-side-stripe-places.md, docs/memory/ui/look-check.md, docs/memory/ui/look-design-examples.md
