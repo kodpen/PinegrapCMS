@@ -878,6 +878,47 @@ function pg_email_campaign_profile_follow_problem($profile_id, $pick, $follows, 
 }
 
 /**
+ * The calendar event picker's options with the stored event kept: an event
+ * whose reservations were turned off is added, marked, so the picker shows
+ * what is saved. Pure.
+ *
+ * @param array      $options  get_calendar_event_options(), each 'label', 'value'
+ * @param int        $keep_id  The stored event, 0 for none
+ * @param array|null $row      Its 'name' and 'short_description', null when
+ *                             the row is gone or not the user's to see
+ * @return array
+ */
+function pg_email_campaign_profile_calendar_options($options, $keep_id, $row)
+{
+    $keep_id = (int) $keep_id;
+
+    if (($keep_id < 1) || !is_array($row)) {
+        return $options;
+    }
+
+    foreach ($options as $option) {
+        if ((string) ($option['value'] ?? '') === (string) $keep_id) {
+            return $options;
+        }
+    }
+
+    $name = (string) ($row['name'] ?? '');
+    $short_description = (string) ($row['short_description'] ?? '');
+    $label = h($name);
+
+    if (($short_description !== '') && ($short_description !== $name)) {
+        $label .= ' - ' . h($short_description);
+    }
+
+    $options[] = array(
+        'label' => $label . ' (' . h(lang('reservations off')) . ')',
+        'value' => (string) $keep_id,
+    );
+
+    return $options;
+}
+
+/**
  * The form column (four field cards) and the sticky status column (status
  * and purpose) of the form; the screen wraps them in a row with its save bar.
  *
@@ -925,6 +966,16 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
     $page_gone_notice = !empty($keep_pages['page_gone'])
         ? '<div class="form-text fg-danger mb-1">' . h(lang('The page this profile was set to send has been deleted, so the profile sends nothing until another page is picked.')) . '</div>'
         : '';
+
+    // The stored calendar event stays in its picker after its reservations
+    // were turned off; get_calendar_event_options() lists only events taking
+    // reservations, so the picker fell back to its placeholder.
+    $calendar_keep_id = ($liveform->get_field_value('action') == 'calendar_event_reserved') ? (int) $liveform->get_field_value('calendar_event_id') : 0;
+    $calendar_keep_row = null;
+
+    if (($calendar_keep_id > 0) && validate_calendar_event_access($calendar_keep_id)) {
+        $calendar_keep_row = db_item("SELECT name, short_description FROM calendar_events WHERE id = '" . $calendar_keep_id . "'");
+    }
 
     $output_body_preview_iframe_source = '';
 
@@ -1068,7 +1119,7 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
                                 <div class="col-12 md:col-6 my-3 collapse ' . $rows['calendar_event_id'] . '" id="calendar_event_id_row">
                                     <label for="calendar_event_id" class="form-label">' . lang('Calendar Event') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                     ' . $gone_notices['calendar_event_id'] . '
-                                    ' . $liveform->output_field(array('type'=>'select', 'name'=>'calendar_event_id', 'id'=>'calendar_event_id', 'class'=>'form-control', 'required'=>($rows['calendar_event_id'] == 'show' ? 'required' : ''), 'options'=>get_calendar_event_options(array('reservations' => true)) )) . '
+                                    ' . $liveform->output_field(array('type'=>'select', 'name'=>'calendar_event_id', 'id'=>'calendar_event_id', 'class'=>'form-control', 'required'=>($rows['calendar_event_id'] == 'show' ? 'required' : ''), 'options'=>pg_email_campaign_profile_calendar_options(get_calendar_event_options(array('reservations' => true)), $calendar_keep_id, $calendar_keep_row) )) . '
                                 </div>
                                 <div class="col-12 md:col-6 my-3 collapse ' . $rows['custom_form_page_id'] . '" id="custom_form_page_id_row">
                                     <label for="custom_form_page_id" class="form-label">' . lang('Custom Form') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
