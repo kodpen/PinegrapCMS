@@ -565,6 +565,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // record the sender passed with it (a form's confirmation: form_id; an
     // order receipt: order_id), which on an e-mail page no URL carries.
     if (function_exists('pg_sw_item_missing')) pg_sw_item_missing(false);
+    if (function_exists('pg_sw_item_view_bare') && !$email) pg_sw_item_view_bare(false);
     // Whether a widget read the address segment; a page drawn meanwhile (an
     // e-mail, another page) keeps the answer of the one drawn around it.
     $pg_segment_read_prev = function_exists('pg_sw_segment_read') ? pg_sw_segment_read(false) : false;
@@ -6289,13 +6290,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // A record that is not live, drawn for staff who may edit it, is kept
     // out of the index and has no canonical address either.
     $pg_head_closed = $pg_item_missing || $pg_sw_form_item_staff;
+    // An item view page drawn with no item asked for (/blog-detay) shows
+    // only its not-found text: noindex, answered 200 (pg_sw_item_view_bare()).
+    $pg_item_view_bare = ($page_home != 'yes') && function_exists('pg_sw_item_view_bare') && pg_sw_item_view_bare();
 
     if ($email != TRUE) {
         // A list page whose address value found nothing, or was compared
         // other than "is equal to", stays out of the index as well
         // (pg_sw_url_filter_noindex()).
         $robots_content = pg_page_robots_content(
-            ($page_noindex == 1) || $pg_head_closed
+            ($page_noindex == 1) || $pg_head_closed || $pg_item_view_bare
                 || (function_exists('pg_sw_url_filter_noindex') && pg_sw_url_filter_noindex(pg_sw_url_filter_state())),
             ($page_nofollow == 1) || $pg_sw_form_item_staff,
             ($page_noarchive == 1),
