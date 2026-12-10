@@ -39,11 +39,15 @@ function pg_tr_node_fields($type, $props)
     $bound = (!empty($props['_bindings']) && is_array($props['_bindings'])) ? $props['_bindings'] : array();
 
     $add = function ($field, $format) use (&$fields, $props, $bound) {
-        if (isset($bound[$field]) && ($bound[$field] !== '')) {
+        // "_prop:<name>": a prop drawn as an attribute, not as the
+        // element's own words (pg_tr_render_lang_mark() skips it).
+        $prop = (strpos($field, '_prop:') === 0) ? substr($field, 6) : $field;
+
+        if (isset($bound[$prop]) && ($bound[$prop] !== '')) {
             return;
         }
 
-        if (!isset($props[$field]) || !is_string($props[$field]) || (trim($props[$field]) === '')) {
+        if (!isset($props[$prop]) || !is_string($props[$prop]) || (trim($props[$prop]) === '')) {
             return;
         }
 
@@ -101,6 +105,19 @@ function pg_tr_node_fields($type, $props)
                     break;
             }
             break;
+    }
+
+    // An element's Title, or its Tooltip while that is on: drawn as its
+    // title attribute on content, semantic and grid nodes
+    // (_pg_node_title_attrs()), unless the Attributes panel writes one,
+    // which is read below. A component's title is its heading text.
+    $titled = in_array($type, array('semantic', 'container', 'row', 'col'), true)
+        || (($type === 'content') && !in_array(isset($props['contentType']) ? (string) $props['contentType'] : '', array('custom_html', 'custom_php'), true));
+
+    if ($titled && !pg_tr_attrs_have($props, 'title')) {
+        $tip = !empty($props['tooltipEnabled']) && isset($props['tooltipTitle']) && is_string($props['tooltipTitle'])
+            && ($props['tooltipTitle'] !== '') && !pg_tr_attrs_have($props, 'data-bs-toggle');
+        $add($tip ? '_prop:tooltipTitle' : '_prop:title', 'text');
     }
 
     // The two captions of a catalog row's adaptive link: written on the node
@@ -192,6 +209,28 @@ function pg_tr_node_texts($type, $props)
 }
 
 /**
+ * The texts of a node's value conditions alone (pg_tr_node_texts()): what a
+ * custom HTML block, a placed component or a region is translated by, as
+ * their other props draw no words.
+ *
+ * @param string $type
+ * @param array  $props
+ * @return array of array(field, text, format)
+ */
+function pg_tr_node_cond_texts($type, $props)
+{
+    $out = array();
+
+    foreach (pg_tr_node_texts($type, $props) as $text) {
+        if (strpos($text[0], '_cond:') === 0) {
+            $out[] = $text;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * Reads a field named by pg_tr_node_fields() from a props array.
  */
 function pg_tr_field_get($props, $field)
@@ -215,6 +254,10 @@ function pg_tr_field_get($props, $field)
 
         return (isset($props['_bindParams'][$name]['value']) && is_scalar($props['_bindParams'][$name]['value']))
             ? (string) $props['_bindParams'][$name]['value'] : '';
+    }
+
+    if (strpos($field, '_prop:') === 0) {
+        $field = substr($field, 6);
     }
 
     return isset($props[$field]) ? (string) $props[$field] : '';
@@ -249,7 +292,31 @@ function pg_tr_field_set(&$props, $field, $value)
         return;
     }
 
+    if (strpos($field, '_prop:') === 0) {
+        $field = substr($field, 6);
+    }
+
     $props[$field] = $value;
+}
+
+/**
+ * Whether a node's Attributes panel holds an attribute of this name.
+ *
+ * @param array  $props
+ * @param string $name lowercase
+ * @return bool
+ */
+function pg_tr_attrs_have($props, $name)
+{
+    if (!empty($props['_attrs']) && is_array($props['_attrs'])) {
+        foreach ($props['_attrs'] as $attr) {
+            if (is_array($attr) && isset($attr['name']) && (strtolower((string) $attr['name']) === $name)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -292,23 +359,30 @@ function pg_tr_walk_tree($node, &$segments, &$refs, &$position, $path = '0')
         if (in_array($region_type, array('menu', 'menu_sequence'), true) && ($region_name !== '')) {
             $refs['menu'][$region_name] = true;
         }
-    } elseif (($type === 'content') && isset($props['contentType']) && ($props['contentType'] === 'custom_html') && isset($props['html']) && is_string($props['html'])) {
+    } elseif (pg_tr_render_custom_html($type, $props)) {
         // A custom HTML block: its leaf blocks, drawn by the finished-page
         // pass (includes/translate/content.php).
         $segments = array_merge($segments, pg_tr_custom_html_segments($props['html'], $node_id, $position));
-    } else {
-        foreach (pg_tr_node_texts($type, $props) as $text) {
-            list($field, $normalized, $format) = $text;
+    }
 
-            $segments[] = array(
-                'hash'     => pg_tr_hash($normalized, $format),
-                'text'     => $normalized,
-                'format'   => $format,
-                'node_id'  => $node_id,
-                'field'    => $field,
-                'position' => $position++,
-            );
-        }
+    // A placed component, a region and a custom HTML block draw no words of
+    // their own from their props, but the words their value condition
+    // compares with are read in the page's language on every node
+    // (pg_tr_condition_props()).
+    $own = (in_array($type, array('shared_ref', 'region'), true) || pg_tr_render_custom_html($type, $props))
+        ? pg_tr_node_cond_texts($type, $props) : pg_tr_node_texts($type, $props);
+
+    foreach ($own as $text) {
+        list($field, $normalized, $format) = $text;
+
+        $segments[] = array(
+            'hash'     => pg_tr_hash($normalized, $format),
+            'text'     => $normalized,
+            'format'   => $format,
+            'node_id'  => $node_id,
+            'field'    => $field,
+            'position' => $position++,
+        );
     }
 
     if (!empty($node['children']) && is_array($node['children'])) {
@@ -344,7 +418,10 @@ function pg_tr_place_segments($tree, $values, $node_id, &$position)
         foreach (pg_tr_node_texts(isset($node['type']) ? (string) $node['type'] : '', $props) as $text) {
             list($field, $normalized, $format) = $text;
 
-            if ($field !== 'text') {
+            // The place's text and the worded attributes of its own tags
+            // ("text@<attribute>#n"); the node's other texts are the
+            // component's, stored with it.
+            if (($field !== 'text') && (strpos($field, 'text@') !== 0)) {
                 continue;
             }
 
@@ -353,7 +430,7 @@ function pg_tr_place_segments($tree, $values, $node_id, &$position)
                 'text'     => $normalized,
                 'format'   => $format,
                 'node_id'  => substr($node_id . '.' . $place['id'], 0, 64),
-                'field'    => 'text',
+                'field'    => $field,
                 'position' => $position++,
             );
         }
@@ -401,13 +478,15 @@ function pg_tr_node_segments($node)
     $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
     $position = 0;
 
-    if (($type === 'content') && isset($props['contentType']) && ($props['contentType'] === 'custom_html') && isset($props['html']) && is_string($props['html'])) {
-        return pg_tr_custom_html_segments($props['html'], 'node', $position);
+    $segments = array();
+    $texts = pg_tr_node_texts($type, $props);
+
+    if (pg_tr_render_custom_html($type, $props)) {
+        $segments = pg_tr_custom_html_segments($props['html'], 'node', $position);
+        $texts = pg_tr_node_cond_texts($type, $props);
     }
 
-    $segments = array();
-
-    foreach (pg_tr_node_texts($type, $props) as $text) {
+    foreach ($texts as $text) {
         list($field, $normalized, $format) = $text;
 
         $segments[] = array(

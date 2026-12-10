@@ -39715,6 +39715,9 @@ const StyleDesigner = (function () {
             headerText: _sdT('Header'), footerText: _sdT('Footer'), brand: _sdT('Brand'), alt: _sdT('Alt text'), html: _sdT('HTML'),
             _labelDetail: _sdT('Caption: to the detail'), _labelExpand: _sdT('Caption: expanding') };
         if (field.indexOf('_attrs:') === 0) return field.slice(7);
+        // An element's Title or Tooltip, drawn as its title attribute.
+        if (field === '_prop:tooltipTitle') return _sdT('Tooltip');
+        if (field.indexOf('_prop:') === 0) return _sdTrFieldLabel(field.slice(6));
         if (field.indexOf('_cond:') === 0) {
             var condRow = SD_COND_NAMES.indexOf(field.slice(6));
             return condRow > 0 ? _sdT('Condition {var:1}: compared with', [condRow + 1]) : _sdT('Condition: compared with');
