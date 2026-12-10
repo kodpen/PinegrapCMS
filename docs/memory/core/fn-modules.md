@@ -424,7 +424,7 @@ description: Generated from the module field of the memory files: each includes/
 - `picker_all`: [[picker-all-list-server]]
 - `picture_clip`: [[picture-text-animation-clips]]
 - `picture_file_actions`: [[picture-tiles-file-actions]]
-- `picture_motion`: [[picture-motion-twin]]
+- `picture_motion`: [[bug-hunt-areas-picture-motion]], [[picture-motion-twin]]
 - `picture_server_draw`: [[picture-text-auto-draw]], [[picture-text-auto-server]], [[picture-text-fit-correct]], [[picture-text-fit-room]], [[picture-text-fit-wrap]]
 - `picture_server_frames`: [[picture-text-animation-parts]], [[picture-text-animation-server]], [[picture-text-animation-video]], [[picture-text-server-makes]]
 - `picture_translation`: [[picture-text-animation-copy]], [[picture-text-animation-language]], [[picture-text-animation-parts]], [[picture-text-animation-queue]], [[picture-text-animation-store]], [[picture-text-auto-draw]], [[picture-text-auto-panel]], [[picture-text-auto-rows]], [[picture-text-overview]], [[picture-text-translation-doors]], [[picture-text-translation-draw]], [[picture-text-translation-draw-photo]], [[picture-text-translation-draw-server]], [[picture-text-translation-fit-letters]], [[picture-text-translation-group]], [[picture-text-translation-page]], [[picture-text-translation-page-video]], [[picture-text-translation-queue]], [[picture-text-translation-store]]

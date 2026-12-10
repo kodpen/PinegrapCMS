@@ -173,6 +173,7 @@
 - bug-hunt-areas-canvas-design-styles.md: Bug hunt of a .pptx opened as an agent's canvas and the canvas text styles (2026-12-09): canvas_design.php and canvas_styles.php read clean, no fix; what was tried and what is left
 - bug-hunt-areas-canvas-groups.md: Bug hunt canvas-groups (2026-12-08): an agent's Group and Ungroup on a canvas; the PHP twins fuzzed against the editor's model, a locked layer brought in by its group refused
 - bug-hunt-areas-canvas-guides.md: Bug hunt of the designer's spacing handles, bands and canvas guides (2026-11-26, PR #12003): six faults fixed, one bug issue, what was read clean
+- bug-hunt-areas-canvas-keys.md: The bug hunt of an agent's canvas keys, Attach to, Follow and Detach sound (includes/workspace/canvas_keys.php, #14799): what it fixed and what it read clean
 - bug-hunt-areas-canvas-layer-write.md: Bug hunt of an agent's canvas layer writes (canvas_layer_write.php, canvas_edit.php): five faults fixed, what was read clean, what was left
 - bug-hunt-areas-canvas-layouts-binding.md: Bug hunt of the canvas's ready layouts and the binding line with Undo (2026-12-08): two fixes (decimals on a layout's chart, Undo only on the newest line), what read clean
 - bug-hunt-areas-canvas-photos-tabler.md: Bug hunt of the stock photos and Tabler icons an agent places on a canvas (2026-12-09, #14658): three fixes in canvas_photos.php, what read clean in it and canvas_tabler.php, what is left
@@ -268,6 +269,7 @@
 - bug-hunt-areas-designer-image-focus.md: Second bug hunt of the designer's image focus (2026-12-08, PR #14372): five fixes in the Focus control, "Set focus" and the focus writers, and what read clean
 - bug-hunt-areas-designer-import.md: The bug hunt of the designer's HTML, ZIP and paste importers on the server (hunt 55, 2026-11-24, #11501): the seven faults fixed, what was read clean, what was not run
 - bug-hunt-areas-designer-messages.md: Bug hunt of the visual editor's Messages node (2026-12-09): the alert boxes of a liveform's errors, notices and warnings, its looks and dismiss button; what was fixed, read clean and left
+- bug-hunt-areas-designer-poster-switch.md: The bug hunt of the designer Video panel's "Use a frame of the video" switch and the poster the page pass swaps per language (#14735), 2026-12-10: one fault fixed, what read clean
 - bug-hunt-areas-designer-regions.md: Bug hunt of the designer region screens (2026-12-06, PR #14006): Create, Edit and Duplicate Designer Region; two faults fixed, two issues opened, what read clean [decision: decisions-made-product-179.md]
 - bug-hunt-areas-designer-search.md: Bug hunt of the designer's Select similar, Find and Replace, Options search and tree search (2026-11-28, PR #12242): six faults fixed, what was read clean, one small fault left
 - bug-hunt-areas-designer-shapes-backgrounds.md: Bug hunt of Clip shape, Mask, the easing curve and background layers (2026-11-29, #12494): the five faults fixed, what read clean, what was not tried
@@ -578,6 +580,7 @@
 - bug-hunt-areas-picker.md: Bug hunt of the picker (2026-12-08): resolve no longer answers files in no folder (ERP PDFs) nor a channel kind's closed folders; what read clean, what was left
 - bug-hunt-areas-picture-animation-queue.md: Bug hunt of translated picture animations (2026-12-10): the queue view, the too-large record, the words over scenes, the language copy and its action; read clean, nothing fixed, what is left
 - bug-hunt-areas-picture-animation-server.md: The bug hunt of the server's translated animations (2026-12-10): frames over runs, clips read by ffmpeg, the encoders and the video's mix; one fault fixed, what was read clean
+- bug-hunt-areas-picture-motion.md: Bug hunt of the picture motion twin (includes/fn/picture_motion.php against pg_image_editor_model.js, #14798): two faults fixed, what was read clean
 - bug-hunt-areas-picture-translation.md: The bug hunt of picture text translation, the server's side (#10569, 2026-11-20): the seven faults fixed, what was read clean [decision: here]
 - bug-hunt-areas-places.md: Bug hunt of the "Map of places" block and the country district lists (2026-12-06, #13944): three faults fixed, what read clean
 - bug-hunt-areas-poll-parts.md: Bug hunt of poll option parts, the question picture, take back and ask again (poll_parts/again/picture.php), 2026-12-08, #14401: three fixes, clean, left
