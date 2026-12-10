@@ -421,15 +421,23 @@ function pg_co_place_tree($tree, $decoded)
     return pg_co_apply($tree, pg_co_safe_values($tree, $decoded));
 }
 
-// The nodes whose text a place gives, as drawn there (hidden ones left
-// out): each array('id' => field id, 'node' => the node with the place's
-// text). The site translation stores these texts with the page.
+// The nodes whose words a place gives, as drawn there (hidden ones left
+// out): each array('id' => field id, 'kind' => 'text' or 'picture',
+// 'node' => the node with the place's text, or its picture and the
+// description the place typed). The site translation stores these texts
+// with the page.
 function pg_co_place_texts($tree, $values)
 {
     $safe = pg_co_safe_values($tree, $values);
     $texts = array();
     foreach (pg_co_open_fields($tree) as $field) {
-        if ($field['kind'] === 'text' && array_key_exists($field['id'], $safe)) $texts[$field['id']] = true;
+        if (!array_key_exists($field['id'], $safe)) continue;
+        if ($field['kind'] === 'text') $texts[$field['id']] = 'text';
+        // A picture's description is the place's own words only when the
+        // place gives one; otherwise the component's alt is drawn.
+        if ($field['kind'] === 'picture' && is_string($safe[$field['id']]['alt']) && trim($safe[$field['id']]['alt']) !== '') {
+            $texts[$field['id']] = 'picture';
+        }
     }
     if (empty($texts)) return array();
     // The walk of pg_co_apply() on the given tree: a node keeps the ids it
@@ -446,12 +454,17 @@ function pg_co_place_texts($tree, $values)
                 _pg_co_claim_ids($node, $seen);
                 return;
             }
-            if ($entry['kind'] === 'text' && isset($texts[$entry['id']])) $mine[] = $entry['id'];
+            if (isset($texts[$entry['id']]) && $texts[$entry['id']] === $entry['kind']) $mine[] = $entry['id'];
         }
         foreach ($mine as $id) {
             $drawn = $node;
-            $drawn['props']['text'] = $safe[$id];
-            $out[] = array('id' => $id, 'node' => $drawn);
+            if ($texts[$id] === 'picture') {
+                $drawn['props']['src'] = $safe[$id]['src'];
+                $drawn['props']['alt'] = $safe[$id]['alt'];
+            } else {
+                $drawn['props']['text'] = $safe[$id];
+            }
+            $out[] = array('id' => $id, 'kind' => $texts[$id], 'node' => $drawn);
         }
         if (isset($node['type']) && $node['type'] === 'shared_ref') return;
         if (!empty($node['children']) && is_array($node['children'])) {

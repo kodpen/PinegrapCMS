@@ -19,7 +19,7 @@ module: translate
 - `pg_tr_uses_prune()` removes nothing when no page is translatable, and only the uses: strings and translations stay for a restored page.
 - A menu's item names, a widget's settings texts and the page's comment label, title and description are stored under their own owners and kinds.
 
-## What was left as an issue?
-- A place's own picture description (alt) is drawn but `pg_co_place_texts()` gives only text fields, so it is never extracted: issue #14852.
+## What was fixed after it?
+- A place's own picture description (alt) was drawn but never extracted: `pg_co_place_texts()` gave only text fields (issue #14852). It now also gives a picture field whose place value has a non-empty `alt` (`kind` `picture`), and `pg_tr_place_segments()` stores only its `alt`, under the placing node's id and the field's id. A place that keeps the component's alt gives none.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/core/translation-attribute-texts.md, docs/memory/designer/widget-condition-panel.md
