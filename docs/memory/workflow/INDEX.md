@@ -419,6 +419,7 @@
 - bug-hunt-areas-installer-continued-run.md: Bug hunt of the installer's continued run (2026-12-01): an installation stopped half-way and opened again, its owed last steps and result screen; four faults fixed, what read clean
 - bug-hunt-areas-integrations-settings-fold.md: Bug hunt of Site Settings › Integrations folded rows (integrations_settings_fold.php, 2026-12-09): a failing Google reviews read, a refused upload folder and a 0-day retention fixed; what read clean
 - bug-hunt-areas-invoices-pdf-documents.md: The bug hunt of order documents made as PDF or print pages (area 38, #11434, 2026-11-24): four faults fixed, what was read clean, what was left
+- bug-hunt-areas-item-index-verdict.md: Bug hunt of item addresses and their index verdict per language and the bare item page's noindex (#14778), 2026-12-10: no fault found, what read clean, what was left
 - bug-hunt-areas-iyzico-driver.md: Bug hunt of the iyzico payment drivers (2026-12-05): Pay With Iyzico completing unpaid orders, nameless basket items, a protected currency without a rate; what read clean
 - bug-hunt-areas-kargonomi-driver.md: Bug hunt of the Kargonomi label driver (2026-12-05, #13670): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-key-code-list-edit.md: Bug hunt of the All Key Codes list and its quick edit (2026-12-06): the two faults fixed, what was read clean and what was left
