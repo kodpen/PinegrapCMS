@@ -333,7 +333,8 @@ function pg_shipping_method_amount_cents($value)
 
 /**
  * The variable base rates of a post: each "rate if the subtotal is at
- * least" pair with a rate of 0 or more and a subtotal above 0, ordered by
+ * least" pair with a rate of 0 or more (an empty box is 0) and a subtotal
+ * above 0, ordered by
  * subtotal and stored from base_rate_2 on. Without a valid pair (or with
  * the switch off) the variable base rate is off and every pair 0.
  *
@@ -361,6 +362,13 @@ function pg_shipping_method_variable_base_rates($post)
         // Read with either separator, as the money mask posts them in the
         // panel language (1.234,56 or 1,234.56).
         $rate_value = pg_normalize_amount(is_scalar($post['base_rate_' . $number] ?? '') ? (string) ($post['base_rate_' . $number] ?? '') : '');
+
+        // An empty rate box is 0, as the Base Rate box is: "free over 500"
+        // is a subtotal with no rate, and was dropped as no pair at all.
+        if ($rate_value === '') {
+            $rate_value = '0';
+        }
+
         $subtotal_value = pg_normalize_amount(is_scalar($post['base_rate_' . $number . '_subtotal'] ?? '') ? (string) ($post['base_rate_' . $number . '_subtotal'] ?? '') : '');
 
         if (

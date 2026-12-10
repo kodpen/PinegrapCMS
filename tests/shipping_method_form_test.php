@@ -501,3 +501,18 @@ function test_shipping_method_delete_is_not_held_by_the_form_checks()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_shipping_method.php');
 	pg_assert_contains('name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" formnovalidate', $source);
 }
+
+function test_shipping_method_variable_base_rate_blank_rate_is_zero()
+{
+	// "Free over 500": a band with a subtotal and an empty rate box charges
+	// nothing above the subtotal, as an empty Base Rate box is 0.
+	$rates = pg_shipping_method_variable_base_rates(array(
+		'variable_base_rate' => '1',
+		'base_rate_2' => '',
+		'base_rate_2_subtotal' => '500',
+	));
+
+	pg_assert_same(1, $rates['variable_base_rate'], 'the band is kept');
+	pg_assert_same(0, $rates['base_rate_2'], 'its empty rate is 0');
+	pg_assert_same(50000, $rates['base_rate_2_subtotal'], 'from its subtotal');
+}
