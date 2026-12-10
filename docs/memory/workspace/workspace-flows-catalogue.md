@@ -4,7 +4,7 @@ description: The box catalogue GET /workspace/flow-kinds (settings read from the
 ---
 
 ## Where is it?
-- Engine `includes/workspace/flow_catalogue.php` (loaded after flow_versions.php); handlers in `api_flows.php`; tests `tests/workspace_flow_catalogue_test.php`. No schema, no panel use.
+- Engine `includes/workspace/flow_catalogue.php` (after flow_versions.php); handlers in `api_flows.php`; tests `tests/workspace_flow_catalogue_test.php`. No schema, no panel use.
 
 ## What does the catalogue give?
 - `ws_flow_kind_catalogue()`: every kind of `ws_flow_kinds()`, in its order: kind, label, starts, step, outcomes, outputs (key, type, label, mode), texts (a step kind's `texts`, the settings `{{node.…}}` fills), settings.
@@ -25,7 +25,7 @@ description: The box catalogue GET /workspace/flow-kinds (settings read from the
 - GET, not POST: the module counts every non-GET route a write that must rehearse (`test_ws_api_every_write_rehearses`).
 
 ## Who reaches them?
-- `GET /workspace/flow-kinds` (`workspace.flow_kinds.list`): any `workspace:read` caller, one page via `api_ok_list()`; it names no record or person.
+- `GET /workspace/flow-kinds` (`workspace.flow_kinds.list`): any `workspace:read` caller, one page via `api_ok_list()`, or one `kind`; it names no record or person.
 - `GET /workspace/flows/{id}/validate` (`workspace.flows.validate`, WorkspaceFlowValidation): `ws_api_flow_editable()`. Both MCP tools: an assistant drafts from the catalogue and checks the draft; only the person publishes.
 
 Related: docs/memory/workspace/workspace-flows-outputs.md, docs/memory/workspace/workspace-flows-choices.md
