@@ -1970,6 +1970,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/dashboard-v2-overview.md: The new dashboard as a whole: the per-person switch beside the untouched old dashboard, welcome.php's page branch, its files and bundles, SVG charts, refresh rules, string card ids
 - ui/dashboard-v2-salesmap-world.md: The Sales map card's world map when the home country has no region map: countries that sold shaded in four steps, tips, links, unknown countries
 - ui/dashboard-v2-status-card-look.md: New dashboard System Status card's look (2026-11-10): dash palette, score in the arc's sweep, light by card style, lights off keeps the twinkle, only failed checks in sight, Changes button
+- ui/dashboard-v2-visitmap-home.md: Visitor map card: home is the site's own country, "abroad" is measured against it, a foreign country 1.5 times ahead turns the card to the world map (#14751)
 - ui/dashboard-v2-visitmap-world.md: The Visitor map card's world map when no city can be placed (#8713): countries shaded in four steps, why shading, tips and keys, the card's hue, countries the map file has no outline for
 - ui/dashboard-welcome-card.md: The dashboard top card (welcome.php, .pg-clockbar): greeting on the left, time and date on the right in one full-width card; phone stacking, themes, ids the scripts read
 - ui/design-canvas-icon.md: The canvas's own icon (two sheets and a wave, owner 2026-11-20): pg_design_canvas_icon() in two colours, pg_design_canvas_icon_one_colour() (#9250), and where each form is shown
