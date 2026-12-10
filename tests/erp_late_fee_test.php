@@ -197,3 +197,82 @@ function test_erp_late_fee_document_in_base_currency()
 		erp_late_fee_for_document(100000, 100000, '2026-01-01', $reductions, '', '2026-01-31', 3)
 	);
 }
+
+// Runs erp_late_fee_draft() for account 7 in a PHP process of its own on a
+// fake database where draft $open (0 for none) is already waiting. Answers
+// the result and the statements run, null when PHP cannot be started.
+function erp_late_fee_test_draft_run($open)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pglatefee');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = '<?php' . "\n"
+		. 'define("PG_ERP_ENTRY", true);' . "\n"
+		. '$GLOBALS["open"] = ' . var_export((int) $open, true) . ';' . "\n"
+		. '$GLOBALS["ran"] = array();' . "\n"
+		. <<<'PHP'
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function escape($value) { return addslashes((string) $value); }
+function waf_table_has_column($table, $column) { return true; }
+function erp_account($id) { return array('id' => (int) $id); }
+function db_value($sql)
+{
+	if (strpos($sql, 'GET_LOCK') !== false) {
+		$GLOBALS['ran'][] = 'lock';
+		return 1;
+	}
+	if (strpos($sql, 'RELEASE_LOCK') !== false) {
+		$GLOBALS['ran'][] = 'unlock';
+		return 1;
+	}
+	if (strpos($sql, "status = 'draft'") !== false) {
+		$GLOBALS['ran'][] = 'look';
+		return $GLOBALS['open'];
+	}
+	$GLOBALS['ran'][] = 'other';
+	return null;
+}
+PHP
+		. "\n" . 'require_once(' . var_export(PG_FUNCTIONS_DIR . '/includes/erp/expense_recurring.php', true) . ');' . "\n"
+		. 'require_once(' . var_export(PG_FUNCTIONS_DIR . '/includes/erp/late_fee.php', true) . ');' . "\n"
+		. 'echo json_encode(array("result" => erp_late_fee_draft(7, "", "", 1), "ran" => $GLOBALS["ran"]));';
+
+	file_put_contents($file, $script);
+	$out = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
+	@unlink($file);
+
+	$decoded = json_decode(implode("\n", $out), true);
+	pg_assert_true(is_array($decoded), 'the fake run answered: ' . implode("\n", $out));
+
+	return is_array($decoded) ? $decoded : null;
+}
+
+// Two late fee invoice calls sent at once both passed the API's waiting-draft
+// look; the second found the first one's draft under the account's lock and
+// got it back as if written, so it answered 201 and logged a second write.
+// A found draft now says it was not written, and the API answers it with 200.
+function test_erp_late_fee_found_draft_says_it_was_not_written()
+{
+	$found = erp_late_fee_test_draft_run(42);
+
+	if ($found === null) {
+		return;
+	}
+
+	pg_assert_same(array('success' => true, 'invoice_id' => 42, 'error' => '', 'created' => false), $found['result'], 'the waiting draft');
+	pg_assert_same(array('lock', 'look', 'unlock'), $found['ran'], 'looked for under the lock, nothing else read');
+
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_reports.php');
+	pg_assert_contains("if (empty(\$made['created'])) {\n        erp_api_invoice_answer((int) \$made['invoice_id'], 200);", $api, 'the API answers a found draft with 200');
+
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_late_fee_invoice.php');
+	pg_assert_contains("if (!empty(\$result['created'])) {\n    log_activity(", $panel, 'the panel logs only a written draft');
+}

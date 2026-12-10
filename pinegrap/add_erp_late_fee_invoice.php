@@ -49,7 +49,10 @@ if (!$result['success']) {
     go($back);
 }
 
-log_activity(lang(array('string' => 'erp late payment fee draft (#{var:1}) was written for account #{var:2}', 'vars' => array($result['invoice_id'], $account_id))), $_SESSION['sessionusername']);
+// A draft already waiting is opened, not written again: nothing to log.
+if (!empty($result['created'])) {
+    log_activity(lang(array('string' => 'erp late payment fee draft (#{var:1}) was written for account #{var:2}', 'vars' => array($result['invoice_id'], $account_id))), $_SESSION['sessionusername']);
+}
 
 $liveform_draft = new liveform('edit_erp_invoice_draft');
 $liveform_draft->add_notice(h(lang('The late payment fee is on this sales invoice draft. Check the line, its tax rate and the notes, then issue it; until it is issued nothing is charged.')));
