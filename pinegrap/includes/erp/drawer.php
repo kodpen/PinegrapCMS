@@ -154,6 +154,22 @@ function erp_drawer_account($account_id)
     $balance_class = ($balance > 0) ? 'fg-success' : (($balance < 0) ? 'fg-danger' : 'fg-secondary');
     $balance_side = ($balance > 0) ? lang('owes you') : (($balance < 0) ? lang('you owe') : '');
 
+    // An account kept in another currency also shows its own-currency
+    // position, as the list and the account screen do: from the same ledger,
+    // counting only the movements made in that currency, the way
+    // erp_account_refresh_balance() derives balance_fc.
+    $account_currency = strtoupper(trim((string) $account['currency']));
+    $output_balance_fc = '';
+    if (erp_fx_enabled() && ($account_currency !== '') && ($account_currency !== erp_base_currency())) {
+        $balance_fc = 0;
+        foreach ($statement['rows'] as $row) {
+            if (strtoupper(trim((string) $row['currency'])) === $account_currency) {
+                $balance_fc += ((string) $row['direction'] === 'debit') ? (int) $row['amount'] : -((int) $row['amount']);
+            }
+        }
+        $output_balance_fc = '<span class="fg-secondary">' . h(erp_money_out_currency(abs($balance_fc), $account_currency)) . '</span>';
+    }
+
     $address = trim(implode(', ', array_filter(array(
         trim((string) $account['address']),
         erp_address_locality($account, (string) $account['country_code']),
@@ -173,6 +189,7 @@ function erp_drawer_account($account_id)
     <div class="d-flex align-items-baseline flex-wrap gap-3 mb-5">
         <span class="h3 mb-0 ' . $balance_class . '">' . h(erp_money_out(abs($balance))) . '</span>
         <span class="fg-secondary">' . h($balance_side) . '</span>
+        ' . $output_balance_fc . '
         ' . (((string) $account['status'] === 'passive') ? '<span class="badge theme-secondary ms-auto">' . lang('Passive') . '</span>' : '') . '
     </div>' . erp_drawer_facts(array(
         lang('Type') => h($kinds[$account['kind']] ?? $account['kind']),
