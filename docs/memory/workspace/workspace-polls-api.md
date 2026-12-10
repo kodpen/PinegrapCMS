@@ -24,5 +24,5 @@ description: A poll over the Workspace API: GET /workspace/polls/{id} (result, n
 - Yes, the question's own (#9948): create, update and again take a form part named file or content_base64 with name; update and again also remove_picture. `poll-question-picture.md`.
 
 ## How is one poll read by its id?
-- `GET /workspace/polls/{id}` (`workspace.polls.get`, `workspace:read`, an MCP tool; PR for the agent-reach plan, 2026-12-10), in `includes/workspace/api_channel_reads.php`. Found as the vote finds it (message alive, `ws_can_read_channel()`, `ws_api_channel_or_404()`), but a poll of an earlier version is read as kept (`in_earlier_version` true), not refused.
+- `GET /workspace/polls/{id}` (`workspace.polls.get`, `workspace:read`, an MCP tool; #14926), in `includes/workspace/api_channel_reads.php`. Found as the vote finds it (message alive, `ws_can_read_channel()`, `ws_api_channel_or_404()`), but a poll of an earlier version is read as kept (`in_earlier_version` true), not refused.
 - Answers `WorkspacePollResult` (`ws_api_poll_result_present()`, pure): question (the message body, tags as tokens), state (`ws_api_poll_state()`: withdrawn, closed, expired, open), counts from `ws_polls_map()`, voters by name, guest flag and Other words only where the poll is not anonymous; no user id, picture or the reader's own choice (the message route has those).
