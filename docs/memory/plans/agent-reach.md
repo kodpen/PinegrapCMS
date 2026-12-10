@@ -44,7 +44,7 @@ What each changes: `agent-reach-steps.md`.
 ## What is not built?
 - Mailbox management over the API: a box's settings hold a mail account's password; they stay on Site Settings › Mailboxes until he opens it.
 - The tools inside a flow's "Complete with an assistant" job: its record kinds follow AR3 and AR4 by area; `list_mail` and `read_report` in a job come after this plan.
-- A wider place for Pinegrap AI (asked from every panel screen, a daily digest): his to choose first.
+- A daily digest and a question box on every panel screen: plans of their own, `assistant-daily-digest` and `panel-ask-assistant` (the second after the launch). Work an assistant runs by itself: kept out by the owner (2026-12-10).
 
 ## Close-out
 - The architect deletes this file and its steps file once the steps have landed and checks `workspace/` (a file `workspace-ai-reading-tools.md` written by AR1 and kept by each step) against them.
