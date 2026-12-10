@@ -687,6 +687,15 @@
         var b = bridge();
         var onCanvas = (proposal.status === 'pending');
 
+        // A shared component opens on its own in a new window.
+        if (proposal.component_id > 0) {
+            if (proposal.edit_url) {
+                window.open(proposal.edit_url, '_blank', 'noopener');
+            }
+
+            return;
+        }
+
         if (proposal.page_id === state.pageId || (b && typeof b.openPage === 'function' && b.openPage(proposal.page_id))) {
             if (onCanvas) {
                 apply(proposal);
@@ -707,12 +716,26 @@
             merge(resp.proposal);
             draw();
 
+            if (resp.outcome === 'applied') {
+                redrawComponent(proposal);
+            }
+
             if (resp.outcome !== 'applied' && resp.message) {
                 toast(esc(resp.message), 'warning', 8000);
             }
         }).catch(function (err) {
             toast(esc(applyProblem(err)), 'error', 8000);
         });
+    }
+
+    // A shared component written on the site: the canvas draws it again
+    // from the stored row where this page places it.
+    function redrawComponent(item) {
+        var b = bridge();
+
+        if (item && item.component_id > 0 && b && typeof b.reloadShared === 'function') {
+            b.reloadShared(item.component_id);
+        }
     }
 
     // Apply all, Dismiss all and Take all back. Each page answers on its
@@ -750,6 +773,10 @@
 
             (resp.pages || []).forEach(function (item) {
                 merge(item);
+
+                if (item.outcome === 'applied' || item.outcome === 'reverted') {
+                    redrawComponent(item);
+                }
 
                 // The page on this canvas is held by this editor: its change
                 // goes on the canvas, as its card's Apply does.
@@ -1033,12 +1060,23 @@
 
     // One page of a set: its name, its count of changes, the words it
     // changes, its state in words and what can still be done with it.
+    // A shared component's card names it and the pages that show it.
     function drawSetCard(p) {
-        var here = (p.page_id === state.pageId);
+        var component = p.component_id > 0;
+        var here = !component && (p.page_id === state.pageId);
         var n = p.changes || p.ops_count || 0;
+        var title = component ? t('component', { name: p.page_name || ('#' + p.component_id) }) : (p.page_name || ('#' + p.page_id));
+        var facts = [];
+
+        if (component) {
+            facts.push(p.component_pages === 1 ? t('on_page_one') : t('on_pages', { n: p.component_pages || 0 }));
+        }
+
+        facts.push(n === 1 ? t('one_change') : t('changes', { n: n }));
+
         var html = '<div class="sd-ai-prop" data-proposal="' + p.id + '">' +
-            '<div class="sd-ai-prop-sum"><strong>' + esc(p.page_name || ('#' + p.page_id)) + '</strong> ' +
-            '<span class="sd-ai-muted">· ' + esc(n === 1 ? t('one_change') : t('changes', { n: n })) + '</span></div>';
+            '<div class="sd-ai-prop-sum"><strong>' + esc(title) + '</strong> ' +
+            '<span class="sd-ai-muted">· ' + esc(facts.join(' · ')) + '</span></div>';
 
         html += drawWords(p);
 
@@ -1050,7 +1088,7 @@
             html += '<div class="sd-ai-warn"><span class="bi bi-shield-exclamation" aria-hidden="true"></span> ' + esc(t('dropped', { list: p.dropped.join(', ') })) + '</div>';
         }
 
-        var open = '<button type="button" class="sd-ai-btn-ghost" data-act="open"><span class="bi bi-box-arrow-up-right" aria-hidden="true"></span> ' + esc(t('open_page')) + '</button>';
+        var open = '<button type="button" class="sd-ai-btn-ghost" data-act="open"><span class="bi bi-box-arrow-up-right" aria-hidden="true"></span> ' + esc(t(component ? 'open_component' : 'open_page')) + '</button>';
 
         if (p.status === 'pending') {
             // The page on this canvas is open here, not somewhere else.

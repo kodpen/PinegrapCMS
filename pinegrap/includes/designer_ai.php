@@ -77,6 +77,11 @@ define('PG_DESIGN_AI_CSS_NAME', 'AI styles');
 // with '*'.
 define('PG_DESIGN_AI_SITE', '*site');
 
+// A proposal of a site request whose target is a shared component keeps
+// page_id 0 and this prefix with the component's id in
+// design_proposals.node_id: no page, and no element of one.
+define('PG_DESIGN_AI_COMPONENT', '*component:');
+
 /** The most pages one request for the whole site reads with read_page. */
 define('PG_DESIGN_AI_SITE_READS', 30);
 
@@ -3944,7 +3949,8 @@ function pg_design_ai_proposal($id)
  *
  * @param array $args page_id, ops, summary, node_id, request (ws_ai_requests
  *                    row or null), agent, app_id, requested_by, channel_id,
- *                    message_id, dry_run
+ *                    message_id, dry_run; component_id in place of page_id
+ *                    for a shared component (a request for the whole site)
  * @return array ok, error, code, op (index of the failing operation), id,
  *               proposal (presented), result (pg_design_ai_apply_ops())
  */
@@ -3958,11 +3964,12 @@ function pg_design_ai_proposal_create($args)
         return $fail(lang('The database has not been upgraded yet.'));
     }
 
-    $page_id = (int) ($args['page_id'] ?? 0);
-    $page = pg_design_ai_page($page_id);
+    $component_id = (int) ($args['component_id'] ?? 0);
+    $page_id = ($component_id > 0) ? 0 : (int) ($args['page_id'] ?? 0);
+    $page = ($component_id > 0) ? pg_design_ai_component_target($component_id) : pg_design_ai_page($page_id);
 
     if (!$page) {
-        return $fail(pg_design_ai_page_problem_text(pg_design_ai_page_problem($page_id)));
+        return $fail(($component_id > 0) ? lang('The shared component was not found.') : pg_design_ai_page_problem_text(pg_design_ai_page_problem($page_id)));
     }
 
     $ops = pg_design_ai_ops_in($args['ops'] ?? null);
@@ -3994,9 +4001,14 @@ function pg_design_ai_proposal_create($args)
         'words' => pg_design_ai_word_changes($base, $result['tree']));
     $node_id = mb_substr(trim((string) ($args['node_id'] ?? ($request ? $request['node_id'] : ''))), 0, 64);
 
-    // A request for the whole site names no element.
+    // A request for the whole site names no element; its proposal for a
+    // shared component names the component there (page_id stays 0).
     if ($node_id === PG_DESIGN_AI_SITE) {
         $node_id = '';
+    }
+
+    if ($component_id > 0) {
+        $node_id = pg_design_ai_component_node_id($component_id);
     }
 
     db("INSERT INTO design_proposals (request_id, agent, app_id, page_id, style_id, node_id, ops, steps, summary, base_hash,
@@ -4034,7 +4046,8 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
 {
     $steps = json_decode((string) $row['steps'], true);
     $steps = is_array($steps) ? $steps : array();
-    $page = db_item("SELECT page_name, page_style FROM page WHERE page_id = '" . (int) $row['page_id'] . "' LIMIT 1");
+    $component_id = pg_design_ai_proposal_component_id($row);
+    $page = ($component_id > 0) ? null : db_item("SELECT page_name, page_style FROM page WHERE page_id = '" . (int) $row['page_id'] . "' LIMIT 1");
     $ops = json_decode((string) $row['ops'], true);
 
     $out = array(
@@ -4061,7 +4074,17 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         'decided_at'  => (int) $row['decided_at'],
         'created_at'  => (int) $row['created_at'],
         'edit_url'    => ((int) $row['style_id'] > 0) ? 'edit_system_style.php?id=' . (int) $row['style_id'] . '&page=' . (int) $row['page_id'] . '&ai_proposal=' . (int) $row['id'] : '',
+        'component_id' => $component_id,
     );
+
+    // A shared component: its name, the pages that show it, and the editor
+    // opened on the component alone.
+    if ($component_id > 0) {
+        $component = pg_design_ai_component_target($component_id);
+        $out['page_name'] = $component ? $component['page_name'] : '';
+        $out['component_pages'] = $component ? pg_design_ai_component_pages($component_id) : 0;
+        $out['edit_url'] = 'edit_system_style.php?component=' . $component_id;
+    }
 
     foreach (is_array($ops) ? $ops : array() as $op) {
         if (is_array($op) && isset($op['op']) && ($op['op'] === 'page')) {
@@ -4104,6 +4127,12 @@ function pg_design_ai_apply_to_editor($user, $id, $tree_json)
 
     if (!in_array($row['status'], array('pending', 'applied'), true) || (($row['status'] === 'applied') && ($row['applied_to'] !== 'editor'))) {
         return $fail(lang('This proposal is closed.'));
+    }
+
+    // An editor tab holds a page; a shared component's change is written to
+    // the component (pg_design_ai_apply_to_page()).
+    if (pg_design_ai_proposal_component_id($row) > 0) {
+        return $fail(lang('This change is for a shared component: apply it from its card.'));
     }
 
     $tree = pg_design_ai_tree((string) $tree_json);
@@ -4321,13 +4350,19 @@ function pg_design_ai_apply_to_page($user, $id)
         return $fail(lang('This proposal is closed.'), 'closed');
     }
 
-    $page = pg_design_ai_page($row['page_id']);
+    $component_id = pg_design_ai_proposal_component_id($row);
+    $page = ($component_id > 0) ? pg_design_ai_component_target($component_id) : pg_design_ai_page($row['page_id']);
 
     if (!$page) {
-        return $fail(pg_design_ai_page_problem_text(pg_design_ai_page_problem($row['page_id'])), 'gone');
+        return $fail(($component_id > 0) ? lang('The shared component was not found.') : pg_design_ai_page_problem_text(pg_design_ai_page_problem($row['page_id'])), 'gone');
     }
 
     $tree = pg_design_ai_tree($page['tree_json']);
+
+    if (!$tree) {
+        return $fail(lang('The page could not be read.'), 'failed');
+    }
+
     $ops = pg_design_ai_ops_in($row['ops']);
     $whole = false;
 
@@ -4349,7 +4384,7 @@ function pg_design_ai_apply_to_page($user, $id)
         return $fail(lang('The proposal no longer fits the page as it is now; ask again.'), 'stale');
     }
 
-    $written = pg_design_ai_write_page($user, $page, $result['tree']);
+    $written = ($component_id > 0) ? pg_design_ai_write_component($user, $page, $result['tree']) : pg_design_ai_write_page($user, $page, $result['tree']);
 
     if (!$written['ok']) {
         return $fail($written['error'], $written['code']);
@@ -4402,7 +4437,7 @@ function pg_design_ai_revert($user, $id)
         return $fail(lang('Only the person who applied the change can take it back here.'));
     }
 
-    $page = pg_design_ai_page($row['page_id']);
+    $page = pg_design_ai_proposal_target($row);
     $tree = $page ? pg_design_ai_tree($page['tree_json']) : null;
 
     if (!$tree || (pg_design_ai_hash($tree) !== (string) $row['after_hash'])) {
@@ -4410,7 +4445,8 @@ function pg_design_ai_revert($user, $id)
     }
 
     $before = pg_design_ai_tree((string) $row['before_tree']);
-    $written = $before ? pg_design_ai_write_page($user, $page, $before) : array('ok' => false, 'error' => lang('The page could not be read.'), 'code' => 'failed');
+    $write = !empty($page['component_id']) ? 'pg_design_ai_write_component' : 'pg_design_ai_write_page';
+    $written = $before ? $write($user, $page, $before) : array('ok' => false, 'error' => lang('The page could not be read.'), 'code' => 'failed');
 
     if (!$written['ok']) {
         return $fail($written['error'], $written['code']);
@@ -4437,10 +4473,25 @@ function pg_design_ai_revertible($row)
         return false;
     }
 
-    $page = pg_design_ai_page($row['page_id']);
+    $page = pg_design_ai_proposal_target($row);
     $tree = $page ? pg_design_ai_tree($page['tree_json']) : null;
 
     return $tree && (pg_design_ai_hash($tree) === (string) $row['after_hash']);
+}
+
+/**
+ * What a proposal changes as it is stored now: its page
+ * (pg_design_ai_page()) or its shared component
+ * (pg_design_ai_component_target()); null when it is gone.
+ *
+ * @param array $row design_proposals row
+ * @return array|null
+ */
+function pg_design_ai_proposal_target($row)
+{
+    $component_id = pg_design_ai_proposal_component_id($row);
+
+    return ($component_id > 0) ? pg_design_ai_component_target($component_id) : pg_design_ai_page($row['page_id'] ?? 0);
 }
 
 /**
@@ -4574,7 +4625,7 @@ function pg_design_ai_set_run($rows, $statuses, $run)
             }
         }
 
-        $pages[] = array('id' => (int) $row['id'], 'page_id' => (int) $row['page_id'], 'outcome' => $outcome, 'error' => $error);
+        $pages[] = array('id' => (int) $row['id'], 'page_id' => (int) $row['page_id'], 'component_id' => pg_design_ai_proposal_component_id($row), 'outcome' => $outcome, 'error' => $error);
         $counts[$outcome] = ($counts[$outcome] ?? 0) + 1;
     }
 
@@ -5031,7 +5082,24 @@ function pg_design_ai_tools($row = null)
         ), array('page_id', 'html')),
     );
 
-    return (is_array($row) && pg_design_ai_is_site_request($row)) ? array_merge(pg_design_ai_site_tools(), $tools) : $tools;
+    if (!is_array($row) || !pg_design_ai_is_site_request($row)) {
+        return $tools;
+    }
+
+    // A request for the whole site reads and changes a shared component as
+    // a place of its own: component_id in place of page_id.
+    foreach ($tools as &$item) {
+        if (in_array($item['function']['name'], array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove'), true)) {
+            $props = (array) $item['function']['parameters']['properties'];
+            $props['component_id'] = array('type' => 'integer', 'description' => 'A shared component\'s id (list_pages, find_text), in place of page_id: one change for every page that places it.');
+            $item['function']['parameters']['properties'] = (object) $props;
+            $item['function']['parameters']['required'] = array_values(array_diff($item['function']['parameters']['required'], array('page_id')));
+        }
+    }
+
+    unset($item);
+
+    return array_merge(pg_design_ai_site_tools(), $tools);
 }
 
 /**
@@ -5238,6 +5306,7 @@ function pg_design_ai_site_prompt_lines($name, $page)
         '- You cannot change the site yourself: what you do with the page tools is a proposal the person who asked previews and applies. Call the tools themselves; a tool call written as text does nothing.',
         '- The page tools change any page after you read it: give its page_id. The calls for one page add up to one proposal for that page; the person reviews the pages together and applies each. One request changes at most ' . PG_DESIGN_AI_SITE_PAGES . ' pages; for the rest, say in the answer which page and what should change there.',
         '- A page somebody has open in the editor is changed all the same: the change waits until they are done.',
+        '- A shared component is a place of its own: read it with read_page and its component_id, and change it with the page tools and component_id (page_set, page_replace, page_insert, page_remove). It is one proposal, shown on every page that places it; it counts as one of the pages. Inside a page it stays a <pg-keep> part: change what is written in it through the component, never through the page.',
         '- When it is done, call answer with a few plain sentences: what you propose on which pages, and the places you left out and what should change there. No code, HTML or CSS in the answer.',
         '- Prefer the smallest change that does what was asked: page_set for words and small changes.',
         '- Write real words in the language of the page, never placeholder text. Keep existing images and links unless asked.',
@@ -5468,22 +5537,38 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     }
 
     $page_id = (int) ($args['page_id'] ?? 0);
+    $component_id = $site ? (int) ($args['component_id'] ?? 0) : 0;
 
     // A request from the editor is about its own page. One for the whole
     // site reads and changes any page, named by page_id; without one it is
-    // the page the person stands on.
+    // the page the person stands on. It reads and changes a shared
+    // component as a place of its own, named by component_id.
     if ($site) {
         $page_id = ($page_id > 0) ? $page_id : (int) $row['page_id'];
     } elseif (pg_design_ai_is_design_request($row)) {
         $page_id = (int) $row['page_id'];
     }
 
-    $page = pg_design_ai_page($page_id);
+    if ($component_id > 0) {
+        $stood = pg_design_ai_page((int) $row['page_id']);
+        $page = pg_design_ai_component_target($component_id, $stood ? $stood['framework'] : 'bootstrap5');
 
-    if (!$page) {
-        return array('error' => ($page_id > 0) ? 'Page ' . $page_id . ' is not a page of a visual design; only those can be changed.' : 'Give page_id.');
+        if (!$page) {
+            return array('error' => 'There is no shared component ' . $component_id . '; list_pages names them (system widgets are not offered).');
+        }
+
+        if (in_array($name, array('page_css', 'page_rewrite'), true)) {
+            return array('error' => $name . ' changes a whole page; a shared component takes page_set, page_replace, page_insert and page_remove. Nothing was changed.', 'nothing_changed' => true);
+        }
+    } else {
+        $page = pg_design_ai_page($page_id);
+
+        if (!$page) {
+            return array('error' => ($page_id > 0) ? 'Page ' . $page_id . ' is not a page of a visual design; only those can be changed.' : 'Give page_id.');
+        }
     }
 
+    $key = pg_design_ai_place_key($page['page_id'], $component_id);
     $tree = pg_design_ai_base_tree($row, $page);
 
     if (!$tree) {
@@ -5491,7 +5576,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     }
 
     if ($name === 'read_page') {
-        $limit = $site ? pg_design_ai_site_read_limit((array) ($state['pages_read'] ?? array()), (int) $page['page_id']) : '';
+        $limit = $site ? pg_design_ai_site_read_limit((array) ($state['pages_read'] ?? array()), $key) : '';
 
         if ($limit !== '') {
             return array('error' => $limit, 'limit' => true);
@@ -5504,7 +5589,27 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => 'There is no element ' . $node . ' on the page.');
         }
 
-        $state['pages_read'][(int) $page['page_id']] = 1;
+        $state['pages_read'][$key] = 1;
+
+        if ($component_id > 0) {
+            $pages = pg_design_ai_component_pages($component_id);
+            $out = array(
+                'component_id' => $component_id,
+                'name'         => $page['page_name'],
+                'pages'        => $pages,
+                'note'         => 'A shared component: a change here is one proposal for the component and shows on every page that places it (' . $pages . ' pages). Inside a page it is a <pg-keep> part.',
+                'node'         => $view['node_id'],
+                'html'         => $view['html'],
+                'built_on'     => pg_design_ai_framework_line($page),
+            );
+
+            if ($view['cut']) {
+                $out['outline'] = pg_design_ai_outline_text($view['outline']);
+                $out['note'] .= ' The HTML was cut. Read one element at a time with node.';
+            }
+
+            return $out;
+        }
 
         $out = array(
             'page_id'   => (int) $page['page_id'],
@@ -5541,14 +5646,16 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     // A page is changed after it was read: its element ids and classes are
     // what the changes have to name, and a model that writes CSS for a page
     // it has not seen styles classes the page does not have.
-    if (empty($state['pages_read'][(int) $page['page_id']])) {
-        return array('error' => 'Read the page first with read_page (page_id ' . (int) $page['page_id'] . '): the ids and classes the change names are there. Nothing was changed.', 'nothing_changed' => true);
+    if (empty($state['pages_read'][$key])) {
+        $named = ($component_id > 0) ? 'the shared component first with read_page (component_id ' . $component_id . ')' : 'the page first with read_page (page_id ' . (int) $page['page_id'] . ')';
+
+        return array('error' => 'Read ' . $named . ': the ids and classes the change names are there. Nothing was changed.', 'nothing_changed' => true);
     }
 
     // A request for the whole site proposes a change for each page it
     // changes, up to its limit of pages.
     if ($site) {
-        $limit = pg_design_ai_site_change_limit((array) ($state['proposals']['pages'] ?? array()), (int) $page['page_id']);
+        $limit = pg_design_ai_site_change_limit((array) ($state['proposals']['pages'] ?? array()), $key);
 
         if ($limit !== '') {
             return array('error' => $limit, 'limit' => true, 'nothing_changed' => true);
@@ -5566,7 +5673,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     $earlier = array();
 
     foreach ((array) ($state['proposals']['pages'] ?? array()) as $item) {
-        if ((int) $item['page_id'] === (int) $page['page_id']) {
+        if (pg_design_ai_place_key($item['page_id'] ?? 0, $item['component_id'] ?? 0) === $key) {
             $earlier = $item['ops'];
         }
     }
@@ -5582,19 +5689,19 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     $kept = array();
 
     foreach ((array) ($state['proposals']['pages'] ?? array()) as $item) {
-        if ((int) $item['page_id'] !== (int) $page['page_id']) {
+        if (pg_design_ai_place_key($item['page_id'] ?? 0, $item['component_id'] ?? 0) !== $key) {
             $kept[] = $item;
         }
     }
 
-    $kept[] = array('page_id' => (int) $page['page_id'], 'ops' => $ops, 'summary' => '');
+    $kept[] = array('page_id' => (int) $page['page_id'], 'component_id' => $component_id, 'ops' => $ops, 'summary' => '');
     $state['proposals']['pages'] = $kept;
 
     $out = array('ok' => true, 'done' => end($result['lines']));
 
     // Another page somebody has open is proposed all the same: it is
     // applied once they are done with it.
-    if ($site && ((int) $page['page_id'] !== (int) $row['page_id'])) {
+    if ($site && ($component_id === 0) && ((int) $page['page_id'] !== (int) $row['page_id'])) {
         $open = pg_design_ai_open_pages();
 
         if (!empty($open[(int) $page['page_id']])) {
@@ -5609,6 +5716,19 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     // A class of the model's own that the page's CSS does not define yet
     // draws nothing: said now, while it can still be written.
     $unknown = pg_design_ai_bare_classes(array($op), $result['tree'], $page['framework']);
+
+    // A shared component has no CSS of its own: the pages' CSS styles it.
+    if ($component_id > 0) {
+        if (!empty($unknown)) {
+            $out['warning'] = 'These classes are not Bootstrap classes, and a shared component has no CSS of its own, so they change nothing unless the pages define them: ' . implode(', ', array_slice($unknown, 0, 12)) . '. Use Bootstrap classes.';
+        }
+
+        if (!empty($result['removed'])) {
+            $out['removes'] = $result['removed'];
+        }
+
+        return $out;
+    }
 
     if (!empty($unknown)) {
         $out['warning'] = 'These classes are neither Bootstrap classes nor defined in the page CSS, so they change nothing yet: ' . implode(', ', array_slice($unknown, 0, 12)) . '. Define them with page_css, or use Bootstrap classes.';
@@ -5893,6 +6013,166 @@ function pg_design_ai_site_components($with_trees = false)
     return (array) db_items("SELECT id, name" . ($with_trees ? ', tree_json' : '') . " FROM shared_components WHERE system_region_config IS NULL ORDER BY name");
 }
 
+/* ---------------------------------------------------------------------------
+   A shared component as a place of its own in a request for the whole site
+   --------------------------------------------------------------------------- */
+
+/**
+ * The design_proposals.node_id of a proposal for a shared component.
+ *
+ * @param int $component_id
+ * @return string
+ */
+function pg_design_ai_component_node_id($component_id)
+{
+    return PG_DESIGN_AI_COMPONENT . (int) $component_id;
+}
+
+/**
+ * The shared component a proposal changes, or 0 for a proposal for a page.
+ *
+ * @param array $row design_proposals row
+ * @return int
+ */
+function pg_design_ai_proposal_component_id($row)
+{
+    $node = (string) ($row['node_id'] ?? '');
+
+    if (((int) ($row['page_id'] ?? 0) !== 0) || (strpos($node, PG_DESIGN_AI_COMPONENT) !== 0)) {
+        return 0;
+    }
+
+    $id = substr($node, strlen(PG_DESIGN_AI_COMPONENT));
+
+    return (($id !== '') && ctype_digit($id)) ? (int) $id : 0;
+}
+
+/**
+ * The key of a place in a site request's conversation state: the page's id,
+ * or 'c' and the shared component's id.
+ *
+ * @param int $page_id
+ * @param int $component_id
+ * @return int|string
+ */
+function pg_design_ai_place_key($page_id, $component_id = 0)
+{
+    return ((int) $component_id > 0) ? 'c' . (int) $component_id : (int) $page_id;
+}
+
+/**
+ * A place key in the model's words: "Page 4" or "Shared component 7".
+ *
+ * @param int|string $key
+ * @return string
+ */
+function pg_design_ai_place_label($key)
+{
+    if (is_string($key) && ($key !== '') && ($key[0] === 'c')) {
+        return 'Shared component ' . (int) substr($key, 1);
+    }
+
+    return 'Page ' . (int) $key;
+}
+
+/**
+ * A shared component (system widgets left out) as a place a proposal
+ * changes, shaped like pg_design_ai_page(): page_id 0, style_id 0, the
+ * component's name as page_name and its stored tree.
+ *
+ * @param int    $component_id
+ * @param string $framework what the page the request stands on is built on
+ * @return array|null page_id, component_id, page_name, style_id, framework,
+ *                    tree_json
+ */
+function pg_design_ai_component_target($component_id, $framework = 'bootstrap5')
+{
+    $component_id = (int) $component_id;
+
+    if (($component_id <= 0) || !function_exists('pg_schema_has') || !pg_schema_has('shared_components', 'system_region_config')) {
+        return null;
+    }
+
+    $row = db_item("SELECT id, name, tree_json FROM shared_components WHERE id = '" . $component_id . "' AND system_region_config IS NULL LIMIT 1");
+
+    if (!is_array($row)) {
+        return null;
+    }
+
+    return array(
+        'page_id'      => 0,
+        'component_id' => (int) $row['id'],
+        'page_name'    => (string) $row['name'],
+        'style_id'     => 0,
+        'framework'    => (string) $framework,
+        'tree_json'    => (string) $row['tree_json'],
+    );
+}
+
+/**
+ * How many visual-design pages out of the Recycle Bin place a shared
+ * component directly.
+ *
+ * @param int $component_id
+ * @return int
+ */
+function pg_design_ai_component_pages($component_id)
+{
+    $placed = function_exists('pg_tree_search_shared_ref_sql') ? pg_tree_search_shared_ref_sql('page_tree_json', array((int) $component_id)) : '';
+
+    if ($placed === '') {
+        return 0;
+    }
+
+    $bin = function_exists('pg_recycle_bin_folder_ids') ? array_map('intval', (array) pg_recycle_bin_folder_ids()) : array();
+
+    return (int) db_value("SELECT COUNT(*) FROM page
+        WHERE page_style > 0 AND " . pg_page_visual_design_sql('page.') . " AND " . $placed
+        . (!empty($bin) ? " AND page_folder NOT IN (" . implode(',', $bin) . ")" : ''));
+}
+
+/**
+ * Writes a new tree to a shared component, as the editor's save of it does
+ * (shared_component sub-action update): the loop check, the audit line and
+ * the translations' note. Every page that places it shows it at once.
+ *
+ * @param array $user
+ * @param array $component pg_design_ai_component_target()
+ * @param array $tree
+ * @return array ok, error, code, hash (of the stored tree)
+ */
+function pg_design_ai_write_component($user, $component, $tree)
+{
+    $id = (int) $component['component_id'];
+
+    if (!pg_design_ai_component_target($id)) {
+        return array('ok' => false, 'error' => lang('The shared component was not found.'), 'code' => 'gone', 'hash' => '');
+    }
+
+    $loop = function_exists('pg_shared_component_cycle') ? pg_shared_component_cycle(array($id), array($id => $tree)) : array();
+
+    if (!empty($loop)) {
+        return array('ok' => false, 'error' => pg_shared_component_loop_message($loop), 'code' => 'refused', 'hash' => '');
+    }
+
+    $json = pg_designer_tree_encode($tree);
+    $before = function_exists('pg_audit_fetch') ? (array) pg_audit_fetch('shared_components', $id) : array();
+
+    db("UPDATE shared_components SET tree_json = '" . e($json) . "', updated_at = " . time() . " WHERE id = '" . $id . "' LIMIT 1");
+
+    if (function_exists('pg_audit_record')) {
+        pg_audit_record('update', 'shared_components', $id, $before);
+    }
+
+    if (function_exists('pg_tr_owner_saved')) {
+        pg_tr_owner_saved('shared', $id);
+    }
+
+    $stored = pg_design_ai_tree($json);
+
+    return array('ok' => true, 'error' => '', 'code' => '', 'hash' => $stored ? pg_design_ai_hash($stored) : '');
+}
+
 /**
  * The pages somebody has open in the editor now (designer_page_lock), by id.
  *
@@ -5969,14 +6249,9 @@ function pg_design_ai_site_list()
     $pages = pg_design_ai_site_page_rows(PG_DESIGN_AI_SITE_LIST + 1);
     $components = pg_design_ai_site_components();
     $counts = array();
-    $bin = function_exists('pg_recycle_bin_folder_ids') ? array_map('intval', (array) pg_recycle_bin_folder_ids()) : array();
 
     foreach ($components as $component) {
-        $placed = pg_tree_search_shared_ref_sql('page_tree_json', array((int) $component['id']));
-
-        $counts[(int) $component['id']] = ($placed === '') ? 0 : (int) db_value("SELECT COUNT(*) FROM page
-            WHERE page_style > 0 AND " . pg_page_visual_design_sql('page.') . " AND " . $placed
-            . (!empty($bin) ? " AND page_folder NOT IN (" . implode(',', $bin) . ")" : ''));
+        $counts[(int) $component['id']] = pg_design_ai_component_pages($component['id']);
     }
 
     $base = (defined('URL_SCHEME') ? URL_SCHEME : '') . (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '') . (defined('PATH') ? PATH : '/');
@@ -6037,17 +6312,20 @@ function pg_design_ai_site_find($row, $args)
  * as many pages as it may: '' while it may read this one.
  *
  * @param array $pages_read page_id => 1
- * @param int   $page_id
+ * @param int|string $place a page id, or a shared component's place key
+ *                          (pg_design_ai_place_key())
  * @param int   $limit
  * @return string
  */
-function pg_design_ai_site_read_limit($pages_read, $page_id, $limit = PG_DESIGN_AI_SITE_READS)
+function pg_design_ai_site_read_limit($pages_read, $place, $limit = PG_DESIGN_AI_SITE_READS)
 {
-    if (!empty($pages_read[(int) $page_id]) || (count((array) $pages_read) < (int) $limit)) {
+    $key = is_string($place) ? $place : (int) $place;
+
+    if (!empty($pages_read[$key]) || (count((array) $pages_read) < (int) $limit)) {
         return '';
     }
 
-    return 'Page ' . (int) $page_id . ' was not read: this request has read ' . (int) $limit . ' pages, the most one request may read. Change what you have read, and say in your answer which pages you left out.';
+    return pg_design_ai_place_label($key) . ' was not read: this request has read ' . (int) $limit . ' pages, the most one request may read. Change what you have read, and say in your answer which pages you left out.';
 }
 
 /**
@@ -6055,24 +6333,28 @@ function pg_design_ai_site_read_limit($pages_read, $page_id, $limit = PG_DESIGN_
  * it may: a page it already changes always may, a new one while fewer than
  * the limit are changed.
  *
- * @param array[] $pages   the conversation's page proposals (page_id, ops)
- * @param int     $page_id
- * @param int     $limit
+ * A shared component counts as a page.
+ *
+ * @param array[]    $pages the conversation's page proposals (page_id,
+ *                          component_id, ops)
+ * @param int|string $place a page id, or a shared component's place key
+ * @param int        $limit
  * @return string
  */
-function pg_design_ai_site_change_limit($pages, $page_id, $limit = PG_DESIGN_AI_SITE_PAGES)
+function pg_design_ai_site_change_limit($pages, $place, $limit = PG_DESIGN_AI_SITE_PAGES)
 {
     $changed = array();
+    $key = is_string($place) ? $place : (int) $place;
 
     foreach ((array) $pages as $item) {
-        $changed[(int) ($item['page_id'] ?? 0)] = 1;
+        $changed[pg_design_ai_place_key($item['page_id'] ?? 0, $item['component_id'] ?? 0)] = 1;
     }
 
-    if (!empty($changed[(int) $page_id]) || (count($changed) < (int) $limit)) {
+    if (!empty($changed[$key]) || (count($changed) < (int) $limit)) {
         return '';
     }
 
-    return 'Page ' . (int) $page_id . ' was not changed: this request changes ' . (int) $limit . ' pages, the most one request may change. Say in your answer which pages you left out and what should change there.';
+    return pg_design_ai_place_label($key) . ' was not changed: this request changes ' . (int) $limit . ' pages, the most one request may change. Say in your answer which pages you left out and what should change there.';
 }
 
 /**
@@ -6080,9 +6362,11 @@ function pg_design_ai_site_change_limit($pages, $page_id, $limit = PG_DESIGN_AI_
  * the operations of one page add up to one proposal. Past the limit of
  * pages the rest are left out.
  *
- * @param array[] $pages page_id, ops, summary
+ * A shared component (component_id) is a place of its own.
+ *
+ * @param array[] $pages page_id, component_id, ops, summary
  * @param int     $limit
- * @return array[] page_id, ops, summary
+ * @return array[] page_id, component_id, ops, summary
  */
 function pg_design_ai_group_pages($pages, $limit = PG_DESIGN_AI_SITE_PAGES)
 {
@@ -6090,23 +6374,26 @@ function pg_design_ai_group_pages($pages, $limit = PG_DESIGN_AI_SITE_PAGES)
 
     foreach ((array) $pages as $item) {
         $page_id = (int) ($item['page_id'] ?? 0);
+        $component_id = (int) ($item['component_id'] ?? 0);
 
-        if ($page_id <= 0) {
+        if (($page_id <= 0) && ($component_id <= 0)) {
             continue;
         }
 
-        if (!isset($out[$page_id])) {
+        $key = pg_design_ai_place_key($page_id, $component_id);
+
+        if (!isset($out[$key])) {
             if (count($out) >= (int) $limit) {
                 continue;
             }
 
-            $out[$page_id] = array('page_id' => $page_id, 'ops' => array(), 'summary' => '');
+            $out[$key] = array('page_id' => ($component_id > 0) ? 0 : $page_id, 'component_id' => $component_id, 'ops' => array(), 'summary' => '');
         }
 
-        $out[$page_id]['ops'] = array_merge($out[$page_id]['ops'], array_values((array) ($item['ops'] ?? array())));
+        $out[$key]['ops'] = array_merge($out[$key]['ops'], array_values((array) ($item['ops'] ?? array())));
 
-        if (($out[$page_id]['summary'] === '') && ((string) ($item['summary'] ?? '') !== '')) {
-            $out[$page_id]['summary'] = (string) $item['summary'];
+        if (($out[$key]['summary'] === '') && ((string) ($item['summary'] ?? '') !== '')) {
+            $out[$key]['summary'] = (string) $item['summary'];
         }
     }
 
@@ -6694,8 +6981,10 @@ function pg_design_ai_store_proposals($row, $pages, $agent, $app_id, $channel_id
     foreach ((array) $pages as $page) {
         $ops = (array) $page['ops'];
 
+        $component_id = $site ? (int) ($page['component_id'] ?? 0) : 0;
+
         if ($agent === 'ai') {
-            $target = pg_design_ai_page((int) $page['page_id']);
+            $target = ($component_id > 0) ? pg_design_ai_component_target($component_id) : pg_design_ai_page((int) $page['page_id']);
             $tree = $target ? pg_design_ai_base_tree($row, $target) : null;
 
             if ($tree) {
@@ -6705,6 +6994,7 @@ function pg_design_ai_store_proposals($row, $pages, $agent, $app_id, $channel_id
 
         $created = pg_design_ai_proposal_create(array(
             'page_id'      => (int) $page['page_id'],
+            'component_id' => $component_id,
             'ops'          => $ops,
             'summary'      => (string) ($page['summary'] ?? ''),
             'request'      => $row,
@@ -6719,7 +7009,7 @@ function pg_design_ai_store_proposals($row, $pages, $agent, $app_id, $channel_id
             // One page that cannot be proposed does not take the others of
             // a set with it.
             if ($site) {
-                $left_out[] = array('page_id' => (int) $page['page_id'], 'error' => $created['error']);
+                $left_out[] = array('page_id' => (int) $page['page_id'], 'component_id' => $component_id, 'error' => $created['error']);
                 continue;
             }
 
@@ -6771,8 +7061,9 @@ function pg_design_ai_deliver($row, $text, $proposals)
         $names = array();
 
         foreach ($stored['left_out'] as $item) {
-            $target = pg_design_ai_page($item['page_id']);
-            $names[] = $target ? (string) $target['page_name'] : (string) $item['page_id'];
+            $component_id = (int) ($item['component_id'] ?? 0);
+            $target = ($component_id > 0) ? pg_design_ai_component_target($component_id) : pg_design_ai_page($item['page_id']);
+            $names[] = $target ? (string) $target['page_name'] : (string) (($component_id > 0) ? $component_id : $item['page_id']);
         }
 
         $text = trim($text . "\n\n" . lang('These pages could not be proposed, as they no longer fit the change:') . ' ' . implode(', ', $names));
@@ -6850,6 +7141,11 @@ function pg_design_ai_editor_config($user)
             'dismiss_all'    => lang('Dismiss all'),
             'take_back_all'  => lang('Take all back'),
             'open_page'      => lang('Open the page'),
+            // A shared component's card in a set.
+            'component'      => lang('Shared component: {name}'),
+            'on_pages'       => lang('on {n} pages'),
+            'on_page_one'    => lang('on 1 page'),
+            'open_component' => lang('Open the component'),
             'show_all'       => lang('Show all'),
             'set_applied'    => lang('Applied'),
             'held'           => lang('Open in another editor: applies when it is free'),

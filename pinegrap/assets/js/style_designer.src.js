@@ -105721,6 +105721,15 @@ const StyleDesigner = (function () {
                 if (p.key !== _activeKey) _pgTabsSwitch(p.key);
                 return _activeKey === p.key;
             },
+            // A shared component written on the server (an assistant's
+            // change applied to it, or taken back): its stored row is drawn
+            // again. An unsaved change of this editor's own stays
+            // (prefetchShared() keeps a dirty entry).
+            reloadShared: function (id) {
+                id = parseInt(id, 10);
+                if (!(id > 0) || !_sharedCache[id]) return;
+                prefetchShared([id], function () { render(); });
+            },
             label: function (node) { return node ? getNodeLabel(node) : ''; },
             select: function (id) {
                 var n = id ? findNodeById(id, tree) : null;
