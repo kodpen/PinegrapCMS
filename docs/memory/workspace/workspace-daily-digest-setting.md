@@ -9,7 +9,7 @@ description: The daily digest's setting (DD1): its row in Site Settings › Assi
 - Claude's row keeps, where its hour and channel were, the digest's line and the link "Set in Daily digest" (`ui/settings-claude-row.md`).
 
 ## Where is it stored?
-- One JSON row of `config_text`, name `ws_daily_digest` (`WS_DIGEST_SETTING`): on, writer (`claude` or `ai`), hour 0-23, channel_id, topics. Read with `ws_digest_config()`, written with `ws_digest_save()`; no schema (`data/config-table-no-varchar.md`).
+- One JSON row of `config_text`, name `ws_daily_digest` (`WS_DIGEST_SETTING`): on, writer (`claude` or `ai`), hour 0-23, channel_id, topics, by (the administrator who switched it on, set by `ws_digest_by()` on Save and kept until it is switched off and on again; 0 on rows saved before DD2). Read with `ws_digest_config()`, written with `ws_digest_save()`; no schema (`data/config-table-no-varchar.md`).
 - The first read on a site, with no row, copies Claude's daily summary from `config.ws_claude_summary_hour` / `_channel_id` (`ws_digest_seed()`: on when both were set, writer Claude, every topic) and writes it with `pg_config_text_claim()`, so two first reads write once. Those columns are not read after that.
 - `ws_digest_config()` reads past `pg_config_text()`'s cache, as a save in the same request changes the row.
 
@@ -23,5 +23,6 @@ description: The daily digest's setting (DD1): its row in Site Settings › Assi
 - The topics' boxes post as a list: `ws_digest_topic` is in the category's `lists` (`includes/settings/registry.php`), or the pane's save is refused.
 
 ## Who reads it?
-- Claude's summary (`workspace-claude-daily-summary.md`) through `ws_claude_summary_config()`: written only when on and the writer is Claude. Its instruction does not read the topics yet. Pinegrap AI writes it from DD2.
+- Claude's summary (`workspace-claude-daily-summary.md`) through `ws_claude_summary_config()`: written only when on and the writer is Claude. Its instruction does not read the topics yet.
+- Pinegrap AI's digest (`workspace-daily-digest-ai.md`), when the writer is Pinegrap AI, in the name of `by`.
 - Tests: `tests/workspace_digest_test.php`.
