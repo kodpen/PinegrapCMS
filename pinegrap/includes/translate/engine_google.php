@@ -58,12 +58,20 @@ function pg_tr_google_code($code, $role = 'target')
  */
 function pg_tr_google_protect($text, $keep_terms = array())
 {
+    // A tag is matched first and given back as it is: a token or a term in
+    // an attribute (an address, a title) is not translated by Google anyway,
+    // and a span put there would end the attribute at its first quote.
     $patterns = array_merge(array(
+        '<[a-zA-Z\\/!][^>]*>',
         '\^\^(?i:[a-z0-9_]+)\^\^(?:%%[^%]*%%)?',
         '\{(?i:[a-z_]+)(?::[0-9]+)?(?:\|(?i:[a-z]))?\}',
     ), pg_tr_keep_patterns($keep_terms));
 
     return preg_replace_callback('/' . implode('|', $patterns) . '/u', function ($m) {
+        if ($m[0][0] === '<') {
+            return $m[0];
+        }
+
         return '<span class="notranslate">' . $m[0] . '</span>';
     }, (string) $text);
 }
