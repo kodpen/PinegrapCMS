@@ -10,7 +10,7 @@ description: Variables form layouts and e-mails can use: ^^field^^, conditional 
 
 ## How does a conditional block work?
 - `[[shown when there is a value: ^^name^^ || shown when there is not]]`; the `|| ...` part is optional. A `^^reference_code^^` inside is skipped when another variable follows it (every form has a reference code).
-- The item view also has `{if ^^name^^ == 'VALUE'} ... {else} ... {endif}`; an empty field compares as `''` (`pg_form_item_view_if_holds()`; list view: #14873).
+- Both views also have `{if ^^name^^ == 'VALUE'} ... {else} ... {endif}`; an empty field compares as `''` (`pg_form_item_view_if_holds()`, #14873).
 
 ## What does `%%...%%` after a variable do?
 - On date and date & time fields it is a PHP `date()` format or `relative`: `^^submitted_date_and_time^^%%d.m.Y H:i%%`. Passed to `prepare_form_data_for_output()` as `$date_format`.
