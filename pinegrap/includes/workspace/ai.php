@@ -2183,7 +2183,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report');
+    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages');
 }
 
 /**
@@ -4477,10 +4477,15 @@ function ws_ai_tools($row)
     ), array('id'));
 
     if (!empty($types)) {
-        $tools[] = $tool('search_records', 'Find records by a word, a name or a number. Answers tags with names; read one with read_record.', array(
+        // Tasks by assignee, status and due range; calendar events and plan
+        // items by a date range (search_ai.php).
+        $filters = ws_search_ai_record_properties($types);
+
+        $tools[] = $tool('search_records', 'Find records by a word, a name or a number. Answers tags with names; read one with read_record.'
+            . (empty($filters) ? '' : ' A task is also found by assignee, status and its due date (from, to); a calendar event or plan item by its date (from, to): query may then be empty.'), array(
             'type'  => array('type' => 'string', 'enum' => array_values(array_merge(array('all', 'user'), $types))),
             'query' => array('type' => 'string'),
-        ), array('type', 'query'));
+        ) + $filters, array('type', 'query'));
 
         $tools[] = $tool('read_record', 'Read one record: what it is, its state and its fields as they are now.', array(
             'type' => array('type' => 'string', 'enum' => array_values($types)),
@@ -4495,6 +4500,12 @@ function ws_ai_tools($row)
 
     // Report figures, read through the API's report routes (report_ai.php).
     $tools = array_merge($tools, ws_report_ai_tools($tool, ws_report_ai_offered($row, $asker)));
+
+    // Messages of the channels, searched as workspace.search reads them
+    // (search_ai.php).
+    if (ws_search_ai_offered($row, $asker)) {
+        $tools = array_merge($tools, ws_search_ai_tools($tool));
+    }
 
     if (!$note && !$task) {
         $tools[] = $tool('propose_task', 'Propose one task, only when the request asks for tasks. It is shown under your answer; somebody in the channel opens it with one click.', array(
@@ -4710,6 +4721,12 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 return ws_record_ai_search($asker, $state, $type, array_values(array_unique($tries)), $row);
             }
 
+            // Tasks, calendar events and plan items by their filters
+            // (search_ai.php).
+            if (in_array($type, ws_search_ai_filtered_kinds(), true) && ws_search_ai_filters_given((array) $args)) {
+                return ws_search_ai_records($asker, $state, $type, $query, (array) $args);
+            }
+
             $found = array();
             $matched = $query;
 
@@ -4785,6 +4802,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
         case 'read_report':
             return ws_report_ai_read($row, $asker, $state, (array) $args);
+
+        case 'search_messages':
+            return ws_search_ai_offered($row, $asker) ? ws_search_ai_messages($asker, $state, (array) $args) : array('error' => 'Messages cannot be searched here.');
 
         case 'propose_task':
             return ($note || $task) ? array('error' => 'Not from a note or a task.') : ws_ai_propose_task($state, $args);
@@ -5832,6 +5852,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
 // ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+
+// Messages searched across the channels, tasks and dated records by filter
+// (tools of ws_ai_step()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
 
 // Notes and Data table rows the assistants read as record kinds (tools of
 // ws_ai_step()).
