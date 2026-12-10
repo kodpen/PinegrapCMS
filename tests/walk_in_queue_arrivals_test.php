@@ -130,3 +130,20 @@ function test_walk_in_queue_arrivals_wiring()
 	pg_assert_contains("AND on_way_at = 0", $module, 'said once');
 	pg_assert_contains("AND state = 'waiting'\", array(\$key", $module, 'priority only while waiting');
 }
+
+function test_walk_in_queue_arrivals_booking_of_a_number_that_left_may_join_again()
+{
+	$tickets = array(
+		array('booking_id' => 5, 'state' => 'left'),
+		array('booking_id' => 6, 'state' => 'waiting'),
+		array('booking_id' => 7, 'state' => 'served'),
+		array('booking_id' => 8, 'state' => 'no_show'),
+		array('booking_id' => 9, 'state' => 'called'),
+	);
+
+	// "Leave the queue" pressed by mistake: the booking is not in the queue
+	// any more, so "I have a booking" finds it again.
+	pg_assert_same(array(6, 7, 8, 9), pg_waiting_bookings_in_queue($tickets));
+	pg_assert_same(array(), pg_waiting_bookings_in_queue(array()));
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_arrivals.php'), 'pg_waiting_bookings_in_queue((array) db_items("SELECT booking_id, state FROM waiting_tickets') !== false, 'the lookup reads the state');
+}
