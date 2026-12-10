@@ -231,6 +231,7 @@
 - bug-hunt-areas-contact-list.md: Bug hunt of the Contacts list (2026-12-05): filters, names, the view kept, groups and Hot Contacts; three faults fixed in #13754, what read clean, what was left and why
 - bug-hunt-areas-contacts-screens.md: Bug hunt of the Contacts list and Edit Contact (2026-12-02, PR #12961): what it fixed, what read clean, what was left
 - bug-hunt-areas-container-packing.md: Bug hunt of the checkout's container packing (includes/fn/container_packing.php, get_shipping_realtime_rate() in shipping.php): what was checked, the carrier weight limit fixed, what was left
+- bug-hunt-areas-content-changes.md: Bug hunt of the Waiting Content Changes screen (content_changes.php, content_proposals_compare.php, 2026-12-10): five faults fixed, what read clean, what was left
 - bug-hunt-areas-content-importers.md: Bug hunt of the WordPress, WooCommerce and Shopify content importers and their undo (2026-12-04, #13340): five faults fixed, what read clean, what was left
 - bug-hunt-areas-content-proposals.md: The bug hunt of waiting content changes (includes/fn/content_proposals.php, 2026-12-05, #13592): the four faults fixed, what was read clean, what was left and why
 - bug-hunt-areas-content-review.md: Bug hunt of Content review (content_review.php, content_review_list.php, 2026-12-05): two faults fixed, what read clean, what was left and why
@@ -303,6 +304,7 @@
 - bug-hunt-areas-ecommerce-settings-rows.md: Bug hunt of Site Settings › Ecommerce rows (2026-12-06, #13889): Payment methods line, Turkish group filter, gateway rows with the store off fixed; what read clean; #13893
 - bug-hunt-areas-edit-file.md: Bug hunt of the File Manager's Edit File screen (2026-12-06, PR #14019): rename, replace, folder, description, design flag, access, audit, links; six faults fixed, what read clean
 - bug-hunt-areas-edit-hold.md: Bug hunt of the edit hold (an agent waits while its message is edited, edit_hold.php and its workspace.js calls): what was read, the two faults fixed, what was left and why
+- bug-hunt-areas-edit-javascript.md: Bug hunt of Edit JS (edit_javascript.php, 2026-12-10): stale save refused, Recycle Bin files not found, an unreadable file named; what read clean, issues #14859-#14861
 - bug-hunt-areas-efatura-threshold.md: The bug hunt in the ERP e-Fatura threshold warning (2026-12-08): last year's day cache read before the year ended, fixed; what was read clean and what was left
 - bug-hunt-areas-email-a-friend.md: The bug hunt of Email a Friend (2026-12-06, PR #14015): five faults fixed in email_a_friend.php and its screen, what was read clean and what was left
 - bug-hunt-areas-email-design-copies.md: Bug hunt of the pages offered as copies of a new e-mail design (includes/fn/email_design_copies.php, PR #14575): what was checked, fixed and left
@@ -330,6 +332,7 @@
 - bug-hunt-areas-erp-invoice-form.md: The bug hunt of the ERP invoice form shared by a draft, a quote and a purchase order (2026-12-08): two faults fixed in invoice_form.php, what was read clean and what was left
 - bug-hunt-areas-erp-invoice-recurring-late-fee.md: The bug hunt of ERP repeating invoices and the late payment fee (2026-12-04, PR #13162): two faults fixed, what was read clean and what was left
 - bug-hunt-areas-erp-ledger-withholding-drawer.md: The bug hunt of the ERP ledger core, VAT withholding and the lists' side drawer (2026-12-10): what it fixed, what was read clean, what was left
+- bug-hunt-areas-erp-list-export.md: Bug hunt of the ERP lists' typed cells for "Export this view to Excel" (2026-12-10, PR #14863): four stock and price lists typed, what read clean, what was left
 - bug-hunt-areas-erp-manual-invoice.md: The bug hunt of the ERP invoice typed in by hand (2026-12-05, PR #13671): four faults fixed in invoice_manual.php, what was read clean and what was left
 - bug-hunt-areas-erp-period-lock.md: The bug hunt of the ERP period lock and the accountant pack (architect, 2026-11-26, request 3141): what it fixed, what was read clean, what was left [decision: here]
 - bug-hunt-areas-erp-profit.md: The bug hunt of the ERP Profit and loss screen (2026-12-08): what it fixed, what it read clean, what was left
