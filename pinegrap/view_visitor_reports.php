@@ -24,13 +24,10 @@ validate_visitors_access($user);
 include_once('liveform.class.php');
 $liveform = new liveform('view_visitor_reports');
 
-$output_web_statistics_link = '';
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_reports_list.php');
 
-// if an external web stats link is supplied in the settings, then prepare link to web stats
-if ((defined('STATS_URL') == true) && (STATS_URL != '')) {
-	$output_web_statistics_link = '<a class="btn btn-sm btn-text theme-secondary" href="' . h(STATS_URL) . '" target="_blank"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . lang('Website Analytics') . '</a>';
-}
-
+// The Website Analytics button, when the setting holds an http(s) address.
+$output_web_statistics_link = pg_visitor_reports_stats_link(defined('STATS_URL') ? STATS_URL : '');
 
 // The columns this list sorts by, in the order the table shows them.
 // pg_list_state() keeps the choice in the session as a code, so it survives
