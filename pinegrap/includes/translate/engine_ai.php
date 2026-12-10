@@ -37,8 +37,13 @@ if (!defined('PG_TR_AI_BATCH_CHARS')) {
     define('PG_TR_AI_BATCH_CHARS', 2400);
 }
 
-/** Tokens the answer may run to: the translations of one batch, and no more. */
+/**
+ * Tokens the answer may run to: the floor for a batch of short texts, and
+ * the ceiling every model connection accepts (some providers refuse more
+ * than 8,192). Between them it follows the batch (pg_tr_ai_max_tokens()).
+ */
 define('PG_TR_AI_MAX_TOKENS', 2000);
+define('PG_TR_AI_MAX_TOKENS_CEILING', 8000);
 
 /**
  * Loads the Workspace module's files, which hold the Pinegrap AI connection.
@@ -260,6 +265,26 @@ function pg_tr_ai_translate($strings, $source, $target, &$error)
 }
 
 /**
+ * The tokens a batch's answer may run to. A translation is about as long as
+ * its source, and a script such as Thai, Hindi or Chinese takes about a token
+ * a character; a single text longer than the batch limit is a batch of its
+ * own, so a fixed figure cut its answer off every time. Pure.
+ *
+ * @param array $items package items (text)
+ * @return int
+ */
+function pg_tr_ai_max_tokens($items)
+{
+    $tokens = 0;
+
+    foreach ((array) $items as $item) {
+        $tokens += mb_strlen(isset($item['text']) ? (string) $item['text'] : '') + 50;
+    }
+
+    return (int) min(PG_TR_AI_MAX_TOKENS_CEILING, max(PG_TR_AI_MAX_TOKENS, $tokens));
+}
+
+/**
  * One batch: the call, the answer read as JSON, a second try with the bare
  * texts when the first answer was not an object.
  *
@@ -299,7 +324,7 @@ function pg_tr_ai_batch($instructions, $items)
         array('role' => 'user', 'content' => json_encode($payload, $flags)),
     );
 
-    $reply = pg_ai_chat($messages, array('max_tokens' => PG_TR_AI_MAX_TOKENS));
+    $reply = pg_ai_chat($messages, array('max_tokens' => pg_tr_ai_max_tokens($items)));
 
     if (!$reply['ok']) {
         return array('ok' => false, 'answers' => array(), 'error' => $reply['error']);
@@ -319,7 +344,7 @@ function pg_tr_ai_batch($instructions, $items)
         $messages[1]['content'] = json_encode($bare, $flags);
         $messages[] = array('role' => 'user', 'content' => 'Answer with the JSON object only.');
 
-        $reply = pg_ai_chat($messages, array('max_tokens' => PG_TR_AI_MAX_TOKENS, 'temperature' => 0.1));
+        $reply = pg_ai_chat($messages, array('max_tokens' => pg_tr_ai_max_tokens($items), 'temperature' => 0.1));
 
         if (!$reply['ok']) {
             return array('ok' => false, 'answers' => array(), 'error' => $reply['error']);

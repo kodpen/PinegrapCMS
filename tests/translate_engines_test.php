@@ -54,3 +54,15 @@ function test_translate_engines_google_unprotect_round_trip()
 
 	pg_assert_same($text, pg_tr_google_unprotect(pg_tr_google_protect($text, $keep)), 'protect then unprotect');
 }
+
+// The answer may run as long as the batch's texts: a long product description
+// alone in a batch is not cut at a fixed 2,000 tokens, every time it is sent.
+function test_translate_engines_ai_max_tokens_follow_the_texts()
+{
+	$short = array(array('text' => 'Hello'), array('text' => 'Add to cart'));
+	$long = array(array('text' => str_repeat('Ürün açıklaması. ', 300)));
+
+	pg_assert_same(2000, pg_tr_ai_max_tokens($short), 'short texts keep the floor');
+	pg_assert_true(pg_tr_ai_max_tokens($long) > mb_strlen($long[0]['text']), 'a long text gets a token a character');
+	pg_assert_same(8000, pg_tr_ai_max_tokens(array(array('text' => str_repeat('a', 20000)))), 'never past what every provider takes');
+}
