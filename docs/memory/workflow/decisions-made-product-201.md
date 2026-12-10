@@ -12,3 +12,9 @@ description: Decisions made, product part 201 (2026-12-10): Pinegrap AI gets a d
 - Asking on every panel screen: after the launch, with its plan written now. His words: "Her panel ekranında soru yu lansman sonrasına bırakalım. ama plan yazılsın." Plan: `plans/panel-ask-assistant.md`, listed in `after-launch-roadmap.md`.
 - Work the assistant runs by itself: not built. His words: "Kendi başına iş yürütme dışarıda kalsın." What a flow's "Complete with an assistant" box does stays as it is; a change still reaches the site only through a card a person approves.
 - Before: Pinegrap AI answered only where it was asked, in a channel, on a task or a note, and on the dashboard's chat box; the only daily summary was Claude's (`workspace/workspace-claude-daily-summary.md`).
+
+## Does a small setting get a table of its own? (owner, 2026-12-10, said to the architect directly)
+- No. Asked "Küçük ayarlar için ortak bir ayar tablosunu şema sorusu olarak hazırlayayım mı?", he answered "Evet, hazırla": small settings share one settings table, a table is not opened for each.
+- That table exists: `config_text` (`data/config-table-no-varchar.md`). So the daily digest's setting is one JSON row of it and needs no schema change.
+- This replaces his answer "Yeni küçük tablo" to channel message 1425 of the same day, which offered a table `ws_digest` or no storage at all: the architect had left `config_text` out of the options. No table `ws_digest` is made.
+- Why: a single-row table for each setting grows the schema for nothing; a table of its own is for records, such as `page_item_translations`.
