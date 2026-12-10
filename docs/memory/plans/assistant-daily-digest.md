@@ -37,7 +37,7 @@ Each waits for the one before it.
 - The step opens the dashboard on a sandbox, light and dark, and fills "Screen check".
 
 ## What waits for the owner?
-- Nothing. The setting is kept in a table of its own, `ws_digest` (`workflow/decisions-made-schema-67.md`): DD1 makes it in a migration step of the open version with `install_create_table()` and names the `[SCHEME]` item in its PR.
+- Nothing. No schema: the setting is one JSON row of `config_text` (`data/config-table-no-varchar.md`), read and written with `pg_config_text()` / `pg_config_text_save()`; DD1 copies Claude's hour and channel from `config` into it and reads the row from then on (`workflow/decisions-made-product-201.md`).
 
 ## What is not built?
 - A dashboard card of its own for the digest: it lives on the Assistant card. A digest per person; a digest by e-mail.
