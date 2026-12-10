@@ -16,6 +16,7 @@ description: Palette > Content > Video: a <video> with controls, no autoplay; it
 - Since #14735: a switch under Poster image, help text "The cover follows the video, in every language." On, the poster is the file's own frame, `<file>?w=1440&f=webp` (`_sdVideoFramePoster()`), answered by `get_file.php` (`platform/video-frame-facts.md`); the Poster image row is hidden and the canvas shows the frame.
 - Offered only while the file is this site's MP4 or WebM, root-relative right below the site path (`_sdVideoFrameSource()`, the page pass's rule), the server reads frames (`sdDesign.videoFrames` = `pg_ffmpeg_can()['clips']`, `includes/designer_screen.php`), and neither src nor poster is bound. Else the panel is as before.
 - The switch reads the poster: on when it equals the frame address of the current file (`_sdVideoUsesFrame()`). A new file picked while on moves the poster to the new file's frame, or clears it for a file with no frame. Off clears the poster.
+- Binding the file to a record field while on removes that poster (`_sdVideoBindingDropsFrame()` in `_sdNodeSetBinding()`); before, every record showed the old file's frame.
 - In another language the page pass swaps that poster with the video's copy (`core/picture-text-translation-page-video.md`), so each language shows its own copy's frame.
 
 ## How does a video fill a hero?
@@ -29,4 +30,4 @@ description: Palette > Content > Video: a <video> with controls, no autoplay; it
 - `setupInlineEditing()` skips `<video>` and `<audio>`: before #8744 a player without children showed "Double-click to edit" and a text cursor, and a double-click typed text into it.
 
 ## Where is it tested?
-- `tests/designer_video_item_test.php`: the palette item, the picker tab, the fill helpers, the panel, the frame poster's helpers and when its switch shows. `tests/designer_inline_drop_test.php`: Rule 7.
+- `tests/designer_video_item_test.php`: the palette item, the picker tab, the fill helpers, the panel, the frame poster and its switch. `tests/designer_inline_drop_test.php`: Rule 7.

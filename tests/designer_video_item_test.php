@@ -50,6 +50,7 @@ function designer_video_item_test_run($cases)
 		. 'function row(label, ctrl) { return "<row>" + label + ":" + ctrl + "</row>"; }'
 		. 'function swAttr(a, on) { return "<input type=\\"checkbox\\" " + a + (on ? " checked" : "") + ">"; }'
 		. 'function getNodeAttr(n, nm) { var a = n.props._attrs || []; for (var i = 0; i < a.length; i++) if (a[i].name === nm) return a[i].value || ""; return ""; }'
+		. 'function setNodeAttr(n, nm, v) { n.props._attrs = (n.props._attrs || []).filter(function (a) { return a.name !== nm; }); if (v) n.props._attrs.push({ name: nm, value: String(v) }); }'
 		. 'function hasNodeBoolAttr(n, nm) { return (n.props._attrs || []).some(function (a) { return a.name === nm; }); }'
 		. 'function selStyleGroup(p, classes) { var have = String(p.cssClass || "").split(" "); return "<select data-stylegroup=\\"" + classes.join(",") + "\\">" + classes.filter(function (c) { return have.indexOf(c) !== -1; }).join("") + "</select>"; }'
 		. 'function _sdFocusTakes(n, kind) { return kind === "video" && /poster/.test(JSON.stringify(n.props._attrs || [])); }'
@@ -183,6 +184,31 @@ function test_designer_video_item_panel()
 	pg_assert_true(strpos($r[3], '<div data-sd-focus="video"></div>') !== false, 'a video with a poster has the Focus control');
 }
 
+
+// A video's file bound to a record field while "Use a frame of the video"
+// is on: the frame of the old file is no cover of each record's video, so
+// the poster goes with the file; a picture of its own stays.
+function test_designer_video_item_bound_file_drops_its_frame_poster()
+{
+	$r = designer_video_item_test_run(array(
+		'(function () { var v = video("d-block", [{ name: "src", value: "/film.mp4" }, { name: "poster", value: "/film.mp4?w=1440&f=webp" }]); var gone = _sdVideoBindingDropsFrame(v, "src", "video_url"); return [gone, getNodeAttr(v, "poster")]; })()',
+		'(function () { var v = video("d-block", [{ name: "src", value: "/film.mp4" }, { name: "poster", value: "/still.jpg" }]); var gone = _sdVideoBindingDropsFrame(v, "src", "video_url"); return [gone, getNodeAttr(v, "poster")]; })()',
+		'(function () { var v = video("d-block", [{ name: "src", value: "/film.mp4" }, { name: "poster", value: "/film.mp4?w=1440&f=webp" }]); var a = _sdVideoBindingDropsFrame(v, "src", ""); var b = _sdVideoBindingDropsFrame(v, "title", "name"); return [a, b, getNodeAttr(v, "poster")]; })()',
+		'(function () { var a = { type: "semantic", props: { tag: "audio", _attrs: [{ name: "src", value: "/film.mp4" }, { name: "poster", value: "/film.mp4?w=1440&f=webp" }] } }; return [_sdVideoBindingDropsFrame(a, "src", "video_url"), getNodeAttr(a, "poster")]; })()',
+	));
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, ''), $r[0], 'binding the file drops the old file\'s frame poster');
+	pg_assert_same(array(false, '/still.jpg'), $r[1], 'a picture of its own stays');
+	pg_assert_same(array(false, false, '/film.mp4?w=1440&f=webp'), $r[2], 'ending a binding or binding another prop keeps it');
+	pg_assert_same(array(false, '/film.mp4?w=1440&f=webp'), $r[3], 'only a video');
+
+	$source = designer_video_item_test_source();
+	pg_assert_true(preg_match('~function _sdNodeSetBinding\(node, propName, value\) \{.*?_sdVideoBindingDropsFrame\(node, propName, value\).*?p\._attrs = p\._attrs\.filter~s', $source) === 1, 'the binding writer drops the frame before the src goes');
+}
 
 // "Use a frame of the video": offered for this site's MP4 or WebM while the
 // server reads frames; on, the poster is the file's frame at 1440 px as

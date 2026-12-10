@@ -40,6 +40,7 @@ function designer_code_view_binding_test_run($steps)
 	pg_assert_true(($from !== false) && ($to !== false) && ($set_from !== false) && ($set_to !== false), 'the designer has the helpers');
 
 	$script = 'var _sdCode = {}; var _sharedDirty = {}; var SW_DATE_FIELD_TOKENS = { __date: 1 };'
+		. 'function _sdVideoBindingDropsFrame() { return false; }'
 		. 'function _isInsideSystemWidget(n) { return n.inWidget ? "w1" : ""; }'
 		. 'function _getBindableProps(n) { return [{ prop: "text" }, { prop: "alt" }]; }'
 		. 'function _sdBindTextSlot(text, token) { return token; }'
