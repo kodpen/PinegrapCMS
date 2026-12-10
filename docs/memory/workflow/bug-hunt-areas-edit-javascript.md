@@ -20,7 +20,7 @@ module: files
 - Designer area gate before the record; token on every POST; the stored name written, never the posted one; `send_to` single-valued and through `pg_safe_back_url()`; the code printed with `h()`; size, audit and log only after a whole write.
 
 ## What was left as issues?
-- The design file text editor (`editor_edit_file.php`) has the same three faults: #14859. Edit CSS opens Recycle Bin files: #14860.
+- The design file text editor (`editor_edit_file.php`) had the same three faults (#14859), now fixed the same way: `ui/editor-edit-file-save-guards.md`. Edit CSS opens Recycle Bin files: #14860.
 - `get_file.php` serves a .js design file `public, max-age=604800` under an unchanged address, so browsers keep the old script up to a week after Save; the remedy needs a decision: #14861.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workflow/bug-hunt-areas-code-editor-files.md, docs/memory/workflow/bug-hunt-areas-theme-css.md
