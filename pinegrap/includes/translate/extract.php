@@ -418,7 +418,10 @@ function pg_tr_place_segments($tree, $values, $node_id, &$position)
         foreach (pg_tr_node_texts(isset($node['type']) ? (string) $node['type'] : '', $props) as $text) {
             list($field, $normalized, $format) = $text;
 
-            if ($field !== 'text') {
+            // The place's text and the worded attributes of its own tags
+            // ("text@<attribute>#n"); the node's other texts are the
+            // component's, stored with it.
+            if (($field !== 'text') && (strpos($field, 'text@') !== 0)) {
                 continue;
             }
 
@@ -427,7 +430,7 @@ function pg_tr_place_segments($tree, $values, $node_id, &$position)
                 'text'     => $normalized,
                 'format'   => $format,
                 'node_id'  => substr($node_id . '.' . $place['id'], 0, 64),
-                'field'    => 'text',
+                'field'    => $field,
                 'position' => $position++,
             );
         }

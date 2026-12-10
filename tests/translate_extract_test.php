@@ -85,3 +85,24 @@ function test_translate_extract_condition_on_every_node()
 	pg_assert_same(array(array('_cond:show_if', 'Spor')),
 		translate_extract_walk(array('type' => 'shared_ref', 'props' => array_merge(translate_extract_cond('Spor'), array('sharedId' => 0)))), 'a placed component');
 }
+
+// A place's text with a tag that carries a worded attribute: the attribute
+// is drawn by the finished-page pass, so it is a text of the place too.
+function test_translate_extract_place_text_attributes()
+{
+	pg_tr_load();
+	$tree = array('_id' => 'r', 'type' => 'root', 'props' => array(), 'children' => array(
+		array('_id' => 't', 'type' => 'content', 'props' => array('contentType' => 'paragraph', 'text' => 'Default', '_open' => array(array('id' => 'of_t', 'kind' => 'text', 'label' => 'Text')), '_attrs' => array(array('name' => 'title', 'value' => 'The component\'s own'))), 'children' => array()),
+	));
+	$position = 0;
+	$rows = array();
+
+	foreach (pg_tr_place_segments($tree, array('of_t' => 'Read <a href="/x" aria-label="Read the story">more</a>'), 'p1', $position) as $segment) {
+		$rows[] = array($segment['node_id'], $segment['field'], $segment['text']);
+	}
+
+	pg_assert_same(array(
+		array('p1.of_t', 'text', 'Read <a href="/x" aria-label="Read the story">more</a>'),
+		array('p1.of_t', 'text@aria-label#0', 'Read the story'),
+	), $rows, 'the place\'s text and its attribute, not the component\'s own');
+}
