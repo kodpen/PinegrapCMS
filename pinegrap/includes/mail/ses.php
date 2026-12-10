@@ -57,18 +57,53 @@ function pg_mail_ses_region($region)
     return preg_match('/^[a-z]{2}(-[a-z]+)+-\d{1,2}$/D', $region) ? $region : '';
 }
 
+/**
+ * An address as SES takes it: 7-bit only (SES has no SMTPUTF8), so a name
+ * beyond ASCII goes as RFC 2047 encoded-words of at most 75 characters,
+ * each cut on a character boundary. An ASCII name stays quoted.
+ *
+ * @param string $address
+ * @param string $name
+ * @return string
+ */
+function pg_mail_ses_address($address, $name = '')
+{
+    $name = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string) $name));
+
+    if (($name === '') || !preg_match('/[^\x20-\x7E]/', $name)) {
+        return pg_mail_transport_address($address, $name);
+    }
+
+    // 45 bytes are 60 base64 characters, 72 with "=?UTF-8?B?" and "?=".
+    $words = array();
+    $chunk = '';
+
+    foreach (preg_split('//u', $name, -1, PREG_SPLIT_NO_EMPTY) ?: str_split($name) as $character) {
+        if (($chunk !== '') && (strlen($chunk . $character) > 45)) {
+            $words[] = '=?UTF-8?B?' . base64_encode($chunk) . '?=';
+            $chunk = '';
+        }
+
+        $chunk .= $character;
+    }
+
+    $words[] = '=?UTF-8?B?' . base64_encode($chunk) . '?=';
+
+    return implode(' ', $words) . ' <' . $address . '>';
+}
+
 function pg_mail_ses_request($message, $settings, $amz_date = null)
 {
     $destination = array();
 
     foreach (array('to' => 'ToAddresses', 'cc' => 'CcAddresses', 'bcc' => 'BccAddresses') as $list => $name) {
         foreach ($message[$list] as $entry) {
-            $destination[$name][] = pg_mail_transport_address($entry[0], isset($entry[1]) ? $entry[1] : '');
+            $destination[$name][] = pg_mail_ses_address($entry[0], isset($entry[1]) ? $entry[1] : '');
         }
     }
 
     $body = array(
-        'FromEmailAddress' => pg_mail_transport_address($message['from'], $message['from_name']),
+        'FromEmailAddress' => pg_mail_ses_address($message['from'], $message['from_name']),
         'Destination'      => $destination,
         'Content'          => array('Raw' => array('Data' => base64_encode($message['mime']))),
     );
