@@ -3972,6 +3972,40 @@ function pg_form_view_newest_comment($message)
 }
 
 /**
+ * Whether a form item view's {if ^^name^^ OPERATOR 'VALUE'} block prints its
+ * first part for a record: true for the first part, false for the {else}
+ * part, null for an operator the block does not know (the whole block is
+ * dropped). A field left empty has no form_data row and arrives as null; it
+ * compares as the empty text the layout prints, so === '' holds for it and
+ * !== '' does not.
+ *
+ * @param string|null $value    The stored value
+ * @param string      $operator =, ==, ===, !=, <>, !==, <, >, <= or >=
+ * @param string      $wanted   The quoted value of the block
+ * @return bool|null
+ */
+function pg_form_item_view_if_holds($value, $operator, $wanted)
+{
+    $value = (string) $value;
+    $wanted = (string) $wanted;
+
+    switch ((string) $operator) {
+        case '=':
+        case '==':  return $value == $wanted;
+        case '===': return $value === $wanted;
+        case '!=':
+        case '<>':  return $value != $wanted;
+        case '!==': return $value !== $wanted;
+        case '<':   return $value < $wanted;
+        case '>':   return $value > $wanted;
+        case '<=':  return $value <= $wanted;
+        case '>=':  return $value >= $wanted;
+    }
+
+    return null;
+}
+
+/**
  * The shape checks of a get_forms / get_form request (forms.php), run before
  * anything reads the database. Returns the error message, or '' when the
  * request is well formed. A limit or offset must be a positive whole number
