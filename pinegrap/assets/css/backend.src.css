@@ -28338,18 +28338,6 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-claude-cell {
   min-width: 0;
 }
-.ws-claude-pair {
-  display: flex;
-  gap: 8px;
-}
-.ws-claude-pair > .ws-claude-select:first-child {
-  flex: 1;
-  min-width: 0;
-}
-.ws-claude-pair > .ws-claude-select + .ws-claude-select {
-  flex: none;
-  width: 7.5rem;
-}
 .ws-claude-select {
   position: relative;
 }

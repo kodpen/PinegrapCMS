@@ -4,8 +4,9 @@
  *
  * Tests for the daily summary Claude writes for the Assistant card
  * (includes/workspace/claude.php) that need no database: when it is due,
- * how its request is told from the others, the setting as posted, and what
- * the routine is told about it.
+ * how its request is told from the others, and what the routine is told
+ * about it. Its hour and channel are the daily digest's
+ * (tests/workspace_digest_test.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -48,18 +49,6 @@ function test_workspace_claude_is_summary_request()
 	pg_assert_false(ws_claude_is_summary_request(array('page_id' => 2) + $row), 'asked about a page');
 	pg_assert_false(ws_claude_is_summary_request(array('note_text' => 'daily summary please') + $row), 'words, not the mark');
 	pg_assert_false(ws_claude_is_summary_request(array('channel_id' => 0) + $row), 'no channel');
-}
-
-function test_workspace_claude_summary_input()
-{
-	$channels = array(4 => 'general', 9 => 'shop');
-
-	pg_assert_same(array('ok' => true, 'hour' => 8, 'channel_id' => 9), ws_claude_summary_input('8', '9', $channels));
-	pg_assert_same(array('ok' => true, 'hour' => 0, 'channel_id' => 4), ws_claude_summary_input('0', 4, $channels), 'midnight is an hour');
-	pg_assert_same(array('ok' => false, 'hour' => 8, 'channel_id' => 0), ws_claude_summary_input('8', '12', $channels), 'a channel Claude may not write in');
-	pg_assert_same(array('ok' => true, 'hour' => WS_CLAUDE_SUMMARY_OFF, 'channel_id' => 9), ws_claude_summary_input('', '9', $channels), 'off keeps the channel');
-	pg_assert_same(WS_CLAUDE_SUMMARY_OFF, ws_claude_summary_input('24', '9', $channels)['hour'], 'no such hour: off');
-	pg_assert_same(WS_CLAUDE_SUMMARY_OFF, ws_claude_summary_input('9am', '9', $channels)['hour'], 'not a number: off');
 }
 
 function test_workspace_claude_summary_in_the_instructions()

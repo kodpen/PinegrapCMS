@@ -13736,6 +13736,7 @@
     "the customer was brought into #{var:1}": "müşteri #{var:1} kanalına alındı",
     "the customer's name": "müşterinin adı",
     "the customer's whole store credit balance": "müşterinin toplam mağaza kredisi bakiyesi",
+    "the daily digest of the workspace was changed": "çalışma alanının günlük özeti değiştirildi",
     "the data/backups folder does not accept new files.": "data/backups klasörüne yeni dosya yazılamıyor.",
     "the database is updated": "veritabanı güncellenir",
     "the database server does not create InnoDB tables with the DYNAMIC row format": "veritabanı sunucusu InnoDB tablolarını DYNAMIC satır biçimiyle oluşturmuyor",

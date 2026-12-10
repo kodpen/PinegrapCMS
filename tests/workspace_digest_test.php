@@ -1,0 +1,123 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the daily digest's setting (includes/workspace/digest.php) that
+ * need no database: the stored row with its defaults, the copy of Claude's
+ * daily summary, the topics offered by the tools that have landed, the
+ * checks of a Save, the row's line of state and the card as drawn.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+if (!defined('PG_INIT_LOADED')) {
+	define('PG_INIT_LOADED', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+
+function test_workspace_digest_normalize_and_seed()
+{
+	$all = array('mail', 'orders', 'approvals', 'flows', 'figures');
+
+	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 0, 'topics' => $all), ws_digest_normalize(null), 'nothing stored: off at 08:00, every topic');
+	pg_assert_same(array('on' => true, 'writer' => 'ai', 'hour' => 0, 'channel_id' => 3, 'topics' => array('orders', 'figures')),
+		ws_digest_normalize(array('on' => 1, 'writer' => 'ai', 'hour' => '0', 'channel_id' => '3', 'topics' => array('figures', 'orders', 'gossip'))), 'midnight, the topics in their order, an unknown one left out');
+	pg_assert_same(8, ws_digest_normalize(array('hour' => 24))['hour'], 'no such hour');
+	pg_assert_same('claude', ws_digest_normalize(array('writer' => 'bard'))['writer'], 'no such writer');
+
+	// Claude's daily summary as config held it.
+	pg_assert_same(array('on' => true, 'writer' => 'claude', 'hour' => 9, 'channel_id' => 4, 'topics' => $all), ws_digest_seed(9, 4), 'an hour and a channel: on');
+	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => $all), ws_digest_seed(WS_CLAUDE_SUMMARY_OFF, 4), 'off keeps the channel');
+	pg_assert_false(ws_digest_seed(9, 0)['on'], 'no channel: off');
+}
+
+function test_workspace_digest_topics_offered()
+{
+	pg_assert_same(array('mail', 'orders', 'figures'), ws_digest_topics_offered(array('answer', 'read_record', 'list_mail', 'read_report')), 'a topic whose tool has not landed is not offered');
+	pg_assert_same(array('mail', 'orders', 'approvals', 'flows', 'figures'), ws_digest_topics_offered(array('read_record', 'list_mail', 'read_report', 'list_waiting', 'read_flow_runs')), 'every one');
+	pg_assert_same(array(), ws_digest_topics_offered(array()), 'none');
+}
+
+function test_workspace_digest_input_and_check()
+{
+	$stored = ws_digest_normalize(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => array('mail', 'approvals')));
+	$writers = array('claude' => 'Claude', 'ai' => 'Pinegrap AI');
+	$channels = array('claude' => array(4 => 'general'), 'ai' => array(4 => 'general', 7 => 'shop'));
+	$offered = array('mail', 'orders', 'figures');
+
+	$input = ws_digest_input(array('ws_digest_on' => '1', 'ws_digest_writer' => 'ai', 'ws_digest_hour' => '7', 'ws_digest_channel' => '7', 'ws_digest_topic' => array('orders', array('x'), 'figures')));
+	pg_assert_same(array('on' => true, 'writer' => 'ai', 'hour' => '7', 'channel_id' => 7, 'topics' => array('orders', 'figures')), $input, 'as posted, a list left out');
+
+	$checked = ws_digest_check($input, $stored, $writers, $channels, $offered);
+	pg_assert_same(array(), $checked['refused'], 'all fine');
+	pg_assert_same(array('on' => true, 'writer' => 'ai', 'hour' => 7, 'channel_id' => 7, 'topics' => array('orders', 'approvals', 'figures')), $checked['digest'], 'a topic not offered keeps what is stored, in the topics\' order');
+	pg_assert_true(ws_digest_changed($checked['digest'], $stored), 'it differs');
+
+	$refused = ws_digest_check(array('writer' => 'claude') + $input, $stored, $writers, $channels, $offered)['refused'];
+	pg_assert_same(array('channel'), array_keys($refused), 'Claude may not be asked in #shop');
+
+	$refused = ws_digest_check(array('writer' => 'claude') + $input, $stored, array('ai' => 'Pinegrap AI'), $channels, $offered)['refused'];
+	pg_assert_same(array('writer'), array_keys($refused), 'a writer that is not ready');
+
+	$refused = ws_digest_check(array('hour' => '25', 'topics' => array()) + $input, $stored, $writers, $channels, $offered)['refused'];
+	pg_assert_same(array('hour', 'topic'), array_keys($refused), 'no hour, no topic');
+
+	// Off, nothing is refused and what is valid is kept.
+	$off = ws_digest_check(array('on' => false, 'writer' => '', 'hour' => '', 'channel_id' => 0, 'topics' => array()) + $input, $stored, array(), array(), $offered);
+	pg_assert_same(array(), $off['refused'], 'off is never refused');
+	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => array('approvals')), $off['digest'], 'the stored writer, hour and channel stay');
+
+	pg_assert_false(ws_digest_changed(array('topics' => array('approvals', 'mail')) + $stored, $stored), 'the same topics in another order');
+}
+
+function test_workspace_digest_fold_line()
+{
+	$on = ws_digest_normalize(array('on' => true, 'writer' => 'ai', 'hour' => 8, 'channel_id' => 4));
+
+	pg_assert_same(lang('Off'), ws_digest_fold(ws_digest_normalize(null), true, 'general')['line'], 'off');
+	pg_assert_same(lang(array('string' => 'Every day at {var:1}', 'vars' => '08:00')) . ' · ' . lang('Pinegrap AI') . ' · #general', ws_digest_fold($on, true, 'general')['line'], 'on, as the plan writes it');
+	pg_assert_false(ws_digest_fold($on, true, 'general')['attention'], 'on and ready');
+	pg_assert_true(ws_digest_fold($on, false, 'general')['attention'], 'the writer is not ready');
+	pg_assert_true(ws_digest_fold($on, true, '')['attention'], 'the channel is gone');
+}
+
+function test_workspace_digest_card()
+{
+	$values = array(
+		'digest'   => ws_digest_normalize(array('on' => true, 'writer' => 'claude', 'hour' => 9, 'channel_id' => 4, 'topics' => array('mail'))),
+		'writers'  => array('claude' => 'Claude'),
+		'channels' => array('claude' => array(4 => 'general')),
+		'offered'  => array('mail', 'orders'),
+		'fold'     => array('line' => '', 'pill' => null, 'attention' => false),
+	);
+	$html = ws_digest_settings_card_html($values, true);
+
+	pg_assert_contains('id="pgset-ws-digest"', $html, 'the card\'s anchor');
+	pg_assert_contains('<input type="hidden" name="ws_digest_card" value="1">', $html, 'the marker');
+	pg_assert_contains('name="ws_digest_on" value="1" id="ws_digest_on" aria-describedby="ws_digest_on-help" checked', $html, 'the switch');
+	pg_assert_contains('<option value="claude" selected>Claude</option>', $html, 'the ready writer');
+	pg_assert_false(strpos($html, 'value="ai"') !== false, 'Pinegrap AI is not ready');
+	pg_assert_contains('<option value="9" selected>09:00</option>', $html, 'the hour');
+	pg_assert_contains('<option value="4" selected>#general</option>', $html, 'the channel');
+	pg_assert_contains(h(lang('Everybody who reads the channel sees the digest.')), $html, 'the channel\'s help');
+	pg_assert_contains('value="mail" id="ws_digest_topic_mail" checked', $html, 'a chosen topic');
+	pg_assert_contains('value="orders" id="ws_digest_topic_orders">', $html, 'a topic not chosen');
+	pg_assert_false(strpos($html, 'ws_digest_topic_figures') !== false, 'a topic not offered is not drawn');
+	pg_assert_false(strpos($html, '<form') !== false, 'no form of its own');
+
+	$other = ws_digest_settings_card_html($values, false);
+	pg_assert_false(strpos($other, 'ws_digest_card') !== false, 'nobody else posts it');
+	pg_assert_same(substr_count($other, '<select') + substr_count($other, 'type="checkbox"'), substr_count($other, ' disabled'), 'every field disabled');
+}

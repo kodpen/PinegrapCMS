@@ -43,7 +43,7 @@ function settings_claude_row_test_values($over = array())
 		'admin'    => true,
 		'config'   => array('enabled' => true, 'app_id' => 4, 'routine_url' => 'https://api.anthropic.com/v1/claude_code/routines/trig_1/fire', 'token_set' => true),
 		'missing'  => array(),
-		'summary'  => array('hour' => 9, 'channel_id' => 2, 'channels' => array(2 => 'general')),
+		'digest'   => array('line' => 'Every day at 09:00 · Claude · #general', 'pill' => null, 'attention' => false),
 		'apps'     => array(array('id' => 4, 'name' => 'Claude', 'status' => 'active')),
 		'app'      => array('name' => 'Claude', 'api_key' => 'pk_1234', 'api_secret_hint' => 'a1b2', 'kind' => 'server', 'scopes' => array('workspace:read', 'workspace:write', 'tasks:write', 'content:read')),
 		'scopes'   => array('workspace:read', 'workspace:write', 'tasks:write'),
@@ -74,7 +74,7 @@ function test_settings_claude_row_counts_outside_the_fold()
 	pg_assert_same(1, substr_count($outside, 'class="pg-switch"'), 'one switch');
 	pg_assert_same(0, preg_match_all('/<input[^>]+type="(?:url|password|text)"/', $outside), 'no text field: the routine address and the token are on Connections');
 	pg_assert_false(strpos($html, 'ws_claude_token') !== false || strpos($html, 'ws_claude_routine_url') !== false, 'neither the address nor the token');
-	pg_assert_same(3, substr_count($outside, '<select'), 'three selects: application, channel, hour');
+	pg_assert_same(1, substr_count($outside, '<select'), 'one select: the application; the hour and the channel are the daily digest\'s');
 	pg_assert_same(4, substr_count($outside, '<button'), 'How does this work?, Try, Set up, the last line');
 	pg_assert_false(strpos($outside, 'data-ws-copy-field') !== false, 'no copy field');
 	pg_assert_false(strpos($html, 'ws-claude-recent') !== false, 'no list of requests');
@@ -86,7 +86,7 @@ function test_settings_claude_row_counts_outside_the_fold()
 	pg_assert_contains(h(lang('When @claude is written in a channel, your routine on claude.ai answers.')) . ' <button type="button" class="ws-claude-how-link" data-ws-claude-how data-bs-toggle="drawer" data-bs-target="#pgset-ws-claude-setup"', $outside, 'one sentence, then How does this work? opening the set-up drawer');
 	pg_assert_contains('>' . h(lang('How does this work?')) . '</button>', $outside, 'its name');
 	pg_assert_contains(h(lang('The record that holds who connects to the site and with which permissions.')) . ' <a class="ws-claude-how-link" href="api_settings.php">' . h(lang('Application Access')) . '</a>', $outside, 'the application\'s help leads to Application Access');
-	pg_assert_contains(h(lang('Claude writes its daily summary to this channel.')), $outside, 'the summary channel\'s help');
+	pg_assert_contains('Every day at 09:00 · Claude · #general · <a href="#settings/workspace_assistants/pgset-ws-digest">' . h(lang('Set in Daily digest')) . '</a>', $outside, 'the digest\'s line leads to its row');
 
 	// The buttons in their order, the last request at their right.
 	$try = strpos($outside, 'name="ws_claude_test"');
@@ -96,7 +96,7 @@ function test_settings_claude_row_counts_outside_the_fold()
 	pg_assert_true($requests < strpos($outside, 'Last request 14:05 · Claude answered'), 'the last line opens The latest requests');
 
 	// The order of the parts: the drawing's grid, read row by row.
-	$order = array('ws_claude_enabled"', 'ws_claude_app_id"', 'ws_claude_summary_channel"', 'ws_claude_summary_hour"', 'class="ws-claude-routine', 'ws_claude_test"');
+	$order = array('ws_claude_enabled"', 'ws_claude_app_id"', 'pgset-ws-digest"', 'class="ws-claude-routine', 'ws_claude_test"');
 	$last = -1;
 
 	foreach ($order as $needle) {
@@ -105,11 +105,11 @@ function test_settings_claude_row_counts_outside_the_fold()
 		$last = $at;
 	}
 
-	// Without the summary's upgrade its cell stays, empty, so the
-	// application keeps its column.
-	$none = ws_claude_row_html(settings_claude_row_test_values(array('summary' => null)));
+	// Without the digest's line its cell stays, empty, so the application
+	// keeps its column.
+	$none = ws_claude_row_html(settings_claude_row_test_values(array('digest' => null)));
 	pg_assert_contains('<div class="ws-claude-cell" aria-hidden="true"></div>', $none, 'an empty cell');
-	pg_assert_false(strpos($none, 'ws_claude_summary_hour') !== false, 'no hour');
+	pg_assert_false(strpos($none, 'pgset-ws-digest') !== false, 'no link to the digest');
 }
 
 function test_settings_claude_row_help_lines_are_short()
@@ -189,10 +189,10 @@ function test_settings_claude_row_posted_names_unchanged()
 		return $out;
 	};
 
-	pg_assert_same(array('ws_claude_app_id', 'ws_claude_enabled', 'ws_claude_key_reset=1', 'ws_claude_summary_channel', 'ws_claude_summary_hour', 'ws_claude_test=1'), $names(ws_claude_row_html(settings_claude_row_test_values())), 'with an application');
+	pg_assert_same(array('ws_claude_app_id', 'ws_claude_enabled', 'ws_claude_key_reset=1', 'ws_claude_test=1'), $names(ws_claude_row_html(settings_claude_row_test_values())), 'with an application');
 
 	$none = ws_claude_row_html(settings_claude_row_test_values(array('app' => null, 'missing' => array('x'), 'config' => array('enabled' => true, 'app_id' => 0, 'routine_url' => '', 'token_set' => false))));
-	pg_assert_same(array('ws_claude_app_id', 'ws_claude_enabled', 'ws_claude_key_create=1', 'ws_claude_summary_channel', 'ws_claude_summary_hour'), $names($none), 'with none');
+	pg_assert_same(array('ws_claude_app_id', 'ws_claude_enabled', 'ws_claude_key_create=1'), $names($none), 'with none');
 
 	// Somebody else who may open the settings: the fields read only, no key.
 	$other = ws_claude_row_html(settings_claude_row_test_values(array('admin' => false)));

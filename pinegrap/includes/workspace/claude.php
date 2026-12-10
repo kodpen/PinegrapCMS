@@ -1093,8 +1093,10 @@ function ws_claude_summary_ready()
 }
 
 /**
- * The daily summary's setting: the hour (WS_CLAUDE_SUMMARY_OFF when off),
- * the channel it is written in and the latest summary message.
+ * The daily summary's setting, as the daily digest's row holds it
+ * (digest.php): the hour (WS_CLAUDE_SUMMARY_OFF when the digest is off or
+ * written by Pinegrap AI), the channel it is written in and the latest
+ * summary message.
  *
  * @param bool $fresh
  * @return array hour, channel_id, message_id
@@ -1108,8 +1110,9 @@ function ws_claude_summary_config($fresh = false)
     }
 
     if (($config === null) || $fresh) {
-        $row = (array) db_item("SELECT ws_claude_summary_hour, ws_claude_summary_channel_id FROM config LIMIT 1");
-        $channel_id = (int) ($row['ws_claude_summary_channel_id'] ?? 0);
+        $digest = ws_digest_config($fresh);
+        $claude = $digest['on'] && ($digest['writer'] === 'claude');
+        $channel_id = (int) $digest['channel_id'];
 
         // The latest summary written in the chosen channel: one written in a
         // channel chosen before is not shown.
@@ -1119,7 +1122,7 @@ function ws_claude_summary_config($fresh = false)
             ORDER BY answered_at DESC, id DESC LIMIT 1") : 0;
 
         $config = array(
-            'hour'       => (int) ($row['ws_claude_summary_hour'] ?? WS_CLAUDE_SUMMARY_OFF),
+            'hour'       => $claude ? (int) $digest['hour'] : WS_CLAUDE_SUMMARY_OFF,
             'channel_id' => $channel_id,
             'message_id' => $message_id,
         );
@@ -1218,52 +1221,6 @@ function ws_claude_summary_queue($now)
         VALUES ('" . (int) $channel['id'] . "', '0', '" . e(WS_CLAUDE_SUMMARY_MARK) . "', '" . (int) $app['owner_user_id'] . "', 'queued', '" . (int) $now . "'" . $pv_value . ")");
 
     return true;
-}
-
-/**
- * The channels the summary may be written in: open, not archived, and Claude
- * may be asked there.
- *
- * @return array id => name
- */
-function ws_claude_summary_channels()
-{
-    $out = array();
-
-    foreach ((array) db_values("SELECT id FROM ws_channels WHERE kind IN ('public', 'private') AND archived_at = 0 ORDER BY name LIMIT 200") as $id) {
-        $channel = ws_channel($id);
-
-        if ($channel && ws_claude_channel_allowed($channel)) {
-            $out[(int) $channel['id']] = (string) $channel['name'];
-        }
-    }
-
-    return $out;
-}
-
-/**
- * The summary's setting as posted, checked: the hour (0-23, or off) and a
- * channel from the list. Pure.
- *
- * @param mixed $hour     the posted hour, '' for off
- * @param mixed $channel  the posted channel id
- * @param array $channels ws_claude_summary_channels()
- * @return array ok, hour, channel_id
- */
-function ws_claude_summary_input($hour, $channel, $channels)
-{
-    $hour = trim((string) $hour);
-    $channel = (int) $channel;
-
-    if (($hour === '') || !preg_match('/^[0-9]{1,2}$/', $hour) || ((int) $hour > 23)) {
-        return array('ok' => true, 'hour' => WS_CLAUDE_SUMMARY_OFF, 'channel_id' => isset($channels[$channel]) ? $channel : 0);
-    }
-
-    if (!isset($channels[$channel])) {
-        return array('ok' => false, 'hour' => (int) $hour, 'channel_id' => 0);
-    }
-
-    return array('ok' => true, 'hour' => (int) $hour, 'channel_id' => $channel);
 }
 
 /**
@@ -2468,14 +2425,15 @@ function ws_claude_settings_post($viewer, $action, $liveform, $user, $after_save
  * The connection fields of the card, read from a request: the Workspace
  * Settings form and Claude's page on Connections post them as claude_*,
  * the Site Settings dialog as ws_claude_* (names unique in its pane). Every
- * value is kept as a scalar; a summary hour not posted stays null, which
- * leaves the summary alone, and so does a routine address not posted: the
- * address and the token are typed on Connections, not in the row.
+ * value is kept as a scalar; a routine address not posted stays null, which
+ * leaves it alone: the address and the token are typed on Connections, not
+ * in the row. The daily summary's hour and channel are the daily digest's
+ * (digest.php).
  *
  * @param array  $source $_POST
  * @param string $prefix '' on Workspace Settings, 'ws_' in the dialog
  * @return array enabled, app_id, routine_url (string|null), token,
- *               token_clear, summary_hour (string|null), summary_channel
+ *               token_clear
  */
 function ws_claude_settings_input($source, $prefix = '')
 {
@@ -2491,8 +2449,6 @@ function ws_claude_settings_input($source, $prefix = '')
         'routine_url'     => ($read('routine_url') === null) ? null : trim($read('routine_url')),
         'token'           => trim((string) $read('token')),
         'token_clear'     => ($read('token_clear') !== null) && ($read('token_clear') !== '') && ($read('token_clear') !== '0'),
-        'summary_hour'    => $read('summary_hour'),
-        'summary_channel' => (int) $read('summary_channel'),
     );
 }
 
@@ -2501,30 +2457,18 @@ function ws_claude_settings_input($source, $prefix = '')
  * card's fields with every Save of its pane; one that changes nothing must not
  * write, as a write clears the last error and the wait the routine was given.
  *
- * @param array $input   ws_claude_settings_input()
- * @param array $config  ws_claude_config()
- * @param array $summary ws_claude_summary_config(), or null before the upgrade
+ * @param array $input  ws_claude_settings_input()
+ * @param array $config ws_claude_config()
  * @return bool
  */
-function ws_claude_settings_changed($input, $config, $summary = null)
+function ws_claude_settings_changed($input, $config)
 {
     if (($input['token'] !== '') || $input['token_clear']) {
         return true;
     }
 
-    if (($input['enabled'] !== (bool) $config['enabled']) || ($input['app_id'] !== (int) $config['app_id'])
-        || (($input['routine_url'] !== null) && ($input['routine_url'] !== (string) $config['routine_url']))) {
-        return true;
-    }
-
-    if (($summary === null) || ($input['summary_hour'] === null)) {
-        return false;
-    }
-
-    $hour = trim($input['summary_hour']);
-    $hour = (($hour === '') || !preg_match('/^[0-9]{1,2}$/', $hour) || ((int) $hour > 23)) ? WS_CLAUDE_SUMMARY_OFF : (int) $hour;
-
-    return ($hour !== (int) $summary['hour']) || (($hour !== WS_CLAUDE_SUMMARY_OFF) && ($input['summary_channel'] !== (int) $summary['channel_id']));
+    return ($input['enabled'] !== (bool) $config['enabled']) || ($input['app_id'] !== (int) $config['app_id'])
+        || (($input['routine_url'] !== null) && ($input['routine_url'] !== (string) $config['routine_url']));
 }
 
 /**
@@ -2543,11 +2487,11 @@ function ws_claude_settings_app_checked($input)
 
 /**
  * Checks the card's connection and stores it: the switch, the application,
- * the routine's address and token, and the daily summary. Everything is
- * checked before anything is written; a refusal names its field.
+ * the routine's address and token. Everything is checked before anything is
+ * written; a refusal names its field.
  *
  * @param array $input ws_claude_settings_input()
- * @return array refused: field (app_id, routine_url, token, summary_channel) => sentence
+ * @return array refused: field (app_id, routine_url, token) => sentence
  */
 function ws_claude_settings_save($input)
 {
@@ -2574,16 +2518,6 @@ function ws_claude_settings_save($input)
         $sealed = '';
     }
 
-    $summary = null;
-
-    if (ws_claude_summary_ready() && ($input['summary_hour'] !== null)) {
-        $summary = ws_claude_summary_input($input['summary_hour'], $input['summary_channel'], ws_claude_summary_channels());
-
-        if (!$summary['ok']) {
-            $refused['summary_channel'] = lang('Choose the channel the daily summary is written in.');
-        }
-    }
-
     if ($refused) {
         return array('refused' => $refused);
     }
@@ -2605,11 +2539,6 @@ function ws_claude_settings_save($input)
         if ($sealed !== null) {
             $sets[] = ($sealed === '') ? "ws_claude_token = NULL" : "ws_claude_token = '" . e($sealed) . "'";
         }
-    }
-
-    if ($summary !== null) {
-        $sets[] = "ws_claude_summary_hour = '" . (int) $summary['hour'] . "'";
-        $sets[] = "ws_claude_summary_channel_id = '" . (int) $summary['channel_id'] . "'";
     }
 
     db("UPDATE config SET " . implode(', ', $sets));
@@ -2748,7 +2677,7 @@ function ws_claude_key_post($action, $liveform, $user, $username, $refuse = null
  * The card on the settings screen: Claude's opened row in Site Settings >
  * Assistants and agents. The values are read here; ws_claude_row_html()
  * draws them as one column: the notices, the switch, the routine's address
- * and token, the daily summary, a row of quiet buttons with the last
+ * and token, the daily digest's line, a row of quiet buttons with the last
  * request, and the fold "Application and key".
  *
  * An administrator sees Claude's key in the fold: a button that makes it
@@ -2786,13 +2715,9 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
     $dialog = ($form !== null);
     $fresh = $admin && is_array($credentials) && (($credentials['agent'] ?? '') === 'claude');
 
-    // The daily summary: an hour (off by default) and the channel it is
-    // written in, read on the dashboard's Assistant card.
-    $summary = null;
-
-    if (ws_claude_summary_ready()) {
-        $summary = ws_claude_summary_config(true) + array('channels' => ws_claude_summary_channels());
-    }
+    // The daily summary is the daily digest's row now (digest.php): the
+    // row keeps its line, with a link there.
+    $digest = ws_digest_settings_values()['fold'];
 
     // The applications that could carry Claude.
     $apps = (array) db_items("SELECT id, name, status FROM api_apps WHERE status <> 'revoked' ORDER BY name LIMIT 200");
@@ -2884,7 +2809,7 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
         'admin'       => $admin,
         'config'      => $config,
         'missing'     => $missing,
-        'summary'     => $summary,
+        'digest'      => $digest,
         'apps'        => $apps,
         'app'         => $app,
         'scopes'      => ws_claude_required_scopes(),
@@ -2921,15 +2846,15 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
  * Claude's opened row, drawn from the values ws_claude_settings_card()
  * reads, in this order: the notices (one line each, only when true), the
  * switch with its sentence and "How does this work?", a two-column grid
- * (application | summary channel and hour), the line that leads to the
+ * (application | the daily digest's line), the line that leads to the
  * routine address and the token on Claude's page of Connections, the
  * buttons Try and Set up on claude.ai with the last request as a grey line,
  * and last the fold "Key and secret" with the key, the secret's hint, Reset
  * secret and what the key may read. Pure but for lang().
  *
  * @param array $v dialog, form, self_url, token_field, admin, config
- *                 (ws_claude_config()), missing, summary (null, or hour,
- *                 channel_id and channels id => name), apps (id, name,
+ *                 (ws_claude_config()), missing, digest (null, or
+ *                 ws_digest_fold()), apps (id, name,
  *                 status), app (ws_claude_app()), scopes (the required
  *                 ones), notices (tone, text, prompt), last, fresh (a new
  *                 secret waits in its drawer)
@@ -3007,29 +2932,13 @@ function ws_claude_row_html($v)
                             <div class="pg-field-help" id="ws_claude_app_id-help">' . h(lang('The record that holds who connects to the site and with which permissions.')) . ' <a class="ws-claude-how-link" href="api_settings.php">' . h(lang('Application Access')) . '</a></div>
                         </div>';
 
-    // Summary channel: the channel of the daily summary, and its hour.
-    if (is_array($v['summary'])) {
-        $summary = $v['summary'];
-        $hours = '<option value="">' . h(lang('Off')) . '</option>';
-
-        for ($hour = 0; $hour <= 23; $hour++) {
-            $hours .= '<option value="' . $hour . '"' . (($summary['hour'] === $hour) ? ' selected' : '') . '>' . sprintf('%02d:00', $hour) . '</option>';
-        }
-
-        $channels = '<option value="0">' . h(lang('Choose a channel')) . '</option>';
-
-        foreach ((array) $summary['channels'] as $id => $name) {
-            $channels .= '<option value="' . (int) $id . '"' . (((int) $summary['channel_id'] === (int) $id) ? ' selected' : '') . '>#' . h($name) . '</option>';
-        }
-
+    // Daily digest: the summary's hour and channel moved to its own row;
+    // this cell says what it does and leads there.
+    if (is_array($v['digest'] ?? null)) {
         $cells .= '
                         <div class="ws-claude-cell">
-                            <label class="pg-field-label" for="ws_claude_summary_channel">' . h(lang('Summary channel')) . '</label>
-                            <div class="ws-claude-pair">
-                                ' . $select($field_name('summary_channel'), 'ws_claude_summary_channel', $channels, 'ws_claude_summary-help') . '
-                                ' . $select($field_name('summary_hour'), 'ws_claude_summary_hour', $hours, 'ws_claude_summary-help', lang('Summary hour')) . '
-                            </div>
-                            <div class="pg-field-help" id="ws_claude_summary-help">' . h(lang('Claude writes its daily summary to this channel.')) . '</div>
+                            <div class="pg-field-label">' . h(lang('Daily digest')) . '</div>
+                            ' . ws_digest_claude_line_html($v['digest']) . '
                         </div>';
     } else {
         $cells .= '

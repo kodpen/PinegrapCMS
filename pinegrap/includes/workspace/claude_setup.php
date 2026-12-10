@@ -309,8 +309,6 @@ function ws_claude_routine_input($source, $config)
         'routine_url'     => is_scalar($url) ? trim((string) $url) : '',
         'token'           => is_scalar($token) ? trim((string) $token) : '',
         'token_clear'     => is_scalar($clear) && ((string) $clear !== '') && ((string) $clear !== '0'),
-        'summary_hour'    => null,
-        'summary_channel' => 0,
     );
 }
 
