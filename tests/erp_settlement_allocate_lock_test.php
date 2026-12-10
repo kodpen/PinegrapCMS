@@ -26,6 +26,8 @@ if (!defined('PG_TEST_RUNNER')) {
 // ('invoice': 6000 more on invoice 5 from another receipt; 'receipt': 6000
 // of receipt 70 on another invoice). Reads before this request holds a lock
 // see neither; reads after a locking read inside the transaction see it.
+// ('cancel': receipt 40 was cancelled, and its allocations taken off,
+// after this request read it and before it took its locks.)
 // Returns the answer, the writes attempted, the order of the locks and
 // whether the transaction was rolled back. Null when PHP cannot be started
 // again.
@@ -76,7 +78,8 @@ function erp_allocate_lock_test_read($sql)
 {
 	if ($GLOBALS['in_tx'] && (strpos($sql, 'FOR UPDATE') !== false)) {
 		$GLOBALS['locked'] = true;
-		$GLOBALS['locks'][] = (strpos($sql, 'FROM erp_invoices') !== false) ? 'invoice' : 'receipt';
+		$GLOBALS['locks'][] = (strpos($sql, 'FROM erp_invoices') !== false) ? 'invoice'
+			: ((strpos($sql, 'FROM erp_cash_transactions') !== false) ? 'till' : 'receipt');
 	}
 
 	return $GLOBALS['locked'];
@@ -94,6 +97,9 @@ function db_item($sql)
 	if (strpos($sql, 'FROM erp_account_transactions') !== false) {
 		return array('id' => 70, 'amount' => 10000);
 	}
+	if (strpos($sql, 'FROM erp_cash_transactions') !== false) {
+		return array('id' => 40);
+	}
 	if (strpos($sql, 'FROM erp_invoices') !== false) {
 		$paid = ($fresh && ($GLOBALS['other_side'] === 'invoice')) ? 6000 : 0;
 		return array('id' => 5, 'account_id' => 3, 'direction' => 'sales', 'doc_type' => 'invoice',
@@ -109,6 +115,9 @@ function db_value($sql)
 
 	if (strpos($sql, 'SELECT amount FROM erp_account_transactions') !== false) {
 		return 10000;
+	}
+	if (strpos($sql, "doc_type = 'cancel'") !== false) {
+		return ($fresh && ($GLOBALS['other_side'] === 'cancel')) ? 90 : 0;
 	}
 	if (strpos($sql, 'FROM erp_settlements') !== false) {
 		if (strpos($sql, "AND invoice_id") !== false) {
@@ -186,8 +195,30 @@ function test_erp_settlement_allocate_lock_receipt_side()
 	pg_assert_true($run['rolled_back'], 'the transaction is rolled back');
 }
 
-// The receipt's ledger row is locked before the invoice, the order
-// erp_post_receipt() writes them in, so two requests never hold one each.
+// The receipt was cancelled in between: its allocations were taken off
+// and the money turned round, so allocating it now would close the
+// invoice with money that is no longer there. Refused under the till
+// row's lock, the one erp_receipt_cancel() takes, before anything is
+// written.
+function test_erp_settlement_allocate_lock_cancelled_receipt()
+{
+	$run = erp_settlement_allocate_lock_test_run('cancel');
+
+	if ($run === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+	pg_assert_false($run['result']['success'], 'the allocation is refused');
+	pg_assert_same('That receipt has been cancelled.', $run['result']['error']);
+	pg_assert_same(array(), $run['writes'], 'no allocation is written');
+	pg_assert_true($run['rolled_back'], 'the transaction is rolled back');
+}
+
+// The till row, then the receipt's ledger row, then the invoice: the order
+// erp_post_receipt() writes them in and erp_receipt_cancel() locks the
+// till row in, so two requests never hold one each.
 function test_erp_settlement_allocate_lock_order()
 {
 	$run = erp_settlement_allocate_lock_test_run('invoice');
@@ -197,5 +228,6 @@ function test_erp_settlement_allocate_lock_order()
 		return;
 	}
 
-	pg_assert_same(array('receipt', 'invoice'), $run['locks']);
+	pg_assert_same('till', $run['locks'][0] ?? '', 'the till row is locked first');
+	pg_assert_same(array('receipt', 'invoice'), array_values(array_slice(array_unique($run['locks']), 1)));
 }
