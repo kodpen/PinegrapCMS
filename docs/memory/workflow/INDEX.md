@@ -68,6 +68,7 @@
 - bug-hunt-areas-agent-feedback.md: Bug hunt of Right or Wrong on an agent's reply (includes/workspace/agent_feedback.php, its workspace.js part, GET /workspace/agent-feedback, 2026-12-08): the fault fixed, what was read clean
 - bug-hunt-areas-agent-guide-areas.md: The bug hunt in the agent guide's start, Workspace, forms, ERP and store topics: each line against the routes and MCP tools of today; what was fixed, read clean and left
 - bug-hunt-areas-agent-guide-designer.md: The bug hunt in the agent guide's designer topic (agent_guide_designer.php), PR #14623: set_props sent to parts that refuse it, stale content kinds, what was read clean and left
+- bug-hunt-areas-agent-guide-topics.md: The bug hunt in the agent guide's topic texts start, content, forms, store, workspace and erp (2026-12-10): five faults fixed, what was read clean, what was seen and left
 - bug-hunt-areas-agent-guide.md: The bug hunt in the AI agent guide and the refused calls (built in #10709 to #11236), PR #11805: the faults fixed, what was read clean and what was seen and left [decision: here]
 - bug-hunt-areas-agent-memory-search.md: Bug hunt of the agent memory search and the channel reads (2026-12-08, #14363): one fix (a poll agent's not-seen line said "last knock"), the rest read clean
 - bug-hunt-areas-agent-page-words.md: Bug hunt of an agent changing a page's words without the canvas (2026-12-04): replace_text, an application applying its own words-only proposal, the guide; fixed and clean
@@ -588,6 +589,7 @@
 - bug-hunt-areas-parasut-inbox.md: The bug hunt in the legacy Paraşüt e-invoice inbox (2026-12-06, #13990): the five faults fixed, what was read clean and what was left
 - bug-hunt-areas-passkeys.md: Bug hunt area passkeys (2026-11-29, PR #12571): includes/fn/passkeys.php read for the challenge, the origin, the counter and whose key it is; one fault fixed, the rest read clean
 - bug-hunt-areas-password-pages.md: Bug hunt of the visitor password pages (2026-12-06, #13906): forgot, reset, set and change password; four fixes, what read clean, what is left
+- bug-hunt-areas-password-system-pages.md: Bug hunt of the change password and e-mail preferences system pages and their handlers (2026-12-10): two fixes, one issue, what read clean
 - bug-hunt-areas-payment-gateways-callbacks.md: Bug hunt of the payment gateways' return and notify endpoints (area 49, 2026-11-24): repeated messages, a message before the return, amounts; what it fixed and read clean
 - bug-hunt-areas-payment-local-methods.md: Bug hunt of the Stripe local payment methods (LP1 to LP3, 2026-11-29, PR #12364): two refusal sentences fixed, one issue opened, what was read clean
 - bug-hunt-areas-payment-order-currency.md: Bug hunt of the payment drivers charging and refunding in the order's currency (area 49, 2026-12-04, PR #13262): three faults fixed, one issue, what read clean
@@ -726,6 +728,7 @@
 - bug-hunt-areas-shipping-method-widget.md: Bug hunt of the Shipping Method system widget (2026-12-06): recipient address district and country name, widget flags inside a method row; what read clean
 - bug-hunt-areas-shipping-rates.md: The bug hunt of shipping rates (area 34, 2026-11-24): zones, base rate bands, free shipping offers, a method for an address it does not serve; three faults fixed, what was read clean
 - bug-hunt-areas-shipping-screens.md: Bug hunt of the Shipping Methods and Zones screens after SM1 and SZ1 (2026-12-02): No zone and No country marks, fee help, lists, quick edit, delete confirmations
+- bug-hunt-areas-shipping-zones-add.md: Bug hunt of the create screens of shipping zones, tax zones, shipping methods and ship date adjustments against their edit twins (2026-12-10): two shipping method amount faults fixed
 - bug-hunt-areas-shippo-driver.md: Bug hunt of the Shippo label driver (2026-12-05, #13665): four faults fixed (rate currency, asked service, ZPL reprint, refusal lists), what was read clean, what was left
 - bug-hunt-areas-short-link-quick-edit.md: The bug hunt of the Short Links list quick edit (2026-12-06, #14068): the two faults fixed, what was read clean, what was left open
 - bug-hunt-areas-short-links.md: The bug hunt of short links (2026-12-02, #12919): the four faults fixed, what was read and opened on a sandbox and found clean, what was left open
