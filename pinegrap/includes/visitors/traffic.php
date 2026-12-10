@@ -50,6 +50,7 @@ function pg_visitors_section_traffic(array $period, array $user)
         'now'             => $now,
         'before'          => $before,
         'online'          => (int) db_value("SELECT COUNT(*) FROM visitors WHERE stop_timestamp >= " . (int) (time() - 1200)),
+        'no_page'         => pg_visitor_no_page_visits((int) $period['from_ts'], (int) $period['to_ts'] - 1),
         'series'          => $series,
         'previous_series' => $previous_series,
         'notes'           => pg_visitors_traffic_notes($period, array_keys($series)),
@@ -63,6 +64,9 @@ function pg_visitors_section_traffic(array $period, array $user)
  *   now, before      pg_visitor_totals() of the period and the earlier one
  *                    (before null with comparing off)
  *   online           people on the site in the last 20 minutes
+ *   no_page          visits of the period that saw no page
+ *                    (pg_visitor_no_page_visits()), told under the Visits
+ *                    figure when above 0
  *   series           pg_visitor_traffic() of the period
  *   previous_series  the same of the earlier period, array() for none
  *   notes            the tooltip line of each bucket, in order
@@ -92,7 +96,7 @@ function pg_visitors_traffic_render(array $period, array $figures)
     $before_ratio = ($before !== null) ? pg_visitors_traffic_ratio((int) $before['page_views'], (int) $before['visits']) : null;
 
     $tiles = '<div class="pg-visitors-tiles pg-visitors-traffic-tiles">'
-        . pg_visitors_tile(lang('Visits'), pg_format_number($visits, 0), $change($visits, 'visits'))
+        . pg_visitors_tile(lang('Visits'), pg_format_number($visits, 0), $change($visits, 'visits'), pg_visitor_no_page_line((int) ($figures['no_page'] ?? 0)))
         . pg_visitors_tile(lang('Page views'), pg_format_number($views, 0), $change($views, 'page_views'))
         . pg_visitors_tile(
             lang('Pages a visit'),

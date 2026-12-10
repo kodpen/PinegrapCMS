@@ -498,6 +498,78 @@ function pg_visitor_totals_of_parts($parts)
 }
 
 /**
+ * The two counting queries of the visits that saw no page over a split:
+ * visits whose landing page stayed empty because the request ended before a
+ * page was drawn (not found, a redirect, a closed page). Summary days read
+ * the empty value of the landing page dimension, raw moments the rows. Pure.
+ *
+ * @param array $parts pg_visitor_day_split()
+ * @return array array('summary' => SQL or '', 'raw' => SQL or '')
+ */
+function pg_visitor_no_page_sql($parts)
+{
+    $where = pg_visitor_parts_sql($parts);
+
+    return array(
+        'summary' => ($where['summary'] === '') ? '' : "SELECT COALESCE(SUM(visits), 0)
+            FROM visitor_stats_daily
+            WHERE (dimension = 'landing_page_name') AND (dim_value = '') AND (is_rest = 0) AND " . $where['summary'],
+        'raw' => ($where['raw'] === '') ? '' : "SELECT COUNT(*)
+            FROM visitors
+            WHERE (landing_page_name = '') AND " . $where['raw'],
+    );
+}
+
+/**
+ * Visits of a window that saw no page, out of the visits pg_visitor_totals()
+ * counts for the same window: the same days from the same sources. A
+ * summarized day written before the landing page dimension existed is read
+ * from the rows.
+ *
+ * @param string|int $from Y-m-d or first moment
+ * @param string|int $to   Y-m-d or last moment counted
+ * @return int
+ */
+function pg_visitor_no_page_visits($from, $to)
+{
+    $parts = pg_visitor_day_sources($from, $to);
+    $where = pg_visitor_parts_sql($parts);
+    $missing = pg_visitor_days_without_dimension('landing_page_name', $where['summary']);
+
+    if (count($missing) > 0) {
+        $parts = pg_visitor_parts_move_days($parts, $missing);
+    }
+
+    $count = 0;
+
+    foreach (pg_visitor_no_page_sql($parts) as $sql) {
+        if ($sql !== '') {
+            $count += (int) db_value($sql);
+        }
+    }
+
+    return $count;
+}
+
+/**
+ * The quiet line under a Visits figure: how many of its visits saw no page.
+ * Empty when none did.
+ *
+ * @param int $count pg_visitor_no_page_visits()
+ * @return string plain text
+ */
+function pg_visitor_no_page_line($count)
+{
+    $count = (int) $count;
+
+    if ($count <= 0) {
+        return '';
+    }
+
+    return lang(array('string' => '{var:1} of them saw no page', 'vars' => array(pg_format_number($count, 0))));
+}
+
+/**
  * Visits of a window counted by one dimension, largest first, with the
  * window's totals.
  *
