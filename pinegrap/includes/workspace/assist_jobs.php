@@ -1549,7 +1549,7 @@ function ws_assist_start($row, $asker)
     if ($item) {
         $state['record'] = (string) $item['record_type'] . ':' . (int) $item['record_id'];
         $state['item'] = (int) $item['id'];
-        ws_ai_seen_add($state, '<#' . $state['record'] . '>');
+        ws_ai_seen_record($state, (string) $item['record_type'], (int) $item['record_id']);
     }
 
     return array('ok' => true, 'error' => '', 'state' => $state);
@@ -1605,7 +1605,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             $present = ws_assist_tr_read(ws_ai_record_present(ws_ai_viewer((int) $job['actor_id']), $type, $id), $job, $type, $id);
 
             if (empty($present['error'])) {
-                ws_ai_seen_add($state, '<#' . $type . ':' . $id . '>');
+                ws_ai_seen_record($state, $type, $id);
                 // In a list another record read is no item of the job.
                 $item = $other ? 0 : (isset($state['item']) ? (int) $state['item'] : ws_assist_item($job, $type, $id, (string) $present['name']));
                 ws_assist_log((int) $job['id'], 'record_read', array('record_type' => $type, 'record_id' => $id, 'title' => (string) $present['name']), $item);

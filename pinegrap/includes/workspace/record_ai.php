@@ -112,8 +112,11 @@ function ws_record_ai_kinds($row, $asker)
     }
 
     $app = ws_ai_app();
+    $scopes = $app ? (array) $app['scopes'] : array();
 
-    return ws_record_ai_kinds_of($row, $app ? (array) $app['scopes'] : array(), ws_notes_ready(), ws_wtables_ready());
+    // Comments, campaigns, returns and subscriptions (record_ai_site.php).
+    return ws_record_ai_kinds_of($row, $scopes, ws_notes_ready(), ws_wtables_ready())
+        + ws_record_site_kinds_of($row, $scopes, $asker, ws_record_site_ready());
 }
 
 /**
@@ -519,29 +522,42 @@ function ws_record_ai_row_read($asker, &$state, $id)
    --------------------------------------------------------------------------- */
 
 /**
- * search_records for a kind of this module.
+ * search_records for a kind of this module, or of record_ai_site.php.
  *
  * @param array    $asker
  * @param array    $state by reference
- * @param string   $kind  note | table_row
+ * @param string   $kind  note | table_row | a kind of ws_record_site_kind_info()
  * @param string[] $tries what was asked, then shorter words
+ * @param array    $row   the request
  * @return array
  */
-function ws_record_ai_search($asker, &$state, $kind, $tries)
+function ws_record_ai_search($asker, &$state, $kind, $tries, $row = array())
 {
+    if (isset(ws_record_site_kind_info()[$kind])) {
+        return ws_record_site_search($row, $asker, $state, $kind, $tries);
+    }
+
     return ($kind === 'note') ? ws_record_ai_notes_search($asker, $tries) : ws_record_ai_rows_search($asker, $state, $tries);
 }
 
 /**
- * read_record for a kind of this module.
+ * read_record for a kind of this module, or of record_ai_site.php.
  *
  * @param array  $asker
  * @param array  $state by reference
  * @param string $kind
  * @param int    $id
+ * @param array  $row   the request
  * @return array
  */
-function ws_record_ai_read($asker, &$state, $kind, $id)
+function ws_record_ai_read($asker, &$state, $kind, $id, $row = array())
 {
+    if (isset(ws_record_site_kind_info()[$kind])) {
+        return ws_record_site_read($row, $asker, $state, $kind, $id);
+    }
+
     return ($kind === 'note') ? ws_record_ai_note_read($asker, $state, $id) : ws_record_ai_row_read($asker, $state, $id);
 }
+
+// Comments, campaigns, returns and subscriptions, the kinds handed on above.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai_site.php');
