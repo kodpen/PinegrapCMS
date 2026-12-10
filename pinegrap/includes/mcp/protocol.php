@@ -180,10 +180,12 @@ function pg_mcp_cors_headers() {
 }
 
 // An Origin header as a browser writes one: scheme and host, perhaps a port,
-// nothing else - or "null" for a page with no origin of its own.
+// nothing else - or "null" for a page with no origin of its own. The scheme
+// is any (RFC 6454): a client run as a browser extension or inside a desktop
+// app sends chrome-extension://, moz-extension:// or its own, not http(s).
 function pg_mcp_origin_is_valid($origin) {
 
-	return ($origin === 'null') || (preg_match('#^https?://[A-Za-z0-9.\-\[\]:]+$#', $origin) === 1);
+	return ($origin === 'null') || (preg_match('#^[A-Za-z][A-Za-z0-9+.\-]*://[A-Za-z0-9.\-\[\]:]+$#', $origin) === 1);
 
 }
 

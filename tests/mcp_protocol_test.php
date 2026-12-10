@@ -36,3 +36,17 @@ function test_mcp_cors_exposes_the_api_headers()
 
 	pg_assert_same('*', $headers['Access-Control-Allow-Origin']);
 }
+
+// Any well-formed origin is let through, whatever its scheme: a client run as
+// a browser extension or a desktop app sends its own (RFC 6454).
+function test_mcp_origin_of_any_scheme()
+{
+	pg_assert_true(pg_mcp_origin_is_valid('chrome-extension://abcdefghijklmnopabcdefghijklmnop'), 'a Chrome extension');
+	pg_assert_true(pg_mcp_origin_is_valid('moz-extension://0b4c5f7e-1d2a-4f3b-9c8d-7e6f5a4b3c2d'), 'a Firefox extension');
+	pg_assert_true(pg_mcp_origin_is_valid('vscode-webview://1a2b3c'), 'an editor view');
+	pg_assert_true(pg_mcp_origin_is_valid('https://[::1]:8443'), 'an IPv6 host');
+	pg_assert_false(pg_mcp_origin_is_valid('javascript:alert(1)'), 'no host');
+	pg_assert_false(pg_mcp_origin_is_valid('chrome-extension://abc/path'), 'a path');
+	pg_assert_false(pg_mcp_origin_is_valid('1http://a.com'), 'a scheme starts with a letter');
+	pg_assert_false(pg_mcp_origin_is_valid(''), 'empty');
+}
