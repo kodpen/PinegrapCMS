@@ -64,6 +64,12 @@ if (!$_POST) {
     // the editor shows it instead of the file as it still is on the disk.
     $kept_code = $liveform->get_field_value('code');
 
+    // A file on the disk PHP may not read is no encoding fault: saying its
+    // text is not UTF-8 sent the designer to convert a file that is fine.
+    if (is_file(FILE_DIRECTORY_PATH . '/' . $file_name) && !is_string(@file_get_contents(FILE_DIRECTORY_PATH . '/' . $file_name))) {
+        output_error(lang(array('string' => '{var:1} could not be read.', 'vars' => h($file_name))) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
     if (is_string($kept_code)) {
         $code = $kept_code;
     } elseif (!pg_design_file_text_editable(FILE_DIRECTORY_PATH . '/' . $file_name)) {

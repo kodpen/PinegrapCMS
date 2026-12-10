@@ -45,3 +45,16 @@ function test_edit_javascript_leaves_the_recycle_bin_out()
 	pg_assert_same('', pg_design_files_bin_where(array()), 'no bin, no condition');
 	pg_assert_same(' AND (files.folder NOT IN (7, 9))', pg_design_files_bin_where(array('7', 9, 7)), 'the bin and its sub-folders');
 }
+
+// A file on the disk PHP may not read was shown with the note that its text
+// is not UTF-8, sending the designer to convert a file that is fine.
+function test_edit_javascript_names_an_unreadable_file()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_javascript.php');
+
+	$stop = strpos($source, "output_error(lang(array('string' => '{var:1} could not be read.', 'vars' => h(\$file_name))) . ' <a href=\"javascript:history.go(-1)\">' . lang('Go back') . '</a>.');");
+	$note = strpos($source, "lang('The text of this file is not saved as UTF-8, so it is not shown here and cannot be saved from this screen.')");
+
+	pg_assert_true(($stop !== false) && ($note !== false) && ($stop < $note), 'an unreadable file stops the screen before the UTF-8 note');
+	pg_assert_contains("is_file(FILE_DIRECTORY_PATH . '/' . \$file_name) && !is_string(@file_get_contents(FILE_DIRECTORY_PATH . '/' . \$file_name))", $source, 'read only a file on the disk');
+}
