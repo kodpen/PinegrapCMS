@@ -549,7 +549,11 @@ function test_picker_field_view_and_markup()
 	pg_assert_false(strpos($html, 'pg-pfield-note') !== false, 'no note for an empty field');
 
 	$html = pg_picker_field_markup('public_image', 'logo', 'logo.png', $view);
-	pg_assert_contains('<img src="/thumb/logo.png" alt="" loading="lazy"/>', $html);
+	// The picture carries the icon the box falls back to when it will not
+	// load (a video's frame the host cannot read, a binned file's old name).
+	pg_assert_contains('<img src="/thumb/logo.png" alt="" loading="lazy" data-pg-picker-icon="bi-file-earmark-image"/>', $html);
+	$clip = pg_picker_field_view($kinds['file'], 12, array('state' => 'ok', 'text' => 'intro.mp4', 'type' => 'mp4', 'thumb' => '/intro.mp4?w=320&f=webp'));
+	pg_assert_contains('data-pg-picker-icon="bi-file-earmark-play"', pg_picker_field_markup('file', 'file_id', 12, $clip), 'a video falls back to its play icon');
 	pg_assert_false(strpos($html, 'pg_picker_config') !== false, 'the field never prints the script');
 	pg_assert_same('', pg_picker_field('nope', 'x', ''), 'an unknown kind draws nothing');
 }

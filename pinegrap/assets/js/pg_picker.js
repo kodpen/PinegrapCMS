@@ -2686,13 +2686,26 @@
         if (!item) {
             return;
         }
+        var iconName = pages ? 'bi-file-earmark-text' : fileIcon(item.type);
         if (item.thumb) {
             var img = el('img');
             img.alt = '';
+            img.setAttribute('data-pg-picker-icon', iconName);
             img.src = item.thumb;
             box.appendChild(img);
         } else {
-            box.appendChild(icon(pages ? 'bi-file-earmark-text' : fileIcon(item.type)));
+            box.appendChild(icon(iconName));
+        }
+    }
+
+    // A field's picture that will not load (a video's frame the host cannot
+    // read, a binned file asked for under its old name) gives the box the
+    // file icon instead of the browser's broken image. The server prints the
+    // icon's name on the picture (pg_picker_field_markup()).
+    function fieldThumbBroken(img) {
+        var name = img.getAttribute('data-pg-picker-icon');
+        if (name && img.parentNode && img.closest('.pg-pfield-thumb')) {
+            img.replaceWith(icon(name));
         }
     }
 
@@ -2995,6 +3008,24 @@
     function fieldInput(target) {
         return !!(target && target.classList && target.classList.contains('pg-pfield-input'));
     }
+
+    // An image's error does not bubble: caught on the way down. A printed
+    // picture that finished before this script ran is asked for once more
+    // (the browser's cache answers): an SVG without a size also reads a
+    // naturalWidth of 0, so only a second error tells a broken one.
+    doc.addEventListener('error', function (event) {
+        var target = event.target;
+        if (target && target.tagName === 'IMG' && target.hasAttribute('data-pg-picker-icon')) {
+            fieldThumbBroken(target);
+        }
+    }, true);
+    Array.prototype.forEach.call(doc.querySelectorAll('.pg-pfield-thumb img[data-pg-picker-icon]'), function (img) {
+        if (img.complete && !img.naturalWidth && img.src) {
+            var probe = new Image();
+            probe.addEventListener('error', function () { fieldThumbBroken(img); });
+            probe.src = img.src;
+        }
+    });
 
     doc.addEventListener('input', function (event) {
         if (fieldInput(event.target)) {
