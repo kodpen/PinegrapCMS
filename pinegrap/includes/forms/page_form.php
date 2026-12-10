@@ -740,6 +740,9 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         $custom_form_pretty_urls_checked = '';
     }
 
+    // "Use as a collection", drawn only once the 11.0.43 column is there.
+    $custom_form_collection_switch = pg_page_form_collection_switch($custom_form_properties);
+
     // The Schema author choice of the form's record pages, drawn only once
     // the 11.0.53 column is there.
     $custom_form_schema_author_rows = '';
@@ -2455,6 +2458,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                     <div class="switch"><input value="1"' . $custom_form_pretty_urls_checked . ' id="custom_form_pretty_urls" name="custom_form_pretty_urls" class="" type="checkbox" role="switch" /></div>
                     <label class="" for="custom_form_pretty_urls">' . lang('Enable Pretty URLs') . '</label>
                 </div>
+                ' . $custom_form_collection_switch . '
                 ' . $custom_form_schema_author_rows . '
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $custom_form_confirmation_continue_button_label_row_style . '" id="custom_form_confirmation_continue_button_label_row">
@@ -3024,6 +3028,32 @@ function pg_page_form_share_image_row($stored, $page_id)
 }
 
 /**
+ * The "Use as a collection" switch of a custom form's settings, under Enable
+ * Pretty URLs: the form's records become items other forms' records point
+ * at (custom_form_pages.collection). Empty before the 11.0.43 column; the
+ * hidden marker tells the save that the switch was drawn.
+ *
+ * @param array $properties the form's custom_form_pages row
+ * @return string
+ */
+function pg_page_form_collection_switch($properties)
+{
+    if (!function_exists('pg_coll_ready') || !pg_coll_ready()) {
+        return '';
+    }
+
+    $checked = ((int) ($properties['collection'] ?? 0) === 1) ? ' checked="checked"' : '';
+
+    return '
+                <div class="form-field mt-3">
+                    <input type="hidden" name="custom_form_collection_shown" value="1" />
+                    <div class="switch"><input value="1"' . $checked . ' id="custom_form_collection" name="custom_form_collection" type="checkbox" role="switch" /></div>
+                    <label for="custom_form_collection">' . h(lang('Use as a collection')) . '</label>
+                </div>
+                <div class="form-text">' . h(lang('Its records become items that other forms\' records can point at. A form designed in the Page Design Studio can also give each field a kind there.')) . '</div>';
+}
+
+/**
  * The "Waits for a reply" switch of a custom form's settings, under Enable
  * Form: on when the form waits (pg_form_awaits_reply()), which before a
  * choice is the rule's answer by its fields. Not drawn on a content form
@@ -3322,6 +3352,13 @@ function pg_page_form_type_properties_from_post($page_type, $page_id, $source = 
             // becomes a column of the save query.
             if (pg_fs_ready()) {
                 $properties['double_opt_in'] = $field('custom_form_double_opt_in', 0) ? 1 : 0;
+            }
+
+            // Written only once the 11.0.43 column is there, and only from a
+            // screen that drew the switch: another save of the page (the
+            // list's type change) keeps what the form holds.
+            if (($field('custom_form_collection_shown', '') === '1') && function_exists('pg_coll_ready') && pg_coll_ready()) {
+                $properties['collection'] = $field('custom_form_collection', 0) ? 1 : 0;
             }
 
             // Written only once the 11.0.312 column is there, and only from a

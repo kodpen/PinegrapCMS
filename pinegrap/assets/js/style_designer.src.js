@@ -4814,6 +4814,85 @@ const StyleDesigner = (function () {
     // panel: page_id → {fields, settings}.
     var _cfForeign = {};
 
+    // "Use as a collection" of a form a Form List View or Form Item View
+    // widget shows, changed and not saved yet: form page id → 1 / 0. The
+    // save sends it as `form_collections` (pg_coll_switch_set()). A form
+    // that is an open tab's own form is written into that tab's form
+    // settings instead, as the Custom Form widget's switch writes it.
+    var _swFormColl = {};
+    var _swFormCollSent = {};   // what the save in flight carries
+
+    function _swFormCollTab(formId) {
+        var p = (typeof _pgPageByKey === 'function') ? _pgPageByKey('p' + formId) : null;
+        var t = p ? _pgTreeOf(p) : null;
+        return (p && t && _cfPageHasOwnForm(t)) ? p : null;
+    }
+
+    function _swFormCollRow(formId) {
+        formId = parseInt(formId, 10) || 0;
+        if (!formId) return null;
+        var found = null;
+        (_customFormsCache || []).forEach(function (f) { if (parseInt(f.page_id, 10) === formId) found = f; });
+        return found;
+    }
+
+    function _swFormCollOn(formId) {
+        if (Object.prototype.hasOwnProperty.call(_swFormColl, formId)) return !!_swFormColl[formId];
+        var tab = _swFormCollTab(formId);
+        if (tab && tab.formSettings && tab.formSettings.collection !== undefined) return _cfFlagOn(tab.formSettings.collection);
+        var f = _swFormCollRow(formId);
+        return !!(f && parseInt(f.collection || 0, 10) > 0);
+    }
+
+    // The switch itself, as the Custom Form widget's Collection row draws it.
+    // `hint`: the line under it, else the Custom Form widget's.
+    function _swFormCollSwitchHtml(formId, hint) {
+        return '<div class="form-field">' +
+                '<div class="switch"><input class="sd-sw-form-coll" data-form="' + formId + '" type="checkbox" id="sd-sw-fc-collection"' + (_swFormCollOn(formId) ? ' checked' : '') + '></div>' +
+                '<label for="sd-sw-fc-collection" style="font-size:.72rem">' + esc(_sdT('Use as a collection')) + '</label>' +
+            '</div>' +
+            '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.45">' +
+                esc(hint || _sdT('Each field can then be given a kind (number, image, a reference to another form) in Form Field → Kind. The records stay this form\'s submissions.')) +
+            '</div>';
+    }
+
+    // The page's own system region on a classic custom form page: the
+    // switch of the form it draws, for a person who may change that form.
+    function _sdRegionCollectionHtml(n) {
+        var p = _pgActivePage();
+        if (!p || !(p.page_id > 0) || !_sdLegacyRegionOwn(n)) return '';
+        if (!_customFormsCache) { _fetchCustomForms(function () { if (typeof renderProperties === 'function') renderProperties(); }); return ''; }
+        var f = _swFormCollRow(p.page_id);
+        if (!f || parseInt(f.may_collection || 0, 10) !== 1) return '';
+        // The region draws a classic form: its fields get a kind only once
+        // it is converted to design elements.
+        return row(_sdT('Collection'), _swFormCollSwitchHtml(p.page_id,
+            _sdT('Its records become items that other forms\' records can point at. A form designed in the Page Design Studio can also give each field a kind there.')));
+    }
+
+    // One listener for every panel that draws the switch (widget, region).
+    document.addEventListener('change', function (e) {
+        var el = e.target;
+        if (!el || !el.classList || !el.classList.contains('sd-sw-form-coll')) return;
+        _swFormCollSet(el.dataset.form, el.checked);
+        if (typeof _pgTabsRender === 'function') _pgTabsRender();
+    });
+
+    function _swFormCollSet(formId, on) {
+        formId = parseInt(formId, 10) || 0;
+        if (!formId) return;
+        var tab = _swFormCollTab(formId);
+        if (tab) {
+            _cfPageSettings(tab).collection = on ? 1 : 0;
+            delete _swFormColl[formId];
+        } else {
+            _swFormColl[formId] = on ? 1 : 0;
+        }
+        // Pickers that offer collections only (a rows field) see it at once.
+        var f = _swFormCollRow(formId);
+        if (f) f.collection = on ? 1 : 0;
+    }
+
     function _cfEnsureForeign(formPageId, cb) {
         formPageId = parseInt(formPageId, 10) || 0;
         if (!formPageId) { if (cb) cb(null); return; }
@@ -42643,7 +42722,7 @@ const StyleDesigner = (function () {
             row(_sdT('Type'), sel('regionType', typeOpts, n.props.regionType)) +
             '<div id="sd-rn" style="' + (show ? '' : 'display:none') + '">' + row(_sdT('Name'), sel('regionName', nameOpts, n.props.regionName)) + '</div>' +
             (n.props.regionType === 'dynamic' ? _sdDregionPropsHtml(n) : '') +
-            (n.props.regionType === 'system' ? _sdClassicConvertPropsHtml(n) + _sdLayoutPropsHtml() + _sdLayoutWidgetPropsHtml(n) : '') +
+            (n.props.regionType === 'system' ? _sdClassicConvertPropsHtml(n) + _sdLayoutPropsHtml() + _sdLayoutWidgetPropsHtml(n) + _sdRegionCollectionHtml(n) : '') +
             (n.props.regionType === 'designer' || n.props.regionType === 'common' ? _sdDesignerRegionPropsHtml(n) : '') +
             (n.props.regionType === 'page' ? _sdPageRegionPropsHtml(n) : '') +
             (n.props.regionType === 'mobile_switch' || n.props.regionType === 'pdf' ? _sdRegionWhyHtml(_sdT('It has no design element; the site draws it as before')) : '') +
@@ -43194,6 +43273,12 @@ const StyleDesigner = (function () {
                     _formOptions +
                     '</select>';
                 _sourceRowsHtml = row(_sdT('Form'), _formSel);
+                // The shown form's collection switch, for a person who may
+                // change that form (`may_collection`, list_custom_forms).
+                var _fcForm = _curFormId ? _swFormCollRow(_curFormId) : null;
+                if (_fcForm && parseInt(_fcForm.may_collection || 0, 10) === 1) {
+                    _sourceRowsHtml += row(_sdT('Collection'), _swFormCollSwitchHtml(_curFormId));
+                }
                 if (!_curFormId && !_formTabRef) {
                     _sourceWarningHtml =
                         '<div class="sd-prop-row" style="margin-top:4px">' +
@@ -91866,6 +91951,7 @@ const StyleDesigner = (function () {
         var pj = document.getElementById('sd-pages-json');
         if (pj) pj.value = JSON.stringify(pagesPayload);
         _sdFillFeatureStarters();
+        _sdFillFormCollections(pj ? pj.form : null);
         // The autosave stays until the server has the pages: a refused save
         // or a lost connection must not take the work with it
         // (_sdAutosaveForget() in _saveAjaxImpl()).
@@ -91888,6 +91974,22 @@ const StyleDesigner = (function () {
             if (tree) out[kind] = tree;
         });
         field.value = JSON.stringify(out);
+    }
+
+    // The collection switches of forms shown by list and detail widgets
+    // (_swFormColl), as the hidden `form_collections` field of the save.
+    function _sdFillFormCollections(form) {
+        if (!form) return;
+        var field = form.querySelector('input[name="form_collections"]');
+        _swFormCollSent = JSON.parse(JSON.stringify(_swFormColl));
+        if (!Object.keys(_swFormColl).length) { if (field) field.value = ''; return; }
+        if (!field) {
+            field = document.createElement('input');
+            field.type = 'hidden';
+            field.name = 'form_collections';
+            form.appendChild(field);
+        }
+        field.value = JSON.stringify(_swFormColl);
     }
 
     // The flush the last prepareFormData() started; the AJAX save awaits it.
@@ -92333,6 +92435,7 @@ const StyleDesigner = (function () {
             return Object.keys(_sharedDirty).some(function (k) { return !!_sharedDirty[k]; });
         }
         if (_styleBaseline !== null && _pgStyleJSON() !== _styleBaseline) return true;
+        if (Object.keys(_swFormColl).length) return true;
         for (var i = 0; i < _pages.length; i++) if (_pgPageDirty(_pages[i])) return true;
         return false;
     }
@@ -96382,6 +96485,19 @@ const StyleDesigner = (function () {
                             esc(_sdT('This form notifies nobody: no notification address and no auto-reply.')), 'warning', 8000);
                 }
             });
+        }
+        // The collection switches the server wrote are saved; one it refused
+        // (no right to that form) goes back to what the form holds.
+        // A switch turned again while the save ran stays to be saved.
+        if (data && data.status === 'success') {
+            var collDone = (data.form_collections && typeof data.form_collections === 'object') ? data.form_collections : {};
+            var collRefused = false;
+            Object.keys(_swFormCollSent).forEach(function (id) {
+                if (!Object.prototype.hasOwnProperty.call(collDone, id)) collRefused = true;
+                if (_swFormColl[id] === _swFormCollSent[id]) delete _swFormColl[id];
+            });
+            _swFormCollSent = {};
+            if (collRefused) _fetchCustomForms(function () { if (typeof renderProperties === 'function') renderProperties(); }, true);
         }
         if (data && data.style_id && _design) {
             if (!_design.styleId) _sdSketchAdopt(data.style_id);

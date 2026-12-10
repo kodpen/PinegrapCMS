@@ -4180,6 +4180,18 @@ function pg_designer_screen_post($ctx)
         pg_cf_reconcile_page_form($cf_page_id, $user['id'], pg_designer_resolve_tab_values($cf_jobs[$cf_page_id], $tab_ids));
     }
 
+    // The "Use as a collection" switch of a form a Form List View or Form
+    // Item View widget shows: written to that form alone, for a person who
+    // may change it (pg_coll_switch_set()). A form this save wrote as a
+    // page's own form took its switch from that page's settings above.
+    $coll_written = array();
+    if (isset($_POST['form_collections']) && function_exists('pg_coll_switch_flags')) {
+        foreach (pg_coll_switch_flags((string)$_POST['form_collections']) as $coll_page_id => $coll_on) {
+            if (isset($cf_jobs[$coll_page_id]) && array_key_exists('collection', $cf_jobs[$coll_page_id])) continue;
+            if (pg_coll_switch_set($user, $coll_page_id, $coll_on)) $coll_written[$coll_page_id] = $coll_on;
+        }
+    }
+
     // The feature pages the site is missing (sign-in, account, search; the
     // shop's with the shop), from hello-pinegrap into this design: every
     // start but a whole template leaves them out (pg_feature_pages_write()).
@@ -4294,6 +4306,9 @@ function pg_designer_screen_post($ctx)
             'style_id'   => $style_id,
             'pages'      => $id_map,
             'forms'      => $forms_now,
+            // The collection switches written for forms shown by list and
+            // detail widgets (form page id => 1 or 0); an object, never a list.
+            'form_collections' => (object)$coll_written,
             'warnings'   => $warnings,
             'notes'      => $notes,
         );

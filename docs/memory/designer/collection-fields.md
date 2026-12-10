@@ -12,7 +12,8 @@ description: Collection forms and field kinds: columns, where the kind is writte
 - The canvas is the record: `props._cf.kind` and `props._cf.ref` on the control (`_pg_cf_node_record()`), carried by `_pg_cf_controls()` as `kind` / `reference_page_id`, written by `pg_cf_sync_page_form()` on every design save. Not three-state: a control without `_cf.kind` writes ''. The legacy field screens and the API never set it.
 - `pg_coll_field_kind()` keeps a kind only on a type that can have it (`pg_coll_kinds()`; twin `_CF_KINDS`, a test compares them): number → text box, image → file upload, reference → text box, pick list, radio button, check box; product, page → pick list (C3c, the id is stored); slug, rows → text box (C5b #2980; `collection-rows-writer.md`). A field changed to another type loses it.
 - `reference_page_id` is kept only for a reference or rows field and only while that page has a `custom_form_pages` row (`pg_coll_reference_target()`).
-- The collection flag is a form setting (`pg_cf_load_page_form_settings()` / `pg_cf_write_form_settings()`, key `collection`), the switch "Use as a collection" beside Pretty URLs.
+- The collection flag is a form setting (`pg_cf_load_page_form_settings()` / `pg_cf_write_form_settings()`, key `collection`), the switch "Use as a collection".
+- Where its switch is drawn: `collection-switch.md`.
 
 ## Where is it read?
 - `pg_cf_load_page_fields()` (`kind`, `reference_page_id`; `_cfBuildFromFields()` copies them onto a rebuilt control) and `list_form_fields` (`collection_kind`, `reference_page_id`).
@@ -20,7 +21,7 @@ description: Collection forms and field kinds: columns, where the kind is writte
 - Inputs by kind: `collection-inputs.md` (C3); lists and filters by kind are C4.
 
 ## Which design template forms are collections?
-- C6a (#2969): the blog (posts, journal, articles, stories), staff directory, cafe menu and events forms carry `'collection' => 1` in their page `form` (Publish writes it with the other form settings). Each template's `$file` helper adds `_cf.kind 'image'` to a field that takes only `image/*` (covers, photos, dish and event pictures, byline photos); attachments and CVs stay plain files. The template files are read only when a template is opened or published, so installed sites change nothing; the version of each changed template was raised.
+- C6a (#2969): the blog (posts, journal, articles, stories), staff directory, cafe menu and events forms carry `'collection' => 1` in their page `form` (Publish writes it with the other form settings). Each template's `$file` helper adds `_cf.kind 'image'` to a field that takes only `image/*` (covers, photos, dish and event pictures, byline photos); attachments and CVs stay plain files. Template files are read only at open or Publish; each changed template's version was raised.
 - A template's reference into another tab's form (`_cf.ref '{{tab:<key>}}'`) is resolved at Publish: `collection-template-refs.md` (C6b1).
 
 ## What does the slug kind do?

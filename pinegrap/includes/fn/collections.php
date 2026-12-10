@@ -1010,5 +1010,85 @@ function pg_coll_reference_lookup($page_id, $value)
     return array('code' => $code, 'label' => ($title !== '') ? $title : $code);
 }
 
+/**
+ * The "Use as a collection" switches a design save carries for the forms its
+ * Form List View and Form Item View widgets show: form page id => 1 or 0.
+ * Anything that is not a positive page id is left out; at most 100 forms.
+ *
+ * @param mixed $raw the posted JSON object (or an array already decoded)
+ * @return array<int,int>
+ */
+function pg_coll_switch_flags($raw)
+{
+    if (is_string($raw)) $raw = json_decode($raw, true);
+    if (!is_array($raw)) return array();
+    $out = array();
+    foreach ($raw as $id => $on) {
+        if (!is_int($id) && !(is_string($id) && ctype_digit($id))) continue;
+        $id = (int)$id;
+        if ($id <= 0 || is_array($on) || is_object($on)) continue;
+        $out[$id] = (!empty($on) && $on !== '0') ? 1 : 0;
+        if (count($out) >= 100) break;
+    }
+    return $out;
+}
+
+/**
+ * Whether a person may turn a form's "Use as a collection" switch: the one
+ * who may change the form on its own page, that is edit rights to the
+ * page's folder (the form's Fields screen asks the same). A member or a
+ * visitor (role above 3) never may.
+ *
+ * @param int  $role        the person's role (0 administrator .. 3 user)
+ * @param bool $folder_edit edit rights to the form page's folder
+ * @param bool $is_form     the page holds a custom form
+ * @return bool
+ */
+function pg_coll_switch_allowed($role, $folder_edit, $is_form)
+{
+    return $is_form && (int)$role <= 3 && (bool)$folder_edit;
+}
+
+/**
+ * Whether $user may set the collection switch of the form on $page_id, as
+ * pg_coll_switch_allowed() decides it for the stored page.
+ *
+ * @param array $user validate_user()'s row (id, role)
+ * @param int   $page_id
+ * @return bool
+ */
+function pg_coll_switch_may_set($user, $page_id)
+{
+    $page_id = (int)$page_id;
+    if ($page_id <= 0 || !pg_coll_ready() || !is_array($user) || !isset($user['id'], $user['role'])) return false;
+    $row = db_item(
+        "SELECT page.page_folder
+         FROM page
+         INNER JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id
+         WHERE page.page_id = '$page_id' AND " . pg_form_page_sql('page') . "
+         LIMIT 1");
+    if (!is_array($row)) return false;
+    $edit = ((int)$user['role'] <= 3) && pg_folder_edit_access((int)$row['page_folder'], (int)$user['id'], (int)$user['role']);
+    return pg_coll_switch_allowed((int)$user['role'], $edit, true);
+}
+
+/**
+ * Write the collection switch of the form on $page_id for $user: only
+ * custom_form_pages.collection, and only when pg_coll_switch_may_set()
+ * allows it. The form's fields keep their kinds either way.
+ *
+ * @param array $user
+ * @param int   $page_id
+ * @param mixed $on
+ * @return bool written
+ */
+function pg_coll_switch_set($user, $page_id, $on)
+{
+    $page_id = (int)$page_id;
+    if (!pg_coll_switch_may_set($user, $page_id)) return false;
+    $flag = !empty($on) ? '1' : '0';
+    return (bool)db("UPDATE custom_form_pages SET collection = '$flag' WHERE page_id = '$page_id'");
+}
+
 // A rows field's spec, its records in order and the writer of a posted list.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/collection_rows.php');

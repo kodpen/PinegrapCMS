@@ -2201,6 +2201,9 @@ function pg_panel_layout_code($request, $action)
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
+        // generate_form_layout_content() below: pg_layout_read() loads the
+        // file only for a page with no saved layout.
+        require_once(PG_FUNCTIONS_DIR . '/generate_layout_content.php');
 
         $layout = pg_layout_read($page_id);
         $result = pg_layout_form_convert(
