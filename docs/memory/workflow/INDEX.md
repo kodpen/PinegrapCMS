@@ -576,6 +576,7 @@
 - bug-hunt-areas-photo-gallery.md: Bug hunt of the Photo Gallery widget and the classic photo gallery page (2026-12-02, #12921): eight faults fixed, issue #12935, the screens opened on a sandbox, what read clean
 - bug-hunt-areas-pick-pack.md: The bug hunt of pick and pack (PP1-PP7, 2026-11-24, #11341): six faults fixed, two issues opened for a decision, what was read clean
 - bug-hunt-areas-picker.md: Bug hunt of the picker (2026-12-08): resolve no longer answers files in no folder (ERP PDFs) nor a channel kind's closed folders; what read clean, what was left
+- bug-hunt-areas-picture-animation-queue.md: Bug hunt of translated picture animations (2026-12-10): the queue view, the too-large record, the words over scenes, the language copy and its action; read clean, nothing fixed, what is left
 - bug-hunt-areas-picture-translation.md: The bug hunt of picture text translation, the server's side (#10569, 2026-11-20): the seven faults fixed, what was read clean [decision: here]
 - bug-hunt-areas-places.md: Bug hunt of the "Map of places" block and the country district lists (2026-12-06, #13944): three faults fixed, what read clean
 - bug-hunt-areas-poll-parts.md: Bug hunt of poll option parts, the question picture, take back and ask again (poll_parts/again/picture.php), 2026-12-08, #14401: three fixes, clean, left
