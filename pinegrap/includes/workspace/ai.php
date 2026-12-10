@@ -2593,7 +2593,8 @@ function ws_ai_finish_fail($row, $reason)
     $app = ws_ai_app();
     // The daily digest's failure is kept on its request for the Assistant
     // card: a line in the channel would mention the person it was asked for.
-    $job = ((int) ($row['assist_job_id'] ?? 0) > 0) || ws_digest_ai_is_request($row);
+    $job = ((int) ($row['assist_job_id'] ?? 0) > 0);
+    $channel = ws_digest_ai_is_request($row) ? null : $channel;
     $writer = (!$job && ($channel && $app && ws_ai_loop_channel_allowed($channel)))
         ? ws_assistant_writer(ws_ai_owner(), ws_ai_viewer((int) $row['requested_by']), $channel)
         : null;
