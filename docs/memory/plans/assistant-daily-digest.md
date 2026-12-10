@@ -13,7 +13,7 @@ priority: 6
 - What Pinegrap AI reads for it grows with the plan `agent-reach` (AR1, AR2, AR6).
 
 ## Which steps?
-Each waits for the one before it. DD1 waits for the owner's answer on where the setting is kept.
+Each waits for the one before it.
 
 - DD1 (M) The digest's own setting: Site Settings › Assistants and agents, row "Daily digest".
 
@@ -37,7 +37,7 @@ Each waits for the one before it. DD1 waits for the owner's answer on where the 
 - The step opens the dashboard on a sandbox, light and dark, and fills "Screen check".
 
 ## What waits for the owner?
-- Where the setting is kept: `config` has no room for a column (`workspace/workspace-claude-daily-summary.md`). Asked as an agent question on 2026-12-10; the answer goes to the schema part of the decisions list and is named in DD1.
+- Nothing. The setting is kept in a table of its own, `ws_digest` (`workflow/decisions-made-schema-67.md`): DD1 makes it in a migration step of the open version with `install_create_table()` and names the `[SCHEME]` item in its PR.
 
 ## What is not built?
 - A dashboard card of its own for the digest: it lives on the Assistant card. A digest per person; a digest by e-mail.
