@@ -305,7 +305,7 @@ description: Generated from the module field of the memory files: each includes/
 - `legacy_to_designer`: [[legacy-editable-measure]], [[legacy-one-door]], [[legacy-set]], [[legacy-to-designer-report]]
 - `legacy_to_designer_plan`: [[legacy-one-door]], [[legacy-set]], [[legacy-to-designer-bulk-run]], [[legacy-types-step]]
 - `legacy_to_designer_run`: [[legacy-one-door]], [[legacy-set-run]], [[legacy-to-designer-run]], [[legacy-types-step]]
-- `legal_documents`: [[bug-hunt-areas-order-legal-documents]], [[order-documents-address]]
+- `legal_documents`: [[bug-hunt-areas-order-legal-documents]], [[checkout-terms-checkbox]], [[order-documents-address]]
 - `link_resolve`: [[bug-hunt-areas-seo-links]], [[designer-prototype-viewer]], [[link-resolve-letter-case]], [[link-resolve-router-forms]], [[seo-link-graph-self-links]], [[seo-link-router-parity]]
 - `list_excel`: [[list-excel-export]], [[list-excel-export-limits]]
 - `list_paging`: [[bug-hunt-areas-list-paging]], [[list-label-sort]], [[list-page-number]], [[server-paged-lists]]
