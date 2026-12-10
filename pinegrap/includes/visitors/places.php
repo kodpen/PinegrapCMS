@@ -160,7 +160,7 @@ function pg_visitors_places_city_hint($known, array $city_rows)
         return '';
     }
 
-    return '<p class="pg-visitors-places-note">' . h(lang(array(
+    return '<p class="pg-visitors-places-note pg-visitors-places-hint">' . h(lang(array(
         'string' => 'Cities are only recorded when the site runs behind Cloudflare with "{var:1}" turned on.',
         'vars'   => 'Add visitor location headers',
     ))) . '</p>';

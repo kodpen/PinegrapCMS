@@ -712,6 +712,11 @@
     color: var(--pg-fg-2);
   }
 
+  /* The line under an empty Cities list: the visits note below keeps the gap. */
+  .pg-visitors-places-hint {
+    margin-bottom: 0;
+  }
+
   .pg-visitors-split {
     display: flex;
     height: .625rem;
