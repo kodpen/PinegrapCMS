@@ -25,17 +25,28 @@ define('PG_TR_GOOGLE_BATCH_ITEMS', 100);
 define('PG_TR_GOOGLE_BATCH_CHARS', 25000);
 
 /**
- * The language code Google expects for one of ours.
+ * The language code Google expects for one of ours. Google's "pt" is
+ * Brazilian Portuguese and "pt-PT" the European one, while our "pt" is
+ * Portugal's (pt_PT): as a target each asks for its own variant (Google lists Brazil's as "pt"); as a source
+ * both are "pt", so a Brazilian source into Portuguese is not read as one
+ * language into itself.
+ *
+ * @param string $code our language code
+ * @param string $role target | source
  */
-function pg_tr_google_code($code)
+function pg_tr_google_code($code, $role = 'target')
 {
-    $map = array('no' => 'no', 'zh-CN' => 'zh-CN', 'zh-TW' => 'zh-TW', 'pt-BR' => 'pt', 'tl' => 'tl', 'he' => 'he');
+    $code = (string) $code;
 
-    if (isset($map[$code])) {
-        return $map[$code];
+    if (($code === 'pt') || ($code === 'pt-BR')) {
+        if ($role === 'source') {
+            return 'pt';
+        }
+
+        return ($code === 'pt') ? 'pt-PT' : 'pt';
     }
 
-    return (string) $code;
+    return $code;
 }
 
 /**
@@ -47,12 +58,20 @@ function pg_tr_google_code($code)
  */
 function pg_tr_google_protect($text, $keep_terms = array())
 {
+    // A tag is matched first and given back as it is: a token or a term in
+    // an attribute (an address, a title) is not translated by Google anyway,
+    // and a span put there would end the attribute at its first quote.
     $patterns = array_merge(array(
+        '<[a-zA-Z\\/!][^>]*>',
         '\^\^(?i:[a-z0-9_]+)\^\^(?:%%[^%]*%%)?',
         '\{(?i:[a-z_]+)(?::[0-9]+)?(?:\|(?i:[a-z]))?\}',
     ), pg_tr_keep_patterns($keep_terms));
 
     return preg_replace_callback('/' . implode('|', $patterns) . '/u', function ($m) {
+        if ($m[0][0] === '<') {
+            return $m[0];
+        }
+
         return '<span class="notranslate">' . $m[0] . '</span>';
     }, (string) $text);
 }
@@ -145,7 +164,7 @@ function pg_tr_google_request($batch, $source, $target, $key, $keep_terms = arra
         $fields[] = 'q=' . rawurlencode(pg_tr_google_protect($text, $keep_terms));
     }
 
-    $fields[] = 'source=' . rawurlencode(pg_tr_google_code($source));
+    $fields[] = 'source=' . rawurlencode(pg_tr_google_code($source, 'source'));
     $fields[] = 'target=' . rawurlencode(pg_tr_google_code($target));
     $fields[] = 'format=html';
 
