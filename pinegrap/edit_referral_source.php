@@ -107,7 +107,7 @@ if (!$_POST) {
         }
         $error = pg_referral_source_form_error($values, $others);
         if ($error !== '') {
-            output_error($error . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+            output_error(h($error) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
         pg_store_referral_source_save($id, $values, $user['id']) or output_error('Query failed.');
         log_activity(lang(array('string'=>'referral source ({var:1}) was modified','vars'=>array($values['name']) )) , $_SESSION['sessionusername']);

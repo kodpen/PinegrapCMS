@@ -205,3 +205,18 @@ function test_referral_source_pick_lists_follow_sort_order()
 
 	pg_assert_same(8, $lists, 'every pick list was read');
 }
+
+function test_referral_source_screens_escape_the_refusal()
+{
+	// The "already used" refusal names another source's name or code, typed
+	// by any user with store rights or an API key: the screens print it as
+	// text, while the quick edit and the API hand the plain message on.
+	$message = pg_referral_source_form_error(array('name' => 'New', 'code' => 'a<b', 'sort_order' => ''), array(array('name' => 'Old', 'code' => 'A<B')));
+	pg_assert_contains('A<B', $message, 'the message itself stays plain text');
+
+	foreach (array('add_referral_source.php', 'edit_referral_source.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('output_error(h($error)', $source, $file . ' prints the refusal escaped');
+		pg_assert_true(strpos($source, 'output_error($error') === false, $file . ' prints no raw refusal');
+	}
+}

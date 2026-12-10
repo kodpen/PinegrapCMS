@@ -75,7 +75,7 @@ if (!$_POST) {
     }
     $error = pg_referral_source_form_error($values, $others);
     if ($error !== '') {
-        output_error($error . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        output_error(h($error) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
     $referral_source_id = pg_store_referral_source_save(0, $values, $user['id']);
     if ($referral_source_id <= 0) {
