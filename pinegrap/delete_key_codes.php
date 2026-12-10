@@ -111,14 +111,20 @@ if (!$_POST) {
 
 } else {
     validate_token_field();
-    
-    // delete all key codes
+
+    // Counted first, for the notice: TRUNCATE reports no row count.
+    $number_of_key_codes = (int) db_value("SELECT COUNT(*) FROM key_codes");
+
+    // Delete all key codes.
     $query = "TRUNCATE key_codes";
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-    
+
     log_activity(lang('All key codes were deleted.'), $_SESSION['sessionusername']);
-    
-    // forward user to view key codes screen
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_key_codes.php');
+
+    // The list screen shows its own form's notices, as after a create, a
+    // save or a single delete.
+    $liveform_view_key_codes = new liveform('view_key_codes');
+    $liveform_view_key_codes->add_notice(lang(array('string' => '{var:1} key code(s) were deleted.', 'vars' => pg_format_number($number_of_key_codes, 0))));
+
+    go(PATH . SOFTWARE_DIRECTORY . '/view_key_codes.php');
 }
-?>
