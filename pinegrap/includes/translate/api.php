@@ -1367,7 +1367,7 @@ function translate_api_update_or_404($id)
     $job = pg_tr_job_get((int) $id);
 
     if (!$job || ((string) $job['language'] === pg_tr_source_language())) {
-        api_fail_not_found(lang('Update'));
+        api_fail(404, 'not_found', lang('That language update could not be found.'));
     }
 
     return $job;
@@ -1423,7 +1423,7 @@ function translate_api_updates_get($params)
     $detail = pg_tr_activity_job_detail((int) $job['id'], (string) $job['language']);
 
     if (!$detail) {
-        api_fail_not_found(lang('Update'));
+        api_fail(404, 'not_found', lang('That language update could not be found.'));
     }
 
     $failed = array();

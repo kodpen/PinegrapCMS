@@ -876,8 +876,9 @@ function ws_api_wtable_writable($viewer, $id)
 }
 
 /**
- * The words of a refusal code: a few have a sentence, the rest name the
- * code, which the route's description explains.
+ * The words of a refusal code: the screen's sentence for it with the code
+ * after it in brackets, which the route's description lists. A code the
+ * screen has no sentence for is named alone.
  *
  * @param string $code
  * @return string
@@ -887,12 +888,6 @@ function ws_api_wtable_message($code)
     switch ((string) $code) {
         case 'changed_meanwhile':
             return lang('The row was changed meanwhile. Read it again and send its revision.');
-
-        case 'too_many_tables':
-        case 'too_many_columns':
-        case 'too_many_rows':
-        case 'too_many_shares':
-            return lang(array('string' => 'The limit is reached: {var:1}.', 'vars' => (string) $code));
 
         case 'key_taken':
             return lang('Another column is already the key: take the key off it first.');
@@ -910,7 +905,15 @@ function ws_api_wtable_message($code)
             return lang(array('string' => 'With this name a formula of the table would be longer than {var:1} characters.', 'vars' => ws_wtable_limits()['formula']));
     }
 
-    return lang(array('string' => 'Refused: {var:1}.', 'vars' => (string) $code));
+    // The table screen's sentences (wtable_screen.php) cover most codes; its
+    // catch-all sentence says nothing a caller could correct.
+    $sentence = function_exists('ws_wtable_screen_error_text') ? ws_wtable_screen_error_text((string) $code) : '';
+
+    if (($sentence === '') || ($sentence === lang('That could not be saved.'))) {
+        return lang(array('string' => 'Refused: {var:1}.', 'vars' => (string) $code));
+    }
+
+    return $sentence . ' (' . (string) $code . ')';
 }
 
 /**

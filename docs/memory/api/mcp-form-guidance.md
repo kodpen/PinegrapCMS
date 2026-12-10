@@ -4,8 +4,8 @@ description: What MCP tells a model before it writes a form record: form tool gu
 ---
 
 ## What do the form tools say beyond their route's description?
-- `pg_mcp_tool_guidance()` (`includes/mcp/tools.php`) appends a line to `forms_submission_create` and `forms_submission_update`: read `forms_fields` (or the resource) first, an answer is addressed by the field name, a choice answer is one of its option values, a `rich_text` field keeps only what its `html_allowed` lists (never `class`) up to `max_length`, try with `dry_run` first.
-- That line also says `removed` shows what was cut (`api-form-rich-text-in.md`). It is kept short: with the create route's description it sits near the 600-character tool description budget (`mcp_tool_budget_test.php`). `forms_get` points at `forms_fields`.
+- `pg_mcp_tool_guidance()` (`includes/mcp/tools.php`) appends a line to `forms_submission_create` and `forms_submission_update`: an answer goes by the field name as `forms_fields` (or the resource) lists the fields, a choice answer is one of its option values, a `rich_text` field keeps only what its `html_allowed` lists (never `class`) up to `max_length`.
+- It describes and never directs (the directory refuses a description that tells the model how to behave, `claude-connector-tool-run.md`). That line also says a dry run's `removed` lists what would be cut (`api-form-rich-text-in.md`). It is kept short: with the create route's description it sits near the 600-character tool description budget (`mcp_tool_budget_test.php`). `forms_get` points at `forms_fields`.
 - These lines are `pg_mcp_tool_guidance_own()`; the guide's "Guide: <topic>." follows them (`agent-guide-engine.md`).
 - MCP only: the OpenAPI document keeps the route's description. It sits in the MCP layer so the forms route rows stay as the forms steps write them.
 

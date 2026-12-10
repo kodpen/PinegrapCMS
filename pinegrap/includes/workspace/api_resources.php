@@ -912,7 +912,7 @@ function ws_api_blocks_get($params)
     $pulled = ws_block_pull($viewer, (int) $params['id']);
 
     if (!$pulled['ok'] || !ws_api_block_reachable($viewer, (int) $params['id'])) {
-        api_fail_not_found(lang('Block'));
+        api_fail(404, 'not_found', lang('That block could not be found.'));
     }
 
     api_ok(array('id' => (int) $params['id'], 'kind' => $pulled['kind'], 'markup' => $pulled['markup'], 'from' => $pulled['from']));

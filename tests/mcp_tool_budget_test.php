@@ -149,3 +149,39 @@ function test_mcp_tool_budget_details_are_for_the_document_only()
 
 	pg_assert_same('', api_openapi_operation_description($route));
 }
+
+// Claude's connector directory refuses a tool description that tells the
+// model how to behave: a description says what the tool does and how it is
+// called, never what to do before or instead of it.
+function test_mcp_tool_descriptions_do_not_direct_the_model()
+{
+	$patterns = array(
+		'/\byou (must|should|need to)\b/i',
+		'/\bIMPORTANT\b/',
+		'/\bignore (all|any|previous|the above)\b/i',
+		'/(^|[.;:] )(Read|Ask|Call|Use) [^.;:]*\bfirst\b/',
+		'/(^|[.;:] )(Do not|Don\'t|Make sure|Be sure|Remember) /'
+	);
+
+	$texts = 0;
+
+	foreach (mcp_tool_budget_test_tools() as $tool) {
+		$found = array($tool['name'] => (string) $tool['description']);
+
+		foreach ($tool['inputSchema']['properties'] as $name => $schema) {
+			if (isset($schema['description'])) {
+				$found[$tool['name'] . '.' . $name] = (string) $schema['description'];
+			}
+		}
+
+		foreach ($found as $where => $text) {
+			$texts++;
+
+			foreach ($patterns as $pattern) {
+				pg_assert_false((bool) preg_match($pattern, $text), $where . ' directs the model: ' . $pattern);
+			}
+		}
+	}
+
+	pg_assert_true($texts > 1000, 'the descriptions are read');
+}

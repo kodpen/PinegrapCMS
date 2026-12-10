@@ -349,3 +349,18 @@ function test_ws_api_wtables_import_pairs()
 	pg_assert_true(ws_api_wtable_import_types_refusal($names, array('Fax' => 'text')) !== '', 'a source the file lacks');
 	pg_assert_true(ws_api_wtable_import_types_refusal($names, array('Phone' => 'person')) !== '', 'a type an import does not make');
 }
+
+function test_ws_api_wtables_refusal_message()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen.php');
+
+	// A code the table screen has a sentence for is answered with it, and
+	// the code after it for a caller that reads the code.
+	pg_assert_same(lang('Give it a name.') . ' (name_empty)', ws_api_wtable_message('name_empty'));
+	pg_assert_same(lang('Nothing was changed.') . ' (nothing_to_change)', ws_api_wtable_message('nothing_to_change'));
+	pg_assert_same(lang('Choose another type.') . ' (type_same)', ws_api_wtable_message('type_same'));
+	pg_assert_true(strpos(ws_api_wtable_message('too_many_rows'), '(too_many_rows)') !== false, 'a limit names its code');
+
+	// A code with no sentence is named alone, never the screen's catch-all.
+	pg_assert_same(lang(array('string' => 'Refused: {var:1}.', 'vars' => 'zz_unknown')), ws_api_wtable_message('zz_unknown'));
+}

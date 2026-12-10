@@ -204,7 +204,7 @@ function ws_api_highlight_or_404($viewer, $id)
     $visible = $row && ((ws_highlight_scope($row['scope']) === 'all') || ((int) $row['user_id'] === (int) $viewer['id']));
 
     if (!$visible || empty($rights['can_read'])) {
-        api_fail_not_found(lang('Highlight'));
+        api_fail(404, 'not_found', lang('That highlight could not be found.'));
     }
 
     // The limits of the application Claude works through.
