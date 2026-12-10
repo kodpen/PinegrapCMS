@@ -17,4 +17,4 @@ module: files
 ## Which test covers it?
 - `tests/editor_edit_file_save_test.php` (source checks, in the style of `edit_javascript_save_test.php`).
 
-Related: docs/memory/ui/editor-edit-file-screen-layout.md
+Related: docs/memory/ui/design-file-edit-screens-layout.md
