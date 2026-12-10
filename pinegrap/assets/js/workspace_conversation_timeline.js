@@ -58,8 +58,11 @@
     // run, the room on either side of a day's hairline, the least, the
     // most and the fully zoomed out space between runs, the space a wait's
     // weight gets per scale, and a turn's least width, zoomed in and fully
-    // out (under OUT_SCALE).
+    // out (under OUT_SCALE). The rail starts its first day after a gap as
+    // wide as the one between two days (DAY_SIDE, the hairline, DAY_SIDE),
+    // where that day's name stands like every other day's.
     var PAD_START = 6;
+    var PAD_START_RAIL = 17;
     var PAD_END = 8;
     var DAY_SIDE = 8;
     var RUN_GAP = 8;
@@ -86,6 +89,11 @@
     var DAY_ROOM_PX = 13;
     var STICKY_PX = 22;
     var STICKY_END_PX = 40;
+
+    // On the rail a day's name is drawn this far before its point, in the
+    // gap before the day (the rail's .ws-ctl-date margin-top in
+    // backend.src.css).
+    var DATE_LIFT_RAIL = 13;
 
     // A rail measured at less than this width is not drawn (the tab is not
     // the conversation): the timeline then stands in Channel info.
@@ -172,11 +180,12 @@
     // hairline, where its first turn starts and its last ends, its first
     // and last message), every run as one bar of turns 1 px apart, the
     // space between two runs by the wait. Zoomed fully out (a scale under
-    // OUT_SCALE) a turn may be 2 px and a space 3 px. Pure.
-    function timelineLayout(runs, scale) {
+    // OUT_SCALE) a turn may be 2 px and a space 3 px. lead is the room
+    // before the first day (PAD_START when not given). Pure.
+    function timelineLayout(runs, scale, lead) {
         var out = { width: 0, scale: scale, runs: [], days: [] };
         var zoomedOut = scale < OUT_SCALE;
-        var x = PAD_START;
+        var x = (lead === undefined) ? PAD_START : lead;
         var day = null;
 
         (runs || []).forEach(function (run, index) {
@@ -224,8 +233,8 @@
     // The scales a strip zooms between: from the one that shows the whole
     // conversation in width pixels (never more than the opening scale, so
     // a short conversation stands at the left and does not stretch) to the
-    // top. Pure.
-    function timelineZoomRange(runs, width) {
+    // top; lead as timelineLayout takes it. Pure.
+    function timelineZoomRange(runs, width, lead) {
         var low = SCALE_LEAST;
         var high = SCALE_OPEN;
 
@@ -233,7 +242,7 @@
             return { low: SCALE_OPEN, top: SCALE_TOP };
         }
 
-        if (timelineLayout(runs, high).width <= width) {
+        if (timelineLayout(runs, high, lead).width <= width) {
             return { low: SCALE_OPEN, top: SCALE_TOP };
         }
 
@@ -242,14 +251,14 @@
         // least strip, so the first zoom in shows a change.
         var room = width;
 
-        if (timelineLayout(runs, low).width > width) {
-            room = timelineLayout(runs, low).width;
+        if (timelineLayout(runs, low, lead).width > width) {
+            room = timelineLayout(runs, low, lead).width;
         }
 
         for (var step = 0; step < 30; step++) {
             var middle = (low + high) / 2;
 
-            if (timelineLayout(runs, middle).width > room) {
+            if (timelineLayout(runs, middle, lead).width > room) {
                 high = middle;
             } else {
                 low = middle;
@@ -262,16 +271,16 @@
     // The scale at which the strip runs the well's whole length: the
     // largest whose layout still fits in length pixels, above the top
     // where it must (a conversation whole on the screen fills the rail).
-    // Pure.
-    function timelineFitScale(runs, length) {
+    // lead as timelineLayout takes it. Pure.
+    function timelineFitScale(runs, length, lead) {
         var low = SCALE_LEAST;
         var high = SCALE_TOP;
 
-        if (!(length > 0) || !runs.length || (timelineLayout(runs, low).width > length)) {
+        if (!(length > 0) || !runs.length || (timelineLayout(runs, low, lead).width > length)) {
             return SCALE_LEAST;
         }
 
-        while ((timelineLayout(runs, high).width <= length) && (high < SCALE_FIT_MOST)) {
+        while ((timelineLayout(runs, high, lead).width <= length) && (high < SCALE_FIT_MOST)) {
             low = high;
             high = high * 2;
         }
@@ -279,7 +288,7 @@
         for (var step = 0; step < 30; step++) {
             var middle = (low + high) / 2;
 
-            if (timelineLayout(runs, middle).width > length) {
+            if (timelineLayout(runs, middle, lead).width > length) {
                 high = middle;
             } else {
                 low = middle;
@@ -371,12 +380,16 @@
         return (room >= DAY_ROOM_PX) ? (short || '') : '';
     }
 
-    // Where a day's date stands: at its first turn, or, while the day is
-    // cut at the left edge and enough of it is left, just inside the edge.
-    // Pure.
-    function timelineDayLeft(day, scrollLeft) {
-        if ((scrollLeft > day.first) && (scrollLeft < day.end - STICKY_END_PX)) {
-            return scrollLeft + STICKY_PX;
+    // Where a day's date stands: at its first turn, or, once the strip is
+    // scrolled and the date would stand in the cut end's fade or past it,
+    // just inside the fade while enough of the day is left. lift is how far
+    // before that point the date is drawn (DATE_LIFT_RAIL on the rail), so
+    // its whole height stays past the fade. Pure.
+    function timelineDayLeft(day, scrollLeft, lift) {
+        var inside = scrollLeft + STICKY_PX + (lift || 0);
+
+        if ((scrollLeft > 0) && (inside > day.first) && (scrollLeft < day.end - STICKY_END_PX)) {
+            return inside;
         }
 
         return day.first;
@@ -840,7 +853,7 @@
 
         layout.days.forEach(function (day) {
             if (day.node && !day.node.hidden) {
-                setAlong(view, day.node, Math.round(timelineDayLeft(day, scroll)));
+                setAlong(view, day.node, Math.round(timelineDayLeft(day, scroll, view.up ? DATE_LIFT_RAIL : 0)));
             }
         });
     }
@@ -902,7 +915,8 @@
         // It opens at the opening scale, or the viewer's own zoom, within
         // the whole conversation and the top.
         var runs = timelineRuns(data.items, JOIN, BREAK, function (at) { return dayKey(at, h); });
-        var range = timelineZoomRange(runs, width);
+        var lead = view.up ? PAD_START_RAIL : PAD_START;
+        var range = timelineZoomRange(runs, width, lead);
 
         view.low = range.low;
         view.top = range.top;
@@ -914,7 +928,7 @@
         view.whole = wholeOnScreen(view);
         view.holder.classList.toggle('is-whole', view.whole);
 
-        var layout = timelineLayout(runs, view.whole ? timelineFitScale(runs, width) : view.scale);
+        var layout = timelineLayout(runs, view.whole ? timelineFitScale(runs, width, lead) : view.scale, lead);
 
         view.layout = layout;
         view.full = layout.width;
