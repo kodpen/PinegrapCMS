@@ -4913,6 +4913,86 @@ JS
 	pg_assert_same(array(true, 1), $result['changed'], 'a record that moved on is drawn again');
 }
 
+// "Ready instructions": a text that needs the records of a list says so in a
+// muted line under its row; picked while the job is "One job", the menu
+// offers "Over a list" and, taken, leads to "Which records" (the control
+// "Go to the box" focuses for the records' problem). Declined, the job stays
+// one job with the text written.
+function test_workspace_flows_canvas_ready_instruction_offers_a_list()
+{
+	$ready = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_ready.js');
+
+	$result = ws_flows_canvas_test_node(array(), <<<'JS'
+var asked = [];
+var answer = true;
+FakeNode.prototype.insertBefore = function (child) { this.children.push(child); child.parentNode = this; return child; };
+FakeNode.prototype.focus = function () {};
+FakeNode.prototype.closest = function () { return this.head || null; };
+var window = { confirm: function (text) { asked.push(text); return answer; } };
+var el = function (tag, className, text) { return new FakeNode(tag, className, text); };
+var K = {
+    t: function () { return Array.prototype.slice.call(arguments).join(' '); },
+    el: el,
+    icon: function (name) { return new FakeNode('i', 'bi ' + (name || '')); },
+    button: function (className, label) { return new FakeNode('button', className, label); }
+};
+JS
+		. "
+" . $ready . "
+" . <<<'JS'
+var items = [
+    { key: 'post', icon: 'bi-journal-text', label: 'Update a blog post', text: 'Read the post.', records: true, suits: 'a blog or a collection' },
+    { key: 'translation', icon: 'bi-translate', label: 'Write the missing translation', text: 'Translate.', records: false, suits: '' }
+];
+function draw(mode) {
+    var node = { id: 'job', config: { mode: mode, instruction: '' } };
+    var wrap = new FakeNode('div');
+    var head = new FakeNode('div', 'wsf-field-head');
+    var caption = new FakeNode('label');
+    var seen = { changed: 0, redraw: [] };
+    caption.head = head;
+    wrap.appendChild(head);
+    head.parentNode = wrap;
+    wrap.querySelector = function () { return caption; };
+    window.PGWsFlowAssistReady.attach(wrap, node, { K: K, items: items, edit: true, changed: function () { seen.changed++; }, redraw: function (focus) { seen.redraw.push(focus); } });
+    var list = wrap.children.filter(function (child) { return child.className.indexOf('wsf-values-list') !== -1; })[0];
+    return { node: node, seen: seen, picks: list.children.filter(function (child) { return child.tag === 'button'; }) };
+}
+var out = {};
+var one = draw('single');
+out.lines = one.picks.map(function (pick) { return pick.children.filter(function (child) { return child.tag === 'span'; }).map(function (child) { return [child.className, child.textContent]; }); });
+one.picks[0].click();
+out.taken = [one.node.config.mode, one.node.config.instruction, one.seen.redraw, asked.slice()];
+asked = [];
+answer = false;
+var kept = draw('single');
+kept.picks[0].click();
+out.kept = [kept.node.config.mode, kept.node.config.instruction, kept.seen.redraw];
+asked = [];
+var list = draw('list');
+list.picks[0].click();
+out.list = [list.node.config.mode, list.seen.redraw, asked.length];
+var plain = draw('single');
+plain.picks[1].click();
+out.plain = [plain.node.config.mode, plain.seen.redraw, asked.length];
+out.pure = [window.PGWsFlowAssistReady.pure.offersList(items[0], ''), window.PGWsFlowAssistReady.pure.offersList(items[0], 'list'), window.PGWsFlowAssistReady.pure.offersList(items[1], 'single')];
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (!is_array($result)) {
+		pg_assert_true(false, 'node ran the ready menu');
+		return;
+	}
+
+	pg_assert_same(array(array(array('d-block small fg-secondary', 'fl_assist_ready_needs a blog or a collection')), array()), $result['lines'], 'a muted line under the row that needs records only');
+	pg_assert_same(array('list', 'Read the post.', array('assist-source-job'), array('fl_assist_ready_list_ask')), $result['taken'], 'taken: Over a list, on to Which records');
+	pg_assert_same(array('single', 'Read the post.', array('assist-ready-job')), $result['kept'], 'declined: one job, the text written');
+	pg_assert_same(array('list', array('assist-ready-job'), 0), $result['list'], 'already over a list: nothing asked');
+	pg_assert_same(array('single', array('assist-ready-job'), 0), $result['plain'], 'a text that needs no list: nothing asked');
+	pg_assert_same(array(true, false, false), $result['pure']);
+}
+
 // An assistant's job's problem names its field (ws_step_assist_problem_list()):
 // "Go to the box" opens the tab holding it and focuses its control by the
 // data-refocus key each field lists, and those keys are drawn.

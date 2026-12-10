@@ -4732,6 +4732,8 @@ function ws_flow_js_strings()
         'fl_assist_ready'             => lang('Ready instructions'),
         'fl_assist_ready_note'        => lang('The chosen text is written into the instruction; then change it by hand.'),
         'fl_assist_ready_replace'     => lang('Replace the instruction you wrote with this ready text?'),
+        'fl_assist_ready_needs'       => ws_js_template('Over a list: {var:1}', 1),
+        'fl_assist_ready_list_ask'    => lang('This ready text works on each record of a list. Change “Kind of job” to “Over a list” and choose the records? Cancel keeps “One job”; then name the record in the instruction.'),
     );
 }
 

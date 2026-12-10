@@ -405,6 +405,10 @@ function ws_step_assist_problem_list($config, $name)
 
     if (trim($config['instruction']) === '') {
         $problems['instruction'] = lang(array('string' => 'The box {var:1} needs the instruction that says what to do.', 'vars' => $name));
+    } elseif (($config['mode'] !== 'list') && function_exists('ws_assist_ready_instructions') && ws_assist_ready_needs_records($config['instruction'], ws_assist_ready_instructions())) {
+        // A ready text that speaks of one record ("Read the post") with no
+        // list to hand it over: the run would fail with nothing to work on.
+        $problems['instruction'] = lang(array('string' => 'The ready instruction of the box {var:1} works on records of a list: choose “Over a list” and its records, or name the record in the instruction.', 'vars' => $name));
     }
 
     $memory = $config['memory'];
