@@ -218,14 +218,15 @@ function ws_digest_ai_text($text)
  */
 function ws_digest_ai_queue($now)
 {
-    if (!ws_ai_schema_ready() || !ws_ai_config()['enabled'] || !ws_ai_ready()) {
+    if (!ws_ai_schema_ready() || !ws_ai_config()['enabled']) {
         return false;
     }
 
-    $digest = ws_digest_config(true);
+    $digest = ws_digest_config();
 
-    // Checked before the query: off or written by Claude, nothing to ask.
-    if (!ws_digest_ai_due($digest, 23, false)) {
+    // Checked before anything else is asked: off, or written by Claude, on
+    // every screen that opens.
+    if (!ws_digest_ai_due($digest, 23, false) || !ws_ai_ready()) {
         return false;
     }
 
