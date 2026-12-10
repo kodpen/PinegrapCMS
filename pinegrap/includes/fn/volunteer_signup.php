@@ -787,7 +787,8 @@ function pg_volunteer_coordinator_emails(array $programme)
  * @param int    $shift_id
  * @param string $role   for sign_up and waitlist
  * @param int    $target the offered sign-up for take
- * @return string the outcome: signed, waiting, asked, cancelled, offered,
+ * @return string the outcome: signed, waiting, asked, cancelled,
+ *                waitlist_left (a waiting row or swap request given up), offered,
  *                kept, hours_added, paused, left, or a refusal ('refused',
  *                'already_paused', and for hours 'day', 'hours', 'closed')
  */
@@ -901,8 +902,10 @@ function pg_volunteer_self_act($volunteer_id, $action, $shift_id, $role = '', $t
 
     // A volunteer leaving the waitlist never held a place: the row keeps no
     // cancel stamp, so the report never counts it as a late cancel.
+    // The answer then says no place was given up.
     if (($answer === 'cancelled') && ($own['state'] === 'waiting')) {
         db_q("UPDATE volunteer_signups SET cancelled_at = 0 WHERE id = ? AND state = 'cancelled'", array((int) $own['id']));
+        $answer = 'waitlist_left';
     }
 
     db_value("SELECT RELEASE_LOCK('" . escape($lock) . "')");

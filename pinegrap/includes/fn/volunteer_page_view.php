@@ -304,6 +304,7 @@ function pg_volunteer_answer_text($answer)
         'waiting'   => lang('You are on the waitlist. We will e-mail you when a place opens.'),
         'asked'     => lang('You asked to take the place. The coordinator will answer.'),
         'cancelled' => lang('Your place was cancelled.'),
+        'waitlist_left' => lang('You are no longer waiting for this shift.'),
         'offered'   => lang('Your place is offered to the other volunteers. You keep it until someone takes it.'),
         'kept'      => lang('You kept your place.'),
         'paused'    => lang('Your volunteering is paused and your coming shifts were given up. Ask the coordinator to make it active again.'),
