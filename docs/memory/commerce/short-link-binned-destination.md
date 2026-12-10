@@ -26,5 +26,6 @@ internal name (#5337).
 `pg_short_link_form_name_binned()` (`includes/forms/short_link_form.php`):
 a short link in the bin keeps its name and is off the list, so the form says
 so and points at the File Manager instead of the plain "already in use"
-(#5341). The tracking code is checked against its 100 characters there too:
+(#5341); the File Manager's Rename and its window's name field say the same
+since #14815 (`pg_explorer_short_link_name_taken()`). The tracking code is checked against its 100 characters there too:
 the panel's non-strict `sql_mode` cut a longer one without an error (#5338).
