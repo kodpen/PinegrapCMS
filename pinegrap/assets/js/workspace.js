@@ -4898,6 +4898,11 @@
             img.alt = '';
             img.loading = 'lazy';
             face.appendChild(img);
+
+            // Pinegrap AI's picture is shown as it is, never as a circle.
+            if (data.ai) {
+                face.classList.add('ws-agent-face', 'ws-agent-face-ai');
+            }
         } else {
             if (kind === 'user') {
                 face.classList.add('avatar-subtle', 'theme-secondary', 'pg-avatar-user');
@@ -5146,9 +5151,31 @@
         return parts;
     }
 
+    // Is this Pinegrap AI, by its key or by the application it writes
+    // through?
+    function isPinegrapAi(agent) {
+        var ai = BOOT && BOOT.ai;
+
+        return !!agent && !!ai && ((agent.key === 'ai') || (!!ai.app_id && (parseInt(agent.app_id, 10) === ai.app_id)));
+    }
+
     // An agent's face: a rounded square in its tone with the agent mark, so
-    // it is never taken for a person's round face.
-    function agentFace(agent) {
+    // it is never taken for a person's round face. Pinegrap AI has its own
+    // picture, shown as it is (no tone, no clipping), the moving one where
+    // it stands once on a screen (moving), the still one where it repeats.
+    function agentFace(agent, moving) {
+        if (isPinegrapAi(agent) && BOOT.ai.avatar) {
+            var own = el('span', 'avatar ws-agent-face ws-agent-face-ai');
+            var img = el('img', 'avatar-img');
+
+            img.src = (moving && BOOT.ai.picture) ? BOOT.ai.picture : BOOT.ai.avatar;
+            img.alt = '';
+            own.appendChild(img);
+            own.setAttribute('aria-hidden', 'true');
+
+            return own;
+        }
+
         var face = el('span', 'avatar avatar-subtle ws-agent-face ' + AVATAR_THEMES[((parseInt(agent.tone, 10) || 0) % 8 + 8) % 8]);
 
         face.appendChild(icon(agent.assistant ? 'bi-stars' : 'bi-robot'));
@@ -5317,11 +5344,11 @@
         clear(node);
 
         var head = el('div', 'ws-agent-card-head');
-        var face = agentFace({ tone: agent.id, assistant: agent.assistant });
+        var face = agentFace({ tone: agent.id, assistant: agent.assistant, key: agent.key, app_id: agent.app_id }, true);
 
         face.classList.add('ws-agent-card-face');
 
-        if (data.avatar) {
+        if (data.avatar && !face.classList.contains('ws-agent-face-ai')) {
             clear(face);
             var img = el('img', 'avatar-img');
 
@@ -6648,7 +6675,7 @@
             var stack = el('span', 'avatar-stack ws-avatars ws-agent-stack');
 
             agents.slice(0, 4).reverse().forEach(function (agent) {
-                var face = agentFace(agent);
+                var face = agentFace(agent, true);
 
                 face.title = agent.name;
                 stack.appendChild(agentCardHook(face, channel, agent, false));

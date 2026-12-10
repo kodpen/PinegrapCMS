@@ -13953,6 +13953,16 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
   font-size: 13px;
   line-height: 1;
 }
+/* Pinegrap AI's own picture is a rounded square of its own: shown as it
+   is, with no tone behind it and no clipping. */
+.avatar.ws-agent-face-ai {
+  --bs-avatar-border-radius: 0;
+  background-color: transparent;
+  border-radius: 0;
+}
+.avatar.ws-agent-face-ai > .avatar-img {
+  object-fit: contain;
+}
 /* An agent's state in a message: the agents' dot (.ws-agent-dot, its colour
    map) in the face's lower right corner; its role is a violet pill after the
    name. */

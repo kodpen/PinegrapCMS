@@ -185,7 +185,7 @@ function ws_assistants()
             'name'   => 'Pinegrap AI',
             'handle' => '@ai',
             'icon'   => 'bi-cpu',
-            'avatar' => PATH . SOFTWARE_DIRECTORY . '/assets/images/ws-ai.svg',
+            'avatar' => PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai-static.svg',
             'app_id' => (int) $ai['app_id'],
         );
     }
@@ -364,6 +364,12 @@ function ws_assistant_avatar($key)
 
     if (($server_id > 0) && function_exists('ws_mcp_agent_identity_for_id')) {
         return ws_mcp_agent_identity_for_id($server_id)['avatar'];
+    }
+
+    // Pinegrap AI's own picture, Claude's, else the one every other agent
+    // has.
+    if ($key === 'ai') {
+        return PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai-static.svg';
     }
 
     return PATH . SOFTWARE_DIRECTORY . '/assets/images/' . ((ws_assistant_agent($key) === 'claude') ? 'ws-assistant.svg' : 'ws-ai.svg');
