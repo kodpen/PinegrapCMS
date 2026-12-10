@@ -40,6 +40,10 @@ $privacy_parts = array();
 $google_analytics_connected = ($google_analytics == 1) && (pg_ga_tag_id($google_analytics_web_property_id) !== '');
 $google_analytics_figures_on = pg_ga_linked();
 
+// One line of two parts, the same as Connections' Google Analytics row: the
+// tag and the account that reads the GA4 figures.
+$google_analytics_state = pg_ga_two_part_state($google_analytics_connected, pg_ga_figures_state());
+
 $google_analytics_line = $google_analytics_connected
     ? lang(array('string' => 'The Google tag {var:1} counts visits on the site\'s pages. Its ID, the analytics address and the dashboard figures are kept on Google Analytics\' page of Connections.', 'vars' => pg_ga_tag_id($google_analytics_web_property_id)))
     : lang('With a Google tag ID, Google Analytics counts visits on the site\'s pages and its figures can be shown on the dashboard. Both are set on Google Analytics\' page of Connections.');
@@ -83,16 +87,14 @@ $privacy_parts['analytics'] = array('html' => '
                                                 <div class="pg-card-inner-row connections-row">
                                                     <span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-google"></i></span>
                                                     <span class="connections-row-main"><span class="connections-row-name">Google Analytics</span><span class="pg-text-meta d-block">' . h($google_analytics_line) . '</span></span>
-                                                    <span class="connections-row-side">' . ($google_analytics_connected
-                                                        ? '<span class="pg-pill pg-tone-teal">' . h(lang('Connected')) . '</span>'
-                                                        : '<span class="pg-pill pg-tone-gray">' . h(lang('Not connected')) . '</span>') . '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_lead_url('google_analytics', 'privacy', 'pgset-analytics')) . '">' . h($google_analytics_connected ? lang('Manage in Connections') : lang('Connect in Connections')) . '</a></span>
+                                                    <span class="connections-row-side">' . '<span class="pg-pill pg-tone-' . h($google_analytics_state['tone']) . '">' . h($google_analytics_state['text']) . '</span><a class="pg-button pg-button-quiet pg-button-sm" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_lead_url('google_analytics', 'privacy', 'pgset-analytics')) . '">' . h(($google_analytics_state['state'] !== 'not_connected') ? lang('Manage in Connections') : lang('Connect in Connections')) . '</a></span>
                                                 </div>
                                             </div>
                                         </div>
                                    </div>
                                 </div>
                             </div>
-                        </div>') + pg_privacy_fold_tracking($visitor_tracking_checked !== '', $google_analytics_connected, $google_analytics_connected && pg_ga_cookieless_active());
+                        </div>') + pg_privacy_fold_tracking($visitor_tracking_checked !== '', $google_analytics_state, $google_analytics_connected && pg_ga_cookieless_active());
 
 // ── How long we keep data ──
 // The visitor records' periods and their daily summary, then one value row a

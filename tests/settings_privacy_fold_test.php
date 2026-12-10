@@ -29,6 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/search.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_settings_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
 
 function settings_privacy_fold_test_source($file)
 {
@@ -68,13 +69,14 @@ function test_settings_privacy_fold_order_and_names()
 
 function test_settings_privacy_fold_lines()
 {
-	$on = pg_privacy_fold_tracking(true, false);
+	$on = pg_privacy_fold_tracking(true, pg_ga_two_part_state(false, 'not_connected'));
 	pg_assert_same(lang('Visits are recorded'), $on['line'], 'tracking on');
 	pg_assert_same(array(lang('On'), 'pg-tone-teal'), $on['pill'], 'an On pill');
 	pg_assert_false($on['attention'], 'no row asks for attention');
 
-	$off = pg_privacy_fold_tracking(false, true);
-	pg_assert_same(lang('Visits are not recorded') . ' · ' . lang('Google Analytics connected'), $off['line'], 'tracking off, Google Analytics connected');
+	$off = pg_privacy_fold_tracking(false, pg_ga_two_part_state(true, 'not_connected'));
+	pg_assert_same(lang('Visits are not recorded') . ' · Google Analytics: ' . lang('Tag on · figures not connected'), $off['line'], 'tracking off, the Google tag on');
+	pg_assert_same(lang('Visits are recorded') . ' · Google Analytics: ' . lang('Tag off · figures connected'), pg_privacy_fold_tracking(true, pg_ga_two_part_state(false, 'connected'))['line'], 'the figures alone');
 	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), $off['pill'], 'an Off pill');
 
 	pg_assert_same(lang('Visitors choose which cookies are set'), pg_privacy_fold_cookies(true)['line'], 'consent asked');
