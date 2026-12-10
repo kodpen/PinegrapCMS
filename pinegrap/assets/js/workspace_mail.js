@@ -1713,11 +1713,16 @@
 
         function read(row) {
             var hidden = row.querySelector('.ws-mail-who + .visually-hidden');
+            var dot = row.querySelector('.ws-mail-row-head > .pg-unread-dot');
 
             row.classList.remove('ws-mail-unread');
 
             if (hidden) {
                 hidden.parentNode.removeChild(hidden);
+            }
+
+            if (dot) {
+                dot.parentNode.removeChild(dot);
             }
         }
 

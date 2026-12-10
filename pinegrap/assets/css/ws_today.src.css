@@ -222,16 +222,8 @@
 
   /* ── Today and overdue ────────────────────────────────────────────────── */
 
-  /* A task: the box ticks it off, the rest opens it; a pressing one has a
-     stripe in its priority's tone. */
-
-  .ws-today .ws-today-task-high {
-    box-shadow: inset 3px 0 0 var(--pgd-warn);
-  }
-
-  .ws-today .ws-today-task-urgent {
-    box-shadow: inset 3px 0 0 var(--pgd-bad);
-  }
+  /* A task: the box ticks it off, the rest opens it; a pressing one says
+     its priority in the kit's badge beside the title, no edge. */
 
   .ws-today .ws-today-done {
     flex: none;

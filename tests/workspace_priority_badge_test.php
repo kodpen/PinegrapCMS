@@ -4,9 +4,9 @@
  *
  * Source tests for the task priority badge in workspace.js: the task lists
  * (taskRows(): a channel's Tasks tab, My tasks, the record window) and the
- * Today card (homeDue()) draw the same .ws-priority badge, high in the
- * warning colour and urgent in the danger colour, so the two can be told
- * apart everywhere.
+ * Today card (homeDue()) draw the same badge, the kit's .pg-pill with the
+ * priority's word, high amber and urgent rose, so the two can be told apart
+ * everywhere.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -27,13 +27,25 @@ function test_workspace_priority_badge_shared_in_js()
 {
 	$js = workspace_priority_badge_source('assets/js/workspace.js');
 	pg_assert_same(0, preg_match("/'badge theme-danger', BOOT\.priorities\[/", $js), 'taskRows() no longer draws high and urgent as the same danger badge');
-	pg_assert_same(2, preg_match_all("/'ws-priority ws-priority-' \+ task\.priority/", $js), 'taskRows() and homeDue() draw the same priority badge');
+	pg_assert_same(2, preg_match_all("/'pg-pill ws-priority ' \+ \(task\.priority === 'urgent' \? 'pg-tone-rose' : 'pg-tone-amber'\)/", $js), 'taskRows() and homeDue() draw the same priority badge');
 	pg_assert_same(0, preg_match('/ws-home-priority/', $js), 'the Today-only badge class is gone');
 }
 
 function test_workspace_priority_badge_colours()
 {
 	$css = pg_css_bundle_text('assets/css/backend.min.css');
-	pg_assert_same(1, preg_match('/\n\.ws-priority\s*\{[^}]*--pg-warning/', $css), 'high priority is drawn in the warning colour');
-	pg_assert_same(1, preg_match('/\n\.ws-priority-urgent\s*\{[^}]*--pg-danger/', $css), 'urgent priority is drawn in the danger colour');
+	pg_assert_same(1, preg_match('/\n\.ws-priority\s*\{[^}]*margin-inline-start/', $css), 'the class only places the badge');
+	pg_assert_same(0, preg_match('/\n\.ws-priority\s*\{[^}]*background/', $css), 'its colours come from .pg-pill and the tone');
+	pg_assert_same(0, preg_match('/\.ws-priority-urgent/', $css), 'no rule of its own for urgent');
+}
+
+function test_workspace_priority_state_dot_where_no_word_fits()
+{
+	$js = workspace_priority_badge_source('assets/js/workspace.js');
+	$mine = workspace_priority_badge_source('assets/js/workspace_my_calendar.js');
+	pg_assert_contains("dot.setAttribute('aria-label', word);", $js, 'the dot is named by the state\'s word');
+	pg_assert_contains("item.insertBefore(stateDot('pg-tone-rose', urgentWord), item.firstChild);", $js, 'an urgent board card has the dot before its title');
+	pg_assert_contains("chip.appendChild(stateDot(task.priority === 'urgent' ? 'pg-tone-rose' : 'pg-tone-amber', hotWord));", $js, 'a calendar task has it too');
+	pg_assert_contains("h.stateDot(task.priority === 'urgent' ? 'pg-tone-rose' : 'pg-tone-amber', hotWord)", $mine, 'and My calendar');
+	pg_assert_same(0, preg_match('/ws-item-urgent|ws-cal-hot/', $js . $mine), 'no class left for the old edge');
 }

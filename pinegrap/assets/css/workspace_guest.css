@@ -967,14 +967,23 @@ div.pg-guest-poll-option {
   margin-top: .35rem;
   padding: .45rem .6rem;
   border: 1px solid var(--pg-border-color);
-  border-left: 3px solid var(--pg-success);
   border-radius: .5rem;
   background: var(--pg-bg-body);
 }
 
+/* An open task or request: its icon in teal; a closed one in gray and
+   dimmed. Its state's word stands in the line under the title. */
+.pg-guest-task > .bi {
+  flex: none;
+  color: var(--pg-tone-teal);
+}
+
 .pg-guest-task.done {
-  border-left-color: var(--pg-secondary);
   opacity: .8;
+}
+
+.pg-guest-task.done > .bi {
+  color: var(--pg-tone-gray);
 }
 
 .pg-guest-task-text b,

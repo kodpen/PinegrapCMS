@@ -64,9 +64,16 @@
         return node;
     }
 
-    // Under a message: a status update colours the message by its state; a
-    // check-in gets its card.
-    function card(message, view, h, node) {
+    // The tone of each state's status line (Look A's "State badge").
+    var TONES = {
+        on_track: 'pg-tone-teal',
+        at_risk: 'pg-tone-amber',
+        off_track: 'pg-tone-rose'
+    };
+
+    // Under a message: a status update says its state in a quiet line, the
+    // icon first; a check-in gets its card.
+    function card(message, view, h) {
         var info = message.status_card;
 
         if (!info) {
@@ -74,11 +81,16 @@
         }
 
         if (info.kind === 'status') {
-            if (node && HEALTHS.indexOf(info.health) >= 0) {
-                node.classList.add('ws-msg-status', 'ws-msg-status-' + info.health);
+            if (HEALTHS.indexOf(info.health) < 0) {
+                return null;
             }
 
-            return null;
+            var line = h.el('div', 'pg-status-line ws-msg-status-line ' + TONES[info.health]);
+
+            line.appendChild(h.icon(ICONS[info.health]));
+            line.appendChild(h.el('span', '', h.t('st_' + info.health)));
+
+            return line;
         }
 
         return (info.kind === 'checkin') ? checkinCard(message, info, view, h) : null;

@@ -22,6 +22,6 @@ description: Workspace cards of a kind without the coloured left bar (SS2): icon
 ## What did not change?
 - The Decisions tab's cards had no bar already (`workspace-channel-panes.md`); `workspace_approval.css` had none.
 - The guest page's `.pg-guest-quote` and `.pg-guest-reply` are quotation lines: 2 px in the border colour, square ends, no radius (they were 3 px in the primary colour).
-- Left for the next steps: chosen items (SS3), states such as `.ws-msg-status`, `.ws-mail-unread`, `.pg-guest-task` (SS4).
+- Chosen items (SS3) and states (SS4): `ui/no-side-stripe-places.md`.
 
 Related: docs/memory/ui/no-side-stripe.md, docs/memory/workspace/workspace-link-preview-card.md, docs/memory/workspace/workspace-tag-card.md, docs/memory/workspace/channel-open-items-line.md

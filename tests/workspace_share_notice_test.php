@@ -61,6 +61,7 @@ function test_the_open_bar_and_the_button_have_their_look()
 {
 	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
-	pg_assert_contains('.ws-share-bar-open {', $css, 'the open row has its edge');
+	pg_assert_contains('.ws-share-bar-open .ws-share-bar-icon {', $css, 'the open row has its filled mark');
+	pg_assert_false((bool) preg_match('/\.ws-share-bar-open\s*\{[^}]*box-shadow/', $css), 'and no coloured edge');
 	pg_assert_contains('.ws-head-share {', $css, 'the head button its colour');
 }
