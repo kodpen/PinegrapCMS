@@ -109,6 +109,24 @@ function erp_api_order_profit_present($order_id, $profit, $costs)
     return $out;
 }
 
+/**
+ * The order's profit row as the Profit card counts it: none for an order that
+ * is no finished sale (cancelled, still open), even while the row worked out
+ * before it was cancelled waits for the recheck. Pure.
+ *
+ * @param string     $status  orders.status
+ * @param array|null $profit  erp_order_profit row
+ * @return array|null
+ */
+function erp_api_order_profit_counted($status, $profit)
+{
+    if (!is_array($profit) || !in_array((string) $status, erp_order_billable_statuses(), true)) {
+        return null;
+    }
+
+    return $profit;
+}
+
 // What erp_api_order_profit_present() returns, declared for the OpenAPI document.
 function erp_api_order_profit_schema()
 {
@@ -263,20 +281,22 @@ function erp_api_orders_profit($params)
 
     $order_id = (int) $params['id'];
 
-    if (db_value("SELECT id FROM orders WHERE id = '" . $order_id . "' LIMIT 1") === null) {
+    $order = db_item("SELECT id, status FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
+
+    if (!is_array($order)) {
         api_fail_not_found(lang('Order'));
     }
 
-    $profit = db_item("SELECT order_id, channel, state, stale, revenue, cost_product, cost_payment, cost_marketplace,
-            cost_shipping, cost_other, net, margin
-        FROM erp_order_profit WHERE order_id = '" . $order_id . "' LIMIT 1");
+    $profit = erp_api_order_profit_counted($order['status'], db_item("SELECT order_id, channel, state, stale, revenue,
+            cost_product, cost_payment, cost_marketplace, cost_shipping, cost_other, net, margin
+        FROM erp_order_profit WHERE order_id = '" . $order_id . "' LIMIT 1"));
 
     $costs = is_array($profit)
         ? (array) db_items("SELECT kind, source, source_ref, amount FROM erp_order_costs
             WHERE order_id = '" . $order_id . "' ORDER BY FIELD(kind, 'product', 'payment', 'marketplace', 'shipping', 'other'), id ASC")
         : array();
 
-    api_ok(erp_api_order_profit_present($order_id, is_array($profit) ? $profit : null, $costs));
+    api_ok(erp_api_order_profit_present($order_id, $profit, $costs));
 }
 
 function erp_api_profitability($params)

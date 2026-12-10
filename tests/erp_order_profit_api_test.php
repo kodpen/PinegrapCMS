@@ -140,3 +140,18 @@ function test_erp_order_profit_api_profitability_filters()
 	pg_assert_same(null, $out['products'][1]['break_even']['price'], 'no 90-day sales: no break-even');
 	pg_assert_same(15.0, $out['target_margin'], 'target margin');
 }
+
+function test_erp_order_profit_api_order_not_a_finished_sale()
+{
+	$profit = array('order_id' => '7', 'net' => '2000');
+
+	// The Profit card shows nothing for an order that is no finished sale,
+	// even while the row worked out before it was cancelled waits for the
+	// recheck; the route answers it as not computed.
+	pg_assert_same($profit, erp_api_order_profit_counted('complete', $profit), 'a complete order keeps its row');
+	pg_assert_same($profit, erp_api_order_profit_counted('exported', $profit), 'an exported order keeps its row');
+	pg_assert_same(null, erp_api_order_profit_counted('cancelled', $profit), 'a cancelled order has no profit');
+	pg_assert_same(null, erp_api_order_profit_counted('incomplete', $profit), 'an open cart has no profit');
+	pg_assert_same(null, erp_api_order_profit_counted('complete', null), 'no row: not computed');
+	pg_assert_same(null, erp_api_order_profit_counted('complete', false), 'a failed read: not computed');
+}
