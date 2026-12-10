@@ -134,8 +134,9 @@ function pg_video_frame_time($ms)
 
 /**
  * The facts of a video from ffmpeg's -i text: its first input's length,
- * the first video stream that is not a cover picture (its size as shown,
- * turned by the display matrix), and the first sound stream. Pure.
+ * the first video stream that is not a cover picture (its size as shown:
+ * widened by a sample aspect ratio that is not 1:1, then turned by the
+ * display matrix), and the first sound stream. Pure.
  *
  * @param string $log ffmpeg's error output
  * @return array|null ms (0 when not named), width, height, video, audio
@@ -187,6 +188,12 @@ function pg_video_facts_from($log)
             continue;
         }
 
+        // Pixels that are not square (a PAL DVD's 720x576 at 16:15, HDV's
+        // 1440x1080 at 4:3): a player draws the picture that much wider.
+        if (preg_match('/\bSAR (\d{1,5}):(\d{1,5})\b/', $m[3], $sar) && ((int) $sar[1] > 0) && ((int) $sar[2] > 0) && ($sar[1] !== $sar[2])) {
+            $width = max(1, (int) round($width * (int) $sar[1] / (int) $sar[2]));
+        }
+
         // The rotation of this stream: the display matrix below it (or the
         // older "rotate" tag), up to the next stream.
         for ($j = $i + 1; isset($lines[$j]) && !preg_match('/^\s*Stream #/', $lines[$j]); $j++) {
@@ -226,22 +233,44 @@ function pg_video_facts_args($path, $demuxer)
 }
 
 /**
- * The argument list that writes one frame at $at ms as a PNG $width wide,
- * turned as the video is shown. Pure.
+ * The argument list that writes one frame at $at ms as a PNG of $width by
+ * $height, turned as the video is shown. The height is given, not left to
+ * the scale filter: its -1 keeps the stored pixels' ratio, which squeezes a
+ * video whose pixels are not square. Pure.
  *
  * @param string $path
  * @param string $demuxer pg_ffmpeg_input_format()
  * @param int    $at      ms
  * @param int    $width
+ * @param int    $height  pg_video_frame_height()
  * @param string $out     the PNG's path
  * @return array
  */
-function pg_video_frame_args($path, $demuxer, $at, $width, $out)
+function pg_video_frame_args($path, $demuxer, $at, $width, $height, $out)
 {
     return array('-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
         '-protocol_whitelist', 'file', '-f', (string) $demuxer, '-ss', pg_ffmpeg_seconds($at), '-i', 'file:' . $path,
-        '-map', '0:v:0', '-an', '-sn', '-dn', '-frames:v', '1', '-vf', 'scale=' . max(1, (int) $width) . ':-1:flags=bicubic,setsar=1',
+        '-map', '0:v:0', '-an', '-sn', '-dn', '-frames:v', '1', '-vf', 'scale=' . max(1, (int) $width) . ':' . max(1, (int) $height) . ':flags=bicubic,setsar=1',
         '-threads', '2', '-f', 'image2', '-c:v', 'png', '-update', '1', 'file:' . $out);
+}
+
+/**
+ * A frame's height at $width, from the size the facts name as shown. Pure.
+ *
+ * @param int   $width
+ * @param array $facts pg_video_facts_from()'s fields
+ * @return int
+ */
+function pg_video_frame_height($width, $facts)
+{
+    $shown_width = isset($facts['width']) ? (int) $facts['width'] : 0;
+    $shown_height = isset($facts['height']) ? (int) $facts['height'] : 0;
+
+    if (($shown_width < 1) || ($shown_height < 1)) {
+        return max(1, (int) $width);
+    }
+
+    return max(1, (int) round((int) $width * $shown_height / $shown_width));
 }
 
 /**
@@ -576,13 +605,16 @@ function pg_video_frame($path, $key, $width, $directory = null)
     // The PNG sits beside the frame under a .tmp name the sweep knows.
     $png = $file . '.tmp' . (function_exists('getmypid') ? getmypid() : mt_rand()) . 'png';
     $at = pg_video_frame_time($facts['ms']);
-    $run = pg_ffmpeg_run($binary, pg_video_frame_args($path, $target['demuxer'], $at, $width, $png), pg_ffmpeg_limits()['clip']);
+    $height = pg_video_frame_height($width, $facts);
+    $run = pg_ffmpeg_run($binary, pg_video_frame_args($path, $target['demuxer'], $at, $width, $height, $png), pg_ffmpeg_limits()['clip']);
 
     clearstatcache(true, $png);
 
-    // A video of unknown length shorter than a second has no frame there.
-    if (!$run['timeout'] && ($facts['ms'] < 1) && (!@is_file($png) || (@filesize($png) < 1))) {
-        $run = pg_ffmpeg_run($binary, pg_video_frame_args($path, $target['demuxer'], 0, $width, $png), pg_ffmpeg_limits()['clip']);
+    // Nothing at that time: a video of unknown length shorter than a
+    // second, or a picture track shorter than the sound (a song under its
+    // one cover picture). Its first frame then.
+    if (!$run['timeout'] && ($at > 0) && (!@is_file($png) || (@filesize($png) < 1))) {
+        $run = pg_ffmpeg_run($binary, pg_video_frame_args($path, $target['demuxer'], 0, $width, $height, $png), pg_ffmpeg_limits()['clip']);
         clearstatcache(true, $png);
     }
 
