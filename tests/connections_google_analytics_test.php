@@ -92,6 +92,8 @@ function test_connections_google_analytics_card_shows_the_connection()
 	pg_assert_contains('id="pgsub-google-analytics"', $card, 'the card shows the connection');
 	pg_assert_contains("pg_connections_lead_url('google_analytics', 'privacy', 'pgset-analytics')", $card, 'and leads to its page, and back');
 	pg_assert_contains("lang('Manage in Connections')", $card, 'with Manage in Connections');
+	pg_assert_contains('pg_ga_two_part_state($google_analytics_connected, pg_ga_figures_state())', $card, 'the card names the tag and the figures');
+	pg_assert_contains("if (\$id === 'google_analytics') {", connections_google_analytics_test_source('connections.php'), 'the Connections row and page say the same');
 	pg_assert_false(is_file(PG_FUNCTIONS_DIR . '/includes/settings/privacy_analytics.php'), 'the figures part left the card');
 	pg_assert_contains('connections.php?service=google_analytics', connections_google_analytics_test_source('includes/dashboard/v2/cards/ga.php'), 'the dashboard card leads to the page');
 }
@@ -121,10 +123,11 @@ function test_connections_google_analytics_cookieless_save()
 
 function test_connections_google_analytics_cookieless_lines()
 {
-	$line = pg_privacy_fold_tracking(true, true, true);
-	pg_assert_same(lang('Visits are recorded') . ' · ' . lang('Google Analytics connected') . ' · ' . lang('without cookies on refusal'), $line['line'], 'the Visitor tracking row says it');
-	pg_assert_same(lang('Visits are recorded') . ' · ' . lang('Google Analytics connected'), pg_privacy_fold_tracking(true, true)['line'], 'off: as before');
-	pg_assert_same(lang('Visits are recorded'), pg_privacy_fold_tracking(true, false, true)['line'], 'no tag: nothing about it');
+	$tag = pg_ga_two_part_state(true, 'not_connected');
+	$line = pg_privacy_fold_tracking(true, $tag, true);
+	pg_assert_same(lang('Visits are recorded') . ' · Google Analytics: ' . lang('Tag on · figures not connected') . ' · ' . lang('without cookies on refusal'), $line['line'], 'the Visitor tracking row says it');
+	pg_assert_same(lang('Visits are recorded') . ' · Google Analytics: ' . lang('Tag on · figures not connected'), pg_privacy_fold_tracking(true, $tag)['line'], 'off: as before');
+	pg_assert_same(lang('Visits are recorded'), pg_privacy_fold_tracking(true, pg_ga_two_part_state(false, 'not_connected'), true)['line'], 'nothing set up: nothing about it');
 
 	$rows = pg_privacy_centre_transfer_rows(array('google_analytics' => array('name' => 'Google Analytics', 'country' => 'US', 'data' => array('ip_cookie'), 'personal' => true, 'abroad' => true, 'unknown' => false, 'note' => 'Also measures the visitors who refuse cookies, without cookies')), 'strval');
 	pg_assert_same('Also measures the visitors who refuse cookies, without cookies', $rows[0]['note'], 'the Privacy centre row names it');

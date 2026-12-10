@@ -419,6 +419,62 @@ function pg_ga_linked($state = null)
     return ($state['property'] !== '') && ($state['connection_id'] > 0);
 }
 
+/**
+ * Google Analytics' state as one line of two parts: whether the tag runs on
+ * the site's pages and whether a Google account reads the GA4 figures. The
+ * two are set up apart (the tag ID on Connections' page, the account for the
+ * purpose google_analytics), so one word cannot stand for both. Pure.
+ *
+ * @param bool   $tag_on  the switch is on and the tag ID is valid
+ * @param string $figures the registry row's account state
+ *                        (pg_connections_screen_state()): connected,
+ *                        attention or not_connected
+ * @return array state (a key of pg_connections_screen_state_ranks()),
+ *               tone (teal, amber or gray) and text
+ */
+function pg_ga_two_part_state($tag_on, $figures)
+{
+    $texts = array(
+        'connected'     => array(lang('Tag on · figures connected'), lang('Tag off · figures connected')),
+        'attention'     => array(lang('Tag on · figures need attention'), lang('Tag off · figures need attention')),
+        'not_connected' => array(lang('Tag on · figures not connected'), lang('Tag off · figures not connected')),
+    );
+
+    if (!isset($texts[$figures])) {
+        $figures = 'not_connected';
+    }
+
+    if ($figures === 'attention') {
+        $state = 'attention';
+    } elseif ($tag_on || ($figures === 'connected')) {
+        $state = 'connected';
+    } else {
+        $state = 'not_connected';
+    }
+
+    $tones = array('attention' => 'amber', 'connected' => 'teal', 'not_connected' => 'gray');
+
+    return array('state' => $state, 'tone' => $tones[$state], 'text' => $texts[$figures][$tag_on ? 0 : 1]);
+}
+
+/**
+ * The figures' part of pg_ga_two_part_state(): the state of the registry row
+ * google_analytics, read from the site's connected accounts only.
+ *
+ * @return string connected, attention or not_connected
+ */
+function pg_ga_figures_state()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_registry.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
+
+    $registry = pg_connections_registry();
+    $accounts = (function_exists('pg_connect_schema_ready') && pg_connect_schema_ready()) ? pg_connect_accounts() : array();
+
+    return pg_connections_screen_state($registry['google_analytics'], array('accounts' => $accounts));
+}
+
 // The Google account the figures are read through: the one chosen, while it
 // still serves the purpose, else the newest site account connected for it.
 function pg_ga_connection($state = null)

@@ -94,16 +94,18 @@ function pg_privacy_cookie_consent_help($ga_cookieless, $ga_url)
  * Analytics when it is connected.
  *
  * @param bool $on           the Record visits switch
- * @param bool $ga_connected the Google tag is on with a valid ID
+ * @param array|null $ga    Google Analytics' two-part state
+ *                          (pg_ga_two_part_state()), null when not read
  * @param bool $ga_cookieless refusing visitors are measured without cookies
  * @return array line, pill, attention
  */
-function pg_privacy_fold_tracking($on, $ga_connected, $ga_cookieless = false)
+function pg_privacy_fold_tracking($on, $ga = null, $ga_cookieless = false)
 {
     $line = $on ? lang('Visits are recorded') : lang('Visits are not recorded');
 
-    if ($ga_connected) {
-        $line .= ' · ' . lang('Google Analytics connected');
+    // Named only while the tag or the figures' account is set up.
+    if (is_array($ga) && isset($ga['state'], $ga['text']) && ($ga['state'] !== 'not_connected')) {
+        $line .= ' · Google Analytics: ' . $ga['text'];
 
         // Refusing visitors are measured without cookies (pg_ga_cookieless_active()).
         if ($ga_cookieless) {
