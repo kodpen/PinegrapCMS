@@ -20,7 +20,7 @@ description: Decisions list, product part 85 (2026-11-20 on): the site explains 
 
 ## How does the tool list get cheaper without breaking a connection? (architect, 2026-11-20, plan ai-guide)
 - The compact list is a second address the person chooses; the address given out today and its full list are unchanged. Whether the compact one becomes the default is a later yes.
-- On the compact address a tool that moves money (`'moves_money' => true`) keeps its own name and is refused through the shared write tool, so the client's question before it names the action.
+- On the compact address a tool that moves money (`'moves_money' => true`) keeps its own name and is refused through the shared write tool, so the client's question before it names the action. A connection by sign-in is offered no such tool at all (owner, 2026-12-10, `decisions-made-product-202.md`).
 - No tool groups per connection and no record for them: the consent presets stay the profiles (Design and Content join them) and tick no record write (owner, 2026-10-24).
 - A tool's description is at most 600 characters and a whole tool 4,096 bytes; today's longer ones are shortened area by area, and nothing a right call needs is dropped.
 
