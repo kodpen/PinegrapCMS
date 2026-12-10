@@ -223,15 +223,27 @@ if (!$pg_keep_session) {
     go($pg_login_url);
 }
 
+// An administrator signed in as this member ("log in as") stays so:
+// pg_session_sign_in() clears the mark, so it is read first and put back
+// after, as login_as_user.php sets it after its own sign-in. Without it the
+// sign-out would revoke the operator's own remember-me cookie.
+$pg_logged_in_as_other = !empty($_SESSION['software']['logged_in_as_different_user']);
+
 // keep this browser signed in under the same user id (with a fresh session id)
 pg_session_sign_in($change_user_id, $username);
+
+if ($pg_logged_in_as_other) {
+    $_SESSION['software']['logged_in_as_different_user'] = true;
+}
 
 // The revoke above took THIS browser's token with it, so a fresh one has to
 // replace it or the session is unbound and the next request signs it out.
 // pg_login_set_device_cookie() mints the right kind: a remembered 30-day
 // token when the browser was remembered, otherwise a session token (which it
 // creates on every sign-in now, so the session stays listed and revocable).
-if (($_SESSION['software']['logged_in_as_different_user'] ?? false) == false) {
+// A "log in as" session carries the operator's own cookie and no binding:
+// a member token minted here would replace that cookie.
+if (!$pg_logged_in_as_other) {
     $keep_remembered = ((REMEMBER_ME == true) && (isset($_COOKIE['software']['auth']) == true));
     $new_selector = pg_login_set_device_cookie($change_user_id, $keep_remembered);
 
