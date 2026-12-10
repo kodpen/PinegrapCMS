@@ -19,7 +19,7 @@ module: whatsapp
 - A refusal is marked on its field and nothing of the pane is written. Meta not reachable: saved unchecked, a notice says so and the test message shows whether it works.
 
 ## What is the test message?
-- The help names Meta's screens as Meta showed them on 2026-12-03 (`whatsapp-cloud-api-facts.md`); a provider's changed screen is fixed in the help text, not worked around.
+- The help names Meta's screens as Meta showed them on 2026-12-03 (#13077, `whatsapp-cloud-api-facts.md`): the use case Connect on WhatsApp, its Customize › Step 1. Try it out and Step 2. Production setup, Messaging account ID, the token's two permissions. A provider's changed screen is fixed in the help text, not worked around.
 - Meta's test number sends only to numbers on Step 1. Try it out › Recipient › Manage phone number list (five at most); others fail with 131030, whose text says so (`pg_whatsapp_cloud_error_text()`).
 - Meta's sample template `hello_world` (`en_US`) to the Test Number, sent at once and charged by Meta; at most ten an hour per site (`waf_rate_exceeded('site', 'whatsapp-test', 10, 3600)`). Refused on a demo site. A send with an unknown outcome is reported as such, never repeated.
 
