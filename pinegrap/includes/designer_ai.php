@@ -7141,6 +7141,11 @@ function pg_design_ai_editor_config($user)
             'dismiss_all'    => lang('Dismiss all'),
             'take_back_all'  => lang('Take all back'),
             'open_page'      => lang('Open the page'),
+            // A shared component's card in a set.
+            'component'      => lang('Shared component: {name}'),
+            'on_pages'       => lang('on {n} pages'),
+            'on_page_one'    => lang('on 1 page'),
+            'open_component' => lang('Open the component'),
             'show_all'       => lang('Show all'),
             'set_applied'    => lang('Applied'),
             'held'           => lang('Open in another editor: applies when it is free'),

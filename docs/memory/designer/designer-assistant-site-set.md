@@ -4,7 +4,7 @@ description: The set of a site request to the designer Assistant (SW2): one prop
 ---
 
 ## What is a set?
-- The proposals one request made (`design_proposals.request_id`), one a page; no column of its own. `pg_design_ai_proposal_in_set()` is `request_id > 0`.
+- The proposals one request made (`design_proposals.request_id`), one a page or shared component (`designer-assistant-site-component.md`); no column of its own. `pg_design_ai_proposal_in_set()` is `request_id > 0`.
 - A site request's page tools take `page_id`; `pg_design_ai_tool_run()` adds each call to its page's entry in the conversation state, so the calls of one page add up to one proposal.
 - `pg_design_ai_store_proposals()` groups them for a site request (`pg_design_ai_group_pages()`, order of first change) and runs `pg_design_ai_proposal_create()` once a page. A page that no longer fits is left out and named at the end of the answer; the others are kept.
 
