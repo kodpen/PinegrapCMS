@@ -281,9 +281,10 @@ function ws_digest_input($source)
 
 /**
  * Checks the posted setting. On, it needs a writer that is ready, a channel
- * that writer may be asked in, an hour and one topic offered. A topic not
- * offered keeps what is stored, as its box is not drawn. Off, the values are
- * kept as far as they are valid. Pure but for lang().
+ * that writer may be asked in (unless both are posted as stored, on), an
+ * hour and one topic offered. A topic not offered keeps what is stored, as
+ * its box is not drawn. Off, the values are kept as far as they are valid.
+ * Pure but for lang().
  *
  * @param array    $input    ws_digest_input()
  * @param array    $stored   ws_digest_config()
@@ -301,10 +302,16 @@ function ws_digest_check($input, $stored, $writers, $channels, $offered)
     $topics = array_values(array_intersect((array) $input['topics'], (array) $offered));
     $kept = array_values(array_diff((array) $stored['topics'], (array) $offered));
 
+    // On as stored, with the same writer and channel: the row's line already
+    // says what is missing, and refusing would refuse every other card of
+    // the pane's one Save, Pinegrap AI's own switch among them.
+    $kept_on = !empty($stored['on']) && ($writer === (string) $stored['writer'])
+        && ((int) $input['channel_id'] === (int) $stored['channel_id']);
+
     if ($input['on']) {
-        if (!isset($writers[$writer])) {
+        if (!$kept_on && !isset($writers[$writer])) {
             $refused['writer'] = lang('Choose who writes the digest: Claude or Pinegrap AI, once it is ready.');
-        } elseif (!isset($channels[$writer][(int) $input['channel_id']])) {
+        } elseif (!$kept_on && !isset($channels[$writer][(int) $input['channel_id']])) {
             $refused['channel'] = lang('Choose a channel the writer may be asked in.');
         }
 

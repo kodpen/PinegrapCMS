@@ -19,7 +19,8 @@ description: The daily digest's setting (DD1): its row in Site Settings › Assi
 - Topics: E-mail (`list_mail`), Orders (`read_record`), Waiting for approval (`list_waiting`), Flows that failed (`read_flow_runs`), Figures (`read_report`). A topic is offered only when its Pinegrap AI tool is in `ws_ai_tool_names()` (`ws_digest_topics_offered()`): at DD1, approvals and flows wait for AR6. A topic not offered keeps its stored value; a new site stores every topic.
 
 ## What does a Save refuse?
-- Only when on: no ready writer, a channel the writer may not be asked in, no hour, no topic offered ticked (`ws_digest_check()`, marked on `ws_digest_writer`, `_channel`, `_hour`, `_topic`). Off is never refused and keeps what is valid. Written only when it differs (`ws_digest_changed()`), with the Site Log line "the daily digest of the workspace was changed".
+- Only when on: no ready writer, a channel the writer may not be asked in, no hour, no topic offered ticked (`ws_digest_check()`, marked on `ws_digest_writer`, `_channel`, `_hour`, `_topic`). Off is never refused and keeps what is valid.
+- A writer and channel posted as stored while on are not checked: the pane has one Save, so refusing a writer no longer ready refused every card, Pinegrap AI's own switch among them (bug hunt 2026-12-11). The row's line says what is missing. Written only when it differs (`ws_digest_changed()`), with the Site Log line "the daily digest of the workspace was changed".
 - The topics' boxes post as a list: `ws_digest_topic` is in the category's `lists` (`includes/settings/registry.php`), or the pane's save is refused.
 
 ## Who reads it?
