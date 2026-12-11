@@ -28,9 +28,15 @@
 // 'moves_money' => true marks a route that moves money or makes a cost: a
 // refund, a carrier label, a sale with its payment, a gift card or store
 // credit, a till or bank movement, a commission marked paid, a subscription
-// charged again. Nothing reads it at run time; a test keeps every marked
-// route out of the scopes an assistant plugin is offered
-// (api_plugin_scopes()). Mark a new route of that kind the same way.
+// charged again. The MCP server offers no marked route to an app connected
+// by sign-in (pg_mcp_money_open()), and a test keeps every marked route out
+// of the scopes an assistant plugin is offered (api_plugin_scopes()). Mark a
+// new route of that kind the same way.
+//
+// 'moves_money_path' => true marks a route that moves money on one path only
+// (an ERP expense paid as it is recorded, or a paid one cancelled): it stays
+// a tool, and its handler refuses that path to the same callers
+// (erp_api_till_path_gate()).
 
 if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;

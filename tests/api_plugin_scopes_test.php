@@ -145,6 +145,71 @@ function test_api_plugin_scopes_known_money_routes_are_marked()
 	pg_assert_same(array(), array_values(array_diff($known, $marked)), 'known money routes without the mark');
 }
 
+// The routes that move money on one path only ('moves_money_path' => true):
+// the route stays a tool of a connection by sign-in, and its own code refuses
+// the till path to a caller the money tools are closed to. The list is pinned
+// so a mark cannot be dropped, nor a whole-route mark be expected beside it.
+function test_api_plugin_scopes_money_path_routes_are_pinned()
+{
+	$marked = array();
+
+	foreach (api_plugin_scopes_test_routes() as $route) {
+		if (!empty($route['moves_money_path'])) {
+			$marked[] = (string) $route['id'];
+			pg_assert_true(empty($route['moves_money']), $route['id'] . ' is not also marked as a whole');
+			pg_assert_contains('sign-in', (string) $route['description'], $route['id'] . ' says its paid path is closed to a sign-in connection');
+		}
+	}
+
+	sort($marked);
+
+	pg_assert_same(array('erp.expenses.cancel', 'erp.expenses.create'), $marked, 'routes that move money on one path');
+}
+
+// The body of an ERP API handler, read from its file.
+function api_plugin_scopes_test_erp_source($function)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');
+	$start = strpos($source, 'function ' . $function . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	$end = strpos($source, "\n}\n", $start);
+
+	return substr($source, $start, ($end === false) ? null : ($end - $start));
+}
+
+// Each money-path handler asks the gate where the till would be touched,
+// before its other checks of the till and before the dry run stops.
+function test_api_plugin_scopes_money_path_handlers_ask_the_gate()
+{
+	$create = api_plugin_scopes_test_erp_source('erp_api_expenses_create');
+	$gate = strpos($create, "erp_api_till_path_gate('cash_account_id')");
+
+	pg_assert_true($gate !== false, 'a paid expense on creation asks the gate');
+	pg_assert_true($gate > strpos($create, 'if ($pay) {'), 'only the paid path asks it');
+	pg_assert_true($gate < strpos($create, 'erp_api_expense_cash_gate()'), 'before the cash right is read');
+	pg_assert_true($gate < strpos($create, 'api_dry_run_stop('), 'before the dry run stops');
+
+	$cancel = api_plugin_scopes_test_erp_source('erp_api_expenses_cancel');
+	$paid = strpos($cancel, "if ((string) \$row['status'] === 'paid') {");
+	$gate = strpos($cancel, "erp_api_till_path_gate('id')");
+
+	pg_assert_true(($paid !== false) && ($gate !== false), 'cancelling a paid expense asks the gate');
+	pg_assert_true(($gate > $paid) && ($gate < strpos($cancel, 'erp_api_expense_cash_gate()')), 'inside the paid branch, before the cash right');
+	pg_assert_true($gate < strpos($cancel, 'api_dry_run_stop('), 'before the dry run stops');
+}
+
+// Who the till path is closed to: what the money tools are closed to.
+function test_api_plugin_scopes_money_closed_callers()
+{
+	pg_assert_false(pg_mcp_money_closed(null), 'an application key keeps the till path');
+	pg_assert_false(pg_mcp_money_closed(array('id' => 4, 'oauth_client_id' => 0)), 'a team devices session keeps it');
+	pg_assert_true(pg_mcp_money_closed(array('id' => 9, 'oauth_client_id' => 3)), 'a connection by sign-in is refused it');
+}
+
 function test_api_plugin_scopes_reads_and_chosen_writes()
 {
 	$groups = api_plugin_scopes_test_groups();
