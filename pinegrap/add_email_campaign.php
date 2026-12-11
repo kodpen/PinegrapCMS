@@ -322,9 +322,9 @@ while ($row = mysqli_fetch_assoc($result)) {
 // if there is at least one contact group to show, then prepare to output contact groups
 if ($output_contact_group_rows != '') {
     $output_contact_groups =
-        '<div class="alert theme-primary"><p>' . lang('Send message to all Subscribers in my selected Contact Groups') . '</p></div>
-        <div class="mb-7">
-            <table class="table">
+        '<p class="pg-field-help mt-0" id="contact_groups_help">' . lang('Mark Include for each group that gets the message; Exclude keeps a group\'s contacts out even when they are in an included group.') . '</p>
+        <div class="mb-3">
+            <table class="table" aria-describedby="contact_groups_help">
                 <thead>
                     <tr>
                         <th scope="col"><span class="visually-hidden">' . lang('Contact Group') . '</span></th>
@@ -387,17 +387,10 @@ pg_page_shell(
                         '<div class="col-12 my-3">
                             ' . $output_contact_groups . '
                         </div>
-                        <div class="col-12 my-3">
-                            <div class="alert theme-secondary">
-                                <div class="row align-items-center justify-content-between">
-                                    <div class="col-12 md:col-auto">
-                                        <label class="form-label md:mb-0" for="entered_email_address">' . lang('Also send message to the following e-mail address') . ':</label>
-                                    </div>
-                                    <div class="col-12 md:col-6">
-                                        <input type="text" class="form-control" id="entered_email_address" name="entered_email_address" maxlength="100" inputmode="email" data-inputmask-alias="email" value="' . h($entered_email_address) . '">
-                                    </div>
-                                </div>
-                            </div>
+                        <div class="col-12 md:col-6 my-3">
+                            <label class="form-label" for="entered_email_address">' . lang('Also send message to the following e-mail address') . '</label>
+                            <input type="text" class="form-control" id="entered_email_address" name="entered_email_address" maxlength="100" inputmode="email" data-inputmask-alias="email" value="' . h($entered_email_address) . '" aria-describedby="entered_email_address_help">
+                            <div class="form-text" id="entered_email_address_help">' . lang('One address, such as your own to see the message arrive.') . '</div>
                         </div>'
                     ) . pg_email_campaign_from_card($posted ? array(
                         'from_name' => $_POST['from_name'],

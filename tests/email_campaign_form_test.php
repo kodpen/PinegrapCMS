@@ -55,7 +55,7 @@ function test_email_campaign_form_readonly_prints_text()
 	pg_assert_false(strpos($html, '<input') !== false, 'no sender inputs');
 
 	$html = pg_email_campaign_purpose_card('commercial', true);
-	pg_assert_contains('<p>' . lang('Commercial') . '</p>', $html, 'purpose as text');
+	pg_assert_contains('<p>' . h(lang('Offers and news')) . ' <span class="pg-text-meta">(' . h(lang('Commercial')) . ')</span></p>', $html, 'purpose as text, in plain words with the law\'s word');
 	pg_assert_false(strpos($html, 'type="radio"') !== false, 'no purpose radios');
 
 	$html = pg_email_campaign_schedule_card('', true, true);
@@ -72,7 +72,7 @@ function test_email_campaign_form_schedule_card_gate()
 	pg_assert_same('', pg_email_campaign_schedule_card('', true, false), 'no read-only card without the campaign job');
 
 	$html = pg_email_campaign_schedule_card('0000-00-00 00:00:00', false, true);
-	pg_assert_contains(lang('E-Mail Message Delivery Schedule'), $html, 'card title');
+	pg_assert_contains(lang('When to send'), $html, 'card title');
 	pg_assert_contains('<input value="" type="text" maxlength="19" class="form-control" id="start_time" name="start_time" data-pg-datetime />', $html, 'zero start time is blank');
 	pg_assert_contains('datetimepicker_options', $html, 'picker options printed');
 }
@@ -86,7 +86,7 @@ function test_email_campaign_form_used_by_both_screens()
 			pg_assert_contains($call, $source, $file . ' calls ' . $call);
 		}
 		pg_assert_false(strpos($source, 'id="purpose_commercial"') !== false, $file . ' prints no own purpose radios');
-		pg_assert_false(strpos($source, "lang('E-Mail Message Delivery Schedule')") !== false, $file . ' prints no own schedule card');
+		pg_assert_false(strpos($source, "lang('When to send')") !== false, $file . ' prints no own schedule card');
 	}
 
 	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
@@ -114,9 +114,10 @@ function test_email_campaign_form_side_cards_fit_the_column()
 	pg_assert_false(strpos($html, 'lg:col-4') !== false, 'no wide-screen width in the status column');
 
 	$html = pg_email_campaign_purpose_card('commercial');
-	pg_assert_contains('<label class="" for="purpose_commercial">' . lang('Commercial') . '</label>', $html, 'short radio label');
-	pg_assert_contains('<div class="form-text" id="purpose_commercial_help">' . lang('Send e-mail to opted-in contacts only. Example: \'We have an offer for you\'') . '</div>', $html, 'the example under the radio');
-	pg_assert_contains('aria-describedby="purpose_commercial_help"', $html, 'the radio is described by its example');
+	pg_assert_contains('<strong>' . h(lang('Offers and news')) . '</strong>', $html, 'the commercial card is named in plain words');
+	pg_assert_contains('<div class="form-text" id="purpose_commercial_help">' . h(lang('Only contacts who agreed to receive e-mail get it.')), $html, 'who gets it, under the card');
+	pg_assert_contains('aria-describedby="purpose_commercial_help"', $html, 'the radio is described by its line');
+	pg_assert_contains('pg-start pg-start-choice pg-campaign-purpose', $html, 'the choice cards stand one under the other in the narrow column');
 }
 
 function test_email_campaign_form_screens_use_the_layout()

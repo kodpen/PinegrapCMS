@@ -41492,6 +41492,11 @@ textarea.pg-campaign-text {
     grid-template-columns: 1fr 1fr;
   }
 }
+/* A campaign's purpose cards stand in the edit screen's status column (376
+   px): one under the other at every width, so the cards keep their line. */
+.pg-start.pg-start-choice.pg-campaign-purpose {
+  grid-template-columns: 1fr;
+}
 .pg-start-choice .form-field-card {
   display: flex;
   flex-direction: column;

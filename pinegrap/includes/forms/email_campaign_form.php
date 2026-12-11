@@ -209,7 +209,7 @@ function pg_email_campaign_from_card($values, $readonly = false)
 }
 
 /**
- * The 'Delivery Schedule' card with the start time, printed only when the
+ * The 'When to send' card with the start time, printed only when the
  * e-mail campaign job runs on the server (else a campaign is sent by hand).
  *
  * @param string    $start_time  Stored 'Y-m-d H:i:s' value, '' for none
@@ -248,9 +248,9 @@ function pg_email_campaign_schedule_card($start_time, $readonly = false, $enable
     }
 
     return pg_email_campaign_card(
-        lang('E-Mail Message Delivery Schedule'),
+        lang('When to send'),
         '<div class="col-12 my-3">
-            ' . ($readonly ? '<div class="form-label">' . lang('Send at this Date & Time') . '</div>' : '<label class="form-label" for="start_time">' . lang('Send at this Date & Time') . '</label>') . '
+            ' . ($readonly ? '<div class="form-label">' . lang('Date and time to send') . '</div>' : '<label class="form-label" for="start_time">' . lang('Date and time to send') . '</label>') . '
             ' . $field . '
         </div>');
 }
@@ -279,8 +279,9 @@ function pg_email_campaign_start_time($text)
 }
 
 /**
- * The Purpose card (as defined by the CAN-SPAM Act): commercial or
- * transactional radios, or the stored purpose as text.
+ * The 'What kind of message is it?' card, the purpose as defined by the
+ * CAN-SPAM Act: commercial or transactional choice cards, or the stored
+ * purpose as text.
  *
  * @param string $purpose   'commercial'; anything else checks transactional
  * @param bool   $readonly
@@ -288,34 +289,71 @@ function pg_email_campaign_start_time($text)
  */
 function pg_email_campaign_purpose_card($purpose, $readonly = false)
 {
+    $choices = pg_email_campaign_purpose_choices();
+
     if ($readonly) {
+        $choice = $choices[($purpose == 'commercial') ? 'commercial' : 'transactional'];
         $field = '<div class="form-label">' . lang('Purpose') . '</div>
-            <p>' . lang(h(ucwords($purpose))) . '</p>';
+            <p>' . h($choice['title']) . ' <span class="pg-text-meta">(' . h($choice['law']) . ')</span></p>';
     } else {
-        $commercial = ($purpose == 'commercial') ? ' checked="checked"' : '';
-        $transactional = ($purpose == 'commercial') ? '' : ' checked="checked"';
+        // The look's choice cards (Design examples › Choice cards): a card
+        // a purpose, named by what the message is, with who gets it in one
+        // line and the law's word as the card's note. The radios keep their
+        // name, values and ids.
+        $cards = '';
+
+        foreach ($choices as $value => $choice) {
+            $checked = (($value == 'commercial') === ($purpose == 'commercial')) ? ' checked="checked"' : '';
+
+            $cards .=
+                '<div class="form-field form-field-card">
+                    <input class="radio" type="radio" name="purpose" id="purpose_' . $value . '" value="' . $value . '"' . $checked . ' aria-describedby="purpose_' . $value . '_help">
+                    <label class="pg-start-head" for="purpose_' . $value . '"><span class="pg-icon-tile pg-tone-' . $choice['tone'] . '" aria-hidden="true"><i class="bi ' . $choice['icon'] . '"></i></span><strong>' . h($choice['title']) . '</strong><span class="pg-start-mark" aria-hidden="true"><i class="bi bi-check"></i></span></label>
+                    <div class="form-text" id="purpose_' . $value . '_help">' . h($choice['line']) . '<span class="d-block pg-start-note">' . h($choice['law']) . '</span></div>
+                </div>';
+        }
 
         $field =
             '<fieldset>
             <legend class="visually-hidden">' . lang('Purpose') . '</legend>
-            <div class="form-field mb-3">
-                <input class="radio" type="radio" name="purpose" id="purpose_commercial" value="commercial"' . $commercial . ' aria-describedby="purpose_commercial_help">
-                <label class="" for="purpose_commercial">' . lang('Commercial') . '</label>
-                <div class="form-text" id="purpose_commercial_help">' . lang('Send e-mail to opted-in contacts only. Example: \'We have an offer for you\'') . '</div>
+            <div class="pg-start pg-start-choice pg-campaign-purpose">
+                ' . $cards . '
             </div>
-            <div class="form-field">
-                <input class="radio" type="radio" name="purpose" id="purpose_transactional" value="transactional"' . $transactional . ' aria-describedby="purpose_transactional_help">
-                <label class="" for="purpose_transactional">' . lang('Transactional') . '</label>
-                <div class="form-text" id="purpose_transactional_help">' . lang('Send e-mail regardless of opt-in. Example: \'Your order has been shipped\'') . ' ' . lang('Use transactional only for real transaction and relationship notices (service outage, terms change, delivery schedule); promotional text is sent as commercial.') . '</div>
-            </div>
+            <div class="pg-field-help">' . lang('Use transactional only for real transaction and relationship notices (service outage, terms change, delivery schedule); promotional text is sent as commercial.') . '</div>
             </fieldset>';
     }
 
     return pg_email_campaign_card(
-        lang('Purpose') . ' (' . lang('as defined by the CAN-SPAM Act') . ')',
+        lang('What kind of message is it?'),
         '<div class="col-12 my-3">
             ' . $field . '
         </div>');
+}
+
+/**
+ * The two purposes in plain words: what the message is, who in the chosen
+ * groups gets it, and the law's word (CAN-SPAM) the list and reports use.
+ *
+ * @return array value => title, line, law, icon, tone
+ */
+function pg_email_campaign_purpose_choices()
+{
+    return array(
+        'commercial' => array(
+            'title' => lang('Offers and news'),
+            'line'  => lang('Only contacts who agreed to receive e-mail get it.'),
+            'law'   => lang('Commercial'),
+            'icon'  => 'bi-megaphone',
+            'tone'  => 'violet',
+        ),
+        'transactional' => array(
+            'title' => lang('A notice about an order or account'),
+            'line'  => lang('Every contact in the chosen groups gets it, agreed or not.'),
+            'law'   => lang('Transactional'),
+            'icon'  => 'bi-receipt',
+            'tone'  => 'blue',
+        ),
+    );
 }
 
 /**
