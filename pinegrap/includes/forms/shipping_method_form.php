@@ -1160,14 +1160,14 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                             <div class="row row-cols-1 sm:row-cols-2 md:row-cols-3 lg:row-cols-auto" role="group" aria-labelledby="handle_days_label" aria-describedby="handle_days_help">' . $day_boxes('handle') . '
                                             </div>
                                         </div>
-                                        <div class="col-12 md:col-6 xl:col-4 my-3">
+                                        <div class="col-12 md:col-3 my-3">
                                             <label for="handle_days" class="form-label">' . lang('Handling Time') . '</label>
                                             <div class="input-group">
                                                 <input value="' . $value('handle_days') . '" type="text" name="handle_days" id="handle_days" class="form-control text-end" size="7" maxlength="7" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-allowMinus="false" />
                                                 <span class="input-group-text" title="' . lang('day(s) from order date') . '">' . lang('day(s)') . '</span>
                                             </div>
                                         </div>
-                                        <div class="col-12 md:col-6 xl:col-4 my-3">
+                                        <div class="col-12 pg-field-span-3 my-3">
                                             <label for="base_transit_days" class="form-label">' . lang('Base Transit Time') . '</label>
                                             <div class="input-group">
                                                 <input value="' . $value('base_transit_days') . '" type="text" name="base_transit_days" id="base_transit_days" class="form-control text-end" size="7" maxlength="7" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-allowMinus="false" />
