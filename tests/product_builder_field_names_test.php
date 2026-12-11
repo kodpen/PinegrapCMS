@@ -19,7 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 /**
- * Every name="…" and 'name' => '…' in the screen's drawing functions,
+ * Every name="…", 'name' => '…' and picker field in the screen's drawing
+ * functions,
  * sorted and without repeats.
  */
 function pg_pb_field_names_drawn()
@@ -35,7 +36,8 @@ function pg_pb_field_names_drawn()
 
 		preg_match_all('/\bname="([A-Za-z0-9_\[\]]+)"/', $body, $plain);
 		preg_match_all("/'name'\s*=>\s*'([A-Za-z0-9_\[\]]+)'/", $body, $switches);
-		$names = array_merge($names, $plain[1], $switches[1]);
+		preg_match_all("/pg_picker_field\('[a-z]+', '([A-Za-z0-9_]+)'/", $body, $pickers);
+		$names = array_merge($names, $plain[1], $switches[1], $pickers[1]);
 	}
 
 	$names = array_values(array_unique($names));
@@ -50,6 +52,7 @@ function test_product_builder_field_names_unchanged()
 		'add_comment_message',
 		'add_comment_name',
 		'add_comment_only_for_submit_form_update',
+		'add_comment_page_id',
 		'address_name',
 		'allowed_zones[]',
 		'attributes_meta_json',
@@ -72,6 +75,7 @@ function test_product_builder_field_names_unchanged()
 		'default_quantity',
 		'details',
 		'email_bcc',
+		'email_page',
 		'enabled',
 		'extra_shipping_cost',
 		'form',
@@ -83,6 +87,7 @@ function test_product_builder_field_names_unchanged()
 		'gift_card',
 		'gift_card_email_body',
 		'gift_card_email_format',
+		'gift_card_email_page_id',
 		'gift_card_email_subject',
 		'gives_tickets',
 		'google_product_category',
@@ -126,6 +131,7 @@ function test_product_builder_field_names_unchanged()
 		'product_form',
 		'recurring',
 		'recurring_profile_disabled_email',
+		'recurring_profile_disabled_email_page_id',
 		'recurring_profile_disabled_email_subject',
 		'recurring_profile_disabled_expire_membership',
 		'recurring_profile_disabled_perform_actions',
@@ -138,6 +144,7 @@ function test_product_builder_field_names_unchanged()
 		'selected_images[]',
 		'selection_type',
 		'send_to',
+		'send_to_page',
 		'shippable',
 		'short_description',
 		'short_description_template',
