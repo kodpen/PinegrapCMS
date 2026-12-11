@@ -162,3 +162,12 @@ function test_designer_theme_drawer_not_for_content_level()
 	$open = pg_theme_drawer_js_fn($js, '_sdThemeDrawerOpen', 300);
 	pg_assert_contains('if (!el || !_sdThemes() || !_sdUsesBootstrap() || _sdIsContentLevel()) return;', $open);
 }
+
+// The worn pair's name under "Theme" wraps: beside the Light | Dark switch
+// and the close button a 380 px drawer cut "Bootstrap · Modern Soft" to
+// "Bootstrap · Modern S…", hiding the look.
+function test_designer_theme_drawer_worn_name_not_cut()
+{
+	$html = pg_designer_theme_drawer();
+	pg_assert_contains('<p class="small fg-2 mb-0 mt-1" id="sd-theme-drawer-worn"></p>', $html);
+}
