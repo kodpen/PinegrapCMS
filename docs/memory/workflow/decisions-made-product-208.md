@@ -19,7 +19,8 @@ description: Decisions made, product part 208 (2026-12-11): the accountant gets 
 ## What is not taken, and why?
 - Precious metal invoices: one trade's need (a special base invoice); both e-document drivers refuse the type (`erp/erp-isbasi-invoice-payload.md`).
 - The items for another shop system: the shop is Pinegrap itself.
-- One more e-invoice provider: not by that note's choice. Which provider comes third is the owner's to say and needs his account with it, since a provider's addresses are never guessed (`erp/erp-edoc-driver-layer.md`). The open e-document work: `plans/erp-parasut-open-work.md`, `plans/erp-edocument-leftovers.md`.
+- One more e-invoice provider, a direct integrator beside Paraşüt and Logo İşbaşı: asked in the agent channel (poll 102, message 1598). Owner (2026-12-11): "Şimdilik hayır". No driver work is opened; the open e-document work comes first (`plans/erp-parasut-open-work.md`, `plans/erp-edocument-leftovers.md`).
+- Not chosen: "Evet, sağlayıcıyı ben söylerim", "Evet, mimar önersin". A later driver needs the owner's account with the provider: its addresses are never guessed (`erp/erp-edoc-driver-layer.md`).
 
 ## What comes later?
 - Etsy addresses from Etsy's own order file: an application made in Turkey gets no buyer address, so its orders stand without one (`commerce/etsy-orders.md`). A file read that fills the address of orders already imported is worth a step. It waits for a real file from a shop: its columns are never guessed.
