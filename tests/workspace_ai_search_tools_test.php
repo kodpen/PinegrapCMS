@@ -315,3 +315,19 @@ function test_workspace_ai_search_tools_plan_yearly()
 	pg_assert_same(array(4), ws_search_ai_plan_ids(array($birthday), ws_search_ai_range_times('', '2019-12-31')), 'an open start: its first year');
 	pg_assert_same(array(), ws_search_ai_plan_ids(array($birthday), ws_search_ai_range_times('2018-12-01', '2018-12-31')), 'not before its first year');
 }
+
+// A filtered search reads on, a page at a time, past the records the asker
+// may not see: the first page of the whole site's tasks or events may hold
+// none of theirs.
+function test_workspace_ai_search_tools_records_read_on()
+{
+	pg_assert_true(defined('WS_SEARCH_AI_RECORDS_SCAN') && (WS_SEARCH_AI_RECORDS_SCAN >= 300), 'read on');
+	pg_assert_contains('LIMIT 120, 60', ws_search_ai_task_sql('', array('status' => 'open'), 60, 120));
+	pg_assert_contains('LIMIT 120, 60', ws_search_ai_dated_sql('plan', '', array('from' => '2026-12-01'), 60, 120));
+	pg_assert_contains('LIMIT 60, 60', ws_search_ai_dated_sql('calendar_event', '', array('from' => '2026-12-01'), 60, 60));
+
+	$records = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_records');
+
+	pg_assert_contains('WS_SEARCH_AI_RECORDS_SCAN', $records, 'pages read up to the bound');
+	pg_assert_contains('$offset', $records, 'page by page');
+}

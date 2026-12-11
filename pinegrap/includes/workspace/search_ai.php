@@ -48,6 +48,12 @@ define('WS_SEARCH_AI_MESSAGES_READ', 100);
 define('WS_SEARCH_AI_RECORDS_MAX', 20);
 
 /**
+ * The most rows a filtered search_records reads, a page at a time, past the
+ * ones the person who asked may not see.
+ */
+define('WS_SEARCH_AI_RECORDS_SCAN', 600);
+
+/**
  * The names of the search tools of this module.
  *
  * @return string[]
@@ -297,9 +303,10 @@ function ws_search_ai_assignee_id($value, $asker_id, $people)
  * @param array  $filter   assignee (user id, 0 for anyone), status ('' for
  *                         any, open, or a stored status), from, to (days)
  * @param int    $limit
+ * @param int    $offset the rows of the pages read before
  * @return string
  */
-function ws_search_ai_task_sql($query, $filter, $limit)
+function ws_search_ai_task_sql($query, $filter, $limit, $offset = 0)
 {
     $where = array('1 = 1');
     $query = trim((string) $query);
@@ -332,7 +339,22 @@ function ws_search_ai_task_sql($query, $filter, $limit)
 
     return "SELECT t.id FROM ws_tasks t WHERE " . implode(' AND ', $where) . "
         ORDER BY (t.status IN ('done', 'cancelled')), (t.due_date IS NULL), t.due_date, t.id DESC
-        LIMIT " . max(1, (int) $limit);
+        LIMIT " . ws_search_ai_limit_sql($limit, $offset);
+}
+
+/**
+ * A LIMIT's value for a page: the rows, after those of the pages read
+ * before. Pure.
+ *
+ * @param int $limit
+ * @param int $offset
+ * @return string
+ */
+function ws_search_ai_limit_sql($limit, $offset = 0)
+{
+    $limit = max(1, (int) $limit);
+
+    return ((int) $offset > 0) ? (int) $offset . ', ' . $limit : (string) $limit;
 }
 
 /**
@@ -346,9 +368,10 @@ function ws_search_ai_task_sql($query, $filter, $limit)
  *                       column is there (ws_holiday_skip_ready()); yearly:
  *                       its yearly column (ws_workdays_ready())
  * @param int    $limit
+ * @param int    $offset the rows of the pages read before
  * @return string
  */
-function ws_search_ai_dated_sql($type, $query, $filter, $limit)
+function ws_search_ai_dated_sql($type, $query, $filter, $limit, $offset = 0)
 {
     $where = array('1 = 1');
     $query = trim((string) $query);
@@ -370,7 +393,7 @@ function ws_search_ai_dated_sql($type, $query, $filter, $limit)
             $where[] = "start_time < '" . date('Y-m-d H:i:s', $times['end']) . "'";
         }
 
-        return "SELECT id FROM calendar_events WHERE " . implode(' AND ', $where) . " ORDER BY start_time, id LIMIT " . max(1, (int) $limit);
+        return "SELECT id FROM calendar_events WHERE " . implode(' AND ', $where) . " ORDER BY start_time, id LIMIT " . ws_search_ai_limit_sql($limit, $offset);
     }
 
     if ($query !== '') {
@@ -403,7 +426,7 @@ function ws_search_ai_dated_sql($type, $query, $filter, $limit)
         $where = array_merge($where, $range);
     }
 
-    return "SELECT id, starts_at, ends_at, " . (!empty($filter['yearly']) ? 'yearly' : '0 AS yearly') . " FROM ws_events WHERE " . implode(' AND ', $where) . " ORDER BY starts_at, id LIMIT " . max(1, (int) $limit);
+    return "SELECT id, starts_at, ends_at, " . (!empty($filter['yearly']) ? 'yearly' : '0 AS yearly') . " FROM ws_events WHERE " . implode(' AND ', $where) . " ORDER BY starts_at, id LIMIT " . ws_search_ai_limit_sql($limit, $offset);
 }
 
 /**
@@ -498,54 +521,64 @@ function ws_search_ai_records($asker, &$state, $type, $query, $args)
                 return array('error' => 'No one person of the team is "' . mb_substr($assignee, 0, 60) . '". Find them with search_records type user, then give <@user:ID>.');
             }
         }
-
-        $sql = ws_search_ai_task_sql($query, $filter, WS_SEARCH_AI_RECORDS_MAX * 3);
     } elseif (($filter['from'] === '') && ($filter['to'] === '')) {
         return array('error' => 'A ' . (($type === 'plan') ? 'plan item' : 'calendar event') . ' is filtered by from and to.');
     } else {
         $filter['counted'] = ($type === 'plan') && function_exists('ws_holiday_skip_ready') && ws_holiday_skip_ready();
         $filter['yearly'] = ($type === 'plan') && function_exists('ws_workdays_ready') && ws_workdays_ready();
-        $sql = ws_search_ai_dated_sql($type, $query, $filter, WS_SEARCH_AI_RECORDS_MAX * 3);
     }
 
-    $ids = ($type === 'plan')
-        ? ws_search_ai_plan_ids((array) db_items($sql), ws_search_ai_range_times($filter['from'], $filter['to']))
-        : (array) db_values($sql);
-    $tokens = array();
-
-    foreach ($ids as $id) {
-        $tokens[] = array('sigil' => '#', 'type' => $type, 'id' => (int) $id);
-    }
-
-    $resolved = ws_refs_resolve($asker, $tokens);
-    $tasks = ($type === 'task') ? ws_search_ai_task_rows(array_column($tokens, 'id')) : array();
+    $page = WS_SEARCH_AI_RECORDS_MAX * 3;
     $found = array();
 
-    foreach ($tokens as $token) {
-        $ref = $resolved[$type . ':' . $token['id']] ?? null;
+    // A page at a time, past the records the person may not see, until the
+    // answer is full or WS_SEARCH_AI_RECORDS_SCAN rows were read.
+    for ($offset = 0; ($offset < WS_SEARCH_AI_RECORDS_SCAN) && (count($found) < WS_SEARCH_AI_RECORDS_MAX); $offset += $page) {
+        $rows = ($type === 'task')
+            ? (array) db_values(ws_search_ai_task_sql($query, $filter, $page, $offset))
+            : (($type === 'plan')
+                ? (array) db_items(ws_search_ai_dated_sql($type, $query, $filter, $page, $offset))
+                : (array) db_values(ws_search_ai_dated_sql($type, $query, $filter, $page, $offset)));
+        $ids = ($type === 'plan') ? ws_search_ai_plan_ids($rows, ws_search_ai_range_times($filter['from'], $filter['to'])) : $rows;
+        $tokens = array();
 
-        if (!$ref || empty($ref['known'])) {
-            continue;
+        foreach ($ids as $id) {
+            $tokens[] = array('sigil' => '#', 'type' => $type, 'id' => (int) $id);
         }
 
-        $item = array('tag' => '<#' . $type . ':' . (int) $token['id'] . '>', 'name' => (string) $ref['label'],
-            'about' => trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'));
+        $resolved = $tokens ? ws_refs_resolve($asker, $tokens) : array();
+        $tasks = (($type === 'task') && $tokens) ? ws_search_ai_task_rows(array_column($tokens, 'id')) : array();
 
-        if ($type === 'task') {
-            $task = $tasks[(int) $token['id']] ?? null;
+        foreach ($tokens as $token) {
+            $ref = $resolved[$type . ':' . $token['id']] ?? null;
 
-            if (!$task || !ws_search_ai_task_reached($asker, $task)) {
+            if (!$ref || empty($ref['known'])) {
                 continue;
             }
 
-            $item['status'] = (string) $task['status'];
-            $item['due'] = (string) ($task['due_date'] ?? '');
+            $item = array('tag' => '<#' . $type . ':' . (int) $token['id'] . '>', 'name' => (string) $ref['label'],
+                'about' => trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'));
+
+            if ($type === 'task') {
+                $task = $tasks[(int) $token['id']] ?? null;
+
+                if (!$task || !ws_search_ai_task_reached($asker, $task)) {
+                    continue;
+                }
+
+                $item['status'] = (string) $task['status'];
+                $item['due'] = (string) ($task['due_date'] ?? '');
+            }
+
+            $found[] = $item;
+            ws_ai_seen_add($state, $item['tag']);
+
+            if (count($found) >= WS_SEARCH_AI_RECORDS_MAX) {
+                break;
+            }
         }
 
-        $found[] = $item;
-        ws_ai_seen_add($state, $item['tag']);
-
-        if (count($found) >= WS_SEARCH_AI_RECORDS_MAX) {
+        if (count($rows) < $page) {
             break;
         }
     }
