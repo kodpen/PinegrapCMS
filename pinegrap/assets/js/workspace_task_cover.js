@@ -131,6 +131,13 @@
             return;
         }
 
+        // A board drawn again after a save holds a new card for the task.
+        var key = (anchor && anchor.getAttribute) ? anchor.getAttribute('data-ws-cb-card') : '';
+
+        if (anchor && !anchor.isConnected && key) {
+            anchor = document.querySelector('[data-ws-cb-card="' + key + '"]');
+        }
+
         var rect = (anchor && anchor.isConnected) ? anchor.getBoundingClientRect() : null;
         var width = box.offsetWidth;
         var height = box.offsetHeight;
