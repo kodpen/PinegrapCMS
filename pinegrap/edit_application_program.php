@@ -451,7 +451,7 @@ $ap_criterion_row = function ($r, array $criterion) {
     return '<div class="pg-card-inner-row" data-pg-ap-criterion>'
         . '<input type="hidden" name="rounds[' . $r . '][cid][]" value="' . h($criterion['id'] ?? '') . '">'
         . '<input type="text" class="pg-input flex-grow-1" name="rounds[' . $r . '][cname][]" maxlength="100" value="' . h($criterion['name'] ?? '') . '" aria-label="' . h(lang('Criterion')) . '" placeholder="' . h(lang('Criterion')) . '">'
-        . '<span class="pg-input w-auto flex-shrink-0"><input type="number" min="1" max="100" step="1" name="rounds[' . $r . '][cweight][]" value="' . h(isset($criterion['weight']) ? (string) $criterion['weight'] : '') . '" aria-label="' . h(lang('Weight')) . '" data-pg-ap-weight><span class="pg-input-end">%</span></span>'
+        . '<span class="pg-input pg-ap-weight"><input type="number" min="1" max="100" step="1" name="rounds[' . $r . '][cweight][]" value="' . h(isset($criterion['weight']) ? (string) $criterion['weight'] : '') . '" aria-label="' . h(lang('Weight')) . '" data-pg-ap-weight><span class="pg-input-end">%</span></span>'
         . '<button type="button" class="pg-icon-button pg-icon-button-sm" data-pg-ap-remove aria-label="' . h(lang('Remove')) . '"><span class="bi bi-x-lg" aria-hidden="true"></span></button>'
         . '</div>';
 };
@@ -590,7 +590,7 @@ foreach ($ap_reviewers as $i => $reviewer) {
     }, $reviewer['categories']));
     $ap_reviewer_rows .= '<div class="pg-card-inner-row" data-pg-ap-reviewer>'
         . '<span class="pg-initials' . (($i % 3) ? ' pg-initials-' . (($i % 3) + 1) : '') . '" aria-hidden="true">' . h($ap_initials($reviewer['display'])) . '</span>'
-        . '<div class="flex-grow-1 min-w-0"><strong class="pg-list-row-title">' . h($reviewer['display']) . '</strong>'
+        . '<div class="flex-grow-1 min-w-0"><strong class="pg-list-row-title d-block">' . h($reviewer['display']) . '</strong>'
         . '<div class="pg-text-meta">' . h(((int) $reviewer['user_id'] > 0) ? lang('Panel user') : lang('Outside juror') . ' · ' . $reviewer['email']) . ($ap_choices ? ' · ' . h($pool) : '') . '</div></div>'
         . '<span class="pg-text-2 pg-tabular text-nowrap">' . h(lang(array('string' => '{var:1} of {var:2} sent', 'vars' => array((int) $reviewer['done'], (int) $reviewer['assigned'])))) . '</span>'
         . '<span class="pg-menu-wrap"><button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" data-bs-container="body" aria-expanded="false" aria-label="' . h(lang('More actions')) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>'
@@ -806,7 +806,7 @@ if ($ap_view === 'entries') {
         . ($ap_stale ? '<p class="pg-field-help mt-3 mb-0">' . h(lang('Scores changed since the cut was applied: apply it again to update the shortlist.')) . '</p>' : '')
         . '</section>'
         . $ap_category_tabs
-        . '<section class="pg-card p-0 mb-5 table-responsive" aria-label="' . h(lang('Entries')) . '"><table class="table table-hover align-middle mb-0">'
+        . '<section class="pg-card p-0 mb-5 table-responsive" aria-label="' . h(lang('Entries')) . '"><table class="table table-hover align-middle mt-0 mb-0">'
         . '<thead><tr><th scope="col">' . h(lang('Rank')) . '</th><th scope="col">' . h(lang('Entry')) . '</th><th scope="col">' . h(lang('Reviews sent')) . '</th><th scope="col" class="text-end">' . h(lang('Mean')) . '</th><th scope="col" class="text-end">' . h(lang('Corrected mean')) . '</th><th scope="col" class="text-end">' . h(lang('Spread')) . '</th><th scope="col">' . h(lang('Status')) . '</th><th scope="col"><span class="visually-hidden">' . h(lang('Actions')) . '</span></th></tr></thead>'
         . '<tbody>' . $ap_rows . '</tbody></table></section>'
         . $ap_note_drawer('aprog_settle', lang('Settle'), lang('The reviewers\' scores lie far apart. Say how it was agreed; the scores stay as sent.'), lang('Settle'), 'submit_settle')
@@ -936,7 +936,7 @@ if ($ap_view === 'decisions') {
             : lang('When an accepted applicant declines, "Call the next" accepts the next on the waitlist of the category.')) . '</p>'
         . '</section>'
         . '<span class="pg-seg mb-5" role="group" aria-label="' . h(lang('Show')) . '">' . $ap_filter_link('shortlist', lang('Shortlist')) . $ap_filter_link('round', lang(array('string' => 'Round {var:1}', 'vars' => array($ap_round)))) . $ap_filter_link('all', lang('All rounds')) . '</span>'
-        . '<section class="pg-card p-0 mb-5 table-responsive" aria-label="' . h(lang('Decisions')) . '"><table class="table table-hover align-middle mb-0">'
+        . '<section class="pg-card p-0 mb-5 table-responsive" aria-label="' . h(lang('Decisions')) . '"><table class="table table-hover align-middle mt-0 mb-0">'
         . '<thead><tr><th scope="col"><input type="checkbox" class="pg-checkbox" aria-label="' . h(lang('Tick all')) . '" data-pg-ap-tick-all></th><th scope="col">' . h(lang('Entry')) . '</th><th scope="col">' . h(lang('Category')) . '</th><th scope="col" class="text-end">' . h(lang('Score')) . '</th><th scope="col">' . h(lang('Decision')) . '</th><th scope="col">' . h(lang('Status')) . '</th><th scope="col"><span class="visually-hidden">' . h(lang('Actions')) . '</span></th></tr></thead>'
         . '<tbody>' . $ap_rows . '</tbody></table></section>'
         . '<dialog class="drawer drawer-end" id="aprog_send" aria-labelledby="aprog_send_title" style="width:min(560px,100%)">
@@ -976,14 +976,20 @@ if ($ap_view === 'report') {
         return ($value === null) ? '<span class="pg-text-meta">—</span>' : h(number_format((float) $value, 2));
     };
     $ap_table = function ($label, array $head, $rows, $empty) {
+        // With no rows the words stand under the card's title: in a cell
+        // spanning a table wider than a phone they were drawn off screen.
+        if ($rows === '') {
+            return '<p class="pg-text-meta px-5 pb-5 mb-0">' . h($empty) . '</p>';
+        }
+
         $cells = '';
 
         foreach ($head as $i => $title) {
             $cells .= '<th scope="col"' . (($i > 0) ? ' class="text-end"' : '') . '>' . h($title) . '</th>';
         }
 
-        return '<div class="table-responsive"><table class="table align-middle mb-0" aria-label="' . h($label) . '"><thead><tr>' . $cells . '</tr></thead><tbody>'
-            . (($rows !== '') ? $rows : '<tr><td colspan="' . count($head) . '" class="text-center pg-text-meta py-7">' . h($empty) . '</td></tr>') . '</tbody></table></div>';
+        return '<div class="table-responsive"><table class="table align-middle mt-0 mb-0" aria-label="' . h($label) . '"><thead><tr>' . $cells . '</tr></thead><tbody>'
+            . $rows . '</tbody></table></div>';
     };
     $ap_card = function ($id, $title, $line, $body) {
         return '<section class="pg-card p-0 mb-5" aria-labelledby="' . $id . '"><div class="p-5 pb-3"><h2 class="pg-title-section mb-0" id="' . $id . '">' . h($title) . '</h2><p class="pg-card-sub mb-0">' . h($line) . '</p></div>' . $body . '</section>';

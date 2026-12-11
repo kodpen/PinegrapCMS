@@ -715,7 +715,7 @@ function pg_application_review_screen_html(array $mr, $action, $hidden, callable
         }
 
         $criteria .= '<div class="pg-card-inner-row d-block" data-pg-mr-criterion data-weight="' . (int) $criterion['weight'] . '">'
-            . '<div class="d-flex align-items-baseline gap-2 mb-2"><strong class="pg-list-row-title flex-grow-1" id="mr_c_' . h($cid) . '">' . h($criterion['name']) . '</strong><span class="pg-text-meta pg-tabular">' . (int) $criterion['weight'] . '%</span></div>'
+            . '<div class="pg-list-row-head-wrap d-flex align-items-baseline gap-2 mb-2"><strong class="pg-list-row-title flex-grow-1" id="mr_c_' . h($cid) . '">' . h($criterion['name']) . '</strong><span class="pg-text-meta pg-tabular">' . (int) $criterion['weight'] . '%</span></div>'
             . '<span class="pg-seg flex-wrap" role="radiogroup" aria-labelledby="mr_c_' . h($cid) . '">' . $choices . '</span>'
             . '<details class="mt-2"' . (($stored['note'] !== '') ? ' open' : '') . '><summary class="pg-text-2">' . h(lang('Note')) . '</summary>'
             . '<textarea class="pg-input mt-2" name="note[' . h($cid) . ']" rows="2" maxlength="1000" aria-label="' . h(lang('Note') . ': ' . $criterion['name']) . '"' . ($open ? '' : ' disabled') . '>' . h($stored['note']) . '</textarea></details>'
