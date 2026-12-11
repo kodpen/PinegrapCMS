@@ -496,7 +496,11 @@ function pg_design_ai_place_present($placed, $hits)
 
     foreach ((array) $placed as $one) {
         if (is_array($one) && isset($one['name'])) {
-            $out[] = array('line' => lang(array('string' => 'Component placed: {var:1}', 'vars' => array((string) $one['name']))));
+            // A palette block's name is the palette's own label, translated
+            // as the palette shows it; a component or library entry keeps
+            // the name the site gave it.
+            $name = (($one['kind'] ?? '') === 'block') ? lang((string) $one['name']) : (string) $one['name'];
+            $out[] = array('line' => lang(array('string' => 'Component placed: {var:1}', 'vars' => array($name))));
         }
     }
 
