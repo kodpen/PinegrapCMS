@@ -4,7 +4,8 @@ description: The work's list of a request in the Studio's Assistant tab (SA2): a
 ---
 
 ## What does the list show?
-- A framed list under the person's words (`drawWork()`, `designer_ai.js`): one line a step with a tick, what was done, then the page's name and the result at the right; a refused call has an x and "Not done". While the request runs the last line turns ("Working…", or "Waiting to start"); a closed one ends "Stopped" (pause, amber) or "Not done" (x, red) with the last place, and its head reads "What the assistant did" and the time (the date after today). Board B2, D1's list.
+- A framed list under the person's words (`drawWork()`, `designer_ai.js`): one line a step with a tick, what was done, then the page's name and the result at the right; a refused call has an x and "Not done". While the request runs the last line turns ("Working…", or "Waiting to start"); a closed one ends "Stopped" (pause, amber) or "The request did not finish" (x, red; "Not done" before SA7b read as a second, refused action) with the last place.
+- A closed list's head reads "What the assistant did" and the time (the date after today). Board B2, D1's list.
 - Lines come from `pg_design_ai_work_tool()` after each of Pinegrap AI's page and site tools (`ws_ai_tool_run()`), and from `pg_design_ai_work_proposed()` when a proposal is kept for the request (`pg_design_ai_proposal_create()`), for Claude too. Claude's reads over the API name no request, so its list shows its proposals only.
 - Words are chosen when shown (`pg_design_ai_work_present()`, `lang()`); the file keeps kind, tool, where, count, words, ok, time.
 
@@ -14,7 +15,7 @@ description: The work's list of a request in the Studio's Assistant tab (SA2): a
 
 ## What do "Go on" and "Start again" do?
 - Drawn under the newest request only (one filled button at a time) when it was stopped or refused, asked by the viewer, and not taken up yet (`pg_design_ai_work_resumable()`).
-- Both send `ai_ask` with `continues` (the old id) and `mode`: `go_on` asks the old words again with its list and transcript; `again` asks afresh. The page is read again either way (a new request's brief). The scope is the old one: a selection by its node id, which must still be on the page.
+- Both send `ai_ask` with `continues` (the old id) and `mode`: `go_on` asks the old words again with its list and transcript, by the request's own assistant, named on the button when the picker shows another ("Go on with Pinegrap AI"); `again` asks afresh, by the picker's assistant (`takeUp()`, SA7b). Neither writes the picker's saved choice. The page is read again either way (a new request's brief). The scope is the old one: a selection by its node id, which must still be on the page.
 - `pg_design_ai_work_take_up()` ties them: the new file gets `continues` and `before` (lines, transcript); the old one drops its transcript and gets `continued_by`, so it is taken up once.
 
 ## Where is it kept?

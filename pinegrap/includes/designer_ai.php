@@ -3510,10 +3510,13 @@ function pg_design_ai_workspace()
  * the assistant at all. One that is set up but whose application lacks the
  * design permissions stays in the list, not ready, with the reason.
  *
- * @param bool $all also list the assistants that are not set up
- * @return array agent => agent, label, set_up, ready, problem
+ * @param bool       $all    also list the assistants that are not set up
+ * @param array|null $viewer whose right to give a lacking permission is told
+ * @return array agent => agent, label, set_up, ready, problem; with a
+ *               lacking page permission also lacking (labels), app_name,
+ *               may_give, question (the confirm's)
  */
-function pg_design_ai_agents($all = false)
+function pg_design_ai_agents($all = false, $viewer = null)
 {
     $out = array();
     $workspace = pg_design_ai_ready() ? pg_design_ai_workspace() : false;
@@ -3521,6 +3524,7 @@ function pg_design_ai_agents($all = false)
     foreach (array('claude' => 'Claude', 'ai' => 'Pinegrap AI') as $agent => $label) {
         $problem = '';
         $set_up = false;
+        $permission = null;
 
         if (!pg_design_ai_ready()) {
             $problem = lang('The database has not been upgraded yet.');
@@ -3533,17 +3537,27 @@ function pg_design_ai_agents($all = false)
                 $problem = implode(' ', $missing);
             } else {
                 $set_up = true;
-                $app = ($agent === 'claude') ? ws_claude_app() : ws_ai_app();
-                $lacking = array_diff(pg_design_ai_scopes(), $app ? (array) $app['scopes'] : array());
+                $permission = pg_design_ai_permission($agent, $viewer);
 
-                if (!empty($lacking)) {
-                    $problem = lang(array('string' => 'The application is missing these permissions: {var:1}', 'vars' => implode(', ', $lacking)));
+                // Said in words, the permission by its Application Access
+                // label (designer_ai_permission.php).
+                if ($permission && !empty($permission['lacking'])) {
+                    $problem = lang('Its application cannot change pages yet');
                 }
             }
         }
 
         if ($set_up || $all) {
             $out[$agent] = array('agent' => $agent, 'label' => $label, 'set_up' => $set_up, 'ready' => ($problem === ''), 'problem' => $problem);
+
+            if ($permission && !empty($permission['lacking'])) {
+                $out[$agent] += array(
+                    'lacking'  => $permission['labels'],
+                    'app_name' => $permission['app_name'],
+                    'may_give' => $permission['may_give'],
+                    'question' => pg_design_ai_give_question($agent),
+                );
+            }
         }
     }
 
@@ -3968,7 +3982,13 @@ function pg_design_ai_status($user, $id)
                 session_write_close();
             }
 
-            ws_ai_kick(WS_AI_BUDGET);
+            // A fault of the site while the request is carried on ends it
+            // here, said as one: it is no model that could not be reached.
+            try {
+                ws_ai_kick(WS_AI_BUDGET);
+            } catch (Throwable $thrown) {
+                pg_design_ai_site_fault($thrown);
+            }
         } else {
             ws_claude_dispatch();
         }
@@ -3977,6 +3997,53 @@ function pg_design_ai_status($user, $id)
     }
 
     return array('ok' => true, 'error' => '', 'request' => pg_design_ai_request_present($row, (int) $user['id']));
+}
+
+/**
+ * What a request ended by a fault of the site says: the API's sentence for
+ * a fault (includes/api/fault.php), as Claude's calls read it, and the id
+ * of its line in the error log. Pure but for lang().
+ *
+ * @param string $record_id pg_error_request_id()
+ * @return string
+ */
+function pg_design_ai_fault_sentence($record_id)
+{
+    $sentence = lang('A system error occurred.');
+
+    return ((string) $record_id === '') ? $sentence
+        : $sentence . ' ' . lang(array('string' => 'Error record: {var:1}', 'vars' => (string) $record_id));
+}
+
+/**
+ * An uncaught fault while Pinegrap AI's request was being carried on
+ * (ws_ai_kick() from the status call): recorded in the error log, the
+ * run's lock let go, and the request whose step it was ended with the
+ * fault's sentence. Without this the call died, the next status call took
+ * the step again, and the last try read as a model that could not be
+ * reached.
+ *
+ * @param Throwable $thrown
+ * @return void
+ */
+function pg_design_ai_site_fault($thrown)
+{
+    pg_error_write(pg_error_entry('error', get_class($thrown), $thrown->getMessage(), $thrown->getFile(), $thrown->getLine(),
+        pg_error_trace_short($thrown->getTrace())));
+
+    db_value("SELECT RELEASE_LOCK('pg_ws_ai_run')");
+
+    $request_id = function_exists('ws_ai_usage_request') ? (int) ws_ai_usage_request() : 0;
+
+    if (function_exists('ws_ai_usage_request')) {
+        ws_ai_usage_request(0);
+    }
+
+    $row = ($request_id > 0) ? ws_ai_request_row($request_id) : null;
+
+    if ($row && in_array($row['status'], array('sent', 'running'), true)) {
+        ws_ai_finish_fail($row, pg_design_ai_fault_sentence(pg_error_request_id()));
+    }
 }
 
 /**
@@ -5124,7 +5191,7 @@ function pg_design_ai_ws_action($viewer, $action, $id)
 /**
  * The editor's AI calls. Answers the array api.php sends back as JSON.
  *
- * @param string $sub     ai_state | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_dismiss |
+ * @param string $sub     ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_dismiss |
  *                        ai_cancel | ai_compress | ai_set | ai_set_apply | ai_set_revert
  * @param array  $request the decoded request body
  * @param array  $user
@@ -5148,12 +5215,19 @@ function pg_design_ai_panel($sub, $request, $user)
             return array(
                 'status'   => 'success',
                 'ready'    => pg_design_ai_ready(),
-                'agents'   => array_values(pg_design_ai_agents()),
+                'agents'   => array_values(pg_design_ai_agents(false, $user)),
                 'page_ok'  => ($page_id > 0) && ($problem === ''),
                 'problem'  => ($page_id <= 0) ? lang('Save the page once before asking an assistant to change it.') : (($problem !== '') ? pg_design_ai_page_problem_text($problem) : ''),
                 'requests' => ($page_id > 0) ? pg_design_ai_requests_for_page($page_id, 10, (int) $user['id']) : array(),
                 'usage'    => pg_design_ai_usage(),
             );
+
+        // "Give the permission" on a not ready assistant of the picker,
+        // after the confirm: the agents as they are now.
+        case 'ai_give':
+            $given = pg_design_ai_give($user, (string) ($request['agent'] ?? ''));
+
+            return $given['ok'] ? array('status' => 'success', 'agents' => array_values(pg_design_ai_agents(false, $user))) : $error($given['error']);
 
         case 'ai_ask':
             $asked = pg_design_ai_ask($user, array(
@@ -7502,6 +7576,8 @@ function pg_design_ai_editor_config($user)
         'ready'       => pg_design_ai_ready(),
         'proposal'    => isset($_GET['ai_proposal']) ? max(0, (int) $_GET['ai_proposal']) : 0,
         'settingsUrl' => $base . pg_settings_workspace_link('ws-claude'),
+        // Each assistant's own row, for the link of a note naming it.
+        'settingsUrls' => array('claude' => $base . pg_settings_workspace_link('ws-claude'), 'ai' => $base . pg_settings_workspace_link('ws-ai')),
         'attachMax'   => PG_DESIGN_AI_ATTACH_MAX,
         'text'        => array(
             'title'          => lang('Assistant'),
@@ -7529,6 +7605,13 @@ function pg_design_ai_editor_config($user)
             'more'                => lang('More'),
             // Refusals, drawn as notes in the conversation.
             'none_ready'     => lang('No assistant is ready on this site.'),
+            // An assistant whose application lacks the page permission
+            // (designer_ai_permission.php).
+            'give'           => lang('Give the permission'),
+            'give_app'       => lang('Application: {app} · Permission: {perm}'),
+            'given'          => lang('{agent} can change pages now.'),
+            'ask_admin'      => lang('An administrator gives this permission in Application Access.'),
+            'agent_why'      => lang('{agent}: {why}'),
             'no_answer'      => lang('The assistant did not answer. Nothing was changed.'),
             'try_again'      => lang('Try again'),
             // Context and the ring beside Send.
@@ -7564,13 +7647,14 @@ function pg_design_ai_editor_config($user)
             'sending'        => lang('Sending…'),
             'queued'         => lang('Waiting to start'),
             'wait_claude'    => lang('Claude is on it. It usually answers in one to three minutes; you can go on working.'),
-            'failed'         => lang('Not done'),
+            'failed'         => lang('The request did not finish'),
             // The work's list, Stop, and a stopped request taken up again.
             'working'        => lang('Working…'),
             'work_head'      => lang('What the assistant did'),
             'stopped'        => lang('Stopped'),
             'stop'           => lang('Stop'),
             'go_on'          => lang('Go on'),
+            'go_on_with'     => lang('Go on with {agent}'),
             'start_again'    => lang('Start again'),
             'apply'          => lang('Apply'),
             'reapply'        => lang('Apply again'),

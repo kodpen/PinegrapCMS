@@ -1852,6 +1852,7 @@
     "Its PHP could not be cut into separate blocks, so the region is one PHP block that prints it as before.": "PHP kodu ayrı bloklara bölünemediği için bölge, içeriği eskisi gibi yazdıran tek bir PHP bloğu oldu.",
     "Its action never fires for the item it names, so it sends nothing today.": "Eylemi adlandırdığı öğe için hiç tetiklenmiyor, bu yüzden bugün hiçbir şey göndermiyor.",
     "Its address and sign-in are on its page in Connections.": "Adresi ve girişi Bağlantılar'daki sayfasındadır.",
+    "Its application cannot change pages yet": "Uygulaması henüz sayfaları değiştiremiyor",
     "Its body classes \"{var:1}\" go on its pages.": "Gövde sınıfları \"{var:1}\" sayfalarına geçer.",
     "Its box changed and it was not edited.": "Kutusu değişti ve kendisi düzenlenmedi.",
     "Its box was deleted in the sketch; what was written in it goes with it.": "Kutusu çizimden silindi; içine yazılanlar da onunla gider.",

@@ -92,7 +92,8 @@ function ws_assistants_fold_switched($enabled, $missing, $ready_line, $off_line)
  * Claude's line: "Ready · last run 14:05" (the day too when it was not
  * today), the first thing missing, or switched off.
  *
- * @param array $facts enabled, missing (sentences), last_run (a time, 0 for none)
+ * @param array $facts enabled, missing (sentences), last_run (a time, 0 for none),
+ *                     pages_lacking (its application lacks Page design)
  * @param int   $now
  * @return array line, pill, attention
  */
@@ -107,18 +108,26 @@ function ws_assistants_fold_claude($facts, $now)
         $run = lang('no run yet');
     }
 
+    // Ready for the channels, but its application cannot change pages:
+    // the Studio's Assistant does not offer it (designer_ai_permission.php).
+    if (!empty($facts['pages_lacking'])) {
+        $run = lang('cannot change pages yet');
+    }
+
     return ws_assistants_fold_switched(!empty($facts['enabled']), $facts['missing'] ?? array(), lang('Ready') . ' · ' . $run, lang('Switched off'));
 }
 
 /**
  * Pinegrap AI's line.
  *
- * @param array $facts enabled, missing
+ * @param array $facts enabled, missing, pages_lacking
  * @return array line, pill, attention
  */
 function ws_assistants_fold_ai($facts)
 {
-    return ws_assistants_fold_switched(!empty($facts['enabled']), $facts['missing'] ?? array(), lang('On · answers in the channels'), lang('Switched off'));
+    $ready = !empty($facts['pages_lacking']) ? lang('Ready') . ' · ' . lang('cannot change pages yet') : lang('On · answers in the channels');
+
+    return ws_assistants_fold_switched(!empty($facts['enabled']), $facts['missing'] ?? array(), $ready, lang('Switched off'));
 }
 
 /**
@@ -254,6 +263,7 @@ function ws_assistants_fold_facts_claude()
         'enabled'  => $config['enabled'],
         'missing'  => ws_claude_missing(),
         'last_run' => (int) db_value("SELECT MAX(answered_at) FROM ws_ai_requests WHERE 1 = 1" . ws_claude_only()),
+        'pages_lacking' => ws_assistants_fold_pages_lacking(ws_claude_app()),
     );
 }
 
@@ -262,7 +272,24 @@ function ws_assistants_fold_facts_claude()
  */
 function ws_assistants_fold_facts_ai()
 {
-    return array('enabled' => ws_ai_config()['enabled'], 'missing' => ws_ai_missing());
+    return array('enabled' => ws_ai_config()['enabled'], 'missing' => ws_ai_missing(), 'pages_lacking' => ws_assistants_fold_pages_lacking(ws_ai_app()));
+}
+
+/**
+ * Does an assistant's application lack the page permission?
+ *
+ * @param array|null $app ws_claude_app() or ws_ai_app()
+ * @return bool false without an application: that is missing already
+ */
+function ws_assistants_fold_pages_lacking($app)
+{
+    if (!$app) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_permission.php');
+
+    return !empty(pg_design_ai_lacking($app['scopes']));
 }
 
 /**

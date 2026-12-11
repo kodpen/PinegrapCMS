@@ -5652,6 +5652,7 @@ function ws_ai_settings_card($self_url, $viewer, $form = null)
         'apps'        => $apps,
         'app'         => ws_ai_app(),
         'scopes'      => ws_ai_required_scopes(),
+        'design'      => ws_assistant_design_permission('ai', $viewer),
         'notices'     => $notices,
         'license'     => array('label' => $license['label'], 'tone' => ws_ai_license_tone($license['tone'])),
         'tokens'      => ws_ai_tokens_ready() ? ws_ai_tokens_line(ws_ai_read_tokens()) : '',
@@ -5673,6 +5674,7 @@ function ws_ai_settings_card($self_url, $viewer, $form = null)
  * @param array $v dialog, form, self_url, token_field, admin, config
  *                 (ws_ai_config()), missing, apps (id, name, status; Claude's
  *                 left out), app (ws_ai_app()), scopes (the required ones),
+ *                 design (ws_assistant_design_permission(), null for none),
  *                 notices (tone, text), license (label, tone: a pg-tone-*
  *                 class), tokens (the tokens line, '' for none), last
  * @return string HTML
@@ -5694,11 +5696,12 @@ function ws_ai_row_html($v)
 
     // A card button: a form of its own on Workspace Settings, a named submit
     // button of the settings form in the dialog.
-    $button = function ($action, $inner, $after = '', $wrap = '') use ($self_url, $form, $token_field) {
+    $button = function ($action, $inner, $after = '', $wrap = '', $confirm = '') use ($self_url, $form, $token_field) {
         $class = 'pg-button pg-button-quiet pg-button-sm';
+        $ask = ($confirm !== '') ? ' onclick="return confirm(' . h(json_encode($confirm)) . ');"' : '';
 
         if ($form !== null) {
-            return '<div' . (($wrap !== '') ? ' class="' . h($wrap) . '"' : '') . '><button type="submit" name="ws_' . h($action) . '" value="1" form="' . h($form) . '" class="' . $class . '">' . $inner . '</button>' . $after . '</div>';
+            return '<div' . (($wrap !== '') ? ' class="' . h($wrap) . '"' : '') . '><button type="submit" name="ws_' . h($action) . '" value="1" form="' . h($form) . '" class="' . $class . '"' . $ask . '>' . $inner . '</button>' . $after . '</div>';
         }
 
         return '<form method="post" action="' . h($self_url) . '#ws-ai"' . (($wrap !== '') ? ' class="' . h($wrap) . '"' : '') . '>
@@ -5770,15 +5773,22 @@ function ws_ai_row_html($v)
                         </div>';
     }
 
-    // Shut while a suitable application is chosen; open with none and with
-    // one that lacks a permission Pinegrap AI needs.
-    $open = !$app || $lacking;
+    // What the application lacks for the Studio's Assistant: a warning line
+    // and, for whoever may give it, the button.
+    $design = ws_assistant_design_line($v['design'] ?? null, 'ai', function ($question) use ($button) {
+        return $button('ai_design_give', '<i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Give the permission')), '', '', $question);
+    }, $dialog);
+
+    // Shut while a suitable application is chosen; open with none, with
+    // one that lacks a permission Pinegrap AI needs, and with one that
+    // cannot change pages.
+    $open = !$app || $lacking || ($design !== '');
 
     $fold = '
                     <div class="ws-agset-section ws-ai-fold">
                         <button type="button" class="pg-gather-toggle mt-0" data-ws-claude-fold aria-expanded="' . ($open ? 'true' : 'false') . '" aria-controls="ws-ai-fold">' . h(lang('Application')) . '<span class="bi ' . ($open ? 'bi-chevron-up' : 'bi-chevron-down') . '" aria-hidden="true"></span></button>
                         <div class="mt-4" id="ws-ai-fold"' . ($open ? '' : ' hidden') . '>
-                        ' . $key . '
+                        ' . $key . $design . '
                             <label class="pg-field-label" for="ws_ai_app_id">' . h(lang('Use another application')) . '</label>
                             <select class="pg-input pg-input-sm" name="' . $field_name('app_id') . '" id="ws_ai_app_id"' . $disabled . '>' . $options . '</select>
                             <ul class="list-unstyled pg-text-2 mt-3 mb-0 ws-claude-scopes">' . $scope_rows . '</ul>

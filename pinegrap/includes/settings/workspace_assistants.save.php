@@ -11,7 +11,8 @@
  * (ws_agent_save, value its id, 0 for a new one), then the job of the card
  * button that asked for the save: Claude's (ws_claude_test,
  * ws_claude_key_create, ws_claude_key_reset), Pinegrap AI's (ws_ai_test,
- * ws_ai_key_create), an agent's (ws_agent_delete,
+ * ws_ai_key_create), either's "Give the permission" (ws_claude_design_give,
+ * ws_ai_design_give), an agent's (ws_agent_delete,
  * ws_agent_test), a request row's (ws_agent_request_cancel, _retry,
  * _knock, value the request's id) or the MCP servers card's (ws_mcp_save,
  * ws_mcp_tools, ws_mcp_refresh, ... read by ws_mcp_settings_pressed()).
@@ -245,6 +246,26 @@ foreach (array('agent_request_cancel', 'agent_request_retry', 'agent_request_kno
 
     if (($ws_value !== null) && is_scalar($ws_value)) {
         ws_agent_activity_post($ws_viewer, $ws_action, $liveform, (int) $ws_value, true);
+    }
+}
+
+// "Give the permission" on Claude's or Pinegrap AI's row, after its confirm:
+// the page permission for the Studio's Assistant, given by whoever may change
+// that application in Application Access (designer_ai_permission.php), not by
+// administrators alone.
+foreach (array('claude', 'ai') as $ws_agent) {
+    if (post_value('ws_' . $ws_agent . '_design_give') !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_permission.php');
+
+        $ws_given = pg_design_ai_give($user, $ws_agent);
+
+        if ($ws_given['ok']) {
+            $liveform->add_notice(lang(array('string' => 'The application {var:1} may now read and change page designs.', 'vars' => h($ws_given['app_name']))));
+        } else {
+            $liveform->add_warning(h($ws_given['error']));
+        }
+
+        break;
     }
 }
 

@@ -17,5 +17,5 @@ module: designer_ai_permission
 - `api_apps.scopes`: Page design on Write (the write alone, as Application Access stores it), the rest kept; `pg_audit_record()`; the Site Log line "API application (…) was given the permission Page design for Claude.".
 
 ## Where is it offered?
-- The Studio's picker: `pg_design_ai_agents()` adds `lacking`, `app_name`, `may_give` to a not ready row; the editor's door `ai_give` (token checked by `includes/panel/designer.php`).
+- The Studio's picker: a pressable row with "Its application cannot change pages yet" under the name; with no assistant ready the tab's note names each one's reason and "Open Assistants and agents" opens that assistant's row (`settingsUrls`). `pg_design_ai_agents()` adds `lacking`, `app_name`, `may_give` to a not ready row; the editor's door `ai_give` (token checked by `includes/panel/designer.php`).
 - Site Settings › Assistants and agents, Claude's and Pinegrap AI's rows: the warning line and the button `ws_claude_design_give` / `ws_ai_design_give`, handled in `includes/settings/workspace_assistants.save.php` before the administrator-only buttons.

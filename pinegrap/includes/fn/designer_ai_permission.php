@@ -157,6 +157,12 @@ function pg_design_ai_give_question($agent)
  */
 function pg_design_ai_permission($agent, $user = null)
 {
+    // The assistants are connected in the Workspace, which the editor's
+    // door does not load by itself.
+    if (!function_exists('ws_claude_app') && defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    }
+
     if (!function_exists('ws_claude_app')) {
         return null;
     }
@@ -192,11 +198,8 @@ function pg_design_ai_permission($agent, $user = null)
 function pg_design_ai_scope_groups()
 {
     if (!function_exists('api_scope_groups')) {
-        if (!defined('PG_API_PANEL') && !defined('PG_API_ENTRY')) {
-            define('PG_API_PANEL', true);
-        }
-
-        require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+        pg_api_panel_require('scopes');
     }
 
     return api_scope_groups();
