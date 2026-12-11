@@ -725,7 +725,8 @@ function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
             break;
 
         case 'sales_today':
-            $value = (int) db_value("SELECT COALESCE(SUM(total), 0) FROM orders WHERE status IN ('complete', 'exported') AND order_date >= '" . $midnight . "'");
+            // In base: a market's order keeps its total in its own currency.
+            $value = (int) db_value("SELECT COALESCE(SUM(" . pg_order_base_sql('orders.total') . "), 0) FROM orders WHERE status IN ('complete', 'exported') AND order_date >= '" . $midnight . "'");
             break;
 
         case 'stock_low':
