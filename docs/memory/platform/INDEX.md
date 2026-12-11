@@ -192,6 +192,7 @@
 - install-run-cut-request.md: A new installation request cut by the web server: the continuation waits for it, a run the server finished shows its result, a refused one leads to sign-in (#13137)
 - install-run-screen.md: The installer's run, result and restore way (ND6): steps ticking in the Summary's place, one success block, a fault with Try again, backups as rows over a drop area
 - install-screen-frame.md: The installer's frame (ND4): top bar and language menu, step line, 720 px column, Language tiles and server checks, Database Continue tests the connection, Summary rows with Change [decision: decisions-made-product-151.md]
+- install-seed-words.md: IB3: includes/fn/install_seed.php writes a new site's words and its 240 country names through lang() in the Language step's language; site name wins
 - install-site-name.md: The installer's "Site name" field on the Administrator step (2026-11-28): its check, the two config values it writes, when it is not asked
 - install-starter-leftovers.md: ND10: which starter menu items, common regions and folders a template at installation takes after the starter's pages, and what keeps each
 - iys-client.md: İYS client (PR #1895): account in connect_apps iys, dry run, daily push of e-mail consent answers and pull of refusals, contacts.iys_email_status, campaign filter [decision: decisions-made-data.md]
