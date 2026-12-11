@@ -220,6 +220,9 @@ StyleDesigner.definePart('recordedit', function (K) {
 
     function pictureUrl(name) {
         if (!name) return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"><rect width="4" height="3" fill="#e5e7eb"/></svg>');
+        // A picture kept as an address (a template's sample record, an
+        // import) is drawn from that address, as the site draws it.
+        if (/^(https?:)?\/\//i.test(String(name)) || String(name).charAt(0) === '/') return String(name);
         return (window.OUTPUT_PATH || '/') + encodeURIComponent(String(name)).replace(/%2F/g, '/');
     }
 

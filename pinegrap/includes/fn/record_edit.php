@@ -272,8 +272,16 @@ function pg_rec_edit_stored($control, $rows, $separator = '')
 
     $row = reset($rows);
 
+    // A picture is its files row; one kept as an address in `data` (a
+    // template's sample record, an import) is that address, as the site
+    // draws it: the Preview shows it and can remove or replace it. It is
+    // never sent back unchanged, so it never meets the files row check.
     if ($control === 'picture') {
-        return ((int) ($row['file_id'] ?? 0) > 0) ? (string) (int) $row['file_id'] : '';
+        if ((int) ($row['file_id'] ?? 0) > 0) {
+            return (string) (int) $row['file_id'];
+        }
+
+        return trim((string) ($row['data'] ?? ''));
     }
 
     return (string) ($row['data'] ?? '');
@@ -380,7 +388,10 @@ function pg_rec_edit_fields($record)
         }
 
         if (($field['control'] === 'picture') && ($fields[$id]['value'] !== '')) {
-            $fields[$id]['file_name'] = (string) ($rows[$id][0]['file_name'] ?? '');
+            // A picture kept as an address names itself.
+            $fields[$id]['file_name'] = ctype_digit($fields[$id]['value'])
+                ? (string) ($rows[$id][0]['file_name'] ?? '')
+                : $fields[$id]['value'];
         }
     }
 

@@ -126,6 +126,7 @@ function test_record_edit_stored()
 	pg_assert_same('42', pg_rec_edit_stored('picture', array(array('data' => '', 'file_id' => '42'))));
 	pg_assert_same('', pg_rec_edit_stored('picture', array(array('data' => '', 'file_id' => '0'))), 'a blank picture row');
 	pg_assert_same('', pg_rec_edit_stored('picture', array(array('data' => '', 'file_id' => null))));
+	pg_assert_same('https://example.com/cover.jpg', pg_rec_edit_stored('picture', array(array('data' => ' https://example.com/cover.jpg ', 'file_id' => '0'))), 'a picture kept as an address (a template sample, an import) is a picture, as the site draws it');
 	pg_assert_same("red\nblue", pg_rec_edit_stored('check', array(array('data' => 'red'), array('data' => ''), array('data' => 'blue')), "\n"), 'check boxes: one row per ticked box, in order');
 	pg_assert_same('news, sport', pg_rec_edit_stored('reference', array(array('data' => 'news, sport')), ','), 'a reference text box holds its codes in one row');
 }

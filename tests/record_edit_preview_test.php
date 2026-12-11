@@ -179,6 +179,9 @@ function test_record_edit_preview_side_panel()
 {
 	$part = record_edit_preview_source('assets/js/style_designer_recordedit.js');
 
+	$url = record_edit_preview_cut($part, 'pictureUrl');
+	pg_assert_contains("if (/^(https?:)?\\/\\//i.test(String(name)) || String(name).charAt(0) === '/') return String(name);", $url, 'a picture kept as an address is drawn from it');
+
 	$off = record_edit_preview_cut($part, 'offPage');
 	pg_assert_contains('(R.spots || []).forEach(function (s) { on[s.fid] = 1; });', $off, 'a field with a frame, its alternative text included, is on the page');
 	pg_assert_contains('return fields().filter(', $off, 'in the read\'s order, the form\'s');
