@@ -367,6 +367,33 @@ function pg_oss_rate_text($rate)
 }
 
 /**
+ * A rate as the screen writes it: pg_oss_rate_text() in the panel's decimal
+ * separator, the sign on the side the language puts it (TR "%5,5"), as All
+ * Tax Zones writes a rate. Pure but for lang().
+ *
+ * @param float  $rate
+ * @param string $decimal the panel's decimal separator
+ * @return string plain text
+ */
+function pg_oss_rate_label($rate, $decimal)
+{
+    return lang(array('string' => '{var:1}%', 'vars' => array(str_replace('.', (string) $decimal, pg_oss_rate_text($rate)))));
+}
+
+/**
+ * Minor units as the screen writes them, in the panel's separators: 123456
+ * is "1.234,56" on a Turkish panel. Pure.
+ *
+ * @param int   $cents
+ * @param array $separators pg_number_separators()
+ * @return string plain text
+ */
+function pg_oss_money_text($cents, array $separators)
+{
+    return number_format((int) $cents / 100, 2, (string) $separators['decimal'], (string) $separators['thousands']);
+}
+
+/**
  * Euro cents as a plain decimal for the CSV file: 1234 is "12.34".
  *
  * @param int $cents
