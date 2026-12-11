@@ -1,6 +1,6 @@
 ---
 name: workspace-channel-board-done-figure
-description: Board tab: "Done in the last 7 days" pressed in By person, By date or By label shows its finished tasks (#14997); By date draws one Done column
+description: Board tab: "Done in the last 7 days" pressed in By person, By date or By label shows its finished tasks (#14997, PR #15054); By date draws one Done column
 ---
 
 ## What does the done figure show outside "By status"?
@@ -12,7 +12,7 @@ description: Board tab: "Done in the last 7 days" pressed in By person, By date 
 
 ## Where is it built?
 - `includes/workspace/channel_board.php`, pure: `ws_channel_board_grouped_cards()` (open cards, or the finished ones under "done"), `ws_channel_board_person_columns()`, `ws_channel_board_date_columns()`; "By label" feeds the same cards to `ws_channel_board_label_columns()` (labels.php).
-- Before #14997 the three groupings read only `$open`, which the done figure had already emptied.
+- Before PR #15054 (issue #14997) the three groupings read only `$open`, which the done figure had already emptied.
 
 ## Where is it tested?
 - `tests/workspace_channel_board_done_figure_test.php`: each grouping with and without the figure.
