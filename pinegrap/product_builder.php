@@ -5233,6 +5233,14 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                 <label for="pg_pb_barcode" class="form-label">' . $barcode_label . '</label>
                 <input type="text" name="pg_pb_barcode" id="pg_pb_barcode" class="form-control font-monospace"' . $barcode_attributes . ' placeholder="' . lang('Leave blank to generate') . '" value="' . h($v('pg_pb_barcode')) . '" />
             </div>
+            <!-- A product with variants has a barcode for each of them, under
+                 its row; the box above hides and this says where it went. -->
+            <div class="col-12 md:col-4 my-3 d-none" id="pg_pb_barcode_moved">
+                <div class="form-label">' . lang('Barcode') . '</div>
+                <div class="form-control-plaintext small">
+                    <a href="#pg_pb_sec_variants"><i class="bi bi-arrow-up-circle me-1" aria-hidden="true"></i>' . lang('Set for each variant, under its row in Variants') . '</a>
+                </div>
+            </div>
 
             <div class="col-12 my-3">
                 <div class="form-field">
@@ -5774,14 +5782,18 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // Written in the order the sections are drawn, and the rail does not ask to
     // reorder them: that order is deliberate here.
     $pg_pb_sections = (($pg_mode === 'edit') ? array('pg_pb_sec_insights' => array(lang('Performance'), 'bi-graph-up-arrow')) : array()) + array(
+        'pg_pb_sec_basic'       => array(lang('Name and price'), 'bi-tag'),
         'pg_pb_sec_images'      => array(lang('Images'), 'bi-images'),
-        'pg_pb_sec_basic'       => array(lang('Main Informations'), 'bi-info-circle'),
+        'pg_pb_sec_description' => array(lang('Description'), 'bi-card-text'),
+        'pg_pb_sec_stock'       => array(lang('Stock and order quantity'), 'bi-box-seam'),
         'pg_pb_sec_variants'    => array((($pg_mode === 'edit') ? lang('Product Attributes') : lang('Variants')), 'bi-diagram-3'),
-        'pg_pb_sec_groups'      => array(lang('Parent Product Groups'), 'bi-folder'),
+    ) + (($output_shippable !== '') ? array('pg_pb_sec_shipping' => array(lang('Shipping'), 'bi-truck')) : array()) + array(
         'pg_pb_sec_checkout'    => array(lang('Checkout Options'), 'bi-credit-card'),
+        'pg_pb_sec_groups'      => array(lang('Parent Product Groups'), 'bi-folder'),
         'pg_pb_sec_seo'         => array(lang('Site Search & SEO'), 'bi-search'),
-        'pg_pb_sec_identifiers' => array(lang('RSS Feed'), 'bi-upc-scan'),
-        'pg_pb_sec_advanced'    => array(lang('Advanced Settings'), 'bi-sliders'),
+        'pg_pb_sec_identifiers' => array(lang('Feeds and barcode'), 'bi-upc-scan'),
+        'pg_pb_sec_after_sale'  => array(lang('After the sale'), 'bi-bag-check'),
+        'pg_pb_sec_advanced'    => array(lang('Advanced'), 'bi-sliders'),
     );
 
     // This screen names its own sections, so it loads the builder. The shell
@@ -5816,6 +5828,39 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     $pg_merchant = (($pg_mode === 'edit') && !$pg_recycled && function_exists('pg_merchant_product_card'))
         ? pg_merchant_product_card($pg_product_id)
         : array('card' => '', 'form' => '');
+
+    // Shipping has a card of its own, after Variants: with the store's
+    // Shipping switch off there is nothing to put in it, so no card.
+    $output_shipping_card = '';
+
+    if ($output_shippable !== '') {
+        $output_shipping_card =
+            '<div class="col-12" id="pg_pb_sec_shipping">
+                <div class="card mb-7">
+                    <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
+                        <i class="bi bi-truck fg-primary"></i>
+                        <span class="h5 mb-0 fg-primary fw-bold">' . lang('Shipping') . '</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            ' . pg_pb_render_switch_row($output_shippable) . '
+                        </div>
+                    </div>
+                </div>
+            </div>';
+    }
+
+    // While editing, the barcode is set, generated and printed in the panel
+    // of the side column; the card named after it says where that is.
+    $output_barcode_pointer = '';
+
+    if ($output_barcode_card !== '') {
+        $output_barcode_pointer =
+            '<div class="col-12 my-3">
+                <div class="form-label">' . lang('Barcode') . '</div>
+                <a href="#pg-barcode-card" class="small"><i class="bi bi-upc-scan me-1" aria-hidden="true"></i>' . lang('Set or print the barcode in the barcode panel') . '</a>
+            </div>';
+    }
 
     print
     pg_page_shell(array(
@@ -5883,39 +5928,12 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                 <div class="row" id="pg_pb_sections">
                     ' . (($pg_mode === 'edit') ? pg_pb_render_insights_card($pg_product_id) : '') . '
 
-                    <!-- ----------------------------------------------- images -->
-                    <div class="col-12 mb-7" id="pg_pb_sec_images">
-                        ' . pg_pb_render_image_picker(
-                                // Stored images, cover first. On create this is
-                                // empty and the card draws its empty state.
-                                $v('selected_images', array()),
-                                array('tags_dialog' => 'image_code', 'user' => $user)) . '
-
-                        <dialog class="dialog dialog-lg" id="image_code" aria-labelledby="image_code_title">
-                                    <div class="dialog-header">
-                                        <h5 class="dialog-title" id="image_code_title">' . lang('Code') . '</h5>
-                                        <button type="button" title="' . lang('Close') . '" class="btn-close" data-bs-dismiss="dialog" aria-label="' . lang('Close') . '"></button>
-                                    </div>
-                                    <div class="dialog-body">
-                                        <div class="row">
-                                            <div class="col-12 my-3">
-                                                <div class="alert theme-primary">' . lang('Tags') . ': <span>^^image_loop_start^^</span>, <span>^^image_alt^^</span>, <span>^^image_url^^</span>, <span>^^image_loop_end^^</span></div>
-                                            </div>
-                                            <div class="col-12 my-3">
-                                                <textarea id="code" name="code">' . h($image_code) . '</textarea>
-                                                ' . pg_code_editor_attach(array('id' => 'code', 'code_type' => 'mixed')) . '
-                                            </div>
-                                        </div>
-                                    </div>
-                        </dialog>
-                    </div>
-
                     <!-- ---------------------------------------------- product -->
                     <div class="col-12" id="pg_pb_sec_basic">
                         <div class="card mb-7">
                             <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
-                                <i class="bi bi-info-circle fg-primary"></i>
-                                <span class="h5 mb-0 fg-primary fw-bold">' . lang('Main Informations') . '</span>
+                                <i class="bi bi-tag fg-primary"></i>
+                                <span class="h5 mb-0 fg-primary fw-bold">' . lang('Name and price') . '</span>
                             </div>
                             <div class="card-body">
                                 <div class="row">
@@ -5942,33 +5960,6 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                             <input value="' . h($v('price', '0')) . '" type="text" name="price" id="price" class="form-ghost" maxlength="13" inputmode="decimal" inputmask=""' . pg_money_mask_html() . ' style="text-align:right;" />
                                         </label>
                                         <div class="form-text pg-pb-group-only d-none">' . lang('Starting price for every variant; each row can differ.') . '</div>
-                                    </div>
-
-                                    <div class="col-6 lg:col-3 my-3">
-                                        <label for="selection_type" class="form-label">' . lang('Selection Type') . '</label>
-                                        <select name="selection_type" id="selection_type" class="form-control">' . select_selection_type($v('selection_type', 'quantity')) . '</select>
-                                    </div>
-                                    <div class="col-6 lg:col-3 my-3">
-                                        <label for="default_quantity" class="form-label">' . lang('Default Quantity') . '</label>
-                                        <input class="form-control" value="' . h($v('default_quantity', '1')) . '" type="number" min="0" name="default_quantity" id="default_quantity" />
-                                    </div>
-                                    <div class="col-6 lg:col-3 my-3">
-                                        <label for="minimum_quantity" class="form-label">' . lang('Min. Quantity') . '</label>
-                                        <input class="form-control" value="' . h($v('minimum_quantity', '')) . '" type="number" min="0" name="minimum_quantity" id="minimum_quantity" />
-                                    </div>
-                                    <div class="col-6 lg:col-3 my-3">
-                                        <label for="maximum_quantity" class="form-label">' . lang('Max. Quantity') . '</label>
-                                        <input class="form-control" value="' . h($v('maximum_quantity', '')) . '" type="number" min="0" name="maximum_quantity" id="maximum_quantity" />
-                                    </div>
-
-                                    <div class="col-12 mt-5 mb-3">
-                                        ' . pg_ai_write_label_row('<label for="full_description" class="form-label">' . lang('Full Description') . '</label>', $ai_button('product_description', 'full_description'), $ai_marker('full_description', 'full_description')) . '
-                                        <textarea id="full_description" name="full_description">' . h($v('full_description')) . '</textarea>
-                                    </div>
-
-                                    <div class="col-12 my-3">
-                                        <label for="details" class="form-label">' . lang('Details') . '</label>
-                                        <textarea id="details" name="details">' . h($v('details')) . '</textarea>
                                     </div>
 
                                     ' . pg_pb_render_switch_row(
@@ -6022,10 +6013,82 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     
                                                         $output_recurring_profile_disabled,
                                                 ))) .
-                                            // Inventory tracking sits with the other
-                                            // product-wide switches: like recurring, it
-                                            // decides what the variant rows are seeded
-                                            // with, so it belongs above them.
+                                            '') . '
+
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    ' . (($pg_mode === 'edit') ? pg_market_prices_card($pg_product_id) : '') . '
+
+                    <!-- ----------------------------------------------- images -->
+                    <div class="col-12 mb-7" id="pg_pb_sec_images">
+                        ' . pg_pb_render_image_picker(
+                                // Stored images, cover first. On create this is
+                                // empty and the card draws its empty state.
+                                $v('selected_images', array()),
+                                array('tags_dialog' => 'image_code', 'user' => $user)) . '
+
+                        <dialog class="dialog dialog-lg" id="image_code" aria-labelledby="image_code_title">
+                                    <div class="dialog-header">
+                                        <h5 class="dialog-title" id="image_code_title">' . lang('Code') . '</h5>
+                                        <button type="button" title="' . lang('Close') . '" class="btn-close" data-bs-dismiss="dialog" aria-label="' . lang('Close') . '"></button>
+                                    </div>
+                                    <div class="dialog-body">
+                                        <div class="row">
+                                            <div class="col-12 my-3">
+                                                <div class="alert theme-primary">' . lang('Tags') . ': <span>^^image_loop_start^^</span>, <span>^^image_alt^^</span>, <span>^^image_url^^</span>, <span>^^image_loop_end^^</span></div>
+                                            </div>
+                                            <div class="col-12 my-3">
+                                                <textarea id="code" name="code">' . h($image_code) . '</textarea>
+                                                ' . pg_code_editor_attach(array('id' => 'code', 'code_type' => 'mixed')) . '
+                                            </div>
+                                        </div>
+                                    </div>
+                        </dialog>
+                    </div>
+
+                    <!-- ------------------------------------------ description -->
+                    <!-- What the customer reads on the product page, after the
+                         name, the price and the pictures that sell it. -->
+                    <div class="col-12" id="pg_pb_sec_description">
+                        <div class="card mb-7">
+                            <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
+                                <i class="bi bi-card-text fg-primary"></i>
+                                <span class="h5 mb-0 fg-primary fw-bold">' . lang('Description') . '</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+
+                                    <div class="col-12 my-3">
+                                        ' . pg_ai_write_label_row('<label for="full_description" class="form-label">' . lang('Full Description') . '</label>', $ai_button('product_description', 'full_description'), $ai_marker('full_description', 'full_description')) . '
+                                        <textarea id="full_description" name="full_description">' . h($v('full_description')) . '</textarea>
+                                    </div>
+
+                                    <div class="col-12 my-3">
+                                        <label for="details" class="form-label">' . lang('Details') . '</label>
+                                        <textarea id="details" name="details">' . h($v('details')) . '</textarea>
+                                    </div>
+
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ------------------------------------------------ stock -->
+                    <!-- Above Variants: stock tracking decides what the variant
+                         rows are seeded with. -->
+                    <div class="col-12" id="pg_pb_sec_stock">
+                        <div class="card mb-7">
+                            <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
+                                <i class="bi bi-box-seam fg-primary"></i>
+                                <span class="h5 mb-0 fg-primary fw-bold">' . lang('Stock and order quantity') . '</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+
+                                    ' . pg_pb_render_switch_row(
                                             pg_pb_render_switch(array(
                                                 'id'    => 'inventory',
                                                 'name'  => 'inventory',
@@ -6044,20 +6107,32 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                                 'help'  => lang('Let customers order this even when stock reaches zero.'),
                                                             ))) .
                                                     pg_pb_render_preorder_row($v),
-                                            )) .
-                                            // Shipping and commission are product-wide switches too, and
-                                            // both decide what the rest of the screen is even asking. The
-                                            // shipping one carries its dimensions with it rather than
-                                            // pointing at a card further down the page.
-                                            $output_shippable .
-                                            $output_commissionable) . '
+                                            ))) . '
+
+                                    <!-- How the product is ordered: rarely changed, so below
+                                         the stock it is ordered from. -->
+                                    <div class="col-6 lg:col-3 my-3">
+                                        <label for="selection_type" class="form-label">' . lang('Selection Type') . '</label>
+                                        <select name="selection_type" id="selection_type" class="form-control">' . select_selection_type($v('selection_type', 'quantity')) . '</select>
+                                    </div>
+                                    <div class="col-6 lg:col-3 my-3">
+                                        <label for="default_quantity" class="form-label">' . lang('Default Quantity') . '</label>
+                                        <input class="form-control" value="' . h($v('default_quantity', '1')) . '" type="number" min="0" name="default_quantity" id="default_quantity" />
+                                    </div>
+                                    <div class="col-6 lg:col-3 my-3">
+                                        <label for="minimum_quantity" class="form-label">' . lang('Min. Quantity') . '</label>
+                                        <input class="form-control" value="' . h($v('minimum_quantity', '')) . '" type="number" min="0" name="minimum_quantity" id="minimum_quantity" />
+                                    </div>
+                                    <div class="col-6 lg:col-3 my-3">
+                                        <label for="maximum_quantity" class="form-label">' . lang('Max. Quantity') . '</label>
+                                        <input class="form-control" value="' . h($v('maximum_quantity', '')) . '" type="number" min="0" name="maximum_quantity" id="maximum_quantity" />
+                                    </div>
 
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    ' . (($pg_mode === 'edit') ? pg_market_prices_card($pg_product_id) : '') . '
                     ' . pg_pb_render_bundle_card($pg_mode, $pg_product_id, $values) . '
                     <!-- --------------------------------------------- variants -->
                     <div class="col-12" id="pg_pb_sec_variants">
@@ -6179,25 +6254,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                         </div>
                     </div>
 
-                    <!-- --------------------------------------- parent groups -->
-                    <!-- Below Variants, not above: which question this control is
-                         even asking depends on the attribute selection. One product
-                         joins several groups; a set of products gets one group of
-                         its own placed under a parent. -->
-                    <div class="col-12" id="pg_pb_sec_groups">
-                        <div class="card mb-7">
-                            <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
-                                <i class="bi bi-folder fg-primary"></i>
-                                <span class="h5 mb-0 fg-primary fw-bold">' . lang('Parent Product Groups') . '</span>
-                            </div>
-                            <div class="card-body">
-                                <div class="row">
-                                    ' . $output_parent_group_field . '
-                                    ' . $output_catalog_group_field . '
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    ' . $output_shipping_card . '
 
                     <!-- ------------------------------------- checkout options -->
                     <div class="col-12" id="pg_pb_sec_checkout">
@@ -6218,13 +6275,32 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                     </div>
 
                                     ' . $output_sage_group_id . '
+                                    ' . (($output_commissionable !== '') ? pg_pb_render_switch_row($output_commissionable) : '') . '
 
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    ' . $pg_merchant['card'] . '
+                    <!-- --------------------------------------- parent groups -->
+                    <!-- Below Variants, not above: which question this control is
+                         even asking depends on the attribute selection. One product
+                         joins several groups; a set of products gets one group of
+                         its own placed under a parent. -->
+                    <div class="col-12" id="pg_pb_sec_groups">
+                        <div class="card mb-7">
+                            <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
+                                <i class="bi bi-folder fg-primary"></i>
+                                <span class="h5 mb-0 fg-primary fw-bold">' . lang('Parent Product Groups') . '</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    ' . $output_parent_group_field . '
+                                    ' . $output_catalog_group_field . '
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
                     <!-- -------------------------------------------------- seo -->
                     <div class="col-12" id="pg_pb_sec_seo">
@@ -6273,7 +6349,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                         <div class="card mb-7">
                             <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
                                 <i class="bi bi-upc-scan fg-primary"></i>
-                                <span class="h5 mb-0 fg-primary fw-bold">' . lang('RSS Feed') . '</span>
+                                <span class="h5 mb-0 fg-primary fw-bold">' . lang('Feeds and barcode') . '</span>
                             </div>
                             <div class="card-body">
                                 <div class="row">
@@ -6292,9 +6368,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                         <input type="text" name="gtin" id="gtin" class="form-control" maxlength="50" placeholder="' . lang('e.g. UPC') . '" value="' . h($v('gtin')) . '" />
                                     </div>
                                     <div class="col-12 md:col-4 my-3 d-none" id="pg_pb_gtin_moved">
-                                        <label class="form-label">' . lang('GTIN') . '</label>
-                                        <div class="form-control-plaintext small fg-secondary">
-                                            <i class="bi bi-arrow-down-circle me-1"></i>' . lang('Set per variant, under each row.') . '
+                                        <div class="form-label">' . lang('GTIN') . '</div>
+                                        <div class="form-control-plaintext small">
+                                            <a href="#pg_pb_sec_variants"><i class="bi bi-arrow-up-circle me-1" aria-hidden="true"></i>' . lang('Set for each variant, under its row in Variants') . '</a>
                                         </div>
                                     </div>
                                     <div class="col-12 md:col-4 my-3">
@@ -6307,18 +6383,20 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                         <div class="form-text" id="pg_pb_taxonomy_status">' . $output_taxonomy_status . '</div>
                                     </div>
                                     ' . $output_barcode_fields . '
+                                    ' . $output_barcode_pointer . '
                                 </div>
                             </div>
                         </div>
                     </div>
 
+                    ' . $pg_merchant['card'] . '
 
-                    <!-- ------------------------------------- helpful contents -->
-                    <!-- ------------------------------------- advanced settings -->
-                    <!-- Five sections that most products never touch. Collapsed by
-                         default and gathered into one card: on screen they were half
-                         the page, and the operator scrolled past all of them to reach
-                         the save button.
+
+                    <!-- ------------------------------------- after the sale -->
+                    <!-- What buying the product does once the order is placed:
+                         membership days, private access, the gift card e-mail,
+                         tickets, the receipt and its e-mails, a form record, a
+                         comment. Each fold opens by itself when its switch is on.
 
                          No data-bs-parent, so more than one can be open at once.
                          Collapsing a half-filled section because the operator opened
@@ -6327,17 +6405,17 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                          Apostrophes are avoided in this comment on purpose: the
                          whole block sits inside a PHP single-quoted string, and one
                          stray quote ends it. -->
-                    <div class="col-12" id="pg_pb_sec_advanced">
+                    <div class="col-12" id="pg_pb_sec_after_sale">
                         <div class="card mb-7">
                             <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
-                                <i class="bi bi-sliders fg-primary"></i>
-                                <span class="h5 mb-0 fg-primary fw-bold">' . lang('Advanced Settings') . '</span>
+                                <i class="bi bi-bag-check fg-primary"></i>
+                                <span class="h5 mb-0 fg-primary fw-bold">' . lang('After the sale') . '</span>
                             </div>
                             <div class="card-body">
                                 <div class="accordion" id="pg_pb_advanced">
 
-                                    <details class="accordion-item"' . ($v('membership_renewal') ? ' open' : '') . '>
-                                        <summary class="accordion-header"><i class="bi bi-person-badge me-3"></i>' . lang('Membership') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
+                                    <details class="accordion-item"' . (($v('membership_renewal') or $v('grant_private_access')) ? ' open' : '') . '>
+                                        <summary class="accordion-header"><i class="bi bi-person-badge me-3"></i>' . lang('Membership and access') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
                                             <div class="accordion-body">
                                                 <div class="row">
 
@@ -6506,51 +6584,6 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                 </div>
                                             </div>
                                     </details>
-    ' . ($form_feature_ready ? '
-                                    <details class="accordion-item"' . ($v('product_form') ? ' open' : '') . '>
-                                        <summary class="accordion-header"><i class="bi bi-ui-checks me-3"></i>' . lang('Product Form') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
-                                            <div class="accordion-body">
-                                                <div class="row">
-                                    ' . pg_pb_render_switch_row(
-                                            pg_pb_render_switch(array(
-                                                'id'    => 'product_form',
-                                                'name'  => 'product_form',
-                                                'label' => lang('Enable Product Form'),
-                                                'help'  => lang('Ask the customer for information when they order this. The fields are drawn on the next screen.'),
-                                                'panel' =>
-                                                    '<div class="col-12 mb-5">
-                                                        <div class="alert theme-primary mb-0 pg-pb-group-only d-none">
-                                                            <i class="bi bi-info-circle me-3"></i>' . lang('One form is drawn for the whole set and written to every variant.') . '
-                                                        </div>
-                                                    </div>
-                                                    <div class="col-12">
-                                                        <label class="form-label" for="form_name">' . lang('Form Title for Display') . '</label>
-                                                        <input type="text" id="form_name" name="form_name" class="form-control" maxlength="100" value="' . h($v('form_name')) . '" />
-                                                    </div>
-                                                    <div class="col-12 md:col-3">
-                                                        <label class="form-label" for="form_label_column_width">' . lang('Label Column Width') . '</label>
-                                                        <label class="form-control form-adorn form-adorn-end">
-                                                            <span class="form-adorn-text" aria-hidden="true">%</span>
-                                                            <input type="text" id="form_label_column_width" name="form_label_column_width" class="form-ghost" size="3" maxlength="3" inputmode="numeric" value="' . h($v('form_label_column_width')) . '" />
-                                                        </label>
-                                                        <div class="form-text">' . lang('leave blank for auto') . '</div>
-                                                    </div>
-                                                    <div class="col-12 lg:col-4">
-                                                        <label class="form-label">' . lang('Quantity Type') . '</label>
-                                                        <div class="form-field">
-                                                            <input value="One Form per Quantity" class="radio" type="radio" id="form_quantity_type_one_form_per_quantity" name="form_quantity_type"' . (($v('form_quantity_type', 'One Form per Quantity') !== 'One Form per Product') ? ' checked="checked"' : '') . ' />
-                                                            <label class="" for="form_quantity_type_one_form_per_quantity">' . lang('One form per quantity') . '</label>
-                                                        </div>
-                                                        <div class="form-field">
-                                                            <input value="One Form per Product" class="radio" type="radio" id="form_quantity_type_one_form_per_product" name="form_quantity_type"' . (($v('form_quantity_type', 'One Form per Quantity') === 'One Form per Product') ? ' checked="checked"' : '') . ' />
-                                                            <label class="" for="form_quantity_type_one_form_per_product">' . lang('One form per product') . '</label>
-                                                        </div>
-                                                    </div>',
-                                            ))) . '
-                                                </div>
-                                            </div>
-                                    </details>
-    ' : '') . '
                                     <details class="accordion-item"' . ($v('submit_form') ? ' open' : '') . '>
                                         <summary class="accordion-header"><i class="bi bi-file-earmark-text me-3"></i>' . lang('Submit Form') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
                                             <div class="accordion-body">
@@ -6619,6 +6652,67 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                             </div>
                                     </details>
 
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ------------------------------------------- advanced -->
+                    <!-- What few products use: a form the customer fills in while
+                         ordering, the custom product fields and the internal note. -->
+                    <div class="col-12" id="pg_pb_sec_advanced">
+                        <div class="card mb-7">
+                            <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
+                                <i class="bi bi-sliders fg-primary"></i>
+                                <span class="h5 mb-0 fg-primary fw-bold">' . lang('Advanced') . '</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="accordion" id="pg_pb_advanced_more">
+    ' . ($form_feature_ready ? '
+                                    <details class="accordion-item"' . ($v('product_form') ? ' open' : '') . '>
+                                        <summary class="accordion-header"><i class="bi bi-ui-checks me-3"></i>' . lang('Product Form') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
+                                            <div class="accordion-body">
+                                                <div class="row">
+                                    ' . pg_pb_render_switch_row(
+                                            pg_pb_render_switch(array(
+                                                'id'    => 'product_form',
+                                                'name'  => 'product_form',
+                                                'label' => lang('Enable Product Form'),
+                                                'help'  => lang('Ask the customer for information when they order this. The fields are drawn on the next screen.'),
+                                                'panel' =>
+                                                    '<div class="col-12 mb-5">
+                                                        <div class="alert theme-primary mb-0 pg-pb-group-only d-none">
+                                                            <i class="bi bi-info-circle me-3"></i>' . lang('One form is drawn for the whole set and written to every variant.') . '
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-12">
+                                                        <label class="form-label" for="form_name">' . lang('Form Title for Display') . '</label>
+                                                        <input type="text" id="form_name" name="form_name" class="form-control" maxlength="100" value="' . h($v('form_name')) . '" />
+                                                    </div>
+                                                    <div class="col-12 md:col-3">
+                                                        <label class="form-label" for="form_label_column_width">' . lang('Label Column Width') . '</label>
+                                                        <label class="form-control form-adorn form-adorn-end">
+                                                            <span class="form-adorn-text" aria-hidden="true">%</span>
+                                                            <input type="text" id="form_label_column_width" name="form_label_column_width" class="form-ghost" size="3" maxlength="3" inputmode="numeric" value="' . h($v('form_label_column_width')) . '" />
+                                                        </label>
+                                                        <div class="form-text">' . lang('leave blank for auto') . '</div>
+                                                    </div>
+                                                    <div class="col-12 lg:col-4">
+                                                        <label class="form-label">' . lang('Quantity Type') . '</label>
+                                                        <div class="form-field">
+                                                            <input value="One Form per Quantity" class="radio" type="radio" id="form_quantity_type_one_form_per_quantity" name="form_quantity_type"' . (($v('form_quantity_type', 'One Form per Quantity') !== 'One Form per Product') ? ' checked="checked"' : '') . ' />
+                                                            <label class="" for="form_quantity_type_one_form_per_quantity">' . lang('One form per quantity') . '</label>
+                                                        </div>
+                                                        <div class="form-field">
+                                                            <input value="One Form per Product" class="radio" type="radio" id="form_quantity_type_one_form_per_product" name="form_quantity_type"' . (($v('form_quantity_type', 'One Form per Quantity') === 'One Form per Product') ? ' checked="checked"' : '') . ' />
+                                                            <label class="" for="form_quantity_type_one_form_per_product">' . lang('One form per product') . '</label>
+                                                        </div>
+                                                    </div>',
+                                            ))) . '
+                                                </div>
+                                            </div>
+                                    </details>
+    ' : '') . '
                                     <details class="accordion-item">
                                         <summary class="accordion-header"><i class="bi bi-journal-text me-3"></i>' . lang('Helpful Contents') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
                                             <div class="accordion-body">
