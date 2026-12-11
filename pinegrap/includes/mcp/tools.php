@@ -581,14 +581,6 @@ function pg_mcp_closed_tool_refusal($schema, $scopes, $agent, $name, $field = nu
 
 }
 
-// Whether this request's caller is refused $name as a money tool closed to it.
-function pg_mcp_caller_money_tool_closed($name) {
-
-	return !pg_mcp_caller_money_open()
-		&& pg_mcp_money_tool_closed(api_schema(), api_current_scopes(), pg_mcp_caller_is_agent(), $name);
-
-}
-
 // The refusal of $name to this request's caller as a tool closed to a sign-in
 // connection (pg_mcp_closed_tool_refusal()), or null.
 function pg_mcp_caller_closed_tool_refusal($name, $field = null) {
