@@ -39894,6 +39894,15 @@ body.pg-measure-report #content {
   align-items: center;
   gap: 8px;
 }
+/* A select is as wide as its longest option; a long one (a survey's name)
+   ends at the row, never past the screen. */
+.pg-report-field:not([hidden]) {
+  max-width: 100%;
+}
+.pg-report-field > .form-control {
+  min-width: 0;
+  max-width: 100%;
+}
 /* A date of the tools row is as wide as a date (the picker's text box
    would otherwise take a text field's twenty characters). */
 .pg-report-tools .pg-date-box {
