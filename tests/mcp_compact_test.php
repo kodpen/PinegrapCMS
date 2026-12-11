@@ -370,3 +370,35 @@ function test_mcp_money_closed_leaves_out_every_marked_route()
 		pg_assert_true(!in_array($tool['name'], $money, true), $tool['name'] . ' is not found when closed');
 	}
 }
+
+// The guide names as callable only the tools a caller holds: with money
+// closed (an OAuth connection over MCP) the store topic's money tools are
+// marked as not on this connection, and the line naming nothing else is
+// left out, as for a scope the caller lacks.
+function test_mcp_money_closed_guide_names_no_money_tool()
+{
+	$schema = api_schema();
+
+	$scopes = array('orders:read', 'orders:write', 'products:read', 'products:write', 'returns:read', 'returns:write');
+
+	$open = api_guide_route_ids_for($schema, $scopes, true);
+
+	$closed = api_guide_route_ids_for($schema, $scopes, false);
+
+	pg_assert_true(in_array('orders.labels.create', $open, true), 'money open: the label tool is named');
+	pg_assert_true(!in_array('orders.labels.create', $closed, true), 'money closed: the label tool is not named');
+	pg_assert_true(!in_array('orders.create', $closed, true), 'money closed: the counter sale is not named');
+	pg_assert_true(in_array('orders.list', $closed, true), 'money closed: a read stays');
+	pg_assert_true(in_array('products.update', $closed, true), 'money closed: a write that moves no money stays');
+
+	$registry = pg_agent_guide_registry();
+
+	$text = pg_agent_guide_topic_text($registry, 'store', array('store'), '', $closed);
+
+	pg_assert_true(is_string($text) && (strpos($text, 'orders_list') !== false), 'the store topic is read');
+	pg_assert_same(0, preg_match('/(orders_labels_create|orders_create|returns_update)(?! \(not on this connection\))\b/', $text), 'no money tool named as callable');
+
+	$text_open = pg_agent_guide_topic_text($registry, 'store', array('store'), '', $open);
+
+	pg_assert_same(1, preg_match('/orders_labels_create(?! \(not on this connection\))/', $text_open), 'money open: the label tool is named as callable');
+}
