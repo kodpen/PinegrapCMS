@@ -8736,6 +8736,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-ask p { margin: .4rem 0 0; line-height: 1.45; }
 .sd-ai-ask-line { display: block; margin-top: .45rem; padding: 6px 8px; border-radius: 8px; background: var(--sd-input-bg); color: var(--sd-text); font: 400 11.5px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto; }
 .sd-ai-ask .sd-ai-prop-btns { flex-wrap: wrap; align-items: center; margin-top: .6rem; }
+.sd-ai-ask .sd-ai-ask-no { margin-left: auto; }
 .sd-ai-ask small { display: block; margin-top: .45rem; color: var(--sd-text-muted); font-size: 11px; }
 .sd-ai-grant { margin: 0 0 .45rem; flex-wrap: wrap; }
 .sd-ai-grant .bi { color: #b9a2ff; }

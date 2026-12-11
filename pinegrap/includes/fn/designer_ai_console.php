@@ -539,6 +539,12 @@ function pg_design_ai_console_answer_check($row, $user, $call_id, $now)
  */
 function pg_design_ai_console_answer($user, $request_id, $call_id, $outcome, $rows_json = '')
 {
+    // The tool message is the Workspace's (ws_ai_tool_message()), loaded
+    // only when the Workspace is on.
+    if (!pg_design_ai_workspace()) {
+        return array('ok' => false, 'error' => lang('The request was not found.'));
+    }
+
     $row = pg_design_ai_request((int) $request_id);
     $now = time();
     $why = pg_design_ai_console_answer_check($row, $user, (string) $call_id, $now);

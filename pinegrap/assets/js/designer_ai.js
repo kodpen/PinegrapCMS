@@ -1420,8 +1420,7 @@
             '<div class="sd-ai-prop-btns">' +
                 '<button type="button" class="sd-ai-btn-primary" data-act="console-session">' + esc(t('console_session')) + '</button>' +
                 '<button type="button" class="sd-ai-btn-ghost" data-act="console-once">' + esc(t('console_once')) + '</button>' +
-                '<span class="sd-ai-sp"></span>' +
-                '<button type="button" class="sd-ai-btn-ghost" data-act="console-no">' + esc(t('console_no')) + '</button>' +
+                '<button type="button" class="sd-ai-btn-ghost sd-ai-ask-no" data-act="console-no">' + esc(t('console_no')) + '</button>' +
             '</div>' +
             '<small>' + esc(t('console_ends')) + '</small>' +
             '</div>';

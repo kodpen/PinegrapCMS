@@ -275,6 +275,11 @@ function test_designer_ai_console_loop_hooks()
 
 	$console = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_console.php');
 	pg_assert_contains("held_until = 0, claimed_at = '\" . \$now . \"'", $console, 'an answer ends the hold and is not stale');
+
+	// The panel action runs before the Workspace is loaded: the answer
+	// loads it before it builds the tool message.
+	$answer = substr($console, strpos($console, 'function pg_design_ai_console_answer('), 2000);
+	pg_assert_true(strpos($answer, 'if (!pg_design_ai_workspace())') < strpos($answer, 'ws_ai_tool_message((string)'), 'the Workspace is loaded first');
 }
 
 function test_designer_ai_console_studio_answers()
