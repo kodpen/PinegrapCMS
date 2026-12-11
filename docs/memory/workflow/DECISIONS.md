@@ -382,6 +382,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-208.md: What is taken, and what is the architect's part?
 - decisions-made-product-208.md: What is not taken, and why?
 - decisions-made-product-208.md: What comes later?
+- decisions-made-product-209.md: What did the owner ask? (owner, 2026-12-11, agent channel message 1603)
 - decisions-made-product-21.md: Clearing the performance log follows the activity log's rule (2026-11-03, #5843)
 - decisions-made-product-21.md: The Migration screen carries classic content only (2026-11-03, #6006)
 - decisions-made-product-21.md: The dashboard has no Subscriptions card (2026-11-03)
