@@ -65,3 +65,15 @@ function test_recurring_job_holiday_read_drops_twin_rows()
 	pg_assert_same(array('c@x' => 5), $clean['keep']);
 	pg_assert_same(array(), $clean['twins']);
 }
+
+// The copy is made as the person who set the repeat while they are on the
+// team; once they left, as the newest copy's first assignee still on it;
+// with nobody left, as nobody, and the series stops (#14887).
+function test_recurring_job_actor_after_the_setter_left()
+{
+	pg_assert_same(1, ws_recurrence_actor_id(1, array(4, 9), array(1, 4, 9)), 'the setter while on the team');
+	pg_assert_same(4, ws_recurrence_actor_id(1, array(4, 9), array(4, 9)), 'the first assignee still on the team');
+	pg_assert_same(9, ws_recurrence_actor_id(1, array(7, '9', 4), array(4, 9)), 'in the order of the assignees, ids read as numbers');
+	pg_assert_same(0, ws_recurrence_actor_id(1, array(7), array(4, 9)), 'nobody left on the team');
+	pg_assert_same(0, ws_recurrence_actor_id(0, array(), array(4)), 'no setter, nobody assigned');
+}
