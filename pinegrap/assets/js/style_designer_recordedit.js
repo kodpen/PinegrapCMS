@@ -931,7 +931,11 @@ StyleDesigner.definePart('recordedit', function (K) {
         }
         if (!el) { el = d.createElement('div'); el.id = 'pg-re-foot'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', _sdT('Changes to the record')); d.body.appendChild(el); }
         el.className = R.mode;
-        el.innerHTML = footHtml();
+        // Written again only when it changes: a panel field's change event
+        // and a frame's focus-out (both on the mousedown of a click on the
+        // bar) redraw it, and a new button under the pointer takes no click.
+        var h = footHtml();
+        if (el._pgReH !== h) { el.innerHTML = h; el._pgReH = h; }
         d.documentElement.style.setProperty('--pg-re-h', el.offsetHeight + 'px');
     }
 
