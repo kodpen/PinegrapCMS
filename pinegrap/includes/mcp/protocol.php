@@ -404,7 +404,7 @@ function pg_mcp_instructions_tools($compact, $money = true) {
 	if ($compact) {
 
 		return 'Each API endpoint is a tool: find it with tools_find, read it with tools_describe, run it with tools_read or tools_write; '
-			. ($money ? 'one that moves money is listed and called by its own name.' : 'moving money is not on this connection: the person does it in the site\'s panel.');
+			. ($money ? 'one that moves money is listed and called by its own name.' : 'moving money is left to the person, in the site\'s panel.');
 
 	}
 

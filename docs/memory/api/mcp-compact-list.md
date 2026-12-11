@@ -25,7 +25,7 @@ description: The MCP server's compact list (mcp_compact.php, AG7): guide_read, t
 
 ## What do the opening instructions say there?
 - `pg_mcp_instructions_tools(true)` swaps the "Each tool is an endpoint" sentence for how the four tools are used: 3,042 bytes in the test setup, limit 3,072.
-- For an OAuth connection (`pg_mcp_money_open()` false) its last clause says moving money is not on this connection and the person does it in the panel, rather than that money tools are listed by name, which that caller never gets (fixed in the hunt of the skills over MCP).
+- For an OAuth connection (`pg_mcp_money_open()` false) its last clause says moving money is left to the person, in the panel, rather than that money tools are listed by name, which that caller never gets (fixed in the hunt of the skills over MCP).
 
 ## Where does a person find it?
 - On Application Access, the MCP with sign-in guide's second step, "Or the compact address, for AI assistants" (the file address, `pg_oauth_mcp_compact_addresses()[1]`), since AA3.
