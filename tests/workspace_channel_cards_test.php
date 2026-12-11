@@ -42,7 +42,7 @@ function test_workspace_channel_cards_task_card_markup()
 	pg_assert_contains('<span class="ws-card-tile"><i class="bi bi-check2-square" aria-hidden="true"></i></span>', $tasks, 'the task tile');
 	pg_assert_contains('<span class="ws-card-num ws-task-number">', $tasks, 'the number before the title');
 	pg_assert_contains('<div class="ws-card-pills">', $tasks, 'status and priority as pills');
-	pg_assert_contains('pg-pill pg-tone-rose ws-task-priority', $tasks, 'a high priority rose');
+	pg_assert_contains("'<span class=\"pg-pill ' . ((\$task['priority'] === 'urgent') ? 'pg-tone-rose' : 'pg-tone-amber') . ' ws-task-priority\">'", $tasks, 'urgent rose, high amber');
 	pg_assert_contains('<div class="ws-card-foot">', $tasks, 'the shared foot');
 	pg_assert_false(strpos($tasks, 'ws-task-card-actions') !== false, 'the old action row is gone');
 }

@@ -18,7 +18,7 @@ description: A channel's e-mail, poll, approval and task cards since WC1: the sh
 ## Which foot does each other card get?
 - Poll: count, the voter's plain buttons, Close (ghost, "Close" named "Close the poll"), the asker's menu. Rows: [[poll-box]].
 - Approval (`PGWsApprovals.footKeys()`): Approve (`pg-button-fill`, the one filled button of the cards) and Reject (quiet) for the people asked, See the result once decided, "⋯" with Take back or Close. No foot when none applies. The quiet lines: who asked and the rule; the count; the closing time or outcome.
-- Task (`ws_task_card_foot_buttons()`): Start ("Begin", named "Start work") while to do, Done ("Done", named "Mark done") while open, both only for a reader who may change it; Open ("Open it", named "Open task") always. Number before the title, due date and people in the quiet line, status (gray) and high or urgent priority (rose) as `pg-pill`s.
+- Task (`ws_task_card_foot_buttons()`): Start ("Begin", named "Start work") while to do, Done ("Done", named "Mark done") while open, both only for a reader who may change it; Open ("Open it", named "Open task") always. Number before the title, due date and people in the quiet line, status (gray) and priority as `pg-pill`s, high amber and urgent rose (`side-stripe-hunt.md`).
 
 ## The checklist line?
 - `.ws-msg-body .ws-check` does not wrap: the label takes the room, its "make a task" button and the ticker's name keep their size. A task's own checklist in its drawer keeps its own rules.
