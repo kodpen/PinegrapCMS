@@ -551,7 +551,17 @@ if (!$_POST) {
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
         exit();
     }
-    
+
+    // A file with only its headings (or blank rows) has nothing to import:
+    // it is refused with that reason instead of "0 users were imported" as
+    // a success.
+    if (!$users_to_be_imported) {
+        $liveform->mark_error('file', h(lang('The file has no rows under its headings, so no user was imported.')));
+
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
+        exit();
+    }
+
     $contact_column_list = '';
 
     // Build list of contact column names for database query.
