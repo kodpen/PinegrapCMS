@@ -322,3 +322,28 @@ function test_theme_picker_css_look_and_palette_names_wrap()
 	pg_assert_contains('white-space: normal;', $rule);
 	pg_assert_contains('overflow-wrap: anywhere;', $rule);
 }
+
+// The fold's count reads as many looks and palettes as its "All" chips:
+// it said "17 looks, 34 palettes" over chips reading "All 18" and "All 35",
+// leaving out "No theme" and "Bootstrap", which the chips count.
+function test_theme_picker_js_fold_count_matches_all_chips()
+{
+	$out = theme_picker_js_test_run(
+		"var fake = function () { return { innerHTML: '', className: '', addEventListener: function () {}, querySelectorAll: function () { return []; }, appendChild: function () {} }; };\n"
+		. "var doc = { createElement: fake };\n"
+		. "var host = fake(); host.ownerDocument = doc;\n"
+		. "var p = window.PGThemePicker.mount(host, { catalog: C, look: 'elegant', palette: 'terracotta', width: 'drawer', open: true, own: true, head: false, texts: { foldCount: '{looks}|{palettes}' } });\n"
+		. "var h = p.element.innerHTML;\n"
+		. "var fold = /pgtp-quiet\">(\\d+)\\|(\\d+)</.exec(h);\n"
+		. "var all = function (kind) { var m = new RegExp('data-pgtp-chip=\"' + kind + '\" data-key=\"all\">[^<]*<span class=\"pgtp-seg-count\">(\\\\d+)').exec(h); return m ? +m[1] : -1; };\n"
+		. "return { fold: fold ? [+fold[1], +fold[2]] : null, chips: [all('look'), all('palette')] };"
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true(is_array($out['fold']), 'the fold carries its count');
+	pg_assert_true($out['chips'][0] > 0 && $out['chips'][1] > 0, 'the "All" chips carry their counts');
+	pg_assert_same($out['chips'], $out['fold'], 'the fold counts what the "All" chips count');
+}
