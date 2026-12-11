@@ -47,11 +47,10 @@ function test_shipping_method_day_sets_are_named_groups()
 {
 	$src = commerce_form_group_names_source('includes/forms/shipping_method_form.php');
 
-	foreach (array('Handling on', 'Ships on', 'Available on') as $heading) {
-		pg_assert_contains('role="group" aria-label="\' . h(lang(\'' . $heading . '\')) . \'"', $src, $heading . ' names its day boxes');
+	foreach (array('available_on' => 'Available on', 'ship_days' => 'Ships on', 'handle_days' => 'Handling on') as $id => $heading) {
+		pg_assert_contains('id="' . $id . '_label">\' . lang(\'' . $heading . '\') . \'</h3>', $src, 'the ' . $heading . ' heading is the group label');
+		pg_assert_contains('role="group" aria-labelledby="' . $id . '_label" aria-describedby="' . $id . '_help"', $src, $heading . ' names its day boxes and says what they do');
 	}
-	pg_assert_contains('<h3 class="pg-group-label mb-3">\' . lang(\'Handling on\') . \'</h3>', $src, 'the Handling on heading is the group label');
-	pg_assert_contains('<h3 class="pg-group-label mt-5 mb-3">\' . lang(\'Ships on\') . \'</h3>', $src, 'the Ships on heading is the group label');
 }
 
 function test_shipping_method_rate_tiers_and_rate_boxes_are_named_groups()

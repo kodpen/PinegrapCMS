@@ -3715,6 +3715,7 @@
     "Shown to everyone who answers, whatever the score.": "Puanı ne olursa olsun yanıtlayan herkese gösterilir.",
     "Shown to staff only: when their comment is published.": "Yalnızca yetkililere gösterilir: yorumlarının ne zaman yayımlanacağı.",
     "Shown to the customer on the product page. Left empty, the name is shown.": "Müşteriye ürün sayfasında gösterilir. Boş bırakılırsa ad gösterilir.",
+    "Shown under the name at checkout, such as the delivery time.": "Ödeme adımında adın altında görünür; örneğin teslim süresi.",
     "Shown under the question as the store's answer. Leave it empty to remove the answer.": "Sorunun altında mağazanın yanıtı olarak gösterilir. Yanıtı kaldırmak için boş bırakın.",
     "Shown under the review, with the date it was written.": "Değerlendirmenin altında, yazıldığı tarihle gösterilir.",
     "Shown when": "Şu durumda gösterilir",
