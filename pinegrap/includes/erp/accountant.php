@@ -868,6 +868,82 @@ function erp_accountant_collect($from, $to, $options = array())
     return array('sheets' => $sheets, 'documents' => $files, 'expenses' => $expense_files, 'summary' => $summary);
 }
 
+/**
+ * The Accountant screen's Summary tab from erp_accountant_collect()'s
+ * summary: a card a kind of document the pack's Summary sheet has (sales,
+ * sales returns, purchases, purchase returns, expenses when the expenses
+ * are there), and the VAT result. Amounts are in the base currency and
+ * leave the cancelled documents out, as the sheet does. Pure.
+ *
+ * @param array $summary  erp_accountant_collect()['summary']
+ * @param array $options  net_withholding (bool): the VAT withheld on sales
+ *                        comes off the difference (erp_vat_net_withholding())
+ * @return array ['empty' => bool, 'has_tax2' => bool, 'cancelled' => int,
+ *               'cards' => list of key, title, icon, tone, count, net, vat,
+ *               tax2, total; 'result' => calculated, deductible, withheld
+ *               (0 unless it comes off), difference, net_withholding]
+ */
+function erp_accountant_screen_summary($summary, $options = array())
+{
+    $summary = is_array($summary) ? $summary : array();
+    $net_withholding = !empty($options['net_withholding']);
+    $kinds = array(
+        'sales' => array(lang('Sales invoices'), 'bi-receipt', 'teal'),
+        'sales_return' => array(lang('Sales returns'), 'bi-arrow-return-left', 'amber'),
+        'purchase' => array(lang('Purchase invoices'), 'bi-bag', 'blue'),
+        'purchase_return' => array(lang('Returns to suppliers'), 'bi-arrow-return-right', 'violet'),
+        'expense' => array(lang('Expenses'), 'bi-wallet2', 'rose'),
+    );
+
+    $cards = array();
+    $documents = 0;
+    $has_tax2 = false;
+
+    foreach ($kinds as $key => $kind) {
+        // Expenses are a kind only where the expenses are there: the sheet
+        // leaves them out otherwise, and so does the screen.
+        if (!isset($summary[$key]) || !is_array($summary[$key])) {
+            continue;
+        }
+
+        $card = array(
+            'key' => $key,
+            'title' => $kind[0],
+            'icon' => $kind[1],
+            'tone' => $kind[2],
+            'count' => (int) ($summary[$key]['count'] ?? 0),
+            'net' => (int) ($summary[$key]['net'] ?? 0),
+            'vat' => (int) ($summary[$key]['vat'] ?? 0),
+            'tax2' => (int) ($summary[$key]['tax2'] ?? 0),
+            'total' => (int) ($summary[$key]['total'] ?? 0),
+        );
+
+        $documents += $card['count'];
+        $has_tax2 = $has_tax2 || ($card['tax2'] !== 0);
+        $cards[] = $card;
+    }
+
+    $cancelled = (int) ($summary['cancelled'] ?? 0);
+    $calculated = (int) ($summary['output_vat'] ?? 0);
+    $deductible = (int) ($summary['input_vat'] ?? 0);
+    $withheld = $net_withholding ? (int) ($summary['withholding_sales'] ?? 0) : 0;
+
+    return array(
+        'empty' => ($documents === 0) && ($cancelled === 0),
+        'has_tax2' => $has_tax2,
+        'cancelled' => $cancelled,
+        'cards' => $cards,
+        'result' => array(
+            'calculated' => $calculated,
+            'deductible' => $deductible,
+            'withheld' => $withheld,
+            // erp_vat_difference()'s sum, with the rule passed in.
+            'difference' => $calculated - $withheld - $deductible,
+            'net_withholding' => $net_withholding,
+        ),
+    );
+}
+
 /* --------------------------------------------------------------- workbook */
 
 /**
