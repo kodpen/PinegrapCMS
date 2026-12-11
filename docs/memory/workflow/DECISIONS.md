@@ -389,6 +389,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-21.md: Panel transitions are light (2026-11-03, #6080)
 - decisions-made-product-21.md: Panel pages may enter the back/forward cache (2026-11-03, #6081)
 - decisions-made-product-21.md: WebP at the own address behind a CDN nobody confirmed (2026-11-03, #6144)
+- decisions-made-product-210.md: May an AI app connected by sign-in make a voice message? (owner, 2026-12-12, agent channel poll 105, message 1654)
 - decisions-made-product-22.md: DataTables leaves the panel; a Pinegrap table driver replaces it (2026-11-03)
 - decisions-made-product-22.md: How a list behaves under the driver (owner, 2026-11-03, `ui/list-table-rollout.md`)
 - decisions-made-product-23.md: Page cache: a page with both an experiment and audience conditions (#6238, architect, 2026-11-03)
@@ -1092,6 +1093,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/application-access-overview.md: Application Access (api_settings.php) as a whole after its redraw (#10745 to #11203): who may reach the site, the decisions that bind it, its parts by label, which file holds what, how a part is added
 - api/channel-api-not-built.md: What of channels and their agents has no API route, on purpose or by its nature (comparison 2026-11-15): private channel opened by an admin, templates, guest links, settings cards
 - api/claude-connect-button.md: The "Connect to Claude" button on the panel's OAuth connection guide: Claude's install link with the site's name and MCP file address, who sees it, the https rule
+- api/claude-connector-form-open.md: Open before the owner submits Claude's connector form (2026-12-11): the partner note on URL pattern, the voice tool against the AI media acknowledgment, the icon, the test account
 - api/claude-connector-listing.md: A connector listing in Claude's directory for a server whose address is each customer's own: Anthropic's pages (2026-11-17), the form (2026-12-08), the URL pattern, sign-in, what is asked of Anthropic
 - api/claude-console-agents.md: Claude Console's agents (Claude Managed Agents) as Anthropic's pages state them (read 2026-11-20): MCP and vault credentials, the sandbox, waking a session, long runs; what was not found
 - api/claude-plugin-census.md: Claude plugin bundle as Anthropic's pages state it (re-read 2026-12-08): folder and manifest, directory checks, publishing, which Claude app loads what, how a bundle asks for a site's address
