@@ -25,9 +25,11 @@ priority: 6
 - The classic sample site: `english_default` and every version, as today, whatever the language.
 - A backup, the command line and Docker: as today.
 
-## What waits for the owner?
-- Before IB7: what `PG_INSTALL_STARTER=turkish_default` answers on the command line once the folder is gone. Asked by a poll when IB6 has landed.
-- Not asked, not built: a country field on the installer.
+## What does the old starter name answer on the command line?
+- Owner (2026-12-11, poll 101, `workflow/decisions-made-product-206.md`): `PG_INSTALL_STARTER=turkish_default` is accepted as an old name once the folder is gone. The classic sample site of `english_default` is installed with the software language Turkish: what the screen gives for Turkish with the classic sample site.
+- `PG_INSTALL_LANGUAGE` wins when it is set. The output gains one line: the name is an old one and the sample content is English. The run does not fail for it; the help text names `english_default` alone.
+- A `turkish_default` folder that is still in `data/backups` is loaded as today.
+- Not asked, not built: a country field on the installer; the new path on the command line.
 
 ## What is not built?
 - A dump for any language; a change to a running site, a restored backup or their `data/backups` folders; the classic site's removal; the starter's sample products, contacts, calendars, orders and files on the new path.
