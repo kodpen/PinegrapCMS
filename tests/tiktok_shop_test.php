@@ -414,3 +414,21 @@ function test_tiktok_shop_setup_names_the_privacy_rule()
 	pg_assert_contains('within 30 days after the authorization ends', $last, 'TikTok\'s clause');
 }
 
+
+// The order pull reads Get Order List and Get Order Detail (Order
+// Information) and the shipment calls Get Package Detail and Ship Package
+// (Fulfillment Basic): a seller following the setup turns both on.
+function test_tiktok_shop_setup_names_the_order_and_fulfillment_scopes()
+{
+	$scopes = '';
+
+	foreach (pg_tiktok_shop_provider()['setup'] as $step) {
+		if (strpos($step, 'Enable API') !== false) {
+			$scopes = $step;
+		}
+	}
+
+	pg_assert_contains('Order Information', $scopes, 'the scope of the order pull');
+	pg_assert_contains('Fulfillment Basic', $scopes, 'the scope of the shipment report');
+	pg_assert_contains('Logistics Basic', $scopes, 'the scope of the warehouses and shipping providers');
+}

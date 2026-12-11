@@ -450,3 +450,18 @@ function test_tiktok_shop_order_shipping_on_a_package_that_is_not_cancelled()
 	pg_assert_same(299, $packages[0]['shipping_cost']);
 	pg_assert_same(0, $packages[1]['shipping_cost']);
 }
+
+// A package of a partly shipped order whose first item was cancelled keeps
+// the status of the items it still holds: read from the cancelled item, the
+// whole package came in CANCELLED and its local order was cancelled while
+// TikTok still waits for it to ship.
+function test_tiktok_shop_package_status_skips_a_cancelled_item()
+{
+	$cancelled = array('display_status' => 'CANCELLED', 'package_status' => 'CANCELLED');
+	$waiting = array('display_status' => 'AWAITING_SHIPMENT', 'package_status' => 'TO_FULFILL');
+
+	pg_assert_same('AWAITING_SHIPMENT', pg_tiktok_shop_package_status('PARTIALLY_SHIPPING', array($cancelled, $waiting)));
+	pg_assert_same('IN_TRANSIT', pg_tiktok_shop_package_status('PARTIALLY_SHIPPING', array($cancelled, array('display_status' => 'IN_TRANSIT', 'package_status' => 'FULFILLING'))));
+	pg_assert_same('CANCELLED', pg_tiktok_shop_package_status('PARTIALLY_SHIPPING', array($cancelled, $cancelled)));
+	pg_assert_same('AWAITING_SHIPMENT', pg_tiktok_shop_package_status('PARTIALLY_SHIPPING', array($waiting, $cancelled)));
+}
