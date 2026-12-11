@@ -32,3 +32,13 @@ function test_messages_surveys_edit_enter_saves()
 
 	pg_assert_true((bool) preg_match('/id="fs_form">\s*\'\s*\.\s*get_token_field\(\)\s*\.\s*\'\s*<button type="submit" name="submit_save" value="1"/', $source), 'the first submit button of the form is Save');
 }
+
+// The preview is an e-mail drawn in light colours: in the dark theme its
+// dark text stood on the dark box, unreadable; and the eleven NPS buttons
+// ran out of the status column (the page scrolled sideways at 390 px).
+function test_messages_surveys_edit_preview_box()
+{
+	$source = messages_surveys_screen_test_source('edit_feedback_survey.php');
+
+	pg_assert_contains('<div class="pg-card-inner p-4 overflow-x-auto" data-bs-theme="light" style="color-scheme:light;background:var(--pg-surface-1)" aria-hidden="true">\' . $fs_previews', $source, 'light, and scrolls in its box');
+}
