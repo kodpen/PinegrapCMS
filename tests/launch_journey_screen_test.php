@@ -37,3 +37,19 @@ function test_launch_journey_screen_golive_line_wraps()
 	pg_assert_true((bool) preg_match('/\.pg-dash-golive \.pg-gather-line \{[^}]*white-space: normal;/', $css), 'the line breaks');
 	pg_assert_true((bool) preg_match('/\.pg-dash-golive \.pg-gather-line > span:not\(\.pg-gather-line-end\) \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere;/', $css), 'its text shrinks and breaks a long word');
 }
+
+// "Fix" on a step done in Site Settings opened the settings over the go-live
+// check, which stayed open behind them: once the step was fixed and Site
+// Settings closed, the check still listed it. The check closes first, then
+// the settings open, and "Ready to go live?" reads the check anew.
+function test_launch_journey_screen_golive_fix_closes_check()
+{
+	$js = launch_journey_screen_test_js();
+
+	pg_assert_contains('function golivegroup(title, rows, labels, leave)', $js, 'a group knows how to leave the dialog');
+	pg_assert_contains('golivegroup(labels.must, golive.must, labels, leave)', $js, 'must be fixed');
+	pg_assert_contains('golivegroup(labels.worth, golive.worth, labels, leave)', $js, 'worth a look');
+	pg_assert_true((bool) preg_match('/if \(step\.url\.charAt\(0\) === "#"\) \{\s*fix\.addEventListener\("click", function \(event\) \{\s*event\.preventDefault\(\);\s*leave\(step\.url\);/', $js), 'a settings address leaves the dialog first');
+	pg_assert_contains('pgUI.dialog.hide(parts.root).then(function () {', $js, 'the settings open once the dialog has closed');
+}
+

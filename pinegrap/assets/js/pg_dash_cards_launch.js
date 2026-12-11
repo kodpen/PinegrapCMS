@@ -182,8 +182,9 @@
     }
 
     // One group of the go-live check: a heading and its gathered lines,
-    // each with "Fix" or its own action, or "Nothing to fix".
-    function golivegroup(title, rows, labels) {
+    // each with "Fix" or its own action, or "Nothing to fix". A "Fix" to a
+    // Site Settings section (a #settings address) leaves the dialog first.
+    function golivegroup(title, rows, labels, leave) {
         var el = pgDash.el;
         var group = el("section", "pg-dash-golive-group");
         group.appendChild(el("h3", "pg-dash-golive-title", title));
@@ -204,6 +205,12 @@
             var fix = el("a", "pg-button pg-button-quiet pg-button-sm", words);
             fix.href = step.url;
             fix.setAttribute("aria-label", words + ": " + step.name);
+            if (step.url.charAt(0) === "#") {
+                fix.addEventListener("click", function (event) {
+                    event.preventDefault();
+                    leave(step.url);
+                });
+            }
             end.appendChild(fix);
             line.appendChild(end);
             gather.appendChild(line);
@@ -228,9 +235,18 @@
             closeLabel: labels.close
         });
 
+        // Site Settings opened over the check left it open behind them with
+        // the step still listed once fixed: the check closes, then the
+        // settings open; closing them draws the card, and its check, anew.
+        var leave = function (url) {
+            pgUI.dialog.hide(parts.root).then(function () {
+                window.location.hash = url;
+            });
+        };
+
         var check = el("div", "pg-dash-golive");
-        check.appendChild(golivegroup(labels.must, golive.must, labels));
-        check.appendChild(golivegroup(labels.worth, golive.worth, labels));
+        check.appendChild(golivegroup(labels.must, golive.must, labels, leave));
+        check.appendChild(golivegroup(labels.worth, golive.worth, labels, leave));
         parts.body.appendChild(check);
 
         var confirm = el("div", "pg-dash-golive-confirm");
