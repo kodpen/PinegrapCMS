@@ -378,3 +378,29 @@ function test_workspace_agent_brief_reach_refused()
 	pg_assert_true($check < strpos($brief, 'ws_agent_brief($agent'), 'before the brief is written');
 	pg_assert_contains("api_fail(403, 'forbidden'", (string) substr($brief, (int) $check, 400));
 }
+
+// A task run's or a flow job's answer or fail that finds the request closed
+// meanwhile (a retried call, a second run, a person's Stop) answers 409
+// closed, as the channel answer does, never 200 for a close it did not make.
+function test_workspace_agent_queue_task_and_job_race_answers_closed()
+{
+	$task = workspace_agent_queue_test_source('ws_api_agent_task_answer');
+	$closed = strpos($task, 'if (!ws_task_delegation_answer(');
+
+	pg_assert_true($closed !== false, 'the task answer checks the close');
+	pg_assert_contains("api_fail(409, 'closed'", (string) substr($task, (int) $closed, 200));
+
+	$job = workspace_agent_queue_test_source('ws_assist_agent_api_answer');
+	$closed = strpos($job, 'if (!ws_assist_claude_answer(');
+
+	pg_assert_true($closed !== false, 'the job answer checks the close');
+	pg_assert_contains("api_fail(409, 'closed'", (string) substr($job, (int) $closed, 200));
+	pg_assert_contains('return true;', workspace_agent_queue_test_source('ws_assist_claude_answer'));
+
+	$fail = workspace_agent_queue_test_source('ws_assist_agent_api_fail');
+	$closed = strpos($fail, 'if (!ws_ai_finish_fail(');
+
+	pg_assert_true($closed !== false, 'the job fail checks the close');
+	pg_assert_contains("api_fail(409, 'closed'", (string) substr($fail, (int) $closed, 200));
+	pg_assert_contains('return $closed;', workspace_agent_queue_test_source('ws_ai_finish_fail'));
+}
