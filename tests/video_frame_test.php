@@ -516,6 +516,13 @@ function test_video_frame_waits_for_a_slot()
 	pg_video_frame_waited($root . '/none.mp4', 2, 320, $directory, 5000, function ($ms) use (&$pauses) { $pauses++; });
 	pg_assert_same(0, $pauses, 'no frame to be had: no wait');
 
+	// A cache folder that cannot be written is busy for good: no wait.
+	$blocked = $root . '/blocked';
+	file_put_contents($blocked, '');
+	$pauses = 0;
+	pg_assert_same('busy', pg_video_frame_waited($video, 3, 320, $blocked, 5000, function ($ms) use (&$pauses) { $pauses++; })['status'], 'unwritable cache: busy');
+	pg_assert_same(0, $pauses, 'and answered at once');
+
 	pg_image_derivative_remove_tree($root, microtime(true) + 10);
 }
 

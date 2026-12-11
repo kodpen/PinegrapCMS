@@ -650,7 +650,8 @@ function pg_video_frame($path, $key, $width, $directory = null)
  * for an encode slot. A list asks for six frames at once and a server has
  * two slots (pg_image_encode_slot_count()): answered busy at once, the
  * other four were a 503 that an img takes as an error, so a folder of new
- * videos showed most of them as file icons until it was opened again.
+ * videos showed most of them as file icons until it was opened again. A
+ * cache folder that cannot be written is answered at once.
  *
  * @param string        $path      the video on this disk
  * @param int|string    $key       the cache folder's name (files.id)
@@ -662,13 +663,17 @@ function pg_video_frame($path, $key, $width, $directory = null)
  */
 function pg_video_frame_waited($path, $key, $width, $directory = null, $limit_ms = 8000, $pause = null)
 {
+    $directory = ($directory === null) ? pg_image_derivative_directory() : (string) $directory;
+    $folder = rtrim($directory, '/\\') . '/' . $key;
     $step = 250;
     $waited = 0;
 
     while (true) {
         $frame = pg_video_frame($path, $key, $width, $directory);
 
-        if (($frame['status'] !== 'busy') || (($waited + $step) > (int) $limit_ms)) {
+        // A folder that cannot be written is busy until someone fixes it:
+        // answered at once, not after the wait.
+        if (($frame['status'] !== 'busy') || (($waited + $step) > (int) $limit_ms) || !pg_dir_writable($folder)) {
             return $frame;
         }
 
