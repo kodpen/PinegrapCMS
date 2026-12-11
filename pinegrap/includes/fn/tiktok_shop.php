@@ -1531,10 +1531,14 @@ function pg_tiktok_shop_package_status($order_status, $lines)
     $cancelled = (bool) $lines;
     $package_status = '';
 
+    // The package's status is read from an item it still holds: a cancelled
+    // item's own may say CANCELLED while the package goes on.
     foreach ($lines as $line) {
-        if (strtoupper(pg_tiktok_shop_text($line, 'display_status')) !== 'CANCELLED') {
-            $cancelled = false;
+        if (strtoupper(pg_tiktok_shop_text($line, 'display_status')) === 'CANCELLED') {
+            continue;
         }
+
+        $cancelled = false;
 
         if ($package_status === '') {
             $package_status = strtoupper(pg_tiktok_shop_text($line, 'package_status'));
