@@ -211,3 +211,20 @@ function pg_rec_site_record_link($record_id)
 
     return pg_rec_site_designer_link($user, $page_id, $record_id, $back);
 }
+
+/**
+ * The link of a record's "Edit record" placed by a design (^^__edit_url^^):
+ * the designer on the page and record where the person may change the page
+ * there, else the panel's Edit Submitted Form screen, as the record's own
+ * pencil chip. Pure.
+ *
+ * @param string $designer_url pg_rec_site_record_link(), '' for none
+ * @param string $panel_url    the panel's edit screen, '' for none
+ * @return string unescaped
+ */
+function pg_rec_site_edit_url($designer_url, $panel_url)
+{
+    $designer_url = (string) $designer_url;
+
+    return ($designer_url !== '') ? $designer_url : (string) $panel_url;
+}

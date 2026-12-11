@@ -4118,6 +4118,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     // The record's values as stored, for the links to another page (the
     // list there compares stored values, not a translation).
     $custom_source = array();
+    $panel_edit_url = '';
+    $designer_url = '';
     if (!$found_and_allowed) {
         // No record, or one this visitor may not see. Only the widget's own
         // state answers; every field identifier is left unanswered and swept,
@@ -4198,6 +4200,12 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         $new_account_note  = ($new_account_email !== '')
             ? pg_cf_new_account_password_note($new_account_link, pg_cf_new_account_for_submitter()) : '';
 
+        // The record's edit link, for whoever may edit this form's
+        // submissions: the designer on this page and record where the
+        // person may change the page there, else the panel's screen.
+        $panel_edit_url = pg_sw_can_edit_submitted_forms($custom_form_page_id)
+            ? pg_sw_backend_edit_url('edit_submitted_form.php', (int)$form_row['id']) : '';
+        $designer_url = ($panel_edit_url !== '') ? pg_rec_site_record_link((int)$form_row['id']) : '';
         $extra = array(
             'form_item_view'         => $self_url !== '' ? $self_url : '#',
             'submitted_form_id'      => (string)$form_row['id'],
@@ -4208,10 +4216,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
             '__new_account_password' => h($new_account_note),
             // Empty unless the link is live and the viewer sent the form.
             '__new_account_set_password_url' => h($new_account_link),
-            // The record's edit screen, for whoever may edit this form's
-            // submissions (the legacy form item view's Edit button).
-            '__edit_url'             => pg_sw_can_edit_submitted_forms($custom_form_page_id)
-                                            ? h(pg_sw_backend_edit_url('edit_submitted_form.php', (int)$form_row['id'])) : '',
+            // A design's own Edit button gives the pencil chip's link.
+            '__edit_url'             => h(pg_rec_site_edit_url($designer_url, $panel_edit_url)),
         );
 
         // The record's allow-listed values (widgets_entity_fields.php): the
@@ -4279,10 +4285,9 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     // button of its own: the designer on this page and record where the
     // person may change the page there, else the panel's screen.
     if ($flags['can_edit'] && strpos($loop_template . $static_html, '^^__edit_url^^') === false) {
-        $designer_url = pg_rec_site_record_link((int)$form_row['id']);
         $rendered = ($designer_url !== '')
             ? pg_sw_add_edit_chip($rendered, $designer_url, lang('Edit record'), 'forms')
-            : pg_sw_add_edit_chip($rendered, pg_sw_backend_edit_url('edit_submitted_form.php', (int)$form_row['id']), lang('Edit the record'), 'forms');
+            : pg_sw_add_edit_chip($rendered, $panel_edit_url, lang('Edit the record'), 'forms');
     }
     if ($static === '') return _pg_sw_resolve_visibility($rendered, $flags);
     return _pg_sw_resolve_visibility(str_replace('<!--pg-loop-slot-->', $rendered, $static), $flags);

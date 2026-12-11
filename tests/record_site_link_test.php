@@ -98,3 +98,17 @@ function test_record_site_designer_wiring()
 	// The Preview is a window of its own: it opens from a click on the toast's button, never on load.
 	pg_assert_contains("esc(_sdT('Edit this record\\'s content')) + '</button></div>', 'info', 0);", $src);
 }
+
+// A design's own Edit button (^^__edit_url^^) gives the record chip's link:
+// the designer where the person may change the page there, else the panel.
+function test_record_site_edit_url()
+{
+	$panel = '/software/edit_submitted_form.php?id=42';
+	$studio = '/software/edit_system_style.php?id=3&page=7&record=42';
+	pg_assert_same($studio, pg_rec_site_edit_url($studio, $panel), 'the designer first');
+	pg_assert_same($panel, pg_rec_site_edit_url('', $panel), 'no designer link: the panel screen');
+	pg_assert_same('', pg_rec_site_edit_url('', ''), 'no link at all');
+
+	$widgets = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
+	pg_assert_contains("'__edit_url'             => h(pg_rec_site_edit_url(\$designer_url, \$panel_edit_url)),", $widgets, 'the design\'s Edit button follows the record link');
+}
