@@ -25,4 +25,4 @@ description: Ease round ER6 of Create and Edit Product Group: "Products to Inclu
 - The first-visit guided tour covers the screen at first open (by design of the tours).
 - The rest of the form (information, catalog display, image, SEO cards) was not reworked.
 
-Related: docs/memory/ui/product-group-shared-form.md, docs/memory/plans/panel-ease-rounds.md
+Related: docs/memory/ui/product-group-shared-form.md, docs/memory/ui/panel-ease-round-rules.md

@@ -28,6 +28,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 - Never style every child of a `:has()` element (`X:has(…) > *`, `> :not(…)`, `X:has(…) *`): Chromium then restyles the whole document on each DOM insertion; put the `:has()` on the subject (`css-has-whole-document-restyle.md`, `tests/css_has_restyle_test.php`).
 - Build a panel screen from look A's recipes and `--pg-*` tokens; a screen's own class only places things. A part the Design examples screen lacks is asked of the architect in the agent channel and not built first (`workflow/screen-described-in-plan.md`); `tools/check_look.php` lets sizes, weights and colours outside the recipes only fall (`look-check.md`, `look-type-and-recipes.md`).
 - Draw whatever a step adds to the panel with look A's buttons (`pg-button`, `pg-icon-button`) and its segmented control (`pg-seg`) for tabs: no `btn btn-…`, `nav-tabs`, `nav-pills` or `nav-underline` in an added line; the count of them goes into the look's closing message (`look-new-parts.md`).
+- Make a screen easier without changing what it saves: name each card by what it holds, fold what few change, one line of help a field with the rest behind "How does this work?", and pin the posted field names with a test; a shared key is never reworded (`panel-ease-round-rules.md`).
 <!-- key-rules:end -->
 
 ## Clusters

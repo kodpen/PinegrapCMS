@@ -5,7 +5,8 @@ module: files
 ---
 
 ## How is Edit File laid out?
-- The design file screens' row (`pg_design_file_form_layout()`, `includes/forms/design_file_form.php`; `ui/edit-screen-wide-layout.md`), since #6740. Form column: Main Informations (file name), File Content (the code editor, for a viewable type), Description, Convert (SVG to raster, or a .webp copy). Sticky status column: the preview card (image, PDF, video, audio, icon) or the missing-file note, Summary, File Access Control (folder, Design File for a designer), Where is it used?. Sticky save bar: Save & Return, Save, Duplicate, Delete.
+- The design file screens' row (`pg_design_file_form_layout()`, `includes/forms/design_file_form.php`; `ui/edit-screen-wide-layout.md`), since #6740. Form column: File name, File Content (the code editor, for a viewable type), Description, Convert (SVG to raster, or a .webp copy).
+- Sticky status column: the preview card (image, PDF, video, audio, icon) or the missing-file note, Summary, File Access Control (folder, Design File for a designer), Where is it used?. Sticky save bar: Save & Return, Save, Duplicate, Delete.
 - Before, the editor's presence switched the cards between half and full width (`md:col-6`/`md:col-12`), the preview took a full-width row and the facts were loose lines under the heading.
 
 ## What does the Summary show?

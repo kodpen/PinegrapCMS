@@ -5,7 +5,7 @@ description: The contact create and edit screens share includes/forms/contact_fo
 
 ## Where is the contact form?
 - `includes/forms/contact_form.php` (gate `PG_FUNCTIONS_DIR`). `add_contact.php` and `edit_contact.php` stay at the root as thin wrappers and `require_once` it.
-- Markup: `pg_contact_form_name_card($values, $is_new)`, `pg_contact_form_picture_card($values, $avatar)`, `pg_contact_form_detail_cards($values, $is_new, $work_extra, $groups_html)` (work, home, membership, notes, affiliate, groups). `$values` is the raw stored row, `array()` on create; escaping is inside. `$is_new` picks the "New Contact's …" card titles.
+- Markup: `pg_contact_form_name_card($values, $reach_html)`, `pg_contact_form_picture_card($values, $avatar, $photo)`, `pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sources)` (Home and work, Additional Notes, Membership and affiliate), `pg_contact_form_groups_card($groups_html)`; card names in `contact-ease-round.md`. `$values` is the raw stored row, `array()` on create; escaping is inside.
 - Layout (`ui/edit-screen-wide-layout.md`, #5095): `pg_contact_form_layout($form, $status, $buttons)`. Form column: name, subscriber, detail cards. Status column (sticky box): picture, and on edit the connected account card. Membership stays in the form column beside the notes: a taller sticky box would hide its bottom below the window. Test: `tests/contact_form_layout_test.php`.
 - Groups: `pg_contact_form_groups($user)` (allowed, by name), `…_group_states($id, $groups)` (member / opted in), `…_group_cells($groups, $states)`.
 - Description has no `maxlength`: `contacts.description` is LONGTEXT and site forms fill it, so a 50-character cap refused longer notes on save (#2892).

@@ -4,7 +4,7 @@ description: Ease round ER7 of New Campaign (add_email_campaign.php, includes/fo
 ---
 
 ## What was the job, and what stopped it?
-- Job (plan panel-ease-rounds, ER7): send a message to one contact group tomorrow morning. Used on a sandbox at 1440 and 390 px, light and dark, by keyboard (2026-12-11).
+- Job (ease round ER7, `panel-ease-round-rules.md`): send a message to one contact group tomorrow morning. Used on a sandbox at 1440 and 390 px, light and dark, by keyboard (2026-12-11).
 - The job could be done, but: the purpose card read "Purpose (as defined by the CAN-SPAM Act)" with "Commercial" / "Transactional", the law's words, and a five-line help under Transactional; who of a group gets the message stood only there.
 - The schedule card read "E-Mail Message Delivery Schedule" / "Send at this Date & Time".
 - Recipients opened with a full-width blue banner ("Send message to all Subscribers in my selected Contact Groups") that said nothing about Include / Exclude; the extra address sat in a grey box.
@@ -26,4 +26,4 @@ description: Ease round ER7 of New Campaign (add_email_campaign.php, includes/fo
 - Create stores the campaign paused; a send time typed here waits for Status "Ready to Send" on Edit Campaign. The notice after Create says so; nothing on New Campaign does.
 - Edit Campaign's Recipients still shows the blue banner sentence (read-only list).
 
-Related: docs/memory/ui/email-campaign-shared-form.md, docs/memory/ui/email-campaign-create-refusals.md, docs/memory/plans/panel-ease-rounds.md
+Related: docs/memory/ui/email-campaign-shared-form.md, docs/memory/ui/email-campaign-create-refusals.md, docs/memory/ui/panel-ease-round-rules.md
