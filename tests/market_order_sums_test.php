@@ -72,3 +72,12 @@ function test_market_sums_mailchimp_order()
 	pg_assert_true(strpos($source, "SUM(\" . pg_order_base_sql('orders.total') . \") AS total FROM orders") !== false, 'total spent in base');
 	pg_assert_true(strpos($source, "(pg_order_charged_ready() ? \"charged_currency,\" : \"\")") !== false, 'the charged currency is read');
 }
+
+// A scheduled check on today's sales counts a market's orders in base.
+function test_market_sums_scheduled_sales_today()
+{
+	$source = pg_test_market_sums_source('includes/workspace/scheduled.php');
+
+	pg_assert_true(strpos($source, "SUM(\" . pg_order_base_sql('orders.total') . \")") !== false, 'the total is read in base');
+	pg_assert_same(false, strpos($source, 'SUM(total)'), 'no plain sum');
+}
