@@ -4,7 +4,7 @@ description: A form widget in "new form" mode standing on several pages gives th
 ---
 
 ## What form name does a widget on several pages give?
-- One name for all its pages (owner decision, `workflow/decisions-made-product-160.md`). Each page keeps its own `custom_form_pages` row, fields, settings and submissions.
+- One name for all its pages (owner decision, `workflow/decisions-made-product-160.md`). Each page keeps its own `custom_form_pages` row, fields, settings and submissions; only "Waits for a reply" is written to all of them, like the name (`form-awaits-reply-switch.md`).
 - Its pages are the `_cf.ids` keys of its controls plus the page it is drawn on (`pg_cf_widget_tree_page_ids()`, JS twin `_cfWidgetPageIds()`). On the server a page whose tree no longer places the widget is left out.
 
 ## Where is the name typed and kept?

@@ -3825,6 +3825,16 @@ function pg_page_form_save_type_links($page_type, $page_id, $user)
             // The support request it opens (includes/fn/support_forms.php),
             // checked before by pg_support_form_errors().
             pg_support_form_save($page_id, $_POST, USER_ID);
+            // "Waits for a reply" follows the form name: saved from a screen
+            // that drew the switch, the page's choice goes to the other pages
+            // its form widget shares the name with.
+            if ((($_POST['custom_form_awaits_reply_shown'] ?? '') === '1') && function_exists('pg_cf_awaits_reply_ready') && pg_cf_awaits_reply_ready()) {
+                $share = array_diff(pg_cf_page_form_share_pages($page_id), array((int) $page_id));
+                if ($share) {
+                    $stored = db_value("SELECT awaits_reply FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "' LIMIT 1");
+                    if ($stored !== null && $stored !== false) pg_cf_awaits_reply_spread_write($stored, $share);
+                }
+            }
 
             break;
 
