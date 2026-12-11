@@ -235,3 +235,19 @@ function test_install_first_sign_in_buttons_open_no_form()
 	$form = pg_install_first_sign_in_form('/pg/install/?install_action=first_sign_in');
 	pg_assert_same('<form id="' . pg_install_first_sign_in_form_id() . '" method="post" action="/pg/install/?install_action=first_sign_in" class="d-none"></form>', $form);
 }
+
+// The baseline leaves config.url_scheme empty: a site from it whose scheme was
+// not written sent every redirect to "host/path" without "http://", which the
+// browser read as a relative address (the panel's sign-in answered Not Found).
+function test_install_url_scheme()
+{
+	pg_assert_same('http://', pg_install_url_scheme(null), 'the baseline leaves it NULL');
+	pg_assert_same('http://', pg_install_url_scheme(''));
+	pg_assert_same('http://', pg_install_url_scheme('ftp://'));
+	pg_assert_same('http://', pg_install_url_scheme('http://'), 'the classic sample site keeps its own');
+	pg_assert_same('https://', pg_install_url_scheme('https://'), 'a backup in Secure Mode keeps it');
+
+	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	pg_assert_contains('url_scheme = ?, hostname = ?, path = ?', $installer, 'written with the host name and the path');
+	pg_assert_contains('pg_install_url_scheme(db_value("SELECT url_scheme FROM config"))', $installer);
+}
