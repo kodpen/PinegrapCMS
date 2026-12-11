@@ -936,8 +936,8 @@ function pg_contact_form_lead_source_field($values, $sources)
 /**
  * The work, home, contact group, notes and membership cards.
  *
- * Work and home are one card with a group each, side by side on a wide
- * screen: the address, the phone and fax, and for work the company, job
+ * Home and work are one card with a group each, side by side on a wide
+ * screen, home first as most contacts are people: the address, the phone and fax, and for work the company, job
  * title and tax fields; the department, office location, website and what
  * the screen adds ($work_extra) are folded. The groups are a list that can
  * be searched (pg_contact_form_groups_card()). Membership and the affiliate
@@ -993,19 +993,19 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
 
     return '
                             <div class="card mb-7">
-                                <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Work and home') . '</h2>
+                                <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Home and work') . '</h2>
                                 <div class="card-body">
                                     <div class="row gx-7">
-                                        <section class="col-12 xl:col-6" aria-labelledby="contact_work_label">
+                                        <section class="col-12 xl:col-6" aria-labelledby="contact_home_label">
+                                            <h3 class="pg-text-meta mb-2" id="contact_home_label">' . lang('Home') . '</h3>
+                                            <div class="row">' . $output_home . '
+                                            </div>
+                                        </section>
+                                        <section class="col-12 xl:col-6 mt-7 xl:mt-0" aria-labelledby="contact_work_label">
                                             <h3 class="pg-text-meta mb-2" id="contact_work_label">' . lang('Work') . '</h3>
                                             <div class="row">' . $output_work . '
                                             </div>' .
                                             pg_contact_form_fold('work', lang('More work fields'), 'bi-briefcase', pg_contact_form_fold_line($values, $more_work, lang('Department, office location, website')), pg_contact_form_any_filled($values, $more_work), $output_more_work) . '
-                                        </section>
-                                        <section class="col-12 xl:col-6 mt-7 xl:mt-0" aria-labelledby="contact_home_label">
-                                            <h3 class="pg-text-meta mb-2" id="contact_home_label">' . lang('Home') . '</h3>
-                                            <div class="row">' . $output_home . '
-                                            </div>
                                         </section>
                                     </div>
                                 </div>
