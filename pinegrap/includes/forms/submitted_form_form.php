@@ -64,21 +64,25 @@ function pg_submitted_form_attachment_state($row, $bin_folder_ids)
  * Submitted Form, with each stored value the list does not have (an option
  * renamed or deleted after the submission) added as an option marked
  * "(not in the list)". Its value is the stored one, so the save writes it back
- * unchanged unless staff choose another.
+ * unchanged unless staff choose another. An answer given in the field's
+ * "Other" option ("<label>: <text>", pg_cf_other_text()) is no stray value:
+ * it is shown as it was given, unmarked.
  *
  * @param array $options   form_field_options rows: id, label, value, default_selected
  * @param mixed $stored    The stored value, a string or a list
  * @param int|string $field_id
+ * @param array $field     the form_fields row (type, rules); empty when not known
  * @return array
  */
-function pg_submitted_form_keep_stored_options($options, $stored, $field_id)
+function pg_submitted_form_keep_stored_options($options, $stored, $field_id, $field = array())
 {
     $outside = pg_cf_values_outside_options($stored, array_column($options, 'value'));
 
     foreach ($outside as $index => $value) {
+        $other = $field ? pg_cf_other_text($field, $value) : null;
         $options[] = array(
             'id' => $field_id . '_stored' . $index,
-            'label' => $value . ' ' . lang('(not in the list)'),
+            'label' => ($other !== null) ? (string) $value : $value . ' ' . lang('(not in the list)'),
             'value' => $value,
             'default_selected' => 0,
         );
@@ -247,7 +251,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 spacing_above,
                 spacing_below,
                 contact_field,
-                office_use_only
+                office_use_only" . (pg_schema_has('form_fields', 'rules') ? ', rules' : '') . "
              FROM form_fields
              WHERE page_id = ?
              ORDER BY sort_order";
@@ -356,7 +360,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
         // longer has stays on screen as its own option, so saving another
         // field neither drops it nor turns it into the first option.
         if ($existing && ($coll_choices === null) && in_array($field['type'], array('pick list', 'radio button', 'check box'), true)) {
-            $options = pg_submitted_form_keep_stored_options($options, $liveform->get_field_value($field['id']), $field['id']);
+            $options = pg_submitted_form_keep_stored_options($options, $liveform->get_field_value($field['id']), $field['id'], $field);
         }
 
         // if field should have spacing above, add spacing
