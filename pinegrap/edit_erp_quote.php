@@ -351,7 +351,7 @@ if ($editable) {
         $rows .= '
             <tr>
                 <td>' . (int) $line['line_no'] . '</td>
-                <td>' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . '</td>
+                <td class="pg-cell-wrap">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . '</td>
                 <td class="text-end">' . h(erp_quantity_text($line['quantity'])) . '</td>
                 <td class="text-end">' . $money($line['unit_price']) . '</td>
                 <td class="text-end">' . (($amounts['discount'] > 0) ? $money($amounts['discount']) : '') . '</td>

@@ -31,3 +31,12 @@ function test_erp_quote_mail_history_recipient_keeps_its_width()
 		'the recipient and its error are not squeezed to a few letters'
 	);
 }
+
+function test_erp_quote_read_view_description_keeps_its_width()
+{
+	pg_assert_contains(
+		'<td class="pg-cell-wrap">\' . h((string) $line[\'description\'])',
+		erp_quotes_hunt_source('edit_erp_quote.php'),
+		'a long description is not squeezed beside the figures'
+	);
+}
