@@ -6,9 +6,10 @@
  * for the person (record changes they asked for, ws_ai_changes, and task
  * drafts from their requests, ws_ai_drafts) as chips opening each card, and
  * a box that gives Claude a job by posting "@Claude …" in a channel where
- * Claude may be asked; above them the first three lines of the daily summary
- * Claude writes at the chosen hour (config.ws_claude_summary_*), when it is
- * on and the person reads its channel. Not connected: a notice at the top
+ * Claude may be asked. First of all, connected or not, the daily digest
+ * Claude or Pinegrap AI writes (workspace/digest.php): today's lines, or
+ * before they come yesterday's, or why today's failed, to who reads its
+ * channel; to an administrator, that it is off. Not connected: a notice at the top
  * above the agent questions, the proposals and the chat while any of them
  * holds something; else what connecting brings, Connect Claude (Workspace
  * settings) and Connections (Application Access) for the people who may
@@ -46,6 +47,13 @@ if (!defined('PG_DASHBOARD_V2_AI_CHIPS')) {
  */
 if (!defined('PG_DASHBOARD_V2_AI_CHIP_TEXT')) {
     define('PG_DASHBOARD_V2_AI_CHIP_TEXT', 60);
+}
+
+/**
+ * The longest question chip text, in characters: two lines of the chip.
+ */
+if (!defined('PG_DASHBOARD_V2_AI_QUESTION_TEXT')) {
+    define('PG_DASHBOARD_V2_AI_QUESTION_TEXT', 140);
 }
 
 /**
@@ -166,7 +174,8 @@ function pg_dashboard_v2_ai_question_chips($questions)
 
     foreach ((array) $questions as $question) {
         $asker = trim((string) ($question['asker']['name'] ?? ''));
-        $text = pg_dashboard_v2_ai_cut((string) ($question['question'] ?? ''));
+        // Two lines of its words before the chip cuts them.
+        $text = pg_dashboard_v2_ai_cut((string) ($question['question'] ?? ''), PG_DASHBOARD_V2_AI_QUESTION_TEXT);
 
         $chips[] = array(
             'kind' => 'question',
@@ -525,48 +534,229 @@ function pg_dashboard_v2_ai_summary_lines($text, $limit = 3)
 }
 
 /**
- * Today's summary for the person: the latest one Claude wrote, when the
- * summary is on and the person reads its channel.
+ * The digest's message as rows: its lines as plain text, list markers and
+ * empty lines left out, at most the digest's own count, each opening the
+ * first record it tags that the reader may open, else the message.
+ *
+ * @param array  $viewer ws_viewer()
+ * @param string $body   the message as stored
+ * @param string $url    the message's address
+ * @return array[] text, url
+ */
+function pg_dashboard_v2_ai_digest_rows($viewer, $body, $url)
+{
+    $refs = ws_refs_resolve($viewer, ws_tokens((string) $body));
+    $rows = array();
+
+    foreach (preg_split('/\R/u', (string) $body) as $line) {
+        $text = pg_dashboard_v2_ai_summary_lines(ws_plain_text($viewer, $line, $refs), 1);
+
+        if (empty($text)) {
+            continue;
+        }
+
+        $open = $url;
+
+        if (preg_match_all('/<#(' . ws_token_types_pattern() . '):([0-9]{1,10})>/', $line, $tags, PREG_SET_ORDER)) {
+            foreach ($tags as $tag) {
+                $ref = $refs[$tag[1] . ':' . (int) $tag[2]] ?? null;
+
+                if (is_array($ref) && !empty($ref['known']) && empty($ref['gone']) && ((string) $ref['url'] !== '')) {
+                    $open = (string) $ref['url'];
+                    break;
+                }
+            }
+        }
+
+        $rows[] = array('text' => $text[0], 'url' => $open);
+
+        if (count($rows) >= (defined('WS_DIGEST_AI_LINES') ? WS_DIGEST_AI_LINES : 8)) {
+            break;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The Assistant card's first part, the daily digest, from what was read.
+ * Pure but for lang().
+ *
+ * @param array $facts digest (ws_digest_config()), writer (its name), admin
+ *                     (may switch it on), settings_url, avatar (Pinegrap
+ *                     AI's picture), reads (the person reads its channel),
+ *                     now_hour, today (null, or status, error, rows,
+ *                     message_url, message_id), yesterday (null, or rows,
+ *                     message_url, message_id), ask (a chat option asking the
+ *                     writer in the digest's channel, or null)
+ * @return array|null writer, avatar, title, state (today, waiting, failed,
+ *                    off), text, reason, rows, earlier, open, ask, link
+ */
+function pg_dashboard_v2_ai_digest_data($facts)
+{
+    $digest = (array) ($facts['digest'] ?? array());
+
+    if (empty($digest['on'])) {
+        if (empty($facts['admin'])) {
+            return null;
+        }
+
+        return array(
+            'state' => 'off',
+            'text'  => lang('Daily digest is off.'),
+            'link'  => array('label' => lang('Turn it on'), 'url' => (string) ($facts['settings_url'] ?? '')),
+        );
+    }
+
+    if (empty($facts['reads'])) {
+        return null;
+    }
+
+    $writer = (($digest['writer'] ?? '') === 'ai') ? 'ai' : 'claude';
+    $hour = sprintf('%02d:00', (int) ($digest['hour'] ?? 0));
+    $today = $facts['today'] ?? null;
+    $shown = null;
+    $data = array(
+        'state'   => 'waiting',
+        'writer'  => $writer,
+        'avatar'  => ($writer === 'ai') ? (string) ($facts['avatar'] ?? '') : '',
+        'title'   => lang('Today\'s digest') . ' · ' . $hour . ' · ' . (string) ($facts['writer'] ?? ''),
+        'text'    => '',
+        'reason'  => '',
+        'rows'    => array(),
+        'earlier' => null,
+    );
+
+    if ($today && (($today['status'] ?? '') === 'answered') && !empty($today['rows'])) {
+        $data['state'] = 'today';
+        $data['rows'] = $today['rows'];
+        $shown = $today;
+    } elseif ($today && in_array((string) ($today['status'] ?? ''), array('failed', 'cancelled'), true)) {
+        $data['state'] = 'failed';
+        $data['text'] = lang('Today\'s digest could not be written.');
+        $data['reason'] = (string) ($today['error'] ?? '');
+    } elseif ((int) ($facts['now_hour'] ?? 0) < (int) ($digest['hour'] ?? 0)) {
+        $data['text'] = lang(array('string' => 'Today\'s digest comes at {var:1}.', 'vars' => $hour));
+    } else {
+        $data['text'] = lang('Today\'s digest is being written.');
+    }
+
+    $yesterday = $facts['yesterday'] ?? null;
+
+    if (($data['state'] !== 'today') && $yesterday && !empty($yesterday['rows'])) {
+        $data['earlier'] = array('title' => lang('Yesterday'), 'rows' => $yesterday['rows']);
+        $shown = $yesterday;
+    }
+
+    if ($shown) {
+        $data['open'] = array('label' => lang('Open it'), 'url' => (string) $shown['message_url']);
+        $ask = $facts['ask'] ?? null;
+
+        if ($ask) {
+            $data['ask'] = array_merge($ask, array(
+                'label' => lang('Ask about it'),
+                'root'  => (int) $shown['message_id'],
+                'note'  => lang(array('string' => 'Your question goes under the digest in the #{var:1} channel, where everybody who reads it sees it.', 'vars' => (string) $ask['channel'])),
+            ));
+        }
+    }
+
+    return $data;
+}
+
+/**
+ * The latest digest request of the writer in the digest's channel made in
+ * [$from, $to), with the rows of its message when it was answered.
+ *
+ * @param array  $viewer
+ * @param string $writer claude or ai
+ * @param int    $channel_id
+ * @param int    $from
+ * @param int    $to
+ * @param bool   $answered only an answered one
+ * @return array|null status, error, rows, message_url, message_id
+ */
+function pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel_id, $from, $to, $answered)
+{
+    $row = db_item("SELECT status, error, reply_message_id FROM ws_ai_requests
+        WHERE channel_id = '" . (int) $channel_id . "' AND message_id = 0 AND note_text = '" . e(WS_CLAUDE_SUMMARY_MARK) . "'
+            AND created_at >= '" . (int) $from . "' AND created_at < '" . (int) $to . "'"
+            . ($answered ? " AND status = 'answered' AND reply_message_id > 0" : '')
+            . ws_ai_agent_where($writer) . "
+        ORDER BY id DESC LIMIT 1");
+
+    if (!$row) {
+        return null;
+    }
+
+    $out = array('status' => (string) $row['status'], 'error' => (string) $row['error'], 'rows' => array(), 'message_url' => '', 'message_id' => 0);
+    $message = ((int) $row['reply_message_id'] > 0) ? ws_message((int) $row['reply_message_id']) : null;
+
+    if ($message && ((int) $message['deleted_at'] === 0) && ((int) $message['channel_id'] === (int) $channel_id)) {
+        $out['message_id'] = (int) $message['id'];
+        $out['message_url'] = pg_dashboard_v2_ai_proposal_url($channel_id, $message['id'], 0);
+        $out['rows'] = pg_dashboard_v2_ai_digest_rows($viewer, (string) $message['body'], $out['message_url']);
+    }
+
+    return $out;
+}
+
+/**
+ * The daily digest for the person (digest.php): today's, or before it is
+ * written yesterday's, when they read its channel; to an administrator,
+ * the line saying it is off.
  *
  * @param array $viewer ws_viewer()
- * @return array|null title, lines (text, url), when, open (a line's link word)
+ * @param array $chat   pg_dashboard_v2_ai_chat(): its options ask the writer
+ * @return array|null pg_dashboard_v2_ai_digest_data()
  */
-function pg_dashboard_v2_ai_summary($viewer)
+function pg_dashboard_v2_ai_digest($viewer, $chat)
 {
-    if (!function_exists('ws_claude_summary_ready') || !ws_claude_summary_ready()) {
+    if (!function_exists('ws_digest_config') || !function_exists('ws_ai_agent_where') || !ws_claude_schema_ready()) {
         return null;
     }
 
-    $config = ws_claude_summary_config();
-
-    if (($config['hour'] === WS_CLAUDE_SUMMARY_OFF) || ($config['message_id'] <= 0)) {
-        return null;
-    }
-
-    $message = ws_message($config['message_id']);
-    $channel = $message ? ws_channel($message['channel_id']) : null;
-
-    if (!$message || ((int) $message['deleted_at'] !== 0) || !$channel || !ws_can_read_channel($viewer, $channel)) {
-        return null;
-    }
-
-    $url = pg_dashboard_v2_ai_proposal_url($channel['id'], $message['id'], 0);
-    $lines = array();
-
-    foreach (pg_dashboard_v2_ai_summary_lines(ws_plain_text($viewer, (string) $message['body'])) as $line) {
-        $lines[] = array('text' => $line, 'url' => $url);
-    }
-
-    if (empty($lines)) {
-        return null;
-    }
-
-    return array(
-        'title' => lang('Daily summary'),
-        'lines' => $lines,
-        'when'  => get_relative_time(array('timestamp' => (int) $message['created_at'], 'format' => 'plain_text')),
-        'open'  => lang('Open it'),
+    $digest = ws_digest_config();
+    $facts = array(
+        'digest'       => $digest,
+        'admin'        => ((int) ($viewer['role'] ?? 99) === 0),
+        'settings_url' => pg_settings_link('workspace_assistants', 'pgset-ws-digest'),
     );
+
+    if (!empty($digest['on'])) {
+        $channel = ((int) $digest['channel_id'] > 0) ? ws_channel((int) $digest['channel_id']) : null;
+        $facts['reads'] = $channel && ws_can_read_channel($viewer, $channel);
+
+        if ($facts['reads']) {
+            $now = time();
+            $midnight = strtotime(date('Y-m-d', $now));
+            $writer = $digest['writer'];
+            $facts['writer'] = ws_digest_writer_name($writer);
+            $facts['avatar'] = PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai.svg';
+            $facts['now_hour'] = (int) date('G', $now);
+            $facts['today'] = pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel['id'], $midnight, $now + 1, false);
+            $facts['yesterday'] = pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel['id'], strtotime('-1 day', $midnight), $midnight, true);
+            $facts['ask'] = null;
+
+            // The writer may be asked about it only where the chat may ask it.
+            foreach ((array) ($chat['options'] ?? array()) as $option) {
+                if ($option['key'] === $writer) {
+                    $allowed = ($writer === 'ai') ? ws_ai_channel_allowed($channel) : ws_claude_channel_allowed($channel);
+
+                    if ($allowed && ws_can_post_channel($viewer, $channel)) {
+                        $facts['ask'] = array_merge($option, array(
+                            'channel_id' => (int) $channel['id'],
+                            'channel'    => (string) $channel['name'],
+                            'sent'       => lang(array('string' => 'Sent to #{var:1}. The answer shows here when it comes.', 'vars' => $channel['name'])),
+                        ));
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    return pg_dashboard_v2_ai_digest_data($facts);
 }
 
 /**
@@ -606,13 +796,15 @@ function pg_dashboard_v2_ai_offline($settings, $manager)
  * Workspace settings, else who connects it. Pure.
  *
  * @param bool $settings may open the Workspace settings
+ * @param bool $digest   the daily digest is written all the same (by
+ *                       Pinegrap AI), so only the jobs are missing
  * @return array title, text, button (label, url, main) or null, ask
  */
-function pg_dashboard_v2_ai_notice($settings)
+function pg_dashboard_v2_ai_notice($settings, $digest = false)
 {
     return array(
         'title'  => lang('Claude is not connected'),
-        'text'   => lang('No daily summary and no jobs for Claude until it is connected.'),
+        'text'   => $digest ? lang('No jobs for Claude until it is connected.') : lang('No daily summary and no jobs for Claude until it is connected.'),
         'button' => $settings ? array('label' => lang('Connect Claude'), 'url' => pg_settings_workspace_link('ws-claude'), 'main' => false) : null,
         'ask'    => $settings ? '' : lang('An administrator connects Claude under Site Settings › Assistants and agents.'),
     );
@@ -687,14 +879,16 @@ function pg_dashboard_v2_ai_chip_parts($chips, $questions, $ready)
 }
 
 /**
- * The card while Claude is not ready. With nothing else to hold (no chat
- * option, question or proposal) it is the pitch as before; otherwise the
- * notice comes first, then the questions and proposals that wait and the
- * chat. Either way the agent note closes it while no agent is active. Pure.
+ * The card while Claude is not ready. The daily digest comes first when
+ * there is one (Pinegrap AI writes it, or an administrator reads that it is
+ * off). With nothing else to hold (no digest written, chat option, question
+ * or proposal) it is the pitch as before; otherwise the notice comes first,
+ * then the questions and proposals that wait and the chat. Either way the
+ * agent note closes it while no agent is active. Pure.
  *
  * @param bool  $settings may open the Workspace settings
  * @param bool  $manager  may open Application Access
- * @param array $parts    chips, questions, chat, agent_active
+ * @param array $parts    chips, questions, chat, agent_active, digest
  * @return array
  */
 function pg_dashboard_v2_ai_off_data($settings, $manager, $parts)
@@ -702,19 +896,25 @@ function pg_dashboard_v2_ai_off_data($settings, $manager, $parts)
     $chat = (array) ($parts['chat'] ?? array());
     $chips = (array) ($parts['chips'] ?? array());
     $questions = (array) ($parts['questions'] ?? array());
+    $digest = $parts['digest'] ?? null;
+    $written = $digest && (($digest['state'] ?? '') !== 'off');
 
-    if (empty($chat['options']) && empty($chips) && empty($questions)) {
+    if (!$written && empty($chat['options']) && empty($chips) && empty($questions)) {
         $data = pg_dashboard_v2_ai_offline($settings, $manager);
     } else {
         $data = array_merge(array(
             'connected' => false,
             'chip'      => array('text' => lang('Claude · not connected'), 'tone' => ''),
-            'notice'    => pg_dashboard_v2_ai_notice($settings),
+            'notice'    => pg_dashboard_v2_ai_notice($settings, $written),
         ), pg_dashboard_v2_ai_chip_parts($chips, $questions, false));
 
         if (!empty($chat['options'])) {
             $data['chat'] = $chat;
         }
+    }
+
+    if ($digest) {
+        $data['digest'] = $digest;
     }
 
     if (empty($parts['agent_active'])) {
@@ -725,10 +925,10 @@ function pg_dashboard_v2_ai_off_data($settings, $manager, $parts)
 }
 
 /**
- * The card while Claude is ready: the summary, questions, proposals, the
+ * The card while Claude is ready: the digest, questions, proposals, the
  * job box and the chat; the agent note last while no agent is active. Pure.
  *
- * @param array $parts chips, questions, summary, job_channel (id, name or
+ * @param array $parts chips, questions, digest, job_channel (id, name or
  *                     null), tag (Claude's), chat, agent_active, settings
  *                     (may open the Workspace settings)
  * @return array
@@ -760,7 +960,7 @@ function pg_dashboard_v2_ai_on_data($parts)
         'chip'      => array('text' => lang('Claude · connected'), 'tone' => 'good'),
         'proposals' => $chip_parts['proposals'],
         'questions' => $chip_parts['questions'],
-        'summary'   => $parts['summary'] ?? null,
+        'digest'    => $parts['digest'] ?? null,
         'job'       => $job,
         'no_job'    => $job ? '' : lang('There is no channel where you may ask Claude. Somebody who manages a channel can allow it from the channel menu.'),
         'chat'      => $parts['chat'] ?? pg_dashboard_v2_ai_chat(array()),
@@ -796,11 +996,12 @@ function pg_dashboard_v2_card_ai($user, $period, $compare)
         'agent_active' => pg_dashboard_v2_ai_agent_active(function_exists('ws_agents_list') ? ws_agents_list() : array()),
     );
 
+    $parts['digest'] = pg_dashboard_v2_ai_digest($viewer, $parts['chat']);
+
     if (!$ready) {
         return array('status' => 'success', 'data' => pg_dashboard_v2_ai_off_data($settings, ((int) $user['role'] < 3), $parts));
     }
 
-    $parts['summary'] = pg_dashboard_v2_ai_summary($viewer);
     $parts['job_channel'] = pg_dashboard_v2_ai_job_channel($viewer);
     $parts['tag'] = ws_claude_tag();
     $parts['settings'] = $settings;

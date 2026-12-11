@@ -5716,9 +5716,9 @@
     text-decoration: none;
   }
 
-  /* The summary as Claude's message: a round gradient avatar beside a
-     bubble whose first corner is tight, its lines ruled apart, each with
-     its link word on the right. */
+  /* The daily digest as its writer's message: Claude's round gradient
+     avatar or Pinegrap AI's picture beside a bubble whose first corner is
+     tight, its lines ruled apart. */
   .pg-dash-ai-chat {
     display: flex;
     align-items: flex-start;
@@ -5736,6 +5736,15 @@
     background: linear-gradient(135deg, #0e7490, #4f46e5, #a21caf);
     color: #fff;
     font-size: .9375rem;
+  }
+
+  /* Pinegrap AI's picture, shown as it is: its own rounded square, no
+     tile or circle behind it. */
+  .pg-dash-ai-picture {
+    display: block;
+    flex: 0 0 2rem;
+    width: 2rem;
+    height: 2rem;
   }
 
   .pg-dash-ai-bubble {
@@ -5776,25 +5785,53 @@
     min-width: 0;
   }
 
-  .pg-dash-ai-summary-open {
-    font-size: .8125rem;
-    white-space: nowrap;
-    color: var(--pgd-accent);
-  }
-
   .pg-dash-ai-summary-line:hover,
   .pg-dash-ai-summary-line:focus-visible {
     color: var(--pgd-strong);
   }
 
-  .pg-dash-ai-summary-line:hover .pg-dash-ai-summary-open,
-  .pg-dash-ai-summary-line:focus-visible .pg-dash-ai-summary-open {
+  .pg-dash-ai-summary-line:hover .pg-dash-ai-summary-text,
+  .pg-dash-ai-summary-line:focus-visible .pg-dash-ai-summary-text {
     text-decoration: underline;
   }
 
-  .pg-dash-ai-summary-when {
-    font-weight: 600;
-    text-transform: none;
+  /* The digest's state in words, the reason it failed, yesterday's head
+     and the two quiet buttons under the lines. */
+  .pg-dash-ai-digest-state,
+  .pg-dash-ai-digest-reason {
+    margin: .25rem 0 0;
+    font-size: .8125rem;
+    color: var(--pgd-soft);
+  }
+
+  .pg-dash-ai-digest-state[data-tone="bad"] { color: var(--pgd-bad); }
+
+  .pg-dash-ai-bubble > .pg-dash-ai-digest-earlier {
+    margin: .625rem 0 0;
+  }
+
+  .pg-dash-ai-digest-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .375rem;
+  }
+
+  .pg-dash .pg-dash-ai-digest-actions > .pg-dash-btn-sm,
+  .pg-dash .pg-dash-ai-digest-off > .pg-dash-btn-sm {
+    text-decoration: none;
+  }
+
+  /* The digest is off: the line and Turn it on beside it. */
+  .pg-dash-ai-digest-off {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+  }
+
+  .pg-dash-ai-digest-off > .pg-dash-ai-digest-state {
+    margin: 0;
   }
 
   .pg-dash-ai-chips {
