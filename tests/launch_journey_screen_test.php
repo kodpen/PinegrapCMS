@@ -67,3 +67,17 @@ function test_launch_journey_screen_row_names_wrap()
 	pg_assert_true(strpos($js, 'el("div", "pg-list-row-head")') === false, 'no row head left that cuts its name');
 }
 
+// "Go live" pressed with blockers left and "I know, go live anyway" not
+// ticked only moved the focus to the box, which a phone shows as nothing:
+// the note under the check now says why it did not go live.
+function test_launch_journey_screen_golive_anyway_says_why()
+{
+	if (!defined('PG_DASHBOARD_V2')) {
+		define('PG_DASHBOARD_V2', true);
+	}
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/launch.php');
+	$js = launch_journey_screen_test_js();
+
+	pg_assert_same(lang('Some things must still be fixed. Confirm to go live anyway.'), pg_dashboard_v2_launch_labels()['confirm'], 'the server\'s own refusal, translated');
+	pg_assert_true((bool) preg_match('/if \(anyway && !anyway\.checked\) \{\s*note\.textContent = labels\.confirm;\s*note\.hidden = false;\s*anyway\.focus\(\);/', $js), 'the note says it');
+}

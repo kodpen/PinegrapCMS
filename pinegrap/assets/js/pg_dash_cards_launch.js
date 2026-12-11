@@ -303,7 +303,10 @@
                 (anyway || go).focus();
                 return;
             }
+            // Unticked, the box's focus alone shows nothing on a phone.
             if (anyway && !anyway.checked) {
+                note.textContent = labels.confirm;
+                note.hidden = false;
                 anyway.focus();
                 return;
             }
