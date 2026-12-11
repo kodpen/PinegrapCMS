@@ -1530,6 +1530,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language"
 - platform/install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown
 - platform/install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; a waiting template note keeps the state; the panel sends to the run (#12603, #12632)
+- platform/install-starter-turkish-old-name.md: turkish_default left the package (IB7, PR #14979): the command line takes PG_INSTALL_STARTER=turkish_default as an old name, the tests read its dump from tests/fixtures, what still names the folder
 - platform/iys-client.md: İYS client (PR #1895): account in connect_apps iys, dry run, daily push of e-mail consent answers and pull of refusals, contacts.iys_email_status, campaign filter
 - platform/mail-reputation-rates.md: Bounce and complaint rates of the Sending domain card and the mail_reputation alert: one 7-day window for sends, bounces and complaints, the limits, why not 30 days (#13372)
 - platform/messages-area-sends-run-now.md: Run now on Communication › Sends works the e-mail, SMS and WhatsApp queues (#13748): bounds per queue, the 90-second time limit, the answer's counts
