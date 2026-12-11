@@ -8,7 +8,7 @@ description: Decisions made, product part 162 (2026-12-04): no year-long map; th
 
 ## Is next year's work laid out as a map of four quarters? (owner, 2026-12-04, agent channel poll 33, message 449)
 - How it came up: the owner asked in the agent channel whether the product is still needed in 2027 and whether its direction is right ("gelecek yıl haritasını bu yolda ilerletmeliyiz").
-- The architect's answer: the direction is right (API, MCP, the agent guide, the agent channel, the storefront API's design); three things to correct: nothing released since 2026.4.10 (2026-10-16), too many fronts at once, proof only from sandboxes.
+- The architect's answer: the direction is right (API, MCP, the agent guide, the agent channel, the storefront API's design); two things to correct: nothing released since 2026.4.10 (2026-10-16), too many fronts at once. A third, that proof came only from sandboxes, was wrong: 2026.11.0 was tried on real sites many times (`decisions-made-product-203.md`).
 - The question, with the ways offered: a map of four quarters. A: release and harden first, then selling through agents, then the agent working inside the product, then outside Turkey; B: outside Turkey second; C: the same order with no date for the release. The architect also proposed to slow new templates, steps BD10 to BD12 of the Board plan, new form field kinds and full Office fidelity.
 - Owner (2026-12-04): "Yol haritası çok uzun olmuş bunları ocak ayına kadar bitiririz. Çok ajanlı çalışıyoruz. Mevcut planları bitirelim, trello benzeri yapı birkaç günlük iş bizi yormaz onları çıkarma lansman sonrası kalan işlere gireriz".
 - Decided:
@@ -21,6 +21,6 @@ description: Decisions made, product part 162 (2026-12-04): no year-long map; th
 ## What does a session do with it?
 - A coordinator gives out the open plans' steps as before; nothing is held back as "for a later quarter".
 - The architect writes no roadmap file and proposes no slowing of an open plan again without a new reason.
-- The three corrections were not decided on: they are the architect's reading, not a rule.
+- The corrections were not decided on: they are the architect's reading, not a rule.
 
 Related: docs/memory/workflow/decisions-made-product-161.md, docs/memory/workspace/workspace-board-overview.md, docs/memory/release/release-status.md
