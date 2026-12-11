@@ -294,3 +294,22 @@ function test_product_form_uploads_cart_action_paths()
 	pg_assert_contains('enctype="multipart/form-data" class="pg-cart-update-form"', $cart, 'the cart form is not multipart');
 	pg_assert_same(2, substr_count($cart, 'enctype="multipart/form-data" class="pg-eo-form"'), 'an express order form is not multipart');
 }
+
+function test_product_form_uploads_keep_writes_the_new_answer_before_the_old_goes()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+	$start = strpos($src, 'function pg_pfu_keep(');
+	$body = substr($src, $start, strpos($src, "\n}\n", $start) - $start);
+	$insert = strpos($body, 'INSERT INTO form_data');
+	$remove = strpos($body, 'pg_pfu_remove_files_where(');
+	$delete = strpos($body, 'DELETE FROM form_data');
+
+	pg_assert_true(($insert !== false) && ($insert < $remove) && ($insert < $delete), 'the stored file goes before the new answer is written');
+	pg_assert_contains('=== false', $body, 'a failed answer write is not noticed');
+	pg_assert_contains('pg_pfu_take_back(', $body, 'a failed answer write leaves the placed file behind');
+
+	$cart = substr($src, strpos($src, 'function pg_pfu_cart_save('), 2500);
+	pg_assert_contains('!pg_pfu_keep(', $cart, 'the designer cart reports a file it could not keep as saved');
+	$classic = substr($src, strpos($src, 'function pg_pfu_cart_save_file('), 3000);
+	pg_assert_contains('!pg_pfu_keep(', $classic, 'the classic cart reports a file it could not keep as saved');
+}
