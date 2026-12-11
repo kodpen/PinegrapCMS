@@ -1430,6 +1430,7 @@
     "That address is inside this network and is not called.": "Bu adres bu ağın içinde, çağrılmaz.",
     "That affiliate code is already in use. Please enter a different affiliate code.": "Bu ortaklık kodu zaten kullanılıyor. Lütfen farklı bir ortaklık kodu girin.",
     "That affiliate code is already in use. Please use a different code": "Bu ortaklık kodu zaten kullanılıyor. Lütfen farklı bir kod kullanın",
+    "That affiliate code is reserved. Please enter a different affiliate code.": "Bu ortaklık kodu ayrılmış. Lütfen farklı bir ortaklık kodu girin.",
     "That agent could not be found.": "Bu ajan bulunamadı.",
     "That agent is not there or is paused.": "Bu ajan yok ya da duraklatılmış.",
     "That alias is kept for the Workspace itself. Choose another.": "Bu takma ad Çalışma Alanı'nın kendisine ayrılmış. Başka bir ad seçin.",
