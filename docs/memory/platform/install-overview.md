@@ -9,7 +9,7 @@ module: install_first_day
 - The owner's decisions on it: `workflow/decisions-made-product-151.md` (five steps, the design choice in the installer and the New design window, the classic sample site as a small choice, closed until the first design), `decisions-made-product-122.md` (site name, first sign-in), `decisions-made-product-35.md` (the Design step's look).
 
 ## Which file holds what?
-- The five steps, a backup skipping Design, the language taking its starter: `install-five-steps.md`.
+- The five steps, a backup skipping Design: `install-five-steps.md`; which source a new site loads (the baseline or the classic `english_default`): `install-baseline-path.md`.
 - Frame, Language, Database, Administrator and Summary steps: `install-screen-frame.md`; the Site name field: `install-site-name.md`.
 - The Design step (purpose chips, search, tiles, "later", the classic sample site link): `install-design-step.md`; how a template is written in a second request: `design-template-install-at-setup.md`; what it takes of the starter: `install-starter-leftovers.md`, measured in `new-site-census-leftovers.md`.
 - Design later (closed with a "being set up" page until the first design): `install-design-later.md`.

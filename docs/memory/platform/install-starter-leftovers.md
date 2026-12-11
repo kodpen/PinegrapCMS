@@ -12,7 +12,7 @@ module: install_starter_leftovers
 
 ## Why?
 - Census ND1 measured 106 of 148 menu items linking to removed pages (dead rows in the menu editor), 169 common regions used by no page and most starter folders left empty (`new-site-census-leftovers.md`). The plan's ND10 takes them; sample products, contacts, calendars and files stay.
-- Only at installation, in the second request (`includes/install_design_template.php`). The command line installation, a restored backup and the Standard installation write no template and take none of it.
+- Only at installation, in the second request (`includes/install_design_template.php`), and only for a note written before the baseline path: a template site now starts from the baseline and has no starter rows (`install-baseline-path.md`). The command line installation, a restored backup and the classic sample site write no template and take none of it.
 
 ## What must the next change keep?
 - A new column naming a folder is read only when called `folder`, `*_folder` or `*folder_id` (`pg_idt_held_folders()`).

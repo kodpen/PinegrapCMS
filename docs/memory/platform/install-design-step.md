@@ -18,8 +18,8 @@ module: install_first_day
 - The answer is written by the owed last step `site_purpose` into the `launch_journey` row's `purpose` (`pg_install_site_purpose_write()`), so the first day's purpose dialog does not open. A restored backup gets nothing.
 
 ## What are "later" and the classic sample site? (ND5)
-- "I will choose the design later in the panel" (`design_template=later`): the starter's own pages are installed as with the classic site, and the owed step `design_later` writes the config_text row `install_design_later` and switches maintenance mode on: a "being set up" page until the first design (`install-design-later.md`).
-- "Install with the classic sample site (advanced)" is a small button under the tiles (`design_template=standard`), in place of the "Standard installation" row (owner 2026-12-01: it stays a choice, in second place).
+- "I will choose the design later in the panel" (`design_template=later`): no pages (`install-baseline-path.md`); the owed step `design_later` writes the config_text row `install_design_later` and switches maintenance mode on: a "being set up" page until the first design (`install-design-later.md`).
+- "Install with the classic sample site (advanced)" is a small button under the tiles (`design_template=standard`), in place of the "Standard installation" row (owner 2026-12-01: it stays a choice, in second place). English for every language; else a quiet line says so.
 
 ## Why are the designer's script files loaded one by one?
 - In development mode (or with the .min.js missing) `pg_js_bundle_urls('assets/js/style_designer.min.js')` gives several sources. They were glued into one address, the script never loaded and a template install stopped with "The design template could not be prepared in this browser". The step now gets the list as JSON and loads each after the one before (#7409).

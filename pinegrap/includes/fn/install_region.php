@@ -363,3 +363,23 @@ function pg_install_region_write($language)
 
     return true;
 }
+
+// The detail of the installer's "Words and region" line: the language's own
+// name and the region's country in that language ("Türkçe · Türkiye").
+// Pure but for lang(); needs includes/fn/install_seed.php.
+function pg_install_words_region_detail($language)
+{
+    $catalog = function_exists('pg_software_language_catalog') ? pg_software_language_catalog() : array();
+
+    $name = isset($catalog[$language]['name']) ? $catalog[$language]['name'] : (string) $language;
+
+    $data = pg_install_region_data(pg_install_region_for_language($language));
+
+    $countries = function_exists('pg_install_seed_country_names') ? pg_install_seed_country_names() : array();
+
+    if (!isset($data['country'], $countries[$data['country']])) {
+        return $name;
+    }
+
+    return $name . ' · ' . lang($countries[$data['country']] + array('language' => $language));
+}

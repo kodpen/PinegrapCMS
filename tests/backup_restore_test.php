@@ -411,3 +411,12 @@ function test_backup_restore_version_newer_refuses_only_a_newer_backup()
 	pg_assert_false(pg_restore_version_newer(' 2026.11.0 ', '2026.11.0'), 'spaces around the stored value');
 	pg_assert_false(pg_restore_version_newer('2026.12.0', ''), 'software version unknown');
 }
+
+function test_backup_restore_baseline_name_reads_the_baseline_file()
+{
+	pg_assert_true(pg_restore_is_baseline(pg_restore_baseline_name()));
+	pg_assert_true(!pg_restore_is_baseline('english_default'), 'a starter folder is a folder');
+	pg_assert_same(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql', pg_restore_dump_path(pg_restore_baseline_name()), 'the new site\'s dump');
+	pg_assert_true(is_file(pg_restore_source_path(pg_restore_baseline_name())), 'the file ships');
+	pg_assert_same(PG_FUNCTIONS_DIR . '/data/backups/site_1/sql.sql', pg_restore_dump_path('site_1'));
+}

@@ -4,7 +4,7 @@ description: The installer's Design step installs a template: the two requests, 
 ---
 
 ## How does the installer's Design step install a template?
-- Step 4 "Design": a template from `pg_design_templates()`, the classic sample site (`standard`) or "later" (`install-design-later.md`). Choosing a template removes the starter site's pages, page styles and records bound only to them, then its dead menu items, unused common regions and empty folders (`install-starter-leftovers.md`). The template is published as the new design, its home page the site's.
+- Step 4 "Design": a template from `pg_design_templates()`, the classic sample site (`standard`) or "later" (`install-design-later.md`). A template site starts from the baseline and nothing is removed (`install-baseline-path.md`); only a note from a starter site removes the starter (`install-starter-leftovers.md`). The template is published as the new design, its home page the site's.
 - The step's screen (tiles, chosen block, tour, width): `install-design-step.md`.
 
 ## Why are there two requests?

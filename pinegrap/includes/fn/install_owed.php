@@ -52,7 +52,8 @@ function pg_install_owed_design_note_path()
 // place. Never the administrator's password: the modern hash is stored by
 // the installing request while it holds the form, or by the first sign-in.
 // $site_name: pg_install_site_name_values(); $design: null, or the template's
-// id, name, starters, look and palette; $now: when the site was put in place
+// id, name, starters, look and palette, and whether the site came from the
+// baseline; $now: when the site was put in place
 // (time() when null).
 function pg_install_owed_new($starter_language, $site_name, $user_id, $admin_created, $design, $now = null)
 {
@@ -65,6 +66,7 @@ function pg_install_owed_new($starter_language, $site_name, $user_id, $admin_cre
             'starters' => isset($design['starters']) ? $design['starters'] : array(),
             'look' => isset($design['look']) ? (string) $design['look'] : '',
             'palette' => isset($design['palette']) ? (string) $design['palette'] : '',
+            'baseline' => !empty($design['baseline']),
             'created' => ($now === null) ? time() : (int) $now,
         );
     }
@@ -331,7 +333,7 @@ function pg_install_owed_step($key, array $owed)
         // sends with this key (includes/install_design_template.php).
         case 'design_template':
             $design = $owed['design'];
-            $answer['key'] = write_install_design_template_note($design['template'], $language, $design['starters'], $user_id, $design['look'], $design['palette']);
+            $answer['key'] = write_install_design_template_note($design['template'], $language, $design['starters'], $user_id, $design['look'], $design['palette'], !empty($design['baseline']));
             $answer['line'] = ($answer['key'] === '')
                 ? array(lang('The note for the design template could not be written to data/temp. The site is installed as the starter site.'), '', 'warning')
                 : array(lang('Prepared the design template'), $design['name'], 'ok');

@@ -22,6 +22,6 @@ module: install_region
 ## How was it checked?
 - Tests: `tests/install_region_test.php` (zones and methods of each file, method columns in the baseline's table, the statements in each language, link order).
 - Sandbox (IB4b PR): baseline loaded into two empty databases, words and region written in `en` and `tr`; zones, their countries and states, every method column, zone link and excluded date equal the installs' field by field.
-- The checkout's zone lookup on them: a TR İzmir address gets ABC Kargo, US TX the five domestic methods, HI Parcel Post, FR International. A full checkout waits on IB5's installer path: a baseline database has no pages yet.
+- The checkout's zone lookup on them: a TR İzmir address gets ABC Kargo, US TX the five domestic methods, HI Parcel Post, FR International. A full checkout needs a template's shop pages on a baseline site (`install-baseline-path.md`).
 
 Related: docs/memory/platform/install-region-files.md, docs/memory/plans/install-baseline-steps-2.md

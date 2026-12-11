@@ -7,7 +7,7 @@ module: install_baseline
 ## What is the baseline file?
 - `includes/install/baseline.sql`: `CREATE TABLE` of all 477 tables, `INSERT INTO` of the rows a site runs on, in key order, no `AUTO_INCREMENT=`. Header `-- version: <v>`; the `config` row carries the same `version`.
 - Rows kept: `config`, `countries`, `arrival_dates`, `referral_sources`, `contact_groups` 1, 3, 4, `folder` 1, 284, `product_groups` 31, `next_order_number` 1001, `dashboard`; no other.
-- Never edited by hand; rebuilt by the step that changes it and at a release. IB5 loads it.
+- Never hand-edited; rebuilt by a step changing it and at a release. Loaded: `install-baseline-path.md`.
 
 ## How is it built?
 - On a sandbox (`tools/setup_sandbox.sh`), into an empty database: `PG_INSTALL_DB_HOST=localhost PG_INSTALL_DB_NAME=<empty> PG_INSTALL_DB_USER=pinegrap PG_INSTALL_DB_PASSWORD=sandbox php tools/build_install_baseline.php`.

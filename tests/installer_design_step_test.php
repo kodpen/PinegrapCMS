@@ -61,7 +61,9 @@ function test_installer_design_step_markup()
 	pg_assert_false(strpos($html, 'name="pg_design_search"') !== false, 'the search is not posted');
 	pg_assert_contains('id="pg_design_later" data-design="later"', $html, '"later" is a choice of the group');
 	pg_assert_contains('id="pg_design_standard" data-design="standard"', $html, 'the classic sample site is a link-sized button');
-	pg_assert_contains('aria-pressed="false" aria-describedby="pg_design_classic_note"', $html, 'not chosen');
+	pg_assert_contains('aria-pressed="false" aria-describedby="pg_design_classic_note pg_design_classic_english"', $html, 'not chosen');
+	pg_assert_contains('<div class="pg-field-help d-none" id="pg_design_classic_english">', $html, 'English or no language: no line that the classic site is English');
+	pg_assert_contains('<div class="pg-field-help" id="pg_design_classic_english">' . h(lang('The classic sample site is in English.')) . '</div>', pg_install_ui_design_step(installer_design_step_test_args(array('language' => 'tr'))), 'another language: one quiet line under the link');
 	pg_assert_false(strpos($html, lang('Standard installation')) !== false, 'no "Standard installation" row');
 	pg_assert_contains('pg-install-foot', $html, 'the frame\'s foot');
 }

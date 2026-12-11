@@ -49,6 +49,8 @@ function test_install_owed_new_keeps_what_the_steps_need_and_no_password()
 	pg_assert_same(null, $plain['design'], 'no design template');
 	pg_assert_same(array(), $plain['site_name'], 'no site name typed');
 	pg_assert_same(null, pg_install_owed_new('en', 'x', 3, false, array('template' => ''))['design'], 'an empty template is none');
+	pg_assert_same(false, $owed['design']['baseline'], 'a design without the flag came from a starter site');
+	pg_assert_same(true, pg_install_owed_new('de', array(), 3, true, array('template' => 'bakery', 'baseline' => true))['design']['baseline'], 'a site from the baseline tells the template request so');
 }
 
 function test_install_owed_pending_for_a_starter_site()

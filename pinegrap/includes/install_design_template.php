@@ -4,23 +4,24 @@
  *
  * The second half of an installation made with a design template.
  *
- * The installer (install/index.php) builds the site from a starter site the
- * usual way and leaves a note in data/temp/: the template, the language of
- * the starter site, the layouts of the widgets only the editor can build
- * (made in the installer's browser by StyleDesigner.starterTree()), the
- * administrator the design is written as, and the hash of a key it hands
- * the installer's screen. The screen then sends the key here, once the
- * installation has finished.
+ * The installer (install/index.php) builds the site from the baseline
+ * (includes/install/baseline.sql) and leaves a note in data/temp/: the
+ * template, the site's language, whether the site came from the baseline,
+ * the layouts of the widgets only the editor can build (made in the
+ * installer's browser by StyleDesigner.starterTree()), the administrator the
+ * design is written as, and the hash of a key it hands the installer's
+ * screen. The screen then sends the key here, once the installation has
+ * finished.
  *
  * This request runs as the site does (init.php): writing a design needs the
  * settings the site defines from its config row, which the installer never
  * defines. It publishes the template with its home page as the site's home
- * page, then takes away the starter site's pages and page styles and what
- * belonged only to them, then the menu items, common regions and folders
- * left with nothing. The template is written first, with the old page
- * names moved aside so the template's pages get their own names: when it
- * cannot be written, the names go back and the starter site stays exactly as
- * it was installed.
+ * page. A note written before the baseline (a starter site's installation
+ * still owing its template) also takes away the starter's pages and page
+ * styles and what belonged only to them, then the menu items, common
+ * regions and folders left with nothing: its template is written first,
+ * with the old page names moved aside so the template's pages get their own
+ * names, and when it cannot be written the names go back.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -101,7 +102,12 @@ if ((int)(isset($idt_note['created']) ? $idt_note['created'] : 0) < time() - 864
     @unlink($idt_path);
     pg_idt_answer(array('ok' => false, 'code' => 'expired'));
 }
-$idt_language = (isset($idt_note['language']) && in_array($idt_note['language'], array('en', 'tr'), true)) ? $idt_note['language'] : 'en';
+// The language the installer wrote: a starter site's (en, tr) or, for a site from the baseline,
+// the one chosen on its Language step (a code of pg_software_language_codes()).
+$idt_language = (isset($idt_note['language']) && is_string($idt_note['language']) && (preg_match('/^[a-z]{2}$/', $idt_note['language']) === 1)) ? $idt_note['language'] : 'en';
+// A site from the baseline has no starter pages, styles, menu items, regions or folders to take
+// away: nothing is moved aside and nothing removed.
+$idt_baseline = !empty($idt_note['baseline']);
 
 // Taken by this request. A second one (a double click, a retry while this
 // runs) finds no note; a failure below puts it back so the screen can try
@@ -123,7 +129,7 @@ register_shutdown_function(function () use (&$idt_state, $idt_path) {
     if (is_file($idt_path . '.running')) @rename($idt_path . '.running', $idt_path);
 });
 
-// The site, in the language of the starter site: the template's pages are
+// The site, in the language of its content: the template's pages are
 // written in the language the rest of its content is in. The software's own
 // index.php is not the site's, so init.php works the path out as for any
 // other script under the software directory.
@@ -142,10 +148,10 @@ if (!$idt_template) {
 }
 
 // Everything the starter site brought, and its page names out of the way.
-$idt_starter = pg_idt_starter_rows();
-$idt_page_ids  = array_map('intval', (array)db_values("SELECT page_id FROM page"));
-$idt_style_ids = array_map('intval', (array)db_values("SELECT style_id FROM style"));
-foreach ((array)db_items("SELECT page_id, page_name FROM page") as $idt_row) {
+$idt_starter = $idt_baseline ? array() : pg_idt_starter_rows();
+$idt_page_ids  = $idt_baseline ? array() : array_map('intval', (array)db_values("SELECT page_id FROM page"));
+$idt_style_ids = $idt_baseline ? array() : array_map('intval', (array)db_values("SELECT style_id FROM style"));
+foreach ($idt_baseline ? array() : (array)db_items("SELECT page_id, page_name FROM page") as $idt_row) {
     $idt_state['parked'][(int)$idt_row['page_id']] = (string)$idt_row['page_name'];
 }
 if ($idt_page_ids) {
@@ -183,8 +189,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
 pg_design_template_publish_run($idt_template, $idt_user);
 
 $idt_start_page = isset($idt_result['pages']['staff']) ? (int)$idt_result['pages']['staff'] : 0;
-$idt_removed = pg_idt_remove_starter($idt_page_ids, $idt_style_ids, (int)$idt_result['style_id'], $idt_start_page);
-$idt_removed += pg_idt_remove_starter_leftovers($idt_starter);
+// A site from the baseline answers no count, and the screen draws no removal line.
+$idt_removed = null;
+if (!$idt_baseline) {
+    $idt_removed = pg_idt_remove_starter($idt_page_ids, $idt_style_ids, (int)$idt_result['style_id'], $idt_start_page);
+    $idt_removed += pg_idt_remove_starter_leftovers($idt_starter);
+}
 
 // The "Order Shipped" e-mail of a new site, now that the starter's pages
 // (and the page of its own shipping e-mail) are gone.

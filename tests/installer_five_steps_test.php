@@ -75,8 +75,10 @@ function test_installer_five_steps_language_first()
 	pg_assert_contains("lang('A new site')", $php);
 	pg_assert_true(strpos($php, "' starter site', 'vars'") === false, 'no card per starter site');
 	pg_assert_true(strpos($php, '<span class="font-monospace">\' . h($starter_site[\'folder\'])') === false, 'no starter folder name is shown');
-	pg_assert_contains("pg_install_starter_for_language((string) \$liveform->get_field_value('default_software_language')", $php, 'the language chooses the starter on the server');
-	pg_assert_contains('$("#default_software_language").on("change", pg_install_update_new_site);', $php, 'and in the browser');
+	pg_assert_contains("pg_install_from_baseline(\$install_new_site_language, (string) \$liveform->get_field_value('design_template')", $php, 'a template or "later" starts from the baseline on the server');
+	pg_assert_contains("pg_install_classic_starter(array_column(\$install_starter_sites, 'folder'))", $php, 'the new site card carries the classic folder whatever the language');
+	pg_assert_true(strpos($php, 'pg_install_starter_folder(') === false, 'the browser no longer mirrors a starter folder');
+	pg_assert_contains('$("#default_software_language").on("change", pg_install_update_new_site);', $php, 'the language follows into the card in the browser');
 }
 
 function test_installer_five_steps_backup_skips_design()

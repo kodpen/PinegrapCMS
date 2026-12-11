@@ -115,7 +115,9 @@ function pg_install_ui_design_chosen($fields, $data)
 // purpose (the one chosen, '' for none), hidden (the posted hidden fields),
 // theme_fields (the look and palette fields), theme_data (the theme
 // picker's JSON, pg_install_ui_design_chosen()), tiles (the template tiles' markup), count (how many),
-// selected (the design chosen: a template's id, 'later' or 'standard').
+// selected (the design chosen: a template's id, 'later' or 'standard'),
+// language (the language of step 1: not English, a line says the classic
+// sample site is in English).
 function pg_install_ui_design_step($args)
 {
     $chips = '';
@@ -131,6 +133,8 @@ function pg_install_ui_design_step($args)
 
     $later = ($args['selected'] === 'later');
     $standard = ($args['selected'] === 'standard');
+    // The classic sample site is English whatever the language of step 1 (pg_install_classic_starter()).
+    $english = (!isset($args['language']) || ((string) $args['language'] === '') || ((string) $args['language'] === 'en'));
 
     $body = '<div class="alert theme-secondary small d-flex gap-3 d-none" id="pg_design_only_starter">'
         . '<i class="bi bi-info-circle" aria-hidden="true"></i>'
@@ -163,12 +167,13 @@ function pg_install_ui_design_step($args)
         . '</div>'
         . '</div>'
         . '<div class="pg-design-classic">'
-        . '<button type="button" class="pg-button pg-button-ghost pg-button-sm pg-design pg-design-standard' . ($standard ? ' selected' : '') . '" id="pg_design_standard" data-design="standard" data-review="' . h(lang('Classic sample site')) . '" aria-pressed="' . ($standard ? 'true' : 'false') . '" aria-describedby="pg_design_classic_note">'
+        . '<button type="button" class="pg-button pg-button-ghost pg-button-sm pg-design pg-design-standard' . ($standard ? ' selected' : '') . '" id="pg_design_standard" data-design="standard" data-review="' . h(lang('Classic sample site')) . '" aria-pressed="' . ($standard ? 'true' : 'false') . '" aria-describedby="pg_design_classic_note pg_design_classic_english">'
         . '<i class="bi bi-box-seam" aria-hidden="true"></i><span class="pg-design-name">' . h(lang('Install with the classic sample site (advanced)')) . '</span></button>'
         . '<div class="pg-field-help pg-design-classic-note" id="pg_design_classic_note">' . h(lang('The starter site is installed with its own classic pages; they are not built in the Page Design Studio.')) . '</div>'
+        . '<div class="pg-field-help' . ($english ? ' d-none' : '') . '" id="pg_design_classic_english">' . h(lang('The classic sample site is in English.')) . '</div>'
         . '</div>'
         . '</div>'
-        . '<p class="pg-text-meta pg-design-template-note">' . h(lang('With a design template the pages and page styles of the starter site are not installed. The template\'s pages are published as a new design of the Page Design Studio and its home page becomes the home page of the site. Products, settings and the rest of the starter content are installed as usual.')) . '</p>';
+        . '<p class="pg-text-meta pg-design-template-note">' . h(lang('With a design template the site starts with its settings and the template\'s own content in the chosen language. The template\'s pages are published as a new design of the Page Design Studio and its home page becomes the home page of the site.')) . '</p>';
 
     return pg_install_ui_panel(4, lang('Design'), lang('How should the site look after the installation?'), $body, pg_install_ui_foot(true, true));
 }
