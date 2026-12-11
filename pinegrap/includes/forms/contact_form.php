@@ -873,10 +873,13 @@ function pg_contact_form_lead_source_field($values, $sources)
  * @param bool $is_new
  * @param string $work_extra Markup added at the end of the work card's address row
  * @param string $groups_html The contact group cells (pg_contact_form_group_cells())
+ * @param array|null $sources Referral sources (pg_referral_sources()), read when null
  * @return string
  */
-function pg_contact_form_detail_cards($values, $is_new, $work_extra, $groups_html)
+function pg_contact_form_detail_cards($values, $is_new, $work_extra, $groups_html, $sources = null)
 {
+    $sources = ($sources === null) ? pg_referral_sources() : $sources;
+
     $output_work =
         pg_contact_form_text_field($values, 'company', lang('Company'), 50) .
         pg_contact_form_text_field($values, 'title', lang('Job Title'), 50) .
@@ -964,7 +967,7 @@ function pg_contact_form_detail_cards($values, $is_new, $work_extra, $groups_htm
                                 </h2>
                                 <div class="card-body">
                                     <div class="row">
-                                        ' . pg_contact_form_lead_source_field($values, pg_referral_sources()) . '
+                                        ' . pg_contact_form_lead_source_field($values, $sources) . '
                                         <div class="col-12 my-3">
                                             <label for="description" class="form-label">' . lang('Description') . '</label>
                                             <textarea name="description" id="description" class="form-control" rows="6">' . pg_contact_form_value($values, 'description') . '</textarea>
