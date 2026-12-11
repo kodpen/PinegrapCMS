@@ -25057,6 +25057,12 @@ button.ws-file-name {
   height: 78vh;
   background: var(--pg-bg-body);
 }
+/* The Slides view (a .pptx, a canvas of scenes) keeps a margin inside the
+   body, which has none: its head stood against the dialog's edge and the
+   view's overflow cut off the focus ring of Present. */
+.ws-preview-office > .office-slides-view {
+  padding: .75rem 1rem;
+}
 /* A Preview that fills the screen (grown, or under 1,024 px): the sheet,
    the document or the page fills the window under the head instead of
    stopping at 78vh over a black band of the body's background. */

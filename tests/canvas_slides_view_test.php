@@ -203,3 +203,15 @@ function test_canvas_slides_quick_look_phone_arrows_clear_thumbnails()
 	pg_assert_true((bool) preg_match('/@media \(max-width: 575\.98px\) \{ #explorer_quicklook \.ql-stage:has\(\.office-slides-view\) \.ql-nav \{[^}]*top: auto;[^}]*bottom: [^;]+;[^}]*transform: none;[^}]*\} \}/', $page),
 		'below 576 px the arrows leave the middle of a stage showing Slides');
 }
+
+// A channel's Preview: its body has no padding, and the Slides view's head
+// (Present, Edit in Artifact Canvas) stood against the dialog's edge, the
+// focus ring of Present cut off by the view's overflow. The view keeps a
+// margin there, as the File Manager's window gives it.
+function test_canvas_slides_channel_preview_keeps_margin()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_true((bool) preg_match('/\.ws-preview-office > \.office-slides-view \{\s*padding: [^;]+;/', $css),
+		'the Slides view in a channel\'s Preview keeps a margin');
+}
