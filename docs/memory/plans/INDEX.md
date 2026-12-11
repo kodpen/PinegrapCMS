@@ -76,7 +76,7 @@
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
 - studio-assistant-steps-2.md: What steps SA8-SA13 of the plan studio-assistant build: the browser check, the Console by permission, a picture drawn in the Artifact Canvas, the whole site from the tab, recipes, fixing what is found
-- studio-assistant-steps-3.md: What step SA7b of the plan studio-assistant builds: an assistant whose application lacks the page design permission says so in the picker and gets it there on a person's yes
+- studio-assistant-steps-3.md: What step SA7b of the plan studio-assistant builds: a missing permission said and given in the picker, a fault of the site said as one, Go on and Start again by the picker
 - studio-assistant-steps.md: Steps SA1-SA14 of the plan studio-assistant (claim as [plan:studio-assistant] <step>) and what SA1 to SA7 change
 - studio-assistant.md: Plan (owner 2026-12-11): the Page Design Studio's Assistant as a tab of the right column, with scopes, attachments, checks, the Console, pictures, recipes and a Context meter; steps SA1-SA14
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events, TF2 to TF16 the features by the same groups
