@@ -407,3 +407,18 @@ function test_cart_quote_page_asks_before_warning()
 
 	pg_assert_contains('if (pg_cart_quote_error_shown($error, $view)) {', $source, 'the page asks');
 }
+
+// The new cart quote form names its two columns where they are seen: a
+// quantity box had only its aria-label, and on a phone ten bare "1" boxes
+// stood each on its own line under a product box. The captions head the
+// rows, and each product keeps its quantity beside it at every width.
+function test_cart_quote_form_names_product_and_quantity_columns()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_cart_quote.php');
+
+	pg_assert_contains('<div class="col-8 md:col-6 form-label mb-0">\' . h(lang(\'Product\')) . \'</div>', $source, 'product caption');
+	pg_assert_contains('<div class="col-4 md:col-3 form-label mb-0">\' . h(lang(\'Quantity\')) . \'</div>', $source, 'quantity caption');
+	pg_assert_contains('<div class="col-8 md:col-6">', $source, 'product box beside its quantity');
+	pg_assert_contains('<div class="col-4 md:col-3">', $source, 'quantity box beside its product');
+	pg_assert_false(strpos($source, '<div class="col-12 md:col-3">') !== false, 'no quantity on a line of its own');
+}
