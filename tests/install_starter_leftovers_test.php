@@ -107,7 +107,8 @@ function test_install_starter_folders_to_remove()
 function test_install_starter_leftovers_called_by_the_installer()
 {
 	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/install_design_template.php');
-	pg_assert_contains('install_starter_leftovers.php', $src);
+	pg_assert_contains('install_starter_removal.php', $src);
+	pg_assert_contains('install_starter_leftovers.php', (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/install_starter_removal.php'));
 	pg_assert_contains('pg_idt_remove_starter_leftovers(', $src);
 	// The starter's rows are read before the template writes its own.
 	pg_assert_true(strpos($src, 'pg_idt_starter_rows()') < strpos($src, 'pg_design_template_install($idt_template'), 'snapshot before the template');

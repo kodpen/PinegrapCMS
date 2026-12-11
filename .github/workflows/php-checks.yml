@@ -119,6 +119,10 @@ jobs:
         if: ${{ steps.scope.outputs.docs_only != 'true' && hashFiles('tools/check_audit_rules.php') != '' }}
         run: php tools/check_audit_rules.php
 
+      - name: Install baseline (parses, names a released version, no content rows)
+        if: ${{ steps.scope.outputs.docs_only != 'true' && hashFiles('tools/check_install_baseline.php') != '' }}
+        run: php tools/check_install_baseline.php
+
       - name: Unit tests (tests/*_test.php)
         if: ${{ steps.scope.outputs.docs_only != 'true' && hashFiles('tools/test.php') != '' }}
         run: php tools/test.php
