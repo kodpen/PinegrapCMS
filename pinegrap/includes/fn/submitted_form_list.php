@@ -762,11 +762,15 @@ function pg_submitted_form_list_defaults($custom_forms, array $request = array()
  * off was lost the moment they opened and the list changed to the old boxes.
  * Pure.
  *
- * @param array $state the list's session filters
- * @param mixed $value the request's advanced_filters, null when not sent
+ * A request that names the boxes itself (the dashboard's row for a form
+ * name on several pages) keeps them.
+ *
+ * @param array $state      the list's session filters
+ * @param mixed $value      the request's advanced_filters, null when not sent
+ * @param bool  $boxes_sent the request carried custom_forms
  * @return array
  */
-function pg_submitted_form_list_advanced_toggle(array $state, $value)
+function pg_submitted_form_list_advanced_toggle(array $state, $value, $boxes_sent = false)
 {
     if ($value === null) {
         return $state;
@@ -774,7 +778,7 @@ function pg_submitted_form_list_advanced_toggle(array $state, $value)
 
     $on = ($value === 'true');
 
-    if ($on && empty($state['advanced_filters'])) {
+    if ($on && empty($state['advanced_filters']) && !$boxes_sent) {
         unset($state['custom_forms']);
     }
 
