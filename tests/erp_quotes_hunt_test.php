@@ -49,3 +49,11 @@ function test_erp_quote_list_account_keeps_its_width()
 		'the longest account name is not squeezed to a few letters'
 	);
 }
+
+function test_erp_quote_list_empty_state_stands_outside_the_table()
+{
+	$source = erp_quotes_hunt_source('erp_quotes.php');
+
+	pg_assert_false(strpos($source, '<td colspan="6"') !== false, 'the empty sentence is not a cell of a table that scrolls sideways on a phone');
+	pg_assert_contains('<div class="ws-empty py-7"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>', $source, 'the look\'s empty state');
+}

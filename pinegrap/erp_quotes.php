@@ -57,9 +57,14 @@ foreach ($rows as $row) {
         </tr>';
 }
 
+// No quote, or none found: the look's empty state in place of the table.
+// A cell spanning the columns was as wide as the table, which scrolls
+// sideways on a phone, so its sentence was cut at the screen's edge.
+$output_list = '';
+
 if ($output_rows === '') {
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="6" class="text-center fg-secondary py-7">'
-        . ((($state === '') && ($search === '') && ($account_id === 0)) ? lang('No quote yet. "New quote" writes an offer to a customer.') : lang('No quote matches.')) . '</td></tr>';
+    $output_list = '<div class="ws-empty py-7"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>'
+        . ((($state === '') && ($search === '') && ($account_id === 0)) ? lang('No quote yet. "New quote" writes an offer to a customer.') : lang('No quote matches.')) . '</div>';
 }
 
 // One account's quotes, from its card: said above the list, with the way
@@ -116,6 +121,7 @@ pg_page_shell([
             ' . $output_filter_note . '
 
             <div class="card pg-card erp-list-card my-7">
+                ' . (($output_list !== '') ? $output_list : '
                 <div class="card-body p-0 table-responsive position-relative">
                     <table class="table erp-list-table table-hover align-middle mb-0" data-pg-sort>
                         <thead>
@@ -131,7 +137,7 @@ pg_page_shell([
                         <tbody>' . $output_rows . '</tbody>
                     </table>
                 </div>
-                <div class="form-text px-5 pb-5">' . h(lang(array('string' => 'The latest {var:1} quotes; search or pick a status to narrow the list.', 'vars' => 300))) . '</div>
+                <div class="form-text px-5 pb-5">' . h(lang(array('string' => 'The latest {var:1} quotes; search or pick a status to narrow the list.', 'vars' => 300))) . '</div>') . '
             </div>
         </div>
     </div>
