@@ -1263,7 +1263,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             '<div class="col-12 md:col-6 my-3' . $catalog_product_group_id_row_style . '" id="catalog_product_group_id_row">
                 <label for="catalog_product_group_id" class="form-label">' . lang('Product Group') . '</label>
                 <select name="catalog_product_group_id" id="catalog_product_group_id" class="form-control"  ><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) )) . '-</option>' . get_product_group_options(($catalog_properties['product_group_id'] ?? ''), $parent_product_group_id = 0, $excluded_product_group_id = 0, $level = 0, $product_groups = array(), $include_select_product_groups = FALSE, 'text', false, true, false) . '</select>
-                <div class="form-text text-end">' . lang('leave unselected for all product groups') . '</div>
+                <div class="form-text">' . lang('leave unselected for all product groups') . '</div>
             </div>
             <div class="col-12 my-3' . $catalog_menu_row_style . '" id="catalog_menu_row">
                 <div class="form-field">
@@ -2727,7 +2727,10 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>';
     }
     
-    // A card for the screen's status column, which holds the stickiness.
+    // A card for the screen's status column, which holds the stickiness. The
+    // line under the picker says what the chosen type is for;
+    // bindPageTypePicker() swaps it from data-pg-type-lines on a change.
+    $type_lines = pg_page_form_type_lines();
     $output_page_type_selector = 
         '<div class="card mb-7">
                 <h2 class="card-header bg-reset border-0 pg-title-section">
@@ -2737,7 +2740,8 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                     <div class="row">
                         <div class="col-12">
                             <label for="page_type" class="form-label visually-hidden">' . lang('Page Type') . '</label>
-                            <select id="page_type" name="type" class="form-control" data-original-type="' . h($page_type) . '">' . select_page_type($page_type, $user) . '</select>
+                            <select id="page_type" name="type" class="form-control" data-original-type="' . h($page_type) . '" aria-describedby="page_type_hint" data-pg-type-lines="' . h(json_encode($type_lines)) . '">' . select_page_type($page_type, $user) . '</select>
+                            <div class="form-text" id="page_type_hint" aria-live="polite">' . h($type_lines[$page_type] ?? '') . '</div>
                         </div>
                     </div>
                 </div>
@@ -2747,7 +2751,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         '<a name="interactive_page_feature"></a>
         <div class="card my-7 collapse" id="options_row">
             <h2 class="card-header bg-reset border-0 pg-title-section">
-                ' . lang('System Options') . '
+                ' . lang('Page Type Settings') . '
             </h2>
             <div class="card-body">
                 <div class="row">
@@ -2832,6 +2836,60 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
     );
 }
 
+
+/**
+ * One line a page type for the type picker: what a page of that type shows or
+ * does for a visitor, in plain words. The picker shows the chosen type's line
+ * under it (pg_page_form_type_fields()); every type of get_page_type_names()
+ * has one (tests/page_type_lines_test.php).
+ *
+ * @return array  page type => translated line
+ */
+function pg_page_form_type_lines()
+{
+    return array(
+        'standard' => lang('A page you fill with your own content.'),
+        'change password' => lang('Lets a signed-in visitor change their password.'),
+        'set password' => lang('Lets a visitor choose a password from the link in their e-mail.'),
+        'email a friend' => lang('Lets a visitor send a link to a page by e-mail.'),
+        'error' => lang('Shown when an address on the site does not exist.'),
+        'folder view' => lang('Lists the pages and files of the folder it sits in.'),
+        'forgot password' => lang('Sends a visitor a link to choose a new password.'),
+        'login' => lang('The sign-in form for visitors with an account.'),
+        'logout' => lang('Signs the visitor out.'),
+        'photo gallery' => lang('Shows the images of its folder as a gallery.'),
+        'membership confirmation' => lang('Shown after a visitor has become a member.'),
+        'membership entrance' => lang('Where a visitor signs up or signs in to become a member.'),
+        'my account' => lang('The visitor\'s own page with their orders and settings.'),
+        'my account profile' => lang('Where a visitor changes their name and contact details.'),
+        'email preferences' => lang('Where a visitor chooses which e-mails they receive.'),
+        'view order' => lang('Shows one of the visitor\'s past orders.'),
+        'update address book' => lang('Where a visitor adds or changes their saved addresses.'),
+        'custom form' => lang('A form you design; what is sent is kept and can be e-mailed.'),
+        'custom form confirmation' => lang('Shown after a custom form has been sent.'),
+        'form list view' => lang('Lists what was sent through a custom form.'),
+        'form item view' => lang('Shows one record sent through a custom form.'),
+        'form view directory' => lang('Lists several form lists on one page.'),
+        'calendar view' => lang('Shows the events of the calendars you choose.'),
+        'calendar event view' => lang('Shows one event of a calendar.'),
+        'catalog' => lang('Shows the products of a product group to browse.'),
+        'catalog detail' => lang('Shows one product with its price and an add button.'),
+        'express order' => lang('Cart, shipping, billing and payment on one page.'),
+        'order form' => lang('Lists the products of a group to add to the order.'),
+        'shopping cart' => lang('Shows the products in the order before checkout.'),
+        'shipping address and arrival' => lang('Checkout step: where the order goes and when.'),
+        'shipping method' => lang('Checkout step: the visitor chooses how the order is shipped.'),
+        'billing information' => lang('Checkout step: the visitor\'s billing details.'),
+        'order preview' => lang('Checkout step: the order to check and pay for.'),
+        'order receipt' => lang('Shown after an order has been placed.'),
+        'registration confirmation' => lang('Shown after a visitor has created an account.'),
+        'registration entrance' => lang('Where a visitor creates an account.'),
+        'search results' => lang('Shows what the site search found.'),
+        'affiliate sign up form' => lang('Where a visitor applies to become an affiliate.'),
+        'affiliate sign up confirmation' => lang('Shown after a visitor has applied to become an affiliate.'),
+        'affiliate welcome' => lang('Welcomes a new affiliate with their link and details.'),
+    );
+}
 /**
  * One page setting of the page form, by its posted name: a page picker field
  * on Create Page and Edit Page, which print every type's settings and so

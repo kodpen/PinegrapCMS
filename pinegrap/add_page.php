@@ -178,11 +178,11 @@ if (!$_POST) {
                 <form name="form" action="add_page.php" method="post">
                     ' . get_token_field() . '
                     <div class="row">
-                        <!-- Form column first: below lg the columns stack in source order. -->
+                        <!-- Form column first in the source; below lg the type choice is drawn above it. -->
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                                     <div class="card my-7">
                                         <div class="card-header bg-reset border-0 pg-title-section">
-                                        ' . lang('Main Informations') . '
+                                        ' . lang('Name and Address') . '
                                         </div>
                                         <div class="card-body">
                                             <div class="row">
@@ -199,7 +199,7 @@ if (!$_POST) {
                                     </div>
                                     <div class="card my-7">
                                         <div class="card-header bg-reset border-0 pg-title-section">
-                                            ' . lang('Content Options') . '
+                                            ' . lang('Folder and Style') . '
                                         </div>
                                         <div class="card-body">
                                             <div class="row">
@@ -241,7 +241,8 @@ if (!$_POST) {
                                         </div>
                                     </div>
                         </div>
-                        <div class="col-12 lg:col-4 2xl:col-3 order-2">
+                        <!-- Below lg the type choice comes first: the form below follows it. -->
+                        <div class="col-12 lg:col-4 2xl:col-3 order-0 lg:order-2">
                             <!-- 3.3rem keeps the box below the fixed top bar. -->
                             <div class="position-sticky mt-7" style="top:3.3rem;">
                                 ' . $page_type_fields['selector'] . '
