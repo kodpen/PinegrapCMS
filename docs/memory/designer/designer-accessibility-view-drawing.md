@@ -4,7 +4,7 @@ description: The drawing of the designer's accessibility view (built by AV2 #116
 ---
 
 ## Where is the drawing?
-- `designer/designer-accessibility-view-drawing/accessibility-view.html` on `ui/look-sheet/sheet.css`, with `accessibility-view-dark.jpg` and `-light.jpg`. Six boards: V1, V2 and V6 here; V3 Headings, V4 Names and V5 "See as" in `designer-accessibility-view-marks-drawing.md`.
+- `designer/designer-accessibility-view-drawing/accessibility-view.html` (removed once built; in git at `592ad1f18a`) on `ui/look-sheet/sheet.css`, with `accessibility-view-dark.jpg` and `-light.jpg`. Six boards: V1, V2 and V6 here; V3 Headings, V4 Names and V5 "See as" in `designer-accessibility-view-marks-drawing.md`.
 - AV2 builds V1 to V4 and V6, AV3 builds V5 and V6. What is counted and named comes from the reader (`accessibility-reader.md`); a fault's sentence and "Fix" are the audit's (`editor-audit-panel.md`).
 
 ## How is the view turned on? (V1)

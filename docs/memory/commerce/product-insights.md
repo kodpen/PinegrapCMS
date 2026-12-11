@@ -6,7 +6,7 @@ module: product_insights
 
 ## What is it and why?
 - Owner (2026-11-22): Edit Product shows the product's figures, units sold and the times it was left in a cart his two examples; the drawing was accepted with "onay" (`workflow/decisions-made-panel-15.md`).
-- Built in #11094 (readers, `product-insights-module.md`) and #11138 (head and card, `product-insights-card.md`). Drawing: `commerce-screens-drawing/product.html`.
+- Built in #11094 (readers, `product-insights-module.md`) and #11138 (head and card, `product-insights-card.md`). Drawing: `commerce-screens-drawing/product.html` (removed once built; in git at `592ad1f18a`).
 - Edit Product (`edit_product.php`, drawn by `product_builder.php`) is a kept screen: only the head and the card were let into its file (`ui/look-kept-screens.md`).
 
 ## What is on the screen?

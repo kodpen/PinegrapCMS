@@ -4,7 +4,7 @@ description: Drawing of the Workspace channel on the real screen (2026-12-05): h
 ---
 
 ## Where is it, and how was it made?
-- `workspace/workspace-channel-drawing/`: `channel.html` (on `ui/look-sheet/sheet.css` and `boards.css`), `channel-dark.jpg`, `channel-light.jpg`; the pictures `today-` and `new-` (wide, phone), `plain-wide-`, `sel-today-`, `sel-new-` in both themes; the rules `head.css`, `msg.css`, `catchup.css`, `up.css`.
+- `workspace/workspace-channel-drawing/` (removed once built; in git at `592ad1f18a`): `channel.html` (on `ui/look-sheet/sheet.css` and `boards.css`), its pictures `channel-`, `today-` and `new-` (wide, phone), `plain-wide-`, `sel-today-`, `sel-new-` in both themes; the rules `head.css`, `msg.css`, `catchup.css`, `up.css`.
 - Each picture is `workspace.php?channel=1` on a sandbox of `development` at 8defd261f3, 1920 px and 390 px, the channel's colour Teal. Laid over the page: the four stylesheets, "New task" moved after the faces with `bi-plus-lg`, `pg-round` on `.ws-catchup`, its close as `pg-icon-button` with `bi-x-lg`. Every rule reads a token of the look (`workflow/drawing-is-real.md`).
 - Why 1920 px: a message box stops at 90rem and is tinted from 1700 px (`workspace-message-box-width.md`); narrower, neither shows, and the owner read a 1720 px picture as the boxes stretched again.
 

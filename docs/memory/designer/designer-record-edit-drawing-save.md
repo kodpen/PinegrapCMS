@@ -4,7 +4,7 @@ description: Drawing of record edit in place, boards R4 to R6: the foot bar with
 ---
 
 ## Where is the drawing?
-- `designer/designer-record-edit-drawing/record-edit.html`; boards R1 to R3 (the switch, the frames, the controls) are in `designer-record-edit-drawing.md`.
+- `designer/designer-record-edit-drawing/record-edit.html` (removed once built; in git at `592ad1f18a`); boards R1 to R3 (the switch, the frames, the controls) are in `designer-record-edit-drawing.md`.
 
 ## What is the foot bar? (R4, RE3)
 - A bar of the designer's dark chrome along the Preview's foot, there only while a field is changed; the page gets that much room under it and "Hotspots" moves above it.

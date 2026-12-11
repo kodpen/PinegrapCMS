@@ -4,7 +4,7 @@ description: Sheet of five everyday panel jobs (ship an order, tell the customer
 ---
 
 ## Where is it?
-- `ui/daily-work-drawing/daily-work.html`: boards A to C on the look's tokens; `?theme=dark`, `?f=<letter>` for one board, `?j=<1-5>` for one job alone, today beside decided. `daily-work-light.jpg` and `daily-work-dark.jpg` are the whole sheet.
+- `ui/daily-work-drawing/daily-work.html` (removed once built; in git at `592ad1f18a`): boards A to C on the look's tokens; `?theme=dark`, `?f=<letter>` for one board, `?j=<1-5>` for one job alone, today beside decided.
 - Board B is decided: owner 2026-11-28, polls 264 to 269, `workflow/decisions-made-product-123.md`. Built in DW1 to DW4 (#12335, #12337, #12333, #12380) and the form reply.
 
 ## Where did each job stop before? (board A, read from the code on 2026-11-28)

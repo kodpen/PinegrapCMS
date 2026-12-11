@@ -4,7 +4,7 @@ description: The drawing of the Prototype view's features (owner 2026-11-29): th
 ---
 
 ## Where is the drawing?
-- `designer/prototype-modern-drawing/features.html` on the folder's `drawing.css` and `features.css`, with `features-dark.jpg` and `features-light.jpg`. The folder and the sheet `screen`: `prototype-modern-drawing.md`.
+- `designer/prototype-modern-drawing/features.html` (removed once built; in git at `592ad1f18a`) on the folder's `drawing.css` and `features.css`, with `features-dark.jpg` and `features-light.jpg`. The folder and the sheet `screen`: `prototype-modern-drawing.md`.
 - It is drawn on the screen of the sheet `screen`: the bar, the side panel and the map are as `designer/prototype-screen.md` and `designer-canvas-bar-prototype.md` say.
 - Each feature as built: the files named in `prototype-overview.md` (The features). What neither the sheet nor memory says is asked of the architect.
 

@@ -11,7 +11,7 @@ description: Where a plan step's state is kept: the PR titled for the plan, neve
 
 ## Who changes a plan file?
 - The architect alone: a correction, a new step, a changed order, a line a decision frees. It may do so while a step's PR is open, which the done marks made impossible: its corrections had to go into `<plan>-fixes.md` files beside the plan.
-- One PR of a worker still touches it: the plan's close-out step, which moves the lasting decisions to the topic folder and deletes the file (`CLAUDE.md`, Memory).
+- One PR of a worker still touches it: the plan's close-out step, which moves the lasting decisions to the topic folder and deletes the file, with the drawings of the screens it built (`CLAUDE.md`, Memory; `drawing-leaves-repo.md`).
 
 ## Where does a worker write what the next step must know?
 - Into the memory file its PR writes in the topic folder: what was built, what it left, what the next step finds. The next worker reads the plan's step and that file; the plan file and the landed PR are the hand-over (`session-lifecycle.md`).

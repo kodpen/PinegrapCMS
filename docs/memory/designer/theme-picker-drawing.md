@@ -4,7 +4,7 @@ description: The drawing of the theme picker the owner answered on 2026-12-06 (t
 ---
 
 ## What is it?
-- `designer/theme-picker-drawing/picker.html`, one sheet of three boards on the look sheet's kit (`ui/look-sheet/sheet.css`, `boards.css`). Owner (2026-12-06, agent channel poll 57, message 816): "Çizildiği gibi" (`workflow/decisions-made-product-177.md`). What was built: [[theme-picker]].
+- `designer/theme-picker-drawing/picker.html` (removed once built; in git at `592ad1f18a`), one sheet of three boards on the look sheet's kit (`ui/look-sheet/sheet.css`, `boards.css`). Owner (2026-12-06, agent channel poll 57, message 816): "Çizildiği gibi" (`workflow/decisions-made-product-177.md`). What was built: [[theme-picker]].
 - English; `?lang=tr` writes the Turkish the owner was shown, `?theme=dark` the dark sheet, `?board=today|picker|places` one board. Renders: `picker-light.jpg`, `picker-dark.jpg`.
 - Every small page and swatch is drawn from the real catalogue (`pg_design_looks()`, `pg_design_palettes()`), read on 2026-12-06: a look or palette changed later is not redrawn here.
 

@@ -1,2 +1,0 @@
-/* A conversation that is whole on the screen: its strip is drawn at the zoom that fills the rail, and the window that marks the part on the screen is not drawn, as it would cover the whole rail. */
-.ws-ctl.ws-ctl-rail.is-whole .ws-ctl-here { display: none; }

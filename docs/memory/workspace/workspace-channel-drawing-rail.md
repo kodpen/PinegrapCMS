@@ -4,7 +4,7 @@ description: Boards 5 and 6 of the Workspace channel drawing (2026-12-05): the t
 ---
 
 ## Where is it?
-- Boards 5 and 6 of `workspace/workspace-channel-drawing/channel.html` (`workspace-channel-drawing.md` holds boards 1 to 4); the pictures `tl-open-`, `tl-closed-` (wide, phone) and `fit-before-wide-`, `fit-after-wide-` in both themes; the rules `toggle.css`, `fit.css`.
+- Boards 5 and 6 of `workspace/workspace-channel-drawing/channel.html` (removed once built; in git at `592ad1f18a`) (`workspace-channel-drawing.md` holds boards 1 to 4); the pictures `tl-open-`, `tl-closed-` (wide, phone) and `fit-before-wide-`, `fit-after-wide-` in both themes; the rules `toggle.css`, `fit.css`.
 
 ## What is the timeline's switch (board 5)?
 - A small icon button (`pg-icon-button pg-icon-button-sm`, `bi-distribute-vertical`, class `ws-ctl-toggle`, `aria-pressed`) shows or hides the rail. Titles: "Hide the timeline", "Show the timeline".

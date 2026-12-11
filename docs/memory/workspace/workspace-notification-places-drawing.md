@@ -4,7 +4,7 @@ description: The drawing of the Workspace list without its "Notifications" row (
 ---
 
 ## Where is the drawing?
-- `workspace/workspace-notification-places-drawing/places.html` on `ui/look-sheet/sheet.css` and the list parts of `workspace/workspace-interface-drawing/parts.css`, with `places-dark.jpg` and `places-light.jpg`. Its texts are Turkish, as the owner reads it.
+- `workspace/workspace-notification-places-drawing/places.html` (removed once built; in git at `592ad1f18a`) on `ui/look-sheet/sheet.css` and the list parts of `workspace/workspace-interface-drawing/parts.css`, with `places-dark.jpg` and `places-light.jpg`. Its texts are Turkish, as the owner reads it.
 - In the agent channel (2026-11-29): boards N1 to N4 as message 15994, the whole sheet as messages 16008 (dark) and 16009 (light). Messages 16006 and 16007 hold an earlier N6 without the group in My Tasks and are not the drawing.
 - Boards N5 and N6 draw the owner's answer to poll 272 (message 15996), "Araç hücrelerinde de sayılsın".
 - Built: every board is in the code (#12783 and #12828 followed). The rules now: `workspace-notice-places.md` (where a line counts) and `workspace-notice-places-reads.md` (what reads it); the code wins where a board differs.

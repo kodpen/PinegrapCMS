@@ -4,7 +4,7 @@ description: The drawing of "Select similar" (sheet DD13, step SE2): boards E1 t
 ---
 
 ## Where is the drawing?
-- `designer/designer-select-similar-drawing/select-similar.html` with `drawing.css`, on `ui/look-sheet/sheet.css`; pictures `select-similar-dark.jpg`, `select-similar-light.jpg`. Built as drawn.
+- `designer/designer-select-similar-drawing/select-similar.html` (removed once built; in git at `592ad1f18a`) with `drawing.css`, on `ui/look-sheet/sheet.css`. Built as drawn.
 
 ## Which board belongs to step SE2?
 - E1 the row in the canvas menu, an Overview row’s menu and the command palette; the new row of Keyboard shortcuts.

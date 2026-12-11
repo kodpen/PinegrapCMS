@@ -4,7 +4,7 @@ description: The drawing of "Preview on a phone" (steps PP2 and PP3): the sheet,
 ---
 
 ## Where is the drawing?
-- `designer/designer-phone-preview-drawing/`: `phone-preview.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures; the phones show a site's page in its own theme.
+- `designer/designer-phone-preview-drawing/` (removed once built; in git at `592ad1f18a`): `phone-preview.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures; the phones show a site's page in its own theme.
 - The sample is the design "Still Water Yoga" with the page "About us" on screen. Names, times and counts are examples; the labels are the steps'. The QR code drawn is a stand-in no camera reads.
 - The window (boards H1 to H4): `designer-phone-preview-drawing-window.md`. The phone's side (boards V1 and V2): `designer-phone-preview-drawing-phone.md`.
 

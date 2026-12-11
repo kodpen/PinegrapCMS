@@ -4,7 +4,7 @@ description: The drawing of the designer's "Clean up" window (built in #11668 an
 ---
 
 ## Where is the drawing?
-- `designer/designer-cleanup-drawing/cleanup.html` on `ui/look-sheet/sheet.css`, with `cleanup-dark.jpg` and `-light.jpg`. Boards U1 to U4 were built in #11668; the foot of U3, the closing line and the row that stayed of U4 in #11864 (`designer-cleanup.md`). What is listed comes from the finder (`design-cleanup-finder.md`). Boards U3 and U4: `designer-cleanup-states-drawing.md`.
+- `designer/designer-cleanup-drawing/cleanup.html` (removed once built; in git at `592ad1f18a`) on `ui/look-sheet/sheet.css`, with `cleanup-dark.jpg` and `-light.jpg`. Boards U1 to U4 were built in #11668; the foot of U3, the closing line and the row that stayed of U4 in #11864 (`designer-cleanup.md`). What is listed comes from the finder (`design-cleanup-finder.md`). Boards U3 and U4: `designer-cleanup-states-drawing.md`.
 
 ## What opens it? (U1)
 - The command palette's row "Clean up", for whoever may save the design. No button in the page bar or the canvas bar, no menu row, no key (`designer-light-and-simple.md`).

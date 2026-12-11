@@ -4,7 +4,7 @@ description: The first-day sheet (2026-11-28): what a new site's owner met befor
 ---
 
 ## Where is it?
-- `ui/first-day-drawing/first-day.html`: boards A to C on the look's tokens; `?theme=dark`, `?f=<letter>`. `first-day-light.jpg` and `first-day-dark.jpg` are the whole sheet.
+- `ui/first-day-drawing/first-day.html` (removed once built; in git at `592ad1f18a`): boards A to C on the look's tokens; `?theme=dark`, `?f=<letter>`. `first-day-light.jpg` and `first-day-dark.jpg` are the whole sheet.
 - It is the "first day" area of the ease-of-use study before the launch (`workflow/decisions-made-product-105.md`). Read from the code on 2026-11-28, not run on a site.
 
 ## What did a new owner meet before the change? (board A)

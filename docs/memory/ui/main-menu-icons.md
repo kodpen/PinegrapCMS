@@ -6,7 +6,7 @@ module: output
 
 ## Which icons are not Bootstrap Icons?
 - Only the rows of the panel's main menu (`output_menu()`): each item names its drawing with `'menu_icon' => '<name>'`, drawn by `pg_menu_icon($name, '', '')` (`includes/fn/output.php`). Everything else stays `bi`, but a place citing a row draws its icon (`main-menu-icon-cite.md`).
-- Drawings copied from `ui/main-menu-icons-drawing/icons.js` (owner 2026-11-22, `workflow/decisions-made-panel-17.md`): one line family, 24-unit grid, `currentColor`, stroke 1.7, one colour. Parts that move carry `data-m` (the move), the Automation flows dot `data-l`. Which name takes which drawing, its idea and its move: `main-menu-icon-rows.md`. The drawing folder stays as the reference.
+- Drawings copied from `ui/main-menu-icons-drawing/icons.js` (removed once built; in git at `592ad1f18a`) (owner 2026-11-22, `workflow/decisions-made-panel-17.md`): one line family, 24-unit grid, `currentColor`, stroke 1.7, one colour. Parts that move carry `data-m` (the move), the Automation flows dot `data-l`. Which name takes which drawing, its idea and its move: `main-menu-icon-rows.md`. The drawing folder stays as the reference.
 - Page Design Studio (row 21) is `menu_icon` `design`, the selection frame; the neon sign went (#11202). `design_canvas` is the Artifact Canvas's own two-colour drawing (`design-canvas-icon.md`), not a row's.
 - A new main menu item gets its own drawing in `pg_menu_icon()`; without one, a `bi` icon (`'icon'`), an svg or a letter, on the tile. `tests/menu_panel_test.php` checks every `menu_icon` name of `output_menu()` has a drawing.
 

@@ -4,7 +4,7 @@ description: Drawing of the Page Design Studio's bottom panel drawn anew (2026-1
 ---
 
 ## Where is it?
-- `docs/memory/designer/designer-bottom-panel-drawing/`: `panel.html`, `panel.css`, `panel-dark.jpg`, `panel-light.jpg`. It is built from the frame drawing's parts (`../designer-frame-tidy-drawing/drawing.css`); the editor's chrome is dark in both pictures.
+- `docs/memory/designer/designer-bottom-panel-drawing/` (removed once built; in git at `592ad1f18a`): `panel.html`, `panel.css`, `panel-dark.jpg`, `panel-light.jpg`. It is built from the frame drawing's parts (`../designer-frame-tidy-drawing/drawing.css`); the editor's chrome is dark in both pictures.
 - Drawn by the architect for plan `designer-bottom-panel`. The owner chose the form on 2026-12-05 (`workflow/decisions-made-product-166.md`): the panel stays at the bottom; a first sheet with the panel at the left and right was not chosen and is not kept.
 
 ## Which board belongs to which step?

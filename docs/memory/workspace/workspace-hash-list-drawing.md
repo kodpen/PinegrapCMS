@@ -4,7 +4,7 @@ description: Drawing of the # list of Workspace writing boxes and of find and re
 ---
 
 ## Where is it, and how was it made?
-- `workspace/workspace-hash-list-drawing/`: `hash-list.html` (on `ui/look-sheet/sheet.css` and `boards.css`), `hash-list-dark.jpg`, `hash-list-light.jpg`; a picture of each state in both themes; the rules `hash.css`; `hash.js`, which builds the list in the page's own `.ws-picker` from the look's parts; `find.js`, which moves the open find tip's own fields and buttons into the box.
+- `workspace/workspace-hash-list-drawing/` (removed once built; in git at `592ad1f18a`): `hash-list.html` (on `ui/look-sheet/sheet.css` and `boards.css`), `hash-list-dark.jpg`, `hash-list-light.jpg`; a picture of each state in both themes; the rules `hash.css`; `hash.js`, which builds the list in the page's own `.ws-picker` from the look's parts; `find.js`, which moves the open find tip's own fields and buttons into the box.
 - Each picture is `workspace.php?channel=1` on a sandbox of `development`, 1440 px and 390 px at twice the density, `#` or a sentence typed into the channel's message box. Every rule of `hash.css` reads a token of the look. The records are samples.
 - 1440 px, not 1920: the list is 34rem at the box's left and the bar takes the box's width, whatever that is.
 - Class names starting `ws-hash-` and `ws-find-` are the drawing's and the step's; the rest are the product's.

@@ -4,7 +4,7 @@ description: Lasting rules of the Flows editor redrawn in 2026-11 (canvas edge t
 ---
 
 ## Where does the redraw come from?
-- Owner (2026-11-22): the Flows editor is redrawn and widened as the two sheets show; recorded with the owner's words in `workflow/decisions-made-workspace-47.md`. The sheets stay in `flows-editor-drawing/` (`editor.html` boards A1, B1, B2, C1, D1 to D3; `threads-panel-counts.html` boards 1a to 3), each with a dark and a light picture.
+- Owner (2026-11-22): the Flows editor is redrawn and widened as the two sheets show; recorded with the owner's words in `workflow/decisions-made-workspace-47.md`. The sheets were in `flows-editor-drawing/` (in git at `592ad1f18a`) (`editor.html` boards A1, B1, B2, C1, D1 to D3; `threads-panel-counts.html` boards 1a to 3), each with a dark and a light picture.
 - Built in FE1 to FE14 (#11083 to #11475); the parts and their files: `workspace-flows-overview.md`, "What is on the editor?".
 
 ## What did the redraw keep?

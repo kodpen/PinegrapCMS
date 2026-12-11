@@ -4,7 +4,7 @@ description: The drawing of the easing curve and "Page transition" (plan designe
 ---
 
 ## Where is the drawing?
-- `designer/designer-options-curve-drawing/`: `options-curve.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures.
+- `designer/designer-options-curve-drawing/` (removed once built; in git at `592ad1f18a`): `options-curve.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures.
 - The sample is the page "Home" of the design "Still Water Yoga": the hero button's Transition, a card's entrance, the hero picture kept across "Home" and "Classes". Names and values are examples; the labels are the steps'.
 - The curve as drawn: `designer-options-curve-drawing-curve.md`. "Page transition" and "Keep across pages": `designer-options-curve-drawing-pages.md`.
 

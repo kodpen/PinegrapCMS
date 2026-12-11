@@ -5,7 +5,7 @@ module: output
 ---
 
 ## How is this read?
-- `menu_icon` name of `output_menu()`, then the key of `window.ICONS` in `ui/main-menu-icons-drawing/icons.js`, the idea, the move (the `data-m` parts). The SVG bodies in `pg_menu_icon()` and the keyframes in `backend.src.css` were copied from that file (#11202, #11233); the drawing stays the reference for a redraw.
+- `menu_icon` name of `output_menu()`, then the key of `window.ICONS` in `ui/main-menu-icons-drawing/icons.js` (removed once built; in git at `592ad1f18a`), the idea, the move (the `data-m` parts). The SVG bodies in `pg_menu_icon()` and the keyframes in `backend.src.css` were copied from that file (#11202, #11233); the drawing stays the reference for a redraw.
 
 ## The untitled block (blue)
 - `dashboard`, key `panel`: the tiles of a dashboard; they pop in one after another. No clock.

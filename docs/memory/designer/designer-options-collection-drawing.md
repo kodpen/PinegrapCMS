@@ -4,7 +4,7 @@ description: The drawing of "New collection with pages" (plan designer-options-c
 ---
 
 ## Where is the drawing?
-- `designer/designer-options-collection-drawing/`: `options-collection.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures.
+- `designer/designer-options-collection-drawing/` (removed once built; in git at `592ad1f18a`): `options-collection.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures.
 - The sample is the design "Still Water Yoga": a new collection "Teachers" with five fields, and "Workshops" as a collection that is there. Names and values are examples; the labels are the step's.
 - The row and the two steps: `designer-options-collection-drawing-steps.md`. What "Create" makes, the closing line, keys and measures: `designer-options-collection-drawing-made.md`.
 

@@ -4,7 +4,7 @@ description: Flows quick setup drawing against today's boxes and events: drawn s
 ---
 
 ## Which drawing?
-- `flows-quick-setup-look/quick-setup.html` (owner approved, 2026-11-12, #8950). Its names are examples; the dialog shows the boxes' and events' own labels. Server: `workspace-flows-quick-setup.md`.
+- `flows-quick-setup-look/quick-setup.html` (removed once built; in git at `592ad1f18a`) (owner approved, 2026-11-12, #8950). Its names are examples; the dialog shows the boxes' and events' own labels. Server: `workspace-flows-quick-setup.md`.
 
 ## Which drawn starts are there?
 - Orders cards: "Sipariş geldiğinde" `order.created`, "kargolandığında" `order.shipped`, "teslim edildiğinde" `order.delivered`, "iptal edildiğinde" `order.cancelled`, "İade talebi" `order.return.requested`, "sipariş vermeyi bıraktığında" the start box `no_order`. All there.

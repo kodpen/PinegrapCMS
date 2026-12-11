@@ -4,7 +4,7 @@ description: Drawing of a channel's message cards on the real screen (2026-12-08
 ---
 
 ## Where is it, and how was it made?
-- `workspace/workspace-channel-cards-drawing/`: `cards.html` (on `ui/look-sheet/sheet.css` and `boards.css`), `cards-dark.jpg`, `cards-light.jpg`; the pictures `today-phone-` and `new-phone-` in both themes; the rules `cards.css`; `cards.js`, which puts the cards' own parts in the drawn order.
+- `workspace/workspace-channel-cards-drawing/` (removed once built; in git at `592ad1f18a`): `cards.html` (on `ui/look-sheet/sheet.css` and `boards.css`), `cards-dark.jpg`, `cards-light.jpg`; the pictures `today-phone-` and `new-phone-` in both themes; the rules `cards.css`; `cards.js`, which puts the cards' own parts in the drawn order.
 - Each picture is `workspace.php?channel=1` on a sandbox of `development`, 360 px at twice the density, with three e-mails, a checklist, a poll, an approval request and a task in the channel. The new one has `cards.css` and `cards.js` laid over the page; every rule reads a token of the look.
 - `pg-draw-*` class names are the drawing's own. Built in WC1 as: shell `.ws-card`, head `.ws-card-head`, tile `.ws-card-tile`, heading `.ws-card-heading`, title `.ws-card-title`, number `.ws-card-num`, quiet line `.ws-card-sub`, warning `.ws-card-warn`, pills `.ws-card-pills`, foot `.ws-card-foot`, push `.ws-card-push`, count `.ws-card-count`, even foot `.ws-card-foot-even`; the tone is `--ws-card-tone` (`workspace-channel-cards.md`).
 - Chosen by the owner on 2026-12-08 (`workflow/decisions-made-workspace-65.md`).

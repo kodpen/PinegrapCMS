@@ -4,7 +4,7 @@ description: The drawing of plan template-refresh's TF3: twelve palettes of four
 ---
 
 ## Where is the drawing?
-- `designer/design-theme-new-palettes-drawing/`: `palettes.html` with `palettes.jpg`. The sheet draws itself from the lists in its script; `?lang=tr` gives Turkish labels.
+- `designer/design-theme-new-palettes-drawing/` (removed once built; in git at `592ad1f18a`): `palettes.html` with `palettes.jpg`. The sheet draws itself from the lists in its script; `?lang=tr` gives Turkish labels.
 - Part A shows six of today's palettes on white, B the twelve new ones (numbers 1 to 12), C the three new looks (13 to 15), and a table under them says what changes, line by line.
 - The owner chose it as drawn, and the 22 palettes of today stay untouched under the new ones (2026-12-04, agent channel polls 13 and 14, `workflow/decisions-made-product-156.md`). He saw it in Turkish; the steps write the English names.
 - Built by TF3, the palettes and looks (`design-theme-paper-accent.md`), and TF5, a template's lists (`design-template-theme-suggestions.md`).

@@ -8,7 +8,7 @@ description: Decisions made, schema part 59 (2026-11-29): team talks are stored 
 
 ## Where are the panel's talks stored? (owner, 2026-11-29, agent channel poll 274, message 16022)
 - What led to it. Owner (message 15991): the chat balloon lies on Save buttons; chat goes on in the Workspace's style, with direct messages as in Slack, also with agents and assistants, and a talk carried into a channel. On the drawing of the screen (`ui/chat-entry-drawing.md`): "bu çizim bence mantıklı geldi ama ileri dönükte düşünmek gerekiyor".
-- Asked with the three ways drawn side by side and what each costs later (`ui/chat-entry-drawing/store.html`), the screen being the same in all three.
+- Asked with the three ways drawn side by side and what each costs later (`ui/chat-entry-drawing/store.html`; removed once built, in git at `592ad1f18a`), the screen being the same in all three.
 - Owner: "Ekip Çalışma Alanı'nda, dış konuşma sohbette".
 - Decided: a talk with a team member, an agent or an assistant is a Workspace message. A site visitor's and a customer's talk stay in the chat tables with all they have today: the site's balloon, the operator, the retention time, the support request.
 - Not chosen: all in the chat tables (every message feature thought of twice from then on; agents' queue and answers written a second time for chat); all in the Workspace (the whole of the chat data moved, the live customer channel rewritten, the rule "a customer never reaches Workspace data" put at risk).

@@ -4,7 +4,7 @@ description: Drawing of the Page Design Studio editor's frame (2026-11-26): the 
 ---
 
 ## Where is it?
-- `docs/memory/designer/designer-frame-tidy-drawing/`: `frame.html`, `drawing.css`, `frame-dark.jpg`, `frame-light.jpg`. The editor's chrome is always dark: both pictures show the same editor, only the sheet around it follows the theme.
+- `docs/memory/designer/designer-frame-tidy-drawing/` (removed once built; in git at `592ad1f18a`): `frame.html`, `drawing.css`, `frame-dark.jpg`, `frame-light.jpg`. The editor's chrome is always dark: both pictures show the same editor, only the sheet around it follows the theme.
 - Drawn by the architect for the frame tidy, built in #11956 (FR1), #11973 (FR2), #12007 (FR3), #12031 (FR4), #12054 (FR5). Owner (2026-11-26, message 14316): the visual designer is the heart of the software; its clutter must go. Poll 233: "Evet, sırada o", the editor's frame after the New design window and the home.
 - The four areas of plan designer-panels (Options panel, Overview tree, page strip, canvas bar) are on it only so the frame can be read; their own files stay their rule (`designer-panels-overview.md`).
 

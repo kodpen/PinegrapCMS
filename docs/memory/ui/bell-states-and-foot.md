@@ -25,4 +25,4 @@ description: The bell drawer's list states (BR3 #11154): skeleton rows, failed, 
 ## How was it checked?
 - On the sandbox at 1440 and 390 px, light and dark, every state above, with site rows and Workspace mention and question rows unread and read made with `ws_notify()`. Headless Chromium grants no notification permission: the switch row was painted with `pg_push_paint()` in the page.
 
-Tests: `tests/bell_drawer_test.php` (`test_bell_drawer_state_choice`), `tests/bell_row_test.php` (`test_bell_state_note`), `tests/bell_and_edoc_refusal_test.php`. Drawing: `bell-redraw-drawing/bell.html` (Z3).
+Tests: `tests/bell_drawer_test.php` (`test_bell_drawer_state_choice`), `tests/bell_row_test.php` (`test_bell_state_note`), `tests/bell_and_edoc_refusal_test.php`. Drawing: `bell-redraw-drawing/bell.html` (removed once built; in git at `592ad1f18a`) (Z3).

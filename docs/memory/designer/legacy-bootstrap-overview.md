@@ -12,7 +12,7 @@ description: Overview of the Legacy to Bootstrap 5.3.8 helper (#8856, LB1-LB7): 
 - Nothing is removed (#6006, #6251): the Legacy design, its parts, files and the classic styles stay. A page's Legacy tree is kept on the move; "Send back to Legacy" gives it back.
 
 ## Where is each part?
-- Census and hand trials: `legacy-bootstrap-census.md`, `legacy-bootstrap-trial.md` (`legacy-bootstrap-trial-why.md`), `legacy-materialize-trial.md`; pictures in `legacy-bootstrap/`.
+- Census and hand trials: `legacy-bootstrap-census.md`, `legacy-bootstrap-trial.md` (`legacy-bootstrap-trial-why.md`), `legacy-materialize-trial.md`; pictures in `legacy-bootstrap/` (removed once built; in git at `592ad1f18a`).
 - The map and converter (LB2): `legacy-bootstrap-map.md`; its rules beyond renames: `legacy-bootstrap-rules.md`.
 - The card and report (LB3): `legacy-bootstrap-card.md`.
 - The trial design and its preview (LB4): `legacy-bootstrap-trial-design.md`.

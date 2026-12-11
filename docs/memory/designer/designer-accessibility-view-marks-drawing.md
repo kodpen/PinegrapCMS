@@ -4,7 +4,7 @@ description: The drawing of the accessibility view's Headings and Names marks, a
 ---
 
 ## Which boards are these?
-- V3 Headings, V4 Names and V5 "See as" of `designer/designer-accessibility-view-drawing/accessibility-view.html`. The View row, the card, Tab order and the other states: `designer-accessibility-view-drawing.md`.
+- V3 Headings, V4 Names and V5 "See as" of `designer/designer-accessibility-view-drawing/accessibility-view.html` (removed once built; in git at `592ad1f18a`). The View row, the card, Tab order and the other states: `designer-accessibility-view-drawing.md`.
 
 ## How are headings drawn? (V3, step AV2)
 - A tag "H1" to "H6" stands above the heading's first line and the heading is framed. A heading without a level of its own (`role="heading"`) reads "H2 · assumed" and is never marked.

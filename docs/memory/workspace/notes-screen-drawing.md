@@ -4,7 +4,7 @@ description: The My Notes screen's redraw (2026-11-28): where its sheet is, what
 ---
 
 ## Where is it?
-- `workspace/notes-screen-drawing/notes.html`: boards A to D on the look's tokens (`ui/look-sheet/sheet.css`); `?theme=dark` for the dark theme, `?f=<letter>` for one board. `notes-light.jpg` and `notes-dark.jpg` are the whole sheet.
+- `workspace/notes-screen-drawing/notes.html` (removed once built; in git at `592ad1f18a`): boards A to D on the look's tokens (`ui/look-sheet/sheet.css`); `?theme=dark` for the dark theme, `?f=<letter>` for one board. `notes-light.jpg` and `notes-dark.jpg` are the whole sheet.
 - Built by the plan notes-screen-redraw (#12280 and the step before it; close-out #12295, plan deleted). In the agent channel: message 15434.
 - The architect settled with it: no table, column or endpoint; both cards are the look's card, no new component; the row keeps `.pg-list-row`. What the built screen does: `workspace-notes-list-layout.md`, `notes-screen-opening.md`, `workspace-note-page.md`.
 

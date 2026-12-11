@@ -4,7 +4,7 @@ description: The drawing of a grid box's named areas (plan designer-options-cens
 ---
 
 ## Where is the drawing?
-- `designer/designer-options-grid-drawing/`: `options-grid.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures.
+- `designer/designer-options-grid-drawing/` (removed once built; in git at `592ad1f18a`): `options-grid.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures.
 - The sample is the box that lays out the page "Timetable", design "Still Water Yoga": three columns and three rows at LG with the areas header, filters, classes and footer, one column and four rows at XS. Names and counts are examples; the labels are the step's.
 - How the areas behave: `designer-options-grid-drawing-rules.md` (making, names, refusals, screen sizes) and `-child.md` (the child, the canvas, the keys).
 

@@ -4,7 +4,7 @@ description: The new dashboard's Add card sketches (DG4): twenty kinds drawn as 
 ---
 
 ## How is a sketch drawn?
-- `pg_dash_panel.js`: `sketches{}` maps each kind to the SVG markup of the drawing's board 2 (`dashboard-gallery-drawing/gallery.html`); `sketch(kind)` puts it in a `<svg class="pg-dash-sk" viewBox="0 0 112 56">` inside the 74 px `.pg-dash-sketch` box (10 px corner, the field colour). The markup is the script's own, never data.
+- `pg_dash_panel.js`: `sketches{}` maps each kind to the SVG markup of the drawing's board 2 (`dashboard-gallery-drawing/gallery.html`; removed once built, in git at `592ad1f18a`); `sketch(kind)` puts it in a `<svg class="pg-dash-sk" viewBox="0 0 112 56">` inside the 74 px `.pg-dash-sketch` box (10 px corner, the field colour). The markup is the script's own, never data.
 - A kind the script does not know draws `rows`.
 
 ## Which tones colour it?

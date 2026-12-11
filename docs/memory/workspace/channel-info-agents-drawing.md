@@ -4,7 +4,7 @@ description: The drawing of Channel info's one agents block for both tabs (built
 ---
 
 ## Where is the drawing?
-- `workspace/channel-info-agents-drawing/`: `agents.html` with `agents-dark.jpg` and `agents-light.jpg`; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. Names and numbers are examples.
+- `workspace/channel-info-agents-drawing/` (removed once built; in git at `592ad1f18a`): `agents.html` with `drawing.css` on top of `ui/look-sheet/sheet.css`. Names and numbers are examples.
 - Boards: A1 today's two lists; B1 the block with Info and with Activity chosen, and a channel with no registry agent; S1 a row at rest in each state; O1 a row opened; M1 nine agents, a column of 300 px, a phone; Z1 the row three times enlarged, the keys, what is read out.
 
 ## What was asked, and what is decided?

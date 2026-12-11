@@ -14,7 +14,7 @@ description: Start file of the Communication area (İletişim, menu row 9, #8961
 - Sends, `messages_sends.php`: `platform/messages-area-sends.md`, its speed `platform/messages-area-sends-speed.md`, its Calendar view [[messages-area-sends-calendar]].
 - Surveys, `messages_surveys.php` and `edit_feedback_survey.php`: [[messages-area-surveys-tab]].
 - Channels, `messages_channels.php`: [[messages-area-shell]] (its cards).
-- The shell, strip, gates and doors: [[messages-area-shell]]; the look: [[messages-area-look]]; the drawing: `messages-area-drawing/`.
+- The shell, strip, gates and doors: [[messages-area-shell]]; the look: [[messages-area-look]]; the drawing: `messages-area-drawing/` (removed once built; in git at `592ad1f18a`).
 
 ## Where are the e-mail body files?
 - `designer/campaign-email-body-way.md` (the way, kept on #9083), `-today.md` (facts before), `-mail-programs.md` (what mail programs take), `-mail-pass.md` (the mail pass, MA5a).

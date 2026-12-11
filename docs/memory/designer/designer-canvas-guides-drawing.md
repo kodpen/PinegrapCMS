@@ -4,7 +4,7 @@ description: The drawing of the canvas guides (DD8 #11550): where the sheet is, 
 ---
 
 ## Where is the drawing?
-- `docs/memory/designer/designer-canvas-guides-drawing/`: `canvas-guides.html` on the look sheet's stylesheet and its own `drawing.css`, with `canvas-guides-light.jpg` and `canvas-guides-dark.jpg`. Where the sheet and the built canvas guides differ, the topic files (`designer-canvas-guides-overview.md`) say what was built.
+- `docs/memory/designer/designer-canvas-guides-drawing/` (removed once built; in git at `592ad1f18a`): `canvas-guides.html` on the look sheet's stylesheet and its own `drawing.css`, with `canvas-guides-light.jpg` and `canvas-guides-dark.jpg`. Where the sheet and the built canvas guides differ, the topic files (`designer-canvas-guides-overview.md`) say what was built.
 - The canvas bar is the designer's dark chrome in both pictures; the page on the canvas is a stand-in for a site's page.
 
 ## Which board belongs to which step?

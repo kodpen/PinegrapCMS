@@ -15,7 +15,7 @@ description: The document head rule: one head for a note, a Data table, the Arti
 
 ## In which order does it hold its parts?
 - One row 52 px high, line under it (46 px on My Notes). Identity: Back (only where nothing else leads back, `document-head-back.md`), the kind's tile in its tone, the name, the meta, the state. History: Undo and Redo, only where the body has them. Slot: at most five of the kind's own controls.
-- Acts at the right end: faces, "Share", Download (view windows), the main button, ⋯, grow or Full screen, Close. Drawn dark and light in `ui/document-head-drawing/head.html`.
+- Acts at the right end: faces, "Share", Download (view windows), the main button, ⋯, grow or Full screen, Close. Drawn dark and light in `ui/document-head-drawing/head.html` (removed once built; in git at `592ad1f18a`).
 
 ## What are the name and the state?
 - The name is text; who may rename clicks it and types in place (Enter or leaving keeps, Esc restores). The file window sends the new name with Save; a table submits its name form; a note sets its title.

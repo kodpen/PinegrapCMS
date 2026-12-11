@@ -4,7 +4,7 @@ description: The drawing of plan workspace-board-depth (BD2 to BD8): one sheet o
 ---
 
 ## Where is the drawing?
-- `workspace/workspace-board-depth-drawing/`: `board-depth.html` with `board-depth-dark.jpg` and `board-depth-light.jpg`. The sheet draws itself with a script from sample tasks.
+- `workspace/workspace-board-depth-drawing/` (removed once built; in git at `592ad1f18a`): `board-depth.html` with `board-depth-dark.jpg` and `board-depth-light.jpg`. The sheet draws itself with a script from sample tasks.
 - `?theme=dark` gives the dark look, `?f=B` one board (`?f=BCH` several), `?lang=tr` Turkish labels, `?notes=0` the boards without their lists. The owner saw it dark, in Turkish; the steps write the English labels.
 - It carries its tokens in its own style block, not `ui/look-sheet/sheet.css`, because B to H draw the rounder parts the look does not hold yet (`workflow/decisions-made-workspace-54.md`). Board A keeps today's corners.
 

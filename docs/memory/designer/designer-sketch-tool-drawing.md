@@ -4,7 +4,7 @@ description: Drawing of the Sketch tool (DD4, 2026-11-26): switch, new page, a b
 ---
 
 ## Where is it?
-- `docs/memory/designer/designer-sketch-tool-drawing/`: `tool.html`, `drawing.css` (the Sketch sheets' styles and this sheet's own), `tool-dark.jpg`, `tool-light.jpg`. Boards T1 to T6.
+- `docs/memory/designer/designer-sketch-tool-drawing/` (removed once built; in git at `592ad1f18a`): `tool.html`, `drawing.css` (the Sketch sheets' styles and this sheet's own), `tool-dark.jpg`, `tool-light.jpg`. Boards T1 to T6.
 - The tool was built before its sheet (SK2, #11497) and then used in the use round (UR3, #11884). The sheet draws it as built (`prototype-sketch-tool.md`, `sketch-feel.md`) and marks "new" what the fix step SX1 added (#11907). The later steps' sheets are in `designer-sketch-drawing.md`.
 - The Prototype view is the designer's own dark frame in both pictures.
 

@@ -20,7 +20,7 @@ description: Decisions made, workspace part 62 (2026-12-06): a channel's own tas
 - The switch's column, asked apart (agent channel poll 61, message 873). Owner: "Evet, sütun eklensin": `ws_share_links.show_people`, 0 or 1, 0 by itself. Not chosen: "Düğme olmasın".
 
 ## How do their screens look? (owner, 2026-12-06, agent channel polls 62 and 63, messages 883 and 884)
-- Asked with the sheet `workspace/workspace-board-depth-drawing/fields-share.html`: boards A to C for the fields, E and F for the share link. Owner, to both: "Çizildiği gibi".
+- Asked with the sheet `workspace/workspace-board-depth-drawing/fields-share.html` (removed once built; in git at `592ad1f18a`): boards A to C for the fields, E and F for the share link. Owner, to both: "Çizildiği gibi".
 - Not chosen: "Kartta alan gösterilmesin"; "Kartta daha az bilgi" (the shared card with its title and column only).
 - What the sheet settles: `workspace/workspace-board-depth-fields-share-drawing.md`.
 

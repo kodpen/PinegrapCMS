@@ -4,7 +4,7 @@ description: New dashboard's Card settings open on the card (DG3): a 312 px popo
 ---
 
 ## What does Card settings open?
-- Outside edit mode, the menu's Card settings (`pgDash.edit.settings(id)` in `assets/js/pg_dash_edit.js`) opens `popOpen(id)`: a dialog on the card, 312 px (`.pg-dash-pop`, 19.5rem) under the three dots, as board 5 of `ui/dashboard-gallery-drawing/gallery.html` draws it. In edit mode the same item opens the settings under the card's tool row.
+- Outside edit mode, the menu's Card settings (`pgDash.edit.settings(id)` in `assets/js/pg_dash_edit.js`) opens `popOpen(id)`: a dialog on the card, 312 px (`.pg-dash-pop`, 19.5rem) under the three dots, as board 5 of `ui/dashboard-gallery-drawing/gallery.html` (removed once built; in git at `592ad1f18a`) draws it. In edit mode the same item opens the settings under the card's tool row.
 - Head: the card's title and a Close cross; groups Width, Period, Compare, Card parts and the "New" badge, each only where the card has it; foot: "Saved" after a save, Done.
 - A phone-narrow dashboard (its content under 38rem, or a window under 640 px) gets a sheet from the foot of the screen over a `--pg-scrim` backdrop (`.pg-dash-pop-sheet`), placed after the grid, not in the card: a card style with a backdrop blur (Glass) holds a fixed child inside itself.
 

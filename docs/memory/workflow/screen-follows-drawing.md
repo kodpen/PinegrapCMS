@@ -8,7 +8,7 @@ description: A screen with a drawing is built as drawn: button order, sentences,
 - What he met: AT2b (#10898) had built the row from the plan's words as one column; the drawing (`git show 95a7d40a:docs/memory/plans/assistants-settings-tidy/assistants.jpg`) had a grid, the Ready pill, "How does this work?" and other sentences.
 
 ## What is the rule?
-- When a screen has a drawing (a `.jpg` or `.html` beside its plan; a closed plan's drawing is read with `git show <commit>:<path>`), the step builds it as drawn: the parts in the drawing's order, its buttons and their order, its sentences, pills, links and notes. A words-only screens file gives way to the drawing where they differ.
+- When a screen has a drawing (a `.jpg` or `.html` beside its plan; a closed plan's drawing, and a built screen's (`drawing-leaves-repo.md`), is read with `git show <commit>:<path>`), the step builds it as drawn: the parts in the drawing's order, its buttons and their order, its sentences, pills, links and notes. A words-only screens file gives way to the drawing where they differ.
 - Where the drawing cannot be true (the product works otherwise, a field it lacks must stay), the step keeps the drawing's look and its PR says what differs and why.
 - The step's own look before `ready` holds the screen against the drawing: `screen-step-opens-screen.md`.
 - This does not bring back drawing approvals: nobody says yes to a drawing, and no step waits for one but a designer plan's for its sheet (`screen-described-in-plan.md`).

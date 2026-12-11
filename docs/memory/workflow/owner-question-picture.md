@@ -6,7 +6,7 @@ description: A question to the owner about a picture carries it in its own box (
 ## What did the owner say?
 - Owner (2026-11-15, in the architect's window), on questions that said "this look" with the picture somewhere above: "şu anda senin sorduğun sorularda bu referans olmadığı için ben hangi görselden bahsediyorsun anlıyamıyorum". Between a picture and its question other messages arrive, and a channel holds many pictures.
 - Owner (2026-11-16, in the architect's window), on questions that named the picture's message with a tag: "çizimlerimizde ajan sorusu tek görsel de sorunun solunda, her seçenek için görsel de seçenek içinde olacaktı. ancak sen resmi atıp mesaj etiketi ile soruya dahil ediyorsun".
-- So the picture belongs in the question's box, as in the drawing he approved (`workspace/agent-questions/drawing.html`); a tag in the question's text is not enough.
+- So the picture belongs in the question's box, as in the drawing he approved (`workspace/agent-questions/drawing.html`; removed once built, in git at `592ad1f18a`); a tag in the question's text is not enough.
 
 ## How is a question about one picture asked?
 - With its picture in one call: `php tools/ws_poll.php ask --file=PATH --recommend "question" "Evet, böyle çıksın" "Hayır, böyle çıkmasın" "Other"`. The picture needs no message of its own; the box draws it large at the left of the options (#9948, #9964, `workspace/poll-question-picture-box.md`).

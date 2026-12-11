@@ -4,7 +4,7 @@ description: The drawing of a design's variables (DV2 and DV3, `design-variables
 ---
 
 ## Where is the drawing?
-- `designer/designer-variables-drawing/`: `variables.html` (parts A and B) and `questions-and-files.html` (parts C and D), each with a `-dark.jpg` and a `-light.jpg` picture; both sheets share `drawing.css` on top of `ui/look-sheet/sheet.css`.
+- `designer/designer-variables-drawing/` (removed once built; in git at `592ad1f18a`): `variables.html` (parts A and B) and `questions-and-files.html` (parts C and D), each with a `-dark.jpg` and a `-light.jpg` picture; both sheets share `drawing.css` on top of `ui/look-sheet/sheet.css`.
 - The designer's own windows (Settings, Options) are dark in both pictures; the New design window follows the theme.
 - Sample names, colours and counts are examples; the labels are the steps'. Where the plan and a sheet differ the sheet wins (`workflow/architect-draws-new-part.md`).
 - Parts C and D (the start questions, Export and Import): `designer-variables-drawing-questions.md`.

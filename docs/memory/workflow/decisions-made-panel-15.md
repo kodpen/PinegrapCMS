@@ -8,7 +8,7 @@ description: Decisions list, panel part 15 (2026-11-22 on): View Order, All Orde
 
 ## Is View Order redrawn? (owner, 2026-11-22, in the architect's window)
 - Owner: "sipariş görüntüleme sayfasında da modernleştirme yapalım. fatura vs. ayarları için sipariş ürün ve detayları bayağı aşağıda kalıyor, bu ekran çok eskiden kalma o yüzden modernleştirmekte fayda var. sağ paneli de olabilir hangi amaç uygunsa."
-- The architect drew the screen (`commerce/commerce-screens-drawing/order.html`) and showed it to him with what is new named: the head's three state pills, the copy buttons, the count of the customer's orders, "Same as the shipping address".
+- The architect drew the screen (`commerce/commerce-screens-drawing/order.html`; removed once built, in git at `592ad1f18a`) and showed it to him with what is new named: the head's three state pills, the copy buttons, the count of the customer's orders, "Same as the shipping address".
 - Owner, on that: "bunu ve ürün sayfasını ve tüm siparişler ekranıyla birlikte güncelleyelim." So View Order is built as drawn: a head with the states, a card per shipment holding its lines, Payment with the totals, the customer and billing in the side panel. Built as `commerce/order-screen-redraw-rules.md` records.
 - Nothing of the screen is taken away and Save writes what it wrote; a history of the order is not part of it.
 

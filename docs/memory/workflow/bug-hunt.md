@@ -17,7 +17,7 @@ description: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue
 
 ## What does a hunt of a screen do?
 - The same with a screen as its area: it opens the screen on a sandbox (`screen-step-opens-screen.md`) at 1,440 and 390 px, light and dark, first in the states nobody drew: nothing at all, all read, a row of every kind, the longest name, a failed save.
-- It holds the screen against its drawing, else the plan's words in memory, `ui/screen-composition-rules.md` and the Design examples screen. A fault is what a user sees or cannot do; taste is none.
+- It holds the screen against its drawing (a built screen's is read from git: `drawing-leaves-repo.md`), else the plan's words in memory, `ui/screen-composition-rules.md` and the Design examples screen. A fault is what a user sees or cannot do; taste is none.
 - It fixes its finds in its own PR (`screen-step-fixes-what-it-meets.md`); the PR's "Screen check" names the widths and states.
 
 ## Where does a hunt write what it found?

@@ -4,7 +4,7 @@ description: The drawing of the new dashboard's card parts (2026-11-29): boards 
 ---
 
 ## Where is it?
-- `docs/memory/ui/dashboard-card-parts-drawing/parts.html` with `parts-dark.jpg` and `parts-light.jpg`. Its labels are Turkish as the owner reads them; this file names them in English as the code does.
+- `docs/memory/ui/dashboard-card-parts-drawing/parts.html` (removed once built; in git at `592ad1f18a`) with `parts-dark.jpg` and `parts-light.jpg`. Its labels are Turkish as the owner reads them; this file names them in English as the code does.
 - It is the composition the card parts were built from (`ui/dashboard-v2-card-parts.md`). The look is the dashboard's own (`ui/dashboard-v2-drawn-look.md`): a step builds each part from the dashboard's existing classes, not from the sheet's.
 - Not posted in the agent channel: it carries no decision of the owner's (`workflow/architect-draws-new-part.md`). The dashed frame on a board marks what is new.
 

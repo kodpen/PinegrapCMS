@@ -4,7 +4,7 @@ description: The drawing of the Board tab's "Timeline" view (plan workspace-boar
 ---
 
 ## Where is the drawing?
-- `workspace/workspace-board-depth-drawing/`: `timeline.html` with `timeline-dark.jpg` and `timeline-light.jpg` (English labels, the lists under the boards). The sheet draws itself with a script from sample tasks; today is Thursday 26 November on it.
+- `workspace/workspace-board-depth-drawing/` (removed once built; in git at `592ad1f18a`): `timeline.html` with `timeline-dark.jpg` and `timeline-light.jpg` (English labels, the lists under the boards). The sheet draws itself with a script from sample tasks; today is Thursday 26 November on it.
 - `?theme=dark` gives the dark look, `?f=B` one board (`?f=AB` several), `?lang=tr` Turkish labels without the lists, `?notes=0` the boards without their lists.
 - Owner (2026-12-06): "Açılsın, çizildiği gibi" (`workflow/decisions-made-workspace-61.md`). He saw it dark, in Turkish, in the agent channel (message 738).
 
