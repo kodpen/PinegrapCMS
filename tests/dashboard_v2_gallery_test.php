@@ -120,3 +120,34 @@ function test_dashboard_v2_panel_script_texts_and_bundle()
 	$bundle = pg_js_bundles()['assets/js/pg_dash.min.js'];
 	pg_assert_true(array_search('assets/js/pg_dash_panel.js', $bundle, true) > array_search('assets/js/pg_dash_edit.js', $bundle, true), 'bundle order');
 }
+
+// A category pill leads only to cards the person may see: a category with
+// none of them (Ecommerce without the shop, System for a manager) is not
+// offered, as its pill would open on "No card matches this search."
+function test_dashboard_v2_gallery_categories_cut_to_visible()
+{
+	$all = pg_dashboard_v2_categories();
+	$visible = array(
+		'notes'    => array('category' => 'general'),
+		'visitors' => array('category' => 'visitors'),
+		'seo'      => array('category' => 'content'),
+	);
+
+	pg_assert_same(array('general', 'content', 'visitors'), array_keys(pg_dashboard_v2_gallery_categories($all, $visible)));
+	pg_assert_same($all['content'], pg_dashboard_v2_gallery_categories($all, $visible)['content']);
+	pg_assert_same(array(), pg_dashboard_v2_gallery_categories($all, array()));
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/page_grid.php');
+	pg_assert_true(strpos($source, "'categories' => pg_dashboard_v2_gallery_categories(pg_dashboard_v2_categories(), \$visible),") !== false, 'the page sends the cut list');
+}
+
+// The Recommended pill stands only while the preset recommends a card the
+// person may see; picked when it goes away, the gallery falls back to All.
+function test_dashboard_v2_gallery_recommended_pill_follows_list()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_panel.js');
+
+	pg_assert_true(strpos($source, 'function syncRecommended(picks)') !== false, 'pill follows the list');
+	pg_assert_true(strpos($source, 'pill.hidden = !picks.length;') !== false, 'hidden without picks');
+	pg_assert_true(strpos($source, 'if (!picks.length && (category === "recommended")) {') !== false, 'falls back to All');
+}
