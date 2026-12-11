@@ -38,6 +38,12 @@ define('WS_SEARCH_AI_LINE', 300);
 /** The most messages search_messages answers. */
 define('WS_SEARCH_AI_MESSAGES_MAX', 30);
 
+/**
+ * The readable hits search_messages takes from the workspace search before
+ * the AI's channel gate: as many as its 200 rows can give.
+ */
+define('WS_SEARCH_AI_MESSAGES_READ', 100);
+
 /** The most records a filtered search_records answers. */
 define('WS_SEARCH_AI_RECORDS_MAX', 20);
 
@@ -670,9 +676,10 @@ function ws_search_ai_messages($asker, &$state, $args)
         $channel_id = (int) $channel['id'];
     }
 
-    // Twice as many as asked: some are in channels closed to whoever
-    // answers.
-    $rows = ws_palette_message_rows($asker, ws_search_ai_message_where($words, ws_search_ai_range_times($range['from'], $range['to'])), $channel_id, $limit * 2);
+    // Read wide: hits in channels closed to whoever answers (the asker's
+    // private channels are, by default) are dropped below, and must not
+    // take the page from the open channels' hits.
+    $rows = ws_palette_message_rows($asker, ws_search_ai_message_where($words, ws_search_ai_range_times($range['from'], $range['to'])), $channel_id, WS_SEARCH_AI_MESSAGES_READ);
     $kept = array();
 
     foreach ($rows as $row) {

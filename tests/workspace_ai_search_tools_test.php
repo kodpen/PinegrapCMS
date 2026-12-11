@@ -266,3 +266,17 @@ function test_workspace_ai_search_tools_channel_by_name()
 
 	pg_assert_contains('ws_search_ai_channel_name_matches($item[\'label\'], $value)', $channel, 'the found label is compared by the helper');
 }
+
+// The workspace search's rows are read wide before the hits in channels
+// closed to whoever answers are dropped: the asker's private channels,
+// closed to Pinegrap AI by default, must not fill the page and leave the
+// open channels' hits out.
+function test_workspace_ai_search_tools_messages_read_wide()
+{
+	pg_assert_true(defined('WS_SEARCH_AI_MESSAGES_READ') && (WS_SEARCH_AI_MESSAGES_READ >= 100), 'read wide');
+
+	$messages = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_messages');
+
+	pg_assert_contains('$channel_id, WS_SEARCH_AI_MESSAGES_READ)', $messages, 'the rows read before the AI gate');
+	pg_assert_false(strpos($messages, '$limit * 2)') !== false, 'not twice the page');
+}
