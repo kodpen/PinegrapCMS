@@ -150,3 +150,15 @@ function test_designer_theme_drawer_open_again_keeps_undo()
 	$open = pg_theme_drawer_js_fn($js, '_sdThemeDrawerOpen', 600);
 	pg_assert_contains("if (el.hidden) {\n            _sdThemeDrawer.start = { look: _sdThemeValue('look'), palette: _sdThemeValue('palette') };", $open);
 }
+
+// A content-level operator (Manager, User) never writes the design's look
+// and palette (the save keeps only page content): the top bar's "Theme"
+// button is not offered and the drawer does not open for them.
+function test_designer_theme_drawer_not_for_content_level()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$sync = pg_theme_drawer_js_fn($js, '_sdThemeDrawerSync', 500);
+	pg_assert_contains('var on = !!_sdThemes() && _sdUsesBootstrap() && !_sdIsContentLevel();', $sync);
+	$open = pg_theme_drawer_js_fn($js, '_sdThemeDrawerOpen', 300);
+	pg_assert_contains('if (!el || !_sdThemes() || !_sdUsesBootstrap() || _sdIsContentLevel()) return;', $open);
+}

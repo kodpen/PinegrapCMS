@@ -82260,10 +82260,12 @@ const StyleDesigner = (function () {
 
     // The button shows for a design built on Bootstrap only: looks and
     // palettes dress its components. A design without one closes the drawer.
+    // A content-level operator's save never writes the look and palette,
+    // so the button is not offered to them.
     function _sdThemeDrawerSync() {
         var btn = document.getElementById('sd-theme-btn');
         if (!btn) return;
-        var on = !!_sdThemes() && _sdUsesBootstrap();
+        var on = !!_sdThemes() && _sdUsesBootstrap() && !_sdIsContentLevel();
         btn.hidden = !on;
         if (!on) _sdThemeDrawerClose();
     }
@@ -82327,7 +82329,7 @@ const StyleDesigner = (function () {
 
     function _sdThemeDrawerOpen() {
         var el = _sdThemeDrawerEl();
-        if (!el || !_sdThemes() || !_sdUsesBootstrap()) return;
+        if (!el || !_sdThemes() || !_sdUsesBootstrap() || _sdIsContentLevel()) return;
         // Opened again while open ("Change" in Settings or the Themes tab):
         // "Undo" still goes back to the pair worn at the first opening.
         if (el.hidden) {
