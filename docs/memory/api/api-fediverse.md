@@ -15,7 +15,9 @@ description: GET /fediverse/followers and /fediverse/deliveries (fediverse:read)
 ## How does a Fediverse account reach the personal data screens?
 - `privacy_export.php` and `privacy_erase.php` take an optional "Fediverse account" (the actor's address, `fediverse`, normalised by `pg_privacy_normalize_actor()`: http(s), fragment dropped, no credentials, 255 at most; a `@user@host` handle is refused, the comment screen shows the address). The e-mail box is no longer required: either finds the person.
 - The seed carries `actors` (`pg_privacy_export_seed()`, kept by `pg_privacy_export_merge()`, counted by `pg_privacy_export_is_empty()`); it ties to no user or contact. Export: the `comments` section also holds the rows whose `remote_actor` is one of them; the document's `person` lists `actors`.
-- Erasure: `remote_comments` in `pg_privacy_erase_tables()` (table `comments`, `remote_actor` => `actors`, delete), applied by `_pg_privacy_erase_apply_remote_comments()` through `pg_ap_forget_actor()`: comments with their notifications and counters, and the follower row and reactions too. Only when the account has a comment does the run reach it.
+- Erasure: `remote_comments` in `pg_privacy_erase_tables()` (table `comments`, `remote_actor` => `actors`, delete), applied by `_pg_privacy_erase_apply_remote_comments()` through `pg_ap_forget_actor()`: comments with their notifications and counters, and the follower row and reactions too.
+- `ap_followers` and `ap_reactions` (`actor_id` => `actors`, delete; "Fediverse follow", "Fediverse likes and boosts") follow it: an account that only follows or liked has no comment, and the run, which reaches an entry only when it finds rows, left its follower row and reactions (bug hunt, 2026-12-11). Both are in `pg_privacy_inventory()`.
+- The export still lists only the account's comments, not its follower row or reactions.
 
 ## Where are the tests?
 - `tests/api_fediverse_test.php` (presenters, routes, scope), `tests/privacy_export_test.php` (seed, actor address), `tests/privacy_erase_test.php` (the pinned tables). Nothing was run against a database.
