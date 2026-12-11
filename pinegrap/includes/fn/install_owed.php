@@ -36,6 +36,7 @@ function pg_install_owed_keys()
         'design_template',
         'shipping_mail',
         'metric_units',
+        'sample_pictures',
         'site_purpose',
         'design_later',
     );
@@ -112,6 +113,7 @@ function pg_install_owed_pending($owed)
         'design_template' => $starter && $design,
         'shipping_mail' => $starter && !$design,
         'metric_units' => $starter,
+        'sample_pictures' => $starter && !empty($owed['baseline']),
         'site_purpose' => $starter && isset($owed['answers']['purpose']) && ((string) $owed['answers']['purpose'] !== ''),
         'design_later' => $starter && !$design && !empty($owed['answers']['design_later']),
     );
@@ -345,6 +347,16 @@ function pg_install_owed_step($key, array $owed)
             if (install_column_exists('config', 'ecommerce_metric_units')) {
                 db("UPDATE config SET ecommerce_metric_units = 1");
                 $answer['line'] = array(lang('Weights and sizes are in kilograms and centimetres'), lang('Site Settings › Ecommerce › Shipping'), 'ok');
+            }
+            break;
+
+        // A site from the baseline gets the "Sample pictures" folder in the File Manager
+        // (includes/fn/install_samples.php); a picture that cannot be made is left out.
+        case 'sample_pictures':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_samples.php');
+            $samples = pg_install_samples_write($language, $user_id);
+            if ($samples['photos'] > 0) {
+                $answer['line'] = array(lang('Added sample pictures to the File Manager'), lang(array('string' => '{var:1}: {var:2} pictures', 'vars' => array($samples['folder'], $samples['photos'] + $samples['posters']))), 'ok');
             }
             break;
 

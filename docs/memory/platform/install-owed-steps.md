@@ -9,7 +9,7 @@ module: install_owed
 - Now no request of a new installation runs more versions than fit `install_pause_budget()` (#12603, `release/upgrade-runner-behavior.md`), and the last steps are owed from the moment the site is in place (#12632).
 
 ## What are the last steps, and where are they kept?
-- The list is `pg_install_owed_keys()` (site name, first-day switches, new dashboard, new-site marker, design template's note, shipping e-mail, the Design step's purpose and "later", `install-design-step.md`).
+- The list is `pg_install_owed_keys()` (site name, first-day switches, new dashboard, new-site marker, design template's note, shipping e-mail, sample pictures, the Design step's purpose and "later", `install-design-step.md`).
 - When the site is in place (phase `upgrade`), `pg_install_owed_new()` writes what they need into `data/temp/restore.json` under `owed` (starter language, site name, user id, the template's choices). Never the password.
 - A backup is owed only the new dashboard of an administrator the installer created; with a design template the shipping e-mail is the template request's (`pg_install_owed_pending()`).
 
