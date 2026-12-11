@@ -16,6 +16,7 @@ description: Contacts, Users, Products, Submitted Forms and Campaign Profiles CS
 - A file without an e-mail column is refused with that reason and the headings found.
 - Blank rows (empty, or separators only) are passed over. A row with values but no e-mail address still refuses the file, now with its line in the error list.
 - A second row of the file with the same e-mail address or user name passes the database pre-check and is skipped at insert time; it is named in a warning on View Users.
+- Lengths, contact cells and a file without rows: `import-users-hunt.md`.
 
 ## What do Import Products, Submitted Forms and Campaign Profiles name?
 - All three read the separator with `pg_csv_read_separator()`; Import Products only for a .csv upload (a converted spreadsheet is written with commas). Before, a `;` file gave products "No product have been imported or updated." with no reason.
