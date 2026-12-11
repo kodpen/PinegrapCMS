@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -84,7 +86,7 @@ function _test_lc_template($type)
 
 function _test_lc_site($site, $id)
 {
-	return (string)file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/' . $site . '/layouts/' . $id . '.php');
+	return (string)file_get_contents(pg_test_starter_path($site) . '/layouts/' . $id . '.php');
 }
 
 function test_lc_piece_map_names_the_first_family()

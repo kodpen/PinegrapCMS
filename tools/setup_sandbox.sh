@@ -202,7 +202,7 @@ install_post() {
 	-d "submit=1" \
 	-d "restore_id=$1" \
 	-d "install_type=install" \
-	-d "install_from_folder=turkish_default" \
+	-d "install_from_folder=english_default" \
 	-d "db_host=localhost" \
 	-d "db_username=$DB_USER" \
 	-d "db_password=$DB_PASSWORD" \

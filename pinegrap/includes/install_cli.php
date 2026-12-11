@@ -53,7 +53,7 @@ function install_cli_variables() {
 		'PG_INSTALL_ADMIN_EMAIL' => 'e-mail address of the administrator (required)',
 		'PG_INSTALL_ADMIN_PASSWORD' => 'password of the administrator (required)',
 		'PG_INSTALL_ADMIN_USERNAME' => 'username of the administrator (admin)',
-		'PG_INSTALL_STARTER' => 'starter site: english_default or turkish_default (english_default)',
+		'PG_INSTALL_STARTER' => 'starter site: english_default (english_default)',
 		'PG_INSTALL_LANGUAGE' => 'software language: en or tr (the starter site\'s)',
 		'PG_INSTALL_HOSTNAME' => 'host name the site answers at, with :port when it is not 80 or 443 (localhost)',
 		'PG_INSTALL_PATH' => 'URL path of the site (/)',
@@ -74,7 +74,13 @@ function install_cli_variables() {
 //                 the request would carry, '' to find the server from the web root)
 //   'problems' => one sentence per variable that is missing or wrong; nothing is installed
 //                 while there is one
+//   'notes'    => one sentence per value that is taken in place of another; the run goes on
 // )
+//
+// turkish_default is an old starter name: with no such folder in data/backups (the package no
+// longer ships it), english_default's classic sample site is installed with the software
+// language Turkish, unless PG_INSTALL_LANGUAGE says otherwise. A turkish_default folder that is
+// still there is installed as it is.
 function install_cli_read($env, $defaults, $starter_sites) {
 
 	$value = function ($name, $fallback = '') use ($env, $defaults) {
@@ -97,6 +103,8 @@ function install_cli_read($env, $defaults, $starter_sites) {
 
 	$problems = array();
 
+	$notes = array();
+
 	foreach (array('PG_INSTALL_DB_HOST', 'PG_INSTALL_DB_NAME', 'PG_INSTALL_DB_USER', 'PG_INSTALL_ADMIN_EMAIL', 'PG_INSTALL_ADMIN_PASSWORD') as $name) {
 
 		if ($value($name) === '') {
@@ -109,13 +117,25 @@ function install_cli_read($env, $defaults, $starter_sites) {
 
 	$starter = $value('PG_INSTALL_STARTER', 'english_default');
 
+	$starter_language = isset($starter_sites[$starter]) ? $starter_sites[$starter] : 'en';
+
+	if (($starter === 'turkish_default') && (!isset($starter_sites[$starter])) && (isset($starter_sites['english_default']))) {
+
+		$notes[] = 'PG_INSTALL_STARTER turkish_default is an old name: english_default is installed, and its sample content is English.';
+
+		$starter = 'english_default';
+
+		$starter_language = 'tr';
+
+	}
+
 	if (!isset($starter_sites[$starter])) {
 
 		$problems[] = 'PG_INSTALL_STARTER is ' . $starter . '; the starter sites here are ' . ((count($starter_sites) > 0) ? implode(', ', array_keys($starter_sites)) : 'missing from data/backups') . '.';
 
 	}
 
-	$language = $value('PG_INSTALL_LANGUAGE', isset($starter_sites[$starter]) ? $starter_sites[$starter] : 'en');
+	$language = $value('PG_INSTALL_LANGUAGE', $starter_language);
 
 	if (!pg_software_language_offered($language, dirname(__FILE__) . '/local')) {
 
@@ -190,7 +210,8 @@ function install_cli_read($env, $defaults, $starter_sites) {
 			'path' => $path,
 			'server_software' => isset($servers[$server]) ? $servers[$server] : ''
 		),
-		'problems' => $problems
+		'problems' => $problems,
+		'notes' => $notes
 	);
 
 }
@@ -305,7 +326,7 @@ function install_cli_print($line) {
 // install_cli_check(). $starter_sites as for install_cli_read(). Returns the settings.
 function install_cli_begin($starter_sites) {
 
-	global $install_cli_reported, $install_cli_problems;
+	global $install_cli_reported, $install_cli_problems, $install_cli_notes;
 
 	$env = array();
 
@@ -338,6 +359,8 @@ function install_cli_begin($starter_sites) {
 	$read = install_cli_read($env, $defaults, $starter_sites);
 
 	$install_cli_problems = $read['problems'];
+
+	$install_cli_notes = $read['notes'];
 
 	$settings = $read['settings'];
 
@@ -377,14 +400,21 @@ function install_cli_begin($starter_sites) {
 
 }
 
-// Stops with the usage text when a variable is missing or wrong. Asked once the installer
-// knows that no site is there yet: a site that is already installed is reported as such,
-// whatever the variables say.
+// Stops with the usage text when a variable is missing or wrong; otherwise prints the notes of
+// install_cli_read() and lets the installation go on. Asked once the installer knows that no
+// site is there yet: a site that is already installed is reported as such, whatever the
+// variables say.
 function install_cli_check() {
 
-	global $install_cli_reported, $install_cli_problems;
+	global $install_cli_reported, $install_cli_problems, $install_cli_notes;
 
 	if (count((array) $install_cli_problems) == 0) {
+
+		foreach ((array) $install_cli_notes as $note) {
+
+			install_cli_print('note: ' . $note);
+
+		}
 
 		return;
 

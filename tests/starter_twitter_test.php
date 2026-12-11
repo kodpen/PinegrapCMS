@@ -14,6 +14,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -52,7 +54,7 @@ function starter_twitter_step_values()
 function test_starter_twitter_dumps_load_no_feed()
 {
 	foreach (array('english_default', 'turkish_default') as $dump) {
-		$sql = starter_twitter_source('data/backups/' . $dump . '/sql.sql');
+		$sql = (string) file_get_contents(pg_test_starter_path($dump, 'sql.sql'));
 
 		foreach (array('twitter-timeline', 'platform.twitter.com', 'tweets-feed', 'data-widget-id', 'twitterfetcher.min.js\"></script>') as $needle) {
 			pg_assert_true(strpos($sql, $needle) === false, $dump . ': no ' . $needle);
@@ -64,7 +66,7 @@ function test_starter_twitter_dumps_load_no_feed()
 		pg_assert_true(strpos($sql, '<cregion>home-event-twitter-strip</cregion>') !== false, $dump . ': the home-event layout keeps its region tag');
 		pg_assert_true(strpos($sql, '<cregion>twitter-feed</cregion>') !== false, $dump . ': the footer keeps its fourth column');
 
-		$scripts = starter_twitter_source('data/backups/' . $dump . '/files/scripts.js');
+		$scripts = (string) file_get_contents(pg_test_starter_path($dump, 'files/scripts.js'));
 		pg_assert_true(stripos($scripts, 'twitter') === false && strpos($scripts, 'tweets') === false, $dump . ': scripts.js starts no Twitter feed');
 	}
 }
@@ -81,7 +83,7 @@ function test_starter_twitter_footer_is_social_icons()
 		pg_assert_contains('<li><a href="#"><i class="ti-facebook"></i></a></li>', $footer, $dump . ': ti- icons linking to #');
 		pg_assert_true(strpos($footer, 'http') === false && strpos($footer, '<script') === false, $dump . ': no outside request');
 
-		$sql = starter_twitter_source('data/backups/' . $dump . '/sql.sql');
+		$sql = (string) file_get_contents(pg_test_starter_path($dump, 'sql.sql'));
 		pg_assert_true(strpos($sql, "(205,'twitter-feed','" . starter_twitter_sql_escape($footer) . "','yes',") !== false, $dump . ': the dump ships the step\'s footer byte for byte');
 	}
 }

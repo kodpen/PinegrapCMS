@@ -14,6 +14,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -250,7 +252,7 @@ function test_designer_import_legacy_starting_site_styles()
 {
 	$total = 0;
 	foreach (array('english_default', 'turkish_default') as $site) {
-		$styles = _test_dil_starting_styles(PG_FUNCTIONS_DIR . '/data/backups/' . $site . '/sql.sql');
+		$styles = _test_dil_starting_styles(pg_test_starter_path($site) . '/sql.sql');
 		pg_assert_true(count($styles) > 10, $site . ': classic styles found');
 		foreach ($styles as $id => $code) {
 			$label = $site . ' style ' . $id;

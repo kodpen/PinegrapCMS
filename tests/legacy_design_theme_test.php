@@ -13,6 +13,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -137,7 +139,7 @@ function test_legacy_style_css_after_theme()
 function test_legacy_style_css_after_theme_starting_sites()
 {
 	foreach (array('english_default', 'turkish_default') as $site) {
-		$sql = (string)file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/' . $site . '/sql.sql');
+		$sql = (string)file_get_contents(pg_test_starter_path($site) . '/sql.sql');
 		preg_match_all('~<head>.*?</head>~s', stripcslashes($sql), $m);
 		pg_assert_true(count($m[0]) > 10, $site . ': classic heads found');
 		$after = array();

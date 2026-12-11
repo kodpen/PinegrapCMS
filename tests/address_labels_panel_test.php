@@ -13,6 +13,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -74,7 +76,7 @@ function test_address_labels_panel_verified_address()
 // its other address layouts do.
 function test_address_labels_panel_turkish_layout()
 {
-	$layout = address_labels_panel_test_source('data/backups/turkish_default/layouts/1005.php');
+	$layout = (string) file_get_contents(pg_test_starter_path('turkish_default', 'layouts/1005.php'));
 	pg_assert_contains('<label for="business_city">&#304;l&ccedil;e</label>', $layout);
 	pg_assert_contains('<label for="business_state_text_box">&#304;l</label>', $layout);
 	pg_assert_contains('<label for="business_state_pick_list" style="display: none">&#304;l</label>', $layout);

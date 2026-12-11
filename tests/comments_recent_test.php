@@ -17,6 +17,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -503,7 +505,7 @@ function test_comments_recent_sql_text()
 	// names a missing key.
 	pg_assert_same(2, substr_count($pages, 'FROM comments IGNORE INDEX (item_id, published) WHERE'), 'each part reads past the item_id and published keys');
 	foreach (array('english_default', 'turkish_default') as $dump) {
-		$sql = (string) file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/' . $dump . '/sql.sql');
+		$sql = (string) file_get_contents(pg_test_starter_path($dump) . '/sql.sql');
 		$at = strpos($sql, 'CREATE TABLE `comments` (');
 		$table = ($at === false) ? '' : substr($sql, $at, strpos($sql, 'ENGINE=', $at) - $at);
 		pg_assert_contains('KEY `item_id` (`item_id`)', $table, $dump . ' installs the item_id key');

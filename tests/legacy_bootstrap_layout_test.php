@@ -15,6 +15,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -39,9 +41,10 @@ function _test_lbs_layout_converts($name)
 function _test_lbs_layout_files()
 {
 	$files = array();
-	foreach (array('/data/backups/english_default/layouts', '/data/backups/turkish_default/layouts', '/includes/templates') as $dir) {
-		foreach ((array)glob(PG_FUNCTIONS_DIR . $dir . '/*.php') as $file) {
-			$files[substr($file, strlen(PG_FUNCTIONS_DIR) + 1)] = (string)file_get_contents($file);
+	$root = dirname(PG_FUNCTIONS_DIR) . '/';
+	foreach (array(pg_test_starter_path('english_default', 'layouts'), pg_test_starter_path('turkish_default', 'layouts'), PG_FUNCTIONS_DIR . '/includes/templates') as $dir) {
+		foreach ((array)glob($dir . '/*.php') as $file) {
+			$files[substr($file, strlen($root))] = (string)file_get_contents($file);
 		}
 	}
 	return $files;

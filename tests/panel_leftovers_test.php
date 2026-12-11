@@ -14,6 +14,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -51,7 +53,7 @@ function test_panel_leftovers_close_names_translated()
 
 function test_panel_leftovers_turkish_member_id_label()
 {
-	$sql = panel_leftovers_source('data/backups/turkish_default/sql.sql');
+	$sql = (string) file_get_contents(pg_test_starter_path('turkish_default', 'sql.sql'));
 	$start = strpos($sql, 'INSERT INTO `config` VALUES');
 
 	pg_assert_true($start !== false, 'no config row in the Turkish starter site');

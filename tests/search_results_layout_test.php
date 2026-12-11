@@ -14,6 +14,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -34,7 +36,7 @@ function _test_srl_nodes($nodes)
 
 function _test_srl_site($site)
 {
-	return (string)file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/' . $site . '/layouts/216.php');
+	return (string)file_get_contents(pg_test_starter_path($site) . '/layouts/216.php');
 }
 
 // The loop areas of a tree, in order.

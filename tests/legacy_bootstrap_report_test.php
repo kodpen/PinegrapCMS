@@ -13,6 +13,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -128,13 +130,13 @@ function test_lbsr_starting_sites_heads()
 	foreach (array('english_default', 'turkish_default') as $site) {
 		$bootstrap3 = 0;
 		$other = 0;
-		foreach (_test_dil_starting_styles(PG_FUNCTIONS_DIR . '/data/backups/' . $site . '/sql.sql') as $id => $code) {
+		foreach (_test_dil_starting_styles(pg_test_starter_path($site) . '/sql.sql') as $id => $code) {
 			$f = pg_classic_style_frame($code, function ($name) {
 				return array('regionType' => 'common');
 			});
 			$a = pg_lbs_design_assets($f['css'], $f['js'], function ($row) use ($site) {
 				$name = pg_lbs_site_file($row, '/');
-				return pg_lbs_sheet_version((string)@file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/' . $site . '/files/' . $name, false, null, 0, 1024));
+				return pg_lbs_sheet_version((string)@file_get_contents(pg_test_starter_path($site) . '/files/' . $name, false, null, 0, 1024));
 			});
 			if (!$a['bootstrap3']) {
 				++$other;

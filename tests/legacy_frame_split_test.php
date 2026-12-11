@@ -14,6 +14,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -172,7 +174,7 @@ function test_lfs_starting_site_styles_print_the_same()
 {
 	$split = 0;
 	foreach (array('english_default', 'turkish_default') as $site) {
-		foreach (_test_dil_starting_styles(PG_FUNCTIONS_DIR . '/data/backups/' . $site . '/sql.sql') as $id => $code) {
+		foreach (_test_dil_starting_styles(pg_test_starter_path($site) . '/sql.sql') as $id => $code) {
 			$label = $site . ' style ' . $id;
 			$f = pg_classic_style_frame($code, function ($name) {
 				return array('regionType' => 'common');
