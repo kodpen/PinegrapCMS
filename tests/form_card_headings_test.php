@@ -55,8 +55,9 @@ function test_form_card_titles_are_h2_with_the_same_look()
 		'ad_form.php' => 4,
 		'arrival_date_form.php' => 5,
 		'calendar_event_form.php' => 5,
-		// The picture card's title stands in the picture tiles head.
-		'contact_form.php' => 7,
+		// The picture card's title stands in the picture tiles head; the
+		// contact groups card's title shares its head with the chosen count.
+		'contact_form.php' => 4,
 		'email_campaign_profile_form.php' => 6,
 		'page_form.php' => 2,
 		// The products card's title stands in its head with the search.
@@ -71,6 +72,7 @@ function test_form_card_titles_are_h2_with_the_same_look()
 
 	pg_assert_contains('<h2 class="pg-title-section mb-0">\' . $form[\'title\'] . \'</h2>', form_card_headings_source('product_group_form.php'), 'the products card title is an h2 section title');
 	pg_assert_contains('<h2 class="pg-title-section" id="pg_contact_photo_title">', form_card_headings_source('contact_form.php'), 'the contact picture card title is an h2 section title');
+	pg_assert_contains('<h2 class="pg-title-section m-0 me-auto" id="contact_groups_title">', form_card_headings_source('contact_form.php'), 'the contact groups card title is an h2 section title');
 
 	$user = form_card_headings_source('user_form.php');
 	pg_assert_true(substr_count($user, '<h2 class="pg-title-section mb-0">\' . lang(\'User Rights\') . \'</h2>') === 2, 'user rights card titles are h2 section titles');

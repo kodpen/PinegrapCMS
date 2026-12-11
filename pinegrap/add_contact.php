@@ -52,14 +52,8 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
                     ' . pg_contact_form_mark_invalid(pg_contact_form_layout(
-                        pg_contact_form_name_card($values, true) . '
-                            <div class="card mb-7">
-                                <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('New Contact\'s Subscriber Information') . '
-                                </h2>
-                                <div class="card-body">
-                                    <div class="row">
-                                        <div class="col-12 pg-field-span-6 my-3">
+                        pg_contact_form_name_card($values, '
+                                        <div class="col-12 md:col-6 my-3">
                                             <label for="email_address" class="form-label">' . lang('Email') . '</label>
                                             <input value="' . pg_contact_form_value($values, 'email_address') . '" type="text" name="email_address" autocomplete="off" id="email_address" class="form-control" maxlength="100" inputmode="email" data-inputmask-alias="email" />
                                         </div>
@@ -69,11 +63,8 @@ if (!$_POST) {
                                                 <label class="" for="opt_in">' . lang('Opt-In Status') . '</label>
                                             </div>
                                             <div class="form-text" id="opt_in_hint">' . lang('Turn on only for a person who agreed to receive commercial messages.') . '</div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            ' . pg_contact_form_detail_cards($values, true, '', pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, array(), $sent))),
+                                        </div>')
+                            . pg_contact_form_detail_cards($values, '', pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, array(), $sent))),
                         pg_contact_form_picture_card($values),
                         '
                                         <button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1 btn-solid theme-success"><span class="bi bi-plus-circle me-3"></span><span class="pg-btn-label">' . lang(array('string'=>'Create') ) . '</span></button>'

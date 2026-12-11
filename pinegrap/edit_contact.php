@@ -279,14 +279,8 @@ if (!$_POST) {
                     <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
                     <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
                     ' . pg_contact_form_mark_invalid(pg_contact_form_layout(
-                        pg_contact_form_name_card($row, false) . '
-                            <div class="card mb-7">
-                                <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Contact\'s Subscriber Information') . '
-                                </h2>
-                                <div class="card-body">
-                                    <div class="row">
-                                        <div class="col-12 pg-field-span-6 my-3">
+                        pg_contact_form_name_card($row, '
+                                        <div class="col-12 md:col-6 my-3">
                                             <label for="email_address" class="form-label">' . lang('Email') . '</label>
                                             <div class="input-group">
                                                 <input value="' . $email_address . '" type="text" name="email_address" id="email_address" autocomplete="off" class="form-control" maxlength="100" inputmode="email" data-inputmask-alias="email" />
@@ -298,11 +292,8 @@ if (!$_POST) {
                                                 <div class="switch"><input class="" type="checkbox" id="opt_in" name="opt_in" value="1"' . ($row['opt_in'] ? ' checked="checked"' : '') . '></div>
                                                 <label class="" for="opt_in">' . lang('Opt-In Status') . '</label>
                                             </div>
-                                        </div>' . pg_mail_bounce_contact_badge(pg_mail_bounce_row($row['email_address'])) . '
-                                    </div>
-                                </div>
-                            </div>
-                            ' . pg_contact_form_detail_cards($row, false, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, pg_contact_form_group_states($id, $contact_groups), $sent)))
+                                        </div>' . pg_mail_bounce_contact_badge(pg_mail_bounce_row($row['email_address'])))
+                            . pg_contact_form_detail_cards($row, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, pg_contact_form_group_states($id, $contact_groups), $sent)))
                             . pg_lead_journey_contact_card($id, $user)
                             . pg_customer_rhythm_contact_card($id, (string) $row['email_address'], $user)
                             . pg_feedback_contact_card($id, $row),

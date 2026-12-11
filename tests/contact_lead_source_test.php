@@ -87,5 +87,6 @@ function test_contact_form_lead_source_field()
 	pg_assert_false(strpos($html, 'form-text') !== false, 'no note without a kept value');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
-	pg_assert_contains('pg_contact_form_lead_source_field($values, pg_referral_sources())', $source, 'the detail cards draw the select');
+	pg_assert_contains('pg_contact_form_lead_source_field($values, $sources)', $source, 'the detail cards draw the select');
+	pg_assert_contains('$sources = ($sources === null) ? pg_referral_sources() : $sources;', $source, 'from the referral sources');
 }
