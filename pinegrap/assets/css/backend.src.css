@@ -20149,6 +20149,13 @@ a.ws-chip-message:hover,
   .ws-composer.pg-round:not(.is-expanded) > :is(.ws-rich, textarea):focus {
     border-color: color-mix(in srgb, var(--ws-accent) 65%, transparent);
   }
+  /* The placeholder starts after the pill's .9rem padding, so the box's
+     own calc(100% - .5rem) ran .4rem past the field's right edge on a long
+     channel name, and the field (overflow-y: auto, so overflow-x auto too)
+     drew a horizontal scrollbar under an empty box. */
+  .ws-composer.pg-round:not(.is-expanded) > .ws-rich.is-empty::before {
+    max-width: calc(100% - 1.8rem);
+  }
   .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools {
     display: contents;
   }
