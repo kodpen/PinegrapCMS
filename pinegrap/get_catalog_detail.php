@@ -344,6 +344,21 @@ function get_catalog_detail($properties) {
         'item' => $item,
         'discounted_product_prices' => $discounted_product_prices));
 
+    // The price before the discount of the product shown, as the Catalog page
+    // prints it beside an offer's price ('' when there is none). A product
+    // group shows a range and gets none, as on the Catalog page.
+    $reference_label = '';
+    $reference_price = '';
+    $reference_price_info = '';
+
+    if ($item['type'] == 'product') {
+        $references = pg_price_reference_catalog_items(array($item), $discounted_product_prices);
+        $item_reference = isset($references[(int) $item['id']]) ? $references[(int) $item['id']] : null;
+        $reference_label = pg_price_reference_label($item_reference);
+        $reference_price = ($reference_label !== '') ? prepare_price_for_output($item_reference['price'], false, '', 'plain_text', true, false) : '';
+        $reference_price_info = pg_price_reference_html($item_reference);
+    }
+
     // Determine if there are any available products that can be ordered.
 
     $available_products_exist = false;
@@ -432,6 +447,7 @@ function get_catalog_detail($properties) {
 
         if ($price_info != '') {
             $output_price = '<div class="price">' . $price_info . '</div>';
+            $output_price .= $reference_price_info;
         }
         
         $output_form = '';
@@ -1561,6 +1577,9 @@ function get_catalog_detail($properties) {
             'keywords' => $keywords,
             'keywords_list' => $item['keywords'],
             'price_info' => $price_info,
+            'reference_label' => $reference_label,
+            'reference_price' => $reference_price,
+            'reference_price_info' => $reference_price_info,
             'price' => $price,
             'price_range' => $price_range,
             'products' => $products,
