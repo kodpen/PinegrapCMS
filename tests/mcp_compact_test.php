@@ -291,6 +291,25 @@ function test_mcp_compact_instructions()
 	pg_assert_true(strlen($compact) <= $sizes['instructions'], 'the compact instructions are ' . strlen($compact) . ' bytes');
 }
 
+// On the compact address a caller the money tools are closed to (an OAuth
+// connection) is not told that they are listed by their own names.
+function test_mcp_compact_instructions_follow_the_money_rule()
+{
+	pg_assert_contains('called by its own name', pg_mcp_instructions_tools(true, true), 'money open: listed by name');
+
+	$closed = pg_mcp_instructions_tools(true, false);
+
+	pg_assert_true(strpos($closed, 'called by its own name') === false, 'money closed: not told they are listed');
+	pg_assert_contains('panel', $closed, 'money closed: the person does it in the panel');
+	pg_assert_same(pg_mcp_instructions_tools(false, true), pg_mcp_instructions_tools(false, false), 'the full address says no more either way');
+
+	$sizes = pg_agent_guide_sizes();
+
+	$compact = str_replace(pg_mcp_instructions_tools(false), $closed, pg_mcp_instructions());
+
+	pg_assert_true(strlen($compact) <= $sizes['instructions'], 'the compact instructions are ' . strlen($compact) . ' bytes');
+}
+
 // Who is offered a money route: an application key (no device) and a team
 // devices session keep them; an OAuth connection never, whichever client.
 function test_mcp_money_open_by_caller()
