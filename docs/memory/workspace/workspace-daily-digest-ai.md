@@ -24,7 +24,7 @@ description: The daily digest Pinegrap AI writes (DD2): when ws_ai_tick() queues
 
 ## How is it posted?
 - `ws_ai_finish_answer()` skips the task and "claims done" nudges; `ws_ai_deliver()` hands it to `ws_digest_ai_deliver()`: `ws_digest_ai_text()` takes mentions out (`<@user|dept|app:N>`, @everyone, @herkes) and keeps at most 8 non-empty lines; posted as the application's owner (or the asker, `ws_assistant_writer()`) under no message, with no mention and nothing proposed; Site Log "Pinegrap AI wrote the daily digest in #channel".
-- A failure posts nothing in the channel (`ws_ai_finish_fail()`): the reason stays on the request for the Assistant card (DD3).
+- A failure posts nothing in the channel (`ws_ai_finish_fail()`): the reason stays on the request; the Assistant card shows it (`ui/dashboard-v2-ai-card-digest.md`).
 
 ## What does it cost?
 - It runs through `ws_ai_kick()` like any request: the hold applies and its tokens count in the licence's daily token counter (`workspace-ai-token-counter.md`) and the site's 7/30 day line.

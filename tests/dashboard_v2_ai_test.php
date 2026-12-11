@@ -271,7 +271,7 @@ function dashboard_v2_ai_parts($overrides = array())
 		'questions'    => array(),
 		'chat'         => pg_dashboard_v2_ai_chat(array()),
 		'agent_active' => false,
-		'summary'      => null,
+		'digest'       => null,
 		'job_channel'  => array('id' => 3, 'name' => 'general'),
 		'tag'          => '<@app:6>',
 	), $overrides);
@@ -322,7 +322,7 @@ function test_dashboard_v2_ai_off_with_an_assistant()
 	pg_assert_same('Claude is not connected', $data['notice']['title'], 'one notice');
 	pg_assert_same(1, count($data['chat']['options']), 'the chat is drawn');
 	pg_assert_true(!array_key_exists('job', $data) && !array_key_exists('no_job', $data), 'no job box');
-	pg_assert_true(!array_key_exists('summary', $data), 'no summary');
+	pg_assert_true(!array_key_exists('digest', $data), 'no digest');
 	pg_assert_true(!array_key_exists('agent', $data), 'an active agent: no agent note');
 }
 
@@ -363,7 +363,7 @@ function test_dashboard_v2_ai_on_as_today()
 {
 	$data = pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'chat' => dashboard_v2_ai_one_option())));
 
-	pg_assert_same(array('connected', 'chip', 'proposals', 'questions', 'summary', 'job', 'no_job', 'chat'), array_keys($data), 'the data as today');
+	pg_assert_same(array('connected', 'chip', 'proposals', 'questions', 'digest', 'job', 'no_job', 'chat'), array_keys($data), 'the data as today');
 	pg_assert_same(true, $data['connected'], 'connected');
 	pg_assert_same('Claude · connected', $data['chip']['text'], 'the chip');
 	pg_assert_true($data['proposals']['none'] !== '', 'nothing waiting is said while Claude is ready');
@@ -520,7 +520,125 @@ function test_dashboard_v2_ai_rendered_on()
 		return;
 	}
 
-	pg_assert_same(array('pg-dash-rows-title', 'pg-dash-card-empty', 'pg-dash-ai-job', 'visually-hidden', 'form-control pg-dash-ai-input', 'btn btn-solid theme-primary pg-dash-ai-send', 'bi bi-arrow-right', 'pg-dash-card-note pg-dash-ai-status', 'pg-dash-ai-talk'),
-		array_slice(dashboard_v2_ai_classes($drawn), 0, 9), 'proposals, job box, chat as today');
+	pg_assert_same(array('pg-dash-card-empty', 'pg-dash-ai-job', 'visually-hidden', 'form-control pg-dash-ai-input', 'btn btn-solid theme-primary pg-dash-ai-send', 'bi bi-arrow-right', 'pg-dash-card-note pg-dash-ai-status', 'pg-dash-ai-talk'),
+		array_slice(dashboard_v2_ai_classes($drawn), 0, 8), 'none waiting in one line without a heading, job box, chat');
 	pg_assert_true(!in_array('pg-dash-ai-agents', dashboard_v2_ai_classes($drawn), true), 'no note with an active agent');
+}
+
+function test_dashboard_v2_ai_question_two_lines()
+{
+	$words = str_repeat('Which of the two suppliers should take the order ', 4);
+	$chip = pg_dashboard_v2_ai_question_chips(array(array('question' => $words, 'created_at' => 1)))[0];
+	pg_assert_true(mb_strlen($chip['text']) > 100, 'two lines of words reach the chip');
+	pg_assert_true(mb_strlen($chip['text']) <= PG_DASHBOARD_V2_AI_QUESTION_TEXT + 12, 'then it is cut');
+}
+
+/**
+ * The facts the digest part is built from, a Pinegrap AI digest at 08:00
+ * read by the person.
+ */
+function dashboard_v2_ai_digest_facts($overrides = array())
+{
+	return array_merge(array(
+		'digest'       => array('on' => true, 'writer' => 'ai', 'hour' => 8, 'channel_id' => 4),
+		'writer'       => 'Pinegrap AI',
+		'admin'        => false,
+		'settings_url' => 'settings.php#x',
+		'avatar'       => '/pg/assets/images/pinegrap-ai.svg',
+		'reads'        => true,
+		'now_hour'     => 10,
+		'today'        => null,
+		'yesterday'    => null,
+		'ask'          => null,
+	), $overrides);
+}
+
+function dashboard_v2_ai_digest_written($id)
+{
+	return array('status' => 'answered', 'error' => '', 'message_id' => $id, 'message_url' => 'workspace.php?channel=4&message=' . $id,
+		'rows' => array(array('text' => '3 orders wait', 'url' => 'view_order.php?id=7')));
+}
+
+function test_dashboard_v2_ai_digest_states()
+{
+	pg_assert_same(null, pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('digest' => array('on' => false)))), 'off: nothing for a member');
+	$off = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('digest' => array('on' => false), 'admin' => true)));
+	pg_assert_same('off', $off['state'], 'off: an administrator reads it');
+	pg_assert_same('Daily digest is off.', $off['text'], 'the line');
+	pg_assert_same('settings.php#x', $off['link']['url'], 'Turn it on opens the row');
+	pg_assert_same(null, pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('reads' => false))), 'nothing for who does not read its channel');
+
+	$today = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('today' => dashboard_v2_ai_digest_written(30), 'yesterday' => dashboard_v2_ai_digest_written(20))));
+	pg_assert_same('today', $today['state'], 'written');
+	pg_assert_same("Today's digest", $today['title'], 'the head line');
+	pg_assert_same('08:00 · Pinegrap AI', $today['meta'], 'its hour and writer');
+	pg_assert_same('view_order.php?id=7', $today['rows'][0]['url'], 'a line opens its record');
+	pg_assert_same(null, $today['earlier'], 'no yesterday beside today');
+	pg_assert_same('workspace.php?channel=4&message=30', $today['open']['url'], 'Open it: today\'s message');
+	pg_assert_same('/pg/assets/images/pinegrap-ai.svg', $today['avatar'], 'Pinegrap AI\'s picture');
+	pg_assert_true(!isset($today['ask']), 'no chat option: no Ask about it');
+
+	$early = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('now_hour' => 7, 'yesterday' => dashboard_v2_ai_digest_written(20))));
+	pg_assert_same('Today\'s digest comes at 08:00.', $early['text'], 'before the hour');
+	pg_assert_same('Yesterday', $early['earlier']['title'], 'yesterday\'s lines under it');
+	pg_assert_same('workspace.php?channel=4&message=20', $early['open']['url'], 'Open it: yesterday\'s message');
+
+	$writing = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('today' => array('status' => 'queued', 'error' => '', 'rows' => array(), 'message_id' => 0, 'message_url' => ''))));
+	pg_assert_same('Today\'s digest is being written.', $writing['text'], 'past the hour, not yet written');
+	pg_assert_true(!isset($writing['open']), 'nothing to open');
+
+	$failed = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('today' => array('status' => 'failed', 'error' => 'No topic can be read.', 'rows' => array(), 'message_id' => 0, 'message_url' => ''))));
+	pg_assert_same('failed', $failed['state'], 'failed');
+	pg_assert_same('Today\'s digest could not be written.', $failed['text'], 'the sentence');
+	pg_assert_same('No topic can be read.', $failed['reason'], 'and the reason');
+
+	$claude = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('digest' => array('on' => true, 'writer' => 'claude', 'hour' => 9, 'channel_id' => 4), 'writer' => 'Claude')));
+	pg_assert_same('', $claude['avatar'], 'Claude keeps its avatar');
+}
+
+function test_dashboard_v2_ai_digest_ask()
+{
+	$option = array('key' => 'ai', 'name' => 'Pinegrap AI', 'channel_id' => 4, 'channel' => 'daily', 'prefix' => '<@app:3> ', 'max' => 1990);
+	$data = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('today' => dashboard_v2_ai_digest_written(30), 'ask' => $option)));
+	pg_assert_same('Ask about it', $data['ask']['label'], 'the button');
+	pg_assert_same(30, $data['ask']['root'], 'the chat answers under the digest');
+	pg_assert_same('ai', $data['ask']['key'], 'asking its writer');
+	pg_assert_true(strpos($data['ask']['note'], '#daily') !== false, 'the note names the channel');
+}
+
+function test_dashboard_v2_ai_off_with_a_digest()
+{
+	$digest = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('today' => dashboard_v2_ai_digest_written(30))));
+	$data = pg_dashboard_v2_ai_off_data(true, true, dashboard_v2_ai_parts(array('digest' => $digest)));
+	pg_assert_same('Claude is not connected', $data['notice']['title'], 'a written digest: the notice, not the pitch');
+	pg_assert_same('No jobs for Claude until it is connected.', $data['notice']['text'], 'the notice does not say there is no digest');
+	pg_assert_same('today', $data['digest']['state'], 'the digest on the card');
+
+	$off = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('digest' => array('on' => false), 'admin' => true)));
+	$pitch = pg_dashboard_v2_ai_off_data(true, true, dashboard_v2_ai_parts(array('digest' => $off)));
+	pg_assert_true(isset($pitch['title']) && !isset($pitch['notice']), 'off: the pitch still');
+	pg_assert_same('off', $pitch['digest']['state'], 'with the line for the administrator');
+}
+
+function test_dashboard_v2_ai_rendered_digest()
+{
+	$option = array('key' => 'ai', 'name' => 'Pinegrap AI', 'channel_id' => 4, 'channel' => 'daily', 'prefix' => '<@app:3> ', 'max' => 1990);
+	$digest = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('now_hour' => 7, 'yesterday' => dashboard_v2_ai_digest_written(20), 'ask' => $option)));
+	$drawn = dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'digest' => $digest,
+		'chat' => pg_dashboard_v2_ai_chat(array($option), 'pg_dash_ai_chat_x')))));
+
+	if ($drawn === null) {
+		return;
+	}
+
+	$classes = dashboard_v2_ai_classes($drawn);
+	pg_assert_same(array('pg-dash-ai-chat', 'pg-dash-ai-picture', 'pg-dash-ai-bubble', 'pg-dash-rows-title', 'pg-dash-ai-digest-meta', 'pg-dash-ai-digest-state', 'pg-dash-rows-title pg-dash-ai-digest-earlier', 'pg-dash-ai-summary'),
+		array_slice($classes, 0, 8), 'the digest first, Pinegrap AI\'s picture beside it');
+	pg_assert_true(!in_array('pg-dash-ai-avatar', $classes, true), 'no gradient circle for Pinegrap AI');
+	pg_assert_true(in_array('pg-dash-rows-title pg-dash-ai-digest-earlier', $classes, true), 'Yesterday');
+	pg_assert_same(2, count(array_keys($classes, 'pg-dash-btn-sm', true)), 'Ask about it and Open it, quiet');
+
+	$off = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('digest' => array('on' => false), 'admin' => true)));
+	$classes = dashboard_v2_ai_classes(dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'digest' => $off)))));
+	pg_assert_same(array('pg-dash-ai-digest-off', 'pg-dash-ai-digest-state', 'pg-dash-btn-sm'), array_slice($classes, 0, 3), 'off: the line and Turn it on');
 }
