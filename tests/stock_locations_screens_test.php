@@ -111,6 +111,9 @@ function test_stock_screens_export_columns()
 	pg_assert_same(array('5', '0'), pg_stock_export_cells($locations, array(), array('inventory' => '1', 'inventory_quantity' => '5')), 'a product with no rows holds its total at the default');
 	pg_assert_same(array('', ''), pg_stock_export_cells($locations, array(7 => 6), array('inventory' => '0', 'inventory_quantity' => '6')), 'a product that does not track stock has empty cells');
 
+	pg_assert_same(array('', ''), pg_stock_export_cells($locations, array(7 => 6, 3 => 1), array('inventory' => '1', 'inventory_quantity' => '2', 'bundle' => '1')),
+		'a bundle has empty cells: its rows are never kept up, its stock follows its components');
+
 	$headings = pg_stock_export_headings($locations);
 	$read = pg_stock_import_columns($headings, $locations);
 	pg_assert_same(array(0 => 7, 1 => 3), $read['positions'], 'an exported file is read back');
@@ -133,5 +136,19 @@ function test_stock_screens_writers_go_through_the_writer()
 	pg_assert_contains("pg_stock_bulk_write(\$product_id, \$quantity_location, \$quantity_process, \$quantity_value, 'bulk_edit')", $screen, 'Change Selected writes one location');
 	pg_assert_contains('if (($row_quantity === null) || $stock_locations) {', $import, 'the import leaves the total out of its row with locations');
 	pg_assert_same(2, substr_count($import, 'pg_stock_import_write($product_id, $row_stock, $row_quantity)'), 'and writes by location on update and insert');
-	pg_assert_contains('pg_stock_export_cells($stock_locations, $product_rows, $product)', $export, 'the export writes one cell per location');
+	pg_assert_contains('pg_stock_export_cells($stock_locations, $product_rows, $stock_product)', $export, 'the export writes one cell per location');
+}
+
+function test_stock_screens_import_leaves_a_bundle_alone()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/stock_location_screens.php');
+	$write = substr($source, strpos($source, 'function pg_stock_import_write('));
+	$write = substr($write, 0, strpos($write, "\n}\n"));
+	$bundle = strpos($write, 'pg_bundle_ids_among(array($product_id))');
+
+	pg_assert_true($bundle !== false, 'the import asks whether the product is a bundle');
+	pg_assert_true($bundle < strpos($write, 'pg_stock_apply_changes('), 'before any location is written: the import recomputes every bundle from its components at its end');
+
+	$export = (string) file_get_contents(PG_FUNCTIONS_DIR . '/export_products_f.php');
+	pg_assert_contains('pg_bundle_ids_among(', $export, 'the export knows which products are bundles');
 }

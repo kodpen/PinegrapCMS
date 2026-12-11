@@ -23,9 +23,9 @@ module: stock_location_screens
 - Both: no `inventory_quantity =` in the row; after it `pg_stock_bulk_write()` (the location's figure, `pg_stock_bulk_delta()`: set / increase / decrease never below 0, reason `bulk_edit`), then the mark. Untracked products and bundles are left alone; `too_many` counts as "kept their stock quantity". The announcement reads the total before and after as before.
 
 ## What do import and export carry?
-- Export: one `stock:<location name>` column per location (all, enabled or not), after every other column; empty for an untracked product (`pg_stock_export_headings()`, `pg_stock_export_cells()`, rows read once by `pg_stock_rows_by_product()`).
+- Export: one `stock:<location name>` column per location (all, enabled or not), after every other column; empty for an untracked product or a bundle (`pg_stock_export_headings()`, `pg_stock_export_cells()`, rows read once by `pg_stock_rows_by_product()`).
 - Import: `pg_stock_import_columns()` matches `stock:<name>` without case or spaces; a name that is no location (or a second column for one) stays in the unknown headings list. Cells read like `inventory_quantity` and refuse the row the same way.
-- With locations the row never writes `inventory_quantity`; after it `pg_stock_import_write()`: tracked products get `pg_stock_set()` per target (reason `import`), where stock columns win and the old column alone fills the default location (`pg_stock_import_targets()`); an untracked product gets the old column written directly (it has no rows). Nothing is announced, as before.
+- With locations the row never writes `inventory_quantity`; after it `pg_stock_import_write()`: tracked products get `pg_stock_set()` per target (reason `import`), where stock columns win and the old column alone fills the default location (`pg_stock_import_targets()`); an untracked product gets the old column written directly (it has no rows); a bundle is left alone. Nothing is announced, as before.
 
 ## What guards it?
 - `tests/stock_locations_screens_test.php`: quantities shown, posted deltas and refusals, the bulk delta, import columns and targets, export cells read back, source pins on every writer. Not run in a browser.
