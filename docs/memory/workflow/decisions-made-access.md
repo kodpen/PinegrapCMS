@@ -7,7 +7,7 @@ description: Decisions list, access part: public pi.php/si.php and test_secure_m
 - The security review's hand-off issues #59, #62, #67, #68, #70: the owner closed these items on 2026-09-20 by keeping the current behaviour; later rows carry their own date. The list's rules: `decisions-made.md`.
 
 ## Which doors stay open?
-- `pi.php` (`phpinfo()`) and `si.php` (system info, embeds `pi.php`): public. No session or role gate is added; an audit finding them "open without authentication" is expected (#68 items 5-6). The router's error page (`router_output_error()`, drawn when the database cannot be reached) links `pi.php` as "PHP Check".
+- `pi.php` (`phpinfo()`) and `si.php` (system info, embeds `pi.php`): public until the step of `decisions-made-product-205.md` lands (a switch, off by default; `pi.php` removed). Until then an audit finding them "open without authentication" is expected (#68 items 5-6).
 - `test_secure_mode.php` loads no `init.php` and has no session or key gate: it has to answer while Secure Mode locks the site out, and a key would tie it to a link from the panel nobody can reach then (#70 item 8).
 - `submit_order.php`: with auto-registration on, a guest order whose billing e-mail matches an existing account is connected to that account without verification. A feature (order history); no sign-in or e-mail verification is required (#67 item 8).
 
