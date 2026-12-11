@@ -11,6 +11,7 @@ description: A form widget in "new form" mode standing on several pages gives th
 - Form settings, "Form name"; on two pages or more the line "This form stands on N pages: …" lists them.
 - Typing it there sends `form_name_shared` with the page's form settings. The save (`pg_cf_reconcile_page_form()`) keeps the name on the widget, `system_region_config.form_name`, and writes it to every page of the widget that has a form. A page the widget is placed on later takes it at its first save.
 - A blank name is never kept.
+- Page settings (Edit Page, the designer's Page Type pane) refuse a form name another form holds (`pg_page_type_custom_form_errors()`), but not the pages the widget shares it with: `pg_cf_form_name_held_by()` over `pg_cf_page_form_share_pages()`. Before #15050 every save there of a page of a shared form failed with "The form name that you entered is already in use".
 
 ## How do other forms with the same name fare?
 - `pg_cf_number_form_name()` (read by `pg_cf_free_form_name()` and `pg_cf_ensure_form_page($page_id, $name, $share_with)`) lets the widget's pages share the name and numbers every other form `[2]`, `[3]`, as before. A form outside the widget already holding the name numbers the widget's name too.

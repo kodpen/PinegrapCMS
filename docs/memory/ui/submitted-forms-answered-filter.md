@@ -13,6 +13,7 @@ module: form_reply
 - Its records are in no count of submissions waiting: the Next up card's Reply row, the Form submissions card's foot, the Not answered filter, all through the one condition. Its submissions still count everywhere else; the menu's unread count stays.
 - A form that does not wait (switched off, or not chosen and without a text area) is left out the same way; FN5, #13783 (owner 2026-12-04, `workflow/decisions-made-product-160.md`). Before it a newsletter sign-up or a survey counted as unanswered.
 - Narrowed to forms none of which waits (the Custom Form pick, or every checked form with the advanced filters, `pg_submitted_form_list_none_waits()` over `pg_form_awaits_reply_facts()`), the list does not offer "Not answered" or its "Last 24 hours" chip, and a kept `answered=no` or `recent=1` is not applied (`pg_submitted_form_list_reply_conditions()`), or it would hide rows with no button to take it off. Before #13473 `recent` stayed applied with its chip hidden.
+- With the Page filter set inside a form name (`form_page`), the picked page decides, not the name's pages (`pg_submitted_form_list_reply_forms()`); before #15050 a page that waits for no reply kept the toggle, which emptied its list.
 - Session key `recent` `1`: submitted within 86400 s of now (`pg_submitted_form_list_recent_sql()`), since the date range is whole days. Set only by the dashboard link; shown while on as the active chip "Last 24 hours", which takes it off (`recent=0`).
 
 ## How does the dashboard open it?
