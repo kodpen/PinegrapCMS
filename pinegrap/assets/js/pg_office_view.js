@@ -6086,6 +6086,18 @@
         return align;
     }
 
+    // The alignment a bar button stands for, by its side (start: Align
+    // left, end: Align right), in a paragraph running right to left or
+    // not: there the start is on the right. The same swap reads the
+    // paragraph's alignment back as the button to press.
+    function alignSide(align, rtl) {
+        if (!rtl) {
+            return align;
+        }
+
+        return (align === 'start') ? 'end' : ((align === 'end') ? 'start' : align);
+    }
+
     // The alignment a save sends for a paragraph: the one asked for when it
     // differs from the file's, else null.
     function alignSent(file, want) {
@@ -7471,6 +7483,15 @@
 
                 return node && !own(deletes, position) && !node.classList.contains('office-locked');
             });
+        }
+
+        // Whether the paragraphs the bar's alignment acts on run right to
+        // left, by the first of them.
+        function alignRtl() {
+            var positions = alignPositions();
+            var node = positions.length ? doc.querySelector('[data-p="' + positions[0] + '"]') : null;
+
+            return !!node && window.getComputedStyle(node).direction === 'rtl';
         }
 
         function applyAlign(align) {
@@ -9197,6 +9218,8 @@
                     shownAlign = (alignNow(position) === shownAlign) ? shownAlign : null;
                 });
 
+                shownAlign = alignSide(shownAlign, alignRtl());
+
                 Object.keys(controls.align).forEach(function (align) {
                     controls.align[align].disabled = !positions.length;
                     controls.align[align].setAttribute('aria-pressed', (align === shownAlign) ? 'true' : 'false');
@@ -10206,7 +10229,7 @@
                 });
                 button.addEventListener('click', function () {
                     oneChange(function () {
-                        applyAlign(item[0]);
+                        applyAlign(alignSide(item[0], alignRtl()));
                     });
                 });
 
@@ -11881,6 +11904,7 @@
         docAlign: {
             alignOf: alignOf,
             alignCss: alignCss,
+            alignSide: alignSide,
             alignSent: alignSent
         },
         // The document's list of changes for Undo and Redo, and the keys
