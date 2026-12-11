@@ -1,26 +1,34 @@
 ---
 name: designer-console-assistant
-description: The Studio Assistant and the Console (SA9): console_read's rows sent with a request, the work line, Pinegrap AI's way to every page tool, what waits for the architect (console_run)
+description: The Studio Assistant and the Console (SA9): console_read's rows sent with a request, console_run asked by permission and waiting on held_until, the mark, Stop, Take it back
 module: designer_ai_console
 ---
 
 ## How does the assistant read the Console?
-- The Console list lives in the browser only (`designer-console-list.md`). `ask()` in `designer_ai.js` sends its newest 60 rows with `ai_ask` as `console_json` (`_sdAiBridge().consoleRows()`: level, text, place as `_sdConsolePlace()` gives it, repeat count).
-- `pg_design_ai_console_keep()` cleans them (`pg_design_ai_console_clean()`: known levels, 300 characters a message, 60 rows) into the request's work file as `console` (`designer-assistant-work-list.md`); no column.
-- Tool `console_read` (Pinegrap AI, a request asked in the Studio only: `pg_design_ai_is_design_request()`) answers `pg_design_ai_console_tool()`: errors, warnings, messages counted after the last "Page loaded again", one line a row, and a note that the rows are data. No permission is asked (owner, `workflow/decisions-made-product-204.md`).
-- The rows are those of the moment Send was pressed; a "Go on" sends the Console as it is then.
+- The Console list lives in the browser only (`designer-console-list.md`). `ask()` in `designer_ai.js` sends its newest 60 rows with `ai_ask` as `console_json` (`_sdAiBridge().consoleRows()`).
+- `pg_design_ai_console_keep()` cleans them (`pg_design_ai_console_clean()`: known levels, 300 characters a message, 60 rows) into the request's work file as `console`; no column.
+- Tool `console_read` (Pinegrap AI, a request asked in the Studio only) answers counts after the last "Page loaded again", one line a row, and a note that the rows are data. No permission (owner, `workflow/decisions-made-product-204.md`).
+
+## How does console_run ask?
+- Tool `console_run` (`line`, `why`): Pinegrap AI only, a Studio request (its asker is a Designer or an Administrator), one line at a time, 2000 characters at most (`pg_design_ai_console_run_call()`).
+- The call has no result yet: it becomes a browser wait in `ai_state` and the request is held on `held_until` (`workspace/agent-browser-wait.md`). An `answer` in the same turn is told to wait for the line.
+- The card answers `ai_status` with `wait` (kind, and for the asker the call id, line, why). The tab draws "Let the assistant use the Console?" under the work's list: the why, "A line runs on this page as you. Every line it runs is shown in the Console.", the line, "For this session" filled, "This time", "No" at the right; the work's running line reads "Waiting for your answer".
+- A user without the Console's line (`_sdConsoleLineAllowed()` false) is never asked: the Studio answers no.
+
+## What does each answer do?
+- "For this session": the grant lives in the page's memory (`consoleGrant`, `designer_ai.js`), never stored; later lines run unasked. A quiet line "The Console is allowed for this session · Take it back" stands over the list; "Take it back" ends it.
+- "This time": that line only. "No": the call is told the person did not allow it.
+- A line runs through `_sdConsoleRun(code, true, done)`: not kept for Up and Down; its rows carry `ai` (the input's icon `bi-stars`, a violet edge, "Run by the assistant"). `consoleRun()` answers the rows written from the line on, 300 ms after its value (a promise waits up to 10 s), posted with `ai_console_result`.
+- Closing the Studio posts `closed` (keepalive). Unanswered for 600 s the call is told nobody answered.
+- "Stop" on the Console tab's head (`#sd-console-ai-stop`) shows while a request of this person's waits for or ran a line, and stops it (`ai_cancel`).
 
 ## What does the work's list show?
-- "Read the Console" with "No errors", "1 error" or "{n} errors" (kind `console`, `pg_design_ai_work_present()`); the model's brief reads "read the Console (n errors)".
+- "Read the Console" with "No errors" / "1 error" / "{n} errors"; "Ran a line in the Console: …" with its errors, or "Asked to run a line in the Console: …" with "Not allowed", "No answer" or "Not done".
 
-## Which fault did SA9 fix on the way?
-- Pinegrap AI's router (`ws_ai_tool_run()`) sent only `read_page`, `page_*` and the site tools to the editor: `design_details`, `replace_text_many`, `find_components` and `place_component` answered "There is no tool named …". It now routes every name of `pg_design_ai_tool_names()`, `pg_design_ai_site_tool_names()` and `pg_design_ai_console_tool_names()`.
-
-## What is not built yet, and why?
-- `console_run`: the permission card ("For this session", "This time", "No"), "Take it back", the assistant's mark on its rows, "Stop" on the list's head.
-- A line runs in the person's browser while Pinegrap AI's loop runs on the server, one request at a time site-wide (`ws_ai_kick()` takes the oldest `sent`/`running` request), so a request waiting for the browser would hold every other one. How it waits is the architect's question (asked in the SA9 PR, as `studio-assistant-browser-result.md` left it).
+## Which fault was fixed on the way?
+- Pinegrap AI's router (`ws_ai_tool_run()`) sent only `read_page`, `page_*` and the site tools to the editor: `design_details`, `replace_text_many`, `find_components`, `place_component` answered "There is no tool named …". It now routes every name of the page, site and Console lists.
 
 ## Where are the tests?
-- `tests/designer_ai_console_test.php`: the clean, the counts, the tool's answer, the work line, who gets the tool, the router.
+- `tests/designer_ai_console_test.php`.
 
-Related: docs/memory/designer/designer-console-list.md, docs/memory/designer/studio-assistant-browser-result.md, docs/memory/plans/studio-assistant-steps-2.md
+Related: docs/memory/designer/designer-console-line.md, docs/memory/workspace/agent-browser-wait.md, docs/memory/designer/studio-assistant-browser-result.md

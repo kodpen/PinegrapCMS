@@ -12,7 +12,7 @@ description: Page Design Studio bottom panel, the Console's line (BP3): JavaScri
 - No server call is involved: the line runs in the user's own browser on the canvas page, which the designer may already script.
 
 ## How does a line run?
-- Enter runs it (`_sdConsoleRun()`); Shift + Enter makes a new line. Two rows: the input (`level: 'input'`, `bi-chevron-right`) and its value (`'result'`, `bi-arrow-return-left`, green) or its error (`'error'`, red, "Uncaught ReferenceError: …").
+- Enter runs it (`_sdConsoleRun()`); Shift + Enter makes a new line. The assistant's lines run through it too, marked (`designer-console-assistant.md`). Two rows: the input (`level: 'input'`, `bi-chevron-right`) and its value (`'result'`, `bi-arrow-return-left`, green) or its error (`'error'`, red, "Uncaught ReferenceError: …").
 - It runs with the canvas window's own `eval`. Top-level `let` and `const` are written as `var` first (`_sdConsoleTopDecl()`: strings, comments and bracketed code untouched), so a variable stays for the next line; the window's eval drops a `let`.
 - A returned promise (anything with a `then`) is awaited: its value is written when it settles, a refusal as "Uncaught (in promise): …".
 - Under a policy without `'unsafe-eval'` (`EvalError` naming the policy) it runs as a script element (`_sdConsoleRunScript()`): first as an expression whose value comes back through `window.__pgConsoleRet`, the hook muted (`__pgConsoleMute`) so a text that is no expression leaves no row; else as statements without a value, their errors arriving through the hook.
