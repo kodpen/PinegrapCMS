@@ -17,4 +17,4 @@ module: activitypub_moderation, activitypub_outbox, activitypub_settings
 - WAF: `ap_inbox.php` in the API scripts and its own `ap_inbox` bucket.
 
 ## What was left?
-- The personal data export of a Fediverse account lists its comments only, not its follower row or reactions: a new export section, opened as a bug issue.
+- The personal data export of a Fediverse account lists its comments only, not its follower row or reactions: a new export section, bug #15114.
