@@ -8631,19 +8631,45 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 
 .sd-ai-list { flex: 1 1 auto; min-height: 60px; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: .6rem; }
 .sd-ai-empty { color: var(--sd-text-muted); text-align: center; padding: 1rem .5rem; line-height: 1.5; }
-.sd-ai-item { border: 1px solid rgba(255,255,255,.06); border-radius: 8px; padding: .55rem .6rem; background: rgba(0,0,0,.14); }
-.sd-ai-q { display: flex; align-items: center; gap: .35rem; margin-bottom: .25rem; }
-.sd-ai-badge { font-size: .68rem; padding: .05rem .4rem; border-radius: 999px; background: rgba(var(--sd-accent-rgb), .25); color: #cfe2ff; }
-.sd-ai-badge-muted { background: rgba(255,255,255,.08); color: var(--sd-text-muted); }
-.sd-ai-time { margin-left: auto; font-size: .7rem; color: var(--sd-text-muted); }
-.sd-ai-prompt { white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
+/* A request: the person's words as a filled bubble at the right, the
+   assistant's as plain text, the work's list and cards under them. */
+.sd-ai-item { display: flex; flex-direction: column; }
+.sd-ai-q { display: flex; align-items: center; justify-content: flex-end; gap: .35rem; margin-bottom: .25rem; }
+.sd-ai-badge { font-size: 10.5px; font-weight: 600; color: var(--sd-text-muted); }
+.sd-ai-badge-muted { font-weight: 400; }
+.sd-ai-time { font-size: 10.5px; color: var(--sd-icon-quiet); }
+.sd-ai-prompt {
+    align-self: flex-end; max-width: 86%; padding: 8px 11px; border-radius: 14px 14px 4px 14px;
+    background: var(--sd-accent-strong); color: var(--sd-on-accent);
+    font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+}
 .sd-ai-state { margin-top: .35rem; color: var(--sd-text-muted); display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; line-height: 1.45; }
 .sd-ai-state-bad { color: #fca5a5; }
-.sd-ai-answer { margin-top: .4rem; padding-top: .4rem; border-top: 1px dashed rgba(255,255,255,.08); line-height: 1.55; word-break: break-word; }
+.sd-ai-answer { margin-top: .5rem; padding: 0 4px; font-size: 12.5px; line-height: 1.5; color: var(--sd-text); word-break: break-word; }
+/* The work's list: a framed list of one-line steps, a tick, a turning mark
+   for the one running, its place and result at the right. */
+.sd-ai-log { margin-top: .45rem; padding: 4px 0; border: 1px solid var(--sd-border-strong); border-radius: 12px; background: var(--sd-input-bg); }
+.sd-ai-lh, .sd-ai-lr { min-height: 26px; padding: 0 10px; display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; }
+.sd-ai-lh { font-size: 11px; font-weight: 600; color: var(--sd-text-muted); border-bottom: 1px solid var(--sd-border-strong); margin-bottom: 3px; }
+.sd-ai-lr { font-size: 11.5px; color: var(--sd-label); }
+.sd-ai-lr > .bi { flex: none; font-size: 12px; color: var(--sd-success); }
+.sd-ai-lr-what { flex: 0 0 auto; max-width: 75%; overflow: hidden; text-overflow: ellipsis; }
+/* The place gives way before the step's words do. */
+.sd-ai-lr small { flex: 0 8 auto; margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--sd-icon-quiet); font-size: 10.5px; }
+.sd-ai-lr-run { color: var(--sd-text); }
+.sd-ai-lr-run > .bi { color: var(--sd-accent); animation: sd-ai-turn 1.1s linear infinite; }
+.sd-ai-lr-bad > .bi { color: var(--sd-danger); }
+.sd-ai-lr-wr > .bi { color: var(--sd-warning); }
+@keyframes sd-ai-turn { to { transform: rotate(360deg); } }
+.sd-ai-wait { margin-top: .35rem; font-size: 11.5px; }
+.sd-ai-resume { margin-top: .55rem; }
+/* Send turned Stop while the person's request runs: quiet, not filled. */
+.sd-ai-send.sd-ai-stop, .sd-ai-compose:not(.sd-ai-typed) .sd-ai-send.sd-ai-stop { background: var(--sd-raised-bg-2); color: var(--sd-text); font-size: 11px; }
+.sd-ai-send.sd-ai-stop:hover { background: var(--sd-border-strong); }
 .sd-ai-prop { margin-top: .45rem; padding: .5rem .55rem; border-radius: 6px; background: rgba(var(--sd-accent-rgb), .08); border: 1px solid rgba(var(--sd-accent-rgb), .25); }
 .sd-ai-prop-sum { margin-bottom: .25rem; line-height: 1.5; }
 .sd-ai-prop-btns { display: flex; gap: .4rem; margin-top: .45rem; }
-.sd-ai-muted { color: var(--sd-text-muted); line-height: 1.45; }
+.sd-ai-muted { color: var(--sd-text-muted); line-height: 1.45; padding: 0 4px; }
 .sd-ai-warn { color: #fdba74; margin-top: .25rem; line-height: 1.45; }
 .sd-ai-ok { color: #86efac; margin-top: .3rem; line-height: 1.45; }
 /* The set of a request for the whole site: a head line above a card a page. */
@@ -8718,7 +8744,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-compose:not(.sd-ai-typed) .sd-ai-send:not(.sd-ai-sending),
 .sd-ai-send[disabled] { background: var(--sd-raised-bg-2); color: var(--sd-icon-quiet); }
 .sd-ai-send[disabled] { cursor: default; }
-@media (prefers-reduced-motion: reduce) { .sd-ai-btn-dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sd-ai-btn-dot, .sd-ai-lr-run > .bi { animation: none; } }
 
 /* ── Options panel: Translate section (site languages) ── */
 .sd-tr-box { font-size: .75rem; }

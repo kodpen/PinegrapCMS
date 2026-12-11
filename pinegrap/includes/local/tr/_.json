@@ -2182,6 +2182,7 @@
     "{var:1} pictures.": "{var:1} resim.",
     "{var:1} piece{suffix:1}": "{var:1} adet",
     "{var:1} pinned a message to the top of the channel.": "{var:1} kanalın en üstüne bir mesaj sabitledi.",
+    "{var:1} places": "{var:1} yer",
     "{var:1} places have no name.": "{var:1} yerin adı yok.",
     "{var:1} planned a meeting: {var:2}, {var:3} with {var:4}": "{var:1} bir toplantı planladı: {var:2}, {var:3}, katılanlar: {var:4}",
     "{var:1} points": "{var:1} puan",

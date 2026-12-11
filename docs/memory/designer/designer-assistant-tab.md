@@ -24,6 +24,7 @@ description: The Page Design Studio's Assistant as the right column's third tab 
 - No assistant ready: "No assistant is ready on this site." with "Open Assistants and agents" (the Workspace settings link).
 - A Send with no answer or one that cannot be read: "The assistant did not answer. Nothing was changed." with "Try again", which sends the box again. The site's own sentence (page not saved, too many waiting) is drawn as it is, without Try again.
 - The allowance's refusal belongs to SA3.
+- Stop, Go on, Start again: `designer-assistant-work-list.md`.
 
 ## What is the narrow form (board D4)?
 - Under 300 px (`.sd-rcol-narrow`): the tabs not chosen are their icons, the chosen one its word; the scope loses its icons and says Design; the line drops the class code.
