@@ -22301,11 +22301,17 @@ button.ws-mt-done:focus-visible,
 .ws-tr .ws-tr-back {
   display: none;
 }
+/* Bootstrap's drawer head gives Close an auto start margin too; two auto
+   margins would split the free space and leave the "⋯" group mid-head, so
+   only the group pushes to the right and Close sits beside it. */
+.ws-tr .drawer-header .btn-close {
+  margin-inline-start: 0;
+}
 .ws-tr-head-end {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .ws-tr-saved {
   display: inline-flex;
