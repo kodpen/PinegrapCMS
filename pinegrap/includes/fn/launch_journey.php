@@ -32,7 +32,8 @@
  *                    pg_connections_screen_state() of that connection
  * - payments         list of array('driver' => key or classic gateway name,
  *                    'settings' => the driver's settings) for each payment
- *                    way switched on that takes money online
+ *                    way switched on that takes money online; the driver
+ *                    is '' for Credit/Debit Card with no gateway chosen
  * - gateway_mode     ECOMMERCE_PAYMENT_GATEWAY_MODE: 'test' or 'live'
  * - shop             bool, the shop is switched on (ECOMMERCE)
  * - booking_hours    bool, bookable hours are set
@@ -469,6 +470,14 @@ function pg_launch_journey_rule($key, $facts, $purpose)
                 // The shop switched off is read, not unknown: the step says
                 // so and opens the switch.
                 return pg_launch_journey_answer('todo', 'warning', ($has('shop') && !$facts['shop']) ? 'shop_off' : 'no_online_payment');
+            }
+
+            // Cards switched on with no gateway take no money: the shop
+            // offers a way it cannot be paid through.
+            foreach ($facts['payments'] as $payment) {
+                if (!isset($payment['driver']) || ((string) $payment['driver'] === '')) {
+                    return pg_launch_journey_answer('todo', 'blocker', 'no_gateway');
+                }
             }
 
             $mode = $has('gateway_mode') ? (string) $facts['gateway_mode'] : '';
@@ -970,6 +979,7 @@ function pg_launch_journey_step_line($row, $facts)
         'payment_live:'                    => lang('Payments take real money'),
         'payment_live:no_online_payment'   => lang('No online payment is switched on'),
         'payment_live:shop_off'            => lang('The shop is switched off'),
+        'payment_live:no_gateway'          => lang('Cards are on but no payment gateway is connected'),
         'payment_live:test_mode'           => lang('A payment way is in test mode'),
         'payment_live:mode_unknown'        => lang('The payment mode could not be read'),
         'booking_hours:'                   => lang('Bookable hours are set'),

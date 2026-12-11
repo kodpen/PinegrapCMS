@@ -118,6 +118,39 @@ function test_launch_journey_shop_with_paytr_in_test_mode()
 	pg_assert_false($state['finished']);
 }
 
+function test_launch_journey_card_without_gateway()
+{
+	$card = pg_launch_journey_payment_classic('Credit/Debit Card', '', array('paypal_mode' => '', 'stripe_key' => ''));
+	$facts = launch_journey_test_facts(array('payments' => array($card), 'gateway_mode' => 'live'));
+
+	$rule = pg_launch_journey_rule('payment_live', $facts, 'shop');
+	pg_assert_same('todo', $rule['state'], 'a card way with no gateway takes no money');
+	pg_assert_same('blocker', $rule['level']);
+	pg_assert_same('no_gateway', $rule['reason']);
+
+	$row = array('key' => 'payment_live', 'state' => 'todo', 'reason' => 'no_gateway');
+	pg_assert_same('Cards are on but no payment gateway is connected', pg_launch_journey_step_line($row, $facts));
+	pg_assert_same('#settings/commerce/pgset-payments', pg_launch_journey_step_url($row), 'the card where the gateway is chosen');
+
+	$check = pg_launch_journey_golive_check('shop', $facts, array());
+	pg_assert_same(array('payment_live'), launch_journey_test_keys($check['blockers']));
+
+	// A live way beside the card with no gateway still leaves the card unpaid.
+	$facts['payments'][] = array('driver' => 'paytr', 'settings' => array('mode' => 'live'));
+	pg_assert_same('no_gateway', pg_launch_journey_rule('payment_live', $facts, 'shop')['reason']);
+}
+
+function test_launch_journey_card_off_stays_as_before()
+{
+	// Bank transfer and cash on delivery are the offline payment, which the
+	// facts leave out: with the card off the step reads as it always did.
+	$facts = launch_journey_test_facts(array('payments' => array(), 'gateway_mode' => 'live'));
+	pg_assert_same('no_online_payment', pg_launch_journey_rule('payment_live', $facts, 'shop')['reason'], 'no card, no gateway asked for');
+
+	$facts['payments'] = array(array('driver' => 'paytr', 'settings' => array('mode' => 'live')));
+	pg_assert_same('done', pg_launch_journey_rule('payment_live', $facts, 'shop')['state'], 'a way without a card stays done');
+}
+
 function test_launch_journey_blog()
 {
 	$facts = launch_journey_test_facts(array(
