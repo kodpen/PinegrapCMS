@@ -12,7 +12,7 @@ description: Decisions made, workspace part 65 (2026-12-08): a channel's e-mail,
 - The third (messages 1099 and 1100): the warning "Sender not verified" as a line inside the e-mail card; no select box, the status as one pill that opens the status and assignee menu; every card one raised surface with a round tile in its kind's tone; Approve the only filled button.
 - Asked: like this (proposed); the e-mail like this and the others plainer; or still not modern.
 - Owner: "Evet, böyle".
-- Decided: the e-mail, poll, approval request and task cards and the checklist line are built as `workspace/workspace-channel-cards-drawing/cards.html` draws them.
+- Decided: the e-mail, poll, approval request and task cards and the checklist line are built as `workspace/workspace-channel-cards-drawing/cards.html` (removed once built; in git at `592ad1f18a`) draws them.
 - The architect's proposal inside the drawing, not his words: the assignee is seen only in the status pill's menu.
 - Not drawn, so unchanged: the file, voice, form, page and change cards; the cards on a wide screen keep the same rules.
 - For running sites: the cards look different after the update; no action, status or right changes.

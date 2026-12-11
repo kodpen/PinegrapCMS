@@ -4,7 +4,7 @@ description: The sheet of the last six Site Settings panes as folded rows (SEO, 
 ---
 
 ## Where is it?
-- `ui/settings-last-panes-drawing/panes.html`: boards A to D on the look's tokens; `?theme=dark` for the dark theme, `?f=<letter>` for one board. `panes-light.jpg` and `panes-dark.jpg` are the whole sheet.
+- `ui/settings-last-panes-drawing/panes.html` (removed once built; in git at `592ad1f18a`): boards A to D on the look's tokens; `?theme=dark` for the dark theme, `?f=<letter>` for one board. `panes-light.jpg` and `panes-dark.jpg` are the whole sheet.
 - Nothing on it is a new part: the folded row (`settings-fold-rows.md`), the list row, the connect row, the switch row and the drawer are on the Design examples screen. The sheet shows how the six panes are put together from them.
 
 ## What does each board show, and which plan builds it?

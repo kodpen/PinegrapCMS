@@ -4,7 +4,7 @@ description: The drawing of Compare's "What changed" list joined to the two pict
 ---
 
 ## Which boards are these?
-- L4 "What changed", L5 the states and the narrow part of L6 of `designer/designer-compare-live-drawing/compare-live.html`. What opens the window, the Look tab, the slider and History: `designer-compare-live-drawing.md`.
+- L4 "What changed", L5 the states and the narrow part of L6 of `designer/designer-compare-live-drawing/compare-live.html` (removed once built; in git at `592ad1f18a`). What opens the window, the Look tab, the slider and History: `designer-compare-live-drawing.md`.
 
 ## What is a row? (L4, step CL3)
 - The reader's row (`designer-compare-changes.md`, `rows()`), most visible first: the kind's icon, the sentence and, in grey, its place ("in Section: Welcome"). The kind is said by the words, never by a colour. The count beside "What changed" is the number of rows.

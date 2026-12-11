@@ -10,7 +10,7 @@ description: The computed rows a bound control's list offers in Options (boards 
 - Order: "Variables", "Your own", the computed rows, then the typed value; the list scrolls inside the room under the control.
 
 ## Where is it drawn?
-- `designer/designer-variables-drawing/variables.html`, boards B6 (a size control with "Type scale") and B7 (a spacing control with "Units"); the rest of the list and the chip: `designer-variables-drawing.md`.
+- `designer/designer-variables-drawing/variables.html` (removed once built; in git at `592ad1f18a`), boards B6 (a size control with "Type scale") and B7 (a spacing control with "Units"); the rest of the list and the chip: `designer-variables-drawing.md`.
 
 ## What is the row made of?
 - The same 30 px row as a variable's: the group's icon, the name, the value it gives now in grey; the bound one carries the tick. A heading with no rows is left out, and the search field narrows the computed rows too.

@@ -20,7 +20,7 @@ description: Start file of the Prototype view's Sketch tool: decisions, parts by
 - "Describe the page" and "Write the texts" (part `sketchai`, `sketch_ai` endpoint, limits): `sketch-ai.md`.
 - The reference picture under a frame: `prototype-sketch-picture.md`; "Read the picture" (browser's model, nothing sent): `sketch-read-picture.md`.
 - Speed and touch, measured with `tests/js/sketch_feel.js`: `sketch-feel.md`.
-- How each part was drawn (sheets in `designer-sketch-drawing/`, boards per step): `designer-sketch-drawing.md` and its `designer-sketch-drawing-*` files.
+- How each part was drawn (sheets in `designer-sketch-drawing/` (removed once built; in git at `592ad1f18a`), boards per step): `designer-sketch-drawing.md` and its `designer-sketch-drawing-*` files.
 - The Prototype view it lives in: `prototype-view.md`, its rules `prototype-view-rules.md`.
 
 ## Which PRs built it?

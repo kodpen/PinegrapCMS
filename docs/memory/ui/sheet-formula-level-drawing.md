@@ -4,7 +4,7 @@ description: The drawing of formulas in the Excel editor at the calculator's lev
 ---
 
 ## Where is it?
-- `docs/memory/ui/sheet-formula-level-drawing/level.html` with `level-dark.jpg` and `level-light.jpg`. Its labels are Turkish as the owner reads them; this file names them in English as the code does.
+- `docs/memory/ui/sheet-formula-level-drawing/level.html` (removed once built; in git at `592ad1f18a`) with `level-dark.jpg` and `level-light.jpg`. Its labels are Turkish as the owner reads them; this file names them in English as the code does.
 - It is the composition of the sheet formulas at the calculator's level, built in #12564, #12584, #12634, #12664 (`platform/office-sheet-formulas.md`). An earlier state of the sheet, the two levels side by side, was the picture of agent channel poll 276 (message 16051); the sheet here shows the answered level only.
 - Every part on it is one the Excel editor or the panel has: the format bar's buttons, the status line, a menu with group headings. A step builds it from the editor's classes, not from the sheet's.
 

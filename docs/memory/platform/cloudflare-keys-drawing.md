@@ -4,7 +4,7 @@ description: The drawing of the Unsplash and Cloudflare rows on Connections and 
 ---
 
 ## Where is the drawing?
-- `platform/cloudflare-keys-drawing/`: `keys-cloudflare.html` with `keys-dark.jpg`, `keys-light.jpg` (boards A to F) and `tools-dark.jpg`, `tools-light.jpg` (G, H). The dark pictures are in Turkish, as the owner saw them.
+- `platform/cloudflare-keys-drawing/` (removed once built; in git at `592ad1f18a`): `keys-cloudflare.html` with `keys-dark.jpg`, `keys-light.jpg` (boards A to F) and `tools-dark.jpg`, `tools-light.jpg` (G, H). The dark pictures are in Turkish, as the owner saw them.
 - `?theme=dark` gives the dark look, `?f=B` one board (`?f=ABC` several), `?lang=tr` Turkish labels, `?notes=0` the boards without their lists.
 - Owner (2026-12-06): "Çizildiği gibi" to A to F (agent channel poll 67, message 930); to G and H his own words, which kept DNS Records (poll 68, message 931). The sheet was corrected to them (`workflow/decisions-made-product-183.md`).
 

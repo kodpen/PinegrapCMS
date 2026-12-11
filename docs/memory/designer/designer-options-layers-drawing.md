@@ -4,7 +4,7 @@ description: The drawing of background layers, Clip shape and Mask (plan designe
 ---
 
 ## Where is the drawing?
-- `designer/designer-options-layers-drawing/`: `options-layers.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures.
+- `designer/designer-options-layers-drawing/` (removed once built; in git at `592ad1f18a`): `options-layers.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures.
 - The sample is the hero section of the page "Home", design "Still Water Yoga": a gradient over a picture over a colour. Names and values are examples; the labels are the steps'.
 - The layers as drawn: `designer-options-layers-drawing-layers.md`. Clip shape, Mask, the canvas and the keys: `designer-options-layers-drawing-shape.md`.
 

@@ -4,7 +4,7 @@ description: Flows quick setup's lasting rules (owner 2026-11-12, #8950; built Q
 ---
 
 ## What is it and what was asked?
-- A flow built by choices in a dialog: a start, steps one after the other, a summary, over every area and action of the site (`workflow/decisions-made-workspace-20.md`). The drawing the owner approved: `flows-quick-setup-look/quick-setup.html` with pictures in both themes; its names are examples, the dialog shows the boxes' own labels.
+- A flow built by choices in a dialog: a start, steps one after the other, a summary, over every area and action of the site (`workflow/decisions-made-workspace-20.md`). The drawing the owner approved: `flows-quick-setup-look/quick-setup.html` (removed once built; in git at `592ad1f18a`) with pictures in both themes; its names are examples, the dialog shows the boxes' own labels.
 - Code: server `workspace-flows-quick-setup.md`, dialog `workspace-flows-quick-setup-dialog.md`, summary `workspace-flows-quick-setup-summary.md`, step settings `workspace-flows-box-form.md`, drawing against the boxes `workspace-flows-quick-setup-map.md`.
 
 ## Which rules does it keep?

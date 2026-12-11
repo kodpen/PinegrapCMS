@@ -16,7 +16,7 @@ description: Decisions made, workspace part 44 (2026-11-21 on): a file pasted, d
 ## How does the conversation timeline behave when the conversation is long? (owner, 2026-11-21, agent channel message 11680)
 - Owner: "timeline alanını bir elden geçir zoom in zoom out yapılabilsin. çok fazla konuşma olunca gruplamalar anlaşılmıyor gün gün boşluklarda biraz daha anşaşılır olsun abartılmadan. ekran daralınca ekran dışına taşıyor."
 - It zooms in and out, marks its days and never leaves the tabs row; it opens at its newest end with no turn under 6 px, and the zoom is kept per channel for the viewer in the browser.
-- Built from these words alone (#11027) it read as noise; the owner sent it back the same day. How it is drawn, its size, the wheel and the keys: `decisions-made-workspace-46.md` and the drawing `workspace/channel-timeline-drawing/timeline.html`.
+- Built from these words alone (#11027) it read as noise; the owner sent it back the same day. How it is drawn, its size, the wheel and the keys: `decisions-made-workspace-46.md` and the drawing `workspace/channel-timeline-drawing/timeline.html` (removed once built; in git at `592ad1f18a`).
 - The read, the colours by writer and the card stay as they are.
 
 Related: docs/memory/workflow/decisions-made.md, docs/memory/workflow/decisions-made-workspace-46.md, docs/memory/workspace/workspace-channel-timeline.md, docs/memory/workspace/workspace-editor-pasted-files.md, docs/memory/workspace/workspace-attachment-uploads.md

@@ -4,7 +4,7 @@ description: Application Access's New application sheet: a drawer in three steps
 ---
 
 ## What does "New application" open?
-- A drawer `#api_new` (`min(760px, 100%)`) drawn by `api_app_new_view()` (`includes/api/app_new_view.php`) to the owner's drawing `application-access-drawings/app-new.html` (yes in poll 188), a step line (Bootstrap `.stepper-horizontal`, `ui/step-rail.md`): 1 What connects, 2 Details and permissions, 3 Connect. Since #10745.
+- A drawer `#api_new` (`min(760px, 100%)`) drawn by `api_app_new_view()` (`includes/api/app_new_view.php`) to the owner's drawing `application-access-drawings/app-new.html` (removed once built; in git at `592ad1f18a`) (yes in poll 188), a step line (Bootstrap `.stepper-horizontal`, `ui/step-rail.md`): 1 What connects, 2 Details and permissions, 3 Connect. Since #10745.
 - Step 1: one choice card per starting point (`name="start"`), the first picked: a `pg-icon-tile` in the card's tone, title, a "Set up already" pill or nothing, what it is for, "Acts as: <b>…</b>" and "Key and secret" or "No secret"; under the cards the note on why "Acts as" matters. Continue goes to step 2; Back and Change return to step 1 and keep what was typed. Nothing is written before Create.
 - Step 2: the head takes the picked card's tile and title with Change; Application name and Description side by side, the automation note, the permission picker (`application-access-permission-picker.md`), and a closed "Advanced" (IP list and rate limit). The footer: Back, "Nothing is saved before Create.", Create.
 - Step 3 opens by itself on the request after Create or a new secret: the one-time values and the starting point's guide (`application-access-drawer-guides.md`). Since #10884.

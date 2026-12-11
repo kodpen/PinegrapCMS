@@ -6,7 +6,7 @@ description: Application Access (api_settings.php) as a whole after its redraw (
 ## What is it?
 - System tools › Application Access: who may reach the site (keys, OAuth, team devices, agents). Connections beside it holds the services the site reaches; each links the other ("Open Connections" under the heading; Connections' "What connects to the site" block leads here, `ui/connections-screen-drawers.md`).
 - A key or the one token acts as the application; OAuth and team devices as the person who signs in.
-- Redrawn in 2026.11.0 to the owner's drawings in `application-access-drawings/` (`app-new`, `app-edit`; yes in polls 188 and 189, `workflow/decisions-made-panel-12.md`).
+- Redrawn in 2026.11.0 to the owner's drawings in `application-access-drawings/` (`app-new`, `app-edit`; in git at `592ad1f18a`; yes in polls 188 and 189, `workflow/decisions-made-panel-12.md`).
 
 ## Which decisions bind it?
 - Owner (2026-11-20, `workflow/decisions-made-product-88.md`): starting points, the four bulk choices, a picker that is no row of buttons, each way to connect told with who it acts as, Claude Console among them, an agent given to a channel from the application.

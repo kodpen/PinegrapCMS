@@ -16,4 +16,4 @@ description: The bell drawer's head (BR1, BR3): N new pill, Search, More actions
 ## In which order does Escape close things?
 - An open menu first, then an open search, then the drawer (`notifications-menu.md`).
 
-Tests: `tests/bell_drawer_test.php`, `tests/bell_read_rule_test.php`. Drawing: `bell-redraw-drawing/bell.html`.
+Tests: `tests/bell_drawer_test.php`, `tests/bell_read_rule_test.php`. Drawing: `bell-redraw-drawing/bell.html` (removed once built; in git at `592ad1f18a`).

@@ -1,10 +1,10 @@
 ---
 name: settings-folds-hunt
-description: Bug hunt of the Site Settings fold modules (includes/fn/*_settings_fold.php, area settings-folds of bug hunt #12385): files read, faults fixed, what was read clean
+description: Bug hunt of the Site Settings fold modules (includes/fn/*_settings_fold.php, area settings-folds of a hunt round): files read, faults fixed, what was read clean
 ---
 
 ## Which hunt read the fold modules?
-- Area `settings-folds` of bug hunt #12385: the thirteen `includes/fn/*_settings_fold.php` modules and what their panes in `includes/settings/` print from them.
+- Area `settings-folds` of a hunt round: the thirteen `includes/fn/*_settings_fold.php` modules and what their panes in `includes/settings/` print from them.
 - Read by #12469 (2026-11-29). The other hunts on the same panes that day: Languages (#12459), Maintenance and Accounting (#12454); their panes were left to them.
 
 ## What did it fix?

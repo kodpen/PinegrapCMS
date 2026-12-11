@@ -4,7 +4,7 @@ description: The channel's "New" line (#11269, board C1): where it stands (newLi
 ---
 
 ## What is the "New" line?
-- A rose hairline with "New · N messages" ("New · 1 message") at its middle, over the first message someone else wrote after the reader's last visit (board C1 of `workspace-interface-drawing/screens.html`, `.ws-new-line` in `backend.src.css`). Built in #11269.
+- A rose hairline with "New · N messages" ("New · 1 message") at its middle, over the first message someone else wrote after the reader's last visit (board C1 of `workspace-interface-drawing/screens.html` (removed once built; in git at `592ad1f18a`), `.ws-new-line` in `backend.src.css`). Built in #11269.
 - Drawn by `drawMessages()` in `assets/js/workspace.js`, under the message's day chip; the message under it starts a run of its own (its name and avatar show).
 
 ## Where does it stand?

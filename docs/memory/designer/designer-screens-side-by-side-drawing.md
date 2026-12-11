@@ -4,7 +4,7 @@ description: The drawing of "Side by side" (SS2 #11647, SS3 #11676; what was bui
 ---
 
 ## Where is the drawing?
-- `designer/designer-screens-side-by-side-drawing/`: `side-by-side.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's chrome is dark in both pictures; the page is a stand-in for a site's page.
+- `designer/designer-screens-side-by-side-drawing/` (removed once built; in git at `592ad1f18a`): `side-by-side.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's chrome is dark in both pictures; the page is a stand-in for a site's page.
 - The sample is the design "Still Water Yoga", page "Home", in a 1440 px window. The side columns and the page bar are placeholders; the labels are the steps'.
 
 ## Which board belongs to which step?

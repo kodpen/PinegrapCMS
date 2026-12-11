@@ -4,7 +4,7 @@ description: The drawing of "Compare with the live page" (plan designer-compare-
 ---
 
 ## Where is the drawing?
-- `designer/designer-compare-live-drawing/compare-live.html` on `ui/look-sheet/sheet.css`, with `compare-live-dark.jpg` and `-light.jpg`. Six boards: L1 to L3 and L6's History part here; L4 "What changed", L5 the states and L6's narrow window in `designer-compare-live-list-drawing.md`.
+- `designer/designer-compare-live-drawing/compare-live.html` (removed once built; in git at `592ad1f18a`) on `ui/look-sheet/sheet.css`. Six boards: L1 to L3 and L6's History part here; L4 "What changed", L5 the states and L6's narrow window in `designer-compare-live-list-drawing.md`.
 - CL2 builds L2, L3, L5 and L6; CL3 builds L1, L4 and the list's part of L5 and L6. The list's sentences are the reader's (`designer-compare-changes.md`).
 
 ## What opens it? (L1, step CL3)

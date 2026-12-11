@@ -4,7 +4,7 @@ description: Drawing of the New design window and the Page Design Studio home (2
 ---
 
 ## Where is it?
-- `docs/memory/designer/designer-home-tidy-drawing/`: `new-design.html`, `home.html`, `drawing.css`, and a `-dark.jpg` and `-light.jpg` picture of each sheet. The HTML reads the look's `ui/look-sheet/sheet.css`.
+- `docs/memory/designer/designer-home-tidy-drawing/` (removed once built; in git at `592ad1f18a`): `new-design.html`, `home.html`, `drawing.css`, a dark and a light picture of each sheet. The HTML reads the look's `ui/look-sheet/sheet.css`.
 - Drawn by the architect for plan designer-home-tidy (#11905, #11920, #11934). Owner (2026-11-26, agent channel message 14316): "ikonlar anlaşılmayacak karışık ve arayüzü modern değil … kargaşa azalmalı … liste ana sayfası dahil. bunları sen çiz".
 
 ## Which board belongs to which step?

@@ -4,7 +4,7 @@ description: Drawing (2026-11-29) of the panel chat opened from a main menu row 
 ---
 
 ## Where is it?
-- `ui/chat-entry-drawing/entry.html`: boards S1 to S4 on the look's tokens, `?light` for the light theme; `entry-dark.jpg` and `entry-light.jpg` are the whole sheet (agent channel messages 16016, 16017).
+- `ui/chat-entry-drawing/entry.html` (removed once built; in git at `592ad1f18a`): boards S1 to S4 on the look's tokens, `?light` for the light theme; `entry-dark.jpg` and `entry-light.jpg` are the whole sheet (agent channel messages 16016, 16017).
 - `ui/chat-entry-drawing/store.html`, `store-dark.jpg`, `store-light.jpg`: the three ways to store the talks, side by side with what each costs later; the picture of poll 274 (message 16022).
 
 ## What did the owner say?

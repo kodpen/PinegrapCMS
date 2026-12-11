@@ -4,7 +4,7 @@ description: Drawing of the designer's History "Activity" tab, boards A3 to A5: 
 ---
 
 ## Where is the drawing?
-- `designer/designer-activity-drawing/activity.html`; boards A1 and A2 (the tabs, a day's rows, the count) are in `designer-activity-drawing.md`.
+- `designer/designer-activity-drawing/activity.html` (removed once built; in git at `592ad1f18a`); boards A1 and A2 (the tabs, a day's rows, the count) are in `designer-activity-drawing.md`.
 
 ## What are the three choosers? (A3)
 - One row under the tabs, three menus of equal width: "Everyone", "Every page", "Everything".

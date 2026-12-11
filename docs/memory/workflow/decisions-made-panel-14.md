@@ -19,7 +19,7 @@ description: Decisions list, panel part 14 (2026-11-21 on): yes to the E-mail se
 
 ## Do the drawing's parts go into the Design examples screen? (owner, 2026-11-21, agent channel message 11316)
 - "bu tasarımlar modern ve kaliteli olmuş buradaki bileşen öğeleri ve kart tipi design_examples.php ye girsin".
-- Binds: step DX2b (`plans/design-examples-patterns-mail.md`) draws the drawing's parts as patterns of the Design examples screen before the e-mail settings steps build them; those steps copy the patterns.
+- Binds: step DX2b (#10930, `ui/look-mail-patterns.md`) draws the drawing's parts as patterns of the Design examples screen before the e-mail settings steps build them; those steps copy the patterns.
 
 ## Is the one-click Gmail broker started now? (owner, 2026-11-21, agent channel poll 212, channel message 11312)
 - "Şimdi değil". Asked: adding a Gmail box with no set-up from the first moment needs Google's verification in Kodpen's name and a broker at connect.pinegrap.com; should that start now?

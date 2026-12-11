@@ -4,7 +4,7 @@ description: The drawing of the Prototype view made clear (owner 2026-11-29): wh
 ---
 
 ## Where is the drawing?
-- `designer/prototype-modern-drawing/`: `screen.html` on the folder's `drawing.css`, with `screen-dark.jpg` and `screen-light.jpg`: boards S1 to S9 below, built by PM1 to PM5 (#12402 to #12511; the plan closed in PM6).
+- `designer/prototype-modern-drawing/` (removed once built; in git at `592ad1f18a`): `screen.html` on the folder's `drawing.css`: boards S1 to S9 below, built by PM1 to PM5 (#12402 to #12511; the plan closed in PM6).
 - In the same folder `features.html` (with `features.css`), `features-dark.jpg` and `features-light.jpg`: the features (plan closed in PF8), boards F1 to F9 in `prototype-modern-drawing-features.md`.
 - The site drawn: the sandbox's design of 37 pages and 83 links. The chrome is always dark (`designer-chrome-tokens.md`); only the sheet follows the theme.
 - The screen as built: `prototype-screen.md`, `designer-canvas-bar-prototype.md`, `prototype-far-and-states.md`. What neither the sheet nor memory says is asked of the architect (`workflow/architect-draws-new-part.md`).

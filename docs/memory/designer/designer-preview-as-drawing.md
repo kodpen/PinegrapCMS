@@ -4,7 +4,7 @@ description: The drawing of the "Preview as" bar (steps PW3 and PW4, `designer-p
 ---
 
 ## Where is the drawing?
-- `designer/designer-preview-as-drawing/preview-as.html`, with a `-dark.jpg` and a `-light.jpg` picture; its `drawing.css` stands on top of `ui/look-sheet/sheet.css`.
+- `designer/designer-preview-as-drawing/preview-as.html` (removed once built; in git at `592ad1f18a`), with a `-dark.jpg` and a `-light.jpg` picture; its `drawing.css` stands on top of `ui/look-sheet/sheet.css`.
 - The bar and its menus are the designer's dark chrome in both pictures; the page under them is a stand-in for a site's page in its own theme. Only the sheet around them follows the theme.
 - The shop, the records, the prices and the counts are examples; the labels are the steps'. Where the plan and the sheet differ the sheet wins (`workflow/architect-draws-new-part.md`).
 - The bar, its one line and the narrow window: `designer-preview-as-drawing-bar.md`. The three menus: `designer-preview-as-drawing-choosers.md`. "Check all cases": `designer-preview-as-drawing-check.md`.

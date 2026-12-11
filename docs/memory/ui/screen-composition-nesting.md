@@ -9,7 +9,7 @@ description: Frames and field sizes inside a settings pane's opened row: no card
 
 ## How many frames may stand inside an opened row?
 - The row is the frame. Fields, switches and help lines stand straight on its surface with the row's own padding, never against its edge and never in a card of their own.
-- One frame at most inside it, and only for a list: list rows or "Value rows" (`plans/design-examples-patterns-mail.md`). Nothing framed stands inside that frame.
+- One frame at most inside it, and only for a list: list rows or "Value rows" (`look-mail-patterns.md`). Nothing framed stands inside that frame.
 - Groups of fields are parted by a group label and space, or one hairline; not by a tinted box, a grey card holding a white card, or a second border.
 - A form that adds a thing (a service, a template, a member) is not an open card inside the row: a quiet "Add …" opens its drawer.
 - A card moved into a row loses its frame, heading and inner-card look by the fold's own style (`settings-fold-rows.md`); a pane never writes its own override for that.

@@ -4,7 +4,7 @@ description: The drawing of a component's open fields, "This place" and variants
 ---
 
 ## Where is the drawing?
-- `designer/designer-component-overrides-drawing/`: `component-overrides.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`.
+- `designer/designer-component-overrides-drawing/` (removed once built; in git at `592ad1f18a`): `component-overrides.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`.
 - The designer's own panels, menus and canvas frame are dark in both pictures; the page on the canvas is a stand-in in the site's light theme.
 - The sample is the component "Promo card" (Picture, Sale badge, Title, Text, Button) with the open fields Picture, Sale badge, Title, Button text, Button link, placed on "Home". Names, values and counts are examples; the labels are the steps'.
 

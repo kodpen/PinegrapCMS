@@ -22,7 +22,7 @@ description: The channel Board's deeper parts (BD1 to BD14, 2026.11.0): columns,
 - The read-only share link (BD12 #14052): `workspace-board-share-link.md`.
 - The Trello import (BD6): `workspace-board-import-trello.md` (the reader, the preview, what maps to what), `-import-write.md` (the New channel window's dialog, the write in batches).
 - The look: `workspace-board-rounder-look.md` (the Board tab's rounder parts, the toolbar's two rows under 768 px).
-- The drawings, each a sheet in `workspace-board-depth-drawing/` with a numbered list under every board: `workspace-board-depth-drawing.md` (columns, card, labels, task drawer, import, phone), `-timeline-drawing.md`, `-fields-share-drawing.md`. Where a drawing and a topic file differ, the code as built is checked first.
+- The drawings, each a sheet in `workspace-board-depth-drawing/` (removed once built; in git at `592ad1f18a`) with a numbered list under every board: `workspace-board-depth-drawing.md` (columns, card, labels, task drawer, import, phone), `-timeline-drawing.md`, `-fields-share-drawing.md`. Where a drawing and a topic file differ, the code as built is checked first.
 
 ## How is a new part added?
 - As a property of `ws_tasks` or a table beside it, shown in every place `workspace-board-places.md` lists, with its API field, Flows part and channel template part; a new table or column is asked first (CLAUDE.md, Fixed rules 5).

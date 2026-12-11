@@ -7,7 +7,7 @@ description: Decisions list, panel part 12 (2026-11-20 on): the owner's yes to t
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-panel-11.md`.
 
 ## Is New application drawn in three steps? (owner, 2026-11-20, agent channel poll 188, channel message 10735)
-- "Evet, böyle çıksın", on the drawing `api/application-access-drawings/app-new.html` (and JPG): 1 What connects (ready starting points), 2 Details and permissions (the permission picker with its bulk buttons), 3 Connect (the keys and the guide).
+- "Evet, böyle çıksın", on the drawing `api/application-access-drawings/app-new.html` (removed once built; in git at `592ad1f18a`) (and JPG): 1 What connects (ready starting points), 2 Details and permissions (the permission picker with its bulk buttons), 3 Connect (the keys and the guide).
 - Binds: the New application sheet as drawn (#10745, #10826; `api/application-access-new-sheet.md`).
 - Not chosen: "Hayır, baştan çiz".
 

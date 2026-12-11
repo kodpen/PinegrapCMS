@@ -4,7 +4,7 @@ description: Drawing of the designer's History "Activity" tab, boards A1 and A2:
 ---
 
 ## Where is the drawing?
-- `designer/designer-activity-drawing/activity.html` with `activity-dark.jpg` and `activity-light.jpg`; five boards. A3 to A5 (the choosers, Compare, more rows, empty, narrow) are in `designer-activity-drawing-choosers.md`.
+- `designer/designer-activity-drawing/activity.html` (removed once built; in git at `592ad1f18a`) with `activity-dark.jpg` and `activity-light.jpg`; five boards. A3 to A5 (the choosers, Compare, more rows, empty, narrow) are in `designer-activity-drawing-choosers.md`.
 - Built as `designer-activity-tab.md` (`workflow/screen-follows-drawing.md`); the start file is `designer-activity.md`. The events, their sentences and who sees which are the reader's (`designer-activity-reader.md`, `designer-activity-audit-lines.md`).
 
 ## What are the two tabs? (A1)

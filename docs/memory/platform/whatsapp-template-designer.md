@@ -5,7 +5,7 @@ module: whatsapp_design
 ---
 
 ## Where is it?
-- `whatsapp_template.php` (new: no id; a template: `?id=`), role <= 2 as the WhatsApp card. Functions in `includes/fn/whatsapp_design.php`, script `assets/js/whatsapp_template.js` (served as written, no twin), CSS block "Look A: WhatsApp template designer" in `backend.src.css`. Drawn after `platform/whatsapp-look/template-designer.html`.
+- `whatsapp_template.php` (new: no id; a template: `?id=`), role <= 2 as the WhatsApp card. Functions in `includes/fn/whatsapp_design.php`, script `assets/js/whatsapp_template.js` (served as written, no twin), CSS block "Look A: WhatsApp template designer" in `backend.src.css`. Drawn after `platform/whatsapp-look/template-designer.html` (removed once built; in git at `592ad1f18a`).
 - Opened by "New template" and each row's name on Communication › Templates (role <= 2). Breadcrumb and Cancel go to `messages_templates.php`.
 
 ## What does a draft hold?

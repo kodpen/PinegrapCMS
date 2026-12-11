@@ -11,7 +11,7 @@ description: How an agent asks people: the agent question (a poll an application
 ## Who answers, and how is it settled?
 - The people the question mentions, else the channel's owners; the others read; a guest never. No anonymous vote, closing time, counts or bars (`poll-agent-question.md`).
 - One answer: the click is the answer; several or "Other": one Send. The first answer settles it, writes no outcome line and wakes the asking agent with the question and the answer in its brief. Closing by hand is refused; its asker takes it back or asks again (`poll-take-back.md`).
-- Owner (2026-11-15): an agent question looks like the approved drawing (`agent-questions/drawing.html`), not like a poll (`workflow/decisions-made-workspace-34.md`). The box: `poll-agent-question-box.md`.
+- Owner (2026-11-15): an agent question looks like the approved drawing (`agent-questions/drawing.html`; removed once built, in git at `592ad1f18a`), not like a poll (`workflow/decisions-made-workspace-34.md`). The box: `poll-agent-question-box.md`.
 - An answered one is a channel decision: the memory index and the Decisions tab list it (architect, message 3460).
 
 ## Where does it reach the person?

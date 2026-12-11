@@ -8,7 +8,7 @@ description: Decisions made, product part 185 (2026-12-08): lists and the Detail
 
 ## How do the lists and the Details panel look? (owner, 2026-12-08, agent channel poll 74, message 1063)
 - Asked first with a drawing of 14 px rows and plain row buttons (poll 71, message 1049). Owner: "tabloları biraz daha modernize edelim".
-- Asked again with `ui/list-modern-drawing/` (shown as messages 1061 and 1062): yes as drawn (proposed), still more modern, or only the SEO rule.
+- Asked again with `ui/list-modern-drawing/` (removed once built; in git at `592ad1f18a`) (shown as messages 1061 and 1062): yes as drawn (proposed), still more modern, or only the SEO rule.
 - Owner: "Evet, böyle".
 - Decided: every list on the table driver and its Details panel are built as `ui/list-modern-drawing.md` tells them.
 - For running sites: only the look changes; no column, setting or stored value.

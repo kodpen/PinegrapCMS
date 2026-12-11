@@ -4,7 +4,7 @@ description: The drawing of the Publish check (PC4 #11577, PC5 #11607): the shee
 ---
 
 ## Where is the drawing?
-- `designer/designer-publish-check-drawing/`: `publish-check.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`.
+- `designer/designer-publish-check-drawing/` (removed once built; in git at `592ad1f18a`): `publish-check.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`.
 - The Publish sheet is the designer's own window and is dark in both pictures. It is drawn as it is today (head, pick line, rows, hold note, foot with its four buttons), 620 px wide instead of 500.
 - The sample pages are "Home", "Shop", "Summer sale", "Contact", "About us". Names, counts, paths and the weight figures are examples; the labels are the steps'.
 

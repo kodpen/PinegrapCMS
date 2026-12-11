@@ -4,7 +4,7 @@ description: The drawing of the Options panel's states, Transition and Transform
 ---
 
 ## Where is the drawing?
-- `designer/designer-options-states-drawing/`: `options-states.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures; the canvas shows a site's page in its own theme.
+- `designer/designer-options-states-drawing/` (removed once built; in git at `592ad1f18a`): `options-states.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures; the canvas shows a site's page in its own theme.
 - The sample is the button "See the timetable" in the hero of the page "Home", design "Still Water Yoga". Values and counts are examples; the labels are the steps'.
 - The State row (boards S1 to S3): `designer-options-states-drawing-state.md`. Transition, Transform and "More" (T1, R1, R2, Z1): `designer-options-states-drawing-motion.md`.
 

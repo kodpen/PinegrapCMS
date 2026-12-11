@@ -4,7 +4,7 @@ description: The drawing of a task opened to read in My Tasks (TM3): one sheet o
 ---
 
 ## Where is the drawing?
-- `workspace/workspace-task-read-drawing/`: `task.html` with `task-light.jpg` and `task-dark.jpg`. The sheet draws itself with a script; `?theme=dark` gives the dark look, `?f=A` (B to H) one board.
+- `workspace/workspace-task-read-drawing/` (removed once built; in git at `592ad1f18a`): `task.html`, a light and a dark picture. The sheet draws itself with a script; `?theme=dark` gives the dark look, `?f=A` (B to H) one board.
 - Look A's tokens stand in its own style block; the fonts come from `pinegrap/assets/fonts/`.
 - Where words and the sheet differ the sheet wins (`workflow/architect-draws-new-part.md`). Sample tasks, names, dates and counts are examples.
 

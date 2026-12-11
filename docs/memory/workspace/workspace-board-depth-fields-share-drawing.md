@@ -4,7 +4,7 @@ description: The drawing of a channel's own task fields and the board's read-onl
 ---
 
 ## Where is the drawing?
-- `workspace/workspace-board-depth-drawing/`: `fields-share.html` with `fields-share-dark.jpg` and `fields-share-light.jpg`. The sheet draws itself with a script from sample tasks and six sample fields of the channel "winter-campaign".
+- `workspace/workspace-board-depth-drawing/` (removed once built; in git at `592ad1f18a`): `fields-share.html` with `fields-share-dark.jpg` and `fields-share-light.jpg`. The sheet draws itself with a script from sample tasks and six sample fields of the channel "winter-campaign".
 - `?theme=dark` gives the dark look, `?f=B` one board (`?f=ABC` several), `?lang=tr` Turkish labels, `?notes=0` the boards without their lists.
 - Owner (2026-12-06): "Çizildiği gibi", to boards A to C (agent channel poll 62, message 883) and to E and F (poll 63, message 884); he saw them dark, in Turkish (`workflow/decisions-made-workspace-62.md`).
 

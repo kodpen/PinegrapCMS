@@ -145,6 +145,24 @@ function test_memory_index_decision_list()
 	pg_assert_true(substr($list, -2) !== "\n\n", 'one newline at the end');
 }
 
+function test_memory_index_decision_list_leaves_out_shared_frame_headings()
+{
+	$frame = 'Where are the rules and the earlier parts?';
+	$list = memory_index_decision_list(
+		array(
+			array('decisions-made-a.md', $frame), array('decisions-made-a.md', 'A?'),
+			array('decisions-made-b.md', $frame), array('decisions-made-b.md', 'B?'),
+			array('decisions-made-c.md', $frame), array('decisions-made-c.md', 'C?'),
+			array('decisions-made-c.md', 'Shared by two?'), array('decisions-made-d.md', 'Shared by two?'),
+		),
+		array()
+	);
+
+	pg_assert_false(strpos($list, $frame) !== false, 'a heading three parts share is left out');
+	pg_assert_contains("\n- decisions-made-a.md: A?\n- decisions-made-b.md: B?\n- decisions-made-c.md: C?\n", $list);
+	pg_assert_contains("\n- decisions-made-c.md: Shared by two?\n- decisions-made-d.md: Shared by two?\n", $list, 'two parts sharing a heading keep it');
+}
+
 function test_memory_index_clusters_found()
 {
 	$files = array();

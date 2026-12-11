@@ -134,6 +134,9 @@ const MODULE_LIST_DESCRIPTION = 'Generated from the module field of the memory f
 // The generated decisions list, relative to docs/, and the file name of its parts.
 const DECISION_LIST = 'memory/workflow/DECISIONS.md';
 const DECISION_PART_PREFIX = 'decisions-made';
+// Parts that share a heading word for word before it is left out of the
+// decisions list as a part's frame (memory_index_decision_list()).
+const DECISION_BOILERPLATE_PARTS = 3;
 
 // The fewest files sharing their first two name tokens that a README lists as a cluster.
 const MIN_CLUSTER_FILES = 6;
@@ -569,6 +572,7 @@ function memory_index_folder($folder, $rules, $clusters = array()) {
 	$lines[] = '## Files';
 	$lines[] = '';
 	$lines[] = '- `INDEX.md` lists the files of this folder, one line each: search it rather than read it whole, then open only the files that match.';
+	$lines[] = '- `php tools/memory_search.php --folder=' . $folder . ' <words>` lists the best matching files first; across every folder without `--folder`.';
 	$lines[] = "- `grep -i 'word' docs/memory/" . $folder . "/INDEX.md`; across every folder: `grep -i 'word' docs/memory/*/INDEX.md`.";
 
 	if ('memory/' . $folder . '/' . basename(DECISION_LIST) === DECISION_LIST) {
@@ -836,15 +840,26 @@ function memory_index_decision_mark($name, $content, $decisions) {
  * The generated decisions list: the entry headings of the parts, grouped by
  * part in file name order and in their own order within a part, then the
  * topic files that record a decision in their own text, sorted, with their
- * description. $headings is a list of array(part, heading); $recorded is
- * folder/file => description.
+ * description. A heading that DECISION_BOILERPLATE_PARTS parts or more share
+ * word for word ("Where are the rules and the earlier parts?") is a part's
+ * frame, not an entry, and is left out: it matched every search for its
+ * words and named no decision. $headings is a list of array(part,
+ * heading); $recorded is folder/file => description.
  */
 function memory_index_decision_list($headings, $recorded) {
+
+	$shared = array();
+
+	foreach ($headings as $heading) {
+		$shared[$heading[1]][$heading[0]] = true;
+	}
 
 	$by_part = array();
 
 	foreach ($headings as $heading) {
-		$by_part[$heading[0]][] = $heading[1];
+		if (count($shared[$heading[1]]) < DECISION_BOILERPLATE_PARTS) {
+			$by_part[$heading[0]][] = $heading[1];
+		}
 	}
 
 	uksort($by_part, 'strcmp');

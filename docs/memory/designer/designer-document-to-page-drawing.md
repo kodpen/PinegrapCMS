@@ -4,7 +4,7 @@ description: The drawing of the "From a document" start (`document-to-page.md`):
 ---
 
 ## Where is the drawing?
-- `designer/designer-document-to-page-drawing/document-to-page.html` on `ui/look-sheet/sheet.css`, with `document-to-page-dark.jpg` and `-light.jpg`. FD3 builds boards F1 to F4 and F6, FD4 board F5. Boards F4 to F6: `designer-document-to-page-rows-drawing.md`.
+- `designer/designer-document-to-page-drawing/document-to-page.html` (removed once built; in git at `592ad1f18a`) on `ui/look-sheet/sheet.css`, with `document-to-page-dark.jpg` and `-light.jpg`. FD3 builds boards F1 to F4 and F6, FD4 board F5. Boards F4 to F6: `designer-document-to-page-rows-drawing.md`.
 - The kinds and the unsure marks are the reader's (`document-reader.md`), the limits the file reader's (`document-paragraphs.md`); the document on the sheet is an example.
 
 ## What opens it? (F1)

@@ -4,7 +4,7 @@ description: The drawing of the Figma and Canva starts (`designer-start-import.m
 ---
 
 ## Where is the drawing?
-- `designer/designer-start-import-drawing/`: `connections.html` (part A), `figma.html` (part B) and `canva.html` (part C), each with a `-dark.jpg` and a `-light.jpg` picture; the sheets share `drawing.css` on top of `ui/look-sheet/sheet.css`.
+- `designer/designer-start-import-drawing/` (removed once built; in git at `592ad1f18a`): `connections.html` (part A), `figma.html` (part B) and `canva.html` (part C), each with a `-dark.jpg` and a `-light.jpg` picture; the sheets share `drawing.css` on top of `ui/look-sheet/sheet.css`.
 - Connections and the New design window are panel screens: both pictures follow the theme.
 - Sample names, files, colours and counts are examples; the labels are the steps'. Where the plan and a sheet differ the sheet wins (`workflow/architect-draws-new-part.md`).
 - Part A: `designer-start-import-drawing-connections.md`. Part B: `designer-start-import-drawing-figma.md` (the link and the frame list), `designer-start-import-drawing-figma-import.md` (the variables card, the running import, the report) and `designer-start-import-drawing-home-line.md` (the line on the design's card of the designs home). Part C: `designer-start-import-drawing-canva.md`.

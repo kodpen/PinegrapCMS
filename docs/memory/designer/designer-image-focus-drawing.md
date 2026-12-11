@@ -4,7 +4,7 @@ description: The drawing of the image focus (the Focus control and "Set focus"):
 ---
 
 ## Where is the drawing?
-- `designer/designer-image-focus-drawing/`: `image-focus.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures.
+- `designer/designer-image-focus-drawing/` (removed once built; in git at `592ad1f18a`): `image-focus.html`, a dark and a light picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures.
 - The sample is an Image of the page "About us" with a drawn photograph and the focus 70% · 32%. Names and numbers are examples; the labels are the steps'. The value itself: `image-focus-value.md`.
 - F5 moves the frames under the picture: `designer-image-focus-drawing-frames.md`.
 

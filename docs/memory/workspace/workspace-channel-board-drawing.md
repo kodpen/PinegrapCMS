@@ -4,7 +4,7 @@ description: The drawing of a channel's Board tab (BM1 to BM5, built): one sheet
 ---
 
 ## Where is the drawing?
-- `workspace/workspace-channel-board-drawing/`: `board.html` with `board-light.jpg` and `board-dark.jpg`. The sheet draws itself with a script from sample tasks; `?theme=dark` gives the dark look, `?f=A` (B, C, D) one board.
+- `workspace/workspace-channel-board-drawing/` (removed once built; in git at `592ad1f18a`): `board.html` with `board-light.jpg` and `board-dark.jpg`. The sheet draws itself with a script from sample tasks; `?theme=dark` gives the dark look, `?f=A` (B, C, D) one board.
 - It carries the look's tokens in its own style block, not `ui/look-sheet/sheet.css`, and reads the panel's Inter and icon fonts from `pinegrap/assets/fonts/`.
 - The owner chose from these boards on 2026-11-24 (workspace part 51 of the decisions list). He saw them with Turkish labels; the sheet carries the English ones the steps write.
 - Where words and the sheet differ the sheet wins (`workflow/architect-draws-new-part.md`). Sample tasks, names and counts are examples. What was built: `workspace-channel-board-tab.md`, `-look.md`, `-automations.md`.

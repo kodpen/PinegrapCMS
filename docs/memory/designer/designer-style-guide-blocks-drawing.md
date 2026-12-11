@@ -4,7 +4,7 @@ description: The drawing of the Style guide's blocks Type, Spacing, Shape, Contr
 ---
 
 ## Where is the drawing?
-- `designer/designer-style-guide-drawing/style-guide.html`, boards G2, G3, G4 (step SG2) and G6 (step SG3). The window, the Colours block, dark, no variables and the phone's width: `designer-style-guide-drawing.md`.
+- `designer/designer-style-guide-drawing/style-guide.html` (removed once built; in git at `592ad1f18a`), boards G2, G3, G4 (step SG2) and G6 (step SG3). The window, the Colours block, dark, no variables and the phone's width: `designer-style-guide-drawing.md`.
 
 ## How are Type and Spacing drawn? (G2)
 - Type: the heading font and the text font first, then a row per style: a sample sentence in that style at its real size, and at the right its name, the size as the stylesheet writes it, the size in px and the weight. A sample too long for the row is cut with an ellipsis, never wrapped.

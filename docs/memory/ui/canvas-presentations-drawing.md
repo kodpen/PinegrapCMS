@@ -4,7 +4,7 @@ description: The drawing of presentations in the Artifact Canvas (2026-11-29), b
 ---
 
 ## Where is it?
-- `docs/memory/ui/canvas-presentations-drawing/presentations.html` with `presentations-dark.jpg` and `presentations-light.jpg`. Its labels are Turkish; named here in English as the code does. Brand and person are made up.
+- `docs/memory/ui/canvas-presentations-drawing/presentations.html` (removed once built; in git at `592ad1f18a`). Its labels are Turkish; named here in English as the code does. Brand and person are made up.
 - The composition of the presentations, built in CP1 to CP5 (`canvas-presentation-doors.md`, which wins where they differ: since 2026-12-01 Save writes a .pptx and the head has no Save animation). Each part is built from the editor's or the panel's classes, not the sheet's.
 
 ## Board P1: the scene strip in every tool

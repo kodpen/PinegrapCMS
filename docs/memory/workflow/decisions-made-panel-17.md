@@ -8,7 +8,7 @@ description: Decisions list, panel part 17 (2026-11-22 on): main menu row icons 
 
 ## Are the main menu's row icons redrawn? (owner, 2026-11-22, agent channel)
 - Owner (message 12070): "şu ana menüdeki hareketli çok renkli ikonlar ve anlamları tam kafama oturmadı. örneğin eposta truncu, otomasyon akış mor vs. gibi renkler ve ikon boyut ve uyumları hoşuma gitmiyor."
-- Shown two rounds. On the first (message 12098): "mevcut ikonlardan klasör sayfa ve ürün ikonları dışında hepsi değişebilir." On the second (`ui/main-menu-icons-drawing/icons.html` and the moving sample `menu-motion-dark.gif`), message 12156: "bu şekilde ayarlayalım."
+- Shown two rounds. On the first (message 12098): "mevcut ikonlardan klasör sayfa ve ürün ikonları dışında hepsi değişebilir." On the second (`ui/main-menu-icons-drawing/icons.html` (removed once built; in git at `592ad1f18a`) and the moving sample `menu-motion-dark.gif`), message 12156: "bu şekilde ayarlayalım."
 - Binds: every row's icon is the one of `icons.js` in that folder: one line family, one size, on a tile whose colour says the row's category (the untitled block blue, Content teal, Design rose, Ecommerce amber, Accounting lime, Marketing violet, System grey). One small move on hover, half a second.
 - Pages, File Manager and Products keep today's idea; every other row takes the drawing's. Calendars shows today's day; Automation flows moves while a flow runs.
 - The ERP row stays "Resource planning (ERP)" and gets a ledger, not a calculator. Communication keeps his choice of 2026-11-14, the speech bubble with one arrow out and one in (`decisions-made-panel-8.md`). System tools keeps the lid that opens.
@@ -26,4 +26,4 @@ description: Decisions list, panel part 17 (2026-11-22 on): main menu row icons 
 - Each tool keeps its gate, its target and its confirmation; a group with no tool for the person prints no heading.
 
 ## How is it built? (architect, 2026-11-22)
-- In three steps: the tiles and drawings (#11202), the moves (#11233), the System tools list (#11247). What was built: `ui/main-menu-icons.md`, `ui/main-menu-icon-rows.md`, `ui/main-menu-icon-motion.md`, `ui/main-menu-system-tools-row.md`; the drawing stays in `ui/main-menu-icons-drawing/`.
+- In three steps: the tiles and drawings (#11202), the moves (#11233), the System tools list (#11247). What was built: `ui/main-menu-icons.md`, `ui/main-menu-icon-rows.md`, `ui/main-menu-icon-motion.md`, `ui/main-menu-system-tools-row.md`; the drawing was in `ui/main-menu-icons-drawing/` until all three had landed.

@@ -4,7 +4,7 @@ description: The drawing of the variables' start questions, "Ask me again", Expo
 ---
 
 ## Where is the drawing?
-- `designer/designer-variables-drawing/questions-and-files.html` with its `-dark.jpg` and `-light.jpg` picture: parts C and D. The folder, the other sheet and the Variables tab itself: `designer-variables-drawing.md`.
+- `designer/designer-variables-drawing/questions-and-files.html` (removed once built; in git at `592ad1f18a`) with its `-dark.jpg` and `-light.jpg` picture: parts C and D. The folder, the other sheet and the Variables tab itself: `designer-variables-drawing.md`.
 
 ## Which board belongs to which step?
 - DV4, part C: C1 the first question in the New design window, C2 to C5 the other four, C6 "Ask me again" inside the Theme pane.

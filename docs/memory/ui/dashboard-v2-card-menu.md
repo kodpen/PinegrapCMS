@@ -4,7 +4,7 @@ description: New dashboard card's three dots open one menu (Card settings on the
 ---
 
 ## What do a card's three dots open?
-- Always one menu (board 5 of `ui/dashboard-gallery-drawing/gallery.html`): Card settings; the card's own items between two lines; Edit dashboard; Remove from dashboard in the danger tone. Without own items a single line stands before Remove.
+- Always one menu (board 5 of `ui/dashboard-gallery-drawing/gallery.html`; removed once built, in git at `592ad1f18a`): Card settings; the card's own items between two lines; Edit dashboard; Remove from dashboard in the danger tone. Without own items a single line stands before Remove.
 - Owner (2026-12-01): the dots opened options on one card and edit mode on the others, which left the person lost. Before DG2 the plain dots entered edit mode on the card's settings.
 - Card settings opens the card's settings on the card (DG3, `ui/dashboard-v2-card-settings.md`); it no longer enters edit mode.
 

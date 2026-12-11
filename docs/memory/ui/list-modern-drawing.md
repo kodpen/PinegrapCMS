@@ -4,7 +4,7 @@ description: Drawing of the lists and the Details panel on the real screens (202
 ---
 
 ## Where is it, and how was it made?
-- `ui/list-modern-drawing/`: `lists.html` (on `ui/look-sheet/sheet.css` and `boards.css`), `lists-dark.jpg`, `lists-light.jpg`; the pictures `pages-seo-`, `orders-` (`today` and `new`, both themes) and `products-seo-` (light); the rules `rows.css`, `modern.css` and the script `overlay.js`.
+- `ui/list-modern-drawing/` (removed once built; in git at `592ad1f18a`): `lists.html` (on `ui/look-sheet/sheet.css` and `boards.css`), `lists-dark.jpg`, `lists-light.jpg`; the pictures `pages-seo-`, `orders-` (`today` and `new`, both themes) and `products-seo-` (light); the rules `rows.css`, `modern.css` and the script `overlay.js`.
 - Each picture is a list screen (All My Pages, All Orders, All Products) on a sandbox of `development` at ecc4f54d04, 1440 x 900 px, Turkish, with the installer's sample records.
 - Laid over the page: the two stylesheets, and `overlay.js`, which gives the row buttons, the name links and the bulk buttons the look's classes and moves the panel's actions and the loaded SEO checklist to their new places. Every rule reads a token or a class of the look (`workflow/drawing-is-real.md`).
 - The SEO section in the pictures is the product's own checklist (`get_seo_analysis.php?…&fragment=checklist`), loaded by a click on the score and moved.

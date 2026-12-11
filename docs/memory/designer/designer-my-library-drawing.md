@@ -4,7 +4,7 @@ description: The drawing of My library (ML2 to ML4, `designer-my-library-overvie
 ---
 
 ## Where is the drawing?
-- `designer/designer-my-library-drawing/`: `my-library.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures.
+- `designer/designer-my-library-drawing/` (removed once built; in git at `592ad1f18a`): `my-library.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`. The designer's own parts are dark in both pictures.
 - The sample is the library of the site "Studio Calm" with six items in the groups "Heroes", "Pricing", "Footers" and one with no group. Names and counts are examples; the labels are the steps'.
 
 ## Which board belongs to which step?

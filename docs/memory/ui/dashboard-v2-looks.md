@@ -10,7 +10,7 @@ module: dashboard
 - Paper, Outline, Tinted and Sunset live only in a person's `dashboard_layout.look`. Site Settings > Appearance and the old dashboard keep the four of `pg_dashboard_appearance_choices()`; `dashboard.widget_theme` never holds a new name. The old dashboard never reads the look, so a person on a new style sees the site's style there.
 
 ## How do the styles draw?
-- "Look: card style" in `pg_dash.src.css`, values from the drawing (`ui/dashboard-gallery-drawing/gallery.html`, board 4; pictures 12-14 for the first four). The new four read `--pgd-paper*`, `--pgd-outline-line`, `--pgd-sunset-*` palette tokens, so one rule serves light and dark.
+- "Look: card style" in `pg_dash.src.css`, values from the drawing (`ui/dashboard-gallery-drawing/gallery.html` (removed once built; in git at `592ad1f18a`), board 4; pictures 12-14 for the first four). The new four read `--pgd-paper*`, `--pgd-outline-line`, `--pgd-sunset-*` palette tokens, so one rule serves light and dark.
 - Paper: no line, a soft shadow. Outline: transparent face, a stronger line. Tinted: face 6% and line 30% of `--pgd-cat-fg` (the card's category; the accent where there is none, as in the side panel). Sunset: Aurora's warm twin, amber to rose to violet edge.
 - The System Status gauge has rules only for Neon and Glass ("the gauge by card style"): Paper, Outline and Tinted draw it as Flat, Sunset as Aurora.
 

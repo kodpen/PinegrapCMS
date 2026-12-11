@@ -8,7 +8,7 @@ description: Decisions made, workspace part 48 (2026-11-22 on): a plan to improv
 
 ## Is the Workspace's interface improved, its menu included? (owner, 2026-11-22, in the architect's window)
 - Owner: "workspace arayüzde iyileştirme planlarmısın. menüsü dahil". He named no part and gave no picture.
-- The architect looked at the screens on a sandbox with 13 channels in the two themes and at a phone's width, drew two sheets (`workspace/workspace-interface-drawing/`, kept as the reference) and wrote a plan. The sheets were shown to him in the same window.
+- The architect looked at the screens on a sandbox with 13 channels in the two themes and at a phone's width, drew two sheets (`workspace/workspace-interface-drawing/`, the reference until the plan was built; removed once built, in git at `592ad1f18a`) and wrote a plan. The sheets were shown to him in the same window.
 
 ## What of his earlier decisions does the plan keep?
 - The list's place (the main menu's Workspace panel only, no column or rail of the Workspace's own), its access rule and its links on other pages (2026-10-28, `decisions-made-workspace.md`).
