@@ -30,6 +30,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 
 ## Clusters
 
+- `content-review-*`: 6 files; start at `content-review.md`.
 - `messages-area-*`: 8 files.
 - `object-storage-*`: 7 files.
 - `office-docx-*`: 19 files; start at `office-docx-overview.md`.
@@ -43,4 +44,5 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 ## Files
 
 - `INDEX.md` lists the files of this folder, one line each: search it rather than read it whole, then open only the files that match.
+- `php tools/memory_search.php --folder=platform <words>` lists the best matching files first; across every folder without `--folder`.
 - `grep -i 'word' docs/memory/platform/INDEX.md`; across every folder: `grep -i 'word' docs/memory/*/INDEX.md`.

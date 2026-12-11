@@ -27,16 +27,17 @@ ERP (accounting) module: invoices, payments, waybills, cash, e-documents, report
 ## Clusters
 
 - `erp-account-*`: 8 files.
-- `erp-edoc-*`: 9 files.
+- `erp-edoc-*`: 11 files; start at `erp-edoc-overview.md`.
 - `erp-expense-*`: 7 files; start at `erp-expenses.md`.
 - `erp-invoice-*`: 9 files.
 - `erp-isbasi-*`: 6 files.
 - `erp-order-*`: 17 files; start at `erp-order-overview.md`.
 - `erp-parasut-*`: 39 files; start at `erp-parasut-overview.md`.
 - `erp-quote-*`: 8 files; start at `erp-quotes.md`.
-- `erp-stock-*`: 11 files; start at `erp-stock-overview.md`.
+- `erp-stock-*`: 12 files; start at `erp-stock-overview.md`.
 
 ## Files
 
 - `INDEX.md` lists the files of this folder, one line each: search it rather than read it whole, then open only the files that match.
+- `php tools/memory_search.php --folder=erp <words>` lists the best matching files first; across every folder without `--folder`.
 - `grep -i 'word' docs/memory/erp/INDEX.md`; across every folder: `grep -i 'word' docs/memory/*/INDEX.md`.

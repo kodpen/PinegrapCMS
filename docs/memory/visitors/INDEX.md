@@ -5,6 +5,7 @@
 - action-links-rel-nofollow.md: Every action link (login, register, reset, subscribe, remove from cart) must carry rel="nofollow"; crawl-budget reason and server-stamped rel.
 - ai-crawlers-llms-txt.md: AI section of robots.txt (Content-Signal, Disallow groups in step with the WAF switches) and llms.txt: settings, where each line goes, which pages llms.txt lists (2026.11.0, 11.0.21, #739).
 - ai-fetch-counter.md: AI fetch counter: ai_fetch_daily (day|bot|page_id), written at request end by waf.php for AI user fetchers and search indexers the firewall let through; unverified claims as a count only.
+- ai-visibility-crawlers-hunt.md: Bug hunt of AI visibility and AI crawlers (2026-12-05): AI fetch figures, unfetched pages, the AI section of robots.txt, llms.txt; what was fixed and what read clean
 - ai-visibility-figures.md: AI visibility figures and GET /reports/ai-visibility: fetches per bot, top pages per bot, unfetched sitemap pages, robots/llms state, AI assistant referrals, 400-day sweep.
 - article-view-daily-bucket.md: Why per-view submitted_form_views INSERTs became a daily bucket table: schema, backfill cursor, cutover, retention, old table rename (2026.4.1).
 - auto-dialog-counts.md: Pop-up counts (auto_dialog_daily, 11.0.223, #9877): shown, closed, taken per pop-up and day; the day-signed beacon, who is not counted, the sweep, the 30-day figures [decision: decisions-made-product-60.md, decisions-made-schema-22.md, decisions-made-schema-28.md]
@@ -40,15 +41,18 @@
 - robots-large-image-preview.md: The site switch that adds max-image-preview:large to every indexed page's robots meta (config.max_image_preview_large, 11.0.51, #2175): default, new installs, where it is written
 - robots-txt-disallow-rules.md: robots.txt names no page: noindex pages get no Disallow line (#13079); which User-agent group the catch-all lines go into; the byte-identical guarantee. [decision: decisions-made-product-167.md]
 - search-console-download.md: Search Console daily download: the 97-day first window, the 3-day re-read, synced_to as the last day Google gave figures for, top lists grouped by row_key
+- search-console-hunt.md: Bug hunt of the Google Search Console connection (2026-12-02): what was fixed, what read clean, the issue it opened
 - search-console-screen-messages.md: Google Search Console screen and dashboard cards: when the tiles compare with the period before, the average position's change in places, and the messages its link, download and sitemap buttons leave [decision: decisions-made-product-199.md]
 - seo-impact-window-days.md: The SEO screens' recent-views column starts its window with pg_seo_impact_since(): calendar days, not 86400-second blocks, so a clock change does not move the first day.
 - seo-link-graph-self-links.md: SEO link graph: a page's link to itself is neither an incoming link nor a click-path step, so a page only its own menu item links to is an orphan
 - seo-link-router-parity.md: SEO link graph beyond the name lookup: short links the router skips, * patterns, archived or binned pages and files, a path after a custom-layout page, the home page never orphan
+- seo-links-hunt.md: Bug hunt of the SEO internal link graph (seo_links.php, link_resolve.php), 2026-12-06: the six faults it fixed and what read clean
 - seo-record-audit-rows.md: Where a record's SEO audit is stored (seo_record, kind record in seo_issue and seo_link, step 11.0.311) and what clears it when the record is deleted for good
 - seo-record-pass.md: SEO pass over public records (blog posts, collections): which records, the order in the budget, the stale mark on save, the four-group score, the clean-up
 - seo-record-screens.md: Where a record's SEO audit shows in the panel: the Edit Submitted Form SEO card, the Submitted Forms score column, the dashboard SEO health card, Visitors "Pages and Google", seo_score in the API
 - seo-structure-non-html-output.md: Pages may output JSON/XML/CSV, so SEO/structure rules must not assume an HTML document; what the structure check does with such output and the robots splice risk.
 - site-search-rollup.md: site_search_daily (11.0.147), the per-day search rollup: who counts (no staff), once per visit, the signed result click through page_view.php, the 400-day sweep. [decision: decisions-made-product-170.md, decisions-made-product-19.md]
+- site-search-stats-hunt.md: Bug hunt of the site search statistics (2026-12-05, #13799): click-only terms left out of the term list and count; the Turkish capital I fold sent to #13804; what read clean [decision: decisions-made-product-170.md]
 - site-search-term-turkish-i.md: How a site search term is lower-cased for the rollup on a Turkish page (I becomes ı, İ becomes i) and elsewhere; why the four letters are not folded to one key (#13804) [decision: decisions-made-product-170.md]
 - site-search-terms-on-visit.md: Who writes visitors.site_search_terms, and why the search widget writes it only on the first results page
 - sitemap-cache.md: sitemap.xml kept in data/cache/sitemap.txt under config.page_cache_generation with a one-hour lifetime (#2054): what redraws it, what waits for the lifetime, the lock, the wait with no copy, the purge
@@ -66,18 +70,22 @@
 - visitor-ip-early-removal.md: A visit's IP address set to 0 after config.visitor_ip_days (default 30, step 10.8) by the visitor cleanup, chunked with a cursor marker; dedup check safety, screens that show 0
 - visitor-item-links-and-chart-labels.md: How visitor report rows build item URLs, why chart and tooltip numbers differ, and why the home page is stored under many names.
 - visitor-monthly-partitions.md: The visitors table split into one partition per month (step 10.7, #499): how months are dropped, opened, converted, and what happens without partitioning [decision: decisions-made-product-171.md]
+- visitor-partitions-hunt.md: Bug hunt of the visitors table monthly partitions (2026-12-05): bounds, names, plan, SQL, layout, month turns; two faults fixed (#13803), one issue (#13810) [decision: decisions-made-product-171.md]
 - visitor-pmax-overflow-move.md: A visitors table split into months whose pmax holds over 50,000 rows gets its months back by the copy-and-rename move (kind split), started by the general job, no button (#13810) [decision: decisions-made-product-171.md]
 - visitor-record-rows.md: Records (blog posts, collection records) in the visitor page lists: one row by title with the form's name, ranked among the pages, the drawing page left out, a deleted record by its address (RP3)
 - visitor-records-card-texts.md: What the Visitor records card says and offers (#9418): month names, why Clean up is off, every record inside the period, a rebuild that gave nothing back, Shrink now
 - visitor-report-filters-and-form.md: Visitor report filter checks (unknown field, date, day count), paid/organic rule, the form after a save error, the report name, the period presets, order columns, Visit Details landing page
+- visitor-report-hunt.md: Visitor report screen hunt (#13966): what was read, the four faults fixed (detail page, empty shares, Currency with commerce off, export links), what was left
 - visitor-report-ready-reports.md: The visitor report's ready reports (over time, by source, by landing page, by country), the &p= period, the strip, and where the visitor cards and dashboard visit figures lead (#8800, #14886)
 - visitor-report-site-time.md: Why the Visitor Report's year/month/day groups and Date filter go through pg_site_time_sql(): the fixed session offset, daylight saving shifts per row, the window, what is left
 - visitor-report-sql-pitfalls.md: How the visitor report page aggregates in SQL not PHP, ONLY_FULL_GROUP_BY traps in rollup queries, and why only the visitors table left MyISAM.
+- visitor-reports-list-hunt.md: Saved visitor reports list hunt: what was read, the Website Analytics button fixed (no http(s) check, old look, no noopener), the dashboard links left as an issue
 - visitor-retention-and-cleanup.md: How the visitors table is kept small: retention days, daily summary, chunked deletion, monthly partitions, move to InnoDB, automatic rebuild, bots not recorded, rowless backups, stepwise restore
 - visitor-retention-bounds.md: Which visitors rows the retention cleanup removes and which it never removes: the boundary, the summary and backfill limits, the chunk WHERE, failed queries, rows without a start time
 - visitor-rollup-backfill-runtime.md: Backfill runtime rules for visitor rollups: MySQL time zone sync, interruptible steps split across versions, ceiling read order, rollup_ready recheck.
 - visitor-rollup-consistency.md: Keeping the two visitor summary tables consistent: both must SUM(page_views), running-total race with backfill, and rebuilding derived data (2026.3.8).
 - visitor-rollup-tables.md: The hourly visitor summary tables (visitor_stats_hourly, visitor_content_hourly), bucket_key hashing, and how content items are identified (2026.3.4).
+- visitor-statistics-hunt.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
 - visitor-table-size-figures.md: Where the visitor card, the System Status line and the shrink/move before-after sizes get their record count and file size, and how each figure says its source
 - visitor-texts-list.md: Referring address and user agent of a visit kept once each in visitor_texts and named by number in visitors (step 10.6): writer, readers, prune, old rows, upgrade limits
 - visitors-alerts.md: The alerts section of the Visitors overview (includes/visitors/alerts.php): the six rules, their thresholds and minimums, the Google window, the quiet-day check, the empty-state line when none fires

@@ -30,7 +30,6 @@
 - claude-site-skills-steps-2.md: Plan claude-site-skills, steps KS5 to KS9: the connector form with a URL pattern, the bundle leaves the directory, the plugin's repository and the pinegrap.com pages after it, the close-out
 - claude-site-skills-steps.md: Plan claude-site-skills, steps KS1 to KS4: the site serves its skills over MCP, no money route for a connection by sign-in, every tool run once, the trial on the test site
 - claude-site-skills.md: Plan (owner 2026-12-10): after the directory refused the Claude plugin, a site serves its skills over MCP itself and its server goes to the directory as a connector; the bundle leaves the directory
-- design-examples-patterns-mail.md: Step DX2b of the Design examples plan: the parts of the approved e-mail settings drawing as patterns (tabs with a state, choice cards, provider sign-in, effects confirm), before EM1
 - design-template-bikeshop-design.md: Design of plans/design-template-bikeshop.md: the shipped features the Bike Shop template reuses, what it does not build, its look and Turkish words
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands

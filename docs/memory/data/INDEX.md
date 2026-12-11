@@ -13,6 +13,7 @@
 - config-table-no-varchar.md: The config table takes no new column since 11.0.145 (before that no VARCHAR, TEXT only): the InnoDB row-size reasons, the test that enforces it, config_text for new settings. [decision: decisions-made-product-118.md, decisions-made-product-201.md, decisions-made-schema-15.md, decisions-made-schema-46.md, decisions-made-schema-8.md]
 - content-tables.md: Columns, joins and edit-screen URLs for page, pregion, cregion, dregion, forms/form_data, style, ads and comments; the form_data.id vs forms.id trap.
 - crashed-myisam-table-repair.md: A crashed MyISAM/Aria table reads as ENGINE NULL on MySQL 5.7 and MariaDB; how the Database Engine screen tells it apart (TABLE_COMMENT) and offers Check and Repair
+- database-engine-hunt.md: The bug hunt of the Database Engine screen's helpers (table catalog, server facts, OPTIMIZE / CHECK / REPAIR TABLE, findings, InnoDB conversion and marker): what it fixed, opened and read clean
 - date-column-empty-comparison.md: Why DATE columns (ship_date, expiration_date, arrival_date) must be compared to '0000-00-00' and never to '', and what happens under strict mode and PHP 8.1.
 - db-helpers-and-error-contract.md: The db helpers (db, db_value, db_values, db_item, db_items, e, escape_like) and what a failed query does: helpers end the request, raw mysqli_query() and db_q() return false. [decision: decisions-made-product-39.md]
 - db-q-converted-access.md: Sign-in, access check, contact merge and designer asset files converted to db_q() (fn/auth, fn/contacts, fn/designer, the forms.php clauses): PR, special cases, what stayed raw, guard test.
@@ -45,6 +46,7 @@
 - db-q-overview.md: Start file for the db-q-* files: db_q() and pg_db_bind() (? placeholders, false on failure), the rule for new code, the converted areas grouped, what stays raw, how a file is converted
 - db-q-placeholder-helper.md: db_q($sql, $params) and its binder pg_db_bind(): how each ? is filled, what is refused, why it returns false like mysqli_query() instead of ending the request, the new-code rule.
 - designer-page-queries.md: Queries per designer-built page (2026-11-01 sandbox measure, four design templates): what repeated, the request-scope reads that removed it (PR #4403), what is left, why no fragment cache yet
+- duplicate-menu-hunt.md: Bug hunt of Duplicate Menu (duplicate_menu.php, includes/fn/menu_duplicate.php), 2026-12-06, #14025: two faults fixed, what read clean, what was left
 - files-type-column-width.md: files.type is four characters wide, so long extensions are stored cut (webmanifest as webm); the file manager, picker and image editor lists check the name; which views still read the column
 - filter-on-form-data-rows.md: A filter on a submitted form's answers is an EXISTS condition, never a join: a check box group keeps one form_data row per ticked box.
 - form-reply-helpers.md: includes/fn/form_reply.php: the reply mark (a comments row with page_id 0 on a submission), "answered", the write, the read, and the readers of comments that leave replies out

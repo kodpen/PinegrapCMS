@@ -23,10 +23,10 @@ Orders, cart, checkout, shipping, products and variants, express order.
 ## Clusters
 
 - `carrier-label-*`: 19 files; start at `carrier-label-overview.md`.
-- `counter-sale-*`: 9 files.
+- `counter-sale-*`: 11 files; start at `counter-sale-overview.md`.
 - `customer-rhythm-*`: 8 files; start at `customer-rhythm.md`.
 - `delivery-tower-*`: 8 files; start at `delivery-tower.md`.
-- `event-tickets-*`: 9 files; start at `event-tickets.md`.
+- `event-tickets-*`: 10 files; start at `event-tickets.md`.
 - `express-order-*`: 9 files.
 - `gift-card-*`: 9 files.
 - `order-cancel-*`: 7 files.
@@ -36,16 +36,18 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 10 files; start at `payment-drivers.md`.
 - `pick-pack-*`: 9 files; start at `pick-pack.md`.
+- `product-feed-*`: 6 files; start at `product-feeds.md`.
 - `product-price-*`: 6 files.
 - `product-review-*`: 6 files.
-- `shipment-label-*`: 8 files; start at `shipment-labels.md`.
+- `shipment-label-*`: 9 files; start at `shipment-labels.md`.
 - `stock-locations-*`: 7 files.
 - `store-credit-*`: 9 files.
-- `supplier-feed-*`: 10 files; start at `supplier-feed.md`.
+- `supplier-feed-*`: 11 files; start at `supplier-feed.md`.
 - `tiktok-shop-*`: 9 files.
-- `walk-in-*`: 14 files; start at `walk-in-overview.md`.
+- `walk-in-*`: 16 files; start at `walk-in-overview.md`.
 
 ## Files
 
 - `INDEX.md` lists the files of this folder, one line each: search it rather than read it whole, then open only the files that match.
+- `php tools/memory_search.php --folder=commerce <words>` lists the best matching files first; across every folder without `--folder`.
 - `grep -i 'word' docs/memory/commerce/INDEX.md`; across every folder: `grep -i 'word' docs/memory/*/INDEX.md`.

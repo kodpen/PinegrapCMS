@@ -23,4 +23,5 @@ Unfinished and shelved plans: remaining work, decisions made, open questions, wh
 ## Files
 
 - `INDEX.md` lists the files of this folder, one line each: search it rather than read it whole, then open only the files that match.
+- `php tools/memory_search.php --folder=plans <words>` lists the best matching files first; across every folder without `--folder`.
 - `grep -i 'word' docs/memory/plans/INDEX.md`; across every folder: `grep -i 'word' docs/memory/*/INDEX.md`.

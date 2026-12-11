@@ -26,4 +26,5 @@ Table structures and SQL pitfalls.
 ## Files
 
 - `INDEX.md` lists the files of this folder, one line each: search it rather than read it whole, then open only the files that match.
+- `php tools/memory_search.php --folder=data <words>` lists the best matching files first; across every folder without `--folder`.
 - `grep -i 'word' docs/memory/data/INDEX.md`; across every folder: `grep -i 'word' docs/memory/*/INDEX.md`.

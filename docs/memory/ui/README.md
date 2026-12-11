@@ -34,9 +34,9 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 
 - `ai-write-*`: 8 files; start at `ai-write.md`.
 - `bootstrap-6-*`: 12 files; start at `bootstrap-6.md`.
-- `calendar-event-*`: 8 files.
+- `calendar-event-*`: 9 files.
 - `dashboard-v2-*`: 51 files; start at `dashboard-v2-overview.md`.
-- `email-campaign-*`: 9 files.
+- `email-campaign-*`: 11 files; start at `email-campaign-overview.md`.
 - `form-list-*`: 6 files.
 - `graph-canvas-*`: 6 files.
 - `image-editor-*`: 108 files; start at `image-editor-overview.md`.
@@ -50,10 +50,11 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 - `settings-card-*`: 8 files.
 - `settings-ecommerce-*`: 6 files; start at `settings-ecommerce.md`.
 - `settings-modal-*`: 14 files; start at `settings-modal-overview.md`.
-- `submitted-form-*`: 9 files.
+- `submitted-form-*`: 11 files; start at `submitted-form-overview.md`.
 - `translations-screen-*`: 18 files; start at `translations-screen-overview.md`.
 
 ## Files
 
 - `INDEX.md` lists the files of this folder, one line each: search it rather than read it whole, then open only the files that match.
+- `php tools/memory_search.php --folder=ui <words>` lists the best matching files first; across every folder without `--folder`.
 - `grep -i 'word' docs/memory/ui/INDEX.md`; across every folder: `grep -i 'word' docs/memory/*/INDEX.md`.

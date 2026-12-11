@@ -26,6 +26,7 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 - `code-editor-*`: 6 files.
 - `content-translation-*`: 8 files.
 - `email-campaign-*`: 6 files.
+- `mail-transport-*`: 6 files; start at `mail-transports.md`.
 - `personal-data-*`: 7 files.
 - `picture-text-*`: 28 files; start at `picture-text-overview.md`.
 - `privacy-request-*`: 6 files; start at `privacy-requests.md`.
@@ -34,4 +35,5 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 ## Files
 
 - `INDEX.md` lists the files of this folder, one line each: search it rather than read it whole, then open only the files that match.
+- `php tools/memory_search.php --folder=core <words>` lists the best matching files first; across every folder without `--folder`.
 - `grep -i 'word' docs/memory/core/INDEX.md`; across every folder: `grep -i 'word' docs/memory/*/INDEX.md`.

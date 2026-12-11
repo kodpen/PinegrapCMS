@@ -37,10 +37,10 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `comments-widget-*`: 25 files; start at `comments-widget.md`.
 - `component-overrides-*`: 7 files; start at `component-overrides-overview.md`.
 - `content-proposals-*`: 10 files; start at `content-proposals.md`.
-- `custom-form-*`: 35 files; start at `custom-form-overview.md`.
+- `custom-form-*`: 37 files; start at `custom-form-overview.md`.
 - `design-template-*`: 219 files; start at `design-template-overview.md`.
 - `design-theme-*`: 7 files.
-- `design-variables-*`: 9 files; start at `design-variables-overview.md`.
+- `design-variables-*`: 10 files; start at `design-variables-overview.md`.
 - `designer-activity-*`: 8 files; start at `designer-activity.md`.
 - `designer-assistant-*`: 6 files.
 - `designer-blocks-*`: 75 files; start at `designer-blocks-overview.md`.
@@ -61,12 +61,12 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `designer-publish-*`: 12 files; start at `designer-publish-overview.md`.
 - `designer-sketch-*`: 8 files.
 - `designer-start-*`: 8 files.
-- `email-designs-*`: 6 files; start at `email-designs.md`.
+- `email-designs-*`: 7 files; start at `email-designs.md`.
 - `form-list-*`: 8 files.
 - `layout-type-*`: 17 files; start at `layout-type-overview.md`.
-- `legacy-bootstrap-*`: 11 files; start at `legacy-bootstrap-overview.md`.
+- `legacy-bootstrap-*`: 12 files; start at `legacy-bootstrap-overview.md`.
 - `legacy-layouts-*`: 8 files.
-- `options-panel-*`: 6 files.
+- `options-panel-*`: 7 files.
 - `page-revisions-*`: 6 files; start at `page-revisions.md`.
 - `prototype-approval-*`: 8 files; start at `prototype-approval.md`.
 - `record-write-*`: 8 files.
@@ -74,9 +74,10 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `system-widget-*`: 9 files.
 - `theme-picker-*`: 9 files; start at `theme-picker.md`.
 - `widget-default-*`: 14 files; start at `widget-default-overview.md`.
-- `widget-lists-*`: 11 files; start at `widget-lists.md`.
+- `widget-lists-*`: 12 files; start at `widget-lists.md`.
 
 ## Files
 
 - `INDEX.md` lists the files of this folder, one line each: search it rather than read it whole, then open only the files that match.
+- `php tools/memory_search.php --folder=designer <words>` lists the best matching files first; across every folder without `--folder`.
 - `grep -i 'word' docs/memory/designer/INDEX.md`; across every folder: `grep -i 'word' docs/memory/*/INDEX.md`.

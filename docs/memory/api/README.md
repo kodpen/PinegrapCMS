@@ -23,12 +23,13 @@ External API (integration.php, includes/api/): endpoints, scopes, device and OAu
 ## Clusters
 
 - `ad-conversions-*`: 12 files; start at `ad-conversions.md`.
-- `agent-guide-*`: 10 files; start at `agent-guide-overview.md`.
+- `agent-guide-*`: 11 files; start at `agent-guide-overview.md`.
 - `api-connected-*`: 7 files.
+- `api-customer-*`: 6 files.
 - `api-form-*`: 9 files.
 - `api-store-*`: 6 files.
 - `api-webhook-*`: 8 files.
-- `application-access-*`: 9 files; start at `application-access-overview.md`.
+- `application-access-*`: 10 files; start at `application-access-overview.md`.
 - `claude-plugin-*`: 12 files; start at `claude-plugin-overview.md`.
 - `figma-api-*`: 6 files.
 - `workspace-api-*`: 6 files.
@@ -36,4 +37,5 @@ External API (integration.php, includes/api/): endpoints, scopes, device and OAu
 ## Files
 
 - `INDEX.md` lists the files of this folder, one line each: search it rather than read it whole, then open only the files that match.
+- `php tools/memory_search.php --folder=api <words>` lists the best matching files first; across every folder without `--folder`.
 - `grep -i 'word' docs/memory/api/INDEX.md`; across every folder: `grep -i 'word' docs/memory/*/INDEX.md`.

@@ -32,9 +32,10 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `automation-flows-*`: 6 files.
 - `channel-memory-*`: 6 files; start at `channel-memory.md`.
 - `channel-note-*`: 6 files.
-- `direct-messages-*`: 8 files; start at `direct-messages.md`.
+- `direct-messages-*`: 9 files; start at `direct-messages.md`.
 - `mail-api-*`: 6 files; start at `mail-api.md`.
-- `mail-phone-*`: 8 files.
+- `mail-phone-*`: 9 files.
+- `person-status-*`: 6 files; start at `person-status.md`.
 - `share-links-*`: 6 files; start at `share-links.md`.
 - `workflow-tables-*`: 37 files; start at `workflow-tables.md`.
 - `workspace-ai-*`: 11 files; start at `workspace-ai-overview.md`.
@@ -47,6 +48,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-editor-*`: 9 files.
 - `workspace-file-*`: 13 files; start at `workspace-file-overview.md`.
 - `workspace-flows-*`: 209 files; start at `workspace-flows-overview.md`.
+- `workspace-mcp-*`: 6 files.
 - `workspace-message-*`: 7 files.
 - `workspace-my-*`: 9 files.
 - `workspace-notes-*`: 32 files; start at `workspace-notes.md`.
@@ -58,4 +60,5 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 ## Files
 
 - `INDEX.md` lists the files of this folder, one line each: search it rather than read it whole, then open only the files that match.
+- `php tools/memory_search.php --folder=workspace <words>` lists the best matching files first; across every folder without `--folder`.
 - `grep -i 'word' docs/memory/workspace/INDEX.md`; across every folder: `grep -i 'word' docs/memory/*/INDEX.md`.
