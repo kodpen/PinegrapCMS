@@ -760,6 +760,9 @@
         this.typed = '';
         this.seq = 0;
         this.multiple = !!this.opts.multiple;
+        // folders: Choose takes the open folder, not a file; the files are
+        // shown so the person sees what it holds.
+        this.folderPick = !!this.opts.folders && !this.multiple;
         this.picks = [];
         this.anchor = -1;
         this.recentOn = false;
@@ -799,7 +802,7 @@
     }
 
     Picker.prototype.defaultTitle = function () {
-        return this.opts.title || (this.pages ? t('Choose a page') : t('Choose a file'));
+        return this.opts.title || (this.pages ? t('Choose a page') : (this.folderPick ? t('Choose a folder') : t('Choose a file')));
     };
 
     Picker.prototype.build = function () {
@@ -1470,6 +1473,9 @@
         this.renderChips();
         this.renderHead();
         this.renderUpload();
+        if (this.folderPick) {
+            this.renderPick();
+        }
         this.sortSelect.disabled = this.recentOn || this.extraOn;
 
         if (resetCursor) {
@@ -1672,7 +1678,8 @@
         if (this.items.some(function (item) { return !!item.mark; })) {
             this.status.appendChild(el('span', 'pg-picker-note', markNote(this.items)));
         }
-        this.hint.textContent = this.results ? t('Esc clears the search')
+        this.hint.textContent = this.folderPick ? t('Open a folder to choose it.')
+            : this.results ? t('Esc clears the search')
             : (this.multiple ? t('A click adds or removes, Shift+click adds a row')
                 : (this.view === 'list' ? t('A column heading sorts') : t('Double-click or Enter chooses')));
     };
@@ -1720,6 +1727,10 @@
             this.renderPicks();
             return;
         }
+        if (this.folderPick) {
+            this.renderFolderPick();
+            return;
+        }
         this.choose.disabled = !this.pick;
         if (!this.pick) {
             // A stored page that cannot be chosen again is named with its
@@ -1757,6 +1768,32 @@
         if (!this.pick.extra && Number(this.pick.folder) > 0 && (this.all || this.results || this.recentOn || Number(this.pick.folder) !== Number(this.folder))) {
             text.appendChild(this.inFolderLink(this.pick.folder));
         }
+        this.pickBox.appendChild(thumb);
+        this.pickBox.appendChild(text);
+    };
+
+    // A folder pick: the open folder, its path and how many files it holds.
+    Picker.prototype.openFolderPick = function () {
+        if (this.all || this.recentOn || this.extraOn || this.results || !(this.folder > 0) || !this.crumbs.length) {
+            return null;
+        }
+        var last = this.crumbs[this.crumbs.length - 1];
+        return { folder: this.folder, text: last.name, path: this.crumbs.slice(0, -1).map(function (crumb) { return crumb.name; }).join(' / ') };
+    };
+
+    Picker.prototype.renderFolderPick = function () {
+        var pick = this.openFolderPick();
+        this.choose.disabled = !pick;
+        if (!pick) {
+            this.pickBox.appendChild(el('span', 'pg-picker-meta', t('Nothing chosen yet')));
+            return;
+        }
+        var thumb = el('span', 'pg-picker-thumb');
+        thumb.appendChild(icon('bi-folder2'));
+        var text = el('span', 'pg-picker-text');
+        text.appendChild(el('strong', 'pg-picker-name', pick.text));
+        var files = this.files.filter(pickable).length;
+        text.appendChild(el('span', 'pg-picker-meta', [pick.path, files === 1 ? t('1 item') : t('{n} items', { n: files })].filter(Boolean).join(' · ')));
         this.pickBox.appendChild(thumb);
         this.pickBox.appendChild(text);
     };
@@ -2582,6 +2619,13 @@
     // ── Opening and closing ───────────────────────────────────────────────
 
     Picker.prototype.finish = function () {
+        if (this.folderPick) {
+            this.result = this.openFolderPick();
+            if (this.result) {
+                root.pgUI.dialog.hide(this.root);
+            }
+            return;
+        }
         var picks = this.multiple ? this.picks : (this.pick ? [this.pick] : []);
         if (!picks.length) {
             return;

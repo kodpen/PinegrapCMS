@@ -69,7 +69,10 @@
         // when AI is not part of the licence.
         usage: null,
         ctxOpen: false,
-        ringOpen: false
+        ringOpen: false,
+        // The chips of the writing box: { kind: 'file' | 'folder', id, name,
+        // type, picture, thumb, count }; one being uploaded has no id yet.
+        attachments: []
     };
 
     var el = {};
@@ -161,9 +164,19 @@
             // backend.js) submits the form around the focused field natively,
             // which would navigate the editor away with the tab unsaved.
             '<div class="sd-ai-compose" role="group" aria-label="' + esc(t('title')) + '">' +
+                '<div class="sd-ai-chips" hidden></div>' +
                 '<label class="visually-hidden" for="sd-ai-input">' + esc(t('placeholder')) + '</label>' +
                 '<textarea id="sd-ai-input" class="sd-ai-input" rows="2" maxlength="4000" placeholder="' + esc(t('placeholder')) + '"></textarea>' +
                 '<div class="sd-ai-row">' +
+                    (attachOffered() ? '<div class="sd-ai-plus-wrap">' +
+                        '<button type="button" class="sd-ai-plus" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(t('attach')) + '" title="' + esc(t('attach')) + '"><span class="bi bi-plus-lg" aria-hidden="true"></span></button>' +
+                        '<div class="sd-ai-plus-menu" role="menu" hidden>' +
+                            (uploadOffered() ? '<button type="button" role="menuitem" class="sd-ai-agent" data-attach="upload"><span class="bi bi-upload" aria-hidden="true"></span>' + esc(t('attach_upload')) + '<small class="sd-ai-key">Ctrl+U</small></button>' : '') +
+                            '<button type="button" role="menuitem" class="sd-ai-agent" data-attach="file"><span class="bi bi-file-earmark-image" aria-hidden="true"></span>' + esc(t('attach_file')) + '</button>' +
+                            '<button type="button" role="menuitem" class="sd-ai-agent" data-attach="folder"><span class="bi bi-folder2-open" aria-hidden="true"></span>' + esc(t('attach_folder')) + '</button>' +
+                        '</div>' +
+                        '<input type="file" class="sd-ai-file" multiple hidden tabindex="-1">' +
+                    '</div>' : '') +
                     '<div class="sd-ai-agent-wrap">' +
                         '<button type="button" class="sd-ai-agent-btn" aria-haspopup="menu" aria-expanded="false" title="' + esc(t('agent_hint')) + '"></button>' +
                         '<div class="sd-ai-agent-menu" role="menu" hidden></div>' +
@@ -192,6 +205,37 @@
         el.ctxOpen = panel.querySelector('.sd-ai-ctxo');
         el.ring = panel.querySelector('.sd-ai-ring');
         el.usage = panel.querySelector('.sd-ai-usg');
+        el.chips = panel.querySelector('.sd-ai-chips');
+        el.plus = panel.querySelector('.sd-ai-plus');
+        el.plusMenu = panel.querySelector('.sd-ai-plus-menu');
+        el.file = panel.querySelector('.sd-ai-file');
+
+        if (el.plus) {
+            el.plus.addEventListener('click', function () { plusMenu(el.plusMenu.hidden); });
+            el.plusMenu.addEventListener('click', function (e) {
+                var btn = e.target.closest && e.target.closest('[data-attach]');
+
+                if (btn) {
+                    plusMenu(false);
+                    attach(btn.getAttribute('data-attach'));
+                }
+            });
+            el.plusMenu.addEventListener('keydown', function (e) { menuKeys(e, el.plusMenu, function () { plusMenu(false); el.plus.focus(); }); });
+            el.file.addEventListener('change', function () {
+                var files = Array.prototype.slice.call(el.file.files || []);
+                el.file.value = '';
+                upload(files);
+            });
+            el.chips.addEventListener('click', function (e) {
+                var x = e.target.closest && e.target.closest('[data-unattach]');
+
+                if (x) {
+                    state.attachments.splice(parseInt(x.getAttribute('data-unattach'), 10), 1);
+                    drawChips();
+                    el.input.focus();
+                }
+            });
+        }
 
         el.ctx.addEventListener('click', function () {
             state.ctxOpen = !state.ctxOpen;
@@ -209,6 +253,14 @@
             drawContext();
         });
         panel.addEventListener('keydown', function (e) {
+            // Ctrl+U: Upload a file, anywhere in the tab.
+            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key || '').toLowerCase() === 'u' && el.file && uploadOffered()) {
+                e.preventDefault();
+                e.stopPropagation();
+                attach('upload');
+                return;
+            }
+
             if (e.key === 'Escape' && state.ringOpen) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -282,6 +334,10 @@
                 agentMenu(false);
             }
 
+            if (el.plusMenu && !el.plusMenu.hidden && !(e.target.closest && e.target.closest('.sd-ai-plus-wrap'))) {
+                plusMenu(false);
+            }
+
             if (state.ringOpen && !(e.target.closest && e.target.closest('.sd-ai-ring-wrap'))) {
                 state.ringOpen = false;
                 drawContext();
@@ -289,6 +345,198 @@
         });
 
         return true;
+    }
+
+    /* ------------------------------------------------------------------
+       Attachments: the "+" of the writing box
+       ------------------------------------------------------------------ */
+
+    // The picker of the file manager (pg_picker.js) is printed by the
+    // editor's screen; without it the "+" is not drawn.
+    function attachOffered() {
+        return !!(window.pgPicker && typeof window.pgPicker.open === 'function');
+    }
+
+    function pickerConf() {
+        var node = document.getElementById('pg_picker_config');
+
+        try { return node ? (JSON.parse(node.textContent) || {}) : {}; } catch (e) { return {}; }
+    }
+
+    function uploadOffered() {
+        var c = pickerConf();
+
+        return attachOffered() && !!c.endpoint && !!c.token;
+    }
+
+    function attachRoom() {
+        return Math.max(0, (parseInt(cfg.attachMax, 10) || 6) - state.attachments.length);
+    }
+
+    function plusMenu(on) {
+        el.plusMenu.hidden = !on;
+        el.plus.setAttribute('aria-expanded', on ? 'true' : 'false');
+        el.plus.classList.toggle('sd-ai-plus-on', !!on);
+
+        if (on) {
+            var first = el.plusMenu.querySelector('button');
+
+            if (first) {
+                first.focus();
+            }
+        }
+    }
+
+    // Arrows move over a menu's rows; Escape closes it.
+    function menuKeys(e, menu, close) {
+        var rows = Array.prototype.slice.call(menu.querySelectorAll('button:not([disabled])'));
+        var at = rows.indexOf(document.activeElement);
+
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+        } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) {
+            e.preventDefault();
+            rows[(at + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length].focus();
+        }
+    }
+
+    function attach(how) {
+        if (!attachRoom()) {
+            toast(esc(t('attach_full', { n: cfg.attachMax || 6 })), 'warning');
+            return;
+        }
+
+        if (how === 'upload') {
+            el.file.click();
+            return;
+        }
+
+        window.pgPicker.open(how === 'folder' ? { kind: 'file', folders: true } : { kind: 'file', multiple: true }).then(function (picked) {
+            var list = !picked ? [] : (how === 'folder' ? [{ kind: 'folder', id: picked.folder }] : [].concat(picked).map(function (item) { return { kind: 'file', id: item.id }; }));
+
+            return Promise.all(list.slice(0, attachRoom()).map(function (entry) {
+                return post('ai_attach_check', entry).then(function (resp) { add(resp.attachment); }, function (err) {
+                    toast(esc(problem(err)), 'error', 8000);
+                });
+            }));
+        }).then(function () { el.input.focus(); });
+    }
+
+    function add(item) {
+        if (!item || state.attachments.some(function (a) { return a.kind === item.kind && a.id === item.id; })) {
+            return;
+        }
+
+        state.attachments.push(item);
+        drawChips();
+    }
+
+    // "Upload a file": into the design's folder, made at the first upload,
+    // through the picker's own upload, which keeps the File Manager's rules.
+    function upload(files) {
+        files = files.slice(0, attachRoom());
+
+        if (!files.length) {
+            return;
+        }
+
+        var c = pickerConf();
+        var waiting = files.map(function (file) { return { kind: 'file', id: 0, name: file.name, uploading: true }; });
+
+        waiting.forEach(function (w) { state.attachments.push(w); });
+        drawChips();
+
+        var drop = function (w) {
+            var i = state.attachments.indexOf(w);
+
+            if (i >= 0) {
+                state.attachments.splice(i, 1);
+            }
+        };
+
+        post('ai_attach_folder', { page_id: state.pageId }).then(function (resp) {
+            var chain = Promise.resolve();
+
+            files.forEach(function (file, i) {
+                chain = chain.then(function () {
+                    return sendFile(c, file, resp.folder).then(function (item) {
+                        return post('ai_attach_check', { kind: 'file', id: item.id });
+                    }).then(function (checked) {
+                        var at = state.attachments.indexOf(waiting[i]);
+
+                        if (at >= 0) {
+                            state.attachments[at] = checked.attachment;
+                        }
+                    }, function (err) {
+                        drop(waiting[i]);
+                        toast(esc(file.name + ': ' + (err && err.message ? err.message : problem(err))), 'error', 8000);
+                    }).then(drawChips);
+                });
+            });
+
+            return chain;
+        }).catch(function (err) {
+            waiting.forEach(drop);
+            drawChips();
+            toast(esc(problem(err)), 'error', 8000);
+        });
+    }
+
+    function sendFile(c, file, folder) {
+        return new Promise(function (resolve, reject) {
+            var xhr = new XMLHttpRequest(), data = new FormData();
+
+            data.append('token', c.token || '');
+            data.append('file', file, file.name);
+            xhr.open('POST', c.endpoint + '?kind=file&request=upload&folder=' + encodeURIComponent(folder));
+            xhr.setRequestHeader('Accept', 'application/json');
+            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+            xhr.addEventListener('load', function () {
+                var body = {};
+
+                try { body = JSON.parse(xhr.responseText) || {}; } catch (e) { body = {}; }
+
+                if (xhr.status === 200 && body.item) {
+                    resolve(body.item);
+                } else {
+                    reject(new Error(body.error || t('attach_failed')));
+                }
+            });
+            xhr.addEventListener('error', function () { reject(new Error(t('attach_failed'))); });
+            xhr.send(data);
+        });
+    }
+
+    // Chips: in the box with a way to take each out, over the person's
+    // words without one.
+    function chipsHtml(list, removable) {
+        if (!list.length) {
+            return '';
+        }
+
+        return '<div class="sd-ai-atts">' + list.map(function (a, i) {
+            var lead = a.uploading ? '<span class="sd-ai-att-spin" aria-hidden="true"></span>'
+                : (a.kind === 'folder' ? '<span class="bi bi-folder2" aria-hidden="true"></span>'
+                    : (a.thumb ? '<img class="sd-ai-att-th" src="' + esc(a.thumb) + '" alt="">' : '<span class="bi ' + (a.picture ? 'bi-file-earmark-image' : 'bi-file-earmark') + '" aria-hidden="true"></span>'));
+            var more = a.uploading ? ' <em>· ' + esc(t('attach_uploading')) + '</em>'
+                : (a.kind === 'folder' ? ' <em>· ' + esc(a.count === 1 ? t('attach_one_file') : t('attach_files', { n: a.count })) + '</em>' : '');
+
+            return '<span class="sd-ai-att" title="' + esc(a.name) + '">' + lead + '<span class="sd-ai-att-name">' + esc(a.name) + '</span>' + more +
+                (removable && !a.uploading ? '<button type="button" class="sd-ai-att-x" data-unattach="' + i + '" aria-label="' + esc(t('attach_remove', { name: a.name })) + '"><span class="bi bi-x-lg" aria-hidden="true"></span></button>' : '') +
+                '</span>';
+        }).join('') + '</div>';
+    }
+
+    function drawChips() {
+        if (!el.chips) {
+            return;
+        }
+
+        el.chips.innerHTML = chipsHtml(state.attachments, true);
+        el.chips.hidden = !state.attachments.length;
+        el.form.classList.toggle('sd-ai-waiting-upload', state.attachments.some(function (a) { return a.uploading; }));
     }
 
     function agentMenu(on) {
@@ -649,11 +897,17 @@
             return;
         }
 
+        // A chip still being uploaded has no file yet: Send waits for it.
+        if (state.attachments.some(function (a) { return !a.id; })) {
+            return;
+        }
+
         ask({
             scope: state.scope,
             node_id: tgt ? tgt.id : '',
             agent: state.agent,
-            prompt: prompt
+            prompt: prompt,
+            attachments: state.attachments.map(function (a) { return { kind: a.kind, id: a.id }; })
         }, true);
     }
 
@@ -673,6 +927,8 @@
             if (fromBox) {
                 el.input.value = '';
                 el.form.classList.remove('sd-ai-typed');
+                state.attachments = [];
+                drawChips();
             }
 
             state.requests.forEach(function (r) {
@@ -1298,6 +1554,7 @@
             (req.node_id ? '<span class="sd-ai-badge sd-ai-badge-muted" title="' + esc(req.node_id) + '"><span class="bi bi-bounding-box" aria-hidden="true"></span></span>' : '') +
             '<span class="sd-ai-time">' + esc(day(req.created_at)) + '</span>' +
             '</div>' +
+            chipsHtml(req.attachments || [], false) +
             '<div class="sd-ai-prompt">' + esc(req.prompt) + '</div>';
 
         if (req.context && req.context.summarised) {

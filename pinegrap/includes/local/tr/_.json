@@ -705,6 +705,7 @@
     "{n} collections have no record page in this design and are not listed.": "{n} koleksiyonun bu tasarımda kayıt sayfası yok, listelenmedi.",
     "{n} elements left out.": "{n} öğe dışarıda bırakıldı.",
     "{n} fields": "{n} alan",
+    "{n} files": "{n} dosya",
     "{n} files · at most {size} per file": "{n} dosya · dosya başına en çok {size}",
     "{n} frames": "{n} kare",
     "{n} groups": "{n} grup",

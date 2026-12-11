@@ -54,6 +54,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
 // The work's list of a request: its lines, a stopped request's transcript.
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai_work.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai_context.php');
+// The files and folders a request carries from the writing box's "+".
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
 
 /** The most operations one proposal may carry. */
 define('PG_DESIGN_AI_MAX_OPS', 40);
@@ -3623,7 +3625,9 @@ function pg_design_ai_ask_scope($scope, $node_id)
  *                    agent (claude | ai), prompt, tree_json (the tab's tree
  *                    right now); continues (a stopped request taken up) with
  *                    mode go_on (its list and transcript go along, its words
- *                    are asked again) or again (asked afresh)
+ *                    are asked again) or again (asked afresh);
+ *                    attachments [{kind file|folder, id}] (a request taken
+ *                    up without any keeps those of the one it takes up)
  * @return array ok, error, request (pg_design_ai_request_present())
  */
 function pg_design_ai_ask($user, $args)
@@ -3724,6 +3728,19 @@ function pg_design_ai_ask($user, $args)
         return $fail(lang('The page could not be read.'));
     }
 
+    // What the "+" attached is asked again as the picker answers now.
+    $attach_input = $args['attachments'] ?? array();
+
+    if (($continues > 0) && !pg_design_ai_attach_wanted($attach_input)) {
+        $attach_input = (array) pg_design_ai_work_read($continues)['attachments'];
+    }
+
+    $attached = pg_design_ai_attach_resolve($user, $attach_input);
+
+    if (!$attached['ok']) {
+        return $fail($attached['error']);
+    }
+
     $node_id = $scope['node_id'];
 
     if (($node_id !== '') && !pg_design_ai_node($tree, $node_id)) {
@@ -3761,6 +3778,15 @@ function pg_design_ai_ask($user, $args)
 
     if ($continues > 0) {
         pg_design_ai_work_take_up($id, $continues, $mode);
+    }
+
+    if ($attached['attachments']) {
+        $list = $attached['attachments'];
+        pg_design_ai_work_change($id, function ($work) use ($list) {
+            $work['attachments'] = $list;
+
+            return $work;
+        });
     }
 
     // Claude runs in its own cloud: the routine is started now. Pinegrap AI
@@ -4942,7 +4968,7 @@ function pg_design_ai_ws_action($viewer, $action, $id)
 /**
  * The editor's AI calls. Answers the array api.php sends back as JSON.
  *
- * @param string $sub     ai_state | ai_ask | ai_status | ai_apply | ai_apply_page | ai_dismiss |
+ * @param string $sub     ai_state | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_dismiss |
  *                        ai_cancel | ai_compress | ai_set | ai_set_apply | ai_set_revert
  * @param array  $request the decoded request body
  * @param array  $user
@@ -4983,9 +5009,29 @@ function pg_design_ai_panel($sub, $request, $user)
                 'tree_json' => (string) ($request['tree_json'] ?? ''),
                 'continues' => (int) ($request['continues'] ?? 0),
                 'mode'      => (string) ($request['mode'] ?? ''),
+                'attachments' => (isset($request['attachments']) && is_array($request['attachments'])) ? $request['attachments'] : array(),
             ));
 
             return $asked['ok'] ? array('status' => 'success', 'request' => $asked['request']) : $error($asked['error']);
+
+        // "Upload a file": the design's folder the file goes into, made at
+        // the first upload; the file itself goes through the picker's
+        // upload (picker.php).
+        case 'ai_attach_folder':
+            $folder = pg_design_ai_attach_folder($user, (int) ($request['page_id'] ?? 0));
+
+            return $folder['ok'] ? array('status' => 'success', 'folder' => $folder['folder'], 'name' => $folder['name']) : $error($folder['error']);
+
+        // A file or folder the picker gave, as a chip: refused when the
+        // request could not carry it.
+        case 'ai_attach_check':
+            $attached = pg_design_ai_attach_resolve($user, array(array('kind' => (string) ($request['kind'] ?? ''), 'id' => (int) ($request['id'] ?? 0))));
+
+            if (!$attached['ok'] || !$attached['attachments']) {
+                return $error($attached['ok'] ? lang('This cannot be attached.') : $attached['error']);
+            }
+
+            return array('status' => 'success', 'attachment' => pg_design_ai_attach_present($attached['attachments'])[0]);
 
         case 'ai_status':
             $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0));
@@ -7201,6 +7247,7 @@ function pg_design_ai_editor_config($user)
         'ready'       => pg_design_ai_ready(),
         'proposal'    => isset($_GET['ai_proposal']) ? max(0, (int) $_GET['ai_proposal']) : 0,
         'settingsUrl' => $base . pg_settings_workspace_link('ws-claude'),
+        'attachMax'   => PG_DESIGN_AI_ATTACH_MAX,
         'text'        => array(
             'title'          => lang('Assistant'),
             // The scope: what a request may touch, and the line under it.
@@ -7241,6 +7288,17 @@ function pg_design_ai_editor_config($user)
             'today'            => lang('Today'),
             'month'            => lang('This month'),
             'tokens'           => lang('{n} tokens'),
+            // The "+" of the writing box and the chips of what it attached.
+            'attach'           => lang('Add a file or folder'),
+            'attach_upload'    => lang('Upload a file'),
+            'attach_file'      => lang('Choose a file'),
+            'attach_folder'    => lang('Choose a folder'),
+            'attach_remove'    => lang('Take out {name}'),
+            'attach_files'     => lang('{n} files'),
+            'attach_one_file'  => lang('1 file'),
+            'attach_full'      => lang('A request carries at most {n} files and folders.'),
+            'attach_uploading' => lang('Uploading…'),
+            'attach_failed'    => lang('The upload failed.'),
             'placeholder'    => lang('Describe the change…'),
             'send'           => lang('Send'),
             'sending'        => lang('Sending…'),
