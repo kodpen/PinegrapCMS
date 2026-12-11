@@ -228,6 +228,81 @@ function ws_wtable_reach_through($viewer, $table, $allowed)
 }
 
 /**
+ * The other table each lookup and rollup of a table reads. Pure.
+ *
+ * @param array $columns column id => column
+ * @return array column id => table id
+ */
+function ws_wtable_joined_tables($columns)
+{
+    $out = array();
+
+    foreach (ws_wtable_lookups($columns) as $column_id => $lookup) {
+        $out[(string) $column_id] = (int) $lookup['table'];
+    }
+
+    foreach (ws_wtable_rollups($columns) as $column_id => $rollup) {
+        $out[(string) $column_id] = (int) $rollup['table'];
+    }
+
+    return $out;
+}
+
+/**
+ * Rows with the cells of some columns emptied. Pure.
+ *
+ * @param array[]  $rows       each with cells by column id
+ * @param string[] $column_ids
+ * @return array[]
+ */
+function ws_wtable_joined_cells_cleared($rows, $column_ids)
+{
+    foreach ((array) $rows as $index => $row) {
+        foreach ((array) $column_ids as $column_id) {
+            if (array_key_exists((string) $column_id, (array) ($row['cells'] ?? array()))) {
+                $rows[$index]['cells'][(string) $column_id] = null;
+            }
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * Rows whose lookups and rollups are emptied where the other table reaches
+ * the person only through a channel $allowed refuses: worked out for the
+ * person (ws_wtable_joined_fill()), they would carry to an application kept
+ * out of that channel (Claude, Pinegrap AI) what the table itself is kept
+ * from it (ws_wtable_reach_through()).
+ *
+ * @param array    $viewer
+ * @param array    $columns column id => column
+ * @param array[]  $rows    joined
+ * @param callable $allowed channel id => the person reads it and the
+ *                          application may be there
+ * @return array[]
+ */
+function ws_wtable_joined_reach_clear($viewer, $columns, $rows, $allowed)
+{
+    $reached = array();
+    $out = array();
+
+    foreach (ws_wtable_joined_tables($columns) as $column_id => $table_id) {
+        if (!array_key_exists($table_id, $reached)) {
+            $table = ws_wtable($table_id);
+            $access = ws_wtable_access($viewer, $table);
+            $reached[$table_id] = ($access !== '') && ws_wtable_reach_through($viewer, array('access' => $access) + $table, $allowed);
+        }
+
+        if (!$reached[$table_id]) {
+            $out[] = (string) $column_id;
+        }
+    }
+
+    return empty($out) ? $rows : ws_wtable_joined_cells_cleared($rows, $out);
+}
+
+/**
  * One share of a table.
  *
  * @param int $table_id

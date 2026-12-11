@@ -508,7 +508,9 @@ function ws_record_ai_cells($columns, $cells, $short, $targets = array())
 }
 
 /**
- * Rows read for the asker: formulas, lookups and rollups worked out.
+ * Rows read for the asker: formulas, lookups and rollups worked out; a
+ * lookup or rollup of a table that reaches the asker only through a
+ * channel closed to the assistant is left empty.
  *
  * @param array   $asker
  * @param array   $columns
@@ -524,7 +526,12 @@ function ws_record_ai_rows_out($asker, $columns, $records)
         $rows[] = ws_wtable_row_out($record, $columns, $bound);
     }
 
-    return function_exists('ws_wtable_joined_fill') ? ws_wtable_joined_fill($asker, $columns, $rows) : $rows;
+    if (!function_exists('ws_wtable_joined_fill')) {
+        return $rows;
+    }
+
+    // A lookup or rollup of a table kept from the assistant stays empty.
+    return ws_wtable_joined_reach_clear($asker, $columns, ws_wtable_joined_fill($asker, $columns, $rows), ws_record_ai_channel_test($asker));
 }
 
 /**

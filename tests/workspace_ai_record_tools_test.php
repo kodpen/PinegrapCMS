@@ -208,6 +208,31 @@ function test_workspace_ai_record_tools_status_labels()
 	pg_assert_contains('ws_record_ai_cells_labelled(', $search);
 }
 
+// A lookup or a rollup reads another table: its cells are emptied when that
+// table reaches the asker only through a channel closed to the assistant,
+// as the table itself would be kept out, for Pinegrap AI and for Claude.
+function test_workspace_ai_record_tools_joined_reach()
+{
+	$columns = array(
+		'1' => array('id' => 1, 'type' => 'row', 'options' => array('table' => 40)),
+		'2' => array('id' => 2, 'type' => 'lookup', 'options' => array('link' => 1, 'column' => 5)),
+		'3' => array('id' => 3, 'type' => 'rollup', 'options' => array('table' => 41, 'link' => 9, 'op' => 'count')),
+		'4' => array('id' => 4, 'type' => 'text', 'options' => array()),
+	);
+
+	pg_assert_same(array('2' => 40, '3' => 41), ws_wtable_joined_tables($columns));
+
+	$rows = array(array('id' => 8, 'cells' => array('1' => 12, '2' => 'secret', '3' => 4, '4' => 'mine')));
+	$cleared = ws_wtable_joined_cells_cleared($rows, array('2'));
+	pg_assert_same(null, $cleared[0]['cells']['2']);
+	pg_assert_same(4, $cleared[0]['cells']['3']);
+	pg_assert_same('mine', $cleared[0]['cells']['4']);
+
+	pg_assert_contains('ws_wtable_joined_reach_clear(', workspace_ai_record_tools_source('includes/workspace/record_ai.php', 'ws_record_ai_rows_out'), 'Pinegrap AI');
+	pg_assert_contains('ws_wtable_joined_reach_clear(', workspace_ai_record_tools_source('includes/workspace/api_wtables.php', 'ws_api_wtable_rows_present'), 'Claude through the API');
+	pg_assert_contains('ws_wtable_reach_through(', workspace_ai_record_tools_source('includes/workspace/wtable_shares.php', 'ws_wtable_joined_reach_clear'));
+}
+
 // A search answer holds at most 20 rows; a note's text is capped.
 function test_workspace_ai_record_tools_caps()
 {
