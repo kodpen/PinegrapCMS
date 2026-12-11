@@ -37,7 +37,7 @@ function test_product_group_load_more_skips_rows_already_shown()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 
-	pg_assert_contains('input[name=\\"products[]\\"][value=\\"', $js, 'a returned product is looked up by its tick box, not its row id');
+	pg_assert_contains('productBoxes().filter("[value=\\"" + id + "\\"]")', $js, 'a returned product is looked up by its tick box, not its row id');
 	pg_assert_contains('$rows = $rows.filter(function() {', $js, 'rows already in the table are dropped before they are added');
 }
 

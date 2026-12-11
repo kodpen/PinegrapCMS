@@ -41912,6 +41912,42 @@ textarea.pg-campaign-text {
   padding: 12px 14px;
   border-top: 1px solid var(--pg-border-color-translucent);
 }
+/* Create and Edit Product Group, "Products to Include": the search and the
+   All / Chosen switch over the table, the chosen products as tags under
+   them; on a phone the search takes the line. The one column never grows
+   past the card for a long tag. */
+.pg-group-pick-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.pg-group-pick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pg-group-pick-search {
+  width: 260px;
+  max-width: 100%;
+}
+.pg-group-pick-tags {
+  margin: 0;
+}
+/* A long product name is cut with an ellipsis inside its tag (the whole
+   name is the tag's title), so a tag never runs past the card. */
+.pg-group-pick-tags > .ws-bar-tag {
+  max-width: 100%;
+}
+.pg-group-pick-tag-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 575.98px) {
+  .pg-group-pick-search {
+    width: 100%;
+  }
+}
 /* A phone: the table scrolls sideways, so the sides are 8 px, a cell
    keeps at least 6rem but the tight ones, and a text cell (a name, a
    short description) 10rem, so a three-word name wraps to two lines at

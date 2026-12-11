@@ -36,6 +36,27 @@ function pg_product_group_form_unselected_order_sql()
 }
 
 /**
+ * The search the "Products to Include" card sends (get_unselected_products
+ * with q): the typed text as plain text in the product's name, '' when
+ * nothing is typed. At most 100 characters are read.
+ *
+ * @param mixed $q
+ * @return string an SQL condition starting with " AND", or ''
+ */
+function pg_product_group_form_search_sql($q)
+{
+    $q = is_string($q) ? trim($q) : '';
+
+    if ($q === '') {
+        return '';
+    }
+
+    $like = "'%" . e(escape_like(mb_substr($q, 0, 100))) . "%'";
+
+    return ' AND name LIKE ' . $like;
+}
+
+/**
  * The table rows of products offered for the group (not in it yet): ticked
  * off, no sort order.
  *
@@ -85,7 +106,7 @@ function pg_product_group_form_row($item, $in_group, $image_cell)
     $status_class = ($item['enabled'] == 1) ? 'fg-success' : 'fg-danger';
 
     if ($is_product) {
-        $checkbox = '<input class="check pg-checkbox" type="checkbox" name="products[]"' . ($in_group ? ' checked="checked"' : '') . ' value="' . $id . '" aria-label="' . h(lang(array('string' => 'Select {var:1}', 'vars' => array($item['name'])))) . '" />';
+        $checkbox = '<input class="check pg-checkbox" type="checkbox" name="products[]"' . ($in_group ? ' checked="checked"' : '') . ' value="' . $id . '" data-name="' . h($item['name']) . '" aria-label="' . h(lang(array('string' => 'Select {var:1}', 'vars' => array($item['name'])))) . '" />';
         $edit_url = 'edit_product.php?id=' . $id;
         $price = '<td class="text-end pg-tabular" data-sort="' . h((string) $item['price']) . '">' . prepare_amount($item['price']) . '</td>';
     } else {
@@ -344,10 +365,35 @@ function pg_product_group_form_layout($parts)
  */
 function pg_product_group_form_products_card($form)
 {
+    $search_id = $form['table_id'] . '_search';
+
+    // What the search line and the chosen tags say; {n}, {q} and {name} are
+    // filled in by the script.
+    $words = array(
+        'shown' => lang(array('string' => '{var:1} products shown', 'vars' => array('{n}'))),
+        'none' => lang(array('string' => 'No product matches “{var:1}”.', 'vars' => array('{q}'))),
+        'none_chosen' => lang('No product is chosen yet. Tick a product in All to include it.'),
+        'remove' => lang(array('string' => 'Remove {var:1} from the group', 'vars' => array('{name}'))),
+        'more' => lang(array('string' => '{var:1} more', 'vars' => array('{n}'))),
+        'searching' => lang('Searching…'),
+    );
+
     return '
                         <div class="col-12">
                             <div class="card pg-card mb-7' . $form['card_class'] . '">
-                                <h2 class="card-header bg-reset border-0 pg-title-section">' . $form['title'] . '</h2>
+                                <div class="card-header bg-reset border-0 pg-group-pick-head">
+                                    <h2 class="pg-title-section mb-0">' . $form['title'] . '</h2>
+                                    <p class="pg-text-2 mb-0">' . h(lang('Tick the products this group holds. Search finds a product by name; Chosen shows only the ticked ones.')) . '</p>
+                                    <div class="pg-group-pick-bar">
+                                        <label class="pg-input pg-input-sm pg-group-pick-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" id="' . $search_id . '" placeholder="' . h(lang('Search products by name')) . '" aria-label="' . h(lang('Search products by name')) . '" aria-controls="' . $form['table_id'] . '" autocomplete="off" /></label>
+                                        <div class="pg-seg" role="group" aria-label="' . h(lang('Which products to show')) . '">
+                                            <button type="button" class="pg-seg-item" aria-pressed="true" data-pg-group-pick-view="all">' . h(lang('All')) . '</button>
+                                            <button type="button" class="pg-seg-item" aria-pressed="false" data-pg-group-pick-view="chosen">' . h(lang('Chosen')) . ' <em class="pg-seg-count" data-pg-group-pick-count>0</em></button>
+                                        </div>
+                                    </div>
+                                    <div class="ws-bar-tags pg-group-pick-tags" role="list" aria-label="' . h(lang('Chosen products')) . '" data-pg-group-pick-tags hidden></div>
+                                    <p class="visually-hidden" role="status" aria-live="polite" data-pg-group-pick-status></p>
+                                </div>
                                 <div class="card-body p-0 position-relative">
                                     <div class="table-responsive">
                                     <table id="' . $form['table_id'] . '" class="table table-hover mb-0 pg-embedded-table" data-pg-sort>
@@ -366,6 +412,7 @@ function pg_product_group_form_products_card($form)
                                         <tbody>' . $form['rows'] . '</tbody>
                                     </table>
                                     </div>
+                                    <p class="pg-text-2 px-5 py-4 mb-0" data-pg-group-pick-empty hidden></p>
                                 </div>
                                 ' . ($form['total_unselected'] > $form['loaded'] ? '
                                 <div class="pg-embedded-table-foot">
@@ -378,28 +425,206 @@ function pg_product_group_form_products_card($form)
                         <script>
                         (function() {
                             var loadedOffset = ' . (int) $form['loaded'] . ';
+                            var moreToLoad = ' . (((int) $form['total_unselected'] > (int) $form['loaded']) ? 'true' : 'false') . ';
+                            var words = ' . json_encode($words) . ';
                             var $productsTable = $("#' . $form['table_id'] . '");
+                            var $card = $productsTable.closest(".card");
+                            var $search = $("#' . $search_id . '");
+                            var $tags = $card.find("[data-pg-group-pick-tags]");
+                            var $count = $card.find("[data-pg-group-pick-count]");
+                            var $status = $card.find("[data-pg-group-pick-status]");
+                            var $empty = $card.find("[data-pg-group-pick-empty]");
+                            var view = "all";
+                            var query = "";
+                            var tagLimit = 12;
+
+                            function productBoxes() {
+                                return $productsTable.find("tbody input[name=\"products[]\"]");
+                            }
+
+                            // The name a search looks in.
+                            function rowText(row) {
+                                return $(row).children("td.chart_label").text().toLowerCase();
+                            }
+
+                            // Shows the rows the search and All / Chosen leave; a child
+                            // group (no tick box) counts as chosen. Load More only makes
+                            // sense on All with no search: the search asks the server.
+                            function applyFilter() {
+                                var q = query.toLowerCase();
+                                var shown = 0;
+                                $productsTable.children("tbody").children("tr").each(function() {
+                                    var box = $(this).find("input[name=\"products[]\"]")[0];
+                                    var chosen = box ? box.checked : true;
+                                    var visible = ((view === "all") || chosen) && (!q || (rowText(this).indexOf(q) !== -1));
+                                    $(this).toggleClass("d-none", !visible);
+                                    if (visible) {
+                                        shown++;
+                                    }
+                                });
+                                $card.find(".pg-embedded-table-foot").toggleClass("d-none", (view !== "all") || (q !== ""));
+                                var emptyText = q ? words.none.replace("{q}", function() { return query; }) : ((view === "chosen") ? words.none_chosen : "");
+                                $empty.text(emptyText).prop("hidden", (shown > 0) || !emptyText);
+                                $status.text(shown ? words.shown.replace("{n}", shown) : emptyText);
+                            }
+
+                            // The chosen products as tags under the search, the first
+                            // twelve with an "x" each; "n more" opens Chosen.
+                            function renderChosen() {
+                                var $ticked = productBoxes().filter(":checked");
+                                $count.text($ticked.length);
+                                $tags.empty().prop("hidden", $ticked.length === 0);
+                                $ticked.slice(0, tagLimit).each(function() {
+                                    var name = $(this).attr("data-name") || "";
+                                    var label = words.remove.replace("{name}", function() { return name; });
+                                    $("<span class=\"ws-bar-tag\" role=\"listitem\"></span>").append($("<span class=\"pg-group-pick-tag-name\"></span>").attr("title", name).text(name)).append(
+                                        $("<button type=\"button\" class=\"ws-bar-tag-remove\"><i class=\"bi bi-x\" aria-hidden=\"true\"></i></button>")
+                                            .attr({ "title": label, "aria-label": label, "data-pg-group-pick-remove": this.value })
+                                    ).appendTo($tags);
+                                });
+                                if ($ticked.length > tagLimit) {
+                                    $("<button type=\"button\" class=\"pg-button pg-button-ghost pg-button-sm\" data-pg-group-pick-more></button>")
+                                        .text(words.more.replace("{n}", $ticked.length - tagLimit)).appendTo($tags);
+                                }
+                            }
+
+                            function setView(next) {
+                                view = next;
+                                $card.find("[data-pg-group-pick-view]").each(function() {
+                                    $(this).attr("aria-pressed", ($(this).attr("data-pg-group-pick-view") === view) ? "true" : "false");
+                                });
+                                applyFilter();
+                                syncSelectAll();
+                            }
 
                             // The rows hold form fields, so the table is a plain one
                             // (every row stays in the form); Select All ticks every
-                            // product box, rows loaded later included, and shows a
+                            // product box shown, rows loaded later included, and shows a
                             // mixed state while only some are ticked.
                             function syncSelectAll() {
-                                var $boxes = $productsTable.find("tbody .select-all input[type=checkbox]").not(":disabled");
+                                var $boxes = $productsTable.find("tbody tr:not(.d-none) .select-all input[type=checkbox]").not(":disabled");
                                 var ticked = $boxes.filter(":checked").length;
                                 $("#select_all")
                                     .prop("indeterminate", (ticked > 0) && (ticked < $boxes.length))
                                     .prop("checked", (ticked > 0) && (ticked === $boxes.length));
-                                $boxes.each(function() { $(this).closest("tr").toggleClass("selected", this.checked); });
+                                productBoxes().each(function() { $(this).closest("tr").toggleClass("selected", this.checked); });
                                 // Modify Selected in the bar shows only while a product is
                                 // ticked; the property as well, so it is not reached by Tab.
-                                $(".enable-on-selected button").toggleClass("disabled", ticked === 0).prop("disabled", ticked === 0);
+                                var anyTicked = productBoxes().filter(":checked").length > 0;
+                                $(".enable-on-selected button").toggleClass("disabled", !anyTicked).prop("disabled", !anyTicked);
+                                renderChosen();
                             }
                             $productsTable.on("change", "#select_all", function() {
-                                $productsTable.find("tbody .select-all input[type=checkbox]").not(":disabled").prop("checked", this.checked);
+                                $productsTable.find("tbody tr:not(.d-none) .select-all input[type=checkbox]").not(":disabled").prop("checked", this.checked);
                                 syncSelectAll();
                             });
                             $productsTable.on("change", "tbody .select-all input[type=checkbox]", syncSelectAll);
+
+                            $card.on("click", "[data-pg-group-pick-view]", function() {
+                                setView($(this).attr("data-pg-group-pick-view"));
+                            });
+                            $card.on("click", "[data-pg-group-pick-more]", function() {
+                                setView("chosen");
+                                $card.find("[data-pg-group-pick-view=\"chosen\"]").trigger("focus");
+                            });
+                            // An "x" unticks its product; focus goes to the next tag, else
+                            // to the search.
+                            $card.on("click", "[data-pg-group-pick-remove]", function() {
+                                var index = $tags.find("[data-pg-group-pick-remove]").index(this);
+                                productBoxes().filter("[value=\"" + $(this).attr("data-pg-group-pick-remove") + "\"]").prop("checked", false);
+                                syncSelectAll();
+                                applyFilter();
+                                var $next = $tags.find("[data-pg-group-pick-remove]").eq(index);
+                                ($next.length ? $next : $search).trigger("focus");
+                            });
+
+                            // Adds rows a Load More page or a search brought; a product
+                            // already in the table is not added again. The tick box is the
+                            // key: a selected child group row uses its group id as the row
+                            // id, which can equal a product id.
+                            function appendRows(html) {
+                                var $rows = html ? $(html).filter("tr") : $();
+                                $rows = $rows.filter(function() {
+                                    var id = $(this).find("input[name=\"products[]\"]").val();
+                                    return !id || !productBoxes().filter("[value=\"" + id + "\"]").length;
+                                });
+                                if ($rows.length) {
+                                    $productsTable.children("tbody").append($rows);
+
+                                    // Immediately resolve lazy images in loaded rows (they are on-demand anyway).
+                                    $rows.find("img.lazy").each(function() {
+                                        var src = $(this).data("src");
+                                        if (src) {
+                                            $(this).attr("src", src).removeClass("lazy");
+                                        }
+                                    });
+
+                                    if (typeof pgInitInjected === "function") {
+                                        pgInitInjected($rows);
+                                    }
+                                }
+                                applyFilter();
+                                syncSelectAll();
+                                return $rows;
+                            }
+
+                            // Typing filters the rows in the table at once; while products
+                            // are still to load, the server is asked for the matches after
+                            // a pause, and a stale answer is dropped.
+                            var searchTimer = null;
+                            var searchSeq = 0;
+                            function serverSearch() {
+                                var seq = ++searchSeq;
+                                var q = query;
+                                if (!moreToLoad || (q.length < 2)) {
+                                    return;
+                                }
+                                $status.text(words.searching);
+                                $.ajax({
+                                    url: "api.php",
+                                    type: "POST",
+                                    contentType: "application/json",
+                                    dataType: "json",
+                                    data: JSON.stringify({
+                                        action: "get_unselected_products",
+                                        product_group_id: ' . (int) $form['product_group_id'] . ',
+                                        q: q
+                                    }),
+                                    success: function(response) {
+                                        if ((seq !== searchSeq) || !(response && response.status === "success")) {
+                                            applyFilter();
+                                            return;
+                                        }
+                                        appendRows(response.rows);
+                                    },
+                                    error: function() {
+                                        if (seq === searchSeq) {
+                                            applyFilter();
+                                        }
+                                    }
+                                });
+                            }
+                            $search.on("input", function() {
+                                query = $.trim(this.value);
+                                applyFilter();
+                                syncSelectAll();
+                                clearTimeout(searchTimer);
+                                searchTimer = setTimeout(serverSearch, 300);
+                            });
+                            // Enter searches at once and never submits the form; Escape
+                            // empties the search.
+                            $search.on("keydown", function(event) {
+                                if (event.key === "Enter") {
+                                    event.preventDefault();
+                                    clearTimeout(searchTimer);
+                                    serverSearch();
+                                } else if ((event.key === "Escape") && this.value) {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    $(this).val("").trigger("input");
+                                }
+                            });
+
                             syncSelectAll();
                             var loadMoreBusy = false;
 
@@ -442,35 +667,12 @@ function pg_product_group_form_products_card($form)
                                             return;
                                         }
 
-                                        var $table = $productsTable;
-                                        var $rows = response.rows ? $(response.rows).filter("tr") : $();
-                                        // A product already in the table is not added again. The tick
-                                        // box is the key: a selected child group row uses its group id
-                                        // as the row id, which can equal a product id.
-                                        $rows = $rows.filter(function() {
-                                            var id = $(this).find("input[name=\"products[]\"]").val();
-                                            return !id || !$table.find("input[name=\"products[]\"][value=\"" + id + "\"]").length;
-                                        });
-                                        if ($rows.length) {
-                                            $table.children("tbody").append($rows);
-                                            syncSelectAll();
-
-                                            // Immediately resolve lazy images in loaded rows (they are on-demand anyway).
-                                            $rows.find("img.lazy").each(function() {
-                                                var src = $(this).data("src");
-                                                if (src) {
-                                                    $(this).attr("src", src).removeClass("lazy");
-                                                }
-                                            });
-
-                                            if (typeof pgInitInjected === "function") {
-                                                pgInitInjected($rows);
-                                            }
-                                        }
+                                        var $rows = appendRows(response.rows);
 
                                         loadedOffset += parseInt(response.loaded, 10) || 0;
                                         loadMoreBusy = false;
                                         if (!response.has_more) {
+                                            moreToLoad = false;
                                             $btn.closest(".pg-embedded-table-foot").hide();
                                         } else {
                                             loadMoreRestore($btn);
