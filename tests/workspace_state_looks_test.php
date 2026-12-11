@@ -30,3 +30,15 @@ function test_workspace_task_card_priority_tones()
 	pg_assert_contains("(\$task['priority'] === 'urgent') ? 'pg-tone-rose' : 'pg-tone-amber'", $php, 'high and urgent have their own tones on the task card');
 	pg_assert_same(0, preg_match("/=== 'high'\) \? '<span class=\"pg-pill pg-tone-rose/", $php), 'high is not drawn in urgent\'s rose');
 }
+
+// The channel's state beside its name (pill() in workspace_status.js) keeps
+// only its icon on a phone; its name and tooltip still say the state.
+function test_workspace_status_pill_names_its_state()
+{
+	$js = workspace_state_looks_source('assets/js/workspace_status.js');
+	$css = workspace_state_looks_source('assets/css/backend.src.css');
+
+	pg_assert_contains('.ws-head-channel .ws-status-pill .ws-status-text {', $css, 'the word is hidden on a phone');
+	pg_assert_contains("node.title = state.label + ' · ' + h.t('st_pill_title');", $js, 'the tooltip starts with the state');
+	pg_assert_contains("node.setAttribute('aria-label', node.title);", $js, 'a screen reader hears the state when its word is hidden');
+}
