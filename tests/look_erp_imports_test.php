@@ -33,7 +33,6 @@ function look_erp_imports_test_files()
 		'erp_settings.php',
 		'erp_accounts_import.php',
 		'erp_export.php',
-		'erp_accountant.php',
 	);
 }
 
@@ -66,8 +65,6 @@ function test_erp_import_forms_are_their_cards()
 
 function test_erp_import_cards_outside_the_columns_take_the_recipe()
 {
-	$accountant = look_erp_imports_test_read('erp_accountant.php');
-	pg_assert_same(4, substr_count($accountant, '<div class="card pg-card my-7">'), 'the accountant pack\'s four cards are look cards');
 	pg_assert_same(2, substr_count(look_erp_imports_test_read('erp_accounts_import.php'), '<div class="card pg-card my-7">'), 'the import result\'s cards are look cards');
 	pg_assert_contains('<div class="card pg-card my-7">', look_erp_imports_test_read('erp_inbox_document.php'), 'the totals card is a look card');
 	pg_assert_true((bool) preg_match('#2xl:col-3 order-2">\s*<div class="position-sticky" style="top:3.3rem;">\s*<div class="card my-7">#', look_erp_imports_test_read('erp_accounts_import.php')), 'the upload step\'s side card sits in the column\'s box');

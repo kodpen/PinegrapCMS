@@ -9,7 +9,6 @@ description: Column-mapping grids (one small select per column of an uploaded fi
 - Architect (2026-11-15), channel 25 message 4637, in the look of #9704.
 
 ## Which other E5 cases stayed as they were?
-- The Accountant pack's "Packs" card stays in the full-width row under both columns: in the main column (857 px at 1440) a pack's row with its links needs 916 px and would scroll sideways (#9704).
 - Stock Count's Counted column is 6rem (a seven-digit count), so a product name takes at most two lines at 390 px; at 9rem a four-word name took four lines (#9704).
 
 Related: docs/memory/ui/look-edit-screens.md

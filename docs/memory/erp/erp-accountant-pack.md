@@ -9,8 +9,8 @@ description: ERP accountant pack (4.78): the shared xlsx writer, where the ZIP i
 - The build writes `with_cash` into the row's `summary` JSON; `erp_accountant_package_has_cash()` reads it (a row without it counts as carrying the tills). Without the cash right: no download, link or e-mail of such a pack; before, anyone with ERP access got them (#5733).
 - Building and a panel download are logged (audit trail). People see the period via `erp_profit_period_title()`; `erp_accountant_period_label()` is for file names. Sizes: `erp_accountant_size_text()`, KB below 1 MB (#5734, #5738).
 - Packs table full width; one send window (`erp_accountant_send_modal`) holds the address and both send buttons (#5737). The dates pick the range radio, the month picker the month one (#5735). `Lock` with no date is refused; only `unlock` lifts it (#5736).
-- Screen `erp_accountant.php`, gate `validate_erp_access($user, 'accountant')`: the read-only accountant builds and downloads; a link or an e-mail needs a user who may change things; the settings and the period lock (erp-period-lock.md) need the ERP settings right.
-- A refused settings save (Monthly on with no e-mail, an address `FILTER_VALIDATE_EMAIL` rejects) stores the post with `add_fields_to_session()`; the card redraws from the liveform (`$settings_form`). (#3553).
+- Screen `erp_accountant.php` (menu "Accountant", `erp-accountant-tabs.md`), gate `validate_erp_access($user, 'accountant')`: the read-only accountant builds and downloads; a link or e-mail needs a user who may change things; Settings (erp-period-lock.md) needs the ERP settings right.
+- A refused settings save (Monthly on with no e-mail, an address `FILTER_VALIDATE_EMAIL` rejects) keeps the post (`add_fields_to_session()`); the row redraws from `$settings_form`. (#3553).
 
 ## Which xlsx writer does a report use?
 - `erp_accountant_write_workbook($sheets, $path)`: several sheets, frozen bold heading with filters. A cell is a scalar typed by its column, or `['v' => value, 't' => type]` (`text`, `money`, `money_bold`, `date`, `int`, `number`, `bold`); money in currency units, dates as dates.

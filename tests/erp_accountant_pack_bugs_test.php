@@ -73,7 +73,7 @@ function test_erp_accountant_screen_guards()
 	pg_assert_contains('erp_profit_period_title(', $screen, 'the period is written for people');
 	pg_assert_false(strpos($screen, "/ 1048576") !== false, 'no bare MB division');
 	pg_assert_contains("check_field_error('accountant_email')", $screen, 'the refused address is marked');
-	pg_assert_contains('range_dates_fields', $screen, 'touching the dates picks the date range');
+	pg_assert_contains('id="erp_accountant_dates"', $screen, '"From - to" shows the two dates');
 
 	$download = erp_accountant_pack_bugs_source('erp_accountant_download.php');
 	pg_assert_false(strpos($download, "), 'ERP');") !== false, 'the link download is not logged as the ERP user');

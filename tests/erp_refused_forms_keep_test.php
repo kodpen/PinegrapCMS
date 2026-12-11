@@ -42,8 +42,8 @@ function test_erp_accountant_settings_refusal_keeps_choices()
 	pg_assert_contains('$liveform->get_field_value(\'accountant_monthly\')', $source, 'the Monthly switch reads the posted choice');
 	pg_assert_contains('$liveform->get_field_value(\'accountant_pdfs\')', $source, 'the PDFs switch reads the posted choice');
 	pg_assert_contains('name="accountant_email" value="\' . h($settings_form[\'email\']) . \'"', $source, 'the e-mail box draws from the kept settings');
-	pg_assert_contains('($settings_form[\'monthly\'] ? \' checked\' : \'\')', $source, 'the Monthly switch draws from the kept settings');
-	pg_assert_contains('($settings_form[\'pdfs\'] ? \' checked\' : \'\')', $source, 'the PDFs switch draws from the kept settings');
+	pg_assert_contains('$switch(\'accountant_monthly\', $settings_form[\'monthly\'],', $source, 'the Monthly switch draws from the kept settings');
+	pg_assert_contains('$switch(\'accountant_pdfs\', $settings_form[\'pdfs\'],', $source, 'the PDFs switch draws from the kept settings');
 	pg_assert_false(strpos($source, 'name="accountant_email" value="\' . h($settings[\'email\']) . \'"') !== false, 'the e-mail box no longer reads only the stored address');
 }
 
