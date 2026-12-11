@@ -380,3 +380,30 @@ function test_cart_quote_list_ends_long_names_in_the_cells_ellipsis()
 	pg_assert_contains("'<br><span class=\"small fg-secondary\">' . h(\$names) . '</span>'", $source, 'inline names');
 	pg_assert_false(strpos($source, '<div class="small fg-secondary text-wrap">') !== false, 'no block in the cell');
 }
+
+// A refused press on the link's page is said once. A quote cancelled, ordered
+// or expired between opening and pressing, a link no longer valid and a quote
+// of which nothing can be ordered already say why in the card; the warning
+// above the title repeated the same sentence. Only a refusal the card does
+// not show (a cart that took no line of an open quote) is a warning.
+function test_cart_quote_error_shown_only_when_the_card_does_not_say_it()
+{
+	$lines = array(array('name' => 'Chair', 'quantity' => 2));
+
+	pg_assert_false(pg_cart_quote_error_shown('', array('state' => 'open', 'lines' => $lines)), 'no error');
+	pg_assert_true(pg_cart_quote_error_shown('A gift card line holds at most 100 cards.', array('state' => 'open', 'lines' => $lines)), 'open quote, cart took nothing');
+
+	foreach (array('cancelled', 'ordered', 'expired', 'invalid') as $state) {
+		pg_assert_false(pg_cart_quote_error_shown('This cart quote can no longer be used.', array('state' => $state, 'lines' => array())), $state . ' says it in the card');
+	}
+
+	pg_assert_false(pg_cart_quote_error_shown('None of the products of this cart quote can be ordered now.', array('state' => 'open', 'lines' => array())), 'nothing to order says it in the card');
+}
+
+// The link's page warns only where pg_cart_quote_error_shown() lets it.
+function test_cart_quote_page_asks_before_warning()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/cart_quote.php');
+
+	pg_assert_contains('if (pg_cart_quote_error_shown($error, $view)) {', $source, 'the page asks');
+}
