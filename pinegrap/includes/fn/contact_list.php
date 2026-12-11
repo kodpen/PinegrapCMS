@@ -1192,7 +1192,7 @@ function pg_contact_list_hot_row($contact, $filter, $picture, $group_names, $rem
     $settings = pg_lead_settings();
     $visit = (int) ($contact['lead_last_visit'] ?? 0);
 
-    $actions = '<a class="pg-button pg-button-quiet pg-button-sm" href="' . $edit_url . '">' . h(lang('Open')) . '</a>';
+    $actions = '<a class="pg-button pg-button-quiet pg-button-sm" href="' . $edit_url . '">' . h(lang('Open it')) . '</a>';
 
     if ($remind) {
         $actions .= ' <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-remind="' . $id . '" data-pg-remind-name="' . h($name) . '"><i class="bi bi-alarm" aria-hidden="true"></i> ' . h(lang('Remind me')) . '</button>';
