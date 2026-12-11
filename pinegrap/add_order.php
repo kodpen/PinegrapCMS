@@ -79,8 +79,14 @@ if ($request === 'search_products') {
         add_order_json(array('results' => array()));
     }
     $like = escape(escape_like(mb_substr($q, 0, 100)));
+    // The columns pg_bundle_component_problem() reads too: the Bundle card
+    // of the product screen searches here and shows why a product cannot go
+    // in a bundle, rather than a save refused on an error page.
     $rows = db_items(
-        "SELECT id, name, short_description, inventory, inventory_quantity, backorder, price, taxable, tax_rate, gift_card
+        "SELECT id, name, short_description, inventory, inventory_quantity, backorder, price, taxable, tax_rate, gift_card,
+            selection_type, recurring, grant_private_access"
+            . (pg_bundles_ready() ? ', bundle' : '')
+            . (pg_schema_has('products', 'recycled') ? ', recycled' : '') . "
          FROM products
          WHERE enabled = '1'
            AND (name LIKE '%" . $like . "%' OR short_description LIKE '%" . $like . "%')
@@ -103,6 +109,8 @@ if ($request === 'search_products') {
             'price_text' => local_sale_money_text(local_sale_prices_net() ? (int) $row['price'] : (int) $row['price'] + pg_tax_apply_rate((int) $row['price'], $rate)),
             // Shown under the name instead of being added (a gift card).
             'refusal' => local_sale_product_refusal($row),
+            // Why the Bundle card cannot add it, '' when it can.
+            'component_refusal' => (($component = pg_bundle_component_problem($row)) !== '') ? lang($component) : '',
         );
     }
     add_order_json(array('results' => $results));

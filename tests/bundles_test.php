@@ -378,3 +378,25 @@ function test_bundle_sale_ref()
 	pg_assert_same('31', pg_bundle_sale_ref(array('order_id' => '31', 'order_number' => null)), 'no orders row: the id');
 	pg_assert_same('', pg_bundle_sale_ref(null), 'no line');
 }
+
+// The Bundle card's product search (add_order.php?request=search_products)
+// offered gift cards, bundles, donations and recurring products as if they
+// could go in; the save then ended on an error page that named no product.
+// The answer says why each such product is refused, and the card shows it
+// beside the product instead of adding a row.
+function test_bundle_card_search_says_why_a_product_is_refused()
+{
+	$search = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_order.php');
+	$start = strpos($search, "if (\$request === 'search_products') {");
+	$block = substr($search, $start, strpos($search, "if (\$request === 'search_customers')") - $start);
+
+	pg_assert_contains('selection_type, recurring, grant_private_access', $block, 'the columns the rule reads are selected');
+	pg_assert_contains("pg_bundles_ready() ? ', bundle' : ''", $block, 'the bundle flag once the step ran');
+	pg_assert_contains("'component_refusal' =>", $block, 'the answer says why');
+	pg_assert_contains('pg_bundle_component_problem($row)', $block, 'by the rule the save applies');
+
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_bundle.js');
+
+	pg_assert_contains('product.component_refusal', $script, 'the card reads it');
+	pg_assert_contains("refused.setAttribute('aria-disabled', 'true');", $script, 'and offers the product as not addable');
+}
