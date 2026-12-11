@@ -1034,6 +1034,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-66.md: What changes in the # list and for Ctrl+F? (owner, 2026-12-09, his direct word)
 - decisions-made-workspace-67.md: Who may be asked in a channel shared with a guest? (owner, 2026-12-09, his direct word to the architect)
 - decisions-made-workspace-68.md: Are a card's cover and labels reached from the card? (owner, 2026-12-11, agent channel poll 107, message 1668)
+- decisions-made-workspace-69.md: Is the task window built again? (owner, 2026-12-12, agent channel poll 109, message 1695)
 - decisions-made-workspace-7.md: How is an agent keyed, and what is a channel's memory? (owner, 2026-11-06)
 - decisions-made-workspace-7.md: May an agent edit or delete its messages in an agent channel?
 - decisions-made-workspace-7.md: How far may an unattended flow act in an agent's name?

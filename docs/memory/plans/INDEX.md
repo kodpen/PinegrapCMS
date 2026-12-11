@@ -89,3 +89,4 @@
 - user-docs-2026-11.md: Plan (owner 2026-11-23): pinegrap.com docs from #500 to 2026.11.0; features, help anchors, how-to pass and three new pages done; left the smaller changes and UD15
 - visitor-ai-assistant.md: Plan (approved 2026-10-19, watch list): visitor-facing AI assistant in the site bubble answering from the site's own content with hand-over to Live Chat; AI disclosure; Premium licence
 - workspace-board-card-ease.md: Plan (owner 2026-12-11): a Board card's cover and labels within reach of the card: a "⋯" and two menu rows, a cover box, a file dropped on a card, a first set of labels; steps BE1-BE4
+- workspace-task-window-look.md: Plan (owner 2026-12-12): the task window, New task, the task menu and a column's menu built again as drawn: value chips and "Add", parts only when filled, a foot, sheets on a phone; steps TL1-TL6
