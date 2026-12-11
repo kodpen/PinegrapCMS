@@ -157,6 +157,18 @@ if (!isset($_POST['submit'])) {
         $liveform->assign_field_value('email_address', '');
     }
     
+    // At most the key code's 50 characters, and never a referral code's
+    // shape (pg_aff_code_refusal()).
+    if ($liveform->check_field_error('affiliate_code') == false) {
+        $code_refusal = pg_aff_code_refusal($liveform->get_field_value('affiliate_code'));
+
+        if ($code_refusal === 'too_long') {
+            $liveform->mark_error('affiliate_code', lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array(lang('Affiliate Code'), 50))));
+        } elseif ($code_refusal === 'reserved') {
+            $liveform->mark_error('affiliate_code', lang('That affiliate code is reserved. Please enter a different affiliate code.'));
+        }
+    }
+
     // if there is not already an error for the affiliate code field, check if the affiliate code is already in use
     if ($liveform->check_field_error('affiliate_code') == FALSE) {
         $query =

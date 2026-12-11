@@ -163,6 +163,34 @@ function pg_aff_kept_code($posted, $stored, $approved)
 }
 
 /**
+ * Why the sign-up form refuses a posted affiliate code, '' when it may be
+ * stored (an empty code is the required check's). 'too_long' past 50
+ * characters: the group offer's key code (key_codes.code) holds 50, and a
+ * code cut there leaves the affiliate's link and typed code finding no
+ * offer. 'reserved' for the shape of a referral code
+ * (pg_referral_code_shaped()): its commissions would read as referral rows,
+ * left out of the Commissions screen's totals and closed to their edit.
+ * Pure.
+ *
+ * @param mixed $code the posted affiliate_code, trimmed
+ * @return string '', 'too_long' or 'reserved'
+ */
+function pg_aff_code_refusal($code)
+{
+    $code = (string) $code;
+
+    if (mb_strlen($code, 'UTF-8') > 50) {
+        return 'too_long';
+    }
+
+    if (pg_referral_code_shaped($code)) {
+        return 'reserved';
+    }
+
+    return '';
+}
+
+/**
  * The widget's visibility flags.
  *
  * @param bool $terms     the page names a terms page
