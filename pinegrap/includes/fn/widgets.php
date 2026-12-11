@@ -6540,6 +6540,26 @@ function pg_feed_channel_names($page_title, $page_meta_description, $page_name)
     return array('title' => h($title), 'description' => h($description));
 }
 
+// The <link rel="alternate"> tags of a page's feeds: $feeds as
+// get_page_content.php gathers them (sort, output_title and output_url, both
+// escaped), ordered by sort then title, each address once (two regions
+// showing one widget page announce one feed). '' for none. Pure.
+function pg_feed_alternate_links_html($feeds)
+{
+    $feeds = array_values(array_filter((array)$feeds, 'is_array'));
+    sort($feeds);
+    $html = '';
+    $seen = array();
+    foreach ($feeds as $feed) {
+        $url = (string)$feed['output_url'];
+        if (isset($seen[$url])) continue;
+        $seen[$url] = true;
+        $html .= '
+        <link rel="alternate" type="application/rss+xml" title="' . $feed['output_title'] . '" href="' . $url . '" />' . "\n";
+    }
+    return $html;
+}
+
 // A feed document as XML 1.0 can carry it: a byte that is not UTF-8 becomes
 // U+FFFD, and the control bytes below 0x20 but tab and line breaks, and
 // U+FFFE and U+FFFF, are left out. A record text pasted from a word

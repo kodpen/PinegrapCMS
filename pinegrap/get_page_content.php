@@ -6804,20 +6804,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     }
 
 
-    // If there is at least one RSS feed on this page, then output link tags in head.
+    // If there is at least one RSS feed on this page, then output its link
+    // tags, each address once, before the head's end only (a "</head>" a
+    // script further down writes stays as it is).
     if (count($rss_feeds) > 0) {
-        sort($rss_feeds);
-
-        $output_rss_link_tags = '';
-
-        // Loop through RSS feeds in order to output link tags.
-        foreach ($rss_feeds as $rss_feed) {
-            $output_rss_link_tags .='
-        <link rel="alternate" type="application/rss+xml" title="' . $rss_feed['output_title'] . '" href="' . $rss_feed['output_url'] . '" />' . "\n";
-        }
-
-        // Add link tags to head.
-        $content = preg_replace('/<\/head>/i', pg_regex_replacement($output_rss_link_tags) . '</head>', $content);
+        $content = preg_replace('/<\/head>/i', pg_regex_replacement(pg_feed_alternate_links_html($rss_feeds)) . '</head>', $content, 1);
     }
     
     // The Fediverse account's link (includes/fn/activitypub.php), loaded

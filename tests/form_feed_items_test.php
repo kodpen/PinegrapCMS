@@ -363,3 +363,25 @@ function test_feed_channel_names_fall_back_without_a_notice()
 		pg_assert_same(false, strpos($source, 'property found for {var:1}'), $file . ' writes no notice into a feed');
 	}
 }
+
+// A page that holds one feed's page twice (two regions showing the same
+// widget page) announced that feed twice; the links go once before the
+// head's end only, not before a "</head>" a script or a sample further down
+// writes.
+function test_feed_alternate_links_once_each()
+{
+	$html = pg_feed_alternate_links_html(array(
+		array('sort' => 1, 'output_title' => 'h - Widget', 'output_url' => '/blog-widget?rss=true'),
+		array('sort' => 0, 'output_title' => 'h - Blog', 'output_url' => '/blog?rss=true'),
+		array('sort' => 1, 'output_title' => 'h - Widget', 'output_url' => '/blog-widget?rss=true'),
+	));
+	pg_assert_same(2, substr_count($html, '<link rel="alternate"'), 'each address once');
+	pg_assert_true(strpos($html, '/blog?rss=true') < strpos($html, '/blog-widget?rss=true'), 'the page\'s own feed first');
+	pg_assert_same('', pg_feed_alternate_links_html(array()), 'no feed, no link');
+
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_page_content.php');
+	pg_assert_true(
+		(bool) preg_match('~pg_regex_replacement\(pg_feed_alternate_links_html\(\$rss_feeds\)\) \. \'</head>\', \$content, 1\)~', $source),
+		'spliced once, before the head\'s end'
+	);
+}
