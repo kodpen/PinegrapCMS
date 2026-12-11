@@ -1654,7 +1654,12 @@ output_header_secure(
     })();
 </script>
 <style>@layer custom {
-@media print { @page { size: A4 portrait; margin: 8mm 12mm; } }
+@media print {
+    @page { size: A4 portrait; margin: 8mm 12mm; }
+    /* An item row, the shipping card of a recipient and the totals never split
+       between two sheets; the heading row of an item table repeats on each. */
+    tr, .print-order-shipping-card, .print-order-totals { break-inside: avoid; }
+}
 body {
 
     font-family: "Lucida Grande","Lucida Sans Unicode","Lucida Sans",Lucida,Arial,Verdana,sans-serif;
@@ -1709,7 +1714,7 @@ legend { font-size: .9em; font-weight: bold; }
                 ' . h(ORGANIZATION_ADDRESS_1) . '<br/>
                 ' . (ORGANIZATION_ADDRESS_2 != '' ? h(ORGANIZATION_ADDRESS_2) . '<br/>' : '') . '
                 ' . h(ORGANIZATION_CITY) . (ORGANIZATION_STATE != '' ? ', ' . h(ORGANIZATION_STATE) : '') . ' ' . h(ORGANIZATION_ZIP_CODE) . '<br/>
-                ' . (ORGANIZATION_COUNTRY != '' ? h(ORGANIZATION_COUNTRY) : '') . '
+                ' . (ORGANIZATION_COUNTRY != '' ? h(pg_order_view_country(ORGANIZATION_COUNTRY)) : '') . '
             </td>
         </tr>
     </table>
@@ -1759,7 +1764,7 @@ legend { font-size: .9em; font-weight: bold; }
     <table cellpadding="4" class="order_details" style="width:100%">' . ($output_order_details_heading != '' ? '<thead>' . $output_order_details_heading . '</thead>' : '') . '<tbody>' . $output_order_details . '</tbody></table>
 
     <!-- TOTALS -->
-    <table style="margin-left:auto;margin-top:.5em;border-collapse:collapse">
+    <table class="print-order-totals" style="margin-left:auto;margin-top:.5em;border-collapse:collapse">
         <tr><td style="padding:.15em .5em">' . lang('Subtotal') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($subtotal) . '</td></tr>
         ' . ($discount > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Discount') . '</td><td style="padding:.15em .5em;text-align:right">-' . $order_amount($discount) . '</td></tr>' : '') . '
         ' . ($tax > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Tax') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($tax) . '</td></tr>' : '') . '

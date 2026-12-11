@@ -237,6 +237,9 @@ header('Content-Type: text/html; charset=utf-8');
         body{padding:0;background:#fff}
         .invoice{box-shadow:none;padding:1rem;max-width:none}
         .actions{display:none}
+        /* A line, the totals and the address block never split between two
+           sheets; the item heading (a <thead>) repeats on each. */
+        tr,.totals,.addrs{break-inside:avoid}
     }
 </style>
 </head>
