@@ -367,9 +367,7 @@ function pg_lead_journey_read($contact_id, array $rights)
  */
 function pg_lead_journey_channel_label($channel)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/visitors/sources.php');
-
-    $labels = pg_visitors_sources_channel_labels();
+    $labels = pg_visitor_channel_labels();
 
     return $labels[$channel] ?? (string) $channel;
 }
@@ -442,6 +440,24 @@ function pg_lead_journey_first_html(array $first)
 }
 
 /**
+ * The Journey card's filter: All, Visits, Forms and bookings, Orders. The
+ * four labels are wider than a phone, so they wrap inside the frame instead
+ * of pushing the contact screen sideways. Pure but for lang().
+ *
+ * @return string HTML
+ */
+function pg_lead_journey_filters_html()
+{
+    $segments = '';
+
+    foreach (array('' => lang('All'), 'visits' => lang('Visits'), 'forms' => lang('Forms and bookings'), 'orders' => lang('Orders')) as $key => $label) {
+        $segments .= '<button type="button" class="pg-seg-item" aria-pressed="' . (($key === '') ? 'true' : 'false') . '" data-lead-filter-button="' . h($key) . '">' . h($label) . '</button>';
+    }
+
+    return '<span class="pg-seg pg-seg-wrap mb-3" role="group" aria-label="' . h(lang('Filter')) . '">' . $segments . '</span>';
+}
+
+/**
  * One journey row as gathered rows draw it: the icon tile, the sentence,
  * the time; a visit's pages as plain lines under a toggle.
  *
@@ -498,12 +514,6 @@ function pg_lead_journey_contact_card($contact_id, array $user)
     }
 
     $view = pg_lead_journey_view($journey, OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/');
-    $segments = '';
-
-    foreach (array('' => lang('All'), 'visits' => lang('Visits'), 'forms' => lang('Forms and bookings'), 'orders' => lang('Orders')) as $key => $label) {
-        $segments .= '<button type="button" class="pg-seg-item" aria-pressed="' . (($key === '') ? 'true' : 'false') . '" data-lead-filter-button="' . h($key) . '">' . h($label) . '</button>';
-    }
-
     $rows = '';
     $day = '';
 
@@ -523,7 +533,7 @@ function pg_lead_journey_contact_card($contact_id, array $user)
                                 <h2 class="pg-title-section mb-1" id="lead_journey_title">' . h(lang('Journey')) . '</h2>
                                 <p class="pg-card-sub mb-5">' . h(lang('Visits and acts of this contact, newest first.')) . '</p>
                                 ' . (($view['first'] !== null) ? pg_lead_journey_first_html($view['first']) : '') . '
-                                <span class="pg-seg mb-3" role="group" aria-label="' . h(lang('Filter')) . '">' . $segments . '</span>
+                                ' . pg_lead_journey_filters_html() . '
                                 <div data-lead-rows>' . $rows . '</div>
                                 <p class="pg-text-meta mt-3" data-lead-none hidden>' . h(lang('Nothing of this kind yet.')) . '</p>
                                 <button type="button" class="pg-button pg-button-quiet pg-button-sm mt-3" data-lead-more' . ((count($view['rows']) > PG_LEAD_JOURNEY_PAGE) ? '' : ' hidden') . '>' . h(lang('Show earlier')) . '</button>

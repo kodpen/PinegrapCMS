@@ -255,6 +255,28 @@ function pg_visitor_channels()
 }
 
 /**
+ * The channel names as the screens show them, in the order the channel rule
+ * (pg_visitor_channel()) tries them. Here, loaded on every request, so a
+ * screen outside the Visitors overview (the contact screen's journey, the
+ * Lead sources report) names a channel without the overview's files, whose
+ * gate ends any other request. Pure but for lang().
+ *
+ * @return array channel => label
+ */
+function pg_visitor_channel_labels()
+{
+    return array(
+        'paid'     => lang('Paid'),
+        'email'    => lang('E-mail'),
+        'ai'       => lang('AI assistants'),
+        'organic'  => lang('Organic search'),
+        'social'   => lang('Social'),
+        'referral' => lang('Referral'),
+        'direct'   => lang('Direct'),
+    );
+}
+
+/**
  * The channel of one visit, the rule pg_visitor_channel_sql() runs in the
  * database: the first that matches of paid, email, ai, organic, social,
  * referral, direct. Pure.

@@ -142,3 +142,57 @@ function test_lead_journey_view_pins()
 		pg_assert_true(array_key_exists($section, pg_privacy_export_sections()), $section . ' is exported');
 	}
 }
+
+// The channel's name outside the Visitors screen: the contact screen, the
+// Workspace card, the Lead sources report and its API route draw it. Run in
+// a fresh PHP, as other tests define the Visitors screen's gate; null when
+// PHP cannot be started again.
+function lead_journey_view_channel_label_run()
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgleadch');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, "<?php\n"
+		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. "define('SOFTWARE_LANGUAGE', 'en');\n"
+		. "require \$pg_dir . '/functions.php';\n"
+		. "require_once \$pg_dir . '/includes/fn/lead_journey_view.php';\n"
+		. "echo json_encode(array('label' => pg_lead_journey_channel_label('organic'), 'unknown' => pg_lead_journey_channel_label('fax')));\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	return array('code' => $code, 'out' => implode("\n", $lines));
+}
+
+function test_lead_journey_view_channel_label_outside_the_visitors_screen()
+{
+	$run = lead_journey_view_channel_label_run();
+
+	if ($run === null) {
+		pg_assert_true(true, 'PHP cannot be started again');
+		return;
+	}
+
+	pg_assert_same('{"label":"Organic search","unknown":"fax"}', $run['out'], 'the label is drawn and the page goes on (exit ' . $run['code'] . ')');
+}
+
+// The Journey card's filter has four labels, wider than a phone: it wraps
+// inside its frame instead of pushing the contact screen sideways.
+function test_lead_journey_view_filter_wraps_on_a_phone()
+{
+	$html = pg_lead_journey_filters_html();
+
+	pg_assert_contains('<span class="pg-seg pg-seg-wrap mb-3" role="group"', $html, 'the long labels wrap');
+	pg_assert_contains('aria-pressed="true" data-lead-filter-button=""', $html, 'All is chosen first');
+	pg_assert_contains('data-lead-filter-button="orders"', $html, 'Orders is offered');
+}
