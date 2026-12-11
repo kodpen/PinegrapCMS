@@ -874,6 +874,8 @@ function pg_consent_markup($content)
             '<button type="button" class="pg-cc-btn pg-cc-primary" data-pg-cc="save">' . h(lang('OK')) . '</button>';
     }
 
+    // Closing refuses only while the page's question is unanswered;
+    // pg_consent.js switches to the answered label once it is answered.
     $close_label = $optional ? lang('Close and keep only the necessary cookies') : lang('Close');
     $path = defined('PATH') ? PATH : '/';
 
@@ -895,7 +897,7 @@ function pg_consent_markup($content)
         <div class="pg-cc-head">
             <span class="pg-cc-badge">' . pg_consent_icon() . '</span>
             <strong class="pg-cc-title" id="pg-cc-title">' . h(lang('Cookies')) . '</strong>
-            <button type="button" class="pg-cc-x" data-pg-cc="close" aria-label="' . h($close_label) . '" title="' . h($close_label) . '"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3.5 3.5l9 9m0-9l-9 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+            <button type="button" class="pg-cc-x" data-pg-cc="close" aria-label="' . h($close_label) . '" title="' . h($close_label) . '" data-pg-cc-label-ask="' . h($close_label) . '" data-pg-cc-label-answered="' . h(lang('Close')) . '"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3.5 3.5l9 9m0-9l-9 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
         </div>
         <div class="pg-cc-view" data-pg-cc-view="intro">
             <p class="pg-cc-text">' . h($intro) . $output_policy . '</p>

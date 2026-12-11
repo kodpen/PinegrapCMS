@@ -62,6 +62,7 @@
 
     var fab = root.querySelector('.pg-cc-fab');
     var card = root.querySelector('.pg-cc-card');
+    var x = root.querySelector('.pg-cc-x');
     var views = {
         intro: root.querySelector('[data-pg-cc-view="intro"]'),
         prefs: root.querySelector('[data-pg-cc-view="prefs"]')
@@ -396,8 +397,24 @@
         fab.hidden = !!document.querySelector(OPENER);
     }
 
+    // Closing refuses what is unanswered; once everything is answered it
+    // only closes, and its label says so (the markup carries both).
+    function label() {
+        if (!x) {
+            return;
+        }
+
+        var text = x.getAttribute(answered(read()) ? 'data-pg-cc-label-answered' : 'data-pg-cc-label-ask');
+
+        if (text) {
+            x.setAttribute('aria-label', text);
+            x.setAttribute('title', text);
+        }
+    }
+
     function show(focus) {
         sync();
+        label();
         view('intro');
         card.hidden = false;
         fab.hidden = true;
