@@ -380,7 +380,8 @@ function pg_submitted_form_list_page_ids($value)
 /**
  * The form pickers' entries by form name: the page forms of one name (a form
  * widget standing on several pages) are one entry, named once and followed
- * by " · N pages", whose value is their page ids in ascending order joined
+ * by " · N pages" (the name as their first page writes it), whose value is
+ * their page ids in ascending order joined
  * with commas. Names match by their trimmed text without case, as the form
  * widget and the dashboard match them; a form in the Recycle Bin joins only
  * the binned forms of its name, and a form without a name or whose page is
@@ -429,7 +430,19 @@ function pg_submitted_form_list_groups($forms)
         $ids = array_map('strval', array_column($group['forms'], 'id'));
         sort($ids, SORT_NUMERIC);
 
-        $name = $group['form_name'] . ' · ' . lang(array('string' => '{var:1} pages', 'vars' => count($ids)));
+        // Named as its first page writes it, as the dashboard's "By form"
+        // bar is (pg_dashboard_v2_forms_rows()).
+        $form_name = $group['form_name'];
+        $first_id = 0;
+
+        foreach ($group['forms'] as $form) {
+            if (($first_id === 0) || ((int) $form['id'] < $first_id)) {
+                $first_id = (int) $form['id'];
+                $form_name = trim((string) $form['form_name']);
+            }
+        }
+
+        $name = $form_name . ' · ' . lang(array('string' => '{var:1} pages', 'vars' => count($ids)));
 
         if (!empty($first['binned'])) {
             $name .= ' [' . lang('IN RECYCLE BIN') . ']';
