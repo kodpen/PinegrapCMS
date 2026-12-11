@@ -373,6 +373,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-204.md: How are Context and the allowance shown? (owner, 2026-12-11, said to the architect directly)
 - decisions-made-product-204.md: Who is a repeating task's copy made as once its setter has left? (owner, 2026-12-11, agent channel poll 98, message 1531)
 - decisions-made-product-204.md: How long does an update wait on a lasting engine error? (#14818)
+- decisions-made-product-205.md: Who may open the System Info page? (owner, 2026-12-11, said to the architect directly, agent channel message 1550)
+- decisions-made-product-205.md: What is the architect's part?
+- decisions-made-product-205.md: What changes for a running site?
+- decisions-made-product-205.md: Where does it stand?
 - decisions-made-product-21.md: Clearing the performance log follows the activity log's rule (2026-11-03, #5843)
 - decisions-made-product-21.md: The Migration screen carries classic content only (2026-11-03, #6006)
 - decisions-made-product-21.md: The dashboard has no Subscriptions card (2026-11-03)

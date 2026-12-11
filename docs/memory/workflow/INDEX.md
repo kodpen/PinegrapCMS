@@ -185,6 +185,7 @@
 - decisions-made-product-202.md: Decisions made, product part 202 (2026-12-10): an AI app connected by sign-in is never offered a tool that moves money; application keys and team tokens keep those tools
 - decisions-made-product-203.md: Decisions made, product part 203 (2026-12-11): a new site no longer starts from a starter dump per language; the classic sample site stays in English only; sample data comes from the template
 - decisions-made-product-204.md: Decisions made, product part 204 (2026-12-11): the Studio's Assistant as a tab with richer tools, the Console by permission, Context and allowance meters; a repeating task whose setter left; #14818
+- decisions-made-product-205.md: Decisions made, product part 205 (2026-12-11): the System Info page si.php goes behind a switch that is off by default, pi.php is removed, Security Scan reports the switch left on as critical
 - decisions-made-product-21.md: Decisions list, product part 21 (2026-11-03 on): clearing the performance log, the Migration screen, panel transitions, the panel back/forward cache, WebP behind an unconfirmed CDN
 - decisions-made-product-22.md: Decisions list, product part 22 (2026-11-01 evening on): the panel's own table driver replacing DataTables
 - decisions-made-product-23.md: Decisions list, product part 23 (2026-11-03 on): page cache copies under an experiment and audience conditions, designer page links by id outside widgets, the classic styles' bulk run
