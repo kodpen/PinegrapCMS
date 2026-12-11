@@ -82,7 +82,9 @@ $table = function ($figures, $id) use ($money, $names, $supplies) {
     $previous = '';
 
     foreach ($figures['rows'] as $row) {
-        $name = isset($names[$row['country']]) ? $names[$row['country']] : $row['country'];
+        // In the panel's language, unless the site renamed the country.
+        $name = pg_geo_country_label($names[$row['country']] ?? '', $row['country']);
+        $name = ($name === '') ? $row['country'] : $name;
         $rows .= '
             <tr' . ((($previous !== '') && ($previous !== $row['country'])) ? ' class="border-top"' : '') . '>
                 <th scope="row" class="fw-normal">' . (($previous !== $row['country']) ? h($name) . ' <span class="small fg-secondary font-monospace">' . h($row['country']) . '</span>' : '<span class="visually-hidden">' . h($name) . '</span>') . '</th>

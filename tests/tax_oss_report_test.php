@@ -224,3 +224,12 @@ function test_oss_report_screen_figures_use_the_panel_separators()
 	pg_assert_contains('pg_oss_rate_label($row[\'rate\']', $source, 'the screen writes the rate as the panel writes rates');
 }
 
+// A member state is named in the panel's language, as the tax zone pickers
+// and the country lists name it (pg_geo_country_label()): a Turkish panel
+// listed "Germany" and "France" from the countries table's English names.
+function test_oss_report_names_member_states_in_the_panel_language()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/oss_report.php');
+
+	pg_assert_contains("pg_geo_country_label(\$names[\$row['country']] ?? '', \$row['country'])", $source, 'the screen names a state through the panel label');
+}
