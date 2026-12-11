@@ -86,9 +86,11 @@ if ($type == 'record') {
 
     // Only the checklist: the record's screen and the list's Details panel
     // already name the record.
+    // Without a row (a record Analyze HTML found no longer public) the
+    // list's bar still turns to the dash of a record without a score.
     $seo_row = pg_seo_record_row($id);
 
-    echo pg_seo_record_panel($id) . ($seo_row ? pg_seo_render_fresh_indicators($seo_row, 'record', $id) : '');
+    echo pg_seo_record_panel($id) . pg_seo_render_fresh_indicators($seo_row ? $seo_row : array('seo_score' => 0, 'seo_checked_at' => 0), 'record', $id);
     exit;
 }
 

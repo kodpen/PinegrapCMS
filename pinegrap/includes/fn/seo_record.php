@@ -768,9 +768,31 @@ function pg_seo_record_summary()
 }
 
 /**
+ * What Analyze HTML does with a record: audit it when the site map lists it,
+ * else clear its stored audit, as the next pass's clean-up would
+ * (pg_seo_record_clean()); a record made private after its audit would
+ * otherwise go on showing the earlier score. Pure.
+ *
+ * @param int $id  submitted form id
+ * @param array $public  pg_seo_record_public()
+ * @return string  'audit', 'clear' or 'none' (no record)
+ */
+function pg_seo_record_run_step($id, array $public)
+{
+    $id = (int) $id;
+
+    if ($id <= 0) {
+        return 'none';
+    }
+
+    return isset($public[$id]) ? 'audit' : 'clear';
+}
+
+/**
  * Audits one record now (the panel's Analyze HTML), if the site map lists
- * it: the same audit as the pass's, with its record page's speed. Needs
- * seo.php, seo_structure.php and seo_links.php loaded.
+ * it: the same audit as the pass's, with its record page's speed. A record
+ * it no longer lists loses its stored audit (pg_seo_record_run_step()).
+ * Needs seo.php, seo_structure.php and seo_links.php loaded.
  *
  * @param int $id  submitted form id
  * @return bool  false when the record is not public or could not be rendered
@@ -784,8 +806,13 @@ function pg_seo_record_run($id)
     }
 
     $public = pg_seo_record_public();
+    $step = pg_seo_record_run_step($id, $public);
 
-    if (!isset($public[$id])) {
+    if ($step === 'clear') {
+        pg_seo_record_delete(array($id));
+    }
+
+    if ($step !== 'audit') {
         return false;
     }
 

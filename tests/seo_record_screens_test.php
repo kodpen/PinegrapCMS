@@ -108,3 +108,15 @@ function test_visitor_pages_rows_take_the_record_scores()
 	pg_assert_same(66, $rows['blog/a']['score']);
 	pg_assert_same(null, $rows['blog/b']['score'], 'the drawing page\'s score is not the record\'s');
 }
+
+// Analyze HTML on a record the site map no longer lists (made private,
+// moved behind a sign-in, left incomplete) clears its audit, as the next
+// pass would, rather than leaving the earlier score on its screens.
+function test_seo_record_run_clears_a_record_no_longer_public()
+{
+	$public = array(12 => array('page_id' => 5));
+
+	pg_assert_same('audit', pg_seo_record_run_step(12, $public));
+	pg_assert_same('clear', pg_seo_record_run_step(13, $public));
+	pg_assert_same('none', pg_seo_record_run_step(0, $public));
+}
