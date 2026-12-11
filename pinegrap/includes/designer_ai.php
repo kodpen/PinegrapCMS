@@ -5372,7 +5372,6 @@ function pg_design_ai_tools_guide()
 {
     return array(
         '- Change the page with the page tools; the calls add up to one proposal. page_set for words, classes and style of one element; page_css for effects classes cannot do; page_replace to rework one element; page_insert for new parts; page_remove; page_rewrite only to design the whole page again.',
-        '- page_details writes the page\'s title, description, address and how it is found and shared; design_details the design\'s name and the meta tags its pages share. Use them when the request is about those, never to change what the page shows.',
         '- Prefer page_set and page_css: they are the smallest changes. When a tool answers with an error or a warning, fix that call and call it again.',
         '- A look the request describes (neon, glass, retro, minimal...) needs real CSS: give the element a class of your own with page_set (add_classes "neon-nav"), then write its rules with page_css, for example .neon-nav{background:#0b0b1a;border-bottom:2px solid #ff2bd6;box-shadow:0 2px 18px rgba(255,43,214,.6)} .neon-nav .navbar-brand{color:#39ff14;text-shadow:0 0 6px #39ff14,0 0 14px #39ff14}. page_css replaces the page CSS, so send every rule the page needs in one call. A class nobody defines does nothing.',
         '- In html: keep data-pg="ID" on every element you keep, leave it off new ones, and put each <pg-keep data-pg="ID"></pg-keep> you keep where it belongs; a <pg-keep> left out is removed. No <script>, event handlers, <iframe>, <form> or <style> (use page_css).',
@@ -5389,18 +5388,18 @@ function pg_design_ai_tools_guide()
 function pg_design_ai_ops_guide()
 {
     return array(
-        'update'    => '{"op":"update","node":"ID","text":"…","classes":"…","add_classes":"…","remove_classes":"…","style":"…","attrs":{"href":"…"},"name":"…"}: one element; give only what changes. classes replaces them all, add_classes / remove_classes change some; name: its editor name.',
-        'set_props' => '{"op":"set_props","node":"ID","props":{…}}: a <pg-keep> part\'s settings (its data-pg-props).',
-        'replace'   => '{"op":"replace","node":"ID","html":"…"}: the element and its inside, rewritten.',
+        'update'    => '{"op":"update","node":"ID","text":"…","classes":"…","add_classes":"…","remove_classes":"…","style":"…","attrs":{"href":"…"},"name":"…"}: only what changes; classes replaces all; name: its editor name.',
+        'set_props' => '{"op":"set_props","node":"ID","props":{…}}: a <pg-keep>\'s data-pg-props.',
+        'replace'   => '{"op":"replace","node":"ID","html":"…"}: rewrites it, inside too.',
         'replace_text' => '{"op":"replace_text","find":"…","replace":"…"}: words wherever shown; + "node":"ID", "match_case":false, "whole_word":true.',
         'insert'    => '{"op":"insert","parent":"ID","index":0,"html":"…"} (or "before" / "after":"ID"): new elements.',
         'remove'    => '{"op":"remove","node":"ID"}.',
         'move'      => '{"op":"move","node":"ID","before":"ID"} (or "after", or "parent" with "index").',
-        'page'      => '{"op":"page","html":"<body class=\\"…\\">…</body>"}: the whole page, only to redo the page.',
-        'css'       => '{"op":"css","css":"…"}: this page\'s own CSS, replacing what it had; "" removes it.',
-        'page_details' => '{"op":"page_details","title":"…","description":"…"}: the page\'s settings; give only what changes, of title, description, address, search, keywords, sitemap, noindex, nofollow (true / false) and meta_tags ([{"name":"og:title","content":"…"}], "" content removes one).',
-        'design_details' => '{"op":"design_details","name":"…","meta_tags":[…]}: the design\'s name and the meta tags every page of it shares; a designer\'s request only, applied in the Page Design Studio.',
-        'html'      => 'In html: keep data-pg="ID" on each element you keep (it keeps its settings), none on new ones, and each <pg-keep data-pg="ID"></pg-keep> where it belongs; one left out is removed. <script>, event handlers, <iframe>, <form> and <style> are removed (use css).',
+        'page'      => '{"op":"page","html":"<body class=\\"…\\">…</body>"}: redo the whole page.',
+        'css'       => '{"op":"css","css":"…"}: the page\'s CSS, replaced; "" removes it.',
+        'page_details' => '{"op":"page_details","title":"…"}; also description, address, keywords, meta_tags, search, sitemap, noindex, nofollow.',
+        'design_details' => '{"op":"design_details","name":"…"}, meta_tags.',
+        'html'      => 'In html: keep data-pg="ID" on each element you keep, none on new ones, each <pg-keep data-pg="ID"></pg-keep> where it belongs (one left out is removed). No <script>, event handlers, <iframe>, <form>, <style> (use css).',
     );
 }
 
