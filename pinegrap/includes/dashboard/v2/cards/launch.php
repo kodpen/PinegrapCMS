@@ -64,6 +64,7 @@ function pg_dashboard_v2_launch_labels()
         'changes'  => lang('Go live changes this itself:'),
         'left'     => lang('These are not fixed yet:'),
         'anyway'   => lang('I know, go live anyway'),
+        'confirm'  => lang('Some things must still be fixed. Confirm to go live anyway.'),
         'live'     => lang('Live since {var:1}'),
         // The agency summary's drawer.
         'summary'      => lang('Agency summary'),

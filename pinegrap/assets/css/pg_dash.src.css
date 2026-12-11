@@ -6278,6 +6278,14 @@
 
   .pg-dash-golive .pg-gather-line {
     flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  /* A step's line breaks inside a phone's dialog instead of running past
+     its edge (the shared gathered line keeps one line). */
+  .pg-dash-golive .pg-gather-line > span:not(.pg-gather-line-end) {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .pg-dash-golive .pg-gather-line-end {
