@@ -4562,6 +4562,60 @@ function pg_cf_page_form_share_pages($page_id)
 }
 
 /**
+ * What a save of a page's "Waits for a reply" choice writes to the other
+ * pages its form name is shared with: one form name holds one setting. Only
+ * a changed choice spreads ($stored_before is the page's awaits_reply before
+ * the save), so an unchanged save leaves pages that still differ as they are.
+ * Pure.
+ *
+ * @param array $settings      the form settings of the save
+ * @param mixed $stored_before custom_form_pages.awaits_reply before the save
+ * @param int   $page_id       the page saved
+ * @param array $share_pages   pg_cf_page_form_share_pages() of the page
+ * @return array|null array('value' => 0|1|2, 'pages' => int[]) or null
+ */
+function pg_cf_awaits_reply_spread($settings, $stored_before, $page_id, $share_pages)
+{
+    if (!is_array($settings) || !array_key_exists('awaits_reply', $settings)) return null;
+    $others = array();
+    foreach ((array)$share_pages as $pid) {
+        $pid = (int)$pid;
+        if ($pid > 0 && $pid !== (int)$page_id && !in_array($pid, $others, true)) $others[] = $pid;
+    }
+    if (!$others) return null;
+    $value = pg_cf_awaits_reply_value($settings['awaits_reply']);
+    if ($value === pg_cf_awaits_reply_value($stored_before)) return null;
+    return array('value' => $value, 'pages' => $others);
+}
+
+/**
+ * Write a "Waits for a reply" choice to the given pages' forms (a page with
+ * no form row has none to write). Pages written are remembered for the
+ * request, so a later page of the same save, sent with the value it was
+ * loaded with, keeps the new one (pg_cf_awaits_reply_spread_written()).
+ */
+function pg_cf_awaits_reply_spread_write($value, $pages)
+{
+    $ids = array_values(array_filter(array_map('intval', (array)$pages)));
+    if (!$ids || !pg_cf_awaits_reply_ready()) return;
+    $value = pg_cf_awaits_reply_value($value);
+    db("UPDATE custom_form_pages SET awaits_reply = '$value'
+        WHERE page_id IN (" . implode(',', $ids) . ") AND awaits_reply <> '$value'");
+    foreach ($ids as $pid) pg_cf_awaits_reply_spread_written($pid, true);
+}
+
+/**
+ * Whether this request already wrote a page's choice from another page of
+ * its form name; $mark records it.
+ */
+function pg_cf_awaits_reply_spread_written($page_id, $mark = false)
+{
+    static $written = array();
+    if ($mark) $written[(int)$page_id] = true;
+    return isset($written[(int)$page_id]);
+}
+
+/**
  * The custom_form widgets on a page that own the page's form: rows of
  * shared_components (id, tree_json, decoded tree), in page order.
  *
@@ -4733,6 +4787,18 @@ function pg_cf_reconcile_page_form($page_id, $user_id, $settings = array())
         $settings['__share_with'] = $shared['pages'];
     }
 
+    // "Waits for a reply" follows the form name: the choice as it was before
+    // this save tells a change from a page sent with what it was loaded
+    // with. A page another page of this save already wrote keeps that value.
+    $awaits_before = null;
+    if ($shared['name'] !== '' && array_key_exists('awaits_reply', $settings) && pg_cf_awaits_reply_ready()) {
+        if (pg_cf_awaits_reply_spread_written($page_id)) {
+            unset($settings['awaits_reply']);
+        } else {
+            $awaits_before = db_value("SELECT awaits_reply FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
+        }
+    }
+
     $form_name = trim((string)(isset($settings['form_name']) ? $settings['form_name'] : ''));
     if ($form_name === '') {
         $form_name = (string)db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
@@ -4757,6 +4823,12 @@ function pg_cf_reconcile_page_form($page_id, $user_id, $settings = array())
             db("UPDATE custom_form_pages SET form_name = '" . e($settings['form_name']) . "'
                 WHERE page_id IN (" . implode(',', $others) . ")
                   AND form_name <> '" . e($settings['form_name']) . "'");
+        }
+        // A page with no form row yet (before this save) holds no choice to
+        // compare: its first save is not a change.
+        if ($had_form && $awaits_before !== null && $awaits_before !== false) {
+            $spread = pg_cf_awaits_reply_spread($settings, $awaits_before, $page_id, $shared['pages']);
+            if ($spread) pg_cf_awaits_reply_spread_write($spread['value'], $spread['pages']);
         }
     }
 

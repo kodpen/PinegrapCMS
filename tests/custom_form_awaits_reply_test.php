@@ -73,3 +73,38 @@ function test_cf_awaits_reply_migration_step()
 	pg_assert_true(strpos($body, "install_add_column('custom_form_pages', 'awaits_reply', \"TINYINT NOT NULL DEFAULT 2\")") !== false, 'the column and its default');
 	pg_assert_true(stripos($body, 'UPDATE') === false && strpos($body, 'db(') === false, 'no row is rewritten');
 }
+
+// A shared form widget's switch follows the form name: a changed choice on
+// one page goes to the widget's other pages; an unchanged one, a single page
+// or settings without the key spread nothing.
+function test_cf_awaits_reply_spread()
+{
+	pg_assert_same(array('value' => 0, 'pages' => array(5, 7)),
+		pg_cf_awaits_reply_spread(array('awaits_reply' => 0), 1, 3, array(3, 5, 7)), 'switched off on one of three pages');
+	pg_assert_same(array('value' => 1, 'pages' => array(5)),
+		pg_cf_awaits_reply_spread(array('awaits_reply' => '1'), '2', 3, array('3', '5')), 'a first choice');
+	pg_assert_same(array('value' => 2, 'pages' => array(5)),
+		pg_cf_awaits_reply_spread(array('awaits_reply' => 2), 0, 3, array(3, 5)), 'back to not chosen');
+	pg_assert_same(null, pg_cf_awaits_reply_spread(array('awaits_reply' => 1), 1, 3, array(3, 5)), 'unchanged: the other pages keep theirs');
+	pg_assert_same(null, pg_cf_awaits_reply_spread(array('awaits_reply' => 1), '1', 3, array(3, 5)), 'unchanged, as a row holds it');
+	pg_assert_same(null, pg_cf_awaits_reply_spread(array('form_name' => 'Contact'), 1, 3, array(3, 5)), 'the switch not sent');
+	pg_assert_same(null, pg_cf_awaits_reply_spread(array('awaits_reply' => 0), 1, 3, array(3)), 'a form on a single page');
+	pg_assert_same(null, pg_cf_awaits_reply_spread(array('awaits_reply' => 0), 1, 3, array()), 'no shared name');
+	pg_assert_same(null, pg_cf_awaits_reply_spread('x', 1, 3, array(3, 5)), 'no settings');
+}
+
+// The designer save spreads it over the name's pages, and a page another page
+// of the same save already wrote keeps that value; the panel save spreads too.
+function test_cf_awaits_reply_spread_wired()
+{
+	$cf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	$start = strpos($cf, 'function pg_cf_reconcile_page_form(');
+	$body = substr($cf, $start, strpos($cf, "\n}\n", $start) - $start);
+	pg_assert_true(strpos($body, 'pg_cf_awaits_reply_spread($settings, $awaits_before, $page_id, $shared[\'pages\'])') !== false, 'the reconcile spreads over the shared pages');
+	pg_assert_true(strpos($body, 'pg_cf_awaits_reply_spread_write(') !== false, 'and writes them');
+
+	$pf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+	$start = strpos($pf, 'function pg_page_form_save_type_links(');
+	$body = substr($pf, $start, strpos($pf, "\n}\n", $start) - $start);
+	pg_assert_true(strpos($body, 'pg_cf_page_form_share_pages(') !== false && strpos($body, 'pg_cf_awaits_reply_spread_write(') !== false, 'the panel save spreads too');
+}

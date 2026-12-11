@@ -24,7 +24,7 @@ module: custom_form, form_reply
 - The switch "Waits for a reply" with the line "Submissions count as not answered until someone replies.": `form-awaits-reply-switch.md`.
 
 ## Tested?
-- `tests/custom_form_awaits_reply_test.php`: the stored value, the copy, the template write, the step.
+- `tests/custom_form_awaits_reply_test.php`: the stored value, the copy, the template write, the step, the spread over a shared form name.
 - `tests/form_awaits_reply_test.php`: the rule and the SQL for a contact form, a sign-up form, a form switched each way, the switch's stored choice.
 
 Related: docs/memory/designer/custom-form-model.md, docs/memory/designer/form-awaits-reply-switch.md
