@@ -33820,6 +33820,7 @@
             if (unread) {
                 var dot = el('span', 'pg-unread-dot ws-nb-item-dot');
                 dot.title = t('notes_news');
+                dot.setAttribute('role', 'img');
                 dot.setAttribute('aria-label', t('notes_news'));
                 top.appendChild(dot);
             }

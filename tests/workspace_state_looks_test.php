@@ -42,3 +42,15 @@ function test_workspace_status_pill_names_its_state()
 	pg_assert_contains("node.title = state.label + ' · ' + h.t('st_pill_title');", $js, 'the tooltip starts with the state');
 	pg_assert_contains("node.setAttribute('aria-label', node.title);", $js, 'a screen reader hears the state when its word is hidden');
 }
+
+// A note with news in the notes list: its unread dot is a named image, as
+// the other unread dots of the Workspace are; an aria-label on a plain span
+// is not read.
+function test_workspace_notes_unread_dot_is_named()
+{
+	$js = workspace_state_looks_source('assets/js/workspace.js');
+	$at = strpos($js, "var dot = el('span', 'pg-unread-dot ws-nb-item-dot');");
+
+	pg_assert_true($at !== false, 'the notes list draws its unread dot');
+	pg_assert_contains("dot.setAttribute('role', 'img');", substr($js, (int) $at, 300), 'the dot is an image a screen reader names');
+}
