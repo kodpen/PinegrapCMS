@@ -272,8 +272,16 @@ function pg_rec_edit_stored($control, $rows, $separator = '')
 
     $row = reset($rows);
 
+    // A picture is its files row; one kept as an address in `data` (a
+    // template's sample record, an import) is that address, as the site
+    // draws it: the Preview shows it and can remove or replace it. It is
+    // never sent back unchanged, so it never meets the files row check.
     if ($control === 'picture') {
-        return ((int) ($row['file_id'] ?? 0) > 0) ? (string) (int) $row['file_id'] : '';
+        if ((int) ($row['file_id'] ?? 0) > 0) {
+            return (string) (int) $row['file_id'];
+        }
+
+        return trim((string) ($row['data'] ?? ''));
     }
 
     return (string) ($row['data'] ?? '');
@@ -380,7 +388,10 @@ function pg_rec_edit_fields($record)
         }
 
         if (($field['control'] === 'picture') && ($fields[$id]['value'] !== '')) {
-            $fields[$id]['file_name'] = (string) ($rows[$id][0]['file_name'] ?? '');
+            // A picture kept as an address names itself.
+            $fields[$id]['file_name'] = ctype_digit($fields[$id]['value'])
+                ? (string) ($rows[$id][0]['file_name'] ?? '')
+                : $fields[$id]['value'];
         }
     }
 
@@ -1178,15 +1189,7 @@ function pg_rec_edit_warnings($user, $form_id, $request)
 
     $title = pg_seo_record_draft_title($text('head_title', 2000), pg_rec_edit_title($record, $fields), pg_rec_edit_title($record, $draft));
     $description = pg_rec_edit_rss_text($draft, 'description');
-    // A record without an address name is reached by its reference code.
-    $address = ((string) $record['address_name'] !== '') ? (string) $record['address_name'] : (string) $record['reference_code'];
-
-    foreach ($draft as $field) {
-        if ($field['control'] === 'address') {
-            $address = (string) $field['value'];
-            break;
-        }
-    }
+    $address = pg_rec_edit_warn_address($record, $draft);
 
     return array(
         'status' => 'ok',
@@ -1197,6 +1200,27 @@ function pg_rec_edit_warnings($user, $form_id, $request)
             ($description === null) ? $text('head_description', 2000) : $description,
             $address),
     );
+}
+
+/**
+ * The address "Warnings for this post" judges: the address field's value as
+ * the Preview holds it, else the record's address name (made from the
+ * title when the address field is empty), else its reference code, by
+ * which a record without an address name is reached. Pure.
+ *
+ * @param array $record  pg_rec_edit_record(): address_name, reference_code
+ * @param array $fields  pg_rec_edit_fields() with the unsaved values
+ * @return string
+ */
+function pg_rec_edit_warn_address($record, $fields)
+{
+    foreach ((array) $fields as $field) {
+        if ((($field['control'] ?? '') === 'address') && (trim((string) $field['value']) !== '')) {
+            return trim((string) $field['value']);
+        }
+    }
+
+    return ((string) $record['address_name'] !== '') ? (string) $record['address_name'] : (string) $record['reference_code'];
 }
 
 /**
