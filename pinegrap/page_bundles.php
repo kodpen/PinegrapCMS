@@ -608,6 +608,16 @@ if ((int) $bundle['published_at'] > 0) {
                             <dd class="col-6 text-end mb-2">' . h($time_text($bundle['published_at'])) . (($person($bundle['published_by']) !== '') ? '<div class="small fg-secondary">' . h($person($bundle['published_by'])) . '</div>' : '') . '</dd>';
 }
 
+// Why the last publish stopped (a timed publish held back, a failure taken
+// back or left partly written): the bell line opens this screen for it.
+$failure = pg_page_bundle_screen_failure($bundle);
+$output_failure = $failure
+    ? '
+    <div class="alert theme-' . $failure['theme'] . ' my-3" role="status">
+        <i class="bi bi-exclamation-triangle me-3" aria-hidden="true"></i><span><strong>' . h($failure['title']) . '</strong><br><span class="text-break">' . h($failure['text']) . '</span></span>
+    </div>'
+    : '';
+
 $hint = $count_changed
     ? lang('A page marked "Changed since" was published on the site after its copy was made. Look at the copy again; when the bundle is published you choose for it: Replace anyway or Leave out.')
     : lang('The drafts of an open bundle stay drafts: they cannot be published alone, deleted or made a variant until the bundle is published or deleted, or the page is removed from it.');
@@ -615,7 +625,7 @@ $hint = $count_changed
 echo $shell() . '
 <main id="content" class="container-fluid">
     ' . $liveform->output_errors() . '
-    ' . $liveform->output_notices() . $output_share_made . '
+    ' . $liveform->output_notices() . $output_share_made . $output_failure . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
             <nav id="button_bar" class="pg-toolbar my-3" aria-label="' . h(lang('Button Bar')) . '">

@@ -140,3 +140,20 @@ function test_page_bundles_screen_publishes_and_takes_back()
 	pg_assert_contains('pg_page_bundle_screen_actions($bundle[\'status\'])', $source, 'the buttons follow the status');
 	pg_assert_contains('pgUI.dialog.show(', $source, 'the dialogs open through pgUI');
 }
+
+function test_page_bundle_screen_failure_names_why_a_publish_stopped()
+{
+	$open = array('status' => 'open', 'failed_reason' => '"Home" is open in the Page Design Studio.');
+
+	pg_assert_same(array('theme' => 'warning', 'title' => 'Release bundle not published', 'text' => '"Home" is open in the Page Design Studio.'),
+		pg_page_bundle_screen_failure($open), 'a bundle held at its time or a failure taken back names its reason');
+	pg_assert_same(array('theme' => 'danger', 'title' => 'Release bundle partly published', 'text' => 'A query failed.'),
+		pg_page_bundle_screen_failure(array('status' => 'partial', 'failed_reason' => ' A query failed. ')), 'a partly published bundle names it too');
+	pg_assert_same('warning', pg_page_bundle_screen_failure(array('status' => 'scheduled', 'failed_reason' => 'x'))['theme'], 'scheduled again after a failure');
+	pg_assert_same(null, pg_page_bundle_screen_failure(array('status' => 'open', 'failed_reason' => '')), 'no failure');
+	pg_assert_same(null, pg_page_bundle_screen_failure(array('status' => 'published', 'failed_reason' => 'old')), 'a published bundle shows none');
+	pg_assert_same(null, pg_page_bundle_screen_failure(array('status' => 'reverted', 'failed_reason' => 'old')), 'nor a taken-back one');
+
+	$source = _page_bundles_screen_source();
+	pg_assert_contains('pg_page_bundle_screen_failure($bundle)', $source, 'the bundle screen shows the reason the bell line links to');
+}

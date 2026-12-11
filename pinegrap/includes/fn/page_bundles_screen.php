@@ -313,3 +313,30 @@ function pg_page_bundle_screen_outcome($action, $done)
 
     return array('ok' => false, 'text' => ($error !== '') ? $error : lang('The bundle cannot make that change now.'));
 }
+
+/**
+ * Why the bundle's last publish stopped, for the alert above its pages: the
+ * reason a timed publish held back or a failure wrote on the bundle
+ * (failed_reason), as the bell line that links here names it. Only while the
+ * bundle still holds drafts; a new publish attempt clears it. Pure.
+ *
+ * @param array $bundle status, failed_reason
+ * @return array|null theme, title, text
+ */
+function pg_page_bundle_screen_failure($bundle)
+{
+    $status = isset($bundle['status']) ? (string) $bundle['status'] : '';
+    $reason = isset($bundle['failed_reason']) ? trim((string) $bundle['failed_reason']) : '';
+
+    if (($reason === '') || !pg_page_bundle_holds($status)) {
+        return null;
+    }
+
+    $partial = ($status === 'partial');
+
+    return array(
+        'theme' => $partial ? 'danger' : 'warning',
+        'title' => $partial ? lang('Release bundle partly published') : lang('Release bundle not published'),
+        'text' => $reason,
+    );
+}
