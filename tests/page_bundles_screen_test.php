@@ -157,3 +157,24 @@ function test_page_bundle_screen_failure_names_why_a_publish_stopped()
 	$source = _page_bundles_screen_source();
 	pg_assert_contains('pg_page_bundle_screen_failure($bundle)', $source, 'the bundle screen shows the reason the bell line links to');
 }
+
+function test_page_bundle_settings_refusal_comes_before_any_write()
+{
+	$now = 1800000000;
+	$open = array('status' => 'open', 'publish_at' => 0);
+	$scheduled = array('status' => 'scheduled', 'publish_at' => $now - 60);
+
+	pg_assert_same('', pg_page_bundle_settings_refusal($open, 'Spring', 0, $now), 'a name and no time');
+	pg_assert_same('', pg_page_bundle_settings_refusal($open, 'Spring', $now + 3600, $now), 'a time to come');
+	pg_assert_same('', pg_page_bundle_settings_refusal($scheduled, 'Spring', $now - 60, $now), 'a time left as it was, even past, is no change');
+	pg_assert_same('Give the bundle a name of up to 100 characters.', pg_page_bundle_settings_refusal($open, ' ', 0, $now), 'no name');
+	pg_assert_same('The publish time is not a date and time.', pg_page_bundle_settings_refusal($open, 'Spring', -1, $now), 'not a time');
+	pg_assert_same('The publish time must be in the future.', pg_page_bundle_settings_refusal($open, 'Spring', $now - 3600, $now), 'a past time');
+	pg_assert_same('A published bundle cannot be changed.', pg_page_bundle_settings_refusal(array('status' => 'published', 'publish_at' => 0), 'Spring', 0, $now), 'published');
+
+	$source = _page_bundles_screen_source();
+	$at = strpos($source, "\$action === 'settings'");
+	pg_assert_true($at !== false, 'the settings action');
+	$refusal = strpos($source, 'pg_page_bundle_settings_refusal(', $at);
+	pg_assert_true(($refusal !== false) && ($refusal < strpos($source, 'pg_page_bundle_rename(', $at)), 'a refused save writes no name');
+}

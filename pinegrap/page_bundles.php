@@ -178,12 +178,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $back = $self;
 
     if ($action === 'settings') {
-        $done = pg_page_bundle_rename($bundle, $posted('name'));
+        // Checked whole first: a refused time must not leave the new name.
         $time = pg_page_bundle_time_from_form($posted('publish_at'));
+        $refusal = pg_page_bundle_settings_refusal($bundle, $posted('name'), $time, time());
+        $done = ($refusal !== '') ? array('ok' => false, 'error' => $refusal) : pg_page_bundle_rename($bundle, $posted('name'));
 
-        if ($done['ok'] && ($time < 0)) {
-            $done = array('ok' => false, 'error' => lang('The publish time is not a date and time.'));
-        } elseif ($done['ok'] && ($time !== (int) $bundle['publish_at'])) {
+        if ($done['ok'] && ($time !== (int) $bundle['publish_at'])) {
             $done = pg_page_bundle_set_time(pg_page_bundle_get($bundle['id']), $time, $user);
         }
 
