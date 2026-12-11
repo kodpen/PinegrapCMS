@@ -13,7 +13,7 @@ description: The bug hunt of a channel's Board view (columns, cards, covers, tas
 - Tests: `tests/workspace_board_view_hunt_test.php`.
 
 ## What was left as an issue?
-- #14997: "Done in the last 7 days" pressed on By person, By date or By label shows empty columns (those groupings hold open tasks only) while the figure counts the finished ones; what it should show is a product decision.
+- #14997: "Done in the last 7 days" pressed on By person, By date or By label showed empty columns; fixed (`workspace-channel-board-done-figure.md`).
 
 ## What read clean?
 - Moves by status, own column, person, date and label; "Nobody yet" and "No label" drops as memory describes them; a refused move (`k.fail`, the card stays).
