@@ -10825,6 +10825,17 @@ html.pg-is-leaving * { cursor: progress !important; }
 .pg-perm:first-child {
   border-top: 0;
 }
+/* A section's name over its rows (pg_user_permission_section_titles()); the
+   row under it needs no line of its own. */
+.pg-perms-section {
+  padding: 1rem 1rem 0.25rem;
+}
+.pg-perms-section:not(:first-child) {
+  border-top: var(--pg-border-width) solid var(--pg-border-color-translucent);
+}
+.pg-perms-section + .pg-perm {
+  border-top: 0;
+}
 /* The gate is a bare switch: its label is visually-hidden because the title
    beside it already names the row, and a second copy would be read twice. */
 .pg-perm-gate-box {
@@ -10881,6 +10892,11 @@ html.pg-is-leaving * { cursor: progress !important; }
 /* A counter with nothing in it is not drawn at all: an empty group already says
    so through the dimmed row, and a row of zeroes reads as broken. */
 .pg-perm-pill:empty {
+  display: none;
+}
+/* An off row grants nothing, so it shows no count: the page types a new
+   account starts with are not cleared with the folders and read as given. */
+.pg-perm.is-off .pg-perm-pill {
   display: none;
 }
 .pg-perm-none {

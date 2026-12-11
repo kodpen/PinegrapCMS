@@ -12326,6 +12326,8 @@ function pgUserPermissionRole(role) {
     block.classList.toggle('d-none', !limited);
     notice.classList.toggle('d-none', limited);
 
+    pgUserRightsSummary();
+
     // A designer and a manager carry every right in the areas listed; an
     // administrator every right (pg_user_permission_everything_title()).
     var title = notice.querySelector('[data-pg-title-all]');
@@ -12338,6 +12340,80 @@ function pgUserPermissionRole(role) {
     return true;
 }
 
+/* The line under the role cards (pg_user_rights_summary()): what the chosen
+   role and rights add up to, in words. A role above "user" says its own
+   sentence; a user gets one sentence per switched-on row (data-pg-says), the
+   ticked rights inside those rows' panels after "Also:", and "Nothing else".
+   Read from the controls each time, so it cannot drift from what is posted. */
+function pgUserRightsSummary() {
+
+    var box = document.getElementById('pg_rights_summary');
+
+    if (!box) {
+        return;
+    }
+
+    var line = box.querySelector('[data-pg-summary-line]');
+    var role = document.querySelector('.pg-roles input[name="role"]:checked')
+        || document.querySelector('input[type="hidden"][name="role"]');
+    var value = role ? String(role.value) : '3';
+
+    if (value !== '3') {
+        line.textContent = box.getAttribute('data-pg-role-' + value) || '';
+        return;
+    }
+
+    var said = [];
+    var also = [];
+
+    document.querySelectorAll('#pg_permissions .pg-perm').forEach(function (row) {
+
+        var gate = row.querySelector('.pg-perm-gate');
+
+        if (!gate || !gate.checked) {
+            return;
+        }
+
+        if (row.getAttribute('data-pg-says')) {
+            said.push(row.getAttribute('data-pg-says'));
+        }
+
+        // The rights a row's switches add: those behind a gate that is its
+        // column (card data, reports, the till) and the pair a contacts gate
+        // stands for. The page switches of a folder row only narrow it.
+        var panel = document.getElementById('pgperm_panel_' + row.getAttribute('data-pg-perm'));
+        var adds  = !gate.hasAttribute('data-pg-gate-ui') || gate.hasAttribute('data-pg-gate-fields');
+
+        if (panel && adds) {
+            panel.querySelectorAll('.pg-perm-switch input[type="checkbox"]:checked').forEach(function (input) {
+                var label = panel.querySelector('label[for="' + input.id + '"]');
+                if (label) {
+                    also.push(label.textContent.trim());
+                }
+            });
+        }
+    });
+
+    if (!said.length) {
+        line.textContent = box.getAttribute('data-pg-none') || '';
+        return;
+    }
+
+    if (also.length) {
+        said.push(String(box.getAttribute('data-pg-also')).replace('{list}', also.join(', ')));
+    }
+
+    said.push(box.getAttribute('data-pg-rest') || '');
+    line.textContent = said.join(' ');
+}
+
+document.addEventListener('change', function (event) {
+    var target = event.target;
+
+    if (target && target.closest && target.closest('#pg_permissions, .pg-perm-panel, .pg-roles')) {
+        pgUserRightsSummary();
+    }
+});
 
 // ── Site Settings: the hub ──────────────────────────────────────────────────
 //

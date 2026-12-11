@@ -187,7 +187,7 @@ if (!$_POST) {
                             <span class="small fw-normal fg-secondary">' . lang('The role decides which rights the account carries by itself.') . '</span>
                         </div>
                         <div class="card-body">
-                            ' . pg_user_role_cards(3, $user['role'], $role_cards_disabled) . '
+                            ' . pg_user_role_cards(3, $user['role'], $role_cards_disabled) . pg_user_rights_summary() . '
                         </div>
                     </div>
 
