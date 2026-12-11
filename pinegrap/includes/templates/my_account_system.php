@@ -242,14 +242,15 @@ if (!defined('PG_INIT_LOADED')) {
 		<p><?=h(lang(array('string' => 'All your points are worth {var:1}.', 'vars' => array(html_entity_decode($store_credit['convert']['value_info'], ENT_QUOTES, 'UTF-8')))))?></p>
 		<?php endif ?>
 		<?php if ($store_credit['cards']): ?>
+		<div style="overflow-x: auto">
 		<table style="width: 100%">
 			<tr>
 				<th style="text-align: left"><?=h(lang('Source'))?></th>
-				<th style="text-align: right"><?=h(lang('Amount'))?></th>
-				<th style="text-align: right"><?=h(lang('Balance'))?></th>
-				<th style="text-align: left"><?=h(lang('Last day'))?></th>
-				<th style="text-align: left"><?=h(lang('Status'))?></th>
-				<th style="text-align: left"><?=h(lang('Used for'))?></th>
+				<th style="text-align: right; padding-left: 1em; white-space: nowrap"><?=h(lang('Amount'))?></th>
+				<th style="text-align: right; padding-left: 1em; white-space: nowrap"><?=h(lang('Balance'))?></th>
+				<th style="text-align: left; padding-left: 1em"><?=h(lang('Last day'))?></th>
+				<th style="text-align: left; padding-left: 1em"><?=h(lang('Status'))?></th>
+				<th style="text-align: left; padding-left: 1em"><?=h(lang('Used for'))?></th>
 			</tr>
 			<?php foreach($store_credit['cards'] as $key => $card): ?>
 			<tr class="row_<?=($key + 1) % 2?>">
@@ -259,11 +260,11 @@ if (!defined('PG_INIT_LOADED')) {
 					<br><span style="font-size: .85em"><?=h($card['reason'])?></span>
 					<?php endif ?>
 				</td>
-				<td style="vertical-align: top; text-align: right"><?=h($card['amount_info'])?></td>
-				<td style="vertical-align: top; text-align: right"><?=h($card['balance_info'])?></td>
-				<td style="vertical-align: top"><?=($card['last_day_info'] !== '') ? h($card['last_day_info']) : h(lang('Never'))?></td>
-				<td style="vertical-align: top"><?=h($card['state_label'])?></td>
-				<td style="vertical-align: top">
+				<td style="vertical-align: top; text-align: right; padding-left: 1em; white-space: nowrap"><?=h($card['amount_info'])?></td>
+				<td style="vertical-align: top; text-align: right; padding-left: 1em; white-space: nowrap"><?=h($card['balance_info'])?></td>
+				<td style="vertical-align: top; padding-left: 1em"><?=($card['last_day_info'] !== '') ? h($card['last_day_info']) : h(lang('Never'))?></td>
+				<td style="vertical-align: top; padding-left: 1em"><?=h($card['state_label'])?></td>
+				<td style="vertical-align: top; padding-left: 1em">
 					<?php foreach($card['uses'] as $use): ?>
 					<?php if ($use['view_url']): ?><a href="<?=h($use['view_url'])?>"><?=h($use['order_number'])?></a><?php else: ?><?=h($use['order_number'])?><?php endif ?>
 					(<?=h($use['date_info'])?>): <?=h($use['amount_info'])?><br>
@@ -272,6 +273,7 @@ if (!defined('PG_INIT_LOADED')) {
 			</tr>
 			<?php endforeach ?>
 		</table>
+		</div>
 		<?php endif ?>
 	</div>
 </div>
