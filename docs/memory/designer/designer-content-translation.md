@@ -19,4 +19,8 @@ description: Which texts of a designer node enter the site translation (pg_tr_no
 - A `form_list_view` / `form_item_view` widget with `translate_records` on includes its form's records: `pg_tr_extract_form_records($form_page_id)` (`includes/translate/content.php`) stores the text boxes and text areas of every complete record (owner type `form_records`, in the Forms group of the Translations screen); a form no widget includes any more keeps none.
 - At render the widget passes the raw values through `pg_tr_record_fields()`, before it escapes them and turns line breaks into `<br>`.
 
+## Can a caller load extract.php alone?
+Yes. `pg_tr_node_fields()` needs `pg_tr_worded_attrs()` and `pg_tr_input_value_is_label()` from `includes/translate/content.php`, so `extract.php` loads it itself (guarded by `function_exists('pg_tr_worded_attrs')`).
+Before PR #<n>, the Studio Assistant (`pg_design_ai_node_words()`), which loads only `extract.php`, died with "Call to undefined function pg_tr_worded_attrs()" on any page with an `alt` or `placeholder`: no proposal could be stored (#14983). Test: `tests/translate_extract_alone_test.php` (fresh process).
+
 Related: docs/memory/core/software-text-in-site-languages.md
