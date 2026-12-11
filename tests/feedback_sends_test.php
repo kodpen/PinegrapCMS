@@ -242,3 +242,15 @@ function test_feedback_sends_periodic_one_page_round()
 	$source = pg_test_function_source('pg_feedback_periodic_run');
 	pg_assert_contains("(\$next !== \$read) && !pg_config_text_claim('feedback_periodic', \$read, \$next)", $source, 'an unchanged place needs no claim');
 }
+
+// The reminder looks again at the record as the send did: a booking no
+// longer done, an order cancelled, a conversation opened again
+// or a void ticket holds it back. Before, the reminder still asked.
+function test_feedback_sends_reminder_looks_at_the_record()
+{
+	$source = pg_test_function_source('pg_feedback_job_run');
+	$remind = strpos($source, 'call_user_func($sender, $row, $survey, true);');
+	$verdict = strpos($source, "pg_feedback_record_verdict(\$row['record_type'], ");
+	pg_assert_true(($remind !== false) && ($verdict !== false) && ($verdict < $remind), 'the record looked at before the reminder');
+	pg_assert_contains("!== 'send'", substr($source, (int) $verdict, (int) $remind - (int) $verdict), 'only a record that may still be asked');
+}

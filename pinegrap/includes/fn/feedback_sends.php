@@ -655,6 +655,14 @@ function pg_feedback_job_run($now)
             continue;
         }
 
+        // The record as the send looked at it: a booking no longer done, an
+        // order cancelled, a conversation opened again, a void ticket.
+        $facts = pg_feedback_record_facts($row['record_type'], $row['record_id'], array('contact_id' => $row['contact_id'], 'email' => $row['recipient']), (int) ($survey['filter']['field'] ?? 0));
+
+        if (pg_feedback_record_verdict($row['record_type'], $facts, $survey['filter'], $row['created_at'], $now) !== 'send') {
+            continue;
+        }
+
         call_user_func($sender, $row, $survey, true);
     }
 }
