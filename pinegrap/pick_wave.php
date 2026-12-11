@@ -97,7 +97,7 @@ foreach ($pw_list['lines'] as $index => $line) {
     $details = array_filter(array_merge(array((string) $line['location'], (string) $line['code']), (array) $line['options']), 'strlen');
 
     $pw_rows .= '
-        <li class="pg-list-row pg-pick-row' . ($line['picked'] ? ' is-read' : '') . '" data-pg-pick-row data-pg-pick-key="' . h($line['key']) . '" data-pg-pick-place="' . $index . '">
+        <li class="pg-list-row pg-pick-row' . ($line['picked'] ? ' is-read' : '') . '" data-pg-pick-row data-pg-pick-key="' . h($line['key']) . '" data-pg-pick-place="' . (int) $line['place'] . '">
             <input type="checkbox" class="pg-checkbox" id="' . $field . '" data-pg-pick-tick' . ($line['picked'] ? ' checked' : '') . ($pw_closed ? ' disabled' : '') . '>
             <label class="pg-pick-label" for="' . $field . '">
                 <span class="pg-figure-value pg-pick-bin">' . (($line['bin'] !== '') ? h($line['bin']) : '<span class="pg-text-meta">' . h(lang('No shelf')) . '</span>') . '</span>
