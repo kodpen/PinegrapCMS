@@ -15,7 +15,7 @@ module: delivery_tower_tell
 - No built-in customer e-mail: a flow on the event tells the customer.
 
 ## What does the payload carry?
-- `pg_delivery_tower_event_payload()` (pure): `id` (order), `order_number`, `order_type` (`orders.type`; `marketplace` means never write to that buyer), `problem_id`, `shipment_id`, `number`, `carrier`, `kind`, `province` (state, else city; null), `days_in_transit` (calendar days since shipped; null), `usual_days` (the figure's median, one decimal; null). Never a street address or name.
+- `pg_delivery_tower_event_payload()` (pure): `id` (order), `order_number`, `order_type` (`orders.type`; `marketplace` means never write to that buyer), `problem_id`, `shipment_id`, `number`, `carrier`, `kind`, `province` (state, else city; null), `days_in_transit` (calendar days from shipped to delivered, or to now while on its way, as `GET /shipments/problems`; null before shipping), `usual_days` (the figure's median, one decimal; null). Never a street address or name.
 - Fields and sample in `webhook_payloads.php`; the API reference blocks come from them. Area "Orders" (`api_app_event_area()`).
 
 ## Why is the first walk quiet?
