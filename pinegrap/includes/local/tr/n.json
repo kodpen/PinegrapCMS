@@ -1453,6 +1453,7 @@
     "No assistant has worked on this task yet. A note that writes @ai or @Claude asks one too.": "Bu görev üzerinde henüz bir asistan çalışmadı. @ai ya da @Claude yazan bir not da asistana sorar.",
     "No assistant has worked on this task yet. A note that writes @ai, @Claude or an MCP server's alias such as {var:1} asks one too.": "Bu görev üzerinde henüz bir asistan çalışmadı. @ai, @Claude ya da {var:1} gibi bir MCP sunucusu takma adı yazan bir not da asistana sorar.",
     "No assistant is asked in a locked note.": "Kilitli bir notta hiçbir asistana soru sorulmaz.",
+    "No assistant is ready on this site.": "Bu sitede hazır bir asistan yok.",
     "No assistant job changes these records, whatever its box allows; they are still read.": "Kutusu ne izin verirse versin hiçbir asistan işi bu kayıtları değiştirmez; yine de okunurlar.",
     "No assistant job was working.": "Çalışan bir asistan işi yoktu.",
     "No assistant uses it yet.": "Henüz onu kullanan bir asistan yok.",

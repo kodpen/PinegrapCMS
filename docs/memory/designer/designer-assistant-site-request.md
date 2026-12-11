@@ -4,7 +4,7 @@ description: The designer Assistant asked about the whole site (SW1, PR #14803):
 ---
 
 ## How is a request for the whole site asked?
-- `pg_design_ai_ask()` with `scope` `site` (the panel's `ai_ask` passes `scope`); `node_id` is ignored and `page_id` is only the page the person stands on.
+- `pg_design_ai_ask()` with `scope` `site` (the tab's Whole design; `pg_design_ai_ask_scope()`); `node_id` is ignored and `page_id` is only the page the person stands on.
 - The same people may ask (`pg_design_ai_user_may()`), with the same waiting limit per person (`WS_AI_PER_PERSON`).
 - Claude or Pinegrap AI. Claude answers it through the API (`designer-assistant-site-api.md`): `GET /design/search` in place of find_text, and each page's proposal with `set`.
 

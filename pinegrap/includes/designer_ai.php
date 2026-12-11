@@ -3583,6 +3583,31 @@ function pg_design_ai_base_tree($row, $page)
 }
 
 /**
+ * The scope of a request from the editor's Assistant tab: 'selection' (the
+ * selected element, its id required), 'page' (the whole page) or 'site' (the
+ * whole design). An editor opened before the tab sends 'page' with the
+ * selected element's id, which stays its target.
+ *
+ * @param string $scope
+ * @param string $node_id
+ * @return array site (bool), node_id (string), error ('' when it may go)
+ */
+function pg_design_ai_ask_scope($scope, $node_id)
+{
+    $node_id = trim((string) $node_id);
+
+    if ($scope === 'site') {
+        return array('site' => true, 'node_id' => '', 'error' => '');
+    }
+
+    if (($scope === 'selection') && ($node_id === '')) {
+        return array('site' => false, 'node_id' => '', 'error' => lang('Select an element on the canvas first.'));
+    }
+
+    return array('site' => false, 'node_id' => $node_id, 'error' => '');
+}
+
+/**
  * Asks an assistant to change a page, from the editor.
  *
  * @param array $user validate_user()
@@ -3591,9 +3616,9 @@ function pg_design_ai_base_tree($row, $page)
  * site tools (pg_design_ai_site_tool_run()).
  *
  * @param array $user validate_user()
- * @param array $args page_id, node_id ('' for the whole page), scope (page |
- *                    site), agent (claude | ai), prompt, tree_json (the
- *                    tab's tree right now)
+ * @param array $args page_id, node_id, scope (pg_design_ai_ask_scope()),
+ *                    agent (claude | ai), prompt, tree_json (the tab's tree
+ *                    right now)
  * @return array ok, error, request (pg_design_ai_request_present())
  */
 function pg_design_ai_ask($user, $args)
@@ -3620,7 +3645,13 @@ function pg_design_ai_ask($user, $args)
     // Claude answers a request for the whole site through the API: it finds
     // places with GET /design/search and sends each page's proposal with the
     // request's id as its set.
-    $site = ((string) ($args['scope'] ?? 'page') === 'site');
+    $scope = pg_design_ai_ask_scope((string) ($args['scope'] ?? 'page'), (string) ($args['node_id'] ?? ''));
+
+    if ($scope['error'] !== '') {
+        return $fail($scope['error']);
+    }
+
+    $site = $scope['site'];
 
     $page_id = (int) ($args['page_id'] ?? 0);
 
@@ -3662,7 +3693,7 @@ function pg_design_ai_ask($user, $args)
         return $fail(lang('The page could not be read.'));
     }
 
-    $node_id = $site ? '' : trim((string) ($args['node_id'] ?? ''));
+    $node_id = $scope['node_id'];
 
     if (($node_id !== '') && !pg_design_ai_node($tree, $node_id)) {
         return $fail(lang('The selected element is not on the page any more. Select it again.'));
@@ -7103,15 +7134,28 @@ function pg_design_ai_editor_config($user)
         'settingsUrl' => $base . pg_settings_workspace_link('ws-claude'),
         'text'        => array(
             'title'          => lang('Assistant'),
-            'close'          => lang('Close'),
-            'selected'       => lang('Selected: {name}'),
-            'whole_page'     => lang('The whole page'),
-            'use_page'       => lang('Change the whole page instead'),
-            'use_selection'  => lang('Select an element on the canvas to change only that.'),
-            'whole_site'     => lang('The whole site'),
-            'use_site'       => lang('Change the whole site instead'),
-            'site_help'      => lang('The assistant looks through every page and proposes its changes. Nothing changes until you apply them.'),
-            'placeholder'    => lang('What should change? For example: make this section neon, with a dark background and glowing headings.'),
+            // The scope: what a request may touch, and the line under it.
+            'scope'            => lang('What the request touches'),
+            'scope_selection'  => lang('Selection'),
+            'scope_page'       => lang('Page'),
+            'scope_site'       => lang('Whole design'),
+            'scope_site_short' => lang('Design'),
+            'scope_page_line'  => lang('every element of this page'),
+            'scope_site_line'  => lang('every page of the design'),
+            'scope_none'       => lang('Select an element on the canvas first.'),
+            // The start, while nothing was asked on the page.
+            'start_title'         => lang('What shall we change?'),
+            'start_help'          => lang('Write it, or start with one of these.'),
+            'start_fix'           => lang('Fix this'),
+            'start_fix_selection' => lang('Fix what looks wrong in this element: spacing, alignment, contrast and text.'),
+            'start_fix_page'      => lang('Fix what looks wrong on this page: spacing, alignment, contrast and text.'),
+            'start_fix_site'      => lang('Fix what looks wrong on the pages of this design: spacing, alignment, contrast and text.'),
+            'more'                => lang('More'),
+            // Refusals, drawn as notes in the conversation.
+            'none_ready'     => lang('No assistant is ready on this site.'),
+            'no_answer'      => lang('The assistant did not answer. Nothing was changed.'),
+            'try_again'      => lang('Try again'),
+            'placeholder'    => lang('Describe the change…'),
             'send'           => lang('Send'),
             'sending'        => lang('Sending…'),
             'queued'         => lang('Waiting to start'),
@@ -7152,9 +7196,8 @@ function pg_design_ai_editor_config($user)
             'removes'        => lang('Takes away: {list}'),
             'dropped'        => lang('Left out for safety: {list}'),
             'no_proposal'    => lang('No change was proposed.'),
-            'empty'          => lang('Nothing asked yet. Select an element on the canvas to change just that, or say what the whole page should become.'),
             'unavailable'    => lang('Not available: {why}'),
-            'setup'          => lang('Set up the assistants'),
+            'setup'          => lang('Open Assistants and agents'),
             'view_only'      => lang('This page is open in view mode here. Take it over first, then apply the change.'),
             'other_page'     => lang('This proposal is for another page. Open that page\'s tab first.'),
             'from_workspace' => lang('The proposal from the workspace is on the canvas. Publish to put it on the site; Ctrl+Z takes it back.'),

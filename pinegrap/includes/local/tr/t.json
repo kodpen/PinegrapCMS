@@ -2625,6 +2625,7 @@
     "The assistant could not be loaded. Check the connection and try again.": "Asistan yüklenemedi. Bağlantıyı denetleyip yeniden deneyin.",
     "The assistant could not do the job.": "Asistan işi yapamadı.",
     "The assistant did not answer, or had no right.": "Asistan cevap vermedi ya da yetkisi yoktu.",
+    "The assistant did not answer. Nothing was changed.": "Asistan yanıt vermedi. Hiçbir şey değiştirilmedi.",
     "The assistant did not answer; the job passed to the second.": "Asistan cevap vermedi; iş ikinci asistana geçti.",
     "The assistant did not finish the job within {var:1} minutes.": "Asistan işi {var:1} dakika içinde bitirmedi.",
     "The assistant did not take it within a day.": "Asistan bunu bir gün içinde almadı.",
