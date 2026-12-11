@@ -1444,9 +1444,12 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-rcol-tab[hidden],
 .sd-rail-btn[hidden] { display: none; }
 .sd-rcol-tab-txt { overflow: hidden; text-overflow: ellipsis; }
-/* Under 300 px a tab carries no icon. */
+/* Under 300 px a tab carries no icon; with the Assistant there, the tabs
+   not chosen are their icons and the chosen one its word. */
 .sd-rcol-narrow .sd-rcol-tab { padding: 0 .7rem; }
 .sd-rcol-narrow .sd-rcol-head .sd-rcol-tab .bi { display: none; }
+.sd-rcol-narrow .sd-rcol-tabs:has(#sd-rcol-tab-assistant:not([hidden])) .sd-rcol-tab:not(.active) .bi { display: inline-block; }
+.sd-rcol-narrow .sd-rcol-tabs:has(#sd-rcol-tab-assistant:not([hidden])) .sd-rcol-tab:not(.active) .sd-rcol-tab-txt { display: none; }
 .sd-rcol-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .sd-rcol-pane[hidden] { display: none; }
 
@@ -8545,10 +8548,11 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-var-sep { height: 1px; margin: 4px 0; background: var(--sd-input-border); }
 .sd-var-typed { color: var(--sd-text-muted); }
 
-/* ========================= ASSISTANT PANEL (designer_ai.js) =========================
-   Claude or Pinegrap AI changes the selected element or the whole page. The
-   panel floats over the canvas's lower right corner and leaves the editor
-   usable underneath it: a proposal is applied onto the canvas, not saved. */
+/* ========================= ASSISTANT TAB (designer_ai.js) =========================
+   Claude or Pinegrap AI changes the selection, the page or the whole design.
+   The right column's third tab: the scope, the line naming what a request
+   touches, the start or the conversation, and the writing box at its foot.
+   A proposal is applied onto the canvas, not saved. */
 .sd-ai-btn { width: auto; gap: .35rem; padding: 0 .55rem; position: relative; }
 .sd-ai-btn.active { background: rgba(var(--sd-accent-rgb), .22); border-color: rgba(var(--sd-accent-rgb), .5); }
 .sd-ai-btn-txt { font-size: .8rem; }
@@ -8562,35 +8566,71 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 @media (max-width: 1279.98px) { .sd-ai-btn-txt { display: none; } .sd-ai-btn { width: 32px; padding: 0; } }
 
 .sd-ai-panel {
-    position: fixed; right: 16px; bottom: 88px; z-index: 1065;
-    width: min(400px, calc(100vw - 32px)); max-height: min(calc(100vh - 170px), 680px);
-    display: flex; flex-direction: column; min-height: 0;
-    background: var(--sd-panel-bg); color: var(--sd-text);
-    border: 1px solid var(--sd-panel-border); border-radius: 10px;
-    box-shadow: 0 12px 40px rgba(0,0,0,.55);
-    font-size: .82rem;
+    flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column;
+    color: var(--sd-text); font-size: .82rem;
 }
-.sd-ai-head {
-    display: flex; align-items: center; gap: .5rem;
-    padding: .6rem .75rem; border-bottom: 1px solid var(--sd-panel-border);
-}
-.sd-ai-head > .bi-stars { color: #f0883e; }
-.sd-ai-title { flex: 1; margin: 0; font-size: .9rem; font-weight: 600; color: var(--sd-text); }
-.sd-ai-close {
-    border: 0; background: transparent; color: var(--sd-text-muted);
-    width: 28px; height: 28px; border-radius: 6px; cursor: pointer;
-}
-.sd-ai-close:hover { background: rgba(255,255,255,.08); color: var(--sd-text); }
 
-.sd-ai-list { flex: 1 1 auto; min-height: 60px; overflow-y: auto; padding: .6rem .75rem; display: flex; flex-direction: column; gap: .6rem; }
+/* The scope: one segmented control, and the line under it. */
+.sd-ai-scope {
+    flex: none; display: flex; gap: 3px; margin: 10px 10px 0; height: 32px; padding: 3px;
+    border-radius: 10px; background: var(--sd-input-bg); border: 1px solid var(--sd-panel-border);
+}
+.sd-ai-scope-opt {
+    flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border: 0; border-radius: 7px; background: transparent; color: var(--sd-label);
+    font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; cursor: pointer;
+}
+.sd-ai-scope-opt .bi { font-size: 12px; }
+.sd-ai-scope-opt:hover { color: var(--sd-text); }
+.sd-ai-scope-opt.active { background: var(--sd-raised-bg-2); color: var(--sd-text); }
+.sd-ai-scope-opt:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sd-accent); }
+.sd-ai-scope-short { display: none; }
+.sd-rcol-narrow .sd-ai-scope-opt .bi { display: none; }
+.sd-rcol-narrow .sd-ai-scope-wide { display: none; }
+.sd-rcol-narrow .sd-ai-scope-short { display: inline; }
+.sd-ai-target {
+    flex: none; display: flex; align-items: center; gap: 7px; margin: 8px 12px 0; min-height: 18px;
+    font-size: 11.5px; color: var(--sd-text-muted); white-space: nowrap; overflow: hidden;
+}
+.sd-ai-target code {
+    flex: none; font: 500 10.5px/1 ui-monospace, Consolas, monospace; color: var(--sd-accent);
+    background: var(--sd-accent-soft); border-radius: 5px; padding: 3px 6px;
+}
+.sd-ai-target b { color: var(--sd-text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.sd-ai-target-at { overflow: hidden; text-overflow: ellipsis; }
+.sd-ai-target.sd-ai-target-ask { color: var(--sd-warning); }
+.sd-rcol-narrow .sd-ai-target code { display: none; }
+
+/* The start: what the assistant can do, while nothing was asked. */
+.sd-ai-hello { margin: 8px 4px 4px; }
+.sd-ai-hello b { display: block; font-size: 16px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; color: var(--sd-text); }
+.sd-ai-hello span { display: block; margin-top: 3px; color: var(--sd-text-muted); font-size: 12px; }
+.sd-ai-qas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.sd-rcol-narrow .sd-ai-qas { grid-template-columns: 1fr; }
+.sd-rcol-narrow .sd-ai-qas:not(.sd-ai-qas-all) .sd-ai-qa:nth-child(n+5):not(.sd-ai-qa-more) { display: none; }
+.sd-ai-qa {
+    height: 38px; padding: 0 10px; min-width: 0; display: flex; align-items: center; gap: 9px;
+    border-radius: 10px; border: 1px solid var(--sd-panel-border); background: var(--sd-raised-bg);
+    color: var(--sd-text); font-size: 12px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.sd-ai-qa:hover { border-color: var(--sd-border-strong); background: var(--sd-raised-bg-2); }
+.sd-ai-qa:focus-visible { outline: 0; box-shadow: var(--sd-focus-ring); border-color: var(--sd-accent-line); }
+.sd-ai-qa .bi { flex: none; font-size: 14px; color: var(--sd-accent); }
+.sd-ai-qa-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* A refusal in the conversation. */
+.sd-ai-note {
+    display: flex; gap: 9px; padding: 9px 11px; border-radius: 12px;
+    background: var(--sd-warning-soft); border: 1px solid rgba(245,181,74,.30);
+    color: var(--sd-text); font-size: 11.5px; line-height: 1.5;
+}
+.sd-ai-note > .bi { flex: none; color: var(--sd-warning); font-size: 13px; margin-top: 1px; }
+.sd-ai-note .sd-ai-link { color: var(--sd-accent); font-weight: 600; text-decoration: none; }
+.sd-ai-note .sd-ai-link:hover { text-decoration: underline; }
+
+.sd-ai-list { flex: 1 1 auto; min-height: 60px; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: .6rem; }
 .sd-ai-empty { color: var(--sd-text-muted); text-align: center; padding: 1rem .5rem; line-height: 1.5; }
-.sd-ai-problem {
-    background: var(--sd-warning-soft); border: 1px solid var(--sd-warning); color: #fed7aa;
-    padding: .5rem .6rem; border-radius: 6px; line-height: 1.5;
-}
-.sd-ai-problem > .bi { color: var(--sd-warning); }
-.sd-ai-problem .sd-ai-link { display: inline-block; margin-top: .25rem; }
-
 .sd-ai-item { border: 1px solid rgba(255,255,255,.06); border-radius: 8px; padding: .55rem .6rem; background: rgba(0,0,0,.14); }
 .sd-ai-q { display: flex; align-items: center; gap: .35rem; margin-bottom: .25rem; }
 .sd-ai-badge { font-size: .68rem; padding: .05rem .4rem; border-radius: 999px; background: rgba(var(--sd-accent-rgb), .25); color: #cfe2ff; }
@@ -8613,46 +8653,71 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-word { margin-top: .2rem; line-height: 1.45; word-break: break-word; }
 .sd-ai-word .bi { color: var(--sd-text-muted); font-size: .75em; }
 .sd-ai-prop .sd-ai-link { margin-top: .2rem; }
-.sd-ai-btn-primary, .sd-ai-btn-ghost, .sd-ai-send {
+.sd-ai-btn-primary, .sd-ai-btn-ghost {
     display: inline-flex; align-items: center; gap: .35rem;
     border-radius: 6px; padding: .3rem .7rem; font-size: .8rem; cursor: pointer;
     border: 1px solid transparent;
 }
-.sd-ai-btn-primary, .sd-ai-send { background: var(--sd-accent-strong); color: var(--sd-on-accent); border-color: var(--sd-accent-strong); }
-.sd-ai-btn-primary:hover, .sd-ai-send:hover { background: #3a5bd9; }
+.sd-ai-btn-primary { background: var(--sd-accent-strong); color: var(--sd-on-accent); border-color: var(--sd-accent-strong); }
+.sd-ai-btn-primary:hover { background: #3a5bd9; }
 .sd-ai-btn-ghost { background: transparent; color: var(--sd-text); border-color: rgba(255,255,255,.18); }
 .sd-ai-btn-ghost:hover { background: rgba(255,255,255,.08); }
-.sd-ai-btn-primary[disabled], .sd-ai-send[disabled] { opacity: .45; cursor: default; }
+.sd-ai-btn-primary[disabled] { opacity: .45; cursor: default; }
 .sd-ai-link { border: 0; background: none; padding: 0; color: #93c5fd; cursor: pointer; font-size: inherit; text-decoration: underline; }
 
-.sd-ai-compose { border-top: 1px solid var(--sd-panel-border); padding: .6rem .75rem .7rem; display: flex; flex-direction: column; gap: .45rem; }
-.sd-ai-target { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; min-height: 22px; }
-.sd-ai-chip {
-    display: inline-flex; align-items: center; gap: .35rem; max-width: 100%;
-    padding: .1rem .5rem; border-radius: 999px; font-size: .74rem;
-    background: rgba(240,136,62,.16); color: #fed7aa; border: 1px solid rgba(240,136,62,.35);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+/* The writing box: one rounded box at the tab's foot, the text over a row
+   with the assistant's name and Send as a round filled button. */
+.sd-ai-compose {
+    flex: none; margin: 10px; padding: 9px 8px 7px 12px; border-radius: 16px;
+    border: 1px solid var(--sd-border-strong); background: var(--sd-input-bg);
 }
-.sd-ai-chip-page { background: rgba(255,255,255,.06); color: var(--sd-text); border-color: rgba(255,255,255,.12); }
-.sd-ai-target .sd-ai-muted { font-size: .72rem; }
-.sd-ai-agents { display: flex; gap: .35rem; }
-.sd-ai-agent {
-    display: inline-flex; align-items: center; gap: .35rem;
-    padding: .2rem .6rem; border-radius: 6px; font-size: .76rem; cursor: pointer;
-    background: var(--sd-input-bg); color: var(--sd-text-muted); border: 1px solid var(--sd-input-border);
-}
-.sd-ai-agent.active { color: #fff; border-color: var(--sd-accent); background: rgba(var(--sd-accent-rgb), .25); }
-.sd-ai-agent[disabled] { opacity: .45; cursor: not-allowed; }
+.sd-ai-compose.sd-ai-focus { border-color: var(--sd-accent-line); box-shadow: var(--sd-focus-ring); }
 .sd-ai-input {
-    width: 100%; min-height: 4.5em; max-height: 14em; resize: vertical;
+    display: block; width: 100%; min-height: 34px; max-height: 14em; resize: none;
     field-sizing: content;
-    background: var(--sd-input-bg); color: var(--sd-text);
-    border: 1px solid var(--sd-input-border); border-radius: 6px; padding: .45rem .55rem;
-    font: inherit; line-height: 1.45;
+    padding: 0; border: 0; background: transparent; color: var(--sd-text);
+    font: inherit; font-size: 12.5px; line-height: 1.45;
 }
-.sd-ai-input:focus { outline: 2px solid rgba(var(--sd-accent-rgb), .6); outline-offset: 0; }
-.sd-ai-actions { display: flex; align-items: center; gap: .5rem; }
-.sd-ai-hint { flex: 1; font-size: .7rem; color: var(--sd-text-muted); line-height: 1.35; }
+.sd-ai-input::placeholder { color: var(--sd-text-muted); }
+.sd-ai-input:focus { outline: 0; }
+.sd-ai-row { display: flex; align-items: center; gap: 5px; margin: 4px 0 0 -6px; }
+.sd-ai-sp { flex: 1 1 auto; }
+.sd-ai-agent-wrap { position: relative; min-width: 0; }
+.sd-ai-agent-btn {
+    height: 26px; max-width: 100%; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px;
+    border: 0; border-radius: 8px; background: transparent; color: var(--sd-label);
+    font-size: 11.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.sd-ai-agent-btn:hover, .sd-ai-agent-btn[aria-expanded="true"] { background: var(--sd-raised-bg-2); color: var(--sd-text); }
+.sd-ai-agent-btn:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sd-accent); }
+.sd-ai-agent-btn > .bi-stars { color: #b9a2ff; }
+.sd-ai-agent-name { overflow: hidden; text-overflow: ellipsis; }
+.sd-ai-caret { font-size: 9px; color: var(--sd-text-muted); }
+.sd-ai-agent-menu {
+    position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 5; width: 200px; padding: 6px;
+    background: var(--sd-raised-bg); border: 1px solid var(--sd-border-strong); border-radius: 12px;
+    box-shadow: 0 18px 44px -12px rgba(0,0,0,.8);
+}
+.sd-ai-agent-menu[hidden] { display: none; }
+.sd-ai-agent {
+    width: 100%; height: 32px; padding: 0 10px; display: flex; align-items: center; gap: 10px;
+    border: 0; border-radius: 8px; background: transparent; color: var(--sd-text);
+    font-size: 12.5px; text-align: left; cursor: pointer;
+}
+.sd-ai-agent .bi { color: var(--sd-label); font-size: 14px; }
+.sd-ai-agent:hover, .sd-ai-agent:focus-visible { outline: 0; background: color-mix(in srgb, var(--sd-text) 6%, transparent); }
+.sd-ai-agent .sd-ai-agent-on { margin-left: auto; color: var(--sd-accent); }
+.sd-ai-agent[disabled] { opacity: .45; cursor: not-allowed; }
+.sd-ai-send {
+    flex: none; width: 30px; height: 30px; padding: 0; display: grid; place-items: center;
+    border: 0; border-radius: 50%; background: var(--sd-accent-strong); color: var(--sd-on-accent);
+    font-size: 13px; cursor: pointer;
+}
+.sd-ai-send:hover { background: #3a5bd9; }
+.sd-ai-send:focus-visible { outline: 0; box-shadow: var(--sd-focus-ring); }
+.sd-ai-compose:not(.sd-ai-typed) .sd-ai-send:not(.sd-ai-sending),
+.sd-ai-send[disabled] { background: var(--sd-raised-bg-2); color: var(--sd-icon-quiet); }
+.sd-ai-send[disabled] { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .sd-ai-btn-dot { animation: none; } }
 
 /* ── Options panel: Translate section (site languages) ── */

@@ -1923,6 +1923,7 @@
     "Select an Icon": "İkon Seçin",
     "Select an application": "Uygulama seçin",
     "Select an element and click the <span class=\"bi bi-chat\"></span> icon, or press <kbd>N</kbd>.": "Bir elemanı seçip <span class=\"bi bi-chat\"></span> ikonuna tıklayın veya <kbd>N</kbd> tuşuna basın.",
+    "Select an element on the canvas first.": "Önce tuvalde bir öğe seçin.",
     "Select an element on the canvas to change only that.": "Yalnız onu değiştirmek için tuvalde bir öğe seçin.",
     "Select an element to edit its properties": "Özelliklerini düzenlemek için bir öğe seçin",
     "Select area": "Alan seç",

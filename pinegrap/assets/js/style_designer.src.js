@@ -6261,6 +6261,9 @@ const StyleDesigner = (function () {
             // Shift+G — the layout lines.
             if (_sdLinesKey(e)) { e.preventDefault(); return; }
 
+            // Ctrl+J — the Assistant's tab, from the canvas too.
+            if (!isInput && _sdAiKey(e)) { e.preventDefault(); return; }
+
             // P — the Prototype view with the selected element's link picked
             // (PGProtoHotspots.backKey() says where the key is left alone).
             if (window.PGProtoHotspots && window.PGProtoHotspots.backKey(e) && _sdProtoBack()) {
@@ -27838,7 +27841,7 @@ const StyleDesigner = (function () {
     // and themes, initAssetsPanel()). The tab strip is the column's header,
     // so the dock toggle sits at its end and the docked rail is made from
     // it (_sdBuildRail()).
-    var _SD_RCOL_TABS = ['options', 'design'];
+    var _SD_RCOL_TABS = ['options', 'design', 'assistant'];
 
     function initRightPanel() {
         var outer = document.getElementById('sd-panel-right');
@@ -27852,6 +27855,12 @@ const StyleDesigner = (function () {
                     '<span class="bi bi-sliders" aria-hidden="true"></span><span class="sd-rcol-tab-txt">' + esc(_sdT('Options')) + '</span></button>' +
                 '<button type="button" class="sd-rcol-tab" id="sd-rcol-tab-design" data-rcol-tab="design" role="tab" aria-selected="false" aria-controls="sd-rcol-design" tabindex="-1">' +
                     '<span class="bi bi-file-code" aria-hidden="true"></span><span class="sd-rcol-tab-txt">' + esc(_sdT('Design')) + '</span></button>' +
+                // The Assistant, where the part 'ai' is handed over: its pane
+                // stays empty until the tab is first opened.
+                (_sdAiAvailable()
+                    ? '<button type="button" class="sd-rcol-tab" id="sd-rcol-tab-assistant" data-rcol-tab="assistant" role="tab" aria-selected="false" aria-controls="sd-rcol-assistant" tabindex="-1">' +
+                        '<span class="bi bi-stars" aria-hidden="true"></span><span class="sd-rcol-tab-txt">' + esc(_sdT('Assistant')) + '</span></button>'
+                    : '') +
             '</div>';
         var optPane = document.createElement('div');
         optPane.id = 'sd-rcol-options';
@@ -27907,6 +27916,15 @@ const StyleDesigner = (function () {
         outer.insertBefore(designPane, outer.firstChild);
         outer.insertBefore(optPane, designPane);
         outer.insertBefore(header, optPane);
+        if (_sdAiAvailable()) {
+            var aiPane = document.createElement('div');
+            aiPane.id = 'sd-rcol-assistant';
+            aiPane.className = 'sd-rcol-pane sd-rcol-ai';
+            aiPane.setAttribute('role', 'tabpanel');
+            aiPane.setAttribute('aria-labelledby', 'sd-rcol-tab-assistant');
+            aiPane.hidden = true;
+            outer.insertBefore(aiPane, designPane.nextSibling);
+        }
 
         var tabs = header.querySelector('#sd-rcol-tabs');
         tabs.addEventListener('click', function (e) {
@@ -29610,9 +29628,15 @@ const StyleDesigner = (function () {
         sdToast(esc(_sdT('The class “{var}” was added.', cls)), 'success');
     }
 
-    // Shows tab `key` of the right column ('options' or 'design').
+    // Shows tab `key` of the right column ('options', 'design' or
+    // 'assistant'). The Assistant's pane is drawn by the part 'ai', loaded
+    // the first time the tab is opened; leaving the tab tells the part, so
+    // it stops following the canvas.
     function _sdRcolShow(key) {
         if (_SD_RCOL_TABS.indexOf(key) === -1) return;
+        if (!document.getElementById('sd-rcol-tab-' + key)) return;
+        var aiTab = document.getElementById('sd-rcol-tab-assistant');
+        var aiWas = !!(aiTab && aiTab.classList.contains('active'));
         _SD_RCOL_TABS.forEach(function (k) {
             var tab = document.getElementById('sd-rcol-tab-' + k);
             var pane = document.getElementById('sd-rcol-' + k);
@@ -29625,6 +29649,8 @@ const StyleDesigner = (function () {
             if (pane) pane.hidden = !on;
         });
         _sdRailSyncRight();
+        if (key === 'assistant' && !aiWas) _sdAiRun(function (ai) { ai.shown(); });
+        else if (key !== 'assistant' && aiWas && _sdPartLoaded('ai') && window.PgDesignerAI) window.PgDesignerAI.hidden();
     }
 
     // The line under the Options search box that says nothing matched; made
@@ -68213,7 +68239,7 @@ const StyleDesigner = (function () {
 
     // Rail icons mirror the palette tab strip and the right column's tabs,
     // so the rail reads the same way the open panel does.
-    var _SD_RAIL_ICONS = { components: 'bi-puzzle', shared: 'bi-puzzle-fill', system: 'bi-cpu', options: 'bi-sliders', design: 'bi-file-code' };
+    var _SD_RAIL_ICONS = { components: 'bi-puzzle', shared: 'bi-puzzle-fill', system: 'bi-cpu', options: 'bi-sliders', design: 'bi-file-code', assistant: 'bi-stars' };
 
     function _sdDockBody() { return document.querySelector('.sd-body'); }
 
@@ -98763,6 +98789,7 @@ const StyleDesigner = (function () {
                     ['Ctrl+Shift+P',        _sdT('Command palette')],
                     ['Ctrl+P',              _sdT('Pages')],
                     ['Ctrl+Alt+P',          _sdT('Preview in a new window')],
+                    ['Ctrl+J',              _sdT('Open the Assistant')],
                     ['P',                   _sdT('Show the selected link in the Prototype view')],
                     ['Ctrl++  /  Ctrl+-',   _sdT('Zoom the canvas in / out')],
                     ['Ctrl+0',              _sdT('Reset the canvas zoom')],
@@ -104071,6 +104098,9 @@ const StyleDesigner = (function () {
             // The Pages window (Ctrl+P); the browser's print is not the
             // editor's to give.
             if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); e.stopPropagation(); _pgPagesOpen(); return; }
+            // The Assistant's tab (Ctrl+J); the browser's downloads are not
+            // the editor's to give.
+            if (_sdAiKey(e)) { e.preventDefault(); e.stopPropagation(); return; }
             // Shift+G — the layout lines; it changes nothing, so before the
             // view-mode guard too. Not inside a window over the editor.
             if (!(e.target.closest && e.target.closest('dialog')) && _sdLinesKey(e)) { e.preventDefault(); return; }
@@ -105373,11 +105403,12 @@ const StyleDesigner = (function () {
         return true;
     }
 
-    // The assistant panel is the part 'ai', handed over only to the designers
-    // it serves. Its toolbar button and the canvas menu's "Ask the assistant
-    // about this" run it on first use; a proposal opened from a link runs it
-    // at once, and otherwise it runs once the editor has settled, so the
-    // requests still waiting from an earlier visit are carried on as before.
+    // The Assistant is the right column's third tab, drawn by the part 'ai',
+    // handed over only to the designers it serves. The bar's Assistant
+    // button, Ctrl+J and the canvas menu's "Ask the assistant about this"
+    // open the tab; a proposal opened from a link runs the part at once, and
+    // otherwise it runs once the editor has settled, so the requests still
+    // waiting from an earlier visit are carried on as before.
     function _sdAiAvailable() {
         return !!_sdPartUrls('ai');
     }
@@ -105390,21 +105421,45 @@ const StyleDesigner = (function () {
         });
     }
 
+    // Is the Assistant's tab in sight: chosen, and its column not folded
+    // into the rail?
+    function _sdAiTabShown() {
+        var tab = document.getElementById('sd-rcol-tab-assistant');
+        if (!tab || !tab.classList.contains('active')) return false;
+        var body = _sdDockBody();
+        return !(body && body.classList.contains('sd-dock-right') && !body.classList.contains('sd-open-right'));
+    }
+
+    // Brings the Assistant's tab into sight: the column's drawer opens when
+    // it is docked.
+    function _sdAiShowTab() {
+        if (!document.getElementById('sd-rcol-tab-assistant')) return;
+        _sdRcolShow('assistant');
+        _sdDockSetOpen('right', true);
+    }
+
+    // The bar's button and Ctrl+J: open the tab, or go back to Options when
+    // it is already in sight.
+    function _sdAiToggleTab() {
+        if (_sdAiTabShown()) _sdRcolShow('options');
+        else _sdAiShowTab();
+    }
+
+    // Ctrl+J (Cmd+J) from the editor or the canvas.
+    function _sdAiKey(e) {
+        if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || String(e.key || '').toLowerCase() !== 'j') return false;
+        if (!document.getElementById('sd-rcol-tab-assistant')) return false;
+        _sdAiToggleTab();
+        return true;
+    }
+
     function _sdAiPartInit() {
         if (!_sdAiAvailable()) return;
         var btn = document.getElementById('sd-ai-btn');
-        if (btn) {
-            btn.addEventListener('click', function first() {
-                btn.removeEventListener('click', first);
-                // Once the part has run, its own listener on the button
-                // answers the click.
-                if (_sdPartLoaded('ai')) return;
-                _sdAiRun(function (ai) { ai.toggle(); });
-            });
-        }
+        if (btn) btn.addEventListener('click', _sdAiToggleTab);
         var ai = _design && _design.ai;
         setTimeout(function () {
-            _sdPartLoad('ai').catch(function () { /* the button asks again */ });
+            _sdPartLoad('ai').catch(function () { /* the tab asks again */ });
         }, (ai && parseInt(ai.proposal, 10) > 0) ? 0 : 1500);
     }
 
@@ -105851,6 +105906,28 @@ const StyleDesigner = (function () {
                 prefetchShared([id], function () { render(); });
             },
             label: function (node) { return node ? getNodeLabel(node) : ''; },
+            // The element's tag and first class, as the Options panel's
+            // identity row shows it.
+            tag: function (node) {
+                if (!node) return '';
+                var cls = String((node.props && node.props.cssClass) || '').trim().split(/\s+/)[0] || '';
+                return _sdIdTag(node).toLowerCase() + (cls ? '.' + cls : '');
+            },
+            design: function () { return (_design && _design.name) ? String(_design.name) : ''; },
+            narrow: function () { var c = document.getElementById('sd-panel-right'); return !!(c && c.classList.contains('sd-rcol-narrow')); },
+            pane: function () { return document.getElementById('sd-rcol-assistant'); },
+            shown: _sdAiTabShown,
+            showTab: _sdAiShowTab,
+            hideTab: function () { if (_sdAiTabShown()) _sdRcolShow('options'); },
+            // Claude and Pinegrap AI were both taken out of the Workspace:
+            // the tab and its rail button go.
+            retire: function () {
+                var tab = document.getElementById('sd-rcol-tab-assistant');
+                if (!tab) return;
+                if (tab.classList.contains('active')) _sdRcolShow('options');
+                tab.hidden = true;
+                _sdRailSyncRight();
+            },
             select: function (id) {
                 var n = id ? findNodeById(id, tree) : null;
                 selectedNode = n;

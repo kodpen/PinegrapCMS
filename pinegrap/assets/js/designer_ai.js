@@ -3,8 +3,9 @@
  *
  * Visual Page Editor - the assistant panel.
  *
- * A designer asks Claude or Pinegrap AI to change the element selected on the
- * canvas, the whole page when nothing is selected, or the whole site. A
+ * The right column's third tab, Assistant. A designer asks Claude or Pinegrap
+ * AI to change what its scope names: the element selected on the canvas
+ * (Selection), the whole page (Page) or every page (Whole design). A
  * request for the whole site answers with a set: one proposal a page, shown
  * as one card a page under a head line that applies or dismisses them all. The request goes to the
  * site (api.php, designer/ai_ask) with the tab's tree as it is right now; the
@@ -51,8 +52,11 @@
         agents: [],
         agent: '',
         requests: [],
-        wholePage: false,
-        site: false,
+        // 'selection', 'page' or 'site' (Whole design).
+        scope: 'page',
+        // What the last Send was refused with, drawn as a note at the end
+        // of the conversation: { text, retry }.
+        refusal: null,
         showAll: {},
         setBusy: {},
         pollTimer: null,
@@ -111,47 +115,68 @@
        The panel
        ------------------------------------------------------------------ */
 
+    // The rows of the start: each writes a first sentence into the box and
+    // nothing runs before Send. A row is drawn only once the tool it needs
+    // has landed; later rows join this list.
+    var STARTS = [
+        { key: 'fix', icon: 'bi-magic', label: 'start_fix', text: { selection: 'start_fix_selection', page: 'start_fix_page', site: 'start_fix_site' } }
+    ];
+
+    // Under 300 px the start shows this many rows and "More".
+    var NARROW_ROWS = 4;
+
     function build() {
         if (el.panel) {
-            return;
+            return true;
+        }
+
+        var b = bridge();
+        var pane = b && typeof b.pane === 'function' ? b.pane() : null;
+
+        if (!pane) {
+            return false;
         }
 
         var panel = document.createElement('section');
-        panel.className = 'sd-ai-panel d-none';
+        panel.className = 'sd-ai-panel';
         panel.id = 'sd-ai-panel';
-        panel.setAttribute('aria-labelledby', 'sd-ai-title');
+        panel.setAttribute('aria-label', t('title'));
         panel.innerHTML =
-            '<header class="sd-ai-head">' +
-                '<span class="bi bi-stars" aria-hidden="true"></span>' +
-                '<h2 class="sd-ai-title" id="sd-ai-title">' + esc(t('title')) + '</h2>' +
-                '<button type="button" class="sd-ai-close" title="' + esc(t('close')) + '" aria-label="' + esc(t('close')) + '"><span class="bi bi-x-lg" aria-hidden="true"></span></button>' +
-            '</header>' +
+            '<div class="sd-ai-scope" role="radiogroup" aria-label="' + esc(t('scope')) + '">' +
+                '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="selection"><span class="bi bi-cursor" aria-hidden="true"></span>' + esc(t('scope_selection')) + '</button>' +
+                '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="page"><span class="bi bi-file-earmark" aria-hidden="true"></span>' + esc(t('scope_page')) + '</button>' +
+                (b.full() ? '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="site" aria-label="' + esc(t('scope_site')) + '"><span class="bi bi-collection" aria-hidden="true"></span>' +
+                    '<span class="sd-ai-scope-wide">' + esc(t('scope_site')) + '</span><span class="sd-ai-scope-short" aria-hidden="true">' + esc(t('scope_site_short')) + '</span></button>' : '') +
+            '</div>' +
+            '<div class="sd-ai-target"></div>' +
             '<div class="sd-ai-list" aria-live="polite"></div>' +
             // Not a <form>: the panel's shortcut handler (Ctrl+S in
             // backend.js) submits the form around the focused field natively,
             // which would navigate the editor away with the tab unsaved.
             '<div class="sd-ai-compose" role="group" aria-label="' + esc(t('title')) + '">' +
-                '<div class="sd-ai-target"></div>' +
-                '<div class="sd-ai-agents" role="radiogroup" aria-label="' + esc(t('title')) + '"></div>' +
                 '<label class="visually-hidden" for="sd-ai-input">' + esc(t('placeholder')) + '</label>' +
-                '<textarea id="sd-ai-input" class="sd-ai-input" rows="3" maxlength="4000" placeholder="' + esc(t('placeholder')) + '"></textarea>' +
-                '<div class="sd-ai-actions">' +
-                    '<span class="sd-ai-hint">' + esc(t('agent_hint')) + ' · Ctrl+Enter</span>' +
-                    '<button type="button" class="sd-ai-send"><span class="bi bi-send" aria-hidden="true"></span><span class="sd-ai-send-txt">' + esc(t('send')) + '</span></button>' +
+                '<textarea id="sd-ai-input" class="sd-ai-input" rows="2" maxlength="4000" placeholder="' + esc(t('placeholder')) + '"></textarea>' +
+                '<div class="sd-ai-row">' +
+                    '<div class="sd-ai-agent-wrap">' +
+                        '<button type="button" class="sd-ai-agent-btn" aria-haspopup="menu" aria-expanded="false" title="' + esc(t('agent_hint')) + '"></button>' +
+                        '<div class="sd-ai-agent-menu" role="menu" hidden></div>' +
+                    '</div>' +
+                    '<span class="sd-ai-sp"></span>' +
+                    '<button type="button" class="sd-ai-send" title="' + esc(t('send')) + ' (Ctrl+Enter)" aria-label="' + esc(t('send')) + '"><span class="bi bi-arrow-up" aria-hidden="true"></span></button>' +
                 '</div>' +
             '</div>';
 
-        document.body.appendChild(panel);
+        pane.appendChild(panel);
 
         el.panel = panel;
+        el.scope = panel.querySelector('.sd-ai-scope');
         el.list = panel.querySelector('.sd-ai-list');
         el.form = panel.querySelector('.sd-ai-compose');
         el.target = panel.querySelector('.sd-ai-target');
-        el.agents = panel.querySelector('.sd-ai-agents');
+        el.agentBtn = panel.querySelector('.sd-ai-agent-btn');
+        el.agentMenu = panel.querySelector('.sd-ai-agent-menu');
         el.input = panel.querySelector('.sd-ai-input');
         el.send = panel.querySelector('.sd-ai-send');
-
-        panel.querySelector('.sd-ai-close').addEventListener('click', close);
 
         el.send.addEventListener('click', function (e) {
             e.preventDefault();
@@ -162,9 +187,6 @@
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
                 send();
-            } else if (e.key === 'Escape') {
-                e.preventDefault();
-                close();
             }
         });
 
@@ -180,29 +202,89 @@
                     drawAgents();
                 }
             }
+
+            el.form.classList.toggle('sd-ai-typed', el.input.value.trim() !== '');
         });
 
-        el.input.addEventListener('focus', drawTarget);
+        el.input.addEventListener('focus', function () {
+            el.form.classList.add('sd-ai-focus');
+            drawTarget();
+        });
+        el.input.addEventListener('blur', function () { el.form.classList.remove('sd-ai-focus'); });
 
         el.list.addEventListener('click', onListClick);
-        el.target.addEventListener('click', onTargetClick);
-        el.agents.addEventListener('click', onAgentClick);
+        el.scope.addEventListener('click', onScopeClick);
+        el.scope.addEventListener('keydown', onScopeKey);
+        el.agentBtn.addEventListener('click', function () { agentMenu(el.agentMenu.hidden); });
+        el.agentMenu.addEventListener('click', onAgentClick);
+        el.agentMenu.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                agentMenu(false);
+                el.agentBtn.focus();
+            }
+        });
+        document.addEventListener('mousedown', function (e) {
+            if (!el.agentMenu.hidden && !(e.target.closest && e.target.closest('.sd-ai-agent-wrap'))) {
+                agentMenu(false);
+            }
+        });
+
+        return true;
     }
 
+    function agentMenu(on) {
+        el.agentMenu.hidden = !on;
+        el.agentBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+
+        if (on) {
+            var first = el.agentMenu.querySelector('[aria-checked="true"]:not([disabled])') || el.agentMenu.querySelector('button:not([disabled])');
+
+            if (first) {
+                first.focus();
+            }
+        }
+    }
+
+    // Opens the tab, on element `nodeId` when one is given.
     function open(nodeId) {
-        build();
+        var b = bridge();
+
+        if (!b) {
+            return;
+        }
+
+        if (nodeId) {
+            b.select(nodeId);
+            state.scope = 'selection';
+            state.scopeSet = true;
+        }
+
+        b.showTab();
+        shown();
+    }
+
+    // The tab came into sight (the core's _sdRcolShow()).
+    function shown() {
+        if (!build()) {
+            return;
+        }
 
         var b = bridge();
 
-        if (nodeId && b) {
-            b.select(nodeId);
-            state.wholePage = false;
+        // With nothing selected the scope starts on Page.
+        if (!state.scopeSet && state.scope !== 'site') {
+            state.scope = (b && b.selected()) ? 'selection' : 'page';
         }
 
+        state.scopeSet = false;
+
+        var wasOpen = state.open;
+
         state.open = true;
-        el.panel.classList.remove('d-none');
         setButton(true);
-        drawTarget();
+        drawScope();
 
         // The tab may have changed since the panel was last open.
         var page = b ? b.page() : null;
@@ -215,25 +297,39 @@
         }
 
         clearInterval(state.syncTimer);
-        // The target follows the canvas selection while the panel is open.
+        // The target follows the canvas selection while the tab is open.
         state.syncTimer = setInterval(syncWithEditor, 700);
 
-        setTimeout(function () { el.input.focus(); }, 30);
+        if (!wasOpen) {
+            setTimeout(function () { el.input.focus(); }, 30);
+        }
+    }
+
+    // The column went to another tab.
+    function hidden() {
+        state.open = false;
+        setButton(false);
+        clearInterval(state.syncTimer);
+
+        if (el.agentMenu) {
+            agentMenu(false);
+        }
     }
 
     function close() {
-        if (!el.panel) {
-            return;
+        var b = bridge();
+
+        if (b) {
+            b.hideTab();
         }
 
-        state.open = false;
-        el.panel.classList.add('d-none');
-        setButton(false);
-        clearInterval(state.syncTimer);
+        hidden();
     }
 
     function toggle() {
-        if (state.open) {
+        var b = bridge();
+
+        if (b && b.shown()) {
             close();
         } else {
             open();
@@ -379,7 +475,13 @@
         }
 
         if (state.open) {
-            close();
+            hidden();
+        }
+
+        var b = bridge();
+
+        if (b && typeof b.retire === 'function') {
+            b.retire();
         }
 
         var btn = document.getElementById('sd-ai-btn');
@@ -457,9 +559,9 @@
 
     function target() {
         var b = bridge();
-        var node = (!state.wholePage && !state.site && b) ? b.selected() : null;
+        var node = (state.scope === 'selection' && b) ? b.selected() : null;
 
-        return node ? { id: node._id, label: b.label(node) } : null;
+        return node ? { id: node._id, label: b.label(node), tag: b.tag(node) } : null;
     }
 
     function send() {
@@ -482,12 +584,20 @@
         var b = bridge();
         var tgt = target();
 
+        // Selection with nothing selected: the line under the scope says so.
+        if (state.scope === 'selection' && !tgt) {
+            el.target.classList.add('sd-ai-target-ask');
+            el.input.focus();
+            return;
+        }
+
         state.sending = true;
+        state.refusal = null;
         drawSending();
 
         post('ai_ask', {
             page_id: state.pageId,
-            scope: state.site ? 'site' : 'page',
+            scope: state.scope,
             node_id: tgt ? tgt.id : '',
             agent: state.agent,
             prompt: prompt,
@@ -496,13 +606,20 @@
             state.sending = false;
             storeSet(AGENT_KEY, state.agent);
             el.input.value = '';
+            el.form.classList.remove('sd-ai-typed');
             state.requests.unshift(resp.request);
             draw();
             poll(true);
         }).catch(function (err) {
             state.sending = false;
+            // No answer, or one that could not be read: nothing was asked,
+            // and Try again sends the same words. The site's own sentence
+            // (a page not saved, too many waiting) is shown as it is.
+            var lost = (err && (err.pgKind === 'unreached' || err.pgKind === 'unreadable'));
+
+            state.refusal = { text: lost ? t('no_answer') : problem(err), retry: lost };
             drawSending();
-            toast(esc(problem(err)), 'error', 7000);
+            drawList();
         });
     }
 
@@ -812,58 +929,86 @@
         }
 
         drawAgents();
+        drawScope();
         drawTarget();
         drawSending();
         drawList();
         setBusyDot();
     }
 
+    // The writing box's assistant: its name and a caret, a menu of the
+    // assistants this site has.
     function drawAgents() {
-        if (!el.agents) {
+        if (!el.agentBtn) {
             return;
         }
+
+        var label = state.agent ? agentLabel(state.agent) : (state.agents.length ? state.agents[0].label : t('title'));
+
+        el.agentBtn.innerHTML = '<span class="bi bi-stars" aria-hidden="true"></span><span class="sd-ai-agent-name">' + esc(label) + '</span><span class="bi bi-chevron-down sd-ai-caret" aria-hidden="true"></span>';
+        el.agentBtn.disabled = !state.agents.length;
 
         var html = '';
 
         state.agents.forEach(function (a) {
             var on = (a.agent === state.agent);
 
-            html += '<button type="button" role="radio" class="sd-ai-agent' + (on ? ' active' : '') + '" data-agent="' + esc(a.agent) + '"' +
+            html += '<button type="button" role="menuitemradio" class="sd-ai-agent" data-agent="' + esc(a.agent) + '"' +
                 ' aria-checked="' + (on ? 'true' : 'false') + '"' +
                 (a.ready ? '' : ' disabled title="' + esc(t('unavailable', { why: a.problem })) + '"') + '>' +
-                '<span class="bi ' + (a.agent === 'claude' ? 'bi-cloud' : 'bi-cpu') + '" aria-hidden="true"></span>' + esc(a.label) + '</button>';
+                '<span class="bi ' + (a.agent === 'claude' ? 'bi-cloud' : 'bi-cpu') + '" aria-hidden="true"></span>' +
+                '<span class="sd-ai-agent-name">' + esc(a.label) + '</span>' +
+                (on ? '<span class="bi bi-check2 sd-ai-agent-on" aria-hidden="true"></span>' : '') + '</button>';
         });
 
-        el.agents.innerHTML = html;
+        el.agentMenu.innerHTML = html;
     }
 
+    function drawScope() {
+        if (!el.scope) {
+            return;
+        }
+
+        el.scope.querySelectorAll('[data-scope]').forEach(function (btn) {
+            var on = (btn.getAttribute('data-scope') === state.scope);
+
+            btn.classList.toggle('active', on);
+            btn.setAttribute('aria-checked', on ? 'true' : 'false');
+            btn.tabIndex = on ? 0 : -1;
+        });
+    }
+
+    // The line under the scope: what a request touches.
     function drawTarget() {
         if (!el.target) {
             return;
         }
 
+        var b = bridge();
         var tgt = target();
-        var key = (tgt ? tgt.id + '|' + tgt.label : '') + '|' + (state.wholePage ? 1 : 0) + '|' + (state.site ? 1 : 0);
+        var page = b ? b.page() : null;
+        var pageName = page ? page.page_name : '';
+        var key = state.scope + '|' + (tgt ? tgt.id + '|' + tgt.label + '|' + tgt.tag : '') + '|' + pageName;
 
         if (key === state.lastTarget && el.target.innerHTML !== '') {
             return;
         }
 
         state.lastTarget = key;
+        el.target.classList.remove('sd-ai-target-ask');
 
-        var siteLink = '<button type="button" class="sd-ai-link" data-act="site">' + esc(t('use_site')) + '</button>';
+        var where = pageName ? '<span class="sd-ai-target-at">· ' + esc(pageName) + '</span>' : '';
 
-        if (state.site) {
-            el.target.innerHTML = '<span class="sd-ai-chip sd-ai-chip-page"><span class="bi bi-globe2" aria-hidden="true"></span>' + esc(t('whole_site')) + '</span>' +
-                '<button type="button" class="sd-ai-link" data-act="page">' + esc(t('use_page')) + '</button>' +
-                '<span class="sd-ai-muted">' + esc(t('site_help')) + '</span>';
+        if (state.scope === 'site') {
+            var design = b && typeof b.design === 'function' ? b.design() : '';
+
+            el.target.innerHTML = (design ? '<b>' + esc(design) + '</b>' : '') + '<span class="sd-ai-target-at">' + esc(t('scope_site_line')) + '</span>';
+        } else if (state.scope === 'page') {
+            el.target.innerHTML = (pageName ? '<b>' + esc(pageName) + '</b>' : '') + '<span class="sd-ai-target-at">' + esc(t('scope_page_line')) + '</span>';
         } else if (tgt) {
-            el.target.innerHTML = '<span class="sd-ai-chip"><span class="bi bi-bounding-box" aria-hidden="true"></span>' + esc(t('selected', { name: tgt.label })) + '</span>' +
-                '<button type="button" class="sd-ai-link" data-act="page">' + esc(t('use_page')) + '</button>' + siteLink;
+            el.target.innerHTML = (tgt.tag ? '<code>' + esc(tgt.tag) + '</code>' : '') + '<b>' + esc(tgt.label) + '</b>' + where;
         } else {
-            el.target.innerHTML = '<span class="sd-ai-chip sd-ai-chip-page"><span class="bi bi-file-earmark-richtext" aria-hidden="true"></span>' + esc(t('whole_page')) + '</span>' +
-                siteLink +
-                '<span class="sd-ai-muted">' + esc(t('use_selection')) + '</span>';
+            el.target.innerHTML = '<span class="sd-ai-target-at">' + esc(t('scope_none')) + '</span>';
         }
     }
 
@@ -876,7 +1021,33 @@
 
         el.send.disabled = blocked;
         el.input.disabled = (state.problem !== '');
-        el.send.querySelector('.sd-ai-send-txt').textContent = state.sending ? t('sending') : t('send');
+        el.send.classList.toggle('sd-ai-sending', state.sending);
+        el.send.innerHTML = state.sending
+            ? '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>'
+            : '<span class="bi bi-arrow-up" aria-hidden="true"></span>';
+        el.send.setAttribute('aria-label', state.sending ? t('sending') : t('send'));
+    }
+
+    // A refusal: a sentence on an amber ground, with what to do next.
+    function note(text, link) {
+        return '<div class="sd-ai-note" role="status"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span><span>' + esc(text) + (link ? ' ' + link : '') + '</span></div>';
+    }
+
+    // The start, while nothing was asked on this page: what it can do.
+    function drawStart() {
+        var narrow = bridge() && typeof bridge().narrow === 'function' && bridge().narrow();
+        var html = '<div class="sd-ai-hello"><b>' + esc(t('start_title')) + '</b><span>' + esc(t('start_help')) + '</span></div>' +
+            '<div class="sd-ai-qas' + (state.allStarts ? ' sd-ai-qas-all' : '') + '">';
+
+        STARTS.forEach(function (row) {
+            html += '<button type="button" class="sd-ai-qa" data-start="' + esc(row.key) + '"><span class="bi ' + esc(row.icon) + '" aria-hidden="true"></span><span class="sd-ai-qa-txt">' + esc(t(row.label)) + '</span></button>';
+        });
+
+        if (STARTS.length > NARROW_ROWS && !state.allStarts) {
+            html += '<button type="button" class="sd-ai-qa sd-ai-qa-more" data-act="more-starts"' + (narrow ? '' : ' hidden') + '><span class="bi bi-three-dots" aria-hidden="true"></span><span class="sd-ai-qa-txt">' + esc(t('more')) + '</span></button>';
+        }
+
+        return html + '</div>';
     }
 
     function drawList() {
@@ -885,32 +1056,31 @@
         if (state.loading && !state.loaded) {
             html = '<div class="sd-ai-empty"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span></div>';
         } else {
-            if (state.problem) {
-                html += '<div class="sd-ai-problem"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(state.problem) + '</div>';
+            var none = !state.agents.length || !state.agents.some(function (a) { return a.ready; });
+
+            if (!state.requests.length && !state.problem && !none) {
+                html += drawStart();
             }
 
-            var none = state.agents.length && !state.agents.some(function (a) { return a.ready; });
-
-            if (none) {
-                html += '<div class="sd-ai-problem">';
-
-                state.agents.forEach(function (a) {
-                    html += '<div><strong>' + esc(a.label) + ':</strong> ' + esc(a.problem) + '</div>';
-                });
-
-                html += '<a class="sd-ai-link" href="' + esc(cfg.settingsUrl || '#') + '" target="_blank" rel="noopener">' + esc(t('setup')) + '</a></div>';
-            }
-
-            if (!state.requests.length && !state.problem) {
-                html += '<div class="sd-ai-empty">' + esc(t('empty')) + '</div>';
-            }
-
-            state.requests.forEach(function (req) {
+            state.requests.slice().reverse().forEach(function (req) {
                 html += drawRequest(req);
             });
+
+            if (state.problem) {
+                html += note(state.problem);
+            }
+
+            if (none) {
+                html += note(t('none_ready'), '<a class="sd-ai-link" href="' + esc(cfg.settingsUrl || '#') + '" target="_blank" rel="noopener">' + esc(t('setup')) + '</a>');
+            }
+
+            if (state.refusal) {
+                html += note(state.refusal.text, state.refusal.retry ? '<button type="button" class="sd-ai-link" data-act="retry">' + esc(t('try_again')) + '</button>' : '');
+            }
         }
 
         el.list.innerHTML = html;
+        el.list.scrollTop = el.list.scrollHeight;
     }
 
     function drawRequest(req) {
@@ -1128,6 +1298,13 @@
        ------------------------------------------------------------------ */
 
     function onListClick(e) {
+        var row = e.target.closest ? e.target.closest('[data-start]') : null;
+
+        if (row) {
+            startRow(row.getAttribute('data-start'));
+            return;
+        }
+
         var btn = e.target.closest ? e.target.closest('[data-act]') : null;
 
         if (!btn) {
@@ -1136,6 +1313,18 @@
 
         var act = btn.getAttribute('data-act');
         var propEl = btn.closest('[data-proposal]');
+
+        if (act === 'more-starts') {
+            state.allStarts = true;
+            drawList();
+            return;
+        }
+
+        if (act === 'retry') {
+            state.refusal = null;
+            send();
+            return;
+        }
         var reqEl = btn.closest('[data-request]');
 
         if (propEl && (act === 'apply' || act === 'dismiss' || act === 'open' || act === 'show-all')) {
@@ -1183,23 +1372,68 @@
         }
     }
 
-    function onTargetClick(e) {
-        var btn = e.target.closest ? e.target.closest('[data-act]') : null;
+    // A row of the start writes its sentence into the box for the scope
+    // chosen; Send is still the person's.
+    function startRow(key) {
+        STARTS.forEach(function (row) {
+            if (row.key === key) {
+                el.input.value = t(row.text[state.scope] || row.text.page) + ' ';
+                el.form.classList.add('sd-ai-typed');
+                el.input.focus();
+                el.input.setSelectionRange(el.input.value.length, el.input.value.length);
+            }
+        });
+    }
 
-        if (btn) {
-            var site = (btn.getAttribute('data-act') === 'site');
+    function setScope(scope) {
+        if (scope === state.scope) {
+            return;
+        }
 
-            state.wholePage = !site;
-            state.site = site;
+        state.scope = scope;
+
+        // Page and Whole design leave the element; Selection keeps it.
+        if (scope !== 'selection') {
             var b = bridge();
 
-            if (b) {
+            if (b && b.selected()) {
+                state.lastSelected = '';
                 b.select(null);
             }
+        }
 
-            drawTarget();
+        drawScope();
+        drawTarget();
+    }
+
+    function onScopeClick(e) {
+        var btn = e.target.closest ? e.target.closest('[data-scope]') : null;
+
+        if (btn) {
+            setScope(btn.getAttribute('data-scope'));
             el.input.focus();
         }
+    }
+
+    // Left and Right move between the scopes, as in a radio group.
+    function onScopeKey(e) {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') {
+            return;
+        }
+
+        var opts = Array.prototype.slice.call(el.scope.querySelectorAll('[data-scope]'));
+        var at = opts.indexOf(document.activeElement);
+
+        if (at === -1) {
+            return;
+        }
+
+        e.preventDefault();
+
+        var next = opts[(at + (e.key === 'ArrowRight' ? 1 : opts.length - 1)) % opts.length];
+
+        setScope(next.getAttribute('data-scope'));
+        next.focus();
     }
 
     function onAgentClick(e) {
@@ -1210,6 +1444,8 @@
             storeSet(AGENT_KEY, state.agent);
             drawAgents();
             drawSending();
+            agentMenu(false);
+            el.agentBtn.focus();
         }
     }
 
@@ -1217,11 +1453,10 @@
        Start
        ------------------------------------------------------------------ */
 
-    // A new selection on the canvas is a new target: the "whole page"
-    // choice only lasts until something is selected again.
+    // A new selection on the canvas is a new target: the scope goes to
+    // Selection, unless Whole design was chosen; with the selection gone,
+    // Selection goes back to Page.
     function watchSelection() {
-        var last = '';
-
         setInterval(function () {
             if (!state.open) {
                 return;
@@ -1230,13 +1465,19 @@
             var b = bridge();
             var node = b ? b.selected() : null;
             var id = node ? node._id : '';
+            var last = state.lastSelected || '';
 
-            if (id && id !== last) {
-                state.wholePage = false;
-                state.site = false;
+            if (id && id !== last && state.scope === 'page') {
+                state.scope = 'selection';
+                drawScope();
+                drawTarget();
+            } else if (!id && last && state.scope === 'selection') {
+                state.scope = 'page';
+                drawScope();
+                drawTarget();
             }
 
-            last = id;
+            state.lastSelected = id;
         }, 500);
     }
 
@@ -1289,12 +1530,6 @@
     }
 
     function boot() {
-        var btn = document.getElementById('sd-ai-btn');
-
-        if (btn) {
-            btn.addEventListener('click', toggle);
-        }
-
         watchSelection();
         openProposalFromLink();
 
@@ -1325,7 +1560,7 @@
         }, 1500);
     }
 
-    window.PgDesignerAI = { open: open, close: close, toggle: toggle };
+    window.PgDesignerAI = { open: open, close: close, toggle: toggle, shown: shown, hidden: hidden };
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 0); });
