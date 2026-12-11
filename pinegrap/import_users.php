@@ -577,6 +577,12 @@ if (!$_POST) {
 
     $imported_users = 0;
 
+    // The text columns' lengths, so a longer cell is cut with a word in the
+    // result, and the contact cells changed on the way in, as array(line,
+    // reason).
+    $contact_column_lengths = pg_import_column_lengths(db_items("SHOW COLUMNS FROM contacts"));
+    $contact_problems = array();
+
     // The users whose "New Account" e-mail could not be sent.
     $unsent_users = array();
 
@@ -920,22 +926,16 @@ if (!$_POST) {
             }
         }
 
+        // The contact's cells, each problem named with the row's line.
+        $contact_row = pg_user_import_contact_row($user_to_be_imported, $column_names, $columns, $contact_column_lengths);
         $contact_data_list = '';
-        
-        // Loop through columns in order to prepare contact data list.
-        foreach ($column_names as $key => $value) {
-            // If this is not the username column, then add data for it.
-            if ($value != 'username') {
-                $cell = pg_import_contact_cell($value, $import_cell($user_to_be_imported, $key));
 
-                // One contact per affiliate code, as the contact form keeps it.
-                if ($value === 'affiliate_code') {
-                    $cell = pg_import_affiliate_code($cell, $value)['value'];
-                }
+        foreach ($contact_row['values'] as $value) {
+            $contact_data_list .= "'" . escape($value) . "', ";
+        }
 
-                $value = escape($cell);
-                $contact_data_list .= "'$value', ";
-            }
+        foreach ($contact_row['problems'] as $problem) {
+            $contact_problems[] = array($line, $problem);
         }
 
         $contact_data_list .= "'$user[id]', UNIX_TIMESTAMP()";
@@ -1051,6 +1051,11 @@ if (!$_POST) {
     // The first rows skipped, each with its line and reason.
     if ($skipped_lines) {
         $liveform_view_users->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($skipped_lines))));
+    }
+
+    // The contact cells that were cut, read as no or left empty.
+    if ($contact_problems) {
+        $liveform_view_users->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($contact_problems))));
     }
     
     // If there is a send to value then send user back to that screen
