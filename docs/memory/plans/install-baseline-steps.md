@@ -1,18 +1,20 @@
 ---
 name: install-baseline-steps
-description: Steps IB1-IB8 of the plan install-baseline (claim as [plan:install-baseline] <step>): census, baseline builder, words, region, the installer's new path, sample pictures, turkish_default leaving
+description: Steps IB1-IB8 of the plan install-baseline (claim as [plan:install-baseline] <step>): census, baseline builder, words, region in two, the installer's new path, sample pictures, turkish_default leaving
 ---
 
 ## Which steps?
-Each waits for the one before it; IB3 and IB4 both wait for IB2 and share no file.
+Each waits for the one before it.
 
 - IB1 (M) The census of the starter dumps, in `platform/install-baseline-census.md`; no product code.
 
 - IB2 (M) The builder `tools/build_install_baseline.php` and the baseline file.
 
-- IB3 (M) Words: the language-bound values written through `lang()`.
+- IB3 (M) Words: the language-bound values and the country names written through `lang()`.
 
-- IB4 (M) Region: the country data files and a language's default.
+- IB4a (M) Region: the country data files, their loader and a language's default.
+
+- IB4b (M) Region: zones, shipping methods and transit days in the same files.
 
 - IB5 (M) The installer's new path for a template or "later". Screen step.
 
@@ -31,12 +33,11 @@ Each waits for the one before it; IB3 and IB4 both wait for IB2 and share no fil
 - Built on a sandbox, committed by the step that changes it and at a release. CI has no database: its check reads the file (it parses, names a released version, holds no row of a content table).
 - The sandbox test, named in the PR: a site installed from the baseline and dumped again equals it; its schema equals an `english_default` installation's.
 
-## What do IB3 and IB4 write?
-- IB3, `includes/fn/install_seed.php`: every value of the census's language list in the language of the Language step: the `config` texts, the names of arrival dates, shipping methods, referral sources, contact groups and folders. A value typed on the screen (site name) wins.
-- IB4, `includes/install/regions/<country>.php`, an array: country, states, tax zone, currency, time zone, date and time format; `tr.php` from `turkish_default`'s rows, `default.php` from `english_default`'s. `pg_install_region_for_language()`: `tr` takes `tr`, any other language `default`.
+## What do IB3, IB4a and IB4b write?
+- `install-baseline-steps-2.md`: the words and the country names, the region file in two steps, the tax rate `tr.php` takes.
 
 ## What does IB5 change? (screen)
-- "A new site" with a template or "later" loads the baseline, then IB3, IB4 and the owed steps as today; `pg_idt_remove_starter()` is not called on this path. The run's lines (`platform/install-run-screen.md`) show "Words and region" where the versions ran.
+- "A new site" with a template or "later" loads the baseline, then the words, the region and the owed steps as today; `pg_idt_remove_starter()` is not called on this path. The run's lines (`platform/install-run-screen.md`) show "Words and region" where the versions ran.
 - The classic sample site loads `english_default` for every language. Under its link on the Design step, when the language is not English, one quiet help line: "The classic sample site is in English."
 - The Language step no longer mirrors a starter folder (`pg_install_starter_folder()`). Never touched: `platform/install-overview.md`, "What must a change never do?".
 - The step installs in Turkish, English and one more language on a sandbox, each with a template, "later" and the classic site.
