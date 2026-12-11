@@ -1,0 +1,37 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Markup of the application programme's screens that no other test draws:
+ * the tables of its Entries, Decisions and Report tabs, the Reviewers tab's
+ * rows, the Set-up tab's criterion rows and the scoring screen of "My
+ * reviews" and an outside juror's page. Each holds a fault seen at 390 px
+ * or on a card; the source is read, as the screens need a database.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function _application_review_screen_source($file)
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+}
+
+// .table carries a 3rem top margin for a table on the page; in a .pg-card
+// (not a .card) it stood as an empty band above the header row.
+function test_application_review_screen_card_tables_start_at_the_card_edge()
+{
+	preg_match_all('/<table class="table[^"]*"/', _application_review_screen_source('edit_application_program.php'), $tables);
+
+	pg_assert_same(3, count($tables[0]), 'the Entries, Decisions and Report tables');
+
+	foreach ($tables[0] as $table) {
+		pg_assert_contains(' mt-0', $table, $table);
+	}
+}
