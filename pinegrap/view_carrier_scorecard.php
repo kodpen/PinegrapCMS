@@ -279,7 +279,7 @@ print
             ' . $output_figure_choice . '
             <section class="pg-card pg-report-frame" aria-labelledby="pg_scorecard_title">
                 <div class="pg-report-frame-head"><h3 class="pg-report-frame-title" id="pg_scorecard_title">' . h($year ? lang($figure_keys[$figure]) : lang('By carrier')) . '</h3><span class="pg-report-frame-note">' . h($period) . ' · ' . h(lang(array('string' => '{var:1} parcels', 'vars' => pg_format_number($total['parcels'], 0)))) . ($year ? ' · – ' . h(lang('Too few parcels')) : '') . '</span></div>
-                <div class="pg-report-frame-body">
+                <div class="pg-report-frame-body position-relative">
                     <table class="pg-report-table">
                         <thead><tr>' . $output_head . '</tr></thead>
                         <tbody>' . $output_rows . '</tbody>

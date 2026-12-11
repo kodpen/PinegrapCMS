@@ -157,3 +157,12 @@ function test_delivery_tower_carrier_order()
 	pg_assert_same(null, $ankara[3]['share'], 'unmeasured: no share');
 	pg_assert_same('b,a', $keys(pg_delivery_tower_carrier_order(array($options[1], $options[0]), array(), '')), 'nothing measured: the lower price first');
 }
+
+function test_delivery_scorecard_year_view_keeps_the_page_width()
+{
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_carrier_scorecard.php');
+
+	// The month cells' hidden "Too few parcels" is positioned absolutely: with
+	// no positioned frame it left the table's scroller and widened the page.
+	pg_assert_contains('<div class="pg-report-frame-body position-relative">', $screen, 'the table frame holds its hidden cell text');
+}
