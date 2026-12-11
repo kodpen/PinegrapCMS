@@ -6393,6 +6393,19 @@
     text-decoration: underline;
   }
 
+  /* The form rows on one set of columns: a figure with the "Content" tag
+     is wider, and on its own grid its row's bar track would be shorter, so
+     the bar would read less than its count. */
+  .pg-dash-cardbox[data-card="forms"] .pg-dash-rows-list {
+    display: grid;
+    grid-template-columns: minmax(0, 6.5rem) minmax(2.5rem, 1fr) auto;
+  }
+
+  .pg-dash-cardbox[data-card="forms"] .pg-dash-row {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
   /* A phone: the SEO rows and the unanswered tag are 44 px targets. */
   @media (max-width: 639.98px) {
     .pg-dash-seo-list .pg-dash-item {
