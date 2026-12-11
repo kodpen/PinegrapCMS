@@ -953,6 +953,7 @@ function api_design_proposal_out($row) {
 		'steps'      => $out['steps'],
 		'dropped'    => $out['dropped'],
 		'removed'    => $out['removed'],
+		'check'      => $out['check'],
 		'message_id' => ((int)$row['message_id'] > 0) ? (int)$row['message_id'] : null,
 		'created_at' => api_time($out['created_at']),
 		'decided_at' => ($out['decided_at'] > 0) ? api_time($out['decided_at']) : null
@@ -978,6 +979,7 @@ function api_design_proposal_schema() {
 		'steps'      => 'string[]',
 		'dropped'    => 'string[]',
 		'removed'    => 'string[]',
+		'check'      => 'object?',
 		'message_id' => 'integer?',
 		'created_at' => 'datetime?',
 		'decided_at' => 'datetime?'

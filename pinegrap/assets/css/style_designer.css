@@ -8742,6 +8742,15 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-card-val { display: block; color: var(--sd-text-muted); font-size: 11px; }
 .sd-ai-card .sd-ai-word, .sd-ai-card .sd-ai-warn, .sd-ai-card .sd-ai-ok, .sd-ai-card > .sd-ai-muted, .sd-ai-card > .sd-ai-link { margin-left: 12px; margin-right: 12px; }
 .sd-ai-card > .sd-ai-ok, .sd-ai-card > .sd-ai-muted { margin-bottom: 8px; }
+/* The check's line (board B3): green with nothing found, amber with the
+   problems listed under it. */
+.sd-ai-check { display: flex; align-items: flex-start; gap: 7px; margin: 2px 12px 8px; font-size: 11.5px; line-height: 1.5; color: var(--sd-success); }
+.sd-ai-check > .bi { flex: none; font-size: 13px; }
+.sd-ai-check > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.sd-ai-check-warn { color: var(--sd-warning); margin-bottom: 2px; }
+.sd-ai-check-list { margin: 0 12px 8px 32px; padding: 0; font-size: 11px; line-height: 1.55; color: var(--sd-label); overflow-wrap: anywhere; }
+.sd-ai-prop .sd-ai-check { margin: .3rem 0 .2rem; }
+.sd-ai-prop .sd-ai-check-list { margin: 0 0 .2rem 20px; }
 .sd-ai-card-foot { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--sd-border-strong); background: var(--sd-panel-bg); }
 .sd-ai-card-foot .sd-ai-quiet { margin-left: auto; }
 .sd-ai-quiet { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid transparent; border-radius: 6px; padding: .3rem .7rem; background: transparent; color: var(--sd-label); font-size: .8rem; cursor: pointer; }

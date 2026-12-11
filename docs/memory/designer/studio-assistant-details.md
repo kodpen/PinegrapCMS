@@ -25,7 +25,7 @@ module: designer_ai_details
 
 ## What does the card show (board B3)?
 - One page's proposal is a card: head "4 changes on Home" with `bi-file-earmark-diff`, a line a details operation ("Page details: title, description", the values under it), "Rewrites the whole page", the words it changes, then a foot with Apply filled and Dismiss quiet at the right (`drawProposal()`, CSS `.sd-ai-card`). A set's card shows the same details lines.
-- Not built yet: Compare, and the check's line (SA7, SA8). Lines of a placed component and of replaced words: `studio-assistant-replace-place.md`.
+- The server's check line: `studio-assistant-check.md`. Not built yet: Compare, the browser check's line (SA8). Lines of a placed component and of replaced words: `studio-assistant-replace-place.md`.
 
 ## Where are the tests?
 - `tests/designer_ai_details_test.php`: the check, refusals, the tree kept, the merge, the lines, the tools.

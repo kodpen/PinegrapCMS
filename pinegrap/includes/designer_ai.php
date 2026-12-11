@@ -60,6 +60,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_details.php');
 // Several finds and replacements in one call, and a ready part placed.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_place.php');
+// The server's check of the page a proposal leaves.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_check.php');
 
 /** The most operations one proposal may carry. */
 define('PG_DESIGN_AI_MAX_OPS', 40);
@@ -4179,7 +4181,10 @@ function pg_design_ai_proposal_create($args)
     $summary = trim(preg_replace('/\s+/u', ' ', (string) ($args['summary'] ?? '')));
     $summary = mb_substr($summary, 0, 1000);
     $steps = array('lines' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed'],
-        'words' => pg_design_ai_word_changes($base, $result['tree']), 'hits' => $result['hits'], 'placed' => $result['placed']);
+        'words' => pg_design_ai_word_changes($base, $result['tree']), 'hits' => $result['hits'], 'placed' => $result['placed'],
+        // Links, files, bound data and components the change leaves
+        // unfinished: the proposal's line on its card.
+        'check' => pg_design_ai_check($base, $result['tree']));
     $node_id = mb_substr(trim((string) ($args['node_id'] ?? ($request ? $request['node_id'] : ''))), 0, 64);
 
     // A request for the whole site names no element; its proposal for a
@@ -4267,6 +4272,9 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         'places'      => pg_design_ai_place_present($steps['placed'] ?? array(), $steps['hits'] ?? array()),
         // A palette block or a My library entry is built by the Studio.
         'studio_only' => pg_design_ai_place_in_studio(is_array($ops) ? $ops : array()),
+        // The server's check of the page as the change leaves it; null on a
+        // proposal made before it was kept.
+        'check'       => pg_design_ai_check_present($steps['check'] ?? null),
     );
 
     // A shared component: its name, the pages that show it, and the editor

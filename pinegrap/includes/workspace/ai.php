@@ -2046,6 +2046,12 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     $looks = (!empty($state['proposals']['pages']) && empty($state['css_nudged']) && ($steps < WS_AI_MAX_STEPS - 2) && ws_design_ai())
         ? pg_design_ai_looks_left($row, $state) : array();
 
+    // The server's check of the pages as the proposals leave them: the
+    // model reads it once and may fix what it finds; what stays is the
+    // proposal's line.
+    $checked = (!empty($state['proposals']['pages']) && empty($looks) && empty($state['check_nudged']) && ($steps < WS_AI_MAX_STEPS - 2) && ws_design_ai())
+        ? pg_design_ai_check_left($row, $state) : array();
+
     // A request that asks for a task, answered without proposing one: sent
     // back once, since a task written only in the words cannot be opened.
     if (ws_digest_ai_is_request($row)) {
@@ -2071,6 +2077,9 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         // utility class outweighs: the page would not look as proposed.
         $result = array('ok' => false, 'error' => 'The page would not look as you mean yet. ' . implode(' ', $looks) . ' Fix it with the page tools, then call answer again with new words on what the proposal now does.');
         $state['css_nudged'] = 1;
+    } elseif (!empty($checked)) {
+        $result = array('ok' => false, 'error' => 'The server checked the page as the proposal leaves it and found: ' . implode(' ', $checked) . ' Fix what should be fixed with the page tools, then call answer again; what is meant to stay (an address the site gets later) stays, and is shown on the proposal for the person to see.');
+        $state['check_nudged'] = 1;
     } elseif (empty($state['proposals']['tasks']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['task_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['task_id'] ?? 0) === 0) && ((int) ($row['assist_job_id'] ?? 0) === 0) && empty($state['design'])
         && ws_ai_asks_for_task($state) && ($steps < WS_AI_MAX_STEPS - 2)) {
         $result = array('ok' => false, 'error' => 'The request asks for a task: call propose_task for it first, then call answer again.');
