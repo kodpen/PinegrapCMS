@@ -23,3 +23,6 @@ description: How variant prices are computed from attribute price rules (base, m
 - Detail and rationale (git history only): `git show 6930e15f:docs/degisiklikler.md`, section "2026.4.6 — Varyant fiyat kuralları".
 
 Related: docs/memory/commerce/products-variant-model.md
+
+## Which rule values does the API refuse?
+- POST /product-groups/variant-sets answers 422 on `price_rules` for an option the normalizer would drop: no `option_id`, a set amount below 0, a factor of 0 or below, a percent below -100 (`api_product_group_price_rule_dropped()`). Before, it answered 201 and priced the variant as if it had no rule.

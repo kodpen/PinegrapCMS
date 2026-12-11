@@ -4149,6 +4149,46 @@ function _civ_variant_no_value_fill($vproducts, $vattrs, $no_value)
 }
 
 /**
+ * The variant picker's attributes in the set's own order
+ * (product_groups_attributes_xref.sort_order) and each attribute's options
+ * in their own order (product_attribute_options.sort_order), ties by id, as
+ * the classic product page lists them. An attribute the set does not list
+ * comes last. The rows are read product by product, so without this the
+ * picker followed the attribute ids and the order the products named their
+ * options in.
+ *
+ * @param array $vattrs         [attr_id => ['label' => …, 'options' => [oid => label]]]
+ * @param array $attribute_sort [attr_id => sort_order] of the set
+ * @param array $option_sort    [option_id => sort_order]
+ * @return array $vattrs reordered, keys kept
+ */
+function _civ_variant_attr_order($vattrs, $attribute_sort, $option_sort)
+{
+    $attribute_key = function ($aid) use ($attribute_sort) {
+        return isset($attribute_sort[$aid]) ? array(0, (int)$attribute_sort[$aid], (int)$aid) : array(1, 0, (int)$aid);
+    };
+
+    uksort($vattrs, function ($a, $b) use ($attribute_key) {
+        $ka = $attribute_key($a);
+        $kb = $attribute_key($b);
+        return ($ka < $kb) ? -1 : (($ka > $kb) ? 1 : 0);
+    });
+
+    foreach ($vattrs as $aid => $adef) {
+        if (empty($adef['options']) || !is_array($adef['options'])) continue;
+        $options = $adef['options'];
+        uksort($options, function ($a, $b) use ($option_sort) {
+            $ka = array(isset($option_sort[$a]) ? (int)$option_sort[$a] : 0, (int)$a);
+            $kb = array(isset($option_sort[$b]) ? (int)$option_sort[$b] : 0, (int)$b);
+            return ($ka < $kb) ? -1 : (($ka > $kb) ? 1 : 0);
+        });
+        $vattrs[$aid]['options'] = $options;
+    }
+
+    return $vattrs;
+}
+
+/**
  * Expand `<!--pg-variant-attr:base64(cfg)-->` markers in $html by cloning
  * the configured template once per shared attribute in $vattrs.
  *
@@ -6083,6 +6123,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         //   $vattrs[attr_id] = ['label'=>…, 'options'=>[option_id=>label, …]]
         $vproducts = array();
         $vattrs    = array();
+        $_civ_option_sort = array();
         if (is_array($_civ_var_rows)) {
             foreach ($_civ_var_rows as $_vr) {
                 $_pid = (int)$_vr['product_id'];
@@ -6191,6 +6232,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     }
                     if (!isset($vattrs[$_aid]['options'][$_oid])) {
                         $vattrs[$_aid]['options'][$_oid] = (string)$_vr['option_label'];
+                        $_civ_option_sort[$_oid] = (int)$_vr['option_sort'];
                     }
                 }
             }
@@ -6201,7 +6243,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         if ($vattrs && $vproducts) {
             $_civ_no_value = array();
             $_civ_nv_rows = db_items(
-                "SELECT id, product_attribute_id, label FROM product_attribute_options
+                "SELECT id, product_attribute_id, label, sort_order FROM product_attribute_options
                  WHERE no_value = 1
                    AND product_attribute_id IN (" . implode(',', array_map('intval', array_keys($vattrs))) . ")
                  ORDER BY sort_order ASC, id ASC"
@@ -6210,9 +6252,23 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                 $_nv_aid = (int)$_nv['product_attribute_id'];
                 if (!isset($_civ_no_value[$_nv_aid])) {
                     $_civ_no_value[$_nv_aid] = array('id' => (int)$_nv['id'], 'label' => (string)$_nv['label']);
+                    $_civ_option_sort[(int)$_nv['id']] = (int)$_nv['sort_order'];
                 }
             }
             list($vproducts, $vattrs) = _civ_variant_no_value_fill($vproducts, $vattrs, $_civ_no_value);
+
+            // The set's attribute order; the table has no unique key, so an
+            // attribute linked twice takes its first place.
+            $_civ_attr_sort = array();
+            $_civ_attr_rows = db_items(
+                "SELECT attribute_id, MIN(sort_order) AS sort_order FROM product_groups_attributes_xref
+                 WHERE product_group_id = '" . (int)$select_group_id . "'
+                 GROUP BY attribute_id"
+            );
+            foreach (is_array($_civ_attr_rows) ? $_civ_attr_rows : array() as $_ga) {
+                $_civ_attr_sort[(int)$_ga['attribute_id']] = (int)$_ga['sort_order'];
+            }
+            $vattrs = _civ_variant_attr_order($vattrs, $_civ_attr_sort, $_civ_option_sort);
         }
 
         // Gallery URLs per product — one batched lookup so we don't issue
