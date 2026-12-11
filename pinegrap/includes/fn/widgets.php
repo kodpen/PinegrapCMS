@@ -5920,19 +5920,24 @@ function pg_sw_list_feed_pick($lists, $param)
 // first under its list's name and each other list follows in page order at
 // its path with list=<id>&rss=true, named after its list: the titles read
 // "<$host> - <name>", $host escaped; a list without a name keeps the
-// title $first had. Pure.
+// title $first had. A $first of id 0 is a page whose ?rss=true answers none
+// of its lists (its first form list is not public): each list, even a lone
+// one, is announced at its list= address, none at all without lists. Pure.
 function pg_sw_list_feed_links($lists, $first, $host)
 {
     $entry = array('sort' => $first['sort'], 'output_title' => $first['output_title'], 'output_url' => $first['output_url']);
     $lists = is_array($lists) ? array_values($lists) : array();
-    $found = false;
-    foreach ($lists as $list) {
-        if ((int)$list['id'] === (int)$first['id']) $found = $list;
-    }
-    if (count($lists) < 2 || $found === false) return array($entry);
+    $out = array();
+    if ((int)$first['id'] !== 0) {
+        $found = false;
+        foreach ($lists as $list) {
+            if ((int)$list['id'] === (int)$first['id']) $found = $list;
+        }
+        if (count($lists) < 2 || $found === false) return array($entry);
 
-    if (trim((string)$found['name']) !== '') $entry['output_title'] = $host . ' - ' . h(trim((string)$found['name']));
-    $out = array($entry);
+        if (trim((string)$found['name']) !== '') $entry['output_title'] = $host . ' - ' . h(trim((string)$found['name']));
+        $out[] = $entry;
+    }
     $n = 0;
     foreach ($lists as $list) {
         if ((int)$list['id'] === (int)$first['id']) continue;

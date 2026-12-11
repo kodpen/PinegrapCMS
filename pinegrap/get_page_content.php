@@ -2445,7 +2445,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $_pg_sw_first_list_id = ($_pg_sw_form_feed && $_pg_sw_form_feed['type'] === 'form_list_view')
                 ? (int)$_pg_sw_form_feed['widget']['id']
                 : ((!$_pg_sw_form_feed && $_pg_sw_listing_widget) ? (int)$_pg_sw_listing_widget['widget_id'] : 0);
-            if ($_pg_sw_first_list_id > 0 && count($rss_feeds) === 1 && function_exists('pg_sw_page_list_feeds')) {
+            // A page whose ?rss=true answers none of its lists (its first form
+            // list is not public, and no catalog widget) announces each public
+            // list at its list= address all the same.
+            $_pg_sw_no_page_feed = ($_pg_sw_first_list_id === 0 && !$_pg_sw_form_feed && !$_pg_sw_listing_widget
+                && !$_pg_sw_item_widget && !$_pg_sw_detail_only && count($rss_feeds) === 0);
+            if ((($_pg_sw_first_list_id > 0 && count($rss_feeds) === 1) || $_pg_sw_no_page_feed) && function_exists('pg_sw_page_list_feeds')) {
                 $_pg_sw_lists = array();
                 foreach (pg_sw_page_list_feeds($page_id) as $_pg_sw_list) {
                     $_pg_sw_list['path'] = OUTPUT_PATH . h(encode_url_path($page_name));
@@ -2458,7 +2463,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     }
                     $_pg_sw_lists[] = $_pg_sw_list;
                 }
-                $rss_feeds = pg_sw_list_feed_links($_pg_sw_lists, array('id' => $_pg_sw_first_list_id) + $rss_feeds[0], h(HOSTNAME));
+                $rss_feeds = pg_sw_list_feed_links($_pg_sw_lists, $_pg_sw_no_page_feed
+                    ? array('id' => 0, 'sort' => 0, 'output_title' => $_pg_sw_title, 'output_url' => '')
+                    : array('id' => $_pg_sw_first_list_id) + $rss_feeds[0], h(HOSTNAME));
             }
 
             if (is_array($_pg_sw_product) && $_pg_sw_product_widget) {
