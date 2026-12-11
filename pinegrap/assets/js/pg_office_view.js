@@ -7038,6 +7038,9 @@
 
             fresh.setAttribute('data-p', key);
             fresh.setAttribute('data-after', after);
+            // Right to left as the paragraph it follows, whose properties
+            // the server writes it with.
+            fresh.dir = window.getComputedStyle(node).direction === 'rtl' ? 'rtl' : '';
 
             if (like) {
                 fresh.setAttribute('data-like', node.getAttribute('data-like'));
@@ -8662,7 +8665,9 @@
 
             holder.setAttribute('data-after', isNew(position) ? spot.after.getAttribute('data-after') : position);
             nameOf(holder, 'data-t', 'g');
-            // It takes the alignment of the paragraph it follows.
+            // It takes the alignment and the direction of the paragraph it
+            // follows, as the server writes it (jc and bidi).
+            holder.dir = window.getComputedStyle(node).direction === 'rtl' ? 'rtl' : '';
             holder.style.textAlign = window.getComputedStyle(node).textAlign;
             image.src = 'data:image/' + type + ';base64,' + data;
             image.alt = name;

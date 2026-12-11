@@ -127,3 +127,17 @@ function test_office_docx_picture_bar_source()
 	pg_assert_contains("api('ws_channel_files', { channel_id: data.channel_id })", file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'a channel lists its pictures');
 	pg_assert_contains("\$answer['channel_id'] = (int) \$channel['id'];", file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), 'the preview answer names its channel');
 }
+
+// A paragraph added with Enter and a picture put in after a right to left
+// paragraph are written with its bidi (pg_office_docx_paragraph_new(),
+// pg_office_docx_picture_paragraph()), so the page draws them right to
+// left at once, not only once the file is saved and read again.
+function test_office_docx_added_right_to_left()
+{
+	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
+	$add = substr($view, strpos($view, 'function addAfter(node, text, bits, kind, place)'), 2400);
+	$picture = substr($view, strpos($view, 'function insertPicture(node, type, data, name, size)'), 1400);
+
+	pg_assert_contains("fresh.dir = window.getComputedStyle(node).direction === 'rtl' ? 'rtl' : '';", $add, 'a new paragraph takes the direction of the one it follows');
+	pg_assert_contains("holder.dir = window.getComputedStyle(node).direction === 'rtl' ? 'rtl' : '';", $picture, 'a new picture is aligned in the direction of the paragraph it follows');
+}
