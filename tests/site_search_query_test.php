@@ -219,3 +219,10 @@ function test_site_search_query_promoted_row_skips_gone_pages()
 	pg_assert_contains('folder.folder_archived', $fn);
 	pg_assert_contains('pg_folder_binned(', $fn);
 }
+
+function test_legacy_simple_search_asks_for_a_keyword_in_the_page_language()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_search_results.php');
+	pg_assert_contains("h(lang('Please enter a keyword or phrase to search.'))", $src);
+	pg_assert_true(strpos($src, 'bold">Please enter a keyword') === false, 'no English sentence written as is');
+}
