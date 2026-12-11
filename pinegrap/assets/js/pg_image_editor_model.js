@@ -9095,11 +9095,23 @@
         return !barFocused && (restMs >= PRESENT_BAR_REST);
     }
 
+    // Where the focus goes when Present closes: the control it was opened
+    // from while that shows ('back'); else the head's menu button, as on a
+    // phone where Present sits in that menu, closed by then ('more'); else
+    // the stage. A control that does not show cannot take the focus.
+    function presentBackTo(backShown, moreShown) {
+        if (backShown) {
+            return 'back';
+        }
+
+        return moreShown ? 'more' : 'stage';
+    }
+
     var PRESENT = {
         presentFit: presentFit, presentKey: presentKey, presentGesture: presentGesture, presentGo: presentGo, presentTime: presentTime, pdfFile: pdfFile,
         PRESENT_STAYS: PRESENT_STAYS, PRESENT_STAY_MIN: PRESENT_STAY_MIN, PRESENT_BAR_REST: PRESENT_BAR_REST, presentOptions: presentOptions,
         presentOptionsSet: presentOptionsSet, presentStay: presentStay, presentLeft: presentLeft, presentNext: presentNext, presentPlayFrom: presentPlayFrom,
-        presentAutoStart: presentAutoStart, presentBarHides: presentBarHides
+        presentAutoStart: presentAutoStart, presentBarHides: presentBarHides, presentBackTo: presentBackTo
     };
 
     // -- outlines (pg_image_editor_outline.js) --
