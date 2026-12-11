@@ -75,7 +75,9 @@
         ringOpen: false,
         // The chips of the writing box: { kind: 'file' | 'folder', id, name,
         // type, picture, thumb, count }; one being uploaded has no id yet.
-        attachments: []
+        attachments: [],
+        // The browser checks running now: proposal id => { done, total }.
+        checking: {}
     };
 
     var el = {};
@@ -1010,6 +1012,13 @@
 
                 draw();
                 announce(req, resp.request);
+
+                // A request answered while this Studio watched it: its
+                // proposals for the page on the canvas are tried at once.
+                if (req.waiting && !resp.request.waiting) {
+                    checkAll(resp.request);
+                }
+
                 poll();
             }).catch(function () {
                 state.polling = false;
@@ -1727,6 +1736,88 @@
         return html;
     }
 
+    // ── The browser check (designer_ai_check.js, boards C1, C4) ──
+    // An open proposal for the page on the canvas that nobody checked yet:
+    // drawn in a hidden Preview frame and tried, the result kept on the
+    // proposal (ai_check_save), its card's line answers it. A shared
+    // component's proposal is not drawn here.
+    function checkable(p) {
+        var b = bridge();
+        var page = b.page();
+
+        return !!(p && p.status === 'pending' && p.browser && !p.browser.tried && !p.component_id && page && page.page_id === p.page_id &&
+            window.PgAiCheck && typeof b.previewDoc === 'function');
+    }
+
+    function checkAll(req) {
+        var chain = Promise.resolve();
+
+        (req.proposals || []).filter(checkable).forEach(function (p) {
+            chain = chain.then(function () { return browserCheck(p); });
+        });
+
+        return chain;
+    }
+
+    function browserCheck(p) {
+        if (state.checking[p.id] || !checkable(p)) {
+            return Promise.resolve(false);
+        }
+
+        var b = bridge();
+
+        state.checking[p.id] = { done: 0, total: 0 };
+        draw();
+
+        return post('ai_check_tree', { proposal_id: p.id, tree_json: b.treeJSON() }).then(function (resp) {
+            return b.previewDoc(answerTree(resp));
+        }).then(function (html) {
+            return window.PgAiCheck.run({ html: html, progress: function (done, total) {
+                var c = state.checking[p.id];
+
+                if (c && total) {
+                    c.done = done;
+                    c.total = total;
+                    draw();
+                }
+            } });
+        }).then(function (result) {
+            return post('ai_check_save', { proposal_id: p.id, result_json: JSON.stringify(result) });
+        }).then(function (resp) {
+            delete state.checking[p.id];
+
+            [p, findProposal(p.id)].forEach(function (one) {
+                if (one && resp.proposal) {
+                    one.browser = resp.proposal.browser;
+                    one.browser_result = resp.proposal.browser_result;
+                }
+            });
+            draw();
+
+            return true;
+        }).catch(function (err) {
+            delete state.checking[p.id];
+            draw();
+            // The site's own sentence when it gave one (a proposal that no
+            // longer fits the page), else the panel's.
+            toast(esc(t('check_failed') + ((err && err.pgKind === 'server' && err.message) ? ' ' + err.message : '')), 'warning', 8000);
+
+            return false;
+        });
+    }
+
+    // The browser check's line under the server's: turning while it runs.
+    function drawBrowser(p) {
+        var c = state.checking[p.id];
+
+        if (c) {
+            return '<div class="sd-ai-check sd-ai-check-run"><span class="bi bi-arrow-repeat" aria-hidden="true"></span><span>' +
+                esc(c.total ? t('checking_n', { done: Math.min(c.done + 1, c.total), total: c.total }) : t('checking')) + '</span></div>';
+        }
+
+        return drawCheck({ check: p.browser });
+    }
+
     // One page's proposal (board B3): the count and the page in the head,
     // a line a change, the words it changes, then Apply and Dismiss.
     function drawProposal(p, req) {
@@ -1761,11 +1852,16 @@
             html += '<div class="sd-ai-warn"><span class="bi bi-shield-exclamation" aria-hidden="true"></span> ' + esc(t('dropped', { list: p.dropped.join(', ') })) + '</div>';
         }
 
-        html += drawCheck(p);
+        html += drawCheck(p) + drawBrowser(p);
+
+        // Not tried yet (board C4): "Check it now" is the filled button,
+        // Apply stands quiet beside it until the check has run.
+        var untried = checkable(p);
 
         if (p.status === 'pending') {
             html += '<div class="sd-ai-card-foot">' +
-                '<button type="button" class="sd-ai-btn-primary" data-act="apply">' + esc(t('apply')) + '</button>' +
+                (untried ? '<button type="button" class="sd-ai-btn-primary" data-act="check"' + (state.checking[p.id] ? ' disabled' : '') + '>' + esc(t('check_now')) + '</button>' : '') +
+                '<button type="button" class="' + (untried ? 'sd-ai-btn-ghost' : 'sd-ai-btn-primary') + '" data-act="apply">' + esc(t('apply')) + '</button>' +
                 '<button type="button" class="sd-ai-quiet" data-act="dismiss">' + esc(t('dismiss')) + '</button>' +
                 '</div>';
         } else if (p.status === 'applied') {
@@ -1964,7 +2060,7 @@
         }
         var reqEl = btn.closest('[data-request]');
 
-        if (propEl && (act === 'apply' || act === 'dismiss' || act === 'open' || act === 'show-all')) {
+        if (propEl && (act === 'apply' || act === 'dismiss' || act === 'open' || act === 'show-all' || act === 'check')) {
             var proposal = findProposal(parseInt(propEl.getAttribute('data-proposal'), 10));
 
             if (!proposal) {
@@ -1976,6 +2072,8 @@
                 draw();
             } else if (act === 'open') {
                 openPage(proposal);
+            } else if (act === 'check') {
+                browserCheck(proposal);
             } else if (act === 'apply') {
                 btn.disabled = true;
                 (inSet(proposal) && proposal.page_id !== state.pageId ? applyToPage(proposal) : apply(proposal)).then(function () { btn.disabled = false; });

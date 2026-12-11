@@ -83012,8 +83012,10 @@ const StyleDesigner = (function () {
     // Without widgetHtml: the page markup with the widget markers left in.
     // With it: the finished preview document. `raw` is a markup from an
     // earlier call without widgetHtml, so the page is not generated twice.
+    // `other` draws another tree in place of the tab's (an assistant's
+    // proposal, _sdAiBridge().previewDoc()).
     /* @pg-site-output */
-    function _sdPreviewDocHtml(widgetHtml, raw) {
+    function _sdPreviewDocHtml(widgetHtml, raw, other) {
         var html;
         if (typeof raw === 'string') {
             html = raw;
@@ -83024,7 +83026,7 @@ const StyleDesigner = (function () {
             var addBc     = bcEl   ? bcEl.value.trim()   : '';
             _sdPreviewWidgetMarkers = true;
             _sdRecEdit.emit = _sdRecEdit.marks;
-            try { html = generateHTML(styleName, addBc); } finally { _sdPreviewWidgetMarkers = false; _sdRecEdit.emit = false; }
+            try { html = generateHTML(styleName, addBc, other || undefined); } finally { _sdPreviewWidgetMarkers = false; _sdRecEdit.emit = false; }
         }
         if (widgetHtml === undefined) return html;
         html = html.replace(/<!--pg-sw-preview:(\d+)-->/g, function (m, id) {
@@ -105924,6 +105926,17 @@ const StyleDesigner = (function () {
             design: function () { var n = document.getElementById('sd-design-menu-name'); return n ? String(n.textContent || '').trim() : ''; },
             narrow: function () { var c = document.getElementById('sd-panel-right'); return !!(c && c.classList.contains('sd-rcol-narrow')); },
             pane: function () { return document.getElementById('sd-rcol-assistant'); },
+            // The page as the Preview draws it, with a proposal's tree in
+            // place of the tab's, its system widgets drawn by the server:
+            // the browser check's document (designer_ai_check.js).
+            previewDoc: function (other) {
+                var raw = _sdPreviewDocHtml(undefined, undefined, other);
+                var payload = _sdPreviewWidgetPayload(raw);
+                if (!payload) return Promise.resolve(_sdPreviewDocHtml(null, raw));
+                return _pgApiPost('preview_widgets', payload).then(function (res) {
+                    return _sdPreviewDocHtml((res && res.status === 'success' && res.html) ? res.html : {}, raw);
+                }, function () { return _sdPreviewDocHtml({}, raw); });
+            },
             shown: _sdAiTabShown,
             showTab: _sdAiShowTab,
             hideTab: function () { if (_sdAiTabShown()) _sdRcolShow('options'); },

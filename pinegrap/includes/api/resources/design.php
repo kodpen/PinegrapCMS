@@ -954,6 +954,10 @@ function api_design_proposal_out($row) {
 		'dropped'    => $out['dropped'],
 		'removed'    => $out['removed'],
 		'check'      => $out['check'],
+		// The Studio's browser check (designer_ai_browser.php): what was
+		// pressed, the Console's rows, the failed loads; null until a
+		// Studio has checked it.
+		'browser'    => $out['browser_result'],
 		'message_id' => ((int)$row['message_id'] > 0) ? (int)$row['message_id'] : null,
 		'created_at' => api_time($out['created_at']),
 		'decided_at' => ($out['decided_at'] > 0) ? api_time($out['decided_at']) : null
@@ -980,6 +984,7 @@ function api_design_proposal_schema() {
 		'dropped'    => 'string[]',
 		'removed'    => 'string[]',
 		'check'      => 'object?',
+		'browser'    => 'object?',
 		'message_id' => 'integer?',
 		'created_at' => 'datetime?',
 		'decided_at' => 'datetime?'

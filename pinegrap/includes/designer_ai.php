@@ -62,6 +62,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_details.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_place.php');
 // The server's check of the page a proposal leaves.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_check.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_browser.php');
 // The permission an assistant's application lacks for page work, said and
 // given where the assistant is chosen.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_permission.php');
@@ -4335,6 +4336,10 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         // The server's check of the page as the change leaves it; null on a
         // proposal made before it was kept.
         'check'       => pg_design_ai_check_present($steps['check'] ?? null),
+        // The browser check in the Studio's Preview frame: its line, "Not
+        // tried in a browser" on an open page proposal nobody checked yet.
+        'browser'     => pg_design_ai_browser_present($steps['browser'] ?? null, (string) $row['status'], $component_id === 0),
+        'browser_result' => pg_design_ai_browser_tool($steps['browser'] ?? null),
     );
 
     // A shared component: its name, the pages that show it, and the editor
@@ -5192,7 +5197,7 @@ function pg_design_ai_ws_action($viewer, $action, $id)
  * The editor's AI calls. Answers the array api.php sends back as JSON.
  *
  * @param string $sub     ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_dismiss |
- *                        ai_cancel | ai_compress | ai_set | ai_set_apply | ai_set_revert
+ *                        ai_cancel | ai_compress | ai_set | ai_set_apply | ai_set_revert | ai_check_tree | ai_check_save
  * @param array  $request the decoded request body
  * @param array  $user
  * @return array
@@ -5325,6 +5330,18 @@ function pg_design_ai_panel($sub, $request, $user)
             }
 
             return array('status' => 'success', 'outcome' => $applied['ok'] ? 'applied' : $applied['code'], 'message' => $applied['error'], 'proposal' => $item);
+
+        // The browser check (designer_ai_check.js): the tree the Preview
+        // frame draws, then the runner's result kept on the proposal.
+        case 'ai_check_tree':
+            $drawn = pg_design_ai_browser_tree($user, (int) ($request['proposal_id'] ?? 0), (string) ($request['tree_json'] ?? ''));
+
+            return $drawn['ok'] ? array('status' => 'success', 'tree' => pg_designer_tree_encode($drawn['tree'])) : $error($drawn['error']);
+
+        case 'ai_check_save':
+            $kept = pg_design_ai_browser_save($user, (int) ($request['proposal_id'] ?? 0), (string) ($request['result_json'] ?? ''));
+
+            return $kept['ok'] ? array('status' => 'success', 'proposal' => $kept['proposal']) : $error($kept['error']);
 
         case 'ai_dismiss':
             $dismissed = pg_design_ai_dismiss($user, (int) ($request['proposal_id'] ?? 0));
@@ -7659,6 +7676,11 @@ function pg_design_ai_editor_config($user)
             'apply'          => lang('Apply'),
             'reapply'        => lang('Apply again'),
             'dismiss'        => lang('Dismiss'),
+            // The browser check of a proposal (designer_ai_check.js).
+            'check_now'      => lang('Check it now'),
+            'checking'       => lang('Checking in the browser…'),
+            'checking_n'     => lang('Checking in the browser · {done} of {total}'),
+            'check_failed'   => lang('The browser check could not run.'),
             'applied'        => lang('Applied on screen. Publish to put it on the site; Ctrl+Z takes it back.'),
             'applied_page'   => lang('Applied to the saved page.'),
             'dismissed'      => lang('Dismissed'),

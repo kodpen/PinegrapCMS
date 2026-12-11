@@ -21,7 +21,7 @@ module: designer_ai_check
 ## What does the card show (board B3)?
 - `pg_design_ai_proposal_present()` gives `check` (`pg_design_ai_check_present()`): green "Checked on the page · 12 links, 3 files, no problems" (`bi-check2-circle`), or amber "Checked on the page · 2 things to look at" with one line a problem under it ("The link “/prices” leads to no page"). `drawCheck()` in `designer_ai.js`, above the foot, in a page's card and in a set's card; CSS `.sd-ai-check`.
 - A set's page card has Apply quiet (`sd-ai-btn-ghost`): its head's Apply all is the one filled button (drawing: one filled button at a time).
-- The browser check's line ("Checked in the browser", "Not tried in a browser") comes with SA8.
+- The browser check's line sits under it (`studio-assistant-browser-check.md`, SA8).
 
 ## Where are the tests?
 - `tests/designer_ai_check_test.php`: collect, verdicts, only new problems, the line, what the model reads.
