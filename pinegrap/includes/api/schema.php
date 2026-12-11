@@ -5505,7 +5505,7 @@ function api_schema() {
 			'handler' => 'api_short_links_list',
 			'returns' => array('list' => 'ShortLink'),
 			'summary' => 'Short links',
-			'description' => 'Newest first, cursor paged. mode: permanent, timed (until expires_at) or once (a generated address spent by the first visit). status: open, used or expired. address is the link a visitor opens: none for a one-time link (token_hint only) or a * pattern (is_pattern). target is where it leads. redirect_code 0 shows the destination at the link\'s address; 301 or 302 redirects. recycled=true lists the recycle bin instead.',
+			'description' => 'Newest first, cursor paged. mode: permanent, timed (until expires_at) or once (a generated address spent by the first visit). status: open, used or expired. address is the link a visitor opens: none for a one-time link (token_hint only) or a * pattern (is_pattern). target is where it leads, null when its page or file was deleted (the address then answers 404). redirect_code 0 shows the destination at the link\'s address; 301 or 302 redirects. recycled=true lists the recycle bin instead.',
 			'details' => 'A permanent link opens for good under its name, a timed one under its name until expires_at. A one-time link\'s address is not kept; token_hint shows how it starts. A name with a * stands for many addresses. 301 or 302 sends the visitor to the destination\'s own address.',
 			'params'  => array(
 				array('name' => 'destination_type', 'in' => 'query', 'type' => 'enum', 'values' => array('page', 'product_group', 'product', 'url', 'file')),

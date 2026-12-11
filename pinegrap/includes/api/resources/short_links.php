@@ -58,6 +58,39 @@ function api_short_link_select() {
 
 }
 
+// Where a link leads, as a whole address: an address without a scheme is on
+// this site, completed the way the router completes it. null when the page or
+// file it shows was deleted (pg_short_link_destination_gone()): the router
+// then answers the address as no link had it, a 404, where the empty page
+// name read as the home page here.
+function api_short_link_target($row, $origin, $base_path) {
+
+	$type = (string)$row['destination_type'];
+
+	if ($type === 'url') {
+
+		$url = (string)$row['url'];
+
+		if (preg_match('/^[A-Za-z][A-Za-z0-9+.-]*:/', $url)) {
+
+			return $url;
+
+		}
+
+		return $origin . ((substr($url, 0, 1) === '/') ? '' : $base_path) . $url;
+
+	}
+
+	if (pg_short_link_destination_gone($row)) {
+
+		return null;
+
+	}
+
+	return $origin . $base_path . pg_short_link_destination($row);
+
+}
+
 function api_short_link_present($row) {
 
 	$base = URL_SCHEME . HOSTNAME_SETTING . PATH;
@@ -78,31 +111,7 @@ function api_short_link_present($row) {
 
 	};
 
-	// An address without a scheme is on this site, completed the way the
-	// router completes it.
-	if ($type === 'url') {
-
-		$url = (string)$row['url'];
-
-		if (preg_match('/^[A-Za-z][A-Za-z0-9+.-]*:/', $url)) {
-
-			$target = $url;
-
-		} else {
-
-			$target = URL_SCHEME . HOSTNAME_SETTING . ((substr($url, 0, 1) === '/') ? '' : PATH) . $url;
-
-		}
-
-	} elseif (($type === 'file') && ((string)$row['file_name'] === '')) {
-
-		$target = null;
-
-	} else {
-
-		$target = $base . pg_short_link_destination($row);
-
-	}
+	$target = api_short_link_target($row, URL_SCHEME . HOSTNAME_SETTING, PATH);
 
 	$is_pattern = !empty($row['is_pattern']);
 
