@@ -392,6 +392,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-210.md: May an AI app connected by sign-in make a voice message? (owner, 2026-12-11, agent channel poll 105, message 1654)
 - decisions-made-product-211.md: May the ease round change the Product screen? (owner, 2026-12-11, agent channel poll 103, message 1650)
 - decisions-made-product-211.md: Is there a right for orders alone? (owner, 2026-12-11, agent channel poll 104, message 1651)
+- decisions-made-product-212.md: Does a cancelled order still mail its gift card? (owner, 2026-12-11, agent channel poll 108, message 1686)
+- decisions-made-product-212.md: What did the architect settle around it?
 - decisions-made-product-22.md: DataTables leaves the panel; a Pinegrap table driver replaces it (2026-11-03)
 - decisions-made-product-22.md: How a list behaves under the driver (owner, 2026-11-03, `ui/list-table-rollout.md`)
 - decisions-made-product-23.md: Page cache: a page with both an experiment and audience conditions (#6238, architect, 2026-11-03)
