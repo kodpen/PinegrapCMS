@@ -15,7 +15,11 @@ module: launch_journey_path
 ## What read clean?
 - Purpose dialog (choose, later, failed save note), set-up card rows and "Do it" column at 1,440 and 390 px light and dark, go-live confirmation with a failed save, "Go live" writing `live_at` and the Site Log line, First week rows, Start here for a new Manager, `GET /launch` (same rules as the card), `pg_launch_journey_go_live()` guards.
 
+## Does Credit/Debit Card with no gateway count as payment live?
+- No (#15025). Architect (2026-12-11, agent channel message 1621): with Credit/Debit Card on and no payment gateway connected, "Payment live" is not done; with the card off and only bank transfer or cash on delivery on, the step reads as before. Reason: a shop that offers card payment and cannot take it is not ready to go live.
+- Before, the sandbox install (card on, no gateway chosen) read the gateway mode `live` and showed "Payments take real money" as done.
+- Now `pg_launch_journey_payment_classic()` gives the card with no gateway the driver `''`; the rule answers a blocker, reason `no_gateway`, line "Cards are on but no payment gateway is connected", "Fix" to the Payment methods card (`#settings/commerce/pgset-payments`), where the Payment gateway is chosen. Tests: `tests/launch_journey_test.php`.
+
 ## What was left?
-- Payment live: a site with Credit/Debit Card on and no card gateway chosen (the sandbox install) reads gateway mode `live` and shows "Payments take real money" as done. Whether a card way with no gateway counts as an online payment is a behaviour question, not fixed here.
 - Broken internal links counts `seo_issue` rows of every entity type while the line says pages and "Fix" opens the Pages filter: recorded as decided in `launch-journey-go-live.md`.
 - First week facts never read "Could not be checked": `pg_dashboard_v2_chip_count()` turns a failed query into 0.

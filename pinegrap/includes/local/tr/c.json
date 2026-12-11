@@ -824,6 +824,7 @@
     "Cards Row": "Kartlar Satırı",
     "Cards and accounts you put aside. They are not offered again until you bring them back.": "Kenara ayırdığınız kartlar ve cariler. Geri alana kadar yeniden önerilmezler.",
     "Cards and borrowing": "Kart ve ödünç alma",
+    "Cards are on but no payment gateway is connected": "Kartlar açık ama bağlı bir ödeme sağlayıcısı yok",
     "Cards at {var:1} that are not linked to an ERP account. Take them in as new accounts, or open one to link it to an account you already have.": "{var:1} tarafında olup bir ERP carisine bağlı olmayan kartlar. Yeni cari olarak ERP'ye alın ya da birini açıp var olan bir cariye bağlayın.",
     "Cards do not expire. Settings can set a validity period.": "Kartların süresi dolmaz. Ayarlardan bir geçerlilik süresi tanımlanabilir.",
     "Cards expire {var:1} days after they are sent.": "Kartlar gönderildikten {var:1} gün sonra geçerliliğini yitirir.",
