@@ -137,6 +137,10 @@ function test_settings_firewall_fold_https_and_logs_lines()
 	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), pg_firewall_fold_https(false, false, true, true, 'report')['pill'], 'off');
 	pg_assert_same(lang('Secure Mode off'), pg_firewall_fold_https(false, false, true, true, 'report')['line'], 'before the header columns exist');
 
+	$public = pg_firewall_fold_https(true, true, false, false, 'off', false, true);
+	pg_assert_same(lang('Secure Mode on') . ' · ' . lang('no security headers') . ' · ' . lang('System Info page public'), $public['line'], 'the public System Info page is named');
+	pg_assert_true($public['attention'], 'and opens the row');
+
 	$logs = pg_firewall_fold_logs(14, 20000, true, true);
 	pg_assert_same(lang(array('string' => 'Kept {var:1} day{suffix:1}, at most {var:2} rows', 'vars' => array(14, pg_format_number(20000, 0)), 'suffix' => array('s'))) . ' · ' . lang('plain-text block log written'), $logs['line'], 'kept 14 days, the text log on');
 	pg_assert_same(null, $logs['pill'], 'no pill');

@@ -81,9 +81,11 @@ function pg_firewall_fold_switch_pill($on)
  * @param bool   $proxy    this request came over plain HTTP through a proxy
  *                         that reports HTTPS and is not trusted, so Secure
  *                         Mode cannot be turned on yet
+ * @param bool   $system_info the System Info page is open to everybody; it
+ *                         opens the row, as the Security Scan calls it critical
  * @return array line, pill, attention
  */
-function pg_firewall_fold_https($secure, $ready, $headers, $hsts, $csp_mode, $proxy = false)
+function pg_firewall_fold_https($secure, $ready, $headers, $hsts, $csp_mode, $proxy = false, $system_info = false)
 {
     $line = $secure ? lang('Secure Mode on') : lang('Secure Mode off');
 
@@ -110,7 +112,11 @@ function pg_firewall_fold_https($secure, $ready, $headers, $hsts, $csp_mode, $pr
         }
     }
 
-    return array('line' => $line, 'pill' => pg_firewall_fold_switch_pill($secure), 'attention' => (bool) $proxy);
+    if ($system_info) {
+        $line .= ' · ' . lang('System Info page public');
+    }
+
+    return array('line' => $line, 'pill' => pg_firewall_fold_switch_pill($secure), 'attention' => (bool) $proxy || (bool) $system_info);
 }
 
 /**

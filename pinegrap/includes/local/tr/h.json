@@ -1729,6 +1729,7 @@
     "hp": "hp",
     "https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, fail2ban, iptables, nosniff, referrer": "https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, fail2ban, iptables, nosniff, referrer, guvenli mod, güvenli mod, sertifika, baslik",
     "https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, nosniff, referrer": "https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, nosniff, referrer, guvenli mod, güvenli mod, sertifika, baslik",
+    "https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, nosniff, referrer, system info, phpinfo": "https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, nosniff, referrer, system info, phpinfo, guvenli mod, güvenli mod, sertifika, baslik, sistem bilgisi",
     "https://… , {{1}} at the end for a value": "https://… , bir değer için sonda {{1}}",
     "hunger, nutrition, school meals, farming, seeds, harvest": "açlık, beslenme, okul yemeği, tarım, tohum, hasat"
 }

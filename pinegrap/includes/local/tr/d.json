@@ -122,6 +122,7 @@
     "Database schema version changed from {var:1} to {var:2}": "Veritabanı şema sürümü {var:1} sürümünden {var:2} sürümüne değiştirildi",
     "Database schema version set to {var:1}.": "Veritabanı şema sürümü {var:1} olarak ayarlandı.",
     "Database server": "Veritabanı sunucusu",
+    "Database server reached": "Veritabanı sunucusuna ulaşıldı",
     "Database size": "Veritabanı boyutu",
     "Database table issue detected: {var:1} ({var:2})": "Veritabanı tablosu sorunu algılandı: {var:1} ({var:2})",
     "Database table scan": "Tablo taraması",

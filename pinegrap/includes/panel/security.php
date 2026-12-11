@@ -7,8 +7,8 @@
  *   security_scan_step   Scan now: works on the scan for a few seconds a
  *                        request; the section asks again until the answer
  *                        says done, then draws the list it returns.
- *   security_scan_act    Quarantine, Restore, Ignore or Reopen on one
- *                        finding; answers with the list drawn again.
+ *   security_scan_act    Quarantine, Restore, Ignore, Reopen or Turn it off
+ *                        on one finding; answers with the list drawn again.
  *
  * Both are open to the roles the Firewall settings are (Manager and above):
  * the general gate checks the session, these the role and the token.
@@ -107,5 +107,6 @@ function pg_panel_security_scan_act($request, $action)
     }
 
     return array('status' => $result['ok'] ? 'success' : 'error', 'message' => $result['message'])
+        + (isset($result['unchecked']) ? array('unchecked' => $result['unchecked']) : array())
         + pg_panel_security_scan_view(pg_security_scan_stored_state());
 }

@@ -67,5 +67,5 @@ function test_cloudflare_names_dialogs_named_by_their_title()
 function test_cloudflare_names_system_info_frame_has_title()
 {
 	$source = cloudflare_names_source('includes/templates/si.php');
-	pg_assert_true((bool) preg_match('/<iframe src="pi\.php" title="<\?=h\(lang\(\'PHP information\'\)\)\?>"/', $source), 'phpinfo frame has a title');
+	pg_assert_true((bool) preg_match('/<iframe src="si\.php\?part=php" title="<\?=h\(lang\(\'PHP information\'\)\)\?>"/', $source), 'phpinfo frame has a title');
 }

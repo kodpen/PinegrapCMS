@@ -20,7 +20,7 @@ description: New dashboard Visitor map card (cards/visitmap.php, #6464): data so
 - Countries are named by `pg_geo_country_name()` (intl in the panel language, else English): the language shards hold about 10 of the 244 names, so `lang()` showed "Germany" beside "Türkiye" on dev (#6714).
 
 ## Why does a site behind Cloudflare show countries only?
-- Cloudflare sends `CF-IPCity` only when the zone's Managed Transform "Add visitor location headers" (Rules › Settings) is on; it is off by default. dev.pinegrap.com had it off: `pi.php` showed `HTTP_CF_IPCOUNTRY` but no `HTTP_CF_IPCITY`. Only visits after it is turned on carry a city.
+- Cloudflare sends `CF-IPCity` only when the zone's Managed Transform "Add visitor location headers" (Rules › Settings) is on; it is off by default. dev.pinegrap.com had it off: PHP's information page showed `HTTP_CF_IPCOUNTRY` but no `HTTP_CF_IPCITY`. Only visits after it is turned on carry a city.
 - Behind Cloudflare Tunnel the peer is `::1` or `127.0.0.1`; the header is believed only when that address is in Trusted Proxies (dev lists `::1`; the firewall screen then says the location comes from Cloudflare).
 
 ## How is it drawn?

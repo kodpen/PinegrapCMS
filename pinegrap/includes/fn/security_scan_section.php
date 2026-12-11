@@ -82,6 +82,18 @@ function pg_security_quarantine_name($place)
 }
 
 /**
+ * Whether a finding's cause is a switch of this site that its row may turn
+ * off ("Turn it off"): only the public System Info page.
+ *
+ * @param string $kind
+ * @return bool
+ */
+function pg_security_switchable($kind)
+{
+    return (string) $kind === 'system_info_public';
+}
+
+/**
  * The actions a finding's row offers, in order.
  *
  * @param array $row kind, state
@@ -91,12 +103,16 @@ function pg_security_section_actions(array $row)
 {
     $actions = array();
 
-    foreach (array('quarantine', 'ignore', 'restore', 'reopen') as $action) {
+    foreach (array('turn_off', 'quarantine', 'ignore', 'restore', 'reopen') as $action) {
         if (pg_security_state_after($row['state'], $action) === null) {
             continue;
         }
 
         if (($action === 'quarantine') && !pg_security_quarantinable($row['kind'])) {
+            continue;
+        }
+
+        if (($action === 'turn_off') && !pg_security_switchable($row['kind'])) {
             continue;
         }
 
@@ -621,14 +637,16 @@ function pg_security_quarantine_move(array $row, $action)
 }
 
 /**
- * A person's action on a finding: Quarantine, Restore, Ignore (with a note)
- * or Reopen. Quarantine and Restore move every finding of the same place.
+ * A person's action on a finding: Quarantine, Restore, Ignore (with a note),
+ * Reopen or Turn it off. Quarantine and Restore move every finding of the
+ * same place; Turn it off turns the site's switch off and the finding is gone.
  *
  * @param int $id
- * @param string $action quarantine, restore, ignore, reopen
+ * @param string $action quarantine, restore, ignore, reopen, turn_off
  * @param mixed $note The Ignore note
  * @param int $user_id
- * @return array ok (bool), message
+ * @return array ok (bool), message, and for Turn it off 'unchecked': the id
+ *               of the settings field the client unticks
  */
 function pg_security_finding_act($id, $action, $note, $user_id)
 {
@@ -645,6 +663,23 @@ function pg_security_finding_act($id, $action, $note, $user_id)
     }
 
     $now = time();
+
+    if ($action === 'turn_off') {
+        if (!pg_system_info_public_save(false)) {
+            return array('ok' => false, 'message' => lang('The setting could not be saved. Try again.'));
+        }
+
+        db_q(
+            "UPDATE security_finding SET state = ?, acted_by = ?, acted_at = ? WHERE id = ?",
+            array($to, (int) $user_id, $now, (int) $row['id'])
+        );
+
+        log_activity('closed the System Info page to all but Administrators from the security finding');
+
+        // The Firewall and HTTPS form on the same screen still holds the
+        // switch on; the client unticks it, or the next save would turn it on.
+        return array('ok' => true, 'message' => lang('The System Info page is now open only to Administrators.'), 'unchecked' => 'system_info_public');
+    }
 
     if (($action === 'quarantine') || ($action === 'restore')) {
         $error = pg_security_quarantine_move($row, $action);
@@ -739,6 +774,7 @@ function pg_security_section_row(array $row)
         'ignore' => array(lang('Ignore'), 'bi-eye-slash'),
         'restore' => array(lang('Restore'), 'bi-arrow-counterclockwise'),
         'reopen' => array(lang('Reopen'), 'bi-arrow-repeat'),
+        'turn_off' => array(lang('Turn it off'), 'bi-toggle-off'),
     );
 
     foreach (pg_security_section_actions($row) as $action) {

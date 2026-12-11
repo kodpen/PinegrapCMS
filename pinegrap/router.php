@@ -1206,7 +1206,17 @@ function router_output_error($error_message) {
 
    
 
-    $output_other_help_buttons .='<div class="col-12"><a target="_blank" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/pi.php" class="btn btn-link pg-link-primary py-0 mb-3 "><span class="material-icons me-1">help</span>' . lang('PHP Check') . '</a></div>';
+    // Pass or fail of what the site needs, in place of the PHP information
+    // page this screen once linked: a visitor sees no version and no path.
+    $output_server_checks = function_exists('pg_system_info_error_checks')
+        ? pg_system_info_error_checks_html(pg_system_info_error_checks(array(
+            'php_version' => PHP_VERSION,
+            'mysqli' => function_exists('mysqli_connect'),
+            'config_read' => defined('DB_HOST'),
+            'connected' => (bool) db::$con,
+            'config_table' => ($config_tables !== false) ? (bool) mysqli_num_rows($config_tables) : null,
+        )))
+        : '';
     // The installation guide covers the configuration file and the web
     // server rules, which is what this screen is usually about.
     $output_documents_url = function_exists('pg_help_url') ? pg_help_url(array('topic' => 'installation')) : '';
@@ -1284,7 +1294,7 @@ function router_output_error($error_message) {
                                     <div class="col-12  my-3">
                                         <p>' . lang('The reason for the error is written above.') . '</p>
                                         <p>' . lang('Possible quick fixes') . ':</p>
-                                        ' . $output_quick_fix_buttons . $output_other_help_buttons . '
+                                        ' . $output_quick_fix_buttons . $output_server_checks . $output_other_help_buttons . '
                                     </div>
                                 </div>
                             </div>

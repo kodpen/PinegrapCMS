@@ -307,6 +307,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_share_links_board();    // 11.0.318
 	upgrade_2026_11_0_ws_convert_refused();      // 11.0.319
 	upgrade_2026_11_0_page_item_translations(); // 11.0.320
+	upgrade_2026_11_0_pi_php_removed();       // 11.0.321
 
 }
 
@@ -2323,6 +2324,34 @@ function upgrade_2026_11_0_page_item_translations() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Languages: a translated record or product page that may be indexed now names its language versions (hreflang) and is listed with them in sitemap.xml once it has been opened in that language.');
+
+}
+
+// PHP's information page removed (2026.11.0, 11.0.321;
+// includes/fn/system_info.php).
+//
+// pi.php printed phpinfo() to anybody. The package no longer carries it and
+// the update writes files without deleting any, so an upgraded site would
+// keep it open; this step deletes it. si.php shows the same information
+// behind the gate of "Public System Info page" (off: Administrators only).
+// No schema change: re-running finds the file gone.
+function upgrade_2026_11_0_pi_php_removed() {
+
+	$file = dirname(__FILE__) . '/../../pi.php';
+
+	if (!is_file($file)) {
+
+		install_skipped('pi.php is not there, skipped');
+
+	} elseif (@unlink($file)) {
+
+		install_note('The public PHP information page (pi.php) was removed. System Info shows it to Administrators; Site Settings › Firewall and HTTPS can open it to everybody.');
+
+	} else {
+
+		install_note('The public PHP information page (pi.php) could not be deleted. Delete it by hand or with Clean Up.');
+
+	}
 
 }
 

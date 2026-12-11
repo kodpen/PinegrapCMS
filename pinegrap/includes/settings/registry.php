@@ -315,7 +315,7 @@ function pg_settings_categories()
                 'pgset-waf-logs' => lang('Logs'),
             ),
             'keywords' => array(
-                'pgset-headers' => pg_settings_keywords(lang('https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, nosniff, referrer')),
+                'pgset-headers' => pg_settings_keywords(lang('https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, nosniff, referrer, system info, phpinfo')),
                 'pgset-waf'     => pg_settings_keywords(lang('waf, firewall, attack, signature, monitor, block mode, sensitivity')),
                 'pgset-scan'    => pg_settings_keywords(lang('security scan, scan, malware, web shell, quarantine, finding, planted file, php2shell')),
                 'pgset-limits'  => pg_settings_keywords(lang('rate limit, requests per minute, ban, automatic ban, temporary ban, open at once, limit')),
@@ -1666,7 +1666,11 @@ function pg_settings_tool_groups($user)
         $tools[] = array('label' => lang('Repair Software'), 'icon' => 'bi-bandaid', 'url' => 'software_repair.php');
     }
 
-    $tools[] = array('label' => lang('System Informations'), 'icon' => 'bi-info-circle', 'url' => 'si.php', 'target' => '_blank');
+    // The System Info page opens for an Administrator, or for everybody
+    // while its switch is on (pg_system_info_open()).
+    if (($role === 0) || pg_system_info_public()) {
+        $tools[] = array('label' => lang('System Informations'), 'icon' => 'bi-info-circle', 'url' => 'si.php', 'target' => '_blank');
+    }
 
     // Only while monitoring is on: with it off the screen is empty, and a
     // control that leads nowhere is worse than no control.

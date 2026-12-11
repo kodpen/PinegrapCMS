@@ -66,6 +66,25 @@ function test_security_section_actions_follow_the_state()
 	pg_assert_same(array(), pg_security_section_actions(array('kind' => 'content_redirect', 'state' => PG_SECURITY_STATE_GONE)));
 }
 
+// The public System Info page's row turns its switch off; no other finding
+// is a switch of the site.
+function test_security_section_turn_off_only_for_the_system_info_switch()
+{
+	$row = array('kind' => 'system_info_public', 'state' => PG_SECURITY_STATE_OPEN);
+	pg_assert_same(array('turn_off', 'ignore'), pg_security_section_actions($row), 'Turn it off first, then Ignore');
+
+	$row['state'] = PG_SECURITY_STATE_IGNORED;
+	pg_assert_same(array('reopen'), pg_security_section_actions($row), 'an ignored one is reopened first');
+
+	pg_assert_true(pg_security_switchable('system_info_public'));
+	pg_assert_false(pg_security_switchable('php_display_errors'), 'a host setting is not the site\'s to turn off');
+	pg_assert_same(array('quarantine', 'ignore'), pg_security_section_actions(array('kind' => 'file_shell_mark', 'state' => PG_SECURITY_STATE_OPEN)), 'a file has no Turn it off');
+
+	$html = pg_security_section_row(array('id' => 7, 'kind' => 'system_info_public', 'place' => 'setting:system_info_public', 'detail' => '{}', 'severity' => PG_SECURITY_SEVERITY_CRITICAL, 'state' => PG_SECURITY_STATE_OPEN, 'note' => '', 'acted_at' => 0, 'first_seen' => time()));
+	pg_assert_contains('data-pg-scan-act="turn_off" data-pg-scan-id="7"', $html, 'the row draws the button');
+	pg_assert_contains(h(lang('Turn it off')), $html, 'with its label');
+}
+
 function test_security_section_sort_puts_open_and_worst_first()
 {
 	$rows = array(
