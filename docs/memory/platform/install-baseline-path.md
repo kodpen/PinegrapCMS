@@ -16,6 +16,7 @@ module: install_first_day
 ## What runs after the load?
 - Once the configuration is written: `pg_install_seed_write()` (words, site name as title) and `pg_install_region_write()` in the chosen language, one run line "Words and region" with "<language's own name> · <region's country>" (`pg_install_words_region_detail()`); a failure is a warning line. `words_region` in the restore state keeps a request posted again from writing them twice.
 - Then the open version's steps (the baseline records the last released version) and the owed steps as before, with the chosen language as the owed language (Turkish: the legal documents switch on).
+- Among the owed steps, only on this path: the "Sample pictures" folder (`owed.baseline`, `install-sample-pictures.md`).
 - A template's note carries `baseline`: `includes/install_design_template.php` then moves no page names aside and calls neither `pg_idt_remove_starter()` nor its leftovers; the screen draws no removal line. The note's language may be any two-letter code.
 - `later` on the baseline: no pages at all until the New design window writes the first design; the site is closed meanwhile (`install-design-later.md`).
 

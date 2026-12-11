@@ -6185,6 +6185,10 @@ else {
 			? pg_install_first_day_answers($liveform->get_field_value('site_purpose'), ($install_design_template != '') ? 'template' : $liveform->get_field_value('design_template'))
 			: array();
 
+		// A site from the baseline (a template or "later") is owed the "Sample pictures"
+		// folder; the classic sample site, a backup and the command line are not.
+		$install_restore['owed']['baseline'] = ($install_baseline == true);
+
 		$install_restore_save();
 
 		if ($install_cli == false) {
