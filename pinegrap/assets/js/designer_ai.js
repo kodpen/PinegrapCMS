@@ -1132,7 +1132,7 @@
         html += '<div class="sd-ai-q">' +
             '<span class="sd-ai-badge">' + esc(agentLabel(req.agent)) + '</span>' +
             (req.node_id ? '<span class="sd-ai-badge sd-ai-badge-muted" title="' + esc(req.node_id) + '"><span class="bi bi-bounding-box" aria-hidden="true"></span></span>' : '') +
-            '<span class="sd-ai-time">' + esc(when(req.created_at)) + '</span>' +
+            '<span class="sd-ai-time">' + esc(day(req.created_at)) + '</span>' +
             '</div>' +
             '<div class="sd-ai-prompt">' + esc(req.prompt) + '</div>';
 
