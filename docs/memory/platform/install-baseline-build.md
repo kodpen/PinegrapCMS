@@ -29,4 +29,4 @@ module: install_baseline
 - CI, no database: `php tools/check_install_baseline.php` (`pg_install_baseline_problems()`): statements closed, only `CREATE TABLE` / `INSERT INTO`, the version rule and the `config` row's, no row of an empty-listed table. Tests: `tests/install_baseline_test.php`.
 - Sandbox test (IB2 PR): load the file into an empty database, `--dump --out=<f>` gives the same bytes; `--dump --schema` of it equals that of an `english_default` installation.
 
-Related: docs/memory/platform/install-baseline-census.md, docs/memory/plans/install-baseline.md
+Related: docs/memory/platform/install-baseline-why.md

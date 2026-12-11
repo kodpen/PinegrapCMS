@@ -1,6 +1,6 @@
 ---
 name: starter-site-defaults
-description: Starter dump defaults (empty AddThis code, no Twitter feeds, Turkish title and arrival name) and the scheduled jobs a new install switches on (search index, structure, accessibility).
+description: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (search index, structure, accessibility)
 ---
 
 ## What sharing code do the starter sites ship?
@@ -17,11 +17,13 @@ description: Starter dump defaults (empty AddThis code, no Twitter feeds, Turkis
 - Why: Twitter no longer serves the timelines, so the regions stayed empty and every page logged a 429, a script error and CSP reports (#11055; owner decision of 2026-11-22, decisions list product part 99).
 - Running sites: step `upgrade_2026_11_0_starter_twitter()` (11.0.269) changes a region only where its content is one of the six stock values, byte for byte (`BINARY`). An edited region stays; a second run changes nothing. Their styles and `scripts.js` are not migrated: with no `.tweets-feed` left nothing calls Twitter.
 
-## Which Turkish defaults changed?
-- `config.title` is `'Web Sitem'` (was `'My Website'`), and arrival date 1 (`AT-ONCE`) is named `'En kısa sürede'` (was `'Bir defada'`). Its description stays. The English dump keeps its title `'liveSite'`.
+## Which title and arrival names does a new site start with?
+- A site from the baseline (a template or "later"): the site name typed on the screen, else "My Website", and the arrival names through `lang()` in the chosen language (`install-seed-words.md`).
+- The classic sample site: `english_default`'s title `'liveSite'` for every language (`install-baseline-why.md`), unless a site name is typed.
+- `turkish_default` left the package (IB7); its dump, now `tests/fixtures/turkish_default/`, has `config.title` `'Web Sitem'` and arrival date 1 (`AT-ONCE`) named `'En kısa sürede'`, which a running site's own folder may still install.
 - `tests/starter_defaults_test.php` checks the dumps and the AddThis step; `tests/starter_twitter_test.php` the Twitter regions and their step. The fixture `'Bir defada'` in `tests/order_view_rows_test.php` is test data, not the dump.
 
 ## Which scheduled jobs does a new site run?
-- The search index (`update_search_index`), the HTML structure check (`seo_analyze_job`) and the accessibility check (`seo_a11y_job`) through the general job: `install/index.php` sets `job_dispatch_enabled = 1` and adds the three to `job_dispatch` (`pg_search_audits_new_site_list()`: stored names kept, catalogue order, nothing doubled). The SEO score job stays off. Install step names Site Settings › Updates and maintenance › Cron Jobs.
-- Only a starter-site install (`get_starter_site_language() !== ''`), both columns checked with `install_column_exists()`. No upgrade step: a running site and a restored backup keep their switch.
+- The search index (`update_search_index`), the HTML structure check (`seo_analyze_job`) and the accessibility check (`seo_a11y_job`) through the general job: owed step `scheduled_checks` (`install-owed-steps.md`) sets `job_dispatch_enabled = 1` and adds the three to `job_dispatch` (`pg_search_audits_new_site_list()`: stored names kept, catalogue order, nothing doubled). The SEO score job stays off. Its run line names Site Settings › Updates and maintenance › Scheduled jobs.
+- Only a new site (the baseline or the classic sample site), both columns checked with `install_column_exists()`. No upgrade step: a running site and a restored backup keep their switch.
 - Why: the dumps predate the columns and the upgrade adds them off and empty, so a new site ran none of the three until the operator found the switch (owner decision 2, `workflow/decisions-made-product-18.md`). Tests: `tests/search_audits_test.php`, `tests/starter_defaults_test.php`.

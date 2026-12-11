@@ -9,7 +9,7 @@ module: install_samples
 - Only the new path (`install-baseline-path.md`): the classic sample site, a backup, the command line and running sites get nothing. The folder is an ordinary one; nothing refers to its files.
 
 ## Where do the photos come from?
-- `pg_install_samples_photos()` (`includes/fn/install_samples.php`): 13 files of `data/backups/english_default/files/`, copied at the installation, so the package does not grow. The list and what is left out (portraits, watches, a picture with a word): `plans/install-baseline-steps-3.md` until IB8 moves it.
+- `pg_install_samples_photos()` (`includes/fn/install_samples.php`): 13 files of `data/backups/english_default/files/`, copied at the installation, so the package does not grow. The list and what is left out (portraits, watches, a picture with a word): `install-sample-pictures-list.md`.
 - Each takes a name that says what it shows (`sample-city-at-night.jpg`); a file name is an address and is never translated. `get_unique_name()` makes it unique.
 - A missing source is skipped (`pg_install_samples_present()`); nothing in the step throws past it.
 
@@ -27,4 +27,4 @@ module: install_samples
 - Through the screen: English and German "later", English with Architecture, Turkish with Clinic and "later": 13 photos and 2 posters each, the template's pages beside them; Turkish names and descriptions in Turkish, German in English (no German keys). The classic site: no sample file. Without Imagick: 13 photos, no poster.
 - Tests: `tests/install_samples_test.php`.
 
-Related: docs/memory/platform/install-baseline-path.md, docs/memory/platform/image-server-draw.md, docs/memory/core/picture-text-translation-store.md
+Related: docs/memory/platform/install-sample-pictures-list.md, docs/memory/platform/install-baseline-path.md, docs/memory/platform/image-server-draw.md, docs/memory/core/picture-text-translation-store.md

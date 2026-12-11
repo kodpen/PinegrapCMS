@@ -5,7 +5,7 @@ module: install_region
 ---
 
 ## Which region does a language take?
-- `pg_install_region_for_language()`: `tr` takes `tr.php`, any other language (and an empty or unknown one) `default.php`. No country field on the installer (`plans/install-baseline.md`).
+- `pg_install_region_for_language()`: `tr` takes `tr.php`, any other language (and an empty or unknown one) `default.php`. No country field on the installer (`install-baseline-why.md`).
 
 ## What does a region file hold?
 - One array: `country` (the `default_selected` code), `transit_days` (all 240 codes in the baseline's order), `states` (country code, code, name, optional `plate_code`), `currencies` (one `base`), `tax_zones` (name, `tax_rate`, country codes, state codes by country), `zones`, `shipping_methods` (`install-region-shipping.md`), `config` (timezone, date and time format, the sample address, `ecommerce_tax_exempt`).
@@ -14,6 +14,7 @@ module: install_region
 
 ## Which VAT rate does tr.php carry, and from where?
 - 20 %, the general KDV rate since 2023-07-10 (Presidential Decision 7346), read on 2026-12-11 from GİB's own rate table (cdn.gib.gov.tr "kdv-oranlari.pdf", article 1 (1) a). The Turkish dump had 18 %, the rate of 2021.
+- Architect (2026-12-11, agent channel message 1552): a new site must not start with a rate that is no longer in force; the rate is read from GİB's own pages, never written from memory.
 - When the general rate changes, `tr.php`'s Türkiye Sales Tax `tax_rate` changes with it, from GİB's page; a running site keeps its own row.
 
 ## How is it written, and what does it refuse?
@@ -25,4 +26,4 @@ module: install_region
 - Sandbox (IB4a PR): baseline loaded into two empty databases, words and region written in `en` and `tr`; the English rows equal an `english_default` install's, the Turkish ones a `turkish_default` install's but the currency names in Turkish and the rate 20 %.
 - Called by the installer's baseline path (`install-baseline-path.md`); the classic sample site and a restored backup do not call it.
 
-Related: docs/memory/platform/install-region-shipping.md, docs/memory/platform/install-baseline-build.md, docs/memory/platform/install-seed-words.md, docs/memory/plans/install-baseline-steps-2.md
+Related: docs/memory/platform/install-region-shipping.md, docs/memory/platform/install-baseline-build.md, docs/memory/platform/install-seed-words.md, docs/memory/platform/install-baseline-why.md

@@ -4,7 +4,7 @@ description: turkish_default left the package (IB7, PR #14979): the command line
 ---
 
 ## Is turkish_default still in the package?
-- No. The folder `data/backups/turkish_default` is deleted from the repository (plan `install-baseline`, step IB7); the classic sample site ships in English only (`workflow/decisions-made-product-203.md`).
+- No. The folder `data/backups/turkish_default` is deleted from the repository (IB7, `install-baseline-why.md`); the classic sample site ships in English only (`workflow/decisions-made-product-203.md`).
 - A running site keeps its own `data/backups/turkish_default`: an update never touches it, and `includes/fn/backup.php` still reserves the name (`pg_backup_name_reserved()`, `pg_backup_is_starter_dump()`). `get_starter_site_folders()` in `install/index.php` still lists it, so a folder that is there is offered and installed as before.
 
 ## What does PG_INSTALL_STARTER=turkish_default do on the command line?

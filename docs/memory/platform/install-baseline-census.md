@@ -20,6 +20,6 @@ description: Census of the starter dumps after every version has run (2026-12-11
 - Also `config_text` (`new_installation`, `zones_whole_country_told`, `ecommerce_kvkk_enabled`), the "Order Shipped" profile of `email_campaign_profiles` (`pg_install_order_shipped_mail()`, id 9 on the English install), `config.hostname`, `path`, `software_language`, the site name and the administrator's e-mail. IB2 empties `user`, `log` and `dashboard_layout`; the installer writes them again.
 
 ## Which tables does every list leave open?
-- None was left unplaced. The plan's region file named no zones, shipping methods or transit dates and its word list no country names: the architect added both (`plans/install-baseline-steps-2.md`).
+- None was left unplaced. The plan's region file named no zones, shipping methods or transit dates and its word list no country names: the architect added both (`install-seed-words.md`, `install-region-shipping.md`).
 
-Related: docs/memory/plans/install-baseline.md, docs/memory/platform/new-site-census-leftovers.md, docs/memory/platform/install-starter-leftovers.md
+Related: docs/memory/platform/install-baseline-why.md, docs/memory/platform/new-site-census-leftovers.md, docs/memory/platform/install-starter-leftovers.md

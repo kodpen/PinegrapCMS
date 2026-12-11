@@ -12,7 +12,7 @@ description: Decisions made, product part 203 (2026-12-11): a new site no longer
 - Owner (2026-12-11): "legacy dışındaki seçimde, onun dışında herşey kullanıcının seçtiği dile uygun olarak gelse. nasıl ele alacağımızı sen değerlendir. sadece mevcut yapılarda bozulmalara sebep olmayalım. install ekranı yedeği geri yükleyebilsin. yeni bir kurulum legacy seçilirse yine adımları koşabilir".
 - Why: dozens of languages are to come, and a dump a language would multiply copies of classic pages. The classic site stays only because the visual designer cannot yet convert its PHP code; it is still on Bootstrap 3 and will probably be removed later (his words, no date).
 - Decided with it: the installation screen keeps restoring a backup; a new installation that takes the classic sample site still runs every version's steps; nothing changes on a running site.
-- How it is built is the architect's: `plans/install-baseline.md`.
+- How it is built is the architect's: `platform/install-baseline-why.md`.
 
 ## What sample data does a new site get? (owner, 2026-12-11, said to the architect directly)
 - Owner (2026-12-11): "examples yine olsun", "görseller ve dosyalar atılabilir", then "onlar hiç bir yerde gerekli değil, sadece 10-15 kullanışlı örnek görsel bırakırız bunlar kullanıcının hızlıca kullanması için olur".
@@ -23,4 +23,4 @@ description: Decisions made, product part 203 (2026-12-11): a new site no longer
 ## Was 2026.11.0 tried on real sites? (owner, 2026-12-11, said to the architect directly)
 - Owner (2026-12-11): "bellek yanılıyor. 2026.11.0 defalarca gerçek sitede denendi." The architect's reading of 2026-12-04 that its proof came only from sandboxes was wrong and is taken out of `decisions-made-product-162.md`.
 
-Related: docs/memory/plans/install-baseline.md, docs/memory/platform/install-overview.md, docs/memory/workflow/decisions-made-product-151.md
+Related: docs/memory/platform/install-baseline-why.md, docs/memory/platform/install-overview.md, docs/memory/workflow/decisions-made-product-151.md

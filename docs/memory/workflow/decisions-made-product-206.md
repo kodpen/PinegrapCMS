@@ -27,6 +27,6 @@ description: Decisions made, product part 206 (2026-12-11): the command line sti
 - Nothing: a running site is not installed again, and its own `data/backups` folders stay. A script or a Docker set-up that names `turkish_default` keeps working; the site it installs has English sample pages where it had Turkish ones.
 
 ## Where does it stand?
-- Built by step IB7 of the plan `install-baseline` (`plans/install-baseline.md`), which also deletes the folder from the repository. The lasting lines go to `platform/install-overview.md` at the plan's close-out.
+- Built by step IB7 (PR #14979), which also deleted the folder from the repository: `platform/install-starter-turkish-old-name.md`, `platform/install-baseline-why.md`.
 
 Related: docs/memory/workflow/decisions-made-product-203.md, docs/memory/platform/install-overview.md
