@@ -8146,6 +8146,7 @@
     "Approve {var:1} as an affiliate? The affiliate code is created if there is none yet, and a welcome e-mail is sent to the contact.": "{var:1} ortak olarak onaylansın mı? Henüz yoksa ortaklık kodu oluşturulur ve kişiye bir hoş geldin e-postası gönderilir.",
     "Approve: {{record_title}}": "Onay: {{record_title}}",
     "Approved": "Onaylı",
+    "Approved affiliate": "Onaylı ortak",
     "Approved by": "Onaylayan",
     "Approved hours": "Onaylı saat",
     "Approved hours this year: {var:1}.": "Bu yıl onaylanan saatler: {var:1}.",

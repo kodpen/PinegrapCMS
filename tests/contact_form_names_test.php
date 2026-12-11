@@ -53,7 +53,7 @@ function test_contact_form_names_shared_form()
 		array('id' => '8', 'name' => 'VIP', 'email_subscription' => '0', 'kind' => 'static'),
 	);
 
-	$html = pg_contact_form_name_card(array(), true, '') . pg_contact_form_detail_cards(array(), true, '', pg_contact_form_group_cells($groups, array()), array());
+	$html = pg_contact_form_name_card(array(), '') . pg_contact_form_detail_cards(array(), '', pg_contact_form_group_cells($groups, array()), array());
 
 	pg_assert_same(array(
 		'affiliate_approved', 'affiliate_code', 'affiliate_commission_rate', 'affiliate_name',
