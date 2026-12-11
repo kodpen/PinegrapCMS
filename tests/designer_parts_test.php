@@ -40,7 +40,7 @@ function test_designer_parts_are_bundles_apart_from_the_core()
 		}
 	}
 
-	pg_assert_same(array('assets/js/designer_ai.js'), $bundles['assets/js/style_designer_ai.min.js'], 'the assistant part is its panel');
+	pg_assert_same(array('assets/js/designer_ai_check.js', 'assets/js/designer_ai.js'), $bundles['assets/js/style_designer_ai.min.js'], 'the assistant part is its browser check and its panel');
 }
 
 // The addresses handed to the editor: only the parts asked for, each the
