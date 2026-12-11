@@ -4,7 +4,7 @@ description: The Contact screen's ease round (ER3, Create and Edit Contact): wha
 ---
 
 ## What is this round?
-- ER3 of `plans/panel-ease-rounds.md`: Create Contact and Edit Contact (`add_contact.php`, `edit_contact.php`, the shared `includes/forms/contact_form.php`). Job: add a customer with a phone, an address and two groups (#15037).
+- Ease round ER3 (`panel-ease-round-rules.md`): Create Contact and Edit Contact (`add_contact.php`, `edit_contact.php`, the shared `includes/forms/contact_form.php`). Job: add a customer with a phone, an address and two groups (#15037).
 
 ## What stopped the job (2026-12-11, sandbox, 41 groups)?
 - The page was 4215 px tall at 1440 (6686 at 390): nine cards, seven named "New Contact's …".
@@ -30,4 +30,4 @@ description: The Contact screen's ease round (ER3, Create and Edit Contact): wha
 - On a phone city/state/zip/country take a row each.
 - For the architect: the "Business Fax"/"Home Fax" boxes look rarely used; the edit screen's lead journey, rhythm and feedback cards follow the form and are not part of the round.
 
-Related: docs/memory/plans/panel-ease-rounds.md, docs/memory/ui/screen-composition-rules.md, docs/memory/ui/edit-screen-wide-layout.md
+Related: docs/memory/ui/panel-ease-round-rules.md, docs/memory/ui/screen-composition-rules.md, docs/memory/ui/edit-screen-wide-layout.md

@@ -9,7 +9,7 @@ description: In the panel a product's short_description is "Product Name" (Turki
 - Before: the box was "Short Description", second after the SKU, and a first-time merchant did not find where the name goes.
 
 ## Where does the product screen show it?
-- `product_builder.php`, Main Informations: the Product Name box first (with the AI write button, `pg_ai_write_target_label('product_short')`), then "Product ID / SKU".
+- `product_builder.php`, card "Name and price": the Product Name box first (with the AI write button, `pg_ai_write_target_label('product_short')`), then "Product ID / SKU".
 - The preview's bold line is the Product Name (`#pg_pb_wf_short`), the SKU the grey line under it. "Still empty" (`product_builder.js`) lists Product Name before Product ID / SKU.
 - Variant matrix column and cell label "Product Name"; the variant group's template is "Product Name Template".
 - The quick edit column (`pg_pb_quick_edit_columns()`) and its history note "product name changed".

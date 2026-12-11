@@ -7,7 +7,7 @@ description: Ease round ER4 on Create User / Edit User / Import Users: rights ro
 - Job: add a colleague who may see orders and nothing else, as a first-time user, at 1440 and 390 px, light and dark.
 - Eleven rights rows stood in one list with no grouping; "Commerce" said "Products, shipping, tax and orders", orders last, and "Packing only" sat beside it with no word on which one sees orders.
 - Nothing said what the chosen role and rights added up to: the operator had to read every row and every drawer.
-- There is no orders-only right: the store right (`manage_ecommerce`) opens products, shipping and tax as well. Asked of the architect in the PR, not built.
+- There is no orders-only right: the store right (`manage_ecommerce`) opens products, shipping and tax as well. The owner kept it so on 2026-12-11 (`workflow/decisions-made-product-211.md`).
 
 ## How is the rights section laid out now?
 - `pg_user_permission_ui()` gives each group a `section`; `pg_user_permission_sections()` (pure) orders them by `pg_user_permission_section_titles()`, keeping the build order inside a section.
@@ -22,7 +22,7 @@ description: Ease round ER4 on Create User / Edit User / Import Users: rights ro
 
 ## What is left?
 - Switch labels (16 px) and help lines (14 px) on Account and Password are the panel-wide Bootstrap sizes, larger than look A's text; a panel-wide fix, not this screen's.
-- An orders-only right (see above); whether "Packing only" should read as the narrow order right.
+- Whether "Packing only" should read as the narrow order right (an orders-only right was kept out, see above).
 - On a phone each row's title drops under its switch and icon (`.pg-perm` wrap rule).
 
-Related: docs/memory/ui/user-permission-rows.md, docs/memory/ui/user-shared-form.md, docs/memory/plans/panel-ease-rounds.md
+Related: docs/memory/ui/user-permission-rows.md, docs/memory/ui/user-shared-form.md, docs/memory/ui/panel-ease-round-rules.md

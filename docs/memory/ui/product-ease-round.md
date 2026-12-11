@@ -4,7 +4,7 @@ description: Ease round ER1 of the Product screen (Create/Edit Product, product_
 ---
 
 ## What was the job, and what stopped it?
-- Job (plan `panel-ease-rounds`, ER1): add a T-shirt in three sizes with a price, a picture and stock, then find where its barcode goes. Used on a sandbox at 1440 and 390 px, light and dark, by keyboard, before the change (PR #15022).
+- Job (ease round ER1, `panel-ease-round-rules.md`): add a T-shirt in three sizes with a price, a picture and stock, then find where its barcode goes. Used on a sandbox at 1440 and 390 px, light and dark, by keyboard, before the change (PR #15022).
 - "Main Informations" was one card 2,018 px tall: name, SKU, price, the selection type and three quantities, two description editors, then the tax rate (1,548 px down), stock tracking, recurring payment, shipping with 13 open fields and commission. Variants started at 2,517 px, below the weights and dimensions.
 - The barcode box sat at 4,000 px under "RSS Feed", a name that says nothing of barcodes. Once sizes were picked the box hid with no word on where it went (GTIN had a note, the barcode none). On Edit Product the barcode lives in the side column's panel, which has no title, and the card named after feeds never pointed there.
 
@@ -25,8 +25,7 @@ description: Ease round ER1 of the Product screen (Create/Edit Product, product_
 
 ## What is left?
 - The side barcode panel has no title; its head is "Edit Template" and the type list.
-- "Main Informations" is still the card name on the file and theme screens (ER11).
 - Two WYSIWYG editors (Full Description, Details) take 800 px; Details could fold.
 - The guided tour opens on every first visit and holds Enter while open.
 
-Related: docs/memory/plans/panel-ease-rounds.md, docs/memory/ui/edit-screen-wide-layout.md, docs/memory/ui/look-kept-screens.md
+Related: docs/memory/ui/panel-ease-round-rules.md, docs/memory/ui/edit-screen-wide-layout.md, docs/memory/ui/look-kept-screens.md

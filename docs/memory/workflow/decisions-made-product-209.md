@@ -18,4 +18,4 @@ description: Decisions made, product part 209 (2026-12-11): rounds that make wha
 - No drawing was made: each step's screen is described in words (`screen-described-in-plan.md`). A drawing made later is shared in the agent channel, as he asked.
 - A second round is written from what the first one's workers list as left.
 
-Related: docs/memory/plans/panel-ease-rounds.md, docs/memory/plans/panel-ease-rounds-steps.md, docs/memory/ui/screen-composition-rules.md
+Related: docs/memory/ui/panel-ease-round-rules.md, docs/memory/ui/screen-composition-rules.md

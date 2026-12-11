@@ -4,7 +4,8 @@ description: Create and Edit Theme, the themes list and where Private label bran
 ---
 
 ## How are Create Theme and Edit Theme drawn?
-- Both use the product_builder layout through `pg_design_file_form_layout()` (`design-file-shared-form.md`, #6746). Edit: Main Informations (Name, Description) in the form column; in the status column a Summary (Type System/Custom, File Size when the file is on the disk, Access; the missing-file note on top instead of above the toolbar), the Activate Theme to Make it Live switches and the shared File Access Control card; Save, Cancel, Delete in the bar. Create: Options (theme type, upload) and Description in the form column, File Access Control in the status column, Create in the bar (`#create_button`, relabelled by the type script).
+- Both use the product_builder layout through `pg_design_file_form_layout()` (`design-file-shared-form.md`, #6746). Edit: "Name and description" (Name, Description) in the form column.
+- Edit's status column: a Summary (Type System/Custom, File Size when the file is on the disk, Access; the missing-file note on top instead of above the toolbar), the Activate Theme to Make it Live switches and the shared File Access Control card; Save, Cancel, Delete in the bar. Create: Options (theme type, upload) and Description in the form column, File Access Control in the status column, Create in the bar (`#create_button`, relabelled by the type script).
 - Every field has a `<label for>`: `name`, `folder` (from `pg_design_file_form_access_card()`), `description`; the two activation checkboxes are `.form-field` switch rows. Name, Description and the switches stay liveform fields, so a refused Save refills them.
 - Posted names, the POST branches, the export and the missing-file check are unchanged. The Save's check and write live in `includes/forms/theme_file_form.php` (`pg_theme_file_form_validate()`, `pg_theme_file_form_save()`), shared with the list's quick edit.
 

@@ -22,4 +22,4 @@ module: accounting_settings_fold
 - The ERP module's own cards (`includes/erp/settings_cards.php`, also drawn on ERP Settings): Late payment fee's intro (236 characters), e-Fatura threshold's (347), Stock planning's (150), Accounting rules' expense line; the e-document providers' lines from `prep.php` (Paraşüt 146, İşbaşı 171). They need a drawer on ERP Settings too.
 - The Paraşüt label "Enable Parasut Configuration" and "Select field to used as Republic of Turkey identification number" read poorly; renaming them is the architect's call (shared keys).
 
-Related: docs/memory/ui/settings-accounting.md, docs/memory/ui/settings-accounting-open-rows.md, docs/memory/plans/panel-ease-rounds.md
+Related: docs/memory/ui/settings-accounting.md, docs/memory/ui/settings-accounting-open-rows.md, docs/memory/ui/panel-ease-round-rules.md

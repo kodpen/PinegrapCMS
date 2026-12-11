@@ -25,4 +25,4 @@ module: ecommerce
 - Drag to reorder the featured items instead of typing places.
 - With no product at all, All shows only the root group's row and no line saying there is nothing yet.
 
-Tests: `tests/featured_new_items_test.php`. Related: commerce/featured-new-items-catalog-and-save.md, docs/memory/plans/panel-ease-rounds.md
+Tests: `tests/featured_new_items_test.php`. Related: commerce/featured-new-items-catalog-and-save.md, docs/memory/ui/panel-ease-round-rules.md

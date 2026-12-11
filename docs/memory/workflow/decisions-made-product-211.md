@@ -18,4 +18,4 @@ description: Decisions made, product part 211 (2026-12-11): the Product screen's
 - Owner (2026-12-11): "Şimdilik kalsın". No new right and no new user column; the rights summary line the round added says what Commerce opens.
 - Not chosen: "Evet, \"Siparişler\" yetkisi olsun" (a narrow right with its own column and a gate on every order screen).
 
-Related: docs/memory/plans/panel-ease-rounds.md, docs/memory/ui/look-kept-screens.md, docs/memory/core/permission-columns.md
+Related: docs/memory/ui/panel-ease-round-rules.md, docs/memory/ui/look-kept-screens.md, docs/memory/core/permission-columns.md
