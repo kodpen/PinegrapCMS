@@ -1,6 +1,6 @@
 ---
 name: studio-assistant-replace-place
-description: Find and replace and "Place a component" as Assistant operations (SA6): replace_text_many and its hits on the card, place_component with a palette block, a shared component or a My library entry, find_components
+description: Find and replace and "Place a component" as Assistant operations (SA6): replace_text_many and its hits, place_component (block, shared component, My library entry), find_components
 module: designer_ai_place
 ---
 
@@ -12,8 +12,9 @@ module: designer_ai_place
 ## What does place_component place?
 - `{"op":"place_component","block"|"component"|"library":ID, parent+index | before | after}`, exactly one source. A shared component also takes `variant` (`pg_co_variant()`, any case) and `fields`: an open field's label (any case) or id => value, cleaned by `pg_co_clean_value()` into the place's `_place`.
 - A shared component is written into the tree as a `shared_ref` (`sharedId`, `sharedName`, `_variant`, `_place`, empty children). Refused in a proposal for a shared component itself (it could place itself), and by `page_*` tools given `component_id`.
-- A palette block (componentType) and a My library entry are built only by the Studio: the operation checks the id and the place, leaves the tree, and answers `place` (kind, id, name, parent id, before id). `ai_apply` hands it over; `aiBridge().place()` builds each as the palette does (`createFromPalette()`, the part `mylibrary`'s `place(id)`), wraps it as a drop (`_sdWrapForParent()`) and puts it before its sibling, else last in its parent, else last on the page, inside the Apply's undo step. One it cannot build: "A part the proposal places could not be built here; the rest was applied."
-- Applied without the Studio (a set's Apply all, the Workspace, the API) such a proposal is refused: "This change places a palette block or a My library entry: open the page in the Page Design Studio and apply it there." The card says "Component placed: Feature cards".
+- A palette block (componentType) and a My library entry are built only by the Studio: the operation checks the id and the place, leaves the tree, and answers `place` (kind, id, name, parent id, before id).
+- `ai_apply` hands it over; `aiBridge().place()` builds each as the palette does (`createFromPalette()`, the part `mylibrary`'s `place(id)`), wraps it as a drop (`_sdWrapForParent()`) and puts it before its sibling, else last in its parent, else last on the page, inside the Apply's undo step. One it cannot build: "A part the proposal places could not be built here; the rest was applied."
+- Applied without the Studio (a set's Apply all, the Workspace, the API) such a proposal is refused: "This change places a palette block or a My library entry: open the page in the Page Design Studio and apply it there." The card says "Component placed: Features: Grid", a block under its translated palette label.
 
 ## Where do the ids come from?
 - Tool `find_components` (words, optional): palette blocks read from the designer's sources (`pg_design_ai_block_catalog()`: every palette item line with `label: _sdT('…')` and `componentType`), the site's shared components that are not system widgets with their variants and open fields, and My library entries; 15 of each at most. Its work list line: "Looked for ready parts: “pricing”".
