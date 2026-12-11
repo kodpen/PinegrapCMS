@@ -822,6 +822,25 @@ function pg_seo_record_run($id)
 }
 
 /**
+ * The line of a record's SEO panel while it has no score: why its record
+ * page could not render it, when the last audit recorded a render_failed
+ * finding (pg_seo_record_audit()), else when it will get one. Pure.
+ *
+ * @param array $issues  pg_seo_load_issues('record', $id)
+ * @return string  plain text
+ */
+function pg_seo_record_unscored_note(array $issues)
+{
+    foreach ($issues as $issue) {
+        if (($issue['code'] ?? '') === 'render_failed') {
+            return pg_seo_issue_label('render_failed', (int) ($issue['occurrences'] ?? 1), (string) ($issue['detail'] ?? ''));
+        }
+    }
+
+    return lang('A record gets its SEO score once it is public on its record page and listed in the site map.');
+}
+
+/**
  * The record's SEO panel, as a page's edit screen draws it: the checklist of
  * the stored audit with its run button, or, while there is no score, a line
  * that says when there will be one, with the same button. Needs seo.php.
@@ -840,7 +859,7 @@ function pg_seo_record_panel($id)
     return
         '<div class="mt-3 pg_seo_panel_wrap">
             <div class="form-text mb-0">
-                <span class="bi bi-hourglass-split me-1"></span>' . lang('A record gets its SEO score once it is public on its record page and listed in the site map.') . '
+                <span class="bi bi-hourglass-split me-1"></span>' . h(pg_seo_record_unscored_note(pg_seo_load_issues('record', (int) $id))) . '
             </div>
             ' . pg_seo_render_run_buttons('record', (int) $id) . '
         </div>';

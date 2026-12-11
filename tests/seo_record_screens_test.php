@@ -120,3 +120,13 @@ function test_seo_record_run_clears_a_record_no_longer_public()
 	pg_assert_same('clear', pg_seo_record_run_step(13, $public));
 	pg_assert_same('none', pg_seo_record_run_step(0, $public));
 }
+
+// A public record whose record page failed to render says why it has no
+// score; any other record without one gets the line about going public.
+function test_seo_record_unscored_note_names_a_failed_render()
+{
+	$failed = array(array('code' => 'render_failed', 'severity' => 'notice', 'occurrences' => 1, 'source' => 'document', 'detail' => 'Division by zero'));
+
+	pg_assert_same(pg_seo_issue_label('render_failed', 1, 'Division by zero'), pg_seo_record_unscored_note($failed));
+	pg_assert_same(lang('A record gets its SEO score once it is public on its record page and listed in the site map.'), pg_seo_record_unscored_note(array()));
+}
