@@ -10534,6 +10534,7 @@
     "This browser origin may not call this endpoint. Add it to the allowed browser origins on Application Access.": "Bu tarayıcı kökeni bu uç noktayı çağıramaz. Onu Uygulama Erişimi'ndeki izin verilen tarayıcı kökenlerine ekleyin.",
     "This browser writes the recording out on this device; the text goes with it for the assistants.": "Bu tarayıcı kaydı bu cihazda yazıya döker; metin asistanlar için kayıtla birlikte gider.",
     "This bucket name cannot be part of a host name. Switch on path-style addresses.": "Bu kova adı bir sunucu adının parçası olamaz. Yol biçimli adresleri açın.",
+    "This bundle cannot be sold until a product is added to it.": "Bu pakete bir ürün eklenene kadar paket satılamaz.",
     "This cake order could not be found, or it is not yours to see.": "Bu pasta siparişi bulunamadı ya da onu görme yetkiniz yok.",
     "This calendar address is already added.": "Bu takvim adresi zaten eklenmiş.",
     "This call has ended.": "Bu görüşme sona erdi.",

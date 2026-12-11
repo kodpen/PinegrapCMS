@@ -29,7 +29,7 @@ module: bundles
 
 ## What does the product screen do?
 - Edit screen only: Bundle card (`pg_pb_render_bundle_card()`, `assets/js/product_bundle.js`), search via `add_order.php?request=search_products`, whose `component_refusal` (`pg_bundle_component_problem()`, translated) the card shows greyed beside a product it cannot add (#15079); hidden `bundle_card` marks its save.
-- `pg_pb_validate_product_post()` refuses contents (`pg_bundle_items_problem()`: not found, binned, bundle, donation, gift card, recurring, private access); a component cannot become one (`pg_bundle_switch_on_problem()`, #10680). While on, posted stock is ignored; off empties the contents.
+- `pg_pb_validate_product_post()` refuses contents (`pg_bundle_items_refusal()`: not found, binned, bundle, donation, gift card, recurring, private access) as a form error naming the product; a component cannot become one (`pg_bundle_switch_on_problem()`, #10680). While on, posted stock is ignored; off empties the contents. Empty notice and discount field: [[product-bundle-card-states]].
 
 ## Can a component be deleted?
 - No: `pg_pb_delete_product()` returns false for a component and deletes a bundle's own contents rows; API `DELETE` 409 `product_in_bundle`. The Recycle Bin refuses a component (`pg_catalog_bin_product()` false; screen, list, API, Workspace say why).
