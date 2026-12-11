@@ -45,7 +45,7 @@ function test_submitted_forms_by_name_one_entry_per_name()
 	$groups = pg_submitted_form_list_groups(submitted_forms_by_name_test_forms());
 
 	pg_assert_same(array('30,31', '40', '12', '50', '51', '9'), array_column($groups, 'id'), 'the pages of one name are one entry, in the order of the first');
-	pg_assert_same('Contact · ' . lang(array('string' => '{var:1} pages', 'vars' => 2)), $groups[0]['name'], 'named once, with its number of pages');
+	pg_assert_same('contact · ' . lang(array('string' => '{var:1} pages', 'vars' => 2)), $groups[0]['name'], 'named once, as its first page writes it (the dashboard\'s bar too), with its number of pages');
 	pg_assert_same(array('30', '31'), $groups[0]['page_ids'], 'its pages in ascending order');
 	pg_assert_same('Quote', $groups[1]['name'], 'a form on one page keeps its label');
 	pg_assert_same(true, $groups[2]['binned'], 'a binned form is not joined to the live ones');

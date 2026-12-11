@@ -6,6 +6,7 @@ module: submitted_form_list
 
 ## What do the form chooser and the advanced filters' form list offer?
 - One entry per form name (`pg_submitted_form_list_groups()`, pure): the page forms of one name, a form widget on several pages (`designer/custom-form-shared-name.md`), are one entry "Name · N pages" with their submissions added up (`pg_submitted_form_list_group_total()`). Built by FN3 (#13728).
+- Named as its lowest page id writes the name, as the dashboard's bar is (#15050; it took the first-sorted page's spelling).
 - Names match by trimmed text without case, as the widget and the dashboard's "By form" match them. A binned form joins only the binned forms of its name; a form without a name and a gone page (`submitted-form-filter-gone-pages.md`) stay entries of their own with their old label.
 - An entry's value is its page ids in ascending order joined with commas, in `custom_form` and in a box of `custom_forms[]`. `pg_submitted_form_list_page_ids()` reads a pick; `pg_submitted_form_list_defaults()` sorts `custom_form`, sends it to [All] when one of its pages is not offered, and turns `custom_forms` into page ids.
 - A name's box in the advanced filters is checked while one of its pages is checked.
@@ -13,6 +14,7 @@ module: submitted_form_list
 ## What does a link naming one page open?
 - That page's submissions: `?custom_form=<page id>` narrows to the page. The chooser gets an extra entry for it after its name's entry, labelled with the page's own label (`pg_submitted_form_list_chooser()`), so it shows what the list holds.
 - The dashboard's "By form" row for a name on several pages opens the advanced filters with the pages checked (FN2, `ui/dashboard-v2-forms-card.md`); they show as the one box of the name.
+- A link turning the advanced filters on with `custom_forms[]` keeps those boxes (`pg_submitted_form_list_advanced_toggle()`'s `$boxes_sent`); before #15050 that row opened with every form ticked.
 
 ## What changes while the list holds several pages?
 - `pg_submitted_form_list_narrowed_forms()` gives the pages. With more than one: the column "Page" after "Custom Form" (`page.page_name`, not sorted) and the toolbar select "Page" ([All pages] or one page, session key `form_page`), beside the chooser in its form; changing the chooser empties it.

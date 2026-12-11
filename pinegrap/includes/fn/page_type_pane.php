@@ -509,7 +509,11 @@ function pg_page_type_custom_form_errors($page_id, $check_settings = true)
     $errors = array();
     $form_name = (string) ($_POST['custom_form_form_name'] ?? '');
 
-    if (db_value("SELECT COUNT(*) FROM custom_form_pages WHERE (form_name = '" . e($form_name) . "') AND (page_id != '" . $page_id . "')") > 0) {
+    // The pages a form widget gives one name (designer/custom-form-shared-name.md)
+    // hold it together: only another form holding it refuses it.
+    $holders = db_values("SELECT page_id FROM custom_form_pages WHERE (form_name = '" . e($form_name) . "') AND (page_id != '" . $page_id . "')");
+
+    if (pg_cf_form_name_held_by($holders, pg_cf_page_form_share_pages($page_id))) {
         $errors['custom_form_form_name'] = lang('The form name that you entered is already in use. Please enter a different form name.');
     }
 

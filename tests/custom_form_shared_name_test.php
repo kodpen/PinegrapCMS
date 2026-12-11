@@ -61,3 +61,16 @@ function test_custom_form_shared_name_widget_pages_from_ids()
 	pg_assert_same(array(12, 30), pg_cf_widget_tree_page_ids($tree));
 	pg_assert_same(array(), pg_cf_widget_tree_page_ids(array('type' => 'semantic', 'props' => array('_cf' => array('ids' => array())))));
 }
+
+// Page settings (Edit Page, the designer's Page Type pane) refuse a form name
+// another form holds, but never the one the page's widget shares with its
+// other pages: those pages hold it by the same widget.
+function test_custom_form_shared_name_not_refused_by_page_settings()
+{
+	pg_assert_same(array(), pg_cf_form_name_held_by(array(30, 41), array(12, 30, 41)), 'the widget pages');
+	pg_assert_same(array(5), pg_cf_form_name_held_by(array('5', 30), array(12, 30)), 'a stranger still holds it');
+	pg_assert_same(array(5, 30), pg_cf_form_name_held_by(array(5, 30), array()), 'no widget shares it');
+
+	$check = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php');
+	pg_assert_true(strpos($check, 'pg_cf_form_name_held_by(') !== false, 'the form name check leaves the widget pages out');
+}
