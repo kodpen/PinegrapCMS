@@ -53,3 +53,17 @@ function test_launch_journey_screen_golive_fix_closes_check()
 	pg_assert_contains('pgUI.dialog.hide(parts.root).then(function () {', $js, 'the settings open once the dialog has closed');
 }
 
+// The First week and Start here rows drew their name in the one-line list
+// head, so on a phone "First order or form entry" ended in an ellipsis
+// beside its pill. Their heads wrap, as the set-up card's do.
+function test_launch_journey_screen_row_names_wrap()
+{
+	$js = launch_journey_screen_test_js();
+	$week = substr($js, strpos($js, 'pgDash.renderers.firstweek'));
+	$start = substr($js, strpos($js, 'pgDash.renderers.starthere'));
+
+	pg_assert_contains('el("div", "pg-list-row-head pg-list-row-head-wrap")', substr($week, 0, strpos($week, 'pgDash.renderers.starthere')), 'First week');
+	pg_assert_contains('el("div", "pg-list-row-head pg-list-row-head-wrap")', $start, 'Start here');
+	pg_assert_true(strpos($js, 'el("div", "pg-list-row-head")') === false, 'no row head left that cuts its name');
+}
+

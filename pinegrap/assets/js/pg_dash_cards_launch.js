@@ -422,7 +422,7 @@
                 var files = line.files || [];
                 var item = el("li", "pg-list-row" + ((line.answer || files.length) ? "" : " is-read"));
                 var main = el("div", "pg-list-row-main");
-                var head = el("div", "pg-list-row-head");
+                var head = el("div", "pg-list-row-head pg-list-row-head-wrap");
                 head.appendChild(el("span", "pg-list-row-title", line.text));
                 main.appendChild(head);
                 main.appendChild(el("div", "pg-list-row-text", line.answered));
@@ -775,7 +775,7 @@
             item.appendChild(tile);
 
             var main = el("div", "pg-list-row-main");
-            var head = el("div", "pg-list-row-head");
+            var head = el("div", "pg-list-row-head pg-list-row-head-wrap");
             head.appendChild(el("span", "pg-list-row-title", step.name));
             main.appendChild(head);
             main.appendChild(el("div", "pg-list-row-text", step.line));
@@ -839,7 +839,7 @@
             item.appendChild(tile);
 
             var main = el("div", "pg-list-row-main");
-            var head = el("div", "pg-list-row-head");
+            var head = el("div", "pg-list-row-head pg-list-row-head-wrap");
             var link = el("a", "pg-list-row-title", screen.name);
             link.href = screen.url;
             head.appendChild(link);
