@@ -12,6 +12,7 @@ These must agree in PHP (`_render_system_widget_catalog_listing()`, `includes/fn
 ## How do group cards behave per `display_type`?
 - `browse`: link `{listing page}/{address_name}` (the group opens on the same page; with `group_navigation = 'page'` on the chosen page); Add to Cart stripped.
 - `select`: link `{detail page}/{address_name}` (opens in product detail); Add to Cart stripped.
+- A product card drops Add to Cart for a product out of stock and for an open-amount donation (`selection_type = 'donation'`, price 0: `pg_catalog_product_open_amount()`); its link leads to the product page, where the amount is typed (#15076, `commerce/list-add-to-cart-open-amount-donation.md`).
 - `select` group and product links become `#` when the `detail_page_id` setting is missing. That is a missing setting, not a code bug.
 
 ## Which groups are in scope?

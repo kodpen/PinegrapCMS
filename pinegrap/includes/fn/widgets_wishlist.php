@@ -34,20 +34,35 @@ define('PG_WISHLIST_WIDGET_ROWS', 100);
 define('PG_WISHLIST_WIDGET_ROWS_MAX', 500);
 
 /**
- * Whether a saved product can go to the cart from the list: anything but a
- * product that tracks its stock, has none left and takes no backorders, the
- * same rule that takes the button off a catalog card.
+ * Whether a saved product is in stock: anything but a product that tracks
+ * its stock, has none left and takes no backorders (the item_in_stock and
+ * item_out_of_stock flags and the Out of stock label).
  *
  * @param array $row products.inventory, inventory_quantity, backorder
  * @return bool
  */
-function pg_wishlist_widget_can_add($row)
+function pg_wishlist_widget_in_stock($row)
 {
     $tracked = !empty($row['inventory']);
     $left = isset($row['inventory_quantity']) ? (int)$row['inventory_quantity'] : 0;
     $backorder = !empty($row['backorder']);
 
     return !($tracked && ($left <= 0) && !$backorder);
+}
+
+/**
+ * Whether a saved product can go to the cart from the list with one press,
+ * the rule that takes the button off a catalog card: in stock, and not a
+ * donation whose amount the visitor types (pg_catalog_product_open_amount()),
+ * which is given on the product page.
+ *
+ * @param array $row products.inventory, inventory_quantity, backorder,
+ *                   selection_type, price
+ * @return bool
+ */
+function pg_wishlist_widget_can_add($row)
+{
+    return pg_wishlist_widget_in_stock($row) && !pg_catalog_product_open_amount($row);
 }
 
 /**
@@ -96,7 +111,7 @@ function pg_wishlist_widget_flags($count, $signed_in)
  */
 function pg_wishlist_widget_row_flags($row, $ctx)
 {
-    $in_stock = pg_wishlist_widget_can_add($row);
+    $in_stock = pg_wishlist_widget_in_stock($row);
     $wl_row_flags = array(
         'item_in_stock'     => $in_stock,
         'item_out_of_stock' => !$in_stock,
@@ -146,7 +161,7 @@ function pg_wishlist_widget_row_values($row, $ctx)
         '__price_formatted'          => $has_discount ? _pg_format_price_with_discount($original, $price, $symbol) : pg_visitor_money($price / 100, $symbol),
         '__original_price_formatted' => $has_discount ? pg_visitor_money($original / 100, $symbol) : '',
         '__discount_percent'         => ($percent > 0) ? (string)$percent : '',
-        '__out_of_stock_label'       => pg_wishlist_widget_can_add($row) ? '' : (string)lang('Out of stock'),
+        '__out_of_stock_label'       => pg_wishlist_widget_in_stock($row) ? '' : (string)lang('Out of stock'),
         '__added_date'               => ($added > 0) ? _pg_sw_short_date($added, isset($ctx['date_format']) ? (string)$ctx['date_format'] : 'Y-m-d') : '',
     );
 
@@ -515,7 +530,7 @@ function _render_system_widget_wishlist($tree_json, $widget_id, $cfg = array(), 
             $rows = db_items(
                 "SELECT
                     products.id, products.name, products.short_description, products.address_name,
-                    products.image_name, products.price,
+                    products.image_name, products.price, products.selection_type,
                     products.inventory, products.inventory_quantity, products.backorder
                     " . pg_sw_entity_select('product', 'products') . ",
                     wishlist_items.added_at
