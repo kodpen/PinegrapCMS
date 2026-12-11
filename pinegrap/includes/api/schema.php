@@ -4238,7 +4238,7 @@ function api_schema() {
 			'handler' => 'api_reports_sales',
 			'returns' => 'SalesReport',
 			'summary' => 'Sales by day or month',
-			'description' => 'Orders and money added up by period, so a chart needs no paging through every order. Completed and exported orders count as sales; ask for incomplete (abandoned baskets) or cancelled with status. Amounts are minor units. Defaults to the last thirty days by day. At most 400 periods holding orders: a window with more is refused with 422 rather than answered short. Periods are days and months in site.timezone of GET /meta.',
+			'description' => 'Orders and money added up by period, so a chart needs no paging through every order. Completed and exported orders count as sales; ask for incomplete (abandoned baskets) or cancelled with status. Amounts are minor units of the base currency; an order charged in another currency counts at its own rate. Defaults to the last thirty days by day. At most 400 periods holding orders: a window with more is refused with 422 rather than answered short. Periods are days and months in site.timezone of GET /meta.',
 			'details' => 'Only periods that hold orders come back, so totals always cover the whole window. A cancelled order is money that went back. Periods are calendar days and months in the site\'s zone, by its rules on either side of a clock change.',
 			'params'  => array(
 				array('name' => 'from',     'in' => 'query', 'type' => 'datetime', 'description' => 'Start of the window. Defaults to thirty days before to.'),

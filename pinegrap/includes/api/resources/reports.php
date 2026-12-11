@@ -75,14 +75,16 @@ function api_reports_sales($params) {
 
 	// One row past the most an answer carries tells a window that holds more
 	// apart from one that holds exactly that many.
+	// A market's order keeps its amounts in the currency it was charged in:
+	// each is read in base at the order's own rate before it is added up.
 	$rows = api_rows("SELECT " . $period . " AS period,
 			COUNT(*) AS orders,
-			SUM(subtotal) AS subtotal,
-			SUM(discount) AS discount,
-			SUM(tax) AS tax,
-			SUM(shipping) AS shipping,
-			SUM(surcharge) AS surcharge,
-			SUM(total) AS total
+			SUM(" . pg_order_base_sql('orders.subtotal') . ") AS subtotal,
+			SUM(" . pg_order_base_sql('orders.discount') . ") AS discount,
+			SUM(" . pg_order_base_sql('orders.tax') . ") AS tax,
+			SUM(" . pg_order_base_sql('orders.shipping') . ") AS shipping,
+			SUM(" . pg_order_base_sql('orders.surcharge') . ") AS surcharge,
+			SUM(" . pg_order_base_sql('orders.total') . ") AS total
 		FROM orders
 		" . $where . "
 		GROUP BY period
