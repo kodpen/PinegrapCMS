@@ -25,7 +25,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `carrier-label-*`: 19 files; start at `carrier-label-overview.md`.
 - `counter-sale-*`: 11 files; start at `counter-sale-overview.md`.
 - `customer-rhythm-*`: 8 files; start at `customer-rhythm.md`.
-- `delivery-tower-*`: 8 files; start at `delivery-tower.md`.
+- `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
 - `event-tickets-*`: 10 files; start at `event-tickets.md`.
 - `express-order-*`: 9 files.
 - `gift-card-*`: 9 files.

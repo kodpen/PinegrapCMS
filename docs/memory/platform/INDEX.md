@@ -258,6 +258,7 @@
 - office-cell-locks.md: Which workbook cells the file window never changes (formulas that are not simple, merges, tables, signed or password-reserved files) and how the grid tells which cells of a protected sheet are open
 - office-csv-preview.md: .csv and .tsv as a sheet in Quick Look and a channel's Preview (PR #10484): separator and character set guessed, the choice above the sheet, limits, view only
 - office-direction.md: Where Office files stand in the product (owner 2026-11-28): the own types (note, table, canvas) are the centre, Office files the way in and out; in-place editing is not grown further [decision: decisions-made-product-120.md, decisions-made-workspace-56.md]
+- office-documents-hunt.md: Bug hunt of Office documents in the File Manager (2026-12-11, PR #15028): what was fixed, what read clean, what was left
 - office-docx-add-delete.md: Adding a paragraph after another (Enter) and deleting one (Delete the paragraph) in a .docx (office_docx_paragraphs.php, OD3, PR #11811): the save entries, the kind a new paragraph takes, the refusals
 - office-docx-bar-look.md: The document bar's Size, Text color, Highlight color and four alignments (DA2, PR #12084): controls, shown state, a character's look, page and preview drawing
 - office-docx-controls-numbering.md: Word preview: table rows and cells inside content controls and custom XML, and numId 0 taking a paragraph's (or its style's) numbering off (PR #1119), run properties turned off by w:val
@@ -301,6 +302,7 @@
 - office-pptx-slides-preview.md: The .pptx preview's Slides tab (DF2): slides drawn in the browser by the image editor's painter, pictures per slide through the preview's own door as data: addresses, the left-out line, keys, limits [decision: decisions-made-product-120.md]
 - office-pptx-slides-strip.md: The width of a presentation preview's slide strip (.office-slides-strip): sized to its content with a stable scrollbar gutter so it never scrolls sideways, rings never cut
 - office-pptx-write.md: The .pptx writer of the Artifact Canvas's presentation save (CP3b, CP3c): a slide per scene, one picture or a plain scene's own text boxes, pictures and shapes; size, names, parts, tests [decision: decisions-made-product-131.md]
+- office-right-to-left.md: Right-to-left Word paragraphs and Excel sheets in the File Manager's preview and editor (Arabic, Hebrew): how the direction is read, drawn and kept, and what the alignment buttons send
 - office-save-list.md: One workbook save as an ordered list of changes of every kind (office_edit.php): steps, one lock and version check, each change on the workbook the one before left, refusals naming their place
 - office-sheet-bar-text-borders.md: The workbook format bar's Underline, Strikethrough, Size, Borders and Wrap text (SA2): the controls, the state they show, how the grid draws each, the words' own function [decision: decisions-made-product-115.md]
 - office-sheet-change-list.md: The workbook view's one list of changes (pg_office_view.js, PR #11946, #11964): cells, formats, rows, columns and sheets in order, the grid and tabs drawn from it, the count [decision: decisions-made-product-115.md]

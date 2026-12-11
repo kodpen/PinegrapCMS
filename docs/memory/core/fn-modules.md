@@ -7,7 +7,7 @@ description: Generated from the module field of the memory files: each includes/
 
 ## Which memory file describes an `includes/fn/` module?
 - `a11y`: [[accessibility-report]], [[accessibility-report-check-rules]], [[editor-a11y-measurements]]
-- `accounting_settings_fold`: [[accounting-settings-rows-hunt]], [[settings-accounting]], [[settings-accounting-open-rows]]
+- `accounting_settings_fold`: [[accounting-settings-rows-hunt]], [[settings-accounting]], [[settings-accounting-ease-round]], [[settings-accounting-open-rows]]
 - `accounting_sync`: [[accounting-sync-queue]], [[accounting-sync-rules]], [[xero-tax-rates]]
 - `accounting_sync_log`: [[accounting-sync-log]]
 - `accounting_sync_quickbooks`: [[quickbooks-sync-driver]]
@@ -197,7 +197,7 @@ description: Generated from the module field of the memory files: each includes/
 - `document_sort`: [[ai-answer-cut]], [[document-sort]]
 - `document_start`: [[document-start]]
 - `ebay`: [[ebay-account-deletion]], [[ebay-categories]], [[ebay-connection]], [[ebay-listings]], [[ebay-order-pull-resume]], [[ebay-orders]], [[ebay-stock-price]], [[marketplace-ebay]]
-- `ecommerce`: [[affiliate-code-on-order]], [[affiliate-link-offer-code]], [[api-order-payment-state]], [[barcode-stock-scan-checks]], [[card-data-manual-processing]], [[card-expiration-split]], [[cart-default-quantity]], [[cart-posted-quantity]], [[cart-stock-below-minimum]], [[contact-import-cells]], [[csv-import-headings]], [[currency-form-rules]], [[currency-names-display]], [[express-order-tax-address]], [[featured-new-items-catalog-and-save]], [[helper-fixes-2026-11]], [[import-decimal-cells]], [[import-products-hunt]], [[marketplace-product-import-queue]], [[offer-gift-refusal]], [[offer-group-condition]], [[offer-use-at-submit]], [[order-cancel-commissions]], [[order-gift-card-owed]], [[panel-image-alt]], [[product-bulk-duplicate-code]], [[product-created-panel]], [[product-mass-edit-checks]], [[product-quantity-prices]], [[subscriptions-affiliate-commission]]
+- `ecommerce`: [[affiliate-code-on-order]], [[affiliate-link-offer-code]], [[api-order-payment-state]], [[barcode-stock-scan-checks]], [[card-data-manual-processing]], [[card-expiration-split]], [[cart-default-quantity]], [[cart-posted-quantity]], [[cart-stock-below-minimum]], [[contact-import-cells]], [[csv-import-headings]], [[currency-form-rules]], [[currency-names-display]], [[express-order-tax-address]], [[featured-new-items-catalog-and-save]], [[featured-new-items-ease-round]], [[helper-fixes-2026-11]], [[import-decimal-cells]], [[import-products-hunt]], [[marketplace-product-import-queue]], [[offer-gift-refusal]], [[offer-group-condition]], [[offer-use-at-submit]], [[order-cancel-commissions]], [[order-gift-card-owed]], [[panel-image-alt]], [[product-bulk-duplicate-code]], [[product-created-panel]], [[product-mass-edit-checks]], [[product-quantity-prices]], [[subscriptions-affiliate-commission]]
 - `editor`: [[picker-designer-bridge]], [[picker-editor-bridge]], [[picker-remaining-screens]], [[rich-text-editor-build]], [[rich-text-editor-files]], [[rich-text-editor-output]], [[rich-text-editor-turkish]], [[rich-text-path-placeholder]], [[rich-text-profiles]], [[site-editor-picker-frame]]
 - `email_address_proof`: [[email-preferences-address-proof]]
 - `email_campaign_create`: [[api-campaign-create]]
@@ -376,7 +376,7 @@ description: Generated from the module field of the memory files: each includes/
 - `object_storage`: [[object-storage-client]]
 - `object_storage_health`: [[object-storage-health]]
 - `offer_list_edit`: [[list-table-own-code-screens]], [[list-table-quick-edit-offers]]
-- `office`: [[office-csv-preview]], [[office-empty-file-kept]], [[office-ods-preview]], [[office-overview]], [[office-pptx-present]], [[office-pptx-preview]], [[office-sheet-change-list]], [[office-sheet-clipboard]], [[office-sheet-format-controls]], [[office-sheet-sizes-grid]], [[office-sheet-text-format]], [[office-sheet-tools]], [[office-sheet-undo]], [[office-window-room]], [[office-xls-preview]], [[office-xlsx-phonetic-reading]]
+- `office`: [[office-csv-preview]], [[office-documents-hunt]], [[office-empty-file-kept]], [[office-ods-preview]], [[office-overview]], [[office-pptx-present]], [[office-pptx-preview]], [[office-right-to-left]], [[office-sheet-change-list]], [[office-sheet-clipboard]], [[office-sheet-format-controls]], [[office-sheet-sizes-grid]], [[office-sheet-text-format]], [[office-sheet-tools]], [[office-sheet-undo]], [[office-window-room]], [[office-xls-preview]], [[office-xlsx-phonetic-reading]]
 - `office_docx_format`: [[office-docx-bar-look]], [[office-docx-format]], [[office-docx-format-look]]
 - `office_docx_kind`: [[office-docx-paragraph-kind]]
 - `office_docx_link`: [[office-docx-links]]
