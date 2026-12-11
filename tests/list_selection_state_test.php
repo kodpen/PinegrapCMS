@@ -52,7 +52,7 @@ function test_list_bulk_buttons_toggle_the_disabled_property_with_the_class()
 {
 	$body = list_selection_test_product_group_sync();
 
-	pg_assert_contains('$(".enable-on-selected button").toggleClass("disabled", ticked === 0).prop("disabled", ticked === 0);', $body, 'Modify Selected shows with a ticked product and is disabled for the keyboard without one');
+	pg_assert_contains('$(".enable-on-selected button").toggleClass("disabled", !anyTicked).prop("disabled", !anyTicked);', $body, 'Modify Selected shows with a ticked product and is disabled for the keyboard without one');
 }
 
 function test_every_checkbox_list_switch_shows_the_mixed_state()
