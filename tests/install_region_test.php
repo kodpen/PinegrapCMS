@@ -4,7 +4,8 @@
  *
  * The region a new site starts with (includes/fn/install_region.php and
  * includes/install/regions/): which file a language takes, the shape of
- * every file, its names in the site's language and the statements written.
+ * every file, its names in the site's language and the statements written,
+ * zones and shipping methods included.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -116,7 +117,7 @@ function test_install_region_problems_names_a_broken_file()
 
 	pg_assert_contains('unknown state US ZZ', implode('; ', $problems));
 	pg_assert_contains('0 base currencies', implode('; ', $problems));
-	pg_assert_same(array('no country', 'no transit_days', 'no states', 'no currencies', 'no tax_zones', 'no config'), pg_install_region_problems(array()));
+	pg_assert_same(array('no country', 'no transit_days', 'no states', 'no currencies', 'no tax_zones', 'no zones', 'no shipping_methods', 'no config'), pg_install_region_problems(array()));
 }
 
 function test_install_region_names_are_written_in_the_site_language()
@@ -146,4 +147,116 @@ function test_install_region_links_follow_their_zone()
 	pg_assert_contains('INSERT INTO tax_zones_countries_xref', $statements[$zone + 1]);
 	pg_assert_contains("countries.code = 'US' AND states.code IN ('TX')", $statements[$zone + 2]);
 	pg_assert_contains('UPDATE config SET ', end($statements));
+}
+
+// The columns the baseline's shipping_methods table has.
+function install_region_test_shipping_method_columns()
+{
+	$sql = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
+	preg_match('/^CREATE TABLE `shipping_methods` \\((.*?)\n\\)/ms', $sql, $table);
+	preg_match_all('/^  `([a-z0-9_]+)`/m', $table[1], $columns);
+
+	return $columns[1];
+}
+
+function test_install_region_default_has_the_us_and_international_zones_and_methods()
+{
+	$data = pg_install_region_data('default');
+
+	pg_assert_same(array('us_domestic', 'us_territories', 'international'), array_keys($data['zones']));
+	pg_assert_same(49, count($data['zones']['us_domestic']['states']['US']));
+	pg_assert_same(13, count($data['zones']['us_territories']['states']['US']));
+	pg_assert_same(205, count($data['zones']['international']['countries']));
+	pg_assert_true(!in_array('US', $data['zones']['international']['countries'], true), 'the US is not international');
+
+	$codes = array();
+	$dates = 0;
+
+	foreach ($data['shipping_methods'] as $method) {
+		$codes[] = $method['code'];
+		$dates += count($method['excluded_transit_dates']);
+	}
+
+	pg_assert_same(array('UPS-5DAY', 'FEDEX-OVERNIGHT', 'UPS-2DAY', 'PARCEL', 'INTL', 'UPS-5DAY', 'UPS-2DAY'), $codes);
+	pg_assert_same(14, $dates);
+	pg_assert_same(array('international'), $data['shipping_methods'][4]['zones']);
+}
+
+function test_install_region_tr_adds_the_turkiye_zone_and_abc_kargo()
+{
+	$data = pg_install_region_data('tr');
+
+	pg_assert_same(array('us_domestic', 'us_territories', 'international', 'turkiye'), array_keys($data['zones']));
+	pg_assert_same(array('TR'), $data['zones']['turkiye']['countries']);
+	pg_assert_same(81, count($data['zones']['turkiye']['states']['TR']));
+
+	$method = end($data['shipping_methods']);
+	pg_assert_same('ABC Kargo', $method['name']['string']);
+	pg_assert_same('TR-STANDART', $method['code']);
+	pg_assert_same(array('turkiye'), $method['zones']);
+	pg_assert_same(8, count($data['shipping_methods']));
+	pg_assert_same('UPS-5GUN', $data['shipping_methods'][0]['code']);
+}
+
+function test_install_region_shipping_method_columns_are_in_the_baseline()
+{
+	$known = install_region_test_shipping_method_columns();
+	pg_assert_true(in_array('carrier', $known, true), 'baseline shipping_methods columns read');
+
+	foreach (array('default', 'tr') as $region) {
+		foreach (pg_install_region_data($region)['shipping_methods'] as $method) {
+			foreach (array_keys($method['columns']) as $column) {
+				pg_assert_true(in_array($column, $known, true), $region . ' ' . $method['code'] . ' ' . $column);
+			}
+		}
+	}
+}
+
+function test_install_region_problems_names_a_broken_zone_or_method()
+{
+	$data = pg_install_region_data('default');
+	$data['zones']['Bad Key'] = array('name' => array('string' => 'Bad'), 'countries' => array('ZZ'), 'states' => array());
+	$data['shipping_methods'][0]['zones'] = array('nowhere');
+	$data['shipping_methods'][1]['columns']['id; DROP'] = 1;
+	$data['shipping_methods'][2]['excluded_transit_dates'] = array('25.12.2019');
+
+	$problems = implode('; ', pg_install_region_problems($data));
+
+	pg_assert_contains('a zone key Bad Key', $problems);
+	pg_assert_contains('names an unknown country ZZ', $problems);
+	pg_assert_contains('names an unknown zone nowhere', $problems);
+	pg_assert_contains('a column id; DROP that cannot be written', $problems);
+	pg_assert_contains('a date 25.12.2019 that is not YYYY-MM-DD', $problems);
+}
+
+function test_install_region_zones_and_methods_are_written_in_the_site_language()
+{
+	$turkish = implode("\n", pg_install_region_statements(pg_install_region_data('tr'), 'tr'));
+	pg_assert_contains("INSERT INTO zones (name, base_rate, primary_weight_rate, secondary_weight_rate, item_rate, user, timestamp) VALUES ('Uluslararası'", $turkish);
+	pg_assert_contains("VALUES ('ABC Kargo', 'ABC Kargo ile güvenli teslimat.', 'TR-STANDART'", $turkish);
+	pg_assert_contains("VALUES ('UPS 5 Günlük Yer', 'Kargonuz 5-7 iş günü içinde gelecek.', 'UPS-5GUN'", $turkish);
+
+	$english = implode("\n", pg_install_region_statements(pg_install_region_data('default'), 'en'));
+	pg_assert_contains("VALUES ('US Domestic', 0, 0, 0, 0, 0, UNIX_TIMESTAMP())", $english);
+	pg_assert_contains("VALUES ('FEDEX Overnight', 'Your shipment will be delivered the next business day.', 'FEDEX-OVERNIGHT'", $english);
+}
+
+function test_install_region_method_links_and_dates_follow_their_method()
+{
+	$statements = pg_install_region_statements(pg_install_region_data('tr'), 'tr');
+	$method = null;
+
+	foreach ($statements as $index => $statement) {
+		if (strpos($statement, 'INSERT INTO shipping_methods ') === 0 && $method === null) {
+			$method = $index;
+		}
+	}
+
+	pg_assert_same('SET @pg_shipping_method = LAST_INSERT_ID()', $statements[$method + 1]);
+	pg_assert_same('INSERT INTO shipping_methods_zones_xref (shipping_method_id, zone_id) VALUES (@pg_shipping_method, @pg_zone_us_domestic)', $statements[$method + 2]);
+	pg_assert_same("INSERT INTO excluded_transit_dates (shipping_method_id, date) VALUES (@pg_shipping_method, '2017-12-25'), (@pg_shipping_method, '2018-12-25'), (@pg_shipping_method, '2019-12-25'), (@pg_shipping_method, '2020-12-25')", $statements[$method + 3]);
+
+	$zone = array_search('SET @pg_zone_turkiye = LAST_INSERT_ID()', $statements, true);
+	pg_assert_true($zone !== false && $zone < $method, 'the zones come before the methods');
+	pg_assert_contains("SELECT @pg_zone_turkiye, states.id FROM states INNER JOIN countries ON countries.id = states.country_id WHERE countries.code = 'TR'", $statements[$zone + 2]);
 }

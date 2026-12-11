@@ -1,0 +1,27 @@
+---
+name: install-region-shipping
+description: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold
+module: install_region
+---
+
+## What does a region file hold for shipping?
+- `zones`: keyed by a short key (lowercase letters, digits, `_`), each with `name` (English, written through `lang()`), optional rates, country codes and state codes by country.
+- `shipping_methods`: `name` and `description` (English, through `lang()`), `code` as the file has it, `columns`, zone keys, `excluded_transit_dates` (YYYY-MM-DD).
+- A method's `columns` are only those that differ from the `shipping_methods` table's defaults (rates, transit days, the day flags, `protected` on Regular and Express Delivery); every other column takes its default.
+
+## What do tr and default carry?
+- `default.php` (`english_default`'s rows): US Domestic (49 states), US Territories (13), International (205 countries, as the dump; neither US nor TR), seven methods, 14 excluded dates (Christmas 2019 and 2020).
+- `tr.php` (`turkish_default`'s rows): the same zones plus Türkiye (TR and its 81 provinces), the dump's Turkish codes (UPS-5GUN, FEDEX-BIRGECEDE, PAKET), ABC Kargo (TR-STANDART) on Türkiye, 28 dates (Christmas 2017 to 2020).
+- In Turkish the zones read ABD İçi, ABD Toprakları, Uluslararası, Türkiye: the dump had the first three in English; every name now goes through `lang()`.
+
+## How are they linked when written?
+- Zones are written before methods. A zone's id is kept in `@pg_zone_<key>`, a method's in `@pg_shipping_method` before its excluded dates' INSERT changes `LAST_INSERT_ID()`.
+- `pg_install_region_write()` also refuses a database whose `zones` or `shipping_methods` hold a row: a running site and the classic sample site keep theirs.
+- `pg_install_region_problems()` names an unknown country, state or zone key, a column that cannot be written and a date not in YYYY-MM-DD.
+
+## How was it checked?
+- Tests: `tests/install_region_test.php` (zones and methods of each file, method columns in the baseline's table, the statements in each language, link order).
+- Sandbox (IB4b PR): baseline loaded into two empty databases, words and region written in `en` and `tr`; zones, their countries and states, every method column, zone link and excluded date equal the installs' field by field.
+- The checkout's zone lookup on them: a TR İzmir address gets ABC Kargo, US TX the five domestic methods, HI Parcel Post, FR International. A full checkout waits on IB5's installer path: a baseline database has no pages yet.
+
+Related: docs/memory/platform/install-region-files.md, docs/memory/plans/install-baseline-steps-2.md

@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The region a new site starts with. The install baseline
- * (includes/install/baseline.sql) holds no states, currencies or tax zones
- * and leaves the countries' default and transit days, the time zone, the
+ * (includes/install/baseline.sql) holds no states, currencies, tax zones,
+ * shipping zones, shipping methods or excluded transit dates and leaves the countries' default and transit days, the time zone, the
  * date and time format, the sample address and the tax exempt box blank.
  * These functions write them again from one data file a region
  * (includes/install/regions/<region>.php): Turkish takes tr, every other
@@ -14,8 +14,8 @@
  * A name a region file gives as array('string' => ...) is English and is
  * written through lang() in the site's language; codes, state names and the
  * sample address are written as the file has them. A database that already
- * holds states, currencies or tax zones is never written to, so a running
- * site keeps its rows.
+ * holds states, currencies, tax zones, zones or shipping methods is never
+ * written to, so a running site keeps its rows.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -62,13 +62,14 @@ function pg_install_region_data($region)
 }
 
 // What is wrong with a region's data (empty when nothing): every part
-// present, the selected country and every state of a tax zone known, one
-// base currency, rates and transit days as numbers.
+// present, the selected country and every state of a tax zone or zone known,
+// one base currency, rates and transit days as numbers, every zone a shipping
+// method names known.
 function pg_install_region_problems($data)
 {
     $problems = array();
 
-    foreach (array('country', 'transit_days', 'states', 'currencies', 'tax_zones', 'config') as $part) {
+    foreach (array('country', 'transit_days', 'states', 'currencies', 'tax_zones', 'zones', 'shipping_methods', 'config') as $part) {
         if (!isset($data[$part])) {
             $problems[] = 'no ' . $part;
         }
@@ -128,6 +129,66 @@ function pg_install_region_problems($data)
                 if (!isset($states[$country . ':' . $code])) {
                     $problems[] = 'a tax zone names an unknown state ' . $country . ' ' . $code;
                 }
+            }
+        }
+    }
+
+    foreach ($data['zones'] as $key => $zone) {
+        if (!preg_match('/^[a-z][a-z0-9_]{0,31}$/', (string) $key)) {
+            $problems[] = 'a zone key ' . $key . ' that is not lowercase letters, digits and underscores';
+        }
+
+        if (!isset($zone['name']['string'])) {
+            $problems[] = 'the zone ' . $key . ' has no name';
+        }
+
+        foreach (array('base_rate', 'primary_weight_rate', 'secondary_weight_rate', 'item_rate') as $column) {
+            if (isset($zone[$column]) && (!is_int($zone[$column]) || $zone[$column] < 0)) {
+                $problems[] = 'the ' . $column . ' of the zone ' . $key . ' is not a whole number';
+            }
+        }
+
+        foreach ($zone['countries'] as $code) {
+            if (!isset($data['transit_days'][$code])) {
+                $problems[] = 'the zone ' . $key . ' names an unknown country ' . $code;
+            }
+        }
+
+        foreach ($zone['states'] as $country => $codes) {
+            foreach ($codes as $code) {
+                if (!isset($states[$country . ':' . $code])) {
+                    $problems[] = 'the zone ' . $key . ' names an unknown state ' . $country . ' ' . $code;
+                }
+            }
+        }
+    }
+
+    foreach ($data['shipping_methods'] as $method) {
+        $code = isset($method['code']) ? (string) $method['code'] : '';
+
+        if (!isset($method['name']['string'], $method['description']['string']) || $code === '') {
+            $problems[] = 'a shipping method without a name, a description or a code';
+        }
+
+        foreach ($method['columns'] as $column => $value) {
+            if (!preg_match('/^[a-z][a-z0-9_]*$/', (string) $column) || in_array($column, array('id', 'name', 'description', 'code', 'user', 'timestamp'), true) || !is_scalar($value)) {
+                $problems[] = 'the shipping method ' . $code . ' has a column ' . $column . ' that cannot be written';
+            }
+        }
+
+        if (!$method['zones']) {
+            $problems[] = 'the shipping method ' . $code . ' is in no zone';
+        }
+
+        foreach ($method['zones'] as $key) {
+            if (!isset($data['zones'][$key])) {
+                $problems[] = 'the shipping method ' . $code . ' names an unknown zone ' . $key;
+            }
+        }
+
+        foreach ($method['excluded_transit_dates'] as $date) {
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $date)) {
+                $problems[] = 'the shipping method ' . $code . ' excludes a date ' . $date . ' that is not YYYY-MM-DD';
             }
         }
     }
@@ -206,6 +267,63 @@ function pg_install_region_statements($data, $language)
         }
     }
 
+    // A zone's id is kept in a session variable named by its key, which the
+    // problems check limits to lowercase letters, digits and underscores, so
+    // the shipping methods that follow can name it.
+    foreach ($data['zones'] as $key => $zone) {
+        $rates = array();
+
+        foreach (array('base_rate', 'primary_weight_rate', 'secondary_weight_rate', 'item_rate') as $column) {
+            $rates[] = isset($zone[$column]) ? (int) $zone[$column] : 0;
+        }
+
+        $statements[] = 'INSERT INTO zones (name, base_rate, primary_weight_rate, secondary_weight_rate, item_rate, user, timestamp) VALUES ('
+            . $quote($say($zone['name'])) . ', ' . implode(', ', $rates) . ', 0, UNIX_TIMESTAMP())';
+        $statements[] = 'SET @pg_zone_' . $key . ' = LAST_INSERT_ID()';
+
+        if ($zone['countries']) {
+            $statements[] = 'INSERT INTO zones_countries_xref (zone_id, country_id) SELECT @pg_zone_' . $key . ', id FROM countries WHERE code IN ('
+                . $codes($zone['countries']) . ') ORDER BY id';
+        }
+
+        foreach ($zone['states'] as $country => $list) {
+            $statements[] = 'INSERT INTO zones_states_xref (zone_id, state_id) SELECT @pg_zone_' . $key . ', states.id FROM states'
+                . ' INNER JOIN countries ON countries.id = states.country_id WHERE countries.code = ' . $quote($country)
+                . ' AND states.code IN (' . $codes($list) . ') ORDER BY states.id';
+        }
+    }
+
+    // A method's columns are those that differ from the table's defaults;
+    // its id is kept before the excluded dates' INSERT changes
+    // LAST_INSERT_ID().
+    foreach ($data['shipping_methods'] as $method) {
+        $columns = array('name', 'description', 'code');
+        $values = array($quote($say($method['name'])), $quote($say($method['description'])), $quote($method['code']));
+
+        foreach ($method['columns'] as $column => $value) {
+            $columns[] = $column;
+            $values[] = $quote($value);
+        }
+
+        $statements[] = 'INSERT INTO shipping_methods (' . implode(', ', $columns) . ', user, timestamp) VALUES ('
+            . implode(', ', $values) . ', 0, UNIX_TIMESTAMP())';
+        $statements[] = 'SET @pg_shipping_method = LAST_INSERT_ID()';
+
+        foreach ($method['zones'] as $key) {
+            $statements[] = 'INSERT INTO shipping_methods_zones_xref (shipping_method_id, zone_id) VALUES (@pg_shipping_method, @pg_zone_' . $key . ')';
+        }
+
+        if ($method['excluded_transit_dates']) {
+            $dates = array();
+
+            foreach ($method['excluded_transit_dates'] as $date) {
+                $dates[] = '(@pg_shipping_method, ' . $quote($date) . ')';
+            }
+
+            $statements[] = 'INSERT INTO excluded_transit_dates (shipping_method_id, date) VALUES ' . implode(', ', $dates);
+        }
+    }
+
     $set = array();
 
     foreach ($data['config'] as $column => $value) {
@@ -218,8 +336,8 @@ function pg_install_region_statements($data, $language)
 }
 
 // Writes the region of a language's site. False when the region's file is
-// missing or wrong, when the database already holds states, currencies or
-// tax zones (a running site keeps its rows), or on the first failed query
+// missing or wrong, when the database already holds states, currencies, tax
+// zones, zones or shipping methods (a running site keeps its rows), or on the first failed query
 // (a failed query returns false without throwing).
 function pg_install_region_write($language)
 {
@@ -229,7 +347,7 @@ function pg_install_region_write($language)
         return false;
     }
 
-    foreach (array('states', 'currencies', 'tax_zones') as $table) {
+    foreach (array('states', 'currencies', 'tax_zones', 'zones', 'shipping_methods') as $table) {
         $count = db_value('SELECT COUNT(*) FROM ' . $table);
 
         if (!is_numeric($count) || (int) $count !== 0) {
