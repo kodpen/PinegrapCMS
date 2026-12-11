@@ -31,9 +31,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
 function pg_dashboard_v2_goal_value($metric, $user, $since)
 {
     if ($metric === 'revenue') {
-        // Totals are stored in minor units; the goal's target is typed in
-        // whole ones.
-        return (int) round(((float) db_value("SELECT COALESCE(SUM(total), 0) FROM orders WHERE status IN ('complete', 'exported') AND order_date >= " . (int) $since)) / 100);
+        // Totals are stored in minor units of the currency each order was
+        // charged in, read here in base; the goal's target is typed in
+        // whole units.
+        return (int) round(((float) db_value("SELECT COALESCE(SUM(" . pg_order_base_sql('orders.total') . "), 0) FROM orders WHERE status IN ('complete', 'exported') AND order_date >= " . (int) $since)) / 100);
     }
 
     return (int) pg_dashboard_v2_chip_count($metric, $user, $since);
