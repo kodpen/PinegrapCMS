@@ -140,3 +140,14 @@ function test_dashboard_v2_gallery_categories_cut_to_visible()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/page_grid.php');
 	pg_assert_true(strpos($source, "'categories' => pg_dashboard_v2_gallery_categories(pg_dashboard_v2_categories(), \$visible),") !== false, 'the page sends the cut list');
 }
+
+// The Recommended pill stands only while the preset recommends a card the
+// person may see; picked when it goes away, the gallery falls back to All.
+function test_dashboard_v2_gallery_recommended_pill_follows_list()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_panel.js');
+
+	pg_assert_true(strpos($source, 'function syncRecommended(picks)') !== false, 'pill follows the list');
+	pg_assert_true(strpos($source, 'pill.hidden = !picks.length;') !== false, 'hidden without picks');
+	pg_assert_true(strpos($source, 'if (!picks.length && (category === "recommended")) {') !== false, 'falls back to All');
+}

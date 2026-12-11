@@ -4437,6 +4437,11 @@
     white-space: nowrap;
   }
 
+  /* The Recommended pill is hidden while the preset recommends nothing. */
+  .pg-dash-pill[hidden] {
+    display: none;
+  }
+
   .pg-dash-pill:hover {
     border-color: var(--pgd-accent-line);
     color: var(--pgd-strong);
