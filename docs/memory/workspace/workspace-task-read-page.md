@@ -30,7 +30,8 @@ description: The task drawer's read page (TM3): rows that save at once through w
 - At 575.98 px and under, pickers are bottom sheets with 44 px days and rows; the label column is 104 px.
 
 ## Where are the styles and texts?
-- `backend.src.css`, the `.ws-tr-*` block; the title size is `--pg-text-record-title`. Texts: the `tr_*` keys of `ws_js_strings()` (`includes/workspace/screen.php`).
+- `backend.src.css`, the `.ws-tr-*` block; the title size is `--pg-text-record-title`.
+- Close's Bootstrap auto margin is 0 here, or "⋯" stands mid-head (#14944). Texts: the `tr_*` keys of `ws_js_strings()` (`includes/workspace/screen.php`).
 
 ## Why?
 - Owner (2026-11-27): an opened task was a long form of every field; now a page to read, each value changed in place. TM3 (#12119); `workspace-my-tasks-screen.md`.
