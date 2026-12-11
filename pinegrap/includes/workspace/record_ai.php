@@ -336,6 +336,79 @@ function ws_record_ai_cells_hold($cells, $word)
 }
 
 /**
+ * The label of a status column's choice, as the table shows it: a status
+ * cell keeps the choice's key (s1, s2...). A key no choice holds is given
+ * as it is. Pure.
+ *
+ * @param array  $options the status column's options
+ * @param string $key
+ * @return string
+ */
+function ws_record_ai_status_label($options, $key)
+{
+    foreach ((array) ($options['choices'] ?? array()) as $choice) {
+        if (is_array($choice) && ((string) ($choice['key'] ?? '') === (string) $key) && ((string) ($choice['label'] ?? '') !== '')) {
+            return (string) $choice['label'];
+        }
+    }
+
+    return (string) $key;
+}
+
+/**
+ * A row's stored cells with each status key put as its label, for the word
+ * match: a row is found by the label it shows, not by the key. Pure.
+ *
+ * @param array $columns column id => column
+ * @param array $cells   column id => value
+ * @return array
+ */
+function ws_record_ai_cells_labelled($columns, $cells)
+{
+    foreach ((array) $columns as $column_id => $column) {
+        if ((($column['type'] ?? '') === 'status') && isset($cells[(string) $column_id]) && is_scalar($cells[(string) $column_id])) {
+            $cells[(string) $column_id] = ws_record_ai_status_label((array) ($column['options'] ?? array()), (string) $cells[(string) $column_id]);
+        }
+    }
+
+    return $cells;
+}
+
+/**
+ * The conditions that find the rows whose status cell holds a choice whose
+ * label has the word: the stored cells hold the key, which a LIKE of the
+ * word never meets. A key is [a-z0-9_-] (ws_wtable_column_options_check()),
+ * so it is written as it is. Pure.
+ *
+ * @param array[] $status_columns ws_wtable_columns rows of type status (id, table_id, options as JSON)
+ * @param string  $word
+ * @return string[]
+ */
+function ws_record_ai_status_like($status_columns, $word)
+{
+    $word = trim((string) $word);
+    $out = array();
+
+    if ($word === '') {
+        return $out;
+    }
+
+    foreach ((array) $status_columns as $column) {
+        $options = is_string($column['options'] ?? null) ? json_decode($column['options'], true) : ($column['options'] ?? null);
+
+        foreach ((array) ($options['choices'] ?? array()) as $choice) {
+            $key = is_array($choice) ? (string) ($choice['key'] ?? '') : '';
+
+            if (preg_match('/^[a-z0-9_-]{1,32}$/', $key) && (mb_stripos((string) ($choice['label'] ?? ''), $word) !== false)) {
+                $out[] = "(table_id = '" . (int) $column['table_id'] . "' AND cells LIKE '%\"" . (int) $column['id'] . "\":\"" . $key . "\"%')";
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
  * A money cell as the model reads it: the minor units, the amount by the
  * column's decimals (0 to 3; 2 when none is stored) and its currency, so
  * 1500 of a column without decimals is not read as 15.00. Pure.
@@ -417,6 +490,8 @@ function ws_record_ai_cells($columns, $cells, $short, $targets = array())
             $value = '<#' . preg_replace('/[^a-z_]/', '', (string) $value['kind']) . ':' . (int) $value['id'] . '>';
         } elseif (($type === 'row') && ws_wtable_is_whole($value)) {
             $value = 'row id ' . (int) $value;
+        } elseif (($type === 'status') && is_scalar($value)) {
+            $value = ws_record_ai_status_label((array) ($shown['options'] ?? array()), (string) $value);
         } elseif (($type === 'money') && ws_wtable_is_whole($value)) {
             $value = ws_record_ai_money((int) $value, (array) ($shown['options'] ?? array()));
         }
@@ -506,22 +581,31 @@ function ws_record_ai_rows_search($asker, &$state, $tries)
     $columns = array();
     $targets = array();
 
+    // A status cell holds its choice's key: a label is looked for apart.
+    $status_columns = (array) db_items("SELECT id, table_id, options FROM ws_wtable_columns
+        WHERE table_id IN ('" . implode("','", array_keys($tables)) . "') AND type = 'status'");
+
     foreach ($tries as $try) {
+        $like = array_merge(array("cells LIKE '%" . e(escape_like(trim($try))) . "%'"), ws_record_ai_status_like($status_columns, $try));
         $records = (array) db_items("SELECT * FROM ws_wtable_rows
             WHERE table_id IN ('" . implode("','", array_keys($tables)) . "')
-            AND cells LIKE '%" . e(escape_like(trim($try))) . "%'
+            AND (" . implode(' OR ', $like) . ")
             ORDER BY updated_at DESC, id DESC LIMIT " . (int) WS_RECORD_AI_ROWS_SCAN);
 
         foreach ($records as $record) {
             $table_id = (int) $record['table_id'];
 
-            if ((count($found) >= WS_RECORD_AI_ROWS_MAX) || !ws_record_ai_cells_hold(ws_wtable_cells_decode($record['cells']), trim($try))) {
+            if (count($found) >= WS_RECORD_AI_ROWS_MAX) {
                 continue;
             }
 
             if (!isset($columns[$table_id])) {
                 $columns[$table_id] = ws_wtable_columns($table_id);
                 $targets[$table_id] = ws_record_ai_targets($asker, $columns[$table_id]);
+            }
+
+            if (!ws_record_ai_cells_hold(ws_record_ai_cells_labelled($columns[$table_id], ws_wtable_cells_decode($record['cells'])), trim($try))) {
+                continue;
             }
 
             $row = ws_record_ai_rows_out($asker, $columns[$table_id], array($record))[0];

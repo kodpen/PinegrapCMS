@@ -178,6 +178,36 @@ function test_workspace_ai_record_tools_money_cells()
 	}
 }
 
+// A status cell is stored as its choice's key (s1, s2...): the model reads
+// the label the table shows, and a search by a label finds its rows.
+function test_workspace_ai_record_tools_status_labels()
+{
+	$choices = array(array('key' => 's1', 'label' => 'Waiting'), array('key' => 's2', 'label' => 'Done'));
+	$columns = array(
+		7 => array('name' => 'Stage', 'type' => 'status', 'options' => array('choices' => $choices)),
+		8 => array('name' => 'Customer stage', 'type' => 'lookup', 'options' => array()),
+		9 => array('name' => 'Note', 'type' => 'text'),
+	);
+	$targets = array('8' => array('type' => 'status', 'options' => array('choices' => $choices)));
+	$cells = ws_record_ai_cells($columns, array('7' => 's2', '8' => 's1', '9' => 'x'), true, $targets);
+
+	pg_assert_same('Done', $cells['Stage']);
+	pg_assert_same('Waiting', $cells['Customer stage'], 'a lookup of a status column');
+	pg_assert_same('s9', ws_record_ai_cells($columns, array('7' => 's9'), true)['Stage'], 'a key no choice holds stays as it is');
+
+	$labelled = ws_record_ai_cells_labelled($columns, array('7' => 's2', '9' => 'x'));
+	pg_assert_true(ws_record_ai_cells_hold($labelled, 'done'), 'a row found by its status label');
+	pg_assert_false(ws_record_ai_cells_hold($labelled, 's2'), 'not by the key');
+
+	$status_columns = array(array('id' => 7, 'table_id' => 3, 'options' => json_encode(array('choices' => $choices))));
+	pg_assert_same(array("(table_id = '3' AND cells LIKE '%\"7\":\"s2\"%')"), ws_record_ai_status_like($status_columns, 'DON'));
+	pg_assert_same(array(), ws_record_ai_status_like($status_columns, 'shipped'));
+
+	$search = workspace_ai_record_tools_source('includes/workspace/record_ai.php', 'ws_record_ai_rows_search');
+	pg_assert_contains('ws_record_ai_status_like(', $search);
+	pg_assert_contains('ws_record_ai_cells_labelled(', $search);
+}
+
 // A search answer holds at most 20 rows; a note's text is capped.
 function test_workspace_ai_record_tools_caps()
 {
