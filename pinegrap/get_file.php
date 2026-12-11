@@ -1520,10 +1520,10 @@ $derivative_status = '';
 // A video's frame: made on the first request after the connection was let
 // go, under the derivative's lock and the encode slots. With no ffmpeg, or
 // a read that failed or ran out of time, the answer is 404, never the
-// video's bytes to an img; another request at work on it, 503. Neither is
-// kept by anyone.
+// video's bytes to an img; another request at work on it or every encode
+// slot taken, a wait of a few seconds, then 503. Neither is kept by anyone.
 if ($video_frame_request !== null) {
-    $video_frame = pg_video_frame($file['path'], $file['id'], $video_frame_request['width']);
+    $video_frame = pg_video_frame_waited($file['path'], $file['id'], $video_frame_request['width']);
 
     if ($video_frame['status'] !== 'frame') {
         header('Cache-Control: no-store');

@@ -68,7 +68,7 @@ function test_workspace_video_frame_payload_and_gate()
 	pg_assert_contains("if (\$workspace_file && (\$video_frame_request !== null)) {\n        \$video_frame_request = array('width' => 320);", $get_file, 'its frame only at the tiles\' width');
 
 	$gate = strpos($get_file, 'pg_ws_channel_file_verdict(');
-	$frame = strpos($get_file, '$video_frame = pg_video_frame(');
+	$frame = strpos($get_file, '$video_frame = pg_video_frame_waited(');
 	pg_assert_true(($gate !== false) && ($frame !== false) && ($gate < $frame), 'the frame is made after the channel file\'s gate');
 }
 

@@ -5,12 +5,12 @@ module: video_frame
 ---
 
 ## What does a list draw for a video?
-- An MP4, M4V or WebM in Files: its frame (`?w=320&f=webp`, `video-frame-facts.md`) cut to the box (`object-fit: cover`), a play mark (`bi-play-fill` in a round dark scrim) in the middle and the length as a small dark pill in the lower right corner, left of the access badge or lock. Since #14733; the whole feature: `video-frame.md`.
+- An MP4, M4V or WebM in Files: its frame (`?w=320&f=webp`, `video-frame-facts.md`) cut to the box (`object-fit: cover`), a play mark (`bi-play-fill` in a round dark scrim) in the middle and the length as a small dark pill in the lower right corner, left of the access badge (File Manager) or of the lock where the picker draws one (`has-lock`, #15049). Since #14733; the whole feature: `video-frame.md`.
 - The marks show only once the frame has loaded (`is-loaded` / `is-ready`). A frame that fails (no ffmpeg on that request, a `.skip`, 404) gives the file icon back with no mark; the access badge is kept.
 - The `img` has an empty `alt` (the name stands beside it); the length is said as "Length: 1 minute 3 seconds" (`pg_video_length_spoken()`) from a `visually-hidden` span, the "0:42" shown is `aria-hidden`.
 
 ## Where is it drawn?
-- File Manager (`view_folders.php`): tiles by `videoThumbHtml()`; list rows the small frame alone (no mark) and the Size column "12 MB · 0:42"; the details panel adds "Duration" and "Size in pixels" once the facts are read ("Duration", not "Length": that key is "Uzunluk", a distance). Quick Look and the preview pane keep their player.
+- File Manager (`view_folders.php`): tiles by `videoThumbHtml()`, the frame as wide as the tile (`--pg-tile` less 20 px) and cut to it: a portrait frame at its own width put the pill half off it (#15049); list rows the small frame alone (no mark) and the Size column "12 MB · 0:42"; the details panel adds "Duration" and "Size in pixels" once the facts are read ("Duration", not "Length": that key is "Uzunluk", a distance). Quick Look and the preview pane keep their player.
 - Picker (`pg_picker_file_details()`, `pg_picker.js` `videoMarks()`): in every kind, so the Workspace paperclip's "From the file manager" (kind `channel_file`) and the canvas's Video from the site (`canvas_video`) draw it too. The list view hides the marks and adds the length to the Size column (7.5rem wide, 7rem on the phone sheet, so "805 KB · 1:03:20" fits). A chosen file's picture falls back to its icon too (`pickImage()`).
 - Artifact Canvas's own Video list (action `video_files`, where the picker is not loaded: a site page in Edit mode): the frame in the row's box (48 x 27) in the film icon's place, the length after the name. Its box has `min-width: 0`: a long name widened it past a 360 px screen before (#14733).
 

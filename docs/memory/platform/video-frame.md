@@ -19,7 +19,7 @@ module: video_frame
 - On the first request for it, after the session and the database are closed, under the derivative's lock and an encode slot; never in an upload's request. The upload reads only the facts.
 - A list never starts ffmpeg: it asks for a frame only where the kept probe says clips, and draws the length only from facts already kept. A video that came another way than a File Manager upload shows its length from the listing after its first frame.
 - The frame is at 1 s, or a tenth of the length under 10 s; never the first, often black.
-- No ffmpeg, a failed or timed-out read: 404 `no-store` with a `.skip`; a busy lock: 503. Never the video's bytes to an `img`. ERP documents and form or comment uploads get no frame.
+- No ffmpeg, a failed or timed-out read: 404 `no-store` with a `.skip`; a busy lock or every encode slot taken: a wait of up to 8 s, then 503 (`video-frame-facts.md`). Never the video's bytes to an `img`. ERP documents and form or comment uploads get no frame.
 
 ## What was left out?
 - A smaller copy of an uploaded video, a GIF turned into a video, a frame picked by hand, a path to ffmpeg set by hand, ffprobe (`workflow/decisions-made-product-196.md`).

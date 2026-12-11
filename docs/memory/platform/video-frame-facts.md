@@ -5,17 +5,17 @@ module: video_frame
 ---
 
 ## What is it for?
-- Owner (2026-12-09, `workflow/decisions-made-product-196.md`): a video's cover frame and length in Files, the pickers and the Workspace; the whole feature: `video-frame.md`. Upload read: `video-frame-upload-warning.md`.
+- Owner (2026-12-09, `workflow/decisions-made-product-196.md`): a video's cover frame and length in Files, the pickers and the Workspace; whole feature: `video-frame.md`.
 
 ## How is a frame asked for?
 - On the video's own address: `/clip.mp4?w=320&f=webp` (`pg_video_frame_request()`: `f=webp` is required, `w` optional, 0 = the video's own width). A width alone, or `f=avif`, sends the video as before.
 - Only `.mp4`, `.m4v`, `.webm` whose first bytes are MP4 (`mov`) or WebM (`matroska`) (`pg_video_demuxer()`); anything else never reaches ffmpeg.
 - `get_file.php` answers it after every access check and after the session and DB connection are closed. ERP documents and form or comment attachments get no frame. A Workspace video: `workspace/workspace-file-video-frame.md`. `?f=original` sends the video.
-- A width rounds up to the derivative widths, never above the video's width (`pg_image_derivative_width()`, `image-derivatives.md`).
+- A width rounds up to the derivative widths, never above the video's (`pg_image_derivative_width()`).
 
 ## What is answered when there is none?
 - No ffmpeg, a failed or timed-out read, bytes no demuxer reads: 404 with `Cache-Control: no-store`, empty body. Never the video's bytes to an `img`.
-- Another request holds the lock, every encode slot is taken, or the folder cannot be written: 503, `Retry-After: 2`, `no-store`.
+- The lock or every encode slot taken: asked again for up to 8 s (`pg_video_frame_waited()`, why: `video-frame-hunt.md`), then 503, `Retry-After: 2`, `no-store`; an unwritable folder: 503 at once.
 - A stored video with no local copy (object store) answers 404 instead of the redirect.
 
 ## Where is it kept?
@@ -31,7 +31,7 @@ module: video_frame
 
 ## How are they swept and purged?
 - The daily sweep's `pg_image_derivative_stale_entries()` hands a folder whose file is `.mp4`/`.m4v`/`.webm` to `pg_video_cache_stale()`: frames and facts of another signature and their `.skip`/`.try` go, a `.lock`/`.tmp*` older than an hour goes, a gone file takes the folder (`image-derivative-upkeep.md`).
-- Clear caches renames the whole `cache/img` folder, frames and facts with it.
+- Clear caches renames `cache/img`, frames and facts with it.
 
 ## Tests?
 - `tests/video_frame_test.php`: the parser (WebM without length, cover picture, turned, SAR), frame time and height, request, names, arguments, sweep; with ffmpeg and WebP here real MP4 and WebM (facts, frame, cache hit), turned, SAR 2 and still-picture MP4s, a broken MP4's `.skip`.
