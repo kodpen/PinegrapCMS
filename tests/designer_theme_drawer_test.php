@@ -171,3 +171,15 @@ function test_designer_theme_drawer_worn_name_not_cut()
 	$html = pg_designer_theme_drawer();
 	pg_assert_contains('<p class="small fg-2 mb-0 mt-1" id="sd-theme-drawer-worn"></p>', $html);
 }
+
+// The picker's script failing to load wrote "The themes could not be
+// loaded. Try again." with nothing to press: the drawer had to be closed
+// and opened again. The message now carries "Try again", which loads again.
+function test_designer_theme_drawer_load_failure_offers_try_again()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$open = pg_theme_drawer_js_fn($js, '_sdThemeDrawerOpen', 2400);
+	pg_assert_contains('id="sd-theme-drawer-retry"', $open);
+	pg_assert_contains("esc(_sdT('Try again'))", $open);
+	pg_assert_contains("retry.addEventListener('click', _sdThemeDrawerOpen);", $open);
+}

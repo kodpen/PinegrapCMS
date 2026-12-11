@@ -82346,7 +82346,12 @@ const StyleDesigner = (function () {
             _sdThemeDrawerMount();
             _sdThemeDrawerRefresh();
         }, function () {
-            if (body) body.innerHTML = '<p class="small fg-2 mb-0">' + esc(_sdT('The themes could not be loaded. Try again.')) + '</p>';
+            if (!body || el.hidden) return;
+            body.innerHTML = '<p class="small fg-2 mb-3">' + esc(_sdT('The themes could not be loaded. Try again.')) + '</p>' +
+                '<button type="button" class="pg-button pg-button-sm pg-button-ghost" id="sd-theme-drawer-retry">' + esc(_sdT('Try again')) + '</button>';
+            // Opening again while open keeps "Undo"'s pair and loads again.
+            var retry = document.getElementById('sd-theme-drawer-retry');
+            if (retry) retry.addEventListener('click', _sdThemeDrawerOpen);
         });
         _sdThemeDrawerRefresh();
         var close = document.getElementById('sd-theme-drawer-close');
