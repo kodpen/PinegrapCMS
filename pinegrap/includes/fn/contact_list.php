@@ -1346,7 +1346,7 @@ function pg_contact_list_followed_cell(array $user_ids, array $people, $viewer_i
         $initials = (string) ($person['initials'] ?? '?');
         $tone = $tones[abs((int) ($person['tone'] ?? 0)) % 3];
 
-        $html .= '<span class="d-inline-flex align-items-center gap-2 me-3 text-nowrap">'
+        $html .= '<span class="d-inline-flex align-items-center gap-2 text-nowrap">'
             . '<span class="pg-initials' . $tone . '" aria-hidden="true">' . h($initials) . '</span>'
             . '<span>' . h($name) . '</span></span>';
     }
@@ -1355,7 +1355,8 @@ function pg_contact_list_followed_cell(array $user_ids, array $people, $viewer_i
         $html .= '<span class="pg-text-meta text-nowrap">+' . (count($ids) - 2) . '</span>';
     }
 
-    return $html;
+    // The chips wrap inside the column rather than run past its edge.
+    return '<span class="d-flex flex-wrap align-items-center gap-2">' . $html . '</span>';
 }
 
 /**
