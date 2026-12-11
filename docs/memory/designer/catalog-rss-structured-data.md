@@ -33,6 +33,9 @@ description: RSS feeds and JSON-LD for system widget pages: _pg_ bridge function
 - Form feeds (designed and classic list) write `dc:creator` per item: the BlogPosting author (`pg_feed_item_author()` → `pg_submitted_form_author_name()`); none when the form names the site, none for a teaser.
 - A record page's feed (`form_item_view`) takes title, link and description of its list page (`pg_sw_form_feed_list_channel()` → `pg_record_list_page()`); its items, guids and self link stay its own, and its `<link rel="alternate">` names the list page's feed of its records ([[page-list-feeds]]). No list page: as before. Added by PR #12839 (RF1 of plan structured-data-feed-quality).
 
+## Which characters and names does every feed keep?
+- `pg_feed_xml_clean()`, `pg_feed_channel_names()`: [[structured-data-feeds-hunt]].
+
 ## What does a page with several lists announce?
 - A feed per list: [[page-list-feeds]].
 

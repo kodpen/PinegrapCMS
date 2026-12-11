@@ -2445,7 +2445,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $_pg_sw_first_list_id = ($_pg_sw_form_feed && $_pg_sw_form_feed['type'] === 'form_list_view')
                 ? (int)$_pg_sw_form_feed['widget']['id']
                 : ((!$_pg_sw_form_feed && $_pg_sw_listing_widget) ? (int)$_pg_sw_listing_widget['widget_id'] : 0);
-            if ($_pg_sw_first_list_id > 0 && count($rss_feeds) === 1 && function_exists('pg_sw_page_list_feeds')) {
+            // A page whose ?rss=true answers none of its lists (its first form
+            // list is not public, and no catalog widget) announces each public
+            // list at its list= address all the same.
+            $_pg_sw_no_page_feed = ($_pg_sw_first_list_id === 0 && !$_pg_sw_form_feed && !$_pg_sw_listing_widget
+                && !$_pg_sw_item_widget && !$_pg_sw_detail_only && count($rss_feeds) === 0);
+            if ((($_pg_sw_first_list_id > 0 && count($rss_feeds) === 1) || $_pg_sw_no_page_feed) && function_exists('pg_sw_page_list_feeds')) {
                 $_pg_sw_lists = array();
                 foreach (pg_sw_page_list_feeds($page_id) as $_pg_sw_list) {
                     $_pg_sw_list['path'] = OUTPUT_PATH . h(encode_url_path($page_name));
@@ -2458,7 +2463,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     }
                     $_pg_sw_lists[] = $_pg_sw_list;
                 }
-                $rss_feeds = pg_sw_list_feed_links($_pg_sw_lists, array('id' => $_pg_sw_first_list_id) + $rss_feeds[0], h(HOSTNAME));
+                $rss_feeds = pg_sw_list_feed_links($_pg_sw_lists, $_pg_sw_no_page_feed
+                    ? array('id' => 0, 'sort' => 0, 'output_title' => $_pg_sw_title, 'output_url' => '')
+                    : array('id' => $_pg_sw_first_list_id) + $rss_feeds[0], h(HOSTNAME));
             }
 
             if (is_array($_pg_sw_product) && $_pg_sw_product_widget) {
@@ -3032,16 +3039,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 
                 // If the page has an RSS feed, then prepare title and store info in array.
                 if ($output_rss_url != '') {
-                    // If there is a page title, then use that for the RSS title.
-                    // In the future we need to get the title differently for product groups on catalog and catalog detail pages,
-                    // so that the title is unique for the product group.
-                    if ($system_region_properties['page_title'] != '') {
-                        $output_rss_title = h(HOSTNAME) . ' - ' . h(trim($system_region_properties['page_title']));
-                        
-                        // Otherwise output page name with notice.
-                    } else {
-                        $output_rss_title = h(HOSTNAME) . ' - [' . lang(array('string'=>'No Web Browser Title property found for {var:1}','vars'=>h($system_region_properties['page_name']) )) . ']';
-                    }
+                    // The page's browser title, else its name, as the feed's
+                    // channel names itself (pg_feed_channel_names()).
+                    $_pg_feed_names = pg_feed_channel_names($system_region_properties['page_title'], '', $system_region_properties['page_name']);
+                    $output_rss_title = h(HOSTNAME) . ' - ' . $_pg_feed_names['title'];
                     
                     // If this is a primary system region, then set the sort to 0,
                     // so that its link tag will be ouputted first.
@@ -6810,20 +6811,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     }
 
 
-    // If there is at least one RSS feed on this page, then output link tags in head.
+    // If there is at least one RSS feed on this page, then output its link
+    // tags, each address once, before the head's end only (a "</head>" a
+    // script further down writes stays as it is).
     if (count($rss_feeds) > 0) {
-        sort($rss_feeds);
-
-        $output_rss_link_tags = '';
-
-        // Loop through RSS feeds in order to output link tags.
-        foreach ($rss_feeds as $rss_feed) {
-            $output_rss_link_tags .='
-        <link rel="alternate" type="application/rss+xml" title="' . $rss_feed['output_title'] . '" href="' . $rss_feed['output_url'] . '" />' . "\n";
-        }
-
-        // Add link tags to head.
-        $content = preg_replace('/<\/head>/i', pg_regex_replacement($output_rss_link_tags) . '</head>', $content);
+        $content = preg_replace('/<\/head>/i', pg_regex_replacement(pg_feed_alternate_links_html($rss_feeds)) . '</head>', $content, 1);
     }
     
     // The Fediverse account's link (includes/fn/activitypub.php), loaded

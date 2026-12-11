@@ -297,3 +297,91 @@ function test_feed_content_migration_step()
 	pg_assert_same(1, preg_match("/install_column_info\\('form_fields', 'rss_field'\\);\\s*\\n\\s*if \\(!is_array\\(\\\$column\\)\\) \\{\\s*\\n\\s*install_skipped\\(lang\\('form_fields.rss_field does not exist, skipped'\\)\\);\\s*\\n\\s*\\} elseif \\(stripos\\(\\(string\\) \\\$column\\['Type'\\], \"'content'\"\\)/", $source), 'checked before it is added');
 	pg_assert_true(strpos($source, "db(\"ALTER TABLE form_fields") === false, 'only through the helpers');
 }
+
+// A record text pasted from a word processor can hold a control byte (a
+// vertical tab, a form feed) or a cut-off UTF-8 sequence. XML 1.0 cannot
+// carry either, and a reader then drops the whole feed, not the one item.
+function test_feed_xml_clean_drops_what_xml_cannot_carry()
+{
+	pg_assert_same(
+		'<title>Pastedfrom Word</title>',
+		pg_feed_xml_clean("<title>Pasted\x0Bfrom\x0C\x00\x1F Word</title>"),
+		'control bytes go'
+	);
+	pg_assert_same(
+		"<a>\tline\r\nnext</a>",
+		pg_feed_xml_clean("<a>\tline\r\nnext</a>"),
+		'tab and line breaks stay'
+	);
+	pg_assert_same(
+		"<a>Çay \xEF\xBF\xBD</a>",
+		pg_feed_xml_clean("<a>Çay \xC3</a>"),
+		'a broken UTF-8 byte becomes U+FFFD'
+	);
+	pg_assert_same(
+		'<a>ab</a>',
+		pg_feed_xml_clean("<a>a\xEF\xBF\xBEb</a>"),
+		'U+FFFE goes'
+	);
+	$xml = '<?xml version="1.0" encoding="utf-8" ?><rss><t>Görüş — ok</t></rss>';
+	pg_assert_same($xml, pg_feed_xml_clean($xml), 'valid text is untouched');
+}
+
+// get_page.php cleans the whole ?rss=true answer, whichever builder wrote it.
+function test_feed_xml_clean_runs_on_the_rss_answer()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_page.php');
+	pg_assert_true(
+		(bool) preg_match('~\$content = pg_feed_xml_clean\(\'<\?xml version="1\.0" encoding="utf-8" \?>\s*<rss version="2\.0"~', $source),
+		'the RSS document passes pg_feed_xml_clean()'
+	);
+}
+
+// A classic list, calendar or catalog page saved without a browser title or
+// description named its feed "[No Web Browser Title property found for …]",
+// a notice for the editor, in every reader and in the <link rel="alternate">
+// of each page that holds it. The channel takes the page name and the title.
+function test_feed_channel_names_fall_back_without_a_notice()
+{
+	pg_assert_same(
+		array('title' => 'News &amp; views', 'description' => 'All the news'),
+		pg_feed_channel_names(' News & views ', ' All the news ', 'news'),
+		'title and description as saved, escaped once'
+	);
+	pg_assert_same(
+		array('title' => 'blog-widget', 'description' => 'blog-widget'),
+		pg_feed_channel_names('', '  ', 'blog-widget'),
+		'no title: the page name; no description: the title'
+	);
+	pg_assert_same(
+		array('title' => 'Blog', 'description' => 'Blog'),
+		pg_feed_channel_names('Blog', '', 'blog'),
+		'no description: the title'
+	);
+	foreach (array('get_page.php', 'get_page_content.php') as $file) {
+		$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
+		pg_assert_same(false, strpos($source, 'property found for {var:1}'), $file . ' writes no notice into a feed');
+	}
+}
+
+// A page that holds one feed's page twice (two regions showing the same
+// widget page) announced that feed twice; the links go once before the
+// head's end only, not before a "</head>" a script or a sample further down
+// writes.
+function test_feed_alternate_links_once_each()
+{
+	$html = pg_feed_alternate_links_html(array(
+		array('sort' => 1, 'output_title' => 'h - Widget', 'output_url' => '/blog-widget?rss=true'),
+		array('sort' => 0, 'output_title' => 'h - Blog', 'output_url' => '/blog?rss=true'),
+		array('sort' => 1, 'output_title' => 'h - Widget', 'output_url' => '/blog-widget?rss=true'),
+	));
+	pg_assert_same(2, substr_count($html, '<link rel="alternate"'), 'each address once');
+	pg_assert_true(strpos($html, '/blog?rss=true') < strpos($html, '/blog-widget?rss=true'), 'the page\'s own feed first');
+	pg_assert_same('', pg_feed_alternate_links_html(array()), 'no feed, no link');
+
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_page_content.php');
+	pg_assert_true(
+		(bool) preg_match('~pg_regex_replacement\(pg_feed_alternate_links_html\(\$rss_feeds\)\) \. \'</head>\', \$content, 1\)~', $source),
+		'spliced once, before the head\'s end'
+	);
+}

@@ -5920,19 +5920,24 @@ function pg_sw_list_feed_pick($lists, $param)
 // first under its list's name and each other list follows in page order at
 // its path with list=<id>&rss=true, named after its list: the titles read
 // "<$host> - <name>", $host escaped; a list without a name keeps the
-// title $first had. Pure.
+// title $first had. A $first of id 0 is a page whose ?rss=true answers none
+// of its lists (its first form list is not public): each list, even a lone
+// one, is announced at its list= address, none at all without lists. Pure.
 function pg_sw_list_feed_links($lists, $first, $host)
 {
     $entry = array('sort' => $first['sort'], 'output_title' => $first['output_title'], 'output_url' => $first['output_url']);
     $lists = is_array($lists) ? array_values($lists) : array();
-    $found = false;
-    foreach ($lists as $list) {
-        if ((int)$list['id'] === (int)$first['id']) $found = $list;
-    }
-    if (count($lists) < 2 || $found === false) return array($entry);
+    $out = array();
+    if ((int)$first['id'] !== 0) {
+        $found = false;
+        foreach ($lists as $list) {
+            if ((int)$list['id'] === (int)$first['id']) $found = $list;
+        }
+        if (count($lists) < 2 || $found === false) return array($entry);
 
-    if (trim((string)$found['name']) !== '') $entry['output_title'] = $host . ' - ' . h(trim((string)$found['name']));
-    $out = array($entry);
+        if (trim((string)$found['name']) !== '') $entry['output_title'] = $host . ' - ' . h(trim((string)$found['name']));
+        $out[] = $entry;
+    }
     $n = 0;
     foreach ($lists as $list) {
         if ((int)$list['id'] === (int)$first['id']) continue;
@@ -6525,6 +6530,54 @@ function pg_feed_channel_extra_xml($self_url, $newest)
         $xml .= "\n        " . '<lastBuildDate>' . gmdate('D, d M Y H:i:s', (int)$newest) . ' +0000</lastBuildDate>';
     }
     return $xml;
+}
+
+// The title and description of a classic page's feed channel, escaped once:
+// the page's browser title, else its name; its browser description, else
+// the title, as the designed feeds name theirs (pg_sw_form_feed_parts()).
+// Pure.
+function pg_feed_channel_names($page_title, $page_meta_description, $page_name)
+{
+    $title = trim((string)$page_title);
+    if ($title === '') $title = trim((string)$page_name);
+    $description = trim((string)$page_meta_description);
+    if ($description === '') $description = $title;
+    return array('title' => h($title), 'description' => h($description));
+}
+
+// The <link rel="alternate"> tags of a page's feeds: $feeds as
+// get_page_content.php gathers them (sort, output_title and output_url, both
+// escaped), ordered by sort then title, each address once (two regions
+// showing one widget page announce one feed). '' for none. Pure.
+function pg_feed_alternate_links_html($feeds)
+{
+    $feeds = array_values(array_filter((array)$feeds, 'is_array'));
+    sort($feeds);
+    $html = '';
+    $seen = array();
+    foreach ($feeds as $feed) {
+        $url = (string)$feed['output_url'];
+        if (isset($seen[$url])) continue;
+        $seen[$url] = true;
+        $html .= '
+        <link rel="alternate" type="application/rss+xml" title="' . $feed['output_title'] . '" href="' . $url . '" />' . "\n";
+    }
+    return $html;
+}
+
+// A feed document as XML 1.0 can carry it: a byte that is not UTF-8 becomes
+// U+FFFD, and the control bytes below 0x20 but tab and line breaks, and
+// U+FFFE and U+FFFF, are left out. A record text pasted from a word
+// processor can hold a vertical tab or a form feed, and a reader drops the
+// whole feed for one such byte. Pure.
+function pg_feed_xml_clean($xml)
+{
+    $xml = (string)$xml;
+    if (!preg_match('//u', $xml)) {
+        $xml = htmlspecialchars_decode(htmlspecialchars($xml, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), ENT_QUOTES);
+    }
+    $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x{FFFE}\x{FFFF}]/u', '', $xml);
+    return ($clean === null) ? $xml : $clean;
 }
 
 // The validator of a feed's answer: a strong ETag over the bytes written.
