@@ -743,7 +743,7 @@
     function draw(self) {
         var k = kit();
         var pane = self.body;
-        var hadFocus = self.focusKey;
+        var hadFocus = focusedCard(pane);
 
         // A column menu open on the old columns goes with them.
         if (self.stageMenu) {
@@ -858,6 +858,15 @@
                 again.focus();
             }
         }
+    }
+
+    // The card of the board that holds the keyboard's focus now, '' when
+    // the focus is elsewhere (the search, a field, the task drawer): only
+    // that card takes the focus back after a new reading.
+    function focusedCard(pane) {
+        var node = document.activeElement;
+
+        return (node && (node !== pane) && pane.contains(node)) ? (node.getAttribute('data-ws-cb-card') || '') : '';
     }
 
     function columnNode(self, column, index) {
@@ -1039,7 +1048,6 @@
         }
 
         card.addEventListener('click', function () { openCard(self, item); });
-        card.addEventListener('focus', function () { self.focusKey = key; });
         card.addEventListener('keydown', function (event) { cardKey(self, event, card, item, columnIndex, movable); });
 
         // A source's task cards take the menu it builds, with a way to put
@@ -2818,7 +2826,6 @@
             body: pane,
             drag: null,
             lifted: null,
-            focusKey: '',
             columnNodes: [],
             rules: null,
             rulesAsked: false,
