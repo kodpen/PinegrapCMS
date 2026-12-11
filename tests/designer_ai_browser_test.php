@@ -215,3 +215,15 @@ function test_designer_ai_browser_panel_calls()
 	pg_assert_true(strpos($panel, "'ai_check_tree', 'ai_check_save'") !== false, 'the calls are listed');
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_parts/ai.php'), "'assets/js/designer_ai_check.js'") !== false, 'the runner is part ai');
 }
+
+// A file that did not load is one row, with the status where one came.
+function test_designer_ai_browser_loads_once()
+{
+	$res = _designer_ai_browser_node('console.log(JSON.stringify(C.uniqueLoads([{ url: "a.jpg", status: 0 }, { url: "a.jpg", status: 404 }, { url: "b.js", status: 0 }, { url: "a.jpg", status: 0 }])));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('url' => 'a.jpg', 'status' => 404), array('url' => 'b.js', 'status' => 0)), $res, 'one row a file, the status kept');
+}

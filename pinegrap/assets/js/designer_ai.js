@@ -1795,10 +1795,12 @@
             draw();
 
             return true;
-        }).catch(function () {
+        }).catch(function (err) {
             delete state.checking[p.id];
             draw();
-            toast(esc(t('check_failed')), 'warning', 6000);
+            // The site's own sentence when it gave one (a proposal that no
+            // longer fits the page), else the panel's.
+            toast(esc(t('check_failed') + ((err && err.pgKind === 'server' && err.message) ? ' ' + err.message : '')), 'warning', 8000);
 
             return false;
         });

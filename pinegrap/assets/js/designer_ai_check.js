@@ -145,6 +145,24 @@
         };
     }
 
+    // One row a file that did not load: the status the resource list
+    // gives is kept over the bare error event of the same address. Pure.
+    function uniqueLoads(list) {
+        var out = [];
+        var at = {};
+
+        (list || []).forEach(function (l) {
+            if (at[l.url] === undefined) {
+                at[l.url] = out.length;
+                out.push(l);
+            } else if (l.status && !out[at[l.url]].status) {
+                out[at[l.url]] = l;
+            }
+        });
+
+        return out;
+    }
+
     function sleep(ms) {
         return new Promise(function (resolve) { setTimeout(resolve, ms); });
     }
@@ -253,12 +271,15 @@
     function tryOne(kind, el, doc, out) {
         var t = targetOf(el, doc);
         var before = stateOf(el, t);
+        // A tab already showing its pane changes nothing when pressed: it
+        // passes when the pane is still seen.
+        var shown = kind === 'tab' && t && seen(t) && /(^|\s)active(\s|$)/.test(el.className);
 
         press(el);
         out.clicks++;
 
         return sleep(kind === 'slider' ? 800 : 450).then(function () {
-            var ok = stateOf(el, t) !== before;
+            var ok = shown ? seen(t) : stateOf(el, t) !== before;
             out.tries.push({ kind: kind, label: labelOf(el), ok: ok });
 
             if (!ok || kind === 'tab' || kind === 'slider') {
@@ -484,7 +505,7 @@
                 return sleep(400).then(function () { out.wide = measureWide(doc, LIMITS.phone); });
             }).then(function () {
                 out.rows = K.rows.slice(0, LIMITS.rows);
-                out.loads = K.loads.slice(0, LIMITS.loads);
+                out.loads = uniqueLoads(K.loads).slice(0, LIMITS.loads);
                 out.links = K.links;
             });
         }).catch(function () {
@@ -500,5 +521,5 @@
         });
     }
 
-    window.PgAiCheck = { run: run, cleanSteps: cleanSteps, withHook: withHook, summarize: summarize, LIMITS: LIMITS };
+    window.PgAiCheck = { run: run, cleanSteps: cleanSteps, withHook: withHook, summarize: summarize, uniqueLoads: uniqueLoads, LIMITS: LIMITS };
 })();

@@ -54,7 +54,7 @@ function test_record_edit_preview_core_hooks()
 {
 	$core = record_edit_preview_source('assets/js/style_designer.src.js');
 	pg_assert_contains('if (_sdRecEdit.emit && !sink && h) h = _sdRecEditMarkHtml(n, h);', $core);
-	pg_assert_contains('try { html = generateHTML(styleName, addBc); } finally { _sdPreviewWidgetMarkers = false; _sdRecEdit.emit = false; }', $core, 'switched off again');
+	pg_assert_contains('try { html = generateHTML(styleName, addBc, other || undefined); } finally { _sdPreviewWidgetMarkers = false; _sdRecEdit.emit = false; }', $core, 'switched off again');
 	pg_assert_contains('if (_sdRecEdit.marks) payload.marks = true;', record_edit_preview_cut($core, '_sdPvAsApply'));
 	pg_assert_contains("if (!quiet && _sdPartLoaded('recordedit') && _sdPartApis.recordedit.holds(c)) return;", record_edit_preview_cut($core, '_sdPvAsChoose'));
 	pg_assert_contains('_sdRecEdit.marks = false;', record_edit_preview_cut($core, 'openPreview'), 'off each time the Preview opens');
