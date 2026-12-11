@@ -15,11 +15,8 @@ module: bundles
 - `pg_bundle_price()`: 'fixed' keeps `products.price`; 'sum' = `round(sum(price × qty) × (10000 − bp) / 10000)`.
 - `pg_bundle_refresh($id)` writes what changed: stock through `pg_product_stock_changed(..., 'bundle')`, price with `pg_price_history_record()` and the marketplace queue.
 
-## What refreshes a bundle?
-- `pg_marketplace_product_changed()` calls `pg_bundle_refresh_for()` first: every stock and price writer ends there, `pg_product_stock_changed()` included; a static guard skips the bundle's own call.
-- `import_products.php` ends with `pg_bundle_refresh_all()`, over a stock or price the file gave a bundle.
-- A bundle's stock is never written directly: inventory API 409 `bundle` (bulk: status `bundle`); barcode screens, ERP stock count, Workspace Stock change refuse it; bulk edits (`edit_products.php`, `handle_products_bulk.php`) end with `pg_bundle_refresh()`; the quick stock cells (`pg_pb_quick_update()` code `bundle`, #2826; `handle_catalog_edit.php`) refuse it.
-- A sum-priced bundle takes no typed price: API bulk prices, Products list and Catalog Manager quick price refuse it (code `bundle`) (`pg_bundle_price_is_summed()`). `pg_bundle_refresh_for()` skips the bundle itself.
+## What refreshes a bundle, and which writers refuse it?
+- [[product-bundles-refresh]].
 
 ## How is a bundle sold? (#2691)
 - Counter sale (`pg_local_order_complete()`): a bundle line calls `pg_bundle_take_stock()`: one `order_item_components` row per component (unit_cost from `erp_product_costs.avg_cost`), each tracked component goes down; `$stock_left` is shared.
@@ -31,7 +28,7 @@ module: bundles
 - ERP: one invoice line, a stock move per component (`erp/erp-bundle-lines.md`). Storefront: [[product-bundles-storefront]]. Copy: [[product-duplicate]].
 
 ## What does the product screen do?
-- Edit screen only: Bundle card (`pg_pb_render_bundle_card()`, `assets/js/product_bundle.js`), search via `add_order.php?request=search_products`; hidden `bundle_card` marks its save.
+- Edit screen only: Bundle card (`pg_pb_render_bundle_card()`, `assets/js/product_bundle.js`), search via `add_order.php?request=search_products`, whose `component_refusal` (`pg_bundle_component_problem()`, translated) the card shows greyed beside a product it cannot add (#15079); hidden `bundle_card` marks its save.
 - `pg_pb_validate_product_post()` refuses contents (`pg_bundle_items_problem()`: not found, binned, bundle, donation, gift card, recurring, private access); a component cannot become one (`pg_bundle_switch_on_problem()`, #10680). While on, posted stock is ignored; off empties the contents.
 
 ## Can a component be deleted?
