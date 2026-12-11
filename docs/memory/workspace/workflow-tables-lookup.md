@@ -20,7 +20,7 @@ description: Lookup columns of workflow tables (type lookup, wtable_lookup.php, 
 ## Where is it filled?
 - Screen: the page shown, the row form (read-only field), the board, the Excel download. Columns card: "Lookup · Customer › Phone". New column form: "Column of the linked row", one select `options[pick]` = `link:column`.
 - Every reader calls `ws_wtable_joined_fill()` (lookups, then rollups) and `ws_wtable_joined_targets()`.
-- API and MCP: every row read (one, by key, a page, a query) through `ws_api_wtable_rows_present()`. Not the bin rows and not the delete answer.
+- API and MCP: every row read (one, by key, a page, a query) through `ws_api_wtable_rows_present()`. Not the bin rows and not the delete answer. For Claude a lookup or rollup is empty when its other table reaches the owner only through a channel Claude may not be asked in (`ws_wtable_joined_reach_clear()`, bug hunt of the AI record tools); Pinegrap AI's rows the same way.
 - Flows: Read a row and Read rows (its listed rows) give `cell_<id>`; the AI hints for `row_get` and `rows_get` say it is read, never written.
 
 ## What does a lookup not do, and why?

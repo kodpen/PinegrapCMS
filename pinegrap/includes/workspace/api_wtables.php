@@ -645,7 +645,8 @@ function ws_api_wtable_row_present($row)
 /**
  * Rows as the API hands them out, their lookups and rollups worked out for
  * the caller (ws_wtable_joined_fill()): one of a table the owner does not read
- * stays empty.
+ * stays empty, and for Claude one of a table that reaches the owner only
+ * through a channel Claude may not be asked in.
  *
  * @param array   $viewer
  * @param array   $columns column id => column
@@ -654,7 +655,14 @@ function ws_api_wtable_row_present($row)
  */
 function ws_api_wtable_rows_present($viewer, $columns, $rows)
 {
-    return array_map('ws_api_wtable_row_present', ws_wtable_joined_fill($viewer, $columns, array_values((array) $rows)));
+    $rows = ws_wtable_joined_fill($viewer, $columns, array_values((array) $rows));
+
+    // For Claude, a lookup or rollup of a table it may not reach stays empty.
+    if (ws_api_is_claude()) {
+        $rows = ws_wtable_joined_reach_clear($viewer, $columns, $rows, ws_api_wtable_claude_channel_test($viewer));
+    }
+
+    return array_map('ws_api_wtable_row_present', $rows);
 }
 
 /**
@@ -830,11 +838,23 @@ function ws_api_wtable_reachable($viewer, $table)
         return true;
     }
 
-    return ws_wtable_reach_through($viewer, $table, function ($channel_id) use ($viewer) {
+    return ws_wtable_reach_through($viewer, $table, ws_api_wtable_claude_channel_test($viewer));
+}
+
+/**
+ * The test of a channel id for the application Claude works through: the
+ * owner reads the channel and Claude may be asked in it.
+ *
+ * @param array $viewer
+ * @return callable channel id => bool
+ */
+function ws_api_wtable_claude_channel_test($viewer)
+{
+    return function ($channel_id) use ($viewer) {
         $channel = ws_channel((int) $channel_id);
 
         return $channel && ws_can_read_channel($viewer, $channel) && ws_claude_channel_allowed($channel);
-    });
+    };
 }
 
 /**

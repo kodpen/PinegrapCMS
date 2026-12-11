@@ -255,7 +255,8 @@ function test_ws_api_wtables_shares_are_the_persons_own()
 	}
 
 	pg_assert_contains('ws_claude_channel_allowed(', ws_api_wtables_test_source('ws_api_wtable_shares_seen'));
-	pg_assert_contains('ws_claude_channel_allowed(', ws_api_wtables_test_source('ws_api_wtable_reachable'), 'Claude reads a channel\'s table where it may be asked');
+	pg_assert_contains('ws_api_wtable_claude_channel_test($viewer)', ws_api_wtables_test_source('ws_api_wtable_reachable'));
+	pg_assert_contains('ws_claude_channel_allowed(', ws_api_wtables_test_source('ws_api_wtable_claude_channel_test'), 'Claude reads a channel\'s table where it may be asked');
 }
 
 // A row is handed out with its cells as an object, an empty one too, so a
