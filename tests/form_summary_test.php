@@ -504,6 +504,15 @@ function test_form_summary_cards()
 	pg_assert_contains('10 submissions', $html);
 	pg_assert_contains('<p class="pg-figure-value">' . pg_format_number(4.25, 1), $html, 'the average with one decimal');
 	pg_assert_contains('bi-star-fill', $html);
+	// Every colour class the cards print is one the panel's Bootstrap has,
+	// or the stars beside an average draw in the plain text colour.
+	$bs = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/lib/bootstrap-6/css/bootstrap.min.css');
+	preg_match_all('/class="([^"]*)"/', $html, $m);
+	foreach (array_unique(preg_split('/\s+/', implode(' ', $m[1]))) as $class) {
+		if (strpos($class, 'fg-') === 0) {
+			pg_assert_true(strpos($bs, '.' . $class . '{') !== false || strpos($bs, '.' . $class . ',') !== false, 'Bootstrap 6 has .' . $class);
+		}
+	}
 	pg_assert_contains('Too slow', $html);
 	pg_assert_contains('href="view_submitted_forms.php"', $html, 'All answers opens the list');
 	pg_assert_contains('style="width:60%"', $html, 'a bar at its share');

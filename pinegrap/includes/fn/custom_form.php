@@ -3018,7 +3018,7 @@ function pg_cf_validation_script()
          // A date or time field's posted input is hidden behind the box
          // people type in (pg_fields.js): the text goes after the box.
          . 'if(n&&c.classList.contains("pg-field-native")){c=n;n=c.nextElementSibling;}'
-         . 'if(p&&(t==="checkbox"||t==="radio")&&p.classList.contains("form-check")){p.appendChild(fb);return;}'
+         . 'if(p&&(t==="checkbox"||t==="radio")&&(p.classList.contains("form-check")||p.classList.contains("pg-picture-opt"))){p.appendChild(fb);return;}'
          . 'if(p&&p.classList.contains("input-group")){p.classList.add("has-validation");p.appendChild(fb);return;}'
          . '((n&&n.tagName==="LABEL")?n:c).insertAdjacentElement("afterend",fb);};'
          . 'var describe=function(c,id,on){var ids=(c.getAttribute("aria-describedby")||"").split(/\s+/).filter(function(x){return x&&x!==id;});'
@@ -4056,7 +4056,9 @@ function pg_form_mark_invalid_controls(&$tree, $errors)
             $last = $controls[count($controls) - 1]['path'];
             // A check box or radio in a `form-check` row: the text goes last
             // in that row, after the label and anything after it (a privacy
-            // link), so the sentence and its link stay together. A control in
+            // link), so the sentence and its link stay together; so too in a
+            // picture choice's tile box (`pg-picture-opt`), where the "Other"
+            // tile's text box stays under its tile. A control in
             // an `input-group` (an e-mail box with its button): last in the
             // group, which wraps it onto a line of its own (Bootstrap's
             // has-validation) instead of putting it between box and button.
@@ -4067,7 +4069,7 @@ function pg_form_mark_invalid_controls(&$tree, $errors)
                 $parent = &_pg_form_node_at($tree, $parent_path);
                 $pcls = isset($parent['props']['cssClass']) ? (string)$parent['props']['cssClass'] : '';
                 $check_row = in_array($controls[count($controls) - 1]['type'], array('checkbox', 'radio'), true)
-                    && preg_match('/(^|\s)form-check(\s|$)/', $pcls);
+                    && preg_match('/(^|\s)(form-check|pg-picture-opt)(\s|$)/', $pcls);
                 $input_group = (bool)preg_match('/(^|\s)input-group(\s|$)/', $pcls);
                 if (($check_row || $input_group) && !empty($parent['children'])) {
                     if ($input_group && !preg_match('/(^|\s)has-validation(\s|$)/', $pcls)) {

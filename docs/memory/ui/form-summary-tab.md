@@ -19,7 +19,7 @@ module: form_summary
 
 ## What does each card show?
 - The head line "N submissions · <period>" (`pg_list_period_heading()`), then one card per question in the form's order, one column, two from 992 px (`row-cols-1 lg:row-cols-2`). Card head: label (cut at 120, the whole in its title) and "N answers".
-- Rating or scale: the average with one decimal in `.pg-figure-value`, stars (hearts) filled to the nearest half beside a star or heart rating, "of N" beside a numbered rating or a scale; a bar per value with its count.
+- Rating or scale: the average with one decimal in `.pg-figure-value`, stars (hearts) filled to the nearest half beside a star or heart rating, in `fg-emphasis-warning` (Bootstrap 6's name; a test holds every `fg-*` class of the cards to the dist), "of N" beside a numbered rating or a scale; a bar per value with its count.
 - Choice (list, radio group, check boxes, picture choice): a bar per option, most first, "count · share"; "Other" is one bar with its five latest texts under it.
 - Table question: one card titled by the table's legend, a legend of the columns in the tone colours, each row one stacked bar (`.progress-stacked`, its counts read out in `aria-label`).
 - Ranking: the options by average place, first first, the average beside each. Text: the five latest answers cut at two lines and "All answers" (the list). Date, time, file, signature: the head only. Staff-only fields and information blocks have no card; a hidden input has no mark on its row, so it gets a card.
