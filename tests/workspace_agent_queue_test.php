@@ -354,3 +354,27 @@ function test_workspace_agent_queue_expire_closes_stalled()
 	pg_assert_contains("'👀', false", $expire, 'the eye taken off');
 	pg_assert_contains('ws_step_agent_request_closed(', $expire);
 }
+
+// The brief of a request is read only while the agent still reaches where it
+// was asked: removed from the channel, it would read the channel's memory,
+// decisions and the message as they are now through any old request id.
+function test_workspace_agent_brief_reach_refused()
+{
+	$asked = array('channel_id' => 12, 'task_id' => 0, 'assist_job_id' => 0);
+
+	pg_assert_false(ws_agent_brief_reach_refused($asked, 4, false, array(3, 4), ''), 'still allowed in the channel');
+	pg_assert_true(ws_agent_brief_reach_refused($asked, 4, false, array(3), ''), 'removed from the channel');
+	pg_assert_true(ws_agent_brief_reach_refused($asked, 4, false, array(), ''), 'the channel allows no agent any more');
+	pg_assert_false(ws_agent_brief_reach_refused(array('channel_id' => 0, 'task_id' => 0, 'assist_job_id' => 0), 4, true, array(), ''), 'a wake made in no channel');
+	pg_assert_false(ws_agent_brief_reach_refused($asked, 4, true, array(), ''), 'a wake lists the channels it reaches now');
+	pg_assert_true(ws_agent_brief_reach_refused(array('channel_id' => 0, 'task_id' => 8, 'assist_job_id' => 0), 4, false, array(), 'may not be asked'), 'a task whose channel no longer allows it');
+	pg_assert_false(ws_agent_brief_reach_refused(array('channel_id' => 0, 'task_id' => 8, 'assist_job_id' => 0), 4, false, array(), ''), 'a task it may still take');
+	pg_assert_false(ws_agent_brief_reach_refused(array('channel_id' => 12, 'task_id' => 0, 'assist_job_id' => 5), 4, false, array(), ''), 'a flow job has its own hand-over check');
+
+	$brief = workspace_agent_queue_test_source('ws_api_agent_request_brief');
+	$check = strpos($brief, 'ws_agent_brief_reach_refused(');
+
+	pg_assert_true($check !== false, 'the route asks');
+	pg_assert_true($check < strpos($brief, 'ws_agent_brief($agent'), 'before the brief is written');
+	pg_assert_contains("api_fail(403, 'forbidden'", (string) substr($brief, (int) $check, 400));
+}
