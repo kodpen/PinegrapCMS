@@ -1873,8 +1873,9 @@
                 html += '<div class="sd-ai-muted"><span class="bi bi-hourglass-split" aria-hidden="true"></span> ' + esc(t('held')) + '</div>';
             }
 
+            // The set's head holds the one filled button, Apply all.
             html += '<div class="sd-ai-prop-btns">' + open +
-                '<button type="button" class="sd-ai-btn-primary" data-act="apply"><span class="bi bi-magic" aria-hidden="true"></span> ' + esc(t('apply')) + '</button>' +
+                '<button type="button" class="sd-ai-btn-ghost" data-act="apply"><span class="bi bi-magic" aria-hidden="true"></span> ' + esc(t('apply')) + '</button>' +
                 '<button type="button" class="sd-ai-btn-ghost" data-act="dismiss">' + esc(t('dismiss')) + '</button>' +
                 '</div>';
         } else if (p.status === 'applied') {
