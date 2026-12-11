@@ -72,7 +72,7 @@ if (($_GET['export'] ?? '') === 'csv') {
 $money = function ($cents) use ($currency) {
     $cents = (int) $cents;
 
-    return '<span class="text-nowrap">' . h(number_format($cents / 100, 2) . ' ' . $currency) . '</span>';
+    return '<span class="text-nowrap">' . h(pg_oss_money_text($cents, pg_number_separators()) . ' ' . $currency) . '</span>';
 };
 
 // One part's table: member state, supply, rate, lines, taxable amount, VAT,
@@ -87,7 +87,7 @@ $table = function ($figures, $id) use ($money, $names, $supplies) {
             <tr' . ((($previous !== '') && ($previous !== $row['country'])) ? ' class="border-top"' : '') . '>
                 <th scope="row" class="fw-normal">' . (($previous !== $row['country']) ? h($name) . ' <span class="small fg-secondary font-monospace">' . h($row['country']) . '</span>' : '<span class="visually-hidden">' . h($name) . '</span>') . '</th>
                 <td>' . h($supplies[$row['supply']]) . '</td>
-                <td class="text-end">' . h(pg_oss_rate_text($row['rate'])) . '%</td>
+                <td class="text-end">' . h(pg_oss_rate_label($row['rate'], pg_number_separators()['decimal'])) . '</td>
                 <td class="text-end">' . (int) $row['lines'] . '</td>
                 <td class="text-end">' . $money($row['taxable']) . '</td>
                 <td class="text-end fw-semibold">' . $money($row['tax']) . '</td>
@@ -148,7 +148,7 @@ if ($euro === false) {
 } elseif ($base !== 'EUR') {
     $output_rate = '<p class="small fg-secondary">' . h(lang(array(
         'string' => 'Converted at 1 EUR = {var:1} {var:2}, the rate of {var:3}.',
-        'vars' => array(rtrim(rtrim(number_format($euro['rate'], 6, '.', ''), '0'), '.'), $base, get_absolute_time(array('timestamp' => strtotime($euro['rate_date']), 'type' => 'date', 'format' => 'plain_text'))),
+        'vars' => array(str_replace('.', pg_number_separators()['decimal'], rtrim(rtrim(number_format($euro['rate'], 6, '.', ''), '0'), '.')), $base, get_absolute_time(array('timestamp' => strtotime($euro['rate_date']), 'type' => 'date', 'format' => 'plain_text'))),
     ))) . '</p>';
 } else {
     $output_rate = '';

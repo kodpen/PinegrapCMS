@@ -204,3 +204,23 @@ function test_oss_report_empty_period_is_no_table_row()
 	pg_assert_same(0, substr_count($source, 'colspan="6"'), 'no empty row spans the table');
 	pg_assert_contains('<p class="text-center fg-secondary py-7 px-5 mb-0">\' . lang(\'No sales to EU buyers in this period.\')', $source, 'the empty period is a paragraph of the frame');
 }
+
+// The screen writes its figures in the panel's separators, as every panel
+// figure is written: "1,234.56" on a Turkish panel read as one lira and a
+// bit. The CSV keeps the plain decimal (pg_oss_amount_text()).
+function test_oss_report_screen_figures_use_the_panel_separators()
+{
+	$turkish = array('decimal' => ',', 'thousands' => '.');
+
+	pg_assert_same('1.234,56', pg_oss_money_text(123456, $turkish), 'Turkish money');
+	pg_assert_same('1,234.56', pg_oss_money_text(123456, array('decimal' => '.', 'thousands' => ',')), 'English money');
+	pg_assert_same('-0,05', pg_oss_money_text(-5, $turkish), 'a negative amount');
+	pg_assert_same('5,5%', pg_oss_rate_label(5.5, ','), 'a fractional rate in the panel decimal');
+	pg_assert_same('20%', pg_oss_rate_label(20, ','), 'a whole rate');
+	pg_assert_same('12.34', pg_oss_amount_text(1234), 'the CSV stays plain');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/oss_report.php');
+	pg_assert_same(0, substr_count($source, 'number_format($cents'), 'the screen does not write money in fixed separators');
+	pg_assert_contains('pg_oss_rate_label($row[\'rate\']', $source, 'the screen writes the rate as the panel writes rates');
+}
+
