@@ -28,10 +28,10 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
 - `event-tickets-*`: 10 files; start at `event-tickets.md`.
 - `express-order-*`: 9 files.
-- `gift-card-*`: 9 files.
-- `order-cancel-*`: 7 files.
+- `gift-card-*`: 11 files; start at `gift-card-overview.md`.
+- `order-cancel-*`: 8 files.
 - `order-completion-*`: 10 files; start at `order-completion.md`.
-- `order-returns-*`: 14 files; start at `order-returns.md`.
+- `order-returns-*`: 15 files; start at `order-returns.md`.
 - `order-screen-*`: 8 files.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 10 files; start at `payment-drivers.md`.
@@ -40,7 +40,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `product-price-*`: 6 files.
 - `product-review-*`: 6 files.
 - `shipment-label-*`: 9 files; start at `shipment-labels.md`.
-- `stock-locations-*`: 7 files.
+- `stock-locations-*`: 8 files.
 - `store-credit-*`: 9 files.
 - `supplier-feed-*`: 11 files; start at `supplier-feed.md`.
 - `tiktok-shop-*`: 9 files.

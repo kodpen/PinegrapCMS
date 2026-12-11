@@ -4526,6 +4526,42 @@ function _pg_cf_widget_shared_name($widgets, $page_id)
 }
 
 /**
+ * The pages holding a form name that are not the given page's own share:
+ * the pages its form widget gives the same name (pg_cf_page_form_share_pages())
+ * hold it by that widget, every other page holds it against it. Pure.
+ *
+ * @param array $holders    page ids of the other forms with the name
+ * @param array $share_with page ids sharing the name with this page
+ * @return int[]
+ */
+function pg_cf_form_name_held_by($holders, $share_with)
+{
+    $share = array();
+    foreach ((array)$share_with as $pid) $share[(int)$pid] = true;
+    $held = array();
+    foreach ((array)$holders as $pid) {
+        if (!isset($share[(int)$pid])) $held[] = (int)$pid;
+    }
+    return $held;
+}
+
+/**
+ * The pages a page's form widget gives its form name: the page and the
+ * widget's other pages that still place it; array() when no widget on the
+ * page was saved with a name.
+ *
+ * @param int $page_id
+ * @return int[]
+ */
+function pg_cf_page_form_share_pages($page_id)
+{
+    $page_id = (int)$page_id;
+    if ($page_id <= 0) return array();
+    $shared = _pg_cf_widget_shared_name(_pg_cf_page_form_widgets($page_id), $page_id);
+    return ($shared['name'] !== '') ? $shared['pages'] : array();
+}
+
+/**
  * The custom_form widgets on a page that own the page's form: rows of
  * shared_components (id, tree_json, decoded tree), in page order.
  *

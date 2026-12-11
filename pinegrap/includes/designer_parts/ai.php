@@ -5,7 +5,8 @@
  * Designer part 'ai', read by pg_designer_part_files()
  * (includes/fn/output.php).
  *
- * The assistant panel, for designers with the assistant on.
+ * The assistant panel, for designers with the assistant on, and the
+ * browser check of its proposals.
  *
  * Memory: docs/memory/designer/designer-parts-on-demand.md
  *
@@ -21,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 return array(
 	'sources' => array(
+		'assets/js/designer_ai_check.js',
 		'assets/js/designer_ai.js',
 	),
 	'when'    => 'ai',

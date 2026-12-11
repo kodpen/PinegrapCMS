@@ -2996,6 +2996,7 @@
         }
 
         $('#pg_pb_barcode_field').toggleClass('d-none', perVariant);
+        $('#pg_pb_barcode_moved').toggleClass('d-none', !perVariant);
 
         $('#pg_pb_barcode_auto_help').text(perVariant
             ? label('A code is generated for every variant left blank.')

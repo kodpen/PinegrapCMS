@@ -140,3 +140,49 @@ function test_page_bundles_screen_publishes_and_takes_back()
 	pg_assert_contains('pg_page_bundle_screen_actions($bundle[\'status\'])', $source, 'the buttons follow the status');
 	pg_assert_contains('pgUI.dialog.show(', $source, 'the dialogs open through pgUI');
 }
+
+function test_page_bundle_screen_failure_names_why_a_publish_stopped()
+{
+	$open = array('status' => 'open', 'failed_reason' => '"Home" is open in the Page Design Studio.');
+
+	pg_assert_same(array('theme' => 'warning', 'title' => 'Release bundle not published', 'text' => '"Home" is open in the Page Design Studio.'),
+		pg_page_bundle_screen_failure($open), 'a bundle held at its time or a failure taken back names its reason');
+	pg_assert_same(array('theme' => 'danger', 'title' => 'Release bundle partly published', 'text' => 'A query failed.'),
+		pg_page_bundle_screen_failure(array('status' => 'partial', 'failed_reason' => ' A query failed. ')), 'a partly published bundle names it too');
+	pg_assert_same('warning', pg_page_bundle_screen_failure(array('status' => 'scheduled', 'failed_reason' => 'x'))['theme'], 'scheduled again after a failure');
+	pg_assert_same(null, pg_page_bundle_screen_failure(array('status' => 'open', 'failed_reason' => '')), 'no failure');
+	pg_assert_same(null, pg_page_bundle_screen_failure(array('status' => 'published', 'failed_reason' => 'old')), 'a published bundle shows none');
+	pg_assert_same(null, pg_page_bundle_screen_failure(array('status' => 'reverted', 'failed_reason' => 'old')), 'nor a taken-back one');
+
+	$source = _page_bundles_screen_source();
+	pg_assert_contains('pg_page_bundle_screen_failure($bundle)', $source, 'the bundle screen shows the reason the bell line links to');
+}
+
+function test_page_bundle_settings_refusal_comes_before_any_write()
+{
+	$now = 1800000000;
+	$open = array('status' => 'open', 'publish_at' => 0);
+	$scheduled = array('status' => 'scheduled', 'publish_at' => $now - 60);
+
+	pg_assert_same('', pg_page_bundle_settings_refusal($open, 'Spring', 0, $now), 'a name and no time');
+	pg_assert_same('', pg_page_bundle_settings_refusal($open, 'Spring', $now + 3600, $now), 'a time to come');
+	pg_assert_same('', pg_page_bundle_settings_refusal($scheduled, 'Spring', $now - 60, $now), 'a time left as it was, even past, is no change');
+	pg_assert_same('Give the bundle a name of up to 100 characters.', pg_page_bundle_settings_refusal($open, ' ', 0, $now), 'no name');
+	pg_assert_same('The publish time is not a date and time.', pg_page_bundle_settings_refusal($open, 'Spring', -1, $now), 'not a time');
+	pg_assert_same('The publish time must be in the future.', pg_page_bundle_settings_refusal($open, 'Spring', $now - 3600, $now), 'a past time');
+	pg_assert_same('A published bundle cannot be changed.', pg_page_bundle_settings_refusal(array('status' => 'published', 'publish_at' => 0), 'Spring', 0, $now), 'published');
+
+	$source = _page_bundles_screen_source();
+	$at = strpos($source, "\$action === 'settings'");
+	pg_assert_true($at !== false, 'the settings action');
+	$refusal = strpos($source, 'pg_page_bundle_settings_refusal(', $at);
+	pg_assert_true(($refusal !== false) && ($refusal < strpos($source, 'pg_page_bundle_rename(', $at)), 'a refused save writes no name');
+}
+
+function test_page_bundles_screen_tables_fit_a_phone()
+{
+	$source = _page_bundles_screen_source();
+
+	pg_assert_same(2, substr_count($source, 'pg-card-table pg-card-table-fit'), 'both tables hide their wide columns on a phone instead of scrolling sideways');
+	pg_assert_contains('.pg-card-table.pg-card-table-fit', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'), 'the rule that lets them');
+}

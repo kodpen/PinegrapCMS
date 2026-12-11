@@ -270,7 +270,7 @@ function account_blocks_test_subscriptions_as_development_printed($rows, $action
 					// shows only once the customer opened this.
 					$html .= '<details class="pg-sw-subscription-cancel"><summary class="btn btn-sm btn-outline-danger">' . h(lang('Cancel subscription')) . '</summary>'
 						. '<form method="post" action="' . h($action_url) . '" class="mt-2">' . $fields
-						. '<p class="small mb-2">' . h(($status === 'active')
+						. '<p class="small mb-2">' . h(($status !== 'past_due')
 							? lang('No further charges will be made. The subscription runs until the end of the period already paid.')
 							: lang('No further charges will be made and the subscription ends.')) . '</p>'
 						. '<button type="submit" class="btn btn-sm btn-danger">' . h(lang('Yes, cancel')) . '</button>'

@@ -412,6 +412,35 @@ function pg_search_promoted_row(array $entry)
 }
 
 /**
+ * A result's address as the place it opens, for telling results apart:
+ * without the back link a catalog row carries (previous_url_id) and without
+ * what points a page at one of its search sections (?highlight= and the
+ * anchor, _pg_sw_search_attach_sections()). A promoted line names the bare
+ * address, and the typed word and a synonym can point one page at two
+ * sections; other query parameters stay. Pure.
+ *
+ * @param string $url
+ * @return string
+ */
+function pg_search_result_address($url)
+{
+    $url = explode('#', (string) $url, 2)[0];
+    $at = strpos($url, '?');
+    if ($at === false) {
+        return $url;
+    }
+    $kept = array();
+    foreach (explode('&', substr($url, $at + 1)) as $pair) {
+        $name = explode('=', $pair, 2)[0];
+        if (($pair === '') || ($name === 'previous_url_id') || ($name === 'highlight')) {
+            continue;
+        }
+        $kept[] = $pair;
+    }
+    return substr($url, 0, $at) . ($kept ? '?' . implode('&', $kept) : '');
+}
+
+/**
  * A search's results with the synonyms' results added and the promoted
  * results put first. $found is _pg_sw_search_collect()'s answer for the
  * typed query; $collect runs one more search (a query in, the same shape
@@ -432,7 +461,7 @@ function pg_search_tuning_apply($query, array $found, $collect, $groups, $promot
 
     foreach (array('featured', 'catalog', 'pages') as $list) {
         foreach ($found[$list] as $r) {
-            $seen[$r['url']] = true;
+            $seen[pg_search_result_address($r['url'])] = true;
         }
     }
 
@@ -444,8 +473,9 @@ function pg_search_tuning_apply($query, array $found, $collect, $groups, $promot
 
         foreach (array('featured', 'catalog', 'pages') as $list) {
             foreach (isset($more[$list]) ? $more[$list] : array() as $r) {
-                if (!isset($seen[$r['url']])) {
-                    $seen[$r['url']] = true;
+                $address = pg_search_result_address($r['url']);
+                if (!isset($seen[$address])) {
+                    $seen[$address] = true;
                     $found[$list][] = $r;
                 }
             }
@@ -462,14 +492,14 @@ function pg_search_tuning_apply($query, array $found, $collect, $groups, $promot
         $r = $row($entry);
 
         if (is_array($r)) {
-            $pinned[$r['url']] = $r;
+            $pinned[pg_search_result_address($r['url'])] = $r;
         }
     }
 
     if ($pinned) {
         foreach (array('featured', 'catalog', 'pages') as $list) {
             $found[$list] = array_values(array_filter($found[$list], function ($r) use ($pinned) {
-                return !isset($pinned[$r['url']]);
+                return !isset($pinned[pg_search_result_address($r['url'])]);
             }));
         }
 

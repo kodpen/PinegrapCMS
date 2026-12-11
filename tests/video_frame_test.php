@@ -450,3 +450,91 @@ function test_video_upload_warning_real()
 
 	pg_image_derivative_remove_tree($root, microtime(true) + 5);
 }
+
+// A File Manager tile draws a video's frame across the tile, cut to it, as
+// the picker does: a portrait frame drawn at its own narrow width put the
+// length pill, set from the right past the access badge, half off its left
+// edge and the play mark over most of it.
+function test_video_tile_frame_fills_the_tile()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+
+	pg_assert_true(strpos($screen, '.explorer-item .video-thumb .item-thumb { width: calc(var(--pg-tile) - 20px); }') !== false, 'the frame takes the tile\'s width');
+}
+
+// Every encode slot taken by other frames (a list asks for six at once, a
+// server has two slots): the request waits for one rather than answering
+// 503 at once, which an img takes as an error and a list as no frame.
+function test_video_frame_waits_for_a_slot()
+{
+	$binary = pg_ffmpeg_binary();
+	$have = ($binary !== '') ? pg_ffmpeg_encoders(pg_ffmpeg_run($binary, array('-hide_banner', '-encoders'), 20)['out']) : array();
+
+	if (!$have || (pg_image_format_writer('webp') === '') || !in_array('libx264', $have, true)) {
+		pg_assert_true(true, 'no ffmpeg with libx264 or no WebP writer here');
+
+		return;
+	}
+
+	$root = sys_get_temp_dir() . '/pgvfwait' . bin2hex(random_bytes(4));
+	$directory = $root . '/cache/img';
+	mkdir($directory, 0755, true);
+	$video = $root . '/a.mp4';
+
+	if (!video_frame_test_make($binary, $video, array('libx264', 'aac'))) {
+		pg_assert_true(true, 'the clip could not be made here');
+
+		return;
+	}
+
+	$slots = array();
+
+	for ($slot = 0; $slot < pg_image_encode_slot_count(); $slot++) {
+		$slots[] = pg_image_encode_slot_take($directory);
+	}
+
+	pg_assert_same('busy', pg_video_frame($video, 1, 320, $directory)['status'], 'every slot taken: busy');
+	pg_assert_same('busy', pg_video_frame_waited($video, 1, 320, $directory, 0)['status'], 'no time to wait: busy');
+
+	$pauses = 0;
+	$frame = pg_video_frame_waited($video, 1, 320, $directory, 5000, function ($ms) use (&$slots, &$pauses) {
+		$pauses++;
+
+		// The other frames are done after a while.
+		foreach ($slots as $slot) {
+			if ($slot) {
+				pg_image_encode_slot_release($slot);
+			}
+		}
+		$slots = array();
+	});
+
+	pg_assert_same('frame', $frame['status'], 'made once a slot is free');
+	pg_assert_same(1, $pauses, 'one pause');
+
+	$pauses = 0;
+	pg_video_frame_waited($root . '/none.mp4', 2, 320, $directory, 5000, function ($ms) use (&$pauses) { $pauses++; });
+	pg_assert_same(0, $pauses, 'no frame to be had: no wait');
+
+	// A cache folder that cannot be written is busy for good: no wait.
+	$blocked = $root . '/blocked';
+	file_put_contents($blocked, '');
+	$pauses = 0;
+	pg_assert_same('busy', pg_video_frame_waited($video, 3, 320, $blocked, 5000, function ($ms) use (&$pauses) { $pauses++; })['status'], 'unwritable cache: busy');
+	pg_assert_same(0, $pauses, 'and answered at once');
+
+	pg_image_derivative_remove_tree($root, microtime(true) + 10);
+}
+
+// The picker's length pill sits in the lower right corner, moved left of
+// the lock only where a lock is drawn: it kept the lock's place on every
+// public file and floated 2rem off the corner.
+function test_video_picker_length_beside_the_lock_only()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_picker.js');
+
+	pg_assert_true(preg_match('/\.pg-picker-thumb\.is-ready \.pg-picker-length \{[^}]*right: 0\.35rem;/', $css) === 1, 'in the corner');
+	pg_assert_true(preg_match('/\.pg-picker-thumb\.has-lock\.is-ready \.pg-picker-length \{\s*right: 2rem;\s*\}/', $css) === 1, 'left of a lock');
+	pg_assert_true(strpos($js, "thumb.classList.add('has-lock');") !== false, 'the thumb says it holds a lock');
+}

@@ -173,10 +173,10 @@ function test_legal_documents_install_switches_on_after_upgrades()
 	$upgrades = strpos($source, 'install_run_upgrades($versions, $installed_version_key');
 	$run = strpos($source, 'pg_install_owed_run($install_restore');
 	$done = strpos($source, "add_install_step(lang('The installation is complete')");
-	$seed = strpos($owed, 'pg_legal_documents_on_for_new_site($language)');
+	$seed = strpos($owed, 'pg_legal_documents_on_for_new_site(pg_install_owed_legal_language($owed))');
 
 	pg_assert_true($upgrades !== false, 'the upgrades of a new site');
-	pg_assert_true($seed !== false, 'the starter language decides');
+	pg_assert_true($seed !== false, 'the language chosen at the installation decides');
 	pg_assert_true(($run > $upgrades) && ($run < $done), 'after the upgrades, before the end');
 	pg_assert_same(1, substr_count($source . $owed, 'UPDATE config SET ecommerce_legal_documents = 1'), 'one write');
 	pg_assert_contains("install_column_exists('config', 'ecommerce_legal_documents')", substr($owed, $seed, 400), 'only where the column is');

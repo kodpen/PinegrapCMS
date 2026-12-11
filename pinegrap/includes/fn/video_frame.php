@@ -646,6 +646,48 @@ function pg_video_frame($path, $key, $width, $directory = null)
 }
 
 /**
+ * A video's frame, waiting up to $limit_ms for another request's frame or
+ * for an encode slot. A list asks for six frames at once and a server has
+ * two slots (pg_image_encode_slot_count()): answered busy at once, the
+ * other four were a 503 that an img takes as an error, so a folder of new
+ * videos showed most of them as file icons until it was opened again. A
+ * cache folder that cannot be written is answered at once.
+ *
+ * @param string        $path      the video on this disk
+ * @param int|string    $key       the cache folder's name (files.id)
+ * @param int           $width     asked; 0 for the video's own
+ * @param string|null   $directory pg_image_derivative_directory() when null
+ * @param int           $limit_ms  how long it may wait in all
+ * @param callable|null $pause     called with the ms to wait (usleep)
+ * @return array pg_video_frame()'s answer; busy once the time is up
+ */
+function pg_video_frame_waited($path, $key, $width, $directory = null, $limit_ms = 8000, $pause = null)
+{
+    $directory = ($directory === null) ? pg_image_derivative_directory() : (string) $directory;
+    $folder = rtrim($directory, '/\\') . '/' . $key;
+    $step = 250;
+    $waited = 0;
+
+    while (true) {
+        $frame = pg_video_frame($path, $key, $width, $directory);
+
+        // A folder that cannot be written is busy until someone fixes it:
+        // answered at once, not after the wait.
+        if (($frame['status'] !== 'busy') || (($waited + $step) > (int) $limit_ms) || !pg_dir_writable($folder)) {
+            return $frame;
+        }
+
+        if ($pause === null) {
+            usleep($step * 1000);
+        } else {
+            call_user_func($pause, $step);
+        }
+
+        $waited += $step;
+    }
+}
+
+/**
  * Which entries of a video's cache folder are stale: frames and facts of
  * another signature, their .skip and .try, and a .lock or .tmp left an
  * hour. Pure.

@@ -5,7 +5,8 @@
  * ERP - the Accountant screen.
  *
  * The accountant's own screen: a period chosen in the head, its figures on
- * the Summary tab, the packs built for it (download, or send the accountant a
+ * the Summary tab, its sales and purchase documents on the Sales and
+ * Purchases tabs (the rows the pack is written from), the packs built for it (download, or send the accountant a
  * link), and the settings: where the monthly pack goes and the period lock.
  * The pack and the figures are worked out in includes/erp/accountant.php, the
  * lock lives in includes/erp/lock.php.
@@ -28,6 +29,7 @@ if (!validate_erp_access($user, 'accountant')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_accountant');
 
@@ -43,7 +45,7 @@ $cash_refusal = lang('This pack carries the till sheets: downloading or sending 
 $query_text = function ($name) {
     return is_string($_GET[$name] ?? null) ? trim((string) $_GET[$name]) : '';
 };
-$tabs = array('summary' => lang('Summary'), 'packs' => lang('Packs'));
+$tabs = array('summary' => lang('Summary'), 'sales' => lang('Sales'), 'purchases' => lang('Purchases'), 'packs' => lang('Packs'));
 if ($can_settings) {
     $tabs['settings'] = lang('Settings');
 }
@@ -395,8 +397,19 @@ $output_build_dialog = !$ready ? '' : '
             })();
             </script>';
 
+// The two document tabs are printed lists: the toolbar's search box filters
+// the one shown.
+$document_list = (in_array($tab, array('sales', 'purchases'), true) && $ready) ? 'erp_accountant_' . $tab : '';
+$tab_documents = array('rows' => array());
+
+if ($document_list !== '') {
+    $period_documents = erp_accountant_documents($period['from'], $period['to']);
+    $tab_documents = erp_accountant_screen_documents($period_documents, erp_accountant_lines($period_documents), ($tab === 'purchases') ? 'purchase' : 'sales');
+}
+
 $output_toolbar = pg_screen_toolbar(array(
     'grow' => $output_period,
+    'search' => !empty($tab_documents['rows']) ? pg_list_table_search_box($document_list) : '',
     'view' => $output_build_button,
 ), array('label' => lang('Period')));
 
@@ -461,6 +474,101 @@ if (($tab === 'summary') && $ready) {
 
     $output_panel .= '<p class="pg-field-help mt-5">' . h(lang(array('string' => 'Amounts are in {var:1}; cancelled documents are left out of the figures.', 'vars' => erp_base_currency())))
         . (($screen['cancelled'] > 0) ? ' ' . h(lang(array('string' => 'Cancelled in this period: {var:1}.', 'vars' => $screen['cancelled']))) : '') . '</p>';
+}
+
+// -------------------------------------------------------- sales, purchases
+// The period's documents of one side, from the rows the pack is written
+// from: invoices and returns in one list, a cancelled one grey and outside
+// the totals. A row opens its document; there is no bulk action.
+if ($document_list !== '') {
+    $tab_totals = $tab_documents['totals'];
+    $status_words = erp_accountant_words()['status'];
+    $status_themes = array('issued' => 'primary', 'partially_paid' => 'warning', 'paid' => 'success', 'cancelled' => 'danger');
+    $base = erp_base_currency();
+    $list_rows = array();
+
+    foreach ($tab_documents['rows'] as $row) {
+        $amount = function ($kurus) use ($row) {
+            return h(erp_money_out_currency((int) $kurus, $row['currency']));
+        };
+        $number = '<a href="' . h('edit_erp_invoice.php?id=' . $row['id'] . '&send_to=' . urlencode(REQUEST_URL)) . '" class="pg-link-body-emphasis" data-pg-open>' . h($row['number']) . '</a>'
+            . ($row['is_return'] ? ' ' . pg_pill(lang('Return'), 'warning')
+                . (($row['parent_number'] !== '') ? '<div class="pg-text-meta">' . h(lang(array('string' => 'Of {var:1}', 'vars' => $row['parent_number']))) . '</div>' : '')
+                : '');
+
+        $cells = array(
+            'date' => pg_list_cell(h(prepare_form_data_for_output($row['date'], 'date')), 'align-middle text-nowrap', array('data-pg-sort-value' => $row['date'])),
+            'number' => pg_list_cell($number, 'align-middle text-nowrap', array('data-pg-sort-value' => $row['number'])),
+            'account' => pg_list_cell('<span class="d-inline-block text-truncate pg-cell-truncate" title="' . h($row['account']) . '">' . h($row['account']) . '</span>', 'align-middle text-nowrap', array('data-pg-sort-value' => $row['account'])),
+            'net' => pg_list_cell($amount($row['net']), 'align-middle text-nowrap', array('data-pg-sort-value' => $row['net'])),
+            'vat' => pg_list_cell($amount($row['vat']), 'align-middle text-nowrap', array('data-pg-sort-value' => $row['vat'])),
+        );
+
+        if ($tab_totals['has_tax2']) {
+            $cells['tax2'] = pg_list_cell($amount($row['tax2']), 'align-middle text-nowrap', array('data-pg-sort-value' => $row['tax2']));
+        }
+
+        // A foreign document also shows what its total came to in the base
+        // currency, the figure the totals add up.
+        $cells['total'] = pg_list_cell($amount($row['total'])
+            . ($row['foreign'] ? '<div class="pg-text-meta">' . h(erp_money_out($row['total_base'])) . '</div>' : ''),
+            'align-middle text-nowrap', array('data-pg-sort-value' => $row['total_base']));
+        $cells['status'] = pg_list_cell(pg_pill($status_words[$row['status']] ?? $row['status'], $status_themes[$row['status']] ?? 'secondary'), 'align-middle');
+
+        $list_rows[] = array('id' => $row['id'], 'class' => $row['cancelled'] ? 'fg-secondary' : '', 'cells' => $cells);
+    }
+
+    $columns = array(
+        'date' => array('heading' => lang('Date'), 'kind' => 'date'),
+        'number' => array('heading' => lang('Document Number'), 'kind' => 'link'),
+        'account' => array('heading' => lang('Account')),
+        'net' => array('heading' => lang('Taxable Amount'), 'kind' => 'money'),
+        'vat' => array('heading' => erp_tax_label('tax'), 'kind' => 'money'),
+    );
+    if ($tab_totals['has_tax2']) {
+        $columns['tax2'] = array('heading' => (erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax'), 'kind' => 'money');
+    }
+    $columns['total'] = array('heading' => lang('Total'), 'kind' => 'money');
+    $columns['status'] = array('heading' => lang('Status'), 'kind' => 'badge');
+
+    if (empty($list_rows)) {
+        $output_panel = '<div class="pg-card-inner"><div class="ws-empty py-7"><i class="bi bi-inbox" aria-hidden="true"></i>' . h(lang('No document in this period.')) . '</div></div>';
+    } else {
+        // Oldest first, as the pack's sheets; a heading's sort is kept.
+        $list_state = pg_list_state($document_list, pg_list_table_printed_sort_columns($columns), array('sort' => 'date', 'order' => 'asc'));
+        $list = pg_list_table_printed(array(
+            'list' => $document_list,
+            'columns' => $columns,
+            'levels' => $list_state['sorts'],
+            'rows' => $list_rows,
+        ));
+
+        $returns_label = ($tab === 'purchases') ? lang('Returns to suppliers') : lang('Sales returns');
+        $invoices_label = ($tab === 'purchases') ? lang('Purchase invoices') : lang('Sales invoices');
+        $tax2_label = (erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax');
+        $net = $tab_totals['net'];
+
+        $output_panel = '
+            <div class="card">
+                ' . pg_list_table_html($list['source'], $list['page'], $tabs[$tab]) . '
+            </div>
+            <section class="pg-card p-7 mt-5" aria-labelledby="erp_accountant_totals">
+                <h3 class="pg-title-section mb-5" id="erp_accountant_totals">' . h(lang('Totals')) . '</h3>
+                <dl class="pg-kv">
+                    <div><dt>' . h($invoices_label) . ' <span class="pg-text-meta">' . pg_format_number($tab_totals['invoices']['count'], 0) . '</span></dt><dd>' . $money($tab_totals['invoices']['total']) . '</dd></div>
+                    <div><dt>' . h($returns_label) . ' <span class="pg-text-meta">' . pg_format_number($tab_totals['returns']['count'], 0) . '</span></dt><dd>' . $money(-$tab_totals['returns']['total']) . '</dd></div>
+                </dl>
+                <dl class="pg-kv pg-kv-rule">
+                    <div><dt>' . h(lang('Taxable Amount')) . '</dt><dd>' . $money($net['net']) . '</dd></div>
+                    <div><dt>' . h(erp_tax_label('tax')) . '</dt><dd>' . $money($net['vat']) . '</dd></div>
+                    ' . ($tab_totals['has_tax2'] ? '<div><dt>' . h($tax2_label) . '</dt><dd>' . $money($net['tax2']) . '</dd></div>' : '') . '
+                    <div><dt>' . h(lang('Total')) . '</dt><dd><strong>' . $money($net['total']) . '</strong></dd></div>
+                </dl>
+            </section>
+            <p class="pg-field-help mt-5">' . h(lang(array('string' => 'Totals are in {var:1}, returns taken off; cancelled documents are listed and left out.', 'vars' => $base)))
+                . (($tab_totals['cancelled'] > 0) ? ' ' . h(lang(array('string' => 'Cancelled in this period: {var:1}.', 'vars' => $tab_totals['cancelled']))) : '') . '</p>';
+    }
+
 }
 
 // ------------------------------------------------------------------- packs
@@ -779,7 +887,7 @@ pg_page_shell(array(
     ' . $output_build_dialog . '
     ' . $output_link . '
 </main>
-' . get_date_picker_format() . pg_fields_script() .
+' . get_date_picker_format() . pg_fields_script() . (($document_list !== '') ? pg_js_bundle_tags('assets/js/pg_list_table.min.js') : '') .
 output_footer();
 
 $liveform->remove_form();

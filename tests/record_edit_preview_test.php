@@ -54,7 +54,7 @@ function test_record_edit_preview_core_hooks()
 {
 	$core = record_edit_preview_source('assets/js/style_designer.src.js');
 	pg_assert_contains('if (_sdRecEdit.emit && !sink && h) h = _sdRecEditMarkHtml(n, h);', $core);
-	pg_assert_contains('try { html = generateHTML(styleName, addBc); } finally { _sdPreviewWidgetMarkers = false; _sdRecEdit.emit = false; }', $core, 'switched off again');
+	pg_assert_contains('try { html = generateHTML(styleName, addBc, other || undefined); } finally { _sdPreviewWidgetMarkers = false; _sdRecEdit.emit = false; }', $core, 'switched off again');
 	pg_assert_contains('if (_sdRecEdit.marks) payload.marks = true;', record_edit_preview_cut($core, '_sdPvAsApply'));
 	pg_assert_contains("if (!quiet && _sdPartLoaded('recordedit') && _sdPartApis.recordedit.holds(c)) return;", record_edit_preview_cut($core, '_sdPvAsChoose'));
 	pg_assert_contains('_sdRecEdit.marks = false;', record_edit_preview_cut($core, 'openPreview'), 'off each time the Preview opens');
@@ -179,6 +179,12 @@ function test_record_edit_preview_side_panel()
 {
 	$part = record_edit_preview_source('assets/js/style_designer_recordedit.js');
 
+	$url = record_edit_preview_cut($part, 'pictureUrl');
+	pg_assert_contains("if (/^(https?:)?\\/\\//i.test(String(name)) || String(name).charAt(0) === '/') return String(name);", $url, 'a picture kept as an address is drawn from it');
+
+	pg_assert_contains("'#pg-re-side .pg-re-rt p{margin:0 0 .5em;color:inherit}'", $part, 'a formatted text\'s words are not drawn in the panel\'s muted hint colour');
+	pg_assert_contains('color-scheme:dark', $part, 'the panel\'s date field and lists draw their own parts for its dark ground');
+
 	$off = record_edit_preview_cut($part, 'offPage');
 	pg_assert_contains('(R.spots || []).forEach(function (s) { on[s.fid] = 1; });', $off, 'a field with a frame, its alternative text included, is on the page');
 	pg_assert_contains('return fields().filter(', $off, 'in the read\'s order, the form\'s');
@@ -193,6 +199,8 @@ function test_record_edit_preview_side_panel()
 	pg_assert_contains('sideMark(fid);', record_edit_preview_cut($part, 'change'));
 	pg_assert_contains("data-re-act=\"sheet\"", record_edit_preview_cut($part, 'footHtml'), 'the foot bar\'s "Fields"');
 	pg_assert_contains('narrow() && !!R.read', record_edit_preview_cut($part, 'foot'), 'the bar stays under 900 px to open the panel');
+	pg_assert_contains("esc(_sdT('Discard the changes'))", record_edit_preview_cut($part, 'footHtml'), 'the bar names what it drops: the bare "Discard" reads "Delete" in Turkish, beside a record');
+	pg_assert_contains('if (el._pgReH !== h) { el.innerHTML = h; el._pgReH = h; }', record_edit_preview_cut($part, 'foot'), 'the bar is written again only when it changes: a field\'s change on blur must not replace the button being clicked');
 	pg_assert_contains('var NARROW = 900;', $part);
 	pg_assert_contains("_sdT('Fields not on this page')", $part);
 	pg_assert_contains("_sdT('Write the {var:1}', [label])", record_edit_preview_cut($part, 'placeholder'));

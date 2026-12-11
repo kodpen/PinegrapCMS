@@ -2289,6 +2289,19 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return lang('This product is a bundle: its stock follows the products in it. Change their stock instead.');
             }
 
+            // So is its tracking, and a price summed from its components:
+            // either would stand until a component's next change, and
+            // tracking switched off would sell the bundle without limit.
+            if (($type === 'product') && ($action === 'update') && is_array($record) && !empty($record['bundle'])) {
+                if (array_key_exists('track_stock', (array) $values)) {
+                    return lang('This product is a bundle: its stock follows the products in it. Change their stock instead.');
+                }
+
+                if (array_key_exists('price', (array) $values) && isset($record['bundle_pricing']) && ((string) $record['bundle_pricing'] === 'sum')) {
+                    return lang('A bundle priced as the sum of its products takes no price of its own.');
+                }
+            }
+
             return '';
 
         case 'user':
@@ -4826,6 +4839,17 @@ function ws_change_write_product($viewer, $action, $record, $values)
     // Approved in the Workspace, so it is a change made in the panel.
     if (array_key_exists('price', $values)) {
         pg_price_history_record((int) $record['id'], 'panel');
+    }
+
+    // A bundle's Backorder is its own choice (bundle_backorder); the column
+    // written above is the cache pg_bundle_refresh() works out from the
+    // choice and the components, which alone the next refresh undid.
+    if (!empty($record['bundle']) && function_exists('pg_bundle_refresh')) {
+        if (array_key_exists('backorder', $values) && pg_bundle_backorder_ready()) {
+            db("UPDATE products SET bundle_backorder = '" . ($values['backorder'] ? '1' : '0') . "' WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
+        }
+
+        pg_bundle_refresh((int) $record['id']);
     }
 
     // Switching stock tracking on or off decides whether the product is out

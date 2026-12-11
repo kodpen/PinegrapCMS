@@ -240,7 +240,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
                         '
                             <div class="card my-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Main Informations') . '
+                                    ' . lang('File name') . '
                                 </h2>
                                 <div class="card-body">
                                     <div class="row">

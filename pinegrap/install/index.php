@@ -6186,6 +6186,10 @@ else {
 			? pg_install_first_day_answers($liveform->get_field_value('site_purpose'), ($install_design_template != '') ? 'template' : $liveform->get_field_value('design_template'))
 			: array();
 
+		// The language chosen at the installation: the checkout legal documents follow it on
+		// every path, the classic sample site's English folder included.
+		$install_restore['owed']['chosen_language'] = pg_install_owed_chosen_language($install_new_site_language, (string) $liveform->get_field_value('default_software_language'));
+
 		// A site from the baseline (a template or "later") is owed the "Sample pictures"
 		// folder; the classic sample site, a backup and the command line are not.
 		$install_restore['owed']['baseline'] = ($install_baseline == true);

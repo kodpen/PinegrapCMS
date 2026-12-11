@@ -38,6 +38,7 @@
 - panel-preview-not-a-visit.md: The File Manager's page previews (preview pane, Quick look) load the page with pg_preview=1; get_page.php opens no visitor record and counts no page view for them
 - popup-frame-not-a-page-view.md: A page framed by a pop-up (Auto Dialogs) is no visit and no page view (#13248, fixes #13226): the pg_popup=1 marker, Sec-Fetch-Dest, why the page cache beacon never sees it
 - record-landing-page.md: A visit that opened a public record (blog post, collection record) lands on the record's own address, and its views carry the same name; how the name is built and kept apart per record
+- record-pages-measured-hunt.md: Bug hunt of the record SEO audit and its screens (2026-12-11, #15047): faults fixed, the issue opened, what read clean
 - record-pages-measured-today.md: How a record page (blog post, collection record) is measured as a page of its own: no reply wait, its own landing, ranked by title, its own SEO audit; the shared rules and where each part is [decision: decisions-made-product-158.md, decisions-made-product-160.md]
 - robots-large-image-preview.md: The site switch that adds max-image-preview:large to every indexed page's robots meta (config.max_image_preview_large, 11.0.51, #2175): default, new installs, where it is written
 - robots-txt-disallow-rules.md: robots.txt names no page: noindex pages get no Disallow line (#13079); which User-agent group the catch-all lines go into; the byte-identical guarantee. [decision: decisions-made-product-167.md]

@@ -5,7 +5,7 @@ module: referral
 ---
 
 ## What is a referral code?
-- `R` + the referrer's contact id in base 36 + `-` + ten base-36 characters of an HMAC with `ENCRYPTION_KEY` (`pg_referral_code_make()`, `pg_referral_code_contact()`); no table, none without a site key. Shape `PG_REFERRAL_CODE_PATTERN`; an affiliate code (5 characters) never has it.
+- `R` + the referrer's contact id in base 36 + `-` + ten base-36 characters of an HMAC with `ENCRYPTION_KEY` (`pg_referral_code_make()`, `pg_referral_code_contact()`); no table, none without a site key. Shape `PG_REFERRAL_CODE_PATTERN`; no affiliate code has it (`affiliate-sign-up-code.md`).
 - It rides the affiliate link (`?a=`): `init_tracking()` keeps it for the visit and the marketing cookie; with visitor tracking off `pg_referral_arrival()` (`get_page.php`) keeps it for the visit only. The order's `affiliate_code` carries it.
 - On arrival the friend's offer (`referral_offer_id`) goes into `$_SESSION['ecommerce']['special_offer_code']` when it runs today and no offer code is there, as an affiliate's group offer does.
 

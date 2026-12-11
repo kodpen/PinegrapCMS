@@ -85,7 +85,7 @@ function test_form_group_titles_are_h3_inside_cards()
 		'login_region_form.php' => '<h3 class="pg-group-label mt-12">\' . lang(\'Logged In\') . \'</h3>',
 		'field_form.php' => '<h3 class="pg-group-label">\' . lang(\'Amount of Rows and Columns to Display\') . \'</h3>',
 		'calendar_event_form.php' => '<h3 class="pg-group-label" id="multiselect-checkbox-checker-1_title">\' . lang(\'Post to any of my Calendars\') . \'<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></h3>',
-		'shipping_method_form.php' => '<h3 class="pg-group-label mt-5 mb-3">\' . lang(\'Available on\') . \'</h3>',
+		'shipping_method_form.php' => '<h3 class="pg-group-label mb-1" id="available_on_label">\' . lang(\'Available on\') . \'</h3>',
 		'page_form.php' => '<h3 class="h5">\' . lang(\'Form List Views\') . \'</h3>',
 	);
 	foreach ($expected as $file => $needle) {

@@ -912,6 +912,7 @@
 - form-payments-hunt.md: Bug hunt of a designed form's fee (includes/fn/form_payments.php, 2026-12-06): the over-large typed amount fixed, what was read clean, what was left
 - form-survey-fields-hunt.md: Bug hunt of the Picture choice field, the "Other" option and the Summary tab of Submitted Forms (2026-12-11): what was fixed, what read clean, what was left
 - form-try-canvas.md: "Try the form" on the canvas (board C3, FS4): the switch on a Custom Form's band, the part formtry and its pure runner PgFormTry, the 55 % fade while off, what is never saved [decision: here]
+- forms-counted-hunt.md: Bug hunt of forms counted by name (2026-12-11): shared form name, Submitted Forms and dashboard by name, awaits_reply; fixed, read clean, left
 - frontend-conventions-layers.md: Palette component vs system widget layers and where each is documented, legacy pages as production and yardstick, no dead code in the widget layer, the invariant principles for system widget work. [decision: decisions-made-product.md]
 - google-reviews-hunt.md: Bug hunt of Google reviews (2026-12-06, PR #13869): the reading and cache in google_reviews.php, its Connections page and the widget output; what was fixed and what read clean
 - google-reviews-widget.md: Google Reviews widget (kind google_reviews): Place Details with a Places API key, the settings card, the sealed state and short cache, tokens, attribution, nothing drawn when not set up [decision: decisions-made-product-5.md]
@@ -1162,6 +1163,7 @@
 - record-write-content-tab.md: The Pages window's "Content" tab (RW1 of record-write-on-page): the read content_records, its groups, rights, search and "N more", a row opening the record in the Preview with "Edit content here" on
 - record-write-field-kinds.md: Which collection fields record edit in place writes, with which control kind (text to reference, RW3), how a field of several values travels as one string, and what refuses a choice
 - record-write-fields-panel.md: The Preview's side panel "Fields not on this page" (RW3 of record-write-on-page): which fields it lists, each control kind, the sheet under 900 px, the placeholder of an empty frame
+- record-write-hunt.md: Bug hunt of writing a record on its page (Content tab, New post, fields panel, Publish, warnings, the site's link), 2026-12-11: what was fixed, what read clean, what was left
 - record-write-new-post.md: The "New post" window of the Content tab (RW2): fields asked, the address line, refusals, the record made saved for later through Add Submitted Form's writer, opened on its page
 - record-write-on-page-drawing.md: Drawing of a record written on its page, boards W1 to W3 in words: the Pages window's "Content" tab, the "New post" window, the record page with the side panel and the foot bar [decision: decisions-made-product-159.md]
 - record-write-publish.md: "Publish" in the Preview's record foot bar (RW4 of record-write-on-page, #13730): who sees it, the save before it, the record's own Complete rule it runs, the "Draft" pills
@@ -1169,6 +1171,7 @@
 - record-write-warnings.md: The Preview side panel's "Warnings for this post" (RW5 of record-write-on-page): what is checked, on which values, the words, when it rechecks, what a click marks
 - region-node-to-widget.md: "Make designable" on a classic menu, menu sequence, ad or tag cloud region node: the widget kind and setting per type, where the widget goes, what stays the same.
 - release-bundle-dialogs.md: The publish and take-back dialogs of a release bundle: where the Bundles screen shows them, what they post and the screen does with it, the "changed since" choice, focus on Cancel, their words [decision: here]
+- release-bundle-hunt.md: Bug hunt of release bundles (Bundles screen, page_bundles.php, #15089): what was fixed, what read clean, what was left
 - release-bundle-preview.md: A release bundle's preview (prototype.php?bundle=<id>): its waiting drafts, a link to a replaced page opening the replacement, the frame signed for the bundle, who opens it
 - release-bundle-publish-errors.md: A database error, fatal error or timeout while a release bundle publishes: what is taken back, what is left, why
 - release-bundle-publish.md: Publishing and taking back a release bundle: checks before any write, the writes, a failure taken back, partly published, what cannot come back
@@ -1209,6 +1212,7 @@
 - site-plan-request.md: The plan of pages of the "Describe it" start (SB3): the designer/site_plan action, what it sends, the answer's pages and theme and their checks, the drafts it reports, the limits
 - site-plan-screen.md: The plan screen of "Describe it" (SB4): the page rows, the theme's five answers, the drafts line that stops "Make my site", what "Make my site" keeps and opens
 - site-run.md: The run of "Describe it" (SB5): the part siterun makes the plan page by page as draft tabs, header and footer once, the line with Stop, a refusal, "Go on", the sketch parts' hooks
+- site-search-hunt.md: Bug hunt of the site's own search for visitors (2026-12-11): promoted and section results listed twice, the legacy page's untranslated prompt; what read clean and what was left
 - site-search-index-text.md: What text the site search index stores for a drawn page: main content only, no cookie window, shared header/menu/footer or link addresses (#4096)
 - site-search-query-and-freshness.md: Site search: the query text in MATCH, the binned and archived page filter (advanced and simple), record and file labels, the index made due after a template install (#3550, #3551, #3552)
 - site-search-skipped-pages.md: Visual-editor pages site search never lists as items (bare product, record, error, checkout and order pages): pg_search_index_skipped_widget_types() (#9053)
@@ -1228,6 +1232,8 @@
 - start-abandoned-cleanup.md: What an abandoned Figma or Canva start deletes (#11705): the stop step, the window's close, a failed finish, the Cleanup tool's work files, the Canva drop by session ids [decision: here]
 - store-template-front-end.md: Store template front-end fixes (#3621): footer contact column, no card hint at checkout, product tabs on one line, the product page's edit pencil on the widget and clear of headings.
 - studio-assistant-attachments.md: The Assistant tab's "+" menu (SA4, #14966): Upload a file into the design's folder, Choose a file, Choose a folder (the picker's folder mode), chips, what a request keeps and tells of each
+- studio-assistant-browser-check.md: The browser check of an Assistant proposal (SA8): the runner in the Studio's hidden Preview frame, what it tries, what never leaves the page
+- studio-assistant-browser-result.md: The browser check's result (SA8): kept on the proposal, the tool result an assistant reads, the card's line and "Check it now", when it runs by itself, what is left
 - studio-assistant-check.md: The server's check after every Assistant proposal (SA7): links, files, bound data, unfinished components; only new problems; answered once, then the card's line
 - studio-assistant-details.md: Page details and design details as Assistant proposals (SA5): the operations page_details and design_details, their fields, how the Studio and the saved page apply them, the start rows, the B3 card
 - studio-assistant-drawing.md: Drawing of the Page Design Studio's Assistant tab (2026-12-11): the sheet, which board belongs to which step SA1 to SA13, what it fixes for the tab, the writing box, proposals, checks, the Console [decision: decisions-made-product-204.md]
@@ -1259,6 +1265,7 @@
 - theme-picker-data.md: Theme picker lists: which look is in which family chip (Soft, Sharp, Classic, Plain), which palette in which tone chip, the twelve ready pairs, a template's pairs, a pair's name [decision: decisions-made-product-177.md]
 - theme-picker-designer-drawer.md: The Page Design Studio's theme drawer (TP5): the top bar's "Theme" button, the drawer with the theme picker, a press worn on the canvas, "Undo" and "Done"
 - theme-picker-drawing.md: The drawing of the theme picker the owner answered on 2026-12-06 (theme-picker-drawing/picker.html): its three boards, what each shows, how it is rendered and rebuilt [decision: decisions-made-product-177.md]
+- theme-picker-hunt.md: Bug hunt of the theme picker (#15048): the Studio drawer, the New design window, the catalogue; what was fixed, what read clean, what was left
 - theme-picker-install.md: The installer's Design step wears the theme picker: "Theme" with the pair's name, four ready-theme cards (cardsOnly), "All themes" opening the whole picker in a dialog; what it posts is unchanged
 - theme-picker-new-design.md: The New design window's Template tab wears the theme picker (TP4, #14053): the "Theme" row, "Change", the first card "Each template in its own theme", what a pick redraws
 - theme-picker-script.md: Theme picker script and stylesheet (pg_theme_picker.js, PGThemePicker.mount): options, events, keys, a card's small page, the host's colours, the pattern "Theme picker"

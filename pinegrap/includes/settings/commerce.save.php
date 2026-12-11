@@ -59,9 +59,15 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         ), pg_stock_locations());
 
         foreach ($stock_locations_plan['errors'] as $stock_locations_field => $stock_locations_error) {
-            $liveform->mark_error($stock_locations_field, ($stock_locations_error === 'default_disabled')
-                ? lang('The default location cannot be turned off. Make another location the default first.')
-                : lang('Enter a name of at most 100 characters.'));
+            if ($stock_locations_error === 'default_disabled') {
+                $stock_locations_text = lang('The default location cannot be turned off. Make another location the default first.');
+            } elseif ($stock_locations_error === 'name_taken') {
+                $stock_locations_text = lang('Another stock location has this name. Give each location its own name.');
+            } else {
+                $stock_locations_text = lang('Enter a name of at most 100 characters.');
+            }
+
+            $liveform->mark_error($stock_locations_field, $stock_locations_text);
         }
 
         if ($stock_locations_plan['errors']) {

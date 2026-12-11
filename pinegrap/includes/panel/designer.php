@@ -267,7 +267,7 @@ function pg_panel_designer($request, $action)
     // JSON whatever PHP reports on the way (pg_error_json_action()): the
     // editor reads it with JSON.parse().
     if (in_array($sub, array('ai_state', 'ai_give', 'ai_ask', 'ai_attach_folder', 'ai_attach_check', 'ai_status', 'ai_cancel', 'ai_compress', 'ai_apply', 'ai_apply_page', 'ai_dismiss',
-                            'ai_set', 'ai_set_apply', 'ai_set_revert'), true)) {
+                            'ai_set', 'ai_set_apply', 'ai_set_revert', 'ai_check_tree', 'ai_check_save'), true)) {
         respond(pg_error_json_action(function () use ($sub, $request, $user) {
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 

@@ -328,3 +328,24 @@ function test_subscription_customer_section_html()
 	pg_assert_false(strpos($html, 'value="pause"') !== false, 'not offered while past_due');
 	pg_assert_same(2, substr_count($html, 'method="post" action="/s/subscription_action.php"'));
 }
+
+// A paused row was paid up to its next charge date and a cancel keeps that
+// date ("Runs until"), so its cancel form says so; only a past_due row,
+// whose period was never paid, ends at once.
+function test_subscription_customer_cancel_words_follow_the_paid_period()
+{
+	$runs = 'The subscription runs until the end of the period already paid.';
+	$ends = 'No further charges will be made and the subscription ends.';
+
+	foreach (array('active', 'paused') as $status) {
+		$html = pg_subscription_customer_actions_html(subscriptions_account_test_row(array('status' => $status)), '/s', '/account', 'tok');
+		pg_assert_contains($runs, $html, $status . ': runs until the paid date');
+		pg_assert_false(strpos($html, $ends) !== false, $status . ': does not say it ends');
+	}
+
+	$html = pg_subscription_customer_actions_html(subscriptions_account_test_row(array('status' => 'past_due', 'retry_count' => '1')), '/s', '/account', 'tok');
+	pg_assert_contains($ends, $html, 'past due: ends at the next run');
+
+	$paused = subscriptions_account_test_row(array('status' => 'cancelled', 'next_charge_at' => (string) (time() + 86400 * 20), 'retry_count' => '0'));
+	pg_assert_false(pg_subscription_cancelled_is_over($paused, time()), 'a row cancelled while paused runs until its date');
+}

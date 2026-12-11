@@ -94,6 +94,38 @@ function pg_order_gift_card_recipients_missing($order_id)
 }
 
 /**
+ * Whether a unit of a gift card line keeps its recipient row: units 1 to the
+ * number of cards the line issues (pg_order_gift_card_count()). A row above
+ * it belongs to a unit the line no longer holds. Pure.
+ *
+ * @param int $quantity_number the unit, from 1
+ * @param int $quantity        the line's quantity
+ * @return bool
+ */
+function pg_gift_card_recipient_unit_kept($quantity_number, $quantity)
+{
+    $quantity_number = (int) $quantity_number;
+
+    return ($quantity_number >= 1) && ($quantity_number <= pg_order_gift_card_count($quantity));
+}
+
+/**
+ * Drops the recipient rows of a gift card line's units above its quantity,
+ * so the order screen and its printout, which count a line's rows, show only
+ * the cards the line issues.
+ *
+ * @param int $order_item_id
+ * @param int $quantity the line's quantity
+ * @return void
+ */
+function pg_order_item_gift_cards_trim($order_item_id, $quantity)
+{
+    db_q(
+        "DELETE FROM order_item_gift_cards WHERE (order_item_id = ?) AND (quantity_number > ?)",
+        array((string) (int) $order_item_id, (string) pg_order_gift_card_count($quantity)));
+}
+
+/**
  * The error the order preview shows when a gift card has no recipient.
  *
  * @return string

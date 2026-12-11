@@ -6158,6 +6158,15 @@ body.pg-code-field-open {
   }
 }
 
+/* A card table that hides its wide columns below md itself (the Bundles
+   screen's two) fits the phone instead: its 40rem would scroll the one
+   column left sideways and cut a long name at the card's edge. */
+@media (max-width: 767.98px) {
+  .pg-card-table.pg-card-table-fit {
+    min-width: 0;
+  }
+}
+
 /* 404 Log: the address and the referrer wrap inside a bounded width, so a
    long address does not push the counts and dates off the screen. */
 .pg-404-cell-wrap {
@@ -31859,11 +31868,19 @@ label.ws-cb-mi:hover {
     min-height: 48px;
     border-radius: var(--pg-radius-chip);
 }
+/* The eight 30 px dots need 310 px with 10 px gaps; the sheet's row has
+   314 px at 360 and less below. The row is capped at 310 px and its gaps
+   shrink to 4 px instead of overflowing: an overflowing row made the sheet
+   (overflow-y: auto, so x scrolls too) pan sideways under a press. */
 .ws-cb-sheet .ws-cb-tones {
-    gap: 10px;
+    justify-content: space-between;
+    gap: 4px;
+    max-width: 310px;
     padding-top: 4px;
+    padding-inline-start: 0;
 }
 .ws-cb-sheet .ws-cb-tone {
+    flex: none;
     width: 30px;
     height: 30px;
 }
@@ -37023,7 +37040,8 @@ select.pg-list-table-field option.private {
 }
 /* A video's frame: cut to the box, with a play mark in a round dark scrim
    in the middle and the length as a small dark pill in the lower right
-   corner, left of the lock. Both wait for the frame (is-ready). */
+   corner, left of the lock where there is one. Both wait for the frame
+   (is-ready). */
 .pg-picker-thumb.is-video img {
   object-fit: cover;
 }
@@ -37049,13 +37067,17 @@ select.pg-list-table-field option.private {
 }
 .pg-picker-thumb.is-ready .pg-picker-length {
   display: inline-block;
-  right: 2rem;
+  right: 0.35rem;
   bottom: 0.35rem;
   padding: 0.05rem 0.4rem;
   border-radius: 50rem;
   font-size: 0.7rem;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
+}
+/* A file that is not public: the pill moves left of its lock. */
+.pg-picker-thumb.has-lock.is-ready .pg-picker-length {
+  right: 2rem;
 }
 .pg-picker-is-list .pg-picker-thumb .pg-picker-play,
 .pg-picker-is-list .pg-picker-thumb .pg-picker-length {

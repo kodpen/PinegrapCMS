@@ -53301,7 +53301,7 @@ const StyleDesigner = (function () {
         return actions.map(function (a) {
             if (a === 'cancel') {
                 return '<details class="pg-sw-subscription-cancel"><summary class="btn btn-sm btn-outline-danger">' + esc(_sdT('Cancel subscription')) + '</summary>'
-                    + '<form method="post" action="#" class="mt-2"><p class="small mb-2">' + esc(status === 'active'
+                    + '<form method="post" action="#" class="mt-2"><p class="small mb-2">' + esc(status !== 'past_due'
                         ? _sdT('No further charges will be made. The subscription runs until the end of the period already paid.')
                         : _sdT('No further charges will be made and the subscription ends.')) + '</p>'
                     + '<button type="submit" class="btn btn-sm btn-danger">' + esc(_sdT('Yes, cancel')) + '</button></form></details>';
@@ -82260,10 +82260,12 @@ const StyleDesigner = (function () {
 
     // The button shows for a design built on Bootstrap only: looks and
     // palettes dress its components. A design without one closes the drawer.
+    // A content-level operator's save never writes the look and palette,
+    // so the button is not offered to them.
     function _sdThemeDrawerSync() {
         var btn = document.getElementById('sd-theme-btn');
         if (!btn) return;
-        var on = !!_sdThemes() && _sdUsesBootstrap();
+        var on = !!_sdThemes() && _sdUsesBootstrap() && !_sdIsContentLevel();
         btn.hidden = !on;
         if (!on) _sdThemeDrawerClose();
     }
@@ -82327,7 +82329,7 @@ const StyleDesigner = (function () {
 
     function _sdThemeDrawerOpen() {
         var el = _sdThemeDrawerEl();
-        if (!el || !_sdThemes() || !_sdUsesBootstrap()) return;
+        if (!el || !_sdThemes() || !_sdUsesBootstrap() || _sdIsContentLevel()) return;
         // Opened again while open ("Change" in Settings or the Themes tab):
         // "Undo" still goes back to the pair worn at the first opening.
         if (el.hidden) {
@@ -82344,7 +82346,12 @@ const StyleDesigner = (function () {
             _sdThemeDrawerMount();
             _sdThemeDrawerRefresh();
         }, function () {
-            if (body) body.innerHTML = '<p class="small fg-2 mb-0">' + esc(_sdT('The themes could not be loaded. Try again.')) + '</p>';
+            if (!body || el.hidden) return;
+            body.innerHTML = '<p class="small fg-2 mb-3">' + esc(_sdT('The themes could not be loaded. Try again.')) + '</p>' +
+                '<button type="button" class="pg-button pg-button-sm pg-button-ghost" id="sd-theme-drawer-retry">' + esc(_sdT('Try again')) + '</button>';
+            // Opening again while open keeps "Undo"'s pair and loads again.
+            var retry = document.getElementById('sd-theme-drawer-retry');
+            if (retry) retry.addEventListener('click', _sdThemeDrawerOpen);
         });
         _sdThemeDrawerRefresh();
         var close = document.getElementById('sd-theme-drawer-close');
@@ -83005,8 +83012,10 @@ const StyleDesigner = (function () {
     // Without widgetHtml: the page markup with the widget markers left in.
     // With it: the finished preview document. `raw` is a markup from an
     // earlier call without widgetHtml, so the page is not generated twice.
+    // `other` draws another tree in place of the tab's (an assistant's
+    // proposal, _sdAiBridge().previewDoc()).
     /* @pg-site-output */
-    function _sdPreviewDocHtml(widgetHtml, raw) {
+    function _sdPreviewDocHtml(widgetHtml, raw, other) {
         var html;
         if (typeof raw === 'string') {
             html = raw;
@@ -83017,7 +83026,7 @@ const StyleDesigner = (function () {
             var addBc     = bcEl   ? bcEl.value.trim()   : '';
             _sdPreviewWidgetMarkers = true;
             _sdRecEdit.emit = _sdRecEdit.marks;
-            try { html = generateHTML(styleName, addBc); } finally { _sdPreviewWidgetMarkers = false; _sdRecEdit.emit = false; }
+            try { html = generateHTML(styleName, addBc, other || undefined); } finally { _sdPreviewWidgetMarkers = false; _sdRecEdit.emit = false; }
         }
         if (widgetHtml === undefined) return html;
         html = html.replace(/<!--pg-sw-preview:(\d+)-->/g, function (m, id) {
@@ -105917,6 +105926,17 @@ const StyleDesigner = (function () {
             design: function () { var n = document.getElementById('sd-design-menu-name'); return n ? String(n.textContent || '').trim() : ''; },
             narrow: function () { var c = document.getElementById('sd-panel-right'); return !!(c && c.classList.contains('sd-rcol-narrow')); },
             pane: function () { return document.getElementById('sd-rcol-assistant'); },
+            // The page as the Preview draws it, with a proposal's tree in
+            // place of the tab's, its system widgets drawn by the server:
+            // the browser check's document (designer_ai_check.js).
+            previewDoc: function (other) {
+                var raw = _sdPreviewDocHtml(undefined, undefined, other);
+                var payload = _sdPreviewWidgetPayload(raw);
+                if (!payload) return Promise.resolve(_sdPreviewDocHtml(null, raw));
+                return _pgApiPost('preview_widgets', payload).then(function (res) {
+                    return _sdPreviewDocHtml((res && res.status === 'success' && res.html) ? res.html : {}, raw);
+                }, function () { return _sdPreviewDocHtml({}, raw); });
+            },
             shown: _sdAiTabShown,
             showTab: _sdAiShowTab,
             hideTab: function () { if (_sdAiTabShown()) _sdRcolShow('options'); },

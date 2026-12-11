@@ -11,6 +11,8 @@ description: A designed page with several public lists announces one feed per li
 - With several, each line is titled "<host> - <list name>": the form's `form_name` (else its page title or name), or the active group's feed title (`_pg_catalog_group_channel()`); a further form list's channel takes that name too.
 - `get_page.php` answers `?list=` before the form feed: `pg_sw_list_feed_pick()`, then `pg_sw_form_feed_parts()` or `_pg_build_catalog_listing_rss_parts()`; its self link carries `list=`. No `list`, or an id the page does not carry: the answer as before.
 - A page with one list, a record page and a product page announce what they did.
+- A page whose `?rss=true` answers none of its lists (its first form list is not public, no catalog list) announces each public list at `?list=<widget id>&rss=true`; its `?rss=true` is unchanged. Bug hunt #15044.
+- Each address is announced once, before the head's first `</head>` (`pg_feed_alternate_links_html()`).
 
 ## Which feed does a record page announce?
 - Its list page's feed of its own records (`pg_sw_record_list_feed_query()`): `?rss=true` when that page's first feed is the list linking to the record page, else `?list=<widget id>&rss=true`. A list page whose lists linking here are all unfed (not public, no RSS field) counts as no list page: the record page announces its own feed. A classic list page: `?rss=true`.

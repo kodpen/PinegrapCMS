@@ -113,3 +113,18 @@ function test_record_list_feed_query()
 	pg_assert_same(null, pg_sw_record_list_feed_query($widgets, array($feeds[0]), 21, 8), 'a list linking here that is not fed');
 	pg_assert_same('', pg_sw_record_list_feed_query(array(), array(), 0, 8), 'a classic list page');
 }
+
+// A page whose ?rss=true answers none of its lists (its first form list is
+// for members only) announced nothing, while its public list's feed answered
+// at ?list=<id>&rss=true: each public list is announced there.
+function test_list_feed_links_without_a_page_feed()
+{
+	$first = array('id' => 0, 'sort' => 0, 'output_title' => 'example.com - Home', 'output_url' => '');
+	$links = pg_sw_list_feed_links(array(_list_feeds_test_list(12, 'Journal'), _list_feeds_test_list(13, '')), $first, 'example.com');
+	pg_assert_same(array('/home?list=12&amp;rss=true', '/home?list=13&amp;rss=true'), array_column($links, 'output_url'), 'each list at its list= address');
+	pg_assert_same(array('example.com - Journal', 'example.com - Home'), array_column($links, 'output_title'), 'named after its list, else the page');
+	pg_assert_same(array(), pg_sw_list_feed_links(array(), $first, 'example.com'), 'no list, no link');
+
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_page_content.php');
+	pg_assert_true(strpos($source, '$_pg_sw_no_page_feed') !== false, 'get_page_content.php announces the lists of a page without a feed');
+}

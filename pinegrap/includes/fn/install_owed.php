@@ -84,6 +84,42 @@ function pg_install_owed_new($starter_language, $site_name, $user_id, $admin_cre
     );
 }
 
+// The language chosen at the installation, kept beside the owed state for the
+// checkout legal documents: '' for a restored backup (no content language),
+// else the software language posted with the form, or the content's language
+// when none was posted. The classic sample site loads the English folder
+// whatever the language, so its content language is not the chosen one. Pure.
+function pg_install_owed_chosen_language($content_language, $software_language)
+{
+    $content_language = strtolower(trim((string) $content_language));
+
+    if ($content_language === '') {
+        return '';
+    }
+
+    $software_language = strtolower(trim((string) $software_language));
+
+    return ($software_language !== '') ? $software_language : $content_language;
+}
+
+// The language the legal documents step asks with: the chosen language, or
+// the content's language for a state kept before it was written; '' for a
+// restored backup. Pure.
+function pg_install_owed_legal_language($owed)
+{
+    $content_language = (is_array($owed) && isset($owed['language'])) ? (string) $owed['language'] : '';
+
+    if ($content_language === '') {
+        return '';
+    }
+
+    if (isset($owed['chosen_language']) && ((string) $owed['chosen_language'] !== '')) {
+        return (string) $owed['chosen_language'];
+    }
+
+    return $content_language;
+}
+
 // The steps still owed, in order. A restored backup (no starter language) is
 // owed only the new dashboard of an administrator the installer created. With
 // a design template the template's own request switches on the shipping
@@ -254,10 +290,11 @@ function pg_install_owed_step($key, array $owed)
 
     switch ($key) {
 
-        // A Turkish starter site asks for the pre-information form and the distance sales
-        // contract at checkout from its first day; the upgrade added the switch off.
+        // A site installed in Turkish asks for the pre-information form and the distance
+        // sales contract at checkout from its first day, whatever its content's language
+        // (the classic sample site is English); the upgrade added the switch off.
         case 'legal_documents':
-            if (pg_legal_documents_on_for_new_site($language) && install_column_exists('config', 'ecommerce_legal_documents')) {
+            if (pg_legal_documents_on_for_new_site(pg_install_owed_legal_language($owed)) && install_column_exists('config', 'ecommerce_legal_documents')) {
                 db("UPDATE config SET ecommerce_legal_documents = 1");
                 $answer['line'] = array(lang('Switched on the pre-information form and the distance sales contract at checkout'), lang('Site Settings › Visitors and privacy › Legal Documents'), 'ok');
             }

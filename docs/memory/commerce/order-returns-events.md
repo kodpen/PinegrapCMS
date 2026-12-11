@@ -15,7 +15,7 @@ description: The order.return.* webhooks (requested, approved, received, refunde
 
 ## What does the Workspace get?
 - `order.return.requested` is in `pg_event_workspace_events()` and `ws_events_catalog()` (shop block, record order, right ecommerce, no filter): a scheduled action can start on it; the placeholders are the order's. Not in `ws_events_watched()` (its docblock says so): watching channels are not told, and `ws_watch_line()` has no line for it.
-- The other three are not kept for the Workspace: nothing starts on them.
+- `order.return.approved`, `.received` and `.refunded` are kept too (#7261): a flow can start on them, `.refunded` with `refund_method` as an output (workspace/workspace-flows-webhook-start-events.md).
 
 ## Routes?
 - commerce/order-returns-api.md.

@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // The largest amount in minor units the rate and subtotal columns hold
 // (INT UNSIGNED); the list's quick edit refuses above it too.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+
 if (!defined('PG_SHIPPING_METHOD_AMOUNT_MAX')) {
     define('PG_SHIPPING_METHOD_AMOUNT_MAX', 4294967295);
 }
@@ -1038,7 +1040,11 @@ function pg_shipping_method_form_cards($values, $zone_options)
         return $output;
     };
 
+    // The days the checkout offers the method, and apart from them, under
+    // Advanced, a cut-off time for each day. A cut-off posts whether its day
+    // is ticked or not, as it did while it was a box under the day.
     $output_available_days = '';
+    $output_cutoff_times = '';
 
     foreach (pg_shipping_method_form_days() as $short => $long) {
         $field = 'available_on_' . $long;
@@ -1046,34 +1052,42 @@ function pg_shipping_method_form_cards($values, $zone_options)
         $output_available_days .= '
                                                 <div class="col">
                                                     <div class="form-field">
-                                                        <input class="check collapse-switcher" type="checkbox" id="' . $field . '" name="' . $field . '" value="1"' . $checked($field) . ' data-bs-target="#' . $field . '_cutoff_time_cell">
+                                                        <input class="check" type="checkbox" id="' . $field . '" name="' . $field . '" value="1"' . $checked($field) . '>
                                                         <label class="" for="' . $field . '">' . $day_labels[$short] . '</label>
                                                     </div>
-                                                    <div class="collapse popover fade bs-popover-bottom p-0 mb-3 w-auto" id="' . $field . '_cutoff_time_cell">
-                                                        <div class="popover-arrow" style="position: absolute; left: 0px; transform: translate(25px, 0px);"></div>
-                                                        <div class="popover-body">
-                                                            <div class="row">
-                                                                <div class="col-12">
-                                                                    <label for="' . $field . '_cutoff_time" class="form-label">' . lang('Cut-off time') . '</label>
-                                                                    <input type="text" name="' . $field . '_cutoff_time" id="' . $field . '_cutoff_time" size="8" maxlength="8" value="' . $value($field . '_cutoff_time') . '"  class="form-control" data-pg-time/>
-                                                                    <div class="form-text">' . $time_help . '</div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
+                                                </div>';
+
+        $output_cutoff_times .= '
+                                                <div class="col my-2">
+                                                    <label for="' . $field . '_cutoff_time" class="form-label">' . $day_labels[$short] . '</label>
+                                                    <input type="text" name="' . $field . '_cutoff_time" id="' . $field . '_cutoff_time" size="8" maxlength="8" value="' . $value($field . '_cutoff_time') . '" class="form-control" data-pg-time/>
                                                 </div>';
     }
 
+    // The fold's state words: whether a weight or item rate is filled, what
+    // carrier the method names, until when it is offered.
+    $rates_used = false;
+
+    foreach (array_keys($rate_labels) as $rate) {
+        if (pg_shipping_method_amount_cents($values[$rate]) > 0) {
+            $rates_used = true;
+        }
+    }
+
+    $carrier_state = ((string) $values['carrier_title'] !== '') ? (string) $values['carrier_title'] : (((string) $values['code'] !== '') ? (string) $values['code'] : lang('Not set'));
+    $dates_state = ((string) $values['end_time'] !== '') ? lang(array('string' => 'Offered until {var:1}', 'vars' => (string) $values['end_time'])) : '';
+
     // The form column and the status column of the edit screen layout
-    // (product_builder.php): what the method is, costs, delivers and when it
-    // is offered on the left; whether it is offered at all, and whether it
-    // is protected, in a sticky column on the right. Below lg the status
-    // column follows the form in source order.
+    // (product_builder.php). The cards follow the job of adding a method:
+    // what it is called and costs, when it runs, where it goes; what few
+    // people change is folded under Advanced. Whether it is offered at all,
+    // and whether it is protected, sit in a sticky column on the right.
+    // Below lg the status column follows the form in source order.
     return '
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Main Informations') . '
+                                    ' . lang('Name and price') . '
                                 </h2>
                                 <div class="card-body pt-0">
                                     <div class="row">
@@ -1083,38 +1097,8 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="description" class="form-label">' . lang('Display Message') . '</label>
-                                            <input value="' . $value('description') . '" type="text" name="description" id="description" class="form-control" maxlength="255" />
-                                        </div>
-                                        <div class="col-12 pg-field-span-4 my-3">
-                                            <label for="code" class="form-label">' . lang('Code') . '</label>
-                                            <input value="' . $value('code') . '" type="text" name="code" id="code" class="form-control" maxlength="50" />
-                                            <div class="form-text">' . lang('Shipping Method Code for Order Reporting') . '</div>
-                                        </div>
-                                        <div class="col-12 my-3">
-                                            <label for="carrier_title" class="form-label">' . lang('Carrier Title') . '</label>
-                                            <input value="' . $value('carrier_title') . '" type="text" name="carrier_title" id="carrier_title" class="form-control" maxlength="255" />
-                                            <div class="form-text">' . lang('Registered company name of the carrier, printed on e-archive invoices for internet sales') . '</div>
-                                        </div>
-                                        <div class="col-12 pg-field-span-4 my-3">
-                                            ' . pg_carrier_number_field($value('carrier_vkn')) . '
-                                        </div>
-                                        ' . $output_service . $output_pickup . '
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="card mb-7">
-                                <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Shipping Method Charges') . '
-                                </h2>
-                                <div class="card-body pt-0">
-                                    <div class="row">
-                                        <div class="col-12 my-3 collapse" id="realtime_rate_row">
-                                            <div class="form-field">
-                                                <div class="switch"><input class="" type="checkbox" id="realtime_rate" name="realtime_rate" value="1"' . $checked('realtime_rate') . '/></div>
-                                                <label class="" for="realtime_rate">' . lang('Real-Time Rate') . '</label>
-                                            </div>
-                                            <div class="form-text">' . lang('Adds the live price of the service above to the charges below at checkout. A carrier service that gives no price leaves the method out.') . '</div>
-                                            <script>init_shipping_method_service()</script>
+                                            <input value="' . $value('description') . '" type="text" name="description" id="description" class="form-control" maxlength="255" aria-describedby="description_help" />
+                                            <div class="form-text" id="description_help">' . lang('Shown under the name at checkout, such as the delivery time.') . '</div>
                                         </div>
                                         <div class="col-12 my-3">
                                             <div class="col-12 md:col-6 xl:col-4">
@@ -1126,9 +1110,10 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                                     </label>
                                                     <div class="form-text" id="base_rate_help">' . h($fee_help['base_rate']) . '</div>
                                                     <div class="form-field mt-3">
-                                                        <div class="switch"><input class="collapse-switcher" type="checkbox" id="variable_base_rate" name="variable_base_rate" value="1"' . $checked('variable_base_rate') . ' data-bs-target="#base_rate_rows"/></div>
+                                                        <div class="switch"><input class="collapse-switcher" type="checkbox" id="variable_base_rate" name="variable_base_rate" value="1"' . $checked('variable_base_rate') . ' data-bs-target="#base_rate_rows" aria-describedby="variable_base_rate_help"/></div>
                                                         <label class="text-wrap" for="variable_base_rate">' . lang('Enable variable base rate') . '</label>
                                                     </div>
+                                                    <div class="form-text" id="variable_base_rate_help">' . lang('Another rate from an order subtotal on; a rate of 0 there is free shipping over that amount.') . '</div>
                                                 </div>
                                             </div>
                                             <div class="collapse popover fade bs-popover-bottom p-0 mb-3 mt-1" id="base_rate_rows">
@@ -1139,63 +1124,47 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                                     </div>
                                                 </div>
                                             </div>
-                                        </div>' . $output_rates . '
+                                        </div>
                                         <div class="col-12 my-3">
-                                            <p class="form-text mb-0">' . h($fee_help['sum']) . '</p>
+                                            ' . pg_sub_fold(lang('Weight and item rates'), $rates_used ? lang('In use') : lang('Not used'), '
+                                            <div class="row">' . $output_rates . '
+                                                <div class="col-12 my-3">
+                                                    <p class="form-text mb-0">' . h($fee_help['sum']) . '</p>
+                                                </div>
+                                            </div>', 'shipping_method_rates_fold', $rates_used) . '
                                         </div>
                                     </div>
                                 </div>
                             </div>
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Destination Delivery Options') . '
+                                    ' . lang('When it runs') . '
                                 </h2>
                                 <div class="card-body pt-0">
                                     <div class="row">
-                                        <div class="col-12 md:col-6 my-3">
-                                            <div class="form-field">
-                                                <div class="switch"><input class="" type="checkbox" id="street_address" name="street_address" value="1"' . $checked('street_address') . '/></div>
-                                                <label class="" for="street_address">' . lang('Allow Street Address') . '</label>
-                                            </div>
-                                        </div>
-                                        <div class="col-12 md:col-6 my-3">
-                                            <div class="form-field">
-                                                <div class="switch"><input class="" type="checkbox" id="po_box" name="po_box" value="1"' . $checked('po_box') . '/></div>
-                                                <label class="" for="po_box">' . lang('Allow PO Box') . '</label>
+                                        <div class="col-12 my-3">
+                                            <h3 class="pg-group-label mb-1" id="available_on_label">' . lang('Available on') . '</h3>
+                                            <div class="form-text mt-0 mb-3" id="available_on_help">' . lang('The days the checkout offers this method.') . '</div>
+                                            <div class="row row-cols-1 sm:row-cols-2 md:row-cols-3 lg:row-cols-auto" role="group" aria-labelledby="available_on_label" aria-describedby="available_on_help">' . $output_available_days . '
                                             </div>
                                         </div>
                                         <div class="col-12 my-3">
-                                            <label for="allowed_zones" class="form-label">' . lang('Allowed Zones') . '</label>
-                                            <select class="form-control w-100" data-pg-combobox data-placeholder="' . lang('Click to select shipping zone(s)') . '" id="allowed_zones" name="allowed_zones[]" multiple="multiple" aria-describedby="allowed_zones_warning">' . $zone_options . '</select>
-                                            ' . pg_shipping_method_zone_warning($zone_options) . '
-                                            <script>
-                                                // The warning follows the picker: shown while no zone is chosen.
-                                                jQuery(document).on(\'change\', \'#allowed_zones\', function () {
-                                                    var chosen = jQuery(this).val() || [];
-                                                    document.getElementById(\'allowed_zones_warning\').classList.toggle(\'d-none\', chosen.length > 0);
-                                                });
-                                            </script>
+                                            <h3 class="pg-group-label mt-3 mb-1" id="ship_days_label">' . lang('Ships on') . '</h3>
+                                            <div class="form-text mt-0 mb-3" id="ship_days_help">' . lang('The days parcels are handed to the carrier.') . '</div>
+                                            <div class="row row-cols-1 sm:row-cols-2 md:row-cols-3 lg:row-cols-auto" role="group" aria-labelledby="ship_days_label" aria-describedby="ship_days_help">' . $day_boxes('ship') . '
+                                            </div>
+                                        </div>
+                                        <div class="col-12 my-3">
+                                            <h3 class="pg-group-label mt-3 mb-1" id="handle_days_label">' . lang('Handling on') . '</h3>
+                                            <div class="form-text mt-0 mb-3" id="handle_days_help">' . lang('The days orders are prepared; the handling time counts only these.') . '</div>
+                                            <div class="row row-cols-1 sm:row-cols-2 md:row-cols-3 lg:row-cols-auto" role="group" aria-labelledby="handle_days_label" aria-describedby="handle_days_help">' . $day_boxes('handle') . '
+                                            </div>
                                         </div>
                                         <div class="col-12 md:col-3 my-3">
                                             <label for="handle_days" class="form-label">' . lang('Handling Time') . '</label>
                                             <div class="input-group">
                                                 <input value="' . $value('handle_days') . '" type="text" name="handle_days" id="handle_days" class="form-control text-end" size="7" maxlength="7" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-allowMinus="false" />
                                                 <span class="input-group-text" title="' . lang('day(s) from order date') . '">' . lang('day(s)') . '</span>
-                                            </div>
-                                        </div>
-                                        <div class="col-12 md:col-3 my-3">
-                                            <label for="end_of_day" class="form-label">' . lang('End of Day Time') . '</label>
-                                            <input value="' . $value('end_of_day') . '" type="text" name="end_of_day" id="end_of_day" class="form-control" maxlength="8" data-pg-time/>
-                                            <div class="form-text">' . $time_help . '</div>
-                                        </div>
-                                        <div class="col-12 my-3">
-                                            <h3 class="pg-group-label mb-3">' . lang('Handling on') . '</h3>
-                                            <div class="row row-cols-1 sm:row-cols-2 md:row-cols-3 lg:row-cols-auto" role="group" aria-label="' . h(lang('Handling on')) . '">' . $day_boxes('handle') . '
-                                            </div>
-                                        </div>
-                                        <div class="col-12 my-3">
-                                            <h3 class="pg-group-label mt-5 mb-3">' . lang('Ships on') . '</h3>
-                                            <div class="row row-cols-1 sm:row-cols-2 md:row-cols-3 lg:row-cols-auto" role="group" aria-label="' . h(lang('Ships on')) . '">' . $day_boxes('ship') . '
                                             </div>
                                         </div>
                                         <div class="col-12 pg-field-span-3 my-3">
@@ -1209,12 +1178,6 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                         <div class="w-100"></div>
                                         <div class="col-12 md:col-6 xl:col-4 my-3">
                                             <div class="form-field">
-                                                <div class="switch"><input class="" type="checkbox" id="adjust_transit" name="adjust_transit" value="1"' . $checked('adjust_transit') . '/></div>
-                                                <label class="" for="adjust_transit">' . lang('Adjust Transit for Country') . '</label>
-                                            </div>
-                                        </div>
-                                        <div class="col-12 md:col-6 xl:col-4 my-3">
-                                            <div class="form-field">
                                                 <div class="switch"><input class="" type="checkbox" id="transit_on_saturday" name="transit_on_saturday" value="1"' . $checked('transit_on_saturday') . '/></div>
                                                 <label class="" for="transit_on_saturday">' . lang('Transit on Saturday') . '</label>
                                             </div>
@@ -1225,21 +1188,77 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                                 <label class="" for="transit_on_sunday">' . lang('Transit on Sunday') . '</label>
                                             </div>
                                         </div>
+                                        <div class="col-12 my-1">
+                                            <div class="form-text mt-0">' . lang('A day switched on counts toward the transit time of the arrival date.') . '</div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Shipping Method Availability') . '
+                                    ' . lang('Where it goes') . '
                                 </h2>
                                 <div class="card-body pt-0">
                                     <div class="row">
                                         <div class="col-12 my-3">
-                                            <label for="excluded_transit_dates" class="form-label">' . lang('Excluded Dates') . '</label>
-                                            <input value="' . $value('excluded_transit_dates') . '" type="text" name="excluded_transit_dates" id="excluded_transit_dates" class="form-control tagin min-height-tagin" data-pg-chips maxlength="255"/>
-                                            <input type="text" id="excluded_transit_date_pick" class="form-control mt-2" data-pg-date data-pg-add-to-chips="excluded_transit_dates" autocomplete="off" placeholder="' . h(lang('Add Date')) . '" aria-label="' . h(lang('Add Date')) . '"/>
-                                            <div class="form-text">' . lang('Excluded Dates for Shipping & Handling (e.g. Holidays). Split dates with enter key or \',\' key') . ' (' . get_date_format_help() . ')</div>
+                                            <label for="allowed_zones" class="form-label">' . lang('Allowed Zones') . '</label>
+                                            <select class="form-control w-100" data-pg-combobox data-placeholder="' . lang('Click to select shipping zone(s)') . '" id="allowed_zones" name="allowed_zones[]" multiple="multiple" aria-describedby="allowed_zones_warning">' . $zone_options . '</select>
+                                            ' . pg_shipping_method_zone_warning($zone_options) . '
+                                            <script>
+                                                // The warning follows the picker: shown while no zone is chosen.
+                                                jQuery(document).on(\'change\', \'#allowed_zones\', function () {
+                                                    var chosen = jQuery(this).val() || [];
+                                                    document.getElementById(\'allowed_zones_warning\').classList.toggle(\'d-none\', chosen.length > 0);
+                                                });
+                                            </script>
                                         </div>
+                                        <div class="col-12 md:col-6 my-3">
+                                            <div class="form-field">
+                                                <div class="switch"><input class="" type="checkbox" id="street_address" name="street_address" value="1"' . $checked('street_address') . '/></div>
+                                                <label class="" for="street_address">' . lang('Allow Street Address') . '</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 md:col-6 my-3">
+                                            <div class="form-field">
+                                                <div class="switch"><input class="" type="checkbox" id="po_box" name="po_box" value="1"' . $checked('po_box') . '/></div>
+                                                <label class="" for="po_box">' . lang('Allow PO Box') . '</label>
+                                            </div>
+                                        </div>' . $output_pickup . '
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card mb-7">
+                                <h2 class="card-header bg-reset border-0 pg-title-section">
+                                    ' . lang('Advanced') . '
+                                </h2>
+                                <div class="card-body pt-0">
+                                    ' . pg_sub_fold(lang('Carrier and invoice'), $carrier_state, '
+                                    <div class="row">
+                                        <div class="col-12 pg-field-span-4 my-3">
+                                            <label for="code" class="form-label">' . lang('Code') . '</label>
+                                            <input value="' . $value('code') . '" type="text" name="code" id="code" class="form-control" maxlength="50" />
+                                            <div class="form-text">' . lang('Shipping Method Code for Order Reporting') . '</div>
+                                        </div>
+                                        <div class="col-12 my-3">
+                                            <label for="carrier_title" class="form-label">' . lang('Carrier Title') . '</label>
+                                            <input value="' . $value('carrier_title') . '" type="text" name="carrier_title" id="carrier_title" class="form-control" maxlength="255" />
+                                            <div class="form-text">' . lang('Registered company name of the carrier, printed on e-archive invoices for internet sales') . '</div>
+                                        </div>
+                                        <div class="col-12 pg-field-span-4 my-3">
+                                            ' . pg_carrier_number_field($value('carrier_vkn')) . '
+                                        </div>
+                                        ' . $output_service . '
+                                        <div class="col-12 my-3 collapse" id="realtime_rate_row">
+                                            <div class="form-field">
+                                                <div class="switch"><input class="" type="checkbox" id="realtime_rate" name="realtime_rate" value="1"' . $checked('realtime_rate') . '/></div>
+                                                <label class="" for="realtime_rate">' . lang('Real-Time Rate') . '</label>
+                                            </div>
+                                            <div class="form-text">' . lang('Adds the live price of the service above to the charges below at checkout. A carrier service that gives no price leaves the method out.') . '</div>
+                                            <script>init_shipping_method_service()</script>
+                                        </div>
+                                    </div>', 'shipping_method_carrier_fold') . '
+                                    ' . pg_sub_fold(lang('Dates and times'), $dates_state, '
+                                    <div class="row">
                                         <div class="col-12 md:col-4 my-3">
                                             <label for="start_time" class="form-label">' . lang('Start Time') . '</label>
                                             <input value="' . $value('start_time') . '" type="text" name="start_time" id="start_time" class="form-control" autocomplete="off" data-pg-datetime/>
@@ -1249,13 +1268,30 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                             <input value="' . $value('end_time') . '" type="text" name="end_time" id="end_time" class="form-control" autocomplete="off" data-pg-datetime/>
                                         </div>
                                         <div class="col-12 my-3">
-                                            <h3 class="pg-group-label mt-5 mb-3">' . lang('Available on') . '</h3>
-                                            <div class="row row-cols-1 sm:row-cols-2 md:row-cols-3 lg:row-cols-4 xl:row-cols-5" role="group" aria-label="' . h(lang('Available on')) . '">' . $output_available_days . '
+                                            <label for="excluded_transit_dates" class="form-label">' . lang('Excluded Dates') . '</label>
+                                            <input value="' . $value('excluded_transit_dates') . '" type="text" name="excluded_transit_dates" id="excluded_transit_dates" class="form-control tagin min-height-tagin" data-pg-chips maxlength="255"/>
+                                            <input type="text" id="excluded_transit_date_pick" class="form-control mt-2" data-pg-date data-pg-add-to-chips="excluded_transit_dates" autocomplete="off" placeholder="' . h(lang('Add Date')) . '" aria-label="' . h(lang('Add Date')) . '"/>
+                                            <div class="form-text">' . lang('Excluded Dates for Shipping & Handling (e.g. Holidays). Split dates with enter key or \',\' key') . ' (' . get_date_format_help() . ')</div>
+                                        </div>
+                                        <div class="col-12 md:col-4 my-3">
+                                            <label for="end_of_day" class="form-label">' . lang('End of Day Time') . '</label>
+                                            <input value="' . $value('end_of_day') . '" type="text" name="end_of_day" id="end_of_day" class="form-control" maxlength="8" data-pg-time/>
+                                            <div class="form-text">' . $time_help . '</div>
+                                        </div>
+                                        <div class="col-12 my-3">
+                                            <h3 class="pg-group-label mb-1" id="cutoff_times_label">' . lang('Cut-off time') . '</h3>
+                                            <div class="form-text mt-0 mb-2" id="cutoff_times_help">' . lang('On an available day the checkout stops offering this method at this time; empty is all day.') . ' ' . $time_help . '</div>
+                                            <div class="row row-cols-2 sm:row-cols-3 md:row-cols-4 xl:row-cols-7" role="group" aria-labelledby="cutoff_times_label" aria-describedby="cutoff_times_help">' . $output_cutoff_times . '
                                             </div>
                                             <div class="pg-text-2"><em>' . lang(array('string'=>'For reference, the current site time is {var:1}.','vars'=>date(pg_time_format_code()))) . '</em></div>
                                         </div>
-
-                                    </div>
+                                        <div class="col-12 md:col-6 xl:col-4 my-3">
+                                            <div class="form-field">
+                                                <div class="switch"><input class="" type="checkbox" id="adjust_transit" name="adjust_transit" value="1"' . $checked('adjust_transit') . '/></div>
+                                                <label class="" for="adjust_transit">' . lang('Adjust Transit for Country') . '</label>
+                                            </div>
+                                        </div>
+                                    </div>', 'shipping_method_dates_fold') . '
                                 </div>
                             </div>
                         </div>

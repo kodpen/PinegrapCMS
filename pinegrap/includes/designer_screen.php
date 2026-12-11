@@ -4354,7 +4354,7 @@ function pg_designer_theme_drawer()
 {
     return '<aside class="sd-theme-drawer sd-chrome-dialog" id="sd-theme-drawer" role="dialog" aria-modal="false" aria-labelledby="sd-theme-drawer-title" data-bs-theme="dark" hidden>'
         . '<div class="drawer-header p-5 gap-3"><div class="flex-grow-1 min-w-0"><h5 class="drawer-title mb-0" id="sd-theme-drawer-title">' . h(lang('Theme')) . '</h5>'
-        . '<p class="small fg-2 mb-0 mt-1 text-truncate" id="sd-theme-drawer-worn"></p></div>'
+        . '<p class="small fg-2 mb-0 mt-1" id="sd-theme-drawer-worn"></p></div>'
         . '<span class="pg-seg" role="group" aria-label="' . h(lang('Light') . ' / ' . lang('Dark')) . '">'
         . '<button type="button" class="pg-seg-item" aria-pressed="true" data-sd-theme-mode="light"><span class="bi bi-sun" aria-hidden="true"></span>' . h(lang('Light')) . '</button>'
         . '<button type="button" class="pg-seg-item" aria-pressed="false" data-sd-theme-mode="dark"><span class="bi bi-moon" aria-hidden="true"></span>' . h(lang('Dark')) . '</button></span>'

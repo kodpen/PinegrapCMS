@@ -944,6 +944,98 @@ function erp_accountant_screen_summary($summary, $options = array())
     );
 }
 
+/**
+ * The Accountant screen's Sales or Purchases tab from the pack's own rows
+ * (erp_accountant_documents() and erp_accountant_lines()): the side's
+ * invoices and returns in one list, oldest first, each with the figures the
+ * pack's sheets carry, and the totals in the base currency. A return is
+ * marked and counts against its side; a cancelled document is listed,
+ * marked and left out of every total, as on the pack's Summary sheet. Pure.
+ *
+ * @param array  $documents  erp_accountant_documents() rows
+ * @param array  $lines      erp_accountant_lines(): invoice_id => lines
+ * @param string $direction  'sales' or 'purchase'
+ * @return array ['rows' => list of id, date, number, parent_number, account,
+ *               status, is_return, cancelled, currency, foreign, net, vat,
+ *               tax2, total, total_base; 'totals' => invoices and returns
+ *               (count, net, vat, tax2, total), net (net, vat, tax2, total:
+ *               invoices less returns), cancelled, has_tax2]
+ */
+function erp_accountant_screen_documents($documents, $lines, $direction)
+{
+    $direction = ($direction === 'purchase') ? 'purchase' : 'sales';
+    $base = erp_base_currency();
+    $empty = array('count' => 0, 'net' => 0, 'vat' => 0, 'tax2' => 0, 'total' => 0);
+    $totals = array('invoices' => $empty, 'returns' => $empty, 'cancelled' => 0, 'has_tax2' => false);
+    $rows = array();
+
+    foreach ((array) $documents as $document) {
+        if (!is_array($document) || ((((string) ($document['direction'] ?? '')) === 'purchase') ? 'purchase' : 'sales') !== $direction) {
+            continue;
+        }
+
+        $id = (int) $document['id'];
+        $figures = erp_accountant_document_figures($document, $lines[$id] ?? array());
+        $is_return = ((string) $document['doc_type'] === 'return');
+        $cancelled = ((string) $document['status'] === 'cancelled');
+        $currency = strtoupper(trim((string) $document['currency']));
+        // The account as the document kept it, the live card otherwise: the
+        // pack's rule.
+        $kept = (trim((string) ($document['account_title'] ?? '')) !== '');
+
+        $rows[] = array(
+            'id' => $id,
+            'date' => (string) $document['issue_date'],
+            'number' => (string) $document['full_number'],
+            'parent_number' => $is_return ? (string) ($document['parent_number'] ?? '') : '',
+            'account' => $kept ? (string) $document['account_title'] : (string) ($document['live_title'] ?? ''),
+            'status' => (string) $document['status'],
+            'is_return' => $is_return,
+            'cancelled' => $cancelled,
+            'currency' => $currency,
+            'foreign' => ($currency !== $base),
+            'net' => $figures['net'],
+            'vat' => $figures['vat'],
+            'tax2' => $figures['tax2'],
+            'total' => $figures['total'],
+            'total_base' => $figures['total_base'],
+        );
+
+        $totals['has_tax2'] = $totals['has_tax2'] || ($figures['tax2'] !== 0);
+
+        if ($cancelled) {
+            $totals['cancelled']++;
+            continue;
+        }
+
+        $kind = $is_return ? 'returns' : 'invoices';
+        $totals[$kind]['count']++;
+        $totals[$kind]['net'] += $figures['net_base'];
+        $totals[$kind]['vat'] += $figures['vat_base'];
+        $totals[$kind]['tax2'] += $figures['tax2_base'];
+        $totals[$kind]['total'] += $figures['total_base'];
+    }
+
+    $totals['net'] = array();
+    foreach (array('net', 'vat', 'tax2', 'total') as $figure) {
+        $totals['net'][$figure] = $totals['invoices'][$figure] - $totals['returns'][$figure];
+    }
+
+    // Oldest first, as the pack's sheets; the query's order is kept for a
+    // day's documents.
+    $order = array_keys($rows);
+    usort($order, function ($a, $b) use ($rows) {
+        return strcmp($rows[$a]['date'], $rows[$b]['date']) ?: ($a - $b);
+    });
+
+    $sorted = array();
+    foreach ($order as $index) {
+        $sorted[] = $rows[$index];
+    }
+
+    return array('rows' => $sorted, 'totals' => $totals);
+}
+
 /* --------------------------------------------------------------- workbook */
 
 /**

@@ -229,7 +229,8 @@ function pg_subscription_transition_allowed($from, $to)
  *
  * @param array  $row the subscriptions row as read (status, cancelled_at,
  *                    ended_at; for a resume also next_charge_at,
- *                    created_at, period)
+ *                    created_at, period and the first order line's
+ *                    recurring_start_date)
  * @param string $to
  * @param int    $now
  * @return array|null column => value, null when the move is refused
@@ -250,7 +251,11 @@ function pg_subscription_transition_fields($row, $to, $now)
         $due = isset($row['next_charge_at']) ? (int) $row['next_charge_at'] : 0;
 
         if (($from === 'paused') && ($due > 0) && ($due <= (int) $now)) {
-            $next = pg_subscription_renewal_next_at($row['created_at'] ?? 0, (string) ($row['period'] ?? ''), (int) $now);
+            // The series the renewal job charges on: a line that started
+            // later counts from its start date (pg_subscription_renewal_plan()).
+            $created_at = (int) ($row['created_at'] ?? 0);
+            $first_at = pg_subscription_later_start_at($row['recurring_start_date'] ?? '', $created_at);
+            $next = pg_subscription_renewal_next_at(($first_at > 0) ? $first_at : $created_at, (string) ($row['period'] ?? ''), (int) $now);
 
             if ($next > (int) $now) {
                 $fields['next_charge_at'] = $next;
@@ -642,7 +647,13 @@ function pg_subscription_set_status($id, $to, $detail = '', $from = '')
         return false;
     }
 
-    $row = db_item("SELECT id, status, cancelled_at, ended_at, next_charge_at, created_at, period FROM subscriptions WHERE id = '" . e((int) $id) . "'");
+    // The first order's line: a resume keeps the series of a line that
+    // started later (pg_subscription_transition_fields()).
+    $row = db_item("SELECT s.id, s.status, s.cancelled_at, s.ended_at, s.next_charge_at, s.created_at, s.period,
+            COALESCE(oi.recurring_start_date, '') AS recurring_start_date
+        FROM subscriptions AS s
+        LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
+        WHERE s.id = '" . e((int) $id) . "'");
 
     // A move checked against one status is not made from another: a pause
     // checked on an active row must not stop the retries of a row the

@@ -11,8 +11,9 @@ module: core
 ## Which lines use it?
 - `add_gift_card.php` (created), `edit_gift_card.php` (deleted, modified).
 - The All Gift Cards list's quick edit (`pg_gift_card_quick_log_line()`, `includes/fn/gift_card_list_edit.php`) since the 2026-12-06 bug hunt; it wrote the full code before.
-- Still writing the full `output_gift_card_code()`: `includes/fn/order_completion.php` (card created by an order, auto campaign line), `includes/api/resources/gift_cards.php` (API create, update, delete). Move them to the masker when those files are free.
+- `includes/fn/order_completion.php`: the card an order issues and its auto campaign line, since the gift cards hunt of 2026-12-11 (#15052); both wrote the whole code before.
+- Still writing the full `output_gift_card_code()`: `includes/api/resources/gift_cards.php` (API create, update, delete), left to the API's own work. Move it to the masker when that file is free.
 
 ## What is it like?
 - Store credit's audit label already masks the same way (`pg_credit_audit_label()`, `store_credit.php`).
-- Test: `tests/gift_card_log_code_test.php`.
+- Test: `tests/gift_card_log_code_test.php` (also reads order_completion.php for an unmasked log line).

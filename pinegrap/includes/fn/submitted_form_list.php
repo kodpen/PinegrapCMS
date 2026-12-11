@@ -380,7 +380,8 @@ function pg_submitted_form_list_page_ids($value)
 /**
  * The form pickers' entries by form name: the page forms of one name (a form
  * widget standing on several pages) are one entry, named once and followed
- * by " · N pages", whose value is their page ids in ascending order joined
+ * by " · N pages" (the name as their first page writes it), whose value is
+ * their page ids in ascending order joined
  * with commas. Names match by their trimmed text without case, as the form
  * widget and the dashboard match them; a form in the Recycle Bin joins only
  * the binned forms of its name, and a form without a name or whose page is
@@ -429,7 +430,19 @@ function pg_submitted_form_list_groups($forms)
         $ids = array_map('strval', array_column($group['forms'], 'id'));
         sort($ids, SORT_NUMERIC);
 
-        $name = $group['form_name'] . ' · ' . lang(array('string' => '{var:1} pages', 'vars' => count($ids)));
+        // Named as its first page writes it, as the dashboard's "By form"
+        // bar is (pg_dashboard_v2_forms_rows()).
+        $form_name = $group['form_name'];
+        $first_id = 0;
+
+        foreach ($group['forms'] as $form) {
+            if (($first_id === 0) || ((int) $form['id'] < $first_id)) {
+                $first_id = (int) $form['id'];
+                $form_name = trim((string) $form['form_name']);
+            }
+        }
+
+        $name = $form_name . ' · ' . lang(array('string' => '{var:1} pages', 'vars' => count($ids)));
 
         if (!empty($first['binned'])) {
             $name .= ' [' . lang('IN RECYCLE BIN') . ']';
@@ -762,11 +775,15 @@ function pg_submitted_form_list_defaults($custom_forms, array $request = array()
  * off was lost the moment they opened and the list changed to the old boxes.
  * Pure.
  *
- * @param array $state the list's session filters
- * @param mixed $value the request's advanced_filters, null when not sent
+ * A request that names the boxes itself (the dashboard's row for a form
+ * name on several pages) keeps them.
+ *
+ * @param array $state      the list's session filters
+ * @param mixed $value      the request's advanced_filters, null when not sent
+ * @param bool  $boxes_sent the request carried custom_forms
  * @return array
  */
-function pg_submitted_form_list_advanced_toggle(array $state, $value)
+function pg_submitted_form_list_advanced_toggle(array $state, $value, $boxes_sent = false)
 {
     if ($value === null) {
         return $state;
@@ -774,7 +791,7 @@ function pg_submitted_form_list_advanced_toggle(array $state, $value)
 
     $on = ($value === 'true');
 
-    if ($on && empty($state['advanced_filters'])) {
+    if ($on && empty($state['advanced_filters']) && !$boxes_sent) {
         unset($state['custom_forms']);
     }
 
@@ -1129,6 +1146,21 @@ function pg_submitted_form_list_narrowed_forms($state)
 }
 
 /**
+ * The forms whose rows the list holds, for the reply filters: the page
+ * picked inside a form name on several pages (the Page filter), else the
+ * forms the list is narrowed to; null for every form. Pure.
+ *
+ * @param array $state the list's session filters
+ * @return string[]|null
+ */
+function pg_submitted_form_list_reply_forms($state)
+{
+    $page_pick = pg_submitted_form_list_page_pick($state);
+
+    return ($page_pick !== '') ? array($page_pick) : pg_submitted_form_list_narrowed_forms($state);
+}
+
+/**
  * Is the list narrowed to forms none of which waits for a reply (content
  * forms, forms switched off or without a text area)? Then the Not answered
  * filter and its "Last 24 hours" chip are neither offered nor applied.
@@ -1138,7 +1170,7 @@ function pg_submitted_form_list_narrowed_forms($state)
  */
 function pg_submitted_form_list_none_waits($state)
 {
-    $forms = pg_submitted_form_list_narrowed_forms($state);
+    $forms = pg_submitted_form_list_reply_forms($state);
 
     if (!$forms) {
         return false;
@@ -1164,7 +1196,7 @@ function pg_submitted_form_list_none_waits($state)
  */
 function pg_submitted_form_list_content_only($state)
 {
-    $forms = pg_submitted_form_list_narrowed_forms($state);
+    $forms = pg_submitted_form_list_reply_forms($state);
 
     if (!$forms) {
         return false;

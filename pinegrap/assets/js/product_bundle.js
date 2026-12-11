@@ -70,6 +70,7 @@
         return head ? head.textContent.trim() : '';
     }
 
+    // The products that can be picked; a refused one is shown, not offered.
     function resultItems() {
         return Array.prototype.slice.call(results.querySelectorAll('button'));
     }
@@ -137,6 +138,23 @@
                 return;
             }
 
+            // A product the bundle rules refuse (a gift card, another bundle,
+            // a donation...) is listed with the reason the save would give,
+            // so it is not picked and then refused on an error page.
+            if (product.component_refusal) {
+                var refused = document.createElement('div');
+                var reason = document.createElement('div');
+
+                refused.className = 'list-group-item fg-secondary';
+                refused.setAttribute('aria-disabled', 'true');
+                refused.textContent = productLabel(product);
+                reason.className = 'small';
+                reason.textContent = product.component_refusal;
+                refused.appendChild(reason);
+                results.appendChild(refused);
+                return;
+            }
+
             var item = document.createElement('button');
 
             item.type = 'button';
@@ -153,7 +171,7 @@
         });
 
         // Nothing came back, or only the product itself.
-        if (!results.querySelector('button')) {
+        if (!results.firstChild) {
             showNothing();
             return;
         }

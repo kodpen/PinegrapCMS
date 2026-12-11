@@ -8748,10 +8748,15 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-check > .bi { flex: none; font-size: 13px; }
 .sd-ai-check > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .sd-ai-check-warn { color: var(--sd-warning); margin-bottom: 2px; }
+/* The browser check while it runs (designer_ai_check.js). */
+.sd-ai-check-run { color: var(--sd-label); }
+.sd-ai-check-run > .bi { animation: sd-ai-turn 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sd-ai-check-run > .bi { animation: none; } }
 .sd-ai-check-list { margin: 0 12px 8px 32px; padding: 0; font-size: 11px; line-height: 1.55; color: var(--sd-label); overflow-wrap: anywhere; }
 .sd-ai-prop .sd-ai-check { margin: .3rem 0 .2rem; }
 .sd-ai-prop .sd-ai-check-list { margin: 0 0 .2rem 20px; }
-.sd-ai-card-foot { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--sd-border-strong); background: var(--sd-panel-bg); }
+.sd-ai-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--sd-border-strong); background: var(--sd-panel-bg); }
+.sd-ai-card-foot > button { white-space: nowrap; }
 .sd-ai-card-foot .sd-ai-quiet { margin-left: auto; }
 .sd-ai-quiet { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid transparent; border-radius: 6px; padding: .3rem .7rem; background: transparent; color: var(--sd-label); font-size: .8rem; cursor: pointer; }
 .sd-ai-prop .sd-ai-set-lines { padding: 0 0 4px; }

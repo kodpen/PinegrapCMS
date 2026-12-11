@@ -1542,6 +1542,7 @@
             lock.appendChild(icon('bi-lock-fill'));
             lock.title = accessLabel(item.access);
             thumb.appendChild(lock);
+            thumb.classList.add('has-lock');
         }
         if (this.isPicked(item)) {
             var tick = el('span', 'pg-picker-tick');

@@ -178,12 +178,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $back = $self;
 
     if ($action === 'settings') {
-        $done = pg_page_bundle_rename($bundle, $posted('name'));
+        // Checked whole first: a refused time must not leave the new name.
         $time = pg_page_bundle_time_from_form($posted('publish_at'));
+        $refusal = pg_page_bundle_settings_refusal($bundle, $posted('name'), $time, time());
+        $done = ($refusal !== '') ? array('ok' => false, 'error' => $refusal) : pg_page_bundle_rename($bundle, $posted('name'));
 
-        if ($done['ok'] && ($time < 0)) {
-            $done = array('ok' => false, 'error' => lang('The publish time is not a date and time.'));
-        } elseif ($done['ok'] && ($time !== (int) $bundle['publish_at'])) {
+        if ($done['ok'] && ($time !== (int) $bundle['publish_at'])) {
             $done = pg_page_bundle_set_time(pg_page_bundle_get($bundle['id']), $time, $user);
         }
 
@@ -294,7 +294,7 @@ if (!$bundle) {
 
     $output_list = $rows
         ? '<div class="table-responsive">
-                <table class="table table-sm mb-0 pg-card-table">
+                <table class="table table-sm mb-0 pg-card-table pg-card-table-fit">
                     <thead><tr><th>' . h(lang('Name')) . '</th><th class="d-none md:d-table-cell">' . h(lang('Status')) . '</th><th class="d-none md:d-table-cell">' . h(lang('Pages')) . '</th><th class="d-none md:d-table-cell">' . h(lang('Publish time')) . '</th><th class="d-none md:d-table-cell">' . h(lang('Changed')) . '</th></tr></thead>
                     <tbody>' . $rows . '</tbody>
                 </table>
@@ -388,7 +388,7 @@ foreach ($items as $item) {
 
 $output_items = $rows
     ? '<div class="table-responsive">
-            <table class="table table-sm mb-0 pg-card-table">
+            <table class="table table-sm mb-0 pg-card-table pg-card-table-fit">
                 <thead><tr><th>' . h(lang('Draft')) . '</th><th class="d-none md:d-table-cell">' . h(lang('On the site')) . '</th><th class="d-none md:d-table-cell">' . h(lang('Status')) . '</th><th class="d-none md:d-table-cell"></th></tr></thead>
                 <tbody>' . $rows . '</tbody>
             </table>
@@ -608,6 +608,16 @@ if ((int) $bundle['published_at'] > 0) {
                             <dd class="col-6 text-end mb-2">' . h($time_text($bundle['published_at'])) . (($person($bundle['published_by']) !== '') ? '<div class="small fg-secondary">' . h($person($bundle['published_by'])) . '</div>' : '') . '</dd>';
 }
 
+// Why the last publish stopped (a timed publish held back, a failure taken
+// back or left partly written): the bell line opens this screen for it.
+$failure = pg_page_bundle_screen_failure($bundle);
+$output_failure = $failure
+    ? '
+    <div class="alert theme-' . $failure['theme'] . ' my-3" role="status">
+        <i class="bi bi-exclamation-triangle me-3" aria-hidden="true"></i><span><strong>' . h($failure['title']) . '</strong><br><span class="text-break">' . h($failure['text']) . '</span></span>
+    </div>'
+    : '';
+
 $hint = $count_changed
     ? lang('A page marked "Changed since" was published on the site after its copy was made. Look at the copy again; when the bundle is published you choose for it: Replace anyway or Leave out.')
     : lang('The drafts of an open bundle stay drafts: they cannot be published alone, deleted or made a variant until the bundle is published or deleted, or the page is removed from it.');
@@ -615,7 +625,7 @@ $hint = $count_changed
 echo $shell() . '
 <main id="content" class="container-fluid">
     ' . $liveform->output_errors() . '
-    ' . $liveform->output_notices() . $output_share_made . '
+    ' . $liveform->output_notices() . $output_share_made . $output_failure . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
             <nav id="button_bar" class="pg-toolbar my-3" aria-label="' . h(lang('Button Bar')) . '">

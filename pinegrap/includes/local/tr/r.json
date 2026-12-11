@@ -319,6 +319,7 @@
     "Read your text out loud before you publish it. Wherever you run out of breath, the sentence is too long.": "Yayınlamadan önce metninizi yüksek sesle okuyun. Nefesinizin yetmediği yerde cümle fazla uzundur.",
     "Read {var:1}": "Okundu: {var:1}",
     "Read {{trigger.name}}, whose review date has come. Where its words are out of date, propose the corrected words. Then propose its next review date, six months from today.": "İnceleme tarihi gelen {{trigger.name}} sayfasını oku. Sözleri eskimişse düzeltilmiş hâlini öner. Sonra bugünden altı ay sonrasını bir sonraki inceleme tarihi olarak öner.",
+    "Read “{var:1}”: {var:2}": "“{var:1}” okundu: {var:2}",
     "Read, listen and learn wherever you are: your library card opens all of it.": "Nerede olursanız okuyun, dinleyin, öğrenin: kütüphane kartınız hepsini açar.",
     "Read-only": "Salt okunur",
     "Read-only reporting": "Salt okunur raporlama",

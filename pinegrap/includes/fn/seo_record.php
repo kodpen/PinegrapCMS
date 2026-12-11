@@ -768,9 +768,31 @@ function pg_seo_record_summary()
 }
 
 /**
+ * What Analyze HTML does with a record: audit it when the site map lists it,
+ * else clear its stored audit, as the next pass's clean-up would
+ * (pg_seo_record_clean()); a record made private after its audit would
+ * otherwise go on showing the earlier score. Pure.
+ *
+ * @param int $id  submitted form id
+ * @param array $public  pg_seo_record_public()
+ * @return string  'audit', 'clear' or 'none' (no record)
+ */
+function pg_seo_record_run_step($id, array $public)
+{
+    $id = (int) $id;
+
+    if ($id <= 0) {
+        return 'none';
+    }
+
+    return isset($public[$id]) ? 'audit' : 'clear';
+}
+
+/**
  * Audits one record now (the panel's Analyze HTML), if the site map lists
- * it: the same audit as the pass's, with its record page's speed. Needs
- * seo.php, seo_structure.php and seo_links.php loaded.
+ * it: the same audit as the pass's, with its record page's speed. A record
+ * it no longer lists loses its stored audit (pg_seo_record_run_step()).
+ * Needs seo.php, seo_structure.php and seo_links.php loaded.
  *
  * @param int $id  submitted form id
  * @return bool  false when the record is not public or could not be rendered
@@ -784,14 +806,38 @@ function pg_seo_record_run($id)
     }
 
     $public = pg_seo_record_public();
+    $step = pg_seo_record_run_step($id, $public);
 
-    if (!isset($public[$id])) {
+    if ($step === 'clear') {
+        pg_seo_record_delete(array($id));
+    }
+
+    if ($step !== 'audit') {
         return false;
     }
 
     $page_id = (int) $public[$id]['page_id'];
 
     return pg_seo_record_audit($id, $public[$id], pg_seo_speed_map('page', array($page_id)));
+}
+
+/**
+ * The line of a record's SEO panel while it has no score: why its record
+ * page could not render it, when the last audit recorded a render_failed
+ * finding (pg_seo_record_audit()), else when it will get one. Pure.
+ *
+ * @param array $issues  pg_seo_load_issues('record', $id)
+ * @return string  plain text
+ */
+function pg_seo_record_unscored_note(array $issues)
+{
+    foreach ($issues as $issue) {
+        if (($issue['code'] ?? '') === 'render_failed') {
+            return pg_seo_issue_label('render_failed', (int) ($issue['occurrences'] ?? 1), (string) ($issue['detail'] ?? ''));
+        }
+    }
+
+    return lang('A record gets its SEO score once it is public on its record page and listed in the site map.');
 }
 
 /**
@@ -813,7 +859,7 @@ function pg_seo_record_panel($id)
     return
         '<div class="mt-3 pg_seo_panel_wrap">
             <div class="form-text mb-0">
-                <span class="bi bi-hourglass-split me-1"></span>' . lang('A record gets its SEO score once it is public on its record page and listed in the site map.') . '
+                <span class="bi bi-hourglass-split me-1"></span>' . h(pg_seo_record_unscored_note(pg_seo_load_issues('record', (int) $id))) . '
             </div>
             ' . pg_seo_render_run_buttons('record', (int) $id) . '
         </div>';

@@ -37,3 +37,14 @@ function test_gift_card_log_code_short_code()
 	pg_assert_same('****', pg_gift_card_log_code('ABCD'));
 	pg_assert_same('****', pg_gift_card_log_code(''));
 }
+
+// A card an order issues is logged as one made by hand is: the order's
+// completion wrote the whole code into the Site Log, read by the
+// site_log:read API scope, the dashboard feed and the user screen.
+function test_gift_card_log_code_order_completion_masks_the_code()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/order_completion.php');
+
+	pg_assert_same(0, preg_match('/log_activity\([^;]*output_gift_card_code\(/', $source), 'a Site Log line of order completion prints the whole gift card code');
+	pg_assert_same(2, preg_match_all('/log_activity\([^;]*pg_gift_card_log_code\(\$code\)/', $source), 'both order completion log lines name the card by its last four characters');
+}

@@ -153,7 +153,8 @@ function test_shipping_method_form_cards_times()
 	pg_assert_contains('name="end_time" id="end_time" class="form-control" autocomplete="off" data-pg-datetime', $source, 'the end time has no maxlength');
 	pg_assert_false(strpos($source, '>h:mm AM/PM<') !== false, 'no hour format written into a time field\'s help');
 	pg_assert_contains('pg_shipping_method_form_time_help(TIME_FORMAT)', $source, 'the help follows the time format setting');
-	pg_assert_same(2, substr_count($source, '<div class="form-text">\' . $time_help . \'</div>'), 'under the cut-off times and the end of day');
+	pg_assert_same(1, substr_count($source, '<div class="form-text">\' . $time_help . \'</div>'), 'under the end of day');
+	pg_assert_contains("lang('On an available day the checkout stops offering this method at this time; empty is all day.') . ' ' . \$time_help", $source, 'the cut-off times say the hour format once');
 }
 
 function test_shipping_method_amount_cents()

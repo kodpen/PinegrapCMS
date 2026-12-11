@@ -297,3 +297,14 @@ function test_tax_zone_screens_leave_a_notice()
 	pg_assert_contains('pg_tax_zone_form_saved_warnings(', $edit, 'Save warns');
 	pg_assert_contains('pg_tax_zone_form_overlap_box(', $edit, 'Edit shows the overlap');
 }
+
+// Delete is formnovalidate, so the name box may hold anything when it is
+// pressed: the Site Log line and the tax_zone.deleted webhook name the zone
+// as stored, as the API's delete does, never the box's text.
+function test_tax_zone_delete_names_the_stored_zone()
+{
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_tax_zone.php');
+
+	pg_assert_same(0, substr_count($edit, "\$_POST['name']"), 'the delete never reads the name box');
+	pg_assert_contains("db_value(\"SELECT name FROM tax_zones WHERE id = '\" . \$id . \"'\")", $edit, 'the delete reads the stored name');
+}

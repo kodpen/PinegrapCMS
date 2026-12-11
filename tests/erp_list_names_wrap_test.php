@@ -57,7 +57,7 @@ function erp_list_names_wrap_pins()
 			'<td style="max-width:280px" class="text-break">\' . h((string) $row[\'account_title\']) . \'</td>',
 		),
 		'erp_quotes.php' => array(
-			'<td style="max-width:280px" class="text-break">\' . h((string) $row[\'account_title\']) . \'</td>',
+			'<td style="min-width:14rem;max-width:280px" class="text-break">\' . h((string) $row[\'account_title\']) . \'</td>',
 		),
 		'erp_stock.php' => array(
 			'#erp_stock_moves" data-pg-open>\' . h($name) . \'</a>\'',

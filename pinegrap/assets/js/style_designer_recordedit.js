@@ -141,7 +141,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         '.pg-re-pic.ph{background:rgba(22,27,34,.72)}' +
         'html.pg-re-side-w{padding-right:240px!important}' +
         'html.pg-re-side-w #pg-pv-hotspots{right:252px!important}' +
-        '#pg-re-side{position:fixed;z-index:2147483644;right:0;top:var(--pg-pva-h,40px);bottom:var(--pg-re-h,0px);width:240px;overflow:auto;padding:12px;background:#161b22;border-left:1px solid #30363d;color:#c9d1d9;font:12.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left;letter-spacing:normal}' +
+        '#pg-re-side{position:fixed;z-index:2147483644;right:0;top:var(--pg-pva-h,40px);bottom:var(--pg-re-h,0px);width:240px;overflow:auto;padding:12px;background:#161b22;border-left:1px solid #30363d;color:#c9d1d9;color-scheme:dark;font:12.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left;letter-spacing:normal}' +
         '#pg-re-side *{box-sizing:border-box}' +
         '#pg-re-side h2{margin:0 0 8px;font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#8c96a4}' +
         '#pg-re-side p{margin:0;color:#8b949e}' +
@@ -150,7 +150,10 @@ StyleDesigner.definePart('recordedit', function (K) {
         '.pg-re-fl.ch .pg-re-lb:after,.pg-re-fl.ch>label:after{content:"";width:7px;height:7px;border-radius:50%;background:#3ecf8e}' +
         '.pg-re-fl input[type=text],.pg-re-fl input[type=date],.pg-re-fl select,.pg-re-fl textarea,.pg-re-rt{display:block;width:100%;min-height:30px;padding:4px 8px;border-radius:7px;border:1px solid #30363d;background:#0d1117;color:#e6edf3;font:inherit}' +
         '.pg-re-fl textarea{min-height:64px;resize:vertical}' +
-        '.pg-re-rt{min-height:80px;max-height:240px;overflow:auto}.pg-re-rt p{margin:0 0 .5em}' +
+        '.pg-re-rt{min-height:80px;max-height:240px;overflow:auto}' +
+        // The panel's own lines are muted; a formatted text's paragraphs are
+        // the record's words and keep the box's colour.
+        '#pg-re-side .pg-re-rt p{margin:0 0 .5em;color:inherit}' +
         '.pg-re-fl input:focus,.pg-re-fl select:focus,.pg-re-fl textarea:focus,.pg-re-rt:focus{outline:2px solid #58a6ff;outline-offset:0}' +
         '.pg-re-fl.bad input,.pg-re-fl.bad select,.pg-re-fl.bad textarea,.pg-re-fl.bad .pg-re-rt,.pg-re-fl.bad .pg-re-cks{border-color:#f85149}' +
         '.pg-re-err{margin-top:4px;color:#ff7b72;font-size:12px}' +
@@ -220,6 +223,9 @@ StyleDesigner.definePart('recordedit', function (K) {
 
     function pictureUrl(name) {
         if (!name) return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"><rect width="4" height="3" fill="#e5e7eb"/></svg>');
+        // A picture kept as an address (a template's sample record, an
+        // import) is drawn from that address, as the site draws it.
+        if (/^(https?:)?\/\//i.test(String(name)) || String(name).charAt(0) === '/') return String(name);
         return (window.OUTPUT_PATH || '/') + encodeURIComponent(String(name)).replace(/%2F/g, '/');
     }
 
@@ -879,7 +885,7 @@ StyleDesigner.definePart('recordedit', function (K) {
     function footHtml() {
         var list = counted(), n = list.length, busy = R.mode === 'saving';
         var save = '<button type="button" class="pg-re-b p" data-re-act="save"' + (busy || !n ? ' disabled' : '') + '>' + esc(busy ? _sdT('Saving…') : _sdT('Save to the record')) + '</button>';
-        var discard = '<button type="button" class="pg-re-b" data-re-act="discard"' + (busy ? ' disabled' : '') + '>' + esc(_sdT('Discard')) + '</button>';
+        var discard = '<button type="button" class="pg-re-b" data-re-act="discard"' + (busy ? ' disabled' : '') + '>' + esc(_sdT('Discard the changes')) + '</button>';
         if (R.mode === 'ask') {
             return '<div class="pg-re-r"><i class="pg-re-d warn"></i><span>' + esc(n === 1 ? _sdT('Save your change to {var:1} first?', [title()]) : _sdT('Save your {var:1} changes to {var:2} first?', [n, title()])) + '</span>' +
                 '<button type="button" class="pg-re-b" data-re-act="keep">' + esc(_sdT('Keep editing')) + '</button>' + discard + save + '</div>';
@@ -925,7 +931,11 @@ StyleDesigner.definePart('recordedit', function (K) {
         }
         if (!el) { el = d.createElement('div'); el.id = 'pg-re-foot'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', _sdT('Changes to the record')); d.body.appendChild(el); }
         el.className = R.mode;
-        el.innerHTML = footHtml();
+        // Written again only when it changes: a panel field's change event
+        // and a frame's focus-out (both on the mousedown of a click on the
+        // bar) redraw it, and a new button under the pointer takes no click.
+        var h = footHtml();
+        if (el._pgReH !== h) { el.innerHTML = h; el._pgReH = h; }
         d.documentElement.style.setProperty('--pg-re-h', el.offsetHeight + 'px');
     }
 

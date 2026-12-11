@@ -83,7 +83,8 @@ foreach ($_REQUEST as $key => $value) {
 // meanwhile (pg_submitted_form_list_advanced_toggle()).
 $_SESSION['software']['forms']['view_submitted_forms'] = pg_submitted_form_list_advanced_toggle(
     (array) ($_SESSION['software']['forms']['view_submitted_forms'] ?? array()),
-    (isset($_REQUEST['advanced_filters']) && is_string($_REQUEST['advanced_filters'])) ? $_REQUEST['advanced_filters'] : null
+    (isset($_REQUEST['advanced_filters']) && is_string($_REQUEST['advanced_filters'])) ? $_REQUEST['advanced_filters'] : null,
+    isset($_REQUEST['custom_forms'])
 );
 
 // The list's filters, its folder rule and its rows are shared with the list

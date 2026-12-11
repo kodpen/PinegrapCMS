@@ -216,6 +216,29 @@ function test_wishlist_widget_can_add()
 	pg_assert_same('', $v['__out_of_stock_label'], 'backorder: no label');
 }
 
+// A donation whose amount the visitor types (no price) gets no Add to Cart,
+// the catalog card's rule; it is in stock, so no Out of stock label. A
+// donation with a price is added as any product.
+function test_wishlist_widget_can_add_open_amount_donation()
+{
+	$open = wishlist_widget_test_row(29, array('selection_type' => 'donation', 'price' => 0));
+	pg_assert_false(pg_wishlist_widget_can_add($open), 'open-amount donation');
+	pg_assert_true(pg_wishlist_widget_in_stock($open), 'in stock all the same');
+
+	$v = pg_wishlist_widget_row_values($open, wishlist_widget_test_ctx());
+	pg_assert_same('', $v['__out_of_stock_label'], 'no Out of stock label');
+
+	$flags = pg_wishlist_widget_row_flags($open, wishlist_widget_test_ctx());
+	pg_assert_true($flags['item_in_stock'], 'the in-stock flag holds');
+
+	pg_assert_true(pg_wishlist_widget_can_add(wishlist_widget_test_row(30, array('selection_type' => 'donation', 'price' => 2500))), 'fixed-amount donation');
+	pg_assert_true(pg_wishlist_widget_can_add(wishlist_widget_test_row(31, array('selection_type' => 'checkbox', 'price' => 0))), 'a free product');
+
+	$source = wishlist_widget_test_function_source('_render_system_widget_wishlist');
+	pg_assert_contains('products.selection_type', $source, 'the rows read the selection type');
+	pg_assert_contains("'wishlist_add_to_cart' => pg_wishlist_widget_can_add(\$row)", wishlist_widget_test_function_source('pg_wishlist_widget_html'), 'the button follows the rule');
+}
+
 // The widget's flags and a row's.
 function test_wishlist_widget_flags()
 {

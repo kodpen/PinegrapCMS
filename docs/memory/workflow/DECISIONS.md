@@ -389,9 +389,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-21.md: Panel transitions are light (2026-11-03, #6080)
 - decisions-made-product-21.md: Panel pages may enter the back/forward cache (2026-11-03, #6081)
 - decisions-made-product-21.md: WebP at the own address behind a CDN nobody confirmed (2026-11-03, #6144)
-- decisions-made-product-210.md: May an AI app connected by sign-in make a voice message? (owner, 2026-12-12, agent channel poll 105, message 1654)
-- decisions-made-product-211.md: May the ease round change the Product screen? (owner, 2026-12-12, agent channel poll 103, message 1650)
-- decisions-made-product-211.md: Is there a right for orders alone? (owner, 2026-12-12, agent channel poll 104, message 1651)
+- decisions-made-product-210.md: May an AI app connected by sign-in make a voice message? (owner, 2026-12-11, agent channel poll 105, message 1654)
+- decisions-made-product-211.md: May the ease round change the Product screen? (owner, 2026-12-11, agent channel poll 103, message 1650)
+- decisions-made-product-211.md: Is there a right for orders alone? (owner, 2026-12-11, agent channel poll 104, message 1651)
+- decisions-made-product-212.md: Does a cancelled order still mail its gift card? (owner, 2026-12-11, agent channel poll 108, message 1686)
+- decisions-made-product-212.md: What did the architect settle around it?
 - decisions-made-product-22.md: DataTables leaves the panel; a Pinegrap table driver replaces it (2026-11-03)
 - decisions-made-product-22.md: How a list behaves under the driver (owner, 2026-11-03, `ui/list-table-rollout.md`)
 - decisions-made-product-23.md: Page cache: a page with both an experiment and audience conditions (#6238, architect, 2026-11-03)
@@ -1031,6 +1033,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-66.md: When does a deleted message leave a line? (owner, 2026-12-09, his direct word to the architect)
 - decisions-made-workspace-66.md: What changes in the # list and for Ctrl+F? (owner, 2026-12-09, his direct word)
 - decisions-made-workspace-67.md: Who may be asked in a channel shared with a guest? (owner, 2026-12-09, his direct word to the architect)
+- decisions-made-workspace-68.md: Are a card's cover and labels reached from the card? (owner, 2026-12-11, agent channel poll 107, message 1668)
+- decisions-made-workspace-69.md: Is the task window built again? (owner, 2026-12-12, agent channel poll 109, message 1695)
 - decisions-made-workspace-7.md: How is an agent keyed, and what is a channel's memory? (owner, 2026-11-06)
 - decisions-made-workspace-7.md: May an agent edit or delete its messages in an agent channel?
 - decisions-made-workspace-7.md: How far may an unattended flow act in an agent's name?
@@ -1149,6 +1153,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/gift-card-part-owed.md: How an order's gift card part is counted (architect 2026-11-17, #10259, #10260): the cards gave SUM(applied_gift_cards.amount); a return gave back order_refunds rows of type return_gift_card
 - commerce/guest-shipment-lookup-limits.md: Guest parcel lookup limits: 10 lookups/hour per visitor address (shiplookup) and 10 failed lookups/day per e-mail (shipmail, #13862) in waf_rate, 429 + Retry-After, logging, exemptions
 - commerce/kvkk-notice-switch.md: The KVKK notice's own switch (Show the KVKK notice, config_text ecommerce_kvkk_enabled, step 11.0.271): checkout and sign-up follow it, apart from Legal documents
+- commerce/list-add-to-cart-open-amount-donation.md: Which products a list (catalog card, Favourites row) offers Add to Cart for: not out of stock, not an open-amount donation; catalog_detail.php writes no donation line of 0 (#15076, PR #15087)
 - commerce/market-currency-change.md: A market's currency change refused while products carry a fixed price in it (PR #12396, bug #12365): the check, the drawer's error, the two ways out, nothing converted or dropped
 - commerce/market-currency-whole-units.md: A market cart in a currency without decimals (JPY, KRW, ...) rounds every amount of the order total to whole units; storage stays in hundredths
 - commerce/marketplace-amazon.md: Amazon marketplace (Connections › Amazon, Marketplace Products): its lasting rules, what the base gained for the next marketplace, which amazon-*.md holds what, what registering asks
@@ -1163,7 +1168,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/markets-overview.md: Markets and an order's charged currency, the map: Markets screen, prices, cart, payments, invoice and feed in the buyer's currency; the binding rules and what is not built
 - commerce/merchant-center-push.md: Per-product push to Google Merchant Center on the outbound marketplace layer (#4389, #4423): managed provider, mapping from the feed, queue, supplemental source
 - commerce/n11-warehouse.md: Products n11 ships from its own warehouse (n11depom): read into the catalogue with sender=ALL and marked, their stock never pushed, their orders not pulled
+- commerce/order-cancel-gift-card-email.md: A cancelled order pauses the unsent e-mail of each gift card it expires (gift_cards.email_campaign_id, status paused); restoring the order makes it ready again; old cards (0) untouched
 - commerce/order-cancel-stock.md: A cancel's stock put-back and a restore's take again: $put_stock_back and its default, the callers, the cancel box's switch, the list's confirms, Restore, the API, Paraşüt
+- commerce/order-legal-documents-install.md: Which new sites start with the checkout legal documents on: the language chosen at the installation, on every path (template, "later", classic sample site, command line); backup and upgrade off
 - commerce/order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status()
 - commerce/order-report-ready-reports.md: Ready reports: the registry in includes/fn/ready_reports.php, view_order_report.php?ready=<key> opening one as a new unsaved report, sales by region counted as the Sales map card counts (#8691)
 - commerce/order-returns-api-timing.md: Returns over the API and the customer's timing rules (owner 2026-10-24): staff-like by default, customer_rules and its 409s, repeat before timing, OrderReturn.withdrawal, pg_return_timing()
@@ -2040,6 +2047,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-calendar-write.md: A person's Workspace tasks written to their own Google or Outlook calendar (calendar_sync.php, #4387, #4420): app-made calendar, derived ids, sealed state per person, the hourly job
 - workspace/workspace-cards-of-a-kind.md: Workspace cards of a kind without the coloured left bar (SS2): icon tile and tone per card, the pin and open items strips, the guest page's quote lines
 - workspace/workspace-channel-board-automations.md: The Automations part of a channel's Board tab (BM5): the toolbar button and its count, a column's rule line, the drawer of Switch rows, a rule asking its answer, the last runs
+- workspace/workspace-channel-board-done-figure.md: Board tab: "Done in the last 7 days" pressed in By person, By date or By label shows its finished tasks (#14997, PR #15054); By date draws one Done column
 - workspace/workspace-channel-board-tab.md: A channel's one Board tab (BM1 #11555, BM2): Board, List and Timeline views, tasks only, four groupings, the toolbar and its "⋯" menu, the kept view, ?view=, a room without it
 - workspace/workspace-channel-cards-drawing.md: Drawing of a channel's message cards on the real screen (2026-12-08, phone 360 px): one shell, a tinted round tile, the warning inside the e-mail card, the status pill, soft poll options
 - workspace/workspace-channel-cards.md: A channel's e-mail, poll, approval and task cards since WC1: the shared .ws-card shell, head and foot, the e-mail status pill, each card's foot buttons, the checklist line

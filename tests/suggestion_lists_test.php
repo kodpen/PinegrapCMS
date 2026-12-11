@@ -44,7 +44,7 @@ function test_suggestion_lists_product_bundle()
 	pg_assert_contains("status.setAttribute('role', 'status');", $js, 'the script creates a status line');
 	pg_assert_contains("search.setAttribute('aria-controls', results.id);", $js, 'the search box names its list');
 	pg_assert_contains("document.querySelector('script[data-pg-no-results-label]')", $js, 'the empty text is the translated one from the fields script tag');
-	pg_assert_contains("if (!results.querySelector('button')) {", $js, 'an answer with nothing to pick says so');
+	pg_assert_contains("if (!results.firstChild) {", $js, 'an answer with nothing to show says so');
 	pg_assert_contains('.catch(function () {', $js, 'a failed request is not silent');
 	pg_assert_false(strpos($js, '.catch(clearResults);') !== false, 'a failed request no longer just empties the list');
 	pg_assert_contains("announce(productLabel(product) + ', ' + quantityWord() + ': ' + quantity.value);", $js, 'raising a quantity is announced');

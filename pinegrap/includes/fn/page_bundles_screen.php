@@ -313,3 +313,65 @@ function pg_page_bundle_screen_outcome($action, $done)
 
     return array('ok' => false, 'text' => ($error !== '') ? $error : lang('The bundle cannot make that change now.'));
 }
+
+/**
+ * Why the bundle's last publish stopped, for the alert above its pages: the
+ * reason a timed publish held back or a failure wrote on the bundle
+ * (failed_reason), as the bell line that links here names it. Only while the
+ * bundle still holds drafts; a new publish attempt clears it. Pure.
+ *
+ * @param array $bundle status, failed_reason
+ * @return array|null theme, title, text
+ */
+function pg_page_bundle_screen_failure($bundle)
+{
+    $status = isset($bundle['status']) ? (string) $bundle['status'] : '';
+    $reason = isset($bundle['failed_reason']) ? trim((string) $bundle['failed_reason']) : '';
+
+    if (($reason === '') || !pg_page_bundle_holds($status)) {
+        return null;
+    }
+
+    $partial = ($status === 'partial');
+
+    return array(
+        'theme' => $partial ? 'danger' : 'warning',
+        'title' => $partial ? lang('Release bundle partly published') : lang('Release bundle not published'),
+        'text' => $reason,
+    );
+}
+
+/**
+ * The refusal of a Bundle settings save, '' when it may be written: checked
+ * whole before the name or the time is written, so a refused save changes
+ * nothing. A time left as it was is no change, even once it has passed
+ * (the job has not run yet). Pure.
+ *
+ * @param array  $bundle status, publish_at
+ * @param string $name   as posted
+ * @param int    $time   pg_page_bundle_time_from_form()
+ * @param int    $now
+ * @return string
+ */
+function pg_page_bundle_settings_refusal($bundle, $name, $time, $now)
+{
+    if (!pg_page_bundle_may_change(isset($bundle['status']) ? $bundle['status'] : '')) {
+        return lang('A published bundle cannot be changed.');
+    }
+
+    if (pg_page_bundle_clean_name($name) === '') {
+        return lang('Give the bundle a name of up to 100 characters.');
+    }
+
+    $time = (int) $time;
+
+    if ($time < 0) {
+        return lang('The publish time is not a date and time.');
+    }
+
+    if (($time > 0) && ($time !== (int) $bundle['publish_at']) && ($time <= (int) $now)) {
+        return lang('The publish time must be in the future.');
+    }
+
+    return '';
+}
