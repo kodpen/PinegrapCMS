@@ -12644,6 +12644,7 @@
     "Total — without the surcharge (currency)": "Toplam — sürşarjsız (₺)",
     "Totals": "Toplamlar",
     "Totals Card": "Toplamlar Kartı",
+    "Totals are in {var:1}, returns taken off; cancelled documents are listed and left out.": "Toplamlar {var:1} cinsindendir, iadeler düşülür; iptal edilen belgeler listelenir ve toplama katılmaz.",
     "Totals by month, by product and by region from the same table, in a few clicks.": "Aynı tablodan aya, ürüne ve bölgeye göre toplamlar, birkaç tıklamayla.",
     "Totals over": "Toplamların kapsamı",
     "Touch": "Dokunma",
