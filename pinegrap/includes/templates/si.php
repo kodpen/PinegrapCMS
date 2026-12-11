@@ -20,7 +20,7 @@ if (!defined('PG_INIT_LOADED')) {
 
 <nav id="header" class="navbar sticky-top rounded-0 navbar-expand border-bottom shadow-sm bg-body">
     <div class="container-fluid">
-        <span class="navbar-text me-auto" ><?=lang(array('string'=>'Site Info' ))?></span>
+        <span class="navbar-text me-auto" ><?=lang('System Info')?></span>
         <ul class="navbar-nav ms-auto">
             <li class="nav-item pg-menu-wrap no-popover"  title="<?=lang('Software Theme')?>">
                 <button class="nav-link nav-link-sm position-relative pg-menu-caret d-none" data-bs-toggle="menu" data-bs-placement="bottom-end" id="bd-theme" type="button"><span class="bi bi-circle-half"></span></button>
@@ -42,7 +42,7 @@ if (!defined('PG_INIT_LOADED')) {
     <div class="site_info row row-cols-1 md:row-cols-2 g-7 my-7">
         <div class="col">
             <div class="card my-7 h-100">
-                <div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
+                <div class="card-header bg-reset border-0 pg-title-section">
                     <?=lang('General')?>
                 </div>
                 <div class="card-body">
@@ -82,7 +82,7 @@ if (!defined('PG_INIT_LOADED')) {
         </div>
         <div class="col">
             <div class="card my-7 h-100">
-                <div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
+                <div class="card-header bg-reset border-0 pg-title-section">
                     <?=lang('Server')?>
                 </div>
                 <div class="card-body">
@@ -118,7 +118,7 @@ if (!defined('PG_INIT_LOADED')) {
     <div class="row my-7">
         <div class="col-12">
             <div class="card my-7">
-                <div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
+                <div class="card-header bg-reset border-0 pg-title-section">
                     <?=lang('PHP')?>
                 </div>
                 <div class="card-body">
