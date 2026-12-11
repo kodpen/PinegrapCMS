@@ -28,6 +28,16 @@ if (!$_POST) {
     // get items for table
     $items = get_items_that_can_be_featured_and_new();
 
+    // The view, search and page come from the address and are drawn on the
+    // server: only one page of rows is drawn and posted, so a store with
+    // thousands of products opens fast and a save never posts more fields
+    // than max_input_vars takes (the save changes only the rows posted).
+    $view = pg_featured_new_view_params($_GET);
+    $visible_rows = pg_featured_new_visible_rows($items, $view['show'], $view['query']);
+    $view_page = pg_featured_new_page($items, $visible_rows, $view['page'], 100);
+    $view['page'] = $view_page['page'];
+    $view_url = 'edit_featured_and_new_items.php';
+
     // Fill the boxes from the database unless the form came back with an
     // error: after a save they show what was stored, not what was typed.
     $prefill = !$liveform->check_form_errors();
@@ -40,11 +50,9 @@ if (!$_POST) {
     $output_phone_label_order = '<span class="pg-field-label sm:d-none" aria-hidden="true">' . h(lang('Featured Order')) . '</span>';
     $output_phone_label_date = '<span class="pg-field-label sm:d-none" aria-hidden="true">' . h(lang('New on Date')) . '</span>';
 
-    // The groups above each row, for the search and the Featured / New view.
-    $row_groups = pg_featured_new_row_groups($items);
-
-    // loop through all items in order to output rows
-    foreach ($items as $item_index => $item) {
+    // loop through the page's rows in order to output them
+    foreach ($view_page['rows'] as $item_index) {
+        $item = $items[$item_index];
 
         // If this item is enabled, then use green color for name and short description.
         if ($item['enabled'] == 1) {
@@ -93,17 +101,11 @@ if (!$_POST) {
         if ($item['parent_product_group_id'] != 0) {
             $output_featured_sort_order_field = $liveform->output_field(array('type'=>'text', 'class'=>'pg-input pg-input-sm text-end pg-fn-order', 'name'=>$featured_sort_order_field_name, 'aria-label' => lang(array('string' => 'Featured Order of {var:1}', 'vars' => $item_label)), 'size'=>'5', 'maxlength'=>'5', 'inputmode'=>'numeric','data-inputmask-alias'=>'integer','data-inputmask-placeholder'=>'0', 'data-pg-fn-order' => ''));
             $output_new_date_field =
-                $liveform->output_field(array('type'=>'text', 'id' => $new_date_field_name, 'name'=>$new_date_field_name, 'aria-label' => lang(array('string' => 'New on Date of {var:1}', 'vars' => $item_label)), 'size'=>'10', 'maxlength'=>'10','class'=>'pg-input pg-input-sm pg-fn-date', 'data-pg-date' => '', 'data-pg-fn-new' => '')) . pg_fields_script();
+                $liveform->output_field(array('type'=>'text', 'id' => $new_date_field_name, 'name'=>$new_date_field_name, 'aria-label' => lang(array('string' => 'New on Date of {var:1}', 'vars' => $item_label)), 'size'=>'10', 'maxlength'=>'10','class'=>'pg-input pg-input-sm pg-fn-date', 'data-pg-date' => '', 'data-pg-fn-new' => ''));
         }
 
-        // What the search reads, and the groups the row is shown with.
-        $output_row_data =
-            ' data-pg-fn-text="' . h(mb_strtolower((string) $item_label, 'UTF-8')) . '"'
-            . ' data-pg-fn-groups="' . h(implode(' ', $row_groups[$item_index] ?? array())) . '"'
-            . (($item['type'] == 'product group') ? ' data-pg-fn-group="' . (int) $item['id'] . '"' : '');
-
         $output_item_rows .=
-            '<tr' . $output_row_data . '>
+            '<tr>
                 <td' . $output_padding . ' class="align-middle text-break ' . $status_class . '">' . $output_name . $output_status . '</td>
                 <td class="align-middle">' . (($output_featured_sort_order_field !== '') ? $output_phone_label_order : '') . $output_featured_sort_order_field . '</td>
                 <td class="align-middle">' . (($output_new_date_field !== '') ? $output_phone_label_date : '') . $output_new_date_field . '</td>
@@ -141,9 +143,79 @@ if (!$_POST) {
                                     </div>
                                 </div>';
 
+    // The All / Featured / New segments are links: each keeps the search
+    // and opens the view's first page. The counts are the stored rows.
+    $output_segments = '';
+    foreach (array(
+        'all' => array(lang('All'), ''),
+        'featured' => array(lang('Featured'), pg_format_number($counts['featured'], 0)),
+        'new' => array(lang('New'), pg_format_number($counts['new'], 0)),
+    ) as $segment_show => $segment) {
+        $segment_on = ($segment_show === $view['show']);
+        $output_segments .= '<a class="pg-seg-item' . ($segment_on ? ' is-active' : '') . '" href="' . h($view_url . pg_featured_new_view_query(array('show' => $segment_show, 'query' => $view['query']), 1)) . '"' . ($segment_on ? ' aria-current="page"' : '') . ' data-pg-fn-leave>'
+            . h($segment[0]) . (($segment[1] !== '') ? ' <span class="pg-seg-count">' . $segment[1] . '</span>' : '') . '</a>';
+    }
+
+    // With no product or group yet, every view says so; otherwise an empty
+    // view or search says what to do.
+    $output_empty = '';
+    if ($counts['product_groups'] + $counts['products'] === 0) {
+        $output_empty = lang('No product or group yet. Add products in Products, then feature them here.');
+    } elseif (!$view_page['rows']) {
+        if ($view['query'] !== '') {
+            $output_empty = lang('No items match your search.');
+        } elseif ($view['show'] === 'featured') {
+            $output_empty = lang('No item is featured yet. Choose All and type a number in Featured Order.');
+        } else {
+            $output_empty = lang('No item has a New on Date yet.');
+        }
+    }
+
+    // Rows "1–100 of 5,000" and Previous / Next, when there is more than a page.
+    $output_pager = '';
+    if ($view_page['pages'] > 1) {
+        $pager_link = function ($page, $label, $icon, $enabled) use ($view, $view_url) {
+            if (!$enabled) {
+                return '<span class="pg-icon-button pg-icon-button-sm disabled" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>';
+            }
+            return '<a class="pg-icon-button pg-icon-button-sm" href="' . h($view_url . pg_featured_new_view_query($view, $page)) . '" aria-label="' . h($label) . '" title="' . h($label) . '" data-pg-fn-leave><i class="bi ' . $icon . '" aria-hidden="true"></i></a>';
+        };
+        $output_pager = '
+                                <nav class="card-body d-flex align-items-center justify-content-end gap-2 py-3" aria-label="' . h(lang('Pages')) . '">
+                                    <span class="pg-text-meta me-1">' . h(lang(array('string' => '{var:1}–{var:2} of {var:3}', 'vars' => array(pg_format_number($view_page['first'], 0), pg_format_number($view_page['last'], 0), pg_format_number($view_page['total'], 0))))) . '</span>
+                                    ' . $pager_link($view_page['page'] - 1, lang('Previous page'), 'bi-chevron-left', $view_page['page'] > 1) . '
+                                    ' . $pager_link($view_page['page'] + 1, lang('Next page'), 'bi-chevron-right', $view_page['page'] < $view_page['pages']) . '
+                                </nav>';
+    }
+
+    if ($output_empty !== '') {
+        $output_rows_part = '
+                                <div class="card-body pt-0">
+                                    <div class="pg-card-inner"><div class="ws-empty py-5" role="status"><i class="bi bi-stars" aria-hidden="true"></i>' . h($output_empty) . '</div></div>
+                                </div>';
+    } else {
+        $output_rows_part = '
+                                <div class="card-body p-0 position-relative">
+                                    <div class="table-responsive">
+                                    <table class="table table-hover pg-fn-table">
+                                        <thead>
+                                            <tr>
+                                                <th>' . lang('Item') . '</th>
+                                                <th>' . lang('Featured Order') . '</th>
+                                                <th>' . lang('New on Date') . '</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="pg_fn_rows">' . $output_item_rows . '</tbody>
+                                    </table>
+                                    </div>
+                                </div>' . $output_pager . pg_fields_script();
+    }
+
     // output product group tree screen; the rows are a plain table, not a
-    // paged list: paging, search and column visibility take the rows and columns
-    // they hide out of the form, and the save clears every item whose boxes were not posted
+    // list on the list table driver: its search and column visibility take
+    // the rows and columns they hide out of the form. The view, search and
+    // page are drawn on the server, and the save changes only the rows whose
+    // boxes were posted, so the rows of other pages keep what they have.
     echo
     pg_page_shell([
         'title'=> lang('Edit Featured & New Items'),
@@ -160,7 +232,8 @@ if (!$_POST) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
-                <form name="form"  action="edit_featured_and_new_items.php" method="post">
+                <form id="pg_fn_filter" action="edit_featured_and_new_items.php" method="get" role="search" data-pg-fn-leave><input type="hidden" form="pg_fn_filter" name="show" value="' . h($view['show']) . '"></form>
+                <form name="form"  action="' . h($view_url . pg_featured_new_view_query($view)) . '" method="post" id="pg_fn_form" data-pg-fn-confirm="' . h(lang('Leave without saving the boxes you changed?')) . '">
                     ' . get_token_field() . '
                     <div class="row">
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
@@ -171,29 +244,10 @@ if (!$_POST) {
                                 <div class="card-body pt-0 pb-4">
                                     <p class="form-text mt-0 mb-4" id="pg_fn_help">' . h(lang('To feature an item, type its place in Featured Order: 1 comes first. Clear the box to take it off the list.')) . '</p>
                                     <div class="d-flex flex-wrap align-items-center gap-3">
-                                        <label class="pg-input pg-input-sm pg-fn-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" id="pg_fn_search" placeholder="' . h(lang('Find a product or group')) . '" aria-label="' . h(lang('Find a product or group')) . '" aria-controls="pg_fn_rows" autocomplete="off"></label>
-                                        <span class="pg-seg" role="group" aria-label="' . h(lang('Show')) . '">
-                                            <button type="button" class="pg-seg-item" aria-pressed="true" data-pg-fn-show="all">' . h(lang('All')) . '</button>
-                                            <button type="button" class="pg-seg-item" aria-pressed="false" data-pg-fn-show="featured">' . h(lang('Featured')) . ' <span class="pg-seg-count" data-pg-fn-count="featured">' . pg_format_number($counts['featured'], 0) . '</span></button>
-                                            <button type="button" class="pg-seg-item" aria-pressed="false" data-pg-fn-show="new">' . h(lang('New')) . ' <span class="pg-seg-count" data-pg-fn-count="new">' . pg_format_number($counts['new'], 0) . '</span></button>
-                                        </span>
+                                        <label class="pg-input pg-input-sm pg-fn-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" form="pg_fn_filter" name="query" id="pg_fn_search" value="' . h($view['query']) . '" placeholder="' . h(lang('Find a product or group')) . '" aria-label="' . h(lang('Find a product or group')) . '" autocomplete="off"></label>
+                                        <span class="pg-seg" role="group" aria-label="' . h(lang('Show')) . '">' . $output_segments . '</span>
                                     </div>
-                                    <p class="form-text mt-4 mb-0" id="pg_fn_none" role="status" hidden data-pg-fn-none-search="' . h(lang('No items match your search.')) . '" data-pg-fn-none-featured="' . h(lang('No item is featured yet. Choose All and type a number in Featured Order.')) . '" data-pg-fn-none-new="' . h(lang('No item has a New on Date yet.')) . '"></p>
-                                </div>
-                                <div class="card-body p-0 position-relative">
-                                    <div class="table-responsive">
-                                    <table class="table table-hover pg-fn-table">
-                                        <thead>
-                                            <tr>
-                                                <th>' . lang('Item') . '</th>
-                                                <th>' . lang('Featured Order') . '</th>
-                                                <th>' . lang('New on Date') . '</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="pg_fn_rows">' . $output_item_rows . '</tbody>
-                                    </table>
-                                    </div>
-                                </div>
+                                </div>' . $output_rows_part . '
                             </div>
                         </div>
                         <div class="col-12 lg:col-4 2xl:col-3 order-2">
@@ -226,13 +280,17 @@ if (!$_POST) {
     // If the max_input_vars_test hidden field is not in the post data then that means the post data was truncated,
     // so output error. This can happen because of max_input_vars (i.e. php.ini
     // setting added in PHP v5.3.9 and often backported to earlier versions).
-    // This can happen when there is a large number of products (e.g. 1,000+).
+    // The screen posts one page of rows (100), so this should not happen
+    // any more; the guard stays for a server with a very low limit.
     // The default value for max_input_vars is 1,000.
     if (isset($_POST['max_input_vars_test']) == FALSE) {
         output_error(lang('Sorry, the server did not accept the form that you submitted. We recommend that you ask the server administrator to check the max_input_vars PHP setting in the php.ini file.  We recommend that it be set to a number that is at least double the number of Products that the site will contain.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
     
     $liveform->add_fields_to_session();
+
+    // The view, search and page the form was posted from, to go back to.
+    $view_query = pg_featured_new_view_query(pg_featured_new_view_params($_GET));
     
     // get all items that can be featured and new
     $items = get_items_that_can_be_featured_and_new();
@@ -275,7 +333,7 @@ if (!$_POST) {
     
     // if there is an error, forward user back to the form
     if ($liveform->check_form_errors() == true) {
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_featured_and_new_items.php');
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_featured_and_new_items.php' . $view_query);
         exit();
     }
     
@@ -360,7 +418,7 @@ if (!$_POST) {
     $liveform->add_notice($confirmation_message);
 
     // forward user to send to
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_featured_and_new_items.php');
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_featured_and_new_items.php' . $view_query);
 }
 
 function get_items_that_can_be_featured_and_new($parent_product_group_id = 0, $level = 0)
