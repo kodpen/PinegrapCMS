@@ -172,6 +172,17 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
             $line['n'] = isset($result['places']) && is_array($result['places']) ? count($result['places']) : 0;
             break;
 
+        case 'find_components':
+            $line['kind'] = 'parts';
+            $line['where'] = '';
+            $line['q'] = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($args['words'] ?? ''))), 0, 60);
+
+            foreach (array('blocks', 'components', 'library') as $key) {
+                $line['n'] += (isset($result[$key]) && is_array($result[$key])) ? count($result[$key]) : 0;
+            }
+
+            break;
+
         default:
             if (!in_array($name, pg_design_ai_tool_names(), true)) {
                 return null;
@@ -531,6 +542,8 @@ function pg_design_ai_work_present($lines)
         'page_rewrite' => lang('Rewrote the page'),
         'page_details'   => lang('Wrote the page\'s details'),
         'design_details' => lang('Wrote the design\'s details'),
+        'replace_text_many' => lang('Replaced words'),
+        'place_component'   => lang('Placed a component'),
     );
     $out = array();
 
@@ -556,6 +569,11 @@ function pg_design_ai_work_present($lines)
             case 'find':
                 $what = lang(array('string' => 'Searched for “{var:1}”', 'vars' => (string) ($line['q'] ?? '')));
                 $result = lang(array('string' => '{var:1} places', 'vars' => $n));
+                break;
+
+            case 'parts':
+                $what = ((string) ($line['q'] ?? '') === '') ? lang('Looked for ready parts') : lang(array('string' => 'Looked for ready parts: “{var:1}”', 'vars' => (string) $line['q']));
+                $result = lang(array('string' => '{var:1} found', 'vars' => $n));
                 break;
 
             case 'proposed':

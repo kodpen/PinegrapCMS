@@ -105940,6 +105940,37 @@ const StyleDesigner = (function () {
                 saveState();
                 _replaceTreeWithPrefetch(newTree, { selectedNodeId: selectId || null });
             },
+            // The palette blocks and My library entries an applied proposal
+            // places (pg_design_ai_place_op()): each built as the palette
+            // builds it and put before its sibling, else last in its
+            // parent, else last on the page, inside the Apply's undo step.
+            // Answers how many could not be built.
+            place: function (list) {
+                var jobs = (list || []).map(function (it) {
+                    var made = (it.kind === 'library')
+                        ? _sdPartCall('mylibrary', 'place', [it.id]).catch(function () { return null; })
+                        : Promise.resolve(it.kind === 'block' ? createFromPalette('component', { componentType: String(it.id) }) : null);
+                    return made.then(function (node) { return { it: it, node: node }; });
+                });
+                return Promise.all(jobs).then(function (done) {
+                    var missed = 0;
+                    done.forEach(function (d) {
+                        if (!d.node || !tree) { missed++; return; }
+                        var parent = (d.it.parent && findNodeById(d.it.parent, tree)) || tree;
+                        var payload = (d.it.kind === 'library')
+                            ? { source: 'palette', type: 'library', extra: { libraryId: d.it.id } }
+                            : { source: 'palette', type: 'component', extra: { componentType: String(d.it.id) } };
+                        if (!parent.children) parent.children = [];
+                        var sibling = d.it.before ? findNodeById(d.it.before, tree) : null;
+                        var at = sibling ? parent.children.indexOf(sibling) : -1;
+                        var put = _sdWrapForParent(parent, d.node, payload);
+                        if (at === -1) parent.children.push(put);
+                        else parent.children.splice(at, 0, put);
+                    });
+                    render();
+                    return missed;
+                });
+            },
             // The open page's details and the design's, as its settings hold
             // them now: what an assistant's page_details and design_details
             // are written over (pg_design_ai_details_merge()).

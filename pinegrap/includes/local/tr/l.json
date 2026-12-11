@@ -1754,6 +1754,8 @@
     "Looked at every hour: each customer whose last order is this many days old starts one run, as the flow's owner, with the customer's values. A new order starts the count again; customers who never ordered start nothing.": "Her saat bakılır: son siparişinin üzerinden bu kadar gün geçen her müşteri, akışın sahibi olarak ve müşterinin değerleriyle bir çalıştırma başlatır. Yeni bir sipariş sayımı baştan başlatır; hiç sipariş vermemiş müşteriler bir şey başlatmaz.",
     "Looked at {var:1} records: {var:2} changes wait for a yes, {var:3} are up to date.": "{var:1} kayda baktı: {var:2} değişiklik onay bekliyor, {var:3} kayıt güncel.",
     "Looked at, up to date": "Bakıldı, güncel",
+    "Looked for ready parts": "Hazır parçalara baktı",
+    "Looked for ready parts: “{var:1}”": "Hazır parçalara baktı: “{var:1}”",
     "Looking Closely": "Yakından Bakmak",
     "Looking after the city we work in": "Çalıştığımız şehre özen gösteriyoruz",
     "Looking for a berth? Send a berth request with your boat and your dates, so the harbour office can allocate one.": "Bağlama yeri mi arıyorsunuz? Teknenizle ve tarihlerinizle bir bağlama talebi gönderin, liman ofisi size bir yer ayırsın.",

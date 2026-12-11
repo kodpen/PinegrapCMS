@@ -579,5 +579,11 @@ StyleDesigner.definePart('mylibrary', function (K) {
         _load(true).then(function () { _redraw(); if (lib.changed) lib.changed(); }, function () { /* the next showing asks again */ });
     });
 
-    return { offered: offered, save: save, mount: mount, show: show, tip: tip, node: node, manage: manage };
+    // An entry an assistant's applied proposal places (the core's
+    // aiBridge().place()): the list read first when it was not yet.
+    function place(id) {
+        return _load().then(function () { return node({ libraryId: id }); });
+    }
+
+    return { offered: offered, save: save, mount: mount, show: show, tip: tip, node: node, manage: manage, place: place };
 });

@@ -1074,6 +1074,16 @@
 
             b.apply(tree, proposal.node_id || null);
 
+            // A palette block or a My library entry is built here, as the
+            // palette builds it, where the proposal put it.
+            if (resp.place && resp.place.length && typeof b.place === 'function') {
+                b.place(resp.place).then(function (missed) {
+                    if (missed) {
+                        toast(esc(t('place_missing')), 'warning', 8000);
+                    }
+                });
+            }
+
             if (hasDetails && resp.details && typeof b.applyDetails === 'function') {
                 b.applyDetails(resp.details);
             }
@@ -1665,8 +1675,10 @@
 
     // The lines of a proposal's page and design details: what each writes,
     // then the values.
+    // Page and design details, then what the proposal places and the words
+    // its finds replace (each with its hits), one line each.
     function drawDetails(p) {
-        return (p.details || []).map(function (d) {
+        return (p.details || []).concat(p.places || []).map(function (d) {
             var vals = (d.values || []).map(function (v) { return v.label + ': ' + v.value; }).join(' · ');
 
             return '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(d.line) +
