@@ -59,3 +59,14 @@ function test_application_review_screen_criterion_weight_is_narrow()
 	pg_assert_contains('<span class="pg-input pg-ap-weight"><input type="number"', _application_review_screen_source('edit_application_program.php'), 'the Set-up tab criterion row');
 	pg_assert_contains('.pg-ap-weight {', _application_review_screen_source('assets/css/backend.src.css'), 'its width');
 }
+
+// A Report card with no rows drew its empty words in a cell spanning a
+// table wider than a phone: at 390 px they sat off screen and the card
+// showed an empty table. With no rows the card says them under its title.
+function test_application_review_screen_empty_report_card_says_so_on_a_phone()
+{
+	$source = _application_review_screen_source('edit_application_program.php');
+
+	pg_assert_contains('if ($rows === \'\') {', $source, 'the empty case is its own');
+	pg_assert_contains('return \'<p class="pg-text-meta px-5 pb-5 mb-0">\' . h($empty) . \'</p>\';', $source, 'the words under the title');
+}
