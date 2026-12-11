@@ -2162,6 +2162,23 @@ function erp_api_expenses_receipt($params)
     api_ok(erp_api_document_present($file_name, erp_expense_receipt_mime($extension), $bytes));
 }
 
+/**
+ * Refuse the till path of a route marked 'moves_money_path' to a caller the
+ * money tools are closed to: an app connected by sign-in over MCP
+ * (pg_mcp_caller_money_closed()). Same answer as a route marked
+ * 'moves_money'. The REST API and MCP for an application key or a team
+ * devices session pass; includes/mcp/tools.php is loaded only over MCP.
+ *
+ * @param string $field
+ */
+function erp_api_till_path_gate($field)
+{
+    if (function_exists('pg_mcp_caller_money_closed') && pg_mcp_caller_money_closed()) {
+        list($status, $code, $message) = pg_mcp_money_closed_refusal();
+        api_fail($status, $code, $message, $field);
+    }
+}
+
 function erp_api_expenses_create($params)
 {
     erp_api_expenses_ready();
@@ -2176,6 +2193,7 @@ function erp_api_expenses_create($params)
     }
 
     if ($pay) {
+        erp_api_till_path_gate('cash_account_id');
         erp_api_expense_cash_gate();
         erp_api_expense_till((int) $params['cash_account_id']);
     }
@@ -2413,6 +2431,7 @@ function erp_api_expenses_cancel($params)
 
     // Cancelling a paid expense puts its money back into the till.
     if ((string) $row['status'] === 'paid') {
+        erp_api_till_path_gate('id');
         erp_api_expense_cash_gate();
     }
 

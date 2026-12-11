@@ -505,6 +505,23 @@ function pg_mcp_caller_money_open() {
 
 }
 
+// Whether a caller is one the money tools are closed to: the opposite of
+// pg_mcp_money_open(), without a route's mark. A route marked
+// 'moves_money_path' asks it where its one money path would touch the till
+// (erp_api_till_path_gate()). Pure.
+function pg_mcp_money_closed($device) {
+
+	return !pg_mcp_money_open($device);
+
+}
+
+// pg_mcp_money_closed() for this request's caller.
+function pg_mcp_caller_money_closed() {
+
+	return !pg_mcp_caller_money_open();
+
+}
+
 // Whether $name is the tool name of a route marked 'moves_money' that a
 // caller holding $scopes would be offered were money open to it: what a
 // call by that name is refused with, rather than as an unknown tool. Pure.
