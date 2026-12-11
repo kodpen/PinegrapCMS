@@ -280,3 +280,15 @@ function test_workspace_ai_search_tools_messages_read_wide()
 	pg_assert_contains('$channel_id, WS_SEARCH_AI_MESSAGES_READ)', $messages, 'the rows read before the AI gate');
 	pg_assert_false(strpos($messages, '$limit * 2)') !== false, 'not twice the page');
 }
+
+// A holiday read from a calendar and left out (skipped: a day the company
+// works on) is no plan item, as the board leaves it out.
+function test_workspace_ai_search_tools_plan_skipped_left_out()
+{
+	$plan = ws_search_ai_dated_sql('plan', '', array('from' => '2026-12-01', 'to' => '2026-12-31', 'counted' => true), 30);
+
+	pg_assert_contains('skipped = 0', $plan, 'a skipped day is left out');
+	pg_assert_false(strpos(ws_search_ai_dated_sql('plan', '', array('from' => '2026-12-01', 'counted' => false), 30), 'skipped') !== false, 'not before the column is there');
+	pg_assert_false(strpos(ws_search_ai_dated_sql('calendar_event', '', array('from' => '2026-12-01', 'counted' => true), 30), 'skipped') !== false, 'a calendar event has none');
+	pg_assert_contains('ws_holiday_skip_ready()', workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_records'), 'asked once the column is there');
+}

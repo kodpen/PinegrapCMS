@@ -342,7 +342,8 @@ function ws_search_ai_task_sql($query, $filter, $limit)
  *
  * @param string $type   calendar_event or plan
  * @param string $query
- * @param array  $filter from, to (days)
+ * @param array  $filter from, to (days); counted: a plan item's skipped
+ *                       column is there (ws_holiday_skip_ready())
  * @param int    $limit
  * @return string
  */
@@ -373,6 +374,12 @@ function ws_search_ai_dated_sql($type, $query, $filter, $limit)
 
     if ($query !== '') {
         $where[] = "title LIKE '%" . $like . "%'";
+    }
+
+    // A day read from a calendar and left out is not a day off anywhere
+    // (ws_events_between()).
+    if (!empty($filter['counted'])) {
+        $where[] = 'skipped = 0';
     }
 
     // The end of a plan item is exclusive (ws_calendar_plan_place()).
@@ -431,6 +438,7 @@ function ws_search_ai_records($asker, &$state, $type, $query, $args)
     } elseif (($filter['from'] === '') && ($filter['to'] === '')) {
         return array('error' => 'A ' . (($type === 'plan') ? 'plan item' : 'calendar event') . ' is filtered by from and to.');
     } else {
+        $filter['counted'] = ($type === 'plan') && function_exists('ws_holiday_skip_ready') && ws_holiday_skip_ready();
         $sql = ws_search_ai_dated_sql($type, $query, $filter, WS_SEARCH_AI_RECORDS_MAX * 3);
     }
 
