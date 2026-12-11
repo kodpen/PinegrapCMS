@@ -461,6 +461,7 @@
 - designer-assistant-site-component.md: A shared component as a place of its own in a site request to the designer Assistant (SW4): component_id, the proposal with node_id *component:ID, its card, apply and take back
 - designer-assistant-site-request.md: The designer Assistant asked about the whole site (SW1, PR #14803): scope site, who answers, list_pages, find_text, read_page, 30 pages read, 20 changed and 200 places, the site prompt
 - designer-assistant-site-set.md: The set of a site request to the designer Assistant (SW2): one proposal a page, 20 pages, pg_design_ai_set / set_apply / set_revert answering per page, the open page, the guard against self-apply
+- designer-assistant-tab.md: The Page Design Studio's Assistant as the right column's third tab (SA1): pane, bar button and Ctrl+J, the scope and what it sends, the start's rows, refusals, narrow form
 - designer-assistant-unreadable-answer.md: The designer Assistant panel (designer_ai.js, #9112) when an answer cannot be read: its own translated sentence once per click, never the browser's parse text; a failed Apply keeps the proposal
 - designer-audit-contrast-opacity.md: How the designer audit's contrast check (PgContrast.check(), assets/js/pg_contrast.js) counts opacity on the text and its ancestors, and why
 - designer-audit-contrast.md: Designer audit's text contrast check (WCAG 1.4.3): measured on the canvas with PgContrast, what it leaves alone (pictures, hidden, disabled, editor chrome), findings on templates, cost
@@ -797,7 +798,7 @@
 - designer-records-site-search.md: How the search index finds records of visual-editor pages: qualifying lists, item fields and folder, no record page items, failure isolation (#1197)
 - designer-region-to-shared-component.md: A classic designer region made a designer-only shared component from the designer (R3): PHP blocks as custom_php nodes, placeholders as region nodes, nested refs
 - designer-regions-api-missing-fields.md: api.php get_designer_regions reads missing content and search fields as not sent, so the LiveSite migration's request gets clean JSON (#4722)
-- designer-right-column.md: The designer's right column (Options and Design tabs, 336 px default, kept width, narrow form under 300 px) and the bottom panel's closed strip and remembered state [decision: here]
+- designer-right-column.md: The designer's right column (Options, Design and Assistant tabs, 336 px default, kept width, narrow form under 300 px) and the bottom panel's closed strip and remembered state [decision: here]
 - designer-save-shortcut.md: Ctrl+S in the visual editor: the one save of the whole design without the Publish sheet, its two listeners, the dialogs that keep their own, and toolbar hints via _sdSetButtonTitle()
 - designer-screen-messages.md: The visual designer screen shows liveform errors, warnings and notices as its own toasts, never as the panel's alert boxes (#4892) [decision: decisions-made-panel-2.md]
 - designer-screens-side-by-side-drawing.md: The drawing of "Side by side" (SS2 #11647, SS3 #11676; what was built: designer-side-by-side.md): the sheet, its six boards, which step builds which, the measures and the texts it fixes
