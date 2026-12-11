@@ -44,4 +44,4 @@ Each waits for the one before it.
 
 ## What do IB6 and IB7 do?
 - IB6: a folder "Sample pictures" in the File Manager of a new site on the new path, 10 to 15 pictures; a poster-like one is an Artifact Canvas document, its texts drawn in the site's language (`core/picture-text-translation-draw.md`). The pictures, the two posters and the rules: `install-baseline-steps-3.md`.
-- IB7: the tests that read `turkish_default` take it from `tests/fixtures/`; `tools/setup_sandbox.sh` and `tools/check_docker.sh` no longer name the folder; it is deleted from the repository. Kept: the reserved names in `includes/fn/backup.php`, a running site's folder. It waits for the owner's answer (`install-baseline.md`).
+- IB7: the tests that read `turkish_default` take it from `tests/fixtures/`; `tools/setup_sandbox.sh` and `tools/check_docker.sh` no longer name the folder; it is deleted from the repository. Kept: the reserved names in `includes/fn/backup.php`, a running site's folder. The command line takes the name as an old one (`install-baseline.md`), with a test of the reading function.
