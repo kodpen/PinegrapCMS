@@ -2324,6 +2324,7 @@
     "A notebook and a laptop with a CV on the screen": "Ekranında bir özgeçmiş olan bir dizüstü bilgisayar ve bir defter",
     "A notebook holds the notes on one subject: a project, a class, a trip. Here is how to set up your first one.": "Bir defter tek bir konuya ait notları tutar: bir proje, bir ders, bir gezi. İlk defterinizi şöyle kurarsınız.",
     "A notebook in a team workspace can be shared with anyone in that workspace, and with guests you invite by e-mail.": "Ekip çalışma alanındaki bir defter, o çalışma alanındaki herkesle ve e-postayla davet ettiğiniz konuklarla paylaşılabilir.",
+    "A notice about an order or account": "Bir sipariş ya da hesapla ilgili bildirim",
     "A number": "Bir sayı",
     "A number (negative for a group) or @channelname. The bot has to be a member of the chat.": "Bir sayı (grup için negatif) ya da @kanaladi. Bot sohbetin üyesi olmalıdır.",
     "A number can be at most {var:1}.": "Sayı en fazla {var:1} olabilir.",
