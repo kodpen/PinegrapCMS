@@ -982,7 +982,7 @@ function get_search_results($properties) {
                 if ($query != '') {
                     $search_content .= '<span class="search_results_heading" style="font-weight:bold">' . lang(array('string' => 'No results were found for &quot;{var:1}&quot;.', 'vars' => h($query))) . '</span><br /><br />';
                 } else {
-                    $search_content .= '<span class="search_results_heading" style="font-weight:bold">Please enter a keyword or phrase to search.</span>';
+                    $search_content .= '<span class="search_results_heading" style="font-weight:bold">' . h(lang('Please enter a keyword or phrase to search.')) . '</span>';
                 }
             }
 
