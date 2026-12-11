@@ -212,3 +212,12 @@ function test_delivery_problems_settings_screen_pins()
 	pg_assert_contains("'view'   => \$problems_settings_button", $screen, 'Settings sits at the toolbar\'s right end');
 	pg_assert_contains('pg_delivery_problems_settings_save(pg_delivery_problem_settings_input($_POST))', $screen, 'the save goes through the clean input');
 }
+
+function test_delivery_problems_close_reasons_wrap_on_a_phone()
+{
+	// Four reasons run past a 390 px drawer on one line: "Other" was cut off.
+	$html = pg_delivery_problem_close_fields('delivery_problem_close');
+	pg_assert_contains('<span class="pg-seg pg-seg-wrap" role="group"', $html, 'the reasons wrap inside the drawer');
+
+	pg_assert_contains('pg_delivery_problem_close_fields(\'delivery_problems_close\', $form)', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php'), 'the bulk Close… draws the same reasons');
+}

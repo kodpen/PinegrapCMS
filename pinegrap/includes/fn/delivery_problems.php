@@ -821,7 +821,7 @@ function pg_delivery_problem_close_fields($id, $form = '')
     }
 
     return '<div class="form-field mb-5"><div class="pg-field-label" id="' . h($id) . '_reason_label">' . h(lang('Why is it closed?')) . '</div>'
-        . '<span class="pg-seg" role="group" aria-labelledby="' . h($id) . '_reason_label" data-delivery-reasons>' . $segments . '</span>'
+        . '<span class="pg-seg pg-seg-wrap" role="group" aria-labelledby="' . h($id) . '_reason_label" data-delivery-reasons>' . $segments . '</span>'
         . '<input type="hidden" name="close" value="0"' . $owner . ' data-delivery-reason-value>'
         . '<div class="pg-field-help pg-field-error" data-delivery-reason-error hidden>' . h(lang('Choose why it is closed.')) . '</div></div>'
         . pg_delivery_problem_field($id . '_note', lang('Closing note'), '<input type="text" class="pg-input" id="' . h($id) . '_note" name="close_note" maxlength="' . PG_DELIVERY_PROBLEMS_NOTE . '"' . $owner . '>', lang('Added to the problem\'s note.'));
