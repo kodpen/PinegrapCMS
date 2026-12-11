@@ -19,6 +19,7 @@ module: delivery_problems
 
 ## How is a problem's drawer laid out?
 - `?problem=<id>` opens `dialog#delivery_problem`, built as the Design examples "Drawer". Head: parcel number, kind pill, days.
+- On a phone it is a bottom sheet 88% high (`tall`), its body scrolling between head and foot; Assign to… and Close… fit their content (`fit`). The close reasons wrap (`pg-seg-wrap`). Hunt 2026-12-11: by default a sheet is 30% high and the four reasons ran past 390 px.
 - `dl.pg-kv`: order, the billing name (as the order screen shows it), carrier, shipped on, days in transit with "Usual days" (the nightly summary's median for the carrier and province, else country) as its grey line, the estimate at checkout.
 - "What happened": gathered rows, newest first, then the carrier's tracking page (`pg_shipment_view()`). The parcel row keeps only its latest status, so the rows are: label made, shipped, the latest status, delivered, and each problem found and closed on the parcel. A full status history would need a new table.
 - Assignee (people with the orders right) and Note (one line, 500 characters). Foot: "Close the problem" quiet and Save fill. "Close the problem" shows the reason as a segmented choice (Sent again, Refunded, Found, Other) with its note and swaps Save for its own "Close" fill. No danger button: a problem is never deleted.

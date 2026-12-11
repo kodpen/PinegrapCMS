@@ -743,7 +743,8 @@ function pg_delivery_problem_list_cells(array $row, array $filters, $now)
  * @param string $body
  * @param string $foot
  * @param array  $opts  open (bool), form ('' = its own form posting to $action), action,
- *                      fit (bool: the phone sheet as tall as its content)
+ *                      fit (bool: the phone sheet as tall as its content),
+ *                      tall (bool: the phone sheet 88% of the screen, its body scrolling)
  * @return string
  */
 function pg_delivery_problem_drawer_frame($id, $title, $head, $body, $foot, array $opts = array())
@@ -760,8 +761,11 @@ function pg_delivery_problem_drawer_frame($id, $title, $head, $body, $foot, arra
         . '<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">' . $foot . '</div>';
 
     // A short drawer sizes its phone sheet to its content, up to 88% of the
-    // screen, instead of the 30vh a sheet has by default.
-    $style = 'width:min(480px,100%)' . (!empty($opts['fit']) ? ';--pg-drawer-height:auto;max-height:88vh' : '');
+    // screen, instead of the 30vh a sheet has by default. A long one takes
+    // 88% outright: a sheet sized to its content would push its head and
+    // foot past the screen's edges, while a fixed height lets the body
+    // scroll between them.
+    $style = 'width:min(480px,100%)' . (!empty($opts['tall']) ? ';--pg-drawer-height:88vh' : (!empty($opts['fit']) ? ';--pg-drawer-height:auto;max-height:88vh' : ''));
 
     return '<dialog class="drawer drawer-end" id="' . h($id) . '" aria-labelledby="' . h($id) . '_title" style="' . $style . '"' . (!empty($opts['open']) ? ' data-open="1"' : '') . '>'
         . ($own ? '<form method="post" action="' . h((string) ($opts['action'] ?? 'view_delivery_problems.php')) . '" class="d-flex flex-column h-100">' . get_token_field() . $inner . '</form>' : '<div class="d-flex flex-column h-100">' . $inner . '</div>')
@@ -821,7 +825,7 @@ function pg_delivery_problem_close_fields($id, $form = '')
     }
 
     return '<div class="form-field mb-5"><div class="pg-field-label" id="' . h($id) . '_reason_label">' . h(lang('Why is it closed?')) . '</div>'
-        . '<span class="pg-seg" role="group" aria-labelledby="' . h($id) . '_reason_label" data-delivery-reasons>' . $segments . '</span>'
+        . '<span class="pg-seg pg-seg-wrap" role="group" aria-labelledby="' . h($id) . '_reason_label" data-delivery-reasons>' . $segments . '</span>'
         . '<input type="hidden" name="close" value="0"' . $owner . ' data-delivery-reason-value>'
         . '<div class="pg-field-help pg-field-error" data-delivery-reason-error hidden>' . h(lang('Choose why it is closed.')) . '</div></div>'
         . pg_delivery_problem_field($id . '_note', lang('Closing note'), '<input type="text" class="pg-input" id="' . h($id) . '_note" name="close_note" maxlength="' . PG_DELIVERY_PROBLEMS_NOTE . '"' . $owner . '>', lang('Added to the problem\'s note.'));
@@ -910,7 +914,7 @@ function pg_delivery_problem_drawer(array $problem, array $filters, $summary, $n
 
     $head = pg_delivery_problem_kind_pill((int) $problem['kind'], $closed) . ' <span class="pg-tabular">' . h(pg_delivery_problem_days_text(pg_delivery_problem_days($problem, $now))) . '</span>';
 
-    return pg_delivery_problem_drawer_frame('delivery_problem', $number, $head, $body, $foot, array('open' => true));
+    return pg_delivery_problem_drawer_frame('delivery_problem', $number, $head, $body, $foot, array('open' => true, 'tall' => true));
 }
 
 /**
@@ -926,13 +930,13 @@ function pg_delivery_problem_bulk_drawers($form)
         pg_delivery_problem_field('delivery_problems_assign_to', lang('Assignee'), pg_delivery_problem_assignee_select('delivery_problems_assign_to', pg_delivery_problem_assignees(), 0, $form)),
         '<span class="flex-grow-1"></span><button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>'
             . '<button type="submit" form="' . h($form) . '" name="action" value="assign" class="pg-button pg-button-fill">' . h(lang('Assign')) . '</button>',
-        array('form' => $form));
+        array('form' => $form, 'fit' => true));
 
     $close = pg_delivery_problem_drawer_frame('delivery_problems_close', lang('Close the chosen problems'), h(lang('The chosen open problems are closed with this reason.')),
         pg_delivery_problem_close_fields('delivery_problems_close', $form),
         '<span class="flex-grow-1"></span><button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>'
             . '<button type="submit" form="' . h($form) . '" name="action" value="close" class="pg-button pg-button-fill" data-delivery-close-submit>' . h(lang('Close')) . '</button>',
-        array('form' => $form));
+        array('form' => $form, 'fit' => true));
 
     return $assign . $close;
 }

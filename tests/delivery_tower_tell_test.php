@@ -105,6 +105,12 @@ function test_delivery_tower_tell_payload()
 	$resolved = pg_delivery_tower_event_payload(_dt_tell_test_parcel(), 'stuck', 55, $figures, $now, 'shipment.problem_resolved', 'delivered');
 	pg_assert_same('delivered', $resolved['reason']);
 
+	// A delivered parcel's days stop at its delivery, as GET
+	// /shipments/problems counts them, not at the pass that announced it.
+	$delivered = array_merge(_dt_tell_test_parcel(), array('status' => 'delivered', 'delivered_at' => 1763370000 + 4 * 86400));
+	$resolved = pg_delivery_tower_event_payload($delivered, 'stuck', 55, $figures, $now, 'shipment.problem_resolved', 'delivered');
+	pg_assert_same(4, $resolved['days_in_transit'], 'shipped to delivered');
+
 	// No figure for the carrier, never shipped, no province.
 	$parcel = array_merge(_dt_tell_test_parcel(), array('carrier' => 'aras', 'shipped_at' => 0, 'state' => '', 'city' => '', 'order_type' => 'web'));
 	$payload = pg_delivery_tower_event_payload($parcel, 'not_handed_over', 56, $figures, $now, 'shipment.problem');

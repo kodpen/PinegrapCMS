@@ -13,7 +13,7 @@ module: delivery_scorecard
 ## How is it laid out?
 - Report screen (`ui/look-report-screens.md`): tools row with the month stepper (`.pg-seg` previous, month, next), a `.pg-seg` "Last 12 months", the period text and "Excel" quiet at the right; five figure cards (`pg_report_figures_html()`); the "Arrival days to check" frame; the table frame.
 - Month: a carrier a `pg-report-l1` row; its provinces are `pg-report-l2` rows, folded, opened by a `pg-gather-toggle` "Provinces" in the carrier's cell (a small inline script toggles `hidden`). A province is named as first written; keys fold as `pg_delivery_tower_province_key()`.
-- Last 12 months: a `.pg-seg` of the five figures above the table (`?figure=`), a carrier a row, a month a column; a month under 20 shows a dash with "Too few parcels" for screen readers.
+- Last 12 months: a `.pg-seg.pg-seg-wrap` of the five figures above the table (`?figure=`), a carrier a row, a month a column; a month under 20 shows a dash with "Too few parcels" for screen readers. That text is `visually-hidden` (absolute), so the table frame is `position-relative`: without it the page scrolled 820 px sideways on a phone (hunt 2026-12-11).
 - Excel (`?export=xlsx`): the table as shown, through `pg_xlsx_write_plain()`; a month view row per carrier and per province.
 - Above the tools row, the link segments "Problems" / "Carrier scorecard" shared with Delivery problems (`delivery-tower-segments.md`).
 

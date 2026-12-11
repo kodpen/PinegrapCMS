@@ -62,7 +62,7 @@ function api_webhook_event_payloads() {
 		'carrier'         => array('string', 'The carrier\'s key, empty when not known.'),
 		'kind'            => array('string', 'stuck (in transit longer than the carrier\'s 90th percentile for the province plus a margin), not_handed_over (the label was not scanned), problem (the carrier reported a delivery problem) or returned.'),
 		'province'        => array('string?', 'The address\'s state, else its city; null when neither is given. Never the street address.'),
-		'days_in_transit' => array('integer?', 'Calendar days since the parcel was shipped; null when it has not been shipped.'),
+		'days_in_transit' => array('integer?', 'Calendar days from shipping to delivery, or to now while the parcel is on its way; null when it has not been shipped.'),
 		'usual_days'      => array('number?', 'The carrier\'s median calendar days to this province (to the whole country when the province has too few parcels), over the last 90 days; null when there is no figure.')
 	);
 
