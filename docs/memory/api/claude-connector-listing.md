@@ -18,9 +18,9 @@ description: A connector listing in Claude's directory for a server whose addres
 ## And the official MCP Registry?
 - An entry's URL may hold variables, the whole host among them ("enables multi-tenant deployments"); publishing proves a namespace by a DNS record or a GitHub login. It "doesn't surface your server in Claude".
 
-## What does the connector form show? (read 2026-12-08)
-- Seven steps; only the first was read. It takes the server from a custom connector of the organization and asks how its URL is set: one URL for everyone, several URLs, a URL pattern, or a URL for each customer; then whether sign-in is required and how Claude is known to the server (registering itself, a client-ID metadata document, credentials Anthropic holds, credentials the organization gives).
-- "URL pattern" is shown as open to partner servers only. A site's pattern would be `^https://[a-z0-9.-]+/mcp\.php$`.
+## What does the connector form show?
+- On 2026-12-08 only its first step was read: "URL pattern" was shown as open to partner servers only. On 2026-12-11 all seven steps were read: `claude-connector-form-source.md`, `claude-connector-form-steps.md`; the note under the pattern: `claude-connector-form.md`.
+- A site's pattern would be `^https://[a-z0-9.-]+/mcp\.php$`.
 
 ## What is decided?
 - Owner (2026-11-14): a plugin bundle (`workflow/decisions-made-product-51.md`). That stays.
