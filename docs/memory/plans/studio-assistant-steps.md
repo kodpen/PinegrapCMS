@@ -1,10 +1,10 @@
 ---
 name: studio-assistant-steps
-description: Steps SA1-SA14 of the plan studio-assistant (claim as [plan:studio-assistant] <step>) and what SA1 to SA7 change: the tab, the work's list, Context, attachments, details, the server's check
+description: Steps SA1-SA14 of the plan studio-assistant (claim as [plan:studio-assistant] <step>) and what SA1 to SA7 change
 ---
 
 ## Which steps?
-Each waits for the one before it: they share `assets/js/designer_ai.js` and `includes/designer_ai.php`. What SA8 to SA13 build: `studio-assistant-steps-2.md`. A screen step is built from its board of `designer/studio-assistant-drawing.md`.
+Each waits for the one before it: they share `assets/js/designer_ai.js` and `includes/designer_ai.php`. SA7b: `studio-assistant-steps-3.md`; SA8 to SA13: `studio-assistant-steps-2.md`. A screen step is built from its board of `designer/studio-assistant-drawing.md`.
 
 - SA1 (M) The tab: the Assistant in the right column, the scope, the start. Screen step, boards A, D3, D4.
 
@@ -19,6 +19,8 @@ Each waits for the one before it: they share `assets/js/designer_ai.js` and `inc
 - SA6 (M) Find and replace and "Place a component" as tools. Boards B3, B4.
 
 - SA7 (M) The server's check after every proposal. Boards B3, C1.
+
+- SA7b (M) A missing permission, said and given where the assistant is chosen. Screen step.
 
 - SA8 (L) The browser check: ready test steps in the Preview frame. Screen step, boards C1, C4.
 
