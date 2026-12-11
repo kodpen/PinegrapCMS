@@ -389,9 +389,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-21.md: Panel transitions are light (2026-11-03, #6080)
 - decisions-made-product-21.md: Panel pages may enter the back/forward cache (2026-11-03, #6081)
 - decisions-made-product-21.md: WebP at the own address behind a CDN nobody confirmed (2026-11-03, #6144)
-- decisions-made-product-210.md: May an AI app connected by sign-in make a voice message? (owner, 2026-12-12, agent channel poll 105, message 1654)
-- decisions-made-product-211.md: May the ease round change the Product screen? (owner, 2026-12-12, agent channel poll 103, message 1650)
-- decisions-made-product-211.md: Is there a right for orders alone? (owner, 2026-12-12, agent channel poll 104, message 1651)
+- decisions-made-product-210.md: May an AI app connected by sign-in make a voice message? (owner, 2026-12-11, agent channel poll 105, message 1654)
+- decisions-made-product-211.md: May the ease round change the Product screen? (owner, 2026-12-11, agent channel poll 103, message 1650)
+- decisions-made-product-211.md: Is there a right for orders alone? (owner, 2026-12-11, agent channel poll 104, message 1651)
 - decisions-made-product-22.md: DataTables leaves the panel; a Pinegrap table driver replaces it (2026-11-03)
 - decisions-made-product-22.md: How a list behaves under the driver (owner, 2026-11-03, `ui/list-table-rollout.md`)
 - decisions-made-product-23.md: Page cache: a page with both an experiment and audience conditions (#6238, architect, 2026-11-03)
@@ -1031,6 +1031,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-66.md: When does a deleted message leave a line? (owner, 2026-12-09, his direct word to the architect)
 - decisions-made-workspace-66.md: What changes in the # list and for Ctrl+F? (owner, 2026-12-09, his direct word)
 - decisions-made-workspace-67.md: Who may be asked in a channel shared with a guest? (owner, 2026-12-09, his direct word to the architect)
+- decisions-made-workspace-68.md: Are a card's cover and labels reached from the card? (owner, 2026-12-11, agent channel poll 107, message 1668)
 - decisions-made-workspace-7.md: How is an agent keyed, and what is a channel's memory? (owner, 2026-11-06)
 - decisions-made-workspace-7.md: May an agent edit or delete its messages in an agent channel?
 - decisions-made-workspace-7.md: How far may an unattended flow act in an agent's name?
