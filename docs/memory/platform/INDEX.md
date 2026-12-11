@@ -172,6 +172,7 @@
 - import-woocommerce.md: WooCommerce products CSV import (2026.11.0, #6206): reader, item shape, variable products as variant sets, categories as groups, the product writer and its undo
 - import-wordpress.md: WordPress WXR reader of the import framework: streaming walk, what each item becomes, skipped internals, comment threads, dates, shortcodes, cursor, mapping rows [decision: decisions-made-schema-9.md]
 - indexnow-ping-result.md: The IndexNow ping in update_sitemap_and_ping() logs success only for HTTP 200/202; a refusal (400, 403, 422, 429) logs 'IndexNow ping failed: HTTP <code>'
+- install-baseline-build.md: IB2: includes/install/baseline.sql, how tools/build_install_baseline.php builds it, what it blanks for the words (IB3) and region (IB4) steps, its version, CI's check, the sandbox test
 - install-baseline-census-classic.md: Census IB1: the classic sample site's page tables, what the two starter removal functions already empty, and what they leave (menus, login region, folders, files)
 - install-baseline-census-config.md: Census IB1: the starter `config` row column by column, English against Turkish install: the language-bound texts (IB3), the region values (IB4), dump settings and run state
 - install-baseline-census-run.md: Census IB1: the starter tables whose rows a site needs to run (kept by the baseline), each marked language-bound or region-bound, counts after every version (English / Turkish install)

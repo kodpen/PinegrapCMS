@@ -267,6 +267,7 @@ description: Generated from the module field of the memory files: each includes/
 - `imap_client`: [[mail-imap-client]]
 - `importers`: [[import-collection-csv]], [[import-framework]], [[import-media]], [[import-records]], [[import-redirects]], [[import-screen]], [[import-shopify]], [[import-sources]], [[import-squarespace]], [[import-webflow]], [[import-wix]], [[import-woocommerce]], [[import-woocommerce-type-and-sale]]
 - `innodb`: [[database-engine-hunt]], [[innodb-conversion-marker]], [[panel-script-number-format]]
+- `install_baseline`: [[install-baseline-build]]
 - `install_first_day`: [[dashboard-v2-new-site-default]], [[first-day]], [[first-day-sign-in]], [[install-design-step]], [[install-five-steps]], [[install-other-states]], [[install-overview]], [[install-run-screen]], [[install-screen-frame]], [[install-site-name]], [[new-site-shipping-mail]], [[theme-picker-install]]
 - `install_owed`: [[install-owed-design-day]], [[install-owed-panel]], [[install-owed-steps]], [[install-run-cut-request]]
 - `install_starter_leftovers`: [[install-starter-leftovers]]

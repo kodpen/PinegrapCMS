@@ -31,7 +31,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 ## Clusters
 
 - `content-review-*`: 6 files; start at `content-review.md`.
-- `install-baseline-*`: 6 files.
+- `install-baseline-*`: 7 files.
 - `messages-area-*`: 8 files.
 - `object-storage-*`: 7 files.
 - `office-docx-*`: 19 files; start at `office-docx-overview.md`.
