@@ -221,3 +221,16 @@ function test_delivery_problems_close_reasons_wrap_on_a_phone()
 
 	pg_assert_contains('pg_delivery_problem_close_fields(\'delivery_problems_close\', $form)', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php'), 'the bulk Close… draws the same reasons');
 }
+
+function test_delivery_problems_drawers_fit_a_phone()
+{
+	// By default a drawer is a sheet 30% of the phone's height: the
+	// problem's facts and its Close reasons showed in a strip three rows high.
+	// A closed problem of a removed parcel draws without a query.
+	$problem = _delivery_problems_test_problem(array('parcel_id' => null, 'shipment_id' => 0, 'order_id' => 0, 'closed_at' => 1500, 'closed_by' => 3, 'close_reason' => 5));
+	$html = pg_delivery_problem_drawer($problem, array('view' => 'open', 'kind' => 0, 'carrier' => ''), null, 2000);
+	pg_assert_contains('--pg-drawer-height:88vh', $html, 'the long problem drawer is a sheet 88% high, its body scrolling between head and foot');
+
+	$module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php');
+	pg_assert_same(2, substr_count($module, 'array(\'form\' => $form, \'fit\' => true)'), 'so do Assign to… and Close…');
+}
