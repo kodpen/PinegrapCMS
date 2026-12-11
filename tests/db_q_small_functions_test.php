@@ -154,6 +154,7 @@ function db_q_small_functions_test_files()
 		'get_robots.txt.php' => 0,
 		'includes/record_files.php' => 0,
 		'includes/install_design_template.php' => 1,
+		'includes/install_starter_removal.php' => 0,
 		'includes/settings/security.save.php' => 0,
 		'includes/settings/registry.php' => 0,
 		'includes/fn/waf_rescue.php' => 1,

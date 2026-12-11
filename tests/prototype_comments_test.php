@@ -188,7 +188,7 @@ function test_prototype_comments_every_design_delete_path_deletes_comments()
 {
 	$root = PG_FUNCTIONS_DIR;
 
-	foreach (array('delete_styles.php', 'includes/explorer/recycle_pages_styles.php', 'includes/install_design_template.php', 'includes/fn/designer.php', 'includes/fn/legacy_bootstrap_trial.php') as $file) {
+	foreach (array('delete_styles.php', 'includes/explorer/recycle_pages_styles.php', 'includes/install_starter_removal.php', 'includes/fn/designer.php', 'includes/fn/legacy_bootstrap_trial.php') as $file) {
 		$code = (string) file_get_contents($root . '/' . $file);
 
 		pg_assert_same(substr_count($code, 'pg_proto_links_revoke_design('), substr_count($code, 'pg_proto_comments_delete_design('), $file);
