@@ -62,6 +62,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_details.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_place.php');
 // The server's check of the page a proposal leaves.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_check.php');
+// The permission an assistant's application lacks for page work, said and
+// given where the assistant is chosen.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_permission.php');
 
 /** The most operations one proposal may carry. */
 define('PG_DESIGN_AI_MAX_OPS', 40);
@@ -3495,16 +3498,6 @@ function pg_design_ai_workspace()
     }
 
     return function_exists('ws_ai_config') && function_exists('ws_claude_config');
-}
-
-/**
- * The permissions an assistant's application needs to work on pages.
- *
- * @return string[]
- */
-function pg_design_ai_scopes()
-{
-    return array('design:read', 'design:write');
 }
 
 /**
