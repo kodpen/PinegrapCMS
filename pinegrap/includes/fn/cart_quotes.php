@@ -631,6 +631,21 @@ function pg_cart_quote_view($token)
 }
 
 /**
+ * Whether the link's page shows a refused press as a warning: only while the
+ * card lists products to add. A quote no longer open, a link not valid and a
+ * quote of which nothing can be ordered say why in the card already, so the
+ * warning would repeat the same sentence. Pure.
+ *
+ * @param string $error what pg_cart_quote_apply() refused with, '' for none
+ * @param array  $view  pg_cart_quote_view() (state, lines)
+ * @return bool
+ */
+function pg_cart_quote_error_shown($error, array $view)
+{
+    return ((string) $error !== '') && (($view['state'] ?? '') === 'open') && !empty($view['lines']);
+}
+
+/**
  * Puts an open quote's lines into the visitor's cart through
  * add_order_item(), then prices the cart and applies the offers as any
  * addition does. The quote remembers the cart (order_id) so its completion

@@ -69,7 +69,8 @@ $version = function ($path) {
 $site = defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '';
 $card = '';
 
-if ($error !== '') {
+// A refusal the card below already explains is not said twice.
+if (pg_cart_quote_error_shown($error, $view)) {
     $card .= '<div class="alert theme-warning py-3" role="alert">' . h($error) . '</div>';
 }
 
