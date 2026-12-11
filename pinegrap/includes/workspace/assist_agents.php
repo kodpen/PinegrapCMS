@@ -373,7 +373,12 @@ function ws_assist_agent_api_answer($agent, $viewer, $row, $params)
 
     api_dry_run_stop('answered', 'workspace_agent_request', array('id' => (int) $row['id'], 'origin' => 'job', 'job_id' => (int) $row['assist_job_id']));
 
-    ws_assist_claude_answer($row, ws_tokens_normalise(trim((string) $params['text'])));
+    // Closed meanwhile (a retried call, a second run, the job's end):
+    // nothing was written.
+    if (!ws_assist_claude_answer($row, ws_tokens_normalise(trim((string) $params['text'])))) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
+    }
+
     ws_agent_progress_clear((int) $row['id']);
 
     api_ok(ws_api_claude_request_present($viewer, ws_api_agent_request_or_404($agent, $row['id'])));
@@ -392,7 +397,10 @@ function ws_assist_agent_api_fail($agent, $viewer, $row, $reason)
 {
     api_dry_run_stop('failed', 'workspace_agent_request', array('id' => (int) $row['id'], 'job_id' => (int) $row['assist_job_id']));
 
-    ws_ai_finish_fail($row, (string) $reason);
+    if (!ws_ai_finish_fail($row, (string) $reason)) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
+    }
+
     ws_agent_progress_clear((int) $row['id']);
 
     api_ok(ws_api_claude_request_present($viewer, ws_api_agent_request_or_404($agent, $row['id'])));

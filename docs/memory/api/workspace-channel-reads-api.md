@@ -4,7 +4,7 @@ description: CA12 (#9790) channel reads (api_channel_reads.php): GET /workspace/
 ---
 
 ## Which routes are there?
-- `api_channel_reads.php`, scope `workspace:read`, each channel read through `ws_api_channel_or_404()` (the panel's `ws_can_read_channel()`, Claude's key also by `claude_access`): a channel the owner may not read is 404.
+- `api_channel_reads.php`, scope `workspace:read` (the board `tasks:read`: `workspace/workspace-api-tasks-scope.md`), each channel read through `ws_api_channel_or_404()` (the panel's `ws_can_read_channel()`, Claude's key also by `claude_access`): a channel the owner may not read is 404.
 - `GET /workspace/channels/{id}` (`WorkspaceChannelDetail`): `ws_channel_detail()` cut to what Channel info shows every reader: `channel` (WorkspaceChannel), owner, member and agent counts (their lists: `/members`, `/agents`), guests with an open share, eras count, pinned message id, Decisions and open-task counts, discussion, the owner's scheduled messages here, `reading_as_staff`, and the `can_*` flags.
 - Its `open_items`: the open items line's list (`ws_channel_open_items()`); whose answer each waits for follows the caller: `workspace/channel-open-items-line.md` (OI2 #9827).
 - `GET …/files`: the Files tab's rows (`ws_channel_file_rows()`, shared with `ws_channel_files()`), newest first, at most 300, as `WorkspaceMessage`; a message the reader deleted for themselves is left out.

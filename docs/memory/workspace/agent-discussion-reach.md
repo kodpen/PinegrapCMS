@@ -21,3 +21,7 @@ description: A channel's registry agent asked in the channel's discussions by na
 - The tier (`ws_channel_agent_tier_of()`: tier 1 with no own row, it never reads the channel), `ws_agent_brief()` (no own row: the loop-guard text), `/wake` and schedules, the flow box, the Memory tab, the rows' writers.
 - A discussion following an agent takes the same reaching row (#8608, `agent-discussion-follow.md`).
 - Tests: `tests/workspace_agent_discussion_reach_test.php`.
+
+## Does an agent taken out of a channel still read its old requests there?
+- No. `GET /workspace/agent-requests/{id}/brief` and the claim answer 403 once `ws_agent_reach_rows()` of the request's channel no longer holds the agent, or a task run's channel no longer allows it (`ws_agent_task_problem()`): `ws_api_agent_request_reach_stop()` over `ws_agent_brief_reach_refused()` (pure). Fail still closes the request.
+- Before, the brief gave the channel's memory, decisions and the message as they are now through any old request id, and a claim left the eye and "is working on it" there (`ws-api-gaps-hunt.md`).

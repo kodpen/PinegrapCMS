@@ -76,7 +76,7 @@ function ws_agent_request_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudeRequest',
             'summary'     => 'Take a request',
-            'description' => 'Marks the request as being worked on and leaves an eye on the message that asked. 409 already_claimed when another run has taken it, 409 closed when it is closed, 409 editing while the writer is editing the message that asked (try again in a minute).' . $only,
+            'description' => 'Marks the request as being worked on and leaves an eye on the message that asked. 403 forbidden once the channel it was asked in (or the task\'s channel) no longer allows the agent: close it with POST /workspace/agent-requests/{id}/fail. 409 already_claimed when another run has taken it, 409 closed when it is closed, 409 editing while the writer is editing the message that asked (try again in a minute).' . $only,
             'params'      => array($id),
         ),
         array(
@@ -145,7 +145,7 @@ function ws_agent_request_api_routes()
             'returns'     => 'WorkspaceClaudeBrief',
             'summary'     => 'What the agent is told before it starts',
             'description' => 'One text: who the agent is, now, who asked, where (the channel or discussion, or the schedule that woke it and the channels it is in), the request inside a data block, the channel\'s memory index and decision lines, the loop-guard text unless the channel switched it off, the site\'s MCP address and the scopes of the key, the routes that close the request, the language of the answer and the rules.' . $only,
-            'details'     => 'A wake request (no message) carries its note as the request.',
+            'details'     => 'A wake request (no message) carries its note as the request. 403 forbidden once the channel the request was asked in (or the task\'s channel) no longer allows the agent: nothing of it is read then.',
             'params'      => array($id),
         ),
         array(
@@ -379,6 +379,10 @@ function ws_api_agent_request_brief($params)
     $agent = ws_api_agent_caller();
     $row = ws_api_agent_request_or_404($agent, $params['id']);
 
+    // The brief carries the channel's memory and the message as they are
+    // now: an agent no longer allowed there reads none of it.
+    ws_api_agent_request_reach_stop($agent, $row);
+
     // A flow job's hand-over (assist_agents.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
         $briefing = ws_assist_agent_brief($agent, $row);
@@ -391,6 +395,58 @@ function ws_api_agent_request_brief($params)
     }
 
     api_ok(array('request_id' => (int) $row['id'], 'text' => ws_agent_brief($agent, $row, api_current_scopes())));
+}
+
+/**
+ * Is the brief of a request refused because the agent no longer reaches
+ * where it was asked? A request asked in a channel needs the agent among
+ * those the channel reaches now (ws_agent_reach_rows()); a run on a task
+ * needs the task's channel to allow it (ws_agent_task_problem()). A wake
+ * lists the channels it reaches now, and a flow job's hand-over checks its
+ * own job. Pure.
+ *
+ * @param array  $row          ws_ai_requests
+ * @param int    $agent_id
+ * @param bool   $wake         ws_agent_wake_of() found a wake
+ * @param int[]  $reach_ids    the agents the request's channel reaches now
+ * @param string $task_problem ws_agent_task_problem() for a task run, '' otherwise
+ * @return bool
+ */
+function ws_agent_brief_reach_refused($row, $agent_id, $wake, $reach_ids, $task_problem)
+{
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) || $wake) {
+        return false;
+    }
+
+    if ((int) ($row['task_id'] ?? 0) > 0) {
+        return ((string) $task_problem !== '');
+    }
+
+    if ((int) ($row['channel_id'] ?? 0) <= 0) {
+        return false;
+    }
+
+    return !in_array((int) $agent_id, array_map('intval', (array) $reach_ids), true);
+}
+
+/**
+ * 403 for a request the agent no longer reaches (ws_agent_brief_reach_refused()):
+ * its brief and its claim are refused; fail still closes it.
+ *
+ * @param array $agent the raw ws_agents row
+ * @param array $row   ws_ai_requests
+ */
+function ws_api_agent_request_reach_stop($agent, $row)
+{
+    $wake = (ws_agent_wake_of($row) !== null);
+    $task = ((int) ($row['task_id'] ?? 0) > 0) ? ws_task((int) $row['task_id']) : null;
+    $task_problem = ((int) ($row['task_id'] ?? 0) > 0)
+        ? ($task ? ws_agent_task_problem(ws_agent_request_value($agent), $task) : lang('Invalid request.')) : '';
+    $reach = ($wake || ((int) $row['channel_id'] <= 0)) ? array() : array_map('intval', array_column(ws_agent_reach_rows(ws_channel($row['channel_id'])), 'id'));
+
+    if (ws_agent_brief_reach_refused($row, (int) $agent['id'], $wake, $reach, $task_problem)) {
+        api_fail(403, 'forbidden', lang(array('string' => 'The agent is no longer allowed where this request was asked, so its brief is not given. Close the request with POST /workspace/agent-requests/{var:1}/fail (reason).', 'vars' => (string) (int) $row['id'])));
+    }
 }
 
 /**
@@ -579,6 +635,9 @@ function ws_api_agent_request_claim($params)
     }
 
     ws_api_agent_request_kept_stop($row);
+
+    // Taken out of the channel: no eye and no "is working on it" there.
+    ws_api_agent_request_reach_stop($agent, $row);
 
     if (function_exists('ws_edit_hold_is_held') && ws_edit_hold_is_held($row, time())) {
         $said = ws_edit_hold_refusal_error('held');
@@ -914,9 +973,13 @@ function ws_api_agent_task_answer($agent, $viewer, $row, $params, $model = null,
 
     api_dry_run_stop('answered', 'workspace_agent_request', array('id' => (int) $row['id'], 'task_id' => (int) $task['id']));
 
-    if (ws_task_delegation_answer($row, (string) $params['text'])) {
-        ws_api_log(lang(array('string' => '@{var:1} answered on task {var:2}', 'vars' => array((string) $agent['handle'], ws_task_number($task['id'])))));
+    // Closed meanwhile (a retried call, a second run, a person's Stop):
+    // nothing was written.
+    if (!ws_task_delegation_answer($row, (string) $params['text'])) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
     }
+
+    ws_api_log(lang(array('string' => '@{var:1} answered on task {var:2}', 'vars' => array((string) $agent['handle'], ws_task_number($task['id'])))));
 
     if ($model !== null) {
         ws_agent_report_model_save((int) $agent['id'], $model, time());

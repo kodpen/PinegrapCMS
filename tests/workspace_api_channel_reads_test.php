@@ -253,10 +253,17 @@ function test_workspace_api_channel_reads_routes_read_as_the_panel()
 
 		pg_assert_true(is_array($route), $id . ' is declared');
 		pg_assert_same('GET', $route['method'], $id);
-		pg_assert_same('workspace:read', $route['scope'], $id . ': no new scope');
+		pg_assert_same(($id === 'workspace.channels.board.get') ? 'tasks:read' : 'workspace:read', $route['scope'], $id . ': no new scope');
 		pg_assert_same($handler, $route['handler'], $id);
 		pg_assert_contains('ws_api_channel_or_404(', ws_api_channel_reads_test_source($handler), $id . ': a non-member of a private channel gets 404');
 	}
+}
+
+// The board is the channel's tasks: a key with workspace:read alone reads
+// no task (workspace/workspace-api-tasks-scope.md).
+function test_workspace_api_channel_reads_board_needs_tasks_read()
+{
+	pg_assert_same('tasks:read', ws_api_channel_reads_test_route('workspace.channels.board.get')['scope']);
 }
 
 function test_workspace_api_channel_reads_mcp_tools()
