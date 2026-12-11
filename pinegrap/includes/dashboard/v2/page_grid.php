@@ -163,7 +163,7 @@ function pg_dashboard_v2_config($user, $row = null, $look = null)
         'cards'      => $cards,
         'layout'     => pg_dashboard_v2_grid_layout($stored, $visible),
         'timing'     => pg_dashboard_v2_card_timing(),
-        'categories' => pg_dashboard_v2_categories(),
+        'categories' => pg_dashboard_v2_gallery_categories(pg_dashboard_v2_categories(), $visible),
         'periods'    => pg_dashboard_v2_periods(),
         'refresh'    => pg_dashboard_refresh_seconds($_SESSION['software']['welcome']['widget']['refresh'] ?? '', 60),
         'edit'       => array(

@@ -120,3 +120,23 @@ function test_dashboard_v2_panel_script_texts_and_bundle()
 	$bundle = pg_js_bundles()['assets/js/pg_dash.min.js'];
 	pg_assert_true(array_search('assets/js/pg_dash_panel.js', $bundle, true) > array_search('assets/js/pg_dash_edit.js', $bundle, true), 'bundle order');
 }
+
+// A category pill leads only to cards the person may see: a category with
+// none of them (Ecommerce without the shop, System for a manager) is not
+// offered, as its pill would open on "No card matches this search."
+function test_dashboard_v2_gallery_categories_cut_to_visible()
+{
+	$all = pg_dashboard_v2_categories();
+	$visible = array(
+		'notes'    => array('category' => 'general'),
+		'visitors' => array('category' => 'visitors'),
+		'seo'      => array('category' => 'content'),
+	);
+
+	pg_assert_same(array('general', 'content', 'visitors'), array_keys(pg_dashboard_v2_gallery_categories($all, $visible)));
+	pg_assert_same($all['content'], pg_dashboard_v2_gallery_categories($all, $visible)['content']);
+	pg_assert_same(array(), pg_dashboard_v2_gallery_categories($all, array()));
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/page_grid.php');
+	pg_assert_true(strpos($source, "'categories' => pg_dashboard_v2_gallery_categories(pg_dashboard_v2_categories(), \$visible),") !== false, 'the page sends the cut list');
+}

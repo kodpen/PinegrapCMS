@@ -108,6 +108,28 @@ function pg_dashboard_v2_recommended($recommended, $visible)
 }
 
 /**
+ * The gallery's category pills cut to the categories that hold a card the
+ * person may see, in the list's order: a pill with no card behind it would
+ * open on "No card matches this search." Pure.
+ *
+ * @param array $categories key => title (pg_dashboard_v2_categories())
+ * @param array $visible    id => card with its category
+ * @return array key => title
+ */
+function pg_dashboard_v2_gallery_categories($categories, $visible)
+{
+    $used = array();
+
+    foreach ((array) $visible as $card) {
+        if (isset($card['category'])) {
+            $used[(string) $card['category']] = true;
+        }
+    }
+
+    return array_intersect_key((array) $categories, $used);
+}
+
+/**
  * The look section's choices and the backdrop "Auto" draws for each card
  * style (pg_dashboard_v2_styles()), so the script shows a pick at once. The
  * styles are the new dashboard's eight; Site Settings > Appearance keeps
