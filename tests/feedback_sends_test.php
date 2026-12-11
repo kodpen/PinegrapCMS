@@ -265,3 +265,14 @@ function test_feedback_sends_check_in_undo_cancels()
 	pg_assert_true(($undo !== false) && ($cancel !== false) && ($cancel > $undo), 'cancelled after the undo');
 	pg_assert_contains("if (\$undone && function_exists('pg_feedback_cancel_record'))", $page, 'only when the undo changed the ticket');
 }
+
+// A WhatsApp survey's reminder waits, as its send does, while its template
+// cannot be sent. Before, the pass claimed the reminder, the send failed and
+// the reminder was lost.
+function test_feedback_sends_reminder_waits_for_the_template()
+{
+	$source = pg_test_function_source('pg_feedback_job_run');
+	$start = strpos($source, '(reminded_at = 0) AND (stopped = 0)');
+	pg_assert_true($start !== false);
+	pg_assert_contains('pg_feedback_due_channel_sql($whatsapp_ready)', substr($source, (int) $start, 400), 'the reminder page reads the sendable channels');
+}

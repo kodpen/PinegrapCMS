@@ -615,10 +615,12 @@ function pg_feedback_job_run($now)
     db("UPDATE feedback_responses SET status = " . PG_FEEDBACK_CANCELLED . "
         WHERE (status = " . PG_FEEDBACK_QUEUED . ") AND (token_hash IS NOT NULL) AND (due_at < '" . ((int) $now - PG_FEEDBACK_TOKEN_DAYS * 86400) . "')");
 
-    // A WhatsApp survey whose template cannot be sent keeps its rows waiting.
+    // A WhatsApp survey whose template cannot be sent keeps its rows, and
+    // its reminders, waiting.
+    $whatsapp_ready = pg_feedback_whatsapp_ready_surveys();
     $due = (array) db_items(
         "SELECT * FROM feedback_responses
-        WHERE (status = " . PG_FEEDBACK_QUEUED . ") AND (due_at <= '" . (int) $now . "') AND (token_hash IS NOT NULL) AND " . pg_feedback_due_channel_sql(pg_feedback_whatsapp_ready_surveys()) . "
+        WHERE (status = " . PG_FEEDBACK_QUEUED . ") AND (due_at <= '" . (int) $now . "') AND (token_hash IS NOT NULL) AND " . pg_feedback_due_channel_sql($whatsapp_ready) . "
         ORDER BY due_at
         LIMIT " . PG_FEEDBACK_PASS_ROWS);
 
@@ -629,6 +631,7 @@ function pg_feedback_job_run($now)
     $sent = (array) db_items(
         "SELECT * FROM feedback_responses
         WHERE (status = " . PG_FEEDBACK_SENT . ") AND (reminded_at = 0) AND (stopped = 0) AND (sent_at <= '" . ((int) $now - PG_FEEDBACK_REMIND_DAYS * 86400) . "')
+            AND " . pg_feedback_due_channel_sql($whatsapp_ready) . "
         ORDER BY sent_at
         LIMIT " . PG_FEEDBACK_PASS_ROWS);
 
