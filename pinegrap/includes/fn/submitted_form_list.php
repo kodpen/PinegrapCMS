@@ -1133,6 +1133,21 @@ function pg_submitted_form_list_narrowed_forms($state)
 }
 
 /**
+ * The forms whose rows the list holds, for the reply filters: the page
+ * picked inside a form name on several pages (the Page filter), else the
+ * forms the list is narrowed to; null for every form. Pure.
+ *
+ * @param array $state the list's session filters
+ * @return string[]|null
+ */
+function pg_submitted_form_list_reply_forms($state)
+{
+    $page_pick = pg_submitted_form_list_page_pick($state);
+
+    return ($page_pick !== '') ? array($page_pick) : pg_submitted_form_list_narrowed_forms($state);
+}
+
+/**
  * Is the list narrowed to forms none of which waits for a reply (content
  * forms, forms switched off or without a text area)? Then the Not answered
  * filter and its "Last 24 hours" chip are neither offered nor applied.
@@ -1142,7 +1157,7 @@ function pg_submitted_form_list_narrowed_forms($state)
  */
 function pg_submitted_form_list_none_waits($state)
 {
-    $forms = pg_submitted_form_list_narrowed_forms($state);
+    $forms = pg_submitted_form_list_reply_forms($state);
 
     if (!$forms) {
         return false;
@@ -1168,7 +1183,7 @@ function pg_submitted_form_list_none_waits($state)
  */
 function pg_submitted_form_list_content_only($state)
 {
-    $forms = pg_submitted_form_list_narrowed_forms($state);
+    $forms = pg_submitted_form_list_reply_forms($state);
 
     if (!$forms) {
         return false;
