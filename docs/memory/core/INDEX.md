@@ -80,6 +80,7 @@
 - contact-merge-columns.md: pg_contact_merge_select(), the one SELECT list of both merge screens (#5325); the blank-column fill and the group opt-in rule of both merge branches
 - contact-merge-role.md: Who may merge duplicate contacts: a role above user (3) on both merge paths; view_contacts.php checks it itself (#5124)
 - content-translation-fallback-engine.md: A language's fallback engine (site_languages.fallback_engine) takes the texts an update failed on when it ends: which engines, which texts, once only (TS6) [decision: decisions-made-product-204.md]
+- content-translation-google-lasting-error.md: A Google Cloud Translation error that trying again cannot mend (bad key, refused pair, 400/401/403 but no rate or quota limit) ends the update at once and hands it to the fallback engine (#14818) [decision: decisions-made-product-204.md]
 - content-translation-html-pieces.md: Translating stored HTML (custom HTML block, product description, form message): how a block is cut into texts so images, form controls, buttons and data-* attributes stay on the translated page
 - content-translation-jobs-duplicates.md: Translation jobs (includes/translate/jobs.php): no second translate-on-save job while one is open, texts translated meanwhile skipped, one run at a time per server job
 - content-translation-owner-save-jobs.md: Translate on save for a product, product group, offer and form (TS6, PR #12228): scopes product:/product_group:/offer:/form:<id>, one item read again, which save paths open a job and which do not
