@@ -34,7 +34,7 @@ function api_guide_route_ids() {
 }
 
 // The ids of the routes of $schema that $scopes cover; $money false leaves
-// out every route marked 'moves_money'. Pure.
+// out every route marked 'moves_money' or 'makes_media'. Pure.
 function api_guide_route_ids_for($schema, $scopes, $money) {
 
 	$ids = array();
@@ -47,7 +47,7 @@ function api_guide_route_ids_for($schema, $scopes, $money) {
 
 		}
 
-		if (!$money && !empty($route['moves_money'])) {
+		if (!$money && (!empty($route['moves_money']) || !empty($route['makes_media']))) {
 
 			continue;
 

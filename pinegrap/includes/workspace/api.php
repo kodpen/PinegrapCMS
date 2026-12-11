@@ -946,6 +946,7 @@ function ws_api_routes()
             'scope'       => 'workspace:write',
             'handler'     => 'ws_api_messages_voice',
             'dry_run'     => true,
+            'makes_media' => true,
             'returns'     => 'WorkspaceMessage',
             'status'      => 201,
             'summary'     => 'Send a voice message',

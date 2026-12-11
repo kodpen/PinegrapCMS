@@ -352,7 +352,16 @@ function test_mcp_money_closed_leaves_out_every_marked_route()
 
 	pg_assert_true(in_array('orders_create', $money, true), 'orders.create is a money tool when open');
 	pg_assert_same(array(), array_values(array_intersect($money, array_keys($closed))), 'no money tool when closed');
-	pg_assert_same(count($open) - count($money), count($closed), 'every other tool stays');
+	$media = array();
+
+	foreach ($open as $name => $route) {
+		if (pg_mcp_route_makes_media($route)) {
+			$media[] = $name;
+		}
+	}
+
+	pg_assert_same(array('workspace_messages_voice'), $media, 'the voice tool makes media');
+	pg_assert_same(count($open) - count($money) - count($media), count($closed), 'every other tool stays');
 
 	pg_assert_same(array('guide_read', 'tools_find', 'tools_describe', 'tools_read', 'tools_write'), mcp_compact_test_names(pg_mcp_compact_tools_list($closed)));
 

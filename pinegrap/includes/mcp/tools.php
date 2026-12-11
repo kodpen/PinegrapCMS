@@ -409,7 +409,8 @@ function pg_mcp_route_path($route, $path_values) {
 // same list, so a route that is no tool for the caller is no resource either.
 // $agent is true only for an active application agent's own key
 // (pg_mcp_agent_routes_open()): its own routes join the list then. $money
-// false leaves out every route marked 'moves_money' (pg_mcp_money_open()).
+// false leaves out every route closed to an app connected by sign-in, marked
+// 'moves_money' or 'makes_media' (pg_mcp_money_open()).
 function pg_mcp_routes_for($schema, $scopes, $agent = false, $money = true) {
 
 	$routes = array();
@@ -422,7 +423,7 @@ function pg_mcp_routes_for($schema, $scopes, $agent = false, $money = true) {
 
 		}
 
-		if (!$money && pg_mcp_route_moves_money($route)) {
+		if (!$money && pg_mcp_route_closed_to_sign_in($route)) {
 
 			continue;
 
@@ -478,10 +479,11 @@ function pg_mcp_routes() {
 
 }
 
-// Whether the routes marked 'moves_money' are tools for a caller: never for
-// an OAuth connection ($device with oauth_client_id above 0), whichever app
-// holds the token, on mcp.php and the compact address alike. A refund, a
-// label or a gift card is done by the person in the panel then. An
+// Whether the routes marked 'moves_money' or 'makes_media' are tools for a
+// caller: never for an OAuth connection ($device with oauth_client_id above
+// 0), whichever app holds the token, on mcp.php and the compact address
+// alike. A refund, a label or a gift card is done by the person in the panel
+// then, a voice message in the Workspace. An
 // application key ($device null) and a team devices session keep them. The
 // REST API does not read this. Pure.
 function pg_mcp_money_open($device) {
@@ -541,11 +543,63 @@ function pg_mcp_money_closed_refusal($field = null) {
 
 }
 
+// The refusal of a media tool ('makes_media') to a caller it is closed to,
+// as array(status, code, message, field).
+function pg_mcp_media_closed_refusal($field = null) {
+
+	return array(403, 'makes_media_closed', 'This tool makes a sound, a picture or a video with an AI model and is not open to an app connected by sign-in: a person does it in the Workspace.', $field);
+
+}
+
+// What a call of $name is refused with when a caller holding $scopes would be
+// offered it were the tools closed to a sign-in connection open to it: the
+// money refusal for a route marked 'moves_money', the media refusal for one
+// marked 'makes_media', null for any other name (an open or unknown tool).
+function pg_mcp_closed_tool_refusal($schema, $scopes, $agent, $name, $field = null) {
+
+	$all = pg_mcp_routes_for($schema, $scopes, $agent, true);
+
+	if (!isset($all[$name])) {
+
+		return null;
+
+	}
+
+	if (pg_mcp_route_moves_money($all[$name])) {
+
+		return pg_mcp_money_closed_refusal($field);
+
+	}
+
+	if (pg_mcp_route_makes_media($all[$name])) {
+
+		return pg_mcp_media_closed_refusal($field);
+
+	}
+
+	return null;
+
+}
+
 // Whether this request's caller is refused $name as a money tool closed to it.
 function pg_mcp_caller_money_tool_closed($name) {
 
 	return !pg_mcp_caller_money_open()
 		&& pg_mcp_money_tool_closed(api_schema(), api_current_scopes(), pg_mcp_caller_is_agent(), $name);
+
+}
+
+// The refusal of $name to this request's caller as a tool closed to a sign-in
+// connection (pg_mcp_closed_tool_refusal()), or null.
+function pg_mcp_caller_closed_tool_refusal($name, $field = null) {
+
+	if (pg_mcp_caller_money_open()) {
+
+		return null;
+
+	}
+
+	return pg_mcp_closed_tool_refusal(api_schema(), api_current_scopes(), pg_mcp_caller_is_agent(), $name, $field);
 
 }
 
@@ -602,7 +656,9 @@ function pg_mcp_tool_call($id, $params, $modern) {
 
 	$routes = pg_mcp_routes();
 
-	if (!isset($routes[$name]) && pg_mcp_caller_money_tool_closed($name)) {
+	$closed = isset($routes[$name]) ? null : pg_mcp_caller_closed_tool_refusal($name);
+
+	if ($closed !== null) {
 
 		api_send_hook(function ($status_code, $body) use ($id, $modern) {
 
@@ -610,7 +666,7 @@ function pg_mcp_tool_call($id, $params, $modern) {
 
 		});
 
-		list($status, $code, $message, $field) = pg_mcp_money_closed_refusal();
+		list($status, $code, $message, $field) = $closed;
 
 		api_fail($status, $code, $message, $field);
 
@@ -778,6 +834,23 @@ function pg_mcp_compact_tool_names() {
 function pg_mcp_route_moves_money($route) {
 
 	return !empty($route['moves_money']);
+
+}
+
+// Whether a route makes a picture, a video or a sound with an AI model (the
+// voice message): closed to an app connected by sign-in, as Claude's
+// directory accepts no connector that does, and otherwise a tool as any.
+function pg_mcp_route_makes_media($route) {
+
+	return !empty($route['makes_media']);
+
+}
+
+// Whether a route is closed to an app connected by sign-in over MCP
+// (pg_mcp_money_open()): marked 'moves_money' or 'makes_media'.
+function pg_mcp_route_closed_to_sign_in($route) {
+
+	return pg_mcp_route_moves_money($route) || pg_mcp_route_makes_media($route);
 
 }
 
@@ -1097,8 +1170,10 @@ function pg_mcp_compact_describe($routes, $names) {
 // route, 'arguments' => arguments) for tools_read and tools_write - the route
 // then runs through pg_mcp_route_run() with its own scope, validation, rate
 // limit and log - or array('refuse' => array(status, code, message, field)).
-// $closed, when given, is a callable answering true for a name the caller is
-// refused as a money tool closed to it (pg_mcp_caller_money_tool_closed()).
+// $closed, when given, is a callable answering, for a name the caller is
+// refused as a tool closed to it, that refusal as array(status, code,
+// message, field) (pg_mcp_caller_closed_tool_refusal()) or true for the money
+// refusal; null or false for any other name.
 function pg_mcp_compact_target($routes, $tool, $arguments, $closed = null) {
 
 	$refuse = function ($status, $code, $message, $field = null) {
@@ -1173,7 +1248,15 @@ function pg_mcp_compact_target($routes, $tool, $arguments, $closed = null) {
 
 	}
 
-	if (!isset($routes[$name]) && is_callable($closed) && $closed($name)) {
+	$refusal = (!isset($routes[$name]) && is_callable($closed)) ? $closed($name) : null;
+
+	if (is_array($refusal)) {
+
+		return array('refuse' => $refusal);
+
+	}
+
+	if ($refusal === true) {
 
 		return array('refuse' => pg_mcp_money_closed_refusal('name'));
 
@@ -1240,7 +1323,11 @@ function pg_mcp_compact_call($id, $tool, $arguments, $modern) {
 
 	};
 
-	$target = pg_mcp_compact_target(pg_mcp_routes(), $tool, $arguments, 'pg_mcp_caller_money_tool_closed');
+	$target = pg_mcp_compact_target(pg_mcp_routes(), $tool, $arguments, function ($name) {
+
+		return pg_mcp_caller_closed_tool_refusal($name, 'name');
+
+	});
 
 	if (isset($target['refuse'])) {
 
