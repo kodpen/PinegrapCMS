@@ -53,6 +53,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
 // The work's list of a request: its lines, a stopped request's transcript.
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai_work.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai_context.php');
 
 /** The most operations one proposal may carry. */
 define('PG_DESIGN_AI_MAX_OPS', 40);
@@ -3646,6 +3647,15 @@ function pg_design_ai_ask($user, $args)
         return $fail($agents[$agent]['problem']);
     }
 
+    // The licence's day is used up: the gateway would refuse every call.
+    $usage = ($agent === 'ai') ? pg_design_ai_usage() : null;
+
+    if (pg_design_ai_usage_spent($usage)) {
+        $at = ((int) $usage['today']['resets_at'] > 0) ? date('H:i', (int) $usage['today']['resets_at']) : '00:00';
+
+        return $fail(lang(array('string' => 'Today’s allowance is used up. It starts again at {var:1}. What was done so far is kept: write “Go on” then.', 'vars' => $at)));
+    }
+
     // Claude answers a request for the whole site through the API: it finds
     // places with GET /design/search and sends each page's proposal with the
     // request's id as its set.
@@ -4933,7 +4943,7 @@ function pg_design_ai_ws_action($viewer, $action, $id)
  * The editor's AI calls. Answers the array api.php sends back as JSON.
  *
  * @param string $sub     ai_state | ai_ask | ai_status | ai_apply | ai_apply_page | ai_dismiss |
- *                        ai_cancel | ai_set | ai_set_apply | ai_set_revert
+ *                        ai_cancel | ai_compress | ai_set | ai_set_apply | ai_set_revert
  * @param array  $request the decoded request body
  * @param array  $user
  * @return array
@@ -4960,6 +4970,7 @@ function pg_design_ai_panel($sub, $request, $user)
                 'page_ok'  => ($page_id > 0) && ($problem === ''),
                 'problem'  => ($page_id <= 0) ? lang('Save the page once before asking an assistant to change it.') : (($problem !== '') ? pg_design_ai_page_problem_text($problem) : ''),
                 'requests' => ($page_id > 0) ? pg_design_ai_requests_for_page($page_id, 10, (int) $user['id']) : array(),
+                'usage'    => pg_design_ai_usage(),
             );
 
         case 'ai_ask':
@@ -4985,6 +4996,17 @@ function pg_design_ai_panel($sub, $request, $user)
             $cancelled = pg_design_ai_cancel($user, (int) ($request['request_id'] ?? 0));
 
             return $cancelled['ok'] ? array('status' => 'success') : $error($cancelled['error']);
+
+        case 'ai_compress':
+            $compressed = pg_design_ai_compress($user, (int) ($request['request_id'] ?? 0));
+
+            if (!$compressed['ok']) {
+                return $error($compressed['error']);
+            }
+
+            $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0));
+
+            return $state['ok'] ? array('status' => 'success', 'request' => $state['request'], 'usage' => pg_design_ai_usage()) : $error($state['error']);
 
         case 'ai_apply':
             $applied = pg_design_ai_apply_to_editor($user, (int) ($request['proposal_id'] ?? 0), (string) ($request['tree_json'] ?? ''));
