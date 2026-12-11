@@ -692,13 +692,18 @@ function pg_privacy_request_gather_mode($kind)
  * The gather step's lists by their names: for the export the sections with
  * rows (found), in the pack's order; for the erase dry run the tables
  * deleted and those kept with their personal fields replaced. Two keys of
- * the same name add up. Pure but for lang().
+ * the same name add up. The request being answered is anonymised by its
+ * own erasure and is left out of the erase lists ($own rows of
+ * privacy_requests): counted, every erasure answer said "We have erased your
+ * personal data" and listed that request as kept, also for a person the site
+ * knew nothing else about. Pure but for lang().
  *
  * @param string $mode  export | erase
  * @param array  $raw   counts (section => rows) | tables (pg_privacy_erase_run())
+ * @param int    $own   rows of privacy_requests that are the request answered
  * @return array  found | deleted, kept: name => rows
  */
-function pg_privacy_request_gather_lists($mode, array $raw)
+function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 {
     $add = function (array &$list, $label, $rows) {
         $list[$label] = ($list[$label] ?? 0) + (int) $rows;
@@ -709,8 +714,10 @@ function pg_privacy_request_gather_lists($mode, array $raw)
         $lists = array('deleted' => array(), 'kept' => array());
 
         foreach ((isset($raw['tables']) && is_array($raw['tables'])) ? $raw['tables'] : array() as $key => $table) {
-            if ((int) ($table['rows'] ?? 0) > 0) {
-                $add($lists[(($table['action'] ?? '') === 'delete') ? 'deleted' : 'kept'], (string) ($labels[$key] ?? $key), $table['rows']);
+            $rows = (int) ($table['rows'] ?? 0) - (($key === 'privacy_requests') ? max(0, (int) $own) : 0);
+
+            if ($rows > 0) {
+                $add($lists[(($table['action'] ?? '') === 'delete') ? 'deleted' : 'kept'], (string) ($labels[$key] ?? $key), $rows);
             }
         }
 
@@ -750,7 +757,7 @@ function pg_privacy_request_gather(array $request, array $operator)
     if ($mode === 'erase') {
         $dry = pg_privacy_erase($input, $operator, false, (int) $request['id']);
 
-        return array('mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry), 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array());
+        return array('mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array());
     }
 
     $found = pg_privacy_export_find($input);
@@ -1010,9 +1017,10 @@ function pg_privacy_request_source_text($source, $text)
  *
  * @param array      $request
  * @param array|null $gathered  pg_privacy_request_gather(), null when not run
+ * @param string     $draft     the answer of a send that failed, '' for none
  * @return string
  */
-function pg_privacy_request_answer_pane(array $request, $gathered)
+function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
 {
     if ($request['status'] !== 'open') {
         return ((string) $request['answer'] !== '')
@@ -1068,7 +1076,7 @@ function pg_privacy_request_answer_pane(array $request, $gathered)
     // 3. The answer, from the kind's text.
     $write = $state['can_send']
         ? '<label class="visually-hidden" for="privacy_request_answer">' . h(lang('The answer')) . '</label><textarea class="pg-input" id="privacy_request_answer" name="answer" rows="12">'
-            . h(pg_privacy_request_answer_text((string) $request['kind'], (string) $request['name'], pg_privacy_request_site(), $lists)) . '</textarea>'
+            . h(((string) $draft !== '') ? (string) $draft : pg_privacy_request_answer_text((string) $request['kind'], (string) $request['name'], pg_privacy_request_site(), $lists)) . '</textarea>'
         : '<p class="pg-text-2 mb-0">' . h($first) . '</p>';
 
     // 4. Where it goes.
@@ -1221,6 +1229,39 @@ function pg_privacy_request_list_cells(array $row, array $labels, $now)
 }
 
 /**
+ * The request list's filter segments: Open, Answered, All. The ending
+ * requests (the "end within 7 days" link) are open ones: Open stays current.
+ * Pure but for lang().
+ *
+ * @param string $filter  open | ending | answered | all
+ * @return string  markup
+ */
+function pg_privacy_request_filters($filter)
+{
+    $current = ($filter === 'ending') ? 'open' : $filter;
+    $html = '<nav class="pg-seg" aria-label="' . h(lang('Filter')) . '">';
+
+    foreach (array('open' => lang('Open'), 'answered' => lang('Answered'), 'all' => lang('All')) as $key => $label) {
+        $active = ($key === $current);
+        $html .= '<a class="pg-seg-item' . ($active ? ' is-active' : '') . '" href="privacy_centre.php?view=requests&amp;filter=' . $key . '"' . ($active ? ' aria-current="true"' : '') . '>' . h($label) . '</a>';
+    }
+
+    return $html . '</nav>';
+}
+
+/**
+ * Who handled a closed request: the user name, a dash when nobody was
+ * assigned or the account is gone. Pure.
+ *
+ * @param string|null $name
+ * @return string
+ */
+function pg_privacy_request_handler_text($name)
+{
+    return (is_string($name) && ($name !== '')) ? $name : '–';
+}
+
+/**
  * The Privacy centre's views as link segments: Data inventory, Retention
  * rules, and Data requests with the count of open requests.
  *
@@ -1248,6 +1289,27 @@ function pg_privacy_centre_views($active, $open)
 }
 
 /**
+ * What a send or a refusal that failed keeps for the drawer that comes back:
+ * the answer and the reason staff wrote. Pure.
+ *
+ * @param int   $id     the request
+ * @param array $input  answer, reason (the post)
+ * @return array|null  id, answer, reason; null without a request
+ */
+function pg_privacy_request_draft($id, array $input)
+{
+    if ((int) $id <= 0) {
+        return null;
+    }
+
+    $text = function ($key) use ($input) {
+        return (isset($input[$key]) && is_string($input[$key])) ? mb_substr($input[$key], 0, 60000, 'UTF-8') : '';
+    };
+
+    return array('id' => (int) $id, 'answer' => $text('answer'), 'reason' => $text('reason'));
+}
+
+/**
  * A request's drawer, and the drawer that adds one: Bootstrap 6's drawer
  * built as Application Access' #api_new, opened through pgUI.
  *
@@ -1257,10 +1319,12 @@ function pg_privacy_centre_views($active, $open)
  * @param string $body   the form's fields and panes
  * @param string $foot   the buttons
  * @param string $tabs   the tab strip, '' for none
- * @param bool   $open   opened with the screen
+ * @param bool   $open      opened with the screen
+ * @param string $messages  the screen's errors and notices (markup): a drawer
+ *                          opened with the screen covers the page's own
  * @return string
  */
-function _pg_privacy_request_drawer_frame($id, $title, $head, $tabs, $body, $foot, $open)
+function _pg_privacy_request_drawer_frame($id, $title, $head, $tabs, $body, $foot, $open, $messages = '')
 {
     return '
     <dialog class="drawer drawer-end" id="' . h($id) . '" aria-labelledby="' . h($id) . '_title" style="width:min(480px,100%);--pg-drawer-height:88vh"' . ($open ? ' data-open="1"' : '') . '>
@@ -1274,7 +1338,7 @@ function _pg_privacy_request_drawer_frame($id, $title, $head, $tabs, $body, $foo
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
             ' . (($tabs !== '') ? '<div class="px-5 pt-3 pb-3 border-bottom">' . $tabs . '</div>' : '') . '
-            <div class="drawer-body flex-grow-1 overflow-auto">' . $body . '</div>
+            <div class="drawer-body flex-grow-1 overflow-auto">' . $messages . $body . '</div>
             <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">' . $foot . '</div>
         </form>
     </dialog>';
@@ -1298,10 +1362,11 @@ function _pg_privacy_request_field($id, $label, $control, $help = '')
 /**
  * The drawer that adds a request typed in by staff.
  *
- * @param bool $open
+ * @param bool   $open
+ * @param string $messages  the screen's errors and notices when it opens
  * @return string
  */
-function pg_privacy_request_add_drawer($open)
+function pg_privacy_request_add_drawer($open, $messages = '')
 {
     $kinds = '';
 
@@ -1320,7 +1385,7 @@ function pg_privacy_request_add_drawer($open)
         . '<button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>'
         . '<button type="submit" class="pg-button pg-button-fill">' . h(lang('Add')) . '</button>';
 
-    return _pg_privacy_request_drawer_frame('privacy_request_add', lang('Add a request'), h(lang('A request that came by e-mail, phone or post.')), '', $body, $foot, $open);
+    return _pg_privacy_request_drawer_frame('privacy_request_add', lang('Add a request'), h(lang('A request that came by e-mail, phone or post.')), '', $body, $foot, $open, $open ? $messages : '');
 }
 
 /**
@@ -1335,19 +1400,19 @@ function pg_privacy_request_add_drawer($open)
  * @param int        $now
  * @param string     $tab       request | answer | history: the tab shown
  * @param array|null $gathered  pg_privacy_request_gather(), null when not run
+ * @param array|null $draft     pg_privacy_request_draft() of a send or a
+ *                              refusal that failed, null for none
+ * @param string     $messages  the screen's errors and notices (markup)
  * @return string
  */
-function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = 'request', $gathered = null)
+function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = 'request', $gathered = null, $draft = null, $messages = '')
 {
+    $draft = (is_array($draft) && ((int) ($draft['id'] ?? 0) === (int) $request['id'])) ? $draft : array('answer' => '', 'reason' => '');
+
     $id = (int) $request['id'];
     $open = ($request['status'] === 'open');
-    $handler = '';
-
-    foreach (pg_privacy_request_handlers() as $user_id => $username) {
-        if ((int) $request['assigned_user_id'] === $user_id) {
-            $handler = $username;
-        }
-    }
+    // Who handled it, whatever their role is now.
+    $handler = ((int) $request['assigned_user_id'] > 0) ? db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $request['assigned_user_id'] . "'") : '';
 
     $time = function ($at) {
         return ((int) $at > 0) ? h(get_absolute_time(array('timestamp' => (int) $at, 'format' => 'plain_text'))) : '–';
@@ -1360,7 +1425,7 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
         . '<dt>' . h(lang('Who asks')) . '</dt><dd>' . h(((int) $request['verified_at'] > 0) ? lang('Checked') : lang('Not checked yet')) . '</dd>'
         . '<dt>' . h(lang('Received')) . '</dt><dd>' . $time($request['received_at']) . '</dd>'
         . '<dt>' . h(lang('Status')) . '</dt><dd>' . h($labels['statuses'][$request['status']] ?? $request['status']) . '</dd>'
-        . ($open ? '' : '<dt>' . h(lang('Handled by')) . '</dt><dd>' . h($handler) . '</dd>'
+        . ($open ? '' : '<dt>' . h(lang('Handled by')) . '</dt><dd>' . h(pg_privacy_request_handler_text($handler)) . '</dd>'
             . '<dt>' . h(lang('Result')) . '</dt><dd>' . h($labels['results'][$request['result']] ?? '') . ' · ' . $time($request['closed_at']) . '</dd>')
         . '</dl>'
         . '<h6 class="pg-title-status">' . h(lang('What the person asks')) . '</h6><p class="pg-text-2 text-break">' . nl2br(h((string) $request['message'])) . '</p>';
@@ -1373,7 +1438,7 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
         }
 
         $facts .= _pg_privacy_request_field('privacy_request_handler', lang('Handled by'), '<select class="pg-input" id="privacy_request_handler" name="assigned_user_id">' . $handlers . '</select>', lang('Reminders at 7 and 2 days go to this person.'))
-            . _pg_privacy_request_field('privacy_request_reason', lang('Why it is refused'), '<textarea class="pg-input" id="privacy_request_reason" name="reason" rows="3"></textarea>', lang('Only when you refuse: the reason is sent to the person.'));
+            . _pg_privacy_request_field('privacy_request_reason', lang('Why it is refused'), '<textarea class="pg-input" id="privacy_request_reason" name="reason" rows="3">' . h((string) $draft['reason']) . '</textarea>', lang('Only when you refuse: the reason is sent to the person.'));
     }
 
     // History: the request's audit lines, newest first.
@@ -1388,7 +1453,7 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
 
     $panes = array(
         'request' => array(lang('The request'), $facts),
-        'answer'  => array(lang('Answer'), pg_privacy_request_answer_pane($request, $gathered) . ($open ? '' : pg_privacy_link_card($request, $lines, $now))),
+        'answer'  => array(lang('Answer'), pg_privacy_request_answer_pane($request, $gathered, (string) $draft['answer']) . ($open ? '' : pg_privacy_link_card($request, $lines, $now))),
         'history' => array(lang('History'), ($history !== '') ? '<div class="pg-look-rows">' . $history . '</div>' : '<p class="pg-text-2">' . h(lang('No step yet.')) . '</p>'),
     );
     $tab = isset($panes[$tab]) ? $tab : 'request';
@@ -1423,5 +1488,5 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
     $person = ($request['name'] !== '') ? $request['name'] : $request['email'];
     $head = h($labels['kinds'][$request['kind']] ?? $request['kind']) . ' ' . pg_privacy_request_due_pill($request, $now);
 
-    return _pg_privacy_request_drawer_frame('privacy_request', $person, $head, $tabs . '</span>', $body, $foot, true);
+    return _pg_privacy_request_drawer_frame('privacy_request', $person, $head, $tabs . '</span>', $body, $foot, true, $messages);
 }
