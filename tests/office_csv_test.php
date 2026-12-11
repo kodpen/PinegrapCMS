@@ -206,4 +206,9 @@ function test_office_csv_doors_offer_the_preview()
 
 	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
 	pg_assert_contains("var OFFICE_SHEET_TYPES = ['csv', 'tsv'];", $folders, 'Quick Look lists the two kinds');
+
+	// The side panel's preview box is 280 px high: with the separator and
+	// character set choice above the tab and the find bar it showed no row.
+	$branch = substr($folders, strpos($folders, "// A .csv is read again with the separator"), 600);
+	pg_assert_contains("(response.office.kind === 'csv') && !box.classList.contains('preview-office')", $branch, 'the choice is offered in Quick Look and the file window, not in the side panel\'s small box');
 }

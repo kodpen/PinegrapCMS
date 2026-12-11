@@ -1406,15 +1406,17 @@
 
     // A sheet's sizes as the reader sent them (pg_office_size_out()),
     // copied: widths by 0-based column, the default width and height, the
-    // number of rows frozen on top, and whether the workbook's windows are
-    // locked (the panes cannot change).
+    // number of rows frozen on top, whether the sheet runs right to left,
+    // and whether the workbook's windows are locked (the panes cannot
+    // change).
     function sheetSizes(sheet) {
         var sizes = (sheet && sheet.sizes) || {};
         var out = {
             widths: copyOf(sizes.widths),
             width: (sizes.width === undefined) ? null : sizes.width,
             height: (sizes.height === undefined) ? null : sizes.height,
-            frozen: sizes.frozen || 0
+            frozen: sizes.frozen || 0,
+            rtl: !!sizes.rtl
         };
 
         if (sizes.locked) {
@@ -2171,6 +2173,11 @@
         var head = el('thead');
         var headRow = el('tr');
         var sizes = sheetSizes(sheet);
+
+        // A sheet set right to left in the file: column A on the right.
+        if (sizes.rtl) {
+            table.dir = 'rtl';
+        }
 
         headRow.appendChild(el('th', 'office-corner', ''));
 
@@ -6079,6 +6086,18 @@
         return align;
     }
 
+    // The alignment a bar button stands for, by its side (start: Align
+    // left, end: Align right), in a paragraph running right to left or
+    // not: there the start is on the right. The same swap reads the
+    // paragraph's alignment back as the button to press.
+    function alignSide(align, rtl) {
+        if (!rtl) {
+            return align;
+        }
+
+        return (align === 'start') ? 'end' : ((align === 'end') ? 'start' : align);
+    }
+
     // The alignment a save sends for a paragraph: the one asked for when it
     // differs from the file's, else null.
     function alignSent(file, want) {
@@ -7031,6 +7050,9 @@
 
             fresh.setAttribute('data-p', key);
             fresh.setAttribute('data-after', after);
+            // Right to left as the paragraph it follows, whose properties
+            // the server writes it with.
+            fresh.dir = window.getComputedStyle(node).direction === 'rtl' ? 'rtl' : '';
 
             if (like) {
                 fresh.setAttribute('data-like', node.getAttribute('data-like'));
@@ -7461,6 +7483,15 @@
 
                 return node && !own(deletes, position) && !node.classList.contains('office-locked');
             });
+        }
+
+        // Whether the paragraphs the bar's alignment acts on run right to
+        // left, by the first of them.
+        function alignRtl() {
+            var positions = alignPositions();
+            var node = positions.length ? doc.querySelector('[data-p="' + positions[0] + '"]') : null;
+
+            return !!node && window.getComputedStyle(node).direction === 'rtl';
         }
 
         function applyAlign(align) {
@@ -8655,7 +8686,9 @@
 
             holder.setAttribute('data-after', isNew(position) ? spot.after.getAttribute('data-after') : position);
             nameOf(holder, 'data-t', 'g');
-            // It takes the alignment of the paragraph it follows.
+            // It takes the alignment and the direction of the paragraph it
+            // follows, as the server writes it (jc and bidi).
+            holder.dir = window.getComputedStyle(node).direction === 'rtl' ? 'rtl' : '';
             holder.style.textAlign = window.getComputedStyle(node).textAlign;
             image.src = 'data:image/' + type + ';base64,' + data;
             image.alt = name;
@@ -9184,6 +9217,8 @@
                 positions.forEach(function (position) {
                     shownAlign = (alignNow(position) === shownAlign) ? shownAlign : null;
                 });
+
+                shownAlign = alignSide(shownAlign, alignRtl());
 
                 Object.keys(controls.align).forEach(function (align) {
                     controls.align[align].disabled = !positions.length;
@@ -10194,7 +10229,7 @@
                 });
                 button.addEventListener('click', function () {
                     oneChange(function () {
-                        applyAlign(item[0]);
+                        applyAlign(alignSide(item[0], alignRtl()));
                     });
                 });
 
@@ -11869,6 +11904,7 @@
         docAlign: {
             alignOf: alignOf,
             alignCss: alignCss,
+            alignSide: alignSide,
             alignSent: alignSent
         },
         // The document's list of changes for Undo and Redo, and the keys

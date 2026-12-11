@@ -631,13 +631,14 @@ function pg_office_size_message($code, $sheet)
  */
 function pg_office_size_empty()
 {
-    return array('widths' => array(), 'width' => null, 'height' => null, 'frozen' => 0, 'view' => false);
+    return array('widths' => array(), 'width' => null, 'height' => null, 'frozen' => 0, 'rtl' => false, 'view' => false);
 }
 
 /**
  * Notes one element of a sheet's head (before sheetData) in its sizes:
  * a <col> entry's width over the columns the grid shows (a later entry
- * wins), sheetFormatPr's defaults, and the first view's frozen pane.
+ * wins), sheetFormatPr's defaults, and the first view's frozen pane and
+ * direction.
  *
  * @param array  $sizes      pg_office_size_empty(), changed in place
  * @param string $local      the element's local name
@@ -679,6 +680,10 @@ function pg_office_size_note(&$sizes, $local, $attributes)
             // Only the first view (the workbook's first window) counts.
             if ($sizes['view'] === false) {
                 $sizes['view'] = true;
+
+                // Drawn right to left, column A on the right, as the
+                // spreadsheet program shows the sheet.
+                $sizes['rtl'] = isset($attributes['rightToLeft']) && in_array(strtolower($attributes['rightToLeft']), array('1', 'true'), true);
             } else {
                 $sizes['view'] = 'later';
             }
@@ -696,7 +701,7 @@ function pg_office_size_note(&$sizes, $local, $attributes)
  * The sizes as the preview sends them: view's bookkeeping taken out.
  *
  * @param array $sizes pg_office_size_empty() as noted
- * @return array widths, width, height, frozen
+ * @return array widths, width, height, frozen, rtl
  */
 function pg_office_size_out($sizes)
 {

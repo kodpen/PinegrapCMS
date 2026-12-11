@@ -147,6 +147,27 @@ JS
 	pg_assert_same(array(null, 'justify', null), $result['send'], 'only an alignment that differs from the file\'s is sent');
 }
 
+// The bar's buttons stand for sides (Align left, Align right); a right to
+// left paragraph starts on the right, so its left is its end.
+function test_office_docx_bar_align_side()
+{
+	$result = office_docx_bar_test_node(<<<'JS'
+var A = window.pgOfficeView.docAlign;
+console.log(JSON.stringify({
+	ltr: ['start', 'center', 'end', 'justify', null].map(function (a) { return A.alignSide(a, false); }),
+	rtl: ['start', 'center', 'end', 'justify', null].map(function (a) { return A.alignSide(a, true); })
+}));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('start', 'center', 'end', 'justify', null), $result['ltr'], 'left to right: each button is its alignment');
+	pg_assert_same(array('end', 'center', 'start', 'justify', null), $result['rtl'], 'right to left: Align left sends end, Align right start, and the pressed one swaps the same way');
+}
+
 // The preview draws a run's own colour, highlight and size.
 function test_office_docx_bar_preview_style()
 {

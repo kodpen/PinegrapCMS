@@ -8,7 +8,7 @@ module: office_docx_format
 - After Bold, Italic, Underline of the document bar (`.office-format.office-doc-format`): Size, "Text color", "Highlight color", a `pg-seg` of Align left, Align center, Align right, Justify; then Paragraph style and Delete, as before.
 - Size: the workbook bar's select (`FONT_SIZES`, 8 to 72); "Default" takes the text's own size off (the style's holds). A size outside the list shows its number; a selection of mixed sizes shows none.
 - Text color: the workbook bar's `TEXT_COLOURS`. Highlight color: Word's highlight names in Word's menu order (`DOC_HIGHLIGHTS`, white left out as Word does), named Yellow, Bright green, Turquoise, Pink, Blue, Red, Dark blue, Teal, Green, Violet, Dark red, Dark yellow, Dark grey, Light grey, Black. Each opens a menu: "None" first, then the swatches, the chosen one ringed.
-- The colours, the size and Bold act on the selected text (`selectedParts()`); the alignment on every paragraph the selection reaches, else the one open or picked. Each press is one change of Undo. Choosing the alignment the file has takes the change off.
+- The colours, the size and Bold act on the selected text (`selectedParts()`); the alignment on every paragraph the selection reaches, else the one open or picked. Each press is one change of Undo. Choosing the alignment the file has takes the change off. In a right-to-left paragraph Align left sends end and Align right start (`office-right-to-left.md`).
 
 - Justify's label is the key `Justify text` ("İki yana yasla"): `Justify` is the designer's flex row setting, "Yatay Hizalama", which the bar showed until #14396.
 

@@ -15736,8 +15736,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 }
 
                 // A .csv is read again with the separator and character set
-                // chosen above its sheet.
-                if (response.office && (response.office.kind === 'csv')) {
+                // chosen above its sheet; not in the side panel, whose small
+                // box the choice would fill, leaving no row in sight
+                // (Quick Look offers it).
+                if (response.office && (response.office.kind === 'csv') && !box.classList.contains('preview-office')) {
                     options = {
                         reread: function (choice, done) {
                             api({ type: 'explorer_office_preview', id: fileId, delimiter: choice.delimiter, encoding: choice.encoding }, function (again) {
