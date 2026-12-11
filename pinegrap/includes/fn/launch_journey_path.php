@@ -274,7 +274,7 @@ function pg_launch_journey_hint_markup($screen)
     $hint = pg_launch_journey_screens()[$screen]['hint'];
 
     return '<div class="container-fluid pg-hint-line"><div class="alert theme-info small d-flex flex-wrap align-items-center gap-2 mb-0" role="note" data-pg-hint="' . h($key) . '">'
-        . '<i class="bi bi-lightbulb" aria-hidden="true"></i><span class="flex-grow-1">' . h($hint) . '</span>'
+        . '<span class="d-flex align-items-baseline gap-2 flex-grow-1"><i class="bi bi-lightbulb" aria-hidden="true"></i><span>' . h($hint) . '</span></span>'
         . '<span class="fg-emphasis-danger" role="status" data-pg-hint-failed hidden>' . h(lang('The change could not be saved.')) . '</span>'
         . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-hint-off>' . h(lang('Don\'t show again')) . '</button>'
         . '</div></div>'

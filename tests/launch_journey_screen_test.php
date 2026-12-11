@@ -94,3 +94,13 @@ function test_launch_journey_screen_hint_off_failure_said()
 	pg_assert_same(2, substr_count($html, 'off.disabled = false; failed.hidden = false;'), 'shown on a refusal and on a lost request');
 	pg_assert_contains('off.disabled = true; failed.hidden = true;', $html, 'hidden again on the next press');
 }
+
+// On a phone the hint line's text went under its bulb, which stood alone
+// on the first line: the bulb and the text are one part of the line.
+function test_launch_journey_screen_hint_bulb_beside_text()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/launch_journey_path.php');
+	$html = pg_launch_journey_hint_markup('view_pages');
+
+	pg_assert_contains('<span class="d-flex align-items-baseline gap-2 flex-grow-1"><i class="bi bi-lightbulb" aria-hidden="true"></i><span>', $html, 'bulb and text together');
+}
