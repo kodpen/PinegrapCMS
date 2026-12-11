@@ -126,9 +126,21 @@
     // The rows of the start: each writes a first sentence into the box and
     // nothing runs before Send. A row is drawn only once the tool it needs
     // has landed; later rows join this list.
+    // A row with full: true is a designer's: a content-level user never
+    // sees it.
     var STARTS = [
-        { key: 'fix', icon: 'bi-magic', label: 'start_fix', text: { selection: 'start_fix_selection', page: 'start_fix_page', site: 'start_fix_site' } }
+        { key: 'fix', icon: 'bi-magic', label: 'start_fix', text: { selection: 'start_fix_selection', page: 'start_fix_page', site: 'start_fix_site' } },
+        { key: 'page_details', icon: 'bi-card-text', label: 'start_page_details', text: { selection: 'start_page_details_page', page: 'start_page_details_page', site: 'start_page_details_site' } },
+        { key: 'design_details', icon: 'bi-gear', label: 'start_design_details', full: true, text: { selection: 'start_design_details_text', page: 'start_design_details_text', site: 'start_design_details_text' } }
     ];
+
+    // The rows this person is offered.
+    function starts() {
+        var b = bridge();
+        var full = !!(b && typeof b.full === 'function' && b.full());
+
+        return STARTS.filter(function (row) { return full || !row.full; });
+    }
 
     // Under 300 px the start shows this many rows and "More".
     var NARROW_ROWS = 4;
@@ -1048,10 +1060,23 @@
             return Promise.resolve(false);
         }
 
-        return post('ai_apply', { proposal_id: proposal.id, tree_json: b.treeJSON() }).then(function (resp) {
+        var hasDetails = !!(proposal.details && proposal.details.length);
+        var fields = { proposal_id: proposal.id, tree_json: b.treeJSON() };
+
+        // What the page's and the design's settings hold now: the details
+        // are written over them, and the tab's Save keeps them.
+        if (hasDetails && typeof b.details === 'function') {
+            fields.details_json = JSON.stringify(b.details());
+        }
+
+        return post('ai_apply', fields).then(function (resp) {
             var tree = answerTree(resp);
 
             b.apply(tree, proposal.node_id || null);
+
+            if (hasDetails && resp.details && typeof b.applyDetails === 'function') {
+                b.applyDetails(resp.details);
+            }
             // The list may have been read again while this was on its way
             // (a tab opened from a card of a set).
             [proposal, findProposal(proposal.id)].forEach(function (p) {
@@ -1073,7 +1098,7 @@
             }
 
             if (!quiet) {
-                toast(esc(t('applied')) + (notes.length ? '<br>' + esc(notes.join(' · ')) : ''), notes.length ? 'warning' : 'success', 7000);
+                toast(esc(t(hasDetails ? 'applied_details' : 'applied')) + (notes.length ? '<br>' + esc(notes.join(' · ')) : ''), notes.length ? 'warning' : 'success', 7000);
             }
 
             return true;
@@ -1502,11 +1527,13 @@
         var html = '<div class="sd-ai-hello"><b>' + esc(t('start_title')) + '</b><span>' + esc(t('start_help')) + '</span></div>' +
             '<div class="sd-ai-qas' + (state.allStarts ? ' sd-ai-qas-all' : '') + '">';
 
-        STARTS.forEach(function (row) {
+        var rows = starts();
+
+        rows.forEach(function (row) {
             html += '<button type="button" class="sd-ai-qa" data-start="' + esc(row.key) + '"><span class="bi ' + esc(row.icon) + '" aria-hidden="true"></span><span class="sd-ai-qa-txt">' + esc(t(row.label)) + '</span></button>';
         });
 
-        if (STARTS.length > NARROW_ROWS && !state.allStarts) {
+        if (rows.length > NARROW_ROWS && !state.allStarts) {
             html += '<button type="button" class="sd-ai-qa sd-ai-qa-more" data-act="more-starts"' + (narrow ? '' : ' hidden') + '><span class="bi bi-three-dots" aria-hidden="true"></span><span class="sd-ai-qa-txt">' + esc(t('more')) + '</span></button>';
         }
 
@@ -1636,20 +1663,42 @@
         return '<div class="sd-ai-log" role="list" aria-label="' + esc(t('work_head')) + '">' + html.replace(/class="sd-ai-lr/g, 'role="listitem" class="sd-ai-lr') + '</div>';
     }
 
-    function drawProposal(p, req) {
-        var html = '<div class="sd-ai-prop" data-proposal="' + p.id + '">';
-        var facts = [t('changes', { n: p.ops_count })];
+    // The lines of a proposal's page and design details: what each writes,
+    // then the values.
+    function drawDetails(p) {
+        return (p.details || []).map(function (d) {
+            var vals = (d.values || []).map(function (v) { return v.label + ': ' + v.value; }).join(' · ');
 
-        if (p.whole_page) {
-            facts.push(t('whole'));
-        }
+            return '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(d.line) +
+                (vals ? '<span class="sd-ai-card-val">' + esc(vals) + '</span>' : '') + '</span></li>';
+        }).join('');
+    }
+
+    // One page's proposal (board B3): the count and the page in the head,
+    // a line a change, the words it changes, then Apply and Dismiss.
+    function drawProposal(p, req) {
+        var n = p.ops_count || 0;
+        var page = p.page_name || (bridge().page() ? bridge().page().page_name : '');
+        var head = page ? (n === 1 ? t('one_change_on', { page: page }) : t('changes_on', { n: n, page: page })) : (n === 1 ? t('one_change') : t('changes', { n: n }));
+        var html = '<div class="sd-ai-card" data-proposal="' + p.id + '">' +
+            '<div class="sd-ai-card-head"><span class="bi bi-file-earmark-diff" aria-hidden="true"></span><span>' + esc(head) + '</span></div>';
 
         // The answer above already says what the proposal does.
         if (p.summary && !(req && req.answer)) {
-            html += '<div class="sd-ai-prop-sum">' + esc(p.summary) + '</div>';
+            html += '<div class="sd-ai-card-sum">' + esc(p.summary) + '</div>';
         }
 
-        html += '<div class="sd-ai-muted">' + esc(facts.join(' · ')) + '</div>';
+        var lines = drawDetails(p);
+
+        if (p.whole_page) {
+            lines += '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(t('whole')) + '</span></li>';
+        }
+
+        if (lines) {
+            html += '<ul class="sd-ai-card-lines">' + lines + '</ul>';
+        }
+
+        html += drawWords(p);
 
         if (p.removed && p.removed.length) {
             html += '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(t('removes', { list: p.removed.join(', ') })) + '</div>';
@@ -1660,15 +1709,15 @@
         }
 
         if (p.status === 'pending') {
-            html += '<div class="sd-ai-prop-btns">' +
-                '<button type="button" class="sd-ai-btn-primary" data-act="apply"><span class="bi bi-magic" aria-hidden="true"></span> ' + esc(t('apply')) + '</button>' +
-                '<button type="button" class="sd-ai-btn-ghost" data-act="dismiss">' + esc(t('dismiss')) + '</button>' +
+            html += '<div class="sd-ai-card-foot">' +
+                '<button type="button" class="sd-ai-btn-primary" data-act="apply">' + esc(t('apply')) + '</button>' +
+                '<button type="button" class="sd-ai-quiet" data-act="dismiss">' + esc(t('dismiss')) + '</button>' +
                 '</div>';
         } else if (p.status === 'applied') {
-            html += '<div class="sd-ai-ok"><span class="bi bi-check2-circle" aria-hidden="true"></span> ' + esc(p.applied_to === 'page' ? t('applied_page') : t('applied')) + '</div>';
+            html += '<div class="sd-ai-ok"><span class="bi bi-check2-circle" aria-hidden="true"></span> ' + esc(p.applied_to === 'page' ? t('applied_page') : t((p.details && p.details.length) ? 'applied_details' : 'applied')) + '</div>';
 
             if (p.applied_to === 'editor') {
-                html += '<div class="sd-ai-prop-btns"><button type="button" class="sd-ai-btn-ghost" data-act="apply">' + esc(t('reapply')) + '</button></div>';
+                html += '<div class="sd-ai-card-foot"><button type="button" class="sd-ai-btn-ghost" data-act="apply">' + esc(t('reapply')) + '</button></div>';
             }
         } else {
             html += '<div class="sd-ai-muted">' + esc(p.status === 'dismissed' ? t('dismissed') : (p.status === 'stale' ? t('stale') : (p.status === 'reverted' ? t('reverted') : p.status))) + '</div>';
@@ -1760,6 +1809,12 @@
         var html = '<div class="sd-ai-prop" data-proposal="' + p.id + '">' +
             '<div class="sd-ai-prop-sum"><strong>' + esc(title) + '</strong> ' +
             '<span class="sd-ai-muted">· ' + esc(facts.join(' · ')) + '</span></div>';
+
+        var details = drawDetails(p);
+
+        if (details) {
+            html += '<ul class="sd-ai-card-lines sd-ai-set-lines">' + details + '</ul>';
+        }
 
         html += drawWords(p);
 
@@ -1916,7 +1971,7 @@
     // A row of the start writes its sentence into the box for the scope
     // chosen; Send is still the person's.
     function startRow(key) {
-        STARTS.forEach(function (row) {
+        starts().forEach(function (row) {
             if (row.key === key) {
                 el.input.value = t(row.text[state.scope] || row.text.page) + ' ';
                 el.form.classList.add('sd-ai-typed');

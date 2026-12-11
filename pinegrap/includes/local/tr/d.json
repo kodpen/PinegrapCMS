@@ -814,6 +814,8 @@
     "Design and permits": "Proje ve ruhsat",
     "Design and theme files, style sheets and scripts always stay on the disk.": "Tasarım ve tema dosyaları, stil dosyaları ve betikler her zaman diskte kalır.",
     "Design approval": "Tasarım onayı",
+    "Design details": "Tasarım ayrıntıları",
+    "Design details: {var:1}": "Tasarım ayrıntıları: {var:1}",
     "Design examples": "Tasarım örnekleri",
     "Design examples at 390 px": "390 px genişlikte tasarım örnekleri",
     "Design file": "Tasarım dosyası",

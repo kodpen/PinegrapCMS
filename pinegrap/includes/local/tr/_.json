@@ -700,6 +700,7 @@
     "{n} / {total}": "{n} / {total}",
     "{n} blocking": "{n} engelleyen",
     "{n} changes": "{n} değişiklik",
+    "{n} changes on {page}": "{page} sayfasında {n} değişiklik",
     "{n} choices.": "{n} seçenek.",
     "{n} chosen": "{n} seçildi",
     "{n} collections have no record page in this design and are not listed.": "{n} koleksiyonun bu tasarımda kayıt sayfası yok, listelenmedi.",
