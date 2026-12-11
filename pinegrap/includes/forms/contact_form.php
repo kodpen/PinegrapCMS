@@ -997,12 +997,12 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
                                 <div class="card-body">
                                     <div class="row gx-7">
                                         <section class="col-12 xl:col-6" aria-labelledby="contact_home_label">
-                                            <h3 class="pg-text-meta mb-2" id="contact_home_label">' . lang('Home') . '</h3>
+                                            <h3 class="pg-group-label" id="contact_home_label">' . lang('Home') . '</h3>
                                             <div class="row">' . $output_home . '
                                             </div>
                                         </section>
                                         <section class="col-12 xl:col-6 mt-7 xl:mt-0" aria-labelledby="contact_work_label">
-                                            <h3 class="pg-text-meta mb-2" id="contact_work_label">' . lang('Work') . '</h3>
+                                            <h3 class="pg-group-label" id="contact_work_label">' . lang('Work') . '</h3>
                                             <div class="row">' . $output_work . '
                                             </div>' .
                                             pg_contact_form_fold('work', lang('More work fields'), 'bi-briefcase', pg_contact_form_fold_line($values, $more_work, lang('Department, office location, website')), pg_contact_form_any_filled($values, $more_work), $output_more_work) . '
