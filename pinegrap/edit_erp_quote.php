@@ -351,7 +351,7 @@ if ($editable) {
         $rows .= '
             <tr>
                 <td>' . (int) $line['line_no'] . '</td>
-                <td class="pg-cell-wrap">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . '</td>
+                <td style="min-width:14rem">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . '</td>
                 <td class="text-end">' . h(erp_quantity_text($line['quantity'])) . '</td>
                 <td class="text-end">' . $money($line['unit_price']) . '</td>
                 <td class="text-end">' . (($amounts['discount'] > 0) ? $money($amounts['discount']) : '') . '</td>
@@ -404,7 +404,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
         $mail_rows .= '
             <tr>
                 <td class="text-nowrap">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $mail['created_at']), 'date and time')) . '</td>
-                <td class="text-break pg-cell-wrap">' . h((string) $mail['to_address'])
+                <td class="text-break" style="min-width:14rem">' . h((string) $mail['to_address'])
                     . (((string) $mail['error'] !== '') ? '<div class="small fg-danger">' . h((string) $mail['error']) . '</div>' : '') . '</td>
                 <td>' . h(((string) $mail['created_by_name'] !== '') ? (string) $mail['created_by_name'] : '—') . '</td>
                 <td><span class="badge theme-' . h($status[1]) . '">' . h($status[0]) . '</span></td>

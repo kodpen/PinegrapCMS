@@ -26,7 +26,7 @@ function erp_quotes_hunt_source($path)
 function test_erp_quote_mail_history_recipient_keeps_its_width()
 {
 	pg_assert_contains(
-		'<td class="text-break pg-cell-wrap">\' . h((string) $mail[\'to_address\'])',
+		'<td class="text-break" style="min-width:14rem">\' . h((string) $mail[\'to_address\'])',
 		erp_quotes_hunt_source('edit_erp_quote.php'),
 		'the recipient and its error are not squeezed to a few letters'
 	);
@@ -35,7 +35,7 @@ function test_erp_quote_mail_history_recipient_keeps_its_width()
 function test_erp_quote_read_view_description_keeps_its_width()
 {
 	pg_assert_contains(
-		'<td class="pg-cell-wrap">\' . h((string) $line[\'description\'])',
+		'<td style="min-width:14rem">\' . h((string) $line[\'description\'])',
 		erp_quotes_hunt_source('edit_erp_quote.php'),
 		'a long description is not squeezed beside the figures'
 	);
@@ -44,7 +44,7 @@ function test_erp_quote_read_view_description_keeps_its_width()
 function test_erp_quote_list_account_keeps_its_width()
 {
 	pg_assert_contains(
-		'<td style="max-width:280px" class="text-break pg-cell-wrap">\' . h((string) $row[\'account_title\']) . \'</td>',
+		'<td style="min-width:14rem;max-width:280px" class="text-break">\' . h((string) $row[\'account_title\']) . \'</td>',
 		erp_quotes_hunt_source('erp_quotes.php'),
 		'the longest account name is not squeezed to a few letters'
 	);
