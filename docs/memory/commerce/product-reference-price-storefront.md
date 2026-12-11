@@ -24,6 +24,9 @@ description: Reference price on the storefront: __reference_price / __reference_
 - System layout: `pg_price_reference_html()` adds `<div class="reference_price">` (label and amount spans) after the product's `<div class="price">`; nothing else moves.
 - Custom layout: `$item['reference_label']`, `reference_price` (plain text amount) and `reference_price_info` (the same HTML line). The starter `includes/templates/catalog.php` prints `reference_price_info`; layouts already saved print it only when edited.
 
+## And the legacy Catalog Detail and Search Results pages?
+- Both print the same line under a product's price (a group gets none); a custom detail layout gets `$reference_label`, `$reference_price`, `$reference_price_info`; its starter layout does not print them (price-history-hunt.md).
+
 ## How was it verified?
 - `tests/price_history_test.php` (window end, the reduction not its own reference, page-since query, labels); `check_bindings.php`. No database or browser run.
 

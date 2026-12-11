@@ -571,6 +571,10 @@ function get_search_results($properties) {
                 if (count($catalog_items) > 0) {
                     // get prices for products that have been discounted by offers, so we can show the discounted price
                     $discounted_product_prices = get_discounted_product_prices();
+
+                    // The price before the discount of every product listed,
+                    // read for the whole list at once, as the Catalog page does.
+                    $reference_prices = pg_price_reference_catalog_items($catalog_items, $discounted_product_prices);
                     
                     $output_catalog_items .= '<div class="software_catalog_search_results">';
 
@@ -670,6 +674,7 @@ function get_search_results($properties) {
                             }
                             
                             $output_price = '<div class="price search-description">' . prepare_price_for_output($item['price'], $discounted, $discounted_price, 'html') . '</div>';
+                            $output_price .= pg_price_reference_html(isset($reference_prices[$item['id']]) ? $reference_prices[$item['id']] : null);
                         }
                         
                         $output_catalog_items .=
@@ -832,6 +837,10 @@ function get_search_results($properties) {
                 if (count($catalog_items) > 0) {
                     // get prices for products that have been discounted by offers, so we can show the discounted price
                     $discounted_product_prices = get_discounted_product_prices();
+
+                    // The price before the discount of every product listed,
+                    // read for the whole list at once, as the Catalog page does.
+                    $reference_prices = pg_price_reference_catalog_items($catalog_items, $discounted_product_prices);
                     
                     $output_catalog_items = '';
                     $row_count = 1;
@@ -930,6 +939,7 @@ function get_search_results($properties) {
                             }
                             
                             $output_price = '<div class="price search-description">' . prepare_price_for_output($item['price'], $discounted, $discounted_price, 'html') . '</div>';
+                            $output_price .= pg_price_reference_html(isset($reference_prices[$item['id']]) ? $reference_prices[$item['id']] : null);
                         }
                         
                         $output_catalog_items .=
