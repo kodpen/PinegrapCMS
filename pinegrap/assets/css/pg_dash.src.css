@@ -5806,6 +5806,13 @@
 
   .pg-dash-ai-digest-state[data-tone="bad"] { color: var(--pgd-bad); }
 
+  /* The head's hour and writer keep their own case: a name in capitals
+     reads wrong (Pinegrap AI as PİNEGRAP AI under a Turkish panel). */
+  .pg-dash-ai-digest-meta {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
   .pg-dash-ai-bubble > .pg-dash-ai-digest-earlier {
     margin: .625rem 0 0;
   }

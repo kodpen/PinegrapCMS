@@ -182,7 +182,11 @@
         wrap.appendChild(avatar);
 
         var bubble = el("div", "pg-dash-ai-bubble");
-        bubble.appendChild(el("h3", "pg-dash-rows-title", part.title));
+        var head = el("h3", "pg-dash-rows-title", part.title);
+        if (part.meta) {
+            head.appendChild(el("span", "pg-dash-ai-digest-meta", " · " + part.meta));
+        }
+        bubble.appendChild(head);
 
         if (part.text) {
             var state = el("p", "pg-dash-ai-digest-state", part.text);

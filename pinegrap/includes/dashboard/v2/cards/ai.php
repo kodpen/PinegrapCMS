@@ -589,7 +589,7 @@ function pg_dashboard_v2_ai_digest_rows($viewer, $body, $url)
  *                     message_url, message_id), yesterday (null, or rows,
  *                     message_url, message_id), ask (a chat option asking the
  *                     writer in the digest's channel, or null)
- * @return array|null writer, avatar, title, state (today, waiting, failed,
+ * @return array|null writer, avatar, title, meta, state (today, waiting, failed,
  *                    off), text, reason, rows, earlier, open, ask, link
  */
 function pg_dashboard_v2_ai_digest_data($facts)
@@ -620,7 +620,9 @@ function pg_dashboard_v2_ai_digest_data($facts)
         'state'   => 'waiting',
         'writer'  => $writer,
         'avatar'  => ($writer === 'ai') ? (string) ($facts['avatar'] ?? '') : '',
-        'title'   => lang('Today\'s digest') . ' · ' . $hour . ' · ' . (string) ($facts['writer'] ?? ''),
+        'title'   => lang('Today\'s digest'),
+        // The hour and the writer's name, as written: never in capitals.
+        'meta'    => $hour . ' · ' . (string) ($facts['writer'] ?? ''),
         'text'    => '',
         'reason'  => '',
         'rows'    => array(),

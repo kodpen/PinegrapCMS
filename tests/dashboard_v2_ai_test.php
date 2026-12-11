@@ -570,7 +570,8 @@ function test_dashboard_v2_ai_digest_states()
 
 	$today = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('today' => dashboard_v2_ai_digest_written(30), 'yesterday' => dashboard_v2_ai_digest_written(20))));
 	pg_assert_same('today', $today['state'], 'written');
-	pg_assert_same("Today's digest · 08:00 · Pinegrap AI", $today['title'], 'the head line');
+	pg_assert_same("Today's digest", $today['title'], 'the head line');
+	pg_assert_same('08:00 · Pinegrap AI', $today['meta'], 'its hour and writer');
 	pg_assert_same('view_order.php?id=7', $today['rows'][0]['url'], 'a line opens its record');
 	pg_assert_same(null, $today['earlier'], 'no yesterday beside today');
 	pg_assert_same('workspace.php?channel=4&message=30', $today['open']['url'], 'Open it: today\'s message');
@@ -631,8 +632,8 @@ function test_dashboard_v2_ai_rendered_digest()
 	}
 
 	$classes = dashboard_v2_ai_classes($drawn);
-	pg_assert_same(array('pg-dash-ai-chat', 'pg-dash-ai-picture', 'pg-dash-ai-bubble', 'pg-dash-rows-title', 'pg-dash-ai-digest-state', 'pg-dash-rows-title pg-dash-ai-digest-earlier', 'pg-dash-ai-summary'),
-		array_slice($classes, 0, 7), 'the digest first, Pinegrap AI\'s picture beside it');
+	pg_assert_same(array('pg-dash-ai-chat', 'pg-dash-ai-picture', 'pg-dash-ai-bubble', 'pg-dash-rows-title', 'pg-dash-ai-digest-meta', 'pg-dash-ai-digest-state', 'pg-dash-rows-title pg-dash-ai-digest-earlier', 'pg-dash-ai-summary'),
+		array_slice($classes, 0, 8), 'the digest first, Pinegrap AI\'s picture beside it');
 	pg_assert_true(!in_array('pg-dash-ai-avatar', $classes, true), 'no gradient circle for Pinegrap AI');
 	pg_assert_true(in_array('pg-dash-rows-title pg-dash-ai-digest-earlier', $classes, true), 'Yesterday');
 	pg_assert_same(2, count(array_keys($classes, 'pg-dash-btn-sm', true)), 'Ask about it and Open it, quiet');
