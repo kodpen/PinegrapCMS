@@ -192,6 +192,7 @@
 - decisions-made-product-209.md: Decisions made, product part 209 (2026-12-11): rounds that make what is there easier to use (heavy forms, long help, confusing names) come before new features, as the plan panel-ease-rounds
 - decisions-made-product-21.md: Decisions list, product part 21 (2026-11-03 on): clearing the performance log, the Migration screen, panel transitions, the panel back/forward cache, WebP behind an unconfirmed CDN
 - decisions-made-product-210.md: Decisions made, product part 210 (2026-12-12): the voice message tool is closed to an AI app connected by sign-in; the connector form waits for Anthropic's answer on the URL pattern
+- decisions-made-product-211.md: Decisions made, product part 211 (2026-12-12): the Product screen's cards are reordered and renamed by the ease round ER1; no right for orders alone is added
 - decisions-made-product-22.md: Decisions list, product part 22 (2026-11-01 evening on): the panel's own table driver replacing DataTables
 - decisions-made-product-23.md: Decisions list, product part 23 (2026-11-03 on): page cache copies under an experiment and audience conditions, designer page links by id outside widgets, the classic styles' bulk run
 - decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, Search Console on pages, social likes and follows, image editor's new tools and video
