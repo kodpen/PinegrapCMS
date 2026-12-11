@@ -270,11 +270,14 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
 
         // Upsert: DELETE then INSERT so we never end up with multiple rows
         // for the same (item, qty, field) — keeps form_data clean across
-        // repeated cart updates by the same visitor.
-        db("DELETE FROM form_data
-            WHERE order_item_id = '" . (int)$iid . "'
-              AND quantity_number = '" . (int)$qn . "'
-              AND form_field_id = '" . (int)$fid . "'");
+        // repeated cart updates by the same visitor. An answer stored while
+        // the field was a File Upload takes its file with it, or the file
+        // stays in Files with no answer, out of reach of the sweep.
+        $_pg_answer_where = "(form_data.order_item_id = '" . (int)$iid . "')"
+            . " AND (form_data.quantity_number = '" . (int)$qn . "')"
+            . " AND (form_data.form_field_id = '" . (int)$fid . "')";
+        pg_pfu_remove_files_where($_pg_answer_where);
+        db("DELETE FROM form_data WHERE " . $_pg_answer_where);
         // The row carries the field's name, as the classic cart writes it:
         // View Order, the CSV export and order completion read the label there.
         $_pg_row = pg_product_form_answer_row(

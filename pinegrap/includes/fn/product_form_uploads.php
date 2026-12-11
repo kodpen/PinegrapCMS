@@ -362,14 +362,17 @@ function pg_pfu_place($upload, $folder_id, $user_id = 0)
 
 /**
  * Keeps a placed file as a cart line unit's answer to a File Upload field:
- * the answer's data is the file's name, its file_id the file. A file the
- * answer held before goes with it.
+ * the answer's data is the file's name, its file_id the file. The new answer
+ * is written first; only then do the unit's old answers and the file they
+ * held go, so a failed write keeps the stored file and takes the placed one
+ * back instead of leaving it in Files with no answer to reach it.
  *
  * @param int   $order_id
  * @param int   $order_item_id
  * @param int   $quantity_number the unit, from 1
  * @param array $field           form_fields id and name
  * @param array $file            pg_pfu_place()
+ * @return bool false when the answer could not be written (the placed file is gone)
  */
 function pg_pfu_keep($order_id, $order_item_id, $quantity_number, $field, $file)
 {
@@ -377,10 +380,7 @@ function pg_pfu_keep($order_id, $order_item_id, $quantity_number, $field, $file)
         . " AND (form_data.form_id = '0') AND (form_data.form_field_id = '" . (int) $field['id'] . "')"
         . " AND (form_data.quantity_number = '" . (int) $quantity_number . "')";
 
-    pg_pfu_remove_files_where($where, array((int) $file['id']));
-    db("DELETE FROM form_data WHERE " . $where);
-
-    db_q(
+    $saved = db_q(
         "INSERT INTO form_data (order_id, order_item_id, quantity_number, form_field_id, data, file_id, name, type)
         VALUES (?, ?, ?, ?, ?, ?, ?, 'standard')",
         array(
@@ -391,6 +391,36 @@ function pg_pfu_keep($order_id, $order_item_id, $quantity_number, $field, $file)
             (string) $file['name'],
             (string) (int) $file['id'],
             (string) $field['name']));
+
+    if ($saved === false) {
+        pg_pfu_take_back($file);
+
+        return false;
+    }
+
+    $old = $where . " AND (form_data.id != '" . (int) mysqli_insert_id(db::$con) . "')";
+
+    pg_pfu_remove_files_where($old, array((int) $file['id']));
+    db("DELETE FROM form_data WHERE " . $old);
+
+    return true;
+}
+
+/**
+ * Takes back a file pg_pfu_place() placed that no answer came to hold: its
+ * files row and the file on disk.
+ *
+ * @param array $file pg_pfu_place()
+ */
+function pg_pfu_take_back($file)
+{
+    if ((int) ($file['id'] ?? 0) > 0) {
+        db("DELETE FROM files WHERE id = '" . (int) $file['id'] . "'");
+    }
+
+    if (defined('FILE_DIRECTORY_PATH')) {
+        pg_pfu_unlink_files(array((string) ($file['name'] ?? '')), FILE_DIRECTORY_PATH);
+    }
 }
 
 /**
@@ -1118,11 +1148,9 @@ function pg_pfu_cart_save($order_id, $order_item_id, $quantity_number, $field, $
         ? pg_pfu_place($upload, (int) $field['upload_folder_id'], defined('USER_ID') ? (int) USER_ID : 0)
         : false;
 
-    if (!$file) {
+    if (!$file || !pg_pfu_keep($order_id, $order_item_id, $quantity_number, $field, $file)) {
         return lang(array('string' => 'The server could not accept {var:1}. Please try again.', 'vars' => array($sent)));
     }
-
-    pg_pfu_keep($order_id, $order_item_id, $quantity_number, $field, $file);
 
     return '';
 }
@@ -1607,13 +1635,11 @@ function pg_pfu_cart_save_file($liveform, $html_field_name, $field, $order_id, $
         $user_id = (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID')) ? (int) USER_ID : 0;
         $file = pg_pfu_place($upload, (int) ($field['upload_folder_id'] ?? 0), $user_id);
 
-        if ($file === false) {
+        if (($file === false) || !pg_pfu_keep($order_id, $order_item_id, $quantity_number, $field, $file)) {
             $action = 'refuse';
             $refusal = lang(array(
                 'string' => 'The server could not accept {var:1}. Please try again.',
                 'vars' => array(pg_basename(str_replace('\\', '/', is_scalar($upload['name'] ?? null) ? (string) $upload['name'] : '')))));
-        } else {
-            pg_pfu_keep($order_id, $order_item_id, $quantity_number, $field, $file);
         }
     } elseif ($action === 'remove') {
         pg_pfu_remove_unit_answer($order_item_id, $quantity_number, $field['id']);
