@@ -56,6 +56,9 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             $requests_back .= '&request=' . $requests_added['id'];
         }
     } elseif ($requests_request !== null) {
+        // A send or a refusal that fails brings the drawer back with the
+        // text staff wrote, kept for that one drawing.
+        $requests_draft = pg_privacy_request_draft((int) $requests_request['id'], $_POST);
         $requests_back .= '&request=' . (int) $requests_request['id'] . ((($_POST['tab'] ?? '') === 'answer') ? '&tab=answer' : '');
 
         if ($requests_action === 'save') {
@@ -73,6 +76,10 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
                 'link'       => lang('The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn.'),
                 'file'       => lang('The export file could not be written. Nothing was sent; try again.'),
             );
+
+            if ($requests_sent !== 'ok') {
+                $_SESSION['pg_privacy_request_draft'] = $requests_draft;
+            }
 
             if ($requests_sent === 'ok') {
                 $liveform->add_notice(($requests_request['kind'] === 'erasure') ? lang('The answer was sent and the person\'s data erased.') : lang('The answer was sent.'));
@@ -109,6 +116,10 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
                 'empty' => lang('Write why the request is refused.'),
                 'mail'  => lang('The e-mail could not be sent. Nothing was erased; try again.'),
             );
+
+            if ($requests_sent !== 'ok') {
+                $_SESSION['pg_privacy_request_draft'] = $requests_draft;
+            }
 
             if ($requests_sent === 'ok') {
                 $liveform->add_notice(lang('The request was refused and the reason sent.'));
@@ -152,16 +163,22 @@ $requests_ending = ($requests_counts['ending'] > 0)
     ? '<p class="pg-text-2"><a href="privacy_centre.php?view=requests&amp;filter=ending">' . h(lang(array('string' => '{var:1} requests end within 7 days', 'vars' => array(pg_format_number($requests_counts['ending'], 0))))) . '</a></p>'
     : '';
 
-// The drawer of the request the address names, and the drawer that adds one.
-$requests_drawers = pg_privacy_request_add_drawer(isset($_GET['add']));
+// The drawer of the request the address names, and the drawer that adds
+// one. A drawer that opens with the screen covers its messages: they are
+// printed inside it instead.
 $requests_open = $requests_ready ? pg_privacy_request_get((int) ($_GET['request'] ?? 0)) : null;
+$requests_messages = $liveform->output_errors() . $liveform->output_notices();
+$requests_in_drawer = ($requests_open !== null) || isset($_GET['add']);
+$requests_drawers = pg_privacy_request_add_drawer(isset($_GET['add']), ($requests_open === null) ? $requests_messages : '');
+$requests_draft = $_SESSION['pg_privacy_request_draft'] ?? null;
+unset($_SESSION['pg_privacy_request_draft']);
 
 if ($requests_open !== null) {
     // The gather step runs once who asks has been checked: the export's
     // counts or the erase dry run, nothing written.
     $requests_gathered = (($requests_open['status'] === 'open') && ((int) $requests_open['verified_at'] > 0)) ? pg_privacy_request_gather($requests_open, $requests_operator) : null;
     $requests_tab = is_string($_GET['tab'] ?? null) ? $_GET['tab'] : 'request';
-    $requests_drawers .= pg_privacy_request_drawer($requests_open, $requests_labels, $requests_now, $requests_tab, $requests_gathered);
+    $requests_drawers .= pg_privacy_request_drawer($requests_open, $requests_labels, $requests_now, $requests_tab, $requests_gathered, $requests_draft, $requests_messages);
 }
 
 echo
@@ -174,8 +191,7 @@ pg_page_shell(array(
         'cancel'              => true,
     )) . '
 <main id="content" class="container-fluid">
-    ' . $liveform->output_errors() . '
-    ' . $liveform->output_notices() . '
+    ' . ($requests_in_drawer ? '' : $requests_messages) . '
     ' . pg_privacy_centre_views('requests', $requests_counts['open']) . '
     ' . pg_screen_toolbar(array(
         'primary' => $requests_ready ? '<button type="button" class="pg-button pg-button-fill" data-privacy-drawer="privacy_request_add"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add a request')) . '</button>' : '',
