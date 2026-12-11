@@ -150,3 +150,36 @@ function test_designer_theme_drawer_open_again_keeps_undo()
 	$open = pg_theme_drawer_js_fn($js, '_sdThemeDrawerOpen', 600);
 	pg_assert_contains("if (el.hidden) {\n            _sdThemeDrawer.start = { look: _sdThemeValue('look'), palette: _sdThemeValue('palette') };", $open);
 }
+
+// A content-level operator (Manager, User) never writes the design's look
+// and palette (the save keeps only page content): the top bar's "Theme"
+// button is not offered and the drawer does not open for them.
+function test_designer_theme_drawer_not_for_content_level()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$sync = pg_theme_drawer_js_fn($js, '_sdThemeDrawerSync', 500);
+	pg_assert_contains('var on = !!_sdThemes() && _sdUsesBootstrap() && !_sdIsContentLevel();', $sync);
+	$open = pg_theme_drawer_js_fn($js, '_sdThemeDrawerOpen', 300);
+	pg_assert_contains('if (!el || !_sdThemes() || !_sdUsesBootstrap() || _sdIsContentLevel()) return;', $open);
+}
+
+// The worn pair's name under "Theme" wraps: beside the Light | Dark switch
+// and the close button a 380 px drawer cut "Bootstrap · Modern Soft" to
+// "Bootstrap · Modern S…", hiding the look.
+function test_designer_theme_drawer_worn_name_not_cut()
+{
+	$html = pg_designer_theme_drawer();
+	pg_assert_contains('<p class="small fg-2 mb-0 mt-1" id="sd-theme-drawer-worn"></p>', $html);
+}
+
+// The picker's script failing to load wrote "The themes could not be
+// loaded. Try again." with nothing to press: the drawer had to be closed
+// and opened again. The message now carries "Try again", which loads again.
+function test_designer_theme_drawer_load_failure_offers_try_again()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$open = pg_theme_drawer_js_fn($js, '_sdThemeDrawerOpen', 2400);
+	pg_assert_contains('id="sd-theme-drawer-retry"', $open);
+	pg_assert_contains("esc(_sdT('Try again'))", $open);
+	pg_assert_contains("retry.addEventListener('click', _sdThemeDrawerOpen);", $open);
+}

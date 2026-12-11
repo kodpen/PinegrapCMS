@@ -489,10 +489,12 @@
                      group('pgtp-grid-ready', t.otherReady, (first ? firstCard() : '') + shown.map(function (pr) { return pairCard(pr, true); }).join(''));
             }
 
+            // The fold's count is what the "All" chips count: "No theme"
+            // and "Bootstrap" included, one's own left out.
             if (!o.cardsOnly) h += '<button type="button" class="pgtp-fold" aria-expanded="' + st.open + '" aria-controls="' + id + '-fold">' +
                      '<span class="bi bi-chevron-right pgtp-chev" aria-hidden="true"></span>' +
                      '<span class="pgtp-fold-text">' + esc(t.fold) + '</span>' +
-                     '<span class="pgtp-quiet">' + esc(fill(t.foldCount, { looks: list(cat.looks).length, palettes: list(cat.palettes).length })) + '</span>' +
+                     '<span class="pgtp-quiet">' + esc(fill(t.foldCount, { looks: chips(cat, 'look', false)[0].count, palettes: chips(cat, 'palette', false)[0].count })) + '</span>' +
                  '</button>';
             if (!o.cardsOnly) h += '<div class="pgtp-fold-body" id="' + id + '-fold"' + (st.open ? '' : ' hidden') + '>';
             if (st.open && !o.cardsOnly) {

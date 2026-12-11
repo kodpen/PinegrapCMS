@@ -10,7 +10,7 @@ module: design_themes
 ## What does a host hand to PGThemePicker.mount(host, options)?
 - `catalog` (`pg_design_theme_catalog()`, or `pg_design_theme_builtin_catalog()` where no database is read), `templatePairs` (`pg_design_template_pairs()`), `look`, `palette`, `width` (`wide`, `column`, `drawer`), `open` (the fold), `own` ("Yours" chips and the dashed tiles), `head` (false: the host draws its own), `mode`, `templateLimit` (default 6 at `wide`, 4 elsewhere), `first` (`theme-picker-new-design.md`), `texts`.
 - `cardsOnly`: the template's cards alone, no group line, other ready themes or fold (the installer, `designer/theme-picker-install.md`).
-- `texts` are translated by the host: `pg_design_theme_picker_texts()` for a PHP page, `_sdT()` in the editor. `{n}` in `showAll`, `{looks}` and `{palettes}` in `foldCount` are filled by the script.
+- `texts` are translated by the host: `pg_design_theme_picker_texts()` for a PHP page, `_sdT()` in the editor. The script fills `{n}` in `showAll`, `{looks}` and `{palettes}` in `foldCount` (counted as the "All" chips, #15048).
 - It returns `{element, set(look, palette), mode(m), update(options), destroy()}`.
 
 ## What does it answer?
@@ -34,4 +34,4 @@ module: design_themes
 - The host sets `--pgtp-surface`, `--pgtp-line`, `--pgtp-text`, `--pgtp-accent` on the picker's box or above it; each falls back to the panel token of its role (`--pg-surface-inset`, `--pg-border-color-translucent`, `--pg-fg-body`, `--pg-accent`), so the panel sets none.
 
 ## Where is it shown?
-- Design examples, pattern "Theme picker" (`pg_look_examples_theme_picker_pattern()`), both panes at `wide` (fold open), `column` (440 px) and `drawer` (380 px, dashed tiles), with the Restaurant template's pairs; the dark pane draws the cards dark. The shared data is printed once by `pg_look_examples_theme_picker_data()`.
+- Design examples, pattern "Theme picker" (`pg_look_examples_theme_picker_pattern()`): `wide` (fold open), `column` (440 px), `drawer` (380 px, dashed tiles), Restaurant's pairs; the dark pane draws dark cards. Data: `pg_look_examples_theme_picker_data()`.

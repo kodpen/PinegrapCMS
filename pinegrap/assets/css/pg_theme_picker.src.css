@@ -247,6 +247,13 @@
   flex-wrap: wrap;
   row-gap: 0;
 }
+/* A look or palette card, three a row in a narrow box: its one name wraps
+   rather than being cut, which left "Hap (tam yu…" unreadable. */
+.pgtp-card-look .pgtp-name strong,
+.pgtp-card-pal .pgtp-name strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .pgtp-card-sm .pgtp-name {
   flex-direction: column;
   gap: 0;
