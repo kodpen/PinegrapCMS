@@ -76,7 +76,7 @@ function ws_agent_request_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudeRequest',
             'summary'     => 'Take a request',
-            'description' => 'Marks the request as being worked on and leaves an eye on the message that asked. 409 already_claimed when another run has taken it, 409 closed when it is closed, 409 editing while the writer is editing the message that asked (try again in a minute).' . $only,
+            'description' => 'Marks the request as being worked on and leaves an eye on the message that asked. 403 forbidden once the channel it was asked in (or the task\'s channel) no longer allows the agent: close it with POST /workspace/agent-requests/{id}/fail. 409 already_claimed when another run has taken it, 409 closed when it is closed, 409 editing while the writer is editing the message that asked (try again in a minute).' . $only,
             'params'      => array($id),
         ),
         array(
@@ -378,17 +378,10 @@ function ws_api_agent_request_brief($params)
 {
     $agent = ws_api_agent_caller();
     $row = ws_api_agent_request_or_404($agent, $params['id']);
-    $wake = (ws_agent_wake_of($row) !== null);
-    $task = ((int) ($row['task_id'] ?? 0) > 0) ? ws_task((int) $row['task_id']) : null;
-    $task_problem = ((int) ($row['task_id'] ?? 0) > 0)
-        ? ($task ? ws_agent_task_problem(ws_agent_request_value($agent), $task) : lang('Invalid request.')) : '';
-    $reach = ($wake || ((int) $row['channel_id'] <= 0)) ? array() : array_map('intval', array_column(ws_agent_reach_rows(ws_channel($row['channel_id'])), 'id'));
 
     // The brief carries the channel's memory and the message as they are
     // now: an agent no longer allowed there reads none of it.
-    if (ws_agent_brief_reach_refused($row, (int) $agent['id'], $wake, $reach, $task_problem)) {
-        api_fail(403, 'forbidden', lang(array('string' => 'The agent is no longer allowed where this request was asked, so its brief is not given. Close the request with POST /workspace/agent-requests/{var:1}/fail (reason).', 'vars' => (string) (int) $row['id'])));
-    }
+    ws_api_agent_request_reach_stop($agent, $row);
 
     // A flow job's hand-over (assist_agents.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
@@ -434,6 +427,26 @@ function ws_agent_brief_reach_refused($row, $agent_id, $wake, $reach_ids, $task_
     }
 
     return !in_array((int) $agent_id, array_map('intval', (array) $reach_ids), true);
+}
+
+/**
+ * 403 for a request the agent no longer reaches (ws_agent_brief_reach_refused()):
+ * its brief and its claim are refused; fail still closes it.
+ *
+ * @param array $agent the raw ws_agents row
+ * @param array $row   ws_ai_requests
+ */
+function ws_api_agent_request_reach_stop($agent, $row)
+{
+    $wake = (ws_agent_wake_of($row) !== null);
+    $task = ((int) ($row['task_id'] ?? 0) > 0) ? ws_task((int) $row['task_id']) : null;
+    $task_problem = ((int) ($row['task_id'] ?? 0) > 0)
+        ? ($task ? ws_agent_task_problem(ws_agent_request_value($agent), $task) : lang('Invalid request.')) : '';
+    $reach = ($wake || ((int) $row['channel_id'] <= 0)) ? array() : array_map('intval', array_column(ws_agent_reach_rows(ws_channel($row['channel_id'])), 'id'));
+
+    if (ws_agent_brief_reach_refused($row, (int) $agent['id'], $wake, $reach, $task_problem)) {
+        api_fail(403, 'forbidden', lang(array('string' => 'The agent is no longer allowed where this request was asked, so its brief is not given. Close the request with POST /workspace/agent-requests/{var:1}/fail (reason).', 'vars' => (string) (int) $row['id'])));
+    }
 }
 
 /**
@@ -622,6 +635,9 @@ function ws_api_agent_request_claim($params)
     }
 
     ws_api_agent_request_kept_stop($row);
+
+    // Taken out of the channel: no eye and no "is working on it" there.
+    ws_api_agent_request_reach_stop($agent, $row);
 
     if (function_exists('ws_edit_hold_is_held') && ws_edit_hold_is_held($row, time())) {
         $said = ws_edit_hold_refusal_error('held');

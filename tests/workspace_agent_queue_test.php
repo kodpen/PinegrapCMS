@@ -372,11 +372,12 @@ function test_workspace_agent_brief_reach_refused()
 	pg_assert_false(ws_agent_brief_reach_refused(array('channel_id' => 12, 'task_id' => 0, 'assist_job_id' => 5), 4, false, array(), ''), 'a flow job has its own hand-over check');
 
 	$brief = workspace_agent_queue_test_source('ws_api_agent_request_brief');
-	$check = strpos($brief, 'ws_agent_brief_reach_refused(');
+	$check = strpos($brief, 'ws_api_agent_request_reach_stop(');
+	$stop = workspace_agent_queue_test_source('ws_api_agent_request_reach_stop');
 
 	pg_assert_true($check !== false, 'the route asks');
 	pg_assert_true($check < strpos($brief, 'ws_agent_brief($agent'), 'before the brief is written');
-	pg_assert_contains("api_fail(403, 'forbidden'", (string) substr($brief, (int) $check, 400));
+	pg_assert_contains("api_fail(403, 'forbidden'", (string) substr($stop, (int) strpos($stop, 'ws_agent_brief_reach_refused('), 400));
 }
 
 // A task run's or a flow job's answer or fail that finds the request closed
