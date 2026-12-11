@@ -633,6 +633,11 @@ function pg_dashboard_v2_ai_digest_data($facts)
         $data['state'] = 'today';
         $data['rows'] = $today['rows'];
         $shown = $today;
+    } elseif ($today && (($today['status'] ?? '') === 'answered')) {
+        // Closed with no lines: Claude's no_answer, or its message deleted.
+        // It is done, so not "being written" for the rest of the day.
+        $data['state'] = 'today';
+        $data['text'] = lang('Today\'s digest has no lines to show.');
     } elseif ($today && in_array((string) ($today['status'] ?? ''), array('failed', 'cancelled'), true)) {
         $data['state'] = 'failed';
         $data['text'] = lang('Today\'s digest could not be written.');
