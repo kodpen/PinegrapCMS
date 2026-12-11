@@ -684,3 +684,15 @@ function test_consent_card_height_follows_the_visible_viewport()
 
 	pg_assert_same(2, preg_match_all('/max-height:\s*calc\(100vh - \d+px\);\s*max-height:\s*calc\(100dvh - \d+px\);/', $css), 'each max-height of the card has its dvh twin');
 }
+
+// On a right-to-left page the notice's text starts on the right and the
+// close button's pull goes to its outer side; a fixed left alignment pressed
+// the title against the close button.
+function test_consent_notice_follows_the_page_direction()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_consent.css');
+
+	pg_assert_same(0, preg_match('/text-align:\s*left|margin:\s*0 -6px 0 0/', $css), 'no physical left alignment or right pull');
+	pg_assert_true(strpos($css, 'text-align: start;') !== false, 'text starts at the page direction');
+	pg_assert_true(strpos($css, 'margin-inline-end: -6px;') !== false, 'the close button pulls to its outer side');
+}
