@@ -1259,6 +1259,7 @@
 - theme-picker-data.md: Theme picker lists: which look is in which family chip (Soft, Sharp, Classic, Plain), which palette in which tone chip, the twelve ready pairs, a template's pairs, a pair's name [decision: decisions-made-product-177.md]
 - theme-picker-designer-drawer.md: The Page Design Studio's theme drawer (TP5): the top bar's "Theme" button, the drawer with the theme picker, a press worn on the canvas, "Undo" and "Done"
 - theme-picker-drawing.md: The drawing of the theme picker the owner answered on 2026-12-06 (theme-picker-drawing/picker.html): its three boards, what each shows, how it is rendered and rebuilt [decision: decisions-made-product-177.md]
+- theme-picker-hunt.md: Bug hunt of the theme picker (#15048): the Studio drawer, the New design window, the catalogue; what was fixed, what read clean, what was left
 - theme-picker-install.md: The installer's Design step wears the theme picker: "Theme" with the pair's name, four ready-theme cards (cardsOnly), "All themes" opening the whole picker in a dialog; what it posts is unchanged
 - theme-picker-new-design.md: The New design window's Template tab wears the theme picker (TP4, #14053): the "Theme" row, "Change", the first card "Each template in its own theme", what a pick redraws
 - theme-picker-script.md: Theme picker script and stylesheet (pg_theme_picker.js, PGThemePicker.mount): options, events, keys, a card's small page, the host's colours, the pattern "Theme picker"

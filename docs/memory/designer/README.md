@@ -73,7 +73,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `release-bundle-*`: 9 files; start at `release-bundle.md`.
 - `studio-assistant-*`: 7 files.
 - `system-widget-*`: 9 files.
-- `theme-picker-*`: 9 files; start at `theme-picker.md`.
+- `theme-picker-*`: 10 files; start at `theme-picker.md`.
 - `widget-default-*`: 14 files; start at `widget-default-overview.md`.
 - `widget-lists-*`: 12 files; start at `widget-lists.md`.
 
