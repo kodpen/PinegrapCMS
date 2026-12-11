@@ -95,3 +95,14 @@ function test_contact_list_followed_cell_wraps()
 	pg_assert_same(0, strpos($two, '<span class="d-flex flex-wrap align-items-center gap-2">'), 'one row that wraps');
 	pg_assert_false(strpos($two, ' me-3 ') !== false, 'the row spaces the chips');
 }
+
+// After Remind me saves, the list is read again, so the row's Followed by
+// names the reader at once instead of after a reload (a second click would
+// open a second task).
+function test_contact_list_remind_me_reloads_the_list()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_hot_contacts.js');
+
+	pg_assert_contains("list = button.closest('.pg-list-table[data-pg-list-table]');", $script, 'the row\'s list is kept at the click');
+	pg_assert_contains('list.pgListTable.reload();', $script, 'and read again after the save');
+}
