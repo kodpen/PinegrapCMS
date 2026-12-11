@@ -37,6 +37,11 @@
 // (an ERP expense paid as it is recorded, or a paid one cancelled): it stays
 // a tool, and its handler refuses that path to the same callers
 // (erp_api_till_path_gate()).
+//
+// 'makes_media' => true marks a route that makes a picture, a video or a
+// sound with an AI model (the voice message): the MCP server closes it to
+// the same callers and refuses it by name with makes_media_closed. Mark a
+// new route of that kind the same way.
 
 if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;

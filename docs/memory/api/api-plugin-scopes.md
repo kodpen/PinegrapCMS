@@ -11,8 +11,9 @@ description: The 'moves_money' route mark and its per-path form: no money move f
 - Never an OAuth connection (its `api_devices` row has `oauth_client_id > 0`), whichever app holds it, whatever was ticked: `pg_mcp_money_open($device)` is false, so `pg_mcp_routes_for(…, $money = false)` drops every marked route. It is then no tool, resource or prompt, on `mcp.php` and `mcp_compact.php` alike. Owner (2026-12-10), decisions list product part 202.
 - Called by name anyway (tools/call, or `tools_read`/`tools_write` on the compact address) it is refused as a tool result with `isError`: 403 `moves_money_closed`, "…the person does it in the site's panel.". `pg_mcp_money_tool_closed()` decides it: only a marked route the caller's scopes would cover; another name stays an unknown tool.
 - An application key and a team devices session keep the marked routes: on the full list as any tool, on the compact list under their own name and refused through `tools_write` with `tool_moves_money` (`mcp-compact-list.md`).
-- Unchanged: the REST API (`integration.php`) answers a marked route to every caller its scope allows; the consent screen ticks no record write (`api-oauth-consent-presets.md`).
-- Why: Claude's directory accepts no connector that transfers money (`claude-connector-form.md`). Up to 2026.11.x a sign-in connection could refund, buy a label or issue a gift card through MCP. Tested in `tests/mcp_compact_test.php`.
+- A route marked `'makes_media'` (the voice message) is closed the same way, with its own code: `api-makes-media.md`.
+- Unchanged: the REST API answers a marked route to every caller its scope allows.
+- Why: Claude's directory accepts no connector that transfers money (`claude-connector-form.md`). Tested in `tests/mcp_compact_test.php`.
 - Marked: `returns.update`, `orders.labels.create`, `orders.create`, `gift_cards.create/update/delete/delete_post`, `customers.credit.issue/void`, `customers.subscriptions.resume`, `commissions.update`, `erp.cash_transfers.create`, `erp.cheques.create/step`, `erp.expenses.pay`, `erp.receipts.create/cancel`.
 - The test pins this list (a dropped mark fails it) and fails for a route running a marked route's handler unmarked (`mcp-skills-hunt.md`).
 
@@ -31,4 +32,4 @@ description: The 'moves_money' route mark and its per-path form: no money move f
 ## What else does the test guard?
 - Every offered tool name fits 64 characters (Claude's directory policy) and no two routes become one tool name, since `pg_mcp_routes_for()` keeps only the first.
 
-Related: docs/memory/api/api-moves-money-path.md, docs/memory/api/claude-plugin-tool-check.md, docs/memory/api/api-mcp-server.md, docs/memory/api/mcp-compact-list.md
+Related: docs/memory/api/api-moves-money-path.md, docs/memory/api/api-makes-media.md, docs/memory/api/claude-plugin-tool-check.md, docs/memory/api/api-mcp-server.md, docs/memory/api/mcp-compact-list.md

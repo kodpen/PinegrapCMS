@@ -24,6 +24,6 @@ description: The directory's MCP connector submission: the URL pattern for per-c
 - Met since step KS2: a connection by sign-in is offered no route marked `moves_money`, on either address, and is refused one called by name (`api-plugin-scopes.md`).
 - Met since step KS3: every offered tool was called once on a sandbox and the descriptions were read against the rejected patterns (`claude-connector-tool-run.md`).
 - Not for the listing: the compact address `mcp_compact.php`, whose shared write tool stands for many writes (`mcp-compact-list.md`). The pattern names `/mcp.php` only.
-- Not met: the form's acknowledgment that the server uses no AI model to make pictures, video or sound. `workspace_messages_voice` speaks a text with the site's speech service (`claude-connector-form-open.md`). Open, the architect's.
+- The form's acknowledgment that the server uses no AI model to make pictures, video or sound: met from the version carrying KS5b, which closes `workspace_messages_voice` to a sign-in connection (`api-makes-media.md`, `claude-connector-form-open.md`).
 
 Related: docs/memory/api/claude-connector-form-source.md, docs/memory/api/claude-connector-form-steps.md, docs/memory/api/claude-connector-form-answers.md, docs/memory/api/claude-connector-form-open.md, docs/memory/api/claude-connector-listing.md, docs/memory/api/claude-plugin-refusal.md, docs/memory/plans/claude-site-skills.md

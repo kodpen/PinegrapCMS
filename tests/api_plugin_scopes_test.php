@@ -269,3 +269,63 @@ function test_api_plugin_scopes_skip_a_missing_group()
 
 	pg_assert_same(array('pages:read', 'pages:write'), $scopes);
 }
+
+// The routes that make a picture, a video or a sound with an AI model
+// ('makes_media' => true): closed to an app connected by sign-in over MCP,
+// as the money routes are. The list is pinned so the mark cannot be dropped.
+function test_api_plugin_scopes_media_routes_are_pinned()
+{
+	$marked = array();
+
+	foreach (api_plugin_scopes_test_routes() as $route) {
+		if (!empty($route['makes_media'])) {
+			$marked[] = (string) $route['id'];
+		}
+	}
+
+	sort($marked);
+
+	pg_assert_same(array('workspace.messages.voice'), $marked, 'routes that make media with a model');
+}
+
+// A connection by sign-in is offered no media tool; called by its name it is
+// refused with its own code, naming the Workspace. An application key keeps it.
+function test_api_plugin_scopes_media_tool_closed_to_sign_in()
+{
+	if (!function_exists('lang')) {
+		function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }
+	}
+
+	$all = api_plugin_scopes_test_routes();
+	$scopes = array('workspace:read', 'workspace:write', 'orders:write', 'products:read');
+
+	$open = pg_mcp_routes_for($all, $scopes, false, true);
+	$closed = pg_mcp_routes_for($all, $scopes, false, false);
+
+	pg_assert_true(isset($open['workspace_messages_voice']), 'an application key keeps the voice tool');
+	pg_assert_true(!isset($closed['workspace_messages_voice']), 'a connection by sign-in is offered no voice tool');
+	pg_assert_true(isset($closed['workspace_messages_create']), 'a text message stays');
+
+	$refusal = pg_mcp_closed_tool_refusal($all, $scopes, false, 'workspace_messages_voice', 'name');
+
+	pg_assert_same(403, $refusal[0]);
+	pg_assert_same('makes_media_closed', $refusal[1]);
+	pg_assert_contains('Workspace', $refusal[2]);
+	pg_assert_same('name', $refusal[3]);
+
+	$money = pg_mcp_closed_tool_refusal($all, $scopes, false, 'orders_create');
+
+	pg_assert_same('moves_money_closed', $money[1], 'a money tool keeps its own code');
+	pg_assert_same(null, pg_mcp_closed_tool_refusal($all, $scopes, false, 'products_list'), 'an open tool is not refused');
+	pg_assert_same(null, pg_mcp_closed_tool_refusal($all, array('products:read'), false, 'workspace_messages_voice'), 'without the scope it is unknown, not closed');
+
+	$is_closed = function ($name) use ($all, $scopes) {
+		return pg_mcp_closed_tool_refusal($all, $scopes, false, $name, 'name');
+	};
+
+	$target = pg_mcp_compact_target($closed, 'tools_write', array('name' => 'workspace_messages_voice', 'arguments' => array()), $is_closed);
+
+	pg_assert_same('makes_media_closed', $target['refuse'][1], 'refused on the compact address too');
+
+	pg_assert_same('tools_write', pg_mcp_compact_run_with($open['workspace_messages_voice']), 'an application key runs it through tools_write');
+}
