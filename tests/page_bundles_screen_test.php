@@ -178,3 +178,11 @@ function test_page_bundle_settings_refusal_comes_before_any_write()
 	$refusal = strpos($source, 'pg_page_bundle_settings_refusal(', $at);
 	pg_assert_true(($refusal !== false) && ($refusal < strpos($source, 'pg_page_bundle_rename(', $at)), 'a refused save writes no name');
 }
+
+function test_page_bundles_screen_tables_fit_a_phone()
+{
+	$source = _page_bundles_screen_source();
+
+	pg_assert_same(2, substr_count($source, 'pg-card-table pg-card-table-fit'), 'both tables hide their wide columns on a phone instead of scrolling sideways');
+	pg_assert_contains('.pg-card-table.pg-card-table-fit', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'), 'the rule that lets them');
+}

@@ -6158,6 +6158,15 @@ body.pg-code-field-open {
   }
 }
 
+/* A card table that hides its wide columns below md itself (the Bundles
+   screen's two) fits the phone instead: its 40rem would scroll the one
+   column left sideways and cut a long name at the card's edge. */
+@media (max-width: 767.98px) {
+  .pg-card-table.pg-card-table-fit {
+    min-width: 0;
+  }
+}
+
 /* 404 Log: the address and the referrer wrap inside a bounded width, so a
    long address does not push the counts and dates off the screen. */
 .pg-404-cell-wrap {

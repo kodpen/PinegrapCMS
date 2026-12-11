@@ -294,7 +294,7 @@ if (!$bundle) {
 
     $output_list = $rows
         ? '<div class="table-responsive">
-                <table class="table table-sm mb-0 pg-card-table">
+                <table class="table table-sm mb-0 pg-card-table pg-card-table-fit">
                     <thead><tr><th>' . h(lang('Name')) . '</th><th class="d-none md:d-table-cell">' . h(lang('Status')) . '</th><th class="d-none md:d-table-cell">' . h(lang('Pages')) . '</th><th class="d-none md:d-table-cell">' . h(lang('Publish time')) . '</th><th class="d-none md:d-table-cell">' . h(lang('Changed')) . '</th></tr></thead>
                     <tbody>' . $rows . '</tbody>
                 </table>
@@ -388,7 +388,7 @@ foreach ($items as $item) {
 
 $output_items = $rows
     ? '<div class="table-responsive">
-            <table class="table table-sm mb-0 pg-card-table">
+            <table class="table table-sm mb-0 pg-card-table pg-card-table-fit">
                 <thead><tr><th>' . h(lang('Draft')) . '</th><th class="d-none md:d-table-cell">' . h(lang('On the site')) . '</th><th class="d-none md:d-table-cell">' . h(lang('Status')) . '</th><th class="d-none md:d-table-cell"></th></tr></thead>
                 <tbody>' . $rows . '</tbody>
             </table>
