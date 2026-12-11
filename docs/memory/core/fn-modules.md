@@ -179,6 +179,7 @@ description: Generated from the module field of the memory files: each includes/
 - `designer`: [[bound-media-src]], [[common-region-component-usage]], [[design-asset-path-placeholders]], [[design-template-asset-free-names]], [[design-template-events-refresh]], [[design-template-gym-renewal-reviews]], [[design-template-planetarium-refresh]], [[design-template-read-alone]], [[design-template-suggested-theme]], [[design-template-theatre-pages]], [[design-template-theatre-refresh]], [[designer-google-font-links]], [[designer-home-classic-styles]], [[preview-as-bar]], [[preview-as-check]], [[prototype-flows]], [[record-edit-in-place-preview]], [[sketch-build]], [[sketch-build-again]], [[sketch-build-starters]], [[sketch-feel]], [[sketch-page-details]], [[system-theme-css-hunt]]
 - `designer_activity`: [[designer-activity]], [[designer-activity-audit-lines]], [[designer-activity-reader]], [[designer-activity-tab]]
 - `designer_ai_attach`: [[studio-assistant-attachments]]
+- `designer_ai_check`: [[studio-assistant-check]]
 - `designer_ai_details`: [[studio-assistant-details]]
 - `designer_ai_place`: [[studio-assistant-replace-place]]
 - `designer_fx`: [[designer-interactions]], [[designer-interactions-chapter]], [[designer-interactions-count]], [[designer-interactions-more-entrances]], [[designer-options-curve]], [[designer-video-autoplay]]
