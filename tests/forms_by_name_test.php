@@ -130,3 +130,21 @@ function test_forms_by_name_api_groups()
 	pg_assert_contains('api_form_rows_with_names(array($row), $app[\'owner\'])', $source, 'and the single form');
 	pg_assert_contains(': array((int)$row[\'page_id\'])', $source, 'a form alone is its own group');
 }
+
+// The dashboard's row for a name on several pages turns the advanced filters
+// on and names the boxes in the same link: those boxes are kept, even when the
+// list's filters were off, or the list opened with every form ticked.
+function test_forms_by_name_row_link_keeps_its_boxes()
+{
+	$state = array('advanced_filters' => false, 'custom_form' => '[All]', 'custom_forms' => array('30', '31'));
+
+	$opened = pg_submitted_form_list_advanced_toggle($state, 'true', true);
+	pg_assert_true($opened['advanced_filters'] === true, 'turned on');
+	pg_assert_same(array('30', '31'), $opened['custom_forms'], 'the boxes the link named');
+
+	$plain = pg_submitted_form_list_advanced_toggle($state, 'true');
+	pg_assert_false(isset($plain['custom_forms']), 'the toggle alone still ticks the picked form again');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_submitted_forms.php');
+	pg_assert_contains("isset(\$_REQUEST['custom_forms'])", $source, 'the screen says whether the request named boxes');
+}
