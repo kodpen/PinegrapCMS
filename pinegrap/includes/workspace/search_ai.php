@@ -528,8 +528,8 @@ function ws_search_ai_channel($asker, $value)
     $id = ws_search_ai_channel_id_of($value);
 
     if (($id <= 0) && ($value !== '')) {
-        foreach (ws_ref_search($asker, 'channel', ltrim($value, '#'), 5) as $item) {
-            if (mb_strtolower((string) $item['label']) === mb_strtolower(ltrim($value, '#'))) {
+        foreach (ws_ref_search($asker, 'channel', ltrim($value, '#'), 20) as $item) {
+            if (ws_search_ai_channel_name_matches($item['label'], $value)) {
                 $id = (int) $item['id'];
                 break;
             }
@@ -539,6 +539,22 @@ function ws_search_ai_channel($asker, $value)
     $channel = ($id > 0) ? ws_channel($id) : null;
 
     return ($channel && ws_search_ai_channel_reached($asker, $channel)) ? $channel : null;
+}
+
+/**
+ * Whether a channel's label as the reference search gives it ("#name")
+ * is the whole name a search_messages argument writes, with or without its
+ * #, case ignored. Pure.
+ *
+ * @param string $label
+ * @param string $value
+ * @return bool
+ */
+function ws_search_ai_channel_name_matches($label, $value)
+{
+    $value = mb_strtolower(ltrim(trim((string) $value), '#'));
+
+    return ($value !== '') && (mb_strtolower(ltrim((string) $label, '#')) === $value);
 }
 
 /**

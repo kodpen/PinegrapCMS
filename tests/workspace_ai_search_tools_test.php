@@ -252,3 +252,17 @@ function test_workspace_ai_search_tools_read_only()
 		pg_assert_false(in_array('search_messages', $tool['assistant_tools'], true), $key . ' does not name search_messages');
 	}
 }
+
+// A channel named in search_messages is found by its name, with or without
+// its #: the reference search labels a channel "#name".
+function test_workspace_ai_search_tools_channel_by_name()
+{
+	pg_assert_true(ws_search_ai_channel_name_matches('#sales', 'sales'), 'the name alone');
+	pg_assert_true(ws_search_ai_channel_name_matches('#Satış', '#satış'), 'with its # and another case');
+	pg_assert_false(ws_search_ai_channel_name_matches('#sales-eu', 'sales'), 'only the whole name');
+	pg_assert_false(ws_search_ai_channel_name_matches('#sales', ''), 'no name');
+
+	$channel = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_channel');
+
+	pg_assert_contains('ws_search_ai_channel_name_matches($item[\'label\'], $value)', $channel, 'the found label is compared by the helper');
+}
