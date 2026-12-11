@@ -21,6 +21,6 @@ description: Which texts of a designer node enter the site translation (pg_tr_no
 
 ## Can a caller load extract.php alone?
 Yes. `pg_tr_node_fields()` needs `pg_tr_worded_attrs()` and `pg_tr_input_value_is_label()` from `includes/translate/content.php`, so `extract.php` loads it itself (guarded by `function_exists('pg_tr_worded_attrs')`).
-Before PR #<n>, the Studio Assistant (`pg_design_ai_node_words()`), which loads only `extract.php`, died with "Call to undefined function pg_tr_worded_attrs()" on any page with an `alt` or `placeholder`: no proposal could be stored (#14983). Test: `tests/translate_extract_alone_test.php` (fresh process).
+Before PR #14986, the Studio Assistant (`pg_design_ai_node_words()`), which loads only `extract.php`, died with "Call to undefined function pg_tr_worded_attrs()" on any page with an `alt` or `placeholder`: no proposal could be stored (#14983). Test: `tests/translate_extract_alone_test.php` (fresh process).
 
 Related: docs/memory/core/software-text-in-site-languages.md
