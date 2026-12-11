@@ -258,7 +258,7 @@ function pg_launch_journey_hint_key($screen)
 /**
  * The hint line's markup: `.alert.theme-info.small` with one quiet "Don't
  * show again", which posts the panel action tour_seen with the hint's key
- * and takes the line away. '' for a screen outside the catalogue. Pure.
+ * and takes the line away, or says the change could not be saved. '' for a screen outside the catalogue. Pure.
  *
  * @param string $screen a script name without .php
  * @return string
@@ -275,19 +275,21 @@ function pg_launch_journey_hint_markup($screen)
 
     return '<div class="container-fluid pg-hint-line"><div class="alert theme-info small d-flex flex-wrap align-items-center gap-2 mb-0" role="note" data-pg-hint="' . h($key) . '">'
         . '<i class="bi bi-lightbulb" aria-hidden="true"></i><span class="flex-grow-1">' . h($hint) . '</span>'
+        . '<span class="fg-emphasis-danger" role="status" data-pg-hint-failed hidden>' . h(lang('The change could not be saved.')) . '</span>'
         . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-hint-off>' . h(lang('Don\'t show again')) . '</button>'
         . '</div></div>'
         . '<script>(function () {'
         . 'var line = document.querySelector(\'[data-pg-hint="' . h($key) . '"]\');'
         . 'var off = line && line.querySelector("[data-pg-hint-off]");'
+        . 'var failed = line.querySelector("[data-pg-hint-failed]");'
         . 'if (!off) { return; }'
         . 'off.addEventListener("click", function () {'
-        . 'off.disabled = true;'
+        . 'off.disabled = true; failed.hidden = true;'
         . 'fetch("api.php", {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"},'
         . ' body: JSON.stringify({action: "tour_seen", key: line.getAttribute("data-pg-hint"), token: (typeof software_token !== "undefined") ? software_token : ""})})'
         . '.then(function (answer) { return answer.json(); })'
-        . '.then(function (answer) { if (answer && answer.status === "success") { line.parentNode.remove(); } else { off.disabled = false; } })'
-        . '.catch(function () { off.disabled = false; });'
+        . '.then(function (answer) { if (answer && answer.status === "success") { line.parentNode.remove(); } else { off.disabled = false; failed.hidden = false; } })'
+        . '.catch(function () { off.disabled = false; failed.hidden = false; });'
         . '});'
         . '}());</script>';
 }

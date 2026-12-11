@@ -81,3 +81,16 @@ function test_launch_journey_screen_golive_anyway_says_why()
 	pg_assert_same(lang('Some things must still be fixed. Confirm to go live anyway.'), pg_dashboard_v2_launch_labels()['confirm'], 'the server\'s own refusal, translated');
 	pg_assert_true((bool) preg_match('/if \(anyway && !anyway\.checked\) \{\s*note\.textContent = labels\.confirm;\s*note\.hidden = false;\s*anyway\.focus\(\);/', $js), 'the note says it');
 }
+
+// "Don't show again" on a hint line that could not be saved gave its button
+// back and said nothing, so the press looked lost. A note says it failed.
+function test_launch_journey_screen_hint_off_failure_said()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/launch_journey_path.php');
+	$html = pg_launch_journey_hint_markup('view_pages');
+
+	pg_assert_contains('<span class="fg-emphasis-danger" role="status" data-pg-hint-failed hidden>' . h(lang('The change could not be saved.')) . '</span>', $html, 'the note, hidden');
+	pg_assert_contains('var failed = line.querySelector("[data-pg-hint-failed]");', $html, 'found by the script');
+	pg_assert_same(2, substr_count($html, 'off.disabled = false; failed.hidden = false;'), 'shown on a refusal and on a lost request');
+	pg_assert_contains('off.disabled = true; failed.hidden = true;', $html, 'hidden again on the next press');
+}
