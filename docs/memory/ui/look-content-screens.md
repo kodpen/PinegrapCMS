@@ -13,6 +13,7 @@ description: Comments, short links, the 404 log, the accessibility report and pa
 - Page tests puts `pg-field-span-N` on the `.form-field` inside the column, since the label and help sit in that wrapper.
 - Import Short Links' File Format card sits in a `position-sticky` box (top 3.3rem) instead of being sticky itself, so the status column draws it as the look card.
 - Plain tables straight in a card (Accessibility's Checklist and Findings, Page tests' variants) carry `.pg-card-table`: the first and last cells take the card's side padding (`--bs-card-cap-padding-x`), so the head stands under the title and the row's button keeps off the edge; below 768 px the table keeps 40rem and its `.table-responsive` wrapper scrolls sideways (architect's look, channel 25 message 5200).
+- A card table that hides its own wide columns below md adds `.pg-card-table-fit` (min-width 0 on a phone): the Bundles screen's two (#15089).
 - Inline sizes to classes: the 404 Log's address and referrer cells use `.pg-404-cell-wrap` in `backend.src.css`; Edit Comment's rating stars' cursor and 16 px box moved into the screen's own `<style>` block.
 
 ## What stayed as it was?
