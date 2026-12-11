@@ -48,6 +48,16 @@ function pg_install_from_baseline($starter_language, $design, $baseline_exists)
     return !in_array((string) $design, array('', 'standard'), true);
 }
 
+// The scheme the site's addresses start with (config.url_scheme), written
+// beside the host name: what the loaded site stores when it is one of the
+// two, else "http://", as the classic sample site ships. The baseline leaves
+// the column NULL, and a NULL scheme makes every redirect a relative address.
+// Secure Mode on the Firewall screen switches it to "https://". Pure.
+function pg_install_url_scheme($stored)
+{
+    return in_array($stored, array('http://', 'https://'), true) ? $stored : 'http://';
+}
+
 // The installation screen asks the administrator's e-mail address and
 // password once (with show/hide); the server's checks compare each with its
 // confirm field. A post without a confirm field takes the value it confirms,

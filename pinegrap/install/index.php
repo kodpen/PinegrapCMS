@@ -5602,8 +5602,9 @@ else {
 		// The site's host name and path. The starter dump carries the path it was
 		// made on (/dev/); init.php corrects it on the first web request, but a job
 		// run from the command line reads PATH from this column, so an installation
-		// from the command line linked its e-mails to /dev/ until the site was opened.
-		$result = db_q("UPDATE config SET hostname = ?, path = ?", array((string) $_SERVER['HTTP_HOST'], (string) PATH)) or exit(mysqli_error(db::$con));
+		// from the command line linked its e-mails to /dev/ until the site was opened. The
+		// baseline leaves the scheme empty, and every redirect then lost its "http://".
+		$result = db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme(db_value("SELECT url_scheme FROM config")), (string) $_SERVER['HTTP_HOST'], (string) PATH)) or exit(mysqli_error(db::$con));
 
 		
 		// if a settings e-mail address was passed, then use it
