@@ -30,7 +30,8 @@ $liveform = new liveform('pick_wave');
 // One id; one sent as an array finds no wave.
 $pw_id = $_POST['id'] ?? $_GET['id'] ?? 0;
 $pw_id = is_scalar($pw_id) ? (int) $pw_id : 0;
-$pw_wave = pg_pick_wave($pw_id);
+// Orders cancelled since leave the wave before its list is read.
+$pw_wave = pg_pick_wave_fresh($pw_id);
 $pw_view = (($_GET['view'] ?? '') === 'addresses') ? 'addresses' : 'list';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax'] ?? '') === '1') {

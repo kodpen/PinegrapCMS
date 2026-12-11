@@ -185,3 +185,19 @@ function test_pick_waves_ticked_lines_keep_their_shelf_place()
 
 	pg_assert_same(array(1, 2, 0), array_column($ticked['lines'], 'place'), 'the ticked first shelf keeps place 0 at the end of the list');
 }
+
+// The screens that show a wave's pick list take out the orders cancelled
+// since before they read its lines, or a picker picks a cancelled order's
+// units on the first open after the cancel.
+function test_pick_waves_screens_drop_leavers_before_the_lines()
+{
+	$files = array('pick_wave.php', 'print_pick_list.php', 'includes/api/resources/pick_waves.php');
+
+	foreach ($files as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$fresh = strpos($source, 'pg_pick_wave_fresh(');
+		$lines = strpos($source, 'pg_pick_wave_lines(');
+
+		pg_assert_true($fresh !== false && $lines !== false && $fresh < $lines, $file . ' reads the wave after its leavers left');
+	}
+}
