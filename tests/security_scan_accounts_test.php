@@ -134,6 +134,22 @@ function test_security_settings_risky_php_settings()
 	pg_assert_same(array(), pg_security_settings_sightings($env));
 }
 
+// The System Info page open to everybody hands any visitor the server's
+// versions, folders and PHP settings: critical, at its setting's place.
+function test_security_settings_public_system_info_page_is_critical()
+{
+	$env = _test_security_settings_clean_env();
+	$env['system_info_public'] = true;
+
+	pg_assert_same(array('system_info_public setting:system_info_public' => PG_SECURITY_SEVERITY_CRITICAL), _test_security_accounts_map(pg_security_settings_sightings($env)));
+
+	$env['system_info_public'] = false;
+	pg_assert_same(array(), pg_security_settings_sightings($env), 'off, nothing to report');
+	pg_assert_true(in_array('system_info_public', pg_security_accounts_kinds(), true), 'a kind of this module');
+	pg_assert_true(pg_security_accounts_reason('system_info_public', '{}') !== '', 'it has a reason');
+	pg_assert_true(pg_security_accounts_advice('system_info_public', '{}') !== '', 'and advice');
+}
+
 function test_security_settings_php_security_fixes_joined_in()
 {
 	$env = _test_security_settings_clean_env();

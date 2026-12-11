@@ -644,6 +644,10 @@ function pg_clean_up_file_list()
         // let an administrator switch PHP execution back on from the panel; the
         // file is edited by hand where a site needs a setting changed.
         'edit_config.php',
+        // PHP's information page, open to anybody. si.php draws the same
+        // information behind its own gate (includes/fn/system_info.php); the
+        // 2026.11.0 upgrade deletes this file too.
+        'pi.php',
         // The offer library screens. An offer now owns its rule and its actions
         // through edit_offer.php, which writes the same tables; these screens
         // edited rows that several offers could share, so a change made here

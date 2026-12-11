@@ -18008,6 +18008,14 @@ window.pgSubmitConfirmed = function (form, submitter) {
             button.disabled = false;
             say(answer && answer.message, answer && (answer.status === 'success'));
 
+            // Turn it off changed a switch of the form around the list: untick
+            // it, or saving the form would turn it on again.
+            var unchecked = (answer && (typeof answer.unchecked === 'string')) ? document.getElementById(answer.unchecked) : null;
+
+            if (unchecked) {
+                unchecked.checked = false;
+            }
+
             if (answer) {
                 draw(answer);
             }

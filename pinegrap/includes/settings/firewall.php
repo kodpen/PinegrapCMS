@@ -674,6 +674,23 @@ if ($security_ready) {
                     </div>';
 }
 
+// The System Info page's switch (includes/fn/system_info.php): off, the
+// page and PHP's information open only for a signed-in Administrator.
+$system_info_ready = pg_schema_has('config_text');
+$system_info_public_now = $system_info_ready && pg_system_info_public();
+$output_system_info_block = '';
+
+if ($system_info_ready) {
+    $output_system_info_block = '
+                    <div class="col-12">
+                        <div class="d-flex align-items-center gap-3">
+                            <input type="checkbox" class="pg-switch" value="1"' . ($system_info_public_now ? ' checked="checked"' : '') . ' id="system_info_public" name="system_info_public" aria-describedby="system_info_public_help"/>
+                            <label class="pg-text-2" for="system_info_public">' . lang('Public System Info page') . '</label>
+                        </div>
+                        <div class="form-text" id="system_info_public_help">' . lang('Lets anybody open the System Info page, which shows the server, its software versions and PHP\'s settings. Off, only a signed-in Administrator opens it. Keep it off: these details help an attacker pick a weakness, and the Security Scan reports it on as critical.') . '</div>
+                    </div>';
+}
+
 $firewall_parts['headers'] = array('html' => '
     <div id="pgset-headers" class="pg-set-card">
         <div class="card">
@@ -692,11 +709,11 @@ $firewall_parts['headers'] = array('html' => '
                             <p>' . lang(array('string' => 'Warning: Do not enable Secure Mode until you have {var:1} that your site has a working SSL Certificate.', 'vars' => array('<a class="alert-link" href="https://' . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/test_secure_mode.php" target="_blank">' . lang('verified') . '</a>'))) . '</p>
                             <p class="mb-0">' . lang('A padlock in your browser is not enough on its own. If SSL is terminated by a proxy or CDN before the request reaches this server (for example Cloudflare "Flexible" SSL), this server sees plain HTTP, and a proxy it does not trust would make Secure Mode redirect every request in an endless loop, making the site unreachable. The test page above reports what this server actually sees. When the request comes through a proxy that is not listed under Trusted Proxies yet, this card offers to list it as Secure Mode is turned on.') . '</p>
                         </div>
-                    </div>' . $output_security_headers_block . '
+                    </div>' . $output_security_headers_block . $output_system_info_block . '
                 </div>
             </div>
         </div>
-    </div>') + pg_firewall_fold_https($secure_mode_checked !== '', (bool) $security_ready, $security_headers_checked !== '', $security_ready && ($security_hsts == 1), $security_csp_now, $output_secure_mode_offer !== '');
+    </div>') + pg_firewall_fold_https($secure_mode_checked !== '', (bool) $security_ready, $security_headers_checked !== '', $security_ready && ($security_hsts == 1), $security_csp_now, $output_secure_mode_offer !== '', $system_info_public_now);
 
 // ── Logs ──
 // The firewall log's retention and ceiling, and the plain-text block log a

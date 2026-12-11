@@ -183,6 +183,8 @@ function test_security_finding_person_actions()
 	pg_assert_same(PG_SECURITY_STATE_IGNORED, pg_security_state_after(PG_SECURITY_STATE_OPEN, 'ignore'));
 	pg_assert_same(PG_SECURITY_STATE_OPEN, pg_security_state_after(PG_SECURITY_STATE_QUARANTINED, 'restore'));
 	pg_assert_same(PG_SECURITY_STATE_OPEN, pg_security_state_after(PG_SECURITY_STATE_IGNORED, 'reopen'));
+	pg_assert_same(PG_SECURITY_STATE_GONE, pg_security_state_after(PG_SECURITY_STATE_OPEN, 'turn_off'), 'Turn it off removes the cause');
+	pg_assert_same(null, pg_security_state_after(PG_SECURITY_STATE_IGNORED, 'turn_off'), 'reopened first');
 
 	pg_assert_same(null, pg_security_state_after(PG_SECURITY_STATE_QUARANTINED, 'ignore'));
 	pg_assert_same(null, pg_security_state_after(PG_SECURITY_STATE_OPEN, 'restore'));

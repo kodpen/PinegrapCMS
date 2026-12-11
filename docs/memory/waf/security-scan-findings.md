@@ -25,5 +25,5 @@ module: security_scan
 - A gone row is removed 90 days after its last_seen (`pg_security_finding_expired()`).
 
 ## Which moves may a person make?
-- `pg_security_state_after($state, $action)`: Quarantine and Ignore from open, Restore from quarantined, Reopen from ignored; anything else null. The scan never deletes, moves or blocks by itself.
+- `pg_security_state_after($state, $action)`: Quarantine, Ignore and Turn it off (`turn_off`, to gone: the cause is removed) from open, Restore from quarantined, Reopen from ignored; anything else null. The scan never deletes, moves or blocks by itself.
 - The Ignore note is one line, no control characters, at most 255 characters (`pg_security_note_clean()`).

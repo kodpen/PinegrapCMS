@@ -375,17 +375,18 @@ function pg_security_state_unseen($state)
 
 /**
  * The state a person's action leads to from this state, or null when the
- * action is not allowed there. Quarantine and Ignore from open; Restore from
+ * action is not allowed there. Quarantine, Ignore and Turn it off from open
+ * (Turn it off removes the cause, so the finding is gone); Restore from
  * quarantined; Reopen from ignored.
  *
  * @param mixed $state
- * @param string $action quarantine, restore, ignore, reopen
+ * @param string $action quarantine, restore, ignore, reopen, turn_off
  * @return int|null
  */
 function pg_security_state_after($state, $action)
 {
     $moves = array(
-        PG_SECURITY_STATE_OPEN => array('quarantine' => PG_SECURITY_STATE_QUARANTINED, 'ignore' => PG_SECURITY_STATE_IGNORED),
+        PG_SECURITY_STATE_OPEN => array('quarantine' => PG_SECURITY_STATE_QUARANTINED, 'ignore' => PG_SECURITY_STATE_IGNORED, 'turn_off' => PG_SECURITY_STATE_GONE),
         PG_SECURITY_STATE_QUARANTINED => array('restore' => PG_SECURITY_STATE_OPEN),
         PG_SECURITY_STATE_IGNORED => array('reopen' => PG_SECURITY_STATE_OPEN),
     );

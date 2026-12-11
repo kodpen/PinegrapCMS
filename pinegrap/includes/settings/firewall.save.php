@@ -368,6 +368,20 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
+    // The System Info page's switch, a config_text row; the card draws it only
+    // once the table exists, so nothing is written before.
+    if (pg_schema_has('config_text')) {
+        $system_info_public_post = (bool) post_value('system_info_public');
+
+        if ($system_info_public_post !== pg_system_info_public()) {
+            pg_system_info_public_save($system_info_public_post);
+
+            log_activity($system_info_public_post
+                ? 'opened the System Info page to everybody'
+                : 'closed the System Info page to all but Administrators', $_SESSION['sessionusername']);
+        }
+    }
+
     // The proxy the one-step offer under Secure Mode listed is on record: the
     // category's own log line says only that the settings changed.
     if ($waf_secure_mode_entries) {

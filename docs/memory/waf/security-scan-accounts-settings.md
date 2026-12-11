@@ -1,6 +1,6 @@
 ---
 name: security-scan-accounts-settings
-description: Security Scan rules on accounts and settings: new staff account, new application key, world-writable core folder, risky PHP settings, PHP security fixes; places, severities, detail
+description: Security Scan rules on accounts and settings: new staff account or key, world-writable core folder, risky PHP settings, PHP security fixes, public System Info page; places, severities
 module: security_scan_accounts
 ---
 
@@ -17,6 +17,7 @@ module: security_scan_accounts
 - `api_key_new` (medium), place `api_app:<id>`: an active `server` application made inside 30 days. Device and OAuth applications are not keys a person typed.
 - `core_folder_writable` (high): the "others" write bit on the software folder (place `setting:software_folder`) or `includes`, `includes/fn`, `includes/api`, `includes/migrations`, `install`, `assets` (path places). The owner's write access is no finding (the update needs it); `data/` and uploads are not code. Skipped on Windows (no mode bits).
 - `php_allow_url_include` (high), `php_display_errors` (low, not when `stderr`), places `setting:<name>`.
+- `system_info_public` (critical), place `setting:system_info_public`: the switch "Public System Info page" is on (`pg_system_info_public()`, `platform/system-info-page.md`). Its row has "Turn it off" (`security-scan-section.md`).
 - `php_security_fixes` (place `setting:php_version`): `pg_php2shell_status()` as System Status reads it; missing critical, unknown medium, likely_fixed passes (`platform/system-status-php-security-fixes.md`).
 
 ## What does a finding hold?

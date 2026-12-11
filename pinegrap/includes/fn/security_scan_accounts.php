@@ -50,6 +50,7 @@ function pg_security_accounts_kinds()
         'php_allow_url_include',
         'php_display_errors',
         'php_security_fixes',
+        'system_info_public',
     );
 }
 
@@ -275,6 +276,9 @@ function pg_security_mode_world_writable($mode)
  * - 'php_version', 'php2shell' and 'php2shell_fixed_in': pg_php2shell_status()
  *   read as System Status reads it; missing is critical, unknown medium, and
  *   likely_fixed passes as it does there.
+ * - 'system_info_public': the System Info page is open to everybody
+ *   (pg_system_info_public()); critical, as it hands any visitor the server's
+ *   versions, paths and PHP settings. "Turn it off" on the row closes it.
  *
  * @param array $env
  * @return array Sightings
@@ -305,6 +309,10 @@ function pg_security_settings_sightings(array $env)
 
     if (isset($env['display_errors']) && pg_security_ini_on($env['display_errors'])) {
         $sightings[] = pg_security_sighting('php_display_errors', pg_security_place_setting('display_errors'), PG_SECURITY_SEVERITY_LOW, '{}');
+    }
+
+    if (!empty($env['system_info_public'])) {
+        $sightings[] = pg_security_sighting('system_info_public', pg_security_place_setting('system_info_public'), PG_SECURITY_SEVERITY_CRITICAL, '{}');
     }
 
     $state = isset($env['php2shell']) ? (string) $env['php2shell'] : '';
@@ -362,6 +370,7 @@ function pg_security_settings_env()
         'php_version' => PHP_VERSION,
         'php2shell' => $status['state'],
         'php2shell_fixed_in' => $status['fixed_in'],
+        'system_info_public' => function_exists('pg_system_info_public') && pg_system_info_public(),
     );
 }
 
@@ -442,6 +451,8 @@ function pg_security_accounts_reason($kind, $detail)
             return lang('PHP\'s allow_url_include is on: an include can run code from another host.');
         case 'php_display_errors':
             return lang('PHP\'s display_errors is on: error messages show paths and queries to visitors.');
+        case 'system_info_public':
+            return lang('The System Info page is open to everybody: any visitor reads the server\'s software versions, folders and PHP settings.');
         case 'php_security_fixes':
             $text = (isset($facts['state']) && ($facts['state'] === 'missing'))
                 ? lang('PHP {version} lacks the PHP2Shell security fixes (in {fixed} and later).')
@@ -486,6 +497,8 @@ function pg_security_accounts_advice($kind, $detail = '')
             return lang('Ask your host to turn allow_url_include off.');
         case 'php_display_errors':
             return lang('Ask your host to turn display_errors off; errors still go to the error log.');
+        case 'system_info_public':
+            return lang('Turn it off: only a signed-in Administrator then opens the page.');
         case 'php_security_fixes':
             return lang('Ask your host to update PHP; System Status shows the details under PHP Security Fixes.');
     }

@@ -124,7 +124,11 @@ if (!defined('PG_INIT_LOADED')) {
                 <div class="card-body">
                     <div class="row">
                         <div class="col-12 my-3">
-                            <iframe src="pi.php" title="<?=h(lang('PHP information'))?>" class="bg-1 rounded-4 w-100" onload="resizeIframe(this)"></iframe>
+                            <?php if (function_exists('phpinfo')): ?>
+                            <iframe src="si.php?part=php" title="<?=h(lang('PHP information'))?>" class="bg-1 rounded-4 w-100" onload="resizeIframe(this)"></iframe>
+                            <?php else: ?>
+                            <p class="pg-text-2 mb-0"><?=h(lang('The server has turned off PHP\'s information page (phpinfo).'))?></p>
+                            <?php endif ?>
                         </div>
                     </div>
                 </div>
