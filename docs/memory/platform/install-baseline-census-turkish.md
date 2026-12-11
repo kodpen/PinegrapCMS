@@ -1,6 +1,6 @@
 ---
 name: install-baseline-census-turkish
-description: Census IB1: turkish_default's rows that differ, sorted into words (IB3), region (IB4) and sample; the open question on zones, shipping methods, country names
+description: Census IB1: turkish_default's rows that differ, sorted into words (IB3), region (IB4a, IB4b) and sample; zones, shipping methods and country names, outside the plan's first lists
 ---
 
 ## Which Turkish rows are words? (IB3's list, `lang()` in the chosen language)
@@ -20,8 +20,6 @@ description: Census IB1: turkish_default's rows that differ, sorted into words (
 ## Which Turkish rows are sample?
 - Orders, visitors, contacts, gift cards, the size attribute (38-42), the enabled chair offer, contact group Orders (51), `files` 6 more: `install-baseline-census-sample.md`.
 
-## What does the plan's IB4 file not name? (decision question, IB1 PR)
-- IB4's array lists country, states, tax zone, currency, time zone and formats; the measured region also covers `zones`, `shipping_methods` and their xrefs, `excluded_transit_dates` and the countries' default and transit days. Options: (a) the region file carries them; (b) the baseline keeps the English rows (US zones, UPS/FedEx, Texas tax) for every language; (c) the baseline holds none and a shop template or the operator adds them. Recommended: (a).
-- IB3's list names no country or state names; 240 countries are language-bound. Options: through `lang()` (240 keys a language) or left in English as the Turkish dump left 221 of them.
-
-Related: docs/memory/platform/install-baseline-census.md, docs/memory/plans/install-baseline.md
+## What did the census find outside the plan's lists?
+- The measured region also covers `zones`, `shipping_methods` and their xrefs, `excluded_transit_dates` and the countries' default and transit days: the region file carries them (steps IB4a and IB4b).
+- 240 country names are language-bound: written through `lang()` by IB3. Both answered by the architect, `plans/install-baseline-steps-2.md`.
