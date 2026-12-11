@@ -11,7 +11,7 @@ description: Decisions made, product part 204 (2026-12-11): the Studio's Assista
 - Owner (2026-12-11), on pictures and parts: "ihtiyaç duyduğu görsel alnları için artifact canvası kullanarak oraya uıygun görsel üretip yerleştirmesi", "görsele metin ekleyerek de ekleyebilsin", "hazır kullanımına uygun bileşenlerden faydalanma özelliğide olmalı".
 - Owner (2026-12-11), on the guide's limit: "4kb sınırı bir şekilde esnemeli". The limit of a topic stays; recipes are sub-topics read when needed.
 - Owner (2026-12-11), on files: "dosya ekle, dosya seç (yüklü dosyalardan), klasör seç (yüklü klasörlerden) ... kanaldaki gibi metin kutusuna düşer ve sohbetle gider"; a picture uploaded inside a design "tasarımın klasörüne düşer".
-- Built by `plans/studio-assistant.md`; he asked for the sheet to be modern and looks at it in the agent channel.
+- Built by `plans/studio-assistant.md`. Owner (2026-12-11, agent channel poll 99, message 1542), on its sheet: "Onaylıyorum, başlasın".
 
 ## May the assistant use the Console? (owner, 2026-12-11, said to the architect directly)
 - Owner (2026-12-11): "ajan console u da takip edebilsin ... consola ajan birşey girebilir, console üzerinden bir test yürütebilir", then, to the architect's three grades: "console kullanma izni istese? ... sana nasıl güveniyorsam onada güvenirim".
