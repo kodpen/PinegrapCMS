@@ -257,3 +257,24 @@ JS
 	pg_assert_same(array(false, true, true), $result['sent'], 'Freeze top row left out only on the locked workbook\'s sheet');
 	pg_assert_same(array(false, true, true), $result['listed'], 'the lock kept when a width changes the sheet in the list');
 }
+
+// A sheet set right to left stays so when a change redraws it: the sizes
+// the list rebuilds after a width or a column insert keep the direction.
+function test_office_sheet_sizes_keep_right_to_left()
+{
+	$result = office_sheet_sizes_test_node(<<<'JS'
+var sheets = [{ name: 'One', rows: [{ n: 1, cells: ['a1', 'b1'] }], sizes: { widths: [10], width: null, height: null, frozen: 0, rtl: true }, edit: { ok: true } }];
+var list = [];
+L.size(list, 0, 'width', 1, 15);
+list.push({ op: 'insert', sheet: 0, axis: 'column', at: 0 });
+var book = L.book(sheets, list);
+console.log(JSON.stringify({ rtl: book.sheets[0].sizes.rtl }));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true($result['rtl'], 'still right to left after a width and a column insert');
+}

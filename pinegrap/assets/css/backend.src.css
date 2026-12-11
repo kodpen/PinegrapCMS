@@ -25255,6 +25255,22 @@ button.ws-file-name {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* A sheet set right to left: the row numbers stay at its start, the
+   cell lines on the side of the next column, numbers at the end. */
+.office-sheet[dir="rtl"] th,
+.office-sheet[dir="rtl"] td {
+  border-right: 0;
+  border-left: 1px solid var(--pg-border-color-translucent);
+}
+.office-sheet[dir="rtl"] tbody th,
+.office-sheet[dir="rtl"] .office-corner {
+  left: auto;
+  right: 0;
+  text-align: left;
+}
+.office-sheet[dir="rtl"] .office-num {
+  text-align: left;
+}
 /* A formula whose result the file does not hold: worked out by the
    spreadsheet program that opens it (includes/fn/office.php). */
 .office-sheet td.office-calc::before {

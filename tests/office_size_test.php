@@ -224,6 +224,25 @@ function test_office_size_reader_notes()
 	pg_assert_same(0, pg_office_size_out($sizes)['frozen'], 'a split is not frozen');
 }
 
+function test_office_size_reader_right_to_left()
+{
+	$sizes = pg_office_size_empty();
+	pg_office_size_note($sizes, 'sheetView', array('rightToLeft' => '1', 'workbookViewId' => '0'));
+	pg_office_size_note($sizes, 'sheetView', array('workbookViewId' => '1'));
+	pg_assert_true(pg_office_size_out($sizes)['rtl'], 'the first view set right to left draws the sheet so');
+
+	foreach (array(array(), array('rightToLeft' => '0'), array('rightToLeft' => 'false')) as $attributes) {
+		$sizes = pg_office_size_empty();
+		pg_office_size_note($sizes, 'sheetView', $attributes);
+		pg_assert_false(pg_office_size_out($sizes)['rtl'], 'left to right otherwise');
+	}
+
+	$sizes = pg_office_size_empty();
+	pg_office_size_note($sizes, 'sheetView', array());
+	pg_office_size_note($sizes, 'sheetView', array('rightToLeft' => 'true'));
+	pg_assert_false(pg_office_size_out($sizes)['rtl'], 'a later view does not count');
+}
+
 function test_office_size_save_and_read_back()
 {
 	if (!pg_office_ready()) {

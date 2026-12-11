@@ -1406,15 +1406,17 @@
 
     // A sheet's sizes as the reader sent them (pg_office_size_out()),
     // copied: widths by 0-based column, the default width and height, the
-    // number of rows frozen on top, and whether the workbook's windows are
-    // locked (the panes cannot change).
+    // number of rows frozen on top, whether the sheet runs right to left,
+    // and whether the workbook's windows are locked (the panes cannot
+    // change).
     function sheetSizes(sheet) {
         var sizes = (sheet && sheet.sizes) || {};
         var out = {
             widths: copyOf(sizes.widths),
             width: (sizes.width === undefined) ? null : sizes.width,
             height: (sizes.height === undefined) ? null : sizes.height,
-            frozen: sizes.frozen || 0
+            frozen: sizes.frozen || 0,
+            rtl: !!sizes.rtl
         };
 
         if (sizes.locked) {
@@ -2171,6 +2173,11 @@
         var head = el('thead');
         var headRow = el('tr');
         var sizes = sheetSizes(sheet);
+
+        // A sheet set right to left in the file: column A on the right.
+        if (sizes.rtl) {
+            table.dir = 'rtl';
+        }
 
         headRow.appendChild(el('th', 'office-corner', ''));
 
