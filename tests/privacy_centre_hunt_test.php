@@ -112,3 +112,19 @@ function test_privacy_hunt_rules_card_keeps_what_was_typed()
 	pg_assert_contains('id="privacy_rule_form_12" value="5"', $html, 'a form\'s own period');
 	pg_assert_contains('id="privacy_rules_interval" value="7"', $html, 'the interval');
 }
+
+// The bounds a refused period names are on screen only in the error: the
+// row keeps them for a screen reader alone.
+function test_privacy_hunt_rule_error_names_the_bounds()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_centre.php');
+
+	$labels = pg_privacy_rules_labels();
+	$spec = pg_privacy_rules_catalogue()['contacts'];
+	$text = pg_privacy_centre_rule_error('contacts', 'period', $labels);
+
+	pg_assert_contains($labels['rules']['contacts'] . ': ', $text, 'the rule');
+	pg_assert_contains(lang(array('string' => '{var:1} to {var:2}', 'vars' => array($spec['min'], $spec['max']))) . ' ' . lang('years'), $text, 'its bounds');
+	pg_assert_contains(lang(array('string' => '{var:1} to {var:2}', 'vars' => array(0, pg_privacy_rules_catalogue()['forms']['max']))), pg_privacy_centre_rule_error('forms', 'pages', $labels), 'a form\'s own period from 0');
+	pg_assert_same($labels['errors']['interval'], pg_privacy_centre_rule_error('interval', 'interval', $labels), 'the interval names its own');
+}

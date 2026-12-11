@@ -723,6 +723,32 @@ function pg_privacy_centre_rules_card(array $card)
 }
 
 /**
+ * The error of a refused save of the retention rules: the rule's name, the
+ * text and the bounds it asks for. A row shows its bounds to a screen
+ * reader only, so "the bounds shown" named nothing on screen. Pure but for
+ * lang().
+ *
+ * @param string $key     a rule key, or 'interval'
+ * @param string $error   period | pages | interval
+ * @param array  $labels  pg_privacy_rules_labels()
+ * @return string
+ */
+function pg_privacy_centre_rule_error($key, $error, array $labels)
+{
+    $text = $labels['errors'][$error] ?? lang('The retention rules could not be saved.');
+    $spec = pg_privacy_rules_catalogue()[$key] ?? null;
+
+    if (($spec === null) || !in_array($error, array('period', 'pages'), true)) {
+        return isset($labels['rules'][$key]) ? $labels['rules'][$key] . ': ' . $text : $text;
+    }
+
+    $unit = (($spec['unit'] === 'days') && ($error === 'period')) ? lang('days') : lang('years');
+    $bounds = lang(array('string' => '{var:1} to {var:2}', 'vars' => array(($error === 'pages') ? 0 : $spec['min'], $spec['max']))) . ' ' . $unit;
+
+    return ($labels['rules'][$key] ?? $key) . ': ' . $text . ' (' . $bounds . ')';
+}
+
+/**
  * A rule's dry run under the rules form: its effects, a few rows to look
  * at, and the yes while the rule waits for it.
  *

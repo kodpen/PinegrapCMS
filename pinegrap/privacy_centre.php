@@ -59,8 +59,7 @@ if (($_SERVER['REQUEST_METHOD'] === 'POST') && in_array($_POST['action'] ?? '', 
             // error names shows the value it refused.
             $_SESSION['pg_privacy_rules_typed'] = $privacy_centre_input;
             foreach ($privacy_centre_saved['errors'] as $privacy_centre_key => $privacy_centre_error) {
-                $privacy_centre_text = $privacy_centre_rule_labels['errors'][$privacy_centre_error] ?? lang('The retention rules could not be saved.');
-                $liveform->add_error(isset($privacy_centre_rule_labels['rules'][$privacy_centre_key]) ? $privacy_centre_rule_labels['rules'][$privacy_centre_key] . ': ' . $privacy_centre_text : $privacy_centre_text);
+                $liveform->add_error(pg_privacy_centre_rule_error((string) $privacy_centre_key, (string) $privacy_centre_error, $privacy_centre_rule_labels));
             }
         } else {
             $liveform->add_error(($privacy_centre_saved['status'] === 'refused') ? lang('Your role may not change the retention rules.') : lang('The retention rules could not be saved.'));
