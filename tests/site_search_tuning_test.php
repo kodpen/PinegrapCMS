@@ -181,7 +181,8 @@ function test_search_result_address_drops_the_back_link()
 {
 	pg_assert_same('/urun/kalem', pg_search_result_address('/urun/kalem?previous_url_id=3'));
 	pg_assert_same('/urun/kalem?renk=mavi', pg_search_result_address('/urun/kalem?previous_url_id=3&renk=mavi'));
-	pg_assert_same('/urun/kalem?renk=mavi#a', pg_search_result_address('/urun/kalem?renk=mavi&previous_url_id=12#a'));
+	pg_assert_same('/urun/kalem?renk=mavi', pg_search_result_address('/urun/kalem?renk=mavi&previous_url_id=12#a'));
+	pg_assert_same('/kargo', pg_search_result_address('/kargo?highlight=kargo%20s%C3%BCresi#teslimat'), 'a page result pointed at its section is the page');
 	pg_assert_same('/sayfa?r=AB12', pg_search_result_address('/sayfa?r=AB12'));
 	pg_assert_same('/sayfa', pg_search_result_address('/sayfa'));
 }
@@ -206,4 +207,23 @@ function test_search_tuning_apply_pins_a_promoted_product_once()
 		array(array('terms' => array('kalem'), 'url' => 'urun/kalem')), $row);
 	pg_assert_same(array('/urun/kalem'), array_column($out['featured'], 'url'), 'the pinned product first');
 	pg_assert_same(array('/urun/silgi?previous_url_id=3'), array_column($out['catalog'], 'url'), 'its catalog row leaves the list');
+}
+
+function test_search_tuning_apply_lists_a_page_pointed_at_two_sections_once()
+{
+	// The typed word and its synonym point the same page at different
+	// sections (?highlight=…#section); the page is one result.
+	$found = array('featured' => array(), 'catalog' => array(),
+		'pages' => array(site_search_tuning_test_row('/kargo?highlight=kargo#ucret')), 'limited' => false);
+	$collect = function ($q) {
+		return array('featured' => array(), 'catalog' => array(),
+			'pages' => array(site_search_tuning_test_row('/kargo?highlight=' . rawurlencode($q) . '#sure'), site_search_tuning_test_row('/iade')));
+	};
+	$out = pg_search_tuning_apply('kargo', $found, $collect, array(array('kargo', 'teslimat')), array(), function ($e) { return null; });
+	pg_assert_same(array('/kargo?highlight=kargo#ucret', '/iade'), array_column($out['pages'], 'url'));
+
+	$pin = pg_search_tuning_apply('kargo', $found, $collect, array(), array(array('terms' => array('kargo'), 'url' => 'kargo')),
+		function ($e) { return array('title' => 'R', 'url' => '/' . $e['url']); });
+	pg_assert_same(array('/kargo'), array_column($pin['featured'], 'url'), 'the pinned page');
+	pg_assert_same(array(), $pin['pages'], 'its section row leaves the list');
 }

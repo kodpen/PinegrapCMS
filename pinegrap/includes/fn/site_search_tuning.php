@@ -412,35 +412,32 @@ function pg_search_promoted_row(array $entry)
 }
 
 /**
- * A result's address as one place: without the back link a catalog row
- * carries (previous_url_id), which a promoted line or another search's row
- * for the same product does not hold; other query parameters and the
- * fragment stay. Pure.
+ * A result's address as the place it opens, for telling results apart:
+ * without the back link a catalog row carries (previous_url_id) and without
+ * what points a page at one of its search sections (?highlight= and the
+ * anchor, _pg_sw_search_attach_sections()). A promoted line names the bare
+ * address, and the typed word and a synonym can point one page at two
+ * sections; other query parameters stay. Pure.
  *
  * @param string $url
  * @return string
  */
 function pg_search_result_address($url)
 {
-    $url = (string) $url;
-    $fragment = '';
-    $at = strpos($url, '#');
-    if ($at !== false) {
-        $fragment = substr($url, $at);
-        $url = substr($url, 0, $at);
-    }
+    $url = explode('#', (string) $url, 2)[0];
     $at = strpos($url, '?');
     if ($at === false) {
-        return $url . $fragment;
+        return $url;
     }
     $kept = array();
     foreach (explode('&', substr($url, $at + 1)) as $pair) {
-        if (($pair === '') || (strtok($pair, '=') === 'previous_url_id')) {
+        $name = explode('=', $pair, 2)[0];
+        if (($pair === '') || ($name === 'previous_url_id') || ($name === 'highlight')) {
             continue;
         }
         $kept[] = $pair;
     }
-    return substr($url, 0, $at) . ($kept ? '?' . implode('&', $kept) : '') . $fragment;
+    return substr($url, 0, $at) . ($kept ? '?' . implode('&', $kept) : '');
 }
 
 /**
