@@ -18,9 +18,10 @@ module: install_seed
 - English: `english_default`'s values, typos fixed (desination, Anoyone, Kyrgystan, Turks and Calicos Is., Northern Marina Islands); "liveSite" became "My Website".
 - Turkish: `turkish_default`'s values where the key was new; a key the panel already translated keeps its wording (Requested Arrival Date, Colleagues). "Our Organization" is "Kuruluşumuz", not the dump's "Müşteri Hizmetleri".
 - Countries: the 19 names the Turkish dump translated as it has them; the other 221 added with `php tools/tr_add.php --from=<list>`.
+- Architect (2026-12-11, agent channel message 1552): the country names go through `lang()`, as the owner asked that everything arrive in the chosen language; the Turkish dump left 221 of the 240 in English.
 - Tests: `tests/install_seed_test.php`.
 
 ## Who calls it?
 - The installer after loading the baseline (`install-baseline-path.md`); running sites and the classic sample site are not touched.
 
-Related: docs/memory/platform/install-baseline-build.md, docs/memory/plans/install-baseline.md
+Related: docs/memory/platform/install-baseline-build.md, docs/memory/platform/install-baseline-why.md

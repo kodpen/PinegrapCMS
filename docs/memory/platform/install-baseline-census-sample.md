@@ -16,7 +16,7 @@ description: Census IB1: the starter tables that hold sample data (products, off
 - Saved reports, named in the language: `order_reports` 1 with `order_report_filters` 2, `visitor_reports` 1.
 - `auto_dialogs` 2 (EBook Offer, Ticket Discount, both off; their URLs are classic pages).
 - `email_campaign_profiles` 8 "Order Assistance" (abandoned order, off, on classic page 1071); the Turkish dump's own profile 9 sits on classic page 1083. The installer writes its "Order Shipped" profile (`install-baseline-census.md`).
-- `files` 206 / 212: 79 design files (the classic styles' CSS, scripts and fonts) and 127 sample media (97 jpg). No template reads one (`plans/install-baseline.md`); IB6 brings the "Sample pictures" folder instead.
+- `files` 206 / 212: 79 design files (the classic styles' CSS, scripts and fonts) and 127 sample media (97 jpg). No template reads one (`install-baseline-why.md`); IB6 brings the "Sample pictures" folder instead.
 
 ## Which language and region do they carry?
 - Every name above is in the dump's language and every price in its base currency. None is carried, so neither IB3 nor IB4 needs them.

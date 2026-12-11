@@ -14,6 +14,8 @@ module: install_region
 - `tr.php` (`turkish_default`'s rows): the same zones plus Türkiye (TR and its 81 provinces), the dump's Turkish codes (UPS-5GUN, FEDEX-BIRGECEDE, PAKET), ABC Kargo (TR-STANDART) on Türkiye, 28 dates (Christmas 2017 to 2020).
 - In Turkish the zones read ABD İçi, ABD Toprakları, Uluslararası, Türkiye: the dump had the first three in English; every name now goes through `lang()`.
 
+- Architect (2026-12-11, agent channel message 1552): the region file carries the zones, shipping methods and transit days too. Not chosen: the English rows for every language (a Turkish site would start with US zones and carriers only), no zones or methods (a template's shippable product could not be checked out).
+
 ## How are they linked when written?
 - Zones are written before methods. A zone's id is kept in `@pg_zone_<key>`, a method's in `@pg_shipping_method` before its excluded dates' INSERT changes `LAST_INSERT_ID()`.
 - `pg_install_region_write()` also refuses a database whose `zones` or `shipping_methods` hold a row: a running site and the classic sample site keep theirs.
@@ -24,4 +26,4 @@ module: install_region
 - Sandbox (IB4b PR): baseline loaded into two empty databases, words and region written in `en` and `tr`; zones, their countries and states, every method column, zone link and excluded date equal the installs' field by field.
 - The checkout's zone lookup on them: a TR İzmir address gets ABC Kargo, US TX the five domestic methods, HI Parcel Post, FR International. A full checkout needs a template's shop pages on a baseline site (`install-baseline-path.md`).
 
-Related: docs/memory/platform/install-region-files.md, docs/memory/plans/install-baseline-steps-2.md
+Related: docs/memory/platform/install-region-files.md

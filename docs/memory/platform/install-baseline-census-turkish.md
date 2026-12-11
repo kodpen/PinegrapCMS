@@ -22,4 +22,4 @@ description: Census IB1: turkish_default's rows that differ, sorted into words (
 
 ## What did the census find outside the plan's lists?
 - The measured region also covers `zones`, `shipping_methods` and their xrefs, `excluded_transit_dates` and the countries' default and transit days: the region file carries them (steps IB4a and IB4b).
-- 240 country names are language-bound: written through `lang()` by IB3. Both answered by the architect, `plans/install-baseline-steps-2.md`.
+- 240 country names are language-bound: written through `lang()` by IB3. Both answered by the architect: `install-seed-words.md`, `install-region-shipping.md`.
