@@ -4990,7 +4990,13 @@ function pg_design_ai_panel($sub, $request, $user)
         case 'ai_status':
             $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0));
 
-            return $state['ok'] ? array('status' => 'success', 'request' => $state['request']) : $error($state['error']);
+            if (!$state['ok']) {
+                return $error($state['error']);
+            }
+
+            // The allowance is read again once a request has ended.
+            return $state['request']['waiting'] ? array('status' => 'success', 'request' => $state['request'])
+                : array('status' => 'success', 'request' => $state['request'], 'usage' => pg_design_ai_usage());
 
         case 'ai_cancel':
             $cancelled = pg_design_ai_cancel($user, (int) ($request['request_id'] ?? 0));
@@ -7218,6 +7224,23 @@ function pg_design_ai_editor_config($user)
             'none_ready'     => lang('No assistant is ready on this site.'),
             'no_answer'      => lang('The assistant did not answer. Nothing was changed.'),
             'try_again'      => lang('Try again'),
+            // Context and the ring beside Send.
+            'context'          => lang('Context'),
+            'context_hint'     => lang('What the assistant holds of this conversation'),
+            'ctx_conversation' => lang('Conversation'),
+            'ctx_pages'        => lang('Pages read'),
+            'ctx_recipes'      => lang('Recipes'),
+            'ctx_tools'        => lang('Tools'),
+            'ctx_auto'         => lang('Compressed by itself at 90%'),
+            'ctx_sub'          => lang('This conversation'),
+            'compress'         => lang('Compress'),
+            'summarised'       => lang('Older steps were summarised'),
+            'usage_hint'       => lang('Context and allowance'),
+            'usage_sub'        => lang('Licence allowance'),
+            'usage_foot'       => lang('This month is the daily allowance times the days of the month, and counts this site only.'),
+            'today'            => lang('Today'),
+            'month'            => lang('This month'),
+            'tokens'           => lang('{n} tokens'),
             'placeholder'    => lang('Describe the change…'),
             'send'           => lang('Send'),
             'sending'        => lang('Sending…'),
