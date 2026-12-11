@@ -64,7 +64,12 @@
         sending: false,
         problem: '',
         syncTimer: null,
-        lastTarget: ''
+        lastTarget: '',
+        // Today and This month of the licence's allowance (ai_state), null
+        // when AI is not part of the licence.
+        usage: null,
+        ctxOpen: false,
+        ringOpen: false
     };
 
     var el = {};
@@ -142,6 +147,8 @@
         panel.id = 'sd-ai-panel';
         panel.setAttribute('aria-label', t('title'));
         panel.innerHTML =
+            '<button type="button" class="sd-ai-ctx" aria-expanded="false" aria-controls="sd-ai-ctxo"></button>' +
+            '<div class="sd-ai-ctxo" id="sd-ai-ctxo" hidden></div>' +
             '<div class="sd-ai-scope" role="radiogroup" aria-label="' + esc(t('scope')) + '">' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="selection"><span class="bi bi-cursor" aria-hidden="true"></span>' + esc(t('scope_selection')) + '</button>' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="page"><span class="bi bi-file-earmark" aria-hidden="true"></span>' + esc(t('scope_page')) + '</button>' +
@@ -162,6 +169,10 @@
                         '<div class="sd-ai-agent-menu" role="menu" hidden></div>' +
                     '</div>' +
                     '<span class="sd-ai-sp"></span>' +
+                    '<div class="sd-ai-ring-wrap">' +
+                        '<button type="button" class="sd-ai-ring" aria-haspopup="dialog" aria-expanded="false" aria-controls="sd-ai-usg"></button>' +
+                        '<div class="sd-ai-usg" id="sd-ai-usg" role="dialog" aria-label="' + esc(t('usage_hint')) + '" hidden></div>' +
+                    '</div>' +
                     '<button type="button" class="sd-ai-send" title="' + esc(t('send')) + ' (Ctrl+Enter)" aria-label="' + esc(t('send')) + '"><span class="bi bi-arrow-up" aria-hidden="true"></span></button>' +
                 '</div>' +
             '</div>';
@@ -177,6 +188,35 @@
         el.agentMenu = panel.querySelector('.sd-ai-agent-menu');
         el.input = panel.querySelector('.sd-ai-input');
         el.send = panel.querySelector('.sd-ai-send');
+        el.ctx = panel.querySelector('.sd-ai-ctx');
+        el.ctxOpen = panel.querySelector('.sd-ai-ctxo');
+        el.ring = panel.querySelector('.sd-ai-ring');
+        el.usage = panel.querySelector('.sd-ai-usg');
+
+        el.ctx.addEventListener('click', function () {
+            state.ctxOpen = !state.ctxOpen;
+            drawContext();
+        });
+        el.ctxOpen.addEventListener('click', function (e) {
+            var btn = e.target.closest && e.target.closest('[data-act="compress"]');
+
+            if (btn) {
+                compress(btn);
+            }
+        });
+        el.ring.addEventListener('click', function () {
+            state.ringOpen = !state.ringOpen;
+            drawContext();
+        });
+        panel.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && state.ringOpen) {
+                e.preventDefault();
+                e.stopPropagation();
+                state.ringOpen = false;
+                drawContext();
+                el.ring.focus();
+            }
+        });
 
         el.send.addEventListener('click', function (e) {
             e.preventDefault();
@@ -240,6 +280,11 @@
         document.addEventListener('mousedown', function (e) {
             if (!el.agentMenu.hidden && !(e.target.closest && e.target.closest('.sd-ai-agent-wrap'))) {
                 agentMenu(false);
+            }
+
+            if (state.ringOpen && !(e.target.closest && e.target.closest('.sd-ai-ring-wrap'))) {
+                state.ringOpen = false;
+                drawContext();
             }
         });
 
@@ -521,6 +566,7 @@
             state.agents = resp.agents || [];
             state.problem = resp.page_ok ? '' : (resp.problem || '');
             state.requests = resp.requests || [];
+            state.usage = resp.usage || null;
 
             if (retireIfUnset()) {
                 return;
@@ -681,6 +727,11 @@
             post('ai_status', { request_id: req.id }).then(function (resp) {
                 state.polling = false;
                 replace(resp.request);
+
+                if (resp.usage !== undefined) {
+                    state.usage = resp.usage;
+                }
+
                 draw();
                 announce(req, resp.request);
                 poll();
@@ -969,6 +1020,117 @@
         setBusyDot();
     }
 
+    // The request whose Context the row shows: the newest on the page.
+    function current() {
+        return state.requests.length ? state.requests[0] : null;
+    }
+
+    function pct(n) {
+        return Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
+    }
+
+    function bar(percent, tone) {
+        return '<span class="sd-ai-mt' + (tone ? ' ' + tone : '') + '" aria-hidden="true"><i style="width:' + pct(percent) + '%"></i></span>';
+    }
+
+    // Tones: amber from 80 %, red for an allowance used up.
+    function toneOf(percent, danger) {
+        return danger ? 'sd-ai-bad-tone' : (pct(percent) >= 80 ? 'sd-ai-warn-tone' : '');
+    }
+
+    // The Context row, its four kinds, and the ring beside Send with its
+    // popover: Today, This month (Pinegrap AI's licence) and Context.
+    function drawContext() {
+        if (!el.ctx) {
+            return;
+        }
+
+        var req = current();
+        var ctx = (req && req.context) ? req.context : { percent: 0, kinds: {}, summarised: false };
+        var kinds = ctx.kinds || {};
+        var claude = (state.agent || (req && req.agent)) === 'claude';
+        var tone = toneOf(ctx.percent, false);
+
+        el.ctx.innerHTML = '<b>' + esc(t('context')) + '</b>' + bar(ctx.percent, tone) + '<span>' + pct(ctx.percent) + '%</span>' +
+            '<span class="bi bi-chevron-down sd-ai-caret" aria-hidden="true"></span>';
+        el.ctx.setAttribute('aria-expanded', state.ctxOpen ? 'true' : 'false');
+        el.ctx.title = t('context_hint');
+
+        var open = '';
+
+        [['conversation', 'ctx_conversation'], ['pages', 'ctx_pages'], ['recipes', 'ctx_recipes'], ['tools', 'ctx_tools']].forEach(function (k) {
+            open += '<span>' + esc(t(k[1])) + '</span><em>' + pct(kinds[k[0]]) + '%</em>';
+        });
+
+        open += '<div class="sd-ai-ctxo-ft"><span>' + esc(t('ctx_auto')) + '</span>' +
+            (req && req.compressible ? '<button type="button" class="sd-ai-btn-ghost" data-act="compress">' + esc(t('compress')) + '</button>' : '') + '</div>';
+
+        el.ctxOpen.innerHTML = open;
+        el.ctxOpen.hidden = !state.ctxOpen;
+
+        // The ring: Context alone with Claude; with Pinegrap AI the highest
+        // of the three, red once an allowance is used up.
+        var rows = [];
+        var u = claude ? null : state.usage;
+        var ringP = pct(ctx.percent);
+        var danger = false;
+
+        if (u && u.today) {
+            [['today', u.today], ['month', u.month]].forEach(function (r) {
+                var limited = (Number(r[1].limit) || 0) > 0;
+                var spent = limited && r[1].tone === 'danger';
+
+                if (limited) {
+                    ringP = Math.max(ringP, pct(r[1].percent));
+                    danger = danger || spent;
+                }
+
+                rows.push(row(t(r[0] === 'today' ? 'today' : 'month'), r[1].restart || '',
+                    limited ? pct(r[1].percent) + '%' : t('tokens', { n: r[1].figure }), limited ? bar(r[1].percent, toneOf(r[1].percent, spent)) : ''));
+            });
+        }
+
+        rows.push(row(t('context'), t('ctx_sub'), pct(ctx.percent) + '%', bar(ctx.percent, tone)));
+
+        el.ring.setAttribute('style', '--p:' + (danger ? 100 : ringP));
+        el.ring.className = 'sd-ai-ring' + (danger ? ' sd-ai-bad-tone' : (ringP >= 80 ? ' sd-ai-warn-tone' : ''));
+        el.ring.setAttribute('aria-expanded', state.ringOpen ? 'true' : 'false');
+        el.ring.setAttribute('aria-label', t('usage_hint') + ': ' + (danger ? 100 : ringP) + '%');
+        el.ring.title = t('usage_hint');
+
+        el.usage.innerHTML = '<div class="sd-ai-usg-t">' + esc(claude ? agentLabel('claude') : agentLabel('ai')) +
+            (u ? '<small>' + esc(t('usage_sub')) + '</small>' : '') + '</div>' + rows.join('') +
+            (u && u.today && (Number(u.today.limit) || 0) > 0 ? '<div class="sd-ai-usg-f">' + esc(t('usage_foot')) + '</div>' : '');
+        el.usage.hidden = !state.ringOpen;
+    }
+
+    function row(name, sub, figure, meter) {
+        return '<div class="sd-ai-usg-r"><div><b>' + esc(name) + '</b><small>' + esc(sub) + '</small><em>' + esc(figure) + '</em></div>' + meter + '</div>';
+    }
+
+    function compress(btn) {
+        var req = current();
+
+        if (!req) {
+            return;
+        }
+
+        btn.disabled = true;
+
+        post('ai_compress', { request_id: req.id }).then(function (resp) {
+            replace(resp.request);
+
+            if (resp.usage !== undefined) {
+                state.usage = resp.usage;
+            }
+
+            draw();
+        }).catch(function (err) {
+            btn.disabled = false;
+            toast(esc(problem(err)), 'danger');
+        });
+    }
+
     // The writing box's assistant: its name and a caret, a menu of the
     // assistants this site has.
     function drawAgents() {
@@ -995,6 +1157,8 @@
         });
 
         el.agentMenu.innerHTML = html;
+        // The ring shows Context alone with Claude.
+        drawContext();
     }
 
     function drawScope() {
@@ -1135,6 +1299,10 @@
             '<span class="sd-ai-time">' + esc(day(req.created_at)) + '</span>' +
             '</div>' +
             '<div class="sd-ai-prompt">' + esc(req.prompt) + '</div>';
+
+        if (req.context && req.context.summarised) {
+            html += '<div class="sd-ai-sum"><span class="bi bi-arrows-collapse" aria-hidden="true"></span>' + esc(t('summarised')) + '</div>';
+        }
 
         html += drawWork(req);
 
@@ -1620,6 +1788,7 @@
 
             post('ai_state', { page_id: b.page() ? b.page().page_id : 0 }).then(function (resp) {
                 state.requests = resp.requests || state.requests;
+                state.usage = resp.usage || state.usage;
                 var found = null;
 
                 (resp.requests || []).forEach(function (r) {
@@ -1662,6 +1831,7 @@
                         state.agents = resp.agents || [];
                         state.requests = resp.requests || [];
                         state.problem = resp.page_ok ? '' : (resp.problem || '');
+                        state.usage = resp.usage || null;
 
                         if (retireIfUnset()) {
                             return;

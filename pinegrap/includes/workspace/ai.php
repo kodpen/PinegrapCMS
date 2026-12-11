@@ -2427,6 +2427,12 @@ function ws_ai_text_answer($content)
  */
 function ws_ai_save($row, $state, $steps)
 {
+    // A request from the Page Design Studio measures its Context, and folds
+    // its older rounds at 90 % or on Compress.
+    if (function_exists('pg_design_ai_context_step')) {
+        $state = pg_design_ai_context_step($row, $state);
+    }
+
     $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
 
     db("UPDATE ws_ai_requests SET ai_state = '" . e((string) json_encode($state, $flags)) . "', ai_steps = '" . (int) $steps . "',
@@ -4057,6 +4063,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $brief = pg_design_ai_brief($view, (string) $row['node_id'], $request_text, ws_ai_request_language($request_text));
         // What the page's last requests did, and a stopped one taken up.
         $parts = array_merge(pg_design_ai_work_brief($row), array_slice(explode("\n", $brief), 0, -2));
+        pg_design_ai_context_brief($row, implode("\n", $parts));
     } elseif ((int) ($row['note_id'] ?? 0) > 0) {
         $note = function_exists('ws_note') ? ws_note($row['note_id']) : null;
 

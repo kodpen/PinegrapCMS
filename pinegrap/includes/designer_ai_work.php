@@ -581,7 +581,8 @@ function pg_design_ai_work_present($lines)
  * @param array $row
  * @param int   $viewer_id
  * @return array work, resumable, continued_by, continues, mine (asked by
- *               the viewer: the box's Stop is theirs)
+ *               the viewer: the box's Stop is theirs), context
+ *               (pg_design_ai_context_view()), compressible
  */
 function pg_design_ai_work_for_card($row, $viewer_id)
 {
@@ -593,5 +594,10 @@ function pg_design_ai_work_for_card($row, $viewer_id)
         'continued_by' => (int) $work['continued_by'],
         'continues'    => (int) $work['continues'],
         'mine'         => ((int) $viewer_id > 0) && ((int) $row['requested_by'] === (int) $viewer_id),
+        'context'      => pg_design_ai_context_view($work['context'] ?? null),
+        // Compress reaches Pinegrap AI's conversation while it runs, or the
+        // transcript a stopped request keeps for "Go on".
+        'compressible' => ((string) $row['agent'] === 'ai') && ((int) $row['requested_by'] === (int) $viewer_id)
+            && (in_array((string) $row['status'], array('queued', 'sent', 'running'), true) || !empty($work['transcript'])),
     );
 }
