@@ -183,6 +183,12 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
 
             break;
 
+        case 'console_read':
+            $line['kind'] = 'console';
+            $line['where'] = '';
+            $line['n'] = (int) ($result['errors'] ?? 0);
+            break;
+
         default:
             if (!in_array($name, pg_design_ai_tool_names(), true)) {
                 return null;
@@ -448,6 +454,7 @@ function pg_design_ai_work_line_text($line)
         'list'     => 'listed the pages',
         'find'     => 'searched for "' . (string) ($line['q'] ?? '') . '"',
         'proposed' => 'proposed ' . (int) ($line['n'] ?? 0) . ' changes',
+        'console'  => 'read the Console (' . (int) ($line['n'] ?? 0) . ' errors)',
     );
     $kind = (string) ($line['kind'] ?? '');
     $text = isset($what[$kind]) ? $what[$kind] : 'called ' . (string) ($line['tool'] ?? '');
@@ -574,6 +581,11 @@ function pg_design_ai_work_present($lines)
             case 'parts':
                 $what = ((string) ($line['q'] ?? '') === '') ? lang('Looked for ready parts') : lang(array('string' => 'Looked for ready parts: “{var:1}”', 'vars' => (string) $line['q']));
                 $result = lang(array('string' => '{var:1} found', 'vars' => $n));
+                break;
+
+            case 'console':
+                $what = lang('Read the Console');
+                $result = ($n === 0) ? lang('No errors') : (($n === 1) ? lang('1 error') : lang(array('string' => '{var:1} errors', 'vars' => $n)));
                 break;
 
             case 'proposed':

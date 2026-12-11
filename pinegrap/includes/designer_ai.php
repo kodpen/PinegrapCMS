@@ -66,6 +66,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_browser.php');
 // The permission an assistant's application lacks for page work, said and
 // given where the assistant is chosen.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_permission.php');
+// The Studio's Console rows a request is asked with, read by console_read.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_console.php');
 
 /** The most operations one proposal may carry. */
 define('PG_DESIGN_AI_MAX_OPS', 40);
@@ -3857,6 +3859,11 @@ function pg_design_ai_ask($user, $args)
         pg_design_ai_work_take_up($id, $continues, $mode);
     }
 
+    // The Console's rows as the Studio shows them now, for console_read.
+    if ((string) ($args['console_json'] ?? '') !== '') {
+        pg_design_ai_console_keep($id, (string) $args['console_json']);
+    }
+
     if ($attached['attachments']) {
         $list = $attached['attachments'];
         pg_design_ai_work_change($id, function ($work) use ($list) {
@@ -5245,6 +5252,7 @@ function pg_design_ai_panel($sub, $request, $user)
                 'continues' => (int) ($request['continues'] ?? 0),
                 'mode'      => (string) ($request['mode'] ?? ''),
                 'attachments' => (isset($request['attachments']) && is_array($request['attachments'])) ? $request['attachments'] : array(),
+                'console_json' => (string) ($request['console_json'] ?? ''),
             ));
 
             return $asked['ok'] ? array('status' => 'success', 'request' => $asked['request']) : $error($asked['error']);
@@ -5516,6 +5524,11 @@ function pg_design_ai_tools($row = null)
             'fields'    => array('type' => 'object', 'description' => 'A shared component\'s open fields: label => value.'),
         ), array('page_id', 'node', 'where')),
     );
+
+    // A request asked in the Studio reads the Console it was asked with.
+    if (is_array($row) && pg_design_ai_is_design_request($row)) {
+        $tools = array_merge($tools, pg_design_ai_console_tools());
+    }
 
     if (!is_array($row) || !pg_design_ai_is_site_request($row)) {
         return $tools;
@@ -5973,6 +5986,10 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         }
 
         return ($name === 'list_pages') ? pg_design_ai_site_list() : pg_design_ai_site_find($row, $args);
+    }
+
+    if (in_array($name, pg_design_ai_console_tool_names(), true)) {
+        return pg_design_ai_console_tool_run($row, $name);
     }
 
     // The ready parts of the site, not of a page.

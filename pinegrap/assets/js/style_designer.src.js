@@ -105937,6 +105937,14 @@ const StyleDesigner = (function () {
                     return _sdPreviewDocHtml((res && res.status === 'success' && res.html) ? res.html : {}, raw);
                 }, function () { return _sdPreviewDocHtml({}, raw); });
             },
+            // The Console list's newest rows (at most `max`), as the
+            // assistant's console_read gives them: level, message, place
+            // (file and line), repeat count.
+            consoleRows: function (max) {
+                return _sdConsoleRows.slice(-(parseInt(max, 10) || 60)).map(function (r) {
+                    return { level: r.level, text: r.text, place: _sdConsolePlace(r.url, r.line), n: r.n || 1 };
+                });
+            },
             shown: _sdAiTabShown,
             showTab: _sdAiShowTab,
             hideTab: function () { if (_sdAiTabShown()) _sdRcolShow('options'); },

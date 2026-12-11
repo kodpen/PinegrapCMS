@@ -937,7 +937,11 @@
         state.refusal = null;
         drawSending();
 
-        post('ai_ask', Object.assign({ page_id: state.pageId, tree_json: b.treeJSON() }, fields)).then(function (resp) {
+        // The Console's newest rows go with the request: Pinegrap AI reads
+        // them with console_read, without asking (the list lives here only).
+        var rows = (typeof b.consoleRows === 'function') ? b.consoleRows(60) : [];
+
+        post('ai_ask', Object.assign({ page_id: state.pageId, tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, fields)).then(function (resp) {
             state.sending = false;
 
             // Only the box asks with the picker's choice; "Go on" keeps the
