@@ -1,13 +1,13 @@
 ---
 name: page-form-number-ranges
-description: Page form System Options number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask
+description: Page form Page Type Settings number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask
 ---
 
 ## Which boxes are checked, and where?
 - `pg_page_form_number_errors($page_type, $source)` (`includes/forms/page_form.php`, pure) gives field id => message. An empty box is left to the stored default.
   - Custom form: the quiz pass percentage outside 0-100 (only while Enable Quiz is on); trial, private access and offer day counts that are not a whole number of 0 or more (only while their switch is on).
   - A minus sign, a decimal or a value out of range in the catalog boxes (featured and new items 0-99, columns 1-99, image width and height 0 or more), the form view directory summary days and maximum results, the calendar view number of events (0 or more), and the photo gallery columns (1-99) and thumbnail max size (0 or more).
-- Called by `add_page.php`, `edit_page.php` (only when the save writes the type's fields, `$may_save_page_type`) through `pg_page_form_refuse()`, and by the designer's System Options pane (`pg_page_type_pane_request()`, a 422 with `fields`).
+- Called by `add_page.php`, `edit_page.php` (only when the save writes the type's fields, `$may_save_page_type`) through `pg_page_form_refuse()`, and by the designer's Page Type pane (`pg_page_type_pane_request()`, a 422 with `fields`).
 
 ## Why?
 - The session is not strict, so the columns cut the value without an error: `custom_form_pages.quiz_pass_percentage` is TINYINT and kept 127 of 150 (a quiz nobody could pass), unsigned day counts kept 0 of -5.

@@ -5,7 +5,7 @@ description: Create/Edit Page type properties and the ERP accounts import: radio
 
 ## Which radio groups on the page form are fieldsets?
 - In `includes/forms/page_form.php` 13 questions were a bare `<label class="form-label">` (some with `for=""`) over `div.form-field` radios, so `pgInjectAriaAndRequiredMarkers()` bound them to nothing and a screen reader heard only the options.
-- Now `<fieldset>` + `<legend class="form-label fs-md">` around only the radio wrappers: Product Description Type (express order, shopping cart, shipping method, order preview, order receipt), Format (express order and order preview receipts, order form layout, custom form submitter and administrator e-mails), Confirmation Type, "If User has already submitted form in the past, then show", Layout Type (System Options).
+- Now `<fieldset>` + `<legend class="form-label fs-md">` around only the radio wrappers: Product Description Type (express order, shopping cart, shipping method, order preview, order receipt), Format (express order and order preview receipts, order form layout, custom form submitter and administrator e-mails), Confirmation Type, "If User has already submitted form in the past, then show", Layout Type (Page Type Settings).
 - The collapse popovers the radios open stay outside the fieldset; ids, names, `onclick` and `data-bs-target` are unchanged (`show_or_hide_custom_form_*`, the collapse switcher and `order_form_product_layout_row_2` read them).
 
 ## How do the custom form's two e-mail blocks differ for a screen reader?

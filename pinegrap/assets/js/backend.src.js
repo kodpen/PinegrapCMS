@@ -7905,8 +7905,20 @@ function bindPageTypePicker() {
     var comments = document.getElementById('comments');
 
     if (picker) {
+        // One line a type (pg_page_form_type_lines()), shown under the picker.
+        var hint = document.getElementById('page_type_hint');
+        var lines = {};
+        try {
+            lines = JSON.parse(picker.getAttribute('data-pg-type-lines') || '{}') || {};
+        } catch (e) {
+            lines = {};
+        }
+
         picker.addEventListener('change', function () {
             change_page_type(picker.value);
+            if (hint) {
+                hint.textContent = lines[picker.value] || '';
+            }
         });
         change_page_type(picker.value);
     }

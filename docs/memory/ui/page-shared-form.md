@@ -1,11 +1,11 @@
 ---
 name: page-shared-form
-description: The page create and edit screens share includes/forms/page_form.php: the type picker and System Options card, and the save checks; what differs and what stays in the screens
+description: The page create and edit screens share includes/forms/page_form.php: the type picker and Page Type Settings card, and the save checks; what differs and what stays in the screens
 ---
 
 ## Where is the page form?
 - `includes/forms/page_form.php` (gate `PG_FUNCTIONS_DIR`), loaded by `add_page.php` and `edit_page.php` together with `includes/fn/page_type_pane.php` (the type rights and the custom form check, shared with the designer's Page Type pane).
-- Drawing: `pg_page_form_type_fields()` gives the type picker and the System Options card; `pg_page_form_new_page_properties()` the defaults of a new page.
+- Drawing: `pg_page_form_type_fields()` gives the type picker (a line a type, `pg_page_form_type_lines()`) and the Page Type Settings card; `pg_page_form_new_page_properties()` the defaults of a new page.
 - Saving: `pg_page_form_type_properties_from_post()`, `pg_page_form_save_type_links()`, and the helpers below. The save half moved here in #3024.
 
 ## Which save checks do both screens share?

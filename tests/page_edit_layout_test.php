@@ -33,7 +33,9 @@ function test_page_edit_layout_columns()
 	foreach ($selectors as $file => $selector) {
 		$source = page_edit_layout_test_source($file);
 		$form = strpos($source, '<div class="col-12 lg:col-8 2xl:col-9 order-1">');
-		$status = strpos($source, '<div class="col-12 lg:col-4 2xl:col-3 order-2">');
+		// Create Page draws the type choice above the form below lg.
+		$status_class = ($file === 'add_page.php') ? 'col-12 lg:col-4 2xl:col-3 order-0 lg:order-2' : 'col-12 lg:col-4 2xl:col-3 order-2';
+		$status = strpos($source, '<div class="' . $status_class . '">');
 		$box = strpos($source, '<div class="position-sticky mt-7" style="top:3.3rem;">');
 		$type = strpos($source, "' . " . $selector . " . '");
 		$bar = strpos($source, '<div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">');

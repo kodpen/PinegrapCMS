@@ -862,7 +862,7 @@ if (!$_POST) {
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                                     <div class="card my-7">
                                         <div class="card-header bg-reset border-0 pg-title-section">
-                                        ' . lang('Main Informations') . '
+                                        ' . lang('Name and Address') . '
                                         </div>
                                         <div class="card-body">
                                             <div class="row">
@@ -881,7 +881,7 @@ if (!$_POST) {
                                     </div>
                                     <div class="card my-7">
                                         <div class="card-header bg-reset border-0 pg-title-section">
-                                            ' . lang('Content Options') . '
+                                            ' . lang('Folder and Style') . '
                                         </div>
                                         <div class="card-body">
                                             <div class="row">
