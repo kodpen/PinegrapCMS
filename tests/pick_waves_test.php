@@ -201,3 +201,13 @@ function test_pick_waves_screens_drop_leavers_before_the_lines()
 		pg_assert_true($fresh !== false && $lines !== false && $fresh < $lines, $file . ' reads the wave after its leavers left');
 	}
 }
+
+// A tick never writes over a wave closed while it was being counted.
+function test_pick_waves_tick_keeps_a_closed_wave_closed()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
+	$start = strpos($source, 'function pg_pick_wave_tick(');
+	$body = substr($source, $start, strpos($source, 'function pg_pick_wave_close(') - $start);
+
+	pg_assert_true(strpos($body, "AND status <> '\" . PG_WAVE_CLOSED") !== false, 'the tick\'s UPDATE leaves a closed wave alone');
+}
