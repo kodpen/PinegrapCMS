@@ -11802,14 +11802,14 @@
             }
 
             // One line: the pin, who wrote it and its text; a click opens it
-            // in the conversation. Who pinned it is the line's tooltip.
+            // in the conversation. Who pinned it is the line's tooltip; the
+            // button's name stays its words, so a screen reader reads them.
             var bar = el('div', 'ws-pin-bar pg-kind-strip pg-tone-amber');
             var text = el('button', 'ws-pin-text');
             var words = el('span', 'ws-pin-words');
 
             text.type = 'button';
             text.title = t('pin_go') + (pin.pinned_by ? ' · ' + t('pin_by', pin.pinned_by) : '');
-            text.setAttribute('aria-label', text.title);
             text.appendChild(kindTile('bi-pin-angle-fill', 'ws-pin-icon'));
 
             // Files sent together: their first picture's thumb.
