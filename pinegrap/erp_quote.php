@@ -120,7 +120,7 @@ if ($state === 'open') {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']))) . '</h1>'
         . '<p class="pg-cart-quote-meta">' . h((string) $quote['account_title']) . ' · '
         . h(lang(array('string' => 'Valid until {var:1}', 'vars' => prepare_form_data_for_output((string) $quote['valid_until'], 'date', false)))) . '</p>'
-        . '<div class="table-responsive"><table class="table pg-cart-quote-lines"><thead><tr><th scope="col">' . h(lang('Description')) . '</th><th scope="col" class="text-end">' . h(lang('Quantity'))
+        . '<div class="table-responsive"><table class="table pg-cart-quote-lines"><thead><tr><th scope="col" style="min-width:10rem">' . h(lang('Description')) . '</th><th scope="col" class="text-end">' . h(lang('Quantity'))
         . '</th><th scope="col" class="text-end">' . h(lang('Unit price')) . '</th><th scope="col" class="text-end">' . h(lang('Discount'))
         . '</th><th scope="col" class="text-end">' . h(erp_tax_label('percent')) . '</th><th scope="col" class="text-end">' . h(lang('Line total')) . '</th></tr></thead><tbody>' . $rows . '</tbody></table></div>'
         . '<p class="pg-cart-quote-fine mt-0 mb-3">' . h(lang('Line totals are after the discount and include VAT.')) . '</p>'
