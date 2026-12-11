@@ -1062,19 +1062,64 @@
 
         // A source's task cards take the menu it builds, with a way to put
         // the card in another column ("Move to…").
+        var menu = null;
+
         if ((item.kind === 'task') && self.source && self.source.menu) {
-            k.onContext(card, function () {
+            menu = function () {
                 return self.source.menu(item, function (drop) {
                     moveToDrop(self, item, columnIndex, drop);
                 });
-            });
+            };
         } else if (item.kind === 'task') {
-            k.onContext(card, function () {
-                return k.taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '' }, reload, stageMoveItems(self, item, columnIndex));
-            });
+            menu = function () {
+                return k.taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, cover: item.cover || '', files_count: item.files_count }, reload, stageMoveItems(self, item, columnIndex));
+            };
+        }
+
+        if (menu) {
+            k.onContext(card, menu);
+
+            if (item.can_edit && k.ctxMenu) {
+                moreButton(k, card, item, menu);
+            }
         }
 
         return card;
+    }
+
+    // The card's "⋯" at the right end of its first line, for a task the
+    // reader may change: the menu the right mouse button opens, under the
+    // button with its right edge on the button's. Hidden at rest, shown
+    // while the card is pointed at or holds the focus; always on a phone.
+    function moreButton(k, card, item, menu) {
+        var end = card.querySelector('.ws-cb-card-end');
+        var more = k.button('pg-icon-button pg-icon-button-sm ws-cb-more', '', 'bi-three-dots', t('cv_more', item.number || item.title));
+
+        if (!end) {
+            return;
+        }
+
+        if (k.menuButton) {
+            k.menuButton(more);
+        }
+
+        more.draggable = false;
+        more.addEventListener('click', function (event) {
+            var box = more.getBoundingClientRect();
+
+            event.stopPropagation();
+
+            if (k.menuSource) {
+                k.menuSource(card);
+            }
+
+            k.ctxMenu(Math.max(8, box.right - 220), box.bottom + 4, menu());
+        });
+        // Enter and Space press the button, not the card.
+        more.addEventListener('keydown', function (event) {
+            event.stopPropagation();
+        });
+        end.appendChild(more);
     }
 
     function taskCard(card, item) {

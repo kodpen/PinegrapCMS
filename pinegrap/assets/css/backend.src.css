@@ -23433,6 +23433,154 @@ a.ws-tr-file-name:hover {
     justify-content: center;
   }
 }
+/* A box a task menu row opens by the card (workspace_task_cover.js): the
+   label picker, 280 px, and the cover box, 264 px. Under the card, over it
+   when there is no room; a sheet from the bottom edge on a phone. */
+.ws-fl-box {
+  position: fixed;
+  z-index: 1094;
+  max-height: min(420px, calc(100vh - 16px));
+  overflow: auto;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--pg-surface-1);
+  box-shadow: var(--pg-shadow-float), 0 0 0 1px var(--pg-border-color-translucent);
+  color: var(--pg-fg-body);
+}
+.ws-fl-box.ws-lb-pick {
+  width: 280px;
+}
+.ws-fl-scrim {
+  display: none;
+}
+.ws-lb-float-why {
+  padding: 6px 10px 2px;
+}
+.ws-cv-box {
+  width: 264px;
+  padding: 12px;
+}
+.ws-cv-title {
+  margin: 0 2px 10px;
+  font-weight: var(--pg-weight-strong);
+}
+.ws-cv-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.ws-cv-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pg-hover);
+  color: var(--pg-fg-2);
+}
+.ws-cv-tile > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ws-cv-tile:hover {
+  box-shadow: 0 0 0 1px var(--pg-border-color);
+}
+.ws-cv-tile.is-on {
+  box-shadow: 0 0 0 2px var(--pg-accent);
+}
+.ws-cv-tile:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.ws-cv-tick {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--pg-accent);
+  color: var(--pg-on-accent);
+  font-size: 12px;
+}
+.ws-cv-upload {
+  border: 1.5px dashed var(--pg-border-color);
+  background: none;
+  font-size: 18px;
+}
+.ws-cv-upload:hover {
+  border-color: var(--pg-accent);
+  color: var(--pg-accent);
+  box-shadow: none;
+}
+.ws-cv-rest {
+  margin: 8px 2px 0;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+}
+.ws-cv-none {
+  margin-top: 10px;
+  border-top: 1px solid var(--pg-border-color-translucent);
+  border-radius: 0 0 8px 8px;
+}
+/* The Board card's "⋯": 26 px at the end of the first line, after the
+   priority chip; its room is always kept, so nothing moves when it shows. */
+.ws-cb-card .ws-cb-more {
+  width: 26px;
+  height: 26px;
+  margin: -5px -4px -5px 0;
+  color: var(--pg-fg-2);
+  font-size: 16px;
+  opacity: 0;
+}
+.ws-cb-card:hover .ws-cb-more,
+.ws-cb-card:focus-within .ws-cb-more,
+.ws-cb-card .ws-cb-more[aria-expanded="true"] {
+  opacity: 1;
+}
+.ws-cb-card .ws-cb-more[aria-expanded="true"] {
+  background: var(--pg-hover);
+}
+/* A touch screen or a phone: always shown, a 40 px target around the
+   26 px mark. */
+@media (hover: none), (max-width: 767.98px) {
+  .ws-cb-card .ws-cb-more {
+    width: 40px;
+    height: 40px;
+    margin: -12px -11px -12px -7px;
+    opacity: 1;
+  }
+}
+@media (max-width: 767.98px) {
+  .ws-fl-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 1093;
+    display: block;
+    background: var(--pg-scrim);
+  }
+  .ws-fl-box,
+  .ws-fl-box.ws-lb-pick,
+  .ws-cv-box {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 80vh;
+    padding: 16px;
+    border-radius: 16px 16px 0 0;
+  }
+  .ws-fl-box .ws-lb-opt {
+    min-height: 48px;
+  }
+}
 /* "By label" columns share the board's width and keep 220 px each; past
    that the board scrolls sideways. */
 .ws-pane-board .ws-cb-by-label > .ws-cb-col {

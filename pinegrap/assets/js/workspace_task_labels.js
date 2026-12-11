@@ -13,6 +13,9 @@
  *     “name”" for who may, and a row's pencil opening the same small form
  *     filled, with "Move to the archive". ctx and parts are handed in by
  *     assets/js/workspace_task_read.js (its value row, redraw and checks).
+ *   PGWsTaskLabels.float(h, task, anchor, changed)
+ *     The same picker opened by "Labels…" of the task menu, in a floating
+ *     box 280 px wide by the card (workspace_task_cover.js).
  *   PGWsTaskLabels.filter(k, channelId, value, change)
  *     The "Label" field of a screen's Filter popover: "Every label", "No
  *     label", then the labels offered (the team's alone on My Tasks).
@@ -461,6 +464,55 @@
         });
     }
 
+    // ── The picker opened from the card ──────────────────────────────────
+
+    // "Labels…" of the task menu: the drawer's picker in a floating box by
+    // the card (PGWsTaskCover.floatBox()). A tick saves at once; the card
+    // redraws behind the open box through changed().
+    function float(h, task, anchor, changed) {
+        var cover = window.PGWsTaskCover;
+
+        if (!cover) {
+            return;
+        }
+
+        h.api('ws_task_get', { task_id: task.id }).then(function (got) {
+            var shell = cover.floatBox(h, anchor, 'ws-lb-pick ws-lb-float', h.t('lb_labels'));
+            var ctx = { h: h, task: got.task, state: {}, drawer: { changed: changed || function () {} } };
+            var parts = {
+                stillShown: function () { return shell.box.isConnected; },
+                redraw: function (same, fresh, state) {
+                    if (!shell.box.isConnected) {
+                        return;
+                    }
+
+                    ctx.task = fresh;
+                    ctx.state = state || {};
+                    fill();
+                }
+            };
+
+            function fill() {
+                h.clear(shell.box);
+
+                if (ctx.state.why) {
+                    shell.box.appendChild(node('div', 'ws-lb-why ws-lb-float-why', ctx.state.why.text));
+                }
+
+                picker(ctx, parts, shell.box);
+                shell.place();
+
+                var search = shell.box.querySelector('.ws-tr-search');
+
+                if (search) {
+                    search.focus({ preventScroll: true });
+                }
+            }
+
+            fill();
+        }).catch(h.fail);
+    }
+
     // ── The "Label" of a Filter popover ──────────────────────────────────
 
     // A select: "Every label" (0), "No label" (-1), then the labels offered;
@@ -493,5 +545,5 @@
         return select;
     }
 
-    window.PGWsTaskLabels = { chips: chips, dots: dots, row: row, filter: filter, toneClass: toneClass, ids: ids };
+    window.PGWsTaskLabels = { chips: chips, dots: dots, row: row, float: float, filter: filter, toneClass: toneClass, ids: ids };
 }());

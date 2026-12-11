@@ -367,10 +367,11 @@
             var box = more.getBoundingClientRect();
 
             event.stopPropagation();
+            // The cover and labels rows are left out: the page has its own.
             h.ctxMenu(Math.max(8, box.right - 220), box.bottom + 4, h.taskMenu(task, function () {
                 ctx.drawer.open(task.id, null, ctx.drawer.onSaved);
                 ctx.drawer.changed();
-            }));
+            }, null, { noEase: true }));
         });
         end.appendChild(more);
         header.insertBefore(end, close);
