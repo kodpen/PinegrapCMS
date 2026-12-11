@@ -164,4 +164,19 @@
         background: #15171b; color: var(--sd-text-muted);
         font: 500 10.5px/1.5 Inter, system-ui, sans-serif;
     }
+    /* A line the assistant ran and its rows: its mark, a violet edge. */
+    .sd-console-ai { box-shadow: inset 2px 0 0 #b9a2ff; }
+    .sd-console-ai.sd-console-input > .bi { color: #b9a2ff; font-size: 10px; margin-top: 3px; }
+    /* "Stop" on the head while the assistant's request runs lines here. */
+    .sd-console-ai-stop {
+        display: inline-flex; align-items: center; gap: 5px; flex: none;
+        height: 22px; padding: 0 .5rem; margin-right: 4px;
+        border: 1px solid var(--sd-panel-border); border-radius: 6px;
+        background: #2a2f37; color: var(--sd-text);
+        font: 600 11px/1 Inter, system-ui, sans-serif; cursor: pointer;
+    }
+    .sd-console-ai-stop[hidden] { display: none; }
+    .sd-console-ai-stop:hover { background: #343a44; }
+    .sd-console-ai-stop:focus-visible { outline: 0; box-shadow: var(--sd-focus-ring); }
+    .sd-console-ai-stop > .bi { color: #ff6b6b; font-size: 10px; }
 }

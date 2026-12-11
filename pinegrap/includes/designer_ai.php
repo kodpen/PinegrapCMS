@@ -3931,6 +3931,8 @@ function pg_design_ai_request_present($row, $viewer_id = 0)
         'created_at'   => (int) $row['created_at'],
         'answered_at'  => (int) $row['answered_at'],
         'proposals'    => $proposals,
+        // A call waiting for this Studio (a Console line): the card asks.
+        'wait'         => pg_design_ai_wait_present($row, $viewer_id, time()),
     ), pg_design_ai_work_for_card($row, $viewer_id));
 }
 
@@ -5287,6 +5289,12 @@ function pg_design_ai_panel($sub, $request, $user)
             return $state['request']['waiting'] ? array('status' => 'success', 'request' => $state['request'])
                 : array('status' => 'success', 'request' => $state['request'], 'usage' => pg_design_ai_usage());
 
+        case 'ai_console_result':
+            $answered = pg_design_ai_console_answer($user, (int) ($request['request_id'] ?? 0), (string) ($request['call_id'] ?? ''),
+                (string) ($request['outcome'] ?? ''), (string) ($request['rows_json'] ?? ''));
+
+            return $answered['ok'] ? array('status' => 'success') : $error($answered['error']);
+
         case 'ai_cancel':
             $cancelled = pg_design_ai_cancel($user, (int) ($request['request_id'] ?? 0));
 
@@ -5989,7 +5997,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     }
 
     if (in_array($name, pg_design_ai_console_tool_names(), true)) {
-        return pg_design_ai_console_tool_run($row, $name);
+        return pg_design_ai_console_tool_run($row, $name, $args, $state);
     }
 
     // The ready parts of the site, not of a page.
@@ -7688,6 +7696,16 @@ function pg_design_ai_editor_config($user)
             'stopped'        => lang('Stopped'),
             'stop'           => lang('Stop'),
             'go_on'          => lang('Go on'),
+            // The Console by permission (designer_ai_console.php).
+            'console_ask'      => lang('Let the assistant use the Console?'),
+            'console_as_you'   => lang('A line runs on this page as you. Every line it runs is shown in the Console.'),
+            'console_session'  => lang('For this session'),
+            'console_once'     => lang('This time'),
+            'console_no'       => lang('No'),
+            'console_ends'     => lang('“For this session” ends when the page is closed.'),
+            'console_waiting'  => lang('Waiting for your answer'),
+            'console_allowed'  => lang('The Console is allowed for this session'),
+            'console_take_back' => lang('Take it back'),
             'go_on_with'     => lang('Go on with {agent}'),
             'start_again'    => lang('Start again'),
             'apply'          => lang('Apply'),
