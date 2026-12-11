@@ -13,11 +13,11 @@ description: Claude Code channels tried on 2026-10-28 (Claude Code 2.1.309): a s
 
 ## How is a session started with a development channel?
 - `claude --dangerously-load-development-channels server:<mcp name>`, from the folder whose local-scope configuration holds the server. Neither that flag nor `--channels` is listed by `--help`.
-- Two dialogs are answered by a person (trusting the folder, confirming the development channel), so it is never started with `-p`.
+- Dialogs are answered by a person (trusting the folder, confirming the development channel; by 2026-12-11 a third, approving a project's `.mcp.json` server), so it is never started with `-p`.
 
 ## What did the handshake look like?
 - First a `server/discover` probe carrying protocol version 2026-07-28 in `_meta`. Answered "method not found", the client falls back to `initialize` with 2025-11-25; a bridge that answered 2025-06-18 was registered.
-- `MCP_PROTOCOL_NEGOTIATION=legacy` was set on the client's process; nothing was tried without it.
+- `MCP_PROTOCOL_NEGOTIATION=legacy` was set on the client's process. On 2026-12-11 (2.1.330) a server that refuses the probe connected without it (`claude-code-channel-plugin.md`).
 
 ## What is open?
 - Sessions of the desktop application and cloud sessions have no documented channel path: only the interactive CLI was tried.
