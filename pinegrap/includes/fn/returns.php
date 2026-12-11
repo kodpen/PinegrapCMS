@@ -2317,7 +2317,8 @@ function pg_return_send_request_mail($return_id)
  * address and name, the order number, the lines, and the sender's name.
  *
  * @param int $return_id
- * @return array|null return, to, customer, order_number, lines (name,
+ * @return array|null return, to, customer, order_number, user_id (the
+ *                    order's account, 0 for a guest), lines (name,
  *                    quantity), from_name; null when the return is gone, the
  *                    order has no address or the site has no sender
  */
@@ -2330,7 +2331,7 @@ function pg_return_mail_context($return_id)
     }
 
     $order = db_item(
-        "SELECT id, order_number, billing_first_name, billing_last_name, billing_email_address
+        "SELECT id, order_number, user_id, billing_first_name, billing_last_name, billing_email_address
         FROM orders
         WHERE id = '" . (int) $return['order_id'] . "'");
 
@@ -2351,6 +2352,7 @@ function pg_return_mail_context($return_id)
         'to'           => $to,
         'customer'     => trim(trim((string) $order['billing_first_name']) . ' ' . trim((string) $order['billing_last_name'])),
         'order_number' => ((string) $order['order_number'] !== '') ? (string) $order['order_number'] : (string) (int) $order['id'],
+        'user_id'      => (int) $order['user_id'],
         'lines'        => $lines,
         'from_name'    => (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== ''))
             ? ORGANIZATION_NAME
@@ -3005,6 +3007,21 @@ function pg_return_decision_mail_body($data)
 }
 
 /**
+ * Can the customer who gets a return's mail say on their order page that the
+ * parcel left: customers may act on returns (ECOMMERCE_ORDER_RETURNS_ALLOWED)
+ * and the order belongs to an account. A guest order has no order page to
+ * sign in to; order_return.php answers only the signed-in owner. Pure.
+ *
+ * @param bool  $enabled       pg_returns_customer_enabled()
+ * @param mixed $order_user_id orders.user_id (0 for a guest)
+ * @return bool
+ */
+function pg_return_mail_can_mark_sent($enabled, $order_user_id)
+{
+    return (bool) $enabled && ((int) $order_user_id > 0);
+}
+
+/**
  * Tells the customer what the shop decided about a request, at the order's
  * billing address, through the mail queue when the general job runs.
  *
@@ -3046,7 +3063,7 @@ function pg_return_send_decision_mail($return_id)
             'carrier'       => pg_return_carrier_label((string) $return['carrier']),
             'carrier_code'  => (string) $return['carrier_code'],
             'decision_note' => (string) $return['decision_note'],
-            'can_mark_sent' => pg_returns_customer_enabled(),
+            'can_mark_sent' => pg_return_mail_can_mark_sent(pg_returns_customer_enabled(), $context['user_id']),
             'from_name'     => $context['from_name'],
         )),
         'type'               => 'system',
