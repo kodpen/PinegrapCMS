@@ -1,6 +1,6 @@
 ---
 name: workspace-recurring-job-hunt
-description: Bug hunt of the Workspace repeating tasks job (2026-12-10): a copy stopped by an assignee who left, twin holiday days from overlapping reads; the setter who left (#14887)
+description: Bug hunt of the Workspace repeating tasks job (2026-12-10): a copy stopped by an assignee who left, twin holiday days from overlapping reads; a copy made as an assignee once the setter left (#14887)
 ---
 
 ## Which area was hunted?
@@ -11,6 +11,12 @@ description: Bug hunt of the Workspace repeating tasks job (2026-12-10): a copy 
 - A person on a repeating task who left the team, or whom the person who set the repeat may no longer give work to, made `ws_task_create()` refuse the copy, and the run stopped the whole series ("its next copy could not be made"). `ws_recurrence_copy_assignees()` leaves those people out, as a channel the setter can no longer post in already was.
 - The scheduled read of a holiday calendar address and Read now (or two runs) that overlapped both inserted each new day (`ws_events` has no unique key on `feed_id, feed_uid`). The next read listed one row per UID, so the other was never updated nor deleted: a day the calendar dropped stayed a day off. `ws_holiday_feed_existing()` keeps the first row of each UID and the read deletes the rest.
 
+## Who is a copy made as once the setter left the team? (#14887, PR #14939)
+- `ws_recurrence_actor()` picks with the pure `ws_recurrence_actor_id()`: the person who set the repeat while on the team; else the newest copy's first assignee still on the team; else nobody. Never an administrator. Nothing is stored: the pick is made for each copy, so series that stopped before the fix only for this reason are not revived, active ones carry on.
+- The first copy made in the new name gets a note from that person: "The person who set this repeat has left the team, so the repeat now runs in the name of …". A later copy made as the same person (the newest copy's creator) adds none.
+- Nobody left: the series ends as `failed` (Site Log line as before) and `ws_recurrence_tell_stopped()` writes a system line in the task's channel (not an archived one): "The repeat of task T-… stopped: …".
+- Test: `test_recurring_job_actor_after_the_setter_left` in `tests/workspace_recurring_job_test.php`.
+
 ## What read clean?
 - The gate: the CLI or the dispatcher, else a signed-in team member (`ws_viewer()['member']`), before any work.
 - No run lock: each series is claimed by a guarded move of `next_date` before its copy is made, so two runs, or a run and a screen's `ws_tick`, hand out a copy once (`platform/job-script-claims.md`).
@@ -19,7 +25,6 @@ description: Bug hunt of the Workspace repeating tasks job (2026-12-10): a copy 
 - A deleted or archived channel: the copy is made without it.
 
 ## What was left, and why?
-- The person who set the repeat leaving the team stops the series with only a Site Log line: who a copy is made as then is product behaviour, issue #14887.
 - A screen's `ws_tick` stamps `workspace_recurring_job` as run after the copies alone, so a site without a scheduler shows the job healthy while its other parts (holiday reads, sweeps) never run. Documented in `ws_recurrence_tick()` as the run without a scheduler; not changed.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workspace/working-calendar-hunt.md
