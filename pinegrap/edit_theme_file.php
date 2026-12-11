@@ -181,7 +181,7 @@ if (!$_POST) {
                         '
                             <div class="card my-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Main Informations') . '
+                                    ' . lang('Name and description') . '
                                 </h2>
                                 <div class="card-body">
                                     <div class="row">
