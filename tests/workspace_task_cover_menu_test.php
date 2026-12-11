@@ -1,0 +1,166 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A task's cover and labels from the task menu and the Board card's "⋯":
+ * the pure parts of assets/js/workspace_task_cover.js run in Node (which
+ * row reads how, which pictures the cover box lists, the toast's words),
+ * and the places that hand the menu what it needs.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Runs `$code` in Node with window.PGWsTaskCover loaded as C; its `out`
+// comes back decoded. Null when Node cannot run.
+function workspace_task_cover_node($code)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$status = 1;
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	$script = "var window = {};\n"
+		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_cover.js') . "\n"
+		. "var C = window.PGWsTaskCover, out = null;\n"
+		. "var t = function (key, a) { return key + (a !== undefined ? '(' + a + ')' : ''); };\n"
+		. $code . "\n"
+		. 'console.log(JSON.stringify(out));';
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgcv');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+function test_workspace_task_cover_menu_rows()
+{
+	$out = workspace_task_cover_node("out = [C.rows({ id: 1, can_edit: true }), C.rows({ id: 1, can_edit: true, cover: '/thumb.jpg' }), C.rows({ id: 1, can_edit: false, cover: '/thumb.jpg' }), C.rows({ id: 1 }), C.rows(null)];");
+
+	if ($out === null) {
+		return;
+	}
+
+	$add = array(
+		array('key' => 'cover', 'icon' => 'bi-image', 'label' => 'cv_add'),
+		array('key' => 'labels', 'icon' => 'bi-tag', 'label' => 'cv_labels'),
+	);
+	$change = $add;
+	$change[0]['label'] = 'cv_change';
+
+	pg_assert_same($add, $out[0], 'a task the reader may change: "Add a cover…" then "Labels…"');
+	pg_assert_same($change, $out[1], 'a card that shows a cover: the row reads "Change the cover…"');
+	pg_assert_same(array(), $out[2], 'a task the reader may not change gets neither row');
+	pg_assert_same(array(), $out[3], 'a task that does not say it may be changed gets neither row');
+	pg_assert_same(array(), $out[4], 'no task, no rows');
+}
+
+function test_workspace_task_cover_box_tiles()
+{
+	$code = "var files = [\n"
+		. "  { id: 1, name: 'a.pdf', picture: false, url: '/f/1' },\n"
+		. "  { id: 2, name: 'b.jpg', picture: true, thumb: '/t/2', url: '/f/2' },\n"
+		. "  { id: 3, name: 'c.png', picture: true, url: '/f/3', cover: true },\n"
+		. "  { id: 4, name: 'd.webp', picture: true }\n"
+		. "];\n"
+		. "var many = [];\n"
+		. "for (var i = 1; i <= 11; i++) { many.push({ id: i, name: i + '.jpg', picture: true, thumb: '/t/' + i }); }\n"
+		. "out = [C.tiles(files), C.tiles(many).tiles.length, C.tiles(many).rest, C.tiles(many).none, C.tiles([]), C.tiles(null).none];";
+	$out = workspace_task_cover_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'tiles' => array(
+			array('id' => 2, 'name' => 'b.jpg', 'src' => '/t/2', 'on' => false),
+			array('id' => 3, 'name' => 'c.png', 'src' => '/f/3', 'on' => true),
+		),
+		'rest'  => 0,
+		'cover' => 3,
+		'none'  => false,
+	), $out[0], 'only pictures that can be shown, in the drawer\'s order, the cover shown marked; its copy, else the file');
+	pg_assert_same(9, $out[1], 'nine tiles at most');
+	pg_assert_same(2, $out[2], 'the rest are counted, reached in the drawer');
+	pg_assert_same(true, $out[3], 'no picture marked as the cover: "No cover" wears the tick');
+	pg_assert_same(array('tiles' => array(), 'rest' => 0, 'cover' => 0, 'none' => true), $out[4], 'a task with no picture lists none');
+	pg_assert_same(true, $out[5], 'no files at all: no cover');
+}
+
+function test_workspace_task_cover_toast_words()
+{
+	$out = workspace_task_cover_node("out = [C.toastText(t, 'added', 'T-139', false), C.toastText(t, 'changed', 'T-139', false), C.toastText(t, 'removed', 'T-139', false), C.toastText(t, 'added', 'T-139', true), C.toastText(t, 'removed', 'T-139', true)];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'cv_added(T-139)',
+		'cv_changed',
+		'cv_removed',
+		'cv_added(T-139) cv_hidden',
+		'cv_removed',
+	), $out, 'added names the task; changed and removed do not; hidden covers add where to show them, but not to a removal');
+}
+
+function test_workspace_task_cover_pictures_by_name()
+{
+	$out = workspace_task_cover_node("out = ['a.JPG', 'b.jpeg', 'c.png', 'd.gif', 'e.webp', 'f.avif', 'g.svg', 'h.pdf', 'jpg', ''].map(C.isPicture);");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, true, true, true, true, false, false, false, false), $out, 'the pictures ws_task_file_is_picture() takes; SVG is not one');
+}
+
+// The words the rows, the box and the toast use are sent with the screen.
+function test_workspace_task_cover_menu_words_sent()
+{
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+
+	foreach (array('cv_add', 'cv_change', 'cv_labels', 'cv_title', 'cv_upload', 'cv_none', 'cv_rest', 'cv_added', 'cv_changed', 'cv_removed', 'cv_hidden', 'cv_not_picture', 'cv_more') as $key) {
+		pg_assert_true(strpos($screen, "'" . $key . "'") !== false, $key . ' is among the screen\'s words');
+	}
+}
+
+// The menu gets the rows from the module; the board card and My Tasks'
+// Board hand it what it needs; the drawer's own "⋯" leaves them out.
+function test_workspace_task_cover_menu_places()
+{
+	$main = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$board = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	$read = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
+	$list = file_get_contents(PG_FUNCTIONS_DIR . '/includes/asset_lists/js/workspace.txt');
+
+	pg_assert_true(strpos($main, 'PGWsTaskCover.rows(') !== false, 'taskMenu() takes its two rows from PGWsTaskCover.rows()');
+	pg_assert_true(strpos($board, 'ws-cb-more') !== false, 'the Board card draws its "⋯"');
+	pg_assert_true(strpos($board, 'can_edit: item.can_edit') !== false, 'the Board card hands the menu whether the task may be changed');
+	pg_assert_true(strpos($read, 'noEase') !== false, 'the drawer\'s "⋯" leaves the two rows out');
+	pg_assert_true(strpos($list, 'assets/js/workspace_task_cover.js') !== false, 'the module is in the Workspace bundle');
+}
