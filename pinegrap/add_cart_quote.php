@@ -211,13 +211,13 @@ for ($row = 1; $row <= ADD_CART_QUOTE_ROWS; $row++) {
 
     $output_rows .= '
                     <div class="row g-5 mb-5">
-                        <div class="col-12 md:col-6">
+                        <div class="col-8 md:col-6">
                             <select class="form-control" id="product_' . $row . '" name="product_' . $row . '" aria-label="' . h(lang(array('string' => 'Product {var:1}', 'vars' => $row))) . '" data-pg-combobox data-pg-source="add_cart_quote.php?request=products" data-pg-min-length="2" data-placeholder="' . h(lang('Search for a product')) . '">
                                 <option value=""></option>
                                 ' . (is_array($product_row) ? $selected($product_row['id'], trim($product_row['short_description'] . ' (' . $product_row['name'] . ')')) : '') . '
                             </select>
                         </div>
-                        <div class="col-12 md:col-3">
+                        <div class="col-4 md:col-3">
                             <input class="form-control' . ($liveform->check_field_error('quantity_' . $row) ? ' is-invalid' : '') . '" type="number" min="1" max="' . PG_CART_QUOTE_MAX_QUANTITY . '" step="1" id="quantity_' . $row . '" name="quantity_' . $row . '" value="' . h($quantity) . '" aria-label="' . h(lang(array('string' => 'Quantity {var:1}', 'vars' => $row))) . '">
                         </div>
                     </div>';
@@ -261,6 +261,11 @@ echo
                 <div class="card mb-7">
                     <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Products and quantities')) . '</h2>
                     <div class="card-body pt-0">
+                        <!-- Each box has its own aria-label; the captions are for the eye. -->
+                        <div class="row g-5 mb-3" aria-hidden="true">
+                            <div class="col-8 md:col-6 form-label mb-0">' . h(lang('Product')) . '</div>
+                            <div class="col-4 md:col-3 form-label mb-0">' . h(lang('Quantity')) . '</div>
+                        </div>
                         ' . $output_rows . '
                         <div class="form-text">' . h(lang('A product that is disabled, out of stock or outside its minimum and maximum when the link is used is left out or adjusted in the cart.')) . '</div>
                     </div>
