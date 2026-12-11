@@ -410,6 +410,7 @@
 - structured-data-additions-rules.md: Rules an addition to the JSON-LD or the ?rss=true feeds keeps, what is left unbuilt (sameAs, FAQPage, ProductGroup, a feed per language), and where each block's memory is [decision: here]
 - structured-data-open-graph.md: Rules for JSON-LD and Open Graph (2026.4.4): no invented data, json_encode only, custom JSON-LD, merchant parts, OG image resolvers. [decision: decisions-made-product-137.md, decisions-made-seo.md]
 - structured-data-switch.md: The structured data switch (config.strutured_data): where it sits, when JSON-LD is not emitted, and that a new installation starts with it on [decision: here]
+- system-info-page.md: The System Info page si.php behind the switch "Public System Info page" (off: Administrators only), PHP's information in si.php?part=php, pi.php removed, the error page's pass/fail lines [decision: decisions-made-access.md]
 - system-status-ca-bundle.md: The "CA Store" and "CA Certificate Bundle" system status checks - which store outbound TLS verifies against and why, the probe from System Status, the bundle age, thresholds, weights and cache.
 - system-status-check-rules.md: System Status rules - a check row and its button share one read, the cache dropped by pg_system_status_forget() after a save, per-check detail boxes, confirm tiles on buttons.
 - system-status-payment-mode.md: The "Payment Mode" System Status row - a switched-on payment way in test on a live shop, by the set-up card's own rule; when it is drawn, what it names, which saves drop the cache [decision: here]

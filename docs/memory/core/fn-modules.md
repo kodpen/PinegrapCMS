@@ -577,6 +577,7 @@ description: Generated from the module field of the memory files: each includes/
 - `support_forms`: [[support-form-request]]
 - `support_requests`: [[support-request-page]]
 - `svg_sanitize`: [[image-editor-svg-sanitize]]
+- `system_info`: [[system-info-page]]
 - `tax_eu_rates`: [[product-tax-class]], [[tax-eu-standard-rate]], [[tax-line-rate-renewal-import]]
 - `tax_oss_report`: [[tax-oss-report]]
 - `tax_zone_list_edit`: [[list-table-quick-edit-tax-zones]]
