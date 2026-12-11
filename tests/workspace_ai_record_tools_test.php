@@ -128,7 +128,7 @@ function test_workspace_ai_record_tools_cells()
 {
 	$columns = array(
 		1 => array('name' => 'Name', 'type' => 'text'),
-		2 => array('name' => 'Price', 'type' => 'money'),
+		2 => array('name' => 'Price', 'type' => 'money', 'options' => array('decimals' => 2, 'currency' => 'TRY')),
 		3 => array('name' => 'Item', 'type' => 'link'),
 		4 => array('name' => 'Parent', 'type' => 'row'),
 		5 => array('name' => 'Empty', 'type' => 'text'),
@@ -141,11 +141,41 @@ function test_workspace_ai_record_tools_cells()
 
 	pg_assert_same(array('Name', 'Price', 'Item', 'Parent', 'column 6'), array_keys($short));
 	pg_assert_same(WS_RECORD_AI_CELL_SHORT + 1, mb_strlen($short['Name']), 'cut with an ellipsis');
-	pg_assert_same(1990, $short['Price'], 'money in minor units');
+	pg_assert_same(array('minor_units' => 1990, 'amount' => '19.90', 'currency' => 'TRY'), $short['Price'], 'money in minor units with its amount and currency');
 	pg_assert_same('<#product:7>', $short['Item']);
 	pg_assert_same('row id 12', $short['Parent']);
 
 	pg_assert_same($long, ws_record_ai_cells($columns, $cells, false)['Name'], 'read whole');
+}
+
+// Money is told with the column's decimals and currency, so 1500 yen of a
+// column without decimals is not read as 15.00; a lookup or a rollup of a
+// money column likewise, by the column it shows.
+function test_workspace_ai_record_tools_money_cells()
+{
+	pg_assert_same(array('minor_units' => 1500, 'amount' => '1500', 'currency' => 'JPY'), ws_record_ai_money(1500, array('decimals' => 0, 'currency' => 'JPY')));
+	pg_assert_same(array('minor_units' => 5, 'amount' => '0.005'), ws_record_ai_money(5, array('decimals' => 3)));
+	pg_assert_same(array('minor_units' => -1990, 'amount' => '-19.90'), ws_record_ai_money(-1990, array()), 'two decimals when none is stored');
+
+	$columns = array(
+		1 => array('name' => 'Total', 'type' => 'rollup', 'options' => array()),
+		2 => array('name' => 'Unit price', 'type' => 'lookup', 'options' => array()),
+		3 => array('name' => 'Count', 'type' => 'rollup', 'options' => array()),
+	);
+	$targets = array(
+		'1' => array('type' => 'money', 'options' => array('decimals' => 2, 'currency' => 'EUR')),
+		'2' => array('type' => 'money', 'options' => array('decimals' => 0, 'currency' => 'JPY')),
+		'3' => array('type' => 'number', 'options' => array()),
+	);
+	$cells = ws_record_ai_cells($columns, array('1' => 123456, '2' => 800, '3' => 4), true, $targets);
+
+	pg_assert_same('1234.56', $cells['Total']['amount'], 'a sum of money');
+	pg_assert_same('800', $cells['Unit price']['amount']);
+	pg_assert_same(4, $cells['Count']);
+
+	foreach (array('ws_record_ai_rows_search', 'ws_record_ai_row_read') as $function) {
+		pg_assert_contains('ws_record_ai_targets(', workspace_ai_record_tools_source('includes/workspace/record_ai.php', $function), $function . ' reads the lookups\' and rollups\' columns');
+	}
 }
 
 // A search answer holds at most 20 rows; a note's text is capped.
