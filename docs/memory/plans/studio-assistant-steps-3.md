@@ -1,6 +1,6 @@
 ---
 name: studio-assistant-steps-3
-description: What step SA7b of the plan studio-assistant builds: an assistant whose application lacks the page design permission says so in the picker and gets it there on a person's yes
+description: What step SA7b of the plan studio-assistant builds: a missing permission said and given in the picker, a fault of the site said as one, Go on and Start again by the picker
 ---
 
 ## Where is the list?
@@ -21,6 +21,11 @@ description: What step SA7b of the plan studio-assistant builds: an assistant wh
 - Site Settings › Assistants and agents. The head: "Ready · cannot change pages yet" while the application lacks the permission; the pill stays Ready, the channel works.
 - Opened, under Application: one warning line, "This application cannot change pages, so the Design Studio's Assistant does not offer Claude.", and the button "Give the permission" with the same confirm.
 - The Studio's link opens the assistant's row that is not ready, opened.
+
+## What else does SA7b fix on the tab? (seen on a site, 2026-12-11)
+- A fault of the site while Pinegrap AI's request is carried on (an uncaught error in the status call) ends the request at that call with "A system error occurred." and the error record's id, as Claude's path says it. It is not counted as a call that did not reach the model: "could not be reached or took too long" is the model server's alone. Seen with bug #14983: three calls died and the request read as an unreachable model.
+- "Start again" asks the assistant chosen in the picker. "Go on" stays with the request's own assistant, whose transcript it gives back, and names it on the button when the picker shows another ("Go on with Pinegrap AI"). Today both use the request's assistant (`takeUp()`), and a request sent that way overwrites the saved choice.
+- The closing row of a failed request reads "The request did not finish", not "Not done", which read as a second, refused action under a line that says done.
 
 ## What does the step keep?
 - One function names what an application lacks for page work, by label, used by both screens; the giving is one action behind the panel's token check, open to whoever may open Application Access, and written to the Site Log.
