@@ -5,7 +5,7 @@ module: record_edit
 ---
 
 ## What is it?
-- Board W3 line 5 of `record-write-on-page-drawing.md`: while "Edit content here" is on, a record saved for later (`forms.complete = 0`, as "New post" makes it) shows in the foot bar its title, the "Draft" pill and the green "Publish" after "Discard" and "Save to the record"; the bar's sub-line reads "This record is a draft. Visitors see it after Publish."
+- Board W3 line 5 of `record-write-on-page-drawing.md`: while "Edit content here" is on, a record saved for later (`forms.complete = 0`, as "New post" makes it) shows in the foot bar its title, the "Draft" pill and the green "Publish" after "Discard the changes" and "Save to the record"; the bar's sub-line reads "This record is a draft. Visitors see it after Publish."
 - The bar stays for a draft even with no change (`draft()` in `style_designer_recordedit.js`, from the read's `record.complete`).
 
 ## Who sees it?
