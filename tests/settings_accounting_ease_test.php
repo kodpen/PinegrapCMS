@@ -44,3 +44,73 @@ function test_settings_accounting_ease_posts_the_same_fields()
 		'local_sale_prices', 'parasut_default_product_id', 'parasut_default_warehouse_id', 'parasut_tc_in_field',
 	), settings_accounting_ease_test_names(), 'the pane posts the same 41 field names');
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_settings_fold.php');
+
+function test_settings_accounting_ease_help_keeps_the_whole_text_for_the_drawer()
+{
+	$guide = array();
+	$line = pg_accounting_help($guide, 'erp-orders', 'Smallest order', 'One line.', 'One line, and the rest of it.');
+
+	pg_assert_same('One line.', $line, 'the field gets the one line');
+	pg_assert_same(array('erp-orders' => array(array('title' => 'Smallest order', 'text' => 'One line, and the rest of it.'))), $guide, 'the drawer gets the whole text under the field\'s label');
+	pg_assert_same('pg-acc-guide-erp-orders', pg_accounting_guide_id('erp-orders'), 'the drawer id, not pgset-');
+	pg_assert_contains('data-bs-target="#pg-acc-guide-erp-orders"', pg_accounting_guide_button('erp-orders'), 'the button opens it');
+	pg_assert_contains('pg-button pg-button-ghost pg-button-sm', pg_accounting_guide_button('erp-orders'), 'a ghost button');
+
+	$body = pg_accounting_guide_body(array(array('title' => 'A & B', 'text' => 'More <text>.')), 'Steps', pg_accounting_auto_invoice_steps());
+	pg_assert_contains('<div class="pg-field-label">A &amp; B</div>', $body, 'the label, escaped');
+	pg_assert_contains('More &lt;text&gt;.', $body, 'the text, escaped');
+	pg_assert_same(5, substr_count($body, 'stepper-item'), 'five steps to invoice on its own');
+	pg_assert_same(false, strpos(pg_accounting_guide_body(array(), '', pg_accounting_auto_invoice_steps()), 'stepper'), 'no steps without their label');
+}
+
+function test_settings_accounting_ease_web_orders_line_says_what_is_on()
+{
+	$on = pg_accounting_fold_orders('order_paid', true, '', array('min' => '100 $', 'tax_number' => true, 'marketplace' => true));
+
+	pg_assert_same(implode(' · ', array(
+		lang('Invoiced once paid'),
+		lang(array('string' => 'orders from {var:1}', 'vars' => array('100 $'))),
+		lang('buyers with a tax number'),
+		lang('marketplace orders too'),
+		lang('e-mailed to the customer'),
+	)), $on['line'], 'every filter that is on');
+	pg_assert_same(pg_accounting_fold_switch_pill(true), $on['pill'], 'On while issued on its own');
+
+	$off = pg_accounting_fold_orders('off', false, '', array('min' => '100 $', 'tax_number' => true, 'marketplace' => true));
+	pg_assert_same(lang('Invoiced from the order screen'), $off['line'], 'filters of an off invoice are not named');
+	pg_assert_same(pg_accounting_fold_switch_pill(false), $off['pill'], 'Off');
+}
+
+function test_settings_accounting_ease_every_kept_line_is_one_line()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/accounting.php');
+	preg_match_all('/pg_accounting_help\(\$accounting_guide, \'([a-z-]+)\', .*?\), lang\(\'((?:[^\'\\\\]|\\\\.)*)\'\), lang\(\'((?:[^\'\\\\]|\\\\.)*)\'\)/', $source, $match, PREG_SET_ORDER);
+
+	// 22 calls; the tax number's has two whole texts, by the store's country,
+	// and is not read by the pattern.
+	pg_assert_same(22, substr_count($source, 'pg_accounting_help($accounting_guide, '), 'the long help texts go through pg_accounting_help()');
+	pg_assert_same(21, count($match), 'the calls read by the pattern');
+
+	foreach ($match as $call) {
+		$line = stripslashes($call[2]);
+		pg_assert_true(strlen($line) <= 130, $call[1] . ': one line, at most 130 characters: ' . $line);
+		pg_assert_true(strlen(stripslashes($call[3])) > strlen($line), $call[1] . ': the drawer says more than the line');
+		pg_assert_contains("pg_accounting_guide_button('" . $call[1] . "')", $source, $call[1] . ' has its button');
+	}
+
+	// Each row with a drawer: Documents, Sales, Web orders, Customer
+	// accounts, Foreign currency, Reminders and notices, E-Invoice.
+	foreach (array('erp', 'erp-sales', 'erp-orders', 'erp-accounts', 'erp-currency', 'erp-notices', 'invoice') as $row) {
+		pg_assert_contains("pg_accounting_help(\$accounting_guide, '" . $row . "'", $source, $row . ' keeps its longer texts');
+	}
+
+	pg_assert_contains('$pg_settings_modals[] = pg_settings_drawer(', $source, 'the drawers are printed outside the form');
+}
+
+function test_settings_accounting_ease_page_filter_keeps_hidden_cards_hidden()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	pg_assert_contains("document.querySelectorAll('#pg_settings_sections > div')).filter(function (card) {\n        return !card.classList.contains('d-none');", $js, 'a card drawn hidden is left out of the page filter');
+}

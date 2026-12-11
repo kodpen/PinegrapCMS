@@ -112,7 +112,8 @@ function test_settings_accounting_fold_orders_and_accounts_lines()
 	pg_assert_same(lang('Invoiced once shipped'), pg_accounting_fold_orders('order_shipped', false, 'none')['line'], 'once shipped');
 	pg_assert_same(lang('Invoices e-mailed to the customer'), pg_accounting_fold_orders(null, true, '')['line'], 'before the automatic invoice\'s column');
 	pg_assert_same(lang('Shipping not taxed'), pg_accounting_fold_orders(null, null, 'none')['line'], 'before both columns: the shipping tax');
-	pg_assert_same(null, pg_accounting_fold_orders('off', true, '')['pill'], 'no pill');
+	pg_assert_same(pg_accounting_fold_switch_pill(false), pg_accounting_fold_orders('off', true, '')['pill'], 'issued from the order screen: Off');
+	pg_assert_same(null, pg_accounting_fold_orders(null, true, '')['pill'], 'no pill before the automatic invoice\'s column');
 
 	pg_assert_same(lang('Over the limit: warned'), pg_accounting_fold_accounts('warn', false, false)['line'], 'warned');
 	pg_assert_same(lang('Over the limit: refused') . ' · ' . lang('account prices in the store') . ' · ' . lang('on account at checkout'),

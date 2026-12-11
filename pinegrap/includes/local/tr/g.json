@@ -376,6 +376,7 @@
     "Give each variable a sample value; the test fills the message with them.": "Her değişkene bir örnek değer verin; deneme mesajı bunlarla doldurulur.",
     "Give either page_id or url, not both.": "page_id ya da url verin, ikisini birden değil.",
     "Give exactly one of every, at or off.": "every, at ya da off alanlarından tam olarak birini verin.",
+    "Give invoices a series": "Faturalara bir seri verin",
     "Give it a name.": "Bir ad verin.",
     "Give it a title that says what happens, such as \"Reminders arrive an hour late\", rather than \"Help!\". Then say what you tried, what you expected and what happened instead, and which version of the app and which device you use.": "Konuya \"Yardım!\" yerine \"Hatırlatıcılar bir saat geç geliyor\" gibi ne olduğunu anlatan bir başlık verin. Ardından neyi denediğinizi, ne beklediğinizi ve bunun yerine ne olduğunu, uygulamanın hangi sürümünü ve hangi cihazı kullandığınızı yazın.",
     "Give it a title that says what happens.": "Ne olduğunu anlatan bir başlık verin.",

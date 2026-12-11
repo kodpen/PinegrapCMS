@@ -925,6 +925,7 @@
     "Let {var:1} know: “{var:2}”": "{var:1} kişisine haber ver: “{var:2}”",
     "Let {var:1} send e-mail by itself?": "{var:1} kendi başına e-posta göndersin mi?",
     "Let's make photos you will keep for a lifetime": "Ömür boyu saklayacağınız fotoğraflar çekelim",
+    "Lets an invoice, an account or a till be kept in another currency; off, all is in the base currency.": "Fatura, cari ya da kasa başka bir para biriminde tutulabilir; kapalıyken her şey ana para birimindedir.",
     "Lets anybody open the System Info page, which shows the server, its software versions and PHP's settings. Off, only a signed-in Administrator opens it. Keep it off: these details help an attacker pick a weakness, and the Security Scan reports it on as critical.": "Sunucuyu, yazılım sürümlerini ve PHP ayarlarını gösteren Sistem Bilgisi sayfasını herkesin açmasına izin verir. Kapalıyken onu yalnızca oturum açmış bir Yönetici açar. Kapalı tutun: bu bilgiler bir saldırganın zayıf bir nokta seçmesine yardım eder ve Güvenlik Taraması açık olmasını kritik olarak bildirir.",
     "Lets in only 1 country": "Yalnızca 1 ülkeyi içeri alır",
     "Lets in only {var:1} countries": "Yalnızca {var:1} ülkeyi içeri alır",

@@ -39,6 +39,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 $accounting_parts = array();
 $accounting_hidden = '';
 
+// Each row's longer explanations, by row key, for its "How does this work?"
+// drawer; the field keeps one line (pg_accounting_help()).
+$accounting_guide = array();
+
 // ── Enable the ERP module ──
 // Above the rows, in the same form as the invoice series: the save checks one
 // with the other and runs the module's setup after it.
@@ -48,7 +52,7 @@ $accounting_head = '
             <input type="checkbox" class="pg-switch" value="1"' . $erp_enabled_checked . ' id="erp_enabled" name="erp_enabled" aria-describedby="erp_enabled_help"/>
             <label class="pg-text-2" for="erp_enabled">' . lang('Enable the ERP module') . '</label>
         </div>
-        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="erp_enabled_help">' . lang('Adds accounts, cash and bank, invoices and delivery notes to the panel. Switching it off hides the screens; nothing that was entered is deleted.') . '</p>
+        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="erp_enabled_help">' . lang('Adds accounts, cash and bank, invoices and delivery notes. Off hides the screens; nothing is deleted.') . '</p>
     </div>';
 
 // ── Documents ──
@@ -61,11 +65,11 @@ $accounting_parts['erp'] = array('html' => '
                 ' . lang('Documents') . '
             </div>
             <div class="card-body">
-                <div class="row gy-5">
+                <div class="row gy-5">' . pg_accounting_guide_button('erp') . '
                     <div class="pg-f-md">
                         <label class="form-label" for="erp_default_series">' . lang('Invoice series') . '</label>
                         <input type="text" class="form-control" id="erp_default_series" name="erp_default_series" value="' . h($erp_default_series) . '" maxlength="8" pattern="[A-Za-z0-9]{1,8}" autocapitalize="characters" spellcheck="false" autocomplete="off" aria-describedby="erp_default_series_help" />
-                        <div class="form-text" id="erp_default_series_help">' . lang('The letters every invoice number starts with, for example PGF (three letters in Turkey). Delivery notes add S to them, returns I, purchase invoices A.') . '</div>
+                        <div class="form-text" id="erp_default_series_help">' . h(pg_accounting_help($accounting_guide, 'erp', lang('Invoice series'), lang('The letters every invoice number starts with, for example PGF.'), lang('The letters every invoice number starts with, for example PGF (three letters in Turkey). Delivery notes add S to them, returns I, purchase invoices A.'))) . '</div>
                     </div>
                     <div class="pg-f-lg">
                         <label class="form-label" for="erp_number_style">' . lang('Document numbers') . '</label>
@@ -80,7 +84,7 @@ $accounting_parts['erp'] = array('html' => '
                     <div class="pg-f-md">
                         <label class="form-label" for="erp_tax2_name">' . lang('Second tax on invoice lines') . '</label>
                         <input type="text" class="form-control" id="erp_tax2_name" name="erp_tax2_name" value="' . h($erp_tax2_name) . '" maxlength="30" autocomplete="off" aria-describedby="erp_tax2_name_help" />
-                        <div class="form-text" id="erp_tax2_name_help">' . lang('For places that charge two taxes on the same amount, such as GST and PST in Canada: name the second one and every invoice line gets a rate for it. Leave empty for one tax per line.') . '</div>
+                        <div class="form-text" id="erp_tax2_name_help">' . h(pg_accounting_help($accounting_guide, 'erp', lang('Second tax on invoice lines'), lang('Only where two taxes are charged on the same amount; empty for one tax per line.'), lang('For places that charge two taxes on the same amount, such as GST and PST in Canada: name the second one and every invoice line gets a rate for it. Leave empty for one tax per line.'))) . '</div>
                     </div>
                     <div class="pg-f-md' . ((pg_erp_store_country() === 'TR') ? '' : ' d-none') . '">
                         <label class="form-label" for="erp_web_address">' . lang('Address the sale was made at') . '</label>
@@ -123,16 +127,16 @@ $accounting_parts['erp-sales'] = array('html' => '
                 ' . lang('Sales') . '
             </div>
             <div class="card-body">
-                <div class="row gy-5">
+                <div class="row gy-5">' . pg_accounting_guide_button('erp-sales') . '
                     <div class="pg-f-md">
                         <label class="form-label" for="erp_walkin_account_id">' . lang('Walk-in sales account') . '</label>
                         <select class="form-control" id="erp_walkin_account_id" name="erp_walkin_account_id" aria-describedby="erp_walkin_account_id_help">' . $erp_walkin_options . '</select>
-                        <div class="form-text" id="erp_walkin_account_id_help">' . lang('A local sale made without picking a customer is billed to this account when it is invoiced. Open an account named for the purpose, such as "Retail customer".') . '</div>
+                        <div class="form-text" id="erp_walkin_account_id_help">' . h(pg_accounting_help($accounting_guide, 'erp-sales', lang('Walk-in sales account'), lang('The account a local sale without a customer is invoiced to.'), lang('A local sale made without picking a customer is billed to this account when it is invoiced. Open an account named for the purpose, such as "Retail customer".'))) . '</div>
                     </div>' . pg_accounting_settings_choice('local_sale_prices', lang('Prices on the till'), array(
                         array('value' => 'gross', 'label' => lang('With tax included (VAT countries)'), 'line' => lang('The local sale screen shows each price with its tax.'), 'on' => $local_sale_prices === 'gross'),
                         array('value' => 'net', 'label' => lang('Without tax, added at the total (sales-tax countries)'), 'line' => lang('The local sale screen shows prices without tax and adds the tax at the total.'), 'on' => $local_sale_prices === 'net'),
                     ), lang('Product prices are kept without tax and the amount charged is the same.'))
-                    . pg_accounting_settings_switch('erp_stock_documents', $erp_stock_documents_checked !== '', lang('Invoices change stock'), lang('On, a purchase invoice adds its products to stock and a sales invoice typed in the ERP takes them out; an order\'s invoice leaves stock alone, as the order already took them. Off, only the costs are kept.')) . '
+                    . pg_accounting_settings_switch('erp_stock_documents', $erp_stock_documents_checked !== '', lang('Invoices change stock'), pg_accounting_help($accounting_guide, 'erp-sales', lang('Invoices change stock'), lang('Purchase invoices add to stock and ERP sales invoices take from it; off keeps only the costs.'), lang('On, a purchase invoice adds its products to stock and a sales invoice typed in the ERP takes them out; an order\'s invoice leaves stock alone, as the order already took them. Off, only the costs are kept.'))) . '
                 </div>
             </div>
         </div>
@@ -148,22 +152,22 @@ $accounting_parts['erp-orders'] = array('html' => '
                 ' . lang('Web orders') . '
             </div>
             <div class="card-body">
-                <div class="row gy-5">' . ($erp_auto_invoice_ready ? pg_accounting_settings_choice('erp_auto_invoice_on', lang('The invoice of a web order'), array(
+                <div class="row gy-5">' . pg_accounting_guide_button('erp-orders') . ($erp_auto_invoice_ready ? pg_accounting_settings_choice('erp_auto_invoice_on', lang('The invoice of a web order'), array(
                         array('value' => 'off', 'label' => lang('Is issued from the order screen'), 'line' => lang('Nothing is issued on its own; the order screen\'s Issue the Invoice step writes it.'), 'on' => $erp_auto_invoice_on === 'off'),
-                        array('value' => 'order_paid', 'label' => lang('Is issued on its own once the order is paid'), 'line' => lang('Paid is a card, PayPal or iyzico payment at checkout, a bank transfer recorded with Payment Received, or an order put on the customer\'s account.'), 'on' => $erp_auto_invoice_on === 'order_paid'),
+                        array('value' => 'order_paid', 'label' => lang('Is issued on its own once the order is paid'), 'line' => pg_accounting_help($accounting_guide, 'erp-orders', lang('Is issued on its own once the order is paid'), lang('Paid by card, PayPal or iyzico, a recorded transfer, or put on the account.'), lang('Paid is a card, PayPal or iyzico payment at checkout, a bank transfer recorded with Payment Received, or an order put on the customer\'s account.')), 'on' => $erp_auto_invoice_on === 'order_paid'),
                         array('value' => 'order_shipped', 'label' => lang('Is issued on its own once the order is shipped'), 'line' => lang('With the checks of Issue the Invoice: an order it cannot invoice yet waits there with the reason, and the panel bell names it.'), 'on' => $erp_auto_invoice_on === 'order_shipped'),
                     ), $erp_auto_invoice_marketplace_ready
-                        ? lang('Counter sales are still invoiced at the till and marketplace orders from their screen unless the switch below is on; the e-document is still made official from the order screen.')
-                        : lang('Counter sales are still invoiced at the till and marketplace orders from their screen; the e-document is still made official from the order screen.')) : '') . ($erp_auto_invoice_filters_ready ? '
+                        ? pg_accounting_help($accounting_guide, 'erp-orders', lang('The invoice of a web order'), lang('Counter sales are invoiced at the till; marketplace orders follow the switch below.'), lang('Counter sales are still invoiced at the till and marketplace orders from their screen unless the switch below is on; the e-document is still made official from the order screen.'))
+                        : pg_accounting_help($accounting_guide, 'erp-orders', lang('The invoice of a web order'), lang('Counter sales and marketplace orders are invoiced on their own screens.'), lang('Counter sales are still invoiced at the till and marketplace orders from their screen; the e-document is still made official from the order screen.'))) : '') . ($erp_auto_invoice_filters_ready ? '
                     <div class="pg-f-md">
                         <label class="form-label" for="erp_auto_invoice_min_total">' . h(lang(array('string' => 'Smallest order invoiced on its own ({var:1})', 'vars' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8')))) . '</label>
                         <input type="number" class="form-control" id="erp_auto_invoice_min_total" name="erp_auto_invoice_min_total" value="' . (int) $erp_auto_invoice_min_total . '" min="0" max="10000000" step="1" inputmode="numeric" autocomplete="off" aria-describedby="erp_auto_invoice_min_total_help" />
-                        <div class="form-text" id="erp_auto_invoice_min_total_help">' . lang('A smaller order waits for Issue the Invoice on its screen. The amount is the whole sale the invoice states, a gift card included. 0 invoices every order.') . '</div>
-                    </div>' . pg_accounting_settings_switch('erp_auto_invoice_tax_number_only', $erp_auto_invoice_tax_number_only_checked !== '', lang('Only for buyers with a tax number'), (pg_erp_store_country() === 'TR')
+                        <div class="form-text" id="erp_auto_invoice_min_total_help">' . h(pg_accounting_help($accounting_guide, 'erp-orders', lang(array('string' => 'Smallest order invoiced on its own ({var:1})', 'vars' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'))), lang('A smaller order waits for Issue the Invoice on its screen. 0 invoices every order.'), lang('A smaller order waits for Issue the Invoice on its screen. The amount is the whole sale the invoice states, a gift card included. 0 invoices every order.'))) . '</div>
+                    </div>' . pg_accounting_settings_switch('erp_auto_invoice_tax_number_only', $erp_auto_invoice_tax_number_only_checked !== '', lang('Only for buyers with a tax number'), pg_accounting_help($accounting_guide, 'erp-orders', lang('Only for buyers with a tax number'), lang('An order whose buyer has no tax number waits for Issue the Invoice on its screen.'), (pg_erp_store_country() === 'TR')
                         ? lang('Read from the account the invoice goes to, or from the contact while the order has no account. A VKN or a TCKN counts; the final consumer number 11111111111 does not. An order without one waits for Issue the Invoice on its screen.')
-                        : lang('Read from the account the invoice goes to, or from the contact while the order has no account. An order without one waits for Issue the Invoice on its screen.')) : '')
-                    . ($erp_auto_invoice_marketplace_ready ? pg_accounting_settings_switch('erp_auto_invoice_marketplace', $erp_auto_invoice_marketplace_checked !== '', lang('Also invoice marketplace orders (Trendyol, n11)'), lang('A marketplace order is paid when it is imported and shipped when its tracking number arrives; the same moment and filters apply. Leave it off if you invoice them elsewhere. The invoice link is still typed on the Imported orders card.')) : '')
-                    . ($erp_invoice_mail_ready ? pg_accounting_settings_switch('erp_invoice_mail_auto', $erp_invoice_mail_auto_checked !== '', lang('E-mail each issued invoice to the customer'), lang('Sent with its PDF to the account\'s invoice e-mail address when it is issued, or once GİB has accepted it where e-documents are in use. Off for a single account on its card.')) . '
+                        : lang('Read from the account the invoice goes to, or from the contact while the order has no account. An order without one waits for Issue the Invoice on its screen.'))) : '')
+                    . ($erp_auto_invoice_marketplace_ready ? pg_accounting_settings_switch('erp_auto_invoice_marketplace', $erp_auto_invoice_marketplace_checked !== '', lang('Also invoice marketplace orders (Trendyol, n11)'), pg_accounting_help($accounting_guide, 'erp-orders', lang('Also invoice marketplace orders (Trendyol, n11)'), lang('Trendyol and n11 orders are invoiced at the same moment, with the same filters.'), lang('A marketplace order is paid when it is imported and shipped when its tracking number arrives; the same moment and filters apply. Leave it off if you invoice them elsewhere. The invoice link is still typed on the Imported orders card.'))) : '')
+                    . ($erp_invoice_mail_ready ? pg_accounting_settings_switch('erp_invoice_mail_auto', $erp_invoice_mail_auto_checked !== '', lang('E-mail each issued invoice to the customer'), pg_accounting_help($accounting_guide, 'erp-orders', lang('E-mail each issued invoice to the customer'), lang('Sent with its PDF to the account\'s invoice e-mail address once issued.'), lang('Sent with its PDF to the account\'s invoice e-mail address when it is issued, or once GİB has accepted it where e-documents are in use. Off for a single account on its card.'))) . '
                     <div class="col-12">
                         <label class="form-label" for="erp_invoice_mail_message">' . lang('Invoice e-mail message') . '</label>
                         <textarea class="form-control" id="erp_invoice_mail_message" name="erp_invoice_mail_message" rows="2" maxlength="2000" placeholder="' . h(lang('Thank you for your purchase. Your invoice is attached to this e-mail.')) . '" aria-describedby="erp_invoice_mail_message_help">' . h($erp_invoice_mail_message) . '</textarea>
@@ -171,13 +175,17 @@ $accounting_parts['erp-orders'] = array('html' => '
                     </div>' : '')
                     . pg_accounting_settings_choice('erp_shipping_tax', lang('Tax on shipping and surcharges'), array(
                         array('value' => '', 'label' => lang('By the store\'s country'), 'line' => lang('Untaxed in the United States, included everywhere else.'), 'on' => $erp_shipping_tax === ''),
-                        array('value' => 'included', 'label' => lang('Included in the amount charged, at the rate of the goods'), 'line' => lang('The tax is inside the amount (50.00 at 20% is 41.67 + 8.33) and the invoice total stays the same; goods at several rates share the charge.'), 'on' => $erp_shipping_tax === 'included'),
+                        array('value' => 'included', 'label' => lang('Included in the amount charged, at the rate of the goods'), 'line' => pg_accounting_help($accounting_guide, 'erp-orders', lang('Included in the amount charged, at the rate of the goods'), lang('The tax is taken out of the amount charged; the invoice total stays the same.'), lang('The tax is inside the amount (50.00 at 20% is 41.67 + 8.33) and the invoice total stays the same; goods at several rates share the charge.')), 'on' => $erp_shipping_tax === 'included'),
                         array('value' => 'none', 'label' => lang('Not taxed'), 'line' => lang('The charge is written on the invoice without tax.'), 'on' => $erp_shipping_tax === 'none'),
                     ), lang('How an order\'s shipping, surcharge and installment charge are written on its invoice; the customer paid them with no tax added.')) . '
                 </div>
             </div>
         </div>
-    </div>') + pg_accounting_fold_orders($erp_auto_invoice_ready ? $erp_auto_invoice_on : null, $erp_invoice_mail_ready ? ($erp_invoice_mail_auto_checked !== '') : null, $erp_shipping_tax);
+    </div>') + pg_accounting_fold_orders($erp_auto_invoice_ready ? $erp_auto_invoice_on : null, $erp_invoice_mail_ready ? ($erp_invoice_mail_auto_checked !== '') : null, $erp_shipping_tax, $erp_auto_invoice_filters_ready ? array(
+    'min' => ((int) $erp_auto_invoice_min_total > 0) ? number_format((int) $erp_auto_invoice_min_total, 0, '', erp_decimal_comma() ? '.' : ',') . ' ' . html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8') : '',
+    'tax_number' => $erp_auto_invoice_tax_number_only_checked !== '',
+    'marketplace' => $erp_auto_invoice_marketplace_ready && ($erp_auto_invoice_marketplace_checked !== ''),
+) : array());
 
 // ── Customer accounts ──
 // The credit limit, account prices and paying on account; drawn once the
@@ -190,12 +198,12 @@ if ($erp_credit_ready || $erp_storefront_prices_ready || $erp_open_account_ready
                 ' . lang('Customer accounts') . '
             </div>
             <div class="card-body">
-                <div class="row gy-5">' . ($erp_credit_ready ? pg_accounting_settings_choice('erp_credit_limit_mode', lang('A sale past a customer\'s credit limit'), array(
+                <div class="row gy-5">' . pg_accounting_guide_button('erp-accounts') . ($erp_credit_ready ? pg_accounting_settings_choice('erp_credit_limit_mode', lang('A sale past a customer\'s credit limit'), array(
                         array('value' => 'warn', 'label' => lang('Is issued, with a warning'), 'line' => '', 'on' => $erp_credit_limit_mode === 'warn'),
                         array('value' => 'block', 'label' => lang('Is refused until a payment comes in'), 'line' => '', 'on' => $erp_credit_limit_mode === 'block'),
                     ), lang('The limit is set on each account card. Weighed on invoices typed in the ERP; an order\'s invoice is never held back.')) : '')
-                    . ($erp_storefront_prices_ready ? pg_accounting_settings_switch('erp_storefront_account_prices', $erp_storefront_account_prices_checked !== '', lang('Account prices in the store'), lang('A customer whose contact is linked to an account sees and pays that account\'s prices in the store while signed in: its own price for a product, or its discount on the list price. A campaign that goes lower still wins; the two never add up. Off, everyone sees the list price.')) : '')
-                    . ($erp_open_account_ready ? pg_accounting_settings_switch('erp_open_account_payment', $erp_open_account_payment_checked !== '', lang('Put it on my account at checkout'), lang('A signed-in customer whose account has a credit limit can put an order on the account instead of paying: it is billed to the account with the account\'s payment terms. Refused when the order would take the account past its limit, counting the orders on account not invoiced yet. The order counts as paid for an invoice issued on its own and is never cancelled for an unpaid transfer.')) : '') . '
+                    . ($erp_storefront_prices_ready ? pg_accounting_settings_switch('erp_storefront_account_prices', $erp_storefront_account_prices_checked !== '', lang('Account prices in the store'), pg_accounting_help($accounting_guide, 'erp-accounts', lang('Account prices in the store'), lang('Signed-in customers linked to an account see and pay its prices; off, everyone sees the list price.'), lang('A customer whose contact is linked to an account sees and pays that account\'s prices in the store while signed in: its own price for a product, or its discount on the list price. A campaign that goes lower still wins; the two never add up. Off, everyone sees the list price.'))) : '')
+                    . ($erp_open_account_ready ? pg_accounting_settings_switch('erp_open_account_payment', $erp_open_account_payment_checked !== '', lang('Put it on my account at checkout'), pg_accounting_help($accounting_guide, 'erp-accounts', lang('Put it on my account at checkout'), lang('A signed-in customer with a credit limit can put the order on their account instead of paying.'), lang('A signed-in customer whose account has a credit limit can put an order on the account instead of paying: it is billed to the account with the account\'s payment terms. Refused when the order would take the account past its limit, counting the orders on account not invoiced yet. The order counts as paid for an invoice issued on its own and is never cancelled for an unpaid transfer.'))) : '') . '
                 </div>
             </div>
         </div>
@@ -222,9 +230,9 @@ $accounting_parts['erp-currency'] = array('html' => '
                 ' . lang('Foreign currency') . '
             </div>
             <div class="card-body">
-                <div class="row gy-5">' . pg_accounting_settings_switch('erp_fx_enabled', $erp_fx_enabled === 1, lang('Enable foreign-currency invoices and accounts'), lang('Off, everything in the ERP is in the store\'s base currency. On, an invoice, an account or a till may be kept in one of the currencies below; amounts stay in that currency and the day\'s exchange rate converts them for the ledger.'))
-                    . pg_accounting_settings_ticks('erp_fx_currencies', lang('Currencies allowed on documents'), $output_erp_fx_currencies, lang('The base currency is always allowed. Daily rates for these come from the Exchange rates job; run Update Exchange Rates on the currencies screen to fetch today\'s.'))
-                    . pg_accounting_settings_switch('erp_fx_auto_diff', $erp_fx_auto_diff_checked !== '', lang('Post the exchange difference automatically when a foreign-currency invoice is paid off'), lang('The invoice went on the account at the rate of its issue date and the receipts came off at the rate of their own day. When the invoice is paid, one movement in the base currency settles the gap so the account closes to zero.')) . '
+                <div class="row gy-5">' . pg_accounting_guide_button('erp-currency') . pg_accounting_settings_switch('erp_fx_enabled', $erp_fx_enabled === 1, lang('Enable foreign-currency invoices and accounts'), pg_accounting_help($accounting_guide, 'erp-currency', lang('Enable foreign-currency invoices and accounts'), lang('Lets an invoice, an account or a till be kept in another currency; off, all is in the base currency.'), lang('Off, everything in the ERP is in the store\'s base currency. On, an invoice, an account or a till may be kept in one of the currencies below; amounts stay in that currency and the day\'s exchange rate converts them for the ledger.')))
+                    . pg_accounting_settings_ticks('erp_fx_currencies', lang('Currencies allowed on documents'), $output_erp_fx_currencies, pg_accounting_help($accounting_guide, 'erp-currency', lang('Currencies allowed on documents'), lang('The base currency is always allowed; daily rates come from the Exchange rates job.'), lang('The base currency is always allowed. Daily rates for these come from the Exchange rates job; run Update Exchange Rates on the currencies screen to fetch today\'s.')))
+                    . pg_accounting_settings_switch('erp_fx_auto_diff', $erp_fx_auto_diff_checked !== '', lang('Post the exchange difference automatically when a foreign-currency invoice is paid off'), pg_accounting_help($accounting_guide, 'erp-currency', lang('Post the exchange difference automatically when a foreign-currency invoice is paid off'), lang('One base-currency entry settles the rate gap so the paid-off account closes to zero.'), lang('The invoice went on the account at the rate of its issue date and the receipts came off at the rate of their own day. When the invoice is paid, one movement in the base currency settles the gap so the account closes to zero.'))) . '
                 </div>
             </div>
         </div>
@@ -247,12 +255,12 @@ $accounting_parts['erp-notices'] = array('html' => '
                 ' . lang('Reminders and notices') . '
             </div>
             <div class="card-body">
-                <div class="row gy-5">
+                <div class="row gy-5">' . pg_accounting_guide_button('erp-notices') . '
                     <div class="col-12"><h3 class="pg-group-label mb-0">' . lang('Overdue receivable reminders') . '</h3></div>
                     <div class="pg-f-sm">
                         <label class="form-label" for="erp_overdue_notify_days">' . lang('Reminder threshold (days)') . '</label>
                         <input type="number" class="form-control" id="erp_overdue_notify_days" name="erp_overdue_notify_days" value="' . (int) $erp_overdue_notify_days . '" min="0" max="3650" step="1" inputmode="numeric" autocomplete="off" aria-describedby="erp_overdue_notify_days_help" />
-                        <div class="form-text" id="erp_overdue_notify_days_help">' . lang('Sales invoices that pass this many days overdue are announced in the panel bell, by e-mail and on a subscribed device, and once more if still open a month later. An account can carry a threshold of its own. 0 turns the reminders off.') . '</div>
+                        <div class="form-text" id="erp_overdue_notify_days_help">' . h(pg_accounting_help($accounting_guide, 'erp-notices', lang('Reminder threshold (days)'), lang('Overdue sales invoices are announced after this many days. 0 turns the reminders off.'), lang('Sales invoices that pass this many days overdue are announced in the panel bell, by e-mail and on a subscribed device, and once more if still open a month later. An account can carry a threshold of its own. 0 turns the reminders off.'))) . '</div>
                     </div>
                     <div class="col-12">
                         <div class="row gy-5">
@@ -273,7 +281,7 @@ $accounting_parts['erp-notices'] = array('html' => '
                         . pg_accounting_settings_tick('erp_overdue_notify_email', $erp_overdue_notify_email_checked !== '', lang('E-mail'))
                         . pg_accounting_settings_tick('erp_overdue_notify_push', $erp_overdue_notify_push_checked !== '', lang('Device notification'))
                         . $output_erp_overdue_push_hint)
-                    . pg_accounting_settings_switch('erp_overdue_notify_customer', $erp_overdue_notify_customer_checked !== '', lang('Reminder e-mail to the customer'), lang('When a customer\'s invoices pass the threshold, a short reminder listing them goes to the e-mail address on their account, from the store address, with a second one a month later. Off for a single account on its card.')) . '
+                    . pg_accounting_settings_switch('erp_overdue_notify_customer', $erp_overdue_notify_customer_checked !== '', lang('Reminder e-mail to the customer'), pg_accounting_help($accounting_guide, 'erp-notices', lang('Reminder e-mail to the customer'), lang('A short reminder listing the overdue invoices goes to the customer\'s e-mail address.'), lang('When a customer\'s invoices pass the threshold, a short reminder listing them goes to the e-mail address on their account, from the store address, with a second one a month later. Off for a single account on its card.'))) . '
                     <div class="col-12">
                         <label class="form-label" for="erp_overdue_notify_recipients">' . lang('Recipients') . '</label>
                         <input type="text" inputmode="email" spellcheck="false" autocapitalize="off" class="form-control" id="erp_overdue_notify_recipients" name="erp_overdue_notify_recipients" value="' . h($erp_overdue_notify_recipients) . '" maxlength="500" autocomplete="off" placeholder="' . h($erp_overdue_notify_default_recipient) . '" aria-describedby="erp_overdue_notify_recipients_help" />
@@ -320,15 +328,15 @@ $accounting_invoice_card = '
                 ' . lang('E-Invoice') . '
             </div>
             <div class="card-body">
-                <div class="row gy-5">' . (($output_erp_edoc_options !== '') ? '
+                <div class="row gy-5">' . pg_accounting_guide_button('invoice') . (($output_erp_edoc_options !== '') ? '
                     <div class="col-12" role="group" aria-labelledby="erp_edoc_provider_title">
                         <div class="form-label" id="erp_edoc_provider_title">' . lang('e-Document Provider') . ' <span class="pg-field-label-note">(' . lang('ERP') . ')</span></div>
-                        <div class="form-text mb-3">' . lang('Where the ERP\'s invoices and delivery notes go to become e-Invoice, e-Archive or e-Delivery note documents. One provider at a time; the choice can be changed later and every document remembers which provider carried it.') . '</div>
+                        <div class="form-text mb-3">' . h(pg_accounting_help($accounting_guide, 'invoice', lang('e-Document Provider'), lang('Where invoices and delivery notes go to become e-documents; one provider at a time.'), lang('Where the ERP\'s invoices and delivery notes go to become e-Invoice, e-Archive or e-Delivery note documents. One provider at a time; the choice can be changed later and every document remembers which provider carried it.'))) . '</div>
                         ' . $output_erp_edoc_options . '
                         <button type="button" class="pg-button pg-button-quiet pg-button-sm pg-edoc-test" data-pg-action="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY) . '/get_erp_edoc_test.php"><i class="bi bi-plug" aria-hidden="true"></i>' . lang('Test the connection') . '</button>
                         <div class="form-text">' . lang('Tries the provider picked above with the connection kept on its page of Connections.') . '</div>
                         <div class="pg-edoc-test-result mt-3" role="status" aria-live="polite"></div>
-                    </div>' . pg_accounting_settings_switch('erp_edoc_autosend', $erp_edoc_autosend_checked !== '', lang('Hand the document to GİB in the same step'), lang('A document created through a provider\'s API is only a draft there; it becomes a legal document when it is handed to the tax authority. Left on, one click does both. Turned off, the invoice screen gets a second button for the hand-over, so the draft can be looked over at the provider first.')) : '') . pg_accounting_settings_switch('enable_parasut', $enable_parasut_checked !== '', lang('Enable Parasut Configuration')) . '
+                    </div>' . pg_accounting_settings_switch('erp_edoc_autosend', $erp_edoc_autosend_checked !== '', lang('Hand the document to GİB in the same step'), pg_accounting_help($accounting_guide, 'invoice', lang('Hand the document to GİB in the same step'), lang('On, one click creates the document and hands it to GİB; off adds a second button for the hand-over.'), lang('A document created through a provider\'s API is only a draft there; it becomes a legal document when it is handed to the tax authority. Left on, one click does both. Turned off, the invoice screen gets a second button for the hand-over, so the draft can be looked over at the provider first.'))) : '') . pg_accounting_settings_switch('enable_parasut', $enable_parasut_checked !== '', lang('Enable Parasut Configuration')) . '
                     <div class="col-12">' . $parasut_card_connection . '
                     </div>
                     <div class="col-12"><h3 class="pg-group-label mb-0">' . lang('Invoice Settings') . '</h3></div>
@@ -339,7 +347,7 @@ $accounting_invoice_card = '
                     <div class="pg-f-md">
                         <label class="form-label" for="parasut_default_product_id">' . lang('Default Product/Service ID') . ' <span class="pg-field-label-note">(' . lang(array('string' => 'Parasut field: {var:1}', 'vars' => array('Varsayılan Ürün/Hizmet'))) . ')</span></label>
                         <input type="text" class="form-control" id="parasut_default_product_id" name="parasut_default_product_id" value="' . h($parasut_default_product_id) . '" autocomplete="off" aria-describedby="parasut_default_product_id_help" />
-                        <div class="form-text" id="parasut_default_product_id_help">' . lang('Used for the invoice lines that have no Paraşüt product card of their own: shipping, charges, free-text lines and rounding. Each Pinegrap product gets its own card. Without this ID an invoice with such a line is refused. Create a generic product/service in Paraşüt and enter its ID here.') . '</div>
+                        <div class="form-text" id="parasut_default_product_id_help">' . h(pg_accounting_help($accounting_guide, 'invoice', lang('Default Product/Service ID'), lang('Used for lines with no Paraşüt product card, such as shipping; without it such an invoice is refused.'), lang('Used for the invoice lines that have no Paraşüt product card of their own: shipping, charges, free-text lines and rounding. Each Pinegrap product gets its own card. Without this ID an invoice with such a line is refused. Create a generic product/service in Paraşüt and enter its ID here.'))) . '</div>
                     </div>
                     <div class="pg-f-md">
                         <label class="form-label" for="parasut_default_warehouse_id">' . lang('Default Warehouse ID') . ' <span class="pg-field-label-note">(' . lang(array('string' => 'Parasut field: {var:1}', 'vars' => array('Varsayılan Depo'))) . ')</span></label>
@@ -471,3 +479,19 @@ foreach (pg_accounting_fold_order() as $accounting_key) {
 }
 
 $pg_settings_cards[] = $accounting_head . pg_settings_fold($accounting_rows) . $accounting_hidden;
+
+// ── How does this work? ──
+// One drawer a row holding longer explanations; Web orders opens with the
+// steps that set a shop up to issue its invoices on its own.
+foreach ($accounting_guide as $accounting_key => $accounting_entries) {
+    $accounting_steps = (($accounting_key === 'erp-orders') && $erp_auto_invoice_ready) ? pg_accounting_auto_invoice_steps() : array();
+    $accounting_face = pg_accounting_fold_face($accounting_key);
+    $pg_settings_modals[] = pg_settings_drawer(
+        pg_accounting_guide_id($accounting_key),
+        h(lang('How does this work?')),
+        pg_accounting_guide_body($accounting_entries, empty($accounting_steps) ? '' : lang('To issue invoices on their own'), $accounting_steps),
+        !empty($pg_settings_in_dialog),
+        '',
+        h((string) ($accounting_face['name'] ?? ''))
+    );
+}

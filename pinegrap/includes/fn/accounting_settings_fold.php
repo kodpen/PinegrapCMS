@@ -171,12 +171,17 @@ function pg_accounting_walkin_option($accounts, $id, $title)
  * Web orders' line: when a web order's invoice is issued, then whether it
  * is e-mailed. Before the upgrade added either, how shipping is taxed.
  *
+ * While invoices are issued on their own, the line names every filter that
+ * is on and the pill says On; issued from the order screen, Off.
+ *
  * @param string|null $auto_invoice off, order_paid or order_shipped; null before its column
  * @param bool|null   $mail         the invoice e-mail switch; null before its column
  * @param string      $shipping_tax '', included or none
+ * @param array       $filters      min (the smallest order as shown, '' for none),
+ *                                  tax_number (bool), marketplace (bool)
  * @return array line, pill, attention
  */
-function pg_accounting_fold_orders($auto_invoice, $mail, $shipping_tax)
+function pg_accounting_fold_orders($auto_invoice, $mail, $shipping_tax, $filters = array())
 {
     $parts = array();
 
@@ -187,6 +192,20 @@ function pg_accounting_fold_orders($auto_invoice, $mail, $shipping_tax)
             $parts[] = lang('Invoiced once shipped');
         } else {
             $parts[] = lang('Invoiced from the order screen');
+        }
+
+        if ($auto_invoice !== 'off') {
+            if ((string) ($filters['min'] ?? '') !== '') {
+                $parts[] = lang(array('string' => 'orders from {var:1}', 'vars' => array((string) $filters['min'])));
+            }
+
+            if (!empty($filters['tax_number'])) {
+                $parts[] = lang('buyers with a tax number');
+            }
+
+            if (!empty($filters['marketplace'])) {
+                $parts[] = lang('marketplace orders too');
+            }
         }
 
         if ($mail) {
@@ -202,7 +221,9 @@ function pg_accounting_fold_orders($auto_invoice, $mail, $shipping_tax)
         $parts[] = lang('Shipping taxed by the store\'s country');
     }
 
-    return array('line' => implode(' · ', $parts), 'pill' => null, 'attention' => false);
+    $pill = ($auto_invoice !== null) ? pg_accounting_fold_switch_pill($auto_invoice !== 'off') : null;
+
+    return array('line' => implode(' · ', $parts), 'pill' => $pill, 'attention' => false);
 }
 
 /**
@@ -560,4 +581,114 @@ function pg_accounting_settings_ticks($group, $legend, $ticks, $help = '')
                         </fieldset>' . (($help !== '') ? '
                         <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="' . h($group) . '_help">' . h($help) . '</p>' : '') . '
                     </div>';
+}
+
+
+/* ---------------------------------------------------------------------------
+   "How does this work?": one line under a field, the rest in its row's drawer
+   --------------------------------------------------------------------------- */
+
+/**
+ * Keeps a field's longer explanation for its row's "How does this work?"
+ * drawer and gives back the one line drawn under the field. Pure.
+ *
+ * @param array  $guide the entries by row key, added to
+ * @param string $row   the row's key (pg_accounting_fold_order())
+ * @param string $title the field's label, plain text
+ * @param string $line  the one line under the field, plain text
+ * @param string $more  the whole explanation, plain text
+ * @return string $line
+ */
+function pg_accounting_help(&$guide, $row, $title, $line, $more)
+{
+    $guide[$row][] = array('title' => (string) $title, 'text' => (string) $more);
+
+    return (string) $line;
+}
+
+/**
+ * The element id of a row's "How does this work?" drawer. Not pgset-: an id
+ * starting so would end the card before it in the settings search index.
+ *
+ * @param string $row the row's key
+ * @return string
+ */
+function pg_accounting_guide_id($row)
+{
+    return 'pg-acc-guide-' . preg_replace('/[^a-z0-9-]/', '', (string) $row);
+}
+
+/**
+ * The button "How does this work?" at the top of a row's card. Pure but for
+ * lang().
+ *
+ * @param string $row the row's key
+ * @return string HTML, a full-width cell
+ */
+function pg_accounting_guide_button($row)
+{
+    $id = pg_accounting_guide_id($row);
+
+    return '
+                    <div class="col-12">
+                        <button type="button" class="pg-button pg-button-ghost pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . h($id) . '" aria-controls="' . h($id) . '"><i class="bi bi-question-circle" aria-hidden="true"></i>' . h(lang('How does this work?')) . '</button>
+                    </div>';
+}
+
+/**
+ * The body of a row's "How does this work?" drawer: the numbered steps of a
+ * job when the row has one, then each field's whole explanation under its
+ * label. Pure but for lang().
+ *
+ * @param array  $entries     title, text, in the order the row draws them
+ * @param string $steps_title the steps' group label, '' for none
+ * @param array  $steps       title, text
+ * @return string HTML
+ */
+function pg_accounting_guide_body($entries, $steps_title = '', $steps = array())
+{
+    $html = '';
+
+    if (($steps_title !== '') && !empty($steps)) {
+        $items = '';
+
+        foreach ($steps as $step) {
+            $items .= '
+                        <li class="stepper-item active">
+                            <div>
+                                <div class="pg-field-label">' . h($step['title']) . '</div>
+                                <div class="pg-text-2 fg-secondary">' . h($step['text']) . '</div>
+                            </div>
+                        </li>';
+        }
+
+        $html .= '<h4 class="pg-group-label">' . h($steps_title) . '</h4><ol class="stepper pg-stepper-cards mb-5">' . $items . '</ol>';
+    }
+
+    foreach ($entries as $entry) {
+        $html .= '
+                        <div class="mb-5">
+                            <div class="pg-field-label">' . h($entry['title']) . '</div>
+                            <p class="pg-text-2 fg-secondary mb-0">' . h($entry['text']) . '</p>
+                        </div>';
+    }
+
+    return $html;
+}
+
+/**
+ * The steps that set a shop up to issue a web order's invoice on its own,
+ * opening Web orders' drawer. Pure but for lang().
+ *
+ * @return array title, text
+ */
+function pg_accounting_auto_invoice_steps()
+{
+    return array(
+        array('title' => lang('Switch the ERP module on'), 'text' => lang('Enable the ERP module stands at the top of this pane.')),
+        array('title' => lang('Give invoices a series'), 'text' => lang('In Documents, write the letters every invoice number starts with.')),
+        array('title' => lang('Pick the moment'), 'text' => lang('Under The invoice of a web order, choose once paid or once shipped, then Save.')),
+        array('title' => lang('Narrow it if you need to'), 'text' => lang('A smallest amount or a tax number leaves the other orders to the order screen.')),
+        array('title' => lang('Watch the bell'), 'text' => lang('An order that cannot be invoiced yet waits on its screen with the reason, and the panel bell names it.')),
+    );
 }
