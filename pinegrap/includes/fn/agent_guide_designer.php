@@ -31,20 +31,20 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 function pg_agent_guide_designer_examples() {
 
 	return array(
-		array('wish' => 'A heading\'s words, centred', 'ops' => array(
+		array('wish' => 'Centred heading', 'ops' => array(
 			array('op' => 'update', 'node' => 'sd_3', 'text' => 'Sale', 'add_classes' => 'text-center')
 		)),
-		array('wish' => 'A look of its own', 'ops' => array(
+		array('wish' => 'Own look', 'ops' => array(
 			array('op' => 'update', 'node' => 'sd_2', 'add_classes' => 'pg-glow'),
 			array('op' => 'css', 'css' => '.pg-glow{box-shadow:0 0 24px rgba(13,110,253,.5)}')
 		)),
-		array('wish' => 'A link after a paragraph', 'ops' => array(
+		array('wish' => 'A link after text', 'ops' => array(
 			array('op' => 'insert', 'after' => 'sd_4', 'html' => '<p><a href="/contact">Contact us</a></p>')
 		)),
-		array('wish' => 'A menu above the heading', 'ops' => array(
+		array('wish' => 'Menu first', 'ops' => array(
 			array('op' => 'move', 'node' => 'sd_5', 'before' => 'sd_3')
 		)),
-		array('wish' => 'A section redone, menu kept', 'ops' => array(
+		array('wish' => 'Section redone, menu kept', 'ops' => array(
 			array('op' => 'replace', 'node' => 'sd_2', 'html' => '<section class="py-5"><h2 data-pg="sd_3">Sale</h2><pg-keep data-pg="sd_5"></pg-keep></section>')
 		))
 	);
@@ -145,7 +145,7 @@ function pg_agent_guide_designer_sections() {
 			'id'      => 'page',
 			'heading' => 'How a page is shown',
 			'lines'   => array(
-				'Read it with {tool:design.pages.get}; a long page: format outline, then one node.',
+				'Read with {tool:design.pages.get}; long: format outline, then one node.',
 				$page['html'],
 				'A <pg-keep> kind: ' . implode('; ', $kinds) . '; else a content type (' . implode(', ', pg_agent_guide_designer_content_kinds()) . ').',
 				$page['bound']
@@ -156,8 +156,8 @@ function pg_agent_guide_designer_sections() {
 			'id'      => 'ops',
 			'heading' => 'Operations',
 			'lines'   => array_merge(
-				array('Send them to {tool:design.proposals.create} as ops: in order, all or nothing, dry_run true first; a refusal names field ops[N].'),
-				array('Words on every page: {tool:design.search}. A request for the whole site: one proposal a page, set = its id.'),
+				array('Send ops to {tool:design.proposals.create}: in order, all or nothing, dry_run true first; a refusal names ops[N].'),
+				array('All pages\' words: {tool:design.search}. A whole-site request: one proposal a page, set = its id.'),
 				array_values($ops),
 				array($html)
 			)
@@ -167,9 +167,9 @@ function pg_agent_guide_designer_sections() {
 			'id'      => 'classes',
 			'heading' => 'Classes that work',
 			'lines'   => array(
-				'{tool:design.designs.list}: each design\'s framework, colours and fonts; a page\'s design_id names it.',
+				'{tool:design.designs.list}: each design\'s framework, colours, fonts; a page\'s design_id names it.',
 				'bootstrap5: ' . pg_design_ai_framework_line(array('framework' => 'bootstrap5')),
-				'custom or legacy: no framework; use the css operation and your own classes.'
+				'custom or legacy: no framework; the css operation and your own classes.'
 			)
 		),
 
@@ -177,8 +177,8 @@ function pg_agent_guide_designer_sections() {
 			'id'      => 'widgets',
 			'heading' => 'System widgets',
 			'lines'   => array(
-				'A system widget is kind="shared_ref <its name>"; only a designer places one.',
-				'Widget kinds by job: ' . implode('; ', $widgets) . '.'
+				'A system widget is kind="shared_ref <its name>"; a designer places one.',
+				'Widget kinds: ' . implode('; ', $widgets) . '.'
 			)
 		),
 
@@ -192,8 +192,8 @@ function pg_agent_guide_designer_sections() {
 			'id'      => 'mistakes',
 			'heading' => 'Frequent mistakes',
 			'lines'   => array(
-				'text for a <pg-keep> or a bound element: refused; set_props sets only its data-pg-props.',
-				'A class of your own without a css rule: it draws nothing.'
+				'text on a <pg-keep> or bound element: refused; set_props sets only its data-pg-props.',
+				'Your own class without a css rule draws nothing.'
 			)
 		)
 

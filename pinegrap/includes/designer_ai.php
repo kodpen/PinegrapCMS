@@ -58,6 +58,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai_context.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
 // A page's and a design's details as operations of a proposal.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_details.php');
+// Several finds and replacements in one call, and a ready part placed.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_place.php');
 
 /** The most operations one proposal may carry. */
 define('PG_DESIGN_AI_MAX_OPS', 40);
@@ -2255,7 +2257,7 @@ function pg_design_ai_css_set($tree, $css)
  */
 function pg_design_ai_op_names()
 {
-    return array('update', 'set_props', 'replace', 'replace_text', 'insert', 'remove', 'move', 'page', 'css', 'page_details', 'design_details');
+    return array('update', 'set_props', 'replace', 'replace_text', 'replace_text_many', 'insert', 'remove', 'move', 'page', 'css', 'page_details', 'design_details', 'place_component');
 }
 
 /**
@@ -2268,11 +2270,14 @@ function pg_design_ai_op_names()
  * @return array ok, tree, error, code (the API's error code of a refusal),
  *               op (index of the failing operation), lines
  *               (what each operation did, in words), dropped, removed
- *               (islands the operations took away)
+ *               (islands the operations took away), hits (what each pair
+ *               of a replace_text_many changed), placed (what
+ *               place_component places), place (what the Studio builds)
  */
 function pg_design_ai_apply_ops($tree, $ops)
 {
-    $out = array('ok' => false, 'tree' => $tree, 'error' => '', 'code' => '', 'op' => -1, 'lines' => array(), 'dropped' => array(), 'removed' => array());
+    $out = array('ok' => false, 'tree' => $tree, 'error' => '', 'code' => '', 'op' => -1, 'lines' => array(), 'dropped' => array(), 'removed' => array(),
+        'hits' => array(), 'placed' => array(), 'place' => array());
 
     if (!is_array($ops) || empty($ops)) {
         $out['error'] = 'ops is empty: give at least one operation.';
@@ -2314,6 +2319,18 @@ function pg_design_ai_apply_ops($tree, $ops)
 
         $work = $step['tree'];
         $out['lines'][] = $step['line'];
+
+        $name = strtolower((string) ($op['op'] ?? ''));
+
+        if ($name === 'replace_text_many') {
+            $out['hits'] = array_merge($out['hits'], $step['hits']);
+        } elseif ($name === 'place_component') {
+            $out['placed'][] = $step['placed'];
+
+            if (isset($step['place'])) {
+                $out['place'][] = $step['place'];
+            }
+        }
 
         foreach ($step['dropped'] as $reason) {
             $out['dropped'][] = $reason;
@@ -2534,7 +2551,7 @@ function pg_design_ai_op_fields($op)
         $op[$key] = implode(' ', $words);
     }
 
-    foreach (array('op', 'node', 'parent', 'before', 'after', 'index', 'text', 'classes', 'add_classes', 'remove_classes', 'style', 'html', 'css', 'name', 'find', 'replace', 'match_case', 'whole_word') as $key) {
+    foreach (array('op', 'node', 'parent', 'before', 'after', 'index', 'text', 'classes', 'add_classes', 'remove_classes', 'style', 'html', 'css', 'name', 'find', 'replace', 'match_case', 'whole_word', 'regex', 'block', 'component', 'library', 'variant') as $key) {
         if (isset($op[$key]) && !is_scalar($op[$key])) {
             return array('op' => $op, 'error' => $key . ': a string, not a list or an object.');
         }
@@ -2594,6 +2611,12 @@ function _pg_dai_op($tree, $op)
     switch ($name) {
         case 'replace_text':
             return _pg_dai_replace_text($tree, $index, $op);
+
+        case 'replace_text_many':
+            return pg_design_ai_replace_many($tree, $index, $op);
+
+        case 'place_component':
+            return pg_design_ai_place($tree, $index, $op);
 
         // The page's or the design's details leave the tree as it is: they
         // are written by the screens' own saves when the proposal is
@@ -2991,8 +3014,9 @@ function _pg_dai_replace_text($tree, $index, $op)
 
     $match_case = !isset($op['match_case']) || pg_design_ai_flag($op['match_case']);
     $whole_word = isset($op['whole_word']) && pg_design_ai_flag($op['whole_word']);
+    $regex = isset($op['regex']) && pg_design_ai_flag($op['regex']);
 
-    if ($match_case && ($find === $replace)) {
+    if ($match_case && !$regex && ($find === $replace)) {
         return $fail('replace: the same as find; nothing would change.');
     }
 
@@ -3016,10 +3040,17 @@ function _pg_dai_replace_text($tree, $index, $op)
         }
     }
 
-    $pattern = pg_design_ai_find_pattern($find, $match_case, $whole_word);
+    $pattern = $regex ? pg_design_ai_regex_pattern($find, $match_case, $whole_word) : pg_design_ai_find_pattern($find, $match_case, $whole_word);
 
-    if (@preg_match($pattern, '') === false) {
-        return $fail('find: these words cannot be searched.');
+    if (($pattern === null) || (@preg_match($pattern, '') === false)) {
+        return $fail($regex ? 'find: not a regular expression that finds words (it does not compile, or it matches empty text).' : 'find: these words cannot be searched.');
+    }
+
+    // A regular expression reads $1 and $& in its replacement as its groups.
+    if ($regex) {
+        $replace = function ($m) use ($replace) {
+            return pg_design_ai_regex_expand($replace, $m);
+        };
     }
 
     $changes = array();
@@ -3048,8 +3079,9 @@ function _pg_dai_replace_text($tree, $index, $op)
     }
 
     $line = 'replace_text: ' . $total . ' ' . (($total === 1) ? 'match' : 'matches') . ' in ' . count($changes) . ' ' . ((count($changes) === 1) ? 'text' : 'texts') . '; ' . implode('; ', $shown);
+    $hits = array('find' => $find, 'replace' => $regex ? (string) $op['replace'] : $replace, 'count' => $total, 'texts' => count($changes));
 
-    return array('ok' => true, 'error' => '', 'code' => '', 'tree' => $tree, 'line' => $line, 'dropped' => array());
+    return array('ok' => true, 'error' => '', 'code' => '', 'tree' => $tree, 'line' => $line, 'dropped' => array(), 'hits' => $hits);
 }
 
 /**
@@ -3160,7 +3192,7 @@ function pg_design_ai_find_pattern($find, $match_case, $whole_word)
  *
  * @param string $html
  * @param string $pattern pg_design_ai_find_pattern()
- * @param string $replace written as is, encoded for markup
+ * @param string|Closure $replace written as is (a closure: for each match), encoded for markup
  * @param int    $count   set to the number of replacements
  * @return string
  */
@@ -3193,7 +3225,7 @@ function pg_design_ai_replace_in_markup($html, $pattern, $replace, &$count = 0)
  *
  * @param string $text
  * @param string $pattern pg_design_ai_find_pattern()
- * @param string $replace written as is
+ * @param string|Closure $replace written as is (a closure: for each match)
  * @param int    $count   set to the number of replacements
  * @return string
  */
@@ -3228,7 +3260,7 @@ function pg_design_ai_replace_in_sentence($text, $pattern, $replace, &$count = 0
  *
  * @param string $text
  * @param string $pattern
- * @param string $replace
+ * @param string|Closure $replace the words, or a closure giving them for each match
  * @param bool   $encoded
  * @param int    $count set to the number of replacements
  * @return string the text unchanged when nothing matched or it is not valid UTF-8
@@ -3238,10 +3270,14 @@ function pg_design_ai_replace_in_words($text, $pattern, $replace, $encoded, &$co
     $count = 0;
     $text = (string) $text;
 
+    // A closure gives each match its own replacement (a regular
+    // expression's groups); a string is written as it is.
+    $with = function ($m) use ($replace) {
+        return ($replace instanceof Closure) ? (string) $replace($m) : (string) $replace;
+    };
+
     if (!$encoded) {
-        $new = @preg_replace_callback($pattern, function () use ($replace) {
-            return $replace;
-        }, $text, -1, $count);
+        $new = @preg_replace_callback($pattern, $with, $text, -1, $count);
 
         if ($new === null) {
             $count = 0;
@@ -3266,14 +3302,14 @@ function pg_design_ai_replace_in_words($text, $pattern, $replace, $encoded, &$co
 
     $at[strlen($decoded)] = count($units);
 
-    if (!@preg_match_all($pattern, $decoded, $found, PREG_OFFSET_CAPTURE)) {
+    if (!@preg_match_all($pattern, $decoded, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
         return $text;
     }
 
-    $into = str_replace("\u{00A0}", '&nbsp;', htmlspecialchars($replace, ENT_NOQUOTES, 'UTF-8'));
     $starts = array();
 
-    foreach ($found[0] as $match) {
+    foreach ($found as $set) {
+        $match = $set[0];
         $from = $match[1];
         $to = $from + strlen($match[0]);
 
@@ -3281,16 +3317,22 @@ function pg_design_ai_replace_in_words($text, $pattern, $replace, $encoded, &$co
             continue;
         }
 
-        $starts[$at[$from]] = $at[$to];
+        $groups = array();
+
+        foreach ($set as $key => $group) {
+            $groups[$key] = ($group[1] < 0) ? '' : $group[0];
+        }
+
+        $starts[$at[$from]] = array($at[$to], str_replace("\u{00A0}", '&nbsp;', htmlspecialchars($with($groups), ENT_NOQUOTES, 'UTF-8')));
     }
 
     $out = '';
 
     for ($u = 0, $n = count($units); $u < $n;) {
         if (isset($starts[$u])) {
-            $out .= $into;
+            $out .= $starts[$u][1];
             $count++;
-            $u = $starts[$u];
+            $u = $starts[$u][0];
             continue;
         }
 
@@ -4113,6 +4155,11 @@ function pg_design_ai_proposal_create($args)
         return $fail($details_refusal, -1, 'design_op_invalid');
     }
 
+    // A component placed inside a shared component could place itself.
+    if (($component_id > 0) && pg_design_ai_places_any($ops)) {
+        return $fail('place_component belongs to a page, not to a shared component.', -1, 'design_op_invalid');
+    }
+
     $base = pg_design_ai_base_tree($request, $page);
 
     if (!$base) {
@@ -4132,7 +4179,7 @@ function pg_design_ai_proposal_create($args)
     $summary = trim(preg_replace('/\s+/u', ' ', (string) ($args['summary'] ?? '')));
     $summary = mb_substr($summary, 0, 1000);
     $steps = array('lines' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed'],
-        'words' => pg_design_ai_word_changes($base, $result['tree']));
+        'words' => pg_design_ai_word_changes($base, $result['tree']), 'hits' => $result['hits'], 'placed' => $result['placed']);
     $node_id = mb_substr(trim((string) ($args['node_id'] ?? ($request ? $request['node_id'] : ''))), 0, 64);
 
     // A request for the whole site names no element; its proposal for a
@@ -4215,6 +4262,11 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         'component_id' => $component_id,
         // Page details and design details, one line each (board B3).
         'details'     => pg_design_ai_details_present(is_array($ops) ? $ops : array()),
+        // A component placed and the words a replace_text_many finds: one
+        // line each, the hits counted before Apply.
+        'places'      => pg_design_ai_place_present($steps['placed'] ?? array(), $steps['hits'] ?? array()),
+        // A palette block or a My library entry is built by the Studio.
+        'studio_only' => pg_design_ai_place_in_studio(is_array($ops) ? $ops : array()),
     );
 
     // A shared component: its name, the pages that show it, and the editor
@@ -4254,12 +4306,13 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
  * @param string $details_json what the tab's settings hold now: page => the
  *                             page's fields, design => the design's
  * @return array ok, error, tree, steps, dropped, removed, details (page =>
- *               the fields that change, design => the same)
+ *               the fields that change, design => the same), place (the
+ *               blocks and library entries the Studio builds, where)
  */
 function pg_design_ai_apply_to_editor($user, $id, $tree_json, $details_json = '')
 {
     $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'tree' => null, 'steps' => array(), 'dropped' => array(), 'removed' => array(), 'details' => null);
+        return array('ok' => false, 'error' => $error, 'tree' => null, 'steps' => array(), 'dropped' => array(), 'removed' => array(), 'details' => null, 'place' => array());
     };
 
     if (!pg_design_ai_user_may($user)) {
@@ -4301,7 +4354,8 @@ function pg_design_ai_apply_to_editor($user, $id, $tree_json, $details_json = ''
     db("UPDATE design_proposals SET status = 'applied', applied_to = 'editor', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "', error = ''
         WHERE id = '" . (int) $row['id'] . "'");
 
-    return array('ok' => true, 'error' => '', 'tree' => $result['tree'], 'steps' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed'], 'details' => $details);
+    return array('ok' => true, 'error' => '', 'tree' => $result['tree'], 'steps' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed'], 'details' => $details,
+        'place' => $result['place']);
 }
 
 /**
@@ -4384,7 +4438,7 @@ function pg_design_ai_write_page($user, $page, $tree, $details = array())
 
 /**
  * Whether a list of operations changes only words: every operation is a
- * replace_text, or an update that carries text and nothing else beside its
+ * replace_text or a replace_text_many, or an update that carries text and nothing else beside its
  * node. A class, a style, an attribute, a name or any other operation is a
  * change of the layout, which a designer applies.
  *
@@ -4406,7 +4460,7 @@ function pg_design_ai_ops_words_only($ops)
 
         $name = isset($op['op']) ? (string) $op['op'] : '';
 
-        if ($name === 'replace_text') {
+        if (($name === 'replace_text') || ($name === 'replace_text_many')) {
             continue;
         }
 
@@ -4542,6 +4596,11 @@ function pg_design_ai_apply_to_page($user, $id)
     // every field of it; a page's details go through the page's save.
     if (pg_design_ai_details_kinds($ops)['design']) {
         return $fail(lang('This change has design details: open the page in the Page Design Studio and apply it there.'), 'refused');
+    }
+
+    // A palette block and a My library entry are built by the Studio.
+    if (pg_design_ai_place_in_studio($ops)) {
+        return $fail(lang('This change places a palette block or a My library entry: open the page in the Page Design Studio and apply it there.'), 'refused');
     }
 
     foreach ((array) $ops as $op) {
@@ -5169,6 +5228,7 @@ function pg_design_ai_panel($sub, $request, $user)
                 'steps'   => $applied['steps'],
                 'dropped' => $applied['dropped'],
                 'removed' => $applied['removed'],
+                'place'   => $applied['place'],
                 // Objects, never empty lists, so the editor reads keys.
                 'details' => array('page' => (object) $applied['details']['page'], 'design' => (object) $applied['details']['design']),
             );
@@ -5229,7 +5289,8 @@ define('PG_DESIGN_AI_READ_MAX', 24000);
  */
 function pg_design_ai_tool_names()
 {
-    return array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details');
+    return array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details',
+        'replace_text_many', 'find_components', 'place_component');
 }
 
 /**
@@ -5341,6 +5402,27 @@ function pg_design_ai_tools($row = null)
             'name'      => array('type' => 'string', 'description' => 'The design\'s name, up to 100 characters.'),
             'meta_tags' => $meta_tags,
         ), array('page_id')),
+        $tool('replace_text_many', 'Find and replace words on the page, several pairs at once, as the Find and Replace window does. The places each pair changes are shown before the person applies it.', array(
+            'page_id'    => $page,
+            'pairs'      => array('type' => 'array', 'items' => array('type' => 'object', 'properties' => (object) array('find' => array('type' => 'string'), 'replace' => array('type' => 'string')), 'required' => array('find', 'replace'))),
+            'node'       => array('type' => 'string', 'description' => 'Only inside this element; empty for the whole page.'),
+            'match_case' => array('type' => 'boolean'),
+            'whole_word' => array('type' => 'boolean'),
+            'regex'      => array('type' => 'boolean', 'description' => 'find is a regular expression; $1 in replace is its first group.'),
+        ), array('page_id', 'pairs')),
+        $tool('find_components', 'Find ready parts to place: palette blocks, the site\'s shared components (with their variants and open fields) and My library entries.', array(
+            'words' => array('type' => 'string', 'description' => 'Words of the name, such as "pricing" or "hero"; empty lists them all.'),
+        ), array()),
+        $tool('place_component', 'Place a ready part on the page: give exactly one of block, component or library (ids from find_components), and where.', array(
+            'page_id'   => $page,
+            'block'     => array('type' => 'string', 'description' => 'A palette block\'s id, such as features-grid.'),
+            'component' => array('type' => 'integer', 'description' => 'A shared component\'s id.'),
+            'library'   => array('type' => 'integer', 'description' => 'A My library entry\'s id.'),
+            'node'      => $node,
+            'where'     => array('type' => 'string', 'enum' => array('before', 'after', 'first_inside', 'last_inside')),
+            'variant'   => array('type' => 'string', 'description' => 'A shared component\'s variant.'),
+            'fields'    => array('type' => 'object', 'description' => 'A shared component\'s open fields: label => value.'),
+        ), array('page_id', 'node', 'where')),
     );
 
     if (!is_array($row) || !pg_design_ai_is_site_request($row)) {
@@ -5388,18 +5470,20 @@ function pg_design_ai_tools_guide()
 function pg_design_ai_ops_guide()
 {
     return array(
-        'update'    => '{"op":"update","node":"ID","text":"…","classes":"…","add_classes":"…","remove_classes":"…","style":"…","attrs":{"href":"…"},"name":"…"}: only what changes; classes replaces all; name: its editor name.',
+        'update'    => '{"op":"update","node":"ID","text":"…","classes":"…","add_classes":"…","remove_classes":"…","style":"…","attrs":{"href":"…"},"name":"…"}: only what changes; classes replaces all.',
         'set_props' => '{"op":"set_props","node":"ID","props":{…}}: a <pg-keep>\'s data-pg-props.',
         'replace'   => '{"op":"replace","node":"ID","html":"…"}: rewrites it, inside too.',
-        'replace_text' => '{"op":"replace_text","find":"…","replace":"…"}: words wherever shown; + "node":"ID", "match_case":false, "whole_word":true.',
-        'insert'    => '{"op":"insert","parent":"ID","index":0,"html":"…"} (or "before" / "after":"ID"): new elements.',
+        'replace_text' => '{"op":"replace_text","find":"…","replace":"…"}: words wherever shown; + "node", "match_case", "whole_word".',
+        'replace_text_many' => '{"op":"replace_text_many","pairs":[{"find":"…","replace":"…"}]}; "regex":true.',
+        'insert'    => '{"op":"insert","parent":"ID","index":0,"html":"…"} (or "before"/"after":"ID"): new elements.',
         'remove'    => '{"op":"remove","node":"ID"}.',
-        'move'      => '{"op":"move","node":"ID","before":"ID"} (or "after", or "parent" with "index").',
+        'move'      => '{"op":"move","node":"ID","before":"ID"} (or "after", "parent" + "index").',
         'page'      => '{"op":"page","html":"<body class=\\"…\\">…</body>"}: redo the whole page.',
-        'css'       => '{"op":"css","css":"…"}: the page\'s CSS, replaced; "" removes it.',
-        'page_details' => '{"op":"page_details","title":"…"}; also description, address, keywords, meta_tags, search, sitemap, noindex, nofollow.',
+        'css'       => '{"op":"css","css":"…"}: page CSS, replaced; "" removes it.',
+        'page_details' => '{"op":"page_details","title":"…"}; description, address, keywords, meta_tags, search, sitemap, noindex, nofollow.',
         'design_details' => '{"op":"design_details","name":"…"}, meta_tags.',
-        'html'      => 'In html: keep data-pg="ID" on each element you keep, none on new ones, each <pg-keep data-pg="ID"></pg-keep> where it belongs (one left out is removed). No <script>, event handlers, <iframe>, <form>, <style> (use css).',
+        'place_component' => '{"op":"place_component","block":"…","after":"ID"} (or component, library; variant, fields).',
+        'html'      => 'In html: keep data-pg="ID" on each element you keep, none on new ones, each <pg-keep data-pg="ID"></pg-keep> (one left out is removed). No <script>, event handlers, <iframe>, <form>, <style> (use css).',
     );
 }
 
@@ -5799,6 +5883,11 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         return ($name === 'list_pages') ? pg_design_ai_site_list() : pg_design_ai_site_find($row, $args);
     }
 
+    // The ready parts of the site, not of a page.
+    if ($name === 'find_components') {
+        return pg_design_ai_find_components($args);
+    }
+
     $page_id = (int) ($args['page_id'] ?? 0);
     $component_id = $site ? (int) ($args['component_id'] ?? 0) : 0;
 
@@ -5820,7 +5909,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => 'There is no shared component ' . $component_id . '; list_pages names them (system widgets are not offered).');
         }
 
-        if (in_array($name, array('page_css', 'page_rewrite', 'page_details', 'design_details'), true)) {
+        if (in_array($name, array('page_css', 'page_rewrite', 'page_details', 'design_details', 'place_component'), true)) {
             return array('error' => $name . ' changes a whole page; a shared component takes page_set, page_replace, page_insert and page_remove. Nothing was changed.', 'nothing_changed' => true);
         }
     } else {
@@ -7232,6 +7321,31 @@ function pg_design_ai_tool_op($name, $args)
             }
 
             return $op;
+
+        case 'replace_text_many':
+            $op = array('op' => 'replace_text_many', 'pairs' => $args['pairs'] ?? null);
+
+            foreach (array('node', 'match_case', 'whole_word', 'regex') as $key) {
+                if (isset($args[$key]) && is_scalar($args[$key]) && ($args[$key] !== '')) {
+                    $op[$key] = $args[$key];
+                }
+            }
+
+            return $op;
+
+        case 'place_component':
+            $where = (string) ($args['where'] ?? 'after');
+            $op = ($where === 'before' || $where === 'after')
+                ? array('op' => 'place_component', $where => $node)
+                : array('op' => 'place_component', 'parent' => $node, 'index' => ($where === 'first_inside') ? 0 : 100000);
+
+            foreach (array('block', 'component', 'library', 'variant', 'fields') as $key) {
+                if (isset($args[$key]) && ($args[$key] !== '') && ($args[$key] !== 0)) {
+                    $op[$key] = $args[$key];
+                }
+            }
+
+            return $op;
     }
 
     return array('error' => 'There is no tool named ' . $name . '.');
@@ -7469,6 +7583,7 @@ function pg_design_ai_editor_config($user)
             'one_change'     => lang('1 change'),
             'changes_on'     => lang('{n} changes on {page}'),
             'one_change_on'  => lang('1 change on {page}'),
+            'place_missing'   => lang('A part the proposal places could not be built here; the rest was applied.'),
             'applied_details' => lang('Applied on screen, the details in the settings. Save to keep them; Ctrl+Z takes back the page\'s content only.'),
             // The set of a request for the whole site: one card a page.
             'set_head'       => lang('Changes on {n} pages'),

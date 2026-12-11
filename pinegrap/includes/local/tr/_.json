@@ -2546,6 +2546,7 @@
     "{var:1} text(s) sent to the engine again; {var:2} reviewed translation(s) left as they were.": "{var:1} metin motora yeniden gönderildi; {var:2} gözden geçirilmiş çeviri olduğu gibi bırakıldı.",
     "{var:1} text(s) were skipped because their source contains markup that cannot be kept as written; translate them by hand.": "{var:1} metin atlandı: kaynakları yazıldığı gibi korunamayan işaretler içeriyor; bunları elle çevirin.",
     "{var:1} texts": "{var:1} metin",
+    "{var:1} texts replaced: “{var:2}” for “{var:3}”": "{var:1} metin değiştirildi: “{var:3}” yerine “{var:2}”",
     "{var:1} ticked · {var:2} lighter.": "{var:1} işaretli · {var:2} daha hafif.",
     "{var:1} tickets": "{var:1} bilet",
     "{var:1} ticket{suffix:1}": "{var:1} bilet",
