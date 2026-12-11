@@ -1,0 +1,34 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the markup of the Surveys screens (messages_surveys.php,
+ * edit_feedback_survey.php, messages_survey_results.php) that a unit test
+ * reaches only in their source: the edit form's default button, the e-mail
+ * preview's box, the delay's unit, the empty list's card, the results'
+ * tools row and the frequent words.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function messages_surveys_screen_test_source($file)
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+}
+
+// Enter in a text field clicks the form's first submit button; on the edit
+// screen that was "Send me a test" in the status column, so Enter saved and
+// mailed a test. The form now opens with a hidden Save.
+function test_messages_surveys_edit_enter_saves()
+{
+	$source = messages_surveys_screen_test_source('edit_feedback_survey.php');
+
+	pg_assert_true((bool) preg_match('/id="fs_form">\s*\'\s*\.\s*get_token_field\(\)\s*\.\s*\'\s*<button type="submit" name="submit_save" value="1"/', $source), 'the first submit button of the form is Save');
+}

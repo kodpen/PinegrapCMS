@@ -308,6 +308,10 @@ $fs_status = '
 
 $fs_title = ($fs_id > 0) ? $fs['name'] : lang('Add survey');
 
+// The form opens with a hidden Save: Enter in a field clicks the form's first
+// submit button, which would otherwise be "Send me a test" in the status
+// column, saving and mailing a test.
+
 echo pg_page_shell(array(
     'title' => $fs_title,
     'extra classes' => 'campaign messages-area pg-measure-edit',
@@ -326,6 +330,7 @@ echo pg_page_shell(array(
             ' . $liveform->get_messages() . '
             <form name="form" action="edit_feedback_survey.php" method="post" id="fs_form">
                 ' . get_token_field() . '
+                <button type="submit" name="submit_save" value="1" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
                 <input type="hidden" name="id" value="' . $fs_id . '">
                 <div class="row">
                     <div class="col-12 lg:col-8 2xl:col-9 order-1">' . $fs_question . $fs_sent_after . $fs_sent_by . $fs_low . $fs_answer . '
