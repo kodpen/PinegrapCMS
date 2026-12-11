@@ -1686,6 +1686,29 @@
         }).join('');
     }
 
+    // The server's check of the page as the proposal leaves it (board B3):
+    // a green line with nothing found, an amber one with what was found
+    // listed under it.
+    function drawCheck(p) {
+        var c = p.check;
+
+        if (!c || !c.line) {
+            return '';
+        }
+
+        var warn = c.tone === 'warn';
+        var html = '<div class="sd-ai-check' + (warn ? ' sd-ai-check-warn' : '') + '">' +
+            '<span class="bi ' + (warn ? 'bi-exclamation-triangle' : 'bi-check2-circle') + '" aria-hidden="true"></span><span>' + esc(c.line) + '</span></div>';
+
+        if (warn && c.problems && c.problems.length) {
+            html += '<ul class="sd-ai-check-list">' + c.problems.map(function (one) {
+                return '<li>' + esc(one) + '</li>';
+            }).join('') + '</ul>';
+        }
+
+        return html;
+    }
+
     // One page's proposal (board B3): the count and the page in the head,
     // a line a change, the words it changes, then Apply and Dismiss.
     function drawProposal(p, req) {
@@ -1719,6 +1742,8 @@
         if (p.dropped && p.dropped.length) {
             html += '<div class="sd-ai-warn"><span class="bi bi-shield-exclamation" aria-hidden="true"></span> ' + esc(t('dropped', { list: p.dropped.join(', ') })) + '</div>';
         }
+
+        html += drawCheck(p);
 
         if (p.status === 'pending') {
             html += '<div class="sd-ai-card-foot">' +
@@ -1837,6 +1862,8 @@
         if (p.dropped && p.dropped.length) {
             html += '<div class="sd-ai-warn"><span class="bi bi-shield-exclamation" aria-hidden="true"></span> ' + esc(t('dropped', { list: p.dropped.join(', ') })) + '</div>';
         }
+
+        html += drawCheck(p);
 
         var open = '<button type="button" class="sd-ai-btn-ghost" data-act="open"><span class="bi bi-box-arrow-up-right" aria-hidden="true"></span> ' + esc(t(component ? 'open_component' : 'open_page')) + '</button>';
 

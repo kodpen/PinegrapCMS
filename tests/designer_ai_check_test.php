@@ -1,0 +1,156 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the server's check after an Assistant proposal
+ * (includes/fn/designer_ai_check.php): what a tree holds, the verdicts on
+ * links, files, bound data and components, only the problems a change
+ * brings, the card's line and what the assistant reads.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
+// A page with links of every kind, two pictures, a link kept by page id, a
+// placed shared component and a toggle.
+function _designer_ai_check_tree()
+{
+	return array(
+		'type'     => 'root',
+		'_id'      => 'sd_1',
+		'props'    => array(),
+		'children' => array(
+			array('type' => 'semantic', '_id' => 'sd_2', 'props' => array('tag' => 'section', 'id' => 'prices'), 'children' => array(
+				array('type' => 'content', '_id' => 'sd_3', 'props' => array('contentType' => 'link', 'href' => '/about', 'text' => 'About'), 'children' => array()),
+				array('type' => 'content', '_id' => 'sd_4', 'props' => array('contentType' => 'paragraph', 'text' => 'See <a href="/missing">this</a> and <a href="#prices">prices</a>.'), 'children' => array()),
+				array('type' => 'content', '_id' => 'sd_5', 'props' => array('contentType' => 'image', 'src' => '/team.jpg'), 'children' => array()),
+				array('type' => 'semantic', '_id' => 'sd_6', 'props' => array('tag' => 'a', 'href' => '#', '_attrs' => array(array('name' => 'data-bs-toggle', 'value' => 'collapse'))), 'children' => array()),
+				array('type' => 'semantic', '_id' => 'sd_7', 'props' => array('tag' => 'a', 'href' => '/old', '_bindings' => array('href' => '__page_link'), '_bindParams' => array('href' => array('page_id' => 7, 'params' => array()))), 'children' => array()),
+				array('type' => 'shared_ref', '_id' => 'sd_8', 'props' => array('sharedId' => 3, 'sharedName' => 'Footer', '_place' => array('of_gone1234' => 'x')), 'children' => array()),
+			)),
+		),
+	);
+}
+
+// What the site has: the pages about and contact, the file team.jpg,
+// page 7 and the shared component 3 with one open text field.
+function _designer_ai_check_known($components = null)
+{
+	return array(
+		'maps' => array(
+			'pages' => array('about' => array('id' => 2, 'type' => 'standard', 'layout_type' => 'custom', 'folder' => 1), 'contact' => array('id' => 4, 'type' => 'standard', 'layout_type' => 'custom', 'folder' => 1)),
+			'files' => array('team.jpg' => 9),
+			'short_links' => array(), 'products' => array(), 'product_groups' => array(), 'home_page_id' => 1,
+		),
+		'env' => array('host' => 'example.com', 'path' => '/', 'software_directory' => 'pinegrap'),
+		'languages' => array(),
+		'pages' => array(7 => true),
+		'components' => ($components !== null) ? $components : array(3 => array('type' => 'semantic', 'props' => array('tag' => 'p', 'text' => 'Hi', '_open' => array(array('id' => 'of_text0001', 'kind' => 'text', 'label' => 'Text'))), 'children' => array())),
+	);
+}
+
+function _designer_ai_check_codes($findings)
+{
+	return array_map(function ($p) { return $p['kind'] . ':' . $p['code'] . ':' . $p['value']; }, $findings['problems']);
+}
+
+function test_designer_ai_check_collects_what_a_page_holds()
+{
+	$found = pg_design_ai_check_collect(_designer_ai_check_tree());
+
+	pg_assert_same(array('/about', '/missing', '#prices'), array_column($found['links'], 'href'), 'the toggle and the bound link are no address');
+	pg_assert_same(array('/team.jpg'), array_column($found['files'], 'src'), 'the picture');
+	pg_assert_same(7, $found['data'][0]['page_id'], 'the link kept by page id');
+	pg_assert_same(3, $found['components'][0]['id'], 'the placed component');
+	pg_assert_same(array('prices'), $found['anchors'], 'the element ids');
+}
+
+function test_designer_ai_check_findings_name_what_leads_nowhere()
+{
+	$findings = pg_design_ai_check_findings(pg_design_ai_check_collect(_designer_ai_check_tree()), _designer_ai_check_known());
+
+	pg_assert_same(array('links:no_page:/missing', 'components:place_left:Footer'), _designer_ai_check_codes($findings), 'one broken link, a place left over');
+	pg_assert_same(array('links' => 3, 'files' => 1, 'data' => 1, 'components' => 1), $findings['counts'], 'what was read');
+
+	$gone = _designer_ai_check_known(array());
+	$gone['pages'] = array();
+	$gone['maps']['files'] = array();
+	$findings = pg_design_ai_check_findings(pg_design_ai_check_collect(_designer_ai_check_tree()), $gone);
+
+	pg_assert_same(array('links:no_page:/missing', 'files:missing_file:/team.jpg', 'data:page_gone:7', 'components:component_gone:Footer'), _designer_ai_check_codes($findings), 'file, page and component gone');
+}
+
+function test_designer_ai_check_findings_empty_links_anchors_and_sample_text()
+{
+	$tree = array('type' => 'root', '_id' => 'sd_1', 'props' => array(), 'children' => array(
+		array('type' => 'content', '_id' => 'sd_2', 'props' => array('contentType' => 'link', 'href' => '', 'text' => 'Go'), 'children' => array()),
+		array('type' => 'semantic', '_id' => 'sd_3', 'props' => array('tag' => 'a', 'href' => '#nowhere', 'text' => 'Down'), 'children' => array()),
+		array('type' => 'semantic', '_id' => 'sd_4', 'props' => array('tag' => 'a', 'href' => '#top', 'text' => 'Up'), 'children' => array()),
+		array('type' => 'semantic', '_id' => 'sd_5', 'props' => array('tag' => 'img', 'src' => ''), 'children' => array()),
+		array('type' => 'content', '_id' => 'sd_6', 'props' => array('contentType' => 'paragraph', 'text' => 'Lorem ipsum dolor sit amet, consectetur.'), 'children' => array()),
+		array('type' => 'semantic', '_id' => 'sd_7', 'props' => array('tag' => 'a', 'href' => 'mailto:a@example.com', 'text' => 'Mail'), 'children' => array()),
+		array('type' => 'semantic', '_id' => 'sd_8', 'props' => array('tag' => 'a', 'href' => 'https://other.org/x', 'text' => 'Out'), 'children' => array()),
+	));
+
+	$findings = pg_design_ai_check_findings(pg_design_ai_check_collect($tree), _designer_ai_check_known());
+
+	pg_assert_same(array('links:no_target:', 'links:no_anchor:#nowhere', 'files:no_file:', 'components:sample_text:Lorem ipsum dolor sit amet, consectetur.'), _designer_ai_check_codes($findings), 'empty, anchor, picture, sample');
+}
+
+function test_designer_ai_check_css_urls_and_text_links()
+{
+	pg_assert_same(array('/bg.jpg', 'https://cdn.example.com/a.png'), pg_design_ai_check_css_urls('.a{background:url("/bg.jpg")} .b{background:url(https://cdn.example.com/a.png)} .c{background:url(data:image/png;base64,AAA)}'), 'data: left out');
+	pg_assert_same(array('/a', '', '/b c'), pg_design_ai_check_text_links('<a href="/a">a</a> <a>none</a> <a href=\'/b c\'>b</a> <a data-bs-toggle="tab" href="#t">t</a>'), 'toggles left out');
+}
+
+function test_designer_ai_check_holds_only_what_the_change_brings()
+{
+	$before = array(
+		array('kind' => 'links', 'code' => 'no_page', 'value' => '/old', 'node' => 'sd_3'),
+		array('kind' => 'links', 'code' => 'no_target', 'value' => '', 'node' => 'sd_4'),
+	);
+	$after = array(
+		array('kind' => 'links', 'code' => 'no_page', 'value' => '/old', 'node' => 'sd_9'),
+		array('kind' => 'links', 'code' => 'no_target', 'value' => '', 'node' => 'sd_4'),
+		array('kind' => 'links', 'code' => 'no_target', 'value' => '', 'node' => 'sd_5'),
+		array('kind' => 'files', 'code' => 'no_file', 'value' => '', 'node' => 'sd_6'),
+	);
+
+	pg_assert_same(array('sd_5', 'sd_6'), array_column(pg_design_ai_check_new($before, $after), 'node'), 'a moved problem is old, a second one new');
+
+	$result = pg_design_ai_check_result(array('counts' => array(), 'problems' => $before), array('counts' => array('links' => 3), 'problems' => $after));
+	pg_assert_same(2, count($result['problems']), 'two kept');
+	pg_assert_same(0, $result['more'], 'none more');
+}
+
+function test_designer_ai_check_present_and_brief()
+{
+	pg_assert_same(null, pg_design_ai_check_present(null), 'an old proposal has no line');
+
+	$ok = pg_design_ai_check_present(array('counts' => array('links' => 3, 'files' => 1), 'problems' => array(), 'more' => 0));
+	pg_assert_same('ok', $ok['tone'], 'green');
+	pg_assert_true(strpos($ok['line'], '3') !== false, 'counts named: ' . $ok['line']);
+
+	$check = array('counts' => array('links' => 3), 'problems' => array(array('kind' => 'links', 'code' => 'no_page', 'value' => '/missing', 'node' => 'sd_4')), 'more' => 0);
+	$warn = pg_design_ai_check_present($check);
+	pg_assert_same('warn', $warn['tone'], 'amber');
+	pg_assert_same(1, count($warn['problems']), 'one problem under it');
+	pg_assert_true(strpos($warn['problems'][0], '/missing') !== false, 'the address named');
+
+	pg_assert_same('the link "/missing" leads to no page of the site (element sd_4)', pg_design_ai_check_brief($check), 'the assistant reads it');
+	pg_assert_same('', pg_design_ai_check_brief(array('problems' => array(), 'more' => 0)), 'nothing to read');
+}
+
+function test_designer_ai_check_cut_words()
+{
+	pg_assert_same('short', pg_design_ai_cut_words('  short ', 10), 'kept');
+	pg_assert_same('Lorem ipsum…', pg_design_ai_cut_words('Lorem ipsum dolor sit amet', 14), 'cut on a word');
+}
