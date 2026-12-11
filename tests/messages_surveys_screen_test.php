@@ -58,3 +58,30 @@ function test_messages_surveys_empty_card_padded()
 
 	pg_assert_contains('<div class="pg-card p-5 mb-5"><p class="pg-text-2">', $source, 'padded like the edit cards');
 }
+
+// At 390 px the Group by control (seven choices) ran past the screen; in a
+// report strip it scrolls sideways in its row as the tools row's do.
+function test_messages_surveys_results_group_strip()
+{
+	$source = messages_surveys_screen_test_source('messages_survey_results.php');
+
+	pg_assert_contains('<div class="pg-report-strip">\' . pg_messages_seg_filter(\'group\'', $source, 'the grouping scrolls in its row');
+}
+
+// A select of the tools row is as wide as its longest option: a survey
+// with a long name pushed the page to 1,400 px at a 390 px screen.
+function test_messages_surveys_results_select_fits()
+{
+	$css = messages_surveys_screen_test_source('assets/css/backend.src.css');
+
+	pg_assert_true((bool) preg_match('/\.pg-report-field > \.form-control \{\s*min-width: 0;\s*max-width: 100%;/', $css), 'a tools row select never passes its row');
+}
+
+// A long word among the frequent words stood on one line past the card and
+// the screen (the line is nowrap).
+function test_messages_surveys_results_long_word_wraps()
+{
+	$css = messages_surveys_screen_test_source('assets/css/backend.src.css');
+
+	pg_assert_true((bool) preg_match('/\.pg-gather-line > \.text-break \{\s*min-width: 0;\s*white-space: normal;/', $css), 'a long word breaks inside the card');
+}

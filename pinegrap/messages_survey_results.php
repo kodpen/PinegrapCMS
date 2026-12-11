@@ -249,7 +249,7 @@ foreach (pg_feedback_band_names() as $word => $spec) {
 
 $body = pg_feedback_segments_html('results', $user) . $output_tools . '
     <div class="mb-3">' . $figures . '</div>
-    <div class="mb-3">' . pg_messages_seg_filter('group', $grouping_names, $grouping, 'touchpoint', 'messages_survey_results.php', array_merge($state, array('group' => '')), lang('Group by')) . '</div>
+    <div class="pg-report-strip">' . pg_messages_seg_filter('group', $grouping_names, $grouping, 'touchpoint', 'messages_survey_results.php', array_merge($state, array('group' => '')), lang('Group by')) . '</div>
     <section class="pg-card pg-report-frame" aria-labelledby="feedback_results_title">
         <div class="pg-report-frame-head"><h3 class="pg-report-frame-title" id="feedback_results_title">' . h($grouping_names[$grouping]) . '</h3><span class="pg-report-frame-note">' . h($period) . ' · ' . h(lang(array('string' => '{var:1} answers', 'vars' => array(pg_format_number($total['answered'], 0))))) . '</span></div>
         <div class="pg-report-frame-body">
