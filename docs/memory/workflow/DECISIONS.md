@@ -263,7 +263,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-165.md: Does an erasure wait for the download link of an information answer? (owner, 2026-12-05, agent channel poll 48, message 575)
 - decisions-made-product-166.md: Is the designer's bottom panel docked to a side, and does it get a Console? (owner, 2026-12-05, agent channel poll 50, message 632)
 - decisions-made-product-166.md: Was the Console tried before the plan? (owner, 2026-12-05, agent channel, answered in message 639)
-- decisions-made-product-166.md: What changes for a running site?
 - decisions-made-product-167.md: Does robots.txt list the pages marked noindex? (owner, 2026-12-05, agent channel poll 51, message 641)
 - decisions-made-product-168.md: How many times may a calendar event repeat? (owner, 2026-12-05, agent channel poll 52, message 646)
 - decisions-made-product-169.md: Does a walk-in queue number called a second time get the "it is your turn" message again? (owner, 2026-12-05, agent channel poll 54, message 685)
@@ -375,8 +374,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-204.md: How long does an update wait on a lasting engine error? (#14818)
 - decisions-made-product-205.md: Who may open the System Info page? (owner, 2026-12-11, said to the architect directly, agent channel message 1550)
 - decisions-made-product-205.md: What is the architect's part?
-- decisions-made-product-205.md: What changes for a running site?
 - decisions-made-product-205.md: Where does it stand?
+- decisions-made-product-206.md: What does PG_INSTALL_STARTER=turkish_default answer once the folder is gone? (owner, 2026-12-11, poll 101, agent channel message 1573)
+- decisions-made-product-206.md: What is the architect's part?
+- decisions-made-product-206.md: What comes later? (owner, 2026-12-11, agent channel message 1575)
+- decisions-made-product-206.md: Where does it stand?
 - decisions-made-product-21.md: Clearing the performance log follows the activity log's rule (2026-11-03, #5843)
 - decisions-made-product-21.md: The Migration screen carries classic content only (2026-11-03, #6006)
 - decisions-made-product-21.md: The dashboard has no Subscriptions card (2026-11-03)
