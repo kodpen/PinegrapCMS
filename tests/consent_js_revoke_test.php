@@ -19,8 +19,9 @@ if (!defined('PG_TEST_RUNNER')) {
 
 // Runs the script with the given cookies and held scripts (category per
 // script), presses one of the notice's buttons (none for null) and returns
-// the cookies left, whether the page reloaded and the categories of the held
-// scripts it started; null when Node cannot run.
+// the cookies left, whether the page reloaded, the categories of the held
+// scripts it started and the close button's label and title; null when Node
+// cannot run. The button 'fab' presses the corner button.
 function consent_js_revoke_test_run($cookies, $button, $held = array())
 {
 	if (!function_exists('exec')) {
@@ -60,8 +61,9 @@ function consent_js_revoke_test_run($cookies, $button, $held = array())
 		. '    return node;' . "\n"
 		. '});' . "\n"
 		. 'var fab = el(), card = el(), intro = el(), prefs = el(), onclick = null;' . "\n"
+		. 'var x = el({ "aria-label": "ask", title: "ask", "data-pg-cc-label-ask": "ask", "data-pg-cc-label-answered": "answered" });' . "\n"
 		. 'var root = el({ "data-path": "/", "data-categories": "analytics,marketing" });' . "\n"
-		. 'root.querySelector = function (s) { return s === ".pg-cc-fab" ? fab : s === ".pg-cc-card" ? card : s.indexOf("intro") !== -1 ? intro : s.indexOf("prefs") !== -1 ? prefs : null; };' . "\n"
+		. 'root.querySelector = function (s) { return s === ".pg-cc-fab" ? fab : s === ".pg-cc-card" ? card : s === ".pg-cc-x" ? x : s.indexOf("intro") !== -1 ? intro : s.indexOf("prefs") !== -1 ? prefs : null; };' . "\n"
 		. 'root.querySelectorAll = function (s) { return s === ".pg-cc-switch" ? switches : []; };' . "\n"
 		. 'root.addEventListener = function (type, fn) { if (type === "click") { onclick = fn; } };' . "\n"
 		. 'var document = { activeElement: null,' . "\n"
@@ -80,8 +82,8 @@ function consent_js_revoke_test_run($cookies, $button, $held = array())
 		. 'var navigator = {};' . "\n"
 		. 'function CustomEvent() {}' . "\n"
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js') . "\n"
-		. (($button === null) ? '' : 'onclick({ target: el({ "data-pg-cc": ' . json_encode($button) . ' }) });' . "\n")
-		. 'console.log(JSON.stringify({ cookies: jar, reloaded: reloaded, started: started }));';
+		. (($button === null) ? '' : (($button === 'fab') ? 'onclick({ target: fab });' : 'onclick({ target: el({ "data-pg-cc": ' . json_encode($button) . ' }) });') . "\n")
+		. 'console.log(JSON.stringify({ cookies: jar, reloaded: reloaded, started: started, close: [x.attrs["aria-label"], x.attrs.title] }));';
 
 	$file = @tempnam(sys_get_temp_dir(), 'pgcc');
 
@@ -183,4 +185,26 @@ function test_consent_js_allowed_scripts_start_while_a_new_question_waits()
 	$result = consent_js_revoke_test_run(array(), null, array('analytics', 'marketing'));
 
 	pg_assert_same(array(), $result['started'], 'nothing before any answer');
+}
+
+// The close button refuses only while the page's question is unanswered;
+// once the visitor answered, reopening the notice and closing it keeps the
+// answer, so its label must not say it keeps only the necessary cookies.
+function test_consent_js_close_label_follows_the_answer()
+{
+	$result = consent_js_revoke_test_run(array('pg_consent' => '1.a1.m1'), 'fab');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('answered', 'answered'), $result['close'], 'reopened after an answer: it only closes');
+
+	$result = consent_js_revoke_test_run(array(), null);
+
+	pg_assert_same(array('ask', 'ask'), $result['close'], 'unanswered: closing refuses');
+
+	$result = consent_js_revoke_test_run(array('pg_consent' => '1.a1'), null);
+
+	pg_assert_same(array('ask', 'ask'), $result['close'], 'a new question: closing refuses it');
 }
