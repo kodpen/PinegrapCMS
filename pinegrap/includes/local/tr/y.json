@@ -1348,6 +1348,7 @@
     "Your quantities have been updated. Please review the new total and submit the order again.": "Adetleriniz güncellendi. Lütfen yeni toplamı gözden geçirip siparişi yeniden gönderin.",
     "Your question": "Sorunuz",
     "Your question about {var:1} was answered": "{var:1} hakkındaki sorunuz yanıtlandı",
+    "Your question goes under the digest in the #{var:1} channel, where everybody who reads it sees it.": "Sorunuz #{var:1} kanalında özetin altına gider; kanalı okuyan herkes görür.",
     "Your question opens its own page, which only you and our pharmacists can read.": "Sorunuz, yalnızca sizin ve eczacılarımızın okuyabildiği kendi sayfasını açar.",
     "Your question was answered": "Sorunuz yanıtlandı",
     "Your questions to our pharmacists and their answers, newest first.": "Eczacılarımıza sorduğunuz sorular ve yanıtları, en yenisi önce.",

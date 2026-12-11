@@ -509,22 +509,37 @@ function pg_tr_job_run_server($job_id, $budget = 20)
         }
 
         $error = '';
+        $lasting = false;
         $answers = array();
 
         if ($job['engine'] === 'google') {
-            $answers = pg_tr_google_translate($texts, $source, $language, $error, $keep_terms);
+            $answers = pg_tr_google_translate($texts, $source, $language, $error, $keep_terms, $lasting);
         } elseif ($job['engine'] === 'ai') {
             $answers = pg_tr_ai_translate($strings, $source, $language, $error);
         }
 
-        if (!$answers && ($error !== '')) {
-            // Nothing came back: the key, the quota or the network. The job
-            // stops here rather than burning through every batch with the
-            // same error; the next run picks it up again.
+        if (!$answers && ($error !== '') && $lasting && ($result['done'] === 0)
+            && !db_value("SELECT 1 FROM translation_job_items WHERE job_id = '" . (int) $job_id . "' AND status = 'done' LIMIT 1")) {
+            // Refused for good (a bad key, a refused language pair) before
+            // any text went through: trying again every few minutes cannot
+            // mend it, so the update fails now and the fallback engine takes
+            // its texts.
+            pg_tr_job_fail($job_id, $error);
+            $result['error'] = $error;
+            break;
+        }
+
+        if (!$answers && ($error !== '') && !$lasting) {
+            // Nothing came back: the quota or the network. The job stops
+            // here rather than burning through every batch with the same
+            // error; the next run picks it up again.
             db("UPDATE translation_jobs SET error = '" . e(mb_substr($error, 0, 2000)) . "' WHERE id = '" . (int) $job_id . "'");
             $result['error'] = $error;
             break;
         }
+
+        // A lasting error after other texts went through (a text Google
+        // refuses on its own) fails only this batch's texts, below.
 
         foreach ($by_id as $id => $string) {
             if (!isset($answers[$id])) {

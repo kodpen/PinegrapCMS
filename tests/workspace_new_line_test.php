@@ -101,3 +101,50 @@ console.log(JSON.stringify({
 	pg_assert_same(array('id' => 11, 'count' => 3), $result['reaches'], 'older messages not loaded but the mark itself is: the line stands');
 	pg_assert_same(null, $result['empty'], 'no messages, no line');
 }
+
+function test_workspace_new_line_read_once_its_messages_came_on_the_screen()
+{
+	$read = workspace_new_line_test_function('newLineRead');
+
+	pg_assert_true($read !== '', 'newLineRead() is in workspace.js');
+
+	$result = workspace_new_line_test_node($read . '
+function m(id, extra) {
+	var message = { id: id, kind: "message", mine: false, deleted: false };
+	Object.keys(extra || {}).forEach(function (key) { message[key] = extra[key]; });
+	return message;
+}
+var list = [m(10), m(11), m(12), m(13), m(14, { mine: true }), m(15, { deleted: true }), m(16), m(17)];
+var none = {};
+var topOnly = newLineRead(none, list, 11, 16, [9, 13], false);
+var both = newLineRead(topOnly, list, 11, 16, [14, 17], false);
+console.log(JSON.stringify({
+	fresh: newLineRead(none, list, 11, 16, null, false),
+	topOnly: topOnly,
+	both: both,
+	bothKept: newLineRead(both, list, 11, 16, null, false),
+	endOnly: newLineRead(none, list, 11, 16, [15, 17], false),
+	allOnScreen: newLineRead(none, list, 11, 16, [10, 17], false),
+	lastIsOwn: newLineRead(none, [m(10), m(12), m(13, { mine: true }), m(14, { kind: "system" })], 10, 14, [11, 12], false),
+	went: newLineRead(none, list, 11, 16, null, true),
+	later: newLineRead(none, list, 11, 13, [12, 13], false),
+	noMark: newLineRead(none, list, 0, 16, [10, 17], false)
+}));
+');
+
+	if ($result === null) {
+		pg_assert_true(true, 'Node is not here; the rule is checked where it runs');
+		return;
+	}
+
+	pg_assert_same(false, $result['fresh']['read'], 'nothing on the screen yet: not read');
+	pg_assert_same(false, $result['topOnly']['read'], 'only the first new message came on the screen: not read');
+	pg_assert_same(true, $result['both']['read'], 'the first and then the last new message came on the screen: read');
+	pg_assert_same(true, $result['bothKept']['read'], 'once read it stays read for the visit');
+	pg_assert_same(false, $result['endOnly']['read'], 'only the newest new message came on the screen: not read');
+	pg_assert_same(true, $result['allOnScreen']['read'], 'every new message on the screen at once: read');
+	pg_assert_same(true, $result['lastIsOwn']['read'], 'the reader\'s own message and a system line after them are not waited for');
+	pg_assert_same(true, $result['went']['read'], 'Go to new messages or to a mention used: read');
+	pg_assert_same(true, $result['later']['read'], 'a message that came after the opening is not waited for');
+	pg_assert_same(true, $result['noMark']['read'], 'no read mark, nothing to read');
+}

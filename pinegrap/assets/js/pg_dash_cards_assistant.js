@@ -123,45 +123,110 @@
         body.appendChild(block);
     }
 
-    // The daily summary as Claude's message: the avatar beside a bubble with
-    // the kicker (when it was written) and three lines, each opening the
-    // message in its channel.
-    function summary(body, data) {
+    // A digest's lines as rows, each opening its record or the message.
+    function digestRows(rows) {
         var el = pgDash.el;
-        var part = data.summary;
-
-        if (!part || !(part.lines || []).length) {
-            return;
-        }
-
-        var chat = el("div", "pg-dash-ai-chat");
-        var avatar = el("span", "pg-dash-ai-avatar");
-        avatar.setAttribute("aria-hidden", "true");
-        avatar.appendChild(el("i", "bi bi-stars"));
-        chat.appendChild(avatar);
-
-        var bubble = el("div", "pg-dash-ai-bubble");
-        var head = el("h3", "pg-dash-rows-title", part.title);
-        if (part.when) {
-            head.appendChild(el("span", "pg-dash-ai-summary-when", " · " + part.when));
-        }
-        bubble.appendChild(head);
-
         var list = el("ul", "pg-dash-ai-summary");
-        part.lines.forEach(function (line) {
+
+        rows.forEach(function (row) {
             var item = el("li", "");
             var link = el("a", "pg-dash-ai-summary-line");
-            link.href = line.url;
-            link.appendChild(el("span", "pg-dash-ai-summary-text", line.text));
-            if (part.open) {
-                link.appendChild(el("span", "pg-dash-ai-summary-open", part.open));
-            }
+            link.href = row.url;
+            link.appendChild(el("span", "pg-dash-ai-summary-text", row.text));
             item.appendChild(link);
             list.appendChild(item);
         });
-        bubble.appendChild(list);
-        chat.appendChild(bubble);
-        body.appendChild(chat);
+
+        return list;
+    }
+
+    // The daily digest, the card's first part, as its writer's message:
+    // Pinegrap AI's picture as it is, or Claude's gradient circle, beside a
+    // bubble with the head line, the state in words and the lines (today's,
+    // or yesterday's under "Yesterday"), then "Ask about it" and "Open it".
+    // Off, to an administrator: one line and the link to the setting.
+    function digest(body, data, hub) {
+        var el = pgDash.el;
+        var part = data.digest;
+
+        if (!part) {
+            return;
+        }
+
+        if (part.state === "off") {
+            var off = el("div", "pg-dash-ai-digest-off");
+            off.appendChild(el("p", "pg-dash-ai-digest-state", part.text));
+            if (part.link && part.link.url) {
+                var on = el("a", "pg-dash-btn-sm", part.link.label);
+                on.href = part.link.url;
+                off.appendChild(on);
+            }
+            body.appendChild(off);
+            return;
+        }
+
+        var wrap = el("div", "pg-dash-ai-chat");
+        var avatar;
+
+        if (part.avatar) {
+            avatar = el("img", "pg-dash-ai-picture");
+            avatar.src = part.avatar;
+            avatar.alt = "";
+            avatar.width = 32;
+            avatar.height = 32;
+        } else {
+            avatar = el("span", "pg-dash-ai-avatar");
+            avatar.appendChild(el("i", "bi bi-stars"));
+        }
+        avatar.setAttribute("aria-hidden", "true");
+        wrap.appendChild(avatar);
+
+        var bubble = el("div", "pg-dash-ai-bubble");
+        var head = el("h3", "pg-dash-rows-title", part.title);
+        if (part.meta) {
+            head.appendChild(el("span", "pg-dash-ai-digest-meta", " · " + part.meta));
+        }
+        bubble.appendChild(head);
+
+        if (part.text) {
+            var state = el("p", "pg-dash-ai-digest-state", part.text);
+            state.setAttribute("data-tone", (part.state === "failed") ? "bad" : "");
+            bubble.appendChild(state);
+        }
+        if (part.reason) {
+            bubble.appendChild(el("p", "pg-dash-ai-digest-reason", part.reason));
+        }
+        if ((part.rows || []).length) {
+            bubble.appendChild(digestRows(part.rows));
+        }
+        if (part.earlier && (part.earlier.rows || []).length) {
+            bubble.appendChild(el("h4", "pg-dash-rows-title pg-dash-ai-digest-earlier", part.earlier.title));
+            bubble.appendChild(digestRows(part.earlier.rows));
+        }
+
+        if (part.ask || part.open) {
+            var actions = el("div", "pg-dash-ai-digest-actions");
+
+            if (part.ask) {
+                var ask = el("button", "pg-dash-btn-sm", part.ask.label);
+                ask.type = "button";
+                ask.addEventListener("click", function () {
+                    if (hub.about) {
+                        hub.about(part.ask);
+                    }
+                });
+                actions.appendChild(ask);
+            }
+            if (part.open) {
+                var open = el("a", "pg-dash-btn-sm", part.open.label);
+                open.href = part.open.url;
+                actions.appendChild(open);
+            }
+            bubble.appendChild(actions);
+        }
+
+        wrap.appendChild(bubble);
+        body.appendChild(wrap);
     }
 
     // The agent questions asked of the person, drawn only when there are
@@ -178,17 +243,16 @@
         var el = pgDash.el;
         var part = data.proposals || {};
 
-        // While Claude is not ready only proposals that wait are drawn.
-        if (!(part.chips || []).length && !part.none) {
+        // While Claude is not ready only proposals that wait are drawn;
+        // none waiting is one line, without a heading over it.
+        if (!(part.chips || []).length) {
+            if (part.none) {
+                body.appendChild(el("p", "pg-dash-card-empty", part.none));
+            }
             return;
         }
 
         body.appendChild(el("h3", "pg-dash-rows-title", part.title));
-
-        if (!(part.chips || []).length) {
-            body.appendChild(el("p", "pg-dash-card-empty", part.none));
-            return;
-        }
 
         var list = el("ul", "pg-dash-ai-chips");
         part.chips.forEach(function (chip) {
@@ -468,10 +532,13 @@
 
     // The chat box: a reply chain in the chosen assistant's channel. The
     // first line is a new message, the next ones answer it; every message
-    // answering one of the chain's joins it and shows here.
-    function chat(body, data) {
+    // answering one of the chain's joins it and shows here. "Ask about it"
+    // on the digest (hub.about) starts a chain under the digest's message,
+    // asking its writer in its channel.
+    function chat(body, data, hub) {
         var el = pgDash.el;
         var part = data.chat;
+        var digestAsk = (data.digest && data.digest.ask) ? data.digest.ask : null;
 
         if (!part) {
             return;
@@ -527,13 +594,18 @@
         // The conversation: its channel, the ids in it, the newest id read.
         var talk = null;
         var timer = 0;
+        // The digest's writer while the talk is about the digest.
+        var about = null;
 
         function chosen() {
-            return part.options[picker ? (parseInt(picker.value, 10) || 0) : 0];
+            return about || part.options[picker ? (parseInt(picker.value, 10) || 0) : 0];
         }
 
         if (picker) {
             picker.addEventListener("change", function () {
+                if (about) {
+                    forget();
+                }
                 var option = chosen();
                 ui.input.maxLength = option.max;
                 ui.say(option.note, "");
@@ -622,6 +694,7 @@
         // The box empties: no lines, no kept talk, no polling.
         function forget() {
             talk = null;
+            about = null;
             if (timer) {
                 window.clearTimeout(timer);
                 timer = 0;
@@ -639,11 +712,23 @@
             ui.input.focus();
         });
 
+        // A question about the digest: the next line answers its message.
+        hub.about = function (ask) {
+            forget();
+            about = ask;
+            talk = {key: ask.key, channel_id: ask.channel_id, root: ask.root, ids: [ask.root], last: ask.root, at: Date.now(), sent: 0, ai: ask.key === "ai", agent: false};
+            ui.input.maxLength = ask.max;
+            ui.say(ask.note, "");
+            keep();
+            ui.input.focus();
+        };
+
         // After a reload: the kept talk's last lines, read again through the
         // Workspace, which shows only what the person may still read. A page
         // of the channel is 200 messages; a busy channel takes a few.
         function restore() {
-            var found = talkUnpack(storeRead(part.store), Date.now(), part.options);
+            var options = part.options.concat(digestAsk ? [digestAsk] : []);
+            var found = talkUnpack(storeRead(part.store), Date.now(), options);
 
             if (!found) {
                 storeWrite(part.store, null);
@@ -651,11 +736,21 @@
             }
 
             var kept = found.talk;
-            var option = part.options[found.index];
+            var option = options[found.index];
+            // A talk about the digest: its message is not one of the lines.
+            var aboutKept = (found.index === part.options.length) && (kept.root === digestAsk.root);
+
+            if (found.index === part.options.length && !aboutKept) {
+                storeWrite(part.store, null);
+                return;
+            }
             var seen = [];
             var pages = 0;
 
-            if (picker) {
+            if (aboutKept) {
+                ui.input.maxLength = option.max;
+                ui.say(option.note, "");
+            } else if (picker) {
                 picker.value = String(found.index);
                 ui.input.maxLength = option.max;
                 ui.say(option.note, "");
@@ -670,6 +765,12 @@
                     return;
                 }
 
+                if (aboutKept) {
+                    chain.messages = chain.messages.filter(function (message) {
+                        return message.id !== kept.root;
+                    });
+                }
+
                 if (!chain.messages.length) {
                     storeWrite(part.store, null);
                     return;
@@ -677,6 +778,7 @@
 
                 kept.ids = chain.ids;
                 talk = kept;
+                about = aboutKept ? option : null;
 
                 chain.messages.slice(-CHAT_LINES).forEach(function (message) {
                     var text = message.mine ? (talkOwnText(message.raw, option.prefix) || plain(message.html)) : plain(message.html);
@@ -785,7 +887,11 @@
     }
 
     pgDash.renderers.ai = function (body, data) {
+        // What the digest's "Ask about it" reaches in the chat box.
+        var hub = {};
+
         headChip(body, data.chip);
+        digest(body, data, hub);
 
         // Claude not connected: the notice above what the agents bring, or
         // the offer alone when there is nothing else.
@@ -794,16 +900,15 @@
                 notice(body, data.notice);
                 questions(body, data);
                 proposals(body, data);
-                chat(body, data);
+                chat(body, data, hub);
             } else {
                 offline(body, data);
             }
         } else {
-            summary(body, data);
             questions(body, data);
             proposals(body, data);
             job(body, data);
-            chat(body, data);
+            chat(body, data, hub);
         }
 
         agentNote(body, data.agent);

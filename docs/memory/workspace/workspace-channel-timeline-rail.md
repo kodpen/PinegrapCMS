@@ -16,16 +16,16 @@ description: The conversation timeline's upright rail (RL5, #13399): 34 px, 20 p
 - A day's name stands 13 px before its day (`margin-top: -13px`, `DATE_LIFT_RAIL`); the strip starts 17 px down (`PAD_START_RAIL`, a day gap; the well 6 px) and the port's ends are square, so the first name reads whole at every zoom and in `.is-whole`. Scrolled, a cut day's name stands past the 22 px fade (`timelineDayLeft()`'s lift). #14791: it stood 7 px above the top, cut off.
 - Under 992 px: bars 6 px, a day as its hairline, no names, no zoom buttons.
 - The part on the screen is a quiet thumb behind the bars (`.ws-ctl-here`, `--pg-quiet`, inset accent line at 55 %): dragging it scrolls the conversation to the message at its top (`hooks.reach()`, `timelineReach()`, loaded messages only); a click elsewhere opens the message.
-- Counts (`hooks.marks()`, `timelineMarks()`): an accent badge at the "New" line with its count (`newLineAt()`), an amber one on a message whose open discussion has unread replies (`thread.unread`).
+- Counts (`hooks.marks()`, `timelineMarks()`): an accent badge at the "New" line with its count (`newLineAt()`) an amber one where an open discussion has unread replies (`thread.unread`); when each goes: `workspace-channel-timeline-rail-badges-read.md`.
 - The wheel moves along the rail while it is longer than the rail; else it scrolls the conversation. Up and Down step a message the rail's way (Down is newer). The card stands at the rail's left, level with the message, two lines.
-- Card chips from `hooks.chips()` (`timelineChips()`): "Discussion" and its replies on a loaded message. Corners `--pg-radius-menu`.
+- Card chips (`timelineChips()`): "Discussion" and its replies on a loaded message. Corners `--pg-radius-menu`.
 
 ## How is it switched, and what if the whole conversation fits?
 - `railSwitch()` (workspace.js): `.ws-ctl-toggle`, pressed while shown; from 992 px in `.ws-ctl-zoom`, else `.ws-ctl-toggle-float` in `.ws-composer-wrap`. Hidden: `.ws-center.ws-rail-off`, rail unmounted, thin scrollbar. Kept as `pg_ws_ctl_rail` (`on`/`off`); none kept: shown from 992 px.
 - Nothing to scroll: `.is-whole`, laid out at `timelineFitScale()`, no window, zoom disabled, kept zoom untouched; `frame()` redraws when it changes.
 
 ## What is left of the tabs-row strip?
-- The rules on `.ws-channel-card > .ws-ctl` (old holder, phone keyboard's) draw nothing and still stand in `backend.src.css` (2026-12-06): deleting them is open work.
+- The rules on `.ws-channel-card > .ws-ctl` (old holder) draw nothing and still stand in `backend.src.css`: deleting them is open work.
 
 ## How was it checked?
 - On a sandbox at 1440, 900 and 375 px, light and dark (RL5 PR); 1920 and 390 px in #13399 and #14791. `test_workspace_conversation_timeline_rail` in `tests/workspace_conversation_timeline_test.php` pins the rules.

@@ -5282,6 +5282,46 @@
         return (first === null) ? null : { id: first, count: count };
     }
 
+    // Has the reader read, in this visit, the messages the "New" line counts
+    // (newLineAt() with the same mark and upto)? seen is what is known so
+    // far ({top, end, read}): top once the first of them came on the screen,
+    // end once the last of them did; range is the first and the last message
+    // id on the screen now (or null); went is true when Go to new messages
+    // or Go to where you were mentioned was used. Read once both ends were
+    // on the screen, or Go was used, and read for the rest of the visit.
+    // Answers a new object. Pure (tests/workspace_new_line_test.php).
+    function newLineRead(seen, messages, mark, upto, range, went) {
+        var first = null;
+        var last = null;
+        var out = { top: !!(seen && seen.top), end: !!(seen && seen.end), read: !!(seen && seen.read) || !!went };
+
+        (messages || []).forEach(function (message) {
+            if ((message.id <= mark) || (message.id > upto) || message.deleted || message.mine || (message.kind === 'system')) {
+                return;
+            }
+
+            if (first === null) {
+                first = message.id;
+            }
+
+            last = message.id;
+        });
+
+        if (!(mark > 0) || (first === null)) {
+            out.read = true;
+            return out;
+        }
+
+        if (range) {
+            out.top = out.top || ((range[0] <= first) && (first <= range[1]));
+            out.end = out.end || ((range[0] <= last) && (last <= range[1]));
+        }
+
+        out.read = out.read || (out.top && out.end);
+
+        return out;
+    }
+
     // Does a scroll close the open card? Only the reader's own scroll (a
     // wheel, a touch, a scroll key or a held pointer on the scrollbar,
     // inputAt its time) of the list holding the anchor; a scroll the
@@ -14015,6 +14055,7 @@
                 if (!messageId || !self.channel || (self.channel.id !== data.channel.id)) {
                     self.readMark = data.read_mark || 0;
                     self.readMarkUpto = data.last_id || 0;
+                    self.newRead = {};
                 }
 
                 self.channel = data.channel;
@@ -15861,7 +15902,15 @@
             var out = [];
             var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore);
 
+            // The new messages' badge goes once they have been read in this
+            // visit, the way an unread count goes; the "New" line in the
+            // conversation stays. Asked on every frame of the timeline, so
+            // what is on the screen now is taken in here.
             if (fresh) {
+                self.newRead = newLineRead(self.newRead, self.messages, self.readMark, self.readMarkUpto, ((self.tab === 'messages') && self.pane) ? visibleMessages(self.pane) : null, false);
+            }
+
+            if (fresh && !self.newRead.read) {
                 out.push({ id: fresh.id, count: fresh.count, kind: 'unread' });
             }
 
@@ -17647,7 +17696,12 @@
                     // Remembered before the jump: a message not loaded opens
                     // the channel again, which draws the line anew.
                     self.catchupSeen(channelId, catchupSeenAfterGo(line, shown, seen));
+                    self.newRead = newLineRead(self.newRead, self.messages, self.readMark, self.readMarkUpto, null, true);
                     redraw();
+
+                    if (window.PGWsConversationTimeline) {
+                        window.PGWsConversationTimeline.scrolled();
+                    }
 
                     // Go to new messages: to the "New" line when it is drawn.
                     if (fresh) {
@@ -28497,6 +28551,19 @@
                         item.notices = 0;
                     }
                 });
+
+                // So do the discussion's bar under its message in the open
+                // channel and its amber badge on the timeline's rail.
+                (main.messages || []).forEach(function (item) {
+                    if (item.thread && (item.thread.id === threadId) && item.thread.unread) {
+                        item.thread.unread = 0;
+                        main.redrawMessage(item.id);
+                    }
+                });
+
+                if (window.PGWsConversationTimeline) {
+                    window.PGWsConversationTimeline.scrolled();
+                }
 
                 main.drawSide();
                 main.syncAddress();

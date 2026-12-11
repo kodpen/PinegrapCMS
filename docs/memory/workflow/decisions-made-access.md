@@ -7,7 +7,7 @@ description: Decisions list, access part: System Info behind a switch, public te
 - The security review's hand-off issues #59, #62, #67, #68, #70: the owner closed these items on 2026-09-20 by keeping the current behaviour; later rows carry their own date. The list's rules: `decisions-made.md`.
 
 ## Which doors stay open?
-- `si.php`: Owner (2026-12-11): behind the switch "Public System Info page", off by default (Administrators only); `pi.php` removed. Replaces the 2026-09-20 "public" entry (#68 items 5-6); details `platform/system-info-page.md`.
+- `si.php`: Owner (2026-12-11, `decisions-made-product-205.md`): behind the switch "Public System Info page", off by default (Administrators only); `pi.php` removed. Replaces the 2026-09-20 "public" entry (#68 items 5-6); details `platform/system-info-page.md`.
 - `test_secure_mode.php` loads no `init.php` and has no session or key gate: it has to answer while Secure Mode locks the site out, and a key would tie it to a link from the panel nobody can reach then (#70 item 8).
 - `submit_order.php`: with auto-registration on, a guest order whose billing e-mail matches an existing account is connected to that account without verification. A feature (order history); no sign-in or e-mail verification is required (#67 item 8).
 
