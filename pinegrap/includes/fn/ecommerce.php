@@ -60,6 +60,36 @@ function pg_featured_new_item_posted($post, $item)
     return is_array($post) && array_key_exists($order_field, $post) && array_key_exists($date_field, $post);
 }
 
+// The product groups each row of Edit Featured & New Items sits under, in
+// the list's order (get_items_that_can_be_featured_and_new() puts a browse
+// group's items right after it, one level deeper). The screen's search and
+// its Featured / New view show a found row together with these groups, so a
+// product listed in two groups can be told apart. The root group has no
+// boxes and is left out.
+function pg_featured_new_row_groups($items)
+{
+    $rows = array();
+    $stack = array();
+
+    foreach ((array) $items as $index => $item) {
+        if (!is_array($item)) {
+            $rows[$index] = array();
+            continue;
+        }
+
+        $level = max(0, (int) ($item['level'] ?? 0));
+        $stack = array_slice($stack, 0, $level);
+        $rows[$index] = array_values(array_filter($stack));
+
+        if (($item['type'] ?? '') === 'product group') {
+            // The root group stands in the stack as 0 so the levels line up.
+            $stack[$level] = ((int) ($item['parent_product_group_id'] ?? 0) === 0) ? 0 : (int) ($item['id'] ?? 0);
+        }
+    }
+
+    return $rows;
+}
+
 // The Summary of Edit Featured & New Items, from the rows the screen lists
 // (get_items_that_can_be_featured_and_new()): the product groups and the
 // distinct products under them, the rows featured and the rows with a New on

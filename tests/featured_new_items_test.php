@@ -28,7 +28,7 @@ function test_featured_new_items_table_is_not_a_datatable()
 
 	pg_assert_false(strpos($source, 'class="chart') !== false, 'no table.chart: DataTables would page, search and hide the form fields');
 	pg_assert_false(strpos($source, 'chart-buttons') !== false, 'no DataTables button bar');
-	pg_assert_contains('<table class="table table-hover">', $source);
+	pg_assert_contains('<table class="table table-hover pg-fn-table">', $source);
 
 	// The truncation guard must stay the form's last field.
 	pg_assert_contains('<input type="hidden" name="max_input_vars_test" value="true">' . "\n" . '                </form>', $source);
@@ -175,4 +175,64 @@ function test_featured_new_save_skips_items_not_posted()
 
 	$source = featured_new_items_source();
 	pg_assert_contains('if (!pg_featured_new_item_posted($_POST, $item)) {', $source, 'the save loop skips an item not posted');
+}
+
+// The posted field set stays what it was: each row's two boxes under the
+// names the save reads, the token, Save and the truncation guard. The search
+// and the view switch post nothing, and the script only hides rows, so a row
+// the view does not show still posts its boxes.
+function test_featured_new_items_posted_fields_unchanged()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+
+	pg_assert_same(
+		array('featured_sort_order_product_group_7', 'new_date_product_group_7'),
+		pg_featured_new_field_names(array('type' => 'product group', 'id' => 7, 'parent_product_group_id' => 1)),
+		'a group\'s boxes'
+	);
+	pg_assert_same(
+		array('featured_sort_order_product_group_7_product_42', 'new_date_product_group_7_product_42'),
+		pg_featured_new_field_names(array('type' => 'product', 'id' => 42, 'parent_product_group_id' => 7)),
+		'a product\'s boxes carry its group'
+	);
+
+	$source = featured_new_items_source();
+	pg_assert_contains('list($featured_sort_order_field_name, $new_date_field_name) = pg_featured_new_field_names($item);', $source, 'the screen names the boxes as the save reads them');
+	pg_assert_contains("'name'=>\$featured_sort_order_field_name", $source);
+	pg_assert_contains("'name'=>\$new_date_field_name", $source);
+	pg_assert_contains('name="submit_save" value="Save"', $source);
+	pg_assert_contains('get_token_field()', $source);
+
+	preg_match_all('/\sname="([a-z_]+)"/', $source, $names);
+	pg_assert_same(array('form', 'submit_save', 'max_input_vars_test'), $names[1], 'no other named field in the markup (the search box has none)');
+	pg_assert_contains('<input type="search" id="pg_fn_search" placeholder=', $source);
+
+	$script = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/featured_new_items.js');
+	pg_assert_contains('row.hidden = ', $script, 'rows are hidden');
+	foreach (array('.remove(', 'removeChild', '.disabled', 'innerHTML', 'setAttribute(\'name\'', 'removeAttribute(\'name\'') as $never) {
+		pg_assert_false(strpos($script, $never) !== false, 'the script never takes a box out of the post: ' . $never);
+	}
+}
+
+function test_featured_new_row_groups()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+
+	$items = array(
+		array('type' => 'product group', 'id' => 1, 'parent_product_group_id' => 0, 'level' => 0),
+		array('type' => 'product group', 'id' => 2, 'parent_product_group_id' => 1, 'level' => 1),
+		array('type' => 'product group', 'id' => 5, 'parent_product_group_id' => 2, 'level' => 2),
+		array('type' => 'product', 'id' => 10, 'parent_product_group_id' => 5, 'level' => 3),
+		array('type' => 'product', 'id' => 11, 'parent_product_group_id' => 2, 'level' => 2),
+		array('type' => 'product group', 'id' => 3, 'parent_product_group_id' => 1, 'level' => 1),
+		array('type' => 'product', 'id' => 10, 'parent_product_group_id' => 3, 'level' => 2),
+		array('type' => 'product', 'id' => 12, 'parent_product_group_id' => 1, 'level' => 1),
+	);
+
+	pg_assert_same(
+		array(array(), array(), array(2), array(2, 5), array(2), array(), array(3), array()),
+		pg_featured_new_row_groups($items),
+		'each row lists the groups above it, the root left out'
+	);
+	pg_assert_same(array(), pg_featured_new_row_groups(array()), 'no rows');
 }

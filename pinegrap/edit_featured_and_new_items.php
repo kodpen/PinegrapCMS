@@ -33,9 +33,18 @@ if (!$_POST) {
     $prefill = !$liveform->check_form_errors();
     
     $output_item_rows = '';
-    
+
+    // On a phone a row stacks (name over its two boxes) and the table head
+    // is hidden, so each box carries its column's name; the boxes already
+    // have their own aria-label.
+    $output_phone_label_order = '<span class="pg-field-label sm:d-none" aria-hidden="true">' . h(lang('Featured Order')) . '</span>';
+    $output_phone_label_date = '<span class="pg-field-label sm:d-none" aria-hidden="true">' . h(lang('New on Date')) . '</span>';
+
+    // The groups above each row, for the search and the Featured / New view.
+    $row_groups = pg_featured_new_row_groups($items);
+
     // loop through all items in order to output rows
-    foreach ($items as $item) {
+    foreach ($items as $item_index => $item) {
 
         // If this item is enabled, then use green color for name and short description.
         if ($item['enabled'] == 1) {
@@ -54,19 +63,14 @@ if (!$_POST) {
             $item_label = $item['name'];
             $output_name = '<strong>' . h($item['name']) . '</strong>';
             
-            // if this item is not the root product group, then prepare field names
-            if ($item['parent_product_group_id'] != 0) {
-                $featured_sort_order_field_name = 'featured_sort_order_product_group_' . $item['id'];
-                $new_date_field_name = 'new_date_product_group_' . $item['id'];
-            }
-            
         // else this item is a product, so prepare data in a different way
         } else {
             $item_label = $item['name'] . ' - ' . $item['short_description'];
             $output_name = h($item['name']) . ' - ' . h($item['short_description']);
-            $featured_sort_order_field_name = 'featured_sort_order_product_group_' . $item['parent_product_group_id'] . '_product_' . $item['id'];
-            $new_date_field_name = 'new_date_product_group_' . $item['parent_product_group_id'] . '_product_' . $item['id'];
-        }        
+        }
+
+        // The two boxes' names, the ones the save reads (the root group has none).
+        list($featured_sort_order_field_name, $new_date_field_name) = pg_featured_new_field_names($item);
         
         $output_padding = '';
         
@@ -87,16 +91,22 @@ if (!$_POST) {
         
         // if this item is not the root product group, then output fields
         if ($item['parent_product_group_id'] != 0) {
-            $output_featured_sort_order_field = $liveform->output_field(array('type'=>'text', 'class'=>'form-control text-end', 'name'=>$featured_sort_order_field_name, 'aria-label' => lang(array('string' => 'Featured Order of {var:1}', 'vars' => $item_label)), 'size'=>'5', 'style'=>'width:70px;', 'maxlength'=>'5', 'inputmode'=>'numeric','data-inputmask-alias'=>'integer','data-inputmask-placeholder'=>'0', ));
+            $output_featured_sort_order_field = $liveform->output_field(array('type'=>'text', 'class'=>'pg-input pg-input-sm text-end pg-fn-order', 'name'=>$featured_sort_order_field_name, 'aria-label' => lang(array('string' => 'Featured Order of {var:1}', 'vars' => $item_label)), 'size'=>'5', 'maxlength'=>'5', 'inputmode'=>'numeric','data-inputmask-alias'=>'integer','data-inputmask-placeholder'=>'0', 'data-pg-fn-order' => ''));
             $output_new_date_field =
-                $liveform->output_field(array('type'=>'text', 'id' => $new_date_field_name, 'name'=>$new_date_field_name, 'aria-label' => lang(array('string' => 'New on Date of {var:1}', 'vars' => $item_label)), 'size'=>'10', 'maxlength'=>'10','class'=>'form-control w-auto', 'data-pg-date' => '')) . pg_fields_script();
+                $liveform->output_field(array('type'=>'text', 'id' => $new_date_field_name, 'name'=>$new_date_field_name, 'aria-label' => lang(array('string' => 'New on Date of {var:1}', 'vars' => $item_label)), 'size'=>'10', 'maxlength'=>'10','class'=>'pg-input pg-input-sm pg-fn-date', 'data-pg-date' => '', 'data-pg-fn-new' => '')) . pg_fields_script();
         }
-        
+
+        // What the search reads, and the groups the row is shown with.
+        $output_row_data =
+            ' data-pg-fn-text="' . h(mb_strtolower((string) $item_label, 'UTF-8')) . '"'
+            . ' data-pg-fn-groups="' . h(implode(' ', $row_groups[$item_index] ?? array())) . '"'
+            . (($item['type'] == 'product group') ? ' data-pg-fn-group="' . (int) $item['id'] . '"' : '');
+
         $output_item_rows .=
-            '<tr>
+            '<tr' . $output_row_data . '>
                 <td' . $output_padding . ' class="align-middle text-break ' . $status_class . '">' . $output_name . $output_status . '</td>
-                <td class="align-middle">' . $output_featured_sort_order_field . '</td>
-                <td class="align-middle">' . $output_new_date_field . '</td>
+                <td class="align-middle">' . (($output_featured_sort_order_field !== '') ? $output_phone_label_order : '') . $output_featured_sort_order_field . '</td>
+                <td class="align-middle">' . (($output_new_date_field !== '') ? $output_phone_label_date : '') . $output_new_date_field . '</td>
             </tr>';
     }
 
@@ -156,11 +166,23 @@ if (!$_POST) {
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Items') . '
+                                    ' . h(lang('Products and groups')) . '
                                 </h2>
+                                <div class="card-body pt-0 pb-4">
+                                    <p class="form-text mt-0 mb-4" id="pg_fn_help">' . h(lang('To feature an item, type its place in Featured Order: 1 comes first. Clear the box to take it off the list.')) . '</p>
+                                    <div class="d-flex flex-wrap align-items-center gap-3">
+                                        <label class="pg-input pg-input-sm pg-fn-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" id="pg_fn_search" placeholder="' . h(lang('Find a product or group')) . '" aria-label="' . h(lang('Find a product or group')) . '" aria-controls="pg_fn_rows" autocomplete="off"></label>
+                                        <span class="pg-seg" role="group" aria-label="' . h(lang('Show')) . '">
+                                            <button type="button" class="pg-seg-item" aria-pressed="true" data-pg-fn-show="all">' . h(lang('All')) . '</button>
+                                            <button type="button" class="pg-seg-item" aria-pressed="false" data-pg-fn-show="featured">' . h(lang('Featured')) . ' <span class="pg-seg-count" data-pg-fn-count="featured">' . pg_format_number($counts['featured'], 0) . '</span></button>
+                                            <button type="button" class="pg-seg-item" aria-pressed="false" data-pg-fn-show="new">' . h(lang('New')) . ' <span class="pg-seg-count" data-pg-fn-count="new">' . pg_format_number($counts['new'], 0) . '</span></button>
+                                        </span>
+                                    </div>
+                                    <p class="form-text mt-4 mb-0" id="pg_fn_none" role="status" hidden data-pg-fn-none-search="' . h(lang('No items match your search.')) . '" data-pg-fn-none-featured="' . h(lang('No item is featured yet. Choose All and type a number in Featured Order.')) . '" data-pg-fn-none-new="' . h(lang('No item has a New on Date yet.')) . '"></p>
+                                </div>
                                 <div class="card-body p-0 position-relative">
                                     <div class="table-responsive">
-                                    <table class="table table-hover">
+                                    <table class="table table-hover pg-fn-table">
                                         <thead>
                                             <tr>
                                                 <th>' . lang('Item') . '</th>
@@ -168,7 +190,7 @@ if (!$_POST) {
                                                 <th>' . lang('New on Date') . '</th>
                                             </tr>
                                         </thead>
-                                        <tbody>' . $output_item_rows . '</tbody>
+                                        <tbody id="pg_fn_rows">' . $output_item_rows . '</tbody>
                                     </table>
                                     </div>
                                 </div>
@@ -182,8 +204,8 @@ if (!$_POST) {
                         <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
                             <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                                 <div class="container">
-                                    <div class="btn-group flex-wrap justify-content-center">
-                                        <button type="submit" id="save_button" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3" aria-hidden="true">save</span><span class="pg-btn-label">' . lang('Save') . '</span></button>
+                                    <div class="d-flex flex-wrap justify-content-center gap-3">
+                                        <button type="submit" id="save_button" name="submit_save" value="Save" class="pg-button pg-button-fill my-1"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Save')) . '</button>
                                     </div>
                                 </div>
                             </nav>
@@ -191,7 +213,8 @@ if (!$_POST) {
                     </div>
                     <input type="hidden" name="max_input_vars_test" value="true">
                 </form>
-</main>' .
+</main>
+<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/featured_new_items.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/featured_new_items.js') . '"></script>' .
     output_footer();
         
     $liveform->remove_form('edit_featured_and_new_items');
