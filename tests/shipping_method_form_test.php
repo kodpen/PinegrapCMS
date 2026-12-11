@@ -552,3 +552,88 @@ function test_shipping_method_form_errors_amount_limits()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 	pg_assert_same(4, substr_count($source, 'data-inputmask-max="\' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . \'"'), 'each amount box stops at the column\'s largest amount');
 }
+
+// The field names the form posts, read from its source: the cards reach the
+// database, so they are not drawn here. A loop's name is expanded by the
+// values its loop runs over; a name written another way fails the test, so
+// a layout change cannot drop, rename or add a posted field unseen.
+function shipping_method_form_test_posted_names()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
+
+	preg_match_all('/name="((?:[^"\']|\'[^\']*\')+)"/', $source, $matches);
+
+	$days = pg_shipping_method_form_days();
+	$rates = array('primary_weight_rate', 'secondary_weight_rate', 'item_rate');
+	$loops = array(
+		"' . \$field . '" => array_map(function ($long) {
+			return 'available_on_' . $long;
+		}, array_values($days)),
+		"' . \$field . '_cutoff_time" => array_map(function ($long) {
+			return 'available_on_' . $long . '_cutoff_time';
+		}, array_values($days)),
+		"' . \$prefix . '_' . \$short . '" => array_merge(array_map(function ($short) {
+			return 'handle_' . $short;
+		}, array_keys($days)), array_map(function ($short) {
+			return 'ship_' . $short;
+		}, array_keys($days))),
+		"' . \$rate . '" => $rates,
+		"' . \$rate . '_first_item_excluded" => array_map(function ($rate) {
+			return $rate . '_first_item_excluded';
+		}, $rates),
+		"base_rate_' . \$number . '" => array('base_rate_2', 'base_rate_3', 'base_rate_4'),
+		"base_rate_' . \$number . '_subtotal" => array('base_rate_2_subtotal', 'base_rate_3_subtotal', 'base_rate_4_subtotal'),
+	);
+
+	$names = array();
+
+	foreach ($matches[1] as $name) {
+		if (strpos($name, "'") === false) {
+			$names[] = $name;
+		} elseif (isset($loops[$name])) {
+			$names = array_merge($names, $loops[$name]);
+		} else {
+			$names[] = 'unknown: ' . $name;
+		}
+	}
+
+	// The carrier's tax number is drawn by pg_carrier_number_field().
+	$names[] = 'carrier_vkn';
+
+	$names = array_values(array_unique($names));
+	sort($names);
+
+	return $names;
+}
+
+function test_shipping_method_form_posted_names_pinned()
+{
+	$expected = array(
+		'adjust_transit', 'allowed_zones[]', 'base_rate', 'base_rate_2', 'base_rate_2_subtotal',
+		'base_rate_3', 'base_rate_3_subtotal', 'base_rate_4', 'base_rate_4_subtotal',
+		'base_transit_days', 'carrier_title', 'carrier_vkn', 'code', 'description',
+		'end_of_day', 'end_time', 'excluded_transit_dates', 'handle_days',
+		'label_link', 'label_service_code', 'name', 'po_box', 'protected',
+		'realtime_rate', 'service', 'start_time', 'status', 'stock_location_id',
+		'street_address', 'transit_on_saturday', 'transit_on_sunday', 'variable_base_rate',
+	);
+
+	foreach (array('primary_weight_rate', 'secondary_weight_rate', 'item_rate') as $rate) {
+		$expected[] = $rate;
+		$expected[] = $rate . '_first_item_excluded';
+	}
+
+	foreach (pg_shipping_method_form_days() as $short => $long) {
+		$expected[] = 'handle_' . $short;
+		$expected[] = 'ship_' . $short;
+		$expected[] = 'available_on_' . $long;
+		$expected[] = 'available_on_' . $long . '_cutoff_time';
+	}
+
+	sort($expected);
+
+	pg_assert_same($expected, shipping_method_form_test_posted_names(), 'the form posts the same field names');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	pg_assert_same(2, substr_count($source, 'name="carrier_vkn"'), 'the carrier number field posts carrier_vkn in both countries');
+}
