@@ -308,3 +308,17 @@ function test_theme_picker_css_narrow_pair_card_wraps_names()
 	pg_assert_contains('flex-wrap: wrap;', $rule);
 	pg_assert_contains('row-gap: 0;', $rule);
 }
+
+// A look or palette card three a row (the drawer, the installer's column,
+// a phone) is too narrow for names such as "Hap (tam yuvarlak)" or "Sıcak
+// Tek Renk": the name wraps instead of ending in "…" with no way to read it.
+function test_theme_picker_css_look_and_palette_names_wrap()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_theme_picker.src.css');
+	$at = strpos($css, '.pgtp-card-look .pgtp-name strong,');
+	pg_assert_true($at !== false, 'the look and palette cards have their own name rule');
+	$rule = substr($css, (int) $at, 200);
+	pg_assert_contains('.pgtp-card-pal .pgtp-name strong {', $rule);
+	pg_assert_contains('white-space: normal;', $rule);
+	pg_assert_contains('overflow-wrap: anywhere;', $rule);
+}
