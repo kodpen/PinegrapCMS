@@ -20,10 +20,10 @@ description: Skills over MCP in Claude (beta since 2026-11-24, read 2026-12-10):
 - A server can change a skill at any time and a skill can tell Claude to run code, so Claude's pages tell people to add only servers they trust.
 
 ## What does a server need?
-- MCP revision 2026-07-28 or newer over HTTP; `mcp.php` speaks it (`api-mcp-server.md`). A site serves no skill yet: plan `plans/claude-site-skills.md`, step KS1.
+- MCP revision 2026-07-28 or newer over HTTP; `mcp.php` speaks it (`api-mcp-server.md`). What the extension asks and the nine skills a site serves from 2026.11.0: `mcp-skills.md`.
 
 ## What is not known?
-- How Claude's chat treats the skills of a custom connector, plan by plan and app by app: tried on the test site in step KS4.
-- On 2026-12-10 the extension's methods and fields were read from summaries only; step KS1 reads its pages and writes `mcp-skills.md`.
+- Whether Claude's chat and Claude Code list and load the skills of a custom connector, plan by plan and app by app. The trial of 2026-12-11 on the test site reached no app, for want of a claude.ai sign-in (`claude-skills-trial.md`); step KS4 stays open.
+- Whether the organization's "Skills over MCP" switch is on: its screen was not reached either.
 
-Related: docs/memory/api/api-mcp-server.md, docs/memory/api/mcp-resources-prompts.md, docs/memory/api/claude-plugin-refusal.md, docs/memory/plans/claude-site-skills.md
+Related: docs/memory/api/claude-skills-trial.md, docs/memory/api/mcp-skills.md, docs/memory/api/api-mcp-server.md, docs/memory/api/mcp-resources-prompts.md, docs/memory/api/claude-plugin-refusal.md, docs/memory/plans/claude-site-skills.md
