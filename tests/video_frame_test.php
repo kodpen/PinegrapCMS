@@ -518,3 +518,16 @@ function test_video_frame_waits_for_a_slot()
 
 	pg_image_derivative_remove_tree($root, microtime(true) + 10);
 }
+
+// The picker's length pill sits in the lower right corner, moved left of
+// the lock only where a lock is drawn: it kept the lock's place on every
+// public file and floated 2rem off the corner.
+function test_video_picker_length_beside_the_lock_only()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_picker.js');
+
+	pg_assert_true(preg_match('/\.pg-picker-thumb\.is-ready \.pg-picker-length \{[^}]*right: 0\.35rem;/', $css) === 1, 'in the corner');
+	pg_assert_true(preg_match('/\.pg-picker-thumb\.has-lock\.is-ready \.pg-picker-length \{\s*right: 2rem;\s*\}/', $css) === 1, 'left of a lock');
+	pg_assert_true(strpos($js, "thumb.classList.add('has-lock');") !== false, 'the thumb says it holds a lock');
+}
