@@ -69,6 +69,7 @@
 - content-review.md: Content review start file: a person and a "review by" date for a page or collection record, the Content review screen, what binds it, which file holds what, what is left out [decision: decisions-made-product-10.md, decisions-made-product-65.md]
 - conversation-sums-hunt.md: Bug hunt of the sums worked out over a conversation (includes/workspace/calc.php, 2026-12-08, PR #14285): four faults fixed, what read clean, what was left
 - cookie-consent-catalogue.md: Which cookies the cookie notice lists (pg_consent_catalogue()), the conditional rows, and what a new cookie needs
+- cookie-consent-hunt.md: Cookie consent bug hunt (#15061): close label after an answer, card height on phones, right-to-left pages; what read clean
 - cookie-consent-new-cookies.md: Adding a front-end cookie or third-party tag under the cookie notice: necessary or not, pg_consent_setcookie() plus a session copy, pg_consent_catalogue(), revoke names, pg_consent_hold_scripts(). [decision: decisions-made-product-194.md]
 - cookie-consent-new-question.md: A page that asks about a category the visitor has not answered yet: allowed scripts start while it waits, closing refuses only the new category (PR #11461)
 - cookie-consent-notice.md: Cookie notice: Settings, Reject all and Accept all drawn alike, nothing pre-ticked; Consent Mode v2 default at the top of <head>, update before held scripts start; focus [decision: decisions-made-product-194.md, decisions-made-product-87.md, decisions-made-product.md]
@@ -449,6 +450,7 @@
 - vendor-api-update-file-unavailable.md: Update download: a manifest, signature or package the server did not give (not 200, empty) is told as not downloaded with its HTTP status, apart from signature_invalid and download_refused (#13076)
 - vendor-api-update.md: The Kodpen API's release check (GET /releases/latest, PR #3282): how an answer is read, what it offers, the pin the later steps read, flag and notification, screen texts [decision: decisions-made-product-5.md]
 - video-frame-facts.md: A video's frame and facts (length, size, codecs) by the host's ffmpeg (#14731): ?w=&f=webp on an MP4 or WebM in Files, data/cache/img, 404 without ffmpeg [decision: here]
+- video-frame-hunt.md: Bug hunt of the video frame (2026-12-11, #15049): frames lost to busy encode slots, a portrait tile's length pill, the picker's pill without a lock; what read clean on screen and in code
 - video-frame-lists.md: A video's frame, play mark and length in the File Manager, the picker (Workspace paperclip too) and the Artifact Canvas's video list (#14733); where the length comes from, the fallback icon
 - video-frame-upload-warning.md: The codec warning after a File Manager upload of an MP4 or WebM (#14746): facts read once within 5 s, the codecs browsers play, the warning in the answer and on the file's line, never a refusal [decision: here]
 - video-frame.md: What the host's ffmpeg adds to a video (#14731-#14746): its frame and length in Files, the pickers, the canvas and Workspace messages, a poster that follows the language, the codec warning at upload [decision: decisions-made-product-196.md]
