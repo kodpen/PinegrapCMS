@@ -110,3 +110,56 @@ function test_user_rights_ease_role_cards_post_the_role()
 	pg_assert_same(array('role=0', 'role=1', 'role=2', 'role=3'), user_rights_ease_test_fields(pg_user_role_cards(3, 0)), 'an administrator hands out every role');
 	pg_assert_same(array('role=2', 'role=3'), user_rights_ease_test_fields(pg_user_role_cards(3, 2, true)), 'a manager sees two');
 }
+
+function test_user_rights_ease_rows_sit_under_named_sections()
+{
+	$ui = user_rights_ease_test_ui();
+
+	preg_match_all('/pg-perms-section">([^<]*)<|data-pg-perm="([a-z]+)"/', $ui['rows'], $m, PREG_SET_ORDER);
+
+	$order = array();
+	foreach ($m as $hit) {
+		$order[] = ($hit[1] !== '') ? '#' . $hit[1] : $hit[2];
+	}
+
+	pg_assert_same(array(
+		'#Work on the website', 'content', 'shared', 'calendars', 'ads',
+		'#Work with contacts and visitors', 'contacts', 'visitors',
+		'#Run the store and the books', 'commerce', 'erp',
+		'#Work with the team', 'workspace',
+		'#See private pages as a visitor', 'private',
+	), $order, 'each row under the section that says what it lets the person do');
+}
+
+function test_user_rights_ease_sections_keep_build_order_within()
+{
+	$sorted = pg_user_permission_sections(array(
+		array('id' => 'a', 'section' => 'store'),
+		array('id' => 'b', 'section' => 'site'),
+		array('id' => 'c', 'section' => 'store'),
+		array('id' => 'd'),
+	));
+
+	pg_assert_same(array('b', 'd', 'a', 'c'), array_column($sorted, 'id'), 'sections in order, build order inside, no section reads as the website');
+}
+
+function test_user_rights_ease_rows_carry_their_sentence()
+{
+	$ui = user_rights_ease_test_ui();
+
+	pg_assert_contains('data-pg-perm="commerce" data-pg-says="Sees and handles orders, and edits products, shipping and tax."', $ui['rows'], 'the store row says what it lets the person do');
+	pg_assert_contains('data-pg-perm="private" data-pg-says="', $ui['rows'], 'every row carries one');
+
+	$summary = pg_user_rights_summary();
+
+	pg_assert_contains('id="pg_rights_summary" role="status"', $summary, 'the line is read out when it changes');
+	pg_assert_contains('data-pg-role-2="Reaches content, the store and settings; not the design tools."', $summary, 'a manager is said in words');
+	pg_assert_contains('data-pg-also="Also: {list}."', $summary, 'the finer rights keep the translator\'s word order');
+}
+
+function test_user_rights_ease_screens_draw_the_summary()
+{
+	foreach (array('add_user.php', 'edit_user.php', 'import_users.php') as $file) {
+		pg_assert_contains('pg_user_rights_summary()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' draws the line under the role cards');
+	}
+}

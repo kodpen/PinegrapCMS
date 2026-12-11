@@ -2617,6 +2617,7 @@
     "Orders, delivery, returns and the makers. Not answered here? Ask us from Help.": "Siparişler, teslimat, iadeler ve üreticiler. Burada yanıtı yok mu? Yardım'dan bize sorun.",
     "Orders, products and customers are handled in the control panel. The blog, the staff directory and the conversations with customers are kept here.": "Siparişler, ürünler ve müşteriler kontrol panelinde yönetilir. Blog, personel rehberi ve müşterilerle görüşmeler burada durur.",
     "Orders, products and customers are handled in the control panel. The journal, the staff directory and the conversations with customers are kept here.": "Siparişler, ürünler ve müşteriler kontrol panelinde yönetilir. Günce, personel rehberi ve müşterilerle görüşmeler burada durur.",
+    "Orders, products, shipping and tax": "Siparişler, ürünler, kargo ve vergi",
     "Orders: personal fields anonymised": "Siparişler: kişisel alanlar anonimleştirilir",
     "Orders: {var:1}": "Siparişler: {var:1}",
     "Orders: {var:1}, form entries: {var:2}": "Siparişler: {var:1}, form kayıtları: {var:2}",

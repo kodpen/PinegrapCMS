@@ -72,8 +72,12 @@ function pg_user_permission_row($group)
 			. h(lang('Select')) . '<i class="bi bi-chevron-right ms-1"></i></button>';
 	}
 
+	$output_says = !empty($group['says'])
+		? ' data-pg-says="' . h($group['says']) . '"'
+		: '';
+
 	return '
-			<div class="pg-perm" data-pg-perm="' . h($group['id']) . '">
+			<div class="pg-perm" data-pg-perm="' . h($group['id']) . '"' . $output_says . '>
 				<div class="form-field pg-perm-gate-box">
 					<div class="switch"><input class="pg-perm-gate" type="checkbox" role="switch"' . $gate_name . $gate_extra
 						. ' id="' . $gate_id . '"' . ($group['gate_on'] ? ' checked="checked"' : '') . ' /></div>
@@ -335,6 +339,8 @@ function pg_user_permission_ui($config)
 
 	$groups[] = array(
 		'id'          => 'content',
+		'section'     => 'site',
+		'says'        => lang('Edits pages, files and forms in the chosen folders.'),
 		'icon'        => 'bi-file-earmark-text',
 		'color'       => '#64b5f6',
 		'title'       => lang('Content and Forms'),
@@ -365,6 +371,8 @@ function pg_user_permission_ui($config)
 
 	$groups[] = array(
 		'id'          => 'shared',
+		'section'     => 'site',
+		'says'        => lang('Edits the chosen shared regions and menus.'),
 		'icon'        => 'bi-layout-text-window',
 		'color'       => '#ff4c87',
 		'title'       => lang('Shared Content'),
@@ -387,6 +395,8 @@ function pg_user_permission_ui($config)
 
 	$groups[] = array(
 		'id'          => 'contacts',
+		'section'     => 'people',
+		'says'        => lang('Works with the contacts of the chosen contact groups.'),
 		'icon'        => 'bi-people',
 		'color'       => '#ff8e6c',
 		'title'       => lang('Contacts and Campaigns'),
@@ -410,6 +420,8 @@ function pg_user_permission_ui($config)
 	if (isset($panels['calendars'])) {
 		$groups[] = array(
 			'id'          => 'calendars',
+			'section'     => 'site',
+			'says'        => lang('Adds events to the chosen calendars.'),
 			'icon'        => 'bi-calendar3',
 			'color'       => '#4dd0e1',
 			'title'       => lang('Calendars'),
@@ -431,6 +443,8 @@ function pg_user_permission_ui($config)
 	// Visitor reports: one column, nothing to pick.
 	$groups[] = array(
 		'id'          => 'visitors',
+		'section'     => 'people',
+		'says'        => lang('Sees the visitor reports.'),
 		'icon'        => 'bi-bar-chart',
 		'color'       => '#9aa3ab',
 		'title'       => lang('Visitor Reports'),
@@ -448,10 +462,12 @@ function pg_user_permission_ui($config)
 	if (isset($panels['commerce_switches'])) {
 		$groups[] = array(
 			'id'          => 'commerce',
+			'section'     => 'store',
+			'says'        => lang('Sees and handles orders, and edits products, shipping and tax.'),
 			'icon'        => 'bi-shop',
 			'color'       => '#b7ee78',
 			'title'       => lang('Commerce'),
-			'description' => lang('Products, shipping, tax and orders'),
+			'description' => lang('Orders, products, shipping and tax'),
 			'panel_lead'  => lang('These rights apply to the whole store; there is no per-product selection.'),
 			'gate_field'  => 'manage_ecommerce',
 			'gate_value'  => 'yes',
@@ -468,6 +484,8 @@ function pg_user_permission_ui($config)
 	if (isset($panels['commerce_switches']) && function_exists('pg_user_has_packing_column') && pg_user_has_packing_column()) {
 		$groups[] = array(
 			'id'          => 'packing',
+			'section'     => 'store',
+			'says'        => lang('Picks and packs orders, without prices or customer e-mail.'),
 			'icon'        => 'bi-box-seam',
 			'color'       => '#ffb74d',
 			'title'       => lang('Packing only'),
@@ -486,6 +504,8 @@ function pg_user_permission_ui($config)
 	if (isset($panels['erp_switches'])) {
 		$groups[] = array(
 			'id'          => 'erp',
+			'section'     => 'store',
+			'says'        => lang('Works in the ERP: accounts and invoicing.'),
 			'icon'        => 'bi-receipt',
 			'color'       => '#8fd3ff',
 			'title'       => lang('ERP'),
@@ -504,6 +524,8 @@ function pg_user_permission_ui($config)
 	if (isset($panels['workspace_switches'])) {
 		$groups[] = array(
 			'id'          => 'workspace',
+			'section'     => 'team',
+			'says'        => lang('Uses the workspace: channels, tasks and the planning board.'),
 			'icon'        => 'bi-clipboard2-check',
 			'color'       => '#9575cd',
 			'title'       => lang('Workspace'),
@@ -522,6 +544,8 @@ function pg_user_permission_ui($config)
 	if (isset($panels['ad_regions']) && (trim((string) $panels['ad_regions']) !== '')) {
 		$groups[] = array(
 			'id'          => 'ads',
+			'section'     => 'site',
+			'says'        => lang('Edits the ads in the chosen ad regions.'),
 			'icon'        => 'bi-badge-ad',
 			'color'       => '#ff4a3d',
 			'title'       => lang('Ads'),
@@ -541,6 +565,8 @@ function pg_user_permission_ui($config)
 	// Private content: view rights on folders, each with an optional expiry.
 	$groups[] = array(
 		'id'          => 'private',
+		'section'     => 'visit',
+		'says'        => lang('Views the pages and files of the chosen private folders.'),
 		'icon'        => 'bi-lock',
 		'color'       => '#e57373',
 		'title'       => lang('Private Content Access'),
@@ -558,8 +584,15 @@ function pg_user_permission_ui($config)
 
 	$output_rows   = '';
 	$output_panels = '';
+	$last_section  = '';
 
-	foreach ($groups as $group) {
+	foreach (pg_user_permission_sections($groups) as $group) {
+		if ($group['section'] !== $last_section) {
+			$output_rows .= '
+			<div class="pg-group-label pg-perms-section">' . h(pg_user_permission_section_title($group['section'])) . '</div>';
+			$last_section = $group['section'];
+		}
+
 		$output_rows   .= pg_user_permission_row($group);
 		$output_panels .= pg_user_permission_panel($group);
 	}
@@ -569,6 +602,86 @@ function pg_user_permission_ui($config)
 		'panels' => $output_panels,
 		'total'  => count($groups),
 	);
+}
+
+/**
+ * The order of the rights sections, each named by what its rights let the
+ * person do.
+ *
+ * @return array  section key => title
+ */
+function pg_user_permission_section_titles()
+{
+	return array(
+		'site'   => lang('Work on the website'),
+		'people' => lang('Work with contacts and visitors'),
+		'store'  => lang('Run the store and the books'),
+		'team'   => lang('Work with the team'),
+		'visit'  => lang('See private pages as a visitor'),
+	);
+}
+
+function pg_user_permission_section_title($section)
+{
+	$titles = pg_user_permission_section_titles();
+
+	return isset($titles[$section]) ? $titles[$section] : '';
+}
+
+/**
+ * The groups gathered under their sections, in the sections' order and in
+ * the order they were built within each. Only the order changes: every row
+ * and panel is the same markup. Pure.
+ *
+ * @param array $groups  pg_user_permission_ui()'s groups, each with 'section'
+ * @return array
+ */
+function pg_user_permission_sections($groups)
+{
+	$order  = array_flip(array_keys(pg_user_permission_section_titles()));
+	$sorted = array();
+
+	foreach (array_values($groups) as $i => $group) {
+		$section = (isset($group['section']) && isset($order[$group['section']])) ? $group['section'] : 'site';
+		$group['section'] = $section;
+		$sorted[] = array($order[$section], $i, $group);
+	}
+
+	usort($sorted, function ($a, $b) {
+		return ($a[0] !== $b[0]) ? ($a[0] - $b[0]) : ($a[1] - $b[1]);
+	});
+
+	$out = array();
+
+	foreach ($sorted as $item) {
+		$out[] = $item[2];
+	}
+
+	return $out;
+}
+
+/**
+ * The line under the role cards that says in words what the chosen role and
+ * rights add up to. Drawn empty: backend.src.js (pgUserRightsSummary())
+ * writes it from the role and the switched-on rows, whose own sentence each
+ * row carries in data-pg-says.
+ *
+ * @return string
+ */
+function pg_user_rights_summary()
+{
+	return '
+				<div class="pg-result pg-rights-summary mt-4" id="pg_rights_summary" role="status" aria-live="polite"'
+		. ' data-pg-role-0="' . h(lang('Reaches every screen and every setting.')) . '"'
+		. ' data-pg-role-1="' . h(lang('Reaches design, content, the store and settings; not the administrator\'s screens.')) . '"'
+		. ' data-pg-role-2="' . h(lang('Reaches content, the store and settings; not the design tools.')) . '"'
+		. ' data-pg-none="' . h(lang('Signs in, and reaches nothing in the panel yet: switch on the rights below.')) . '"'
+		. ' data-pg-rest="' . h(lang('Nothing else in the panel.')) . '"'
+		. ' data-pg-also="' . h(lang(array('string' => 'Also: {var:1}.', 'vars' => array('{list}')))) . '">
+					<span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><i class="bi bi-person-check"></i></span>
+					<div><span class="pg-result-title">' . h(lang('What this account can do')) . '</span>'
+		. '<span class="pg-result-line" data-pg-summary-line></span></div>
+				</div>';
 }
 
 /**

@@ -6,6 +6,7 @@ description: Permission rows in add_user/edit_user/import_users (includes/user_p
 ## How are permission sections drawn?
 - `add_user.php`, `edit_user.php` and `import_users.php` draw the permission section from one place, `includes/user_permissions.php`: `pg_user_permission_ui($config)` (rows and panels), `pg_user_role_cards()` (role cards), `pg_user_permission_everything()` (the card shown for full-access roles).
 - The full-access card's title follows the picked role (`pg_user_permission_everything_title()`, swapped by `pgUserPermissionRole()`): Administrator "This role carries every right.", Designer and Manager "This role carries every right in the areas below."
+- The rows stand under five named sections and the role card ends with the "What this account can do" line (`user-rights-ease-round.md`).
 - A screen supplies only the selection markup (`$config['panels']`): the add screen calls the generators empty, the edit screen with the user's selections.
 - Classes are in `backend.src.css`, end of file, block *Admin screen — user permission rows*: `.pg-perm*`, `.pg-role*`, `.pg-identity*`, `.pg-fact*`, `.pg-session*`.
 

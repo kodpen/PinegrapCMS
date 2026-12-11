@@ -213,7 +213,7 @@ if (!$_POST) {
                             <span class="small fw-normal fg-secondary">' . lang('Every imported user gets this role and these rights.') . '</span>
                         </div>
                         <div class="card-body">
-                            ' . pg_user_role_cards(3, $user['role'], $role_cards_disabled) . '
+                            ' . pg_user_role_cards(3, $user['role'], $role_cards_disabled) . pg_user_rights_summary() . '
                         </div>
                     </div>
 

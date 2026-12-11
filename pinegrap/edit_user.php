@@ -1265,7 +1265,7 @@ if (!$_POST) {
                                     <span class="small fw-normal fg-secondary">' . h(pg_user_form_role_hint($role_cards_disabled, $user['role'])) . '</span>
                                 </div>
                                 <div class="card-body">
-                                    ' . pg_user_role_cards($role, $user['role'], $role_cards_disabled) . '
+                                    ' . pg_user_role_cards($role, $user['role'], $role_cards_disabled) . pg_user_rights_summary() . '
                                 </div>
                             </div>
 
@@ -1293,7 +1293,7 @@ if (!$_POST) {
                                     </div>
 
                                     <hr class="border-subtle-secondary opacity-50 my-5">
-                                    <div class="text-uppercase small fw-semibold fg-secondary mb-3">' . lang('Optional') . '</div>
+                                    <div class="pg-group-label mb-3">' . lang('Optional') . '</div>
 
                                     <div class="row g-5">
                                         ' . $output_password_hint_field . '
