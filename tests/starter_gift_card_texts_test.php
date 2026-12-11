@@ -13,13 +13,15 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
 function starter_gift_card_dump($dump)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/data/backups/' . $dump . '/sql.sql');
+	return (string) file_get_contents(pg_test_starter_path($dump) . '/sql.sql');
 }
 
 // The dump line that starts with $prefix, or ''.

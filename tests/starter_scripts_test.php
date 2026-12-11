@@ -4,7 +4,7 @@
  *
  * Tests for the starter sites' theme script
  * (data/backups/english_default/files/scripts.js and its turkish_default
- * twin): its document-ready handler runs to the end whether or not the
+ * twin, kept in tests/fixtures): its document-ready handler runs to the end whether or not the
  * FlexSlider plugin loaded.
  *
  * @author      Erdal Güral (Kodpen)
@@ -12,6 +12,8 @@
  * @copyright   2017–2026 Kodpen
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
+
+require_once(__DIR__ . '/helpers/starter_dump.php');
 
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
@@ -36,7 +38,7 @@ function starter_scripts_test_run($language, $flexslider)
 		return null;
 	}
 
-	$path = PG_FUNCTIONS_DIR . '/data/backups/' . $language . '_default/files/scripts.js';
+	$path = pg_test_starter_path($language . '_default') . '/files/scripts.js';
 	$file = @tempnam(sys_get_temp_dir(), 'pgstarterjs');
 
 	if ($file === false) {

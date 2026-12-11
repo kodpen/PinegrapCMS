@@ -26,7 +26,6 @@ pinegrap/data/*
 !pinegrap/data/temp/.htaccess
 !pinegrap/data/backups/.htaccess
 !pinegrap/data/backups/english_default
-!pinegrap/data/backups/turkish_default
 
 # What .gitignore keeps out of the repository because it belongs to one
 # machine can sit next to the software too: real configuration, environment

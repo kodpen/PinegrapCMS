@@ -172,7 +172,6 @@ say "What the image took from pinegrap/data/"
 	test ! -e files/check-docker-not-in-image.txt
 	test "$(cat config.php)" = "<?php ?>"
 	test -f backups/english_default/sql.sql
-	test -f backups/turkish_default/sql.sql
 	test "$(stat -c %U .)" = "www-data"
 ' || fail "the data volume should hold the empty config.php and the starter sites, owned by www-data, and no file of the build machine's installation"
 echo "OK: only the tracked files of pinegrap/data/, owned by www-data."

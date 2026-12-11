@@ -237,6 +237,59 @@ function test_install_cli_read_starter_and_language()
 	pg_assert_same(array('PG_INSTALL_STARTER is english_default; the starter sites here are missing from data/backups.'), $read['problems'], 'no starter sites');
 }
 
+// turkish_default with no such folder is an old name: english_default with the language Turkish,
+// one note, no problem. A turkish_default folder still there is installed as it is.
+function test_install_cli_read_old_turkish_starter_name()
+{
+	$env = install_cli_test_env();
+
+	$env['PG_INSTALL_STARTER'] = 'turkish_default';
+
+	$english_only = array('english_default' => 'en');
+
+	$read = install_cli_read($env, array(), $english_only);
+
+	pg_assert_same(array(), $read['problems'], 'the run does not fail');
+	pg_assert_same('english_default', $read['fields']['install_from_folder'], 'the classic sample site');
+	pg_assert_same('english_default', $read['settings']['starter']);
+	pg_assert_same('tr', $read['fields']['default_software_language'], 'software language Turkish');
+	pg_assert_same('tr', $read['settings']['language']);
+	pg_assert_same(array('PG_INSTALL_STARTER turkish_default is an old name: english_default is installed, and its sample content is English.'), $read['notes'], 'one line');
+
+	$env['PG_INSTALL_LANGUAGE'] = 'en';
+
+	$read = install_cli_read($env, array(), $english_only);
+
+	pg_assert_same('en', $read['fields']['default_software_language'], 'PG_INSTALL_LANGUAGE wins');
+	pg_assert_same('english_default', $read['fields']['install_from_folder']);
+	pg_assert_same(1, count($read['notes']), 'the note stays');
+
+	unset($env['PG_INSTALL_LANGUAGE']);
+
+	$read = install_cli_read($env, array(), install_cli_test_starters());
+
+	pg_assert_same('turkish_default', $read['fields']['install_from_folder'], 'a folder still in data/backups');
+	pg_assert_same(array(), $read['notes'], 'no note for a folder that is there');
+
+	$read = install_cli_read($env, array(), array());
+
+	pg_assert_same(array('PG_INSTALL_STARTER is turkish_default; the starter sites here are missing from data/backups.'), $read['problems'], 'no starter sites at all');
+
+	$read = install_cli_read(install_cli_test_env(), array(), $english_only);
+
+	pg_assert_same(array(), $read['notes'], 'no note for english_default');
+	pg_assert_same('en', $read['fields']['default_software_language']);
+}
+
+// The help text names english_default alone.
+function test_install_cli_usage_names_english_default_alone()
+{
+	$usage = install_cli_usage();
+
+	pg_assert_contains('english_default', $usage);
+	pg_assert_false(strpos($usage, 'turkish_default') !== false, 'the old name is not offered');
+}
+
 // The address, the path and the web server go into the settings, as the request would carry them.
 function test_install_cli_read_address_and_server()
 {

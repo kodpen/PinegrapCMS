@@ -46,7 +46,7 @@
 #   PG_INSTALL_ADMIN_EMAIL     the administrator's e-mail address and
 #   PG_INSTALL_ADMIN_PASSWORD  password; without both nothing is installed
 #   PG_INSTALL_ADMIN_USERNAME  the administrator's username (admin)
-#   PG_INSTALL_STARTER         english_default or turkish_default
+#   PG_INSTALL_STARTER         english_default
 #                              (english_default)
 #   PG_INSTALL_LANGUAGE        en or tr (the starter site's)
 #   PG_INSTALL_HOSTNAME        the site's address (localhost:PG_HTTP_PORT)

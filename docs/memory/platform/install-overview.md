@@ -23,7 +23,7 @@ module: install_first_day
 - Touch a running site, a restored backup or the command line installation through a new-installation feature: design later, the purpose and the leftovers' removal are for new installations from the screen only.
 - Leave a new site without the pages its features need (sign-in, account, cart, checkout, search, the e-mails), whichever start is chosen.
 - Add a template or change a template file from installer work: design template plans are paused (`workflow/coordinator-no-plans.md`).
-- Show a starter folder's name (`turkish_default`, `english_default`); the language picks it (`install-five-steps.md`).
+- Show a starter folder's name (`english_default`, or a `turkish_default` a running site still has); the language picks it (`install-five-steps.md`).
 - Break the command line installation or a continued run: the form's field names, the requests and the run's stream stay as `install/index.php` checks them.
 
 ## How is a new part added?

@@ -14,6 +14,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -91,7 +93,7 @@ function test_email_campaign_web_version_missing_campaign()
 function test_email_campaign_web_version_starters_ship_no_recipient()
 {
 	foreach (array('english_default', 'turkish_default') as $dump) {
-		$sql = (string) file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/' . $dump . '/sql.sql');
+		$sql = (string) file_get_contents(pg_test_starter_path($dump) . '/sql.sql');
 
 		pg_assert_true(strpos($sql, 'CREATE TABLE `email_recipients`') !== false, $dump . ' creates the recipients table');
 		pg_assert_false(strpos($sql, 'INSERT INTO `email_recipients`') !== false, $dump . ' ships no recipient');

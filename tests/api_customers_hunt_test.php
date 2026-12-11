@@ -14,6 +14,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -40,7 +42,7 @@ function api_customers_hunt_test_db_stub()
 // The varchar widths of the contacts table in a setup SQL file, by column.
 function api_customers_hunt_test_columns($setup = 'english_default')
 {
-	$sql = (string) file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/' . $setup . '/sql.sql');
+	$sql = (string) file_get_contents(pg_test_starter_path($setup) . '/sql.sql');
 
 	if (!preg_match('/CREATE TABLE `contacts` \((.*?)\) ENGINE/s', $sql, $match)) {
 		return array();

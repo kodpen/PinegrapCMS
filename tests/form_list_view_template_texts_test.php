@@ -13,6 +13,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -56,7 +58,7 @@ function test_form_list_view_result_count_sentence()
 
 function test_turkish_starter_file_field_label()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/turkish_default/files/scripts.js');
+	$script = (string) file_get_contents(pg_test_starter_path('turkish_default') . '/files/scripts.js');
 
 	pg_assert_false(strpos($script, 'Attach a File') !== false, 'no English label on the Turkish starter site');
 	pg_assert_contains('<i class="ti-clip"></i> Dosya Ekle</span>', $script);

@@ -14,6 +14,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -27,7 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 // The varchar columns of one table in a setup SQL file, as name => width.
 function api_text_bounds_test_columns($table, $setup = 'english_default')
 {
-	$sql = (string) file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/' . $setup . '/sql.sql');
+	$sql = (string) file_get_contents(pg_test_starter_path($setup) . '/sql.sql');
 
 	if (!preg_match('/CREATE TABLE `?' . preg_quote($table, '/') . '`? \((.*?)\) ENGINE/s', $sql, $match)) {
 		return array();

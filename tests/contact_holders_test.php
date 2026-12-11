@@ -17,6 +17,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -34,7 +36,7 @@ function contact_holders_test_schema()
 	$schema = array();
 	$sources = array(
 		PG_FUNCTIONS_DIR . '/data/backups/english_default/sql.sql',
-		PG_FUNCTIONS_DIR . '/data/backups/turkish_default/sql.sql',
+		pg_test_starter_path('turkish_default') . '/sql.sql',
 	);
 	$sources = array_merge($sources, glob(PG_FUNCTIONS_DIR . '/includes/migrations/*.php'));
 

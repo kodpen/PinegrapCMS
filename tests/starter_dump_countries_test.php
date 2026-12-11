@@ -12,13 +12,15 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
 function starter_dump_countries_line($dump, $table)
 {
-	$sql = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/data/backups/' . $dump . '/sql.sql');
+	$sql = (string) file_get_contents(pg_test_starter_path($dump) . '/sql.sql');
 	$start = strpos($sql, 'INSERT INTO `' . $table . '` VALUES ');
 
 	if ($start === false) {

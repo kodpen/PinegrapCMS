@@ -14,6 +14,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -88,7 +90,7 @@ function test_lbst_script_data_names()
 function test_lbst_starting_scripts()
 {
 	foreach (array('english_default', 'turkish_default') as $site) {
-		$js = (string)file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/' . $site . '/files/scripts.js');
+		$js = (string)file_get_contents(pg_test_starter_path($site) . '/files/scripts.js');
 		$r = pg_lbs_trial_script($js);
 		pg_assert_same(1, $r['calls'], $site);
 		pg_assert_same(array(), $r['left'], $site);
@@ -191,7 +193,7 @@ function test_lbst_starting_sites_assets()
 {
 	$checked = 0;
 	foreach (array('english_default', 'turkish_default') as $site) {
-		foreach (_test_dil_starting_styles(PG_FUNCTIONS_DIR . '/data/backups/' . $site . '/sql.sql') as $id => $code) {
+		foreach (_test_dil_starting_styles(pg_test_starter_path($site) . '/sql.sql') as $id => $code) {
 			$f = pg_classic_style_frame($code, function ($name) {
 				return array('regionType' => 'common');
 			});

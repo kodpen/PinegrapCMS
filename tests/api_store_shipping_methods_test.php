@@ -13,6 +13,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -195,7 +197,7 @@ function test_api_shipping_method_pickup_keeps_no_rate_and_any_address()
 
 function test_shipping_method_services_match_the_column_and_the_picker()
 {
-	$sql = file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/turkish_default/sql.sql');
+	$sql = file_get_contents(pg_test_starter_path('turkish_default') . '/sql.sql');
 	pg_assert_true((bool) preg_match("/`service` enum\\('',([^)]*)\\)/", $sql, $match), 'the column is found');
 
 	$enum = explode(',', str_replace("'", '', $match[1]));

@@ -14,6 +14,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
@@ -26,7 +28,7 @@ function starter_defaults_source($path)
 // The dump line that starts with $prefix, or ''.
 function starter_defaults_dump_line($dump, $prefix)
 {
-	foreach (explode("\n", starter_defaults_source('data/backups/' . $dump . '/sql.sql')) as $line) {
+	foreach (explode("\n", (string) file_get_contents(pg_test_starter_path($dump, 'sql.sql'))) as $line) {
 		if (strpos($line, $prefix) === 0) {
 			return $line;
 		}
