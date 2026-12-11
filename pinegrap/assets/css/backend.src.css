@@ -39341,6 +39341,11 @@ select.pg-input {
   color: var(--pg-fg-body);
   font-weight: var(--pg-weight-strong);
 }
+/* A long word breaks inside the line rather than running past its card. */
+.pg-gather-line > .text-break {
+  min-width: 0;
+  white-space: normal;
+}
 .pg-gather-line-end {
   margin-left: auto;
   color: var(--pg-fg-body);
