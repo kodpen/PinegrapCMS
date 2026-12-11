@@ -19,6 +19,10 @@ description: Decisions made, product part 206 (2026-12-11): the command line sti
 - The help text of the command names `english_default` alone.
 - A `turkish_default` folder that is still in `data/backups` of an installation is loaded as today: the old-name rule holds only where the folder is missing.
 
+## What comes later? (owner, 2026-12-11, agent channel message 1575)
+- Owner (2026-12-11), after the vote: "tam anlamadım ama turkish_default çokta gerekli değil, bence. çözümü installatron gibi kuruculara ileride tek tık kurulum yaptıracağız. o zaman yeni tip kurulumlr yapılacak dockerda o mantıkla olabilir".
+- Architect's reading: the vote stands, as the small rule that keeps an old script running. The lasting answer is the new path (baseline, words and region, a template or "later") on the command line, which one-click installers and Docker then use. It is not planned yet and no step of `install-baseline` builds it.
+
 ## What changes for a running site?
 - Nothing: a running site is not installed again, and its own `data/backups` folders stay. A script or a Docker set-up that names `turkish_default` keeps working; the site it installs has English sample pages where it had Turkish ones.
 
