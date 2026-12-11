@@ -128,3 +128,31 @@ function test_gift_card_recipients_checked_whatever_the_accept_switch()
 	pg_assert_true(strpos($guard, 'ECOMMERCE_GIFT_CARD') === false, 'the guard does not ask for the Accept gift cards switch');
 	pg_assert_true(strpos($guard, '$is_gateway_return') !== false, 'a payment return is still left alone');
 }
+
+// The designer cart saved a recipient for every unit posted, after it had
+// lowered the line's quantity in the same post: the rows of units the line
+// no longer holds stayed, and the order screen and its printout listed
+// "Gift card (2 of 3)" with no card under it.
+function test_gift_card_recipient_unit_kept_only_inside_the_line()
+{
+	pg_assert_true(function_exists('pg_gift_card_recipient_unit_kept'), 'which units keep a recipient row has a pure helper');
+
+	if (!function_exists('pg_gift_card_recipient_unit_kept')) {
+		return;
+	}
+
+	pg_assert_true(pg_gift_card_recipient_unit_kept(1, 1), 'the one unit of a line of one');
+	pg_assert_true(pg_gift_card_recipient_unit_kept(3, 3), 'the last unit');
+	pg_assert_same(false, pg_gift_card_recipient_unit_kept(2, 1), 'a unit above a lowered quantity');
+	pg_assert_same(false, pg_gift_card_recipient_unit_kept(0, 3), 'no unit 0');
+	pg_assert_same(false, pg_gift_card_recipient_unit_kept(101, 150), 'no unit above the 100 cards a line issues');
+}
+
+function test_cart_action_trims_gift_card_recipients_to_the_quantity()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php');
+
+	pg_assert_true(strpos($source, "includes/fn/gift_card_recipients.php") !== false, 'the designer cart loads the recipient helpers');
+	pg_assert_true(preg_match_all('/pg_order_item_gift_cards_trim\(/', $source) >= 2, 'a lowered quantity and the recipient save both drop the rows above the quantity');
+	pg_assert_true(strpos($source, 'pg_gift_card_recipient_unit_kept(') !== false, 'a posted unit above the quantity is not written');
+}
