@@ -250,7 +250,14 @@
         }
 
         P.box.remove();
-        ((P.back && !P.back.disabled && this.dialog.contains(P.back)) ? P.back : this.stage).focus({ preventScroll: true });
+
+        // On a phone Present was opened from the head's menu, closed by now:
+        // its button takes the focus, which would else fall to the page.
+        var more = this.dialog.querySelector('.pg-doc-head-more-button');
+        var to = M.presentBackTo(!!(P.back && !P.back.disabled && this.dialog.contains(P.back) && P.back.getClientRects().length),
+            !!(more && more.getClientRects().length));
+
+        ((to === 'back') ? P.back : ((to === 'more') ? more : this.stage)).focus({ preventScroll: true });
     };
 
     // A key, a button or a gesture: next, prev, first, last, play (or
