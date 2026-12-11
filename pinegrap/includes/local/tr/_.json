@@ -2235,6 +2235,7 @@
     "{var:1} products of this cart quote cannot be ordered now and are left out.": "Bu sepet teklifindeki {var:1} ürün şu anda sipariş edilemediği için dışarıda bırakıldı.",
     "{var:1} products read, {var:2} suggestions ({var:3} sure).": "{var:1} ürün okundu, {var:2} öneri ({var:3} emin).",
     "{var:1} products sell well below their usual price in the last {var:2} hours": "Son {var:2} saatte {var:1} ürün olağan fiyatının çok altında satılıyor",
+    "{var:1} products shown": "{var:1} ürün gösteriliyor",
     "{var:1} products stayed because they are part of a bundle. Take them out of the bundle before deleting them.": "{var:1} ürün bir paketin parçası olduğu için silinmedi. Silmeden önce paketten çıkarın.",
     "{var:1} products were deleted.": "{var:1} ürün silindi.",
     "{var:1} products were updated": "{var:1} ürün güncellendi",

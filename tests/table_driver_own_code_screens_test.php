@@ -24,7 +24,7 @@ function test_product_group_products_table_is_plain()
 	pg_assert_contains('class="table table-hover mb-0 pg-embedded-table" data-pg-sort>', $src, 'a plain table sorted by its headings');
 	pg_assert_false((bool) preg_match('/class="chart[ "]/', $src), 'not a table.chart');
 	pg_assert_false(strpos($src, 'DataTable') !== false, 'no DataTables call');
-	pg_assert_contains('$table.children("tbody").append($rows);', $src, 'loaded rows join the table');
+	pg_assert_contains('$productsTable.children("tbody").append($rows);', $src, 'loaded rows join the table');
 	pg_assert_contains('$productsTable.on("change", "#select_all"', $src, 'Select All works without DataTables');
 	pg_assert_contains('.prop("indeterminate", (ticked > 0) && (ticked < $boxes.length))', $src, 'a part-ticked list shows the mixed state');
 }

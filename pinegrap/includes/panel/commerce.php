@@ -1054,6 +1054,15 @@ function pg_panel_get_unselected_products($request, $action)
     $offset = max(0, (int) ($request['offset'] ?? 0));
     $limit = 100;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
+
+    // A search (q) brings the first 50 matches, not a page of the list.
+    $search_sql = pg_product_group_form_search_sql($request['q'] ?? '');
+    if ($search_sql !== '') {
+        $offset = 0;
+        $limit = 50;
+    }
+
     // Get IDs of products already in this group.
     $selected_ids = db_values(
         "SELECT product FROM products_groups_xref WHERE product_group = '$product_group_id'"
@@ -1066,11 +1075,11 @@ function pg_panel_get_unselected_products($request, $action)
 
     // Products in the Recycle Bin are not offered (edit_product_group.php).
     $exclude_sql .= pg_catalog_bin_live_sql('products');
+    $exclude_sql .= $search_sql;
 
     $show_image = (bool) ECOMMERCE_SHOW_PRODUCT_IMAGES;
 
     // The same order as the first batch, so this page continues it exactly.
-    require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
     $products = db_items(
         "SELECT id, name, enabled, short_description, image_name, price
              FROM products
