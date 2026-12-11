@@ -28,6 +28,14 @@
 include('init.php');
 include_once('liveform.class.php');
 
+// The Settings drawer folds its connection fields with Site Settings' fold
+// helper, whose file holds only functions behind this gate.
+if (!defined('PG_SETTINGS_ENTRY')) {
+	define('PG_SETTINGS_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+
 // A rejected return's documents can pass post_max_size, and then PHP hands
 // over an empty post that would only draw the screen again.
 if (pg_post_body_discarded()) {
@@ -1738,6 +1746,52 @@ function mp_settings_managed_note($provider) {
 
 }
 
+// One line saying where a marketplace's credentials come from, drawn above
+// its fields; the provider's full help stays behind "How does this work?".
+// '' for a marketplace with no help.
+function mp_settings_provider_hint($provider) {
+
+	$hints = array(
+		'trendyol'    => 'Copy these from your Trendyol seller panel: Account Information › Integration Information.',
+		'ebay'        => 'Connect your eBay seller account on Connections first.',
+		'etsy'        => 'Connect your Etsy shop on Connections first.',
+		'amazon'      => 'Connect your Amazon seller account on Connections first.',
+		'tiktok_shop' => 'Connect your TikTok Shop seller account on Connections first.'
+	);
+
+	return isset($hints[$provider]) ? lang($hints[$provider]) : '';
+
+}
+
+// A marketplace's help: its one line, and the provider's full text folded
+// under "How does this work?". $id makes the fold's ids unique.
+function mp_settings_provider_help($provider, $help, $id) {
+
+	$hint = mp_settings_provider_hint($provider);
+
+	if ($help === '' && $hint === '') {
+
+		return '';
+
+	}
+
+	if ($hint === '') {
+
+		return '
+				<p class="pg-field-help mb-5">' . h(lang($help)) . '</p>';
+
+	}
+
+	return '
+				<p class="pg-field-help mb-2" id="' . h($id) . '_hint">' . h($hint) . '</p>'
+		. ($help !== '' ? '
+				<details class="mb-5">
+					<summary class="pg-field-help">' . h(lang('How does this work?')) . '</summary>
+					<p class="pg-field-help mt-2 mb-0">' . h(lang($help)) . '</p>
+				</details>' : '');
+
+}
+
 // The credential fields this provider asks for, read out of the form; a
 // remote select's answer must be among the account's $choices.
 function mp_settings_credentials_from_post($provider, $choices = array()) {
@@ -2407,7 +2461,9 @@ if ($selected) {
 		$mp_status .= '
 				<div class="alert theme-warning mt-5 mb-0">
 					<i class="bi bi-pause-circle me-1"></i>'
-					. lang('This account is paused. Nothing is sent while it is, and changes made in the meantime are not queued.') . '
+					. lang('This marketplace is off: nothing is sent, changes made meanwhile are not queued, and no orders come in.') . '
+					<div class="mt-3"><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#mp_drawer" data-mp-focus="edit_status">'
+						. h(lang('Switch it on')) . '</button></div>
 				</div>';
 
 	}
@@ -2606,7 +2662,9 @@ if ($selected) {
 
 			echo '
 			<p class="pg-text-2 text-center my-7 mb-0">'
-			. lang('No order has come in from this marketplace yet.') . '</p>';
+			. (($selected['status'] === 'active')
+				? lang('No order has come in from this marketplace yet.')
+				: lang('Orders come in once this marketplace is switched on in Settings.')) . '</p>';
 
 		} else {
 
@@ -3052,7 +3110,8 @@ foreach ($providers as $key => $meta) {
 	$is_chosen = ($key === $new_provider);
 
 	$new_fields .= '
-				<div data-mp-fields="' . h($key) . '"' . ($is_chosen ? '' : ' class="d-none"') . '>';
+				<div data-mp-fields="' . h($key) . '"' . ($is_chosen ? '' : ' class="d-none"') . '>'
+		. mp_settings_provider_help($key, isset($meta['help']) ? (string)$meta['help'] : '', 'new_' . $key . '_help');
 
 	foreach ((isset($meta['fields']) ? $meta['fields'] : array()) as $field => $field_meta) {
 
@@ -3067,13 +3126,6 @@ foreach ($providers as $key => $meta) {
 
 		$new_fields .= mp_settings_credential_field('new_' . $key, $field, $field_meta, $posted, false, !$is_chosen,
 			$is_chosen && ($mp_refused === 'create') && isset($mp_invalid[$field]));
-
-	}
-
-	if (!empty($meta['help'])) {
-
-		$new_fields .= '
-					<div class="form-text pg-mt-n2 mb-5">' . h(lang($meta['help'])) . '</div>';
 
 	}
 
@@ -3176,12 +3228,43 @@ if ($selected) {
 
 	}
 
-	if (!empty($providers[$selected['provider']]['help'])) {
+	$edit_help = mp_settings_provider_help($selected['provider'],
+		isset($providers[$selected['provider']]['help']) ? (string)$providers[$selected['provider']]['help'] : '', 'edit_provider_help');
 
-		$edit_fields .= '
-			<div class="form-text pg-mt-n2 mb-5">' . h(lang($providers[$selected['provider']]['help'])) . '</div>';
+	// The connection fields are set once and rarely changed, so they fold
+	// under one row below the switches; a refused name or credential opens it.
+	$connection_open = false;
+
+	if ($mp_refused === 'update') {
+
+		foreach (array_merge(array('name'), array_keys($provider_fields)) as $field) {
+
+			if (isset($mp_invalid[$field])) {
+
+				$connection_open = true;
+
+			}
+
+		}
 
 	}
+
+	$connection_fold = pg_settings_fold_row(array(
+		'key'  => 'mp-connection',
+		'name' => lang('Connection'),
+		'icon' => 'bi-plug',
+		'tone' => 'pg-tone-gray',
+		'line' => lang(array(
+			'string' => 'Name and {var:1} access details',
+			'vars'   => array(mp_provider_name($selected['provider']))
+		)),
+		'pill' => null,
+		'html' => '
+			<div class="form-field mb-5">
+				<label class="form-label" for="edit_name">' . lang('Name') . '</label>
+				<input type="text" class="form-control' . ((($mp_refused === 'update') && isset($mp_invalid['name'])) ? ' is-invalid" aria-invalid="true' : '') . '" id="edit_name" name="name" value="' . h($edit_name) . '" required maxlength="100">
+			</div>' . $edit_help . $edit_fields,
+	), $connection_open);
 
 	// The Pricing tab, once the repricer's tables are there. A refused save
 	// draws what was posted and opens on the tab holding the refused field.
@@ -3207,7 +3290,7 @@ if ($selected) {
 
 		$pricing_tabs = '
 			<div class="pg-seg mb-6" role="tablist" aria-label="' . h(lang('Settings')) . '">
-				<button type="button" class="pg-seg-item" role="tab" id="mp_tab_connection" aria-controls="mp_pane_connection" data-mp-tab="connection" aria-selected="' . ($pricing_open ? 'false' : 'true') . '">' . h(lang('Connection')) . '</button>
+				<button type="button" class="pg-seg-item" role="tab" id="mp_tab_connection" aria-controls="mp_pane_connection" data-mp-tab="connection" aria-selected="' . ($pricing_open ? 'false' : 'true') . '">' . h(lang('Account')) . '</button>
 				<button type="button" class="pg-seg-item" role="tab" id="mp_tab_pricing" aria-controls="mp_pane_pricing" data-mp-tab="pricing" aria-selected="' . ($pricing_open ? 'true' : 'false') . '">' . h(lang('Pricing')) . '</button>
 			</div>';
 
@@ -3230,55 +3313,58 @@ if ($selected) {
 		<div class="drawer-body">
 			' . (($mp_refused === 'update') ? $mp_form_errors : '') . $pricing_tabs . '
 			<div data-mp-pane="connection"' . ($pricing_tabs !== '' ? ' id="mp_pane_connection" role="tabpanel" aria-labelledby="mp_tab_connection"' : '') . '>
-			<fieldset class="mb-7">
-			<legend class="fs-md fw-semibold mb-4">' . lang('Connection') . '</legend>
-			<div class="form-field mb-5">
-				<label class="form-label" for="edit_name">' . lang('Name') . '</label>
-				<input type="text" class="form-control' . ((($mp_refused === 'update') && isset($mp_invalid['name'])) ? ' is-invalid" aria-invalid="true' : '') . '" id="edit_name" name="name" value="' . h($edit_name) . '" required maxlength="100">
+			<div class="pg-card-inner mb-6">
+				<div class="pg-card-inner-row">
+					<div class="flex-grow-1 min-w-0">
+						<label class="pg-list-row-title d-block" for="edit_status">' . h(lang('Switch this marketplace on')) . '</label>
+						<div class="pg-text-meta" id="edit_status_help">' . h(lang('While it is off, nothing is sent to it and no orders come in from it.')) . '</div>
+					</div>
+					<input type="checkbox" class="pg-switch" role="switch" id="edit_status" name="status" value="active" aria-describedby="edit_status_help"'
+						. ($edit['status'] === 'active' ? ' checked' : '') . '>
+				</div>
 			</div>
-			' . $edit_fields . '
-			</fieldset>
-			<fieldset class="mb-7">
-			<legend class="fs-md fw-semibold mb-4">' . lang('Stock and prices') . '</legend>
-			<div class="form-field mb-3">
-				<div class="switch"><input class="" type="checkbox" role="switch" id="edit_status" name="status" value="active"'
-					. ($edit['status'] === 'active' ? ' checked' : '') . '></div>
-				<label class="" for="edit_status">' . lang('Send changes to this marketplace') . '</label>
-			</div>
-			<div class="form-field mb-3">
-				<div class="switch"><input class="" type="checkbox" role="switch" id="edit_push_stock" name="push_stock" value="1"'
-					. (!empty($edit['push_stock']) ? ' checked' : '') . '></div>
-				<label class="" for="edit_push_stock">' . lang('Send stock') . '</label>
-			</div>
-			<div class="form-field">
-				<div class="switch"><input class="" type="checkbox" role="switch" id="edit_push_price" name="push_price" value="1"'
-					. (!empty($edit['push_price']) ? ' checked' : '') . '></div>
-				<label class="" for="edit_push_price">' . lang('Send prices') . '</label>
-			</div>
-			</fieldset>
-			<fieldset class="mb-7">
-			<legend class="fs-md fw-semibold mb-4">' . lang('Orders') . '</legend>'
+			<div class="pg-text-meta mb-2">' . h(lang('Orders')) . '</div>
+			<div class="pg-card-inner mb-6">'
 			. ($can_orders ? '
-			<div class="form-field' . ($can_approve ? ' mb-3' : '') . '">
-				<div class="switch"><input class="" type="checkbox" role="switch" id="edit_pull_orders" name="pull_orders" value="1"'
-					. (!empty($edit['pull_orders']) ? ' checked' : '') . '></div>
-				<label class="" for="edit_pull_orders">' . lang('Bring orders in from this marketplace') . '</label>
-			</div>'
+				<div class="pg-card-inner-row">
+					<div class="flex-grow-1 min-w-0">
+						<label class="pg-list-row-title d-block" for="edit_pull_orders">' . h(lang('Bring orders in from this marketplace')) . '</label>
+						<div class="pg-text-meta" id="edit_pull_orders_help">' . h(lang('New orders are read every five minutes while the marketplace is on.')) . '</div>
+					</div>
+					<input type="checkbox" class="pg-switch" role="switch" id="edit_pull_orders" name="pull_orders" value="1" aria-describedby="edit_pull_orders_help"'
+						. (!empty($edit['pull_orders']) ? ' checked' : '') . '>
+				</div>'
 			. ($can_approve ? '
-			<div class="form-field">
-				<div class="switch"><input class="" type="checkbox" role="switch" id="edit_auto_approve" name="auto_approve" value="1"'
-					. (!empty($edit['auto_approve']) ? ' checked' : '') . '></div>
-				<label class="" for="edit_auto_approve">' . lang('Accept new orders automatically') . '</label>
-				<div class="form-text">'
-					. lang('Accepting an order tells the marketplace you are preparing it, and their dispatch clock starts. Leave this off to accept them yourself.') . '</div>
-			</div>' : '') : '
-			<p class="pg-text-2 mb-0">' . h(lang(array(
-				'string' => 'Orders are not brought in from {var:1} yet.',
-				'vars'   => array(mp_provider_name($selected['provider']))
-			))) . '</p>') . '
-			</fieldset>
-			<fieldset class="mb-7">
-			<legend class="fs-md fw-semibold mb-4">' . lang('Shipping') . '</legend>'
+				<div class="pg-card-inner-row">
+					<div class="flex-grow-1 min-w-0">
+						<label class="pg-list-row-title d-block" for="edit_auto_approve">' . h(lang('Accept new orders automatically')) . '</label>
+						<div class="pg-text-meta" id="edit_auto_approve_help">'
+							. h(lang('Accepting an order tells the marketplace you are preparing it, and their dispatch clock starts. Leave this off to accept them yourself.')) . '</div>
+					</div>
+					<input type="checkbox" class="pg-switch" role="switch" id="edit_auto_approve" name="auto_approve" value="1" aria-describedby="edit_auto_approve_help"'
+						. (!empty($edit['auto_approve']) ? ' checked' : '') . '>
+				</div>' : '') : '
+				<div class="pg-card-inner-row">
+					<p class="pg-text-2 mb-0">' . h(lang(array(
+						'string' => 'Orders are not brought in from {var:1} yet.',
+						'vars'   => array(mp_provider_name($selected['provider']))
+					))) . '</p>
+				</div>') . '
+			</div>
+			<div class="pg-text-meta mb-2">' . h(lang('Stock and prices')) . '</div>
+			<div class="pg-card-inner mb-6">
+				<div class="pg-card-inner-row">
+					<label class="pg-list-row-title flex-grow-1 min-w-0" for="edit_push_stock">' . h(lang('Send stock')) . '</label>
+					<input type="checkbox" class="pg-switch" role="switch" id="edit_push_stock" name="push_stock" value="1"'
+						. (!empty($edit['push_stock']) ? ' checked' : '') . '>
+				</div>
+				<div class="pg-card-inner-row">
+					<label class="pg-list-row-title flex-grow-1 min-w-0" for="edit_push_price">' . h(lang('Send prices')) . '</label>
+					<input type="checkbox" class="pg-switch" role="switch" id="edit_push_price" name="push_price" value="1"'
+						. (!empty($edit['push_price']) ? ' checked' : '') . '>
+				</div>
+			</div>
+			<div class="pg-text-meta mb-2">' . h(lang('Shipping')) . '</div>'
 			. (!empty($providers[$selected['provider']]['shipment_template']) ? '
 			<div class="form-field mb-5">
 				<label class="form-label" for="edit_shipment_template">' . lang('Cargo template') . '</label>
@@ -3287,33 +3373,39 @@ if ($selected) {
 				<div class="form-text">'
 					. lang('The name of the cargo agreement in your marketplace store settings, copied exactly. A new listing is refused without it.') . '</div>
 			</div>' : '') . '
-			<div class="form-field">
+			<div class="form-field mb-6">
 				<label class="form-label" for="edit_preparing_day">' . lang('Days to prepare') . '</label>
 				<input type="number" class="form-control" id="edit_preparing_day" name="preparing_day" min="1" max="30" step="1" required
 					value="' . (int)$edit['preparing_day'] . '" style="max-width:110px">
 				<div class="form-text">' . lang('How long you take to hand a parcel over. It is shown to the buyer.') . '</div>
 			</div>
-			</fieldset>'
+			<div class="pg-set-fold mb-6">' . $connection_fold . '
+			</div>'
 			. ($selected_managed ? '' : '
-			<hr>
-			<p class="pg-text-2">'
+			<div class="pg-text-meta fg-danger mb-2">' . h(lang('Danger')) . '</div>
+			<div class="pg-card-inner">
+				<div class="pg-card-inner-row flex-wrap">
+					<p class="pg-text-meta flex-grow-1 min-w-0 mb-0">'
 				. (!empty($selected['credentials']['webhook_id'])
 					? h(lang(array(
 						'string' => 'Removing a marketplace deletes its product matches and its queue. Your products are not touched. Its webhook is removed from {var:1} first; nothing else is removed from the marketplace itself.',
 						'vars'   => array(mp_provider_name($selected['provider']))
 					)))
 					: lang('Removing a marketplace deletes its product matches and its queue. Your products are not touched, and nothing is removed from the marketplace itself.')) . '</p>
-			<button type="submit" class="pg-button pg-button-danger pg-button-sm" name="mp_action" value="delete"
-				formnovalidate onclick="return confirm(' . h(json_encode(lang('Remove this marketplace?'))) . ')">
-				<i class="bi bi-trash"></i>' . lang('Remove marketplace') . '</button>')
+					<button type="submit" class="pg-button pg-button-danger pg-button-sm" name="mp_action" value="delete"
+						formnovalidate onclick="return confirm(' . h(json_encode(lang('Remove this marketplace?'))) . ')">
+						<i class="bi bi-trash"></i>' . lang('Remove marketplace') . '</button>
+				</div>')
 			. (!empty($selected['credentials']['webhook_id']) ? '
-			<div class="form-field pg-text-2 mt-3">
-				<input class="check" type="checkbox" id="edit_webhook_force" name="webhook_force" value="1">
-				<label class="" for="edit_webhook_force">' . h(lang(array(
-					'string' => 'Remove the marketplace even if its webhook cannot be removed from {var:1} (then remove the webhook in the seller panel)',
-					'vars'   => array(mp_provider_name($selected['provider']))
-				))) . '</label>
-			</div>' : '') . '
+				<div class="form-field pg-text-2 pg-card-inner-row">
+					<input class="check" type="checkbox" id="edit_webhook_force" name="webhook_force" value="1">
+					<label class="" for="edit_webhook_force">' . h(lang(array(
+						'string' => 'Remove the marketplace even if its webhook cannot be removed from {var:1} (then remove the webhook in the seller panel)',
+						'vars'   => array(mp_provider_name($selected['provider']))
+					))) . '</label>
+				</div>' : '')
+			. ($selected_managed ? '' : '
+			</div>') . '
 			</div>' . $pricing_pane . '
 		</div>
 		<div class="drawer-footer border-top p-5 d-flex gap-3">
@@ -3509,6 +3601,64 @@ echo '
 			}
 
 		});
+
+		// "Switch it on" in the status column opens the drawer on the account
+		// tab with the on switch focused.
+		document.addEventListener("click", function (event) {
+
+			var lead = event.target.closest ? event.target.closest("[data-mp-focus]") : null;
+
+			if (!lead) {
+
+				return;
+
+			}
+
+			var focus = document.getElementById(lead.getAttribute("data-mp-focus"));
+
+			if (tabs.length) {
+
+				showTab("connection");
+
+			}
+
+			pgUI.ready(function () {
+
+				pgUI.on(drawer, "drawer", "shown", function () {
+
+					if (focus) {
+
+						focus.focus();
+
+					}
+
+				}, { once: true });
+
+			});
+
+		});
+
+		// The browser cannot point at a refused box in a shut fold, so Save
+		// did nothing: the fold opens first and the box is shown.
+		drawer.addEventListener("invalid", function (event) {
+
+			var item = event.target.closest ? event.target.closest(".pg-set-fold-item") : null;
+
+			if (item && !item.classList.contains("is-open") && window.pgSettingsFoldOpen) {
+
+				window.pgSettingsFoldOpen(item);
+
+			}
+
+			var pane = event.target.closest ? event.target.closest("[data-mp-pane]") : null;
+
+			if (pane && pane.hidden) {
+
+				showTab(pane.getAttribute("data-mp-pane"));
+
+			}
+
+		}, true);
 
 		// The step box ends in the currency or % as its unit is chosen.
 		drawer.addEventListener("change", function (event) {

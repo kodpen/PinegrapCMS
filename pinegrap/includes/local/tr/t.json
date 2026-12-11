@@ -11060,6 +11060,7 @@
     "This makes {var:1} new records at once. Go on?": "Bu işlem bir kerede {var:1} yeni kayıt oluşturur. Devam edilsin mi?",
     "This market no longer exists.": "Bu pazar artık yok.",
     "This marketplace does not offer that strategy: win and grow need a buybox read, which only Trendyol answers.": "Bu pazaryeri o stratejiyi sunmuyor: win ve grow buybox okuması ister, onu yalnızca Trendyol yanıtlar.",
+    "This marketplace is off: nothing is sent, changes made meanwhile are not queued, and no orders come in.": "Bu pazaryeri kapalı: hiçbir şey gönderilmez, bu sırada yapılan değişiklikler kuyruğa alınmaz ve sipariş gelmez.",
     "This match could not be found. It may have been moved or called off.": "Bu maç bulunamadı. Ertelenmiş ya da iptal edilmiş olabilir.",
     "This meeting request could not be found, or it is not yours to see.": "Bu görüşme talebi bulunamadı ya da onu görme yetkiniz yok.",
     "This meeting request was not found.": "Bu görüşme talebi bulunamadı.",
