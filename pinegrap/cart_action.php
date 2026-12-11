@@ -34,6 +34,7 @@
 include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
 
 // A body over post_max_size (a product form's file too big for the server)
 // arrives with no fields and no token: the visitor goes back to the cart and
@@ -114,6 +115,8 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
             // The files of the units the line no longer holds go with them.
             if ($q < (int)$line['quantity']) {
                 pg_pfu_drop_units_above($iid, $q);
+                // So do the gift card recipients of those units.
+                pg_order_item_gift_cards_trim($iid, $q);
             }
             // A recipient that already has an address and a shipping method
             // is charged for what it now holds.
@@ -307,8 +310,8 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     foreach ($_pg_gc_input as $iid => $by_qty) {
         // Anti-tamper: the order_item must belong to THIS order and its
         // product must actually be a gift card.
-        $owns = (int)db_value(
-            "SELECT 1 FROM order_items oi
+        $owns = db_item(
+            "SELECT oi.quantity FROM order_items oi
              INNER JOIN products p ON p.id = oi.product_id AND p.gift_card = 1
              WHERE oi.id = '" . (int)$iid . "'
                AND oi.order_id = '" . (int)$oid . "'
@@ -316,8 +319,13 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         );
         if (!$owns) continue;
 
+        // The quantity was saved above: a unit the line no longer holds
+        // (its box still posted from the page drawn before) gets no row, and
+        // a row left from before goes.
+        pg_order_item_gift_cards_trim($iid, (int)$owns['quantity']);
+
         foreach ($by_qty as $qn => $cols) {
-            if ($qn <= 0) continue;
+            if (!pg_gift_card_recipient_unit_kept($qn, (int)$owns['quantity'])) continue;
 
             // INPUT[type=date] posts "YYYY-MM-DD"; the column is a DATE.
             // A date of today or earlier means "send immediately", stored
