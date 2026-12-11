@@ -104,6 +104,36 @@ function test_mcp_skills_texts_keep_the_rules()
 
 // Every tool a text names by a backticked bare name is a real route of the
 // core or a module, so a renamed route breaks here and not in a model's
+
+// Where a text tells how to call a tool, the call does what the text says:
+// orders_list lists the oldest first unless sort is placed_desc, so a look
+// at the latest orders names it; pages_list's search is the site-search
+// flag (true or false), not a text to look for, which q is.
+function test_mcp_skills_texts_call_tools_as_they_work()
+{
+	$routes = mcp_skills_test_all_routes();
+
+	$sort = null;
+
+	foreach ($routes['orders_list']['params'] as $param) {
+		if ($param['name'] === 'sort') {
+			$sort = $param;
+		}
+	}
+
+	pg_assert_same('placed', $sort['values'][0], 'orders_list: the oldest first by default');
+
+	foreach (array('site-tour', 'orders') as $name) {
+		foreach (explode("\n", pg_mcp_skill_text($name)) as $line) {
+			if ((strpos($line, '`orders_list`') !== false) && (stripos($line, 'recent') !== false)) {
+				pg_assert_contains('placed_desc', $line, $name . ': the latest orders are asked for newest first');
+			}
+		}
+	}
+
+	pg_assert_same(0, preg_match('#`q`[^\n]*\bor `search`#', pg_mcp_skill_text('pages')), 'pages: search is no alternative to q');
+}
+
 // hands.
 function test_mcp_skills_texts_name_real_tools()
 {

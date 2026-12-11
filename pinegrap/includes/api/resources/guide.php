@@ -22,20 +22,38 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide.php');
 
 // The ids of the routes the caller's scopes cover, which decide the topics
-// listed beside start and which tools a topic's text names as callable.
+// listed beside start and which tools a topic's text names as callable. Over
+// MCP a caller the money tools are closed to (pg_mcp_caller_money_open(),
+// an OAuth connection) is told of none of them, as its tools/list holds none.
 function api_guide_route_ids() {
 
-	$scopes = api_current_scopes();
+	$money = !function_exists('pg_mcp_caller_money_open') || pg_mcp_caller_money_open();
+
+	return api_guide_route_ids_for(api_schema(), api_current_scopes(), $money);
+
+}
+
+// The ids of the routes of $schema that $scopes cover; $money false leaves
+// out every route marked 'moves_money'. Pure.
+function api_guide_route_ids_for($schema, $scopes, $money) {
 
 	$ids = array();
 
-	foreach (api_schema() as $route) {
+	foreach ($schema as $route) {
 
-		if (isset($route['id'], $route['scope']) && api_has_scope($scopes, (string)$route['scope'])) {
+		if (!isset($route['id'], $route['scope']) || !api_has_scope($scopes, (string)$route['scope'])) {
 
-			$ids[] = (string)$route['id'];
+			continue;
 
 		}
+
+		if (!$money && !empty($route['moves_money'])) {
+
+			continue;
+
+		}
+
+		$ids[] = (string)$route['id'];
 
 	}
 

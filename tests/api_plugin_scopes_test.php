@@ -130,7 +130,7 @@ function test_api_plugin_scopes_known_money_routes_are_marked()
 		'commissions.update', 'customers.credit.issue', 'customers.credit.void',
 		'customers.subscriptions.resume', 'erp.cash_transfers.create', 'erp.cheques.create',
 		'erp.cheques.step', 'erp.expenses.pay', 'erp.receipts.cancel', 'erp.receipts.create',
-		'gift_cards.create', 'gift_cards.delete', 'gift_cards.update', 'orders.create',
+		'gift_cards.create', 'gift_cards.delete', 'gift_cards.delete_post', 'gift_cards.update', 'orders.create',
 		'orders.labels.create', 'returns.update'
 	);
 
@@ -208,6 +208,33 @@ function test_api_plugin_scopes_money_closed_callers()
 	pg_assert_false(pg_mcp_money_closed(null), 'an application key keeps the till path');
 	pg_assert_false(pg_mcp_money_closed(array('id' => 4, 'oauth_client_id' => 0)), 'a team devices session keeps it');
 	pg_assert_true(pg_mcp_money_closed(array('id' => 9, 'oauth_client_id' => 3)), 'a connection by sign-in is refused it');
+}
+
+// A route that runs the handler of a marked route does the same thing under
+// another address (the POST .../delete twin of a DELETE route), so it moves
+// money too and carries the mark; else an OAuth connection is offered the
+// twin over MCP while the marked route is closed to it.
+function test_api_plugin_scopes_handler_twins_of_money_routes_are_marked()
+{
+	$routes = api_plugin_scopes_test_routes();
+
+	$money_handlers = array();
+
+	foreach ($routes as $route) {
+		if (!empty($route['moves_money']) && isset($route['handler']) && is_string($route['handler'])) {
+			$money_handlers[$route['handler']] = true;
+		}
+	}
+
+	$unmarked = array();
+
+	foreach ($routes as $route) {
+		if (empty($route['moves_money']) && isset($route['handler']) && is_string($route['handler']) && isset($money_handlers[$route['handler']])) {
+			$unmarked[] = (string) $route['id'];
+		}
+	}
+
+	pg_assert_same(array(), $unmarked, 'routes running a money handler without the mark');
 }
 
 function test_api_plugin_scopes_reads_and_chosen_writes()

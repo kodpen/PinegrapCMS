@@ -3120,6 +3120,7 @@ function api_schema() {
 			'method'  => 'POST',
 			'path'    => '/gift-cards/{id}/delete',
 			'scope'   => 'gift_cards:write',
+			'moves_money' => true,
 			'handler' => 'api_gift_cards_delete',
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),

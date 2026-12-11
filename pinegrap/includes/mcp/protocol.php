@@ -386,7 +386,7 @@ function pg_mcp_capabilities() {
 function pg_mcp_instructions() {
 
 	return 'Tools for the website ' . pg_mcp_site_name() . ' (' . pg_oauth_host() . '), run with the permissions of the person who connected. '
-		. pg_mcp_instructions_tools(function_exists('pg_mcp_is_compact') && pg_mcp_is_compact()) . ' Money is in minor units (1999 is 19.99). '
+		. pg_mcp_instructions_tools(function_exists('pg_mcp_is_compact') && pg_mcp_is_compact(), !function_exists('pg_mcp_caller_money_open') || pg_mcp_caller_money_open()) . ' Money is in minor units (1999 is 19.99). '
 		. 'Lists are paged: pass page.next_cursor back as cursor while page.has_more is true. '
 		. 'Writes that accept dry_run can be checked first with dry_run: true, which writes nothing. '
 		. 'A failed call returns the API\'s error object with a stable code and a message.'
@@ -396,12 +396,15 @@ function pg_mcp_instructions() {
 }
 
 // How the tools are reached: each listed tool on the full address; on the
-// compact one, through the four tools that stand for the rest.
-function pg_mcp_instructions_tools($compact) {
+// compact one, through the four tools that stand for the rest. $money false
+// (pg_mcp_money_open(), an OAuth connection): no tool that moves money is
+// listed, so the compact sentence says the panel does that instead.
+function pg_mcp_instructions_tools($compact, $money = true) {
 
 	if ($compact) {
 
-		return 'Each API endpoint is a tool: find it with tools_find, read it with tools_describe, run it with tools_read or tools_write; one that moves money is listed and called by its own name.';
+		return 'Each API endpoint is a tool: find it with tools_find, read it with tools_describe, run it with tools_read or tools_write; '
+			. ($money ? 'one that moves money is listed and called by its own name.' : 'moving money is left to the person, in the site\'s panel.');
 
 	}
 
