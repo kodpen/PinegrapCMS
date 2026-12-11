@@ -177,7 +177,7 @@
 - install-baseline-census-config.md: Census IB1: the starter `config` row column by column, English against Turkish install: the language-bound texts (IB3), the region values (IB4), dump settings and run state
 - install-baseline-census-run.md: Census IB1: the starter tables whose rows a site needs to run (kept by the baseline), each marked language-bound or region-bound, counts after every version (English / Turkish install)
 - install-baseline-census-sample.md: Census IB1: the starter tables that hold sample data (products, offers, contacts, calendars, orders, visitors, files, saved reports), which the baseline empties; counts English / Turkish install
-- install-baseline-census-turkish.md: Census IB1: turkish_default's rows that differ, sorted into words (IB3), region (IB4) and sample; the open question on zones, shipping methods, country names
+- install-baseline-census-turkish.md: Census IB1: turkish_default's rows that differ, sorted into words (IB3), region (IB4a, IB4b) and sample; zones, shipping methods and country names, outside the plan's first lists
 - install-baseline-census.md: Census of the starter dumps after every version has run (2026-12-11, 2026.11.0): how it was measured, the four lists and where each table went; start file of the install-baseline-census cluster
 - install-command-line.md: php install/index.php install (PR #621): a starter site from PG_INSTALL_* variables without the screen; what it refuses, output and exit status, how the screen's code runs
 - install-design-later.md: Design chosen later at installation: a "being set up" page (maintenance mode) until the first design, then open by itself; the set-up card's "Choose your design" [decision: decisions-made-product-151.md]
