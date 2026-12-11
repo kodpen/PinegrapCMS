@@ -182,6 +182,9 @@ function test_record_edit_preview_side_panel()
 	$url = record_edit_preview_cut($part, 'pictureUrl');
 	pg_assert_contains("if (/^(https?:)?\\/\\//i.test(String(name)) || String(name).charAt(0) === '/') return String(name);", $url, 'a picture kept as an address is drawn from it');
 
+	pg_assert_contains("'#pg-re-side .pg-re-rt p{margin:0 0 .5em;color:inherit}'", $part, 'a formatted text\'s words are not drawn in the panel\'s muted hint colour');
+	pg_assert_contains('color-scheme:dark', $part, 'the panel\'s date field and lists draw their own parts for its dark ground');
+
 	$off = record_edit_preview_cut($part, 'offPage');
 	pg_assert_contains('(R.spots || []).forEach(function (s) { on[s.fid] = 1; });', $off, 'a field with a frame, its alternative text included, is on the page');
 	pg_assert_contains('return fields().filter(', $off, 'in the read\'s order, the form\'s');

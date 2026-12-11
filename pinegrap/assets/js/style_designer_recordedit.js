@@ -141,7 +141,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         '.pg-re-pic.ph{background:rgba(22,27,34,.72)}' +
         'html.pg-re-side-w{padding-right:240px!important}' +
         'html.pg-re-side-w #pg-pv-hotspots{right:252px!important}' +
-        '#pg-re-side{position:fixed;z-index:2147483644;right:0;top:var(--pg-pva-h,40px);bottom:var(--pg-re-h,0px);width:240px;overflow:auto;padding:12px;background:#161b22;border-left:1px solid #30363d;color:#c9d1d9;font:12.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left;letter-spacing:normal}' +
+        '#pg-re-side{position:fixed;z-index:2147483644;right:0;top:var(--pg-pva-h,40px);bottom:var(--pg-re-h,0px);width:240px;overflow:auto;padding:12px;background:#161b22;border-left:1px solid #30363d;color:#c9d1d9;color-scheme:dark;font:12.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left;letter-spacing:normal}' +
         '#pg-re-side *{box-sizing:border-box}' +
         '#pg-re-side h2{margin:0 0 8px;font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#8c96a4}' +
         '#pg-re-side p{margin:0;color:#8b949e}' +
@@ -150,7 +150,10 @@ StyleDesigner.definePart('recordedit', function (K) {
         '.pg-re-fl.ch .pg-re-lb:after,.pg-re-fl.ch>label:after{content:"";width:7px;height:7px;border-radius:50%;background:#3ecf8e}' +
         '.pg-re-fl input[type=text],.pg-re-fl input[type=date],.pg-re-fl select,.pg-re-fl textarea,.pg-re-rt{display:block;width:100%;min-height:30px;padding:4px 8px;border-radius:7px;border:1px solid #30363d;background:#0d1117;color:#e6edf3;font:inherit}' +
         '.pg-re-fl textarea{min-height:64px;resize:vertical}' +
-        '.pg-re-rt{min-height:80px;max-height:240px;overflow:auto}.pg-re-rt p{margin:0 0 .5em}' +
+        '.pg-re-rt{min-height:80px;max-height:240px;overflow:auto}' +
+        // The panel's own lines are muted; a formatted text's paragraphs are
+        // the record's words and keep the box's colour.
+        '#pg-re-side .pg-re-rt p{margin:0 0 .5em;color:inherit}' +
         '.pg-re-fl input:focus,.pg-re-fl select:focus,.pg-re-fl textarea:focus,.pg-re-rt:focus{outline:2px solid #58a6ff;outline-offset:0}' +
         '.pg-re-fl.bad input,.pg-re-fl.bad select,.pg-re-fl.bad textarea,.pg-re-fl.bad .pg-re-rt,.pg-re-fl.bad .pg-re-cks{border-color:#f85149}' +
         '.pg-re-err{margin-top:4px;color:#ff7b72;font-size:12px}' +
