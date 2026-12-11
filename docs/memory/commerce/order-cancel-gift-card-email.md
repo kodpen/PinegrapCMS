@@ -13,7 +13,7 @@ description: A cancelled order pauses the unsent e-mail of each gift card it exp
 
 ## What does restoring the order do?
 - `pg_order_restore_gift_cards()` runs `pg_gift_card_campaign_resume_sql($gift_card_id)` for each card whose date it puts back: `paused` becomes `ready`. `start_time` is kept, so a delivery date that passed while the order was cancelled sends the e-mail at the next job run.
-- A campaign an admin paused by hand before the cancel is made ready by the restore too: the cancel leaves no mark of which pause was its own.
+- A campaign paused by hand before the cancel is also made ready by the restore; the admin pauses it again if they want (the cancel leaves no mark of which pause was its own). Architect (2026-12-12): kept as is.
 
 ## What about cards sold before the column?
 - They have 0 and match no campaign (`email_campaign_id <> 0` in both statements): they behave as before the fix. No rows are rewritten and no campaign is matched by recipient and send time.
