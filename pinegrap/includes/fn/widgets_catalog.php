@@ -923,6 +923,24 @@ function _pg_catalog_bundle_flags($bundle_values)
 }
 
 /**
+ * Whether a product is a donation whose amount the visitor types
+ * (selection_type 'donation' with no price): one press from a list would put
+ * a line of 0 in the cart, so a catalog card and a Favourites row offer no
+ * Add to Cart for it and catalog_detail.php sends such a post to the product
+ * page. A donation with a price is added as any product.
+ *
+ * @param array $row products.selection_type, price (minor units)
+ * @return bool
+ */
+function pg_catalog_product_open_amount($row)
+{
+    $type = isset($row['selection_type']) ? (string)$row['selection_type'] : '';
+    $price = isset($row['price']) ? (int)round((float)$row['price']) : 0;
+
+    return ($type === 'donation') && ($price <= 0);
+}
+
+/**
  * Card HTML without its add-to-cart buttons (the bound catalog_add_to_cart
  * button, data-pg-catalog-atc). A group row is not put in the cart: the
  * visitor opens a product first, so every group row loses the button.
@@ -2040,6 +2058,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                  products.short_description, products.full_description,
                  products.details,
                  products.price, products.image_name, products.timestamp,
+                 products.selection_type,
                  products.inventory, products.inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
@@ -2435,11 +2454,14 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // accept add-to-cart actions. Two cases:
         //   1. PRODUCT is out of stock (`$out_of_stock` is set above per
         //      row from products.inventory + inventory_quantity + backorder)
+        //   2. PRODUCT is a donation whose amount the visitor types
+        //      (pg_catalog_product_open_amount()): the card's link leads to
+        //      the product page, where the amount is entered
         // (Group rows are handled in the SEPARATE group rendering loop;
         // they never carry catalog_add_to_cart markers because group
         // values omit the bindable button. Browse-type group hide is
         // enforced in that loop.)
-        if (!empty($out_of_stock)
+        if ((!empty($out_of_stock) || pg_catalog_product_open_amount($p))
             && strpos($rendered, 'data-pg-catalog-atc="1"') !== false) {
             // Drop the entire <button …data-pg-catalog-atc="1"…>…</button>
             // element. We're not stripping the wrapping form (it's added

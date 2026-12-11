@@ -35,6 +35,7 @@ pg_liveform_single_values($liveform, array('product_id', 'quantity', 'ship_to', 
 $query =
     "SELECT
         name,
+        address_name,
         enabled,
         short_description,
         selection_type,
@@ -57,6 +58,7 @@ if (mysqli_num_rows($result) == 0) {
 $row = mysqli_fetch_assoc($result);
 
 $name = $row['name'];
+$address_name = $row['address_name'];
 $enabled = $row['enabled'];
 $short_description = $row['short_description'];
 $selection_type = $row['selection_type'];
@@ -168,6 +170,26 @@ if ($selection_type == 'donation') {
     pg_market_cart_sync();
     $product_id = (int) $liveform->get_field_value('product_id');
     $donation_amount = pg_market_cart_price($price, $product_id) * $actual_quantity;
+
+    // A donation whose amount the visitor types has no price, so its amount
+    // comes out 0 here: no line is written. A list offers no button for it
+    // (pg_catalog_product_open_amount()), so the post comes from an old
+    // cached page or by hand; the visitor is sent to the product page, where
+    // the amount is entered, else back where they came from.
+    if ($donation_amount <= 0) {
+        $_detail_page = function_exists('pg_sw_catalog_detail_page_name') ? (string) pg_sw_catalog_detail_page_name(0) : '';
+        $_address = trim((string) $address_name);
+
+        if ($_detail_page !== '' && $_address !== '') {
+            $_to = PATH . encode_url_path($_detail_page) . '/' . encode_url_path($_address);
+        } else {
+            $_to = pg_safe_redirect_path($liveform->get_field_value('current_url'));
+        }
+
+        header('Location: ' . URL_SCHEME . HOSTNAME . $_to);
+        $liveform->remove_form();
+        exit();
+    }
     
 // else product is not a donation, so just prepare quantity
 } else {
