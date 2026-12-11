@@ -245,7 +245,7 @@ if ($fs['touchpoint'] === 'periodic') {
     $delay = pg_feedback_delay_split($fs['delay_minutes']);
     $fs_filter .= '<div class="col-12 md:col-6"><label class="pg-field-label" for="fs_delay">' . h(lang('Delay')) . '</label><div class="d-flex gap-2">'
         . '<input type="number" class="pg-input" id="fs_delay" name="delay_amount" min="0" max="2160" value="' . $delay['amount'] . '" aria-describedby="fs_delay_help">'
-        . '<select class="pg-input w-auto" name="delay_unit" aria-label="' . h(lang('Unit')) . '"><option value="hours">' . h(lang('hours')) . '</option><option value="days"' . (($delay['unit'] === 'days') ? ' selected' : '') . '>' . h(lang('days')) . '</option></select></div>'
+        . '<select class="pg-input w-auto flex-shrink-0" name="delay_unit" aria-label="' . h(lang('Unit')) . '"><option value="hours">' . h(lang('hours')) . '</option><option value="days"' . (($delay['unit'] === 'days') ? ' selected' : '') . '>' . h(lang('days')) . '</option></select></div>'
         . '<div class="pg-field-help" id="fs_delay_help">' . h(lang('Sent between 09:00 and 20:00, site time.')) . '</div></div>';
 }
 

@@ -42,3 +42,19 @@ function test_messages_surveys_edit_preview_box()
 
 	pg_assert_contains('<div class="pg-card-inner p-4 overflow-x-auto" data-bs-theme="light" style="color-scheme:light;background:var(--pg-surface-1)" aria-hidden="true">\' . $fs_previews', $source, 'light, and scrolls in its box');
 }
+
+// The delay's unit shrank beside the number to "s…" / "g…".
+function test_messages_surveys_edit_delay_unit_whole()
+{
+	$source = messages_surveys_screen_test_source('edit_feedback_survey.php');
+
+	pg_assert_contains('<select class="pg-input w-auto flex-shrink-0" name="delay_unit"', $source, 'the unit keeps its width');
+}
+
+// The empty list's card had no padding: its sentence touched the border.
+function test_messages_surveys_empty_card_padded()
+{
+	$source = messages_surveys_screen_test_source('messages_surveys.php');
+
+	pg_assert_contains('<div class="pg-card p-5 mb-5"><p class="pg-text-2">', $source, 'padded like the edit cards');
+}
