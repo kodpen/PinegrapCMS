@@ -156,6 +156,28 @@ function test_subscription_resume_moves_a_passed_charge_date()
 	pg_assert_false(isset(pg_subscription_transition_fields($past_due, 'active', $now)['next_charge_at']), 'a paid retry is not a resume: the renewal sets its date');
 }
 
+// A line that started later is charged on its start date's series, not the
+// order day's (pg_subscription_renewal_plan()): a resume must land on that
+// series too, or the customer is charged on the order day's date and again
+// on the start date's a few days later.
+function test_subscription_resume_keeps_a_later_start_series()
+{
+	$created = mktime(12, 0, 0, 1, 3, 2027);
+	$now = mktime(12, 0, 0, 3, 25, 2027);
+	$paused = array('status' => 'paused', 'retry_count' => '0', 'period' => 'monthly', 'created_at' => (string) $created,
+		'next_charge_at' => (string) mktime(0, 0, 0, 2, 20, 2027), 'recurring_start_date' => '2027-01-20');
+
+	$resumed = pg_subscription_transition_fields($paused, 'active', $now);
+	pg_assert_same(mktime(0, 0, 0, 4, 20, 2027), $resumed['next_charge_at'], 'resumed 25 March: next charge 20 April, the start date series');
+
+	$plan = pg_subscription_renewal_plan(array('status' => 'active', 'period' => 'monthly', 'created_at' => (string) $created), 'paid', array(), $resumed['next_charge_at'], array('recurring_start_date' => '2027-01-20'));
+	pg_assert_same(mktime(0, 0, 0, 5, 20, 2027), $plan['fields']['next_charge_at'], 'the renewal on that date moves one period, never a second charge in the month');
+
+	$today_start = $paused;
+	$today_start['recurring_start_date'] = '2027-01-03';
+	pg_assert_same(pg_subscription_renewal_next_at($created, 'monthly', $now), pg_subscription_transition_fields($today_start, 'active', $now)['next_charge_at'], 'a line started on the order day keeps the order day series');
+}
+
 function test_subscription_event_dedupe_only_by_webhook_id()
 {
 	$store = pg_subscription_event_row(5, 'renewed', 900, 17688, '', 'Charged', 1900000000);

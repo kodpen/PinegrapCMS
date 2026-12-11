@@ -557,7 +557,10 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
             // only once the customer opened this.
             $html .= '<details class="pg-sw-subscription-cancel"><summary class="btn btn-sm btn-outline-danger">' . h(lang('Cancel subscription')) . '</summary>'
                 . '<form method="post" action="' . h($action_url) . '" class="mt-2">' . $fields
-                . '<p class="small mb-2">' . h(((string) $row['status'] === 'active')
+                // A past_due row has no paid period left and ends at the
+                // next job run; an active or paused one runs until its next
+                // charge date (pg_subscription_cancelled_is_over()).
+                . '<p class="small mb-2">' . h(((string) $row['status'] !== 'past_due')
                     ? lang('No further charges will be made. The subscription runs until the end of the period already paid.')
                     : lang('No further charges will be made and the subscription ends.')) . '</p>'
                 . '<button type="submit" class="btn btn-sm btn-danger">' . h(lang('Yes, cancel')) . '</button>'
