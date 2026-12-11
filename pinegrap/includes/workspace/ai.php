@@ -2590,11 +2590,11 @@ function ws_ai_log_answered($channel)
  *
  * @param array  $row
  * @param string $reason
+ * @return bool whether this call closed it (false: it was closed already)
  */
 function ws_ai_finish_fail($row, $reason)
 {
     $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $reason), 0, 250));
-    $reply_id = 0;
     $channel = ((int) ($row['note_id'] ?? 0) > 0) ? null : ws_channel($row['channel_id']);
 
     // Written the way an answer is (ws_ai_deliver()): where whoever answers
@@ -2614,20 +2614,25 @@ function ws_ai_finish_fail($row, $reason)
         ? ws_assistant_writer(ws_ai_owner(), ws_ai_viewer((int) $row['requested_by']), $channel)
         : null;
 
-    if ($writer) {
+    // Closed before the reason is written: a fail racing an answer, a
+    // person's Cancel, the day's expiry, a clear or another fail writes no
+    // second line.
+    db("UPDATE ws_ai_requests SET status = 'failed', error = '" . e($reason) . "', reply_message_id = 0,
+            answered_at = '" . time() . "', ai_state = NULL
+        WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
+
+    $closed = (mysqli_affected_rows(db::$con) > 0);
+
+    if ($closed && $writer) {
         $sent = ws_message_send($writer, $channel, '<@user:' . (int) $row['requested_by'] . '> ' . $reason, array(
             'parent_id' => (int) $row['message_id'],
             'app_id'    => (int) $app['id'],
         ));
 
-        $reply_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
+        if ($sent['ok']) {
+            db("UPDATE ws_ai_requests SET reply_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . (int) $row['id'] . "'");
+        }
     }
-
-    db("UPDATE ws_ai_requests SET status = 'failed', error = '" . e($reason) . "', reply_message_id = '" . $reply_id . "',
-            answered_at = '" . time() . "', ai_state = NULL
-        WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
-
-    $closed = (mysqli_affected_rows(db::$con) > 0);
 
     // A request from the Page Design Studio keeps its transcript for "Go on".
     if ($closed && ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
@@ -2654,6 +2659,8 @@ function ws_ai_finish_fail($row, $reason)
     if (function_exists('ws_step_agent_request_closed')) {
         ws_step_agent_request_closed((int) $row['id']);
     }
+
+    return $closed;
 }
 
 /**
