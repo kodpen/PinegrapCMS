@@ -128,7 +128,12 @@ function test_workspace_composer_round_phone_is_one_row()
 	$field = workspace_composer_round_test_rule($phone, '.ws-composer.pg-round:not(.is-expanded) > :is(.ws-rich, textarea)');
 	pg_assert_true($field !== null && strpos($field, 'border-radius: calc(var(--pg-icon-button-touch) / 2)') !== false, 'the field is a pill as high as the round buttons');
 
-	$hide = workspace_composer_round_test_rule($phone, '.ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > :not(.ws-send, .ws-send-group, .ws-voice-mic, .ws-composer-meter, .visually-hidden)');
+	$hint = workspace_composer_round_test_rule($phone, '.ws-composer.pg-round:not(.is-expanded) > .ws-rich.is-empty::before');
+	pg_assert_true($hint !== null && strpos($hint, 'max-width: calc(100% - 1.8rem)') !== false, 'the placeholder stops inside the pill\'s padding, so a long channel name draws no horizontal scrollbar');
+	$field_padding = strpos((string) $field, 'padding: .5rem .9rem') !== false;
+	pg_assert_true($field_padding, 'the pill\'s side padding is .9rem, which the placeholder\'s width takes off twice');
+
+	$hide = workspace_composer_round_test_rule($phone,'.ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > :not(.ws-send, .ws-send-group, .ws-voice-mic, .ws-composer-meter, .visually-hidden)');
 	pg_assert_true($hide !== null && strpos($hide, 'display: none') !== false, 'the other tools wait in the sheet; Send, the microphone and the count stay');
 
 	$expanded = workspace_composer_round_test_rule($phone, '.ws-composer.pg-round:not(.is-expanded) > .ws-composer-plus');

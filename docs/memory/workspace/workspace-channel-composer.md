@@ -9,13 +9,14 @@ description: The channel's writing box in the rounder look (RL4): round tools an
 - The hint span stays empty; the expanded box writes its "Ctrl+Enter to send" there (`workspace_editor.js` `expanded()`). Bold, italic, lists and undo (`.ws-composer-format`) show only in the expanded box ("Aa"); the bar over a selection still formats everywhere.
 
 ## What do the paperclip and Insert hold?
-- The paperclip holds files only: "From this device", "From the file manager"; without the file manager (`CFG.library`) a click picks a file. Owner (2026-12-04, `workflow/decisions-made-workspace-56.md`); OT4 took the note, sheet and document makers out. Test `tests/workspace_table_window_js_test.php`.
+- The paperclip holds files only: "From this device", "From the file manager"; without the file manager (`CFG.library`) a click picks a file. Owner (2026-12-04, `workflow/decisions-made-workspace-56.md`). Test `tests/workspace_table_window_js_test.php`.
 - A note or a Word file: Insert's "Document" (`channel-note-send-as-word.md`); a table or an Excel file: Insert's "Table" (`channel-table-window.md`).
 
 ## What is it under 576 px?
 - One row (R1 lines 10-12, owner 2026-12-04, `workflow/decisions-made-workspace-54.md`): a round "+" (`.ws-composer-plus`, 40 px), the pill field with its hint (corner `calc(var(--pg-icon-button-touch) / 2)`), then the microphone, or Send (with its clock) once there is text. A grid; the tools row is `display: contents` and shows only Send, the microphone and the count.
 - "+" opens `toolsSheet()`: a `drawer drawer-bottom` (`.ws-tools-sheet`, top corners `--pg-radius-bottom-sheet`) of worded lines: Attach a file, Mention someone, Tag a record, Insert an emoji, Insert, New canvas, Slash commands, Format (Aa), Rewrite with AI when shown. A line runs its tool after the sheet has closed; a tool's menu stands by "+" (`shownTool()`).
 - With Aa on (`.ws-composer.is-expanded`) the box is the 576-768 px layout: field on top, every tool and the marks under it, the icon buttons 30 px so the row fits 375 px.
+- The placeholder (`.ws-rich.is-empty::before`) is capped to `calc(100% - 1.8rem)`, the pill's two .9rem paddings: with the shared `- .5rem` a long channel name overflowed and drew a horizontal scrollbar under an empty box (#15040).
 - Test: `tests/workspace_composer_round_test.php`.
 
 ## What is it from 576 to 768 px?
@@ -27,6 +28,6 @@ description: The channel's writing box in the rounder look (RL4): round tools an
 - A touch screen shows no "Ctrl+Enter to send": it sends with the button (`enterSends()`, #13263).
 
 ## Why?
-- Owner (2026-10-31, `workflow/decisions-made-workspace-5.md`): on a phone the box rides on the keyboard and the messages keep the screen.
+- Owner (2026-10-31, `workflow/decisions-made-workspace-5.md`): on a phone the box rides on the keyboard, the messages keep the screen.
 
 Related: docs/memory/workspace/workspace-composer-touch.md, docs/memory/workspace/workspace-composer-menu-follow.md, docs/memory/ui/look-rounder-tokens.md
