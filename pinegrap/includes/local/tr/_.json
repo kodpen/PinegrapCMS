@@ -641,6 +641,8 @@
     "{1} requests are waiting": "{1} istek bekliyor",
     "{1} scenes": "{1} sahne",
     "{1} steps · {2}": "{1} adım · {2}",
+    "{agent} can change pages now.": "{agent} artık sayfaları değiştirebilir.",
+    "{agent}: {why}": "{agent}: {why}",
     "{applied} applied, {waiting} waiting": "{applied} uygulandı, {waiting} bekliyor",
     "{before} → {after}": "{before} → {after}",
     "{codec} 128 kbps": "{codec} 128 kbps",

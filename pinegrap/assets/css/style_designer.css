@@ -8821,6 +8821,9 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-agent:hover, .sd-ai-agent:focus-visible { outline: 0; background: color-mix(in srgb, var(--sd-text) 6%, transparent); }
 .sd-ai-agent .sd-ai-agent-on { margin-left: auto; color: var(--sd-accent); }
 .sd-ai-agent[disabled] { opacity: .45; cursor: not-allowed; }
+.sd-ai-agent-held { height: auto; min-height: 32px; padding-block: 6px; }
+.sd-ai-agent-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sd-ai-agent-why { color: var(--sd-text-muted); font-size: 11px; line-height: 1.35; white-space: normal; }
 .sd-ai-send {
     flex: none; width: 30px; height: 30px; padding: 0; display: grid; place-items: center;
     border: 0; border-radius: 50%; background: var(--sd-accent-strong); color: var(--sd-on-accent);
