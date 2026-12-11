@@ -188,6 +188,7 @@
 - decisions-made-product-205.md: Decisions made, product part 205 (2026-12-11): the System Info page si.php goes behind a switch that is off by default, pi.php is removed, Security Scan reports the switch left on as critical
 - decisions-made-product-206.md: Decisions made, product part 206 (2026-12-11): the command line still takes PG_INSTALL_STARTER=turkish_default once the folder has left the package, and installs the classic sample site in Turkish
 - decisions-made-product-207.md: Decisions made, product part 207 (2026-12-11): an assistant held back by a permission its application lacks says so where it is chosen and gets the permission there on a person's yes
+- decisions-made-product-208.md: Decisions made, product part 208 (2026-12-11): the accountant gets a screen of their own and is invited from there; which features of another invoice tool are taken
 - decisions-made-product-21.md: Decisions list, product part 21 (2026-11-03 on): clearing the performance log, the Migration screen, panel transitions, the panel back/forward cache, WebP behind an unconfirmed CDN
 - decisions-made-product-22.md: Decisions list, product part 22 (2026-11-01 evening on): the panel's own table driver replacing DataTables
 - decisions-made-product-23.md: Decisions list, product part 23 (2026-11-03 on): page cache copies under an experiment and audience conditions, designer page links by id outside widgets, the classic styles' bulk run
