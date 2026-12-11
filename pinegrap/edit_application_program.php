@@ -976,6 +976,12 @@ if ($ap_view === 'report') {
         return ($value === null) ? '<span class="pg-text-meta">—</span>' : h(number_format((float) $value, 2));
     };
     $ap_table = function ($label, array $head, $rows, $empty) {
+        // With no rows the words stand under the card's title: in a cell
+        // spanning a table wider than a phone they were drawn off screen.
+        if ($rows === '') {
+            return '<p class="pg-text-meta px-5 pb-5 mb-0">' . h($empty) . '</p>';
+        }
+
         $cells = '';
 
         foreach ($head as $i => $title) {
@@ -983,7 +989,7 @@ if ($ap_view === 'report') {
         }
 
         return '<div class="table-responsive"><table class="table align-middle mt-0 mb-0" aria-label="' . h($label) . '"><thead><tr>' . $cells . '</tr></thead><tbody>'
-            . (($rows !== '') ? $rows : '<tr><td colspan="' . count($head) . '" class="text-center pg-text-meta py-7">' . h($empty) . '</td></tr>') . '</tbody></table></div>';
+            . $rows . '</tbody></table></div>';
     };
     $ap_card = function ($id, $title, $line, $body) {
         return '<section class="pg-card p-0 mb-5" aria-labelledby="' . $id . '"><div class="p-5 pb-3"><h2 class="pg-title-section mb-0" id="' . $id . '">' . h($title) . '</h2><p class="pg-card-sub mb-0">' . h($line) . '</p></div>' . $body . '</section>';
