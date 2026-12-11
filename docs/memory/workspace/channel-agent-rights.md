@@ -11,7 +11,6 @@ description: Who adds, changes or removes a channel's agents ("Agents in this ch
 
 ## What leaves the site with a request?
 - An application agent's brief holds the waking message and the channel's memory (`ws_agent_brief()`); a model assistant's briefing goes to its provider (`ws_ai_briefing()`).
-- `GET /workspace/agent-requests/{id}/brief` gives it only while the agent still reaches the request's channel (`ws_agent_reach_rows()`) or, for a task run, the task's channel allows it (`ws_agent_task_problem()`); else 403 forbidden (`ws_api_agent_request_reach_stop()` over `ws_agent_brief_reach_refused()`, pure). The claim asks the same, so no eye or "is working on it" appears where the agent was taken out; fail still closes the request. Before, an agent taken out of a channel read its memory, decisions and the message as they are now through any old request id.
 - The symptom (fixed in #8477): since #8413 a model assistant answers in a private channel nobody opened to Pinegrap AI, and any member who could post there could add one with the route, an MCP tool or the action called directly.
 
 ## What did that rule leave as it was?
