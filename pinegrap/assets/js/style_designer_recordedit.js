@@ -885,7 +885,7 @@ StyleDesigner.definePart('recordedit', function (K) {
     function footHtml() {
         var list = counted(), n = list.length, busy = R.mode === 'saving';
         var save = '<button type="button" class="pg-re-b p" data-re-act="save"' + (busy || !n ? ' disabled' : '') + '>' + esc(busy ? _sdT('Saving…') : _sdT('Save to the record')) + '</button>';
-        var discard = '<button type="button" class="pg-re-b" data-re-act="discard"' + (busy ? ' disabled' : '') + '>' + esc(_sdT('Discard')) + '</button>';
+        var discard = '<button type="button" class="pg-re-b" data-re-act="discard"' + (busy ? ' disabled' : '') + '>' + esc(_sdT('Discard the changes')) + '</button>';
         if (R.mode === 'ask') {
             return '<div class="pg-re-r"><i class="pg-re-d warn"></i><span>' + esc(n === 1 ? _sdT('Save your change to {var:1} first?', [title()]) : _sdT('Save your {var:1} changes to {var:2} first?', [n, title()])) + '</span>' +
                 '<button type="button" class="pg-re-b" data-re-act="keep">' + esc(_sdT('Keep editing')) + '</button>' + discard + save + '</div>';

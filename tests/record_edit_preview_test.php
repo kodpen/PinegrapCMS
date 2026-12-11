@@ -199,6 +199,7 @@ function test_record_edit_preview_side_panel()
 	pg_assert_contains('sideMark(fid);', record_edit_preview_cut($part, 'change'));
 	pg_assert_contains("data-re-act=\"sheet\"", record_edit_preview_cut($part, 'footHtml'), 'the foot bar\'s "Fields"');
 	pg_assert_contains('narrow() && !!R.read', record_edit_preview_cut($part, 'foot'), 'the bar stays under 900 px to open the panel');
+	pg_assert_contains("esc(_sdT('Discard the changes'))", record_edit_preview_cut($part, 'footHtml'), 'the bar names what it drops: the bare "Discard" reads "Delete" in Turkish, beside a record');
 	pg_assert_contains('if (el._pgReH !== h) { el.innerHTML = h; el._pgReH = h; }', record_edit_preview_cut($part, 'foot'), 'the bar is written again only when it changes: a field\'s change on blur must not replace the button being clicked');
 	pg_assert_contains('var NARROW = 900;', $part);
 	pg_assert_contains("_sdT('Fields not on this page')", $part);
