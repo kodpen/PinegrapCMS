@@ -1237,6 +1237,12 @@ function ws_api_claude_close_unanswered($viewer, $row)
             answered_at = '" . $now . "', claimed_at = IF(claimed_at = 0, '" . $now . "', claimed_at), error = ''
         WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
 
+    // A second close, or one racing a Cancel, the day's expiry or a clear,
+    // changes nothing and says so.
+    if (mysqli_affected_rows(db::$con) < 1) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
+    }
+
     if ((int) $row['message_id'] > 0) {
         ws_claude_react((int) $row['message_id'], '👀', false);
         ws_claude_react((int) $row['message_id'], '✅', true);
@@ -1325,7 +1331,12 @@ function ws_api_claude_answer($params)
 
         db("UPDATE ws_ai_requests SET status = 'answered', note_reply = '" . e(ws_tokens_normalise(trim((string) $params['text']))) . "',
                 answered_at = '" . $now . "', claimed_at = IF(claimed_at = 0, '" . $now . "', claimed_at), error = ''
-            WHERE id = '" . (int) $row['id'] . "'");
+            WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
+
+        // Only the call that closed it keeps its words and tells the asker.
+        if (mysqli_affected_rows(db::$con) < 1) {
+            api_fail(409, 'closed', lang('This request is already closed.'));
+        }
 
         ws_api_log(lang('Claude answered a request written in a note'));
 
@@ -1421,9 +1432,24 @@ function ws_api_claude_answer($params)
         'changes'    => count($changes['rows']),
     ));
 
+    $now = time();
+
+    // Closed before anything is written: of two answers sent at once (a
+    // retried call, a second run), or one racing a person's Cancel, the
+    // day's expiry or a clear, only the call that closes it writes.
+    db("UPDATE ws_ai_requests SET status = 'answered', reply_message_id = 0,
+            answered_at = '" . $now . "', claimed_at = IF(claimed_at = 0, '" . $now . "', claimed_at), error = ''
+        WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
+
+    if (mysqli_affected_rows(db::$con) < 1) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
+    }
+
     $sent = ws_message_send($place['writer'], $channel, $text, $options);
 
     if (!$sent['ok']) {
+        // Nothing was written: the request waits for another answer.
+        db(ws_agent_request_reopen_sql($row, 'answered'));
         api_fail_validation($sent['error'], 'text');
     }
 
@@ -1432,8 +1458,6 @@ function ws_api_claude_answer($params)
     if (function_exists('ws_voice_answer_spoken')) {
         ws_voice_answer_spoken($channel, (int) $sent['message_id'], (int) $row['message_id'], $text, (int) $row['requested_by']);
     }
-
-    $now = time();
 
     foreach ($drafts as $draft) {
         db("INSERT INTO ws_ai_drafts (request_id, channel_id, message_id, title, description, assignees, due_date, priority, created_at)
@@ -1456,9 +1480,7 @@ function ws_api_claude_answer($params)
         pg_design_ai_attach((int) $row['id'], (int) $channel['id'], (int) $sent['message_id']);
     }
 
-    db("UPDATE ws_ai_requests SET status = 'answered', reply_message_id = '" . (int) $sent['message_id'] . "',
-            answered_at = '" . $now . "', claimed_at = IF(claimed_at = 0, '" . $now . "', claimed_at), error = ''
-        WHERE id = '" . (int) $row['id'] . "'");
+    db("UPDATE ws_ai_requests SET reply_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . (int) $row['id'] . "'");
 
     ws_claude_react((int) $row['message_id'], '👀', false);
     ws_claude_react((int) $row['message_id'], '✅', true);
@@ -1489,7 +1511,6 @@ function ws_api_claude_fail($params)
         api_ok(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])));
     }
 
-    $reply_id = 0;
     $channel = ((int) ($row['note_id'] ?? 0) > 0) ? null : ws_channel($row['channel_id']);
 
     // Written the way an answer is (ws_api_claude_channel()): through the
@@ -1501,6 +1522,16 @@ function ws_api_claude_fail($params)
 
     api_dry_run_stop('failed', 'workspace_claude_request', array('id' => (int) $row['id'], 'told_in_channel' => $told));
 
+    // Closed before the reason is written: a second fail, or one racing an
+    // answer, a person's Cancel, the day's expiry or a clear, writes no line.
+    db("UPDATE ws_ai_requests SET status = 'failed', error = '" . e($reason) . "', reply_message_id = 0,
+            answered_at = '" . time() . "'
+        WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
+
+    if (mysqli_affected_rows(db::$con) < 1) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
+    }
+
     // The reason goes to the person who asked, where they asked. A channel
     // that closed to Claude meanwhile keeps only the state on the request.
     if ($told) {
@@ -1511,15 +1542,13 @@ function ws_api_claude_fail($params)
             'via_client_id' => $as['via_client_id'],
         ));
 
-        $reply_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
+        if ($sent['ok']) {
+            db("UPDATE ws_ai_requests SET reply_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . (int) $row['id'] . "'");
+        }
     }
 
-    db("UPDATE ws_ai_requests SET status = 'failed', error = '" . e($reason) . "', reply_message_id = '" . $reply_id . "',
-            answered_at = '" . time() . "'
-        WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
-
     // A run on a task: the person who asked is told it ended undone.
-    if (((int) ($row['task_id'] ?? 0) > 0) && (mysqli_affected_rows(db::$con) > 0) && function_exists('ws_task_delegation_told')) {
+    if (((int) ($row['task_id'] ?? 0) > 0) && function_exists('ws_task_delegation_told')) {
         ws_task_delegation_told($row, 'failed');
     }
 
