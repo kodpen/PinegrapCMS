@@ -50,3 +50,13 @@ function test_market_sums_revenue_goal()
 	pg_assert_true(strpos($source, "SUM(\" . pg_order_base_sql('orders.total') . \")") !== false, 'the total is read in base');
 	pg_assert_same(false, strpos($source, 'SUM(total)'), 'no plain sum');
 }
+
+// The refunds still owed, on the dashboard, are summed in base as the orders
+// list's To refund card sums them.
+function test_market_sums_refunds_owed()
+{
+	$source = pg_test_market_sums_source('includes/dashboard/widgets/widget_9.php');
+
+	pg_assert_true(strpos($source, 'SUM(" . pg_order_base_sql(pg_order_cancel_refund_owed_sql(') !== false, 'the owed amount is read in base');
+	pg_assert_same(false, strpos($source, 'SUM(" . pg_order_cancel_refund_owed_sql('), 'no plain sum');
+}
