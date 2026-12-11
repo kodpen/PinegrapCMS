@@ -12616,7 +12616,12 @@ function initSettingsFilter() {
         return;
     }
 
-    var cards = Array.prototype.slice.call(document.querySelectorAll('#pg_settings_sections > div'));
+    // A card the server drew hidden (a part the site does not show, kept only
+    // so a save still posts its fields) is left out: the filter would clear
+    // its d-none on the first pass and show it.
+    var cards = Array.prototype.slice.call(document.querySelectorAll('#pg_settings_sections > div')).filter(function (card) {
+        return !card.classList.contains('d-none');
+    });
     var status = document.getElementById('pg_settings_filter_status');
 
     // Read once: the text of a card does not change as it is typed over, and

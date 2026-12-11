@@ -929,6 +929,7 @@
     "Lets a signed-in visitor change their password.": "Oturum açmış ziyaretçinin parolasını değiştirmesini sağlar.",
     "Lets a visitor choose a password from the link in their e-mail.": "Ziyaretçinin e-postasındaki bağlantıyla parola belirlemesini sağlar.",
     "Lets a visitor send a link to a page by e-mail.": "Ziyaretçinin bir sayfanın bağlantısını e-postayla göndermesini sağlar.",
+    "Lets an invoice, an account or a till be kept in another currency; off, all is in the base currency.": "Fatura, cari ya da kasa başka bir para biriminde tutulabilir; kapalıyken her şey ana para birimindedir.",
     "Lets anybody open the System Info page, which shows the server, its software versions and PHP's settings. Off, only a signed-in Administrator opens it. Keep it off: these details help an attacker pick a weakness, and the Security Scan reports it on as critical.": "Sunucuyu, yazılım sürümlerini ve PHP ayarlarını gösteren Sistem Bilgisi sayfasını herkesin açmasına izin verir. Kapalıyken onu yalnızca oturum açmış bir Yönetici açar. Kapalı tutun: bu bilgiler bir saldırganın zayıf bir nokta seçmesine yardım eder ve Güvenlik Taraması açık olmasını kritik olarak bildirir.",
     "Lets in only 1 country": "Yalnızca 1 ülkeyi içeri alır",
     "Lets in only {var:1} countries": "Yalnızca {var:1} ülkeyi içeri alır",

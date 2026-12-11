@@ -18,7 +18,7 @@ module: accounting_settings_fold
 - Foreign currency (`pgset-erp-currency`): the switch, the currencies, the exchange difference. Reminders and notices (`pgset-erp-notices`): overdue reminders, then notices as they happen.
 
 ## What does each row say closed?
-- Documents "Series PGF · numbers by year · due in 30 days". Sales "Till prices with tax · invoices change stock · <walk-in account>". Web orders "Invoiced from the order screen" / "once paid" / "once shipped", "· e-mailed to the customer".
+- Documents "Series PGF · numbers by year · due in 30 days". Sales "Till prices with tax · invoices change stock · <walk-in account>". Web orders "Invoiced from the order screen" (pill Off) / "once paid" / "once shipped" (pill On) with the filters that are on, then "· e-mailed to the customer" (`settings-accounting-ease-round.md`).
 - Customer accounts "Over the limit: warned" / "refused", then "account prices in the store", "on account at checkout". Foreign currency "Off: everything in TRY" or the codes still offered as ticks, pill On/Off. Reminders "Overdue after 7 days, daily at 09:00" or "No reminder", "· 2 notices on", pill On while the reminder or a notice is on. Documents names an empty series "No invoice series" (#13898).
 - E-Invoice: "No e-document provider" (Off), "<name> · connected" (On), "<name> is not connected" (pill Not connected, attention: the pane opens on it). Late payment fee: rate or "No fee", e-Fatura threshold: the two amounts or "No warning", both with On/Off. Accounting rules, Stock planning, Document templates: a line, no pill.
 

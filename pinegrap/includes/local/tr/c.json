@@ -4597,6 +4597,8 @@
     "Counter sale #{var:1}": "Tezgâh satışı #{var:1}",
     "Counter sale #{var:1}, part {var:2}": "Tezgâh satışı #{var:1}, {var:2}. parça",
     "Counter sales": "Kasa satışları",
+    "Counter sales and marketplace orders are invoiced on their own screens.": "Tezgâh satışları ve pazaryeri siparişleri kendi ekranlarından faturalanır.",
+    "Counter sales are invoiced at the till; marketplace orders follow the switch below.": "Tezgâh satışları kasada faturalanır; pazaryeri siparişleri aşağıdaki anahtara uyar.",
     "Counter sales are still invoiced at the till and marketplace orders from their screen unless the switch below is on; the e-document is still made official from the order screen.": "Tezgâh satışları yine kasada, pazaryeri siparişleri aşağıdaki anahtar açık değilse kendi ekranlarından faturalanır; e-belge yine sipariş ekranından resmîleştirilir.",
     "Counter sales are still invoiced at the till and marketplace orders from their screen; the e-document is still made official from the order screen.": "Tezgâh satışları yine kasada, pazaryeri siparişleri kendi ekranlarından faturalanır; e-belge yine sipariş ekranından resmîleştirilir.",
     "Counting": "Sayılıyor",
