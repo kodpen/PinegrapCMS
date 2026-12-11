@@ -692,13 +692,18 @@ function pg_privacy_request_gather_mode($kind)
  * The gather step's lists by their names: for the export the sections with
  * rows (found), in the pack's order; for the erase dry run the tables
  * deleted and those kept with their personal fields replaced. Two keys of
- * the same name add up. Pure but for lang().
+ * the same name add up. The request being answered is anonymised by its
+ * own erasure and is left out of the erase lists ($own rows of
+ * privacy_requests): counted, every erasure answer said "We have erased your
+ * personal data" and listed that request as kept, also for a person the site
+ * knew nothing else about. Pure but for lang().
  *
  * @param string $mode  export | erase
  * @param array  $raw   counts (section => rows) | tables (pg_privacy_erase_run())
+ * @param int    $own   rows of privacy_requests that are the request answered
  * @return array  found | deleted, kept: name => rows
  */
-function pg_privacy_request_gather_lists($mode, array $raw)
+function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 {
     $add = function (array &$list, $label, $rows) {
         $list[$label] = ($list[$label] ?? 0) + (int) $rows;
@@ -709,8 +714,10 @@ function pg_privacy_request_gather_lists($mode, array $raw)
         $lists = array('deleted' => array(), 'kept' => array());
 
         foreach ((isset($raw['tables']) && is_array($raw['tables'])) ? $raw['tables'] : array() as $key => $table) {
-            if ((int) ($table['rows'] ?? 0) > 0) {
-                $add($lists[(($table['action'] ?? '') === 'delete') ? 'deleted' : 'kept'], (string) ($labels[$key] ?? $key), $table['rows']);
+            $rows = (int) ($table['rows'] ?? 0) - (($key === 'privacy_requests') ? max(0, (int) $own) : 0);
+
+            if ($rows > 0) {
+                $add($lists[(($table['action'] ?? '') === 'delete') ? 'deleted' : 'kept'], (string) ($labels[$key] ?? $key), $rows);
             }
         }
 
@@ -750,7 +757,7 @@ function pg_privacy_request_gather(array $request, array $operator)
     if ($mode === 'erase') {
         $dry = pg_privacy_erase($input, $operator, false, (int) $request['id']);
 
-        return array('mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry), 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array());
+        return array('mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array());
     }
 
     $found = pg_privacy_export_find($input);
