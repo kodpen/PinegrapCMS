@@ -130,7 +130,7 @@ function test_api_plugin_scopes_known_money_routes_are_marked()
 		'commissions.update', 'customers.credit.issue', 'customers.credit.void',
 		'customers.subscriptions.resume', 'erp.cash_transfers.create', 'erp.cheques.create',
 		'erp.cheques.step', 'erp.expenses.pay', 'erp.receipts.cancel', 'erp.receipts.create',
-		'gift_cards.create', 'gift_cards.delete', 'gift_cards.update', 'orders.create',
+		'gift_cards.create', 'gift_cards.delete', 'gift_cards.delete_post', 'gift_cards.update', 'orders.create',
 		'orders.labels.create', 'returns.update'
 	);
 
