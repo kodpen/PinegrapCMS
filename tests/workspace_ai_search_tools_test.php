@@ -292,3 +292,26 @@ function test_workspace_ai_search_tools_plan_skipped_left_out()
 	pg_assert_false(strpos(ws_search_ai_dated_sql('calendar_event', '', array('from' => '2026-12-01', 'counted' => true), 30), 'skipped') !== false, 'a calendar event has none');
 	pg_assert_contains('ws_holiday_skip_ready()', workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_records'), 'asked once the column is there');
 }
+
+// A plan item marked yearly (a birthday, a holiday on the same day every
+// year) is on its day in every later year, as the board brings it in
+// (ws_events_between()), and is ordered by that day.
+function test_workspace_ai_search_tools_plan_yearly()
+{
+	$times = ws_search_ai_range_times('2026-12-01', '2026-12-31');
+	$sql = ws_search_ai_dated_sql('plan', '', array('from' => '2026-12-01', 'to' => '2026-12-31', 'yearly' => true), 30);
+
+	pg_assert_contains("yearly = 1 AND starts_at < '" . $times['end'] . "'", $sql, 'a yearly item of an earlier year is read');
+	pg_assert_contains('yearly = 0 AND', $sql, 'the others by the range');
+	pg_assert_contains('SELECT id, starts_at, ends_at, yearly FROM ws_events', $sql);
+	pg_assert_contains('0 AS yearly', ws_search_ai_dated_sql('plan', '', array('from' => '2026-12-01'), 30), 'none before the column is there');
+
+	$birthday = array('id' => 4, 'starts_at' => strtotime('2019-12-20 00:00:00'), 'ends_at' => strtotime('2019-12-21 00:00:00'), 'yearly' => 1);
+	$spring = array('id' => 5, 'starts_at' => strtotime('2020-04-23 00:00:00'), 'ends_at' => strtotime('2020-04-24 00:00:00'), 'yearly' => 1);
+	$meeting = array('id' => 9, 'starts_at' => strtotime('2026-12-03 10:00:00'), 'ends_at' => strtotime('2026-12-03 11:00:00'), 'yearly' => 0);
+
+	pg_assert_same(array(9, 4), ws_search_ai_plan_ids(array($birthday, $spring, $meeting), $times), 'the yearly one on its day this year, after the meeting');
+	pg_assert_same(array(4), ws_search_ai_plan_ids(array($birthday), ws_search_ai_range_times('2026-12-15', '')), 'an open end');
+	pg_assert_same(array(4), ws_search_ai_plan_ids(array($birthday), ws_search_ai_range_times('', '2019-12-31')), 'an open start: its first year');
+	pg_assert_same(array(), ws_search_ai_plan_ids(array($birthday), ws_search_ai_range_times('2018-12-01', '2018-12-31')), 'not before its first year');
+}

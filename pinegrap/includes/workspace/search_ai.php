@@ -343,7 +343,8 @@ function ws_search_ai_task_sql($query, $filter, $limit)
  * @param string $type   calendar_event or plan
  * @param string $query
  * @param array  $filter from, to (days); counted: a plan item's skipped
- *                       column is there (ws_holiday_skip_ready())
+ *                       column is there (ws_holiday_skip_ready()); yearly:
+ *                       its yearly column (ws_workdays_ready())
  * @param int    $limit
  * @return string
  */
@@ -383,15 +384,79 @@ function ws_search_ai_dated_sql($type, $query, $filter, $limit)
     }
 
     // The end of a plan item is exclusive (ws_calendar_plan_place()).
+    $range = array();
+
     if ($times['start'] > 0) {
-        $where[] = "GREATEST(starts_at + 1, ends_at) > '" . $times['start'] . "'";
+        $range[] = "GREATEST(starts_at + 1, ends_at) > '" . $times['start'] . "'";
     }
 
     if ($times['end'] > 0) {
-        $where[] = "starts_at < '" . $times['end'] . "'";
+        $range[] = "starts_at < '" . $times['end'] . "'";
     }
 
-    return "SELECT id FROM ws_events WHERE " . implode(' AND ', $where) . " ORDER BY starts_at, id LIMIT " . max(1, (int) $limit);
+    // A yearly item of an earlier year may fall on the range in a later
+    // one: it is read here and placed by ws_search_ai_plan_ids().
+    if (!empty($filter['yearly'])) {
+        $where[] = "((yearly = 1" . (($times['end'] > 0) ? " AND starts_at < '" . $times['end'] . "'" : '') . ")"
+            . " OR (yearly = 0" . (empty($range) ? '' : ' AND ' . implode(' AND ', $range)) . "))";
+    } else {
+        $where = array_merge($where, $range);
+    }
+
+    return "SELECT id, starts_at, ends_at, " . (!empty($filter['yearly']) ? 'yearly' : '0 AS yearly') . " FROM ws_events WHERE " . implode(' AND ', $where) . " ORDER BY starts_at, id LIMIT " . max(1, (int) $limit);
+}
+
+/**
+ * The plan items read by ws_search_ai_dated_sql() that are on the range,
+ * by the day each is on: a yearly one on its day of the first year from
+ * its own on that touches the range (ws_event_in_year(), as the board
+ * brings it in), the others as they are. Pure but for the clock's time
+ * zone.
+ *
+ * @param array[] $rows  id, starts_at, ends_at, yearly
+ * @param array   $times ws_search_ai_range_times()
+ * @return int[]
+ */
+function ws_search_ai_plan_ids($rows, $times)
+{
+    $start = (int) $times['start'];
+    $end = (int) $times['end'];
+    $placed = array();
+
+    foreach ((array) $rows as $row) {
+        $at = (int) $row['starts_at'];
+        $until = (int) $row['ends_at'];
+
+        if ((int) ($row['yearly'] ?? 0) === 1) {
+            $base = (int) date('Y', $at);
+            $first = max($base, ($start > 0) ? (int) date('Y', $start) - 1 : $base);
+            $last = ($end > 0) ? (int) date('Y', $end) : $first + 1;
+            $found = null;
+
+            for ($year = $first; ($year <= $last) && ($found === null); $year++) {
+                $from = ws_event_in_year($at, $year - $base);
+                $to = ws_event_in_year($until, $year - $base);
+
+                if ((($start <= 0) || (max($from + 1, $to) > $start)) && (($end <= 0) || ($from < $end))) {
+                    $found = $from;
+                }
+            }
+
+            if ($found === null) {
+                continue;
+            }
+
+            $at = $found;
+        }
+
+        $placed[] = array('id' => (int) $row['id'], 'at' => $at);
+    }
+
+    usort($placed, function ($a, $b) {
+        return ($a['at'] - $b['at']) ?: ($a['id'] - $b['id']);
+    });
+
+    return array_column($placed, 'id');
 }
 
 /**
@@ -439,12 +504,16 @@ function ws_search_ai_records($asker, &$state, $type, $query, $args)
         return array('error' => 'A ' . (($type === 'plan') ? 'plan item' : 'calendar event') . ' is filtered by from and to.');
     } else {
         $filter['counted'] = ($type === 'plan') && function_exists('ws_holiday_skip_ready') && ws_holiday_skip_ready();
+        $filter['yearly'] = ($type === 'plan') && function_exists('ws_workdays_ready') && ws_workdays_ready();
         $sql = ws_search_ai_dated_sql($type, $query, $filter, WS_SEARCH_AI_RECORDS_MAX * 3);
     }
 
+    $ids = ($type === 'plan')
+        ? ws_search_ai_plan_ids((array) db_items($sql), ws_search_ai_range_times($filter['from'], $filter['to']))
+        : (array) db_values($sql);
     $tokens = array();
 
-    foreach ((array) db_values($sql) as $id) {
+    foreach ($ids as $id) {
         $tokens[] = array('sigil' => '#', 'type' => $type, 'id' => (int) $id);
     }
 
