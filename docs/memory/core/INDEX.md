@@ -79,7 +79,7 @@
 - contact-lead-source.md: contacts.lead_source picked from referral_sources on the add/edit contact screens (#3427, decided #3416 3(a)); old free text kept; the same check on the external API (#4043); writers left as they were [decision: decisions-made-product-11.md, decisions-made-workspace-4.md]
 - contact-merge-columns.md: pg_contact_merge_select(), the one SELECT list of both merge screens (#5325); the blank-column fill and the group opt-in rule of both merge branches
 - contact-merge-role.md: Who may merge duplicate contacts: a role above user (3) on both merge paths; view_contacts.php checks it itself (#5124)
-- content-translation-fallback-engine.md: A language's fallback engine (site_languages.fallback_engine) takes the texts an update failed on when it ends: which engines, which texts, once only (TS6)
+- content-translation-fallback-engine.md: A language's fallback engine (site_languages.fallback_engine) takes the texts an update failed on when it ends: which engines, which texts, once only (TS6) [decision: decisions-made-product-204.md]
 - content-translation-html-pieces.md: Translating stored HTML (custom HTML block, product description, form message): how a block is cut into texts so images, form controls, buttons and data-* attributes stay on the translated page
 - content-translation-jobs-duplicates.md: Translation jobs (includes/translate/jobs.php): no second translate-on-save job while one is open, texts translated meanwhile skipped, one run at a time per server job
 - content-translation-owner-save-jobs.md: Translate on save for a product, product group, offer and form (TS6, PR #12228): scopes product:/product_group:/offer:/form:<id>, one item read again, which save paths open a job and which do not
@@ -299,7 +299,7 @@
 - style-tag-css.md: CSS printed inside a <style> element goes through pg_style_tag_css(), never h(); the theme designer preview in get_page.php (edit_theme) and its theme_id key
 - submitted-form-content-helpers.md: pg_submitted_form_page() fills the page row keys of submitted billing/shipping forms; pg_form_reference_title_row() escapes the reference code title row; faults fixed.
 - submitter-email-access.md: How a member gets a submitted form's rights by e-mail address (submitter or watcher) and why a blank address never matches
-- translate-engines-hunt.md: The bug hunt of the content translation engines (2026-12-10): Google Cloud Translation, Pinegrap AI, the shared run and check helpers; what it fixed and what it read clean
+- translate-engines-hunt.md: The bug hunt of the content translation engines (2026-12-10): Google Cloud Translation, Pinegrap AI, the shared run and check helpers; what it fixed and what it read clean [decision: decisions-made-product-204.md]
 - translation-attribute-texts.md: Translating worded attributes (alt, title, placeholder, aria-label, aria-description, tooltips): one list, every path that extracts them, the pass that draws them
 - translation-rules.md: Every visible string uses lang() (designer: _sdT()), English source as the key; keys added only with tools/tr_add.php; exact keys, placeholders, duplicates, misleading keys, check_lang [decision: decisions-made-product-92.md]
 - translation-sign-in-redirects.md: Sign-in redirects and Log Out keep the language of a page in /en/: pg_tr_script_url() adds pg_lang, _pg_sw_page_base() gives LANGUAGE_PATH (#9052)
