@@ -1,0 +1,33 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Source pins for the ERP quote screens on a phone: a cell holding free text
+ * (an account name, a line's description, an e-mail recipient with its
+ * error) keeps a minimum width, so the table scrolls sideways instead of
+ * squeezing that text into a column a few letters wide and a row thousands
+ * of pixels tall.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function erp_quotes_hunt_source($path)
+{
+	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+}
+
+function test_erp_quote_mail_history_recipient_keeps_its_width()
+{
+	pg_assert_contains(
+		'<td class="text-break pg-cell-wrap">\' . h((string) $mail[\'to_address\'])',
+		erp_quotes_hunt_source('edit_erp_quote.php'),
+		'the recipient and its error are not squeezed to a few letters'
+	);
+}
