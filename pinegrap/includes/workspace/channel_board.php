@@ -223,6 +223,109 @@ function ws_channel_board_figure_filter($cards, $figure, $today, $now)
 }
 
 /**
+ * The cards "By person", "By date" and "By label" place: the open tasks,
+ * as those groupings are about work still to do; with "Done in the last 7
+ * days" chosen, the figure's finished tasks, so the board shows what the
+ * figure counts. Pure.
+ *
+ * @param array[] $cards  the board's cards, already narrowed to the figure
+ * @param string  $figure a key of ws_channel_board_figure_keys(), or ''
+ * @return array[] a list
+ */
+function ws_channel_board_grouped_cards($cards, $figure)
+{
+    if ((string) $figure === 'done') {
+        return array_values(array_filter((array) $cards, function ($card) { return !$card['open']; }));
+    }
+
+    return array_values(array_filter((array) $cards, function ($card) { return $card['open']; }));
+}
+
+/**
+ * The columns of "By person": one for each member, then the people on the
+ * cards who are not members, then "Nobody yet". A card stands in the column
+ * of each person on it. Pure.
+ *
+ * @param array[] $members faces (ws_channel_board_face()) of the members
+ * @param array[] $cards   ws_channel_board_grouped_cards()
+ * @return array[] columns: key, title, icon, drop, add, items, more, person
+ */
+function ws_channel_board_person_columns($members, $cards)
+{
+    $faces = array();
+
+    foreach ((array) $members as $face) {
+        $faces[(int) $face['id']] = $face;
+    }
+
+    foreach ((array) $cards as $card) {
+        foreach ((array) $card['assignees'] as $face) {
+            if (!isset($faces[(int) $face['id']])) {
+                $faces[(int) $face['id']] = $face;
+            }
+        }
+    }
+
+    $columns = array();
+
+    foreach ($faces as $user_id => $face) {
+        $items = array_filter((array) $cards, function ($card) use ($user_id) {
+            return in_array($user_id, array_map(function ($person) { return (int) $person['id']; }, (array) $card['assignees']), true);
+        });
+
+        $columns[] = array('key' => 'person:' . $user_id, 'title' => $face['name'], 'icon' => 'bi-person', 'drop' => $user_id,
+            'add' => array('assignees' => array($user_id)), 'items' => array_values($items), 'more' => 0, 'person' => $face);
+    }
+
+    $columns[] = array('key' => 'person:0', 'title' => lang('Nobody yet'), 'icon' => 'bi-person-dash', 'drop' => 0,
+        'add' => array('assignees' => array()), 'items' => array_values(array_filter((array) $cards, function ($card) {
+            return empty($card['assignees']);
+        })), 'more' => 0);
+
+    return $columns;
+}
+
+/**
+ * The columns of "By date": Overdue, Today, This week, Later and No due
+ * date, which are about work still to do. With "Done in the last 7 days"
+ * chosen a finished task is none of those, so one column "Done" holds the
+ * figure's cards in their place; nothing is dropped or added there. Pure.
+ *
+ * @param array[] $cards  ws_channel_board_grouped_cards()
+ * @param string  $figure a key of ws_channel_board_figure_keys(), or ''
+ * @param string  $today  Y-m-d
+ * @return array[] columns: key, title, icon, drop, add, items, more
+ */
+function ws_channel_board_date_columns($cards, $figure, $today)
+{
+    if ((string) $figure === 'done') {
+        return array(array('key' => 'date:done', 'title' => lang('Done'), 'icon' => 'bi-check2-circle', 'drop' => null,
+            'add' => null, 'items' => array_values((array) $cards), 'more' => 0));
+    }
+
+    $titles = array(
+        'overdue' => array(lang('Overdue'), 'bi-exclamation-circle'),
+        'today'   => array(lang('Today'), 'bi-calendar-day'),
+        'week'    => array(lang('This week'), 'bi-calendar-week'),
+        'later'   => array(lang('Later'), 'bi-calendar-plus'),
+        'none'    => array(lang('No due date'), 'bi-calendar-x'),
+    );
+    $columns = array();
+
+    foreach ($titles as $bucket => $title) {
+        $drop = ws_channel_board_drop_date($bucket, $today);
+        $items = array_filter((array) $cards, function ($card) use ($bucket, $today) {
+            return ws_channel_board_date_bucket($card['due_date'], $today) === $bucket;
+        });
+
+        $columns[] = array('key' => 'date:' . $bucket, 'title' => $title[0], 'icon' => $title[1], 'drop' => $drop,
+            'add' => ($drop === null) ? null : array('due_date' => $drop), 'items' => array_values($items), 'more' => 0);
+    }
+
+    return $columns;
+}
+
+/**
  * What the List view reads for a figure chosen above it: the statuses that
  * figure can hold (it looks past the open or closed chosen) and the board's
  * own limit; "done" also only the tasks changed within its days, as a task
@@ -761,60 +864,17 @@ function ws_channel_board($viewer, $channel, $options = array())
             break;
 
         case 'person':
-            $faces = array();
-
-            foreach ($members as $face) {
-                $faces[$face['id']] = $face;
-            }
-
-            // People on the channel's tasks who are not in it get a column
-            // too, after the members.
-            foreach ($open as $task) {
-                foreach ($task['assignees'] as $face) {
-                    if (!isset($faces[$face['id']])) {
-                        $faces[$face['id']] = $face;
-                    }
-                }
-            }
-
-            foreach ($faces as $user_id => $face) {
-                $items = array_filter($open, function ($task) use ($user_id) {
-                    return in_array($user_id, array_map(function ($person) { return $person['id']; }, $task['assignees']), true);
-                });
-
-                $entry = $column('person:' . $user_id, $face['name'], 'bi-person', $user_id, array('assignees' => array($user_id)), $items);
-                $entry['person'] = $face;
-                $columns[] = $entry;
-            }
-
-            $columns[] = $column('person:0', lang('Nobody yet'), 'bi-person-dash', 0, array('assignees' => array()), array_filter($open, function ($task) {
-                return empty($task['assignees']);
-            }));
+            $columns = ws_channel_board_person_columns($members, ws_channel_board_grouped_cards($tasks, $figure));
             break;
 
         case 'date':
-            $titles = array(
-                'overdue' => array(lang('Overdue'), 'bi-exclamation-circle'),
-                'today'   => array(lang('Today'), 'bi-calendar-day'),
-                'week'    => array(lang('This week'), 'bi-calendar-week'),
-                'later'   => array(lang('Later'), 'bi-calendar-plus'),
-                'none'    => array(lang('No due date'), 'bi-calendar-x'),
-            );
-
-            foreach ($titles as $bucket => $title) {
-                $drop = ws_channel_board_drop_date($bucket, $today);
-                $items = array_filter($open, function ($task) use ($bucket, $today) {
-                    return ws_channel_board_date_bucket($task['due_date'], $today) === $bucket;
-                });
-
-                $columns[] = $column('date:' . $bucket, $title[0], $title[1], $drop, ($drop === null) ? null : array('due_date' => $drop), $items);
-            }
+            $columns = ws_channel_board_date_columns(ws_channel_board_grouped_cards($tasks, $figure), $figure, $today);
             break;
 
         // A column a label offered on the channel's tasks, then "No label"
         // (labels.php); a drop puts the column's label on the task.
         case 'label':
-            $columns = ws_channel_board_label_columns(array_map('ws_label_present', ws_labels_offered($viewer, (int) $channel['id'])), $open);
+            $columns = ws_channel_board_label_columns(array_map('ws_label_present', ws_labels_offered($viewer, (int) $channel['id'])), ws_channel_board_grouped_cards($tasks, $figure));
             break;
     }
 
