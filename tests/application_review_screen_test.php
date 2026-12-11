@@ -51,3 +51,11 @@ function test_application_review_screen_criterion_name_wraps()
 {
 	pg_assert_contains('<div class="pg-list-row-head-wrap d-flex align-items-baseline gap-2 mb-2"><strong class="pg-list-row-title flex-grow-1" id="mr_c_', _application_review_screen_source('includes/fn/application_my_reviews.php'), 'the scoring screen');
 }
+
+// A number field keeps its own width (about 8rem), so at 390 px the
+// criterion's weight took the row and its name shrank to a few letters.
+function test_application_review_screen_criterion_weight_is_narrow()
+{
+	pg_assert_contains('<span class="pg-input pg-ap-weight"><input type="number"', _application_review_screen_source('edit_application_program.php'), 'the Set-up tab criterion row');
+	pg_assert_contains('.pg-ap-weight {', _application_review_screen_source('assets/css/backend.src.css'), 'its width');
+}
