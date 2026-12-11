@@ -19,6 +19,13 @@
 
 include('init.php');
 
+// With the program switched off nobody applies: the form would approve an
+// affiliate or ask the staff to, and mail a welcome to a program that pays
+// nothing. The API's approval answers the same.
+if (AFFILIATE_PROGRAM != true) {
+    output_error(lang('The affiliate program is switched off.'));
+}
+
 // if user is not logged in, send user to registration entrance screen to login or register
 if (pg_session_signed_in() == false) {
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri()));
