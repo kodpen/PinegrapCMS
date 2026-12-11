@@ -86,3 +86,29 @@ function test_privacy_hunt_closed_request_handler()
 	pg_assert_same('–', pg_privacy_request_handler_text(''), 'nobody was assigned');
 	pg_assert_same('–', pg_privacy_request_handler_text(null), 'the account is gone');
 }
+
+// A save the bounds refused comes back with what was typed: the period the
+// error names, the switch, a form's own period and the interval.
+function test_privacy_hunt_rules_card_keeps_what_was_typed()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_centre.php');
+
+	$card = array(
+		'rules'      => pg_privacy_rules_normalise(array('contacts' => array('on' => false, 'period' => 3))),
+		'state'      => array(),
+		'labels'     => pg_privacy_rules_labels(),
+		'forms'      => array(array('id' => 12, 'name' => 'Contact', 'submissions' => 4)),
+		'may_change' => true,
+		'dry'        => null,
+		'entries'    => array(),
+		'typed'      => array('contacts' => array('period' => '99', 'on' => '1'), 'forms' => array('pages' => array(12 => '5'))),
+	);
+	$card['typed']['interval'] = '7';
+	$html = pg_privacy_centre_rules_card($card);
+
+	pg_assert_contains('name="rules[contacts][period]" id="privacy_rule_contacts_period" value="99"', $html, 'the period typed');
+	pg_assert_contains('id="privacy_rule_contacts_on" aria-describedby="privacy_rule_contacts_line" checked', $html, 'the switch as it was flipped');
+	pg_assert_false(strpos($html, 'id="privacy_rule_forms_on" aria-describedby="privacy_rule_forms_line" checked') !== false, 'a switch left off stays off');
+	pg_assert_contains('id="privacy_rule_form_12" value="5"', $html, 'a form\'s own period');
+	pg_assert_contains('id="privacy_rules_interval" value="7"', $html, 'the interval');
+}

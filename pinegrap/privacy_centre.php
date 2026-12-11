@@ -55,6 +55,9 @@ if (($_SERVER['REQUEST_METHOD'] === 'POST') && in_array($_POST['action'] ?? '', 
         if ($privacy_centre_saved['status'] === 'ok') {
             $liveform->add_notice(lang('The retention rules were saved.'));
         } elseif ($privacy_centre_saved['status'] === 'invalid') {
+            // The card comes back with what was typed, so the field the
+            // error names shows the value it refused.
+            $_SESSION['pg_privacy_rules_typed'] = $privacy_centre_input;
             foreach ($privacy_centre_saved['errors'] as $privacy_centre_key => $privacy_centre_error) {
                 $privacy_centre_text = $privacy_centre_rule_labels['errors'][$privacy_centre_error] ?? lang('The retention rules could not be saved.');
                 $liveform->add_error(isset($privacy_centre_rule_labels['rules'][$privacy_centre_key]) ? $privacy_centre_rule_labels['rules'][$privacy_centre_key] . ': ' . $privacy_centre_text : $privacy_centre_text);
@@ -101,7 +104,9 @@ if ($privacy_centre_view === 'rules') {
         'dry'        => $privacy_centre_dry,
         'entries'    => pg_privacy_erase_labels(),
         'present'    => pg_privacy_rules_present(),
+        'typed'      => (isset($_SESSION['pg_privacy_rules_typed']) && is_array($_SESSION['pg_privacy_rules_typed'])) ? $_SESSION['pg_privacy_rules_typed'] : null,
     ));
+    unset($_SESSION['pg_privacy_rules_typed']);
 
     echo
     pg_page_shell(array(

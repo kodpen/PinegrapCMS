@@ -606,12 +606,15 @@ function pg_privacy_centre_rule_forms(array $pages)
  *                    entries (pg_privacy_erase_labels()), present
  *                    (pg_privacy_rules_present(); when given, a rule bound
  *                    by its catalogue needs has a row only while
- *                    pg_privacy_rule_shown() says so)
+ *                    pg_privacy_rule_shown() says so), typed (the rules
+ *                    input and interval of a save the bounds refused,
+ *                    drawn in the fields in place of the saved values)
  * @return string
  */
 function pg_privacy_centre_rules_card(array $card)
 {
     $rules = $card['rules'];
+    $typed = (isset($card['typed']) && is_array($card['typed'])) ? $card['typed'] : null;
     $labels = $card['labels'];
     $may = !empty($card['may_change']);
     $off = $may ? '' : ' disabled';
@@ -635,17 +638,24 @@ function pg_privacy_centre_rules_card(array $card)
         $last = (int) ($card['state'][$key]['last_run_at'] ?? 0);
         $state = pg_privacy_centre_rule_state($rule, $rules['interval'], ($last > 0) ? get_absolute_time(array('timestamp' => $last, 'format' => 'plain_text')) : '');
         $unit = ($spec['unit'] === 'days') ? lang('days') : lang('years');
+        $period = (string) $rule['period'];
+        $on = $rule['on'];
+
+        if ($typed !== null) {
+            $period = (isset($typed[$key]['period']) && is_string($typed[$key]['period'])) ? $typed[$key]['period'] : $period;
+            $on = !empty($typed[$key]['on']);
+        }
 
         $rows .= '<div class="pg-set-switch-row" id="' . $id . '">'
             . '<span class="pg-icon-tile pg-icon-tile-lg ' . h($face[1]) . '" aria-hidden="true"><i class="bi ' . h($face[0]) . '"></i></span>'
             . '<span class="pg-set-fold-text"><label class="pg-set-fold-name" for="' . $id . '_on">' . h($name) . '</label><span class="pg-set-fold-line" id="' . $id . '_line">' . h($state['line']) . '</span></span>'
             . ($state['pill'] ? '<span class="pg-pill ' . h($state['pill'][0]) . '">' . h($state['pill'][1]) . '</span>' : '')
             . (($state['state'] !== 'off') ? '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h('privacy_centre.php?view=rules&dry_run=' . $key) . '#privacy_rules_dry_run" aria-label="' . h(lang('Dry run') . ': ' . $name) . '">' . h(lang('Dry run')) . '</a>' : '')
-            . '<span class="pg-input pg-input-sm" style="width:8.5rem"><input type="text" inputmode="numeric" name="rules[' . h($key) . '][period]" id="' . $id . '_period" value="' . h(($rule['period'] === null) ? '' : (string) $rule['period']) . '"'
+            . '<span class="pg-input pg-input-sm" style="width:8.5rem"><input type="text" inputmode="numeric" name="rules[' . h($key) . '][period]" id="' . $id . '_period" value="' . h($period) . '"'
             . (($spec['default'] === null) ? ' placeholder="' . h(lang('Never')) . '"' : '')
             . ' aria-label="' . h(lang('Period') . ': ' . $name) . '" aria-describedby="' . $id . '_bounds"' . $off . '><span class="pg-input-end">' . h($unit) . '</span></span>'
             . '<span class="visually-hidden" id="' . $id . '_bounds">' . h(lang(array('string' => '{var:1} to {var:2}', 'vars' => array($spec['min'], $spec['max'])))) . ' ' . h($unit) . '</span>'
-            . '<input type="checkbox" class="pg-switch" name="rules[' . h($key) . '][on]" value="1" id="' . $id . '_on" aria-describedby="' . $id . '_line"' . ($rule['on'] ? ' checked' : '') . $off . '>'
+            . '<input type="checkbox" class="pg-switch" name="rules[' . h($key) . '][on]" value="1" id="' . $id . '_on" aria-describedby="' . $id . '_line"' . ($on ? ' checked' : '') . $off . '>'
             . '</div>';
     }
 
@@ -656,6 +666,10 @@ function pg_privacy_centre_rules_card(array $card)
     foreach ($card['forms'] as $form) {
         $field = 'privacy_rule_form_' . (int) $form['id'];
         $years = isset($rules['forms']['pages'][$form['id']]) ? (string) $rules['forms']['pages'][$form['id']] : '';
+
+        if (($typed !== null) && isset($typed['forms']['pages'][$form['id']]) && is_string($typed['forms']['pages'][$form['id']])) {
+            $years = $typed['forms']['pages'][$form['id']];
+        }
 
         $forms .= '<div class="pg-card-inner-row">'
             . '<div class="flex-grow-1 min-w-0"><label class="pg-list-row-title text-break text-wrap" for="' . $field . '">' . h($form['name']) . '</label>'
@@ -690,7 +704,7 @@ function pg_privacy_centre_rules_card(array $card)
                         ' . $forms . '
                         <div class="mt-5">
                             <label class="pg-field-label" for="privacy_rules_interval">' . h(lang('Run the rules every')) . '</label>
-                            <span class="pg-input" style="width:8.5rem"><input type="text" inputmode="numeric" name="interval" id="privacy_rules_interval" value="' . (int) $rules['interval'] . '" aria-describedby="privacy_rules_interval_help"' . $off . '><span class="pg-input-end">' . h(lang('days')) . '</span></span>
+                            <span class="pg-input" style="width:8.5rem"><input type="text" inputmode="numeric" name="interval" id="privacy_rules_interval" value="' . h((($typed !== null) && isset($typed['interval']) && is_string($typed['interval'])) ? $typed['interval'] : (string) (int) $rules['interval']) . '" aria-describedby="privacy_rules_interval_help"' . $off . '><span class="pg-input-end">' . h(lang('days')) . '</span></span>
                             <div class="pg-field-help" id="privacy_rules_interval_help">' . h(lang(array('string' => 'At night, between midnight and six; at most every {var:1} days.', 'vars' => array($interval_limits['max'])))) . '</div>
                         </div>'
         . ($may
