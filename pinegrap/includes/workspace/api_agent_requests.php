@@ -957,9 +957,13 @@ function ws_api_agent_task_answer($agent, $viewer, $row, $params, $model = null,
 
     api_dry_run_stop('answered', 'workspace_agent_request', array('id' => (int) $row['id'], 'task_id' => (int) $task['id']));
 
-    if (ws_task_delegation_answer($row, (string) $params['text'])) {
-        ws_api_log(lang(array('string' => '@{var:1} answered on task {var:2}', 'vars' => array((string) $agent['handle'], ws_task_number($task['id'])))));
+    // Closed meanwhile (a retried call, a second run, a person's Stop):
+    // nothing was written.
+    if (!ws_task_delegation_answer($row, (string) $params['text'])) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
     }
+
+    ws_api_log(lang(array('string' => '@{var:1} answered on task {var:2}', 'vars' => array((string) $agent['handle'], ws_task_number($task['id'])))));
 
     if ($model !== null) {
         ws_agent_report_model_save((int) $agent['id'], $model, time());

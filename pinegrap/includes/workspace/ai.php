@@ -2590,6 +2590,7 @@ function ws_ai_log_answered($channel)
  *
  * @param array  $row
  * @param string $reason
+ * @return bool this call closed it (false: it was closed already)
  */
 function ws_ai_finish_fail($row, $reason)
 {
@@ -2654,6 +2655,8 @@ function ws_ai_finish_fail($row, $reason)
     if (function_exists('ws_step_agent_request_closed')) {
         ws_step_agent_request_closed((int) $row['id']);
     }
+
+    return $closed;
 }
 
 /**

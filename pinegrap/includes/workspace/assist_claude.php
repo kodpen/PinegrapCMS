@@ -331,6 +331,7 @@ function ws_assist_claude_claimed($row)
  * @param string $text
  * @param bool   $logged its changes were logged as they were written; false
  *                       for changes kept with the answer (an MCP agent's)
+ * @return bool this call closed it (false: it was closed already)
  */
 function ws_assist_claude_answer($row, $text, $logged = true)
 {
@@ -343,11 +344,13 @@ function ws_assist_claude_answer($row, $text, $logged = true)
         WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
 
     if (mysqli_affected_rows(db::$con) < 1) {
-        return;
+        return false;
     }
 
     ws_assist_answered($row, (string) $text, $logged);
     ws_message_touch($card);
+
+    return true;
 }
 
 /**
