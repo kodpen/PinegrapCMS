@@ -10,7 +10,7 @@ description: Read a Pinegrap site's pages and folders and adjust a page's settin
 - Call `guide_read` with `topic` "content" once before the first page call, and follow it.
 
 ## Reading
-- Find a page: `pages_list` with `q` (a word in its name or title) or `search`, `folder_id`, `limit`. Each page has `id`, `name`, `url`, `title`, `meta_description` and its search and sitemap settings.
+- Find a page: `pages_list` with `q` (a word in its address or title), `folder_id`, `limit`; `search` true or false keeps the pages that are, or are not, in the site search. Each page has `id`, `name`, `url`, `title`, `meta_description` and its search and sitemap settings.
 - One page: `pages_get` with `id`.
 - Folders: `folders_list`, with `parent_id` for one level.
 - A page built in the Visual Page Editor: `design_pages_list`, then `design_pages_get` with `id` to read its text and layout. A classic page answers that it is not a design page; its text is edited in the panel.

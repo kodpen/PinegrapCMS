@@ -14,7 +14,7 @@ description: Find your way round a Pinegrap site. Use when the person asks what 
 3. Look only at the areas the person asks about, with small lists:
    - Pages: `pages_list` with `limit` 10 (or `q` for a word).
    - Products: `products_list` with `limit` 10.
-   - Orders: `orders_list` with `limit` 10 and, for recent ones, `updated_since`.
+   - Orders: `orders_list` with `limit` 10 and `sort` "placed_desc" for the most recent ones (it lists the oldest first without it).
    - Forms and collections such as a blog: `forms_list`.
    - Workspace: `workspace_channels_list` and `workspace_my_day_get`.
 4. Before working in an area, read its guide topic with `guide_read` (`content`, `store`, `forms`, `workspace`). The site's other skills say which.
