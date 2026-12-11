@@ -172,6 +172,46 @@ function test_office_docx_reader()
 	pg_assert_false($doc['truncated'], 'nothing cut');
 }
 
+function test_office_docx_reader_right_to_left()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+	$path = office_test_package(array(
+		'[Content_Types].xml' => '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+		'word/styles.xml' => '<?xml version="1.0"?><w:styles xmlns:w="' . $w . '">'
+			. '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:pPr><w:bidi/></w:pPr></w:style>'
+			. '<w:style w:type="paragraph" w:styleId="Latin"><w:pPr><w:bidi w:val="0"/></w:pPr></w:style>'
+			. '<w:style w:type="paragraph" w:styleId="Arabic"><w:pPr><w:bidi/></w:pPr></w:style>'
+			. '</w:styles>',
+		'word/document.xml' => '<?xml version="1.0"?><w:document xmlns:w="' . $w . '"><w:body>'
+			. '<w:p><w:pPr><w:pStyle w:val="Latin"/><w:bidi/><w:jc w:val="left"/></w:pPr><w:r><w:t>مرحبا</w:t></w:r></w:p>'
+			. '<w:p><w:pPr><w:pStyle w:val="Latin"/><w:bidi w:val="1"/><w:jc w:val="right"/></w:pPr><w:r><w:t>שלום</w:t></w:r></w:p>'
+			. '<w:p><w:pPr><w:pStyle w:val="Arabic"/></w:pPr><w:r><w:t>style</w:t></w:r></w:p>'
+			. '<w:p><w:r><w:t>default</w:t></w:r></w:p>'
+			. '<w:p><w:pPr><w:pStyle w:val="Latin"/></w:pPr><w:r><w:t>latin</w:t></w:r></w:p>'
+			. '<w:p><w:pPr><w:bidi w:val="false"/><w:jc w:val="end"/></w:pPr><w:r><w:t>off</w:t></w:r></w:p>'
+			. '</w:body></w:document>',
+	));
+
+	$doc = pg_office_read($path, 'rtl.docx');
+	unlink($path);
+
+	pg_assert_true($doc['ok'], 'read: ' . $doc['error']);
+
+	$html = $doc['html'];
+
+	pg_assert_contains('<p dir="rtl">مرحبا</p>', $html, 'a bidi paragraph runs right to left, its left being its start');
+	pg_assert_contains('<p dir="rtl" style="text-align:end">שלום</p>', $html, 'right in a right to left paragraph is its end');
+	pg_assert_contains('<p dir="rtl">style</p>', $html, 'from the paragraph style');
+	pg_assert_contains('<p dir="rtl">default</p>', $html, 'from the default paragraph style');
+	pg_assert_contains('<p>latin</p>', $html, 'a style turning it off');
+	pg_assert_contains('<p style="text-align:end">off</p>', $html, 'bidi off on the paragraph, end drawn at the end');
+}
+
 function test_office_refuses_what_is_not_a_package()
 {
 	if (!pg_office_ready()) {

@@ -1673,6 +1673,7 @@ function pg_office_docx_state($zip, &$refused = null)
     // in it carry no numbering of their own.
     $styles = array();
     $heads = array();
+    $rtl = array();
     $style_sheet = pg_office_xml($zip, 'word/styles.xml', $status);
     pg_office_refuse($refused, $status);
 
@@ -1690,6 +1691,18 @@ function pg_office_docx_state($zip, &$refused = null)
                 if (($name instanceof DOMElement) && ($name->localName === 'name')
                     && preg_match('/^heading ([1-9])$/', strtolower(trim(pg_office_attr($name, 'val'))), $level_match)) {
                     $heads[$id] = (int) $level_match[1];
+                }
+            }
+
+            // A paragraph style set right to left; the default one is
+            // what a paragraph without a style of its own follows.
+            foreach ($style->getElementsByTagNameNS('*', 'bidi') as $bidi) {
+                if ($bidi->parentNode && ($bidi->parentNode->localName === 'pPr') && ($bidi->parentNode->parentNode === $style)) {
+                    $rtl[$id] = pg_office_docx_on($bidi);
+
+                    if (in_array(strtolower(pg_office_attr($style, 'default')), array('1', 'true', 'on'), true) && (pg_office_attr($style, 'type') === 'paragraph')) {
+                        $rtl[''] = $rtl[$id];
+                    }
                 }
             }
 
@@ -1720,6 +1733,7 @@ function pg_office_docx_state($zip, &$refused = null)
         'lists'       => $lists,
         'styles'      => $styles,
         'heads'       => $heads,
+        'rtl'         => $rtl,
         'images'      => 0,
         'images_lost' => 0,
         'size'        => 0,
@@ -2014,15 +2028,28 @@ function pg_office_docx_inline(&$state, $parent)
 }
 
 /**
+ * Whether a switch property (w:bidi, w:b...) is on: present with no value
+ * or with one that is not false (ECMA-376 17.17.4).
+ *
+ * @param DOMElement $property
+ * @return bool
+ */
+function pg_office_docx_on($property)
+{
+    return !in_array(strtolower((string) pg_office_attr($property, 'val')), array('0', 'false', 'off'), true);
+}
+
+/**
  * What a paragraph's properties say: its style id, its list (id and level),
- * its alignment, and whether it is a page break.
+ * its alignment, and whether it runs right to left (null when the
+ * paragraph does not say, so its style decides).
  *
  * @param DOMElement $paragraph
- * @return array style, list, level, align
+ * @return array style, list, level, align, rtl
  */
 function pg_office_docx_paragraph_props($paragraph)
 {
-    $out = array('style' => '', 'list' => '', 'level' => 0, 'align' => '');
+    $out = array('style' => '', 'list' => '', 'level' => 0, 'align' => '', 'rtl' => null);
 
     foreach ($paragraph->getElementsByTagNameNS('*', 'pPr') as $props) {
         if ($props->parentNode !== $paragraph) {
@@ -2051,7 +2078,13 @@ function pg_office_docx_paragraph_props($paragraph)
 
                 case 'jc':
                     $align = strtolower((string) pg_office_attr($property, 'val'));
-                    $out['align'] = in_array($align, array('center', 'right', 'both', 'end'), true) ? (($align === 'both') ? 'justify' : (($align === 'end') ? 'right' : $align)) : '';
+                    // Start and end, never left and right: in a right to
+                    // left paragraph Word's left is its start.
+                    $out['align'] = in_array($align, array('center', 'right', 'both', 'end'), true) ? (($align === 'both') ? 'justify' : (($align === 'center') ? 'center' : 'end')) : '';
+                    break;
+
+                case 'bidi':
+                    $out['rtl'] = pg_office_docx_on($property);
                     break;
             }
         }
@@ -2183,6 +2216,14 @@ function pg_office_docx_blocks(&$state, $container, &$html)
                     pg_office_docx_kind_mark($state, $child, $props);
                 }
 
+                // Right to left from the paragraph, else its style, else
+                // the default paragraph style.
+                if ($props['rtl'] === null) {
+                    $props['rtl'] = $state['rtl'][$props['style']] ?? (($props['style'] === '') ? ($state['rtl'][''] ?? false) : false);
+                }
+
+                $dir = $props['rtl'] ? ' dir="rtl"' : '';
+
                 if ($props['list'] !== '') {
                     $format = $state['lists'][$props['list']][$props['level']] ?? 'ul';
 
@@ -2194,9 +2235,9 @@ function pg_office_docx_blocks(&$state, $container, &$html)
                     if ($list_open === '') {
                         $list_open = $format;
                         $list_id = $props['list'];
-                        $html .= '<' . $format . ' class="office-list"><li class="office-lvl-' . (int) $props['level'] . '"' . $mark . '>';
+                        $html .= '<' . $format . ' class="office-list"' . $dir . '><li class="office-lvl-' . (int) $props['level'] . '"' . $dir . $mark . '>';
                     } else {
-                        $html .= '</li><li class="office-lvl-' . (int) $props['level'] . '"' . $mark . '>';
+                        $html .= '</li><li class="office-lvl-' . (int) $props['level'] . '"' . $dir . $mark . '>';
                     }
 
                     $html .= ($inner === '') ? '&nbsp;' : $inner;
@@ -2208,7 +2249,7 @@ function pg_office_docx_blocks(&$state, $container, &$html)
                 $tag = isset($state['heads'][$props['style']]) ? 'h' . min(6, $state['heads'][$props['style']]) : pg_office_docx_block_tag($props['style']);
                 $style = ($props['align'] !== '') ? ' style="text-align:' . $props['align'] . '"' : '';
 
-                $html .= '<' . $tag . $style . $mark . '>' . (($inner === '') ? '&nbsp;' : $inner) . '</' . $tag . '>';
+                $html .= '<' . $tag . $dir . $style . $mark . '>' . (($inner === '') ? '&nbsp;' : $inner) . '</' . $tag . '>';
                 break;
 
             case 'tbl':
