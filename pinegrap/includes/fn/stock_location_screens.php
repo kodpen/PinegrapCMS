@@ -304,7 +304,8 @@ function pg_stock_import_targets(array $cells, $old, $default_id)
 }
 
 /**
- * Write one import row's stock after its product row: on a tracked product
+ * Write one import row's stock after its product row: nothing for a bundle,
+ * on a tracked product
  * each target through the writer (reason 'import'), on a product that does
  * not track stock the old column alone, as it has no rows. Announces
  * nothing, as the rest of the import.
@@ -317,6 +318,13 @@ function pg_stock_import_targets(array $cells, $old, $default_id)
 function pg_stock_import_write($product_id, array $cells, $old)
 {
     $product_id = (int) $product_id;
+
+    // A bundle's stock follows its components: the import recomputes every
+    // bundle at its end (pg_bundle_refresh_all()), so a figure the file gives
+    // it would only leave stale rows and moves behind.
+    if (function_exists('pg_bundle_ids_among') && pg_bundle_ids_among(array($product_id))) {
+        return;
+    }
 
     if ((string) db_value("SELECT inventory FROM products WHERE id = '" . $product_id . "'") !== '1') {
         if ($old !== null) {
@@ -355,7 +363,7 @@ function pg_stock_export_headings(array $locations)
 
 /**
  * One product's cells under the export's stock headings: empty for a
- * product that does not track stock, else its quantity at each location
+ * product that does not track stock or is a bundle, else its quantity at each location
  * (pg_stock_screen_quantities()). Pure.
  *
  * @param array $locations
@@ -365,7 +373,10 @@ function pg_stock_export_headings(array $locations)
  */
 function pg_stock_export_cells(array $locations, array $rows, array $product)
 {
-    if (!isset($product['inventory']) || ((string) $product['inventory'] !== '1')) {
+    // A bundle's stock follows its components (includes/fn/bundles.php): rows
+    // it may hold are never kept up, so they would export stale figures.
+    if (!isset($product['inventory']) || ((string) $product['inventory'] !== '1')
+        || (isset($product['bundle']) && ((string) $product['bundle'] === '1'))) {
         return array_fill(0, count($locations), '');
     }
 

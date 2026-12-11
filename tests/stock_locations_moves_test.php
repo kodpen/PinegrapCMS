@@ -220,3 +220,38 @@ function test_stock_moves_refused_transfer_writes_the_total_again()
 	pg_assert_true(strpos($refused, 'pg_stock_sum_sql($product_id)') > strpos($refused, 'ROLLBACK'),
 		'then the total is written again from the rows: a products table still MyISAM keeps the first half\'s sum through the rollback');
 }
+
+function test_stock_moves_save_plan_refuses_a_name_another_location_has()
+{
+	$locations = stock_moves_test_locations();
+
+	// The import reads stock:<name>: two locations of one name cannot be told
+	// apart, and a file brought back would write one location's figure into
+	// the other's.
+	$plan = pg_stock_locations_save_plan(stock_moves_test_posted(array('name' => array(7 => 'Warehouse', 3 => ' warehouse ', 9 => 'Old shop'))), $locations);
+	pg_assert_same(array('stock_location_name[3]' => 'name_taken'), $plan['errors'], 'a rename onto another location\'s name, case and spaces aside');
+
+	$plan = pg_stock_locations_save_plan(stock_moves_test_posted(array('new_name' => 'SHOP')), $locations);
+	pg_assert_same(array('stock_location_new_name' => 'name_taken'), $plan['errors'], 'a new location named as one there is');
+
+	$plan = pg_stock_locations_save_plan(stock_moves_test_posted(array('name' => array(7 => 'Store', 3 => 'Warehouse', 9 => 'Old shop'))), $locations);
+	pg_assert_same(array(), $plan['errors'], 'two locations may swap names in one save');
+
+	$plan = pg_stock_locations_save_plan(stock_moves_test_posted(array('name' => array(7 => 'Shop', 3 => 'Shop', 9 => 'Old shop'))), $locations);
+	pg_assert_same(array('stock_location_name[7]' => 'name_taken'), $plan['errors'], 'only the renamed one is marked');
+
+	// A site that already holds two of one name still saves the card, so the
+	// rest of the Ecommerce settings are not blocked by it.
+	$twins = $locations;
+	$twins[1]['name'] = 'warehouse';
+	$plan = pg_stock_locations_save_plan(stock_moves_test_posted(array('name' => array(7 => 'Warehouse', 3 => 'warehouse', 9 => 'Old shop'))), $twins);
+	pg_assert_same(array(), $plan['errors'], 'names stored before the rule are left alone');
+}
+
+function test_stock_moves_transfer_notice_escapes_the_sku()
+{
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
+
+	pg_assert_true(strpos($screen, "h(\$stock_product['name'])") !== false, 'the moved notice is HTML: the SKU is escaped before it goes in');
+	pg_assert_true(strpos($screen, "(int) \$_POST['transfer_quantity'], \$stock_product['name']") === false, 'never the raw SKU');
+}

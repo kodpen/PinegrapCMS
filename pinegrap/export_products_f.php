@@ -381,6 +381,10 @@ function pg_products_export_table($where = '', $order = 'name ASC')
         ' . $where . '
         ORDER BY ' . $order);
 
+    // Bundles export no stock by location: their stock follows their
+    // components (pg_stock_export_cells()).
+    $stock_bundles = $stock_locations ? pg_bundle_ids_among(array_column($products, 'id')) : array();
+
     $rows = array();
 
     foreach ($products as $product) {
@@ -402,7 +406,9 @@ function pg_products_export_table($where = '', $order = 'name ASC')
         if ($stock_locations) {
             $product_rows = isset($stock_rows[(int) $product['id']]) ? $stock_rows[(int) $product['id']] : array();
 
-            foreach (pg_stock_export_cells($stock_locations, $product_rows, $product) as $cell) {
+            $stock_product = array('bundle' => isset($stock_bundles[(int) $product['id']]) ? '1' : '0') + $product;
+
+            foreach (pg_stock_export_cells($stock_locations, $product_rows, $stock_product) as $cell) {
                 $row[] = $cell;
             }
         }

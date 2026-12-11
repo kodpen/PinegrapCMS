@@ -379,7 +379,7 @@ function pg_stock_transfer_error_text($error)
  *                         'enabled' (ids that are on), 'default' (an id),
  *                         'new_name', 'new_address'
  * @param array $locations pg_stock_locations()
- * @return array errors (field => code: 'name' | 'default_disabled'),
+ * @return array errors (field => code: 'name' | 'name_taken' | 'default_disabled'),
  *               updates (id => name, address, enabled, sort_order),
  *               default (id or 0 when unchanged), add (null or name, address)
  */
@@ -404,6 +404,21 @@ function pg_stock_locations_save_plan(array $posted, array $locations)
         $default = $current_default;
     }
 
+    // The name each location has after this save, compared as the import
+    // compares stock:<name> headings (pg_stock_import_columns()): two of one
+    // name could not be told apart, and a file brought back would write one
+    // location's figure into the other's.
+    $name_key = function ($name) {
+        return mb_strtolower(trim((string) $name), 'UTF-8');
+    };
+    $keys_after = array();
+
+    foreach ($by_id as $id => $location) {
+        $keys_after[$id] = (array_key_exists($id, $names) && is_scalar($names[$id]))
+            ? $name_key($names[$id])
+            : $name_key($location['name']);
+    }
+
     foreach ($by_id as $id => $location) {
         // A row the form did not post is left as it is.
         if (!array_key_exists($id, $names)) {
@@ -414,6 +429,13 @@ function pg_stock_locations_save_plan(array $posted, array $locations)
 
         if (($name === '') || (mb_strlen($name) > PG_STOCK_NAME_LENGTH)) {
             $plan['errors']['stock_location_name[' . $id . ']'] = 'name';
+            continue;
+        }
+
+        // Only a name changed onto another location's is refused: a site
+        // that holds two of one name from before still saves its card.
+        if (($keys_after[$id] !== $name_key($location['name'])) && (count(array_keys($keys_after, $keys_after[$id], true)) > 1)) {
+            $plan['errors']['stock_location_name[' . $id . ']'] = 'name_taken';
             continue;
         }
 
@@ -445,6 +467,8 @@ function pg_stock_locations_save_plan(array $posted, array $locations)
     if ($new_name !== '') {
         if (mb_strlen($new_name) > PG_STOCK_NAME_LENGTH) {
             $plan['errors']['stock_location_new_name'] = 'name';
+        } elseif (in_array($name_key($new_name), $keys_after, true)) {
+            $plan['errors']['stock_location_new_name'] = 'name_taken';
         } else {
             $new_address = isset($posted['new_address']) && is_scalar($posted['new_address']) ? (string) $posted['new_address'] : '';
             $plan['add'] = array('name' => $new_name, 'address' => mb_substr(trim($new_address), 0, PG_STOCK_ADDRESS_LENGTH));
