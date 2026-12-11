@@ -136,3 +136,20 @@ function test_api_products_bundle_write_switch_off_restores_the_backorder()
 	pg_assert_contains("if (\$was && !\$on && pg_bundle_backorder_ready()) {", $body, 'only a bundle switched off, after the step');
 	pg_assert_contains("\$set[] = \"backorder = bundle_backorder\";", $body, 'the choice comes back');
 }
+
+// A tracking flag sent to a bundle (inventory) wrote its cached stock: sent
+// false, the bundle sold without limit until a component's next stock change.
+// The update works the bundle out from its components again before the
+// stock locations follow the flag.
+function test_api_products_update_refreshes_a_bundle_sent_a_tracking_flag()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
+	$start = strpos($source, 'function api_products_update(');
+	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
+	$flag = strpos($body, "if (array_key_exists('inventory', \$params)) {");
+
+	pg_assert_true($flag !== false, 'the tracking flag has its step');
+	$step = substr($body, $flag, strpos($body, '}', $flag) - $flag);
+	pg_assert_contains('pg_bundle_refresh($id);', $step, 'a bundle is worked out again');
+	pg_assert_true(strpos($step, 'pg_bundle_refresh($id);') < strpos($step, 'pg_stock_tracking_sync(array($id));'), 'before the locations follow the flag');
+}

@@ -1418,9 +1418,13 @@ function api_products_update($params) {
 		LIMIT 1");
 
 	// Stock locations: switching tracking off drops the product's rows,
-	// switching it on builds the default row from the total.
+	// switching it on builds the default row from the total. A bundle's
+	// tracking is a cache of its components' (includes/fn/bundles.php): the
+	// flag sent is worked out from them again first, or a bundle sent false
+	// sold without limit until a component's next stock change.
 	if (array_key_exists('inventory', $params)) {
 
+		pg_bundle_refresh($id);
 		pg_stock_tracking_sync(array($id));
 
 	}

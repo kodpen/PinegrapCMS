@@ -21,5 +21,6 @@ module: bundles
 
 ## What stays as it was on a running site?
 - A bundle whose cache was already lowered to 0 is filled with 0 and stays 0 until it is saved once: the lost choice cannot be recovered.
-- Other writers of `backorder` (import, Workspace) set the cache only: the bundle's next refresh works it out from `bundle_backorder` again.
+- The product import sets the cache only: `pg_bundle_refresh_all()` at its end works it out from `bundle_backorder` again.
+- A Workspace product change writes the choice too (`bundle_backorder`) and refreshes the bundle (`ws_change_write_product()`, #15079); before, it set the cache only and the next refresh undid the approved change.
 - The API never writes `backorder` itself; a product it turns into a bundle carries `backorder` into `bundle_backorder`, and a bundle it switches off takes `bundle_backorder` back into `backorder` (`api_products_bundle_write()`, #12945), as the screen's tick does. Before #12945 a switched-off bundle kept the cache as its setting.
