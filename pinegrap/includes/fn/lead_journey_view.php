@@ -367,9 +367,7 @@ function pg_lead_journey_read($contact_id, array $rights)
  */
 function pg_lead_journey_channel_label($channel)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/visitors/sources.php');
-
-    $labels = pg_visitors_sources_channel_labels();
+    $labels = pg_visitor_channel_labels();
 
     return $labels[$channel] ?? (string) $channel;
 }

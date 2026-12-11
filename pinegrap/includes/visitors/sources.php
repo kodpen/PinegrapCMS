@@ -25,22 +25,13 @@ if (!defined('PG_VISITORS_SCREEN')) {
 const PG_VISITORS_SOURCES_TOP = 10;
 
 /**
- * The channel names as the screen shows them, in the order the channel rule
- * tries them.
+ * The channel names as the screen shows them (pg_visitor_channel_labels()).
  *
  * @return array channel => label
  */
 function pg_visitors_sources_channel_labels()
 {
-    return array(
-        'paid'     => lang('Paid'),
-        'email'    => lang('E-mail'),
-        'ai'       => lang('AI assistants'),
-        'organic'  => lang('Organic search'),
-        'social'   => lang('Social'),
-        'referral' => lang('Referral'),
-        'direct'   => lang('Direct'),
-    );
+    return pg_visitor_channel_labels();
 }
 
 /**
