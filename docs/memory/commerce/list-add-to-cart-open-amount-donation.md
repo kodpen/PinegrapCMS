@@ -1,6 +1,6 @@
 ---
 name: list-add-to-cart-open-amount-donation
-description: Which products a list (catalog card, Favourites row) offers Add to Cart for: not out of stock, not an open-amount donation; catalog_detail.php writes no donation line of 0 (#15076)
+description: Which products a list (catalog card, Favourites row) offers Add to Cart for: not out of stock, not an open-amount donation; catalog_detail.php writes no donation line of 0 (#15076, PR #15087)
 module: widgets_catalog
 ---
 
