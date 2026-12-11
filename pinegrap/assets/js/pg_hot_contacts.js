@@ -26,6 +26,9 @@
     var error = document.getElementById('hot_remind_error');
     var save = form.querySelector('button[type="submit"]');
     var busy = false;
+    // The list of the row whose button opened the dialog, read again after
+    // a save so its Followed by names the reader.
+    var list = null;
 
     function fill(text, values) {
         return String(text || '').replace(/\{(\d)\}/g, function (all, n) {
@@ -64,6 +67,7 @@
         }
 
         event.preventDefault();
+        list = button.closest('.pg-list-table[data-pg-list-table]');
         form.elements.contact_id.value = button.getAttribute('data-pg-remind');
         form.elements.title.value = '';
         document.getElementById('hot_remind_who').textContent = button.getAttribute('data-pg-remind-name') || '';
@@ -105,6 +109,10 @@
             if (!task) {
                 say((json && json.message) ? json.message : dialog.getAttribute('data-pg-failed'));
                 return;
+            }
+
+            if (list && list.pgListTable) {
+                list.pgListTable.reload();
             }
 
             window.pgUI.dialog.hide(dialog).then(function () {
