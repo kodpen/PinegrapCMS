@@ -404,3 +404,16 @@ function test_workspace_agent_queue_task_and_job_race_answers_closed()
 	pg_assert_contains("api_fail(409, 'closed'", (string) substr($fail, (int) $closed, 200));
 	pg_assert_contains('return $closed;', workspace_agent_queue_test_source('ws_ai_finish_fail'));
 }
+
+// An agent taken out of the channel claims none of its old requests there:
+// the claim would leave its eye and "is working on it" under the message.
+function test_workspace_agent_queue_claim_needs_reach()
+{
+	$claim = workspace_agent_queue_test_source('ws_api_agent_request_claim');
+	$check = strpos($claim, 'ws_api_agent_request_reach_stop(');
+
+	pg_assert_true($check !== false, 'the claim asks');
+	pg_assert_true($check < strpos($claim, 'api_dry_run_stop('), 'before a dry run stops');
+	pg_assert_contains('ws_api_agent_request_reach_stop(', workspace_agent_queue_test_source('ws_api_agent_request_brief'), 'the brief asks the same');
+	pg_assert_contains('ws_agent_brief_reach_refused(', workspace_agent_queue_test_source('ws_api_agent_request_reach_stop'));
+}
