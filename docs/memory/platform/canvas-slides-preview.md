@@ -8,6 +8,8 @@ module: image_editor
 - From two scenes on (`doc.scenes`), the file window, Quick Look and a channel's Preview draw it as the .pptx preview's Slides view (`office-pptx-slides-preview.md`): thumbs, the chosen scene, "1 / 5", keys; no Text tab, no notes. One scene: its picture, as before.
 - The head holds "Present" for every reader and, where the reader may edit, "Edit in Artifact Canvas", opened through the editor's own open (`openImageEditorFor()`, a channel's `editImage()`), never from the preview's answer.
 - In Quick Look from 576 px the stage pads its sides past the folder arrows for the Slides view (`view_folders.php`, #13108): the previous-file arrow lay over the thumbnails, and a press there left the file.
+- Below 576 px the strip lies under the slide across the stage's middle: the folder arrows go to the stage's foot while it shows Slides (#15018); before, the next-file arrow lay over the second thumbnail.
+- A channel's Preview gives the Slides view (a canvas or a .pptx) a margin, `.ws-preview-office > .office-slides-view` (#15018): its body has none, and the head stood against the dialog's edge with Present's focus ring cut off.
 - A channel's canvas card, once in view, shows the first scene drawn in the browser, the pill "5 scenes" (`pg-pill`) and Present under it; a click on the picture opens the Slides view. A joined card (`workspace/canvas-card.md`) puts them on its Drawing part.
 
 ## How are the scenes drawn?

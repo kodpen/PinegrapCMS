@@ -207,3 +207,17 @@ function test_lead_score_interest_points_by_kind()
 	$score = pg_lead_interest_score(array(array('kind' => 'form', 'at' => LEAD_SCORE_TEST_NOW), array('kind' => 'download', 'at' => LEAD_SCORE_TEST_NOW)), LEAD_SCORE_TEST_NOW);
 	pg_assert_same(array('form' => 25.0, 'download' => 15.0), $score['points'], 'each kind with its points, most first');
 }
+
+// The contact screen's Interest card stands in the side column: its two
+// figures share the card's width, never a quarter each ("96 / …").
+function test_lead_score_card_figures_fill_the_side_card()
+{
+	$html = pg_lead_score_figures_html(96, 40);
+
+	pg_assert_contains('class="pg-figures pg-figures-sm mb-5" style="--pg-figures: 2;"', $html, 'two figures a row');
+	pg_assert_contains('96 <small>/ 100</small>', $html, 'the interest');
+	pg_assert_contains('40 <small>/ 100</small>', $html, 'the fit');
+
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	pg_assert_contains("  grid-template-columns: repeat(var(--pg-figures, 4), minmax(0, 1fr));\n  gap: 10px;", $css, 'the compact grid reads the count');
+}

@@ -312,3 +312,19 @@ function test_image_editor_present_bar_labels()
 	pg_assert_contains('{total}', $labels['presentOf'], 'of how many');
 	pg_assert_contains('{n}', $labels['presentStaySec'], 'the seconds');
 }
+
+// Where the focus goes when Present closes: the control it was opened from
+// while that shows; on a phone Present sits in the head's menu, closed by
+// then, so the menu's button; else the stage. Before, a hidden control took
+// the focus and it fell to the page's body.
+function test_image_editor_present_focus_back()
+{
+	$r = image_editor_present_node('console.log(JSON.stringify([M.presentBackTo(true, true), M.presentBackTo(false, true), M.presentBackTo(false, false), M.presentBackTo(true, false)]));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('back', 'more', 'stage', 'back'), $r, 'the opener while shown, the menu button, else the stage');
+}

@@ -9,7 +9,7 @@ module: contact_list
 - Why: the list's question is "is somebody on this contact already?", and the follow-up task answers it from what is already kept. A person set on the contact itself would be a new field and a product rule of its own (who may set it, what it changes); nobody asked for it, and that would be the owner's to decide.
 
 ## How is it drawn?
-- One column after Last visit, shown only when the Workspace is on. Up to two names as the list's person chips, then "+N"; empty when no open follow-up exists. A done or cancelled task no longer counts.
+- One column after Last visit, shown only when the Workspace is on. Up to two names as the list's person chips in a row that wraps inside the column (#14999), then "+N"; empty when no open follow-up exists. A done or cancelled task no longer counts.
 - The reader's own row reads "You". It is not sortable and no filter is added.
 - Read in one batch for the page's rows, never a query a row.
 - "Remind me" stays offered on a followed contact: a second person may follow too.

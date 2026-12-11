@@ -5,6 +5,7 @@ description: Option fields of forms: the site refuses a value outside the list, 
 
 ## What does Edit Submitted Form do with a stored value the list no longer has?
 - An option renamed or deleted after the submission: on an existing submission `pg_submitted_form_keep_stored_options()` (`includes/forms/submitted_form_form.php`) adds each such value of a pick list, radio or check box group as an extra option "<value> (not in the list)", selected as stored; its value is the stored one, so saving another field writes it back unchanged.
+- An answer of the field's "Other" option ("<label>: <text>", `pg_cf_other_text()`) is no such value: it is listed as it was given, unmarked (the screen reads `form_fields.rules` when the column exists).
 - Not for reference / product / page fields (their choices are records, `pg_coll_kind_options()`).
 - Symptom fixed (#4226): the pick list opened on its first option, the boxes came unchecked, and saving any field replaced or dropped the value without a word.
 

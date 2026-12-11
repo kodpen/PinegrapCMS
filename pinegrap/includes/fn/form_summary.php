@@ -1004,7 +1004,7 @@ function pg_form_summary_card_body($entry, $list_url)
                 $beside = h(lang(array('string' => 'of {var:1}', 'vars' => $entry['scale'])));
             }
 
-            $html = '<p class="pg-figure-value">' . h($average) . ' <small class="fg-warning-emphasis">' . $beside . '</small></p>'
+            $html = '<p class="pg-figure-value">' . h($average) . ' <small class="fg-emphasis-warning">' . $beside . '</small></p>'
                 . '<ul class="list-unstyled mb-0 pg-form-summary-bars">';
 
             foreach ($entry['values'] as $value) {

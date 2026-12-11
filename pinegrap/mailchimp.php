@@ -561,6 +561,7 @@ function mailchimp_sync_orders() {
             user_id,
             opt_in,
             special_offer_code,
+            " . (pg_order_charged_ready() ? "charged_currency," : "") . "
             tracking_code
         FROM orders
         WHERE
@@ -673,8 +674,10 @@ function mailchimp_sync_orders() {
             $sql_filter = "billing_email_address = '" . e($order['billing_email_address']) . "'";
         }
 
+        // A market's order keeps its total in the currency it was charged
+        // in: each is read in base, the store's currency in Mailchimp.
         $all_time = db_item("
-            SELECT COUNT(*) AS number_of_orders, SUM(total) AS total FROM orders
+            SELECT COUNT(*) AS number_of_orders, SUM(" . pg_order_base_sql('orders.total') . ") AS total FROM orders
             WHERE status != 'incomplete' AND $sql_filter");
 
         $mailchimp_order['customer']['orders_count'] = (int) $all_time['number_of_orders'];
@@ -744,7 +747,8 @@ function mailchimp_sync_orders() {
             $mailchimp_order['customer']['address']['country_code'] = $order['billing_country'];
         }
 
-        $mailchimp_order['currency_code'] = BASE_CURRENCY_CODE;
+        // The order's amounts are in the currency it was charged in.
+        $mailchimp_order['currency_code'] = pg_order_amount_currency($order, BASE_CURRENCY_CODE);
         $mailchimp_order['order_total'] = sprintf("%01.2lf", $order['total'] / 100);
         $mailchimp_order['discount_total'] = sprintf("%01.2lf", $order['discount'] / 100);
         $mailchimp_order['tax_total'] = sprintf("%01.2lf", $order['tax'] / 100);

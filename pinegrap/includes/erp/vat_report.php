@@ -452,7 +452,7 @@ function erp_vat_report($from, $to)
 
 /**
  * The completed orders of a period no invoice has been raised for, and the
- * tax they carry: a sale the report cannot see.
+ * tax they carry in the home currency: a sale the report cannot see.
  *
  * @param string $from
  * @param string $to
@@ -464,7 +464,8 @@ function erp_vat_uninvoiced_orders($from, $to)
         return array('count' => 0, 'tax' => 0);
     }
 
-    $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(COALESCE(orders.tax, 0)), 0) AS tax
+    // A market's order keeps its tax in the currency it was charged in.
+    $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql('COALESCE(orders.tax, 0)') . "), 0) AS tax
         FROM orders WHERE " . erp_profit_orders_where($from, $to));
 
     return array('count' => is_array($row) ? (int) $row['count'] : 0, 'tax' => is_array($row) ? (int) $row['tax'] : 0);

@@ -1555,6 +1555,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
    the stage keeps them clear of the arrows, so a press on a thumbnail never
    goes to another file. */
 @media (min-width: 576px) { #explorer_quicklook .ql-stage:has(.office-slides-view) { padding-inline: 4rem; } }
+/* On a phone the strip lies under the slide, across the stage's middle:
+   the arrows go to its foot instead, clear of the thumbnails. */
+@media (max-width: 575.98px) { #explorer_quicklook .ql-stage:has(.office-slides-view) .ql-nav { top: auto; bottom: .75rem; transform: none; } }
 #explorer_quicklook .ql-prev { left: .75rem; }
 #explorer_quicklook .ql-next { right: .75rem; }
 #explorer_quicklook .ql-hint { text-align: center; color: var(--pg-fg-2); font-size: .75rem; padding: 0 0 .6rem; }

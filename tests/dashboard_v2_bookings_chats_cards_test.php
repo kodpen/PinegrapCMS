@@ -255,3 +255,14 @@ function test_dashboard_v2_chat_wait()
 	pg_assert_same(lang(array('string' => '{var:1} h', 'vars' => '2')), pg_dashboard_v2_chat_wait(7300), 'hours');
 	pg_assert_same(lang(array('string' => '{var:1} d', 'vars' => '3')), pg_dashboard_v2_chat_wait(3 * 86400 + 5), 'days');
 }
+
+// A booking row's time and service and its customer line are cut to one
+// line each on a narrow card; each carries its whole text as a title, as
+// the Site chat card's rows do.
+function test_dashboard_v2_bookings_rows_keep_whole_text()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_team.js');
+
+	pg_assert_true(preg_match('/renderers\.bookings = function.*?name\.title = rows\[i\]\.text;/s', $source) === 1, 'name keeps its text');
+	pg_assert_true(preg_match('/renderers\.bookings = function.*?if \(meta\) \{\s*meta\.title = rows\[i\]\.meta;/s', $source) === 1, 'meta keeps its text');
+}

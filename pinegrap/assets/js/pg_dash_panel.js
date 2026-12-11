@@ -365,6 +365,24 @@
         });
     }
 
+    // The Recommended pill stands only while the preset recommends a card
+    // the person may see (a preset's list is cut to those); with it gone the
+    // gallery shows All rather than an empty list.
+    function syncRecommended(picks) {
+        var part = list.parentNode;
+        var pill = part && part.querySelector('[data-cat="recommended"]');
+        if (!pill) {
+            return;
+        }
+        pill.hidden = !picks.length;
+        if (!picks.length && (category === "recommended")) {
+            category = "all";
+            part.querySelectorAll("[data-cat]").forEach(function (other) {
+                other.setAttribute("aria-pressed", other.getAttribute("data-cat") === "all" ? "true" : "false");
+            });
+        }
+    }
+
     function drawList() {
         if (!list) {
             return;
@@ -375,6 +393,7 @@
             : null;
         var board = onBoard();
         var picks = recommended();
+        syncRecommended(picks);
         var ids = matches();
 
         list.textContent = "";

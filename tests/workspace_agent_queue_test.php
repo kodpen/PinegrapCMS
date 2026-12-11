@@ -354,3 +354,67 @@ function test_workspace_agent_queue_expire_closes_stalled()
 	pg_assert_contains("'👀', false", $expire, 'the eye taken off');
 	pg_assert_contains('ws_step_agent_request_closed(', $expire);
 }
+
+// The brief of a request is read only while the agent still reaches where it
+// was asked: removed from the channel, it would read the channel's memory,
+// decisions and the message as they are now through any old request id.
+function test_workspace_agent_brief_reach_refused()
+{
+	$asked = array('channel_id' => 12, 'task_id' => 0, 'assist_job_id' => 0);
+
+	pg_assert_false(ws_agent_brief_reach_refused($asked, 4, false, array(3, 4), ''), 'still allowed in the channel');
+	pg_assert_true(ws_agent_brief_reach_refused($asked, 4, false, array(3), ''), 'removed from the channel');
+	pg_assert_true(ws_agent_brief_reach_refused($asked, 4, false, array(), ''), 'the channel allows no agent any more');
+	pg_assert_false(ws_agent_brief_reach_refused(array('channel_id' => 0, 'task_id' => 0, 'assist_job_id' => 0), 4, true, array(), ''), 'a wake made in no channel');
+	pg_assert_false(ws_agent_brief_reach_refused($asked, 4, true, array(), ''), 'a wake lists the channels it reaches now');
+	pg_assert_true(ws_agent_brief_reach_refused(array('channel_id' => 0, 'task_id' => 8, 'assist_job_id' => 0), 4, false, array(), 'may not be asked'), 'a task whose channel no longer allows it');
+	pg_assert_false(ws_agent_brief_reach_refused(array('channel_id' => 0, 'task_id' => 8, 'assist_job_id' => 0), 4, false, array(), ''), 'a task it may still take');
+	pg_assert_false(ws_agent_brief_reach_refused(array('channel_id' => 12, 'task_id' => 0, 'assist_job_id' => 5), 4, false, array(), ''), 'a flow job has its own hand-over check');
+
+	$brief = workspace_agent_queue_test_source('ws_api_agent_request_brief');
+	$check = strpos($brief, 'ws_api_agent_request_reach_stop(');
+	$stop = workspace_agent_queue_test_source('ws_api_agent_request_reach_stop');
+
+	pg_assert_true($check !== false, 'the route asks');
+	pg_assert_true($check < strpos($brief, 'ws_agent_brief($agent'), 'before the brief is written');
+	pg_assert_contains("api_fail(403, 'forbidden'", (string) substr($stop, (int) strpos($stop, 'ws_agent_brief_reach_refused('), 400));
+}
+
+// A task run's or a flow job's answer or fail that finds the request closed
+// meanwhile (a retried call, a second run, a person's Stop) answers 409
+// closed, as the channel answer does, never 200 for a close it did not make.
+function test_workspace_agent_queue_task_and_job_race_answers_closed()
+{
+	$task = workspace_agent_queue_test_source('ws_api_agent_task_answer');
+	$closed = strpos($task, 'if (!ws_task_delegation_answer(');
+
+	pg_assert_true($closed !== false, 'the task answer checks the close');
+	pg_assert_contains("api_fail(409, 'closed'", (string) substr($task, (int) $closed, 200));
+
+	$job = workspace_agent_queue_test_source('ws_assist_agent_api_answer');
+	$closed = strpos($job, 'if (!ws_assist_claude_answer(');
+
+	pg_assert_true($closed !== false, 'the job answer checks the close');
+	pg_assert_contains("api_fail(409, 'closed'", (string) substr($job, (int) $closed, 200));
+	pg_assert_contains('return true;', workspace_agent_queue_test_source('ws_assist_claude_answer'));
+
+	$fail = workspace_agent_queue_test_source('ws_assist_agent_api_fail');
+	$closed = strpos($fail, 'if (!ws_ai_finish_fail(');
+
+	pg_assert_true($closed !== false, 'the job fail checks the close');
+	pg_assert_contains("api_fail(409, 'closed'", (string) substr($fail, (int) $closed, 200));
+	pg_assert_contains('return $closed;', workspace_agent_queue_test_source('ws_ai_finish_fail'));
+}
+
+// An agent taken out of the channel claims none of its old requests there:
+// the claim would leave its eye and "is working on it" under the message.
+function test_workspace_agent_queue_claim_needs_reach()
+{
+	$claim = workspace_agent_queue_test_source('ws_api_agent_request_claim');
+	$check = strpos($claim, 'ws_api_agent_request_reach_stop(');
+
+	pg_assert_true($check !== false, 'the claim asks');
+	pg_assert_true($check < strpos($claim, 'api_dry_run_stop('), 'before a dry run stops');
+	pg_assert_contains('ws_api_agent_request_reach_stop(', workspace_agent_queue_test_source('ws_api_agent_request_brief'), 'the brief asks the same');
+	pg_assert_contains('ws_agent_brief_reach_refused(', workspace_agent_queue_test_source('ws_api_agent_request_reach_stop'));
+}

@@ -361,11 +361,11 @@ function pg_dashboard_ops_refund_summary()
 {
     // One sum of what each order still owes (pg_order_cancel_refund_owed():
     // the payment money only when a payment arrived, plus the gift card
-    // part), in the store's base currency, the unit every payment driver
-    // charges. orders.currency_code is only the currency the visitor was
-    // shown prices in, so it does not split the money.
+    // part), each read in the store's base currency at its own rate: a
+    // market's order keeps its amounts in the currency it was charged in
+    // (pg_order_base_sql()), as the orders list's To refund card sums them.
     $summary = db_item(
-        "SELECT COUNT(*) AS orders_count, SUM(" . pg_order_cancel_refund_owed_sql(pg_schema_has('orders', 'paid_at'), pg_schema_has('orders', 'refunded_amount')) . ") AS orders_total, MIN(order_date) AS oldest
+        "SELECT COUNT(*) AS orders_count, SUM(" . pg_order_base_sql(pg_order_cancel_refund_owed_sql(pg_schema_has('orders', 'paid_at'), pg_schema_has('orders', 'refunded_amount'))) . ") AS orders_total, MIN(order_date) AS oldest
          FROM orders
          WHERE refund_status IN " . pg_dashboard_ops_refund_states_sql());
 

@@ -202,3 +202,14 @@ function test_dashboard_v2_seo_forms_cards_reads()
 	pg_assert_contains('pgDash.renderers.forms', $script);
 	pg_assert_false(strpos($script, 'innerHTML') !== false, 'form names as text');
 }
+
+// The Form submissions card's bar rows share one set of columns: a row
+// whose figure carries the "Content" tag keeps the same bar track as the
+// others, so its bar is as long as its count says.
+function test_dashboard_v2_forms_card_rows_share_columns()
+{
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_dash.src.css');
+
+	pg_assert_true(preg_match('/\.pg-dash-cardbox\[data-card="forms"\] \.pg-dash-rows-list \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 6\.5rem\) minmax\(2\.5rem, 1fr\) auto;/', $css) === 1, 'one grid for the list');
+	pg_assert_true(preg_match('/\.pg-dash-cardbox\[data-card="forms"\] \.pg-dash-row \{[^}]*grid-column: 1 \/ -1;[^}]*grid-template-columns: subgrid;/', $css) === 1, 'rows on its columns');
+}

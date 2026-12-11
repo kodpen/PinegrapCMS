@@ -2813,6 +2813,7 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
         'apps'        => $apps,
         'app'         => $app,
         'scopes'      => ws_claude_required_scopes(),
+        'design'      => ws_assistant_design_permission('claude', $viewer),
         'notices'     => $notices,
         'last'        => $last,
         'fresh'       => $fresh,
@@ -2856,8 +2857,9 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
  *                 (ws_claude_config()), missing, digest (null, or
  *                 ws_digest_fold()), apps (id, name,
  *                 status), app (ws_claude_app()), scopes (the required
- *                 ones), notices (tone, text, prompt), last, fresh (a new
- *                 secret waits in its drawer)
+ *                 ones), design (ws_assistant_design_permission(), null
+ *                 for none), notices (tone, text, prompt), last, fresh (a
+ *                 new secret waits in its drawer)
  * @return string HTML
  */
 function ws_claude_row_html($v)
@@ -2930,6 +2932,9 @@ function ws_claude_row_html($v)
                             <label class="pg-field-label" for="ws_claude_app_id">' . h(lang('Application')) . '</label>
                             ' . $select($field_name('app_id'), 'ws_claude_app_id', $options, 'ws_claude_app_id-help') . '
                             <div class="pg-field-help" id="ws_claude_app_id-help">' . h(lang('The record that holds who connects to the site and with which permissions.')) . ' <a class="ws-claude-how-link" href="api_settings.php">' . h(lang('Application Access')) . '</a></div>
+                            ' . ws_assistant_design_line($v['design'] ?? null, 'claude', function ($question) use ($button) {
+                                return $button('claude_design_give', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Give the permission')), $question);
+                            }, $form !== null) . '
                         </div>';
 
     // Daily digest: the summary's hour and channel moved to its own row;
@@ -3326,6 +3331,60 @@ function ws_settings_claude_requests_drawer($viewer, $in_dialog)
     }
 
     return pg_settings_drawer('pgset-ws-claude-requests', h(lang('The latest requests')), ws_claude_requests_drawer_html(ws_claude_instructions_version(), ws_claude_request_rows($viewer, ws_claude_latest_requests())), $in_dialog);
+}
+
+/**
+ * What an assistant's application lacks for the Studio's Assistant, as the
+ * settings rows draw it (includes/fn/designer_ai_permission.php).
+ *
+ * @param string $agent  claude | ai
+ * @param array  $viewer ws_viewer() (role)
+ * @return array|null pg_design_ai_permission(), null when nothing is lacking
+ */
+function ws_assistant_design_permission($agent, $viewer)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_permission.php');
+
+    $design = pg_design_ai_permission($agent, $viewer);
+
+    return ($design && !empty($design['lacking'])) ? $design : null;
+}
+
+/**
+ * The warning line under a row's application while it cannot change pages:
+ * the sentence and "Give the permission" for whoever may give it, or who
+ * gives it. Pure but for lang().
+ *
+ * @param array|null $design      ws_assistant_design_permission()
+ * @param string     $agent       claude | ai
+ * @param callable   $button      the row's button, given the confirm's words
+ * @param bool       $with_button the row can post (the Site Settings dialog)
+ * @return string HTML, '' with nothing lacking
+ */
+function ws_assistant_design_line($design, $agent, $button, $with_button)
+{
+    if (!is_array($design) || empty($design['lacking'])) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_permission.php');
+
+    $text = ($agent === 'claude')
+        ? lang('This application cannot change pages, so the Design Studio\'s Assistant does not offer Claude.')
+        : lang('This application cannot change pages, so the Design Studio\'s Assistant does not offer Pinegrap AI.');
+
+    if (empty($design['may_give'])) {
+        $act = '<span class="pg-field-help m-0">' . h(lang('An administrator gives this permission in Application Access.')) . '</span>';
+    } elseif ($with_button) {
+        $act = $button(pg_design_ai_give_question($agent) . "\n" . lang(array(
+            'string' => 'Application: {var:1} · Permission: {var:2}',
+            'vars'   => array((string) $design['app_name'], implode(', ', (array) $design['labels'])),
+        )));
+    } else {
+        $act = '';
+    }
+
+    return '<div class="ws-claude-design d-flex flex-wrap align-items-center gap-3 mt-3 mb-4"><span class="pg-text-2 fg-warning ws-grow"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . h($text) . '</span>' . $act . '</div>';
 }
 
 /**

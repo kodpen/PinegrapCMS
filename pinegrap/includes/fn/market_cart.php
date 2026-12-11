@@ -190,25 +190,56 @@ function pg_market_cart_offer_keys()
 }
 
 /**
- * An offer row (offers, rules, actions and the products they name) with its
- * money in the cart's currency. A key that is not in the row, or is null
- * (no product joined), stays as it is. Pure.
+ * The keys that may name the product of each list price key of an offer
+ * row, first found wins: a line's product (product_id), else the product
+ * an action adds, which some rows read as product_price.
  *
- * @param array|null $state
- * @param array      $row
+ * @return array  price key => id keys
+ */
+function pg_market_cart_offer_product_keys()
+{
+    return array(
+        'product_price' => array('product_id', 'add_product_product_id'),
+        'add_product_price' => array('add_product_id', 'add_product_product_id'),
+    );
+}
+
+/**
+ * An offer row (offers, rules, actions and the products they name) with its
+ * money in the cart's currency. A list price whose product has a fixed price
+ * in the market takes it, as the product's line does; any other list price
+ * is converted as a line is. A key that is not in the row, or is null (no
+ * product joined), stays as it is. Pure but for $fixed.
+ *
+ * @param array|null    $state
+ * @param array         $row
+ * @param callable|null $fixed  (market id, product id) => minor units or null
  * @return array
  */
-function pg_market_cart_offer_row_for($state, $row)
+function pg_market_cart_offer_row_for($state, $row, $fixed = null)
 {
     if (($state === null) || !is_array($row)) {
         return $row;
     }
 
     $keys = pg_market_cart_offer_keys();
+    $id_keys = pg_market_cart_offer_product_keys();
 
     foreach ($keys['price'] as $key) {
         if (isset($row[$key]) && is_numeric($row[$key])) {
-            $row[$key] = pg_market_cart_price_for($state, $row[$key]);
+            $product_id = 0;
+
+            foreach ($id_keys[$key] ?? array() as $id_key) {
+                if (!empty($row[$id_key])) {
+                    $product_id = (int) $row[$id_key];
+                    break;
+                }
+            }
+
+            $price = (($fixed !== null) && ($product_id > 0)) ? call_user_func($fixed, (int) $state['market_id'], $product_id) : null;
+            $row[$key] = ($price !== null)
+                ? pg_round_to_step((int) $price, pg_market_cart_step_for($state))
+                : pg_market_cart_price_for($state, $row[$key]);
         }
     }
 
@@ -477,14 +508,15 @@ function pg_market_cart_base($minor, $order_id = null)
 }
 
 /**
- * An offer row with its money in the session's cart currency.
+ * An offer row with its money in the session's cart currency, a product
+ * with a fixed price in the market at that price.
  *
  * @param array|null $row
  * @return array|null
  */
 function pg_market_cart_offer_row($row)
 {
-    return pg_market_cart_offer_row_for(pg_market_cart(), $row);
+    return pg_market_cart_offer_row_for(pg_market_cart(), $row, 'pg_market_fixed_price');
 }
 
 /**

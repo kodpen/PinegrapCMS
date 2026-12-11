@@ -28,9 +28,15 @@
 // 'moves_money' => true marks a route that moves money or makes a cost: a
 // refund, a carrier label, a sale with its payment, a gift card or store
 // credit, a till or bank movement, a commission marked paid, a subscription
-// charged again. Nothing reads it at run time; a test keeps every marked
-// route out of the scopes an assistant plugin is offered
-// (api_plugin_scopes()). Mark a new route of that kind the same way.
+// charged again. The MCP server offers no marked route to an app connected
+// by sign-in (pg_mcp_money_open()), and a test keeps every marked route out
+// of the scopes an assistant plugin is offered (api_plugin_scopes()). Mark a
+// new route of that kind the same way.
+//
+// 'moves_money_path' => true marks a route that moves money on one path only
+// (an ERP expense paid as it is recorded, or a paid one cancelled): it stays
+// a tool, and its handler refuses that path to the same callers
+// (erp_api_till_path_gate()).
 
 if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
@@ -4238,7 +4244,7 @@ function api_schema() {
 			'handler' => 'api_reports_sales',
 			'returns' => 'SalesReport',
 			'summary' => 'Sales by day or month',
-			'description' => 'Orders and money added up by period, so a chart needs no paging through every order. Completed and exported orders count as sales; ask for incomplete (abandoned baskets) or cancelled with status. Amounts are minor units. Defaults to the last thirty days by day. At most 400 periods holding orders: a window with more is refused with 422 rather than answered short. Periods are days and months in site.timezone of GET /meta.',
+			'description' => 'Orders and money added up by period, so a chart needs no paging through every order. Completed and exported orders count as sales; ask for incomplete (abandoned baskets) or cancelled with status. Amounts are minor units of the base currency; an order charged in another currency counts at its own rate. Defaults to the last thirty days by day. At most 400 periods holding orders: a window with more is refused with 422 rather than answered short. Periods are days and months in site.timezone of GET /meta.',
 			'details' => 'Only periods that hold orders come back, so totals always cover the whole window. A cancelled order is money that went back. Periods are calendar days and months in the site\'s zone, by its rules on either side of a clock change.',
 			'params'  => array(
 				array('name' => 'from',     'in' => 'query', 'type' => 'datetime', 'description' => 'Start of the window. Defaults to thirty days before to.'),

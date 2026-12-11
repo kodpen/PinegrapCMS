@@ -809,6 +809,26 @@ function pg_lead_score_run($now, $budget = PG_LEAD_SCORE_TICK_SECONDS)
 }
 
 /**
+ * The Interest card's two figures, interest and fit out of 100, two a row:
+ * the card stands in the contact screen's side column, where the compact
+ * grid's four a row left each a quarter ("96 / ..."). Pure but for lang().
+ *
+ * @param mixed $interest
+ * @param mixed $fit
+ * @return string HTML
+ */
+function pg_lead_score_figures_html($interest, $fit)
+{
+    $html = '';
+
+    foreach (array(array(lang('Interest'), $interest), array(lang('Fit'), $fit)) as $figure) {
+        $html .= '<div class="pg-card pg-figure"><span class="pg-figure-label">' . h($figure[0]) . '</span><span class="pg-figure-value">' . h(pg_format_number((int) $figure[1], 0)) . ' <small>/ 100</small></span></div>';
+    }
+
+    return '<div class="pg-figures pg-figures-sm mb-5" style="--pg-figures: 2;">' . $html . '</div>';
+}
+
+/**
  * The contact screen's "Interest" card: the interest and fit figures of
  * 100, "Hot" from the site's threshold, the reasons and up to five
  * interests; '' before the first pass scored the contact, for a contact with
@@ -858,16 +878,12 @@ function pg_lead_score_contact_card($contact_id)
         }
     }
 
-    $figure = function ($label, $value) {
-        return '<div class="pg-card pg-figure"><span class="pg-figure-label">' . h($label) . '</span><span class="pg-figure-value">' . h(pg_format_number((int) $value, 0)) . ' <small>/ 100</small></span></div>';
-    };
-
     return '
                                 <section class="pg-card p-5 mb-7" id="lead_interest" aria-labelledby="lead_interest_title">
                                     <div class="d-flex align-items-center gap-3 mb-1"><h2 class="pg-title-section mb-0" id="lead_interest_title">' . h(lang('Interest')) . '</h2>'
                                     . (((int) $row['interest'] >= $settings['threshold']) ? '<span class="pg-pill pg-tone-rose">' . h(lang('Hot')) . '</span>' : '') . '</div>
                                     <p class="pg-card-sub mb-5">' . h(lang('Worked out from the visits of a browser that accepted marketing cookies, and from the contact\'s fields.')) . '</p>
-                                    <div class="pg-figures pg-figures-sm mb-5">' . $figure(lang('Interest'), $row['interest']) . $figure(lang('Fit'), $row['fit']) . '</div>'
+                                    ' . pg_lead_score_figures_html($row['interest'], $row['fit'])
                                     . (($lines !== '') ? '<h3 class="pg-title-status mb-2">' . h(lang('Why')) . '</h3><div class="pg-gather mb-5">' . $lines . '</div>' : '')
                                     . (($pills !== '') ? '<h3 class="pg-title-status mb-2">' . h(lang('Interested in')) . '</h3><div class="d-flex flex-wrap gap-2">' . $pills . '</div>' : '') . '
                                 </section>';

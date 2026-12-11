@@ -19,13 +19,15 @@ module: custom_form_kind
 
 ## How does the site draw and check it?
 - `pg_cf_other_draw()` (in `pg_cf_apply_field_bindings()`, before `pg_cf_picture_draw()`, which skips the box): the option sends `pg-other`, the text box is named `<field id>_other` with the text sent back; a check box loses `required`. A box whose field has no `rules.other` (page not saved since) is taken out.
-- `pg_cf_other_css()` (same text in `IFRAME_CSS`): the text box shows only while the option is chosen, by a child selector, so the canvas (which wraps every node) always shows it. `pg_cf_other_assets()` adds the stylesheet and a script that makes the box required while its option is chosen and not disabled; without script the box still shows and hides.
-- `custom_form.php`: `pg_cf_other_option_values()` lets the mark pass the option check; `pg_cf_other_error()` refuses a chosen "Other" without text on submit (not on Save for later) and a text over 200 characters: "Please tell us your other answer for {label}." / "Your other answer for {label} can be at most 200 characters." The text is ignored while "Other" is not chosen.
+- A failed send puts the error last in the "Other" box, after its text box (`pg_form_mark_invalid_controls()`, twin `place()`).
+- `pg_cf_other_css()` (same text in `IFRAME_CSS`): the text box shows only while the option is chosen (a child selector: the canvas, wrapping every node, always shows it). `pg_cf_other_assets()` adds the stylesheet and a script that makes the box required while its option is chosen and not disabled; without script the box still shows and hides.
+- `custom_form.php`: `pg_cf_other_option_values()` lets the mark pass the option check; `pg_cf_other_error()` refuses a chosen "Other" without text on submit (not on Save for later) and a text over 200 characters: The text is ignored while "Other" is not chosen.
 
 ## How is the answer stored and read?
 - After every check, `pg_cf_other_answer()` puts "<label>: <text>" (the label alone without text) in the mark's place, in a check box group's list too; a form sent back still has the mark, so the option stays chosen.
-- Submitted Forms, the export, the mails and the API show that text as it is. `pg_cf_other_text($field, $value)` gives the typed text of an "Other" answer ('' for none, null for an option): what the answers summary counts under "Other" (FA2).
+- Submitted Forms, the export, the mails and the API show that text. `pg_cf_other_text($field, $value)`: the typed text ('' for none, null for an option), what the summary counts under "Other".
 - A condition on the field ("Show this field if …") sees the mark `pg-other` while the form is filled.
-- Not handled: a record saved for later and opened again, and Edit Submitted Form, show no radio chosen for an "Other" answer (the stored text is no option).
+- Edit Submitted Form lists a stored "Other" answer as its own chosen option, as given; Save writes it back (`ui/form-option-values.md`).
+- Not handled: a record saved for later and opened again shows no radio chosen for an "Other" answer (the stored text is no option).
 
-Related: docs/memory/designer/custom-form-kind.md, docs/memory/designer/custom-form-picture.md, docs/memory/designer/form-new-fields-drawing.md, docs/memory/designer/custom-form-surveys.md
+Related: docs/memory/designer/custom-form-picture.md, docs/memory/designer/custom-form-surveys.md, docs/memory/designer/form-survey-fields-hunt.md

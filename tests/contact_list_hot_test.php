@@ -95,3 +95,14 @@ function test_contact_list_hot_alert_opens_the_view()
 
 	pg_assert_contains("'url'   => 'view_contacts.php?filter=hot_contacts'", $source, 'the bell link opens the Hot Contacts view');
 }
+
+// "Open" is the verb on the row's button: the key 'Open' is the state word
+// (Turkish "Açık"), the button takes 'Open it' ("Aç").
+function test_contact_list_hot_row_open_button()
+{
+	$row = pg_contact_list_hot_row(array('id' => 7, 'first_name' => 'Deniz', 'last_name' => 'Kaya', 'company' => '', 'email_address' => '',
+		'lead_interest' => 80, 'lead_reasons' => '', 'lead_last_visit' => 0, 'timestamp' => 0), 'hot_contacts', '', '', false);
+	$cells = json_encode($row['cells'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+	pg_assert_contains('>' . h(lang('Open it')) . '<', $cells, 'the button says Open it');
+}

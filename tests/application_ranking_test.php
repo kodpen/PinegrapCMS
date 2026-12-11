@@ -206,7 +206,7 @@ function test_application_ranking_entries_tab_markup_follows_the_description()
 
 	// The rank order is the list's meaning and the cut is a row across it:
 	// a plain table, never the list table driver, and no form in a row.
-	pg_assert_contains('<table class="table table-hover align-middle mb-0">', $tab);
+	pg_assert_contains('<table class="table table-hover align-middle mt-0 mb-0">', $tab);
 	pg_assert_false(strpos($tab, 'pg_list_table') !== false, 'not on the list table driver');
 	pg_assert_false(strpos($tab, 'data-pg-sort') !== false, 'the rank order cannot be re-sorted');
 	pg_assert_same(1, substr_count($tab, "<form method=\"post\" action=\"edit_application_program.php\" class=\"d-flex flex-wrap"), 'the cut form sits above the table');

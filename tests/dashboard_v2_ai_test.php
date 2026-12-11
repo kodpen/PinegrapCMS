@@ -592,6 +592,22 @@ function test_dashboard_v2_ai_digest_states()
 	pg_assert_same('Today\'s digest could not be written.', $failed['text'], 'the sentence');
 	pg_assert_same('No topic can be read.', $failed['reason'], 'and the reason');
 
+	// Answered with no lines to show: Claude closed it with no_answer, or its
+	// message was deleted. It is done, not being written.
+	$empty = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('today' => array('status' => 'answered', 'error' => '', 'rows' => array(), 'message_id' => 0, 'message_url' => ''), 'yesterday' => dashboard_v2_ai_digest_written(20))));
+	pg_assert_same('today', $empty['state'], 'answered without lines: done');
+	pg_assert_same('Today\'s digest has no lines to show.', $empty['text'], 'said so, not "being written"');
+	pg_assert_same(null, $empty['earlier'], 'no yesterday beside today');
+	pg_assert_true(!isset($empty['open']), 'no message to open');
+
+	// The writer is not ready (switched off, a licence lapsed): nothing is
+	// queued, so the digest is never "being written".
+	$unready = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('ready' => false, 'yesterday' => dashboard_v2_ai_digest_written(20))));
+	pg_assert_same('Pinegrap AI is not ready, so no digest is written.', $unready['text'], 'not ready, said so');
+	pg_assert_same('failed', $unready['state'], 'in the tone of a failure');
+	pg_assert_same('Yesterday', $unready['earlier']['title'], 'yesterday\'s lines still shown');
+	pg_assert_same('today', pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('ready' => false, 'today' => dashboard_v2_ai_digest_written(30))))['state'], 'a digest written before it stopped is shown');
+
 	$claude = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('digest' => array('on' => true, 'writer' => 'claude', 'hour' => 9, 'channel_id' => 4), 'writer' => 'Claude')));
 	pg_assert_same('', $claude['avatar'], 'Claude keeps its avatar');
 }

@@ -1192,7 +1192,7 @@ function pg_contact_list_hot_row($contact, $filter, $picture, $group_names, $rem
     $settings = pg_lead_settings();
     $visit = (int) ($contact['lead_last_visit'] ?? 0);
 
-    $actions = '<a class="pg-button pg-button-quiet pg-button-sm" href="' . $edit_url . '">' . h(lang('Open')) . '</a>';
+    $actions = '<a class="pg-button pg-button-quiet pg-button-sm" href="' . $edit_url . '">' . h(lang('Open it')) . '</a>';
 
     if ($remind) {
         $actions .= ' <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-remind="' . $id . '" data-pg-remind-name="' . h($name) . '"><i class="bi bi-alarm" aria-hidden="true"></i> ' . h(lang('Remind me')) . '</button>';
@@ -1346,7 +1346,7 @@ function pg_contact_list_followed_cell(array $user_ids, array $people, $viewer_i
         $initials = (string) ($person['initials'] ?? '?');
         $tone = $tones[abs((int) ($person['tone'] ?? 0)) % 3];
 
-        $html .= '<span class="d-inline-flex align-items-center gap-2 me-3 text-nowrap">'
+        $html .= '<span class="d-inline-flex align-items-center gap-2 text-nowrap">'
             . '<span class="pg-initials' . $tone . '" aria-hidden="true">' . h($initials) . '</span>'
             . '<span>' . h($name) . '</span></span>';
     }
@@ -1355,7 +1355,8 @@ function pg_contact_list_followed_cell(array $user_ids, array $people, $viewer_i
         $html .= '<span class="pg-text-meta text-nowrap">+' . (count($ids) - 2) . '</span>';
     }
 
-    return $html;
+    // The chips wrap inside the column rather than run past its edge.
+    return '<span class="d-flex flex-wrap align-items-center gap-2">' . $html . '</span>';
 }
 
 /**

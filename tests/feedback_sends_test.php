@@ -242,3 +242,37 @@ function test_feedback_sends_periodic_one_page_round()
 	$source = pg_test_function_source('pg_feedback_periodic_run');
 	pg_assert_contains("(\$next !== \$read) && !pg_config_text_claim('feedback_periodic', \$read, \$next)", $source, 'an unchanged place needs no claim');
 }
+
+// The reminder looks again at the record as the send did: a booking no
+// longer done, an order cancelled, a conversation opened again
+// or a void ticket holds it back. Before, the reminder still asked.
+function test_feedback_sends_reminder_looks_at_the_record()
+{
+	$source = pg_test_function_source('pg_feedback_job_run');
+	$remind = strpos($source, 'call_user_func($sender, $row, $survey, true);');
+	$verdict = strpos($source, "pg_feedback_record_verdict(\$row['record_type'], ");
+	pg_assert_true(($remind !== false) && ($verdict !== false) && ($verdict < $remind), 'the record looked at before the reminder');
+	pg_assert_contains("!== 'send'", substr($source, (int) $verdict, (int) $remind - (int) $verdict), 'only a record that may still be asked');
+}
+
+// A check-in undone at the door cancels the ticket's survey still waiting:
+// the guest was not there. Before, the survey went all the same.
+function test_feedback_sends_check_in_undo_cancels()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/event_check_in.php');
+	$undo = strpos($page, '$undone = pg_check_in_undo(');
+	$cancel = strpos($page, "pg_feedback_cancel_record('ticket', \$ticket_id);");
+	pg_assert_true(($undo !== false) && ($cancel !== false) && ($cancel > $undo), 'cancelled after the undo');
+	pg_assert_contains("if (\$undone && function_exists('pg_feedback_cancel_record'))", $page, 'only when the undo changed the ticket');
+}
+
+// A WhatsApp survey's reminder waits, as its send does, while its template
+// cannot be sent. Before, the pass claimed the reminder, the send failed and
+// the reminder was lost.
+function test_feedback_sends_reminder_waits_for_the_template()
+{
+	$source = pg_test_function_source('pg_feedback_job_run');
+	$start = strpos($source, '(reminded_at = 0) AND (stopped = 0)');
+	pg_assert_true($start !== false);
+	pg_assert_contains('pg_feedback_due_channel_sql($whatsapp_ready)', substr($source, (int) $start, 400), 'the reminder page reads the sendable channels');
+}

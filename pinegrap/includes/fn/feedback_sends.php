@@ -615,10 +615,12 @@ function pg_feedback_job_run($now)
     db("UPDATE feedback_responses SET status = " . PG_FEEDBACK_CANCELLED . "
         WHERE (status = " . PG_FEEDBACK_QUEUED . ") AND (token_hash IS NOT NULL) AND (due_at < '" . ((int) $now - PG_FEEDBACK_TOKEN_DAYS * 86400) . "')");
 
-    // A WhatsApp survey whose template cannot be sent keeps its rows waiting.
+    // A WhatsApp survey whose template cannot be sent keeps its rows, and
+    // its reminders, waiting.
+    $whatsapp_ready = pg_feedback_whatsapp_ready_surveys();
     $due = (array) db_items(
         "SELECT * FROM feedback_responses
-        WHERE (status = " . PG_FEEDBACK_QUEUED . ") AND (due_at <= '" . (int) $now . "') AND (token_hash IS NOT NULL) AND " . pg_feedback_due_channel_sql(pg_feedback_whatsapp_ready_surveys()) . "
+        WHERE (status = " . PG_FEEDBACK_QUEUED . ") AND (due_at <= '" . (int) $now . "') AND (token_hash IS NOT NULL) AND " . pg_feedback_due_channel_sql($whatsapp_ready) . "
         ORDER BY due_at
         LIMIT " . PG_FEEDBACK_PASS_ROWS);
 
@@ -629,6 +631,7 @@ function pg_feedback_job_run($now)
     $sent = (array) db_items(
         "SELECT * FROM feedback_responses
         WHERE (status = " . PG_FEEDBACK_SENT . ") AND (reminded_at = 0) AND (stopped = 0) AND (sent_at <= '" . ((int) $now - PG_FEEDBACK_REMIND_DAYS * 86400) . "')
+            AND " . pg_feedback_due_channel_sql($whatsapp_ready) . "
         ORDER BY sent_at
         LIMIT " . PG_FEEDBACK_PASS_ROWS);
 
@@ -652,6 +655,14 @@ function pg_feedback_job_run($now)
         $stopped = (int) db_value("SELECT MAX(stopped) FROM feedback_responses WHERE person_hash = '" . e((string) $row['person_hash']) . "'");
 
         if ($stopped || (pg_feedback_consent_refusal($survey['purpose'], $row['channel'], pg_feedback_consent_facts($survey['purpose'], $row['channel'], $row['recipient'])) !== '')) {
+            continue;
+        }
+
+        // The record as the send looked at it: a booking no longer done, an
+        // order cancelled, a conversation opened again, a void ticket.
+        $facts = pg_feedback_record_facts($row['record_type'], $row['record_id'], array('contact_id' => $row['contact_id'], 'email' => $row['recipient']), (int) ($survey['filter']['field'] ?? 0));
+
+        if (pg_feedback_record_verdict($row['record_type'], $facts, $survey['filter'], $row['created_at'], $now) !== 'send') {
             continue;
         }
 

@@ -92,6 +92,34 @@ function test_market_cart_offer_row()
 	pg_assert_same(null, pg_market_cart_offer_row_for($eur, null), 'no row');
 }
 
+// An offer prices a product with a fixed price in the market at that price,
+// as its line does, never the base price converted: the line's product, the
+// product an action adds, and the added product of a row read without its
+// own id.
+function test_market_cart_offer_row_fixed_price()
+{
+	$eur = pg_market_cart_state_for(2, 'EUR', 0.03, 'end99', 'TRY');
+	$fixed = function ($market_id, $product_id) {
+		return (($market_id === 2) && ($product_id === 5)) ? 2500 : null;
+	};
+
+	$line = pg_market_cart_offer_row_for($eur, array('product_id' => '5', 'product_price' => '100000'), $fixed);
+	pg_assert_same(2500, $line['product_price'], 'the line\'s product');
+
+	$other = pg_market_cart_offer_row_for($eur, array('product_id' => '6', 'product_price' => '100000'), $fixed);
+	pg_assert_same(3099, $other['product_price'], 'no fixed price: converted');
+
+	$added = pg_market_cart_offer_row_for($eur, array('add_product_id' => '5', 'add_product_price' => '100000'), $fixed);
+	pg_assert_same(2500, $added['add_product_price'], 'the product an action adds');
+
+	$action = pg_market_cart_offer_row_for($eur, array('add_product_product_id' => '5', 'product_price' => '100000'), $fixed);
+	pg_assert_same(2500, $action['product_price'], 'an action row with the added product as its price');
+
+	$both = pg_market_cart_offer_row_for($eur, array('product_id' => '6', 'add_product_product_id' => '5', 'product_price' => '100000', 'add_product_price' => '100000'), $fixed);
+	pg_assert_same(3099, $both['product_price'], 'the line\'s own product wins');
+	pg_assert_same(2500, $both['add_product_price']);
+}
+
 // A ladder's rungs and a member's agreed prices are converted at the rate.
 function test_market_cart_tiers_and_member_prices()
 {

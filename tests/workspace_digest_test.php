@@ -80,6 +80,18 @@ function test_workspace_digest_input_and_check()
 	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => array('approvals'), 'by' => 0), $off['digest'], 'the stored writer, hour and channel stay');
 
 	pg_assert_false(ws_digest_changed(array('topics' => array('approvals', 'mail')) + $stored, $stored), 'the same topics in another order');
+
+	// On with a writer that is no longer ready (Pinegrap AI switched off, a
+	// licence lapsed) or a channel it may no longer be asked in: posted as
+	// stored, the card does not refuse the pane's Save, or nothing else on
+	// it (Pinegrap AI's own switch among them) could be saved.
+	$on = ws_digest_normalize(array('on' => true, 'writer' => 'ai', 'hour' => 8, 'channel_id' => 7, 'topics' => array('mail')));
+	$same = array('on' => true, 'writer' => 'ai', 'hour' => '8', 'channel_id' => 7, 'topics' => array('mail'));
+	pg_assert_same(array(), ws_digest_check($same, $on, array(), array(), $offered)['refused'], 'a stored writer not ready, posted unchanged');
+	pg_assert_same(array(), ws_digest_check($same, $on, $writers, array('ai' => array(4 => 'general')), $offered)['refused'], 'a stored channel not allowed now, posted unchanged');
+	pg_assert_same(array('writer'), array_keys(ws_digest_check(array('writer' => 'claude') + $same, $on, array('ai' => 'Pinegrap AI'), $channels, $offered)['refused']), 'a writer changed to one not ready');
+	pg_assert_same(array('channel'), array_keys(ws_digest_check(array('channel_id' => 4) + $same, $on, array('ai' => 'Pinegrap AI'), array('ai' => array(7 => 'shop')), $offered)['refused']), 'a channel changed to one not allowed');
+	pg_assert_same(array('writer'), array_keys(ws_digest_check($same, array('on' => false) + $on, array(), array(), $offered)['refused']), 'switched on with a writer not ready');
 }
 
 function test_workspace_digest_by()

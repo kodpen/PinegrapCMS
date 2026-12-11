@@ -69,6 +69,27 @@ function test_form_option_values_keep_stored()
 	pg_assert_true($kept[2]['label'] !== 'Bira', 'label says the value is not in the list');
 }
 
+// An answer given in the field's "Other" option ("Other: text", or the
+// option's text alone) is the field's own option, never "not in the list".
+function test_form_option_values_keep_stored_other_answer()
+{
+	$options = array(
+		array('id' => '5', 'label' => 'Kahve', 'value' => 'Kahve', 'default_selected' => '0'),
+	);
+	$field = array('type' => 'check box', 'rules' => '{"other":{"label":"Başka"}}');
+
+	$kept = pg_submitted_form_keep_stored_options($options, array('Kahve', 'Başka: Ayran', 'Başka'), 12, $field);
+	pg_assert_same(3, count($kept), 'both "Other" answers kept');
+	pg_assert_same('Başka: Ayran', $kept[1]['label'], 'the "Other" answer as it was given');
+	pg_assert_same('Başka: Ayran', $kept[1]['value'], 'posted back unchanged');
+	pg_assert_same('Başka', $kept[2]['label'], 'the option\'s text alone');
+
+	$plain = pg_submitted_form_keep_stored_options($options, 'Başka: Ayran', 12, array('type' => 'check box', 'rules' => ''));
+	pg_assert_true($plain[1]['label'] !== 'Başka: Ayran', 'a field without the option still marks it');
+	$old = pg_submitted_form_keep_stored_options($options, 'Bira', 12, $field);
+	pg_assert_true($old[1]['label'] !== 'Bira', 'a removed option still marked');
+}
+
 // The screens use the checks: the site refuses, the edit screen keeps, and
 // the hidden field of a check box group sits before the fieldset, where the
 // legend Bootstrap floats cannot push the first option out of the card.

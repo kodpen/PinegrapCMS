@@ -40,7 +40,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 - `form-list-*`: 6 files.
 - `graph-canvas-*`: 6 files.
 - `image-editor-*`: 108 files; start at `image-editor-overview.md`.
-- `launch-journey-*`: 8 files; start at `launch-journey.md`.
+- `launch-journey-*`: 9 files; start at `launch-journey.md`.
 - `list-table-*`: 55 files; start at `list-table-overview.md`.
 - `list-view-*`: 7 files.
 - `look-settings-*`: 7 files.

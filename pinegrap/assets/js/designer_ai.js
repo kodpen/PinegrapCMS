@@ -69,6 +69,9 @@
         // when AI is not part of the licence.
         usage: null,
         ctxOpen: false,
+        // The assistant whose row says who gives its permission, after a
+        // press by a person who may not give it.
+        askAdmin: '',
         ringOpen: false,
         // The chips of the writing box: { kind: 'file' | 'folder', id, name,
         // type, picture, thumb, count }; one being uploaded has no id yet.
@@ -934,7 +937,12 @@
 
         post('ai_ask', Object.assign({ page_id: state.pageId, tree_json: b.treeJSON() }, fields)).then(function (resp) {
             state.sending = false;
-            storeSet(AGENT_KEY, fields.agent);
+
+            // Only the box asks with the picker's choice; "Go on" keeps the
+            // request's own assistant and leaves the saved choice alone.
+            if (fromBox) {
+                storeSet(AGENT_KEY, fields.agent);
+            }
 
             if (fromBox) {
                 el.input.value = '';
@@ -1438,12 +1446,17 @@
 
         state.agents.forEach(function (a) {
             var on = (a.agent === state.agent);
+            // Held back by the page permission its application lacks: a row
+            // that can be pressed, its reason in words under the name.
+            var held = !a.ready && !!a.lacking;
+            var why = held ? '<small class="sd-ai-agent-why">' + esc(a.problem) + '</small>' +
+                (state.askAdmin === a.agent ? '<small class="sd-ai-agent-why">' + esc(t('ask_admin')) + '</small>' : '') : '';
 
-            html += '<button type="button" role="menuitemradio" class="sd-ai-agent" data-agent="' + esc(a.agent) + '"' +
+            html += '<button type="button" role="menuitemradio" class="sd-ai-agent' + (held ? ' sd-ai-agent-held' : '') + '" data-agent="' + esc(a.agent) + '"' +
                 ' aria-checked="' + (on ? 'true' : 'false') + '"' +
-                (a.ready ? '' : ' disabled title="' + esc(t('unavailable', { why: a.problem })) + '"') + '>' +
+                ((a.ready || held) ? '' : ' disabled title="' + esc(t('unavailable', { why: a.problem })) + '"') + '>' +
                 '<span class="bi ' + (a.agent === 'claude' ? 'bi-cloud' : 'bi-cpu') + '" aria-hidden="true"></span>' +
-                '<span class="sd-ai-agent-name">' + esc(a.label) + '</span>' +
+                '<span class="sd-ai-agent-txt"><span class="sd-ai-agent-name">' + esc(a.label) + '</span>' + why + '</span>' +
                 (on ? '<span class="bi bi-check2 sd-ai-agent-on" aria-hidden="true"></span>' : '') + '</button>';
         });
 
@@ -1571,7 +1584,12 @@
             }
 
             if (none) {
-                html += note(t('none_ready'), '<a class="sd-ai-link" href="' + esc(cfg.settingsUrl || '#') + '" target="_blank" rel="noopener">' + esc(t('setup')) + '</a>');
+                var whys = state.agents.filter(function (a) { return !a.ready && a.problem; });
+                var urls = cfg.settingsUrls || {};
+                var url = (whys.length && urls[whys[0].agent]) ? urls[whys[0].agent] : (cfg.settingsUrl || '#');
+
+                html += note([t('none_ready')].concat(whys.map(function (a) { return t('agent_why', { agent: a.label, why: a.problem }); })).join(' '),
+                    '<a class="sd-ai-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(t('setup')) + '</a>');
             }
 
             if (state.refusal) {
@@ -1612,7 +1630,7 @@
         // at a time.
         if (req.resumable && state.requests[0] === req) {
             html += '<div class="sd-ai-prop-btns sd-ai-resume">' +
-                '<button type="button" class="sd-ai-btn-primary" data-act="go-on">' + esc(t('go_on')) + '</button>' +
+                '<button type="button" class="sd-ai-btn-primary" data-act="go-on">' + esc((state.agent && state.agent !== req.agent) ? t('go_on_with', { agent: agentLabel(req.agent) }) : t('go_on')) + '</button>' +
                 '<button type="button" class="sd-ai-btn-ghost" data-act="again">' + esc(t('start_again')) + '</button>' +
                 '</div>';
         }
@@ -1992,16 +2010,20 @@
     }
 
     // "Go on" asks the stopped request's words again with what it did and
-    // said; "Start again" asks them afresh. The page is read again either way.
+    // said, by the request's own assistant, whose transcript it carries;
+    // "Start again" asks them afresh, by the assistant chosen in the picker.
+    // The page is read again either way.
     function takeUp(req, mode) {
         if (state.sending) {
             return;
         }
 
+        var agent = (mode === 'go_on') ? req.agent : (agentReady(state.agent) ? state.agent : req.agent);
+
         ask({
             scope: req.scope === 'site' ? 'site' : (req.node_id ? 'selection' : 'page'),
             node_id: req.scope === 'site' ? '' : (req.node_id || ''),
-            agent: agentReady(req.agent) ? req.agent : state.agent,
+            agent: agent,
             prompt: req.prompt,
             continues: req.id,
             mode: mode
@@ -2072,8 +2094,70 @@
         next.focus();
     }
 
+    function agentRow(agent) {
+        for (var i = 0; i < state.agents.length; i++) {
+            if (state.agents[i].agent === agent) {
+                return state.agents[i];
+            }
+        }
+
+        return null;
+    }
+
+    // A row held back by the page permission: a person who may give it is
+    // asked, and on yes it is given and the assistant chosen; anybody else
+    // reads who gives it, and nothing changes.
+    function give(agent) {
+        var a = agentRow(agent);
+
+        if (!a || !a.lacking) {
+            return;
+        }
+
+        if (!a.may_give) {
+            state.askAdmin = a.agent;
+            drawAgents();
+            agentMenu(true);
+            return;
+        }
+
+        agentMenu(false);
+
+        var message = t('give_app', { app: a.app_name, perm: (a.lacking || []).join(', ') });
+        var asked = (typeof window.pgConfirm === 'function')
+            ? window.pgConfirm({ title: a.question, message: message, confirmText: t('give'), variant: 'primary', look: 'a', afterClose: true })
+            : Promise.resolve(window.confirm(a.question + '\n' + message));
+
+        asked.then(function (ok) {
+            if (!ok) {
+                el.agentBtn.focus();
+                return;
+            }
+
+            post('ai_give', { agent: a.agent }).then(function (resp) {
+                state.agents = resp.agents || state.agents;
+
+                if (agentReady(a.agent)) {
+                    state.agent = a.agent;
+                    storeSet(AGENT_KEY, a.agent);
+                    toast(esc(t('given', { agent: a.label })), 'success', 5000);
+                }
+
+                draw();
+                el.agentBtn.focus();
+            }, function (err) {
+                toast(esc(problem(err)), 'error', 8000);
+            });
+        });
+    }
+
     function onAgentClick(e) {
         var btn = e.target.closest ? e.target.closest('[data-agent]') : null;
+
+        if (btn && !btn.disabled && !agentReady(btn.getAttribute('data-agent'))) {
+            give(btn.getAttribute('data-agent'));
+            return;
+        }
 
         if (btn && !btn.disabled) {
             state.agent = btn.getAttribute('data-agent');

@@ -13,6 +13,7 @@ module: market_prices
 ## Where is a fixed price used?
 - The cart: `pg_market_cart_price($base_minor, $product_id)` (`includes/fn/market_cart.php`) charges `pg_market_fixed_price()` of the order's market when the product has a row, else the base price converted and rounded by the market's rule. The rule never rounds a fixed price.
 - Called from `add_order_item()` and `update_order_item_prices()`; a member's agreed price still wins over both.
+- An offer prices the product at the same fixed price: `pg_market_cart_offer_row()` passes `pg_market_fixed_price()`, so `product_price` / `add_product_price` of an offer row take the row's product (`product_id`, else `add_product_id` / `add_product_product_id`). Before #15001 a discounted or added line was worked from the converted base price, so a 10% offer on a product fixed at 25.00 charged 27.89.
 - Not yet in the printed catalog prices: `pg_visitor_price()` and `prepare_price_for_output()` take a base amount without a product, so a catalog, search or product page still shows the converted price while the cart charges the fixed one. No plan step covers it yet.
 - A marketplace is sent the base price; nothing is queued on a fixed price write. A product feed priced in a market gives the fixed price (`market-product-feed.md`).
 

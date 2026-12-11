@@ -9,7 +9,9 @@ description: The daily digest on the dashboard's Assistant card (DD3): its state
 
 ## What does it show?
 - As its writer's message: head line "Today's digest · 08:00 · Pinegrap AI", then the lines (at most 8) as rows. A line opens the first record it tags that the reader may open, else the message.
-- Before the hour: "Today's digest comes at 08:00."; past it with no answer yet: "Today's digest is being written."; failed or cancelled: "Today's digest could not be written." and the request's `error`. These three show yesterday's lines (an answered request since yesterday's midnight) under "Yesterday".
+- Before the hour: "Today's digest comes at 08:00."; past it with no answer yet: "Today's digest is being written."; failed or cancelled: "Today's digest could not be written." and the request's `error`; the writer not ready (`ws_digest_writers()`, nothing is queued): "Pinegrap AI is not ready, so no digest is written." in the failure's tone. These show yesterday's lines (an answered request since yesterday's midnight) under "Yesterday".
+- Answered with no lines (Claude's `no_answer`, or the message deleted): "Today's digest has no lines to show.", no yesterday. Before the bug hunt of 2026-12-11 both this and the writer not ready read "being written" all day.
+- Left: after the channel is changed on a day the digest was written, the new channel's card reads "being written" until midnight, as `ws_digest_ai_queue()` asks once a day in any channel.
 - Under shown lines: the quiet buttons "Ask about it" and "Open it" (the message whose lines are shown).
 - Off: an administrator (role 0) sees "Daily digest is off." and "Turn it on" (`pg_settings_link('workspace_assistants', 'pgset-ws-digest')`); others nothing. On but in a channel the person does not read: nothing.
 - Read from `ws_ai_requests` with the mark (`WS_CLAUDE_SUMMARY_MARK`), the writer's agent and the digest's channel, made since midnight.

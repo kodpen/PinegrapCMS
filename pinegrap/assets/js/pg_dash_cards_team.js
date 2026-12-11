@@ -369,6 +369,13 @@
                 if (rows[i].over) {
                     item.classList.add("is-over");
                 }
+                // A narrow card cuts both lines; each keeps its whole text.
+                var name = item.querySelector(".pg-dash-shop-name");
+                var meta = item.querySelector(".pg-dash-shop-meta");
+                name.title = rows[i].text;
+                if (meta) {
+                    meta.title = rows[i].meta;
+                }
             });
             body.appendChild(box);
         } else {

@@ -585,6 +585,7 @@ function pg_dashboard_v2_ai_digest_rows($viewer, $body, $url)
  * @param array $facts digest (ws_digest_config()), writer (its name), admin
  *                     (may switch it on), settings_url, avatar (Pinegrap
  *                     AI's picture), reads (the person reads its channel),
+ *                     ready (the writer is ready; true when left out),
  *                     now_hour, today (null, or status, error, rows,
  *                     message_url, message_id), yesterday (null, or rows,
  *                     message_url, message_id), ask (a chat option asking the
@@ -633,10 +634,20 @@ function pg_dashboard_v2_ai_digest_data($facts)
         $data['state'] = 'today';
         $data['rows'] = $today['rows'];
         $shown = $today;
+    } elseif ($today && (($today['status'] ?? '') === 'answered')) {
+        // Closed with no lines: Claude's no_answer, or its message deleted.
+        // It is done, so not "being written" for the rest of the day.
+        $data['state'] = 'today';
+        $data['text'] = lang('Today\'s digest has no lines to show.');
     } elseif ($today && in_array((string) ($today['status'] ?? ''), array('failed', 'cancelled'), true)) {
         $data['state'] = 'failed';
         $data['text'] = lang('Today\'s digest could not be written.');
         $data['reason'] = (string) ($today['error'] ?? '');
+    } elseif (isset($facts['ready']) && !$facts['ready']) {
+        // Nothing is queued while the writer is not ready: never "being
+        // written", the line of the setting's row instead.
+        $data['state'] = 'failed';
+        $data['text'] = lang(array('string' => '{var:1} is not ready, so no digest is written.', 'vars' => (string) ($facts['writer'] ?? '')));
     } elseif ((int) ($facts['now_hour'] ?? 0) < (int) ($digest['hour'] ?? 0)) {
         $data['text'] = lang(array('string' => 'Today\'s digest comes at {var:1}.', 'vars' => $hour));
     } else {
@@ -734,6 +745,7 @@ function pg_dashboard_v2_ai_digest($viewer, $chat)
             $midnight = strtotime(date('Y-m-d', $now));
             $writer = $digest['writer'];
             $facts['writer'] = ws_digest_writer_name($writer);
+            $facts['ready'] = isset(ws_digest_writers()[$writer]);
             $facts['avatar'] = PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai.svg';
             $facts['now_hour'] = (int) date('G', $now);
             $facts['today'] = pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel['id'], $midnight, $now + 1, false);
