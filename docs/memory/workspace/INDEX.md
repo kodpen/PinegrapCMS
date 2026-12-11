@@ -425,7 +425,7 @@
 - workspace-api-task-links.md: A task's links over the Workspace API (#10343): links on GET /workspace/tasks/{id} in the task drawer's shape, bare ids on the lists, null without the table
 - workspace-api-task-reminder.md: A task's due time and e-mail reminder over the Workspace API and MCP (PR #1742): due_time, remind_minutes on the task writes and answers, how null clears them, the drawer's checks they go through
 - workspace-api-task-time.md: Task time over the Workspace API (PR #2288): GET /workspace/time (own rows across tasks, range, hidden task, running timer, total) and POST /workspace/tasks/{id}/time/{entry_id}/update
-- workspace-api-tasks-scope.md: Which Workspace API reads need tasks:read for the tasks they carry (my-day, search, channel context, record refs, customer history), and what they answer without it
+- workspace-api-tasks-scope.md: Which Workspace API reads need tasks:read for the tasks they carry (my-day, search, channel context, record refs, customer history, the channel board), and what they answer without it
 - workspace-app-answers.md: An application's answer to its / command shown only to the writer: ws_app_answers (11.0.252), answer_token, POST /workspace/commands/answer, ws_sync answers (PR #10668)
 - workspace-app-command-args.md: An application command's arguments (ws_app_commands.args, 11.0.246, PR #10322): the definition of POST /workspace/commands, suggest from the kind, values by name in workspace.app.command [decision: decisions-made-schema-26.md]
 - workspace-app-commands.md: An application's own / commands (ws_app_commands, 11.0.87, PR #2213): register/delete routes, names, arguments, what a typed one sends, an agent's command, the writer-only answer [decision: decisions-made-schema-26.md]
@@ -1010,4 +1010,5 @@
 - workspace-writing-box-look.md: Which look recipe each button of the writing box's tips and windows, highlights, saved replies, voice player and translation line takes
 - workspace-writing-rules.md: How every AI is told to write a Workspace message (bold, code, lists, tables, no headings): one English text in code for the agent instructions, the guide, the assistants, the message routes [decision: decisions-made-product-92.md]
 - ws-api-day-hunt.md: Bug hunt of the Workspace API's plan items, search and owner's day (includes/workspace/api_day.php, #13599): three faults fixed, what read clean
+- ws-api-gaps-hunt.md: Bug hunt of the Workspace API's channel reads, poll result and agent request routes (2026-12-11): board scope, brief and claim reach, lost races answering 409; what read clean and what was left
 - ws-highlights-hunt.md: Bug hunt of Workspace message highlights, 2026-12-05, #13581: five faults fixed (scope change, card note, My highlights counts and chips, selection bar), what read clean, what was left

@@ -14,6 +14,7 @@
 - item-view-bare-noindex.md: A record or product page drawn with no item asked for (/blog-detay, /arac) carries noindex and answers 200; why noindex and not 404; where it is marked (#13081) [decision: decisions-made-schema-66.md]
 - lead-hot-contacts-followed-by.md: The Hot Contacts view's "Followed by" column (LJ4c, #11301): the people holding an open follow-up task of the contact, read in one batch; no assignee column on contacts [decision: here]
 - lead-hot-contacts.md: The contacts list's Hot Contacts view (LJ4b): its condition, columns and order, the empty line, Open and Remind me (a Workspace follow-up), the bell link of contacts_hot, the Followed by column
+- lead-journey-hunt.md: Bug hunt of the visitor journey (#14999): blank contact screen from the Visitors gate, cut Interest figures, Journey filter on a phone, Hot Contacts fixes; what read clean
 - lead-journey-rules.md: The visitor journey's pure rules (lead_journey.php, LJ1a): browser key verdict, tie and move on a shared browser, tying back in the keep period, interest score half-life [decision: here]
 - lead-journey-store.md: The visitor journey's four tables (step 11.0.265), the pg_lead browser key cookie under the marketing yes, the visit rows, the ties at each act's save path, a refusal, panel users (LJ1b)
 - lead-journey-view.md: The visitor journey read and drawn (LJ2, #10946): the merge by time, the contact screen's Journey card, the Workspace card's folded row, erase, export, inventory, the keep period trim
