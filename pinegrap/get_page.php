@@ -2579,8 +2579,8 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 		$output_channel_extra = '
         ' . pg_feed_channel_extra_xml(($output_channel_self !== '') ? $output_channel_self : pg_feed_self_url($output_channel_link), $pg_feed_newest);
 	}
-	// output RSS XML
-	$content = '<?xml version="1.0" encoding="utf-8" ?>
+	// output RSS XML, as XML 1.0 can carry it (pg_feed_xml_clean())
+	$content = pg_feed_xml_clean('<?xml version="1.0" encoding="utf-8" ?>
 <rss version="2.0"' . $output_google_declaration . '>
     <channel>
         <title>' . $output_channel_title . '</title>
@@ -2588,7 +2588,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
         <description>' . $output_channel_description . '</description>' . $output_channel_extra . '
         ' . $output_rss_items . '
     </channel>
-</rss>';
+</rss>');
 	// else if iCalendar is being requested then output ICS format
 	
 }

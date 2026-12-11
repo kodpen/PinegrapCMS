@@ -6527,6 +6527,21 @@ function pg_feed_channel_extra_xml($self_url, $newest)
     return $xml;
 }
 
+// A feed document as XML 1.0 can carry it: a byte that is not UTF-8 becomes
+// U+FFFD, and the control bytes below 0x20 but tab and line breaks, and
+// U+FFFE and U+FFFF, are left out. A record text pasted from a word
+// processor can hold a vertical tab or a form feed, and a reader drops the
+// whole feed for one such byte. Pure.
+function pg_feed_xml_clean($xml)
+{
+    $xml = (string)$xml;
+    if (!preg_match('//u', $xml)) {
+        $xml = htmlspecialchars_decode(htmlspecialchars($xml, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), ENT_QUOTES);
+    }
+    $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x{FFFE}\x{FFFF}]/u', '', $xml);
+    return ($clean === null) ? $xml : $clean;
+}
+
 // The validator of a feed's answer: a strong ETag over the bytes written.
 // Pure.
 function pg_feed_etag($content)
