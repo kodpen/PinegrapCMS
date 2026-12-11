@@ -796,28 +796,11 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 		switch ($page_type)
 		{
 		case 'form list view':
-			// if there is a page title, then use that for the channel title
-			if ($page_title != '')
-			{
-				$output_channel_title = h(trim($page_title));
-				// else output page name with error
-				
-			}
-			else
-			{
-				$output_channel_title = lang(array('string'=>'[No Web Browser Title property found for {var:1}]','vars'=>h($page_name)));
-			}
-			// if there is a page meta description, then use that for the channel description
-			if ($page_meta_description != '')
-			{
-				$output_channel_description = h(trim($page_meta_description));
-				// else output page name with error
-				
-			}
-			else
-			{
-				$output_channel_description = lang(array('string'=>'[No Web Browser Description property found for {var:1}]','vars'=>h($page_name)));
-			}
+			// the channel's title and description: the browser title, else the
+			// page name; the browser description, else the title
+			$_pg_feed_names = pg_feed_channel_names($page_title, $page_meta_description, $page_name);
+			$output_channel_title = $_pg_feed_names['title'];
+			$output_channel_description = $_pg_feed_names['description'];
 			// get info for this form list view
 			// do left join for form item view page in order to make sure it still exists
 			$query = "SELECT
@@ -1624,28 +1607,11 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 			}
 			break;
 		case 'calendar view':
-			// if there is a page title, then use that for the channel title
-			if ($page_title != '')
-			{
-				$output_channel_title = h(trim($page_title));
-				// else output page name with error
-				
-			}
-			else
-			{
-				$output_channel_title = lang(array('string'=>'[No Web Browser Title property found for {var:1}]','vars'=>h($page_name)));
-			}
-			// if there is a page meta description, then use that for the channel description
-			if ($page_meta_description != '')
-			{
-				$output_channel_description = h(trim($page_meta_description));
-				// else output page name with error
-				
-			}
-			else
-			{
-				$output_channel_description = lang(array('string'=>'[No Web Description Title property found for {var:1}]','vars'=>h($page_name))); 
-			}
+			// the channel's title and description: the browser title, else the
+			// page name; the browser description, else the title
+			$_pg_feed_names = pg_feed_channel_names($page_title, $page_meta_description, $page_name);
+			$output_channel_title = $_pg_feed_names['title'];
+			$output_channel_description = $_pg_feed_names['description'];
 			// get the id for all calendars attached to this page
 			$query = "SELECT calendar_id FROM calendar_views_calendars_xref WHERE page_id = ?";
 			$result = db_q($query, array((string) $page_id)) or output_error(lang('Query failed.'));
@@ -2155,12 +2121,12 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 							if ($page_title != '')
 							{
 								$output_channel_title = h(trim($page_title));
-								// else the page does not have a title, so output notice
+								// else the page name
 								
 							}
 							else
 							{
-								$output_channel_title = lang('[No title available]');
+								$output_channel_title = h(trim($page_name));
 							}
 						}
 					}
@@ -2186,39 +2152,22 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 							if ($page_meta_description != '')
 							{
 								$output_channel_description = h(trim($page_meta_description));
-								// else the page does not have a meta description, so output notice
+								// else the channel's title
 								
 							}
 							else
 							{
-								$output_channel_description = lang('[No description available]');
+								$output_channel_description = $output_channel_title;
 							}
 						}
 					}
 				break;
 				case 'order form':
-					// if there is a page title, then use that for the channel title
-					if ($page_title != '')
-					{
-						$output_channel_title = h(trim($page_title));
-						// else output page name with error
-						
-					}
-					else
-					{
-						$output_channel_title = lang(array('string'=>'[No Web Browser Title property found for {var:1}]','vars'=>h($page_name)));
-					}
-					// if there is a page meta description, then use that for the channel description
-					if ($page_meta_description != '')
-					{
-						$output_channel_description = h(trim($page_meta_description));
-						// else output page name with error
-						
-					}
-					else
-					{
-						$output_channel_description = lang(array('string'=>'[No Web Browser Description property found for {var:1}]','vars'=>h($page_name)));
-					}
+					// the channel's title and description: the browser title, else the
+					// page name; the browser description, else the title
+					$_pg_feed_names = pg_feed_channel_names($page_title, $page_meta_description, $page_name);
+					$output_channel_title = $_pg_feed_names['title'];
+					$output_channel_description = $_pg_feed_names['description'];
 				break;
 				}
 				// get multi-level value differently based on the page type

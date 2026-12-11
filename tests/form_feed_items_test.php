@@ -336,3 +336,30 @@ function test_feed_xml_clean_runs_on_the_rss_answer()
 		'the RSS document passes pg_feed_xml_clean()'
 	);
 }
+
+// A classic list, calendar or catalog page saved without a browser title or
+// description named its feed "[No Web Browser Title property found for …]",
+// a notice for the editor, in every reader and in the <link rel="alternate">
+// of each page that holds it. The channel takes the page name and the title.
+function test_feed_channel_names_fall_back_without_a_notice()
+{
+	pg_assert_same(
+		array('title' => 'News &amp; views', 'description' => 'All the news'),
+		pg_feed_channel_names(' News & views ', ' All the news ', 'news'),
+		'title and description as saved, escaped once'
+	);
+	pg_assert_same(
+		array('title' => 'blog-widget', 'description' => 'blog-widget'),
+		pg_feed_channel_names('', '  ', 'blog-widget'),
+		'no title: the page name; no description: the title'
+	);
+	pg_assert_same(
+		array('title' => 'Blog', 'description' => 'Blog'),
+		pg_feed_channel_names('Blog', '', 'blog'),
+		'no description: the title'
+	);
+	foreach (array('get_page.php', 'get_page_content.php') as $file) {
+		$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
+		pg_assert_same(false, strpos($source, 'property found for {var:1}'), $file . ' writes no notice into a feed');
+	}
+}

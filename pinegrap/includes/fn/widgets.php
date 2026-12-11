@@ -6527,6 +6527,19 @@ function pg_feed_channel_extra_xml($self_url, $newest)
     return $xml;
 }
 
+// The title and description of a classic page's feed channel, escaped once:
+// the page's browser title, else its name; its browser description, else
+// the title, as the designed feeds name theirs (pg_sw_form_feed_parts()).
+// Pure.
+function pg_feed_channel_names($page_title, $page_meta_description, $page_name)
+{
+    $title = trim((string)$page_title);
+    if ($title === '') $title = trim((string)$page_name);
+    $description = trim((string)$page_meta_description);
+    if ($description === '') $description = $title;
+    return array('title' => h($title), 'description' => h($description));
+}
+
 // A feed document as XML 1.0 can carry it: a byte that is not UTF-8 becomes
 // U+FFFD, and the control bytes below 0x20 but tab and line breaks, and
 // U+FFFE and U+FFFF, are left out. A record text pasted from a word

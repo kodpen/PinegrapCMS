@@ -3032,16 +3032,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 
                 // If the page has an RSS feed, then prepare title and store info in array.
                 if ($output_rss_url != '') {
-                    // If there is a page title, then use that for the RSS title.
-                    // In the future we need to get the title differently for product groups on catalog and catalog detail pages,
-                    // so that the title is unique for the product group.
-                    if ($system_region_properties['page_title'] != '') {
-                        $output_rss_title = h(HOSTNAME) . ' - ' . h(trim($system_region_properties['page_title']));
-                        
-                        // Otherwise output page name with notice.
-                    } else {
-                        $output_rss_title = h(HOSTNAME) . ' - [' . lang(array('string'=>'No Web Browser Title property found for {var:1}','vars'=>h($system_region_properties['page_name']) )) . ']';
-                    }
+                    // The page's browser title, else its name, as the feed's
+                    // channel names itself (pg_feed_channel_names()).
+                    $_pg_feed_names = pg_feed_channel_names($system_region_properties['page_title'], '', $system_region_properties['page_name']);
+                    $output_rss_title = h(HOSTNAME) . ' - ' . $_pg_feed_names['title'];
                     
                     // If this is a primary system region, then set the sort to 0,
                     // so that its link tag will be ouputted first.
