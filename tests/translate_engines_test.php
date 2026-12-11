@@ -78,3 +78,46 @@ function test_translate_engines_ai_answer_as_a_list()
 	pg_assert_same(null, pg_tr_ai_parse_answer('{"translations": {"12": "Merhaba"}}'), 'nothing readable');
 	pg_assert_same(null, pg_tr_ai_parse_answer('[]'), 'an empty list');
 }
+
+// Google's error tells whether trying again can help. A bad key (Google sends
+// it as 400 API_KEY_INVALID), a refused request or a missing permission is
+// lasting; a rate or quota limit is passing even when it comes as 403, and
+// 429, 5xx and a lost connection are always passing.
+function test_translate_engines_google_error_lasting()
+{
+	$bad_key = array('error' => array(
+		'code' => 400,
+		'message' => 'API key not valid. Please pass a valid API key.',
+		'errors' => array(array('message' => 'API key not valid. Please pass a valid API key.', 'domain' => 'global', 'reason' => 'badRequest')),
+		'status' => 'INVALID_ARGUMENT',
+		'details' => array(array('@type' => 'type.googleapis.com/google.rpc.ErrorInfo', 'reason' => 'API_KEY_INVALID', 'domain' => 'googleapis.com')),
+	));
+	$denied = array('error' => array(
+		'code' => 403,
+		'message' => 'Permission denied on the service.',
+		'errors' => array(array('domain' => 'global', 'reason' => 'forbidden')),
+		'status' => 'PERMISSION_DENIED',
+	));
+	$daily = array('error' => array(
+		'code' => 403,
+		'message' => 'Daily Limit Exceeded',
+		'errors' => array(array('domain' => 'usageLimits', 'reason' => 'dailyLimitExceeded')),
+	));
+	$user_rate = array('error' => array('code' => 403, 'errors' => array(array('reason' => 'userRateLimitExceeded'))));
+	$exhausted = array('error' => array('code' => 403, 'status' => 'RESOURCE_EXHAUSTED'));
+	$rate_info = array('error' => array('code' => 403, 'details' => array(array('reason' => 'RATE_LIMIT_EXCEEDED'))));
+
+	pg_assert_same(true, pg_tr_google_error_lasting(400, $bad_key), 'a bad key');
+	pg_assert_same(true, pg_tr_google_error_lasting(400, array('error' => array('code' => 400, 'message' => 'Bad language pair: en|zz'))), 'a refused language pair');
+	pg_assert_same(true, pg_tr_google_error_lasting(400, null), 'a 400 without a readable body');
+	pg_assert_same(true, pg_tr_google_error_lasting(401, null), 'no permission');
+	pg_assert_same(true, pg_tr_google_error_lasting(403, $denied), 'the API not allowed for the key');
+	pg_assert_same(false, pg_tr_google_error_lasting(403, $daily), 'a daily quota');
+	pg_assert_same(false, pg_tr_google_error_lasting(403, $user_rate), 'a per-user rate limit');
+	pg_assert_same(false, pg_tr_google_error_lasting(403, $exhausted), 'RESOURCE_EXHAUSTED');
+	pg_assert_same(false, pg_tr_google_error_lasting(403, $rate_info), 'RATE_LIMIT_EXCEEDED in the details');
+	pg_assert_same(false, pg_tr_google_error_lasting(429, null), 'too many requests');
+	pg_assert_same(false, pg_tr_google_error_lasting(500, null), 'a server fault');
+	pg_assert_same(false, pg_tr_google_error_lasting(503, $denied), 'unavailable');
+	pg_assert_same(false, pg_tr_google_error_lasting(0, null), 'no connection');
+}

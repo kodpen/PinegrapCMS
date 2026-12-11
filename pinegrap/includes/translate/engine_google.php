@@ -96,11 +96,14 @@ function pg_tr_google_unprotect($text)
  * @param string $target language code
  * @param string $error  out: the last error, '' when every batch went through
  * @param array  $keep_terms glossary terms to leave as written
+ * @param bool   $lasting out: true when a batch failed with an error that
+ *                        trying again cannot mend (pg_tr_google_error_lasting())
  * @return array id => translated text
  */
-function pg_tr_google_translate($texts, $source, $target, &$error, $keep_terms = array())
+function pg_tr_google_translate($texts, $source, $target, &$error, $keep_terms = array(), &$lasting = false)
 {
     $error = '';
+    $lasting = false;
     $key = pg_tr_google_key();
     $out = array();
 
@@ -114,7 +117,7 @@ function pg_tr_google_translate($texts, $source, $target, &$error, $keep_terms =
     $batch = array();
     $chars = 0;
 
-    $flush = function () use (&$batch, &$chars, &$out, &$error, $key, $source, $target, $keep_terms) {
+    $flush = function () use (&$batch, &$chars, &$out, &$error, &$lasting, $key, $source, $target, $keep_terms) {
         if (!$batch) {
             return;
         }
@@ -127,6 +130,10 @@ function pg_tr_google_translate($texts, $source, $target, &$error, $keep_terms =
             }
         } else {
             $error = $result['error'];
+
+            if (!empty($result['lasting'])) {
+                $lasting = true;
+            }
         }
 
         $batch = array();
@@ -153,7 +160,7 @@ function pg_tr_google_translate($texts, $source, $target, &$error, $keep_terms =
 /**
  * One request to the service.
  *
- * @return array('ok' => bool, 'translations' => array id => text, 'error' => string)
+ * @return array('ok' => bool, 'translations' => array id => text, 'error' => string, 'lasting' => bool)
  */
 function pg_tr_google_request($batch, $source, $target, $key, $keep_terms = array())
 {
@@ -186,13 +193,13 @@ function pg_tr_google_request($batch, $source, $target, $key, $keep_terms = arra
             $message = 'Google: HTTP ' . $response['status'] . ($message !== '' ? ' - ' . $message : '');
         }
 
-        return array('ok' => false, 'translations' => array(), 'error' => $message);
+        return array('ok' => false, 'translations' => array(), 'error' => $message, 'lasting' => pg_tr_google_error_lasting($response['status'], $body));
     }
 
     $body = json_decode((string) $response['body'], true);
 
     if (!is_array($body) || !isset($body['data']['translations']) || !is_array($body['data']['translations'])) {
-        return array('ok' => false, 'translations' => array(), 'error' => 'Google: the answer could not be read.');
+        return array('ok' => false, 'translations' => array(), 'error' => 'Google: the answer could not be read.', 'lasting' => false);
     }
 
     $translations = array();
@@ -205,5 +212,59 @@ function pg_tr_google_request($batch, $source, $target, $key, $keep_terms = arra
         $translations[$ids[$i]] = pg_tr_google_unprotect((string) $item['translatedText']);
     }
 
-    return array('ok' => true, 'translations' => $translations, 'error' => '');
+    return array('ok' => true, 'translations' => $translations, 'error' => '', 'lasting' => false);
+}
+
+/**
+ * Whether a refused request would be refused again: HTTP 400 (a bad key,
+ * which Google sends as 400 API_KEY_INVALID, a refused language pair, a text
+ * too long), 401 and 403. A rate or quota limit is passing even as a 403, and
+ * so are 429, 5xx and a request that got no answer.
+ *
+ * @param int        $status HTTP status, 0 when nothing came back
+ * @param array|null $body   Google's decoded error answer
+ * @return bool
+ */
+function pg_tr_google_error_lasting($status, $body)
+{
+    if (!in_array((int) $status, array(400, 401, 403), true)) {
+        return false;
+    }
+
+    // Google's documented limit reasons (global domain errors, the
+    // google.rpc status and ErrorInfo reasons): waiting mends them.
+    $passing = array(
+        'concurrentlimitexceeded', 'dailylimitexceeded', 'dailylimitexceededunreg',
+        'limitexceeded', 'quotaexceeded', 'ratelimitexceeded', 'ratelimitexceededunreg',
+        'servinglimitexceeded', 'userratelimitexceeded', 'userratelimitexceededunreg',
+        'variabletermexpireddailyexceeded', 'variabletermlimitexceeded',
+        'resource_exhausted', 'rate_limit_exceeded', 'resource_quota_exceeded',
+    );
+
+    $error = (is_array($body) && isset($body['error']) && is_array($body['error'])) ? $body['error'] : array();
+    $reasons = array();
+
+    if (isset($error['status']) && is_string($error['status'])) {
+        $reasons[] = $error['status'];
+    }
+
+    foreach (array('errors', 'details') as $list) {
+        if (empty($error[$list]) || !is_array($error[$list])) {
+            continue;
+        }
+
+        foreach ($error[$list] as $item) {
+            if (is_array($item) && isset($item['reason']) && is_string($item['reason'])) {
+                $reasons[] = $item['reason'];
+            }
+        }
+    }
+
+    foreach ($reasons as $reason) {
+        if (in_array(strtolower($reason), $passing, true)) {
+            return false;
+        }
+    }
+
+    return true;
 }
