@@ -43,3 +43,11 @@ function test_application_review_screen_reviewer_name_is_cut_inside_its_row()
 {
 	pg_assert_contains('<strong class="pg-list-row-title d-block">\' . h($reviewer[\'display\'])', _application_review_screen_source('edit_application_program.php'), 'the Reviewers tab row');
 }
+
+// The scoring screen of "My reviews" and of an outside juror's page cut a
+// long criterion's name with an ellipsis: the reviewer could not read what
+// they scored. The name wraps beside its weight.
+function test_application_review_screen_criterion_name_wraps()
+{
+	pg_assert_contains('<div class="pg-list-row-head-wrap d-flex align-items-baseline gap-2 mb-2"><strong class="pg-list-row-title flex-grow-1" id="mr_c_', _application_review_screen_source('includes/fn/application_my_reviews.php'), 'the scoring screen');
+}
