@@ -185,3 +185,14 @@ function test_lead_journey_view_channel_label_outside_the_visitors_screen()
 
 	pg_assert_same('{"label":"Organic search","unknown":"fax"}', $run['out'], 'the label is drawn and the page goes on (exit ' . $run['code'] . ')');
 }
+
+// The Journey card's filter has four labels, wider than a phone: it wraps
+// inside its frame instead of pushing the contact screen sideways.
+function test_lead_journey_view_filter_wraps_on_a_phone()
+{
+	$html = pg_lead_journey_filters_html();
+
+	pg_assert_contains('<span class="pg-seg pg-seg-wrap mb-3" role="group"', $html, 'the long labels wrap');
+	pg_assert_contains('aria-pressed="true" data-lead-filter-button=""', $html, 'All is chosen first');
+	pg_assert_contains('data-lead-filter-button="orders"', $html, 'Orders is offered');
+}
