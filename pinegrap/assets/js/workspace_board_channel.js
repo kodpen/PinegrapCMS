@@ -753,6 +753,8 @@
 
         self.renaming = false;
         self.adding = false;
+        // The cards are drawn anew: none of them is in hand.
+        self.lifted = null;
         clear(pane);
 
         // The List view draws itself once its tasks are read (load()).
@@ -1049,6 +1051,14 @@
 
         card.addEventListener('click', function () { openCard(self, item); });
         card.addEventListener('keydown', function (event) { cardKey(self, event, card, item, columnIndex, movable); });
+
+        // A card picked up with Space and left with the mouse goes back, as
+        // Esc puts it: held, it kept the board from taking live changes.
+        card.addEventListener('blur', function () {
+            if (self.lifted && (self.lifted.item === item)) {
+                putBack(self, card);
+            }
+        });
 
         // A source's task cards take the menu it builds, with a way to put
         // the card in another column ("Move to…").
@@ -1457,10 +1467,7 @@
                     event.stopPropagation();
                 }
 
-                self.lifted = null;
-                card.classList.remove('ws-cb-lifted');
-                markTarget(self, -1);
-                say(self, t('cb_cancel_move'));
+                putBack(self, card);
             }
 
             return;
@@ -1496,6 +1503,14 @@
                 }
             }
         }
+    }
+
+    // The card in hand goes back where it was, nothing written.
+    function putBack(self, card) {
+        self.lifted = null;
+        card.classList.remove('ws-cb-lifted');
+        markTarget(self, -1);
+        say(self, t('cb_cancel_move'));
     }
 
     function markTarget(self, index) {
