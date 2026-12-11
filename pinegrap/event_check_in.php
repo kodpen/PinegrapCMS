@@ -139,6 +139,12 @@ if ($request !== '') {
         // A series ticket loses its entry on the pick's date only.
         $undone = pg_check_in_undo($ticket_id, null, pg_check_in_series_date($ticket, $pick));
 
+        // The guest was not there: a satisfaction survey still waiting for
+        // the ticket is not sent.
+        if ($undone && function_exists('pg_feedback_cancel_record')) {
+            pg_feedback_cancel_record('ticket', $ticket_id);
+        }
+
         event_check_in_json(array(
             'ok'      => true,
             'undone'  => $undone,

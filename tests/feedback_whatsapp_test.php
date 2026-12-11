@@ -146,6 +146,6 @@ function test_feedback_whatsapp_wiring()
 	pg_assert_contains("'reference'  => 'feedback:' . (int) \$row['id'] . (\$reminder ? ':r' : '')", $module, 'one message per row and reminder');
 	pg_assert_contains('pg_whatsapp_enqueue(', $module, 'only queued');
 	pg_assert_false(strpos($module, 'pg_whatsapp_cloud_send('), 'never sent from here');
-	pg_assert_contains('pg_feedback_due_channel_sql(pg_feedback_whatsapp_ready_surveys())', $sends, 'the pass takes only ready WhatsApp surveys');
+	pg_assert_contains('AND " . pg_feedback_due_channel_sql($whatsapp_ready)', $sends, 'the pass takes only ready WhatsApp surveys');
 	pg_assert_contains('pg_feedback_whatsapp_card_html($fs[\'whatsapp\']', $screen, 'the template on the Sent by card');
 }

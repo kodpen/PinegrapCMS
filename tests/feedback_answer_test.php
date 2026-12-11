@@ -146,7 +146,7 @@ function test_feedback_answer_job_finds_the_sender()
 	pg_assert_same(array('email', 'sms', 'whatsapp'), pg_feedback_message_channels(), 'WhatsApp too, its rows held by the due channel condition');
 
 	$sends = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php');
-	pg_assert_contains('AND " . pg_feedback_due_channel_sql(pg_feedback_whatsapp_ready_surveys())', $sends, 'a WhatsApp survey that cannot be sent keeps its rows waiting');
+	pg_assert_contains('$whatsapp_ready = pg_feedback_whatsapp_ready_surveys();', $sends, 'a WhatsApp survey that cannot be sent keeps its rows waiting');
 }
 
 function test_feedback_answer_page_rules()
@@ -192,4 +192,21 @@ function test_feedback_message_number_with_plus()
 
 	pg_assert_contains("pg_sms_enqueue(pg_sms_dial((string) \$row['recipient']), ", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_answer.php'));
 	pg_assert_contains("pg_whatsapp_enqueue(pg_sms_dial((string) \$row['recipient']), ", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_whatsapp.php'));
+}
+
+// A score link other than the answer given, opened within the 7 days, shows
+// the form with that score chosen for Send. Before, the page said "Your
+// answer has been saved" and kept the old score.
+function test_feedback_answer_other_score_link_opens_the_form()
+{
+	pg_assert_true(pg_feedback_answer_form_open('open', false, false, null, 0), 'not answered yet');
+	pg_assert_true(pg_feedback_answer_form_open('changeable', false, false, 9, 3), 'another score from the e-mail');
+	pg_assert_true(pg_feedback_answer_form_open('changeable', false, true, null, 3), 'Change my answer');
+	pg_assert_true(pg_feedback_answer_form_open('changeable', true, false, null, 3), 'a post shown again');
+	pg_assert_true(pg_feedback_answer_form_open('changeable', false, false, 0, 3), 'NPS 0 is a score');
+	pg_assert_same(false, pg_feedback_answer_form_open('changeable', false, false, 3, 3), 'the same score: thank you');
+	pg_assert_same(false, pg_feedback_answer_form_open('changeable', false, false, null, 3), 'the page link: thank you');
+	pg_assert_same(false, pg_feedback_answer_form_open('answered', false, false, 9, 3), 'no longer changeable');
+	pg_assert_same(false, pg_feedback_answer_form_open('closed', true, true, 9, 3));
+	pg_assert_contains('pg_feedback_answer_form_open($fb_state, ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/feedback.php'));
 }
