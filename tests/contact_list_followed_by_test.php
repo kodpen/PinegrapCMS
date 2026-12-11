@@ -84,3 +84,14 @@ function test_contact_list_hot_followed_by_column()
 	pg_assert_false($on['followed_by']['sortable'], 'not sortable');
 	pg_assert_false(isset(pg_contact_list_hot_columns($picture, false, false)['followed_by']), 'not shown with the Workspace off');
 }
+
+// Two chips are wider than the 12rem column: they wrap to a second line
+// instead of running past the cell's edge ("ayse.yilm").
+function test_contact_list_followed_cell_wraps()
+{
+	$people = array(3 => array('name' => 'Ayşe Demir', 'initials' => 'AD', 'tone' => 1), 4 => array('name' => 'Mehmet Kaya', 'initials' => 'MK', 'tone' => 2));
+	$two = pg_contact_list_followed_cell(array(3, 4), $people, 9);
+
+	pg_assert_same(0, strpos($two, '<span class="d-flex flex-wrap align-items-center gap-2">'), 'one row that wraps');
+	pg_assert_false(strpos($two, ' me-3 ') !== false, 'the row spaces the chips');
+}
