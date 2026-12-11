@@ -20,6 +20,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// pg_tr_node_fields() reads the worded attribute list and the input label
+// rule from content.php; a caller may load this file alone.
+if (!function_exists('pg_tr_worded_attrs')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
+}
+
 /**
  * The texts of one node: which props carry words, and in which format.
  *
