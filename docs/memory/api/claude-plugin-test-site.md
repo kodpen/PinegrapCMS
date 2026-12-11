@@ -1,6 +1,6 @@
 ---
 name: claude-plugin-test-site
-description: The test site Anthropic's reviewers sign in to for the Claude plugin: what it holds, which build it runs, how Claude was connected on 2026-12-08, what was not tried, what the owner still does
+description: The test site Anthropic's reviewers sign in to for the Claude plugin: what it holds, which build it runs, how Claude was connected to it and what was tried, what the owner still does
 ---
 
 ## What is the test site?
@@ -13,16 +13,15 @@ description: The test site Anthropic's reviewers sign in to for the Claude plugi
 - The `admin` account, under a fresh password the owner sets before a reviewer gets it; given only through the submission form, never by e-mail (`workflow/decisions-made-product-189.md`). The form has no field for it (`claude-plugin-directory-form.md`): how it is given when a reviewer asks is his to say.
 - A new password ends every connection of the account, so the reviewers find no connection of ours.
 
-## What was tried on 2026-12-08?
-- The organization's custom connector to the site was connected from Claude with the `admin` account: the consent screen came with its default rights, Allow returned to Claude, and Claude listed 347 tools.
+## What was tried from Claude?
+- 2026-12-08: the organization's custom connector to the site was connected from Claude with the `admin` account: the consent screen came with its default rights, Allow returned to Claude, and Claude listed 347 tools. No chat: that Claude account had no usage left.
 - The site's Connected applications screen showed the connection with its rights and "Last used".
-- Not tried: a tool call from a chat. The Claude account that connected had no usage left.
-- That connection no longer stands: on 2026-12-11 Claude Code listed the site's connectors as "Needs authentication".
+- 2026-12-11: connected again from another member's Claude account for the skills trial, 375 tools; a chat loaded two skills and their reads answered (`claude-skills-trial.md`).
+- A connector's sign-in is per Claude account: a member who has not connected sees it as "Needs authentication".
 - Not tried: the organization's "Automatic connection", which a site does not offer (`claude-org-automatic-connection.md`).
 
 ## What does the owner still do?
-- The sign-in the skills trial waits for, then a chat with a real tool call from an account with usage (`claude-skills-trial.md`).
 - The fresh `admin` password.
-- The form went on 2026-12-08 (`claude-plugin-submission.md`); the two lines above still stand, for a reviewer who asks.
+- The form went on 2026-12-08 (`claude-plugin-submission.md`); the line above still stands, for a reviewer who asks.
 
 Related: docs/memory/api/claude-skills-trial.md, docs/memory/api/claude-plugin-directory-form.md, docs/memory/api/claude-org-automatic-connection.md, docs/memory/plans/claude-plugin-bundle.md

@@ -9,7 +9,7 @@ description: Skills over MCP in Claude (beta since 2026-11-24, read 2026-12-10):
 
 ## Where does Claude load them?
 - Claude Code 2.1.331 or newer, in the terminal and the Desktop app's Code tab, rolling out in VS Code: from a server the person adds (`claude mcp add`), from a claude.ai connector and from a plugin's server (`code.claude.com/docs/en/mcp`, "Use skills from MCP servers"). A skill is called `<server>:<skill>`; a connector's server name gets the prefix `claude_ai_`.
-- Claude's chat: the announcement names it as in beta too, on by default on Pro, Max and Ultra.
+- Claude's chat: the announcement names it as in beta too, on by default on Pro, Max and Ultra. Seen on 2026-12-11: claude.ai listed and loaded a site's skills from a custom connector of a Team organization (`claude-skills-trial.md`).
 - No listing in the directory is needed: a custom connector and a server added by hand count.
 
 ## What limits it?
@@ -23,7 +23,7 @@ description: Skills over MCP in Claude (beta since 2026-11-24, read 2026-12-10):
 - MCP revision 2026-07-28 or newer over HTTP; `mcp.php` speaks it (`api-mcp-server.md`). What the extension asks and the nine skills a site serves from 2026.11.0: `mcp-skills.md`.
 
 ## What is not known?
-- Whether Claude's chat and Claude Code list and load the skills of a custom connector, plan by plan and app by app. The trial of 2026-12-11 on the test site reached no app, for want of a claude.ai sign-in (`claude-skills-trial.md`); step KS4 stays open.
-- Whether the organization's "Skills over MCP" switch is on: its screen was not reached either.
+- Whether Claude Code lists and loads the skills of a custom connector: on 2026-12-11 a Code tab session did not get the connector at all (`claude-skills-trial.md`).
+- Claude's chat on other plans and in the mobile apps, and how the organization's "Skills over MCP" switch stood during the trial: its screen was not opened.
 
 Related: docs/memory/api/claude-skills-trial.md, docs/memory/api/mcp-skills.md, docs/memory/api/api-mcp-server.md, docs/memory/api/mcp-resources-prompts.md, docs/memory/api/claude-plugin-refusal.md, docs/memory/plans/claude-site-skills.md
