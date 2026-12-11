@@ -16,7 +16,7 @@ module: product_form_uploads
 ## Which functions does the cart use? (`includes/fn/product_form_uploads.php`)
 - Not in the `functions.php` manifest: every caller loads it with `require_once`.
 - `pg_pfu_rule_clean()` reads the rule; `pg_pfu_file_refusal($upload, $rule, $file_max)` gives the message for an upload error, a blocked name, a type the field does not take or a file over `pg_pfu_size_cap()` ('' when fine or no file).
-- `pg_pfu_place()` copies through `pg_cf_place_upload()` into a files row with `attachment = 1` in the field's folder; `pg_pfu_keep()` writes the unit's answer (data = file name, `form_data.file_id`) and deletes the file the answer held before.
+- `pg_pfu_place()` copies through `pg_cf_place_upload()` into a files row with `attachment = 1` in the field's folder; `pg_pfu_keep()` writes the answer (data = file name, `file_id`) first, then the old answers and their file go; on a failed write it takes the new file back (`pg_pfu_take_back()`) and the cart refuses it (#15093).
 - The designer cart's save calls them through `pg_pfu_cart_save()` (#10641), the classic cart and express order through `pg_pfu_cart_save_file()` (#10642); `commerce/cart-product-form-file-field.md`.
 
 ## Who opens the file?
@@ -26,7 +26,7 @@ module: product_form_uploads
 
 ## What deletes the files?
 - `pg_pfu_remove_line_files()` before the answers go in `remove_order_item()`, `pg_order_drop_saved_lines()` and `remove_item_from_cart.php`; `pg_pfu_remove_order_files()` in `delete_order()`; `pg_pfu_remove_unit_files($line, $quantity)` for a lowered quantity (called by the cart saves).
-- A quantity the cart itself lowers (`check_inventory()`, the fixed or maximum quantity in `check_quantity()`, `check_reservations()`, `pg_bundle_check_inventory()`) drops the units above it through `pg_pfu_quantity_lowered()`; a raised or unchanged quantity calls nothing. Before #10776 those files stayed and went into the order. Pinned by `tests/product_form_uploads_lowered_test.php`.
+- A quantity the cart itself lowers (`check_inventory()`, the fixed or maximum quantity in `check_quantity()`, `check_reservations()`, `pg_bundle_check_inventory()`) drops the units above it through `pg_pfu_quantity_lowered()`; a raised or unchanged quantity calls nothing. Pinned by `tests/product_form_uploads_lowered_test.php`.
 - A file another answer still holds is kept (`pg_pfu_files_to_remove()`). Pinned by `tests/product_form_uploads_test.php`.
 - A cart that never became an order loses its files 30 days after its last touch: `commerce/product-form-upload-sweep.md`.
 

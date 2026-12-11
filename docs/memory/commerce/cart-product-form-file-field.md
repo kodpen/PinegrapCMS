@@ -13,6 +13,7 @@ module: product_form_uploads
 - A new file is checked (`pg_pfu_file_refusal()`, then `pg_pfu_upload_rate_exceeded()`: 60 files an hour per address, scope `pfu_upload`), placed and kept (`pg_pfu_place()`, `pg_pfu_keep()`). A new file beats the Remove check.
 - No file sent keeps the stored one; Remove deletes it (`pg_pfu_remove_unit_answer()`). A refusal is `mark_error()` on the field's name, escaped; the other answers are kept.
 - `cart_action.php`: a unit the line does not hold takes no file (`pg_pfu_unit_in_line()`); a lowered quantity calls `pg_pfu_drop_units_above()`.
+- `cart_action.php`'s text answer save deletes the old answer through `pg_pfu_remove_files_where()` first: an answer stored while the field was a File Upload takes its file with it (#15093).
 - `shopping_cart.php`, `express_order.php`: `pg_pfu_cart_reset()` replaces the old delete of all the line's answers; File Upload answers stay except those of units above the line's number of forms (their files go too). Required: checked on Checkout / Purchase Now (the designer cart's checkout lands on the express order) against the file held after the save (`pg_pfu_holds_file()`).
 - A body over post_max_size, right after `init.php` and before the token: `cart_action.php` sends the visitor back with `pg_upload_body_discarded_message()`; the classic pages stop at `pg_upload_refuse_discarded_body()` (a 413 page with Go back).
 - A gateway return to `express_order.php` carries no files and no Remove check, so it keeps the stored files.
