@@ -75,13 +75,17 @@ function test_marketplace_settings_drawer_sections_in_order()
 	$drawer = strpos($source, 'id="mp_drawer"');
 	pg_assert_true($drawer !== false, 'the drawer is there');
 
-	$last = $drawer;
-	foreach (array('Connection', 'Stock and prices', 'Orders', 'Shipping') as $section) {
-		$at = strpos($source, '<legend class="fs-md fw-semibold mb-4">\' . lang(\'' . $section . '\') . \'</legend>', $drawer);
-		pg_assert_true($at !== false && $at > $last, $section . ' is a drawer section after the previous one');
+	// The on switch, then the groups under their labels, the connection
+	// fields folded, the danger group last.
+	$last = strpos($source, 'id="edit_status"', $drawer);
+	pg_assert_true($last !== false, 'the on switch stands first');
+	foreach (array('Orders', 'Stock and prices', 'Shipping') as $section) {
+		$at = strpos($source, '<div class="pg-text-meta mb-2">\' . h(lang(\'' . $section . '\')) . \'</div>', $drawer);
+		pg_assert_true($at !== false && $at > $last, $section . ' is a drawer group after the previous one');
 		$last = $at;
 	}
 
-	pg_assert_true(strpos($source, 'id="edit_status"', $drawer) > strpos($source, "lang('Stock and prices')", $drawer), 'the sending switches sit under Stock and prices');
-	pg_assert_true(strpos($source, 'value="delete"', $drawer) > $last, 'Remove marketplace stays last');
+	$fold = strpos($source, '<div class="pg-set-fold mb-6">\' . $connection_fold', $drawer);
+	pg_assert_true($fold !== false && $fold > $last, 'the connection fold comes after Shipping');
+	pg_assert_true(strpos($source, 'value="delete"', $drawer) > $fold, 'Remove marketplace stays last');
 }
