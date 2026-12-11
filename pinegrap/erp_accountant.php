@@ -50,7 +50,8 @@ if ($can_settings) {
 $tab = isset($tabs[$query_text('tab')]) ? $query_text('tab') : 'summary';
 
 $last_month = erp_accountant_last_month();
-$by_dates = ($query_text('range') === 'dates');
+// The head's own form sends "From - to" as the month select's value.
+$by_dates = ($query_text('range') === 'dates') || ($query_text('month') === 'dates');
 $period = erp_accountant_period(array(
     'month' => $by_dates ? '' : (($query_text('month') !== '') ? $query_text('month') : substr($last_month['from'], 0, 7)),
     'from' => $query_text('from'),
