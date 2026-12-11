@@ -606,6 +606,7 @@
     "Cancelled in the Workspace by the scheduled action “{var:1}”.": "Çalışma Alanı'nda “{var:1}” programlanmış işlemiyle iptal edildi.",
     "Cancelled in the Workspace by {var:1}.": "Çalışma Alanı'nda {var:1} tarafından iptal edildi.",
     "Cancelled in the Workspace, on Claude's proposal.": "Çalışma Alanı'nda Claude'un önerisiyle iptal edildi.",
+    "Cancelled in this period: {var:1}.": "Bu dönemde iptal edilen: {var:1}.",
     "Cancelled invitation": "İptal edilen davet",
     "Cancelled invoices are never exported. Return documents are counted and left out.": "İptal edilen faturalar hiç aktarılmaz. İade belgeleri sayılır ve dışarıda bırakılır.",
     "Cancelled on the marketplace before it was imported. No order was written.": "İçe aktarılmadan önce pazaryerinde iptal edilmiş; sipariş oluşturulmadı.",

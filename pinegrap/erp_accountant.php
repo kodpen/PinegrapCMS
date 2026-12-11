@@ -2,16 +2,18 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * ERP - the accountant's pack.
+ * ERP - the Accountant screen.
  *
- * One screen for what goes to the accountant: build a period's pack, download
- * it or send the accountant a link to it, say where the monthly pack goes, and
- * lock a period once it has been filed. The pack itself is built in
- * includes/erp/accountant.php, the lock lives in includes/erp/lock.php.
+ * The accountant's own screen: a period chosen in the head, its figures on
+ * the Summary tab, the packs built for it (download, or send the accountant a
+ * link), and the settings: where the monthly pack goes and the period lock.
+ * The pack and the figures are worked out in includes/erp/accountant.php, the
+ * lock lives in includes/erp/lock.php.
  *
- * Whoever may use the ERP builds and downloads packs, the read-only right (the
- * accountant's) included; sending a link needs an account that may change
- * things, and the settings and the lock need the ERP settings right.
+ * Whoever may use the ERP reads the figures, builds and downloads packs, the
+ * read-only right (the accountant's) included; sending a link needs an
+ * account that may change things, and the Settings tab needs the ERP
+ * settings right.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -35,6 +37,41 @@ $can_settings = defined('USER_MANAGE_ERP_SETTINGS') && USER_MANAGE_ERP_SETTINGS 
 $can_cash = defined('USER_MANAGE_ERP_CASH') && USER_MANAGE_ERP_CASH;
 $cash_refusal = lang('This pack carries the till sheets: downloading or sending it needs the right to see the tills.');
 
+// The tab and the period stay in the address, so a reload, a link and the
+// way back after an action open the same view. A value sent as an array
+// counts as not given.
+$query_text = function ($name) {
+    return is_string($_GET[$name] ?? null) ? trim((string) $_GET[$name]) : '';
+};
+$tabs = array('summary' => lang('Summary'), 'packs' => lang('Packs'));
+if ($can_settings) {
+    $tabs['settings'] = lang('Settings');
+}
+$tab = isset($tabs[$query_text('tab')]) ? $query_text('tab') : 'summary';
+
+$last_month = erp_accountant_last_month();
+$by_dates = ($query_text('range') === 'dates');
+$period = erp_accountant_period(array(
+    'month' => $by_dates ? '' : (($query_text('month') !== '') ? $query_text('month') : substr($last_month['from'], 0, 7)),
+    'from' => $query_text('from'),
+    'to' => $query_text('to'),
+));
+$period_error = $period['error'];
+if ($period_error !== '') {
+    $by_dates = false;
+    $period = $last_month + array('error' => '');
+}
+
+// The screen's address for a tab, the period shown kept.
+$screen_url = function ($to_tab, $from = null, $to = null) use ($self_url, $period) {
+    $from = ($from === null) ? $period['from'] : (string) $from;
+    $to = ($to === null) ? $period['to'] : (string) $to;
+    $month = ((substr($from, 8, 2) === '01') && ($to === date('Y-m-t', strtotime($from)))) ? substr($from, 0, 7) : '';
+    $query = ($month !== '') ? array('month' => $month) : array('range' => 'dates', 'from' => $from, 'to' => $to);
+
+    return $self_url . '?' . http_build_query(array('tab' => $to_tab) + $query);
+};
+
 // ---------------------------------------------------------------- download
 // One number: an array (?download[]=x) cast to 1 and sent the first pack;
 // it is not given, so the screen opens as usual.
@@ -47,12 +84,12 @@ if ($download_id !== null) {
     // the tills (or by the monthly job) is not handed to someone who does not.
     if (is_array($package) && !$can_cash && erp_accountant_package_has_cash($package)) {
         $liveform->mark_error('_error', $cash_refusal);
-        go($self_url);
+        go($screen_url('packs'));
     }
 
     if (!is_array($package) || !erp_accountant_stream($package)) {
         $liveform->mark_error('_error', lang('That pack is no longer there. Build it again.'));
-        go($self_url);
+        go($screen_url('packs'));
     }
 
     erp_accountant_count_download((int) $package['id']);
@@ -80,18 +117,20 @@ if ($_POST) {
     $action = (string) ($_POST['erp_action'] ?? '');
 
     if ($action === 'build') {
-        $period = erp_accountant_period(array(
+        $build_period = erp_accountant_period(array(
             'month' => ((string) ($_POST['range'] ?? 'month') === 'month') ? (string) ($_POST['month'] ?? '') : '',
             'from' => (string) ($_POST['from'] ?? ''),
             'to' => (string) ($_POST['to'] ?? ''),
         ));
 
-        if ($period['error'] !== '') {
-            $liveform->mark_error('month', $period['error']);
-            go($self_url);
+        // A refused period never reaches here from the screen, which sends
+        // the period it shows; the message is kept for a hand-made request.
+        if ($build_period['error'] !== '') {
+            $liveform->mark_error('_error', h($build_period['error']));
+            go($screen_url('summary'));
         }
 
-        $built = erp_accountant_build($period['from'], $period['to'], array(
+        $built = erp_accountant_build($build_period['from'], $build_period['to'], array(
             'pdfs' => !empty($_POST['pdfs']),
             // The till sheets are for someone who may see the tills.
             'cash' => $can_cash,
@@ -100,10 +139,10 @@ if ($_POST) {
 
         if (!$built['success']) {
             $liveform->mark_error('_error', h($built['error']));
-            go($self_url);
+            go($screen_url('summary', $build_period['from'], $build_period['to']));
         }
 
-        $period_title = erp_profit_period_title($period['from'], $period['to']);
+        $period_title = erp_profit_period_title($build_period['from'], $build_period['to']);
 
         if (function_exists('log_activity')) {
             log_activity(lang(array(
@@ -121,32 +160,32 @@ if ($_POST) {
             $liveform->add_warning(h($warning));
         }
 
-        go($self_url);
+        go($screen_url('packs', $build_period['from'], $build_period['to']));
     }
 
     if ($action === 'link') {
         if ($readonly) {
             $liveform->mark_error('_error', lang('Your account can read the ERP but not change anything in it.'));
-            go($self_url);
+            go($screen_url('packs'));
         }
 
         $package = erp_accountant_package((int) ($_POST['package_id'] ?? 0));
 
         if (!is_array($package) || !$package['exists']) {
             $liveform->mark_error('_error', lang('That pack is no longer there. Build it again.'));
-            go($self_url);
+            go($screen_url('packs'));
         }
 
         if (!$can_cash && erp_accountant_package_has_cash($package)) {
             $liveform->mark_error('_error', $cash_refusal);
-            go($self_url);
+            go($screen_url('packs'));
         }
 
         $link = erp_accountant_new_link((int) $package['id']);
 
         if ($link === '') {
             $liveform->mark_error('_error', lang('The link could not be made.'));
-            go($self_url);
+            go($screen_url('packs'));
         }
 
         // Only the hash is kept, so the link is shown this once.
@@ -163,13 +202,13 @@ if ($_POST) {
             )));
         }
 
-        go($self_url);
+        go($screen_url('packs'));
     }
 
     if ($action === 'send') {
         if ($readonly) {
             $liveform->mark_error('_error', lang('Your account can read the ERP but not change anything in it.'));
-            go($self_url);
+            go($screen_url('packs'));
         }
 
         $to = trim((string) ($_POST['to'] ?? ''));
@@ -177,24 +216,24 @@ if ($_POST) {
 
         if (is_array($package) && !$can_cash && erp_accountant_package_has_cash($package)) {
             $liveform->mark_error('_error', $cash_refusal);
-            go($self_url);
+            go($screen_url('packs'));
         }
 
         $sent = erp_accountant_send((int) ($_POST['package_id'] ?? 0), $to, (int) $user['id']);
 
         if (!$sent['success']) {
             $liveform->mark_error('_error', h($sent['error']));
-            go($self_url);
+            go($screen_url('packs'));
         }
 
         $liveform->add_notice(h(lang(array('string' => 'A link to the pack was e-mailed to {var:1}.', 'vars' => $to))));
-        go($self_url);
+        go($screen_url('packs'));
     }
 
     if (in_array($action, array('settings', 'lock', 'unlock'), true)) {
         if (!$can_settings) {
             $liveform->mark_error('_error', lang('Changing this needs the right to change ERP settings.'));
-            go($self_url);
+            go($screen_url('settings'));
         }
 
         if ($action === 'settings') {
@@ -209,11 +248,11 @@ if ($_POST) {
                 // what was refused instead of the stored settings.
                 $liveform->add_fields_to_session();
                 $liveform->mark_error('accountant_email', h($saved['error']));
-                go($self_url);
+                go($screen_url('settings'));
             }
 
             $liveform->add_notice(lang('The accountant\'s settings were saved.'));
-            go($self_url);
+            go($screen_url('settings'));
         }
 
         // An empty date on Lock is a mistake, not a request to lift the lock:
@@ -221,23 +260,23 @@ if ($_POST) {
         // Lift the lock button asks for.
         if (($action === 'lock') && (trim((string) ($_POST['lock_date'] ?? '')) === '')) {
             $liveform->mark_error('lock_date', lang('Enter the lock date as a date.'));
-            go($self_url);
+            go($screen_url('settings'));
         }
 
         $locked = erp_lock_set(($action === 'lock') ? (string) ($_POST['lock_date'] ?? '') : '', (int) $user['id']);
 
         if (!$locked['success']) {
             $liveform->mark_error('lock_date', h($locked['error']));
-            go($self_url);
+            go($screen_url('settings'));
         }
 
         $liveform->add_notice(($action === 'lock')
             ? h(lang(array('string' => 'The books are locked up to {var:1}.', 'vars' => prepare_form_data_for_output(erp_lock_date(), 'date', false))))
             : lang('The period lock was lifted.'));
-        go($self_url);
+        go($screen_url('settings'));
     }
 
-    go($self_url);
+    go($screen_url('summary'));
 }
 
 // ------------------------------------------------------------------ display
@@ -247,23 +286,183 @@ if (!$ready) {
     $liveform->mark_error('', lang('The accountant pack comes with the software update; run the update to use it.'));
 }
 
-$settings = erp_accountant_settings();
-$last_month = erp_accountant_last_month();
-$packages = erp_accountant_packages(36);
-$lock_date = function_exists('erp_lock_date') ? erp_lock_date() : '';
-
-// The months offered: the last eighteen, the latest closed month first.
-$output_months = '';
-for ($i = 1; $i <= 18; $i++) {
-    $month = date('Y-m', strtotime(date('Y-m-01') . ' -' . $i . ' month'));
-    $label = get_month_name_from_number(substr($month, 5, 2)) . ' ' . substr($month, 0, 4);
-    $output_months .= '<option value="' . h($month) . '"' . (($i === 1) ? ' selected' : '') . '>' . h($label) . '</option>';
+if ($period_error !== '') {
+    $liveform->add_warning(h($period_error));
 }
+
+// The Settings rows are drawn with Site Settings' fold helper, whose file
+// holds only functions behind this gate.
+if (!defined('PG_SETTINGS_ENTRY')) {
+    define('PG_SETTINGS_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+
+$settings = erp_accountant_settings();
+$lock_date = function_exists('erp_lock_date') ? erp_lock_date() : '';
+$period_title = erp_profit_period_title($period['from'], $period['to']);
+$period_dates = prepare_form_data_for_output($period['from'], 'date', false) . ' – ' . prepare_form_data_for_output($period['to'], 'date', false);
+$period_month = $by_dates ? '' : substr($period['from'], 0, 7);
 
 $money = function ($kurus) {
     return h(erp_money_out((int) $kurus));
 };
 
+// ------------------------------------------------------------------- head
+// The months offered: the last eighteen, the latest closed month first; a
+// month opened by its address further back is added at the end. "From - to"
+// is the control's last choice and shows the two dates.
+$output_months = '';
+$listed = false;
+for ($i = 1; $i <= 18; $i++) {
+    $month = date('Y-m', strtotime(date('Y-m-01') . ' -' . $i . ' month'));
+    $listed = $listed || ($month === $period_month);
+    $output_months .= '<option value="' . h($month) . '"' . (($month === $period_month) ? ' selected' : '') . '>' . h(get_month_name_from_number(substr($month, 5, 2)) . ' ' . substr($month, 0, 4)) . '</option>';
+}
+if (($period_month !== '') && !$listed) {
+    $output_months .= '<option value="' . h($period_month) . '" selected>' . h(get_month_name_from_number(substr($period_month, 5, 2)) . ' ' . substr($period_month, 0, 4)) . '</option>';
+}
+$output_months .= '<option value="dates"' . ($by_dates ? ' selected' : '') . '>' . h(lang('From - to')) . '</option>';
+
+$output_period = '
+            <form method="get" action="erp_accountant.php" class="d-flex flex-wrap align-items-center gap-3 disable_shortcut" id="erp_accountant_period">
+                <input type="hidden" name="tab" value="' . h($tab) . '" />
+                <label class="visually-hidden" for="erp_accountant_month">' . h(lang('Period')) . '</label>
+                <select class="pg-input w-auto" id="erp_accountant_month" name="month">' . $output_months . '</select>
+                <span class="d-flex flex-wrap align-items-center gap-3' . ($by_dates ? '' : ' d-none') . '" id="erp_accountant_dates">
+                    <input type="date" data-pg-date class="pg-input w-auto" name="from" value="' . h($period['from']) . '" aria-label="' . h(lang('Start')) . '"' . ($by_dates ? '' : ' disabled') . ' />
+                    <input type="date" data-pg-date class="pg-input w-auto" name="to" value="' . h($period['to']) . '" aria-label="' . h(lang('End')) . '"' . ($by_dates ? '' : ' disabled') . ' />
+                    <button type="submit" class="pg-button pg-button-quiet">' . h(lang('Show')) . '</button>
+                </span>
+                <noscript><button type="submit" class="pg-button pg-button-quiet">' . h(lang('Show')) . '</button></noscript>
+            </form>
+            <script>
+            (function () {
+                // A month opens at once; "From - to" shows the two dates,
+                // which open with Show.
+                var select = document.getElementById("erp_accountant_month");
+                var dates = document.getElementById("erp_accountant_dates");
+                if (!select || !dates) { return; }
+                select.addEventListener("change", function () {
+                    var byDates = (select.value === "dates");
+                    dates.classList.toggle("d-none", !byDates);
+                    dates.querySelectorAll("input").forEach(function (input) { input.disabled = !byDates; });
+                    if (!byDates) { select.form.submit(); }
+                });
+            })();
+            </script>';
+
+$output_build_button = '<button type="button" class="pg-button pg-button-fill" id="erp_accountant_build_open"' . ($ready ? '' : ' disabled') . '><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>' . h(lang('Build the pack')) . '</button>';
+
+// The pack is built for the period shown; the dialog asks only about the
+// documents.
+$output_build_dialog = !$ready ? '' : '
+            <dialog class="dialog pg-dialog-centered" id="erp_accountant_build_modal" aria-labelledby="erp_accountant_build_modal_label">
+                <form method="post" action="' . h($screen_url($tab)) . '">
+                    ' . get_token_field() . '
+                    <input type="hidden" name="erp_action" value="build" />
+                    <input type="hidden" name="range" value="' . ($by_dates ? 'dates' : 'month') . '" />
+                    <input type="hidden" name="month" value="' . h($period_month) . '" />
+                    <input type="hidden" name="from" value="' . h($period['from']) . '" />
+                    <input type="hidden" name="to" value="' . h($period['to']) . '" />
+                    <div class="dialog-header">
+                        <h5 class="dialog-title" id="erp_accountant_build_modal_label">' . h(lang(array('string' => 'The pack for {var:1}', 'vars' => $period_title))) . '</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
+                    </div>
+                    <div class="dialog-body">
+                        <div class="d-flex align-items-center gap-3">
+                            <input type="checkbox" class="pg-switch" id="erp_accountant_pdfs" name="pdfs" value="1" checked aria-describedby="erp_accountant_pdfs_help" />
+                            <label class="pg-text-2" for="erp_accountant_pdfs">' . h(lang('With the documents')) . '</label>
+                        </div>
+                        <div class="pg-field-help" id="erp_accountant_pdfs_help">' . h(lang('A document that has no kept PDF yet is rendered and kept now.')) . '</div>
+                        ' . ($can_cash ? '' : '<p class="pg-text-meta mt-4 mb-0">' . h(lang('The till sheets are left out: your account does not see the tills.')) . '</p>') . '
+                    </div>
+                    <div class="dialog-footer">
+                        <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . h(lang('Cancel')) . '</button>
+                        <button type="submit" class="pg-button pg-button-fill"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>' . h(lang('Build the pack')) . '</button>
+                    </div>
+                </form>
+            </dialog>
+            <script>
+            (function () {
+                var modal = document.getElementById("erp_accountant_build_modal");
+                var button = document.getElementById("erp_accountant_build_open");
+                if (!modal || !button) { return; }
+                button.addEventListener("click", function () {
+                    pgUI.ready(function () { pgUI.dialog.show(modal); });
+                });
+            })();
+            </script>';
+
+$output_toolbar = pg_screen_toolbar(array(
+    'grow' => $output_period,
+    'view' => $output_build_button,
+), array('label' => lang('Period')));
+
+$output_tabs = '';
+foreach ($tabs as $key => $label) {
+    $output_tabs .= '<a class="pg-seg-item' . (($key === $tab) ? ' is-active" aria-current="page' : '') . '" href="' . h($screen_url($key)) . '">' . h($label) . '</a>';
+}
+$output_tabs = '<nav class="pg-seg mb-7" aria-label="' . h(lang('Accountant')) . '">' . $output_tabs . '</nav>';
+
+// ----------------------------------------------------------------- summary
+$output_panel = '';
+
+if (($tab === 'summary') && $ready) {
+    // The till sheets' rule is the pack's: the figures here need no till.
+    $collected = erp_accountant_collect($period['from'], $period['to'], array('cash' => $can_cash));
+    $screen = erp_accountant_screen_summary($collected['summary'], array('net_withholding' => erp_vat_net_withholding()));
+    $tax2_label = (erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax');
+
+    if ($screen['empty']) {
+        $output_panel = '<div class="pg-card-inner"><div class="ws-empty py-7"><i class="bi bi-inbox" aria-hidden="true"></i>' . h(lang('No document in this period.')) . '</div></div>';
+    } else {
+        $output_cards = '';
+
+        foreach ($screen['cards'] as $card) {
+            $id = 'erp_accountant_card_' . $card['key'];
+            $output_cards .= '
+                <div class="col-12 md:col-6 xl:col-4">
+                    <section class="pg-card pg-report-fig h-100" aria-labelledby="' . $id . '">
+                        <h3 class="pg-report-fig-name mb-0" id="' . $id . '"><span class="pg-icon-tile pg-tone-' . h($card['tone']) . '" aria-hidden="true"><span class="bi ' . h($card['icon']) . '"></span></span>' . h($card['title']) . '</h3>
+                        <p class="pg-report-fig-value' . (($card['count'] === 0) ? ' fg-secondary' : '') . '">' . pg_format_number($card['count'], 0) . ' <small>' . h(lang('documents')) . '</small></p>
+                        <dl class="pg-kv mt-4">
+                            <div><dt>' . h(lang('Taxable Amount')) . '</dt><dd>' . $money($card['net']) . '</dd></div>
+                            <div><dt>' . h(erp_tax_label('tax')) . '</dt><dd>' . $money($card['vat']) . '</dd></div>
+                            ' . ($screen['has_tax2'] ? '<div><dt>' . h($tax2_label) . '</dt><dd>' . $money($card['tax2']) . '</dd></div>' : '') . '
+                            <div><dt>' . h(lang('Total')) . '</dt><dd>' . $money($card['total']) . '</dd></div>
+                        </dl>
+                    </section>
+                </div>';
+        }
+
+        $result = $screen['result'];
+        $difference_class = ($result['difference'] < 0) ? ' class="fg-success"' : '';
+
+        $output_panel = '
+            <div class="row g-5">' . $output_cards . '
+            </div>
+            <section class="pg-card p-7 mt-5" aria-labelledby="erp_accountant_result">
+                <div class="d-flex flex-wrap align-items-center gap-3 mb-5">
+                    <h3 class="pg-title-section mb-0" id="erp_accountant_result">' . h(erp_tax_label('tax')) . '</h3>
+                    <a class="pg-button pg-button-quiet pg-button-sm ms-auto" href="erp_vat_report.php?' . h(http_build_query($by_dates ? array('range' => 'dates', 'from' => $period['from'], 'to' => $period['to']) : array('range' => 'month', 'month' => $period_month))) . '"><i class="bi bi-percent" aria-hidden="true"></i>' . h(erp_tax_label('report')) . '</a>
+                </div>
+                <dl class="pg-kv">
+                    <div><dt>' . h(erp_tax_label('calculated')) . '</dt><dd>' . $money($result['calculated']) . '</dd></div>
+                    ' . (($result['withheld'] !== 0) ? '<div><dt>' . h(lang('VAT withheld on sales, declared by the buyer')) . '</dt><dd>' . $money(-$result['withheld']) . '</dd></div>' : '') . '
+                    <div><dt>' . h(erp_tax_label('deductible')) . '</dt><dd>' . $money($result['deductible']) . '</dd></div>
+                </dl>
+                <dl class="pg-kv pg-kv-rule">
+                    <div><dt>' . h(erp_vat_difference_label($result['net_withholding'])) . '</dt><dd' . $difference_class . '><strong>' . $money($result['difference']) . '</strong></dd></div>
+                </dl>
+            </section>';
+    }
+
+    $output_panel .= '<p class="pg-field-help mt-5">' . h(lang(array('string' => 'Amounts are in {var:1}; cancelled documents are left out of the figures.', 'vars' => erp_base_currency())))
+        . (($screen['cancelled'] > 0) ? ' ' . h(lang(array('string' => 'Cancelled in this period: {var:1}.', 'vars' => $screen['cancelled']))) : '') . '</p>';
+}
+
+// ------------------------------------------------------------------- packs
 // A link made a moment ago, shown once.
 $output_link = '';
 $new_link = $_SESSION['software']['erp_accountant_link'] ?? null;
@@ -284,7 +483,7 @@ if (is_array($new_link) && !empty($new_link['url'])) {
         : '';
 
     $output_link_download = ($link_qr !== '')
-        ? '<a class="small" download="accountant-pack-qr.svg" href="' . h(pg_qr_svg_data_uri($link_url, 0, $link_qr_options)) . '"><i class="bi bi-download me-1" aria-hidden="true"></i>' . h(lang('Download SVG')) . '</a>'
+        ? '<a class="pg-button pg-button-ghost pg-button-sm" download="accountant-pack-qr.svg" href="' . h(pg_qr_svg_data_uri($link_url, 0, $link_qr_options)) . '"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Download SVG')) . '</a>'
         : '';
 
     $output_link = '
@@ -299,16 +498,16 @@ if (is_array($new_link) && !empty($new_link['url'])) {
                                 'vars' => prepare_form_data_for_output(date('Y-m-d', (int) $new_link['expires']), 'date', false),
                             ))) . '</p>
                             ' . $output_link_qr . '
-                            <div class="input-group">
-                                <input type="text" class="form-control font-monospace" id="erp_accountant_link" value="' . h($link_url) . '" readonly aria-label="' . h(lang('Link')) . '" />
-                                <button type="button" class="btn btn-outline theme-primary" id="erp_accountant_link_copy"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>' . h(lang('Copy')) . '</button>
+                            <div class="d-flex gap-3">
+                                <input type="text" class="pg-input font-monospace" id="erp_accountant_link" value="' . h($link_url) . '" readonly aria-label="' . h(lang('Link')) . '" />
+                                <button type="button" class="pg-button pg-button-quiet text-nowrap" id="erp_accountant_link_copy"><i class="bi bi-clipboard" aria-hidden="true"></i>' . h(lang('Copy')) . '</button>
                             </div>
                             <span class="visually-hidden" role="status" aria-live="polite" id="erp_accountant_link_status" data-copied="' . h(lang('Copied')) . '" data-refused="' . h(lang('The browser did not let the text be copied. Select it and copy it from here.')) . '"></span>
-                            <div class="form-text">' . h(lang('It is shown only now. Anyone who has it can download the pack, so send it to the accountant only.')) . '</div>
+                            <div class="pg-field-help">' . h(lang('It is shown only now. Anyone who has it can download the pack, so send it to the accountant only.')) . '</div>
                             ' . (($output_link_download !== '') ? '<div class="mt-3">' . $output_link_download . '</div>' : '') . '
                         </div>
                         <div class="dialog-footer">
-                            <button type="button" class="btn btn-solid theme-primary" data-bs-dismiss="dialog">' . h(lang('Done')) . '</button>
+                            <button type="button" class="pg-button pg-button-fill" data-bs-dismiss="dialog">' . h(lang('Done')) . '</button>
                         </div>
             </dialog>
             <script>
@@ -324,10 +523,10 @@ if (is_array($new_link) && !empty($new_link['url'])) {
                     // name; the live region says the copy happened.
                     var done = function () {
                         var icon = button.querySelector("i");
-                        icon.className = "bi bi-check-lg me-1";
+                        icon.className = "bi bi-check-lg";
                         status.textContent = status.getAttribute("data-copied");
                         setTimeout(function () {
-                            icon.className = "bi bi-clipboard me-1";
+                            icon.className = "bi bi-clipboard";
                             status.textContent = "";
                         }, 1500);
                     };
@@ -368,70 +567,72 @@ if (is_array($new_link) && !empty($new_link['url'])) {
             </script>';
 }
 
-$output_rows = '';
+if ($tab === 'packs') {
+    $output_rows = '';
 
-foreach ($packages as $package) {
-    $summary = json_decode((string) $package['summary'], true);
-    $summary = is_array($summary) ? $summary : array();
-    $period_dates = prepare_form_data_for_output((string) $package['period_from'], 'date', false) . ' – ' . prepare_form_data_for_output((string) $package['period_to'], 'date', false);
-    $period_title = erp_profit_period_title((string) $package['period_from'], (string) $package['period_to']);
-    $file_exists = is_file(erp_accountant_directory() . '/' . basename((string) $package['file_name']));
-    $cash_locked = !$can_cash && erp_accountant_package_has_cash($package);
-    $sent = ((int) $package['sent_at'] > 0)
-        ? '<span class="text-break">' . h((string) $package['sent_to']) . '</span><div class="pg-text-2">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $package['sent_at']), 'date and time')) . '</div>'
-        : '<span class="fg-secondary">—</span>';
+    foreach (erp_accountant_packages(36) as $package) {
+        $summary = json_decode((string) $package['summary'], true);
+        $summary = is_array($summary) ? $summary : array();
+        $row_dates = prepare_form_data_for_output((string) $package['period_from'], 'date', false) . ' – ' . prepare_form_data_for_output((string) $package['period_to'], 'date', false);
+        $row_title = erp_profit_period_title((string) $package['period_from'], (string) $package['period_to']);
+        $file_exists = is_file(erp_accountant_directory() . '/' . basename((string) $package['file_name']));
+        $cash_locked = !$can_cash && erp_accountant_package_has_cash($package);
+        $sent = ((int) $package['sent_at'] > 0)
+            ? '<span class="text-break">' . h((string) $package['sent_to']) . '</span><div class="pg-text-meta">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $package['sent_at']), 'date and time')) . '</div>'
+            : '<span class="fg-secondary">—</span>';
 
-    // Sending opens one shared window below the table, so the row stays as
-    // narrow as its two buttons.
-    if (!$file_exists) {
-        $output_actions = '<span class="pg-text-2">' . lang('The file is no longer there.') . '</span>';
-    } elseif ($cash_locked) {
-        $output_actions = '<span class="pg-text-2">' . h(lang('Needs the right to see the tills.')) . '</span>';
-    } else {
-        $output_actions = '<div class="d-flex flex-wrap gap-1 justify-content-end">'
-            . '<a class="btn btn-sm btn-outline theme-primary text-nowrap" href="' . h($self_url . '?download=' . (int) $package['id']) . '"><i class="bi bi-download me-1" aria-hidden="true"></i>' . lang('Download') . ' <span class="pg-text-2">' . h(erp_accountant_size_text((int) $package['file_size'])) . '</span></a>'
-            . (!$readonly
-                ? '<button type="button" class="btn btn-sm btn-outline theme-secondary text-nowrap" data-erp-pack-send="' . (int) $package['id'] . '" data-erp-pack-period="' . h($period_title) . '"><i class="bi bi-send me-1" aria-hidden="true"></i>' . lang('Send link') . '</button>'
-                : '')
-            . '</div>';
+        // Sending opens one shared window below the table, so the row stays as
+        // narrow as its two buttons.
+        if (!$file_exists) {
+            $output_actions = '<span class="pg-text-meta">' . h(lang('The file is no longer there.')) . '</span>';
+        } elseif ($cash_locked) {
+            $output_actions = '<span class="pg-text-meta">' . h(lang('Needs the right to see the tills.')) . '</span>';
+        } else {
+            $output_actions = '<div class="d-flex flex-wrap gap-1 justify-content-end">'
+                . '<a class="pg-button pg-button-quiet pg-button-sm text-nowrap" href="' . h($self_url . '?download=' . (int) $package['id']) . '"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Download')) . ' <span class="pg-text-meta">' . h(erp_accountant_size_text((int) $package['file_size'])) . '</span></a>'
+                . (!$readonly
+                    ? '<button type="button" class="pg-button pg-button-ghost pg-button-sm text-nowrap" data-erp-pack-send="' . (int) $package['id'] . '" data-erp-pack-period="' . h($row_title) . '"><i class="bi bi-send" aria-hidden="true"></i>' . h(lang('Send link')) . '</button>'
+                    : '')
+                . '</div>';
+        }
+
+        $output_rows .= '
+            <tr>
+                <td data-sort="' . h(str_replace('-', '', (string) $package['period_from'])) . '">'
+                    . (($row_title !== $row_dates) ? h($row_title) . '<div class="pg-text-meta">' . h($row_dates) . '</div>' : h($row_dates)) . '</td>
+                <td data-sort="' . (int) $package['created_at'] . '">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $package['created_at']), 'date and time'))
+                    . '<div class="pg-text-meta">' . ((string) $package['source'] === 'monthly' ? h(lang('Monthly, by itself')) : h((string) ($package['created_by_name'] ?? ''))) . '</div></td>
+                <td class="text-end" data-sort="' . (int) $package['documents'] . '">' . (int) $package['documents'] . '<div class="pg-text-meta">' . h(lang(array('string' => '{var:1} file(s)', 'vars' => (int) $package['files_added']))) . '</div></td>
+                <td class="text-end text-nowrap" data-sort="' . (int) ($summary['output_vat'] ?? 0) . '">' . $money($summary['output_vat'] ?? 0) . '</td>
+                <td class="text-end text-nowrap" data-sort="' . (int) ($summary['input_vat'] ?? 0) . '">' . $money($summary['input_vat'] ?? 0) . '</td>
+                <td data-sort="' . (int) $package['sent_at'] . '">' . $sent . '</td>
+                <td class="text-end" data-sort="' . (int) $package['downloads'] . '">' . (int) $package['downloads'] . '</td>
+                <td class="text-end">' . $output_actions . '</td>
+            </tr>';
     }
 
-    $output_rows .= '
-        <tr>
-            <td class="align-middle" data-sort="' . h(str_replace('-', '', (string) $package['period_from'])) . '">'
-                . (($period_title !== $period_dates) ? h($period_title) . '<div class="pg-text-2">' . h($period_dates) . '</div>' : h($period_dates)) . '</td>
-            <td class="align-middle" data-sort="' . (int) $package['created_at'] . '">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $package['created_at']), 'date and time'))
-                . '<div class="pg-text-2">' . ((string) $package['source'] === 'monthly' ? lang('Monthly, by itself') : h((string) ($package['created_by_name'] ?? ''))) . '</div></td>
-            <td class="align-middle text-end" data-sort="' . (int) $package['documents'] . '">' . (int) $package['documents'] . '<div class="pg-text-2">' . h(lang(array('string' => '{var:1} file(s)', 'vars' => (int) $package['files_added']))) . '</div></td>
-            <td class="align-middle text-end text-nowrap" data-sort="' . (int) ($summary['output_vat'] ?? 0) . '">' . $money($summary['output_vat'] ?? 0) . '</td>
-            <td class="align-middle text-end text-nowrap" data-sort="' . (int) ($summary['input_vat'] ?? 0) . '">' . $money($summary['input_vat'] ?? 0) . '</td>
-            <td class="align-middle" data-sort="' . (int) $package['sent_at'] . '">' . $sent . '</td>
-            <td class="align-middle text-end" data-sort="' . (int) $package['downloads'] . '">' . (int) $package['downloads'] . '</td>
-            <td class="align-middle text-end">' . $output_actions . '</td>
-        </tr>';
-}
 
-// One window for sending any pack: the row's button fills in which one.
-$output_send_dialog = '';
+    // One window for sending any pack: the row's button fills in which one.
+    $output_send_dialog = '';
 
-if (!$readonly) {
-    $output_send_dialog = '
+    if (!$readonly) {
+        $output_send_dialog = '
             <dialog class="dialog pg-dialog-centered" id="erp_accountant_send_modal" aria-labelledby="erp_accountant_send_modal_label">
-                <form method="post" action="erp_accountant.php">
+                <form method="post" action="' . h($screen_url('packs')) . '">
                     ' . get_token_field() . '
                     <input type="hidden" name="package_id" id="erp_accountant_send_package" value="" />
                     <div class="dialog-header">
-                        <h5 class="dialog-title" id="erp_accountant_send_modal_label"><i class="bi bi-send me-3" aria-hidden="true"></i>' . lang('Send link') . ' <span class="fg-secondary" id="erp_accountant_send_period"></span></h5>
+                        <h5 class="dialog-title" id="erp_accountant_send_modal_label"><i class="bi bi-send me-3" aria-hidden="true"></i>' . h(lang('Send link')) . ' <span class="fg-secondary" id="erp_accountant_send_period"></span></h5>
                         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
                     </div>
                     <div class="dialog-body">
-                        <label class="form-label" for="erp_accountant_send_to">' . lang('Accountant\'s e-mail') . '</label>
-                        <input type="email" name="to" id="erp_accountant_send_to" class="form-control" value="' . h($settings['email']) . '" maxlength="255" required />
-                        <div class="form-text">' . h(lang(array('string' => 'A link opens its pack without a login for {var:1} days. Send it by e-mail, or make one to copy into a message; each new link makes the one before it stop working.', 'vars' => ERP_ACCOUNTANT_LINK_DAYS))) . '</div>
+                        <label class="pg-field-label" for="erp_accountant_send_to">' . h(lang('Accountant\'s e-mail')) . '</label>
+                        <input type="email" name="to" id="erp_accountant_send_to" class="pg-input" value="' . h($settings['email']) . '" maxlength="255" required />
+                        <div class="pg-field-help">' . h(lang(array('string' => 'A link opens its pack without a login for {var:1} days. Send it by e-mail, or make one to copy into a message; each new link makes the one before it stop working.', 'vars' => ERP_ACCOUNTANT_LINK_DAYS))) . '</div>
                     </div>
                     <div class="dialog-footer">
-                        <button type="submit" name="erp_action" value="link" formnovalidate class="btn btn-outline theme-secondary"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>' . lang('Make a link to copy') . '</button>
-                        <button type="submit" name="erp_action" value="send" class="btn btn-solid theme-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>' . lang('Send link') . '</button>
+                        <button type="submit" name="erp_action" value="link" formnovalidate class="pg-button pg-button-quiet"><i class="bi bi-link-45deg" aria-hidden="true"></i>' . h(lang('Make a link to copy')) . '</button>
+                        <button type="submit" name="erp_action" value="send" class="pg-button pg-button-fill"><i class="bi bi-send" aria-hidden="true"></i>' . h(lang('Send link')) . '</button>
                     </div>
                 </form>
             </dialog>
@@ -448,192 +649,134 @@ if (!$readonly) {
                 });
             })();
             </script>';
-}
+    }
 
-if ($output_rows === '') {
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="8" class="text-center fg-secondary py-7">' . lang('No pack has been built yet.') . '</td></tr>';
-}
-
-$lock_default = $lock_date;
-if ($lock_default === '') {
-    $lock_default = $last_month['to'];
-}
-
-$output_lock_state = ($lock_date !== '')
-    ? '<div class="h5 mb-1"><i class="bi bi-lock-fill fg-warning me-3" aria-hidden="true"></i>' . h(lang(array('string' => 'Locked up to {var:1}', 'vars' => prepare_form_data_for_output($lock_date, 'date', false)))) . '</div>'
-        . '<div class="form-text mt-0">' . lang('Documents and receipts dated on or before this day can no longer be issued, cancelled, returned or paid. A return made now is dated now, in the open period.') . '</div>'
-    : '<div class="h5 mb-1"><i class="bi bi-unlock fg-secondary me-3" aria-hidden="true"></i>' . lang('No period is locked') . '</div>'
-        . '<div class="form-text mt-0">' . lang('Lock a period once its VAT return and books have been filed, so nothing in it changes afterwards.') . '</div>';
-
-// After a refused save the card shows what was sent; otherwise what is stored.
-$settings_form = $settings;
-if (!$liveform->prefill() && ((string) $liveform->get_field_value('erp_action') === 'settings')) {
-    $settings_form['email'] = (string) $liveform->get_field_value('accountant_email');
-    $settings_form['monthly'] = ((string) $liveform->get_field_value('accountant_monthly') !== '');
-    $settings_form['pdfs'] = ((string) $liveform->get_field_value('accountant_pdfs') !== '');
-}
-
-// A refused address is marked on its box, with the reason under it.
-$email_error = null;
-if ($liveform->check_field_error('accountant_email')) {
-    $email_error = (string) ($liveform->field_error_texts()['accountant_email'] ?? '');
-}
-
-$output_settings_card = '
-            <div class="card pg-card my-7">
-                <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Accountant') . '</h2>
-                <div class="card-body">
-                    <form method="post" action="erp_accountant.php">
-                        ' . get_token_field() . '
-                        <input type="hidden" name="erp_action" value="settings" />
-                        <div class="row g-5">
-                            <div class="col-12">
-                                <label class="form-label" for="accountant_email">' . lang('Accountant\'s e-mail') . '</label>
-                                <input type="email" class="form-control' . ($email_error !== null ? ' is-invalid' : '') . '" id="accountant_email" name="accountant_email" value="' . h($settings_form['email']) . '" maxlength="255" autocomplete="off"' . ($email_error !== null ? ' aria-invalid="true" aria-describedby="accountant_email_error"' : '') . ($can_settings ? '' : ' disabled') . ' />
-                                ' . ($email_error !== null ? '<div class="invalid-feedback" id="accountant_email_error">' . h($email_error) . '</div>' : '') . '
-                            </div>
-                            <div class="col-12">
-                                <div class="form-field">
-                                    <div class="switch"><input class="" type="checkbox" id="accountant_monthly" name="accountant_monthly" value="1"' . ($settings_form['monthly'] ? ' checked' : '') . ($can_settings ? '' : ' disabled') . ' /></div>
-                                    <label class="" for="accountant_monthly">' . lang('Send last month\'s pack by itself') . '</label>
-                                </div>
-                                <div class="form-text">' . h(lang(array('string' => 'On the first days of every month the scheduled job builds the month before and e-mails the accountant a link that works for {var:1} days.', 'vars' => ERP_ACCOUNTANT_LINK_DAYS))) . '</div>
-                            </div>
-                            <div class="col-12">
-                                <div class="form-field">
-                                    <div class="switch"><input class="" type="checkbox" id="accountant_pdfs" name="accountant_pdfs" value="1"' . ($settings_form['pdfs'] ? ' checked' : '') . ($can_settings ? '' : ' disabled') . ' /></div>
-                                    <label class="" for="accountant_pdfs">' . lang('Put the documents in the monthly pack') . '</label>
-                                </div>
-                            </div>
-                        </div>
-                        ' . ($can_settings
-                            ? '<button type="submit" class="btn btn-sm btn-solid theme-success mt-5"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>' . lang(array('string' => 'Save')) . '</button>'
-                            : '<div class="form-text mt-5">' . lang('Changing this needs the right to change ERP settings.') . '</div>') . '
-                    </form>
-                </div>
-            </div>';
-
-$output_lock_card = '
-            <div class="card pg-card my-7">
-                <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Period lock') . '</h2>
-                <div class="card-body">
-                    ' . $output_lock_state . '
-                    ' . ($can_settings ? '
-                    <form method="post" action="erp_accountant.php" class="row g-3 align-items-end mt-3">
-                        ' . get_token_field() . '
-                        <div class="col-12 sm:col-7">
-                            <label class="form-label" for="lock_date">' . lang('Lock up to and including') . '</label>
-                            <input type="date" data-pg-date class="form-control" id="lock_date" name="lock_date" value="' . h($lock_default) . '" max="' . h(date('Y-m-d', strtotime('-1 day'))) . '" required />
-                        </div>
-                        <div class="col-12 sm:col-5 d-flex gap-3">
-                            <button type="submit" name="erp_action" value="lock" class="btn btn-sm btn-solid theme-warning text-nowrap"><i class="bi bi-lock me-1" aria-hidden="true"></i>' . lang('Lock') . '</button>
-                            ' . (($lock_date !== '') ? '<button type="submit" name="erp_action" value="unlock" formnovalidate class="btn btn-sm btn-outline theme-secondary text-nowrap">' . lang('Lift the lock') . '</button>' : '') . '
-                        </div>
-                    </form>' : '<div class="form-text">' . lang('Changing this needs the right to change ERP settings.') . '</div>') . '
-                </div>
-            </div>';
-
-echo
-pg_page_shell(array(
-        'title' => lang('Accountant pack'),
-        'extra classes' => 'erp erp_accountant pg-measure-edit pg-measure-single',
-        'icon' => 'erp',
-        'heading' => lang('Accountant pack'),
-        'heading_description' => lang('A period\'s records for the accountant in one ZIP: a workbook of sales, purchases, returns, VAT by rate, receipts, balances and stock value, and the documents as they were issued.'),
-        'cancel' => false,
-    )) . '
-<main id="content" class="container-fluid">
-    <div class="row">
-        <div class="col-12">
-            ' . $liveform->output_errors() . '
-            ' . $liveform->get_warnings() . '
-            ' . $liveform->output_notices() . '
-            ' . $output_link . '
-        </div>
-        <div class="col-12 xl:col-8">
-            <div class="card pg-card my-7">
-                <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Build a pack') . '</h2>
-                <div class="card-body">
-                    <form method="post" action="erp_accountant.php">
-                        ' . get_token_field() . '
-                        <input type="hidden" name="erp_action" value="build" />
-                        <div class="row g-5 align-items-end">
-                            <div class="col-12 md:col-4">
-                                <div class="form-field">
-                                    <input class="radio" type="radio" name="range" id="range_month" value="month" checked />
-                                    <label class="" for="range_month">' . lang('A month') . '</label>
-                                </div>
-                                <select class="form-control mt-1" id="month" name="month" aria-label="' . h(lang('A month')) . '">' . $output_months . '</select>
-                            </div>
-                            <div class="col-12 md:col-5">
-                                <div class="form-field">
-                                    <input class="radio" type="radio" name="range" id="range_dates" value="dates" />
-                                    <label class="" for="range_dates">' . lang('From - to') . '</label>
-                                </div>
-                                <div class="d-flex gap-3 mt-1" id="range_dates_fields">
-                                    <input type="date" data-pg-date class="form-control" name="from" value="' . h($last_month['from']) . '" aria-label="' . h(lang('Start')) . '" />
-                                    <input type="date" data-pg-date class="form-control" name="to" value="' . h($last_month['to']) . '" aria-label="' . h(lang('End')) . '" />
-                                </div>
-                            </div>
-                            <div class="col-12 md:col-3">
-                                <div class="form-field mb-3">
-                                    <div class="switch"><input class="" type="checkbox" id="pdfs" name="pdfs" value="1" checked /></div>
-                                    <label class="" for="pdfs">' . lang('With the documents') . '</label>
-                                </div>
-                                <button type="submit" class="btn btn-solid theme-primary w-100"' . ($ready ? '' : ' disabled') . '><i class="bi bi-file-earmark-zip me-1" aria-hidden="true"></i>' . lang('Build the pack') . '</button>
-                            </div>
-                        </div>
-                        <script>
-                        (function () {
-                            // Touching the dates picks the date range, changing
-                            // the month picks the month: the radio left as it
-                            // was sent the other period without a word.
-                            var month = document.getElementById("month");
-                            var dates = document.getElementById("range_dates_fields");
-                            var pick = function (id) { document.getElementById(id).checked = true; };
-                            if (!month || !dates) { return; }
-                            month.addEventListener("change", function () { pick("range_month"); });
-                            month.addEventListener("focus", function () { pick("range_month"); });
-                            dates.addEventListener("focusin", function () { pick("range_dates"); });
-                            dates.addEventListener("change", function () { pick("range_dates"); });
-                            dates.addEventListener("input", function () { pick("range_dates"); });
-                        })();
-                        </script>
-                        <div class="form-text mt-5">' . lang('Amounts are in the base currency unless a column names the document\'s own; cancelled documents are listed and left out of the totals. A document that has no kept PDF yet is rendered and kept now.') . ($can_cash ? '' : ' ' . lang('The till sheets are left out: your account does not see the tills.')) . '</div>
-                    </form>
-                </div>
-            </div>
-
-        </div>
-        <div class="col-12 xl:col-4">
-            ' . $output_lock_card . '
-            ' . $output_settings_card . '
-        </div>
-        <div class="col-12">
-            <div class="card pg-card my-7">
-                <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Packs') . '</h2>
-                <div class="card-body p-0 table-responsive">
-                    <table class="table table-hover align-middle mb-0" data-pg-sort id="erp_accountant_packs">
+    // No pack yet: the list's empty state, not a table of one row.
+    $output_panel = ($output_rows === '')
+        ? '<div class="pg-card-inner"><div class="ws-empty py-7"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>' . h(lang('No pack has been built yet.')) . '</div></div>'
+        : '
+            <section class="pg-card pg-report-frame">
+                <div class="pg-report-frame-body">
+                    <table class="pg-report-table" data-pg-sort id="erp_accountant_packs">
                         <thead>
                             <tr>
-                                <th>' . lang('Period') . '</th>
-                                <th>' . lang('Built') . '</th>
-                                <th class="text-end">' . lang('Documents') . '</th>
+                                <th>' . h(lang('Period')) . '</th>
+                                <th>' . h(lang('Built')) . '</th>
+                                <th class="text-end">' . h(lang('Documents')) . '</th>
                                 <th class="text-end">' . h(erp_tax_label('calculated')) . '</th>
-                                <th class="text-end">' . lang('Deductible') . '</th>
-                                <th>' . lang('Sent to') . '</th>
-                                <th class="text-end">' . lang('Downloads') . '</th>
-                                <th data-pg-sort="none"></th>
+                                <th class="text-end">' . h(lang('Deductible')) . '</th>
+                                <th>' . h(lang('Sent to')) . '</th>
+                                <th class="text-end">' . h(lang('Downloads')) . '</th>
+                                <th data-pg-sort="none"><span class="visually-hidden">' . h(lang('Actions')) . '</span></th>
                             </tr>
                         </thead>
                         <tbody>' . $output_rows . '</tbody>
                     </table>
                 </div>
-                <div class="form-text px-5 pb-5">' . h(lang(array('string' => 'A link opens its pack without a login for {var:1} days. Send it by e-mail, or make one to copy into a message; each new link makes the one before it stop working.', 'vars' => ERP_ACCOUNTANT_LINK_DAYS))) . '</div>
-            </div>
-            ' . $output_send_dialog . '
-        </div>
-    </div>
+            </section>';
+    $output_panel .= '
+            <p class="pg-field-help mt-5">' . h(lang(array('string' => 'A link opens its pack without a login for {var:1} days. Send it by e-mail, or make one to copy into a message; each new link makes the one before it stop working.', 'vars' => ERP_ACCOUNTANT_LINK_DAYS))) . '</p>
+            ' . $output_send_dialog;
+}
+
+// ---------------------------------------------------------------- settings
+if (($tab === 'settings') && $can_settings) {
+    // After a refused save the row shows what was sent; otherwise what is
+    // stored.
+    $settings_form = $settings;
+    if (!$liveform->prefill() && ((string) $liveform->get_field_value('erp_action') === 'settings')) {
+        $settings_form['email'] = (string) $liveform->get_field_value('accountant_email');
+        $settings_form['monthly'] = ((string) $liveform->get_field_value('accountant_monthly') !== '');
+        $settings_form['pdfs'] = ((string) $liveform->get_field_value('accountant_pdfs') !== '');
+    }
+
+    // A refused address is marked on its box, with the reason under it.
+    $email_error = null;
+    if ($liveform->check_field_error('accountant_email')) {
+        $email_error = (string) ($liveform->field_error_texts()['accountant_email'] ?? '');
+    }
+    $lock_error = $liveform->check_field_error('lock_date');
+
+    $switch = function ($name, $on, $label) {
+        return '<div class="d-flex align-items-center gap-3 mb-3"><input type="checkbox" class="pg-switch" id="' . $name . '" name="' . $name . '" value="1"' . ($on ? ' checked' : '') . ' /><label class="pg-text-2" for="' . $name . '">' . h($label) . '</label></div>';
+    };
+
+    $monthly_html = '
+                <form method="post" action="' . h($screen_url('settings')) . '">
+                    ' . get_token_field() . '
+                    <input type="hidden" name="erp_action" value="settings" />
+                    <label class="pg-field-label" for="accountant_email">' . h(lang('Accountant\'s e-mail')) . '</label>
+                    <input type="email" class="pg-input' . ($email_error !== null ? ' is-invalid' : '') . '" id="accountant_email" name="accountant_email" value="' . h($settings_form['email']) . '" maxlength="255" autocomplete="off"' . ($email_error !== null ? ' aria-invalid="true" aria-describedby="accountant_email_error"' : '') . ' />
+                    ' . ($email_error !== null ? '<div class="invalid-feedback d-block" id="accountant_email_error">' . h($email_error) . '</div>' : '') . '
+                    <div class="mt-5">' . $switch('accountant_monthly', $settings_form['monthly'], lang('Send last month\'s pack by itself')) . '</div>
+                    <div class="pg-field-help mb-4">' . h(lang(array('string' => 'On the first days of every month the scheduled job builds the month before and e-mails the accountant a link that works for {var:1} days.', 'vars' => ERP_ACCOUNTANT_LINK_DAYS))) . '</div>
+                    ' . $switch('accountant_pdfs', $settings_form['pdfs'], lang('Put the documents in the monthly pack')) . '
+                    <button type="submit" class="pg-button pg-button-fill mt-3"><i class="bi bi-check-lg" aria-hidden="true"></i>' . h(lang('Save')) . '</button>
+                </form>';
+
+    $monthly_on = $settings['monthly'] && ($settings['email'] !== '');
+    $monthly_line = $monthly_on
+        ? lang(array('string' => 'Last month\'s pack goes to {var:1} on the first days of the month.', 'vars' => $settings['email']))
+        : lang('No pack is sent by itself.');
+
+    $lock_default = ($lock_date !== '') ? $lock_date : $last_month['to'];
+    $lock_html = '
+                <p class="pg-text-2 mb-4">' . h(($lock_date !== '')
+                    ? lang('Documents and receipts dated on or before this day can no longer be issued, cancelled, returned or paid. A return made now is dated now, in the open period.')
+                    : lang('Lock a period once its VAT return and books have been filed, so nothing in it changes afterwards.')) . '</p>
+                <form method="post" action="' . h($screen_url('settings')) . '" class="d-flex flex-wrap align-items-end gap-3">
+                    ' . get_token_field() . '
+                    <div>
+                        <label class="pg-field-label" for="lock_date">' . h(lang('Lock up to and including')) . '</label>
+                        <input type="date" data-pg-date class="pg-input' . ($lock_error ? ' is-invalid' : '') . '" id="lock_date" name="lock_date" value="' . h($lock_default) . '" max="' . h(date('Y-m-d', strtotime('-1 day'))) . '" required />
+                    </div>
+                    <button type="submit" name="erp_action" value="lock" class="pg-button pg-button-fill text-nowrap"><i class="bi bi-lock" aria-hidden="true"></i>' . h(lang('Lock')) . '</button>
+                    ' . (($lock_date !== '') ? '<button type="submit" name="erp_action" value="unlock" formnovalidate class="pg-button pg-button-quiet text-nowrap"><i class="bi bi-unlock" aria-hidden="true"></i>' . h(lang('Lift the lock')) . '</button>' : '') . '
+                </form>';
+
+    $output_panel = pg_settings_fold(array(
+        array(
+            'key' => 'erp-accountant-monthly',
+            'name' => lang('Monthly, by itself'),
+            'icon' => 'bi-calendar-check',
+            'tone' => 'pg-tone-blue',
+            'line' => $monthly_line,
+            'pill' => $monthly_on ? array(lang('On'), 'pg-tone-teal') : array(lang('Off'), 'pg-tone-gray'),
+            'attention' => ($email_error !== null),
+            'html' => $monthly_html,
+        ),
+        array(
+            'key' => 'erp-accountant-lock',
+            'name' => lang('Period lock'),
+            'icon' => ($lock_date !== '') ? 'bi-lock' : 'bi-unlock',
+            'tone' => 'pg-tone-amber',
+            'line' => ($lock_date !== '') ? lang(array('string' => 'Locked up to {var:1}', 'vars' => prepare_form_data_for_output($lock_date, 'date', false))) : lang('No period is locked'),
+            'pill' => ($lock_date !== '') ? array(lang('Locked'), 'pg-tone-amber') : array(lang('Open'), 'pg-tone-gray'),
+            'attention' => $lock_error,
+            'html' => $lock_html,
+        ),
+    ));
+}
+
+echo
+pg_page_shell(array(
+        'title' => lang('Accountant'),
+        'extra classes' => 'erp erp_accountant pg-measure-list',
+        'icon' => 'erp',
+        'heading' => lang('Accountant'),
+        'heading_description' => lang('The period\'s figures and packs for the accountant: a pack is one ZIP with a workbook of sales, purchases, returns, VAT, receipts, balances and stock value, and the documents as they were issued.'),
+        'cancel' => false,
+    )) . '
+<main id="content" class="container-fluid">
+    ' . $output_toolbar . '
+    ' . $liveform->output_errors() . '
+    ' . $liveform->get_warnings() . '
+    ' . $liveform->output_notices() . '
+    ' . $output_tabs . '
+    <h2 class="visually-hidden">' . h($tabs[$tab] . ' · ' . $period_title) . '</h2>
+    ' . $output_panel . '
+    ' . $output_build_dialog . '
+    ' . $output_link . '
 </main>
 ' . get_date_picker_format() . pg_fields_script() .
 output_footer();
