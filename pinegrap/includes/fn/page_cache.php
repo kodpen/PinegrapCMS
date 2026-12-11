@@ -1896,7 +1896,7 @@ function pg_page_cache_panel_sub_actions()
                 'prototype_phone', 'prototype_phone_end',
                 'proto_comments', 'proto_comment_answer', 'proto_comment_resolve', 'proto_comment_delete', 'proto_comment_task',
                 'page_clicks', 'sketch_details', 'sketch_ai', 'site_plan', 'figma_file', 'figma_pictures', 'figma_import', 'canva_page', 'canva_colors', 'canva_drop',
-                'ai_state', 'ai_give', 'ai_ask', 'ai_attach_folder', 'ai_attach_check', 'ai_status', 'ai_cancel', 'ai_compress', 'ai_apply', 'ai_dismiss', 'ai_set', 'ai_check_tree', 'ai_check_save'),
+                'ai_state', 'ai_give', 'ai_ask', 'ai_attach_folder', 'ai_attach_check', 'ai_status', 'ai_cancel', 'ai_console_result', 'ai_compress', 'ai_apply', 'ai_dismiss', 'ai_set', 'ai_check_tree', 'ai_check_save'),
         ),
         'designer_file' => array(
             'key' => 'sub_action',

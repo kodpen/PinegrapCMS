@@ -1449,7 +1449,7 @@
 
     // Closing the Studio answers a line still asked: the assistant is told
     // at once instead of waiting out its time.
-    window.addEventListener('pagehide', function () {
+    if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', function () {
         var b = bridge();
 
         state.requests.forEach(function (req) {
