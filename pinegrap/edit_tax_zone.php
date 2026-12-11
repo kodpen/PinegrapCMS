@@ -121,8 +121,10 @@ if (!$_POST || $errors) {
     }
 
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
-        // The name only labels the log line; a name sent as a list is none.
-        $deleted_name = is_scalar($_POST['name'] ?? null) ? (string) $_POST['name'] : '';
+        // The log line and the tax_zone.deleted event name the zone as
+        // stored: Delete skips the form's checks, so the name box may have
+        // been emptied or changed before it was pressed.
+        $deleted_name = (string) db_value("SELECT name FROM tax_zones WHERE id = '" . $id . "'");
 
         pg_store_tax_zone_delete($id, $deleted_name) or output_error('Query failed.');
 
