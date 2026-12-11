@@ -454,7 +454,7 @@ description: Generated from the module field of the memory files: each includes/
 - `product_bins`: [[pick-pack-shelf-address]]
 - `product_customs`: [[carrier-label-customs]], [[product-customs-fields]]
 - `product_feeds`: [[market-product-feed]], [[product-feeds-hunt]]
-- `product_form_uploads`: [[cart-product-form-file-field]], [[product-form-upload-api-csv-completion]], [[product-form-upload-field]], [[product-form-upload-order-readers]], [[product-form-upload-sweep]], [[product-form-uploads]]
+- `product_form_uploads`: [[cart-product-form-file-field]], [[product-form-upload-api-csv-completion]], [[product-form-upload-field]], [[product-form-upload-order-readers]], [[product-form-upload-sweep]], [[product-form-uploads]], [[product-form-uploads-hunt]]
 - `product_insights`: [[product-insights]], [[product-insights-card]], [[product-insights-module]]
 - `product_list`: [[main-menu-products-out-of-stock]], [[product-list-paging]], [[product-list-stock-views]], [[product-modify-dialog]]
 - `product_questions`: [[comments-widget-two-forms]], [[product-questions]], [[product-questions-output]]
