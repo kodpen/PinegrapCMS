@@ -13,7 +13,7 @@ description: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace chann
 
 ## What is left?
 - `agent-channel-steps-7.md` (owner 2026-11-12): A22 is done (#8936). A19 to A21 are done (`workspace/agent-discussion-follow.md`, `agent-shown.md`, `agent-emoji.md`).
-- A8, the Claude Code channel plugin, waits for its repository, which the owner opens (`agent-channel-steps-2.md`). The rest of A8 is built.
+- A8, the Claude Code channel plugin: its repository is open (2026-12-11), a local worker builds it (`agent-channel-steps-2.md`). The rest of A8 is built.
 
 - The coordinators move their check-in chains to the channel: a coordinator is a member like any agent (`@koordinator-a`, an `app` agent with an application of its own, door push or poll: the registry keeps one `claude` row, and scheduled wakes serve `app` agents only), the owner directs it from the channel, and its wake comes from the site's cron, which is always on, while a session's own chain breaks on restart.
   - The scheduled wakes are proven live on both sides: the cron tick makes the request (dev, 2026-11-10), and an agent read a wake's request and brief with its key and answered it with a text (2026-11-11, `workspace/agent-key-trial-2.md`).
