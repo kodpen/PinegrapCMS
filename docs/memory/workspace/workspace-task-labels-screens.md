@@ -27,7 +27,7 @@ description: Task labels on the task screens (BD5 first PR): the drawer's "Label
 
 ## How does "By label" group the board?
 - The fourth grouping of `ws_channel_board_groupings()`, after "By date"; the API's `group_by` enum takes it too.
-- `ws_channel_board_label_columns()`: a column a label offered (team's, then the channel's), "No label" last with a gray dot. Open tasks only, as By person and By date. A task with two labels stands in both; a task whose only labels are archived stands in "No label". An empty label keeps its column; an archived label has none.
+- `ws_channel_board_label_columns()`: a column a label offered (team's, then the channel's), "No label" last with a gray dot. Open tasks only, as By person and By date; with "Done in the last 7 days" pressed its finished tasks (`workspace-channel-board-done-figure.md`). A task with two labels stands in both; a task whose only labels are archived stands in "No label". An empty label keeps its column; an archived label has none.
 - A drop sends add (the column's label) and remove (the label it came from); "No label" on either side is 0. The drop place reads "Drop here: gets the label “name”" or "Drop here: no label".
 - "New task in this column" opens New task, then puts the column's label on the saved task. No "⋯", work limit or rule line in this grouping.
 
