@@ -41314,9 +41314,10 @@ textarea.pg-campaign-text {
 
 /* The compact form (.pg-figures-sm): a few facts at the top of a drawer.
    The value in the strong weight, not the Display cut; four a row from
-   576 px up whatever the viewport, two a row on a phone. */
+   576 px up whatever the viewport (--pg-figures sets fewer), two a row on
+   a phone. */
 .pg-figures.pg-figures-sm {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--pg-figures, 4), minmax(0, 1fr));
   gap: 10px;
 }
 .pg-figures-sm > .pg-figure {
