@@ -308,6 +308,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_convert_refused();      // 11.0.319
 	upgrade_2026_11_0_page_item_translations(); // 11.0.320
 	upgrade_2026_11_0_pi_php_removed();       // 11.0.321
+	upgrade_2026_11_0_gift_card_campaign();      // 11.0.322
 
 }
 
@@ -10837,5 +10838,20 @@ function upgrade_2026_11_0_ws_share_links_board() {
 	install_add_column('ws_share_links', 'show_people', "TINYINT(1) NOT NULL DEFAULT 0 AFTER item_id");
 
 	install_note('Workspace: a channel\'s board can be shared by a read-only link that ends after 1, 7 or 30 days.');
+
+}
+
+// 11.0.322 - A gift card names the e-mail campaign that delivers it
+// (includes/fn/order_completion.php, pg_order_complete_line_gift_cards()):
+// gift_cards.email_campaign_id, 0 none. Cancelling the order pauses a campaign
+// not yet sent and restoring the order makes it ready again
+// (pg_gift_card_campaign_stop_sql() in includes/fn/ecommerce.php). Cards
+// issued before the step keep 0 and are not matched to a campaign. Column
+// approved by the owner.
+function upgrade_2026_11_0_gift_card_campaign() {
+
+	install_add_column('gift_cards', 'email_campaign_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note('Gift cards: cancelling an order now stops the gift card e-mails it has not sent yet, and restoring the order sends them again; cards sold before this update are not affected.');
 
 }
