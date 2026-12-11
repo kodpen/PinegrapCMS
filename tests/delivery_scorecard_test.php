@@ -166,3 +166,11 @@ function test_delivery_scorecard_year_view_keeps_the_page_width()
 	// no positioned frame it left the table's scroller and widened the page.
 	pg_assert_contains('<div class="pg-report-frame-body position-relative">', $screen, 'the table frame holds its hidden cell text');
 }
+
+function test_delivery_scorecard_figure_choice_wraps()
+{
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_carrier_scorecard.php');
+
+	// Five figures on one line run past a 390 px screen.
+	pg_assert_contains('<span class="pg-seg pg-seg-wrap" role="group" aria-label="\' . h(lang(\'Figure\'))', $screen, 'the figure choice wraps');
+}

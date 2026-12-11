@@ -216,7 +216,7 @@ $period = $year
 $output_figure_choice = '';
 
 if ($year) {
-    $output_figure_choice = '<div class="mb-3"><span class="pg-seg" role="group" aria-label="' . h(lang('Figure')) . '">';
+    $output_figure_choice = '<div class="mb-3"><span class="pg-seg pg-seg-wrap" role="group" aria-label="' . h(lang('Figure')) . '">';
 
     foreach ($figure_keys as $key => $label) {
         $output_figure_choice .= '<a class="pg-seg-item' . (($key === $figure) ? ' is-active' : '') . '" href="' . h($link(array('figure' => $key))) . '"' . (($key === $figure) ? ' aria-current="page"' : '') . '>' . h(lang($label)) . '</a>';
