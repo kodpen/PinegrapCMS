@@ -46359,4 +46359,12 @@ main#content.pg-install {
   color: var(--pg-tone, var(--pg-fg-2));
 }
 
+/* An application programme's criterion weight (Set-up tab): wide enough for
+   100 and its %, so the criterion's name keeps the row on a phone; a number
+   field's own width is about 8rem. */
+.pg-ap-weight {
+  flex: 0 0 5.5rem;
+  width: 5.5rem;
+}
+
 }
