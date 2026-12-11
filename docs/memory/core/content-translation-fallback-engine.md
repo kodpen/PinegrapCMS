@@ -5,7 +5,7 @@ module: translate
 ---
 
 ## When does the fallback engine work?
-- When an update ends: `pg_tr_job_close_if_complete()` with failed texts, or `pg_tr_job_fail()` (engine not ready, a day untouched, Claude's report of a failure). Only the call that closes the job (one row changed) hands on, so two runs ending together open one update.
+- When an update ends: `pg_tr_job_close_if_complete()` with failed texts, or `pg_tr_job_fail()` (engine not ready, a day untouched, Claude's report of a failure, a lasting Google error before any text went through: `content-translation-google-lasting-error.md`). Only the call that closes the job (one row changed) hands on, so two runs ending together open one update.
 - `pg_tr_job_fallback()` opens a new update of the same language, scope and starter through `pg_tr_job_open()`: Claude is told, a server engine's update waits for the screen or the 5-minute job.
 
 ## Which engine takes them?
