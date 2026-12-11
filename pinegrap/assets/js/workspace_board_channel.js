@@ -743,7 +743,7 @@
     function draw(self) {
         var k = kit();
         var pane = self.body;
-        var hadFocus = self.focusKey;
+        var hadFocus = focusedCard(pane);
 
         // A column menu open on the old columns goes with them.
         if (self.stageMenu) {
@@ -753,6 +753,8 @@
 
         self.renaming = false;
         self.adding = false;
+        // The cards are drawn anew: none of them is in hand.
+        self.lifted = null;
         clear(pane);
 
         // The List view draws itself once its tasks are read (load()).
@@ -858,6 +860,15 @@
                 again.focus();
             }
         }
+    }
+
+    // The card of the board that holds the keyboard's focus now, '' when
+    // the focus is elsewhere (the search, a field, the task drawer): only
+    // that card takes the focus back after a new reading.
+    function focusedCard(pane) {
+        var node = document.activeElement;
+
+        return (node && (node !== pane) && pane.contains(node)) ? (node.getAttribute('data-ws-cb-card') || '') : '';
     }
 
     function columnNode(self, column, index) {
@@ -1039,8 +1050,15 @@
         }
 
         card.addEventListener('click', function () { openCard(self, item); });
-        card.addEventListener('focus', function () { self.focusKey = key; });
         card.addEventListener('keydown', function (event) { cardKey(self, event, card, item, columnIndex, movable); });
+
+        // A card picked up with Space and left with the mouse goes back, as
+        // Esc puts it: held, it kept the board from taking live changes.
+        card.addEventListener('blur', function () {
+            if (self.lifted && (self.lifted.item === item)) {
+                putBack(self, card);
+            }
+        });
 
         // A source's task cards take the menu it builds, with a way to put
         // the card in another column ("Move to…").
@@ -1449,10 +1467,7 @@
                     event.stopPropagation();
                 }
 
-                self.lifted = null;
-                card.classList.remove('ws-cb-lifted');
-                markTarget(self, -1);
-                say(self, t('cb_cancel_move'));
+                putBack(self, card);
             }
 
             return;
@@ -1488,6 +1503,14 @@
                 }
             }
         }
+    }
+
+    // The card in hand goes back where it was, nothing written.
+    function putBack(self, card) {
+        self.lifted = null;
+        card.classList.remove('ws-cb-lifted');
+        markTarget(self, -1);
+        say(self, t('cb_cancel_move'));
     }
 
     function markTarget(self, index) {
@@ -2818,7 +2841,6 @@
             body: pane,
             drag: null,
             lifted: null,
-            focusKey: '',
             columnNodes: [],
             rules: null,
             rulesAsked: false,
