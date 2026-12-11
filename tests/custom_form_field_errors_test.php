@@ -71,6 +71,7 @@ function test_cf_field_errors_script_markup()
 	pg_assert_contains('"-feedback"', $script, 'the id the server gives: <control id>-feedback');
 	pg_assert_contains('classList.add("has-validation")', $script, 'last in an input group');
 	pg_assert_contains('classList.contains("form-check")', $script, 'last in a check box or radio row');
+	pg_assert_contains('classList.contains("pg-picture-opt")', $script, 'last in a picture choice\'s tile box, as the server puts it');
 	pg_assert_contains('form.pgFieldErrors=', $script, 'what a stepped form\'s Next asks');
 	pg_assert_contains('c.validationMessage', $script, 'the browser\'s message for the other checks');
 	pg_assert_contains('{label}', $script, 'the label goes into the wording');

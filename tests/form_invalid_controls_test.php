@@ -126,6 +126,34 @@ function test_fic_checkbox_group_one_feedback()
 	pg_assert_same('c1-feedback', _pg_cf_node_attrs($last[0])['aria-describedby']);
 }
 
+// A picture choice ending with "Other": the text goes last in the "Other"
+// tile's box, after its text box, never between the tile and the box the
+// error asks to fill.
+function test_fic_picture_other_feedback_last()
+{
+	$tile = function ($value, $id, $other = false) {
+		$kids = array(
+			_test_fic_node('input', array('type' => 'radio', 'name' => '9', 'value' => $value), $id),
+			_test_fic_node('label', array('for' => $id)),
+		);
+		if ($other) {
+			$kids[] = _test_fic_node('input', array('type' => 'text', 'name' => '9_other', 'data-pg-other-text' => ''), 'cf_9_other');
+		}
+		$box = _test_fic_node('div', array(), '', $kids);
+		$box['props']['cssClass'] = 'pg-picture-opt' . ($other ? ' pg-other' : '');
+		return $box;
+	};
+	$tree = _test_fic_node('div', array('data-pg-picture' => ''), '', array($tile('Sea', 'p1'), $tile('pg-other', 'p2', true)));
+	$tree['props']['cssClass'] = 'pg-picture';
+
+	pg_assert_same(1, pg_form_mark_invalid_controls($tree, array('9' => 'Please tell us your other answer.')));
+
+	$other = $tree['children'][1]['children'];
+	pg_assert_same(4, count($other), 'the text joins the "Other" box');
+	pg_assert_same('cf_9_other', $other[2]['props']['id'], 'the text box stays under its tile');
+	pg_assert_same('p1-feedback', $other[3]['props']['id'], 'the error last');
+}
+
 // Two fields in one parent: both texts land after their own control.
 function test_fic_two_fields_same_parent()
 {
