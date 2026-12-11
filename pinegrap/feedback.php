@@ -124,7 +124,9 @@ if ($fb_action === 'send') {
     }
 }
 
-$fb_form = ($fb_state === 'open') || (($fb_state === 'changeable') && ($fb_post || !empty($_GET['change'])));
+// A score link other than the answer given opens the form with it chosen.
+$fb_link_score = (!$fb_post && pg_feedback_score_valid($fb_survey['kind'], $_GET['s'] ?? null)) ? (int) $_GET['s'] : null;
+$fb_form = pg_feedback_answer_form_open($fb_state, $fb_post, !empty($_GET['change']), $fb_link_score, (int) $fb_row['score']);
 $fb_stop_link = pg_feedback_links($fb_page, $fb_row['id'], $fb_row['due_at'], $fb_survey['kind'], pg_feedback_key())['stop'] ?? '';
 $fb_content = ($fb_error !== '') ? '<div class="alert theme-danger" role="alert">' . h($fb_error) . '</div>' : '';
 

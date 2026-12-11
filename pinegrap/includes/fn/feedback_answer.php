@@ -204,6 +204,32 @@ function pg_feedback_answer_state(array $row, $now)
 }
 
 /**
+ * Whether the answer page shows the form: a survey not answered yet; within
+ * the 7 days, "Change my answer", a post shown again, or a score link other
+ * than the answer given (the form opens with that score chosen, saved only
+ * by Send). Pure.
+ *
+ * @param string   $state        pg_feedback_answer_state()
+ * @param bool     $posted
+ * @param bool     $change       ?change=1
+ * @param int|null $link_score   the link's valid score, null for none
+ * @param int      $stored_score the answer given
+ * @return bool
+ */
+function pg_feedback_answer_form_open($state, $posted, $change, $link_score, $stored_score)
+{
+    if ($state === 'open') {
+        return true;
+    }
+
+    if ($state !== 'changeable') {
+        return false;
+    }
+
+    return $posted || $change || (($link_score !== null) && ((int) $link_score !== (int) $stored_score));
+}
+
+/**
  * A text the visitor typed, trimmed, cut to its length, control characters
  * but line breaks dropped. Pure.
  *
