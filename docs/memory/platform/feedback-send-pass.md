@@ -17,7 +17,8 @@ module: feedback_sends
 
 ## And the reminder?
 - Once, 3 days after the send, not answered, no "Don't ask me again" on the row, link still valid (`pg_feedback_reminder_due()`); `reminded_at` claimed first.
-- Then looked at again: a stop on any of the person's rows, a bounced or complained address, or a commercial survey's consent withdrawn holds it back (the reminder went to all of them before #13692).
+- Then looked at again: a stop on any of the person's rows, a bounced or complained address, or a commercial survey's consent withdrawn holds it back (the reminder went to all of them before #13692), and the record's verdict as at the send (`pg_feedback_record_verdict()` other than send, #15000).
+- A WhatsApp survey whose template cannot be sent keeps its reminders waiting too (`pg_feedback_due_channel_sql()` on the reminder page, #15000).
 
 ## Which consent?
 - `pg_feedback_consent_refusal()` keeps poll 198 (`workflow/decisions-made-product-91.md`): never e-mail to a bounced or complained address (`pg_mail_address_blocked()`), whatever the kind. A service survey asks no consent.

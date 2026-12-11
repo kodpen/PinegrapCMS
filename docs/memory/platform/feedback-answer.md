@@ -14,12 +14,12 @@ module: feedback_answer
 - WhatsApp: the survey's approved template, kind `feedback` (`feedback-whatsapp.md`).
 
 ## What does the answer page do?
-- `feedback.php` (root): `no-store`, `noindex`, `no-referrer`, `DENY`; in `waf_sensitive_scripts()` (30 a minute, link guessing). Drawn with `output_header_secure()` and `pg_secure_card()` like `booking_manage.php` and `tickets.php`: a root script has no site theme to draw in, so the look A parts (`pg-seg` radios for the scale, wrapping on a phone; `pg-input`; `pg-button`).
+- `feedback.php` (root): `no-store`, `noindex`, `no-referrer`, `DENY`; in `waf_sensitive_scripts()` (30 a minute, link guessing). Drawn with `output_header_secure()` and `pg_secure_card()` like `booking_manage.php`: a root script has no site theme, so the look A parts (`pg-seg` radios for the scale, wrapping on a phone; `pg-input`; `pg-button`).
 - A row is found by the answer token's check and an equal `token_hash` (`pg_feedback_answer_find()`); the stop link by its signature at the row's current `due_at` (`pg_feedback_stop_find()`). A wrong, old or closed link: one 404 card.
 - `pg_feedback_answer_state()`: `open` (sent), `changeable` (answered less than 7 days ago), `answered`, `closed` (queued, cancelled, no answer).
 - The GET writes nothing. `assets/js/feedback_answer.js` (served as written) posts `action=score` for the score the link chose (form token checked, JSON answer); a mail scanner runs no script, so its visit never counts. The score-only write never overwrites an answer.
 - "Send" posts score, comment (2,000 characters) and extra answers (`pg_feedback_answer_input()`: a choice kept in the first language's words, a short text 300) with `validate_token_field()`; a change within 7 days keeps the first `answered_at`.
-- After the answer: a thank-you line, the review invitation (`pg_feedback_review_url()`, the same for every score: a delivery's first product review form, else Google's write-a-review page of `pg_grev_state()['place_id']`; none when the survey's switch is off or nothing is set), "Change my answer" while changeable.
+- After the answer: a thank-you line, the review invitation (`pg_feedback_review_url()`, the same for every score: a delivery's first product review form, else Google's write-a-review page of `pg_grev_state()['place_id']`; none when the survey's switch is off or nothing is set), "Change my answer" while changeable; another score's link opens the form (`pg_feedback_answer_form_open()`).
 - "Don't ask me again" at the foot of both states and in every e-mail: the stop page asks, its POST sets `stopped` on the row and cancels that person's queued rows (`pg_feedback_stop()`); the fatigue rule reads `stopped` for good.
 
 ## What follows a written answer?
