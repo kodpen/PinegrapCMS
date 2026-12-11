@@ -18,7 +18,7 @@ module: widgets_wishlist
 - Flags: `has_items`, `no_items`, `is_signed_in`, `is_signed_out`; row: `item_in_stock`, `item_out_of_stock`, `item_has_discount`. Static flags go on the static tree after the split; a row gets its flags and the list's.
 
 ## How do Remove and Add to Cart post?
-- Bindings on a component btn or a `<button>`: `wishlist_remove`, `wishlist_add_to_cart` (`_sdBindingActionRows()`: buttons; a link lists it, to clear it). `_pg_wishlist_wire_actions()` makes the button `type="submit"` with `form="pgWlRemove_pgw{sid}r{pid}"` / `pgWlCart_…`; a link bound to one, one outside the rows, and Add to Cart of a product out of stock (tracked, none left, no backorder) are dropped.
+- Bindings on a component btn or a `<button>`: `wishlist_remove`, `wishlist_add_to_cart` (`_sdBindingActionRows()`: buttons; a link lists it, to clear it). `_pg_wishlist_wire_actions()` makes the button `type="submit"` with `form="pgWlRemove_pgw{sid}r{pid}"` / `pgWlCart_…`; a link bound to one, one outside the rows, and Add to Cart where `pg_wishlist_widget_can_add()` refuses are dropped.
 - The hidden forms follow the widget, never inside a card, list or table row. Remove: `wishlist.php` `action=remove`, `product_id`, token, `send_to` this page. Add: `catalog_detail.php` with the catalog card's fields, `next_url` = this page `?cart_added=<id>` (the catalog notice, `pg_sw_cart_toast_script()`).
 - Messages node `catalog_detail`: a refused add to cart comes back here with its error.
 
