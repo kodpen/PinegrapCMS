@@ -1155,6 +1155,52 @@ function api_product_group_price_rule_amounts_or_fail($rules) {
 
 	}
 
+	if (api_product_group_price_rule_dropped($rules)) {
+
+		api_fail_validation(lang('A price rule option needs its option_id and a value its mode can use: an amount from 0 for set, a factor above 0 for multiply, an amount or a percent from -100 for adjust.'), 'price_rules');
+
+	}
+
+}
+
+// Whether the normalizer would drop an option of the rules without a word:
+// one with no option_id, or a value its mode cannot use (a factor of 0, a
+// negative base, a percent below -100, an amount past the column).
+// pg_variant_price_rules_normalize() leaves such an option out and the
+// variant is priced as if it had no rule, answered 201. A rule of an unknown
+// mode is not judged here: the normalizer refuses the whole set for it.
+function api_product_group_price_rule_dropped($rules) {
+
+	foreach ((array)$rules as $rule) {
+
+		$mode = (is_array($rule) && isset($rule['mode'])) ? (string)$rule['mode'] : '';
+
+		if (!in_array($mode, array('set', 'multiply', 'adjust'), true) || empty($rule['options']) || !is_array($rule['options'])) {
+
+			continue;
+
+		}
+
+		foreach ($rule['options'] as $option) {
+
+			if (!is_array($option) || empty($option['option_id']) || ((int)$option['option_id'] <= 0)) {
+
+				return true;
+
+			}
+
+			if (pg_variant_price_rule_value($mode, $option) === null) {
+
+				return true;
+
+			}
+
+		}
+
+	}
+
+	return false;
+
 }
 
 // The attributes a set varies on, in the order the variants first name them,
