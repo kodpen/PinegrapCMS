@@ -8,6 +8,7 @@ module: agent_guide
 - `GET /guide` and MCP `guide_read` pass the caller's route ids (`api_guide_route_ids()`, the same ones that pick the listed topics) to `pg_agent_guide_answer()` → `pg_agent_guide_topic_text()` → `pg_agent_guide_section_text()` → `pg_agent_guide_line_for()`.
 - A line naming only tools the caller may not call is left out. A line naming tools of both kinds stays; each tool the caller may not call is followed by ` (not on this connection)`. A line naming no tool is unchanged.
 - A section left with no line is left out with its heading; asking for it alone answers 404 section.
+- Over MCP a caller the money tools are closed to (an OAuth connection, `api-plugin-scopes.md`) passes no route marked `moves_money` (`api_guide_route_ids_for(…, $money = false)`), so the store topic no longer names `orders_create`, `orders_labels_create` or `returns_update` as callable to it. Before, a sign-in connection with `orders:write` was told to ask the person and call a tool that was then refused 403 `moves_money_closed`. Fixed in the hunt of the skills over MCP; test `tests/mcp_compact_test.php`.
 
 ## Who reads the whole text?
 - Route ids `null` (the default) writes every tool as `pg_agent_guide_line()` does: the panel's `agent_guide.php` passes none. A caller holding every route gets the same bytes and digest; `tests/agent_guide_scope_test.php` holds both.
