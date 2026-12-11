@@ -520,6 +520,20 @@ function test_record_edit_rss_text()
 }
 
 // The warnings check writes nothing, so it leaves the page cache alone.
+// The address the warnings judge: the address field's unsaved value, else
+// the record's address name, else its reference code.
+function test_record_edit_warn_address()
+{
+	$record = array('address_name' => 'long-weekend', 'reference_code' => 'BCX5UM2SME');
+	$slug = array('control' => 'address', 'value' => 'five-books');
+	$text = array('control' => 'text', 'value' => 'Five books');
+
+	pg_assert_same('five-books', pg_rec_edit_warn_address($record, array(1 => $text, 2 => $slug)));
+	pg_assert_same('long-weekend', pg_rec_edit_warn_address($record, array(1 => $text, 2 => array('control' => 'address', 'value' => ' '))), 'an empty address field leaves the address the title made');
+	pg_assert_same('BCX5UM2SME', pg_rec_edit_warn_address(array('address_name' => '') + $record, array(2 => array('control' => 'address', 'value' => ''))), 'a record without an address name is reached by its code');
+	pg_assert_same('long-weekend', pg_rec_edit_warn_address($record, array(1 => $text)), 'no address field');
+}
+
 function test_record_edit_warnings_action()
 {
 	$actions = pg_panel_actions();
