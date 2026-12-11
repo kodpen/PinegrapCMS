@@ -28,7 +28,7 @@ function test_featured_new_items_table_is_not_a_datatable()
 
 	pg_assert_false(strpos($source, 'class="chart') !== false, 'no table.chart: DataTables would page, search and hide the form fields');
 	pg_assert_false(strpos($source, 'chart-buttons') !== false, 'no DataTables button bar');
-	pg_assert_contains('<table class="table table-hover">', $source);
+	pg_assert_contains('<table class="table table-hover pg-fn-table">', $source);
 
 	// The truncation guard must stay the form's last field.
 	pg_assert_contains('<input type="hidden" name="max_input_vars_test" value="true">' . "\n" . '                </form>', $source);

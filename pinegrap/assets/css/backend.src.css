@@ -46365,5 +46365,14 @@ main#content.pg-install {
 .pg-fn-search { flex: 1 1 14rem; max-width: 24rem; }
 .pg-fn-order { width: 5.5rem; }
 .pg-fn-date { width: 9.5rem; }
+/* On a phone a row stacks: the name over its two boxes, each box under its
+   own label, the head hidden; a narrow name column broke names letter by letter. */
+@media (max-width: 575.98px) {
+  .pg-fn-table thead { display: none; }
+  .pg-fn-table tr { display: flex; flex-wrap: wrap; }
+  .pg-fn-table td { display: block; }
+  .pg-fn-table td:first-child { flex: 0 0 100%; padding-bottom: 0; border-bottom-width: 0; }
+  .pg-fn-table td:last-child { flex: 1 1 auto; }
+}
 
 }

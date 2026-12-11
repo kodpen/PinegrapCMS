@@ -34,6 +34,12 @@ if (!$_POST) {
     
     $output_item_rows = '';
 
+    // On a phone a row stacks (name over its two boxes) and the table head
+    // is hidden, so each box carries its column's name; the boxes already
+    // have their own aria-label.
+    $output_phone_label_order = '<span class="pg-field-label sm:d-none" aria-hidden="true">' . h(lang('Featured Order')) . '</span>';
+    $output_phone_label_date = '<span class="pg-field-label sm:d-none" aria-hidden="true">' . h(lang('New on Date')) . '</span>';
+
     // The groups above each row, for the search and the Featured / New view.
     $row_groups = pg_featured_new_row_groups($items);
 
@@ -99,8 +105,8 @@ if (!$_POST) {
         $output_item_rows .=
             '<tr' . $output_row_data . '>
                 <td' . $output_padding . ' class="align-middle text-break ' . $status_class . '">' . $output_name . $output_status . '</td>
-                <td class="align-middle">' . $output_featured_sort_order_field . '</td>
-                <td class="align-middle">' . $output_new_date_field . '</td>
+                <td class="align-middle">' . (($output_featured_sort_order_field !== '') ? $output_phone_label_order : '') . $output_featured_sort_order_field . '</td>
+                <td class="align-middle">' . (($output_new_date_field !== '') ? $output_phone_label_date : '') . $output_new_date_field . '</td>
             </tr>';
     }
 
@@ -160,7 +166,7 @@ if (!$_POST) {
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Items') . '
+                                    ' . h(lang('Products and groups')) . '
                                 </h2>
                                 <div class="card-body pt-0 pb-4">
                                     <p class="form-text mt-0 mb-4" id="pg_fn_help">' . h(lang('To feature an item, type its place in Featured Order: 1 comes first. Clear the box to take it off the list.')) . '</p>
@@ -176,7 +182,7 @@ if (!$_POST) {
                                 </div>
                                 <div class="card-body p-0 position-relative">
                                     <div class="table-responsive">
-                                    <table class="table table-hover">
+                                    <table class="table table-hover pg-fn-table">
                                         <thead>
                                             <tr>
                                                 <th>' . lang('Item') . '</th>
