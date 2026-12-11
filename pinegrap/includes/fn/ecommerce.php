@@ -12655,6 +12655,7 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     // restore of the order puts back (pg_gift_card_expiration_before_cancel()).
     // Rows that already expired earlier are left untouched.
     $yesterday = date('Y-m-d', strtotime('-1 day', $now));
+    $gift_card_campaigns = pg_schema_has('gift_cards', 'email_campaign_id');
     $expiring_gift_cards = db_items(
         "SELECT id, expiration_date
          FROM gift_cards
@@ -12678,6 +12679,10 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
                 notes = CONCAT(IF(notes IS NULL OR notes = '', '', CONCAT(notes, '\n')), '" . e($cancel_note) . "')
              WHERE id = '" . (int) $expiring_gift_card['id'] . "'"
         );
+        // Its e-mail must not go out on the delivery date either.
+        if ($gift_card_campaigns) {
+            db(pg_gift_card_campaign_stop_sql($expiring_gift_card['id']));
+        }
     }
 
     // Lines name the order by its number, as the panel and the customer's
@@ -13394,6 +13399,7 @@ function pg_order_restore_gift_cards($order_id, $order_number, $cancelled_at)
 
     $expired_on = date('Y-m-d', strtotime('-1 day', $cancelled_at));
     $restored   = 0;
+    $gift_card_campaigns = pg_schema_has('gift_cards', 'email_campaign_id');
 
     $expired_gift_cards = db_items(
         "SELECT id, notes
@@ -13412,10 +13418,47 @@ function pg_order_restore_gift_cards($order_id, $order_number, $cancelled_at)
              SET expiration_date = '" . e($expiration_before) . "'
              WHERE id = '" . (int) $expired_gift_card['id'] . "'"
         );
+        if ($gift_card_campaigns) {
+            db(pg_gift_card_campaign_resume_sql($expired_gift_card['id']));
+        }
         $restored++;
     }
 
     return $restored;
+}
+
+// The statement that stops the e-mail of a gift card whose order is cancelled
+// (process_order_cancellation()): its 'gift_card_ordered' campaign, linked by
+// gift_cards.email_campaign_id, goes from 'ready' to 'paused'. A campaign that
+// went out ('complete'), or one already paused or cancelled, is not touched.
+// A card issued before the link column has 0 and matches no campaign.
+function pg_gift_card_campaign_stop_sql($gift_card_id)
+{
+    return pg_gift_card_campaign_status_sql($gift_card_id, 'ready', 'paused');
+}
+
+// The statement that starts a restored order's gift card e-mail again
+// (pg_order_restore_gift_cards()): the paused campaign is 'ready' once more,
+// with its start time kept, so a delivery date that passed while the order
+// was cancelled sends it at the next job run.
+function pg_gift_card_campaign_resume_sql($gift_card_id)
+{
+    return pg_gift_card_campaign_status_sql($gift_card_id, 'paused', 'ready');
+}
+
+function pg_gift_card_campaign_status_sql($gift_card_id, $from_status, $to_status)
+{
+    return
+        "UPDATE email_campaigns
+         INNER JOIN gift_cards ON gift_cards.email_campaign_id = email_campaigns.id
+         SET
+            email_campaigns.status = '" . e($to_status) . "',
+            email_campaigns.last_modified_timestamp = UNIX_TIMESTAMP()
+         WHERE
+            gift_cards.id = '" . (int) $gift_card_id . "'
+            AND gift_cards.email_campaign_id <> 0
+            AND email_campaigns.action = 'gift_card_ordered'
+            AND email_campaigns.status = '" . e($from_status) . "'";
 }
 
 // The note templates a cancellation writes on the gift cards it expires

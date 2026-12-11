@@ -2875,6 +2875,12 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
         
         $email_campaign_id = mysqli_insert_id(db::$con);
 
+        // The card names its e-mail, so cancelling the order stops it
+        // (pg_gift_card_campaign_stop_sql()).
+        if (pg_schema_has('gift_cards', 'email_campaign_id')) {
+            db("UPDATE gift_cards SET email_campaign_id = '" . (int) $email_campaign_id . "' WHERE code = '" . e($code) . "'");
+        }
+
         // Create record for e-mail recipient.
         db(
             "INSERT INTO email_recipients (
