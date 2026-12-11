@@ -143,6 +143,10 @@ function pg_delivery_tower_event_payload($parcel, $kind, $problem_id, $figures, 
     $carrier = (string) ($parcel['carrier'] ?? '');
     $figure = pg_delivery_tower_figure_for($figures, $carrier, pg_delivery_tower_province_key($state, $city));
     $shipped = (int) ($parcel['shipped_at'] ?? 0);
+    // On its way the days run to now; a delivered parcel's stop at its
+    // delivery, as GET /shipments/problems counts them.
+    $delivered = (int) ($parcel['delivered_at'] ?? 0);
+    $until = ($delivered > 0) ? $delivered : (int) $now;
 
     $payload = array(
         'id'              => (int) ($parcel['order_id'] ?? 0),
@@ -154,7 +158,7 @@ function pg_delivery_tower_event_payload($parcel, $kind, $problem_id, $figures, 
         'carrier'         => $carrier,
         'kind'            => (string) $kind,
         'province'        => ($province !== '') ? $province : null,
-        'days_in_transit' => ($shipped > 0) ? pg_delivery_tower_calendar_days($shipped, (int) $now) : null,
+        'days_in_transit' => ($shipped > 0) ? pg_delivery_tower_calendar_days($shipped, $until) : null,
         'usual_days'      => ($figure !== null) ? round((float) $figure['median'], 1) : null,
     );
 
