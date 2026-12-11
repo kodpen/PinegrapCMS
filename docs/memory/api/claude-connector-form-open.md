@@ -1,0 +1,11 @@
+---
+name: claude-connector-form-open
+description: Open before the owner submits Claude's connector form (2026-12-11): the partner note on URL pattern, the voice tool against the AI media acknowledgment, the icon, the test account
+---
+
+## What is open before the owner submits?
+- The partner note on "URL pattern" (`claude-connector-form.md`).
+- The acknowledgment on AI-made media: `workspace_messages_voice` (`workspace.messages.voice`, scope `workspace:write`, which the consent screen ticks by default) speaks a text with the site's speech service, an OpenAI-compatible speech model the operator sets up; without one it answers 409 (`workspace/workspace-voice-message-route.md`). No other route makes a picture, a video or a sound with a model (searched 2026-12-11). Whether it leaves a sign-in connection is a product decision.
+- A public https address for the icon, the company website, whether the form accepts the short name, and how a reviewer gets the test account: the form has no field, the page says a reviewer asks by e-mail, and `workflow/decisions-made-product-189.md` says never by e-mail.
+
+Related: docs/memory/api/claude-connector-form.md, docs/memory/api/claude-connector-form-answers.md, docs/memory/workspace/workspace-voice-message-route.md
