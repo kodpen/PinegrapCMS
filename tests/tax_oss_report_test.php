@@ -193,3 +193,14 @@ function test_tax_oss_line_goods()
 	pg_assert_same(true, pg_oss_line_goods(null, 4), 'a deleted product with a recipient is goods');
 	pg_assert_same(false, pg_oss_line_goods(null, 0), 'a deleted product without a recipient is a service');
 }
+
+// An empty period is a sentence under the frame's heading, not a row of the
+// table: in a table wider than a phone the centred row scrolled with the
+// columns and its sentence was cut at the screen's edge.
+function test_oss_report_empty_period_is_no_table_row()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/oss_report.php');
+
+	pg_assert_same(0, substr_count($source, 'colspan="6"'), 'no empty row spans the table');
+	pg_assert_contains('<p class="text-center fg-secondary py-7 px-5 mb-0">\' . lang(\'No sales to EU buyers in this period.\')', $source, 'the empty period is a paragraph of the frame');
+}

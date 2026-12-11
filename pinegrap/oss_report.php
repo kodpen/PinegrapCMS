@@ -95,10 +95,13 @@ $table = function ($figures, $id) use ($money, $names, $supplies) {
         $previous = $row['country'];
     }
 
+    // An empty period is a sentence, not a table row: a row spanning a table
+    // wider than a phone scrolls with the columns and its text is cut off.
     if ($rows === '') {
-        $rows = '<tr><td colspan="6" class="text-center fg-secondary py-7">' . lang('No sales to EU buyers in this period.') . '</td></tr>';
-    } else {
-        $rows .= '
+        return '<p class="text-center fg-secondary py-7 px-5 mb-0">' . lang('No sales to EU buyers in this period.') . '</p>';
+    }
+
+    $rows .= '
             <tr class="pg-report-total">
                 <th scope="row">' . lang('Total') . '</th>
                 <td></td>
@@ -107,7 +110,6 @@ $table = function ($figures, $id) use ($money, $names, $supplies) {
                 <td class="text-end">' . $money($figures['taxable']) . '</td>
                 <td class="text-end">' . $money($figures['tax']) . '</td>
             </tr>';
-    }
 
     return '
         <table class="pg-report-table" id="' . h($id) . '">
