@@ -145,6 +145,33 @@ function test_api_plugin_scopes_known_money_routes_are_marked()
 	pg_assert_same(array(), array_values(array_diff($known, $marked)), 'known money routes without the mark');
 }
 
+// A route that runs the handler of a marked route does the same thing under
+// another address (the POST .../delete twin of a DELETE route), so it moves
+// money too and carries the mark; else an OAuth connection is offered the
+// twin over MCP while the marked route is closed to it.
+function test_api_plugin_scopes_handler_twins_of_money_routes_are_marked()
+{
+	$routes = api_plugin_scopes_test_routes();
+
+	$money_handlers = array();
+
+	foreach ($routes as $route) {
+		if (!empty($route['moves_money']) && isset($route['handler']) && is_string($route['handler'])) {
+			$money_handlers[$route['handler']] = true;
+		}
+	}
+
+	$unmarked = array();
+
+	foreach ($routes as $route) {
+		if (empty($route['moves_money']) && isset($route['handler']) && is_string($route['handler']) && isset($money_handlers[$route['handler']])) {
+			$unmarked[] = (string) $route['id'];
+		}
+	}
+
+	pg_assert_same(array(), $unmarked, 'routes running a money handler without the mark');
+}
+
 function test_api_plugin_scopes_reads_and_chosen_writes()
 {
 	$groups = api_plugin_scopes_test_groups();
