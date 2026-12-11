@@ -5509,6 +5509,7 @@
     "Added a row to the table “{var:1}”.": "“{var:1}” tablosuna bir satır eklendi.",
     "Added a table: {var:1}": "Bir tablo ekledi: {var:1}",
     "Added after the SKU above. Use attribute names in curly braces.": "Yukarıdaki SKU'nun sonuna eklenir. Özellik adlarını süslü parantez içinde yazın.",
+    "Added an element": "Bir öğe ekledi",
     "Added by": "Tarafından eklendi",
     "Added by Pinegrap AI": "Pinegrap AI ekledi",
     "Added by an offer": "Bir teklifle eklendi",

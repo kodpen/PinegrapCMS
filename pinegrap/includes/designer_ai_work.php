@@ -1,0 +1,597 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Page Design Studio - the work's list of a request to the Assistant.
+ *
+ * Every tool call of a request from the editor adds one line to its list:
+ * what was done, where, and how it came out. The list is shown in the
+ * Assistant tab while the request runs and stays after it. A stopped or
+ * refused request also keeps its transcript (what the model said and
+ * called), so "Go on" can hand both to a new request that reads the page
+ * again; "Start again" asks the same words afresh. A new request is told
+ * what the last requests of its page did.
+ *
+ * The list and the transcript live in one private file a request under
+ * data/design_ai/ (data/ is closed to the web): no table or column holds
+ * them. The transcript is dropped once the request is answered; the list
+ * stays.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2026 Erdal Güral. All rights reserved.
+ * @license     Proprietary, see license-editors.txt
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** The most lines one request's list keeps; older ones are folded. */
+define('PG_DESIGN_AI_WORK_LINES', 60);
+
+/** The most entries a kept transcript holds, newest kept. */
+define('PG_DESIGN_AI_WORK_TALK', 40);
+
+/** The most characters of one transcript entry. */
+define('PG_DESIGN_AI_WORK_TALK_CUT', 600);
+
+/** How many earlier requests of a page a new request is told about. */
+define('PG_DESIGN_AI_WORK_EARLIER', 3);
+
+/**
+ * The folder of the work files.
+ *
+ * @return string
+ */
+function pg_design_ai_work_dir()
+{
+    return PG_FUNCTIONS_DIR . '/data/design_ai';
+}
+
+/**
+ * A request's work file.
+ *
+ * @param int $id
+ * @return string
+ */
+function pg_design_ai_work_path($id)
+{
+    return pg_design_ai_work_dir() . '/request-' . (int) $id . '.json';
+}
+
+/**
+ * A request's work: lines, transcript (null when none is kept), continues
+ * (the request it takes up), before (the list and transcript it took up),
+ * continued_by (the request that took it up).
+ *
+ * @param int $id
+ * @return array
+ */
+function pg_design_ai_work_read($id)
+{
+    $work = array('lines' => array(), 'transcript' => null, 'continues' => 0, 'before' => null, 'continued_by' => 0);
+    $path = pg_design_ai_work_path($id);
+
+    if (((int) $id <= 0) || !is_file($path)) {
+        return $work;
+    }
+
+    $data = json_decode((string) @file_get_contents($path), true);
+
+    return is_array($data) ? array_merge($work, $data) : $work;
+}
+
+/**
+ * Writes a request's work.
+ *
+ * @param int   $id
+ * @param array $work
+ * @return bool
+ */
+function pg_design_ai_work_write($id, $work)
+{
+    if ((int) $id <= 0) {
+        return false;
+    }
+
+    $dir = pg_design_ai_work_dir();
+
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+        return false;
+    }
+
+    $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
+
+    return @file_put_contents(pg_design_ai_work_path($id), (string) json_encode($work, $flags), LOCK_EX) !== false;
+}
+
+/**
+ * Changes a request's work under one read and one write.
+ *
+ * @param int      $id
+ * @param callable $change gets the work, returns it changed
+ * @return array the work as written
+ */
+function pg_design_ai_work_change($id, $change)
+{
+    $work = $change(pg_design_ai_work_read($id));
+    pg_design_ai_work_write($id, $work);
+
+    return $work;
+}
+
+/**
+ * A list with one more line; past the limit the oldest go.
+ *
+ * @param array $lines
+ * @param array $line
+ * @param int   $max
+ * @return array
+ */
+function pg_design_ai_work_append($lines, $line, $max = PG_DESIGN_AI_WORK_LINES)
+{
+    $lines = array_values((array) $lines);
+    $lines[] = $line;
+
+    return (count($lines) > $max) ? array_slice($lines, -$max) : $lines;
+}
+
+/**
+ * The line a tool call leaves, before its words are chosen: kind, tool,
+ * where (a page's or component's name), n (a count), q (searched words), ok.
+ *
+ * @param string $name   the tool
+ * @param array  $args   what it was called with
+ * @param mixed  $result what the model was told
+ * @param string $where  the place's name
+ * @return array|null null for a call that leaves no line
+ */
+function pg_design_ai_work_line_of($name, $args, $result, $where = '')
+{
+    $result = is_array($result) ? $result : array();
+    $ok = !isset($result['error']);
+    $line = array('kind' => 'change', 'tool' => (string) $name, 'where' => (string) $where, 'n' => 0, 'q' => '', 'ok' => $ok, 'at' => time());
+
+    switch ($name) {
+        case 'read_page':
+            $line['kind'] = (trim((string) ($args['node'] ?? '')) !== '') ? 'read_node' : 'read';
+            break;
+
+        case 'list_pages':
+            $line['kind'] = 'list';
+            $line['where'] = '';
+            $line['n'] = isset($result['pages']) && is_array($result['pages']) ? count($result['pages']) : 0;
+            break;
+
+        case 'find_text':
+            $line['kind'] = 'find';
+            $line['where'] = '';
+            $line['q'] = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($args['words'] ?? ''))), 0, 60);
+            $line['n'] = isset($result['places']) && is_array($result['places']) ? count($result['places']) : 0;
+            break;
+
+        default:
+            if (!in_array($name, pg_design_ai_tool_names(), true)) {
+                return null;
+            }
+    }
+
+    return $line;
+}
+
+/**
+ * The name of the place a tool call is about: a shared component's, else
+ * the page's (the one the person stands on when none is named).
+ *
+ * @param array $row
+ * @param array $args
+ * @return string
+ */
+function pg_design_ai_work_where($row, $args)
+{
+    $component_id = (int) ($args['component_id'] ?? 0);
+
+    if (($component_id > 0) && pg_design_ai_is_site_request($row)) {
+        $target = pg_design_ai_component_target($component_id);
+
+        return $target ? (string) $target['page_name'] : '';
+    }
+
+    $page_id = (int) ($args['page_id'] ?? 0);
+    $page_id = (pg_design_ai_is_site_request($row) && ($page_id > 0)) ? $page_id : (int) $row['page_id'];
+    $page = pg_design_ai_page($page_id);
+
+    return $page ? (string) $page['page_name'] : '';
+}
+
+/**
+ * Adds the line of a tool call to a request's list.
+ *
+ * @param array  $row
+ * @param string $name
+ * @param array  $args
+ * @param mixed  $result
+ */
+function pg_design_ai_work_tool($row, $name, $args, $result)
+{
+    if (!pg_design_ai_is_design_request($row)) {
+        return;
+    }
+
+    $args = is_array($args) ? $args : array();
+    $where = in_array($name, pg_design_ai_site_tool_names(), true) ? '' : pg_design_ai_work_where($row, $args);
+    $line = pg_design_ai_work_line_of($name, $args, $result, $where);
+
+    if ($line) {
+        pg_design_ai_work_change((int) $row['id'], function ($work) use ($line) {
+            $work['lines'] = pg_design_ai_work_append($work['lines'], $line);
+
+            return $work;
+        });
+    }
+}
+
+/**
+ * Adds the line of a proposal kept for a request, from either assistant.
+ *
+ * @param array  $request
+ * @param string $where
+ * @param int    $count the proposal's operations
+ */
+function pg_design_ai_work_proposed($request, $where, $count)
+{
+    if (!is_array($request) || !pg_design_ai_is_design_request($request)) {
+        return;
+    }
+
+    $line = array('kind' => 'proposed', 'tool' => '', 'where' => (string) $where, 'n' => (int) $count, 'q' => '', 'ok' => true, 'at' => time());
+
+    pg_design_ai_work_change((int) $request['id'], function ($work) use ($line) {
+        $work['lines'] = pg_design_ai_work_append($work['lines'], $line);
+
+        return $work;
+    });
+}
+
+/**
+ * A model conversation as it is kept: the assistant's words and the calls
+ * it made, and what each tool answered, cut short. The system prompt and
+ * the first message (the page, read again on "Go on") are left out.
+ *
+ * @param array $messages the conversation (ai_state messages)
+ * @return array of [who, text]
+ */
+function pg_design_ai_work_transcript($messages)
+{
+    $out = array();
+    $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+    $cut = function ($text) {
+        $text = trim(preg_replace('/\s+/u', ' ', (string) $text));
+
+        return (mb_strlen($text) > PG_DESIGN_AI_WORK_TALK_CUT) ? mb_substr($text, 0, PG_DESIGN_AI_WORK_TALK_CUT) . '…' : $text;
+    };
+
+    foreach (array_slice(array_values((array) $messages), 2) as $message) {
+        $role = (string) ($message['role'] ?? '');
+
+        if ($role === 'assistant') {
+            $text = (string) ($message['content'] ?? '');
+
+            foreach ((array) ($message['tool_calls'] ?? array()) as $call) {
+                $text .= ' ' . (string) ($call['function']['name'] ?? '') . '(' . (string) ($call['function']['arguments'] ?? '') . ')';
+            }
+
+            if (trim($text) !== '') {
+                $out[] = array('assistant', $cut($text));
+            }
+        } elseif ($role === 'tool') {
+            $out[] = array('tool', $cut(is_string($message['content'] ?? null) ? $message['content'] : json_encode($message['content'] ?? '', $flags)));
+        } elseif ($role === 'user') {
+            $out[] = array('site', $cut(is_string($message['content'] ?? null) ? $message['content'] : ''));
+        }
+    }
+
+    return array_slice($out, -PG_DESIGN_AI_WORK_TALK);
+}
+
+/**
+ * Keeps a request's transcript when it stops or is refused before an
+ * answer; Pinegrap AI's conversation is on the request (ai_state), Claude's
+ * is in its own cloud and leaves the list alone.
+ *
+ * @param array $row the request as it was before it closed
+ */
+function pg_design_ai_work_halted($row)
+{
+    if (!is_array($row) || !pg_design_ai_is_design_request($row)) {
+        return;
+    }
+
+    $state = json_decode((string) ($row['ai_state'] ?? ''), true);
+    $talk = (is_array($state) && !empty($state['messages'])) ? pg_design_ai_work_transcript($state['messages']) : array();
+
+    pg_design_ai_work_change((int) $row['id'], function ($work) use ($talk) {
+        $work['transcript'] = $talk;
+
+        return $work;
+    });
+}
+
+/**
+ * Drops what an answered request no longer needs: the transcripts.
+ *
+ * @param int $id
+ */
+function pg_design_ai_work_answered($id)
+{
+    if (!is_file(pg_design_ai_work_path($id))) {
+        return;
+    }
+
+    pg_design_ai_work_change($id, function ($work) {
+        $work['transcript'] = null;
+
+        if (is_array($work['before'])) {
+            $work['before']['transcript'] = null;
+        }
+
+        return $work;
+    });
+}
+
+/**
+ * Whether "Go on" or "Start again" can take up a request: one from the
+ * editor that stopped or was refused, asked by this person, not taken up
+ * yet.
+ *
+ * @param array $row
+ * @param int   $user_id
+ * @param array $work pg_design_ai_work_read()
+ * @return bool
+ */
+function pg_design_ai_work_resumable($row, $user_id, $work)
+{
+    return is_array($row) && pg_design_ai_is_design_request($row)
+        && in_array((string) $row['status'], array('cancelled', 'failed'), true)
+        && ((int) $row['requested_by'] === (int) $user_id)
+        && ((int) $work['continued_by'] === 0);
+}
+
+/**
+ * Ties a new request to the one it takes up. "Go on" carries the list and
+ * the transcript over; "Start again" carries nothing. Either way the old
+ * request's transcript is dropped and it cannot be taken up twice.
+ *
+ * @param int    $new_id
+ * @param int    $old_id
+ * @param string $mode go_on | again
+ */
+function pg_design_ai_work_take_up($new_id, $old_id, $mode)
+{
+    $old = pg_design_ai_work_read($old_id);
+
+    if ($mode === 'go_on') {
+        $before = array('lines' => $old['lines'], 'transcript' => $old['transcript']);
+
+        pg_design_ai_work_change($new_id, function ($work) use ($old_id, $before) {
+            $work['continues'] = (int) $old_id;
+            $work['before'] = $before;
+
+            return $work;
+        });
+    }
+
+    pg_design_ai_work_change($old_id, function ($work) use ($new_id) {
+        $work['transcript'] = null;
+        $work['continued_by'] = (int) $new_id;
+
+        return $work;
+    });
+}
+
+/**
+ * Checks a "Go on" or "Start again" before the new request is made.
+ *
+ * @param array  $user
+ * @param int    $old_id
+ * @param string $mode
+ * @param int    $page_id the page the new request is asked on
+ * @return array ok, error, row
+ */
+function pg_design_ai_work_take_up_check($user, $old_id, $mode, $page_id)
+{
+    $fail = function ($error) {
+        return array('ok' => false, 'error' => $error, 'row' => null);
+    };
+
+    if (!in_array($mode, array('go_on', 'again'), true)) {
+        return $fail(lang('Sorry, we could not accept your request.'));
+    }
+
+    $row = pg_design_ai_request($old_id);
+
+    if (!$row || !pg_design_ai_work_resumable($row, (int) $user['id'], pg_design_ai_work_read($old_id))) {
+        return $fail(lang('This request cannot be taken up again.'));
+    }
+
+    if (!pg_design_ai_is_site_request($row) && ((int) $row['page_id'] !== (int) $page_id)) {
+        return $fail(lang('This request cannot be taken up again.'));
+    }
+
+    return array('ok' => true, 'error' => '', 'row' => $row);
+}
+
+/**
+ * A line in plain English for the model: what was done, where, how.
+ *
+ * @param array $line
+ * @return string
+ */
+function pg_design_ai_work_line_text($line)
+{
+    $what = array(
+        'read'     => 'read the page',
+        'read_node' => 'read an element',
+        'list'     => 'listed the pages',
+        'find'     => 'searched for "' . (string) ($line['q'] ?? '') . '"',
+        'proposed' => 'proposed ' . (int) ($line['n'] ?? 0) . ' changes',
+    );
+    $kind = (string) ($line['kind'] ?? '');
+    $text = isset($what[$kind]) ? $what[$kind] : 'called ' . (string) ($line['tool'] ?? '');
+
+    if ((string) ($line['where'] ?? '') !== '') {
+        $text .= ' on "' . $line['where'] . '"';
+    }
+
+    return '- ' . $text . (empty($line['ok']) ? ' (refused)' : '');
+}
+
+/**
+ * What a new request is told beside its own brief: the lists of the last
+ * requests of its page, and for "Go on" the stopped request's list and
+ * transcript. Each inside a data block: a page's names are data.
+ *
+ * @param array $row the new request
+ * @return string[] lines, none when there is nothing to tell
+ */
+function pg_design_ai_work_brief($row)
+{
+    if (!is_array($row) || !pg_design_ai_is_design_request($row) || !function_exists('pg_ai_data_block')) {
+        return array();
+    }
+
+    $parts = array();
+    $work = pg_design_ai_work_read((int) $row['id']);
+    $earlier = array();
+    $skip = array((int) $row['id'], (int) $work['continues']);
+
+    foreach ((array) db_items("SELECT id, note_text, status, answered_at FROM ws_ai_requests
+        WHERE page_id = '" . (int) $row['page_id'] . "' AND message_id = 0 AND note_id = 0 AND id < '" . (int) $row['id'] . "'
+            AND status IN ('answered', 'cancelled', 'failed')
+        ORDER BY id DESC LIMIT " . (PG_DESIGN_AI_WORK_EARLIER + 1)) as $old) {
+        if (in_array((int) $old['id'], $skip, true) || (count($earlier) >= PG_DESIGN_AI_WORK_EARLIER)) {
+            continue;
+        }
+
+        $lines = pg_design_ai_work_read((int) $old['id'])['lines'];
+
+        if (!$lines) {
+            continue;
+        }
+
+        $earlier[] = 'Request (' . $old['status'] . ', ' . date('Y-m-d H:i', (int) $old['answered_at']) . '): ' . mb_substr((string) $old['note_text'], 0, 300)
+            . "\n" . implode("\n", array_map('pg_design_ai_work_line_text', array_slice($lines, -12)));
+    }
+
+    if ($earlier) {
+        $parts[] = 'What the assistant did on this page before, newest first:';
+        $parts[] = pg_ai_data_block('earlier work', implode("\n\n", $earlier));
+        $parts[] = '';
+    }
+
+    if (is_array($work['before'])) {
+        $parts[] = 'This request was stopped before it was done and is now taken up again. The page below was read again just now. What was done before the stop:';
+        $parts[] = pg_ai_data_block('work before the stop', implode("\n", array_map('pg_design_ai_work_line_text', (array) $work['before']['lines'])));
+
+        if (!empty($work['before']['transcript'])) {
+            $parts[] = 'What was said and called before the stop:';
+            $parts[] = pg_ai_data_block('transcript before the stop', implode("\n", array_map(function ($entry) {
+                return $entry[0] . ': ' . $entry[1];
+            }, (array) $work['before']['transcript'])));
+        }
+
+        $parts[] = 'Changes made with the page tools before the stop were not kept: make again those still needed, then go on from where it stopped.';
+        $parts[] = '';
+    }
+
+    return $parts;
+}
+
+/**
+ * A list as the editor shows it: icon state (done, refused, proposed),
+ * what, where and the result in the person's language.
+ *
+ * @param array $lines
+ * @return array[]
+ */
+function pg_design_ai_work_present($lines)
+{
+    $tools = array(
+        'page_set'     => lang('Changed an element'),
+        'page_replace' => lang('Rewrote an element'),
+        'page_insert'  => lang('Added an element'),
+        'page_remove'  => lang('Removed an element'),
+        'page_css'     => lang('Wrote the page\'s CSS'),
+        'page_rewrite' => lang('Rewrote the page'),
+    );
+    $out = array();
+
+    foreach ((array) $lines as $line) {
+        $kind = (string) ($line['kind'] ?? '');
+        $n = (int) ($line['n'] ?? 0);
+        $result = '';
+
+        switch ($kind) {
+            case 'read':
+                $what = lang('Read the page');
+                break;
+
+            case 'read_node':
+                $what = lang('Read an element');
+                break;
+
+            case 'list':
+                $what = lang('Listed the pages');
+                $result = lang(array('string' => '{var:1} pages', 'vars' => $n));
+                break;
+
+            case 'find':
+                $what = lang(array('string' => 'Searched for “{var:1}”', 'vars' => (string) ($line['q'] ?? '')));
+                $result = lang(array('string' => '{var:1} places', 'vars' => $n));
+                break;
+
+            case 'proposed':
+                $what = ($n === 1) ? lang('Proposed 1 change') : lang(array('string' => 'Proposed {var:1} changes', 'vars' => $n));
+                break;
+
+            default:
+                $tool = (string) ($line['tool'] ?? '');
+                $what = isset($tools[$tool]) ? $tools[$tool] : lang('Changed the page');
+        }
+
+        $ok = !empty($line['ok']);
+
+        $out[] = array(
+            'state'  => $ok ? (($kind === 'proposed') ? 'proposed' : 'done') : 'refused',
+            'what'   => $what,
+            'where'  => (string) ($line['where'] ?? ''),
+            'result' => $ok ? $result : lang('Not done'),
+            'at'     => (int) ($line['at'] ?? 0),
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * What the editor's card of a request adds from its work: the list,
+ * whether it can be taken up, and which request took it up or it takes up.
+ *
+ * @param array $row
+ * @param int   $viewer_id
+ * @return array work, resumable, continued_by, continues, mine (asked by
+ *               the viewer: the box's Stop is theirs)
+ */
+function pg_design_ai_work_for_card($row, $viewer_id)
+{
+    $work = pg_design_ai_work_read((int) $row['id']);
+
+    return array(
+        'work'         => pg_design_ai_work_present($work['lines']),
+        'resumable'    => pg_design_ai_work_resumable($row, $viewer_id, $work),
+        'continued_by' => (int) $work['continued_by'],
+        'continues'    => (int) $work['continues'],
+        'mine'         => ((int) $viewer_id > 0) && ((int) $row['requested_by'] === (int) $viewer_id),
+    );
+}

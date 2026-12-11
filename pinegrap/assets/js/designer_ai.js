@@ -180,7 +180,14 @@
 
         el.send.addEventListener('click', function (e) {
             e.preventDefault();
-            send();
+
+            var req = !state.sending && running();
+
+            if (req) {
+                cancel(req);
+            } else {
+                send();
+            }
         });
 
         el.input.addEventListener('keydown', function (e) {
@@ -596,22 +603,38 @@
             return;
         }
 
+        ask({
+            scope: state.scope,
+            node_id: tgt ? tgt.id : '',
+            agent: state.agent,
+            prompt: prompt
+        }, true);
+    }
+
+    // Asks: from the box (clear the box once it is taken) or from "Go on"
+    // and "Start again" on a stopped request (continues, mode).
+    function ask(fields, fromBox) {
+        var b = bridge();
+
         state.sending = true;
         state.refusal = null;
         drawSending();
 
-        post('ai_ask', {
-            page_id: state.pageId,
-            scope: state.scope,
-            node_id: tgt ? tgt.id : '',
-            agent: state.agent,
-            prompt: prompt,
-            tree_json: b.treeJSON()
-        }).then(function (resp) {
+        post('ai_ask', Object.assign({ page_id: state.pageId, tree_json: b.treeJSON() }, fields)).then(function (resp) {
             state.sending = false;
-            storeSet(AGENT_KEY, state.agent);
-            el.input.value = '';
-            el.form.classList.remove('sd-ai-typed');
+            storeSet(AGENT_KEY, fields.agent);
+
+            if (fromBox) {
+                el.input.value = '';
+                el.form.classList.remove('sd-ai-typed');
+            }
+
+            state.requests.forEach(function (r) {
+                if (fields.continues && r.id === fields.continues) {
+                    r.resumable = false;
+                    r.continued_by = resp.request.id;
+                }
+            });
             state.requests.unshift(resp.request);
             draw();
             poll(true);
@@ -622,7 +645,7 @@
             // (a page not saved, too many waiting) is shown as it is.
             var lost = (err && (err.pgKind === 'unreached' || err.pgKind === 'unreadable'));
 
-            state.refusal = { text: lost ? t('no_answer') : problem(err), retry: lost };
+            state.refusal = { text: lost ? t('no_answer') : problem(err), retry: lost && fromBox };
             drawSending();
             drawList();
         });
@@ -764,12 +787,17 @@
         });
     }
 
+    // Stop: the request ends where it is; its list stays, and "Go on" and
+    // "Start again" are offered.
     function cancel(req) {
         post('ai_cancel', { request_id: req.id }).then(function () {
             req.status = 'cancelled';
             req.waiting = false;
             draw();
-            setBusyDot();
+            return post('ai_status', { request_id: req.id }).then(function (resp) {
+                replace(resp.request);
+                draw();
+            });
         }).catch(function (err) {
             toast(esc(problem(err)), 'warning', 6000);
         });
@@ -1017,20 +1045,30 @@
         }
     }
 
+    // The person's own request that runs: Send is its Stop meanwhile.
+    function running() {
+        var list = waiting().filter(function (r) { return r.mine; });
+
+        return list.length ? list[0] : null;
+    }
+
     function drawSending() {
         if (!el.send) {
             return;
         }
 
-        var blocked = state.sending || !state.agent || (state.problem !== '');
+        var stop = !state.sending && running();
+        var blocked = !stop && (state.sending || !state.agent || (state.problem !== ''));
 
         el.send.disabled = blocked;
         el.input.disabled = (state.problem !== '');
         el.send.classList.toggle('sd-ai-sending', state.sending);
+        el.send.classList.toggle('sd-ai-stop', !!stop);
         el.send.innerHTML = state.sending
             ? '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>'
-            : '<span class="bi bi-arrow-up" aria-hidden="true"></span>';
-        el.send.setAttribute('aria-label', state.sending ? t('sending') : t('send'));
+            : '<span class="bi ' + (stop ? 'bi-stop-fill' : 'bi-arrow-up') + '" aria-hidden="true"></span>';
+        el.send.setAttribute('aria-label', state.sending ? t('sending') : (stop ? t('stop') : t('send')));
+        el.send.title = stop ? t('stop') : t('send') + ' (Ctrl+Enter)';
     }
 
     // A refusal: a sentence on an amber ground, with what to do next.
@@ -1098,15 +1136,23 @@
             '</div>' +
             '<div class="sd-ai-prompt">' + esc(req.prompt) + '</div>';
 
-        if (req.waiting) {
-            html += '<div class="sd-ai-state"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> ' +
-                esc(req.status === 'queued' ? t('queued') + ' · ' + (req.agent === 'claude' ? t('wait_claude') : t('wait_ai')) : (req.agent === 'claude' ? t('wait_claude') : t('wait_ai'))) +
-                (req.status === 'queued' ? ' <button type="button" class="sd-ai-link" data-act="cancel">' + esc(t('cancel')) + '</button>' : '') +
+        html += drawWork(req);
+
+        if (req.waiting && req.agent === 'claude') {
+            html += '<div class="sd-ai-muted sd-ai-wait">' + esc(t('wait_claude')) + '</div>';
+        }
+
+        if (req.status === 'failed' && req.error) {
+            html += '<div class="sd-ai-answer">' + esc(req.error) + '</div>';
+        }
+
+        // Only the newest request offers to take it up: one filled button
+        // at a time.
+        if (req.resumable && state.requests[0] === req) {
+            html += '<div class="sd-ai-prop-btns sd-ai-resume">' +
+                '<button type="button" class="sd-ai-btn-primary" data-act="go-on">' + esc(t('go_on')) + '</button>' +
+                '<button type="button" class="sd-ai-btn-ghost" data-act="again">' + esc(t('start_again')) + '</button>' +
                 '</div>';
-        } else if (req.status === 'failed') {
-            html += '<div class="sd-ai-state sd-ai-state-bad"><span class="bi bi-x-circle" aria-hidden="true"></span> ' + esc(t('failed')) + (req.error ? ': ' + esc(req.error) : '') + '</div>';
-        } else if (req.status === 'cancelled') {
-            html += '<div class="sd-ai-state"><span class="bi bi-slash-circle" aria-hidden="true"></span> ' + esc(t('cancelled')) + '</div>';
         }
 
         if (req.answer) {
@@ -1126,6 +1172,43 @@
         }
 
         return html + '</article>';
+    }
+
+    // The work's list: a line a tool call, a turning mark while it runs, a
+    // closed request's end (stopped, not done) last.
+    function drawWork(req) {
+        var lines = req.work || [];
+        var icons = { done: 'bi-check2', proposed: 'bi-check2', refused: 'bi-x' };
+        var html = '';
+        var last = '';
+
+        if (!lines.length && !req.waiting && req.status !== 'cancelled' && req.status !== 'failed') {
+            return '';
+        }
+
+        if (!req.waiting && lines.length) {
+            html += '<div class="sd-ai-lh"><span>' + esc(t('work_head')) + '</span><span class="sd-ai-sp"></span><span>' + esc(day(req.answered_at || req.created_at)) + '</span></div>';
+        }
+
+        lines.forEach(function (line) {
+            last = line.where || last;
+            html += '<div class="sd-ai-lr' + (line.state === 'refused' ? ' sd-ai-lr-bad' : '') + '"><span class="bi ' + (icons[line.state] || 'bi-check2') + '" aria-hidden="true"></span>' +
+                '<span class="sd-ai-lr-what">' + esc(line.what) + '</span>' +
+                ((line.where || line.result) ? '<small>' + esc([line.where, line.result].filter(Boolean).join(' · ')) + '</small>' : '') + '</div>';
+        });
+
+        if (req.waiting) {
+            html += '<div class="sd-ai-lr sd-ai-lr-run"><span class="bi bi-arrow-repeat" aria-hidden="true"></span><span class="sd-ai-lr-what">' +
+                esc(req.status === 'queued' ? t('queued') : t('working')) + '</span></div>';
+        } else if (req.status === 'cancelled') {
+            html += '<div class="sd-ai-lr sd-ai-lr-wr"><span class="bi bi-pause-fill" aria-hidden="true"></span><span class="sd-ai-lr-what">' + esc(t('stopped')) + '</span>' +
+                (last ? '<small>' + esc(last) + '</small>' : '') + '</div>';
+        } else if (req.status === 'failed') {
+            html += '<div class="sd-ai-lr sd-ai-lr-bad"><span class="bi bi-x" aria-hidden="true"></span><span class="sd-ai-lr-what">' + esc(t('failed')) + '</span>' +
+                (last ? '<small>' + esc(last) + '</small>' : '') + '</div>';
+        }
+
+        return '<div class="sd-ai-log" role="list" aria-label="' + esc(t('work_head')) + '">' + html.replace(/class="sd-ai-lr/g, 'role="listitem" class="sd-ai-lr') + '</div>';
     }
 
     function drawProposal(p, req) {
@@ -1298,6 +1381,17 @@
         return pad(d.getHours()) + ':' + pad(d.getMinutes());
     }
 
+    // The list's head: the time today, the date before.
+    function day(unix) {
+        if (!unix) {
+            return '';
+        }
+
+        var d = new Date(unix * 1000);
+
+        return (d.toDateString() === new Date().toDateString()) ? when(unix) : d.toLocaleDateString();
+    }
+
     /* ------------------------------------------------------------------
        Clicks
        ------------------------------------------------------------------ */
@@ -1366,15 +1460,32 @@
             return;
         }
 
-        if (reqEl && act === 'cancel') {
+        if (reqEl && (act === 'go-on' || act === 'again')) {
             var id = parseInt(reqEl.getAttribute('data-request'), 10);
 
             state.requests.forEach(function (r) {
                 if (r.id === id) {
-                    cancel(r);
+                    takeUp(r, act === 'go-on' ? 'go_on' : 'again');
                 }
             });
         }
+    }
+
+    // "Go on" asks the stopped request's words again with what it did and
+    // said; "Start again" asks them afresh. The page is read again either way.
+    function takeUp(req, mode) {
+        if (state.sending) {
+            return;
+        }
+
+        ask({
+            scope: req.scope === 'site' ? 'site' : (req.node_id ? 'selection' : 'page'),
+            node_id: req.scope === 'site' ? '' : (req.node_id || ''),
+            agent: agentReady(req.agent) ? req.agent : state.agent,
+            prompt: req.prompt,
+            continues: req.id,
+            mode: mode
+        }, false);
     }
 
     // A row of the start writes its sentence into the box for the scope

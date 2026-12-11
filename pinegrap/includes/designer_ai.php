@@ -51,6 +51,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // say who may change a design.
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+// The work's list of a request: its lines, a stopped request's transcript.
+require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai_work.php');
 
 /** The most operations one proposal may carry. */
 define('PG_DESIGN_AI_MAX_OPS', 40);
@@ -3618,7 +3620,9 @@ function pg_design_ai_ask_scope($scope, $node_id)
  * @param array $user validate_user()
  * @param array $args page_id, node_id, scope (pg_design_ai_ask_scope()),
  *                    agent (claude | ai), prompt, tree_json (the tab's tree
- *                    right now)
+ *                    right now); continues (a stopped request taken up) with
+ *                    mode go_on (its list and transcript go along, its words
+ *                    are asked again) or again (asked afresh)
  * @return array ok, error, request (pg_design_ai_request_present())
  */
 function pg_design_ai_ask($user, $args)
@@ -3663,6 +3667,23 @@ function pg_design_ai_ask($user, $args)
 
     if (!$page) {
         return $fail(pg_design_ai_page_problem_text(pg_design_ai_page_problem($page_id)));
+    }
+
+    // "Go on" and "Start again" take up a request that stopped or was
+    // refused; "Go on" asks its own words again.
+    $continues = (int) ($args['continues'] ?? 0);
+    $mode = (string) ($args['mode'] ?? '');
+
+    if ($continues > 0) {
+        $taken = pg_design_ai_work_take_up_check($user, $continues, $mode, $page_id);
+
+        if (!$taken['ok']) {
+            return $fail($taken['error']);
+        }
+
+        if ($mode === 'go_on') {
+            $args['prompt'] = (string) $taken['row']['note_text'];
+        }
     }
 
     $prompt = trim(str_replace("\0", '', (string) ($args['prompt'] ?? '')));
@@ -3728,6 +3749,10 @@ function pg_design_ai_ask($user, $args)
         return $fail(lang('Sorry, we could not accept your request.'));
     }
 
+    if ($continues > 0) {
+        pg_design_ai_work_take_up($id, $continues, $mode);
+    }
+
     // Claude runs in its own cloud: the routine is started now. Pinegrap AI
     // is carried on by the screen that waits for it (ai_status).
     if ($agent === 'claude') {
@@ -3738,16 +3763,18 @@ function pg_design_ai_ask($user, $args)
         ? lang(array('string' => 'asked {var:1} to change the site', 'vars' => $agents[$agent]['label']))
         : lang(array('string' => 'asked {var:1} to change the page {var:2}', 'vars' => array($agents[$agent]['label'], $page['page_name']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
 
-    return array('ok' => true, 'error' => '', 'request' => pg_design_ai_request_present(pg_design_ai_request($id)));
+    return array('ok' => true, 'error' => '', 'request' => pg_design_ai_request_present(pg_design_ai_request($id), (int) $user['id']));
 }
 
 /**
- * A request as the editor shows it.
+ * A request as the editor shows it, with its work's list; "Go on" and
+ * "Start again" are offered to the person who asked it.
  *
  * @param array $row
+ * @param int   $viewer_id
  * @return array
  */
-function pg_design_ai_request_present($row)
+function pg_design_ai_request_present($row, $viewer_id = 0)
 {
     $proposals = array();
     $site = pg_design_ai_is_site_request($row);
@@ -3769,7 +3796,7 @@ function pg_design_ai_request_present($row)
 
     $status = (string) $row['status'];
 
-    return array(
+    return array_merge(array(
         'id'           => (int) $row['id'],
         'agent'        => (string) $row['agent'],
         'status'       => $status,
@@ -3784,7 +3811,7 @@ function pg_design_ai_request_present($row)
         'created_at'   => (int) $row['created_at'],
         'answered_at'  => (int) $row['answered_at'],
         'proposals'    => $proposals,
-    );
+    ), pg_design_ai_work_for_card($row, $viewer_id));
 }
 
 /**
@@ -3813,7 +3840,7 @@ function pg_design_ai_requests_for_page($page_id, $limit = 10, $viewer_id = 0)
     foreach ((array) db_items("SELECT * FROM ws_ai_requests
         WHERE " . $where . " AND message_id = 0 AND note_id = 0
         ORDER BY id DESC LIMIT " . max(1, min(50, (int) $limit))) as $row) {
-        $out[] = pg_design_ai_request_present($row);
+        $out[] = pg_design_ai_request_present($row, $viewer_id);
     }
 
     return $out;
@@ -3851,11 +3878,13 @@ function pg_design_ai_status($user, $id)
         $row = pg_design_ai_request($id);
     }
 
-    return array('ok' => true, 'error' => '', 'request' => pg_design_ai_request_present($row));
+    return array('ok' => true, 'error' => '', 'request' => pg_design_ai_request_present($row, (int) $user['id']));
 }
 
 /**
- * Takes back a request nobody has started on.
+ * Stops a request, waiting or running. What it did so far stays: its list,
+ * and Pinegrap AI's transcript for "Go on". An assistant already at work
+ * finds the request closed and its answer is not kept.
  *
  * @param array $user
  * @param int   $id
@@ -3870,11 +3899,13 @@ function pg_design_ai_cancel($user, $id)
     }
 
     db("UPDATE ws_ai_requests SET status = 'cancelled', answered_at = '" . time() . "', ai_state = NULL
-        WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent')");
+        WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
 
     if (mysqli_affected_rows(db::$con) < 1) {
-        return array('ok' => false, 'error' => lang('The assistant is already working on it.'));
+        return array('ok' => false, 'error' => lang('The request has already ended.'));
     }
+
+    pg_design_ai_work_halted($row);
 
     return array('ok' => true, 'error' => '');
 }
@@ -3949,6 +3980,10 @@ function pg_design_ai_request_answer($row, $text)
     db("UPDATE ws_ai_requests SET status = 'answered', note_reply = '" . e(mb_substr(trim((string) $text), 0, 3900)) . "',
             answered_at = '" . $now . "', claimed_at = IF(claimed_at = 0, '" . $now . "', claimed_at), error = '', ai_state = NULL
         WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
+
+    if (mysqli_affected_rows(db::$con) > 0) {
+        pg_design_ai_work_answered((int) $row['id']);
+    }
 }
 
 /* ---------------------------------------------------------------------------
@@ -4059,6 +4094,10 @@ function pg_design_ai_proposal_create($args)
             '" . time() . "')");
 
     $id = (int) mysqli_insert_id(db::$con);
+
+    if ($id > 0) {
+        pg_design_ai_work_proposed($request, (string) $page['page_name'], count($ops));
+    }
 
     return array('ok' => true, 'error' => '', 'code' => '', 'op' => -1, 'id' => $id, 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($id)), 'result' => $result);
 }
@@ -4931,6 +4970,8 @@ function pg_design_ai_panel($sub, $request, $user)
                 'agent'     => (string) ($request['agent'] ?? ''),
                 'prompt'    => (string) ($request['prompt'] ?? ''),
                 'tree_json' => (string) ($request['tree_json'] ?? ''),
+                'continues' => (int) ($request['continues'] ?? 0),
+                'mode'      => (string) ($request['mode'] ?? ''),
             ));
 
             return $asked['ok'] ? array('status' => 'success', 'request' => $asked['request']) : $error($asked['error']);
@@ -5381,7 +5422,7 @@ function pg_design_ai_start($row, $asker)
         return array('ok' => true, 'error' => '', 'state' => array(
             'messages'   => array(
                 array('role' => 'system', 'content' => pg_design_ai_system_prompt($row, $asker, $page)),
-                array('role' => 'user', 'content' => pg_design_ai_site_brief($page, (string) $row['note_text'], $language)),
+                array('role' => 'user', 'content' => implode("\n", array_merge(pg_design_ai_work_brief($row), array(pg_design_ai_site_brief($page, (string) $row['note_text'], $language))))),
             ),
             'proposals'  => array('tasks' => array(), 'changes' => array(), 'pages' => array()),
             'seen'       => array(),
@@ -5402,7 +5443,7 @@ function pg_design_ai_start($row, $asker)
     return array('ok' => true, 'error' => '', 'state' => array(
         'messages'  => array(
             array('role' => 'system', 'content' => pg_design_ai_system_prompt($row, $asker, $page)),
-            array('role' => 'user', 'content' => pg_design_ai_brief($view, $node, (string) $row['note_text'], $language)),
+            array('role' => 'user', 'content' => implode("\n", array_merge(pg_design_ai_work_brief($row), array(pg_design_ai_brief($view, $node, (string) $row['note_text'], $language))))),
         ),
         'proposals' => array('tasks' => array(), 'changes' => array(), 'pages' => array()),
         'seen'      => array(),
@@ -7160,10 +7201,14 @@ function pg_design_ai_editor_config($user)
             'sending'        => lang('Sending…'),
             'queued'         => lang('Waiting to start'),
             'wait_claude'    => lang('Claude is on it. It usually answers in one to three minutes; you can go on working.'),
-            'wait_ai'        => lang('Pinegrap AI is working on it…'),
             'failed'         => lang('Not done'),
-            'cancelled'      => lang('Cancelled'),
-            'cancel'         => lang('Cancel'),
+            // The work's list, Stop, and a stopped request taken up again.
+            'working'        => lang('Working…'),
+            'work_head'      => lang('What the assistant did'),
+            'stopped'        => lang('Stopped'),
+            'stop'           => lang('Stop'),
+            'go_on'          => lang('Go on'),
+            'start_again'    => lang('Start again'),
             'apply'          => lang('Apply'),
             'reapply'        => lang('Apply again'),
             'dismiss'        => lang('Dismiss'),

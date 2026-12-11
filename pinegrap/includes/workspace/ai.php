@@ -2614,6 +2614,11 @@ function ws_ai_finish_fail($row, $reason)
 
     $closed = (mysqli_affected_rows(db::$con) > 0);
 
+    // A request from the Page Design Studio keeps its transcript for "Go on".
+    if ($closed && ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
+        pg_design_ai_work_halted($row);
+    }
+
     // A run on a task: the person who asked is told it ended undone.
     if (((int) ($row['task_id'] ?? 0) > 0) && $closed && function_exists('ws_task_delegation_told')) {
         ws_task_delegation_told($row, 'failed');
@@ -4050,7 +4055,8 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $request_text = (string) $row['note_text'];
         $view = pg_design_ai_view($tree, (string) $row['node_id'], array('max_html' => PG_DESIGN_AI_READ_MAX));
         $brief = pg_design_ai_brief($view, (string) $row['node_id'], $request_text, ws_ai_request_language($request_text));
-        $parts = array_slice(explode("\n", $brief), 0, -2);
+        // What the page's last requests did, and a stopped one taken up.
+        $parts = array_merge(pg_design_ai_work_brief($row), array_slice(explode("\n", $brief), 0, -2));
     } elseif ((int) ($row['note_id'] ?? 0) > 0) {
         $note = function_exists('ws_note') ? ws_note($row['note_id']) : null;
 
@@ -4675,7 +4681,16 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if (($name === 'read_page') || (strpos($name, 'page_') === 0)
         || (ws_design_ai() && in_array($name, pg_design_ai_site_tool_names(), true))) {
-        return ws_design_ai() ? pg_design_ai_tool_run($row, $state, $name, $args, $asker) : array('error' => 'Pages cannot be changed on this site.');
+        if (!ws_design_ai()) {
+            return array('error' => 'Pages cannot be changed on this site.');
+        }
+
+        $result = pg_design_ai_tool_run($row, $state, $name, $args, $asker);
+
+        // A request from the Page Design Studio shows each call on its list.
+        pg_design_ai_work_tool($row, $name, $args, $result);
+
+        return $result;
     }
 
     if (in_array($name, ws_canvas_ai_tool_names(), true)) {
