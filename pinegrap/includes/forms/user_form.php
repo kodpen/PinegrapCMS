@@ -305,6 +305,31 @@ function pg_user_form_text_fits($value)
 }
 
 /**
+ * Why a row of Import Users cannot be stored as written: an e-mail address
+ * or user name longer than its column. The e-mail pattern sets no length,
+ * and on a strict server the user INSERT of such a row failed halfway
+ * through the file, after the rows before it were written. Pure.
+ *
+ * @param string $email  trimmed
+ * @param string $username  trimmed, '' when the file gives none
+ * @return array  reasons, empty when the row fits
+ */
+function pg_user_import_row_problems($email, $username)
+{
+    $problems = array();
+
+    if (!pg_user_form_text_fits($email)) {
+        $problems[] = lang(array('string' => '{var:1} is too long.', 'vars' => lang('User Email')));
+    }
+
+    if (($username !== '') && !pg_user_form_text_fits($username)) {
+        $problems[] = lang(array('string' => '{var:1} is too long.', 'vars' => lang('Username')));
+    }
+
+    return $problems;
+}
+
+/**
  * The posted fields that cannot be stored as sent, field => 'invalid' or
  * 'too_long': Reward Points that are not a whole number in the column's
  * range, a username, e-mail address, password hint or badge label longer

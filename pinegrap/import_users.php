@@ -451,6 +451,15 @@ if (!$_POST) {
 
         // If there is an email address in this row, then continue.
         if ($row_email_address != '') {
+            // An address or user name longer than its column is named by
+            // line: a strict server refused the INSERT halfway through the
+            // file, a lenient one cut it past the in-use checks below.
+            foreach (pg_user_import_row_problems($row_email_address, $row_username) as $length_problem) {
+                $missing_email_lines[] = array($line, $length_problem);
+                $current_import_user_error = true;
+                $import_user_error = true;
+            }
+
             // Validate email
             if (validate_email_address($row_email_address) == FALSE) {
                 $invalid_emails_count ++;
@@ -465,14 +474,6 @@ if (!$_POST) {
             // If there is a username in this row, then check if the username
             // is already in use.
             if ($row_username != '') {
-                // A username longer than its column would be cut on a
-                // lenient server, past the uniqueness check below.
-                if (!pg_user_form_text_fits($row_username)) {
-                    $missing_email_lines[] = array($line, lang(array('string' => '{var:1} is too long.', 'vars' => lang('Username'))));
-                    $current_import_user_error = true;
-                    $import_user_error = true;
-                }
-
                 // Check if the username is already in use
                 $result = db_q("SELECT user_id FROM user WHERE (user_username = ?) OR (user_email = ?)", array($row_username, $row_username)) or output_error('Query failed');
                 if (mysqli_num_rows($result) > 0)
