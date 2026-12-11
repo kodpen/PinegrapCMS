@@ -590,7 +590,7 @@ foreach ($ap_reviewers as $i => $reviewer) {
     }, $reviewer['categories']));
     $ap_reviewer_rows .= '<div class="pg-card-inner-row" data-pg-ap-reviewer>'
         . '<span class="pg-initials' . (($i % 3) ? ' pg-initials-' . (($i % 3) + 1) : '') . '" aria-hidden="true">' . h($ap_initials($reviewer['display'])) . '</span>'
-        . '<div class="flex-grow-1 min-w-0"><strong class="pg-list-row-title">' . h($reviewer['display']) . '</strong>'
+        . '<div class="flex-grow-1 min-w-0"><strong class="pg-list-row-title d-block">' . h($reviewer['display']) . '</strong>'
         . '<div class="pg-text-meta">' . h(((int) $reviewer['user_id'] > 0) ? lang('Panel user') : lang('Outside juror') . ' · ' . $reviewer['email']) . ($ap_choices ? ' · ' . h($pool) : '') . '</div></div>'
         . '<span class="pg-text-2 pg-tabular text-nowrap">' . h(lang(array('string' => '{var:1} of {var:2} sent', 'vars' => array((int) $reviewer['done'], (int) $reviewer['assigned'])))) . '</span>'
         . '<span class="pg-menu-wrap"><button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" data-bs-container="body" aria-expanded="false" aria-label="' . h(lang('More actions')) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>'
