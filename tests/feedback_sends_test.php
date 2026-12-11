@@ -254,3 +254,14 @@ function test_feedback_sends_reminder_looks_at_the_record()
 	pg_assert_true(($remind !== false) && ($verdict !== false) && ($verdict < $remind), 'the record looked at before the reminder');
 	pg_assert_contains("!== 'send'", substr($source, (int) $verdict, (int) $remind - (int) $verdict), 'only a record that may still be asked');
 }
+
+// A check-in undone at the door cancels the ticket's survey still waiting:
+// the guest was not there. Before, the survey went all the same.
+function test_feedback_sends_check_in_undo_cancels()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/event_check_in.php');
+	$undo = strpos($page, '$undone = pg_check_in_undo(');
+	$cancel = strpos($page, "pg_feedback_cancel_record('ticket', \$ticket_id);");
+	pg_assert_true(($undo !== false) && ($cancel !== false) && ($cancel > $undo), 'cancelled after the undo');
+	pg_assert_contains("if (\$undone && function_exists('pg_feedback_cancel_record'))", $page, 'only when the undo changed the ticket');
+}
