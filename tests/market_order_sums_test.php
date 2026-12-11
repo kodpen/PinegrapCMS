@@ -60,3 +60,15 @@ function test_market_sums_refunds_owed()
 	pg_assert_true(strpos($source, 'SUM(" . pg_order_base_sql(pg_order_cancel_refund_owed_sql(') !== false, 'the owed amount is read in base');
 	pg_assert_same(false, strpos($source, 'SUM(" . pg_order_cancel_refund_owed_sql('), 'no plain sum');
 }
+
+// Mailchimp is sent an order in the currency its amounts are in, and a
+// customer's total spent in base.
+function test_market_sums_mailchimp_order()
+{
+	$source = pg_test_market_sums_source('mailchimp.php');
+
+	pg_assert_true(strpos($source, "\$mailchimp_order['currency_code'] = pg_order_amount_currency(\$order, BASE_CURRENCY_CODE);") !== false, 'the order\'s own currency');
+	pg_assert_same(false, strpos($source, "\$mailchimp_order['currency_code'] = BASE_CURRENCY_CODE;"), 'never the base code for every order');
+	pg_assert_true(strpos($source, "SUM(\" . pg_order_base_sql('orders.total') . \") AS total FROM orders") !== false, 'total spent in base');
+	pg_assert_true(strpos($source, "(pg_order_charged_ready() ? \"charged_currency,\" : \"\")") !== false, 'the charged currency is read');
+}
