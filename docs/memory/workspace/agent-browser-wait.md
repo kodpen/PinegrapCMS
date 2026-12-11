@@ -15,7 +15,7 @@ module: designer_ai_console
 - At its start (`pg_design_ai_wait_step()`), before an attempt is counted: still waiting, `held_until` is set again (an edit hold's end may have cleared it) and the step returns `step`, so the loop takes the next request; never `held`, which stops the whole queue. Run out: the call is told "did not answer in time" and the request goes on.
 
 ## How is it answered?
-- Panel action `ai_console_result` (`pg_design_ai_console_answer()`): only the asker, a designer, on the running request, for the waiting call id, before its end (`pg_design_ai_console_answer_check()`). It writes the tool result, `held_until = 0`, `claimed_at = now` (else a long wait reads as stale), compared against the `ai_state` it read. The Studio's next `ai_status` poll carries the loop on.
+- Panel action `ai_console_result` (`pg_design_ai_console_answer()`, which loads the Workspace first: the panel action runs before it): only the asker, a designer, on the running request, for the waiting call id, before its end (`pg_design_ai_console_answer_check()`). It writes the tool result, `held_until = 0`, `claimed_at = now` (else a long wait reads as stale), compared against the `ai_state` it read. The Studio's next `ai_status` poll carries the loop on.
 
 ## What about the watchdog and an edit?
 - `ws_ai_watchdog()` leaves a held request out of its stale query. `WS_AI_STALE` 900 s, the wait 600 s.
