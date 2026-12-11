@@ -14,7 +14,7 @@ module: office
 
 ## What does the choice above the sheet do?
 - Two segmented controls, Separator (Comma, Semicolon, Tab) and Character set (UTF-8, Windows-1254 (Turkish)), pressed on what the sheet was read with (the answer's `csv`). A press asks the same door again with `delimiter` (comma, semicolon, tab) and `encoding` (utf-8, windows-1254), read by `pg_office_csv_choice()`; a value not offered is guessed. Nothing is stored: the next opening guesses again.
-- The window gives `pgOfficeView.render()` an `options.reread(choice, done)`; without it no choice is drawn. A refusal is shown under the choice and the sheet stays.
+- The window gives `pgOfficeView.render()` an `options.reread(choice, done)`; without it no choice is drawn. The File Manager's side panel gives none: its 280 px box held only the choice, the tab and the find bar, no row (PR #15028); Quick Look and the file window offer it. A refusal is shown under the choice and the sheet stays.
 
 ## How are the cells read, and how much?
 - `pg_office_csv_records()`: a quoted cell runs over separators and line breaks, a doubled quote is one quote, text after the closing quote is kept; CRLF, LF or a lone CR ends a record; a blank line is an empty row; a quote never closed runs to the end; rows carry their record's number.
