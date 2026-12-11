@@ -89,7 +89,10 @@
 .pg-cc .pg-cc-card {
     width: 360px;
     max-width: calc(100vw - 32px);
+    /* dvh: on a phone vh counts the browser bar as page, and a tall card
+       grew under it with its title and close button out of reach. */
     max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 14px 16px 16px;
@@ -401,6 +404,7 @@
         width: calc(100vw - 24px);
         max-width: none;
         max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
     }
 }
 

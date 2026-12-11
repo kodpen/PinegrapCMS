@@ -673,3 +673,14 @@ function test_consent_ga_row_only_for_a_tag_the_page_prints()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
 	pg_assert_contains("if (pg_ga_tag_prints(defined('GOOGLE_ANALYTICS') && GOOGLE_ANALYTICS, defined('GOOGLE_ANALYTICS_WEB_PROPERTY_ID') ? GOOGLE_ANALYTICS_WEB_PROPERTY_ID : '')) {", $source, 'the catalogue asks the same test as the page');
 }
+
+// On a phone 100vh is the viewport with the browser bar folded away: a long
+// Settings view grew under the bar and its title and close button could not
+// be reached. The card's height follows the visible viewport (dvh), with vh
+// kept before it for browsers without dvh.
+function test_consent_card_height_follows_the_visible_viewport()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_consent.css');
+
+	pg_assert_same(2, preg_match_all('/max-height:\s*calc\(100vh - \d+px\);\s*max-height:\s*calc\(100dvh - \d+px\);/', $css), 'each max-height of the card has its dvh twin');
+}
