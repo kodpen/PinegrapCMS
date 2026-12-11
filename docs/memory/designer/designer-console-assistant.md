@@ -18,7 +18,7 @@ module: designer_ai_console
 ## What does each answer do?
 - "For this session": the grant lives in the page's memory (`consoleGrant`, `designer_ai.js`), never stored; later lines run unasked. A quiet line "The Console is allowed for this session · Take it back" stands over the list; "Take it back" ends it.
 - "This time": that line only. "No": the call is told the person did not allow it.
-- A line runs through `_sdConsoleRun(code, true, done)`: not kept for Up and Down; its rows carry `ai` (the input's icon `bi-stars`, a violet edge, "Run by the assistant"). `consoleRun()` answers the rows written from the line on, 300 ms after its value (a promise waits up to 10 s), posted with `ai_console_result`.
+- A line runs through `_sdConsoleRun(code, true, done)`: not kept for Up and Down; its rows carry `ai` (the input's icon `bi-stars`, a faint violet tint, "Run by the assistant"). `consoleRun()` answers the rows written from the line on, 300 ms after its value (a promise waits up to 10 s), posted with `ai_console_result`.
 - Closing the Studio posts `closed` (keepalive). Unanswered for 600 s the call is told nobody answered.
 - "Stop" on the Console tab's head (`#sd-console-ai-stop`) shows while a request of this person's waits for or ran a line, and stops it (`ai_cancel`).
 
