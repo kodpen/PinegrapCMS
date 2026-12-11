@@ -208,6 +208,9 @@ foreach ($experiments as $experiment) {
             $name = h(lang('The live page'));
         } elseif ((string) $variant['page_name'] === '') {
             $name = '<span class="fg-danger">' . h(lang('The variant draft was deleted.')) . '</span>';
+        } elseif (pg_experiment_page_binned($variant['page_name'], $variant['draft_page_id'])) {
+            // Binned after the experiment ended: no parked name, no editor link.
+            $name = '<span class="fg-secondary">' . h(lang('The variant draft is in the Recycle Bin.')) . '</span>';
         } else {
             $name = h($variant['page_name']) . ' <a class="ms-1" href="' . h('edit_system_style.php?id=' . (int) $variant['page_style'] . '&page=' . (int) $variant['draft_page_id']) . '">' . h(lang('Edit')) . '</a>';
         }
