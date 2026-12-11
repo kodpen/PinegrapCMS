@@ -164,8 +164,8 @@ function test_workspace_task_duplicate_is_offered_in_the_task_menu()
 {
 	$file = PG_FUNCTIONS_DIR . '/assets/js/workspace.js';
 	$js = is_file($file) ? str_replace("\r\n", "\n", (string) file_get_contents($file)) : '';
-	$start = strpos($js, '    function taskMenu(task, onChange, extra) {');
-	$menu = ($start === false) ? '' : substr($js, $start, 4000);
+	$start = strpos($js, '    function taskMenu(task, onChange, extra, opts) {');
+	$menu = ($start === false) ? '' : substr($js, $start, 6000);
 
 	pg_assert_contains("t('duplicate_task')", $menu, 'the menu row');
 	pg_assert_contains("api('ws_task_duplicate', { task_id: task.id })", $menu, 'asks for the values');
