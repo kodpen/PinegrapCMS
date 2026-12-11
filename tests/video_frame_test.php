@@ -450,3 +450,14 @@ function test_video_upload_warning_real()
 
 	pg_image_derivative_remove_tree($root, microtime(true) + 5);
 }
+
+// A File Manager tile draws a video's frame across the tile, cut to it, as
+// the picker does: a portrait frame drawn at its own narrow width put the
+// length pill, set from the right past the access badge, half off its left
+// edge and the play mark over most of it.
+function test_video_tile_frame_fills_the_tile()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+
+	pg_assert_true(strpos($screen, '.explorer-item .video-thumb .item-thumb { width: calc(var(--pg-tile) - 20px); }') !== false, 'the frame takes the tile\'s width');
+}
