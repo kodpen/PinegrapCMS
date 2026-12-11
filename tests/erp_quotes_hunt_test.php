@@ -40,3 +40,12 @@ function test_erp_quote_read_view_description_keeps_its_width()
 		'a long description is not squeezed beside the figures'
 	);
 }
+
+function test_erp_quote_list_account_keeps_its_width()
+{
+	pg_assert_contains(
+		'<td style="max-width:280px" class="text-break pg-cell-wrap">\' . h((string) $row[\'account_title\']) . \'</td>',
+		erp_quotes_hunt_source('erp_quotes.php'),
+		'the longest account name is not squeezed to a few letters'
+	);
+}
