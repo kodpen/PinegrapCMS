@@ -16,6 +16,7 @@ description: The Studio Assistant tab's Context row (four kinds, Compress, the f
 ## How does the fold work?
 - At 90 % of the window, or after Compress, `pg_design_ai_context_fold()` keeps the system prompt, the brief and the newest 2 rounds, and puts the work's list in one data block for the folded rounds. The card then shows "Older steps were summarised" over its list.
 - Compress (`ai_compress`, the asker, Pinegrap AI only): a running request is folded at its next save; a stopped one keeps the last 6 entries of its transcript for "Go on".
+- `ai_compress` stands in the panel's list of assistant subs (`includes/panel/designer.php`) and the page cache's clean list; SA3 left it out of both, so Compress never reached the server (fixed by #14966).
 
 ## What does the ring show?
 - A 20 px ring beside Send; its popover holds Today, This month and Context, each a bar, its restart and a percentage, and "This month is the daily allowance times the days of the month, and counts this site only." Board D2.

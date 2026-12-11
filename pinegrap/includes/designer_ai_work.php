@@ -63,14 +63,15 @@ function pg_design_ai_work_path($id)
 /**
  * A request's work: lines, transcript (null when none is kept), continues
  * (the request it takes up), before (the list and transcript it took up),
- * continued_by (the request that took it up).
+ * continued_by (the request that took it up), attachments (the files and
+ * folders it carries, pg_design_ai_attach_resolve()).
  *
  * @param int $id
  * @return array
  */
 function pg_design_ai_work_read($id)
 {
-    $work = array('lines' => array(), 'transcript' => null, 'continues' => 0, 'before' => null, 'continued_by' => 0);
+    $work = array('lines' => array(), 'transcript' => null, 'continues' => 0, 'before' => null, 'continued_by' => 0, 'attachments' => array());
     $path = pg_design_ai_work_path($id);
 
     if (((int) $id <= 0) || !is_file($path)) {
@@ -505,6 +506,10 @@ function pg_design_ai_work_brief($row)
         $parts[] = '';
     }
 
+    if (function_exists('pg_design_ai_attach_brief')) {
+        $parts = array_merge($parts, pg_design_ai_attach_brief((array) $work['attachments']));
+    }
+
     return $parts;
 }
 
@@ -595,6 +600,7 @@ function pg_design_ai_work_for_card($row, $viewer_id)
         'continues'    => (int) $work['continues'],
         'mine'         => ((int) $viewer_id > 0) && ((int) $row['requested_by'] === (int) $viewer_id),
         'context'      => pg_design_ai_context_view($work['context'] ?? null),
+        'attachments'  => function_exists('pg_design_ai_attach_present') ? pg_design_ai_attach_present((array) $work['attachments']) : array(),
         // Compress reaches Pinegrap AI's conversation while it runs, or the
         // transcript a stopped request keeps for "Go on".
         'compressible' => ((string) $row['agent'] === 'ai') && ((int) $row['requested_by'] === (int) $viewer_id)

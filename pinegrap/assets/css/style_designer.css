@@ -8803,7 +8803,49 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-compose:not(.sd-ai-typed) .sd-ai-send:not(.sd-ai-sending),
 .sd-ai-send[disabled] { background: var(--sd-raised-bg-2); color: var(--sd-icon-quiet); }
 .sd-ai-send[disabled] { cursor: default; }
-@media (prefers-reduced-motion: reduce) { .sd-ai-btn-dot, .sd-ai-lr-run > .bi { animation: none; } }
+.sd-ai-compose.sd-ai-waiting-upload .sd-ai-send { background: var(--sd-raised-bg-2); color: var(--sd-icon-quiet); cursor: default; }
+/* The "+" of the writing box, its menu, and the chips of what it attached:
+   in the box with a way to take each out, over the person's words without. */
+.sd-ai-plus-wrap { position: relative; flex: none; }
+.sd-ai-plus {
+    width: 28px; height: 28px; padding: 0; display: grid; place-items: center;
+    border: 0; border-radius: 50%; background: transparent; color: var(--sd-label); font-size: 16px; cursor: pointer;
+}
+.sd-ai-plus:hover, .sd-ai-plus.sd-ai-plus-on { background: var(--sd-raised-bg-2); color: var(--sd-text); }
+.sd-ai-plus:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sd-accent); }
+.sd-ai-plus-menu {
+    position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 5; width: 220px; padding: 6px;
+    background: var(--sd-raised-bg); border: 1px solid var(--sd-border-strong); border-radius: 12px;
+    box-shadow: 0 18px 44px -12px rgba(0,0,0,.8);
+}
+.sd-ai-plus-menu[hidden] { display: none; }
+.sd-ai-plus-menu .sd-ai-agent { white-space: nowrap; }
+.sd-ai-key { margin-left: auto; color: var(--sd-text-muted); font-size: 11px; }
+.sd-ai-chips { margin-bottom: 7px; }
+.sd-ai-chips[hidden] { display: none; }
+.sd-ai-atts { display: flex; flex-wrap: wrap; gap: 5px; max-width: 100%; }
+.sd-ai-item .sd-ai-atts { align-self: flex-end; justify-content: flex-end; }
+.sd-ai-att {
+    height: 26px; max-width: 100%; min-width: 0; padding: 0 6px 0 4px; display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--sd-border-strong); border-radius: 8px; background: var(--sd-raised-bg);
+    color: var(--sd-text); font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+.sd-ai-att > .bi { margin-left: 3px; color: var(--sd-label); font-size: 12px; }
+.sd-ai-att-th { width: 18px; height: 18px; flex: none; border-radius: 5px; object-fit: cover; display: block; }
+.sd-ai-att-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sd-ai-att em { font-style: normal; font-weight: 500; color: var(--sd-text-muted); }
+.sd-ai-att-x {
+    width: 18px; height: 18px; padding: 0; display: grid; place-items: center; flex: none;
+    border: 0; border-radius: 5px; background: transparent; color: var(--sd-text-muted); font-size: 9px; cursor: pointer;
+}
+.sd-ai-att-x:hover { background: var(--sd-raised-bg-2); color: var(--sd-text); }
+.sd-ai-att-x:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sd-accent); }
+.sd-ai-att-spin {
+    width: 14px; height: 14px; margin-left: 3px; flex: none; border-radius: 50%;
+    border: 2px solid var(--sd-border-strong); border-top-color: var(--sd-accent); animation: sd-ai-att-spin .8s linear infinite;
+}
+@keyframes sd-ai-att-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sd-ai-btn-dot, .sd-ai-lr-run > .bi, .sd-ai-att-spin { animation: none; } }
 
 /* ── Options panel: Translate section (site languages) ── */
 .sd-tr-box { font-size: .75rem; }

@@ -1972,6 +1972,7 @@ function pg_picker_texts()
         'All results for “{q}” in Browse', 'Browse…',
         'All folders', 'Show in its folder', 'Upload into', 'There is nothing to choose yet', 'Marked files cannot be chosen.',
         'Drag files here or choose them from your computer. An uploaded file is saved in “{folder}” and chosen.',
+        'Open a folder to choose it.',
     ) as $text) {
         $texts[$text] = lang($text);
     }

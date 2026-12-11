@@ -589,6 +589,7 @@
     "You may not see this count.": "Bu sayacı görme yetkiniz yok.",
     "You may not submit a membership trial form, because you are a member or have been a member.": "Geçmişte üye olduğunuz veya şu an da üye olduğunuz için üyelik deneme formu gönderemezsiniz.",
     "You may not switch the public request form.": "Herkese açık başvuru formunu açıp kapatma yetkiniz yok.",
+    "You may not upload into the design's folder.": "Tasarımın klasörüne yükleme yapamazsınız.",
     "You may not use that assistant here, or it is switched off.": "Bu asistanı burada kullanamazsınız ya da kapalı.",
     "You may not use the calendar {var:1}.": "{var:1} takvimini kullanma yetkiniz yok.",
     "You may only export forms from one custom form at a time. Please select only one custom form in the advanced filters and try again.": "Aynı anda yalnızca bir özel formdaki formları dışa aktarabilirsiniz. Lütfen gelişmiş filtrelerde yalnızca bir özel form seçin ve tekrar deneyin.",
