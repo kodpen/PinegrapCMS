@@ -21,6 +21,6 @@ module: install_seed
 - Tests: `tests/install_seed_test.php`.
 
 ## Who calls it?
-- IB5 (the installer's new path) after loading the baseline; running sites and the classic sample site are not touched.
+- The installer after loading the baseline (`install-baseline-path.md`); running sites and the classic sample site are not touched.
 
 Related: docs/memory/platform/install-baseline-build.md, docs/memory/plans/install-baseline.md

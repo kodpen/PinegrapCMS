@@ -260,3 +260,12 @@ function test_install_region_method_links_and_dates_follow_their_method()
 	pg_assert_true($zone !== false && $zone < $method, 'the zones come before the methods');
 	pg_assert_contains("SELECT @pg_zone_turkiye, states.id FROM states INNER JOIN countries ON countries.id = states.country_id WHERE countries.code = 'TR'", $statements[$zone + 2]);
 }
+
+function test_install_region_words_region_detail_names_language_and_country()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_seed.php');
+
+	pg_assert_same('Türkçe · ' . lang(array('string' => 'Turkey', 'language' => 'tr')), pg_install_words_region_detail('tr'), 'the language\'s own name and its region\'s country');
+	pg_assert_contains('English · ', pg_install_words_region_detail('en'));
+	pg_assert_contains('Deutsch · ', pg_install_words_region_detail('de'), 'every other language takes the default region');
+}

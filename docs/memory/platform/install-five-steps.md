@@ -9,9 +9,9 @@ module: install_first_day
 - Before: six steps, Source, Software Language, Site Design, Database, Administrator, Installation, with one card per starter site naming its folder.
 
 ## What does the Language step ask?
-- The language (`default_software_language`): the panel's language and the starter content's. Not chosen yet, it is the language the screen is shown in.
+- The language (`default_software_language`): the panel's language and the new site's words, region and template content. Not chosen yet, it is the language the screen is shown in.
 - Under it "A new site or a backup": the card "A new site", "A backup on the server" and, on an unlocked screen, "Upload a backup from my computer"; the unfinished restore notice stays there.
-- The new-site card loads `pg_install_starter_for_language()` (`includes/fn/install_first_day.php`): Turkish `turkish_default`, every other language `english_default`, the other starter when one is missing. The script mirrors it (`pg_install_starter_folder()`) when the language changes; no folder name is shown.
+- The new-site card carries the classic sample site's folder (`english_default`) and the chosen language; a template or "later" loads the baseline instead (`install-baseline-path.md`). No folder name is shown.
 
 ## What does a backup skip?
 - The Design step: `pg_install_steps()` gives [1, 2, 3, 5], Continue and Back step over 4, the step line hides `#pg_rail_design`, the phone line reads "Step x of 4" (`pg_install_show_count()`).

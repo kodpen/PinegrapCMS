@@ -23,6 +23,6 @@ module: install_region
 ## How was it checked?
 - Tests: `tests/install_region_test.php` (language choice, every file whole and covering the baseline's 240 countries, the tr rate, the statements).
 - Sandbox (IB4a PR): baseline loaded into two empty databases, words and region written in `en` and `tr`; the English rows equal an `english_default` install's, the Turkish ones a `turkish_default` install's but the currency names in Turkish and the rate 20 %.
-- Called by IB5's new installer path; the classic sample site and a restored backup do not call it.
+- Called by the installer's baseline path (`install-baseline-path.md`); the classic sample site and a restored backup do not call it.
 
 Related: docs/memory/platform/install-region-shipping.md, docs/memory/platform/install-baseline-build.md, docs/memory/platform/install-seed-words.md, docs/memory/plans/install-baseline-steps-2.md

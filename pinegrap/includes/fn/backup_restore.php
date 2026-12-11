@@ -106,7 +106,36 @@ function pg_restore_state_path()
  */
 function pg_restore_dump_path($folder)
 {
+    if (pg_restore_is_baseline($folder)) {
+        return PG_FUNCTIONS_DIR . '/includes/install/baseline.sql';
+    }
+
     return PG_FUNCTIONS_DIR . '/data/backups/' . $folder . '/sql.sql';
+}
+
+
+/**
+ * The name a restore of the new-site baseline (includes/install/baseline.sql)
+ * goes by in its state. A colon never names a folder the installer lists
+ * under data/backups, so no backup can be taken for it.
+ *
+ * @return string
+ */
+function pg_restore_baseline_name()
+{
+    return ':baseline';
+}
+
+
+/**
+ * Whether a restore's name is the new-site baseline's.
+ *
+ * @param string $folder
+ * @return bool
+ */
+function pg_restore_is_baseline($folder)
+{
+    return ($folder === pg_restore_baseline_name());
 }
 
 
@@ -1456,10 +1485,13 @@ function pg_restore_step(array &$state, $heartbeat = null)
 {
     $answer = array('status' => 'error', 'error' => '', 'statement' => '', 'recovered' => null);
 
-    $handle = @fopen(pg_restore_content_path($state) . '/sql.sql', 'rb');
+    // The baseline is one file with no files/ or layouts/ beside it.
+    $dump = pg_restore_is_baseline($state['folder']) ? pg_restore_dump_path($state['folder']) : pg_restore_content_path($state) . '/sql.sql';
+
+    $handle = @fopen($dump, 'rb');
 
     if ($handle === false) {
-        $answer['statement'] = $state['folder'] . '/sql.sql';
+        $answer['statement'] = pg_restore_is_baseline($state['folder']) ? 'includes/install/baseline.sql' : $state['folder'] . '/sql.sql';
         $answer['error'] = lang('The file could not be opened.');
         return $answer;
     }

@@ -303,6 +303,11 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_first_day.php');
 // The last steps a new installation owes until a door that finishes its versions runs them.
 require_once(dirname(__FILE__) . '/../includes/fn/install_owed.php');
 
+// A new site from the baseline: its words and its region in the chosen language.
+require_once(dirname(__FILE__) . '/../includes/fn/install_seed.php');
+
+require_once(dirname(__FILE__) . '/../includes/fn/install_region.php');
+
 // The screen's frame and its Language, Database, Administrator and Summary steps.
 require_once(dirname(__FILE__) . '/../includes/install/frame.php');
 require_once(dirname(__FILE__) . '/../includes/install/language.php');
@@ -715,8 +720,9 @@ function get_install_design_template_starters($template, $json) {
 
 // Leave the note that the second request of a design template installation works from
 // (includes/install_design_template.php) and return the key that request has to present. Only
-// the hash of the key is written. Returns '' when the note cannot be written.
-function write_install_design_template_note($template_id, $language, $starters, $user_id, $look = '', $palette = '') {
+// the hash of the key is written. $baseline: the site was loaded from the baseline, so it has no
+// starter pages for that request to take away. Returns '' when the note cannot be written.
+function write_install_design_template_note($template_id, $language, $starters, $user_id, $look = '', $palette = '', $baseline = false) {
 
 	$path = dirname(__FILE__) . '/../data/temp/install_design_template.json';
 
@@ -739,6 +745,7 @@ function write_install_design_template_note($template_id, $language, $starters, 
 		'look' => $look,
 		'palette' => $palette,
 		'starters' => $starters,
+		'baseline' => (bool) $baseline,
 		'created' => time()
 	);
 
@@ -785,7 +792,8 @@ function get_site_backups() {
 
 		}
 
-		if (isset($starter_site_folders[$entry])) {
+		// a starter site, or a name the baseline's restore goes by (pg_restore_baseline_name())
+		if ((isset($starter_site_folders[$entry])) || (pg_restore_is_baseline($entry))) {
 
 			continue;
 
@@ -2566,7 +2574,10 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		$install_unfinished_restore_id = $install_unfinished_restore['id'];
 
-		if (($install_selected_folder == '') && (is_file(pg_restore_source_path($install_unfinished_restore['folder'])))) {
+		// A new site from the baseline is continued from the new site's card, never as a backup.
+		$install_unfinished_baseline = pg_restore_is_baseline($install_unfinished_restore['folder']);
+
+		if (($install_unfinished_baseline == false) && ($install_selected_folder == '') && (is_file(pg_restore_source_path($install_unfinished_restore['folder'])))) {
 
 			$install_selected_folder = $install_unfinished_restore['folder'];
 
@@ -2581,7 +2592,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			<i class="bi bi-hourglass-split"></i>
 			<div class="flex-grow-1">
 				<b>' . lang('An unfinished restore') . '</b>
-				<div class="small">' . h(lang(array('string' => '{var:1} · {var:2} · last step {var:3}', 'vars' => array($install_unfinished_restore['folder'], pg_restore_progress_text($install_unfinished_restore), date('d.m.Y H:i', (int) $install_unfinished_restore['updated']))))) . '</div>
+				<div class="small">' . h(lang(array('string' => '{var:1} · {var:2} · last step {var:3}', 'vars' => array(($install_unfinished_baseline == true) ? lang('A new site') : $install_unfinished_restore['folder'], pg_restore_progress_text($install_unfinished_restore), date('d.m.Y H:i', (int) $install_unfinished_restore['updated']))))) . '</div>
 				<div class="small mt-1">' . lang('The site still runs on its own tables. Choose the same backup and start the installation to continue where it stopped, or discard what was loaded.') . '</div>
 				<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . lang('Discard') . '</button>
 			</div>
@@ -2594,27 +2605,28 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 	// server that has no site yet we never offer a public upload.
 	$install_upload_allowed = $install_site_exists;
 
-	// The panel's language, asked first, also chooses the starter site of a new site: Turkish
-	// takes turkish_default, every other language english_default. A language not chosen yet is
-	// the one this screen is shown in.
+	// The panel's language, asked first, is also the language of a new site's content. A language
+	// not chosen yet is the one this screen is shown in.
 	if (((string) $liveform->get_field_value('default_software_language') === '') && (pg_software_language_offered(SOFTWARE_LANGUAGE))) {
 
 		$liveform->assign_field_value('default_software_language', SOFTWARE_LANGUAGE);
 
 	}
 
-	$install_starter_languages = array();
+	// The new site's card carries the classic sample site's folder whatever the language: with a
+	// template or "later" the server loads the baseline instead (pg_install_from_baseline()).
+	$install_new_site_folder = pg_install_classic_starter(array_column($install_starter_sites, 'folder'));
 
-	foreach ($install_starter_sites as $starter_site) {
+	$install_card_language = (string) $liveform->get_field_value('default_software_language');
 
-		$install_starter_languages[$starter_site['folder']] = $starter_site['language'];
+	if ($install_card_language === '') {
+
+		$install_card_language = 'en';
 
 	}
 
-	$install_new_site_folder = pg_install_starter_for_language((string) $liveform->get_field_value('default_software_language'), array_keys($install_starter_languages));
-
 	// The new site is chosen by "Install a new site instead" (and is chosen while the backups
-	// are closed); this hidden holder carries the starter site the language loads.
+	// are closed); this hidden holder carries the classic folder and the chosen language.
 	$output_starter_sites = '';
 
 	if ($install_new_site_folder !== '') {
@@ -2632,7 +2644,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		}
 
 		$output_starter_sites = '
-		<div class="pg-source d-none' . $output_starter_site_selected . '" data-source="starter" data-folder="' . h($install_new_site_folder) . '" data-language="' . h($install_starter_languages[$install_new_site_folder]) . '" id="pg_source_new_site">
+		<div class="pg-source d-none' . $output_starter_site_selected . '" data-source="starter" data-folder="' . h($install_new_site_folder) . '" data-language="' . h($install_card_language) . '" id="pg_source_new_site">
 			<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="starter" tabindex="-1" aria-label="' . h(lang('A new site')) . '"' . (($output_starter_site_selected != '') ? ' checked' : '') . '>
 		</div>';
 
@@ -2975,7 +2987,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 							'theme_data' => $output_design_theme_data,
 							'tiles' => $output_design_choices,
 							'count' => count($install_design_templates),
-							'selected' => $install_design_selected
+							'selected' => $install_design_selected,
+							'language' => (string) $liveform->get_field_value('default_software_language')
 						)) . '
 
 						' . pg_install_ui_summary_step($reinstallation_verification, pg_install_ui_run()) . '
@@ -3204,8 +3217,11 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				if ((answer) && (answer.ok)) {
 					pg_install_design_row("design_1", "' . escape_javascript(lang('Installed the design template')) . '",
 						answer.design + (answer.look ? " · " + answer.look : "") + (answer.palette ? " · " + answer.palette : "") + " · " + "' . escape_javascript(lang('{var:1} pages')) . '".replace("{var:1}", answer.pages) + (answer.home ? " · ' . escape_javascript(lang('Home Page')) . ': " + answer.home : ""), "ok");
-					pg_install_design_row("design_2", "' . escape_javascript(lang('Removed the pages and page styles of the starter site')) . '",
-						"' . escape_javascript(lang('{var:1} pages, {var:2} page styles')) . '".replace("{var:1}", answer.removed.pages).replace("{var:2}", answer.removed.styles), "ok");
+					// a site from the baseline had no starter pages to take away
+					if ((answer.removed) && (answer.removed.pages !== undefined)) {
+						pg_install_design_row("design_2", "' . escape_javascript(lang('Removed the pages and page styles of the starter site')) . '",
+							"' . escape_javascript(lang('{var:1} pages, {var:2} page styles')) . '".replace("{var:1}", answer.removed.pages).replace("{var:2}", answer.removed.styles), "ok");
+					}
 					if (answer.mail) {
 						pg_install_design_row("design_3", "' . escape_javascript(lang('Switched on the shipping e-mail')) . '", "' . escape_javascript(lang('My Campaign Profiles')) . '", "ok");
 					}
@@ -3642,19 +3658,6 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		// The step of the design; a restored backup keeps its own and never sees it.
 		var pg_install_design_step = 4;
-
-		// The starter site of a new site, by the language of step 1: Turkish takes its own,
-		// every other language the English one (pg_install_starter_for_language()).
-		var pg_install_starter_folders = ' . json_encode((object) array_flip($install_starter_languages)) . ';
-
-		function pg_install_starter_folder(language) {
-			var folder = (language === "tr") ? pg_install_starter_folders.tr : pg_install_starter_folders.en;
-			if (folder) { return { folder: folder, language: (language === "tr") ? "tr" : "en" }; }
-			for (var other in pg_install_starter_folders) {
-				if (pg_install_starter_folders.hasOwnProperty(other)) { return { folder: pg_install_starter_folders[other], language: other }; }
-			}
-			return null;
-		}
 
 		// The steps this installation walks through, in order.
 		function pg_install_steps() {
@@ -4201,18 +4204,26 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			pg_install_show_count();
 		}
 
-		// The language of step 1 is also the language of a new site: its card loads that starter.
+		// The language of step 1 is also the language of a new site\'s content: its card carries
+		// it for the design previews and the template\'s widget layouts; the folder stays the
+		// classic sample site\'s.
 		function pg_install_update_new_site() {
 			var card = $("#pg_source_new_site");
-			var starter = pg_install_starter_folder($("#default_software_language").val() || "");
-			if ((card.length === 0) || (!starter)) { return; }
-			card.attr("data-folder", starter.folder).attr("data-language", starter.language);
+			var language = $("#default_software_language").val() || "en";
+			if ((card.length === 0) || (card.attr("data-language") === language)) { return; }
+			card.attr("data-language", language);
 			if (card.hasClass("selected")) {
-				$("#install_from_folder").val(starter.folder);
 				// layouts built in another language are built again when the installation starts
 				$("#design_template_starters").val("");
 				pg_install_update_tiles();
 			}
+			pg_install_update_classic_note();
+		}
+
+		// The classic sample site is in English: its link says so under any other language.
+		function pg_install_update_classic_note() {
+			var language = $("#default_software_language").val() || "en";
+			$("#pg_design_classic_english").toggleClass("d-none", language === "en");
 		}
 
 		function pg_install_update_mode() {
@@ -4917,7 +4928,34 @@ else {
 
 		}
 
-		
+
+		// The language of the new site's content, '' for a backup. A new site with a design
+		// template or "later" starts from the baseline, its words and region written in the
+		// chosen language (pg_install_from_baseline()); the classic sample site loads the English
+		// starter folder whatever the language; the command line loads the folder it posts.
+		$install_new_site_language = get_starter_site_language($liveform->get_field_value('install_from_folder'));
+
+		$install_baseline = pg_install_from_baseline($install_new_site_language, (string) $liveform->get_field_value('design_template'), is_file(pg_restore_dump_path(pg_restore_baseline_name())));
+
+		if ($install_baseline == true) {
+
+			$install_directory_path = pg_restore_baseline_name();
+
+			$install_new_site_language = pg_install_seed_language((string) $liveform->get_field_value('default_software_language'));
+
+		} elseif (($install_new_site_language !== '') && ((string) $liveform->get_field_value('design_template') === 'standard')) {
+
+			$install_classic_folder = pg_install_classic_starter(array_column(get_available_starter_sites(), 'folder'));
+
+			if ($install_classic_folder !== '') {
+
+				$install_directory_path = $install_classic_folder;
+
+				$install_new_site_language = get_starter_site_language($install_classic_folder);
+
+			}
+
+		}
 
 		// if an error does not exist for the database fields
 		if (($liveform->check_field_error('db_host') == false) && ($liveform->check_field_error('db_username') == false) && ($liveform->check_field_error('db_password') == false) && ($liveform->check_field_error('db_database') == false)) {
@@ -5431,7 +5469,7 @@ else {
 
 			}
 
-			add_install_step(lang('Loaded the content of the database'), $install_directory_path . '/sql.sql · ' . lang(array('string' => '{var:1} tables', 'vars' => count($install_restore['tables']))) . ' · ' . convert_bytes_to_string((float) $install_restore['size'], 1));
+			add_install_step(lang('Loaded the content of the database'), (($install_baseline == true) ? 'baseline.sql' : $install_directory_path . '/sql.sql') . ' · ' . lang(array('string' => '{var:1} tables', 'vars' => count($install_restore['tables']))) . ' · ' . convert_bytes_to_string((float) $install_restore['size'], 1));
 
 			$install_restore_save();
 
@@ -5584,6 +5622,13 @@ else {
 
 		// set e-mail address in various places
 		
+
+		// The baseline leaves the site's addresses blank: they are written here.
+		if ($install_baseline == true) {
+
+			db_q("UPDATE config SET email_address = ?, ecommerce_email_address = ?, affiliate_email_address = ?", array((string) $settings_email_address, (string) $settings_email_address, (string) $settings_email_address)) or exit(mysqli_error(db::$con));
+
+		}
 
 		$result = db_q("UPDATE config SET email_address = ? WHERE email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
 
@@ -5947,6 +5992,14 @@ else {
 			'layouts' => array(LAYOUT_DIRECTORY_PATH, lang('Copied the design templates'), lang('The backup has no layouts folder, so the design templates of the site were kept')),
 		);
 
+		// The baseline brings no files and no design templates: a template brings its own
+		// pictures, and a site chosen "later" starts empty.
+		if ($install_baseline == true) {
+
+			$install_restore_folders = array();
+
+		}
+
 		foreach ($install_restore_folders as $install_restore_folder => $install_restore_folder_info) {
 
 			if (!is_dir($install_content_path . '/' . $install_restore_folder)) {
@@ -6086,6 +6139,33 @@ else {
 		// (each runs inside the pass budget), and the request that continues them comes back
 		// here with what the last steps need. The session's copy of the id is what opens the
 		// installer's lock for that request (pg_restore_upgrade_continues()).
+		// A site from the baseline gets its words and its region in the chosen language, once:
+		// a request cut after them and posted again finds them written (the region refuses a
+		// second run). They take the place of the starter's many versions on the run's lines.
+		if (($install_baseline == true) && (empty($install_restore['words_region']))) {
+
+			$install_words_written = pg_install_seed_write($install_new_site_language, pg_install_site_name_clean(isset($_POST['site_name']) ? $_POST['site_name'] : ''));
+
+			$install_region_written = ($install_words_written == true) && (pg_install_region_write($install_new_site_language) == true);
+
+			$install_expected_steps++;
+
+			if ($install_region_written == true) {
+
+				add_install_step(lang('Words and region'), pg_install_words_region_detail($install_new_site_language));
+
+			} else {
+
+				add_install_step(lang('The words and the region of the site could not be written'), mysqli_error(db::$con), 'warning');
+
+			}
+
+			$install_restore['words_region'] = true;
+
+			$install_restore_save();
+
+		}
+
 		$install_restore['phase'] = 'upgrade';
 
 		$install_restore['site'] = array('user_id' => (int) $user_id, 'admin_created' => $install_admin_created, 'admin_message' => $install_admin_message);
@@ -6093,15 +6173,15 @@ else {
 		// What the last steps need is owed from here on, whichever door finishes the versions
 		// (includes/fn/install_owed.php). The password stays in the form.
 		$install_restore['owed'] = pg_install_owed_new(
-			get_starter_site_language($install_directory_path),
-			(get_starter_site_language($install_directory_path) !== '') ? pg_install_site_name_values(isset($_POST['site_name']) ? $_POST['site_name'] : null) : array(),
+			$install_new_site_language,
+			($install_new_site_language !== '') ? pg_install_site_name_values(isset($_POST['site_name']) ? $_POST['site_name'] : null) : array(),
 			$user_id,
 			$install_admin_created,
-			($install_design_template != '') ? array('template' => $install_design_template, 'name' => $install_design_template_row['name'], 'starters' => $install_design_starters, 'look' => $install_design_look, 'palette' => $install_design_palette) : null);
+			($install_design_template != '') ? array('template' => $install_design_template, 'name' => $install_design_template_row['name'], 'starters' => $install_design_starters, 'look' => $install_design_look, 'palette' => $install_design_palette, 'baseline' => $install_baseline) : null);
 
 		// What the Design step answered for the site's first day: its purpose, and whether the
 		// design is chosen later in the panel. A template's own design leaves no "later".
-		$install_restore['owed']['answers'] = (get_starter_site_language($install_directory_path) !== '')
+		$install_restore['owed']['answers'] = ($install_new_site_language !== '')
 			? pg_install_first_day_answers($liveform->get_field_value('site_purpose'), ($install_design_template != '') ? 'template' : $liveform->get_field_value('design_template'))
 			: array();
 
@@ -6201,6 +6281,11 @@ else {
 
 		}
 
+		// The language is written again once the versions have run: an old dump's
+		// software_language ENUM lacks the newer codes (de until 2026.11.0), and the non-strict
+		// write above stored '' for them.
+		db_q("UPDATE config SET software_language = ? WHERE software_language <> ?", array((string) $liveform->get_field_value('default_software_language'), (string) $liveform->get_field_value('default_software_language')));
+
 		// The administrator row above was written as MD5 because the starter
 		// template predates user_password_algo. Now that the upgrades have added
 		// the column, store the modern hash right away instead of leaving the
@@ -6234,7 +6319,7 @@ else {
 		log_activity(lang('The software was installed'), $liveform->get_field_value('admin_username'));
 
 		// A backup (not a starter site) says in the restored site's own log what was restored.
-		if (get_starter_site_language($install_directory_path) == '') {
+		if ($install_new_site_language === '') {
 
 			log_activity(lang(array('string' => 'The backup {var:1} was restored: {var:2} in {var:3} steps, {var:4} seconds.', 'vars' => array($install_directory_path, convert_bytes_to_string((float) $install_restore['size'], 1), (int) $install_restore['steps'], number_format(microtime(true) - $install_started_at, 0)))), $liveform->get_field_value('admin_username'));
 

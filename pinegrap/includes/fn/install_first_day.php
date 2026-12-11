@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * What a new installation writes for its first day: the starter site the
- * chosen language loads, the installer's "Site
+ * What a new installation writes for its first day: the classic sample
+ * site's starter folder, whether it starts from the baseline, the installer's "Site
  * name" field (how the posted value is cleaned, when it is refused, and the
  * site's title and organization name written from it), the last screen's
  * sign-in grant, the marker that starts the site's people on the new
@@ -20,19 +20,32 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// The starter site a new installation loads for the language chosen on the
-// installer's first step: Turkish takes turkish_default, every other language
-// english_default. $available is the starter folders on the server; when the
-// language's own is missing the first one there is taken, and '' when none is.
-function pg_install_starter_for_language($language, $available)
+// The starter folder of the classic sample site, whatever the language chosen
+// on the installer's first step: english_default. $available is the starter
+// folders on the server; when english_default is missing the first one there
+// is taken, and '' when none is.
+function pg_install_classic_starter($available)
 {
     if (!is_array($available) || (count($available) === 0)) {
         return '';
     }
 
-    $folder = ($language === 'tr') ? 'turkish_default' : 'english_default';
+    return in_array('english_default', $available, true) ? 'english_default' : (string) reset($available);
+}
 
-    return in_array($folder, $available, true) ? $folder : (string) reset($available);
+// Whether a new installation starts from the baseline
+// (includes/install/baseline.sql) with its words and region written in the
+// chosen language: a new site ($starter_language is the posted starter
+// folder's, '' for a backup) with a design template or "later". The classic
+// sample site ('standard') and a post without the Design step's answer (the
+// command line) load their starter folder. Pure.
+function pg_install_from_baseline($starter_language, $design, $baseline_exists)
+{
+    if (((string) $starter_language === '') || !$baseline_exists) {
+        return false;
+    }
+
+    return !in_array((string) $design, array('', 'standard'), true);
 }
 
 // The installation screen asks the administrator's e-mail address and

@@ -19,17 +19,23 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
 
-function test_install_starter_for_language()
+function test_install_classic_starter()
 {
-	$both = array('turkish_default', 'english_default');
-	pg_assert_same('turkish_default', pg_install_starter_for_language('tr', $both));
-	pg_assert_same('english_default', pg_install_starter_for_language('en', $both));
-	pg_assert_same('english_default', pg_install_starter_for_language('de', $both), 'every other language takes the English starter');
-	pg_assert_same('english_default', pg_install_starter_for_language('', $both), 'no language yet');
-	pg_assert_same('english_default', pg_install_starter_for_language('tr', array('english_default')), 'the Turkish starter missing');
-	pg_assert_same('turkish_default', pg_install_starter_for_language('en', array('turkish_default')), 'the English starter missing');
-	pg_assert_same('', pg_install_starter_for_language('tr', array()), 'no starter on the server');
-	pg_assert_same('', pg_install_starter_for_language('tr', null));
+	pg_assert_same('english_default', pg_install_classic_starter(array('turkish_default', 'english_default')), 'the classic sample site is English whatever the language');
+	pg_assert_same('english_default', pg_install_classic_starter(array('english_default')));
+	pg_assert_same('turkish_default', pg_install_classic_starter(array('turkish_default')), 'the English starter missing');
+	pg_assert_same('', pg_install_classic_starter(array()), 'no starter on the server');
+	pg_assert_same('', pg_install_classic_starter(null));
+}
+
+function test_install_from_baseline()
+{
+	pg_assert_true(pg_install_from_baseline('en', 'pinegrap-magazine', true), 'a template starts from the baseline');
+	pg_assert_true(pg_install_from_baseline('tr', 'later', true), '"later" starts from the baseline');
+	pg_assert_true(!pg_install_from_baseline('en', 'standard', true), 'the classic sample site loads its folder');
+	pg_assert_true(!pg_install_from_baseline('en', '', true), 'the command line posts no design and loads its folder');
+	pg_assert_true(!pg_install_from_baseline('', 'later', true), 'a backup is restored as it is');
+	pg_assert_true(!pg_install_from_baseline('en', 'later', false), 'no baseline file: the starter folder, as before');
 }
 
 function test_install_fill_confirm_fields()
