@@ -68,11 +68,11 @@ function ws_channel_read_api_routes()
             'id'          => 'workspace.channels.board.get',
             'method'      => 'GET',
             'path'        => '/workspace/channels/{id}/board',
-            'scope'       => 'workspace:read',
+            'scope'       => 'tasks:read',
             'handler'     => 'ws_api_channel_board_get',
             'returns'     => 'WorkspaceChannelBoard',
             'summary'     => 'A channel\'s Board tab',
-            'description' => 'The channel\'s tasks as the Board tab groups them: group_by status (its own columns, else one a status), person, date or label. Columns have key, title, count, stage, more and cards; figures counts the four figures above the board. A discussion and a guest\'s room have no board: 404.' . $unread,
+            'description' => 'The channel\'s tasks as the Board tab groups them (tasks:read, as every read of tasks): group_by status (its own columns, else one a status), person, date or label. Columns have key, title, count, stage, more and cards; figures counts the four figures above the board. A discussion and a guest\'s room have no board: 404.' . $unread,
             'details'     => 'status: finished tasks of the last 14 days unless done_all, cancelled only with cancelled; more counts finished tasks left out. person: a column per member and one for nobody; date: overdue, today, this week, later, no due date; label: a column per label offered on the channel\'s tasks, then one for no label; these three hold open tasks. A status column\'s stage is its board column (id, status, tone, work_limit; id null on a board that made no column of its own); stage is null in the other groupings. A card is a task as the Board draws it: task_id, number, status, priority, start_date, due_date, assignees, stage_id (its own column, null where the channel made none), labels, cover (the address of its card-sized picture, null without one), files_count, notes_count, checklist_done and checklist_total (its steps, sub-tasks counted), field_line (the channel\'s fields marked "On the card", two at most), blocked_by (the tasks on this board it waits for; with group_by status only, else empty), parent (the task whose checklist item it was made of). figures: open, week (due today to Sunday), overdue, done (in the last 7 days); they count what the filters let through before figure narrows the cards.',
             'params'      => array(
                 $id,
