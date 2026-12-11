@@ -667,5 +667,6 @@
 - webhook-payloads-hunt.md: The bug hunt in outgoing webhook bodies (webhook_payloads.php and what announces each event): what was fixed, what was read clean, what is left
 - wholesale.md: Wholesale selling (J1 to J11, built 2026.11.0): offers for a contact group, quantity prices on a product page, an ERP account using another's prices, a minimum order; no table, no Wholesale switch [decision: decisions-made-product-64.md, decisions-made-product-65.md]
 - wishlist-heart.md: Favourite heart in the catalog widgets: catalog_wishlist / wishlist actions, the binding pass, pg_wishlist.js and its injection, the variant event, why pages stay cacheable
+- wishlist-hunt.md: Bug hunt of the wishlist (Favourites page, hearts, endpoint) on 2026-12-11, PR #15071: what was opened on a sandbox, what read clean, the open-amount donation left as issue #15076
 - wishlist.md: Favourites core (includes/fn/wishlist.php, wishlist.php): owner model, the pg_wishlist cookie, lazy merge at sign-in, the toggle and state endpoint, rate limit, trim, privacy export
 - zone-whole-country.md: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535) [decision: decisions-made-product-147.md]
