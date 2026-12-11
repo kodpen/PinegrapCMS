@@ -15,6 +15,7 @@ description: Which panel and Workspace places took the looks without a coloured 
 
 - States (SS4 #14829): the "State badge" look; no state keeps an edge.
   - A task's priority in the Today card and the task lists (`homeDue()`, `taskRows()`): `.pg-pill` with `BOOT.priorities`' word, high `.pg-tone-amber`, urgent `.pg-tone-rose`; `.ws-priority` only places it.
+  - A task's card in a conversation (`ws_task_card_html()`, `.ws-task-priority`): the same pill, high amber, urgent rose (`workspace/side-stripe-hunt.md`).
   - Where no word fits, a board card in the people board's narrow column (urgent) and a calendar task chip in the team calendar and My calendar (high, urgent): `.pg-state-dot` before the title via `stateDot(tone, word)` (`workspace.js`, `featureHelpers().stateDot`), `role="img"`, the word as `aria-label`, `title` and in the chip's tooltip.
   - Unread mail row (`ws_mail_list_rows_html()`): `.pg-unread-dot` first in `.ws-mail-row-head`, the bold name and subject, the hidden "Unread"; `read()` in `workspace_mail.js` removes the dot.
   - A status update in the conversation (`workspace_status.js`, `card()`): a `.pg-status-line` under the text, the state's icon and word ("On track" teal, "At risk" amber, "Off track" rose); the message itself takes no class.

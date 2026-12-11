@@ -2140,7 +2140,10 @@ function ws_task_card_html($viewer, $task, $assignees)
     // The status pill reads the channel's own column where it is named apart
     // from its status (channel_stages.php), the status in its title.
     $status_pill = '<span class="pg-pill pg-tone-gray ws-task-status"' . ((($brief['stage_chip'] ?? '') !== '') ? ' title="' . h($brief['status_label']) . '">' . h($brief['stage_chip']) : '>' . h($brief['status_label'])) . '</span>';
-    $priority_pill = ($task['priority'] === 'urgent' || $task['priority'] === 'high') ? '<span class="pg-pill pg-tone-rose ws-task-priority">' . h(ws_task_priorities()[$task['priority']]) . '</span>' : '';
+    // High amber, urgent rose: the Today card's and the task lists' badge.
+    $priority_pill = ($task['priority'] === 'urgent' || $task['priority'] === 'high')
+        ? '<span class="pg-pill ' . (($task['priority'] === 'urgent') ? 'pg-tone-rose' : 'pg-tone-amber') . ' ws-task-priority">' . h(ws_task_priorities()[$task['priority']]) . '</span>'
+        : '';
 
     // One shell with the channel's other cards: the tile, the number before
     // the title, due date and people in the quiet line, the pills, the foot.
