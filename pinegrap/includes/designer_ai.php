@@ -56,6 +56,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai_work.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai_context.php');
 // The files and folders a request carries from the writing box's "+".
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
+// A page's and a design's details as operations of a proposal.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_details.php');
 
 /** The most operations one proposal may carry. */
 define('PG_DESIGN_AI_MAX_OPS', 40);
@@ -2253,7 +2255,7 @@ function pg_design_ai_css_set($tree, $css)
  */
 function pg_design_ai_op_names()
 {
-    return array('update', 'set_props', 'replace', 'replace_text', 'insert', 'remove', 'move', 'page', 'css');
+    return array('update', 'set_props', 'replace', 'replace_text', 'insert', 'remove', 'move', 'page', 'css', 'page_details', 'design_details');
 }
 
 /**
@@ -2592,6 +2594,15 @@ function _pg_dai_op($tree, $op)
     switch ($name) {
         case 'replace_text':
             return _pg_dai_replace_text($tree, $index, $op);
+
+        // The page's or the design's details leave the tree as it is: they
+        // are written by the screens' own saves when the proposal is
+        // applied (pg_design_ai_details_merge()).
+        case 'page_details':
+        case 'design_details':
+            $check = pg_design_ai_details_check($op);
+
+            return $check['ok'] ? $done($tree, pg_design_ai_details_step($check)) : $fail($check['error']);
 
         case 'css':
             $clean = pg_design_ai_clean_css(isset($op['css']) ? (string) $op['css'] : '');
@@ -3518,6 +3529,20 @@ function pg_design_ai_user_may($user)
     return is_array($user) && isset($user['role']) && pg_designer_is_full($user);
 }
 
+/**
+ * A person by id as pg_design_ai_user_may() reads them: id and role, or
+ * null when there is nobody of that id.
+ *
+ * @param int $user_id
+ * @return array|null
+ */
+function pg_design_ai_user_role($user_id)
+{
+    $role = ((int) $user_id > 0) ? db_value("SELECT user_role FROM user WHERE user_id = '" . (int) $user_id . "' LIMIT 1") : null;
+
+    return (($role === null) || ($role === false) || ($role === '')) ? null : array('id' => (int) $user_id, 'role' => (int) $role);
+}
+
 /* ---------------------------------------------------------------------------
    Requests from the editor
    --------------------------------------------------------------------------- */
@@ -4078,6 +4103,16 @@ function pg_design_ai_proposal_create($args)
     }
 
     $request = isset($args['request']) && is_array($args['request']) ? $args['request'] : null;
+
+    // A page's and a design's details belong to a page; the design's only
+    // to a designer's request.
+    $asked_by = (int) ($args['requested_by'] ?? ($request ? $request['requested_by'] : 0));
+    $details_refusal = pg_design_ai_details_refusal($ops, $component_id > 0, pg_design_ai_details_kinds($ops)['design'] && pg_design_ai_user_may(pg_design_ai_user_role($asked_by)));
+
+    if ($details_refusal !== '') {
+        return $fail($details_refusal, -1, 'design_op_invalid');
+    }
+
     $base = pg_design_ai_base_tree($request, $page);
 
     if (!$base) {
@@ -4178,6 +4213,8 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         'created_at'  => (int) $row['created_at'],
         'edit_url'    => ((int) $row['style_id'] > 0) ? 'edit_system_style.php?id=' . (int) $row['style_id'] . '&page=' . (int) $row['page_id'] . '&ai_proposal=' . (int) $row['id'] : '',
         'component_id' => $component_id,
+        // Page details and design details, one line each (board B3).
+        'details'     => pg_design_ai_details_present(is_array($ops) ? $ops : array()),
     );
 
     // A shared component: its name, the pages that show it, and the editor
@@ -4207,15 +4244,22 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
  * back and replaces its own with it, as one undo step. The page itself is
  * written by the tab's save, like any other change made there.
  *
+ * A page's and the design's details go back as the values the tab's
+ * settings take: the tab's Save writes them through the screens' own saves,
+ * whose checks stay.
+ *
  * @param array  $user
  * @param int    $id
- * @param string $tree_json the tab's tree
- * @return array ok, error, tree, steps, dropped, removed
+ * @param string $tree_json    the tab's tree
+ * @param string $details_json what the tab's settings hold now: page => the
+ *                             page's fields, design => the design's
+ * @return array ok, error, tree, steps, dropped, removed, details (page =>
+ *               the fields that change, design => the same)
  */
-function pg_design_ai_apply_to_editor($user, $id, $tree_json)
+function pg_design_ai_apply_to_editor($user, $id, $tree_json, $details_json = '')
 {
     $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'tree' => null, 'steps' => array(), 'dropped' => array(), 'removed' => array());
+        return array('ok' => false, 'error' => $error, 'tree' => null, 'steps' => array(), 'dropped' => array(), 'removed' => array(), 'details' => null);
     };
 
     if (!pg_design_ai_user_may($user)) {
@@ -4244,16 +4288,20 @@ function pg_design_ai_apply_to_editor($user, $id, $tree_json)
         return $fail(lang('The page could not be read.'));
     }
 
-    $result = pg_design_ai_apply_ops($tree, pg_design_ai_ops_in($row['ops']));
+    $ops = pg_design_ai_ops_in($row['ops']);
+    $result = pg_design_ai_apply_ops($tree, $ops);
 
     if (!$result['ok']) {
         return $fail(lang('The proposal no longer fits the page as it is now; ask again.') . ' (' . $result['error'] . ')');
     }
 
+    $current = json_decode((string) $details_json, true);
+    $details = pg_design_ai_details_merge($ops, is_array($current) ? $current : array());
+
     db("UPDATE design_proposals SET status = 'applied', applied_to = 'editor', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "', error = ''
         WHERE id = '" . (int) $row['id'] . "'");
 
-    return array('ok' => true, 'error' => '', 'tree' => $result['tree'], 'steps' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed']);
+    return array('ok' => true, 'error' => '', 'tree' => $result['tree'], 'steps' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed'], 'details' => $details);
 }
 
 /**
@@ -4275,6 +4323,24 @@ function pg_design_ai_page_fields($page)
 }
 
 /**
+ * The design's details as the Studio's settings hold them: its name and its
+ * meta tags (empty where the column is not there yet).
+ *
+ * @param int $style_id
+ * @return array name, style_meta_tags
+ */
+function pg_design_ai_design_fields($style_id)
+{
+    $meta = function_exists('pg_meta_tags_ready') && pg_meta_tags_ready();
+    $row = db_item("SELECT style_name" . ($meta ? ', style_meta_tags' : '') . " FROM style WHERE style_id = '" . (int) $style_id . "' LIMIT 1");
+
+    return array(
+        'name'            => is_array($row) ? (string) $row['style_name'] : '',
+        'style_meta_tags' => (is_array($row) && $meta) ? (string) $row['style_meta_tags'] : '',
+    );
+}
+
+/**
  * Writes a tree to a saved page through the design save, in the name of the
  * person applying it. Refused while somebody has the page open in the
  * editor: their next save would put their tab's tree back over it.
@@ -4282,10 +4348,12 @@ function pg_design_ai_page_fields($page)
  * @param array $user
  * @param array $page
  * @param array $tree
+ * @param array $details the page's fields a proposal writes beside its tree
+ *                       (pg_design_ai_details_merge()), checked by the save
  * @return array ok, error, code (held: open in the editor; failed), hash
  *               (of the page as stored after)
  */
-function pg_design_ai_write_page($user, $page, $tree)
+function pg_design_ai_write_page($user, $page, $tree, $details = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
 
@@ -4299,6 +4367,7 @@ function pg_design_ai_write_page($user, $page, $tree)
         return array('ok' => false, 'error' => lang('The page could not be read.'), 'code' => 'failed', 'hash' => '');
     }
 
+    $fields = array_merge($fields, (array) $details);
     $fields['tree_json'] = pg_designer_tree_encode($tree);
     $fields['revision_source'] = 'ai';
     $saved = pg_designer_save_page($page['style_id'], $fields, $user);
@@ -4469,6 +4538,12 @@ function pg_design_ai_apply_to_page($user, $id)
     $ops = pg_design_ai_ops_in($row['ops']);
     $whole = false;
 
+    // The design's row is written by the Studio's Save alone, which holds
+    // every field of it; a page's details go through the page's save.
+    if (pg_design_ai_details_kinds($ops)['design']) {
+        return $fail(lang('This change has design details: open the page in the Page Design Studio and apply it there.'), 'refused');
+    }
+
     foreach ((array) $ops as $op) {
         if (is_array($op) && (($op['op'] ?? '') === 'page')) {
             $whole = true;
@@ -4487,10 +4562,22 @@ function pg_design_ai_apply_to_page($user, $id)
         return $fail(lang('The proposal no longer fits the page as it is now; ask again.'), 'stale');
     }
 
-    $written = ($component_id > 0) ? pg_design_ai_write_component($user, $page, $result['tree']) : pg_design_ai_write_page($user, $page, $result['tree']);
+    // The page's details as they are now, kept for Take back.
+    $kinds = pg_design_ai_details_kinds($ops);
+    $now = ($kinds['page'] && ($component_id === 0)) ? pg_design_ai_page_fields($page) : null;
+    $details = $now ? pg_design_ai_details_merge($ops, array('page' => $now))['page'] : array();
+
+    $written = ($component_id > 0) ? pg_design_ai_write_component($user, $page, $result['tree']) : pg_design_ai_write_page($user, $page, $result['tree'], $details);
 
     if (!$written['ok']) {
         return $fail($written['error'], $written['code']);
+    }
+
+    if ($details) {
+        $steps = json_decode((string) $row['steps'], true);
+        $steps = is_array($steps) ? $steps : array();
+        $steps['details_before'] = array_intersect_key($now, $details);
+        db("UPDATE design_proposals SET steps = '" . e(json_encode($steps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "' WHERE id = '" . (int) $row['id'] . "'");
     }
 
     db("UPDATE design_proposals SET status = 'applied', applied_to = 'page', before_tree = '" . e(pg_designer_tree_encode($tree)) . "',
@@ -4548,8 +4635,17 @@ function pg_design_ai_revert($user, $id)
     }
 
     $before = pg_design_ai_tree((string) $row['before_tree']);
-    $write = !empty($page['component_id']) ? 'pg_design_ai_write_component' : 'pg_design_ai_write_page';
-    $written = $before ? $write($user, $page, $before) : array('ok' => false, 'error' => lang('The page could not be read.'), 'code' => 'failed');
+    // The page's details it wrote go back with the tree.
+    $steps = json_decode((string) $row['steps'], true);
+    $details_before = (is_array($steps) && isset($steps['details_before']) && is_array($steps['details_before'])) ? $steps['details_before'] : array();
+
+    if (!$before) {
+        $written = array('ok' => false, 'error' => lang('The page could not be read.'), 'code' => 'failed');
+    } elseif (!empty($page['component_id'])) {
+        $written = pg_design_ai_write_component($user, $page, $before);
+    } else {
+        $written = pg_design_ai_write_page($user, $page, $before, $details_before);
+    }
 
     if (!$written['ok']) {
         return $fail($written['error'], $written['code']);
@@ -5061,7 +5157,7 @@ function pg_design_ai_panel($sub, $request, $user)
             return $state['ok'] ? array('status' => 'success', 'request' => $state['request'], 'usage' => pg_design_ai_usage()) : $error($state['error']);
 
         case 'ai_apply':
-            $applied = pg_design_ai_apply_to_editor($user, (int) ($request['proposal_id'] ?? 0), (string) ($request['tree_json'] ?? ''));
+            $applied = pg_design_ai_apply_to_editor($user, (int) ($request['proposal_id'] ?? 0), (string) ($request['tree_json'] ?? ''), (string) ($request['details_json'] ?? ''));
 
             if (!$applied['ok']) {
                 return $error($applied['error']);
@@ -5073,6 +5169,8 @@ function pg_design_ai_panel($sub, $request, $user)
                 'steps'   => $applied['steps'],
                 'dropped' => $applied['dropped'],
                 'removed' => $applied['removed'],
+                // Objects, never empty lists, so the editor reads keys.
+                'details' => array('page' => (object) $applied['details']['page'], 'design' => (object) $applied['details']['design']),
             );
 
         case 'ai_apply_page':
@@ -5131,7 +5229,7 @@ define('PG_DESIGN_AI_READ_MAX', 24000);
  */
 function pg_design_ai_tool_names()
 {
-    return array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite');
+    return array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details');
 }
 
 /**
@@ -5186,6 +5284,9 @@ function pg_design_ai_tools($row = null)
 
     $page = array('type' => 'integer', 'description' => 'The page id.');
     $node = array('type' => 'string', 'description' => 'The data-pg id of the element.');
+    $meta_tags = array('type' => 'array', 'description' => 'Meta tags set by name, such as og:title or og:image; an empty content removes one.', 'items' => array(
+        'type' => 'object', 'properties' => (object) array('name' => array('type' => 'string'), 'content' => array('type' => 'string')), 'required' => array('name', 'content'),
+    ));
 
     $tools = array(
         $tool('read_page', 'Read a page of a visual design as HTML, every element with its data-pg id. Give node to read one element and what is inside it.', array(
@@ -5223,6 +5324,23 @@ function pg_design_ai_tools($row = null)
             'page_id' => $page,
             'html'    => array('type' => 'string', 'description' => '<body class="...">...</body>'),
         ), array('page_id', 'html')),
+        $tool('page_details', 'Change the page\'s settings: what a search result and a shared link show, its address, whether it is found. Give only what changes; read_page shows them as details.', array(
+            'page_id'     => $page,
+            'title'       => array('type' => 'string', 'description' => 'The title of the browser tab and the search result, up to 255 characters.'),
+            'description' => array('type' => 'string', 'description' => 'The search result\'s text, up to 255 characters.'),
+            'address'     => array('type' => 'string', 'description' => 'The page\'s name in its address, such as about-us.'),
+            'search'      => array('type' => 'boolean', 'description' => 'Found by the site\'s own search.'),
+            'keywords'    => array('type' => 'string', 'description' => 'Site search keywords, separated by commas.'),
+            'sitemap'     => array('type' => 'boolean', 'description' => 'Listed in sitemap.xml.'),
+            'noindex'     => array('type' => 'boolean', 'description' => 'Kept out of search engines.'),
+            'nofollow'    => array('type' => 'boolean', 'description' => 'Search engines do not follow its links (with noindex only).'),
+            'meta_tags'   => $meta_tags,
+        ), array('page_id')),
+        $tool('design_details', 'Change the design\'s details: its name and the meta tags every page of it shares (og:site_name, theme-color). Give only what changes.', array(
+            'page_id'   => $page,
+            'name'      => array('type' => 'string', 'description' => 'The design\'s name, up to 100 characters.'),
+            'meta_tags' => $meta_tags,
+        ), array('page_id')),
     );
 
     if (!is_array($row) || !pg_design_ai_is_site_request($row)) {
@@ -5254,6 +5372,7 @@ function pg_design_ai_tools_guide()
 {
     return array(
         '- Change the page with the page tools; the calls add up to one proposal. page_set for words, classes and style of one element; page_css for effects classes cannot do; page_replace to rework one element; page_insert for new parts; page_remove; page_rewrite only to design the whole page again.',
+        '- page_details writes the page\'s title, description, address and how it is found and shared; design_details the design\'s name and the meta tags its pages share. Use them when the request is about those, never to change what the page shows.',
         '- Prefer page_set and page_css: they are the smallest changes. When a tool answers with an error or a warning, fix that call and call it again.',
         '- A look the request describes (neon, glass, retro, minimal...) needs real CSS: give the element a class of your own with page_set (add_classes "neon-nav"), then write its rules with page_css, for example .neon-nav{background:#0b0b1a;border-bottom:2px solid #ff2bd6;box-shadow:0 2px 18px rgba(255,43,214,.6)} .neon-nav .navbar-brand{color:#39ff14;text-shadow:0 0 6px #39ff14,0 0 14px #39ff14}. page_css replaces the page CSS, so send every rule the page needs in one call. A class nobody defines does nothing.',
         '- In html: keep data-pg="ID" on every element you keep, leave it off new ones, and put each <pg-keep data-pg="ID"></pg-keep> you keep where it belongs; a <pg-keep> left out is removed. No <script>, event handlers, <iframe>, <form> or <style> (use page_css).',
@@ -5279,6 +5398,8 @@ function pg_design_ai_ops_guide()
         'move'      => '{"op":"move","node":"ID","before":"ID"} (or "after", or "parent" with "index").',
         'page'      => '{"op":"page","html":"<body class=\\"…\\">…</body>"}: the whole page, only to redo the page.',
         'css'       => '{"op":"css","css":"…"}: this page\'s own CSS, replacing what it had; "" removes it.',
+        'page_details' => '{"op":"page_details","title":"…","description":"…"}: the page\'s settings; give only what changes, of title, description, address, search, keywords, sitemap, noindex, nofollow (true / false) and meta_tags ([{"name":"og:title","content":"…"}], "" content removes one).',
+        'design_details' => '{"op":"design_details","name":"…","meta_tags":[…]}: the design\'s name and the meta tags every page of it shares; a designer\'s request only, applied in the Page Design Studio.',
         'html'      => 'In html: keep data-pg="ID" on each element you keep (it keeps its settings), none on new ones, and each <pg-keep data-pg="ID"></pg-keep> where it belongs; one left out is removed. <script>, event handlers, <iframe>, <form> and <style> are removed (use css).',
     );
 }
@@ -5700,7 +5821,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => 'There is no shared component ' . $component_id . '; list_pages names them (system widgets are not offered).');
         }
 
-        if (in_array($name, array('page_css', 'page_rewrite'), true)) {
+        if (in_array($name, array('page_css', 'page_rewrite', 'page_details', 'design_details'), true)) {
             return array('error' => $name . ' changes a whole page; a shared component takes page_set, page_replace, page_insert and page_remove. Nothing was changed.', 'nothing_changed' => true);
         }
     } else {
@@ -5762,6 +5883,13 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             'html'      => $view['html'],
             'css'       => $view['css'],
         );
+
+        // What page_details and design_details change, as it is now.
+        if ($node === '') {
+            $fields = pg_design_ai_page_fields($page);
+            $out['details'] = $fields ? pg_design_ai_details_view('page', $fields) : array();
+            $out['design_details'] = pg_design_ai_details_view('design', pg_design_ai_design_fields($page['style_id']));
+        }
 
         if ($view['cut']) {
             $out['outline'] = pg_design_ai_outline_text($view['outline']);
@@ -7092,6 +7220,19 @@ function pg_design_ai_tool_op($name, $args)
 
         case 'page_rewrite':
             return array('op' => 'page', 'html' => $html);
+
+        case 'page_details':
+        case 'design_details':
+            // Only the fields the call gives; the operation checks them.
+            $op = array('op' => $name);
+
+            foreach (array_keys(pg_design_ai_details_fields($name === 'design_details' ? 'design' : 'page')) as $key) {
+                if (array_key_exists($key, $args) && ($args[$key] !== null)) {
+                    $op[$key] = $args[$key];
+                }
+            }
+
+            return $op;
     }
 
     return array('error' => 'There is no tool named ' . $name . '.');
@@ -7266,6 +7407,11 @@ function pg_design_ai_editor_config($user)
             'start_fix_selection' => lang('Fix what looks wrong in this element: spacing, alignment, contrast and text.'),
             'start_fix_page'      => lang('Fix what looks wrong on this page: spacing, alignment, contrast and text.'),
             'start_fix_site'      => lang('Fix what looks wrong on the pages of this design: spacing, alignment, contrast and text.'),
+            'start_page_details'      => lang('Page details'),
+            'start_page_details_page' => lang('Write this page\'s details: a title and a description for search results, and what a shared link shows.'),
+            'start_page_details_site' => lang('Write the details of each page of this design: a title and a description for search results, and what a shared link shows.'),
+            'start_design_details'      => lang('Design details'),
+            'start_design_details_text' => lang('Write this design\'s details: its name and the meta tags every page of it shares.'),
             'more'                => lang('More'),
             // Refusals, drawn as notes in the conversation.
             'none_ready'     => lang('No assistant is ready on this site.'),
@@ -7322,6 +7468,9 @@ function pg_design_ai_editor_config($user)
             'reverted'       => lang('Taken back'),
             'changes'        => lang('{n} changes'),
             'one_change'     => lang('1 change'),
+            'changes_on'     => lang('{n} changes on {page}'),
+            'one_change_on'  => lang('1 change on {page}'),
+            'applied_details' => lang('Applied on screen, the details in the settings. Save to keep them; Ctrl+Z takes back the page\'s content only.'),
             // The set of a request for the whole site: one card a page.
             'set_head'       => lang('Changes on {n} pages'),
             'set_head_one'   => lang('Changes on 1 page'),

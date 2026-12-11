@@ -7985,6 +7985,7 @@
     "Applied offers": "Uygulanan kampanyalar",
     "Applied offers (promotions applied to the cart)": "Uygulanan Teklifler (sepete uygulanan promosyonlar)",
     "Applied offers info box (HTML)": "Uygulanan teklifler bilgi kutusu (HTML)",
+    "Applied on screen, the details in the settings. Save to keep them; Ctrl+Z takes back the page's content only.": "Ekranda uygulandı, ayrıntılar ayarlarda. Kalıcı olması için kaydedin; Ctrl+Z yalnızca sayfanın içeriğini geri alır.",
     "Applied on screen. Publish to put it on the site; Ctrl+Z takes it back.": "Ekranda uygulandı. Siteye çıkması için yayınlayın; Ctrl+Z ile geri alınır.",
     "Applied on the list price of every product that has no line of its own below. Empty is none.": "Aşağıda kendi satırı olmayan her ürünün liste fiyatına uygulanır. Boş bırakılırsa yok.",
     "Applied on {var:1}": "Başvuru tarihi: {var:1}",

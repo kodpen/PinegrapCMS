@@ -529,6 +529,8 @@ function pg_design_ai_work_present($lines)
         'page_remove'  => lang('Removed an element'),
         'page_css'     => lang('Wrote the page\'s CSS'),
         'page_rewrite' => lang('Rewrote the page'),
+        'page_details'   => lang('Wrote the page\'s details'),
+        'design_details' => lang('Wrote the design\'s details'),
     );
     $out = array();
 

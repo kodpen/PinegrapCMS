@@ -105940,6 +105940,55 @@ const StyleDesigner = (function () {
                 saveState();
                 _replaceTreeWithPrefetch(newTree, { selectedNodeId: selectId || null });
             },
+            // The open page's details and the design's, as its settings hold
+            // them now: what an assistant's page_details and design_details
+            // are written over (pg_design_ai_details_merge()).
+            details: function () {
+                var p = _pgActivePage();
+                var out = { page: {}, design: {} };
+                if (p) {
+                    _pgReadFieldsIntoPage(p);
+                    ['page_title', 'page_meta_description', 'page_name', 'page_search', 'page_search_keywords',
+                     'page_sitemap', 'page_noindex', 'page_nofollow', 'page_meta_tags'].forEach(function (k) {
+                        out.page[k] = (p[k] == null) ? '' : p[k];
+                    });
+                }
+                if (_sdAccess() === 'full') {
+                    var name = document.getElementById('sd-style-name');
+                    var meta = _sdMetaTagsInput('design');
+                    out.design = { name: name ? name.value : '', style_meta_tags: meta ? meta.value : '' };
+                }
+                return out;
+            },
+            // An applied proposal's details go into the settings, as if typed
+            // there: the tab's Save writes them through the page's and the
+            // design's own saves. A content-level user never writes the
+            // design's.
+            applyDetails: function (d) {
+                var p = _pgActivePage();
+                var page = (d && d.page) || {};
+                var design = (d && d.design) || {};
+                if (p && Object.keys(page).length) {
+                    Object.keys(page).forEach(function (k) { p[k] = page[k]; });
+                    _pgLoadPageIntoFields(p);
+                    // The tab's name follows the page's name field.
+                    var nameField = document.querySelector('.sd-page-field[data-page-key="page_name"]');
+                    if (nameField && ('page_name' in page)) nameField.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                if (_sdAccess() === 'full') {
+                    var name = document.getElementById('sd-style-name');
+                    if (name && ('name' in design)) {
+                        name.value = String(design.name);
+                        name.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                    var meta = _sdMetaTagsInput('design');
+                    if (meta && ('style_meta_tags' in design)) {
+                        meta.value = String(design.style_meta_tags);
+                        _sdMetaListRender('design');
+                    }
+                }
+                _pgTabsRefreshDirty();
+            },
             post: _pgApiPost,
             toast: sdToast,
             esc: esc
