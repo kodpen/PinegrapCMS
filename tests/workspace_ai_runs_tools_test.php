@@ -214,3 +214,14 @@ function test_workspace_ai_runs_tools_not_channel_tools()
 		}
 	}
 }
+
+// Each list of list_waiting is read wide enough for its limit (at most 30)
+// after the ones in channels closed to whoever answers are dropped.
+function test_workspace_ai_runs_tools_waiting_read_wide()
+{
+	$waiting = workspace_ai_runs_tools_source('includes/workspace/runs_ai.php', 'ws_runs_ai_list_waiting');
+
+	pg_assert_contains('ws_agent_questions_for($asker, WS_RUNS_AI_WAITING_MAX * 2)', $waiting, 'questions read past the largest limit');
+	pg_assert_contains('ws_approvals_waiting($asker, WS_RUNS_AI_WAITING_MAX * 2)', $waiting, 'requests read past the largest limit');
+	pg_assert_true(WS_RUNS_AI_WAITING_MAX * 2 > WS_RUNS_AI_WAITING_MAX);
+}
