@@ -57,3 +57,12 @@ function test_erp_quote_list_empty_state_stands_outside_the_table()
 	pg_assert_false(strpos($source, '<td colspan="6"') !== false, 'the empty sentence is not a cell of a table that scrolls sideways on a phone');
 	pg_assert_contains('<div class="ws-empty py-7"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>', $source, 'the look\'s empty state');
 }
+
+function test_erp_quote_guest_page_description_keeps_its_width()
+{
+	pg_assert_contains(
+		'<th scope="col" style="min-width:10rem">\' . h(lang(\'Description\'))',
+		erp_quotes_hunt_source('erp_quote.php'),
+		'the customer reads a line\'s words whole on a phone, not broken inside a word'
+	);
+}
