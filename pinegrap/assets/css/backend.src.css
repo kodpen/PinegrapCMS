@@ -46359,4 +46359,11 @@ main#content.pg-install {
   color: var(--pg-tone, var(--pg-fg-2));
 }
 
+
+/* Edit Featured & New Items: the search beside the view switch takes the
+   free room, the two boxes of a row keep the width of what they hold. */
+.pg-fn-search { flex: 1 1 14rem; max-width: 24rem; }
+.pg-fn-order { width: 5.5rem; }
+.pg-fn-date { width: 9.5rem; }
+
 }
