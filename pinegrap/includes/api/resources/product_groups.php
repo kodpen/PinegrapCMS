@@ -996,7 +996,10 @@ function api_product_groups_variant_sets_create($params) {
 
 	$app = api_current_app();
 
-	$short = isset($params['short_description']) ? (string)$params['short_description'] : '';
+	// Trimmed as pg_catalog_variant_set_name() names the group: an untrimmed
+	// " Tee" or a blank of spaces was checked under another name than the one
+	// written, so a taken name went through without the 409.
+	$short = isset($params['short_description']) ? trim((string)$params['short_description']) : '';
 	$name  = ($short !== '') ? $short : trim((string)$params['name']);
 
 	if ($name !== '') {
