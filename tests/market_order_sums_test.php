@@ -41,3 +41,12 @@ function test_market_sums_api_sales_report()
 		pg_assert_same(false, strpos($source, 'SUM(' . $column . ') AS ' . $column), $column . ': no plain sum');
 	}
 }
+
+// The dashboard's revenue goal counts a market's orders in base.
+function test_market_sums_revenue_goal()
+{
+	$source = pg_test_market_sums_source('includes/dashboard/v2/cards/goals.php');
+
+	pg_assert_true(strpos($source, "SUM(\" . pg_order_base_sql('orders.total') . \")") !== false, 'the total is read in base');
+	pg_assert_same(false, strpos($source, 'SUM(total)'), 'no plain sum');
+}
