@@ -19,7 +19,10 @@ module: install_first_day
 - A template's note carries `baseline`: `includes/install_design_template.php` then moves no page names aside and calls neither `pg_idt_remove_starter()` nor its leftovers; the screen draws no removal line. The note's language may be any two-letter code.
 - `later` on the baseline: no pages at all until the New design window writes the first design; the site is closed meanwhile (`install-design-later.md`).
 
+## Why is the language written twice?
+- An old dump's `software_language` ENUM lacks codes added later (`de` until 2026.11.0); the installer's early non-strict UPDATE stored '' and a German classic site ended with no language. It is written again after the versions (IB5 PR).
+
 ## What did the sandbox show? (IB5 PR)
-- Turkish, English and German, each with a template, `later` and the classic site, through the screen: a Turkish template site had Turkish words and country names, 143 states, the 20 % rate, 37 template pages and no starter page.
+- Turkish, English and German, each with a template, `later` and the classic site, through the screen: a Turkish template site had Turkish words and country names, 143 states, the 20 % rate, 37 template pages and no starter page; German took the default region with German names.
 
 Related: docs/memory/platform/install-baseline-build.md, docs/memory/platform/install-seed-words.md, docs/memory/platform/install-region-files.md, docs/memory/platform/install-five-steps.md

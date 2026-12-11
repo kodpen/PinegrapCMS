@@ -6281,6 +6281,11 @@ else {
 
 		}
 
+		// The language is written again once the versions have run: an old dump's
+		// software_language ENUM lacks the newer codes (de until 2026.11.0), and the non-strict
+		// write above stored '' for them.
+		db_q("UPDATE config SET software_language = ? WHERE software_language <> ?", array((string) $liveform->get_field_value('default_software_language'), (string) $liveform->get_field_value('default_software_language')));
+
 		// The administrator row above was written as MD5 because the starter
 		// template predates user_password_algo. Now that the upgrades have added
 		// the column, store the modern hash right away instead of leaving the
