@@ -1,0 +1,32 @@
+---
+name: designer-assistant-context
+description: The Studio Assistant tab's Context row (four kinds, Compress, the fold at 90 %) and the ring beside Send (Today, This month, Context), where each figure comes from (SA3)
+---
+
+## What does the Context row show?
+- The tab's first row: "Context", a 4 px bar, the percentage, a chevron; amber from 80 %. Opened: Conversation, Pages read, Recipes, Tools, "Compressed by itself at 90%" and "Compress" (`drawContext()`, `designer_ai.js`). Board D1 of `studio-assistant-drawing.md`.
+- It shows the page's newest request (`state.requests[0]`); with none, 0 %.
+
+## Where do the figures come from?
+- `pg_design_ai_context_step()` (`includes/designer_ai_context.php`) runs in `ws_ai_save()` each time Pinegrap AI's conversation is kept: it measures `ai_state.messages` by kind and writes `context` (kinds in tokens, window, summarised) into the request's work file (`designer-assistant-work-list.md`). No table or column.
+- Tokens are estimated at four characters a token. Kinds (`pg_design_ai_context_measure()`): the first person message (the brief with the page) and read tools' answers are Pages read; guide or recipe tools' answers are Recipes; tool definitions (counted once a request, `tools_tokens` in the state) and calls' arguments are Tools; the rest is Conversation.
+- Windows: Pinegrap AI 131,072, Claude 200,000 tokens. Claude's Context is its brief and the person's words, written when it takes the brief (`pg_design_ai_context_brief()` in `ws_ai_briefing()`).
+- The request card carries `context` (`pg_design_ai_context_view()`: percent, tone, kinds, summarised) and `compressible`.
+
+## How does the fold work?
+- At 90 % of the window, or after Compress, `pg_design_ai_context_fold()` keeps the system prompt, the brief and the newest 2 rounds, and puts the work's list in one data block for the folded rounds. The card then shows "Older steps were summarised" over its list.
+- Compress (`ai_compress`, the asker, Pinegrap AI only): a running request is folded at its next save; a stopped one keeps the last 6 entries of its transcript for "Go on".
+
+## What does the ring show?
+- A 20 px ring beside Send; its popover holds Today, This month and Context, each a bar, its restart and a percentage, and "This month is the daily allowance times the days of the month, and counts this site only." Board D2.
+- Today: `pg_ai_quota_view()` (`workspace/workspace-ai-token-counter.md`). This month: the daily limit times the month's days, used = this site's `ws_ai_requests` tokens of agent `ai` since the 1st (`pg_design_ai_month_view()`, `pg_design_ai_usage()`). With no daily limit the rows show token figures, no bar and no percentage.
+- The ring is the highest of the three; red when Today or This month is used up. With Claude chosen it is Context alone.
+- `ai_state`, `ai_compress` and an ended request's `ai_status` carry `usage`. Both first loads (`load()` and `boot()`) keep it: `boot()` once loaded without it, and the tab then drew no allowance.
+
+## What is refused?
+- With Today used up, `pg_design_ai_ask()` refuses Pinegrap AI: "Today’s allowance is used up. It starts again at 00:00. What was done so far is kept: write “Go on” then." (the time from the kept reset). Board D3.
+
+## Where are the tests?
+- `tests/designer_ai_context_test.php`: tokens, kinds, the view, the fold, the month, the refusal's test.
+
+Related: docs/memory/designer/designer-assistant-tab.md, docs/memory/designer/designer-assistant-work-list.md, docs/memory/plans/studio-assistant.md

@@ -1788,6 +1788,7 @@
 
             post('ai_state', { page_id: b.page() ? b.page().page_id : 0 }).then(function (resp) {
                 state.requests = resp.requests || state.requests;
+                state.usage = resp.usage || state.usage;
                 var found = null;
 
                 (resp.requests || []).forEach(function (r) {
@@ -1830,6 +1831,7 @@
                         state.agents = resp.agents || [];
                         state.requests = resp.requests || [];
                         state.problem = resp.page_ok ? '' : (resp.problem || '');
+                        state.usage = resp.usage || null;
 
                         if (retireIfUnset()) {
                             return;

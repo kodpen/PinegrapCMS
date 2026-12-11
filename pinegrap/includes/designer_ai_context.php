@@ -366,7 +366,7 @@ function pg_design_ai_month_view($daily, $used, $now)
  */
 function pg_design_ai_month_used($now)
 {
-    if (!function_exists('ws_ai_tokens_ready') || !ws_ai_schema_ready() || !ws_ai_tokens_ready()) {
+    if (!pg_schema_has('ws_ai_requests', 'tokens_in') || !pg_schema_has('ws_ai_requests', 'tokens_out')) {
         return 0;
     }
 
