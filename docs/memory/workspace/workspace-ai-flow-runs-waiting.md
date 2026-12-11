@@ -14,7 +14,7 @@ description: Pinegrap AI's read_flow_runs (a flow's last runs, the failed box an
 - Nothing is tried again, skipped or stopped; the note tells the model a person does that on the run's screen.
 
 ## What does list_waiting answer?
-- `approvals`: `ws_approvals_waiting()` (open requests waiting for the asker's answer). `questions`: `ws_agent_questions_for()` (agent questions asked of them). `inbox`: their unread `ws_inbox` lines through `ws_inbox_visible_rows()` and `ws_inbox_describe()`. `limit` is the most of each, 10 by default, at most 30.
+- `approvals`: `ws_approvals_waiting()` (open requests waiting for the asker's answer). `questions`: `ws_agent_questions_for()` (agent questions asked of them). `inbox`: their unread `ws_inbox` lines through `ws_inbox_visible_rows()` and `ws_inbox_describe()`. `limit` is the most of each, 10 by default, at most 30. Approvals and agent questions are read up to 60 each (`WS_RUNS_AI_WAITING_MAX * 2`) before the channel gate below drops some.
 - Each entry's channel, and an inbox line's task's channel, passes `ws_runs_ai_channel_reached()`: read by the asker, open to Pinegrap AI and the answering assistant, not a box's own room, never a direct message (an application key never reads those lines, as `GET /workspace/inbox`). A plan reminder says only that one came.
 - Read only: nothing is approved, answered or marked read.
 

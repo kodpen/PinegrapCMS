@@ -38,8 +38,20 @@ define('WS_SEARCH_AI_LINE', 300);
 /** The most messages search_messages answers. */
 define('WS_SEARCH_AI_MESSAGES_MAX', 30);
 
+/**
+ * The readable hits search_messages takes from the workspace search before
+ * the AI's channel gate: as many as its 200 rows can give.
+ */
+define('WS_SEARCH_AI_MESSAGES_READ', 100);
+
 /** The most records a filtered search_records answers. */
 define('WS_SEARCH_AI_RECORDS_MAX', 20);
+
+/**
+ * The most rows a filtered search_records reads, a page at a time, past the
+ * ones the person who asked may not see.
+ */
+define('WS_SEARCH_AI_RECORDS_SCAN', 600);
 
 /**
  * The names of the search tools of this module.
@@ -291,9 +303,10 @@ function ws_search_ai_assignee_id($value, $asker_id, $people)
  * @param array  $filter   assignee (user id, 0 for anyone), status ('' for
  *                         any, open, or a stored status), from, to (days)
  * @param int    $limit
+ * @param int    $offset the rows of the pages read before
  * @return string
  */
-function ws_search_ai_task_sql($query, $filter, $limit)
+function ws_search_ai_task_sql($query, $filter, $limit, $offset = 0)
 {
     $where = array('1 = 1');
     $query = trim((string) $query);
@@ -326,7 +339,22 @@ function ws_search_ai_task_sql($query, $filter, $limit)
 
     return "SELECT t.id FROM ws_tasks t WHERE " . implode(' AND ', $where) . "
         ORDER BY (t.status IN ('done', 'cancelled')), (t.due_date IS NULL), t.due_date, t.id DESC
-        LIMIT " . max(1, (int) $limit);
+        LIMIT " . ws_search_ai_limit_sql($limit, $offset);
+}
+
+/**
+ * A LIMIT's value for a page: the rows, after those of the pages read
+ * before. Pure.
+ *
+ * @param int $limit
+ * @param int $offset
+ * @return string
+ */
+function ws_search_ai_limit_sql($limit, $offset = 0)
+{
+    $limit = max(1, (int) $limit);
+
+    return ((int) $offset > 0) ? (int) $offset . ', ' . $limit : (string) $limit;
 }
 
 /**
@@ -336,11 +364,14 @@ function ws_search_ai_task_sql($query, $filter, $limit)
  *
  * @param string $type   calendar_event or plan
  * @param string $query
- * @param array  $filter from, to (days)
+ * @param array  $filter from, to (days); counted: a plan item's skipped
+ *                       column is there (ws_holiday_skip_ready()); yearly:
+ *                       its yearly column (ws_workdays_ready())
  * @param int    $limit
+ * @param int    $offset the rows of the pages read before
  * @return string
  */
-function ws_search_ai_dated_sql($type, $query, $filter, $limit)
+function ws_search_ai_dated_sql($type, $query, $filter, $limit, $offset = 0)
 {
     $where = array('1 = 1');
     $query = trim((string) $query);
@@ -362,23 +393,93 @@ function ws_search_ai_dated_sql($type, $query, $filter, $limit)
             $where[] = "start_time < '" . date('Y-m-d H:i:s', $times['end']) . "'";
         }
 
-        return "SELECT id FROM calendar_events WHERE " . implode(' AND ', $where) . " ORDER BY start_time, id LIMIT " . max(1, (int) $limit);
+        return "SELECT id FROM calendar_events WHERE " . implode(' AND ', $where) . " ORDER BY start_time, id LIMIT " . ws_search_ai_limit_sql($limit, $offset);
     }
 
     if ($query !== '') {
         $where[] = "title LIKE '%" . $like . "%'";
     }
 
+    // A day read from a calendar and left out is not a day off anywhere
+    // (ws_events_between()).
+    if (!empty($filter['counted'])) {
+        $where[] = 'skipped = 0';
+    }
+
     // The end of a plan item is exclusive (ws_calendar_plan_place()).
+    $range = array();
+
     if ($times['start'] > 0) {
-        $where[] = "GREATEST(starts_at + 1, ends_at) > '" . $times['start'] . "'";
+        $range[] = "GREATEST(starts_at + 1, ends_at) > '" . $times['start'] . "'";
     }
 
     if ($times['end'] > 0) {
-        $where[] = "starts_at < '" . $times['end'] . "'";
+        $range[] = "starts_at < '" . $times['end'] . "'";
     }
 
-    return "SELECT id FROM ws_events WHERE " . implode(' AND ', $where) . " ORDER BY starts_at, id LIMIT " . max(1, (int) $limit);
+    // A yearly item of an earlier year may fall on the range in a later
+    // one: it is read here and placed by ws_search_ai_plan_ids().
+    if (!empty($filter['yearly'])) {
+        $where[] = "((yearly = 1" . (($times['end'] > 0) ? " AND starts_at < '" . $times['end'] . "'" : '') . ")"
+            . " OR (yearly = 0" . (empty($range) ? '' : ' AND ' . implode(' AND ', $range)) . "))";
+    } else {
+        $where = array_merge($where, $range);
+    }
+
+    return "SELECT id, starts_at, ends_at, " . (!empty($filter['yearly']) ? 'yearly' : '0 AS yearly') . " FROM ws_events WHERE " . implode(' AND ', $where) . " ORDER BY starts_at, id LIMIT " . ws_search_ai_limit_sql($limit, $offset);
+}
+
+/**
+ * The plan items read by ws_search_ai_dated_sql() that are on the range,
+ * by the day each is on: a yearly one on its day of the first year from
+ * its own on that touches the range (ws_event_in_year(), as the board
+ * brings it in), the others as they are. Pure but for the clock's time
+ * zone.
+ *
+ * @param array[] $rows  id, starts_at, ends_at, yearly
+ * @param array   $times ws_search_ai_range_times()
+ * @return int[]
+ */
+function ws_search_ai_plan_ids($rows, $times)
+{
+    $start = (int) $times['start'];
+    $end = (int) $times['end'];
+    $placed = array();
+
+    foreach ((array) $rows as $row) {
+        $at = (int) $row['starts_at'];
+        $until = (int) $row['ends_at'];
+
+        if ((int) ($row['yearly'] ?? 0) === 1) {
+            $base = (int) date('Y', $at);
+            $first = max($base, ($start > 0) ? (int) date('Y', $start) - 1 : $base);
+            $last = ($end > 0) ? (int) date('Y', $end) : $first + 1;
+            $found = null;
+
+            for ($year = $first; ($year <= $last) && ($found === null); $year++) {
+                $from = ws_event_in_year($at, $year - $base);
+                $to = ws_event_in_year($until, $year - $base);
+
+                if ((($start <= 0) || (max($from + 1, $to) > $start)) && (($end <= 0) || ($from < $end))) {
+                    $found = $from;
+                }
+            }
+
+            if ($found === null) {
+                continue;
+            }
+
+            $at = $found;
+        }
+
+        $placed[] = array('id' => (int) $row['id'], 'at' => $at);
+    }
+
+    usort($placed, function ($a, $b) {
+        return ($a['at'] - $b['at']) ?: ($a['id'] - $b['id']);
+    });
+
+    return array_column($placed, 'id');
 }
 
 /**
@@ -420,49 +521,64 @@ function ws_search_ai_records($asker, &$state, $type, $query, $args)
                 return array('error' => 'No one person of the team is "' . mb_substr($assignee, 0, 60) . '". Find them with search_records type user, then give <@user:ID>.');
             }
         }
-
-        $sql = ws_search_ai_task_sql($query, $filter, WS_SEARCH_AI_RECORDS_MAX * 3);
     } elseif (($filter['from'] === '') && ($filter['to'] === '')) {
         return array('error' => 'A ' . (($type === 'plan') ? 'plan item' : 'calendar event') . ' is filtered by from and to.');
     } else {
-        $sql = ws_search_ai_dated_sql($type, $query, $filter, WS_SEARCH_AI_RECORDS_MAX * 3);
+        $filter['counted'] = ($type === 'plan') && function_exists('ws_holiday_skip_ready') && ws_holiday_skip_ready();
+        $filter['yearly'] = ($type === 'plan') && function_exists('ws_workdays_ready') && ws_workdays_ready();
     }
 
-    $tokens = array();
-
-    foreach ((array) db_values($sql) as $id) {
-        $tokens[] = array('sigil' => '#', 'type' => $type, 'id' => (int) $id);
-    }
-
-    $resolved = ws_refs_resolve($asker, $tokens);
-    $tasks = ($type === 'task') ? ws_search_ai_task_rows(array_column($tokens, 'id')) : array();
+    $page = WS_SEARCH_AI_RECORDS_MAX * 3;
     $found = array();
 
-    foreach ($tokens as $token) {
-        $ref = $resolved[$type . ':' . $token['id']] ?? null;
+    // A page at a time, past the records the person may not see, until the
+    // answer is full or WS_SEARCH_AI_RECORDS_SCAN rows were read.
+    for ($offset = 0; ($offset < WS_SEARCH_AI_RECORDS_SCAN) && (count($found) < WS_SEARCH_AI_RECORDS_MAX); $offset += $page) {
+        $rows = ($type === 'task')
+            ? (array) db_values(ws_search_ai_task_sql($query, $filter, $page, $offset))
+            : (($type === 'plan')
+                ? (array) db_items(ws_search_ai_dated_sql($type, $query, $filter, $page, $offset))
+                : (array) db_values(ws_search_ai_dated_sql($type, $query, $filter, $page, $offset)));
+        $ids = ($type === 'plan') ? ws_search_ai_plan_ids($rows, ws_search_ai_range_times($filter['from'], $filter['to'])) : $rows;
+        $tokens = array();
 
-        if (!$ref || empty($ref['known'])) {
-            continue;
+        foreach ($ids as $id) {
+            $tokens[] = array('sigil' => '#', 'type' => $type, 'id' => (int) $id);
         }
 
-        $item = array('tag' => '<#' . $type . ':' . (int) $token['id'] . '>', 'name' => (string) $ref['label'],
-            'about' => trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'));
+        $resolved = $tokens ? ws_refs_resolve($asker, $tokens) : array();
+        $tasks = (($type === 'task') && $tokens) ? ws_search_ai_task_rows(array_column($tokens, 'id')) : array();
 
-        if ($type === 'task') {
-            $task = $tasks[(int) $token['id']] ?? null;
+        foreach ($tokens as $token) {
+            $ref = $resolved[$type . ':' . $token['id']] ?? null;
 
-            if (!$task || !ws_search_ai_task_reached($asker, $task)) {
+            if (!$ref || empty($ref['known'])) {
                 continue;
             }
 
-            $item['status'] = (string) $task['status'];
-            $item['due'] = (string) ($task['due_date'] ?? '');
+            $item = array('tag' => '<#' . $type . ':' . (int) $token['id'] . '>', 'name' => (string) $ref['label'],
+                'about' => trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'));
+
+            if ($type === 'task') {
+                $task = $tasks[(int) $token['id']] ?? null;
+
+                if (!$task || !ws_search_ai_task_reached($asker, $task)) {
+                    continue;
+                }
+
+                $item['status'] = (string) $task['status'];
+                $item['due'] = (string) ($task['due_date'] ?? '');
+            }
+
+            $found[] = $item;
+            ws_ai_seen_add($state, $item['tag']);
+
+            if (count($found) >= WS_SEARCH_AI_RECORDS_MAX) {
+                break;
+            }
         }
 
-        $found[] = $item;
-        ws_ai_seen_add($state, $item['tag']);
-
-        if (count($found) >= WS_SEARCH_AI_RECORDS_MAX) {
+        if (count($rows) < $page) {
             break;
         }
     }
@@ -528,8 +644,8 @@ function ws_search_ai_channel($asker, $value)
     $id = ws_search_ai_channel_id_of($value);
 
     if (($id <= 0) && ($value !== '')) {
-        foreach (ws_ref_search($asker, 'channel', ltrim($value, '#'), 5) as $item) {
-            if (mb_strtolower((string) $item['label']) === mb_strtolower(ltrim($value, '#'))) {
+        foreach (ws_ref_search($asker, 'channel', ltrim($value, '#'), 20) as $item) {
+            if (ws_search_ai_channel_name_matches($item['label'], $value)) {
                 $id = (int) $item['id'];
                 break;
             }
@@ -539,6 +655,22 @@ function ws_search_ai_channel($asker, $value)
     $channel = ($id > 0) ? ws_channel($id) : null;
 
     return ($channel && ws_search_ai_channel_reached($asker, $channel)) ? $channel : null;
+}
+
+/**
+ * Whether a channel's label as the reference search gives it ("#name")
+ * is the whole name a search_messages argument writes, with or without its
+ * #, case ignored. Pure.
+ *
+ * @param string $label
+ * @param string $value
+ * @return bool
+ */
+function ws_search_ai_channel_name_matches($label, $value)
+{
+    $value = mb_strtolower(ltrim(trim((string) $value), '#'));
+
+    return ($value !== '') && (mb_strtolower(ltrim((string) $label, '#')) === $value);
 }
 
 /**
@@ -654,9 +786,10 @@ function ws_search_ai_messages($asker, &$state, $args)
         $channel_id = (int) $channel['id'];
     }
 
-    // Twice as many as asked: some are in channels closed to whoever
-    // answers.
-    $rows = ws_palette_message_rows($asker, ws_search_ai_message_where($words, ws_search_ai_range_times($range['from'], $range['to'])), $channel_id, $limit * 2);
+    // Read wide: hits in channels closed to whoever answers (the asker's
+    // private channels are, by default) are dropped below, and must not
+    // take the page from the open channels' hits.
+    $rows = ws_palette_message_rows($asker, ws_search_ai_message_where($words, ws_search_ai_range_times($range['from'], $range['to'])), $channel_id, WS_SEARCH_AI_MESSAGES_READ);
     $kept = array();
 
     foreach ($rows as $row) {

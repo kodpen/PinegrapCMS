@@ -490,7 +490,7 @@ function ws_runs_ai_list_waiting($asker, &$state, $args)
     $approvals = array();
     $questions = array();
 
-    foreach ((function_exists('ws_approvals_waiting') ? ws_approvals_waiting($asker, 50) : array()) as $approval) {
+    foreach ((function_exists('ws_approvals_waiting') ? ws_approvals_waiting($asker, WS_RUNS_AI_WAITING_MAX * 2) : array()) as $approval) {
         $channel = ws_runs_ai_channel($asker, (int) $approval['channel']['id']);
 
         if (!$channel) {
@@ -510,7 +510,7 @@ function ws_runs_ai_list_waiting($asker, &$state, $args)
         }
     }
 
-    foreach ((function_exists('ws_agent_questions_for') ? ws_agent_questions_for($asker, 20) : array()) as $question) {
+    foreach ((function_exists('ws_agent_questions_for') ? ws_agent_questions_for($asker, WS_RUNS_AI_WAITING_MAX * 2) : array()) as $question) {
         $channel = ws_runs_ai_channel($asker, (int) $question['channel']['id']);
 
         if (!$channel) {

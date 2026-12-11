@@ -252,3 +252,82 @@ function test_workspace_ai_search_tools_read_only()
 		pg_assert_false(in_array('search_messages', $tool['assistant_tools'], true), $key . ' does not name search_messages');
 	}
 }
+
+// A channel named in search_messages is found by its name, with or without
+// its #: the reference search labels a channel "#name".
+function test_workspace_ai_search_tools_channel_by_name()
+{
+	pg_assert_true(ws_search_ai_channel_name_matches('#sales', 'sales'), 'the name alone');
+	pg_assert_true(ws_search_ai_channel_name_matches('#Satış', '#satış'), 'with its # and another case');
+	pg_assert_false(ws_search_ai_channel_name_matches('#sales-eu', 'sales'), 'only the whole name');
+	pg_assert_false(ws_search_ai_channel_name_matches('#sales', ''), 'no name');
+
+	$channel = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_channel');
+
+	pg_assert_contains('ws_search_ai_channel_name_matches($item[\'label\'], $value)', $channel, 'the found label is compared by the helper');
+}
+
+// The workspace search's rows are read wide before the hits in channels
+// closed to whoever answers are dropped: the asker's private channels,
+// closed to Pinegrap AI by default, must not fill the page and leave the
+// open channels' hits out.
+function test_workspace_ai_search_tools_messages_read_wide()
+{
+	pg_assert_true(defined('WS_SEARCH_AI_MESSAGES_READ') && (WS_SEARCH_AI_MESSAGES_READ >= 100), 'read wide');
+
+	$messages = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_messages');
+
+	pg_assert_contains('$channel_id, WS_SEARCH_AI_MESSAGES_READ)', $messages, 'the rows read before the AI gate');
+	pg_assert_false(strpos($messages, '$limit * 2)') !== false, 'not twice the page');
+}
+
+// A holiday read from a calendar and left out (skipped: a day the company
+// works on) is no plan item, as the board leaves it out.
+function test_workspace_ai_search_tools_plan_skipped_left_out()
+{
+	$plan = ws_search_ai_dated_sql('plan', '', array('from' => '2026-12-01', 'to' => '2026-12-31', 'counted' => true), 30);
+
+	pg_assert_contains('skipped = 0', $plan, 'a skipped day is left out');
+	pg_assert_false(strpos(ws_search_ai_dated_sql('plan', '', array('from' => '2026-12-01', 'counted' => false), 30), 'skipped') !== false, 'not before the column is there');
+	pg_assert_false(strpos(ws_search_ai_dated_sql('calendar_event', '', array('from' => '2026-12-01', 'counted' => true), 30), 'skipped') !== false, 'a calendar event has none');
+	pg_assert_contains('ws_holiday_skip_ready()', workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_records'), 'asked once the column is there');
+}
+
+// A plan item marked yearly (a birthday, a holiday on the same day every
+// year) is on its day in every later year, as the board brings it in
+// (ws_events_between()), and is ordered by that day.
+function test_workspace_ai_search_tools_plan_yearly()
+{
+	$times = ws_search_ai_range_times('2026-12-01', '2026-12-31');
+	$sql = ws_search_ai_dated_sql('plan', '', array('from' => '2026-12-01', 'to' => '2026-12-31', 'yearly' => true), 30);
+
+	pg_assert_contains("yearly = 1 AND starts_at < '" . $times['end'] . "'", $sql, 'a yearly item of an earlier year is read');
+	pg_assert_contains('yearly = 0 AND', $sql, 'the others by the range');
+	pg_assert_contains('SELECT id, starts_at, ends_at, yearly FROM ws_events', $sql);
+	pg_assert_contains('0 AS yearly', ws_search_ai_dated_sql('plan', '', array('from' => '2026-12-01'), 30), 'none before the column is there');
+
+	$birthday = array('id' => 4, 'starts_at' => strtotime('2019-12-20 00:00:00'), 'ends_at' => strtotime('2019-12-21 00:00:00'), 'yearly' => 1);
+	$spring = array('id' => 5, 'starts_at' => strtotime('2020-04-23 00:00:00'), 'ends_at' => strtotime('2020-04-24 00:00:00'), 'yearly' => 1);
+	$meeting = array('id' => 9, 'starts_at' => strtotime('2026-12-03 10:00:00'), 'ends_at' => strtotime('2026-12-03 11:00:00'), 'yearly' => 0);
+
+	pg_assert_same(array(9, 4), ws_search_ai_plan_ids(array($birthday, $spring, $meeting), $times), 'the yearly one on its day this year, after the meeting');
+	pg_assert_same(array(4), ws_search_ai_plan_ids(array($birthday), ws_search_ai_range_times('2026-12-15', '')), 'an open end');
+	pg_assert_same(array(4), ws_search_ai_plan_ids(array($birthday), ws_search_ai_range_times('', '2019-12-31')), 'an open start: its first year');
+	pg_assert_same(array(), ws_search_ai_plan_ids(array($birthday), ws_search_ai_range_times('2018-12-01', '2018-12-31')), 'not before its first year');
+}
+
+// A filtered search reads on, a page at a time, past the records the asker
+// may not see: the first page of the whole site's tasks or events may hold
+// none of theirs.
+function test_workspace_ai_search_tools_records_read_on()
+{
+	pg_assert_true(defined('WS_SEARCH_AI_RECORDS_SCAN') && (WS_SEARCH_AI_RECORDS_SCAN >= 300), 'read on');
+	pg_assert_contains('LIMIT 120, 60', ws_search_ai_task_sql('', array('status' => 'open'), 60, 120));
+	pg_assert_contains('LIMIT 120, 60', ws_search_ai_dated_sql('plan', '', array('from' => '2026-12-01'), 60, 120));
+	pg_assert_contains('LIMIT 60, 60', ws_search_ai_dated_sql('calendar_event', '', array('from' => '2026-12-01'), 60, 60));
+
+	$records = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_records');
+
+	pg_assert_contains('WS_SEARCH_AI_RECORDS_SCAN', $records, 'pages read up to the bound');
+	pg_assert_contains('$offset', $records, 'page by page');
+}
