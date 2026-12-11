@@ -763,6 +763,13 @@ function pg_stock_notify_send($product_id)
         if (!$told && ($pushed === 0) && pg_stock_notify_mail_unsent($went, function_exists('pg_mail_last_error_permanent') && pg_mail_last_error_permanent())) {
             pg_stock_notify_unclaim((int) $row['id']);
             unset($mailed[strtolower($to)]);
+
+            // Its number was told nothing either: a later row with the same
+            // number is not passed over as told in this pass.
+            if ($phone !== '') {
+                unset($mailed[$phone]);
+            }
+
             continue;
         }
 

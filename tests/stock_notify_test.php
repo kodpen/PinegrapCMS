@@ -425,6 +425,14 @@ function test_stock_notify_unsent_mail_waits_again()
 		pg_assert_true(($mail !== false) && ($unclaim !== false) && ($mail < $unclaim), $function . ': a failed mail waits again');
 		pg_assert_contains('pg_stock_notify_mail_unsent(', $source, $function . ': asks whether it went');
 	}
+
+	// A row put back told nobody: its number no longer counts as texted in
+	// this pass, or a later row with the same number and another address was
+	// closed with no message at all.
+	$send = pg_test_function_source('pg_stock_notify_send');
+	$unclaim = strpos($send, 'pg_stock_notify_unclaim(');
+	$forget = strpos($send, 'unset($mailed[$phone])');
+	pg_assert_true(($forget !== false) && ($unclaim !== false) && ($unclaim < $forget), 'a row put back frees its number in the pass');
 }
 
 // A stock_notify row as the withdraw reads it.
