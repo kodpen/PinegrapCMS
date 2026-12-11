@@ -35,3 +35,11 @@ function test_application_review_screen_card_tables_start_at_the_card_edge()
 		pg_assert_contains(' mt-0', $table, $table);
 	}
 }
+
+// A reviewer's name is a <strong>: inline, it ignored the row title's
+// ellipsis, so a long outside juror's name ran out of the Reviewers card and
+// the page scrolled sideways at 390 px.
+function test_application_review_screen_reviewer_name_is_cut_inside_its_row()
+{
+	pg_assert_contains('<strong class="pg-list-row-title d-block">\' . h($reviewer[\'display\'])', _application_review_screen_source('edit_application_program.php'), 'the Reviewers tab row');
+}
