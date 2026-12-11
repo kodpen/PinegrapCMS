@@ -30,3 +30,14 @@ function test_market_sums_vat_uninvoiced_orders()
 	pg_assert_true(strpos($source, "pg_order_base_sql('COALESCE(orders.tax, 0)')") !== false, 'the tax is read in base');
 	pg_assert_same(false, strpos($source, 'SUM(COALESCE(orders.tax, 0))'), 'no plain sum of the tax');
 }
+
+// The API's sales report adds every amount up in the base currency.
+function test_market_sums_api_sales_report()
+{
+	$source = pg_test_market_sums_source('includes/api/resources/reports.php');
+
+	foreach (array('subtotal', 'discount', 'tax', 'shipping', 'surcharge', 'total') as $column) {
+		pg_assert_true(strpos($source, "SUM(\" . pg_order_base_sql('orders." . $column . "') . \") AS " . $column) !== false, $column . ' is read in base');
+		pg_assert_same(false, strpos($source, 'SUM(' . $column . ') AS ' . $column), $column . ': no plain sum');
+	}
+}
