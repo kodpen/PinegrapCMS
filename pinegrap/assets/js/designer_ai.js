@@ -187,6 +187,11 @@
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
                 send();
+            } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key || '').toLowerCase() === 'j') {
+                // Ctrl+J goes back to Options from the box as well; the
+                // editor's own key handler leaves a text field alone.
+                e.preventDefault();
+                close();
             }
         });
 
@@ -1002,9 +1007,9 @@
         if (state.scope === 'site') {
             var design = b && typeof b.design === 'function' ? b.design() : '';
 
-            el.target.innerHTML = (design ? '<b>' + esc(design) + '</b>' : '') + '<span class="sd-ai-target-at">' + esc(t('scope_site_line')) + '</span>';
+            el.target.innerHTML = (design ? '<b>' + esc(design) + '</b>' : '') + '<span class="sd-ai-target-at">' + (design ? '· ' : '') + esc(t('scope_site_line')) + '</span>';
         } else if (state.scope === 'page') {
-            el.target.innerHTML = (pageName ? '<b>' + esc(pageName) + '</b>' : '') + '<span class="sd-ai-target-at">' + esc(t('scope_page_line')) + '</span>';
+            el.target.innerHTML = (pageName ? '<b>' + esc(pageName) + '</b>' : '') + '<span class="sd-ai-target-at">' + (pageName ? '· ' : '') + esc(t('scope_page_line')) + '</span>';
         } else if (tgt) {
             el.target.innerHTML = (tgt.tag ? '<code>' + esc(tgt.tag) + '</code>' : '') + '<b>' + esc(tgt.label) + '</b>' + where;
         } else {

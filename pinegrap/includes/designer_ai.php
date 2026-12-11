@@ -7140,8 +7140,8 @@ function pg_design_ai_editor_config($user)
             'scope_page'       => lang('Page'),
             'scope_site'       => lang('Whole design'),
             'scope_site_short' => lang('Design'),
-            'scope_page_line'  => lang('· every element of this page'),
-            'scope_site_line'  => lang('· every page of the design'),
+            'scope_page_line'  => lang('every element of this page'),
+            'scope_site_line'  => lang('every page of the design'),
             'scope_none'       => lang('Select an element on the canvas first.'),
             // The start, while nothing was asked on the page.
             'start_title'         => lang('What shall we change?'),

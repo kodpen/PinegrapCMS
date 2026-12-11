@@ -105913,7 +105913,8 @@ const StyleDesigner = (function () {
                 var cls = String((node.props && node.props.cssClass) || '').trim().split(/\s+/)[0] || '';
                 return _sdIdTag(node).toLowerCase() + (cls ? '.' + cls : '');
             },
-            design: function () { return (_design && _design.name) ? String(_design.name) : ''; },
+            // The design's name as the bar's design menu shows it.
+            design: function () { var n = document.getElementById('sd-design-menu-name'); return n ? String(n.textContent || '').trim() : ''; },
             narrow: function () { var c = document.getElementById('sd-panel-right'); return !!(c && c.classList.contains('sd-rcol-narrow')); },
             pane: function () { return document.getElementById('sd-rcol-assistant'); },
             shown: _sdAiTabShown,
