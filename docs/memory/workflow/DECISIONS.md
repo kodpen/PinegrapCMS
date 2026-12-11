@@ -1081,6 +1081,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-erp-order-profit-routes.md: GET /erp/orders/{id}/profit and GET /erp/profitability (#10736): erp:read, what each answers, the period, channel and product filters, the break-even on a product row, the MCP tools
 - api/api-form-record-view.md: GET /forms/{id}/record-view and MCP tool forms_record_view (FP4): page, design, bound parts in drawn order, body, live_when, lists; a submission's visible, preview_url and preview_kind
 - api/api-form-reply.md: The API reply to a form submission under forms:reply (a person's connection only, the Reply card's checks, dry_run), GET …/replies, answered, MCP forms_submission_reply
+- api/api-makes-media.md: The 'makes_media' route mark (the voice message): no tool that makes a picture, video or sound with an AI model for an OAuth connection over MCP, refused by name with makes_media_closed
 - api/api-mcp-no-tool-routes.md: Which API routes carry 'mcp' => false and are no MCP tools: the polled sync, file downloads, own-words routes, Claude's queues, the person's decisions on a card, and why
 - api/api-meta-language-timezone.md: GET /meta language and site.timezone, GET /auth/me language: which language the API's texts come in (api_text_language()) and the zone the site's days are counted in (api_meta_timezone())
 - api/api-moves-money-path.md: 'moves_money_path' => true: a route that moves money on one path only; over MCP a sign-in connection is refused that path with 403 moves_money_closed, the rest of the route stays open
