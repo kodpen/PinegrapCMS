@@ -67,3 +67,22 @@ function test_privacy_hunt_drawer_shows_the_message()
 
 	pg_assert_contains('<div class="drawer-body flex-grow-1 overflow-auto"><div class="alert">The e-mail could not be sent.</div><p>body</p>', $html, 'the message leads the drawer body');
 }
+
+// "N requests end within 7 days" opens the ending requests, a part of the
+// open ones: the Open segment stays the current one.
+function test_privacy_hunt_ending_filter_marks_open()
+{
+	$html = pg_privacy_request_filters('ending');
+
+	pg_assert_contains('class="pg-seg-item is-active" href="privacy_centre.php?view=requests&amp;filter=open" aria-current="true"', $html, 'Open is current');
+	pg_assert_same(1, substr_count($html, 'is-active'), 'one segment current');
+	pg_assert_contains('filter=answered" aria-current="true"', pg_privacy_request_filters('answered'), 'another filter its own');
+}
+
+// A closed request names who handled it, or a dash: never an empty value.
+function test_privacy_hunt_closed_request_handler()
+{
+	pg_assert_same('ayse', pg_privacy_request_handler_text('ayse'), 'the name');
+	pg_assert_same('–', pg_privacy_request_handler_text(''), 'nobody was assigned');
+	pg_assert_same('–', pg_privacy_request_handler_text(null), 'the account is gone');
+}

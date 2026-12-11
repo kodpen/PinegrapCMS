@@ -1229,6 +1229,39 @@ function pg_privacy_request_list_cells(array $row, array $labels, $now)
 }
 
 /**
+ * The request list's filter segments: Open, Answered, All. The ending
+ * requests (the "end within 7 days" link) are open ones: Open stays current.
+ * Pure but for lang().
+ *
+ * @param string $filter  open | ending | answered | all
+ * @return string  markup
+ */
+function pg_privacy_request_filters($filter)
+{
+    $current = ($filter === 'ending') ? 'open' : $filter;
+    $html = '<nav class="pg-seg" aria-label="' . h(lang('Filter')) . '">';
+
+    foreach (array('open' => lang('Open'), 'answered' => lang('Answered'), 'all' => lang('All')) as $key => $label) {
+        $active = ($key === $current);
+        $html .= '<a class="pg-seg-item' . ($active ? ' is-active' : '') . '" href="privacy_centre.php?view=requests&amp;filter=' . $key . '"' . ($active ? ' aria-current="true"' : '') . '>' . h($label) . '</a>';
+    }
+
+    return $html . '</nav>';
+}
+
+/**
+ * Who handled a closed request: the user name, a dash when nobody was
+ * assigned or the account is gone. Pure.
+ *
+ * @param string|null $name
+ * @return string
+ */
+function pg_privacy_request_handler_text($name)
+{
+    return (is_string($name) && ($name !== '')) ? $name : '–';
+}
+
+/**
  * The Privacy centre's views as link segments: Data inventory, Retention
  * rules, and Data requests with the count of open requests.
  *
@@ -1378,13 +1411,8 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
 
     $id = (int) $request['id'];
     $open = ($request['status'] === 'open');
-    $handler = '';
-
-    foreach (pg_privacy_request_handlers() as $user_id => $username) {
-        if ((int) $request['assigned_user_id'] === $user_id) {
-            $handler = $username;
-        }
-    }
+    // Who handled it, whatever their role is now.
+    $handler = ((int) $request['assigned_user_id'] > 0) ? db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $request['assigned_user_id'] . "'") : '';
 
     $time = function ($at) {
         return ((int) $at > 0) ? h(get_absolute_time(array('timestamp' => (int) $at, 'format' => 'plain_text'))) : '–';
@@ -1397,7 +1425,7 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
         . '<dt>' . h(lang('Who asks')) . '</dt><dd>' . h(((int) $request['verified_at'] > 0) ? lang('Checked') : lang('Not checked yet')) . '</dd>'
         . '<dt>' . h(lang('Received')) . '</dt><dd>' . $time($request['received_at']) . '</dd>'
         . '<dt>' . h(lang('Status')) . '</dt><dd>' . h($labels['statuses'][$request['status']] ?? $request['status']) . '</dd>'
-        . ($open ? '' : '<dt>' . h(lang('Handled by')) . '</dt><dd>' . h($handler) . '</dd>'
+        . ($open ? '' : '<dt>' . h(lang('Handled by')) . '</dt><dd>' . h(pg_privacy_request_handler_text($handler)) . '</dd>'
             . '<dt>' . h(lang('Result')) . '</dt><dd>' . h($labels['results'][$request['result']] ?? '') . ' · ' . $time($request['closed_at']) . '</dd>')
         . '</dl>'
         . '<h6 class="pg-title-status">' . h(lang('What the person asks')) . '</h6><p class="pg-text-2 text-break">' . nl2br(h((string) $request['message'])) . '</p>';

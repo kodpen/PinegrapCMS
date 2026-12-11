@@ -150,14 +150,7 @@ $requests_list = pg_list_table_printed(array(
     'rows'    => $requests_rows,
 ));
 
-$requests_filters = '<nav class="pg-seg" aria-label="' . h(lang('Filter')) . '">';
-
-foreach (array('open' => lang('Open'), 'answered' => lang('Answered'), 'all' => lang('All')) as $requests_key => $requests_label) {
-    $requests_active = ($requests_key === $requests_filter);
-    $requests_filters .= '<a class="pg-seg-item' . ($requests_active ? ' is-active' : '') . '" href="privacy_centre.php?view=requests&amp;filter=' . $requests_key . '"' . ($requests_active ? ' aria-current="true"' : '') . '>' . h($requests_label) . '</a>';
-}
-
-$requests_filters .= '</nav>';
+$requests_filters = pg_privacy_request_filters($requests_filter);
 
 $requests_ending = ($requests_counts['ending'] > 0)
     ? '<p class="pg-text-2"><a href="privacy_centre.php?view=requests&amp;filter=ending">' . h(lang(array('string' => '{var:1} requests end within 7 days', 'vars' => array(pg_format_number($requests_counts['ending'], 0))))) . '</a></p>'
