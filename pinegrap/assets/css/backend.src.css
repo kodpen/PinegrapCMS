@@ -10846,11 +10846,15 @@ html.pg-is-leaving * { cursor: progress !important; }
   border-top: 0;
 }
 /* The gate is a bare switch: its label is visually-hidden because the title
-   beside it already names the row, and a second copy would be read twice. */
+   beside it already names the row, and a second copy would be read twice.
+   Block, not the field's grid, and no gutter: the hidden label took a grid
+   column and the old check gutter put 36 px before the switch, so it stood
+   off the section name above it. */
 .pg-perm-gate-box {
+  display: block;
   min-height: 0;
   margin-bottom: 0;
-  padding-left: 2.25rem;
+  padding-left: 0;
   flex: 0 0 auto;
 }
 .pg-perm-icon {
@@ -11024,22 +11028,26 @@ html.pg-is-leaving * { cursor: progress !important; }
 }
 
 @media (max-width: 767.98px) {
-  /* The summary and the button drop under the title rather than squeezing it;
-     the gate and the glyph keep the first line. */
+  /* Switch, glyph, title and Choose share the first line, so the title reads
+     as the switch's label; only the selection summary goes under the title.
+     A wrapping flex row dropped the title under the switch on every row. */
   .pg-perm {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
   }
   .pg-perm-text {
-    flex: 1 1 60%;
-  }
-  .pg-perm-summary {
-    order: 3;
-    flex: 1 1 100%;
-    justify-content: flex-start;
-    padding-left: 4.75rem;
+    grid-column: 3;
+    grid-row: 1;
   }
   .pg-perm-open {
-    order: 2;
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .pg-perm-summary {
+    grid-column: 3 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
   }
 }
 
@@ -11297,8 +11305,12 @@ html.pg-is-leaving * { cursor: progress !important; }
   float: none;
   margin: 0;
 }
+/* A zero basis keeps a long or deeply indented folder name on its box's
+   line, wrapping inside its own column; an auto basis is the name's full
+   width, which on a phone sent the name under its box. The open expiry box
+   still takes a line of its own by asking for the full basis. */
 .pg-perm-list .form-field > :is(.form-field > label) {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
 }
 
@@ -11383,6 +11395,15 @@ html.pg-is-leaving * { cursor: progress !important; }
   display: flex;
   align-items: center;
   gap: 0.75rem;
+}
+/* "Select all" keeps its label on the switch's line; where the count no
+   longer fits beside it (a phone), the count takes the next line instead of
+   squeezing the label under the switch. */
+.pg-perm-list .card-header {
+  flex-wrap: wrap;
+}
+.pg-perm-list .card-header > .form-field > :is(.form-field > label) {
+  flex: 0 0 auto;
 }
 .pg-perm-list-count {
   margin-left: auto;

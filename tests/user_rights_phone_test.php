@@ -54,7 +54,7 @@ function user_rights_phone_test_phone_block()
 // The declarations of one selector inside a block, or '' when it has none.
 function user_rights_phone_test_rule($block, $selector)
 {
-	return preg_match('/(?:^|\})\s*' . preg_quote($selector, '/') . '\s*\{([^}]*)\}/', $block, $m) ? $m[1] : '';
+	return preg_match('/(?:^|\}|\*\/)\s*' . preg_quote($selector, '/') . '\s*\{([^}]*)\}/', $block, $m) ? $m[1] : '';
 }
 
 function test_user_rights_phone_title_keeps_the_switch_line()
