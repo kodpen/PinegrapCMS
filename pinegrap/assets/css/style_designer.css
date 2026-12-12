@@ -5894,25 +5894,35 @@ body.sd-resizing * { cursor: col-resize !important; }
 
 /* The compare dialog: two documents side by side, or the line diff. */
 .sd-rev-overlay { padding: 24px; align-items: stretch; }
-.sd-rev-modal { width: min(1600px, 100%); max-width: 100%; height: 100%; }
+.sd-rev-modal { width: min(1600px, 100%); max-width: 100%; min-width: 0; height: 100%; }
 .sd-rev-who { margin-left: .5rem; font-weight: 400; font-size: .78rem; color: #9ca3af; }
-.sd-rev-tabs { margin-left: auto; display: flex; gap: 2px; }
+/* A long page name is cut with an ellipsis: the tabs and the close button
+   keep their place inside the header at any width. */
+.sd-rev-modal .sd-fr-header { gap: 8px; min-width: 0; }
+.sd-rev-modal .sd-fr-header > .bi, .sd-rev-modal .sd-fr-close { flex-shrink: 0; }
+.sd-rev-modal .sd-cmp-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-rev-tabs { margin-left: auto; display: flex; gap: 2px; flex-shrink: 0; }
 .sd-rev-tab {
     background: transparent; border: 1px solid #2d3648; color: #9ca3af; cursor: pointer;
     padding: 3px 10px; font-size: .78rem; border-radius: 4px;
 }
 .sd-rev-tab.is-active { background: #2d3648; color: #e5e7eb; }
-.sd-rev-body { flex: 1 1 auto; min-height: 0; display: flex; }
-.sd-rev-view { flex: 1 1 auto; min-height: 0; display: flex; }
+/* Flex items are never narrower than their content unless min-width is 0:
+   without it a long line of the Code tab widened the window past the screen. */
+.sd-rev-body { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; }
+.sd-rev-view { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; }
 .sd-rev-view[hidden] { display: none; }
 .sd-rev-view-preview { gap: 1px; background: #2d3648; }
 .sd-rev-pane { flex: 1 1 50%; min-width: 0; display: flex; flex-direction: column; background: #1a1f2e; }
 .sd-rev-pane-hdr { padding: 4px 10px; font-size: .74rem; color: #9ca3af; border-bottom: 1px solid #2d3648; }
 .sd-rev-frame { flex: 1 1 auto; border: 0; background: #fff; width: 100%; }
 .sd-rev-diff {
-    flex: 1 1 auto; margin: 0; padding: 10px 14px; overflow: auto; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    color: #c9d1d9; background: #0f1420; white-space: pre; tab-size: 4;
+    flex: 1 1 auto; min-width: 0; margin: 0; padding: 10px 14px; overflow: auto; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #c9d1d9; background: #0f1420; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4;
 }
+/* A long line wraps; its continuation is indented past the "+ " / "- "
+   mark, so the mark stands alone at the line's start. */
+.sd-rev-diff .sd-rev-add, .sd-rev-diff .sd-rev-del, .sd-rev-diff .sd-rev-ctx { padding-left: 2ch; text-indent: -2ch; }
 .sd-rev-diff .sd-rev-add { display: block; background: rgba(46, 160, 67, .18); color: #7ee787; }
 .sd-rev-diff .sd-rev-del { display: block; background: rgba(248, 81, 73, .18); color: #ffa198; }
 .sd-rev-diff .sd-rev-ctx { display: block; color: #8b949e; }
