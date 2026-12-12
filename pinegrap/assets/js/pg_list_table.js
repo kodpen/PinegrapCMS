@@ -601,6 +601,38 @@
         return words.trim();
     }
 
+    /**
+     * The question a row's control asks (data-confirm-content), asked for
+     * its copy in the details panel. The panel copies the cells' markup, so
+     * the handler backend.src.js binds to the row's buttons at page load
+     * never reaches a copy, and a Delete pressed there went out unasked. A
+     * .no-submit control is asked by a handler on the document, which
+     * reaches the copy as well.
+     *
+     * @param {Element} control the copy
+     * @param {Event} event its click
+     * @param {Object} host window: pgConfirmClick(), else confirm()
+     * @return {boolean} true when the click goes on now
+     */
+    function detailsAsk(control, event, host) {
+        var question = control.getAttribute('data-confirm-content') || '';
+
+        if ((question === '') || control.classList.contains('no-submit')) {
+            return true;
+        }
+
+        if (typeof host.pgConfirmClick === 'function') {
+            return host.pgConfirmClick(control, event);
+        }
+
+        if (host.confirm(question)) {
+            return true;
+        }
+
+        event.preventDefault();
+        return false;
+    }
+
     /** A button's name: its aria-label, else its tooltip or title. */
     function buttonName(button) {
         return button.getAttribute('aria-label') || button.getAttribute('data-bs-title') || button.getAttribute('data-bs-original-title') || button.getAttribute('title') || '';
@@ -1336,6 +1368,12 @@
                     label.textContent = name;
                     button.appendChild(label);
                 }
+            });
+
+            Array.prototype.forEach.call(actions.querySelectorAll('[data-confirm-content]'), function (control) {
+                control.addEventListener('click', function (event) {
+                    detailsAsk(control, event, window);
+                });
             });
         }
 
@@ -2890,6 +2928,7 @@
         detailsSections: detailsSections,
         cellDash: cellDash,
         buttonLook: buttonLook,
+        detailsAsk: detailsAsk,
         storedUrl: storedUrl,
         detailsOpen: detailsOpen,
         cellEmpty: cellEmpty,
