@@ -126,3 +126,18 @@ function test_settings_backup_card_save_moved_with_it()
 	pg_assert_true(strpos($save, '$sql_backup_settings = \'\';') < strpos($save, 'db("UPDATE config'), 'built before the update');
 	pg_assert_contains('" . $sql_backup_settings . "', $save, 'and written by it');
 }
+
+function test_settings_backup_card_refused_test_is_a_warning()
+{
+	$save = settings_backup_card_test_source('includes/settings/maintenance.save.php');
+
+	// A destination that refused the test file was announced in the green
+	// "saved" box with a tick, beside "Site Settings saved.". The page and
+	// the dialog (settings_pane.php, get_warning_messages()) both show a
+	// warning in its own tone without refusing the save.
+	pg_assert_contains("\$liveform->add_warning(lang(array('string' => 'The remote backup destination refused the test file: {var:1}'", $save, 'a refused test is a warning');
+	pg_assert_contains("\$liveform->add_notice(lang('The remote backup destination accepted the test file.'));", $save, 'an accepted one stays a notice');
+
+	$pane = settings_backup_card_test_source('settings_pane.php');
+	pg_assert_contains('$liveform->get_warning_messages()', $pane, 'the dialog carries warnings');
+}
