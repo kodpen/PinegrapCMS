@@ -3948,24 +3948,65 @@ function pg_design_ai_request_present($row, $viewer_id = 0)
  */
 function pg_design_ai_requests_for_page($page_id, $limit = 10, $viewer_id = 0)
 {
+    return pg_design_ai_requests_page($page_id, $limit, $viewer_id)['requests'];
+}
+
+/**
+ * One page of the tab's list, newest first: the requests asked before
+ * request `$before` (0: the newest), and whether older ones are left, which
+ * keeps the list's "Show earlier" row.
+ *
+ * @param int $page_id
+ * @param int $limit
+ * @param int $viewer_id the person whose site requests are added (0: none)
+ * @param int $before    the oldest request the tab shows (0: none yet)
+ * @return array requests, more
+ */
+function pg_design_ai_requests_page($page_id, $limit = 10, $viewer_id = 0, $before = 0)
+{
     if (!pg_design_ai_ready()) {
-        return array();
+        return array('requests' => array(), 'more' => false);
     }
 
-    $out = array();
+    $limit = max(1, min(50, (int) $limit));
     $where = "page_id = '" . (int) $page_id . "'";
 
     if ((int) $viewer_id > 0) {
         $where = "(" . $where . " OR (node_id = '" . e(PG_DESIGN_AI_SITE) . "' AND requested_by = '" . (int) $viewer_id . "'))";
     }
 
-    foreach ((array) db_items("SELECT * FROM ws_ai_requests
+    if ((int) $before > 0) {
+        $where .= " AND id < '" . (int) $before . "'";
+    }
+
+    // One row past the page says whether more are left.
+    $cut = pg_design_ai_requests_cut((array) db_items("SELECT * FROM ws_ai_requests
         WHERE " . $where . " AND message_id = 0 AND note_id = 0
-        ORDER BY id DESC LIMIT " . max(1, min(50, (int) $limit))) as $row) {
+        ORDER BY id DESC LIMIT " . ($limit + 1)), $limit);
+
+    $out = array();
+
+    foreach ($cut['rows'] as $row) {
         $out[] = pg_design_ai_request_present($row, $viewer_id);
     }
 
-    return $out;
+    return array('requests' => $out, 'more' => $cut['more']);
+}
+
+/**
+ * The page's rows out of a read of one past the page: the first `$limit`,
+ * and whether a row was left over.
+ *
+ * @param array[] $rows  newest first, at most $limit + 1
+ * @param int     $limit
+ * @return array rows, more
+ */
+function pg_design_ai_requests_cut($rows, $limit)
+{
+    $rows = array_values((array) $rows);
+    $limit = max(1, (int) $limit);
+
+    return array('rows' => array_slice($rows, 0, $limit), 'more' => count($rows) > $limit);
 }
 
 /**
@@ -5206,7 +5247,7 @@ function pg_design_ai_ws_action($viewer, $action, $id)
  * The editor's AI calls. Answers the array api.php sends back as JSON.
  *
  * @param string $sub     ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_dismiss |
- *                        ai_cancel | ai_compress | ai_new_conversation | ai_set | ai_set_apply | ai_set_revert | ai_check_tree | ai_check_save
+ *                        ai_cancel | ai_compress | ai_earlier | ai_new_conversation | ai_set | ai_set_apply | ai_set_revert | ai_check_tree | ai_check_save
  * @param array  $request the decoded request body
  * @param array  $user
  * @return array
@@ -5225,6 +5266,7 @@ function pg_design_ai_panel($sub, $request, $user)
         case 'ai_state':
             $page_id = (int) ($request['page_id'] ?? 0);
             $problem = ($page_id > 0) ? pg_design_ai_page_problem($page_id) : '';
+            $list = ($page_id > 0) ? pg_design_ai_requests_page($page_id, 10, (int) $user['id']) : array('requests' => array(), 'more' => false);
 
             return array(
                 'status'   => 'success',
@@ -5232,7 +5274,9 @@ function pg_design_ai_panel($sub, $request, $user)
                 'agents'   => array_values(pg_design_ai_agents(false, $user)),
                 'page_ok'  => ($page_id > 0) && ($problem === ''),
                 'problem'  => ($page_id <= 0) ? lang('Save the page once before asking an assistant to change it.') : (($problem !== '') ? pg_design_ai_page_problem_text($problem) : ''),
-                'requests' => ($page_id > 0) ? pg_design_ai_requests_for_page($page_id, 10, (int) $user['id']) : array(),
+                'requests' => $list['requests'],
+                // Older requests are left: the list's "Show earlier" row.
+                'more'     => $list['more'],
                 'usage'    => pg_design_ai_usage(),
                 // "New conversation" marks: the tab draws a separator row.
                 'marks'    => pg_design_ai_talk_marks($page_id),
@@ -5312,6 +5356,20 @@ function pg_design_ai_panel($sub, $request, $user)
             $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0));
 
             return $state['ok'] ? array('status' => 'success', 'request' => $state['request'], 'usage' => pg_design_ai_usage()) : $error($state['error']);
+
+        // "Show earlier" under the list's oldest card: the 10 requests
+        // asked before it, and whether more are left.
+        case 'ai_earlier':
+            $page_id = (int) ($request['page_id'] ?? 0);
+            $before = (int) ($request['before'] ?? 0);
+
+            if ($page_id <= 0 || $before <= 0) {
+                return $error(lang('The request was not found.'));
+            }
+
+            $list = pg_design_ai_requests_page($page_id, 10, (int) $user['id'], $before);
+
+            return array('status' => 'success', 'requests' => $list['requests'], 'more' => $list['more']);
 
         // "New conversation" on the Context row: the page's next request
         // is told nothing from before it.
@@ -7677,6 +7735,9 @@ function pg_design_ai_editor_config($user)
             'compress'         => lang('Compress'),
             'new_conversation'    => lang('New conversation'),
             'new_conversation_at' => lang('New conversation · {time}'),
+            // The list's row under its oldest card, while older requests
+            // are left.
+            'show_earlier'        => lang('Show earlier'),
             'summarised'       => lang('Older steps were summarised'),
             'usage_hint'       => lang('Context and allowance'),
             'usage_sub'        => lang('Licence allowance'),

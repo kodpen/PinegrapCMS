@@ -21,7 +21,7 @@ description: The Studio Assistant remembers the page's conversation (#15123): 6 
 ## What does "New conversation" do?
 - A text button after "Compress" on the opened Context row (`designer_ai.js`), shown when the page has a request after the last mark. Anyone who may ask on the page may press it (`pg_design_ai_talk_mark()`, sub `ai_new_conversation`).
 - It keeps a mark `{after, at, by}` in `data/design_ai/page-<page id>.json`, beside the work files; after is the newest request id of the site, so the next request is told nothing up to it. No table or column; at most 20 marks a page; pressed twice with no request between is one mark.
-- The cards stay. `ai_state` sends `marks`; the list draws "New conversation · <time>" as a separator row above the first card asked after a mark (several in one gap are one row; one older than every shown card is left out). The Context row reads 0 % until the next request.
+- The cards stay. `ai_state` sends `marks`; the list draws "New conversation · <time>" as a separator row above the first card asked after a mark (several in one gap are one row; one older than every shown card waits until "Show earlier" loads the cards around it, `assistant-tab-show-earlier.md`). The Context row reads 0 % until the next request.
 
 ## Where are the tests?
 - `tests/designer_ai_work_test.php` (turns, limit, marks, what belongs), `tests/designer_ai_context_test.php` (the meter's kind).

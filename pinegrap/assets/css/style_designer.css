@@ -8607,6 +8607,11 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 /* "New conversation · time": the cards above it are no longer told. */
 .sd-ai-sep { margin: .7rem 0 .2rem; }
 .sd-ai-sep::before, .sd-ai-sep::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--sd-border-strong); }
+/* "Show earlier" above the oldest card: a quiet row, the link muted until hovered. */
+.sd-ai-earlier { margin: 0 0 .45rem; }
+.sd-ai-earlier .sd-ai-link { display: inline-flex; align-items: center; gap: 4px; color: var(--sd-text-muted); text-decoration: none; }
+.sd-ai-earlier .sd-ai-link:hover, .sd-ai-earlier .sd-ai-link:focus-visible { color: var(--sd-text); text-decoration: underline; }
+.sd-ai-earlier .sd-ai-link:disabled { opacity: .6; cursor: default; }
 
 /* The ring beside Send: the highest of Today, This month and Context. */
 .sd-ai-ring-wrap { flex: none; }
