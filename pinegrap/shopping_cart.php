@@ -236,6 +236,7 @@ $query =
         order_items.id,
         order_items.product_id,
         order_items.quantity,
+        order_items.price,
         products.name,
         products.short_description,
         products.required_product,
@@ -291,8 +292,9 @@ foreach ($order_items as $order_item) {
         $donation_amount = pg_parse_amount($_POST['donations'][$order_item['id']]);
         
         // Minor units: the cart's own currency in a market's cart, else
-        // the visitor's display currency divided back into base.
-        $donation_amount = pg_market_cart_typed_minor($donation_amount);
+        // the visitor's display currency divided back into base; the figure
+        // the box was filled with keeps the stored amount.
+        $donation_amount = pg_market_cart_typed_minor($donation_amount, $order_item['price']);
         
         // if donation is less than or equal to 0, then remove order item from order
         if ($donation_amount <= 0) {

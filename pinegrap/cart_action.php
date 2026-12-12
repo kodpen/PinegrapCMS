@@ -143,17 +143,18 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         // it keeps its amount instead.
         if (!is_string($raw)) continue;
         // Anti-tamper: the row must belong to THIS session's order.
-        $owns = (int)db_value("SELECT id FROM order_items
-                               WHERE id = '$iid' AND order_id = '$oid' LIMIT 1");
-        if ($owns !== $iid) continue;
+        $owns = db_item("SELECT id, price FROM order_items
+                         WHERE id = '$iid' AND order_id = '$oid' LIMIT 1");
+        if (!$owns || ((int)$owns['id'] !== $iid)) continue;
 
         // "1.250,00" / "1,250.00" / "1250,5" all arrive depending on how the
         // visitor types; the site language settles "1.250" vs "1,250".
         $amount = pg_parse_amount($raw);
 
         // The cart's own currency in a market's cart, else the visitor's
-        // display currency divided back into base, rounded (never cut).
-        $cents = pg_market_cart_typed_minor($amount);
+        // display currency divided back into base, rounded (never cut); the
+        // figure the box was filled with keeps the stored amount.
+        $cents = pg_market_cart_typed_minor($amount, $owns['price']);
 
         if ($cents <= 0) {
             if (function_exists('remove_order_item')) {
