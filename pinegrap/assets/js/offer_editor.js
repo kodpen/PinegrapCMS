@@ -395,7 +395,7 @@
                 });
                 ms += '</select>';
                 cols = '<div class="col-12 sm:col-7 lg:col-4 2xl:col-3">' + ms + '</div>' +
-                    '<div class="col-auto fg-secondary small' + (c.mode === 'no_orders' ? ' d-none' : '') + '" data-days-label>' + esc(L.atLeast) + '</div>' +
+                    '<div class="col-auto fg-secondary small' + (c.mode === 'no_orders' ? ' d-none' : '') + '" data-days-label>' + esc(L.inTheLast) + '</div>' +
                     '<div class="col-3 sm:col-2 lg:col-1' + (c.mode === 'no_orders' ? ' d-none' : '') + '" data-days-input>' +
                     '<input type="text" class="form-control form-control-sm text-center" inputmode="numeric" value="' + esc(c.days || '') + '" aria-label="' + esc(L.days) + '" data-on="cond-days" data-index="' + i + '">' +
                     '</div>' +

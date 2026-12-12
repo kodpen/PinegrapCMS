@@ -144,6 +144,7 @@ $editor = array(
         'enterDays'              => lang('Please enter a number of days of at least 1.'),
         'maxDays'                => lang('Please enter at most 3650 days.'),
         'atLeast'                => lang('at least'),
+        'inTheLast'              => lang('in the last'),
         'pieces'                 => lang('pcs'),
         'quantity'               => lang('quantity'),
         'discount'               => lang('discount'),
