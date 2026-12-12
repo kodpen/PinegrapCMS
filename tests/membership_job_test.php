@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
+
 function _membership_job_source()
 {
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/membership_job.php');
@@ -95,4 +97,29 @@ function test_membership_warning_page_renders_without_a_request()
 
 	pg_assert_true($guard !== false, 'the job defines REQUEST_URL when no request did');
 	pg_assert_true(($guard !== false) && ($render !== false) && ($guard < $render), 'before the warning page is rendered');
+}
+
+function test_membership_warning_page_binned_counts_as_no_page()
+{
+	// A page in the Recycle Bin counts as no page, as a deleted one does.
+	pg_assert_same('binned', pg_membership_warning_page_state(12, true, true), 'a binned page');
+	pg_assert_same('missing', pg_membership_warning_page_state(12, false, false), 'a deleted page');
+	pg_assert_same('missing', pg_membership_warning_page_state(0, false, false), 'no page chosen');
+	pg_assert_same('ok', pg_membership_warning_page_state(12, true, false), 'a live page');
+}
+
+function test_membership_warning_job_skips_a_binned_page()
+{
+	$source = _membership_job_source();
+
+	$state = strpos($source, 'pg_membership_warning_page_state(');
+	$binned = strpos($source, 'pg_recycle_page_binned(');
+	$select = strpos($source, 'SELECT\n                id,\n                email_address');
+	$log = strpos($source, "lang('The membership expiration warning e-mail page is in the Recycle Bin, so no warning was sent.')");
+	$group = strpos($source, 'SELECT id FROM contact_groups WHERE id = ?');
+
+	pg_assert_true(($state !== false) && ($binned !== false), 'the job asks whether the page is binned');
+	pg_assert_true(($select === false) || ($state < $select), 'before members are read');
+	pg_assert_true(($log !== false) && ($log < $group), 'a binned page is written to the Site Log');
+	pg_assert_true(strpos($source, "if (\$warning_page_state === 'ok') {") !== false, 'members are warned and marked only for a live page');
 }
