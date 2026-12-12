@@ -45,6 +45,23 @@ function test_look_examples_classes_are_rules_and_drawn()
 	}
 }
 
+function test_look_examples_drawer_opens_both_shapes()
+{
+	foreach (array('light', 'dark', 'phone') as $pane) {
+		$drawer = array_column(pg_look_examples($pane), 'html', 'id')['drawer'];
+
+		foreach (array('end', 'bottom') as $shape) {
+			$id = $pane . '_look_drawer_' . $shape;
+			pg_assert_contains('<dialog class="drawer drawer-' . $shape, $drawer, $pane . ': a real drawer from the ' . $shape);
+			pg_assert_contains('id="' . $id . '"', $drawer, $pane . ': its id');
+			pg_assert_contains('data-bs-toggle="drawer" data-bs-target="#' . $id . '"', $drawer, $pane . ': a button opens it');
+		}
+
+		pg_assert_true(substr_count($drawer, 'data-bs-dismiss="drawer"') >= 4, $pane . ': the close button and the foot close each drawer');
+		pg_assert_true(strpos($drawer, 'style=') === false, $pane . ': no inline width, the default draws it');
+	}
+}
+
 function test_look_examples_panes_keep_ids_apart()
 {
 	$light = pg_look_examples_pane('light');
@@ -179,7 +196,7 @@ function test_look_examples_phone_pane()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/design_examples.php');
 
 	preg_match_all('/<h3 class="pg-title-status" id="pg_look_phone_([^"]+)"/', $pane, $drawn);
-	pg_assert_same(array('round', 'pattern-settings', 'pattern-form', 'pattern-doc-head', 'pattern-choice', 'pattern-stepline'), $drawn[1], 'the phone pane draws the marked parts and patterns, in their order');
+	pg_assert_same(array('drawer', 'round', 'pattern-settings', 'pattern-form', 'pattern-doc-head', 'pattern-choice', 'pattern-stepline'), $drawn[1], 'the phone pane draws the marked parts and patterns, in their order');
 	preg_match_all('/\sid="([^"]+)"/', $pane, $ids);
 	pg_assert_same(count($ids[1]), count(array_unique($ids[1])), 'no id twice in the phone pane');
 	pg_assert_contains('<iframe class="pg-look-phone-frame" src="design_examples.php?phone=1" width="390"', pg_look_examples_phone_frame(), 'the frame is a phone\'s width');

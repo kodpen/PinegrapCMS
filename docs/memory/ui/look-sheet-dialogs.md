@@ -20,7 +20,7 @@ description: Look A's dialogs and drawers (#8860): the scrim, the three dialog w
 - Right a pane: the dialog's head, groups of settings rows in cards (radius 14; a row: 34 px tile, title 14/550, a line of 13 px, the control at the right: switch, a 32 px select, a small quiet button, a segmented control), and a foot with a line: an amber pill counting unsaved changes, "Undo" (ghost), "Save" (filled).
 
 ## What does a drawer look like?
-- 430 px, radius 20, the card's gradient and the large shadow; head 16 12 6 20 with the title 17/650 and icon buttons. The bell's drawer is one (`bell-drawer.html`).
+- 12 px off the screen's edge on every side it does not come from (8 under 576 px), radius 20 on all four corners, the card's gradient, a 1 px line all round and the sheet's shadow; head 16 12 6 20 with the title 17/650 (`.pg-title-section`) and icon buttons, body 10 20 14, foot 14 20 under a line. Every `.drawer` gets this by default: `panel-drawer-default.md`. The bell's drawer is one (`bell-drawer.html`).
 - Sections with a 12/550 name, a count pill beside it and a link at its right end, separated by a line; padding 14 20.
 - A member row: a 32 px face, name 14/550 with a small badge, a line of 12.5 px under it, the last seen at the right in 12 px. A person's face is round with the presence dot; an agent's is a square of radius 10 in its tone with its icon and carries the "Agent" badge (#8880). Seen lately: a teal dot before the words; not seen for too long: an amber status pill.
 - The channel head's faces: 22 px, people first, a gap, then agents as squares; one count for both.
