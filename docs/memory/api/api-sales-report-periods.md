@@ -6,6 +6,10 @@ description: GET /reports/sales: periods are site days and months by site.timezo
 ## What does GET /reports/sales add up?
 - `api_reports_sales()` (`includes/api/resources/reports.php`): complete and exported orders (or the one `status` asked for) between `from` and `to`, grouped by day or month of the site's zone. Only periods that hold orders are rows; empty days are not filled in.
 - `api_reports_sales_tally($rows, $max)` builds `periods` and `totals` from the grouped rows; `totals` is the sum of the periods.
+- Figures (`api_reports_sales_figures()`): subtotal, discount, tax, shipping, gift_card_discount, surcharge, installment_charges, total; a period's figures make its total (subtotal - discount + tax + shipping - gift card + surcharge + installment). Before #15148 the gift card and the installment charge were missing, so an order with either did not add up.
+
+## How is a cart summed (status=incomplete)?
+- A cart has no orders.* figures until it is placed, so reading them counted every abandoned basket 0. Now `api_reports_sales_cart_joins()` sums its active lines (subtotal, tax) and its recipients' `shipping_cost` (a recipient only while it holds an active line), as the Order Report does (`commerce/order-report-screen.md`); discount is `orders.discount`, the gift card and charges 0. PR #15148.
 
 ## How is an order's day found?
 - The session's `time_zone` is `date('P')`, the offset of the moment of the request (`init.php`), so `FROM_UNIXTIME()` put every order of a window at today's offset: asked in winter, a Berlin order at 00:30 on 31 March (summer, 22:30 UTC) fell on 30 March, and a window across a clock change could count a period too many against the limit (issue #3411).

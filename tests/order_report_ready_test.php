@@ -316,3 +316,20 @@ function test_order_report_screen_strip_days_and_save()
 	pg_assert_contains("\$output_hidden_id_field = \$liveform->output_field(array('type'=>'hidden', 'name'=>'id', 'value'=>\$_GET['id']));", $source, 'the id is posted only for a saved report');
 	pg_assert_contains("if (\$liveform->field_in_session('id') == false) {\n            \$query =\n                \"INSERT INTO order_reports (", $source, 'without an id a Save inserts a new report');
 }
+
+// A new report saved keeps the period that was on screen: the new report's
+// range sits under index 0 and the saved one is read under its id, so the
+// "results appear below" after Save were of the default 31 days, not of the
+// ready report's days or the range the arrows had reached.
+function test_order_report_saved_range_keeps_the_period_on_screen()
+{
+	$range = array('start_month' => '12', 'start_day' => '06', 'start_year' => '2026', 'stop_month' => '12', 'stop_day' => '12', 'stop_year' => '2026');
+
+	pg_assert_same(array(0 => $range, 41 => $range), pg_order_report_saved_range(array(0 => $range), 41), 'carried to the new id');
+	pg_assert_same(array(), pg_order_report_saved_range(array(), 41), 'nothing on screen, nothing carried');
+	pg_assert_same(array(0 => $range), pg_order_report_saved_range(array(0 => $range), 0), 'no id, nothing changes');
+	pg_assert_same(array(), pg_order_report_saved_range(null, 41), 'no session yet');
+
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order_report.php');
+	pg_assert_true(strpos($src, "\$_SESSION['software']['ecommerce']['view_order_report'] = pg_order_report_saved_range(\$_SESSION['software']['ecommerce']['view_order_report'] ?? array(), \$id);") !== false, 'the screen carries it on create');
+}

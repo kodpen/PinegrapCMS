@@ -1649,6 +1649,9 @@ if (!$_POST) {
             
             $id = mysqli_insert_id(db::$con);
             $query_string_id = '?id=' . $id;
+
+            // The saved report opens on the period that was on screen.
+            $_SESSION['software']['ecommerce']['view_order_report'] = pg_order_report_saved_range($_SESSION['software']['ecommerce']['view_order_report'] ?? array(), $id);
             
         // else the user is updating an existing order report, so update order report record
         } else {

@@ -42,7 +42,8 @@ function api_reports_test_sales_rows($count)
 		$rows[] = array(
 			'period' => date('Y-m-d', strtotime('2015-01-01 12:00:00') + ($day * 86400)),
 			'orders' => '1', 'subtotal' => '100', 'discount' => '0', 'tax' => '18',
-			'shipping' => '0', 'surcharge' => '0', 'total' => '100',
+			'shipping' => '0', 'gift_card_discount' => '0', 'surcharge' => '0',
+			'installment_charges' => '0', 'total' => '100',
 		);
 	}
 
@@ -108,7 +109,63 @@ function test_api_reports_sales_tally_adds_up_every_period()
 	pg_assert_same($max * 100, $tally['totals']['total'], 'every order added up');
 	pg_assert_same($max * 18, $tally['totals']['tax'], 'tax too');
 	pg_assert_same(array('period' => '2015-01-01', 'orders' => 1, 'subtotal' => 100, 'discount' => 0,
-		'tax' => 18, 'shipping' => 0, 'surcharge' => 0, 'total' => 100), $tally['periods'][0], 'one period');
+		'tax' => 18, 'shipping' => 0, 'gift_card_discount' => 0, 'surcharge' => 0,
+		'installment_charges' => 0, 'total' => 100), $tally['periods'][0], 'one period');
+}
+
+// A period's figures add up to its total: the gift card and the installment
+// charge are in orders.total, so leaving them out made subtotal - discount +
+// tax + shipping + surcharge miss the total of an order that had either.
+function test_api_reports_sales_figures_add_up_to_the_total()
+{
+	$tally = api_reports_sales_tally(array(array(
+		'period' => '2026-12-01', 'orders' => '1', 'subtotal' => '10000', 'discount' => '500',
+		'tax' => '1800', 'shipping' => '700', 'gift_card_discount' => '2000', 'surcharge' => '150',
+		'installment_charges' => '300', 'total' => '10450',
+	)), api_reports_sales_max_periods());
+
+	$period = $tally['periods'][0];
+
+	pg_assert_same(2000, $period['gift_card_discount'], 'gift card');
+	pg_assert_same(300, $period['installment_charges'], 'installment charge');
+	pg_assert_same($period['total'], $period['subtotal'] - $period['discount'] + $period['tax'] + $period['shipping']
+		- $period['gift_card_discount'] + $period['surcharge'] + $period['installment_charges'], 'the figures make the total');
+	pg_assert_same(2000, $tally['totals']['gift_card_discount'], 'in the totals too');
+
+	$schema = api_sales_report_schema();
+
+	pg_assert_same('integer', $schema['totals']['installment_charges'] ?? null, 'declared');
+}
+
+// A placed order is read from its own figures; a cart (status=incomplete)
+// has none until it is placed, so its money comes from its active lines and
+// its recipients' shipping, as the Order Report sums a cart: read from
+// orders.total, every abandoned basket counted 0.
+function test_api_reports_sales_cart_figures_come_from_its_lines()
+{
+	$placed = api_reports_sales_figures(false);
+
+	pg_assert_same('orders.total', $placed['total'], 'placed: its own total');
+	pg_assert_same('orders.gift_card_discount', $placed['gift_card_discount'], 'placed: its gift card');
+
+	$cart = api_reports_sales_figures(true);
+
+	pg_assert_same('COALESCE(cart_lines.subtotal, 0)', $cart['subtotal'], 'cart: its lines');
+	pg_assert_same('COALESCE(cart_lines.tax, 0)', $cart['tax'], 'cart: its lines\' tax');
+	pg_assert_same('COALESCE(cart_ships.shipping, 0)', $cart['shipping'], 'cart: its recipients\' shipping');
+	pg_assert_same('orders.discount', $cart['discount'], 'cart: a discount written when sent to pay');
+	pg_assert_same('0', $cart['gift_card_discount'], 'cart: no gift card yet');
+	pg_assert_same('(COALESCE(cart_lines.subtotal, 0) - orders.discount + COALESCE(cart_lines.tax, 0) + COALESCE(cart_ships.shipping, 0))', $cart['total'], 'cart: total of its figures');
+	pg_assert_same(array_keys($placed), array_keys($cart), 'the same figures');
+
+	$joins = api_reports_sales_cart_joins(100, 200, ' AND (cart_items.saved_for_later = 0)');
+
+	pg_assert_true(strpos($joins, 'LEFT JOIN (SELECT cart_items.order_id') !== false, 'the lines summed per cart');
+	pg_assert_true(strpos($joins, ') AS cart_lines ON cart_lines.order_id = orders.id') !== false, 'joined to its order');
+	pg_assert_true(strpos($joins, ') AS cart_ships ON cart_ships.order_id = orders.id') !== false, 'the recipients joined');
+	pg_assert_same(2, substr_count($joins, "(cart_orders.status = 'incomplete') AND (cart_orders.order_date >= 100) AND (cart_orders.order_date <= 200)"), 'only the window\'s carts are summed');
+	pg_assert_same(2, substr_count($joins, ' AND (cart_items.saved_for_later = 0)'), 'a line saved for later counts nowhere');
+	pg_assert_true(strpos($joins, 'cart_items.ship_to_id = cart_recipients.id') !== false, 'a recipient with an active line');
 }
 
 // One period more than an answer carries is refused, not cut: cut at 400,
