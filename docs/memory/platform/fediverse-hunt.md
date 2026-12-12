@@ -15,6 +15,3 @@ module: activitypub_moderation, activitypub_outbox, activitypub_settings
 - Settings › Fediverse save: handle checks, the block value check before the save, Lift the block, Try again's notice, Look me up's verdicts; the list rows escape every remote value.
 - `GET /fediverse/followers` and `/deliveries`: paging, the state filter (an enum in the schema, escaped).
 - WAF: `ap_inbox.php` in the API scripts and its own `ap_inbox` bucket.
-
-## What was left?
-- The personal data export of a Fediverse account lists its comments only, not its follower row or reactions: a new export section, bug #15114.

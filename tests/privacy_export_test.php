@@ -28,7 +28,7 @@ function test_privacy_export_sections_are_pinned()
 			'user', 'sessions', 'two_step', 'identities', 'passkeys', 'push_subscriptions', 'site_push',
 			'contact', 'contact_groups', 'address_book',
 			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'refunds', 'gift_cards', 'event_tickets', 'cart_quotes',
-			'form_submissions', 'signatures', 'applications', 'comments', 'prototype_reviews', 'watchers', 'wishlist', 'stock_notify', 'customer_rhythm', 'bookings', 'feedback', 'volunteers', 'volunteer_documents', 'volunteer_hours', 'queue', 'courses', 'journey_visits', 'journey', 'interest_score', 'journey_browsers', 'campaigns', 'consents', 'ad_conversions',
+			'form_submissions', 'signatures', 'applications', 'comments', 'fediverse', 'prototype_reviews', 'watchers', 'wishlist', 'stock_notify', 'customer_rhythm', 'bookings', 'feedback', 'volunteers', 'volunteer_documents', 'volunteer_hours', 'queue', 'courses', 'journey_visits', 'journey', 'interest_score', 'journey_browsers', 'campaigns', 'consents', 'ad_conversions',
 			'mail', 'mail_bounces', 'sms', 'whatsapp', 'whatsapp_received', 'chats', 'support_requests', 'erp_accounts', 'erp_documents', 'workspace',
 			'privacy_requests',
 		),
@@ -428,6 +428,34 @@ function test_privacy_export_requests_sql()
 	foreach (array('assigned_user_id', 'created_by', 'verified_at', 'reminded') as $column) {
 		pg_assert_false(strpos($sql, $column) !== false, 'staff column ' . $column . ' not read');
 	}
+}
+
+// A Fediverse account's follower row and reactions are read by its actor
+// address, each row marked by kind; the follower row's inboxes are not read,
+// and nothing is read without an actor.
+function test_privacy_export_fediverse_sql()
+{
+	pg_assert_same(array('followers' => '', 'reactions' => ''), pg_privacy_export_fediverse_sql(array()), 'no actor');
+	pg_assert_same(array('followers' => '', 'reactions' => ''), pg_privacy_export_fediverse_sql(array('')), 'an empty actor');
+
+	$sql = pg_privacy_export_fediverse_sql(array('https://social.example/users/ana', 'https://social.example/users/ana'));
+	$in = "`actor_id` IN ('https://social.example/users/ana')";
+
+	pg_assert_contains('FROM ap_followers WHERE ' . $in, $sql['followers'], 'follower row by actor');
+	pg_assert_contains("'follow' AS kind", $sql['followers'], 'follower row marked');
+
+	foreach (array('name', 'avatar', 'followed_at') as $column) {
+		pg_assert_contains($column, $sql['followers'], 'reads ' . $column);
+	}
+
+	pg_assert_false(strpos($sql['followers'], 'inbox') !== false, 'inboxes not read');
+	pg_assert_contains('FROM ap_reactions WHERE ' . $in, $sql['reactions'], 'reactions by actor');
+
+	foreach (array('kind', 'object_id', 'activity_id', 'created_at') as $column) {
+		pg_assert_contains($column, $sql['reactions'], 'reads ' . $column);
+	}
+
+	pg_assert_contains("\\'", pg_privacy_export_fediverse_sql(array("https://x.example/u/o'n"))['followers'], 'escaped');
 }
 
 // A person whose only record is a privacy request is found: the pack counts
