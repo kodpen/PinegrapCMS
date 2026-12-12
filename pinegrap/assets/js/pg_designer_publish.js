@@ -204,7 +204,8 @@ var PgDesignerPublish = (function () {
     // Where the save left each page, from the reply's `pages` ({ key,
     // draft }): `live` on the site, `draft` off it, `kept` not saved - held
     // back by the sheet, or held by another user (no state in the reply).
-    // Names in the rows' order; a page the reply does not name is left out.
+    // Names in the rows' order; a page the reply does not name, and a page
+    // on the site that did not change (sent as unchanged), are left out.
     // `versions`: key => 'live' for a new version its bundle published (the
     // page it replaced is listed once, as on the site, under its name),
     // 'draft' for one that stays a draft or 'kept' for one the save did not
@@ -233,6 +234,9 @@ var PgDesignerPublish = (function () {
             }
             var m = got[r.key];
             if (!m) return;
+            // A page on the site that did not change is sent as unchanged and
+            // written nowhere; the reply still names it, with its state.
+            if (!going(r)) return;
             if (held[r.key] || typeof m.draft === 'undefined') out.kept.push(r.name);
             else {
                 out[m.draft ? 'draft' : 'live'].push(r.name);

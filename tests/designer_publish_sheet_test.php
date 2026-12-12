@@ -185,10 +185,10 @@ function test_designer_publish_sheet_outcome()
 	}
 
 	pg_assert_same(array(
-		'live'  => array('Home', 'New'),
+		'live'  => array('New'),
 		'draft' => array('Spring', 'Variant'),
 		'kept'  => array('About', 'Team'),
-		'views' => array(array('key' => 'a', 'id' => 0), array('key' => 'c', 'id' => 0)),
+		'views' => array(array('key' => 'c', 'id' => 0)),
 	), $got, 'the pages grouped by where the save left them');
 
 	$none = designer_publish_sheet_test_eval('PgDesignerPublish.outcome(rows, null, null)');
@@ -196,6 +196,25 @@ function test_designer_publish_sheet_outcome()
 
 	$fresh = designer_publish_sheet_test_eval('PgDesignerPublish.outcome(rows, [{ key: "c", page_id: 41, draft: 0 }], [])');
 	pg_assert_same(array(array('key' => 'c', 'id' => 41)), $fresh['views'], 'a new page is found by the id the reply gave it');
+}
+
+// The reply names every page of the design, the unchanged ones too (sent as
+// `unchanged`, written nowhere): one changed page of many is the result's
+// one page, with "View page", not a list of every page as on the site now.
+function test_designer_publish_sheet_outcome_leaves_out_unchanged()
+{
+	$got = designer_publish_sheet_test_eval('PgDesignerPublish.outcome(['
+		. '{ key: "p1", name: "Home", state: "live", changed: false, home: true },'
+		. '{ key: "p2", name: "About", state: "live", changed: true },'
+		. '{ key: "p3", name: "Team", state: "live", changed: false }'
+		. '], [{ key: "p1", page_id: 1, draft: 0 }, { key: "p2", page_id: 2, draft: 0 }, { key: "p3", page_id: 3, draft: 0 }], [])');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('live' => array('About'), 'draft' => array(), 'kept' => array(), 'views' => array(array('key' => 'p2', 'id' => 2))),
+		$got, 'only the page the save put on the site is listed');
 }
 
 // The sheet stays open during the save: its button shows progress, the
@@ -330,7 +349,7 @@ function test_designer_publish_sheet_version_row()
 function test_designer_publish_sheet_version_outcome()
 {
 	$got = designer_publish_sheet_test_eval('(function () {'
-		. 'var v = [{ key: "p12", name: "About", state: "live" }, { key: "p13", name: "Team", state: "live" }, { key: "c", name: "New", state: "draft" },'
+		. 'var v = [{ key: "p12", name: "About", state: "live", changed: true }, { key: "p13", name: "Team", state: "live", changed: true }, { key: "c", name: "New", state: "draft" },'
 		. '{ key: "v", name: "about-copy", state: "version", replaces: "About", replacesKey: "p12" },'
 		. '{ key: "w", name: "team-copy", state: "version", replaces: "Team", replacesKey: "p13" }];'
 		. 'return PgDesignerPublish.outcome(v, [{ key: "p12", draft: 0 }, { key: "p13", draft: 0 }, { key: "c", draft: 0 }, { key: "v", draft: 1 }, { key: "w", draft: 1 }], [], { v: "live", w: "draft" });'
