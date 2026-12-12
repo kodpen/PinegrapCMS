@@ -4275,6 +4275,9 @@ function ws_handle_action($action, $request)
                 'ai'         => !empty($asked['ai']) || !empty($asked['models']),
                 'agent'      => !empty($asked['agent']),
                 'message_id' => $result['message_id'],
+                // The copy kept, for a caller that tags it elsewhere (a
+                // task's cover from the file manager).
+                'file_id'    => (int) ($result['file_id'] ?? 0),
                 'file_group' => (int) ($result['file_group'] ?? 0),
                 'channel'    => array('id' => (int) $channel['id'], 'name' => (string) $channel['name']),
                 'url'        => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $result['message_id'],
