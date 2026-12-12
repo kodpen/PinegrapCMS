@@ -10,7 +10,9 @@
  * site and writes the design in one save, holding back the unticked pages
  * on the site that changed (they stay unsaved in the editor). The foot's
  * "More" menu holds the two "take off the site" actions and "Save as a new
- * version".
+ * version". A page's "{n} suggestions" opens the window's second view: Back,
+ * the page's name and its counting line, the Publish check's findings in a
+ * segmented row of groups, the main button still in the foot.
  *
  * The editor (style_designer.js) owns the pages and the save; it opens the
  * sheet with a bridge:
@@ -31,8 +33,10 @@
  *                          and calls done(key, summary) for each, the
  *                          summary of PgPublishFindings.summary(), or
  *                          { state: 'failed' } when the check did not run
- *   findings(key, retry)   the element listing a checked page's findings,
- *                          drawn under its row; retry() checks it again
+ *   findings(key, retry, opts)
+ *                          the element listing a checked page's findings,
+ *                          the sheet's second view; retry() checks it
+ *                          again; opts.all lists every group
  *   version                optional, a live page's new version:
  *                          label(key) the foot button's text, run(key) its
  *                          press, publish(key, replace, done) publishes a
@@ -271,6 +275,18 @@ var PgDesignerPublish = (function () {
         return { kind: 'none', text: 'result-failed', n: 0 };
     }
 
+    // The suggestions view's counting line from a page's summary: its
+    // data-sdp-text key and the counts it names (`n` to look at, `b`
+    // blocking).
+    function sugCount(sum) {
+        if (!sum || sum.state === 'failed') return { text: 'result-failed', n: 0, b: 0 };
+        var b = sum.block || 0;
+        var n = sum.look || 0;
+        if (b) return { text: n ? 'sug-block' : 'result-block', n: n ? n : b, b: b };
+        if (n) return { text: n === 1 ? 'sug-1' : 'sug-n', n: n, b: 0 };
+        return { text: 'sug-none', n: 0, b: 0 };
+    }
+
     var bridge = null;
     var current = [];   // the rows read when the sheet opened
     var checked = {};
@@ -278,7 +294,7 @@ var PgDesignerPublish = (function () {
     var saving = false;
     var results = {};   // the Publish check: key => summary
     var pending = {};   // key => true while the page is checked
-    var openKey = '';   // the row whose findings are shown
+    var openKey = '';   // the page whose suggestions are the second view
     var unfold = false; // the unchanged pages are listed
     var round = 0;      // answers of an earlier opening are dropped
     // The new versions published after the save: { todo, replace, done,
@@ -434,19 +450,19 @@ var PgDesignerPublish = (function () {
         return item;
     }
 
-    // The button that opens a page's findings under its row.
+    // The button that opens a page's suggestions as the sheet's second
+    // view.
     function toggleEl(r, cls, label) {
-        var b = node('button', cls + (openKey === r.key ? ' is-open' : ''), label);
+        var b = node('button', cls, label);
         b.type = 'button';
-        b.setAttribute('aria-expanded', openKey === r.key ? 'true' : 'false');
         b.setAttribute('data-sdp-result-key', r.key);
-        b.appendChild(icon(openKey === r.key ? 'bi-chevron-down' : 'bi-chevron-right'));
+        b.appendChild(icon('bi-chevron-right'));
         b.addEventListener('click', function (e) {
             e.preventDefault();
-            openKey = (openKey === r.key) ? '' : r.key;
+            openKey = r.key;
             draw();
-            var again = el() && el().querySelector('[data-sdp-result-key="' + r.key + '"]');
-            if (again) again.focus();
+            var back = el() && el().querySelector('.sd-publish-head [data-sdp-act="back"]');
+            if (back) back.focus();
         });
         return b;
     }
@@ -460,7 +476,7 @@ var PgDesignerPublish = (function () {
             delete results[r.key];
             ask([r.key]);
             draw();
-        });
+        }, { all: true });
         var card = box ? box.querySelector('.sd-pc-finding.is-block') : null;
         if (!card) return null;
         var t = card.querySelector('.sd-pc-text');
@@ -470,7 +486,7 @@ var PgDesignerPublish = (function () {
 
     // The result on a checked row's second line: "Checking…" while it
     // runs; "Ready to publish" and a quiet "{n} suggestions" that opens
-    // the findings under the row; "{n} blocking" with the first finding's
+    // the suggestions view; "{n} blocking" with the first finding's
     // sentence and its button, or "See them" for more than one; "Not
     // checked".
     function resultEls(r) {
@@ -514,19 +530,46 @@ var PgDesignerPublish = (function () {
         return [toggleEl(r, 'sd-publish-sug', label)];
     }
 
-    // The findings of the open row, drawn by the check.
-    function findingsEl(r) {
-        if (openKey !== r.key || !has(results, r.key) || !bridge || typeof bridge.findings !== 'function') return null;
-        var box = bridge.findings(r.key, function () {
-            delete results[r.key];
-            ask([r.key]);
+    // Whether the sheet shows a page's suggestions (its second view).
+    function sugOpen() {
+        return !!openKey && has(results, openKey) && !vrun
+            && !!bridge && typeof bridge.findings === 'function'
+            && current.some(function (r) { return r.key === openKey; });
+    }
+
+    // The second view's body: the check's findings of the open page.
+    function drawSug(list) {
+        var box = bridge.findings(openKey, function () {
+            delete results[openKey];
+            ask([openKey]);
             draw();
         });
-        if (!box) return null;
-        var wrap = document.createElement('div');
-        wrap.className = 'sd-publish-findings';
+        if (!box) return false;
+        var wrap = node('div', 'sd-publish-findings');
         wrap.appendChild(box);
-        return wrap;
+        list.appendChild(wrap);
+        return true;
+    }
+
+    // The head, the set-up blocks and the foot for the pick view or the
+    // suggestions view (`sug`): Back, the page's name, no tile, no "More".
+    function paintView(sug) {
+        var root = el();
+        if (!root) return;
+        root.classList.toggle('is-sug', sug);
+        root.querySelectorAll('[data-sdp-sug]').forEach(function (n) { n.classList.toggle('d-none', !sug); });
+        var tile = root.querySelector('[data-sdp-tile]');
+        if (tile) tile.classList.toggle('d-none', sug);
+        var title = root.querySelector('[data-sdp-title]');
+        if (title) {
+            var name = '';
+            if (sug) current.forEach(function (r) { if (r.key === openKey) name = r.name; });
+            title.textContent = sug ? name : text('title');
+        }
+        ['[data-sdp-setup="pick"]', '[data-sdp-replace]'].forEach(function (sel) {
+            var n = root.querySelector(sel);
+            if (n) n.classList.toggle('d-none', sug);
+        });
     }
 
     // The reason asked under a held or blocking row published anyway.
@@ -645,7 +688,11 @@ var PgDesignerPublish = (function () {
         // The head's line that counts: what changed, what goes, what a
         // blocking finding holds back.
         var cnt = root.querySelector('[data-sdp-count]');
-        if (cnt) {
+        var sug = sugOpen();
+        if (cnt && sug) {
+            var sc = sugCount(results[openKey]);
+            cnt.textContent = text(sc.text).replace('{n}', String(sc.n)).replace('{b}', String(sc.b));
+        } else if (cnt) {
             var goN = rows.filter(going).length;
             var heldN = rows.filter(function (r) { return going(r) && has(checkState().blocked, r.key) && !has(anyway, r.key); }).length;
             cnt.textContent = !goN ? text('count-none')
@@ -660,7 +707,7 @@ var PgDesignerPublish = (function () {
             if (wt) wt.textContent = text('checking-n').replace('{n}', String(busyN));
         }
         var note = root.querySelector('[data-sdp-hold-note]');
-        if (note) note.classList.toggle('d-none', !p.hold.length);
+        if (note) note.classList.toggle('d-none', !p.hold.length || sug);
         var active = null;
         rows.forEach(function (r) { if (r.active) active = r; });
         // The "More" menu's items sit in list items; the menu goes when
@@ -686,7 +733,7 @@ var PgDesignerPublish = (function () {
             if (nvLabel) offered++;
         }
         var more = root.querySelector('[data-sdp-more]');
-        if (more) more.classList.toggle('d-none', !offered);
+        if (more) more.classList.toggle('d-none', !offered || sug);
     }
 
     // The template a never-saved design was opened from, '' otherwise.
@@ -907,13 +954,15 @@ var PgDesignerPublish = (function () {
         var list = root ? root.querySelector('[data-sdp-list]') : null;
         if (!list) return;
         list.textContent = '';
+        list.scrollTop = 0;
         var put = function (into, r, plain) {
             if (vrun && has(vrun.ask, r.key)) { into.appendChild(askEl(r)); return; }
             into.appendChild(rowEl(r, plain));
             if (has(anyway, r.key)) into.appendChild(reasonEl(r));
-            var f = findingsEl(r);
-            if (f) into.appendChild(f);
         };
+        var sug = sugOpen() && drawSug(list);
+        paintView(!!sug);
+        if (sug) { sync(); return; }
         var go = current.filter(going);
         var still = current.filter(function (r) { return !going(r); });
         if (go.length) {
@@ -975,6 +1024,7 @@ var PgDesignerPublish = (function () {
     function view(result) {
         var root = el();
         if (!root) return;
+        if (result) { openKey = ''; paintView(false); }
         var q = function (sel) { return root.querySelector(sel); };
         ['[data-sdp-pick]', '[data-sdp-list]'].forEach(function (sel) { var n = q(sel); if (n) n.classList.toggle('d-none', result); });
         var res = q('[data-sdp-result]');
@@ -1221,6 +1271,13 @@ var PgDesignerPublish = (function () {
                 };
                 busy(true);
                 setupThen(function () { bridge.publish(p.publish, p.hold, report, p.reasons, p.checks); });
+            } else if (act === 'back') {
+                // The pick view, its ticks as they were.
+                var was = openKey;
+                openKey = '';
+                draw();
+                var again = root.querySelector('[data-sdp-result-key="' + String(was).replace(/["\\]/g, '\\$&') + '"]');
+                if (again) again.focus();
             } else if (act === 'done') {
                 closeThen(function () {});
             } else if (act === 'page-draft') {
@@ -1235,7 +1292,7 @@ var PgDesignerPublish = (function () {
         });
     }
 
-    // `b.reopen`: the row whose findings are open again ("Back to Publish").
+    // `b.reopen`: the page whose suggestions open again ("Back to Publish").
     function open(b) {
         var root = el();
         if (!root || !b) return false;
@@ -1298,5 +1355,5 @@ var PgDesignerPublish = (function () {
     }
 
     return { defaults: defaults, plan: plan, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits, going: going,
-             open: open, close: close, update: update };
+             sugCount: sugCount, open: open, close: close, update: update };
 })();

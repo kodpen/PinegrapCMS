@@ -1045,6 +1045,7 @@
     "Fixed-term contract": "Belirli süreli sözleşme",
     "Fixed: the empty heading was removed.": "Düzeltildi: boş başlık kaldırıldı.",
     "Fixed: the picture got its own width and height.": "Düzeltildi: resme kendi genişliği ve yüksekliği verildi.",
+    "Fixed: “{var}” is the H1 now.": "Düzeltildi: artık H1 “{var}”.",
     "Fixes {var:1}: {var:2}": "{var:1} düzeltilir: {var:2}",
     "Fixing": "Onarılıyor",
     "Fixings and small parts": "Vida, dübel ve küçük parçalar",
