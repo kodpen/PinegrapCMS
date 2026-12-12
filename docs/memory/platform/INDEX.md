@@ -34,6 +34,7 @@
 - backup-remote-stored-secret.md: Settings › Backups: an empty FTP password box keeps the stored password only for the same host, port and TLS; the S3 secret key is kept as is, since SigV4 never sends it
 - backup-restore-2-hunt.md: Second bug hunt of backup and restore (2026-12-01): the cloud destinations, the Backups card's save and test, the schedule, the restore's load and extract steps; two faults fixed, what read clean
 - backup-upload-extraction.md: Backup archives: install-screen upload streamed into data/temp and checksum-checked; the file explorer's backup extract/upload and web-root zip extract follow the same rule plus name and size limits.
+- backups-hunt.md: Third bug hunt of Backup Manager and Settings › Backups (2026-12-12), on the sandbox at 1,440 and 390 px, light and dark: six faults fixed, what read clean, what was left
 - browser-image-preshrink.md: Browser-side pre-shrink of images over server upload limits: when, EXIF orientation check, quality-before-pixels order, shrinkTo/shrinkQuality, blob name.
 - ca-bundle-panel-update.md: Panel CA bundle update (ca_bundle_update, pg_ca_bundle_update): https-only source, validation checks, atomic write to data/cacert.pem.
 - ca-store-choice.md: pg_ca_bundle_effective() chooses the CA store: the CURL_CA_BUNDLE override, the shipped data/cacert.pem when PHP has no store or the probe failed, else the server's store; the probe record. [decision: decisions-made-product-153.md, decisions-made-product-19.md]
@@ -90,6 +91,7 @@
 - download-assistant-session.md: Who starts the session in the root download_assistant.php: pinegrap/init.php on an installed site, the assistant itself (da_session_start()) only before an install (#10439)
 - download-assistant-signature.md: Root download_assistant.php checks manifest.json and its .sig before the package (#12682): unsigned only when both are 404, half an answer fails, OpenSSL required, size and SHA-256 of the entry [decision: decisions-made-product-130.md]
 - editor-image-upload-refusals.md: The rich text editor's Image > Upload (editor_add_file.php): a discarded body, a missing file, an upload error code or a failed copy() is refused in the dialog, never inserted as a picture.
+- email-campaigns-hunt.md: Bug hunt of e-mail campaigns from campaign to inbox (2026-12-12): ?t= codes skipped on ?cat= links, Edit Campaign's two ids, the web version's order code; what read clean, what was left
 - encryption-key-config-write.md: How Reset Encryption Key writes the new key into data/config.php: only the ENCRYPTION_KEY define changes, and a file where it is not found for sure is not written
 - encryption-key-reseal-registry.md: Reset Encryption Key re-seals what pg_reseal_registry() lists, last in the same save; the entries, kinds and JSON fields, done/skipped/failed counts, the $key parameters of the sealing helpers [decision: decisions-made-product-25.md]
 - encryption-key-reseal-wrong-key.md: Reset Encryption Key's reseal and AES-CBC without a MAC: how a value under the new key, or wrong-key garbage, is told apart and skipped (#14039, #14556)
@@ -214,6 +216,7 @@
 - job-abandoned-orders-lock.md: The general job's abandoned-order pass runs one at a time under its own cron_runs lock (job_order_abandoned), so two ticks never make two order_abandoned campaigns for one order
 - job-pass-time-claim.md: Window passes of the general job (booking reminders, store credit expiring notices) claim their config_text pass time with pg_config_text_claim(), so overlapping runs never both send
 - job-script-claims.md: Mailing job scripts (membership, ERP overdue, ERP accountant, recurring payments) take the cron_runs lock when started by crontab or by hand; which job scripts were left without one [decision: decisions-made-schema-24.md]
+- job-scripts-hunt.md: Bug hunt of the scheduled job scripts and the cron_runs lock (2026-12-12): İYS sync lock, stopped-job alert for jobs their own setting stops; what read clean, what was left
 - job-web-run-anonymous.md: A web run of the general job (job.php, opened by hand) signs nobody in: role read from the session, session closed before any work, dispatched passes render as a visitor (#14610)
 - kiosk-mode.md: kiosk.php: what its query string sets in the session, how logout restarts it (token and kiosk mode required, visitor cookies cleared), and why the text parameters must be strings
 - language-address-prefix.md: A target language's address prefix (/en/, /pt-br/): lower case everywhere, fallback to the lower-cased code, collision check in the languages save, router matching
