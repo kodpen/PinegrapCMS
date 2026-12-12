@@ -7,7 +7,7 @@ module: ecommerce
 ## How does the screen list thousands of products?
 - The view (All / Featured / New), the search and the page are in the address (`?show=featured&query=lamp&page=2`, `pg_featured_new_view_params()` / `pg_featured_new_view_query()`) and drawn on the server; only one page of 100 rows is drawn and posted (`pg_featured_new_page()`).
 - Before (#15118): every row was drawn and every box posted. With thousands of products the page was slow, and past `max_input_vars` (1,000 by default) PHP cut the post short and featured / new choices were lost. A page now posts at most about 200 boxes; the `max_input_vars_test` guard stays.
-- This replaces the browser search of ER10 (rows hidden with `row.hidden`, live counts); `ui/featured-new-items-ease-round.md` still describes that part until it is corrected.
+- This replaces the browser search of ER10 (rows hidden with `row.hidden`, live counts); the rest of ER10 is in `ui/featured-new-items-ease-round.md`.
 
 ## Which rows does a view or a search list?
 - `pg_featured_new_visible_rows()`: All with no search lists every row. Featured lists rows featured as stored, New rows with a New on Date as stored; a search needs every word (`pg_list_search_terms()`, any case, the Turkish i folded by `pg_list_search_fold()`) in "name - short description". A found row brings the groups above it; the root group is never found.
