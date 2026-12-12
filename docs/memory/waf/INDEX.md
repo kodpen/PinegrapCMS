@@ -5,6 +5,7 @@
 - developer-lock-hunt.md: Bug hunt of the developer PIN lock (2026-12-09): a User role editor shut out of the locked home page, a blank PIN's dead form; what read clean, what is left
 - email-a-friend-hunt.md: The bug hunt of Email a Friend (2026-12-06, PR #14015): five faults fixed in email_a_friend.php and its screen, what was read clean and what was left
 - form-captcha-providers.md: Turnstile and hCaptcha beside the built-in maths question - where the keys live, render and server check, fail closed, staff-only exemption, CSP and the cookie notice.
+- form-spam-checks-hunt.md: Bug hunt of form spam protection (#15147) - CAPTCHA (maths, Turnstile, hCaptcha), fill time, StopForumSpam, limits on every public form: what was fixed, read clean, left.
 - form-submission-checks.md: custom_form.php protections other than the limits - order of the checks, signed fill time and its retry rule, StopForumSpam over https, the staff-only exemption and the gaps still open.
 - form-submission-limits.md: custom_form.php per visitor address, per e-mail and per domain limits in waf_rate - atomic counting before the hook, inbox folding, settings, why the domain limit is off by default, known weak spots. [decision: decisions-made-product-11.md, decisions-made-schema-6.md]
 - geo-db-audience-country.md: The location database is fetched for a page or shared component carrying an audience condition on the visitor's country (#13781): the cheap tree check and when the general job reads it.
