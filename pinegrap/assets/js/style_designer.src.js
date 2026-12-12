@@ -105656,7 +105656,9 @@ const StyleDesigner = (function () {
     // column handles and the layout lines off or on; on unless this browser
     // turned it off. Shift+G draws the page's container, its columns and
     // gutters over the whole canvas until pressed again (or Escape), drawn by
-    // the part 'guides'; nothing runs for them while they are off.
+    // the part 'guides'; in a design without Bootstrap the page's own content
+    // box and, where it is a CSS grid, its tracks. Nothing runs for them
+    // while they are off.
     var _SD_GUIDES_KEY = 'pinegrap_designer_canvas_guides';
 
     // ── Shared parts: the View switch that lights every shared component
@@ -105724,6 +105726,7 @@ const StyleDesigner = (function () {
         _sdPartCall('guides', 'lines', [{
             doc: canvasDoc,
             rtl: (canvasDoc.documentElement.getAttribute('dir') || '').toLowerCase() === 'rtl',
+            bootstrap: _sdUsesBootstrap(),
             ended: function () { _sdLines.on = false; }
         }]).catch(_sdPartFailed);
     }

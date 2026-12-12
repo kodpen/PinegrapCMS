@@ -6,7 +6,9 @@
  * element draws the distances between their edges in page pixels; pointing
  * at an element that holds the selection draws the four inner distances.
  * Shift+G draws the page's container, its twelve columns and the gutters
- * over the whole canvas until it is pressed again. The lines sit in a
+ * over the whole canvas until it is pressed again; in a design without
+ * Bootstrap, the page's own content box, its centre line and, where it is a
+ * CSS grid, its tracks. The lines sit in a
  * layer of the editor's own over the canvas frame, never in the canvas'
  * page, so nothing enters the tree, the saved markup or the Preview.
  * Measure changes no value.
@@ -333,6 +335,55 @@ StyleDesigner.definePart('guides', function (K) {
         return null;
     }
 
+    // A design without Bootstrap: the page's own content box, the first
+    // centred element with a max-width under the canvas width
+    // (G.contentBoxCheck()), looked for in document order from <body>,
+    // passing by what an element off centre holds. Kept for the canvas
+    // width it was found at until the canvas is drawn again (lines()).
+    function contentBox(doc, page, s) {
+        var w = doc.documentElement.offsetWidth;
+        if (L.box && L.boxW === w && (!L.box.el || L.box.el.isConnected)) return L.box.el;
+        var win = doc.defaultView, found = null;
+        var stack = doc.body ? [doc.body] : [];
+        while (stack.length && !found) {
+            var e = stack.shift();
+            var r = e.getBoundingClientRect();
+            var cs = win.getComputedStyle(e);
+            var res = G.contentBoxCheck({
+                left: r.left, right: r.right, maxWidth: cs.maxWidth,
+                display: cs.display, position: cs.position, tag: e.tagName
+            }, page, s);
+            if (res === 'box') found = e;
+            else if (res === 'into') stack = Array.prototype.slice.call(e.children).concat(stack);
+        }
+        L.box = { el: found };
+        L.boxW = w;
+        return found;
+    }
+
+    // The content box's lines: its edges with its paddings, and its grid
+    // when it is one.
+    function contentOpts(doc, page, s) {
+        var e = contentBox(doc, page, s);
+        if (!e) return {};
+        var r = e.getBoundingClientRect();
+        var k = e.offsetWidth ? r.width / e.offsetWidth : s;
+        var cs = doc.defaultView.getComputedStyle(e);
+        return {
+            box: {
+                left: r.left,
+                right: r.right,
+                padLeft: ((parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.paddingLeft) || 0)) * k,
+                padRight: ((parseFloat(cs.borderRightWidth) || 0) + (parseFloat(cs.paddingRight) || 0)) * k
+            },
+            grid: /grid$/.test(cs.display) ? {
+                tracks: cs.gridTemplateColumns,
+                gap: parseFloat(cs.columnGap) || 0,
+                justify: cs.justifyContent
+            } : null
+        };
+    }
+
     function linesDraw() {
         if (!L) return;
         L.frame = 0;
@@ -347,15 +398,22 @@ StyleDesigner.definePart('guides', function (K) {
         // A rectangle's pixels per CSS pixel; the page is as wide as its
         // <html> box, which a zoom lays out narrower in CSS pixels.
         var s = v.rect;
-        var found = pageGrid(doc);
-        var root = parseFloat(doc.defaultView.getComputedStyle(docEl).fontSize) || 16;
-        var g = G.layout({ left: page.left, top: 0, right: page.left + (docEl.offsetWidth || docEl.clientWidth) * s, bottom: 1 }, {
-            zoom: s,
-            root: root,
-            gutter: found ? found.gutter : undefined,
-            container: found ? found.container : null,
-            rtl: !!L.host.rtl
-        });
+        var pageBox = { left: page.left, top: 0, right: page.left + (docEl.offsetWidth || docEl.clientWidth) * s, bottom: 1 };
+        var g;
+        if (L.host.bootstrap === false) {
+            var co = contentOpts(doc, pageBox, s);
+            g = G.contentLayout(pageBox, { zoom: s, box: co.box, grid: co.grid, rtl: !!L.host.rtl });
+        } else {
+            var found = pageGrid(doc);
+            var root = parseFloat(doc.defaultView.getComputedStyle(docEl).fontSize) || 16;
+            g = G.layout(pageBox, {
+                zoom: s,
+                root: root,
+                gutter: found ? found.gutter : undefined,
+                container: found ? found.container : null,
+                rtl: !!L.host.rtl
+            });
+        }
         if (!g) return;
         var out = [];
         var x = function (n) { return v.ox + n * v.k; };
@@ -364,6 +422,7 @@ StyleDesigner.definePart('guides', function (K) {
         });
         out.push(el('sd-gl-edge', 'left:' + px(x(g.left)) + ';'));
         out.push(el('sd-gl-edge', 'left:' + px(x(g.right) - 1) + ';'));
+        if (g.centre !== undefined) out.push(el('sd-gl-mid', 'left:' + px(x(g.centre)) + ';'));
         if (!L.layer) {
             L.layer = document.createElement('div');
             L.layer.className = 'sd-gl-layer';
@@ -418,15 +477,18 @@ StyleDesigner.definePart('guides', function (K) {
 
     // Shows the lines, or draws them again for the canvas `host.doc` (a
     // canvas drawn again, a zoom, a size of the bar). `host` is { doc, rtl,
-    // ended() }.
+    // bootstrap, ended() }; `bootstrap` false is a design without Bootstrap,
+    // drawn from its own content box.
     function lines(host) {
         if (!G || !host || !host.doc || !host.doc.defaultView) return;
         if (L && L.win !== host.doc.defaultView) linesOff();
         if (!L) {
-            L = { host: host, win: host.doc.defaultView, layer: null, frame: 0, ro: null };
+            L = { host: host, win: host.doc.defaultView, layer: null, frame: 0, ro: null, box: null, boxW: 0 };
             linesListen(true);
         }
         L.host = host;
+        // The canvas drawn again: the content box is looked for anew.
+        L.box = null;
         linesSoon();
     }
 

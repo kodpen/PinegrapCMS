@@ -1968,6 +1968,8 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-gl-layer > * { position: absolute; top: 0; bottom: 0; }
 .sd-gl-col { box-sizing: border-box; background: var(--sd-accent-soft); border: 1px solid var(--sd-accent-line); border-width: 0 1px; }
 .sd-gl-edge { width: 0; border-left: 1px dashed var(--sd-accent); }
+/* The centre line of a design without Bootstrap's content box. */
+.sd-gl-mid { width: 0; border-left: 1px dotted var(--sd-accent-line); }
 .sd-gm-layer { position: absolute; z-index: 21; overflow: hidden; pointer-events: none; }
 .sd-gm-layer > * { position: absolute; }
 .sd-gm-hov { outline: 1.5px dashed var(--sd-accent); outline-offset: 0; }

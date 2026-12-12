@@ -378,3 +378,127 @@ function test_canvas_guides_layout_lines()
 	pg_assert_same(null, $res[11], 'no canvas, no lines');
 	pg_assert_same(null, $res[12], 'a canvas with no width');
 }
+
+// A design without Bootstrap: the content box is the first centred element
+// whose max-width keeps it under the canvas width. An element as wide as
+// the canvas is looked into; a narrower one that is not centred, or one
+// that is not a block of the page's flow, is passed by with what it holds.
+function test_canvas_guides_content_box_check()
+{
+	$res = canvas_guides_test_node('var page = { left: 0, right: 1440 };'
+		. 'function it(o) { var b = { left: 120, right: 1320, maxWidth: "1200px", display: "block", position: "static", tag: "DIV" };'
+		. ' for (var k in o) b[k] = o[k]; return b; }'
+		. 'out = ['
+		. ' G.contentBoxCheck(it({}), page, 1),'
+		. ' G.contentBoxCheck(it({ left: 0, right: 1440, maxWidth: "none" }), page, 1),'
+		. ' G.contentBoxCheck(it({ left: 0, right: 1440, maxWidth: "1600px" }), page, 1),'
+		. ' G.contentBoxCheck(it({ maxWidth: "none" }), page, 1),'
+		. ' G.contentBoxCheck(it({ left: 0, right: 1200 }), page, 1),'
+		. ' G.contentBoxCheck(it({ left: 120.4, right: 1320 }), page, 1),'
+		. ' G.contentBoxCheck(it({ maxWidth: "90%", left: 72, right: 1368 }), page, 1),'
+		. ' G.contentBoxCheck(it({ tag: "IMG" }), page, 1),'
+		. ' G.contentBoxCheck(it({ display: "inline-block" }), page, 1),'
+		. ' G.contentBoxCheck(it({ display: "none" }), page, 1),'
+		. ' G.contentBoxCheck(it({ position: "fixed" }), page, 1),'
+		. ' G.contentBoxCheck(it({ position: "absolute" }), page, 1),'
+		. ' G.contentBoxCheck(it({ left: 0, right: 390, maxWidth: "1200px" }), { left: 0, right: 390 }, 1),'
+		. ' G.contentBoxCheck(it({ left: 60, right: 660, maxWidth: "600px" }), { left: 0, right: 720 }, 0.5),'
+		. ' G.contentBoxCheck(it({ left: 60, right: 660, maxWidth: "1500px" }), { left: 0, right: 720 }, 0.5),'
+		. ' G.contentBoxCheck(it({ left: 400, right: 1040, maxWidth: "none", display: "grid" }), page, 1),'
+		. ' G.contentBoxCheck(it({ display: "grid" }), page, 1),'
+		. ' G.contentBoxCheck(it({ left: 0, right: 0 }), page, 1),'
+		. ' G.contentBoxCheck(null, page, 1)'
+		. '];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same('box', $res[0], 'a 1200 px max-width centred on a 1440 canvas');
+	pg_assert_same('into', $res[1], 'a full-width element without max-width is looked into');
+	pg_assert_same('into', $res[2], 'a max-width over the canvas width is looked into');
+	pg_assert_same('into', $res[3], 'a centred element without max-width is looked into');
+	pg_assert_same('skip', $res[4], 'a narrower element off centre is passed by with its children');
+	pg_assert_same('box', $res[5], 'centred within a sub-pixel');
+	pg_assert_same('box', $res[6], 'a max-width in % that leaves it narrower');
+	pg_assert_same('skip', $res[7], 'an image is not a content box');
+	pg_assert_same('skip', $res[8], 'an inline block is not');
+	pg_assert_same('skip', $res[9], 'nor what is not shown');
+	pg_assert_same('skip', $res[10], 'nor a fixed layer');
+	pg_assert_same('skip', $res[11], 'nor an absolute one');
+	pg_assert_same('into', $res[12], 'a phone canvas: 1200 px does not hold it in');
+	pg_assert_same('box', $res[13], 'at a zoom of 0.5 the 600 px max-width is under the 1440 page px canvas');
+	pg_assert_same('into', $res[14], 'at a zoom of 0.5 a 1500 px max-width is over it');
+	pg_assert_same('into', $res[15], 'centred and narrower but no max-width: looked into');
+	pg_assert_same('box', $res[16], 'a grid is a block of the flow');
+	pg_assert_same('skip', $res[17], 'no width');
+	pg_assert_same('skip', $res[18], 'nothing');
+}
+
+// A computed grid-template-columns read as track widths in page px;
+// anything but a list of lengths gives no tracks.
+function test_canvas_guides_grid_tracks()
+{
+	$res = canvas_guides_test_node('out = ['
+		. ' G.gridTracks("300px 300px 300px"),'
+		. ' G.gridTracks("[full-start] 120.5px [content-start] 960px [content-end] 120.5px [full-end]"),'
+		. ' G.gridTracks("none"), G.gridTracks(""), G.gridTracks(null), G.gridTracks("subgrid"),'
+		. ' G.gridTracks("100px auto"), G.gridTracks("  240px  ")'
+		. '];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(300, 300, 300), $res[0], 'three tracks');
+	pg_assert_same(array(120.5, 960, 120.5), $res[1], 'line names left out');
+	pg_assert_same(array(), $res[2], 'none');
+	pg_assert_same(array(), $res[3], 'empty');
+	pg_assert_same(array(), $res[4], 'null');
+	pg_assert_same(array(), $res[5], 'subgrid');
+	pg_assert_same(array(), $res[6], 'a word among the lengths');
+	pg_assert_same(array(240), $res[7], 'one track');
+}
+
+// Layout lines in a design without Bootstrap: the content box's edges and
+// centre line, its grid's columns and gaps; the canvas edges and no
+// columns without a content box.
+function test_canvas_guides_content_layout()
+{
+	$res = canvas_guides_test_node('var page = { left: 0, top: 0, right: 1440, bottom: 900 };'
+		. 'var none = G.contentLayout(page, {});'
+		. 'var box = G.contentLayout(page, { box: { left: 120, right: 1320, padLeft: 20, padRight: 20 } });'
+		. 'var grid = G.contentLayout(page, { box: { left: 120, right: 1320, padLeft: 20, padRight: 20 },'
+		. ' grid: { tracks: "360px 360px 360px", gap: 20 } });'
+		. 'var centred = G.contentLayout(page, { box: { left: 120, right: 1320 }, grid: { tracks: "300px 300px", gap: 0, justify: "center" } });'
+		. 'var end = G.contentLayout(page, { box: { left: 120, right: 1320 }, grid: { tracks: "300px 300px", gap: 0, justify: "end" } });'
+		. 'var rtl = G.contentLayout(page, { rtl: true, box: { left: 120, right: 1320 }, grid: { tracks: "300px 200px", gap: 10 } });'
+		. 'var half = G.contentLayout({ left: 0, top: 0, right: 720, bottom: 450 }, { zoom: 0.5, box: { left: 60, right: 660, padLeft: 10, padRight: 10 }, grid: { tracks: "580px", gap: 0 } });'
+		. 'out = ['
+		. ' [none.left, none.right, none.centre, none.top, none.bottom, none.columns.length, none.gutters.length],'
+		. ' [box.left, box.right, box.centre, box.columns.length],'
+		. ' [grid.columns, grid.gutters],'
+		. ' [centred.columns[0].left, end.columns[0].left, end.columns[1].right],'
+		. ' rtl.columns,'
+		. ' [half.left, half.right, half.centre, half.columns],'
+		. ' G.contentLayout(null, {}), G.contentLayout({ left: 0, top: 0, right: 0, bottom: 10 }, {}),'
+		. ' G.contentLayout(page, { box: { left: 120, right: 1320 }, grid: { tracks: "none", gap: 0 } }).columns.length'
+		. '];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, 1440, 720, 0, 900, 0, 0), $res[0], 'no content box: the canvas edges, its centre, no columns');
+	pg_assert_same(array(120, 1320, 720, 0), $res[1], 'the content box\'s edges and centre; no grid, no columns');
+	pg_assert_same(array(
+		array(array('left' => 140, 'right' => 500), array('left' => 520, 'right' => 880), array('left' => 900, 'right' => 1260)),
+		array(array('left' => 500, 'right' => 520), array('left' => 880, 'right' => 900)),
+	), $res[2], 'the grid\'s tracks from inside its padding, and the gaps between them');
+	pg_assert_same(array(420, 720, 1320), $res[3], 'justify-content center and end move the tracks');
+	pg_assert_same(array(array('left' => 810, 'right' => 1010), array('left' => 1020, 'right' => 1320)), $res[4], 'right to left: the first track at the right edge');
+	pg_assert_same(array(60, 660, 360, array(array('left' => 70, 'right' => 360))), $res[5], 'at a zoom of 0.5 the page px tracks halved');
+	pg_assert_same(null, $res[6], 'no canvas, no lines');
+	pg_assert_same(null, $res[7], 'a canvas with no width');
+	pg_assert_same(0, $res[8], 'a grid without tracks draws no columns');
+}

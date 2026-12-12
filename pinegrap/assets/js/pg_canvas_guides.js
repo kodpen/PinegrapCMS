@@ -23,6 +23,9 @@
  *   column boxes; each column's content sits half a gutter (1.5rem by
  *   default) inside its box. Layout lines put that grid in the page's
  *   container, across the whole canvas.
+ * - A design without Bootstrap has no container: its layout lines are the
+ *   page's own content box (the first centred element with a max-width
+ *   under the canvas width) and, where that box is a CSS grid, its tracks.
  *
  * Nothing runs at load but the definition of window.PGCanvasGuides.
  * tests/designer_canvas_guides_test.php runs it in Node.
@@ -277,6 +280,105 @@
         return { left: left, right: right, top: p.top, bottom: p.bottom, columns: cols, gutters: gutters };
     }
 
+    // ── A design without Bootstrap ──────────────────────────────────────
+    // Its layout lines draw the page's own content box: the first centred
+    // element whose max-width keeps it under the canvas width, or the
+    // canvas edges when there is none; columns only where that element is
+    // a CSS grid, from its computed tracks.
+
+    // Elements that never hold the page's content: replaced elements and
+    // form controls.
+    var NOT_A_BOX = /^(IMG|PICTURE|SVG|VIDEO|AUDIO|CANVAS|IFRAME|OBJECT|EMBED|INPUT|TEXTAREA|SELECT|BUTTON|HR|BR)$/;
+
+    // One element looked at in document order, as { left, right } (canvas
+    // space), its computed `maxWidth`, `display`, `position` and `tag`,
+    // against the canvas' box `page`; `zoom` is canvas px per page px.
+    // 'box' when it is the content box; 'into' when its children are looked
+    // at (as wide as the canvas, or centred without a max-width under it);
+    // 'skip' when it and what it holds are passed by (not a block of the
+    // page's flow, or narrower and off centre).
+    function contentBoxCheck(item, page, zoom) {
+        var p = box(page && { left: page.left, right: page.right, top: 0, bottom: 0 });
+        if (!item || !p) return 'skip';
+        var z = zoomOf(zoom);
+        var display = String(item.display || 'block');
+        var position = String(item.position || 'static');
+        if (NOT_A_BOX.test(String(item.tag || '').toUpperCase())) return 'skip';
+        if (display === 'none' || display === 'contents' || /^(inline|table-)/.test(display)) return 'skip';
+        if (position === 'fixed' || position === 'absolute') return 'skip';
+        var left = num(item.left, NaN), right = num(item.right, NaN);
+        if (!(right - left > 0)) return 'skip';
+        var tol = z;
+        var pw = p.right - p.left;
+        if (right - left >= pw - tol) return 'into';
+        if (Math.abs((left - p.left) - (p.right - right)) > tol) return 'skip';
+        var mw = String(item.maxWidth || 'none').trim();
+        if (mw === 'none' || mw === '') return 'into';
+        var m = /^(-?[\d.]+)px$/.exec(mw);
+        if (m && parseFloat(m[1]) * z >= pw - tol) return 'into';
+        return 'box';
+    }
+
+    // A computed grid-template-columns as track widths in page px: line
+    // names left out; anything but a list of lengths (none, subgrid, a
+    // keyword) gives none.
+    function gridTracks(text) {
+        var t = String(text || '').replace(/\[[^\]]*\]/g, ' ').trim();
+        if (!t) return [];
+        var parts = t.split(/\s+/), out = [];
+        for (var i = 0; i < parts.length; i++) {
+            var m = /^([\d.]+)px$/.exec(parts[i]);
+            if (!m) return [];
+            out.push(parseFloat(m[1]));
+        }
+        return out;
+    }
+
+    // Layout lines across the canvas' box `page` in a design without
+    // Bootstrap. `opts.box` is the content box found ({ left, right,
+    // padLeft, padRight }, canvas space), none for the canvas edges;
+    // `opts.grid` its grid ({ tracks: computed grid-template-columns, gap:
+    // page px, justify: justify-content }), none when it is not one; `zoom`,
+    // `rtl`. Answers { left, right, centre, top, bottom, columns, gutters }
+    // as layout() does; null without a page of some width.
+    function contentLayout(page, opts) {
+        var p = box(page);
+        opts = opts || {};
+        if (!p || p.right <= p.left) return null;
+        var z = zoomOf(opts.zoom);
+        var c = opts.box, left = p.left, right = p.right, cols = [];
+        if (c && isFinite(num(c.left, NaN)) && num(c.right, NaN) > num(c.left, NaN)) {
+            left = num(c.left, 0);
+            right = num(c.right, 0);
+            var tracks = opts.grid ? gridTracks(opts.grid.tracks) : [];
+            if (tracks.length) {
+                var inL = left + num(c.padLeft, 0), inR = right - num(c.padRight, 0);
+                var gap = Math.max(0, num(opts.grid.gap, 0)) * z;
+                var total = gap * (tracks.length - 1);
+                tracks.forEach(function (t) { total += t * z; });
+                var free = Math.max(0, inR - inL - total);
+                var justify = String(opts.grid.justify || '');
+                var at = 0, extra = 0;
+                if (/center/.test(justify)) at = free / 2;
+                else if (/(^|\s)(end|flex-end|right)$/.test(justify)) at = free;
+                else if (/space-between/.test(justify) && tracks.length > 1) extra = free / (tracks.length - 1);
+                else if (/space-around/.test(justify)) { extra = free / tracks.length; at = extra / 2; }
+                else if (/space-evenly/.test(justify)) { extra = free / (tracks.length + 1); at = extra; }
+                tracks.forEach(function (t) {
+                    var w = t * z;
+                    cols.push(opts.rtl ? { left: inR - at - w, right: inR - at } : { left: inL + at, right: inL + at + w });
+                    at += w + gap + extra;
+                });
+                cols.sort(function (a, b) { return a.left - b.left; });
+            }
+        }
+        var gutters = [];
+        for (var i = 1; i < cols.length; i++) {
+            gutters.push({ left: cols[i - 1].right, right: cols[i].left });
+        }
+        return { left: left, right: right, centre: (left + right) / 2, top: p.top, bottom: p.bottom, columns: cols, gutters: gutters };
+    }
+
     // The column (1..count) under the pointer at `x` in a row, counted from
     // the start; a pointer outside the row reads as the nearest end column.
     function columnAt(x, row, opts) {
@@ -382,6 +484,9 @@
         columnAt: columnAt,
         containerWidth: containerWidth,
         layout: layout,
+        contentBoxCheck: contentBoxCheck,
+        gridTracks: gridTracks,
+        contentLayout: contentLayout,
         spanAt: spanAt,
         gaps: gaps,
         equalGaps: equalGaps,

@@ -105,3 +105,21 @@ function test_designer_guides_leave_a_held_handle_alone()
 	pg_assert_true(strpos($js, '!sel.isConnected || bandHeld()) return clear();') !== false, 'nor draws');
 	pg_assert_true(strpos($js, "if (e.key !== 'Escape' || !L || bandHeld()) return;") !== false, 'the lines leave the handle\'s Escape');
 }
+
+// A design without Bootstrap (!_sdUsesBootstrap()) draws its own content
+// box and grid, never Bootstrap's container: the core hands the framework
+// to the part, which looks for the content box only then.
+function test_designer_guides_lines_without_bootstrap()
+{
+	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($core, '    // ── Canvas guides: the switch and the layout lines');
+	$sec = substr($core, $from, 8000);
+	pg_assert_true(strpos($sec, "bootstrap: _sdUsesBootstrap(),") !== false, 'the core says whether the design uses Bootstrap');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_guides.js');
+	pg_assert_true(strpos($js, "if (L.host.bootstrap === false) {") !== false, 'the part draws a design without Bootstrap apart');
+	pg_assert_true(strpos($js, 'G.contentLayout(pageBox, ') !== false, 'from its content box');
+	pg_assert_true(strpos($js, 'G.layout(pageBox, {') !== false, 'a Bootstrap design keeps the container grid');
+	pg_assert_true(strpos($js, "out.push(el('sd-gl-mid', ") !== false, 'the content box\'s centre line');
+	pg_assert_true(strpos(pg_css_bundle_text('assets/css/style_designer.min.css'), '.sd-gl-mid') !== false, 'the centre line has its rule');
+}
