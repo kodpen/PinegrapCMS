@@ -41,7 +41,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-ai-*`: 11 files; start at `workspace-ai-overview.md`.
 - `workspace-api-*`: 23 files; start at `workspace-api-overview.md`.
 - `workspace-app-*`: 7 files.
-- `workspace-board-*`: 18 files; start at `workspace-board-overview.md`.
+- `workspace-board-*`: 19 files; start at `workspace-board-overview.md`.
 - `workspace-calendar-*`: 8 files.
 - `workspace-channel-*`: 44 files; start at `workspace-channel-overview.md`.
 - `workspace-command-*`: 16 files; start at `workspace-command-overview.md`.
@@ -54,7 +54,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-notes-*`: 32 files; start at `workspace-notes.md`.
 - `workspace-personal-*`: 14 files; start at `workspace-personal-overview.md`.
 - `workspace-rounder-*`: 9 files; start at `workspace-rounder-overview.md`.
-- `workspace-task-*`: 22 files; start at `workspace-task-overview.md`.
+- `workspace-task-*`: 23 files; start at `workspace-task-overview.md`.
 - `workspace-voice-*`: 15 files; start at `workspace-voice-overview.md`.
 
 ## Files
