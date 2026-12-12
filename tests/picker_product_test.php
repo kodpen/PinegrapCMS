@@ -139,7 +139,8 @@ function test_product_group_card_searches_through_the_picker()
 	pg_assert_contains('kind: "product",', $html, 'the search asks the picker\'s product kind');
 	pg_assert_contains('request: "search",', $html);
 	pg_assert_contains('ids: ids', $html, 'the rows of what it found are drawn by id');
-	pg_assert_false(strpos($html, 'q: q') !== false, 'no text goes to the row action');
+	$row_request = substr($html, strpos($html, 'action: "get_unselected_products",'), 200);
+	pg_assert_false(strpos(substr($row_request, 0, strpos($row_request, '})')), 'q:') !== false, 'no text goes to the row action');
 
 	$action = picker_product_test_source('includes/panel/commerce.php');
 	$fn = substr($action, strpos($action, 'function pg_panel_get_unselected_products('));

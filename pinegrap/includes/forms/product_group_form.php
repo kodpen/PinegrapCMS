@@ -39,24 +39,32 @@ function pg_product_group_form_unselected_order_sql()
 }
 
 /**
- * The search the "Products to Include" card sends (get_unselected_products
- * with q): the typed text as plain text in the product's name, '' when
- * nothing is typed. At most 100 characters are read.
+ * The products the "Products to Include" card asks rows for
+ * (get_unselected_products with ids): what the picker's product kind found
+ * for the search. Positive ids, each once, at most 100; '' for none. Pure.
  *
- * @param mixed $q
+ * @param mixed $ids
  * @return string an SQL condition starting with " AND", or ''
  */
-function pg_product_group_form_search_sql($q)
+function pg_product_group_form_ids_sql($ids)
 {
-    $q = is_string($q) ? trim($q) : '';
-
-    if ($q === '') {
+    if (!is_array($ids)) {
         return '';
     }
 
-    $like = "'%" . e(escape_like(mb_substr($q, 0, 100))) . "%'";
+    $kept = array();
 
-    return ' AND name LIKE ' . $like;
+    foreach ($ids as $id) {
+        if ((is_int($id) || (is_string($id) && ctype_digit($id))) && ((int) $id > 0) && !in_array((int) $id, $kept, true)) {
+            $kept[] = (int) $id;
+        }
+
+        if (count($kept) >= 100) {
+            break;
+        }
+    }
+
+    return $kept ? ' AND id IN (' . implode(',', $kept) . ')' : '';
 }
 
 /**
@@ -583,8 +591,10 @@ function pg_product_group_form_products_card($form)
                             }
 
                             // Typing filters the rows in the table at once; while products
-                            // are still to load, the server is asked for the matches after
-                            // a pause, and a stale answer is dropped.
+                            // are still to load, the picker\'s product kind is searched after
+                            // a pause (its folded match: "isik" finds "Işık"), the rows of
+                            // the products found that the table lacks are asked for by id,
+                            // and a stale answer is dropped.
                             var searchTimer = null;
                             var searchSeq = 0;
                             function serverSearch() {
@@ -594,28 +604,54 @@ function pg_product_group_form_products_card($form)
                                     return;
                                 }
                                 $status.text(words.searching);
+                                function searchDone() {
+                                    if (seq === searchSeq) {
+                                        applyFilter();
+                                    }
+                                }
                                 $.ajax({
-                                    url: "api.php",
-                                    type: "POST",
-                                    contentType: "application/json",
+                                    url: "picker.php",
+                                    type: "GET",
                                     dataType: "json",
-                                    data: JSON.stringify({
-                                        action: "get_unselected_products",
-                                        product_group_id: ' . (int) $form['product_group_id'] . ',
-                                        q: q
-                                    }),
-                                    success: function(response) {
-                                        if ((seq !== searchSeq) || !(response && response.status === "success")) {
+                                    data: {
+                                        kind: "product",
+                                        request: "search",
+                                        q: q,
+                                        per_page: 100
+                                    },
+                                    success: function(found) {
+                                        if (seq !== searchSeq) {
+                                            return;
+                                        }
+                                        var ids = $.map((found && found.items) || [], function(item) {
+                                            var id = String(item.id);
+                                            return productBoxes().filter("[value=\"" + id + "\"]").length ? null : id;
+                                        });
+                                        if (!ids.length) {
                                             applyFilter();
                                             return;
                                         }
-                                        appendRows(response.rows);
+                                        $.ajax({
+                                            url: "api.php",
+                                            type: "POST",
+                                            contentType: "application/json",
+                                            dataType: "json",
+                                            data: JSON.stringify({
+                                                action: "get_unselected_products",
+                                                product_group_id: ' . (int) $form['product_group_id'] . ',
+                                                ids: ids
+                                            }),
+                                            success: function(response) {
+                                                if ((seq !== searchSeq) || !(response && response.status === "success")) {
+                                                    searchDone();
+                                                    return;
+                                                }
+                                                appendRows(response.rows);
+                                            },
+                                            error: searchDone
+                                        });
                                     },
-                                    error: function() {
-                                        if (seq === searchSeq) {
-                                            applyFilter();
-                                        }
-                                    }
+                                    error: searchDone
                                 });
                             }
                             $search.on("input", function() {

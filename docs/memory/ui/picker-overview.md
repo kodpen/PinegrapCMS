@@ -32,7 +32,7 @@ module: picker
 - Not where the name can be read (census 2026-11-14): lists and summaries read names; only a gone record shows `#id` (History's file value, a Workspace scheduled e-mail's page).
 
 ## How is a new kind or screen added?
-- A kind is one row in `pg_picker_kinds()`: its source, filter, role, what a pick stores, and whether it has a tree, pictures and Upload; a typed page kind is a row of `pg_picker_page_type_kinds()`. A later record kind (a product, a contact) brings its own search and list, without a tree.
+- A kind is one row in `pg_picker_kinds()`: its source, filter, role, what a pick stores, and whether it has a tree, pictures and Upload; a typed page kind is a row of `pg_picker_page_type_kinds()`. A record kind brings its own search and list, without a tree, as `product` does (`picker-product-kind.md`).
 - A screen prints `pg_picker_field($kind, $name, $value)` and `pg_picker_script()` once; an editor or screen family gets an adapter calling `pgPicker.open()` and writing the pick where its host wants it. The picker knows no editor.
 
 Tests: `tests/picker_test.php`, `tests/picker_js_test.php`, `tests/file_picker_search_test.php`.

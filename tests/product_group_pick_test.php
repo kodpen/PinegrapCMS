@@ -80,24 +80,13 @@ function test_product_group_pick_card_draws_search_and_chosen()
 	pg_assert_false(strpos($html, 'id="btn_load_more_products"') !== false, 'no Load More when everything is shown');
 }
 
-function test_product_group_pick_search_sql()
-{
-	pg_assert_same('', pg_product_group_form_search_sql(''), 'nothing typed');
-	pg_assert_same('', pg_product_group_form_search_sql('   '), 'only spaces');
-	pg_assert_same('', pg_product_group_form_search_sql(array('x')), 'not a string');
-
-	$sql = pg_product_group_form_search_sql(' 50%_off ');
-	pg_assert_contains("name LIKE '%50\\\\%\\\\_off%'", $sql, '% and _ are plain text, the spaces trimmed');
-	pg_assert_false(strpos($sql, 'short_description') !== false, 'the name only, as the help line says');
-	pg_assert_same(0, strpos($sql, ' AND name LIKE '), 'a condition added to the others');
-	pg_assert_true(strlen(pg_product_group_form_search_sql(str_repeat('a', 300))) < 300, 'at most 100 characters are read');
-}
-
+// The card's search goes through the picker's product kind; the rows of
+// the products it found are asked for by id (tests/picker_product_test.php).
 function test_product_group_pick_server_search()
 {
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
 	$fn = substr($src, strpos($src, 'function pg_panel_get_unselected_products('));
 
-	pg_assert_contains("\$search_sql = pg_product_group_form_search_sql(\$request['q'] ?? '');", $fn, 'the action reads the search');
-	pg_assert_contains('$exclude_sql .= $search_sql;', $fn, 'in the list query and its count');
+	pg_assert_contains("\$ids_sql = pg_product_group_form_ids_sql(\$request['ids'] ?? array());", $fn, 'the action reads the ids found');
+	pg_assert_contains('$exclude_sql .= $ids_sql;', $fn, 'in the list query and its count');
 }

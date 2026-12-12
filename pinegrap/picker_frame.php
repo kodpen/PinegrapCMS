@@ -38,7 +38,7 @@ if (($kind_name === '') || !isset($kinds[$kind_name])) {
     exit(h(lang('Page not found.')));
 }
 
-if (pg_picker_access_verdict($kind_name, $user['role'], ((int) $user['role'] >= 3) && no_acl_check($user['id'])) !== 'ok') {
+if (pg_picker_access_verdict($kind_name, $user['role'], pg_picker_role_rights($kind_name, $user)) !== 'ok') {
     log_activity(lang('access denied because user attempted to access area for higher role'), $_SESSION['sessionusername'] ?? '');
     http_response_code(403);
     exit(h(lang('Access denied')));

@@ -26,7 +26,7 @@ function test_picker_kinds()
 {
 	$kinds = pg_picker_kinds();
 
-	pg_assert_same(array_merge(array('file', 'image', 'public_image', 'site_icon', 'channel_file', 'canvas_picture', 'canvas_photo', 'office_picture', 'document', 'canvas_video', 'canvas_sound', 'page', 'page_view', 'page_form'), array_keys(pg_picker_page_type_kinds())), array_keys($kinds));
+	pg_assert_same(array_merge(array('file', 'image', 'public_image', 'site_icon', 'channel_file', 'canvas_picture', 'canvas_photo', 'office_picture', 'document', 'canvas_video', 'canvas_sound', 'page', 'page_view', 'page_form'), array_keys(pg_picker_page_type_kinds()), array('product')), array_keys($kinds));
 
 	foreach ($kinds as $name => $kind) {
 		foreach (array('source', 'types', 'public', 'design', 'archived', 'value', 'role', 'tree', 'pictures', 'upload') as $field) {
@@ -351,7 +351,7 @@ function test_picker_endpoint_wired()
 
 	pg_assert_true(strpos($endpoint, '(USER_LOGGED_IN !== true)') < strpos($endpoint, '$user = validate_user();'), 'no session answers in JSON');
 	pg_assert_contains('$request = pg_picker_request($_GET);', $endpoint);
-	pg_assert_contains("pg_picker_access_verdict(\$request['kind'], \$user['role'], ((int) \$user['role'] >= 3) && no_acl_check(\$user['id']))", $endpoint);
+	pg_assert_contains("pg_picker_access_verdict(\$request['kind'], \$user['role'], pg_picker_role_rights(\$request['kind'], \$user))", $endpoint);
 	pg_assert_contains("header('Content-Type: application/json; charset=utf-8');", $endpoint);
 	pg_assert_contains('pg_picker_answer($request, $user)', $endpoint);
 	pg_assert_true(strpos($endpoint, 'pg_picker_access_verdict(') < strpos($endpoint, 'pg_picker_answer($request'), 'the verdict before the answer');

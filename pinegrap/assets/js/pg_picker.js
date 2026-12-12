@@ -230,11 +230,12 @@
         return (path.length > 1 ? path.slice(1) : path).map(function (crumb) { return crumb.name; }).join(' / ');
     }
 
-    // The line under a chosen name in the field: a page's address, the
-    // folder, the picture size and the file size (pg_picker_field_meta()).
+    // The line under a chosen name in the field: a page's address, a
+    // record's own line (a product's short description), the folder, the
+    // picture size and the file size (pg_picker_field_meta()).
     function fieldMeta(item) {
         item = item || {};
-        var parts = [item.address || '', pathText(item.path)];
+        var parts = [item.address || '', item.detail || '', pathText(item.path)];
         if (item.width && item.height) {
             parts.push(item.width + ' × ' + item.height);
         }
@@ -243,8 +244,11 @@
     }
 
     // The text key of the field's result count: a full page of answers
-    // says there are more.
-    function resultsKey(count, more) {
+    // says there are more. A record kind (a product) has no folders.
+    function resultsKey(count, more, record) {
+        if (record) {
+            return more ? '{n}+ results' : (count === 1 ? '1 result' : '{n} results');
+        }
         if (more) {
             return '{n}+ results · in every folder';
         }
@@ -2731,7 +2735,7 @@
         if (!item) {
             return;
         }
-        var iconName = pages ? 'bi-file-earmark-text' : fileIcon(item.type);
+        var iconName = pages ? 'bi-file-earmark-text' : (item.type === 'product' ? 'bi-box-seam' : fileIcon(item.type));
         if (item.thumb) {
             var img = el('img');
             img.alt = '';
@@ -2758,6 +2762,10 @@
         this.root = node;
         this.kind = node.getAttribute('data-pg-picker-kind') || 'file';
         this.pages = (conf().page_kinds || []).indexOf(this.kind) !== -1;
+        // A record kind (a product) has no folders, and the dialog does not
+        // list it: such a field is printed without Browse.
+        this.record = (conf().record_kinds || []).indexOf(this.kind) !== -1;
+        this.browsable = node.getAttribute('data-pg-picker-browse') !== 'off';
         this.value = node.querySelector('[data-pg-picker-value]');
         this.input = node.querySelector('.pg-pfield-input');
         this.thumb = node.querySelector('.pg-pfield-thumb');
@@ -2861,6 +2869,12 @@
             }
             list.appendChild(row);
         });
+        this.host.status.textContent = (text === '') ? t('Type to search…')
+            : (items.length ? t(resultsKey(items.length, more, this.record), { n: items.length }) : t('No results found'));
+        this.setActive(-1);
+        if (!this.browsable) {
+            return;
+        }
         var more_row = el('div', 'pg-pfield-option pg-pfield-more');
         more_row.id = list.id + '_browse';
         more_row.setAttribute('role', 'option');
@@ -2871,8 +2885,6 @@
             more_row.appendChild(el('kbd', '', 'Alt + ↓'));
         }
         list.appendChild(more_row);
-        this.host.status.textContent = (text === '') ? t('Type to search…')
-            : (items.length ? t(resultsKey(items.length, more), { n: items.length }) : t('No results found'));
         this.setActive(-1);
     };
 
@@ -2927,7 +2939,7 @@
     Field.prototype.choose = function (index) {
         var self = this, item = this.items[index];
         if (index >= this.items.length) {
-            return this.browse(this.query);
+            return this.browsable ? this.browse(this.query) : null;
         }
         if (!item) {
             return null;
@@ -2965,6 +2977,9 @@
         var open_now = this.isOpen();
         if (event.key === 'ArrowDown' && event.altKey) {
             event.preventDefault();
+            if (!this.browsable) {
+                return;
+            }
             this.browse(String(this.host.input.value).trim() === this.text && !this.sheet ? '' : String(this.host.input.value).trim());
         } else if (event.key === 'ArrowDown') {
             event.preventDefault();

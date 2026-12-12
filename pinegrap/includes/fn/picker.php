@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker_all.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker_products.php');
 
 /**
  * The kinds a picker may ask for, by name.
@@ -62,7 +63,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker_all.php');
  * canvas_picture (SVG too), canvas_photo, canvas_video and canvas_sound are
  * the Design Canvas's From the site lists, by id, in the types the editor
  * draws or plays; office_picture is a Word document's Picture in the file
- * window, by id.
+ * window, by id. product is a product of the catalog by id, searched by
+ * name, with no tree (picker_products.php; its commerce field asks a role 3
+ * user for the commerce right instead of folder rights).
  *
  * @return array name => definition
  */
@@ -102,6 +105,8 @@ function pg_picker_kinds()
     foreach (pg_picker_page_type_kinds() as $name => $types) {
         $kinds[$name] = array_merge($kinds['page'], array('types' => $types));
     }
+
+    $kinds['product'] = pg_picker_product_kind();
 
     return $kinds;
 }
@@ -1516,6 +1521,10 @@ function pg_picker_resolve_answer($request, $user)
         return array('items' => $items);
     }
 
+    if ($kind['source'] === 'products') {
+        return pg_picker_product_resolve_answer($request, $user);
+    }
+
     $bin_ids = pg_recycle_bin_folder_ids();
     $granted = pg_picker_granted_folders($user, $kind);
     // The folders the kind closes beyond the Recycle Bin (a channel kind's
@@ -1800,6 +1809,10 @@ function pg_picker_answer($request, $user)
     $kinds = pg_picker_kinds();
     $answer = array('kind' => $request['kind'], 'request' => $request['request']);
 
+    if ($kinds[$request['kind']]['source'] === 'products') {
+        return $answer + pg_picker_product_answer($request, $user);
+    }
+
     switch ($request['request']) {
         case 'list':
             $answer += $request['all'] ? pg_picker_all_answer($request, $user) : pg_picker_list_answer($request, $user);
@@ -1972,7 +1985,7 @@ function pg_picker_texts()
         'All results for “{q}” in Browse', 'Browse…',
         'All folders', 'Show in its folder', 'Upload into', 'There is nothing to choose yet', 'Marked files cannot be chosen.',
         'Drag files here or choose them from your computer. An uploaded file is saved in “{folder}” and chosen.',
-        'Open a folder to choose it.',
+        'Open a folder to choose it.', '1 result', '{n} results', '{n}+ results',
     ) as $text) {
         $texts[$text] = lang($text);
     }
@@ -2053,6 +2066,7 @@ function pg_picker_config()
         'file_max_label' => ($file_max > 0) ? convert_bytes_to_string($file_max, 1) : '',
         'page_kinds' => $page_kinds,
         'picture_kinds' => $picture_kinds,
+        'record_kinds' => pg_picker_config_record_kinds(),
         'page_groups' => $groups);
 }
 
@@ -2089,6 +2103,11 @@ function pg_picker_field_meta($item)
 
     if (isset($item['address'])) {
         $parts[] = (string) $item['address'];
+    }
+
+    // A record's own line (a product's short description).
+    if (isset($item['detail'])) {
+        $parts[] = (string) $item['detail'];
     }
 
     $path = (isset($item['path']) && is_array($item['path'])) ? $item['path'] : array();
@@ -2133,6 +2152,31 @@ function pg_picker_field_view($kind, $value, $item)
     $state = is_array($item) ? (string) ($item['state'] ?? 'missing') : 'missing';
     $view['state'] = $state;
     $page = ($kind['source'] === 'pages');
+
+    // A product is gone, in the Recycle Bin, or there.
+    if ($kind['source'] === 'products') {
+        $view['icon'] = 'bi-box-seam';
+
+        if ($state === 'missing') {
+            $view['text'] = lang('Product not found');
+            $view['meta'] = lang(array('string' => 'Stored value · #{var:1}', 'vars' => (string) $values[0]));
+            $view['note'] = lang('This product is no longer in Products; choose another.');
+            $view['tone'] = 'warning';
+
+            return $view;
+        }
+
+        $view['text'] = (string) ($item['text'] ?? '');
+        $view['meta'] = pg_picker_field_meta($item);
+        $view['thumb'] = (string) ($item['thumb'] ?? '');
+
+        if ($state === 'binned') {
+            $view['note'] = lang('This product is in the Recycle Bin. Restore it or choose another.');
+            $view['tone'] = 'danger';
+        }
+
+        return $view;
+    }
 
     if ($state === 'missing') {
         // A name stays as stored. An id has no name left to tell, so the
@@ -2197,7 +2241,9 @@ function pg_picker_field_view($kind, $value, $item)
  *                          box until another is chosen; the form shows the
  *                          message), value_attributes (name => value,
  *                          more attributes of the posted hidden input, such
- *                          as a screen script's data-on hook)
+ *                          as a screen script's data-on hook), browse
+ *                          (false: no Browse button nor row, for a kind
+ *                          the dialog does not list)
  * @return string
  */
 function pg_picker_field_markup($kind_name, $name, $value, $view, $options = array())
@@ -2209,6 +2255,7 @@ function pg_picker_field_markup($kind_name, $name, $value, $view, $options = arr
     $note = ($view['note'] !== '');
     $described = trim($id . '_meta ' . ($options['describedby'] ?? '') . ($note ? ' ' . $id . '_note' : ''));
     $invalid = !empty($options['invalid']);
+    $browse = !array_key_exists('browse', $options) || !empty($options['browse']);
     $classes = 'pg-pfield' . ($empty ? ' is-empty' : '') . (($view['tone'] !== '') ? ' is-' . $view['tone'] : '') . ($invalid ? ' is-error' : '');
     $thumb = '';
     $value_attributes = '';
@@ -2229,7 +2276,7 @@ function pg_picker_field_markup($kind_name, $name, $value, $view, $options = arr
         $thumb = '<span class="bi ' . h($view['icon']) . '"></span>';
     }
 
-    return '<div class="' . $classes . '" data-pg-picker-field data-pg-picker-kind="' . h($kind_name) . '" data-pg-picker-title="' . h($title) . '">'
+    return '<div class="' . $classes . '" data-pg-picker-field data-pg-picker-kind="' . h($kind_name) . '" data-pg-picker-title="' . h($title) . '"' . ($browse ? '' : ' data-pg-picker-browse="off"') . '>'
         . '<input type="hidden" name="' . h($name) . '" value="' . h($empty ? '' : (string) $value) . '"' . $value_attributes . ' data-pg-picker-value/>'
         . '<div class="pg-pfield-row">'
         . '<div class="pg-pfield-box">'
@@ -2241,7 +2288,7 @@ function pg_picker_field_markup($kind_name, $name, $value, $view, $options = arr
         . '<button type="button" class="pg-pfield-clear" aria-label="' . h(lang('Clear the choice')) . '" title="' . h(lang('Clear the choice')) . '"><span class="bi bi-x-lg" aria-hidden="true"></span></button>'
         . '<span class="pg-pfield-caret bi bi-chevron-down" aria-hidden="true"></span>'
         . '</div>'
-        . '<button type="button" class="btn btn-outline theme-secondary pg-pfield-browse" aria-label="' . h(lang('Browse…') . ': ' . $title) . '" title="' . h(lang('Browse…')) . '"><span class="bi bi-folder2-open" aria-hidden="true"></span><span class="pg-btn-label">' . lang('Browse…') . '</span></button>'
+        . ($browse ? '<button type="button" class="btn btn-outline theme-secondary pg-pfield-browse" aria-label="' . h(lang('Browse…') . ': ' . $title) . '" title="' . h(lang('Browse…')) . '"><span class="bi bi-folder2-open" aria-hidden="true"></span><span class="pg-btn-label">' . lang('Browse…') . '</span></button>' : '')
         . '</div>'
         . '<div class="pg-pfield-pop" hidden>'
         . '<div class="pg-pfield-status" role="status" aria-live="polite"></div>'

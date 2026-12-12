@@ -12,6 +12,7 @@ module: ecommerce
 ## Which rows does a view or a search list?
 - `pg_featured_new_visible_rows()`: All with no search lists every row. Featured lists rows featured as stored, New rows with a New on Date as stored; a search needs every word (`pg_list_search_terms()`, any case, the Turkish i folded by `pg_list_search_fold()`) in "name - short description". A found row brings the groups above it; the root group is never found.
 - A page after the first is led by the groups above its first row (`pg_featured_new_page()`), so its products are never read without their group.
+- A product chosen in "Feature a product" (`?product=42`, `pg_featured_new_product_rows()`) lists only its rows with the groups above, whatever the view; a segment leaves it (`picker-product-kind.md`).
 - The segment counts are the stored rows (Summary's Featured / New), not what is typed.
 
 ## What does Save change, and where does it go back to?

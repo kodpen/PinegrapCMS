@@ -7,12 +7,12 @@ module: picker
 ## What is the field?
 - `pg_picker_field($kind, $name, $value, $options)` (`includes/fn/picker.php`), the dialog's other face (`picker-dialog.md`). PR #8751 (`picker-overview.md`); it replaced a "Choose from File Manager" button.
 - A row: a box with the value's picture (2.25rem), name and meta line (folder path, W × H, size), clear (×), a caret; Browse… opens the dialog on the value or the typed text.
-- The value is posted from a hidden input with the field's name (`data-pg-picker-value`); the text input carries the id the label names (`role="combobox"`); a pick fires its `change`.
+- The value is posted from a hidden input (`data-pg-picker-value`); the text input carries the id the label names (`role="combobox"`); a pick fires `change`.
 
 ## Which options does it take?
-- `id` (default the name), `title` (the dialog's), `placeholder` (default "Type to search…"), `describedby` (the help text's id), `invalid` (refused: red box, `aria-invalid`), `user` (id, role) where the request has no `USER_ID`/`USER_ROLE` (an AJAX handler), `value_attributes` (hidden input).
+- `id` (default the name), `title` (the dialog's), `placeholder` (default "Type to search…"), `describedby` (the help text's id), `invalid` (refused: red box, `aria-invalid`), `user` (id, role) where the request has no `USER_ID`/`USER_ROLE` (an AJAX handler), `value_attributes` (hidden input), `browse` (false: none; `picker-product-kind.md`).
 - An unknown kind prints ''. The stored value is resolved by `pg_picker_resolve_answer()` with the user's access.
-- It uses `is-error`, never `is-invalid`: `pgInjectAriaAndRequiredMarkers` adds text to an `.is-invalid` wrapper.
+- It uses `is-error`, never `is-invalid` (`pgInjectAriaAndRequiredMarkers` adds text to an `.is-invalid` wrapper). Listeners on the document serve injected markup.
 
 ## How is a stored value marked?
 - Owner (2026-11-14): a page or file field shows the name, never leads with the id; with no name left it reads "Page not found" / "File not found", the id on the small line. Fields outside the picker: `picker-overview.md`.
@@ -29,7 +29,6 @@ module: picker
 
 ## Who prints the script?
 - The screen prints `pg_picker_script()` (once per request); `pg_picker_field()` never does. `includes/settings/prep.php` never prints it: `seo.php`, `general.php` and `fediverse.php` print it with their cards.
-- Its listeners sit on the document, so injected markup works as printed.
 
 ## Which screens use it?
 - Settings › SEO: Site Icon (`site_icon`), Application Icon, Default Share Image (`public_image`); General: Organization Logo; Fediverse: Avatar (`public_image`, empty = the organization logo).
