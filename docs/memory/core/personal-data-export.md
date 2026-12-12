@@ -5,7 +5,7 @@ module: privacy_export
 ---
 
 ## What is it?
-- `privacy_export.php` (manager+, Contacts menu, "Export personal data" on the contact screen): everything the site keeps about one person for a KVKK/GDPR request. JSON file = the full record; PDF summary (dompdf, as `erp_invoice_pdf()`) = the version sent to the person. Helpers: `includes/fn/privacy_export.php`; tests `tests/privacy_export_test.php`.
+- `privacy_export.php` (manager+, Contacts menu, "Export personal data" on the contact screen): all the site keeps about one person for a KVKK/GDPR request. JSON file = the full record; PDF summary (dompdf, as `erp_invoice_pdf()`) = the version sent to the person. Helpers: `includes/fn/privacy_export.php`; tests `tests/privacy_export_test.php`.
 - The address is POSTed (with the CSRF token), never in the URL; the contact and user links pass only ids (`?contact_id=`, `?user_id=`). Refused without `audit_log` (`pg_audit_ready()`).
 
 ## How is the person found?
@@ -14,11 +14,11 @@ module: privacy_export
 ## What do the sections read?
 - `pg_privacy_export_sections()` pins the section keys and their order (the file's format, tested). Every section is written, empty ones too; each holds at most 5000 rows (`truncated` when cut); one read in parts is cut by `pg_privacy_export_join()` (#4589).
 - Orders include carts; a line saved for later is an `order_items` row of the cart (`saved_for_later`), not the wishlist. A product form's answers sit in the order row as `form_answers`; a form submission's fields as `fields`, found also by the address typed in any field (`form_data.data`, prefix index).
-- Comments also by a Fediverse address (`api/api-fediverse.md`).
+- Comments also by a Fediverse address; its follows and likes in `fediverse` (`api/api-fediverse.md`).
 - Favourites (`wishlist`, after `watchers`): the account's `wishlist_items` with SKU and name; a visitor's list (a cookie hash) only once joined to the account (`commerce/wishlist.md`).
 - Back-in-stock requests (`stock_notify`, after `wishlist`): by account or address, with SKU and name.
 - Bookings (`bookings`): `commerce/booking-retention.md`.
-- Tickets (`event_tickets`), no code: `commerce/event-tickets-api.md`.
+- Tickets (`event_tickets`), no code, `commerce/event-tickets-api.md`.
 - Bounces (`mail_bounces`, after `mail`): by the person's addresses.
 - SMS and WhatsApp: `personal-data-export-messages.md`.
 - Passkeys (`passkeys`, after `identities`, PR #1384): name, aaguid, transports, backup flags and dates; the credential (id, hash, public key, user handle, sign count, alg) is never read (tested).
@@ -33,6 +33,6 @@ module: privacy_export
 
 ## What does the audit trail keep?
 - Each download: `pg_audit('export', 'person', 0, [], after, label)`; label = first address, after = format, `person` (the person token, not masked), user and contact ids, Fediverse `actors`, counts of non-empty sections. The preview writes nothing.
-- Sandbox (2026-10-20): found by id and upper-case address, no secret in JSON, a manager refused.
+- Sandbox (2026-10-20): found by id and upper-case address, no secret in JSON, manager refused.
 
 Related: [[consent-log-and-audit-trail]], [[audit-trail-writers]], [[dompdf-embedding]], [[personal-data-export-privacy-requests]]

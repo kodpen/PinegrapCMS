@@ -60,6 +60,7 @@ function pg_privacy_export_sections()
         'signatures'         => lang('Signatures'),
         'applications'       => lang('Applications'),
         'comments'           => lang('Comments and reviews'),
+        'fediverse'          => lang('Fediverse follow, likes and boosts'),
         'prototype_reviews'  => lang('Prototype approvals'),
         'watchers'           => lang('Watched items'),
         'wishlist'           => lang('Favourites'),
@@ -1103,6 +1104,22 @@ function pg_privacy_export_collect(array $found)
 
     $sections['comments'] = _pg_privacy_export_select("SELECT * FROM comments WHERE " . $comment_where . " ORDER BY id", ($comment_where !== '') ? array(1) : array());
 
+    // A Fediverse account's follower row and its likes and boosts (once the
+    // 2026.11.0 tables are there): an account may follow or react without
+    // ever commenting, and the erasure removes both.
+    $fediverse = pg_privacy_export_fediverse_sql(isset($person['actors']) ? (array) $person['actors'] : array());
+    $fediverse_parts = array();
+
+    if (($fediverse['followers'] !== '') && pg_schema_has('ap_followers', 'actor_id')) {
+        $fediverse_parts[] = _pg_privacy_export_select($fediverse['followers'], array(1));
+    }
+
+    if (($fediverse['reactions'] !== '') && pg_schema_has('ap_reactions', 'actor_id')) {
+        $fediverse_parts[] = _pg_privacy_export_select($fediverse['reactions'], array(1));
+    }
+
+    $sections['fediverse'] = pg_privacy_export_join($fediverse_parts);
+
     // The prototype links naming the person as their approver, one row per
     // verdict given on them (or one for a link without any), with the
     // design's name. The link's token, hint and password are left out, and
@@ -1533,6 +1550,29 @@ function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, arr
 
     return "SELECT id, kind, source, status, result, name, email, contact_id, user_id, message, answer, received_at, due_at, closed_at"
         . " FROM privacy_requests WHERE (status <> 'unproven') AND (received_at > 0) AND " . $where . " ORDER BY received_at, id";
+}
+
+/**
+ * The reads of a Fediverse account's follower row and its reactions, each
+ * row marked by kind: follow for the follower row, like or announce (a
+ * boost) for a reaction. The follower row's inboxes are left out: they are
+ * the remote server's delivery addresses, not the person's data. Pure.
+ *
+ * @param string[] $actors  the accounts' actor addresses
+ * @return array  followers, reactions: a SELECT without LIMIT each, '' when there is no actor
+ */
+function pg_privacy_export_fediverse_sql(array $actors)
+{
+    $where = _pg_privacy_export_in('actor_id', array_values(array_filter(array_map('strval', $actors), 'strlen')));
+
+    if ($where === '') {
+        return array('followers' => '', 'reactions' => '');
+    }
+
+    return array(
+        'followers' => "SELECT id, 'follow' AS kind, actor_id, name, avatar, followed_at FROM ap_followers WHERE " . $where . " ORDER BY id",
+        'reactions' => "SELECT id, kind, actor_id, object_id, activity_id, created_at FROM ap_reactions WHERE " . $where . " ORDER BY id",
+    );
 }
 
 /**
