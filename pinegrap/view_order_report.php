@@ -1885,16 +1885,19 @@ function update_summarize_by_name($summarize_by_name, $summarize_by) {
                         $card_number = '[' . lang('decryption error') . ']';
 
                     // else the credit card number was decrypted successfully,
-                    // so if the user does not have access to view card data,
-                    // then protect the credit card number
-                    } else if (($user['role'] == 3) && ($user['view_card_data'] == FALSE)) {
-                        $card_number = protect_credit_card_number($card_number);
+                    // so mask it for a user without access to card data
+                    } else {
+                        $card_number = pg_card_number_for_user($card_number, $user);
                     }
                     
                 // else encryption is disabled, so output error
                 } else {
                     $card_number = '[' . lang('decryption error') . ']';
                 }
+
+            // else the number is stored in plain text (an old order): mask it the same way
+            } else {
+                $card_number = pg_card_number_for_user($card_number, $user);
             }
             
             $summarize_by_name = $card_number;
