@@ -146,6 +146,29 @@ function test_image_editor_design_pages()
 }
 
 // A package is told by its bytes, and the upload in parts knows the kind.
+// The pictures' folder: named after the file without its extension, cleaned
+// as a folder name, and an existing folder of that name inside the folder used.
+function test_image_editor_design_pictures_folder_name()
+{
+	$name = 'Tan_and_Green_Minimalist_Elegant_Perfume_Website';
+
+	pg_assert_same(array('name' => $name, 'id' => 0), pg_image_editor_design_pictures_folder_name($name . '.pptx', array()), 'extension dropped, no folder yet');
+	pg_assert_same('Deck.v2', pg_image_editor_design_pictures_folder_name('C:\\Users\\a\\Deck.v2.pptx', array())['name'], 'only the last extension, no path');
+	pg_assert_same('Spring sale', pg_image_editor_design_pictures_folder_name("  Spring\t \n sale .pptx", array())['name'], 'spaces and control characters made one space, trimmed');
+	pg_assert_same(pg_name_max_length(), mb_strlen(pg_image_editor_design_pictures_folder_name(str_repeat('a', 140) . '.pptx', array())['name'], 'UTF-8'), 'cut to the name column');
+	pg_assert_same(lang('Pictures'), pg_image_editor_design_pictures_folder_name('.pptx', array())['name'], 'nothing left: Pictures');
+
+	$children = array(
+		array('folder_id' => '7', 'folder_name' => 'Other'),
+		array('folder_id' => '9', 'folder_name' => 'Deck[1]'),
+		array('folder_id' => '12', 'folder_name' => 'deck'),
+	);
+
+	pg_assert_same(12, pg_image_editor_design_pictures_folder_name('Deck.pptx', $children)['id'], 'the folder of that name is used, case aside');
+	pg_assert_same(9, pg_image_editor_design_pictures_folder_name('Deck.pptx', array_slice($children, 0, 2))['id'], 'a numbered copy an earlier opening made is used');
+	pg_assert_same(0, pg_image_editor_design_pictures_folder_name('Decks.pptx', $children)['id'], 'another name: a new folder');
+}
+
 function test_image_editor_design_format()
 {
 	pg_assert_same('pptx', pg_image_editor_design_format("PK\x03\x04rest"), 'a ZIP package');

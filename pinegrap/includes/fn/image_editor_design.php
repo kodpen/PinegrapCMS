@@ -508,8 +508,8 @@ function pg_image_editor_design_package_of($request, $user)
 }
 
 /**
- * The folder a design file's pictures land in: the open canvas's, or the
- * one a canvas not saved yet is made in, under the folder's edit right and
+ * The folder a design file opens into: the open canvas's, or the one a
+ * canvas not saved yet is made in (its pictures go into a folder inside it), under the folder's edit right and
  * never in the Recycle Bin.
  *
  * @return array array(refusal|null, folder id)
@@ -542,11 +542,136 @@ function pg_image_editor_design_folder($request, $user)
 }
 
 /**
+ * The folder a design file's pictures open into, by name: the file's name
+ * without its extension, cleaned as a File Manager folder name is (control
+ * characters and runs of spaces made one space, trimmed, cut to the name
+ * column's width), "Pictures" when nothing is left; and the folder of
+ * $children already holding that name, or the numbered copy of it
+ * get_unique_name() gave an earlier opening ("Name[1]"), 0 when there is
+ * none. Names are compared without case, as the column's collation does.
+ * Pure.
+ *
+ * @param string $file_name the design file's name
+ * @param array  $children  rows folder_id, folder_name of the folder
+ * @return array {name, id}
+ */
+function pg_image_editor_design_pictures_folder_name($file_name, $children)
+{
+    $name = pg_file_name_stem(str_replace('\\', '/', (string) $file_name));
+    $name = trim(preg_replace('/[\x00-\x1F\x7F\s]+/u', ' ', $name));
+    $name = trim(mb_substr($name, 0, pg_name_max_length(), 'UTF-8'));
+
+    if ($name === '') {
+        $name = lang('Pictures');
+    }
+
+    $wanted = mb_strtolower($name, 'UTF-8');
+    $numbered = 0;
+
+    foreach ((array) $children as $row) {
+        $child = mb_strtolower((string) $row['folder_name'], 'UTF-8');
+
+        if ($child === $wanted) {
+            return array('name' => $name, 'id' => (int) $row['folder_id']);
+        }
+
+        if (($numbered === 0) && (preg_match('/^(.*)\[\d+\]$/su', $child, $match) === 1) && ($match[1] === $wanted)) {
+            $numbered = (int) $row['folder_id'];
+        }
+    }
+
+    return array('name' => $name, 'id' => $numbered);
+}
+
+/**
+ * The folder a design file's pictures are kept in: the folder of that name
+ * inside $parent (pg_image_editor_design_pictures_folder_name()), made there
+ * when there is none, with the parent's access (no access type of its own).
+ * $parent's edit right is already checked; a folder found must be one the
+ * person may edit too, and a new one gets a name free across the site, as
+ * the File Manager's New folder does.
+ *
+ * @param int    $parent
+ * @param string $file_name
+ * @param array  $user
+ * @return array array(refusal|null, folder id)
+ */
+function pg_image_editor_design_pictures_folder($parent, $file_name, $user)
+{
+    $children = db_items("SELECT folder_id, folder_name FROM folder WHERE folder_parent = '" . e($parent) . "' ORDER BY folder_id");
+    $found = pg_image_editor_design_pictures_folder_name($file_name, is_array($children) ? $children : array());
+
+    if ($found['id'] > 0) {
+        if (!check_edit_access($found['id']) || pg_folder_binned($found['id'])) {
+            return array(pg_image_editor_refusal(lang('Access denied'), 403), 0);
+        }
+
+        return array(null, $found['id']);
+    }
+
+    $name = get_unique_name(array('name' => $found['name'], 'type' => 'folder'));
+    $level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . e($parent) . "'");
+
+    db(
+        "INSERT INTO folder (
+            folder_name,
+            folder_parent,
+            folder_level,
+            folder_order,
+            folder_access_control_type,
+            folder_archived,
+            folder_style,
+            mobile_style_id,
+            folder_timestamp,
+            folder_user)
+        VALUES (
+            '" . e($name) . "',
+            '" . e($parent) . "',
+            '" . e($level + 1) . "',
+            '0',
+            NULL,
+            '0',
+            '0',
+            '0',
+            UNIX_TIMESTAMP(),
+            '" . e($user['id']) . "')");
+
+    $id = (int) mysqli_insert_id(db::$con);
+
+    if ($id <= 0) {
+        return array(pg_image_editor_refusal(lang('Sorry, the file could not be saved.')), 0);
+    }
+
+    log_activity(lang(array('string' => 'folder ({var:1}) was created', 'vars' => array($name))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+
+    return array(null, $id);
+}
+
+/**
+ * Whether any page of a read has a picture to keep.
+ *
+ * @param array $read pg_image_editor_design_read()'s
+ * @return bool
+ */
+function pg_image_editor_design_has_pictures($read)
+{
+    foreach ($read['pages'] as $page) {
+        if (!empty($page['pictures'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Action design_file: a .pptx from this computer read into pages. Without
  * pages it is only read: every page's document and report, the pictures
  * still parts of the package, and the file kept a day under its id. With
  * pages the pages asked for come back with their pictures kept as files in
- * the canvas's folder and their layers pointed at them; a picture that
+ * a folder named after the design file inside the canvas's folder
+ * (pg_image_editor_design_pictures_folder()) and their layers pointed at
+ * them; a picture that
  * cannot be kept is left out and counted as left (picture). The kept file
  * goes once its pages are opened.
  *
@@ -605,7 +730,21 @@ function pg_image_editor_action_design_file($request, $user)
             return pg_image_editor_refusal($error);
         }
 
-        pg_image_editor_design_keep_pages($zip, $read, $folder, $user, $name);
+        // The pictures go into a folder named after the file, inside the
+        // folder the canvases are made in; a design with none makes none.
+        if (pg_image_editor_design_has_pictures($read)) {
+            list($refusal, $pictures_folder) = pg_image_editor_design_pictures_folder($folder, $name, $user);
+
+            if ($refusal) {
+                $zip->close();
+                pg_image_editor_upload_drop($id);
+
+                return $refusal;
+            }
+
+            pg_image_editor_design_keep_pages($zip, $read, $pictures_folder, $user, $name);
+        }
+
         $zip->close();
         pg_image_editor_upload_drop($id);
     }
