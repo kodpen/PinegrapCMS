@@ -1969,7 +1969,7 @@
             '<span class="bi bi-journal-text" aria-hidden="true"></span>' + esc(t('recipes_link')) + '</button>';
 
         if (state.recipesOpen) {
-            html += '<div class="sd-ai-qas sd-ai-qas-all" id="sd-ai-recipes">';
+            html += '<div class="sd-ai-qas sd-ai-qas-all sd-ai-recipes" id="sd-ai-recipes">';
 
             list.forEach(function (r) {
                 html += '<button type="button" class="sd-ai-qa" data-recipe="' + esc(r.name) + '"><span class="bi bi-journal-text" aria-hidden="true"></span><span class="sd-ai-qa-txt">' + esc(r.title) + '</span></button>';

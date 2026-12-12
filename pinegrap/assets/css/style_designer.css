@@ -8707,6 +8707,8 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 }
 .sd-ai-recipes-link:hover { text-decoration: underline; }
 .sd-ai-recipes-link:focus-visible { outline: 0; box-shadow: var(--sd-focus-ring); border-radius: 4px; }
+/* One column: a recipe's title is a short sentence, read whole. */
+.sd-ai-recipes { grid-template-columns: 1fr; }
 /* Its question, its wait and the run's line (style_designer_siterun.js)
    between the scope's line and the conversation. */
 .sd-ai-site:empty { display: none; }
