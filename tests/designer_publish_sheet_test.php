@@ -444,3 +444,41 @@ function test_designer_publish_sheet_view_page()
 		pg_assert_contains($needle, $screen);
 	}
 }
+
+// The suggestions view: "{n} suggestions" opens the window's second view
+// with Back and the page's counting line ("16 suggestions · none of them
+// blocks publishing", "1 blocking, 15 suggestions"); its texts and the Back
+// buttons are printed with the sheet, and the check's listing is asked for
+// every group when the pick view shows a page's first blocking finding.
+function test_designer_publish_sheet_suggestions_view()
+{
+	$got = designer_publish_sheet_test_eval('['
+		. 'PgDesignerPublish.sugCount({ state: "look", block: 0, look: 16 }),'
+		. 'PgDesignerPublish.sugCount({ state: "look", block: 0, look: 1 }),'
+		. 'PgDesignerPublish.sugCount({ state: "block", block: 1, look: 15 }),'
+		. 'PgDesignerPublish.sugCount({ state: "block", block: 2, look: 0 }),'
+		. 'PgDesignerPublish.sugCount({ state: "ready", block: 0, look: 0 }),'
+		. 'PgDesignerPublish.sugCount({ state: "failed" }),'
+		. 'PgDesignerPublish.sugCount(null)'
+		. ']');
+
+	if ($got !== null) {
+		pg_assert_same(array('text' => 'sug-n', 'n' => 16, 'b' => 0), $got[0]);
+		pg_assert_same(array('text' => 'sug-1', 'n' => 1, 'b' => 0), $got[1]);
+		pg_assert_same(array('text' => 'sug-block', 'n' => 15, 'b' => 1), $got[2]);
+		pg_assert_same(array('text' => 'result-block', 'n' => 2, 'b' => 2), $got[3], 'blocking findings alone');
+		pg_assert_same(array('text' => 'sug-none', 'n' => 0, 'b' => 0), $got[4], 'everything put right');
+		pg_assert_same(array('text' => 'result-failed', 'n' => 0, 'b' => 0), $got[5]);
+		pg_assert_same(array('text' => 'result-failed', 'n' => 0, 'b' => 0), $got[6]);
+	}
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_contains("'sug-n'           => lang('{n} suggestions · none of them blocks publishing'),", $screen, 'the counting line');
+	pg_assert_contains("'sug-block'       => lang('{b} blocking, {n} suggestions'),", $screen, 'the counting line with a blocking finding');
+	pg_assert_same(2, substr_count($screen, 'data-sdp-act="back" data-sdp-sug'), 'Back in the head and in the foot');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
+	pg_assert_contains('}, { all: true });', $js, 'the first blocking finding is read from every group');
+	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains('api.findings(key, retry, opts)', $core, 'the bridge hands the view\'s options to the part');
+}

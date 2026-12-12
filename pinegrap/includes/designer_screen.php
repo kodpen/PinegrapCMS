@@ -3472,7 +3472,9 @@ function pg_designer_pick_page_modal()
  * the Publish button shows progress; after it, data-sdp-result lists where
  * each page went, with "View" on each page now on the site, and Done closes
  * the sheet. One page put on the site gets its address with "Copy link" and
- * "View page" as the main button.
+ * "View page" as the main button. A page's "{n} suggestions" opens the
+ * sheet's second view (data-sdp-sug): Back, the page's name and its counting
+ * line, the Publish check's findings, the main button still in the foot.
  */
 function pg_designer_publish_sheet()
 {
@@ -3506,6 +3508,11 @@ function pg_designer_publish_sheet()
         'result-look'     => lang('{n} suggestions'),
         'result-block'    => lang('{n} blocking'),
         'see-them'        => lang('See them'),
+        'title'           => lang('Publish'),
+        'sug-n'           => lang('{n} suggestions · none of them blocks publishing'),
+        'sug-1'           => lang('1 suggestion · it does not block publishing'),
+        'sug-block'       => lang('{b} blocking, {n} suggestions'),
+        'sug-none'        => lang('Nothing left to look at'),
         'all'             => lang('Select all'),
         'count-none'      => lang('Nothing has changed since the last publish'),
         'count-1'         => lang('1 page changed since the last publish'),
@@ -3530,9 +3537,10 @@ function pg_designer_publish_sheet()
     return '
         <dialog class="dialog sd-publish-sheet" id="sdPublishSheet" aria-labelledby="sdPublishSheetLabel" data-bs-theme="dark">
                     <div class="sd-publish-head">
-                        <span class="sd-publish-tile" aria-hidden="true"><span class="bi bi-rocket-takeoff"></span></span>
+                        <button type="button" class="sd-publish-x sd-publish-back d-none" data-sdp-act="back" data-sdp-sug aria-label="' . h(lang('Back')) . '"><span class="bi bi-arrow-left" aria-hidden="true"></span></button>
+                        <span class="sd-publish-tile" data-sdp-tile aria-hidden="true"><span class="bi bi-rocket-takeoff"></span></span>
                         <div class="sd-publish-title">
-                            <h5 class="m-0" id="sdPublishSheetLabel">' . h(lang('Publish')) . '</h5>
+                            <h5 class="m-0" id="sdPublishSheetLabel" data-sdp-title>' . h(lang('Publish')) . '</h5>
                             <span data-sdp-pick data-sdp-count></span>
                             <span class="d-none" data-sdp-result-count></span>
                         </div>
@@ -3553,6 +3561,7 @@ function pg_designer_publish_sheet()
                                 <li class="d-none"><hr class="menu-divider"><button type="button" class="menu-item sd-menu-item-danger" data-sdp-act="all-draft"><span class="bi bi-cloud-slash" aria-hidden="true"></span><span>' . h(lang('Take every page of the design off the site')) . '</span></button></li>
                             </ul>
                         </div>
+                        <button type="button" class="sd-publish-btn-line d-none" data-sdp-act="back" data-sdp-sug><span class="bi bi-arrow-left" aria-hidden="true"></span>' . h(lang('Back')) . '</button>
                         <span class="sd-publish-hint ms-auto d-none" data-sdp-checking aria-live="polite"><span data-sdp-checking-text></span></span>
                         <button type="button" class="sd-publish-main ms-auto" data-sdp-act="publish"><span class="bi bi-rocket-takeoff" aria-hidden="true"></span><span data-sdp-publish-label>' . h(lang('Publish')) . '</span></button>
                         <button type="button" class="sd-publish-main ms-auto d-none" data-sdp-act="done">' . h(lang('Done')) . '</button>

@@ -98307,9 +98307,9 @@ const StyleDesigner = (function () {
                     keys.forEach(function (k) { done(k, { state: 'failed' }); });
                 });
             };
-            bridge.findings = function (key, retry) {
+            bridge.findings = function (key, retry, opts) {
                 var api = _sdPartLoaded('publishcheck') ? _sdPartApis.publishcheck : null;
-                return (api && typeof api.findings === 'function') ? api.findings(key, retry) : null;
+                return (api && typeof api.findings === 'function') ? api.findings(key, retry, opts) : null;
             };
         }
         window.PgDesignerPublish.open(bridge);

@@ -14,12 +14,12 @@ description: The Publish check in the Publish sheet (PC4): pages checked, a row'
 
 ## What does a row show?
 - `PgDesignerPublish.result()`, on the row's second line: "Checking…", then green "Ready to publish" and a quiet "{n} suggestions" for level `look`; red "{n} blocking:" with the first blocking finding's sentence and its button (the listing's own "Fix" or "Show me"); "Not checked" when the part could not run. The foot says "Checking {n} pages…"; Publish stays off while a ticked page is checked (`plan().waiting`).
-- "{n} suggestions", "{n} blocking:" and "Not checked" open the findings under the row, one row at a time.
+- "{n} suggestions", "See them" and "Not checked" open the page's findings as the sheet's second view (`designer-publish-sheet-suggestions.md`).
 
 ## How are the findings shown?
-- Five groups in `PgPublishFindings.groups()` order, each with its count or "Nothing found". A failed check: "Not checked", "This check could not run. It blocks nothing." and "Try again" (forgets the kept answer, checks again).
+- A segmented row of "All" and the five groups in `PgPublishFindings.groups()` order with their counts; a group with nothing is dimmed (`designer-publish-sheet-suggestions.md`). A failed check: a note naming its group, "This check could not run. It blocks nothing." and "Try again" (forgets the kept answer, checks again).
 - A page not saved yet: Accessibility and Search engines say "The rest of this check runs once the page is saved."
-- A card: amber triangle, or a stop sign with a rose line when blocking; the sentence; the detail (not for audit rows); the path from the page's top ("Main › Hero › Button", a shared component's name first). No node: "Page settings", not a link. "Fix" or "Show me" and "Ignore on this page": `designer-publish-check-fix-ignore.md`.
+- A card (`designer-publish-sheet-suggestions.md`) names the element by its path from the page's top ("Main › Hero › Button", a shared component's name first). Its buttons: `designer-publish-check-fix-ignore.md`.
 
 ## What does a press on a path do?
 - The sheet closes (`PgDesignerPublish.close()`), `_sdSelectFound(key, node, shared)` opens the page's tab and selects the element; one line at the bottom over the canvas repeats the sentence with "Back to Publish", which reopens the sheet with that row open (`bridge.reopen`). It goes with Escape or the next press elsewhere.

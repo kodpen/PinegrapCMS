@@ -182,3 +182,36 @@ function test_designer_publish_check_editor_wiring()
 	$sheet = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
 	pg_assert_contains('update: update', $sheet);
 }
+
+// A missing H1: "Make it the H1" sets the chosen heading's level (the first
+// of the page's headings unless another is chosen) in one page edit, the
+// card turns into its "Fixed" line, and Undo puts the level back. A page
+// with no heading has no fix: "Show me".
+function test_designer_publish_check_h1_fix()
+{
+	$got = designer_publish_check_test_run('(async function () {'
+		. 'pages.c = { key: "c", page_id: 7, page_name: "Sale", tree: { _id: "r3", type: "root", props: {}, children: ['
+		. ' { _id: "s", type: "shared_ref", props: { sharedId: 2 }, children: [] },'
+		. ' { _id: "t", type: "content", props: { contentType: "heading", tag: "h3", text: "Summer sale" }, children: [] },'
+		. ' { _id: "u", type: "content", props: { contentType: "heading", tag: "h4", text: "How it works" }, children: [] }] } };'
+		. 'pages.d = { key: "d", page_id: 8, page_name: "Bare", tree: { _id: "r4", type: "root", props: {}, children: [] } };'
+		. 'var noH1 = function (t) { return JSON.stringify(t).indexOf("\"h1\"") === -1 ? [{ rule: "h1_missing", label: "The page has no H1", seo: "h1_missing" }] : []; };'
+		. 'K.validateTree = noH1; reply.checks = [];'
+		. 'await run(["c", "d"]);'
+		. 'var id = api.state("c").shown.filter(function (f) { return f.code === "h1_missing"; })[0].id;'
+		. 'api.choose("c", "u");'
+		. 'var n = K.edits.length;'
+		. 'out([api.fix("c", id), pages.c.tree.children[1].props.tag, pages.c.tree.children[2].props.tag, K.edits.length - n, api.state("c").fixed.length]);'
+		. 'out([api.undo("c", id), pages.c.tree.children[2].props.tag, api.state("c").fixed.length]);'
+		. 'var did = api.state("d").shown.filter(function (f) { return f.code === "h1_missing"; })[0].id;'
+		. 'out(api.fix("d", did));'
+		. '})();');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, 'h3', 'h1', 1, 1), $got[0], 'the chosen heading is the H1, one edit, a Fixed line');
+	pg_assert_same(array(true, 'h4', 0), $got[1], 'undone: its level is back');
+	pg_assert_same(false, $got[2], 'no heading on the page: nothing to fix');
+}

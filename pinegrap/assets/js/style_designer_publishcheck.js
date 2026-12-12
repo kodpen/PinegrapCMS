@@ -44,6 +44,8 @@ StyleDesigner.definePart('publishcheck', function (K) {
     var asking = null;   // { key, id, text } while an Ignore reason is typed
     var samples = null;  // the starters' sample values, built once
     var line = null;     // the line over the canvas after a press on a path
+    var seg = {};        // key => the group chosen in the suggestions view ('' for All)
+    var chosen = {};     // key => the heading a missing H1 makes the H1
 
     function _pcGroupName(g) {
         return { links: _sdT('Links'), a11y: _sdT('Accessibility'), seo: _sdT('Search engines'), weight: _sdT('Weight'), content: _sdT('Content') }[g] || g;
@@ -66,6 +68,67 @@ StyleDesigner.definePart('publishcheck', function (K) {
             link_self: _sdT('The link opens the page it is on.'),
             weight_failed: _sdT('The page weight could not be measured.')
         };
+    }
+
+    // One line of how to put a finding right, by its code, naming the
+    // control by its label; a code without one shows none.
+    function _pcHow(code) {
+        var alt = _sdT('Select the picture and write what it shows in "Alt text".');
+        var level = _sdT('Select the heading and choose its level in "Tag".');
+        var title = _sdT('Write the page\'s title in Page Settings, under "Page title".');
+        var named = _sdT('Select it and give it words a visitor can read.');
+        return {
+            h1_missing: _sdT('Search engines read the page\'s subject from its H1. Which heading is the main one?'),
+            h1_multiple: _sdT('Keep one H1: select the others and choose a lower level in "Tag".'),
+            heading_starts_at_h2: _sdT('Make the page\'s first heading its H1 in "Tag".'),
+            heading_skip: level,
+            heading_order: level,
+            heading_empty: _sdT('Write the heading\'s words or remove it.'),
+            img_alt: alt,
+            img_alt_filename: alt,
+            img_alt_is_filename: alt,
+            empty_btn: named,
+            link_name: named,
+            button_name: named,
+            link_generic: _sdT('Say in the link\'s words where it leads, not "click here".'),
+            input_no_label: _sdT('Select the field and give it a label.'),
+            form_label: _sdT('Select the field and give it a label.'),
+            form_no_submit: _sdT('Add a button that sends the form.'),
+            dup_id: _sdT('Select the element and give it an id no other element has.'),
+            title_present: title,
+            title_tag_missing: title,
+            a11y_page_title: title,
+            desc_present: _sdT('Write a short summary of the page in Page Settings, under "Description".'),
+            link_broken: _sdT('Select the link and choose a page that is on the site.'),
+            link_empty: _sdT('Select the link and choose where it leads, or remove it.'),
+            link_self: _sdT('Point the link at another page, or remove it.'),
+            page_unreached: _sdT('Add a link to this page from a menu or another page.'),
+            sample_text: _sdT('Select it and write your own words.'),
+            sample_image: _sdT('Select the picture and choose one of your own.'),
+            img_no_size: _sdT('Give the picture its width and height, so the page does not jump while it loads.'),
+            contrast: _sdT('Choose a colour that stands out more from the ground behind the text.')
+        }[code] || '';
+    }
+
+    // A finding's tile icon: its own where the code names a thing, else its
+    // group's.
+    var CODE_ICON = {
+        h1_missing: 'bi-type-h1', h1_multiple: 'bi-type-h1', heading_starts_at_h2: 'bi-type-h1', heading_skip: 'bi-type-h2',
+        heading_order: 'bi-type-h2', heading_empty: 'bi-type', img_alt: 'bi-image', img_alt_filename: 'bi-image',
+        img_alt_is_filename: 'bi-image', img_no_size: 'bi-image', sample_image: 'bi-image', sample_text: 'bi-fonts',
+        input_no_label: 'bi-input-cursor-text', form_label: 'bi-input-cursor-text', form_no_action: 'bi-ui-checks',
+        form_no_submit: 'bi-ui-checks', title_present: 'bi-window', title_tag_missing: 'bi-window', a11y_page_title: 'bi-window',
+        link_broken: 'bi-link-45deg', link_empty: 'bi-link-45deg', link_self: 'bi-link-45deg', contrast: 'bi-circle-half'
+    };
+
+    function _pcTileIcon(f) {
+        return CODE_ICON[f.code] || GROUP_ICON[f.group] || 'bi-exclamation-triangle';
+    }
+
+    // The headings a missing H1 offers, from the page's own tree.
+    function _pcHeadings(key) {
+        var p = K._pgPageByKey(key);
+        return p ? F.headings(K._pgTreeOf(p), 3) : [];
     }
 
     // What a page's check depends on: its tree and the settings the
@@ -213,7 +276,31 @@ StyleDesigner.definePart('publishcheck', function (K) {
     function _pcFixer(key, f) {
         var k = kept[key];
         var p = K._pgPageByKey(key);
-        if (!k || !p || f.shared || F.action(f, k.weight && k.weight.sizes) !== 'fix') return null;
+        if (!k || !p || f.shared) return null;
+        // A missing H1: the heading chosen of the first three is made the
+        // H1 (`choose`: the card asks which first). No heading: "Show me".
+        if (f.source === 'audit' && f.code === 'h1_missing') {
+            var hs = _pcHeadings(key);
+            if (!hs.length) return null;
+            var h = hs.filter(function (x) { return x.node === chosen[key]; })[0] || hs[0];
+            var was = null;
+            return {
+                choose: hs,
+                pick: h.node,
+                text: _sdT('Fixed: “{var}” is the H1 now.', h.text),
+                run: function (t) {
+                    var here = _pcNode(t, h.node);
+                    if (!here || !here.node.props) return;
+                    was = here.node.props.tag;
+                    here.node.props.tag = 'h1';
+                },
+                undo: function (t) {
+                    var here = _pcNode(t, h.node);
+                    if (here && here.node.props && was) here.node.props.tag = was;
+                }
+            };
+        }
+        if (F.action(f, k.weight && k.weight.sizes) !== 'fix') return null;
         var at = _pcNode(K._pgTreeOf(p), f.node);
         if (!at) return null;
         if (f.source === 'audit' && f.code === 'heading_empty' && at.parent) {
@@ -348,7 +435,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
     }
 
     function _pcButton(label, attr, id, fn) {
-        var b = _pcEl('button', 'pg-button pg-button-quiet pg-button-sm', label);
+        var b = _pcEl('button', 'sd-publish-btn-line', label);
         b.type = 'button';
         if (attr) b.setAttribute(attr, id);
         b.addEventListener('click', function (e) { e.preventDefault(); fn(); });
@@ -373,38 +460,81 @@ StyleDesigner.definePart('publishcheck', function (K) {
         return path;
     }
 
-    // One finding: its mark, its sentence, the element's path, "Ignore on
-    // this page" for one to look at, and one button at the end: "Fix" or
-    // "Show me". While its reason is asked, the field sits inside the card.
+    function _pcLineButton(label, attr, id, fn, cls) {
+        var b = _pcEl('button', cls || 'sd-publish-btn-line', label);
+        b.type = 'button';
+        if (attr) b.setAttribute(attr, id);
+        b.addEventListener('click', function (e) { e.preventDefault(); fn(); });
+        return b;
+    }
+
+    // The headings a missing H1 offers, the chosen one marked: one radio
+    // each with the text and its level.
+    function _pcPick(key, list, pick) {
+        var box = _pcEl('div', 'sd-pc-pick');
+        box.setAttribute('role', 'radiogroup');
+        box.setAttribute('aria-label', _sdT('Which heading is the main one?'));
+        var name = 'sd-pc-h1-' + String(key).replace(/[^A-Za-z0-9_-]/g, '_');
+        list.forEach(function (h) {
+            var row = _pcEl('label', 'sd-pc-opt' + (h.node === pick ? ' is-on' : ''));
+            var r = _pcEl('input', 'radio');
+            r.type = 'radio';
+            r.name = name;
+            r.value = h.node;
+            r.checked = h.node === pick;
+            r.setAttribute('data-pc-h1', h.node);
+            r.addEventListener('change', function () {
+                if (!r.checked) return;
+                choose(key, h.node);
+                box.querySelectorAll('.sd-pc-opt').forEach(function (o) { o.classList.toggle('is-on', o.contains(r)); });
+            });
+            row.appendChild(r);
+            row.appendChild(_pcEl('span', 'sd-pc-opt-text', h.text));
+            row.appendChild(_pcEl('kbd', '', 'H' + h.level));
+            box.appendChild(row);
+        });
+        return box;
+    }
+
+    // One finding: a tile with its icon (amber to look at, red blocking,
+    // blue where a choice is asked), its sentence, one line of how to put it
+    // right, the element's path, then its buttons: "Fix", "Make it the H1"
+    // or "Show me", and "Ignore on this page" for one to look at. While its
+    // reason is asked, the field sits inside the card.
     function _pcCard(key, f, redraw) {
         var block = f.level === 'block';
-        var card = _pcEl('div', 'sd-pc-finding' + (block ? ' is-block' : ''));
-        card.appendChild(_pcIcon(block ? 'bi-sign-stop-fill' : 'bi-exclamation-triangle-fill'));
+        var fx = _pcFixer(key, f);
+        var choose = !!(fx && fx.choose);
+        var card = _pcEl('div', 'sd-pc-finding' + (block ? ' is-block' : (choose ? ' is-choice' : '')));
+        var tile = _pcEl('span', 'sd-pc-tile');
+        tile.setAttribute('aria-hidden', 'true');
+        tile.appendChild(_pcIcon(_pcTileIcon(f)));
+        card.appendChild(tile);
         var body = _pcEl('div', 'sd-pc-body');
         var sentence = f.text + ((f.count > 1) ? ' (' + f.count + ')' : '');
         body.appendChild(_pcEl('p', 'sd-pc-text', sentence));
+        var how = _pcHow(f.code);
+        if (how) body.appendChild(_pcEl('p', 'sd-pc-how', how));
         if (f.detail && f.source !== 'audit') body.appendChild(_pcEl('p', 'sd-pc-detail', f.detail));
-        var path = _pcPathEl(key, f, sentence);
+        if (f.node) body.appendChild(_pcPathEl(key, f, sentence));
+        if (choose) body.appendChild(_pcPick(key, fx.choose, fx.pick));
         var mine = asking && asking.key === key && asking.id === f.id;
+        if (mine) body.appendChild(_pcAsk(key, f, redraw));
+        var acts = _pcEl('div', 'sd-pc-acts');
+        var act = choose ? _pcLineButton(_sdT('Make it the H1'), 'data-pc-act', f.id, function () { fix(key, f.id); }, 'sd-pc-pri')
+            : (fx ? _pcLineButton(_sdT('Fix'), 'data-pc-act', f.id, function () { fix(key, f.id); })
+                : _pcLineButton(_sdT('Show me'), 'data-pc-act', f.id, function () { _pcSelect(key, f, sentence, true); }));
+        act.classList.add('sd-pc-act');
+        acts.appendChild(act);
         if (F.canIgnore(f) && !mine) {
-            var ig = _pcEl('button', 'sd-pc-link sd-pc-ignore', _sdT('Ignore on this page'));
-            ig.type = 'button';
-            ig.setAttribute('data-pc-ignore', f.id);
-            ig.addEventListener('click', function (e) {
-                e.preventDefault();
+            var ig = _pcLineButton(_sdT('Ignore on this page'), 'data-pc-ignore', f.id, function () {
                 asking = { key: key, id: f.id, text: '' };
                 redraw('[data-pc-reason]');
-            });
-            path.appendChild(ig);
+            }, 'sd-publish-btn-ghost sd-pc-ignore');
+            acts.appendChild(ig);
         }
-        if (path.textContent) body.appendChild(path);
-        if (mine) body.appendChild(_pcAsk(key, f, redraw));
+        body.appendChild(acts);
         card.appendChild(body);
-        var fx = _pcFixer(key, f);
-        var act = fx ? _pcButton(_sdT('Fix'), 'data-pc-act', f.id, function () { fix(key, f.id); })
-            : _pcButton(_sdT('Show me'), 'data-pc-act', f.id, function () { _pcSelect(key, f, sentence, true); });
-        act.classList.add('sd-pc-act');
-        card.appendChild(act);
         return card;
     }
 
@@ -455,11 +585,14 @@ StyleDesigner.definePart('publishcheck', function (K) {
 
     // A fixed finding's result line in its card's place, with "Undo".
     function _pcFixedEl(key, f) {
-        var line = _pcEl('div', 'sd-pc-fixed');
+        var line = _pcEl('div', 'sd-pc-finding sd-pc-fixed');
         line.setAttribute('role', 'status');
-        line.appendChild(_pcIcon('bi-check-circle-fill'));
+        var tile = _pcEl('span', 'sd-pc-tile');
+        tile.setAttribute('aria-hidden', 'true');
+        tile.appendChild(_pcIcon('bi-check-lg'));
+        line.appendChild(tile);
         line.appendChild(_pcEl('span', 'sd-pc-fixed-text', kept[key].fixed[f.id].text));
-        line.appendChild(_pcButton(_sdT('Undo'), 'data-pc-undo', f.id, function () { undo(key, f.id); }));
+        line.appendChild(_pcLineButton(_sdT('Undo'), 'data-pc-undo', f.id, function () { undo(key, f.id); }, 'sd-pc-link sd-pc-undo'));
         return line;
     }
 
@@ -470,16 +603,19 @@ StyleDesigner.definePart('publishcheck', function (K) {
         fold.appendChild(_pcEl('summary', '', _sdT('Ignored on this page ({var})', String(list.length))));
         list.forEach(function (f) {
             var card = _pcEl('div', 'sd-pc-finding is-ignored');
-            card.appendChild(_pcIcon('bi-eye-slash'));
+            var tile = _pcEl('span', 'sd-pc-tile');
+            tile.setAttribute('aria-hidden', 'true');
+            tile.appendChild(_pcIcon('bi-eye-slash'));
+            card.appendChild(tile);
             var body = _pcEl('div', 'sd-pc-body');
             body.appendChild(_pcEl('p', 'sd-pc-text', f.text));
             var path = _pcPathEl(key, f, f.text);
             if (path.textContent) body.appendChild(path);
             body.appendChild(_pcEl('p', 'sd-pc-detail', _sdT('Ignored: “{var}”', f.reason)));
             card.appendChild(body);
-            var stop = _pcButton(_sdT('Stop ignoring'), 'data-pc-stop', f.id, function () { unignore(key, f.id); });
-            stop.classList.add('sd-pc-act');
-            card.appendChild(stop);
+            var acts = _pcEl('div', 'sd-pc-acts');
+            acts.appendChild(_pcLineButton(_sdT('Stop ignoring'), 'data-pc-stop', f.id, function () { unignore(key, f.id); }, 'sd-publish-btn-ghost'));
+            body.appendChild(acts);
             fold.appendChild(card);
         });
         return fold;
@@ -546,51 +682,95 @@ StyleDesigner.definePart('publishcheck', function (K) {
         return fold;
     }
 
-    // The findings of a checked page in the five groups, always listed: a
-    // group's count or "Nothing found", "Not checked" with "Try again" for a
-    // check that did not run, the render's groups of a page not saved yet
-    // with one line saying so. A fixed finding is its result line; ignored
-    // ones sit under a fold at the end of their group.
-    function findings(key, retry) {
+    // The findings of a checked page, the Publish sheet's second view: a
+    // segmented row, "All" and the five groups with their counts (a group
+    // that found nothing dimmed, not to be chosen), then the chosen group's
+    // findings, or every group's under "All". A check that did not run says
+    // so with "Try again"; the render's groups of a page not saved yet say
+    // the rest runs once it is saved. A fixed finding is its result line;
+    // ignored ones sit under a fold at the end of their group. `opts.all`
+    // lists every group whatever is chosen (the pick view's first blocking
+    // finding).
+    function findings(key, retry, opts) {
         var k = kept[key];
         if (!k) return null;
         var box = _pcEl('div', 'sd-pc-groups');
         var st = state(key);
         var redraw = function (focus) { window.PgDesignerPublish.update(key, state(key).sum, focus || ''); };
+        var parts = {};
         F.groups().forEach(function (g) {
             var inG = function (f) { return f.group === g; };
             var mine = st.shown.filter(inG);
             var shown = mine.filter(function (f) { return f.level !== 'failed'; });
-            var failed = mine.length !== shown.length;
             var w = (g === 'weight') ? k.weight : null;
+            var fixed = st.fixed.filter(inG);
+            var ign = st.ignored.filter(inG);
+            parts[g] = { shown: shown, failed: mine.length !== shown.length, w: w, fixed: fixed, ign: ign,
+                unsaved: !k.saved && !!RENDERED[g] };
+            parts[g].has = !!(shown.length || parts[g].failed || fixed.length || ign.length || (w && w.bytes));
+        });
+        var pick = (opts && opts.all) ? '' : (seg[key] || '');
+        if (pick && !(parts[pick] && parts[pick].has)) pick = '';
+        // The segmented row.
+        var segs = _pcEl('div', 'sd-pc-segs');
+        segs.setAttribute('role', 'group');
+        segs.setAttribute('aria-label', _sdT('Groups'));
+        var segBtn = function (g, label, n, off) {
+            var b = _pcEl('button', 'sd-pc-seg' + (pick === g ? ' is-on' : ''), label);
+            b.type = 'button';
+            b.setAttribute('data-pc-seg', g || 'all');
+            b.setAttribute('aria-pressed', pick === g ? 'true' : 'false');
+            if (n) b.appendChild(_pcEl('em', '', String(n)));
+            b.disabled = !!off;
+            b.addEventListener('click', function (e) {
+                e.preventDefault();
+                seg[key] = g;
+                redraw('[data-pc-seg="' + (g || 'all') + '"]');
+            });
+            return b;
+        };
+        var total = 0;
+        F.groups().forEach(function (g) { total += parts[g].shown.length; });
+        segs.appendChild(segBtn('', _sdT('All'), total, false));
+        F.groups().forEach(function (g) { segs.appendChild(segBtn(g, _pcGroupName(g), parts[g].shown.length, !parts[g].has)); });
+        box.appendChild(segs);
+        F.groups().forEach(function (g) {
+            var pt = parts[g];
+            if ((pick && pick !== g) || (!pick && !pt.has && !pt.unsaved)) return;
             var grp = _pcEl('div', 'sd-pc-group');
-            var head = _pcEl('div', 'sd-pc-head');
-            head.appendChild(_pcIcon(GROUP_ICON[g]));
-            head.appendChild(_pcEl('b', '', _pcGroupName(g)));
-            if (shown.length) head.appendChild(_pcEl('small', 'sd-pc-count', String(shown.length)));
-            else if (failed) head.appendChild(_pcEl('small', '', _sdT('Not checked')));
-            else if (g === 'weight' && !w) head.appendChild(_pcEl('small', '', _sdT('Not measured')));
-            else head.appendChild(_pcEl('small', '', _sdT('Nothing found')));
-            if (w && w.bytes) head.appendChild(_pcEl('small', 'sd-pc-total', _sdT('{var} in all', _pcKb(w.bytes.total))));
-            grp.appendChild(head);
-            if (failed) {
+            grp.setAttribute('data-pc-group', g);
+            if (pt.failed) {
                 var note = _pcEl('div', 'sd-pc-note');
+                note.appendChild(_pcIcon(GROUP_ICON[g]));
+                note.appendChild(_pcEl('b', '', _pcGroupName(g)));
                 note.appendChild(_pcEl('span', '', _sdT('This check could not run. It blocks nothing.')));
-                note.appendChild(_pcButton(_sdT('Try again'), '', '', function () {
+                note.appendChild(_pcLineButton(_sdT('Try again'), '', '', function () {
                     delete kept[key];
                     retry();
                 }));
                 grp.appendChild(note);
-            } else if (!k.saved && RENDERED[g]) {
-                grp.appendChild(_pcEl('div', 'sd-pc-note', _sdT('The rest of this check runs once the page is saved.')));
+            } else if (pt.unsaved) {
+                var wait = _pcEl('div', 'sd-pc-note');
+                wait.appendChild(_pcIcon(GROUP_ICON[g]));
+                wait.appendChild(_pcEl('b', '', _pcGroupName(g)));
+                wait.appendChild(_pcEl('span', '', _sdT('The rest of this check runs once the page is saved.')));
+                grp.appendChild(wait);
             }
-            if (w && w.bytes) grp.appendChild(_pcBars(w));
-            shown.forEach(function (f) { if (!(f.source === 'weight' && NO_CARD[f.code])) grp.appendChild(_pcCard(key, f, redraw)); });
-            st.fixed.filter(inG).forEach(function (f) { grp.appendChild(_pcFixedEl(key, f)); });
-            var unused = w ? _pcUnusedEl(w) : null;
+            if (pt.w && pt.w.bytes) {
+                var bars = _pcBars(pt.w);
+                bars.insertBefore(_pcEl('p', 'sd-pc-total', _sdT('{var} in all', _pcKb(pt.w.bytes.total))), bars.firstChild);
+                grp.appendChild(bars);
+            }
+            // A fixed finding's line stays where its card was.
+            var done = {};
+            pt.fixed.forEach(function (f) { done[f.id] = true; });
+            k.found.forEach(function (f) {
+                if (done[f.id]) grp.appendChild(_pcFixedEl(key, f));
+                else if (pt.shown.indexOf(f) !== -1 && !(f.source === 'weight' && NO_CARD[f.code])) grp.appendChild(_pcCard(key, f, redraw));
+            });
+            var unused = pt.w ? _pcUnusedEl(pt.w) : null;
             if (unused) grp.appendChild(unused);
-            var ign = st.ignored.filter(inG);
-            if (ign.length) grp.appendChild(_pcIgnoredEl(key, ign));
+            if (pt.ign.length) grp.appendChild(_pcIgnoredEl(key, pt.ign));
             box.appendChild(grp);
         });
         return box;
@@ -664,5 +844,11 @@ StyleDesigner.definePart('publishcheck', function (K) {
         }, 0);
     }
 
-    return { check: check, findings: findings, state: state, fix: fix, undo: undo, ignore: ignore, unignore: unignore };
+    // The heading a missing H1's "Make it the H1" makes the H1 (the
+    // chooser's radios set it).
+    function choose(key, nodeId) {
+        chosen[key] = String(nodeId);
+    }
+
+    return { check: check, findings: findings, state: state, fix: fix, undo: undo, ignore: ignore, unignore: unignore, choose: choose };
 });
