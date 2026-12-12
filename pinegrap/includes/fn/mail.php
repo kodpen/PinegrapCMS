@@ -1030,6 +1030,20 @@ function pg_mail_page_tracking_code($page_name, $time)
 }
 
 /**
+ * Whether a link's query already carries a t parameter, so no tracking code
+ * is added to it. Only a parameter named t counts: cat=, sort= or format=
+ * hold the letters "t=" too and must still get the code. The query may come
+ * from HTML, where the parameters are joined with "&amp;". Pure.
+ *
+ * @param string $query the query of a link, without "?"
+ * @return bool
+ */
+function pg_mail_query_has_tracking_code($query)
+{
+    return (bool) preg_match('/(?:^|&|;)t=/', (string) $query);
+}
+
+/**
  * An HTML mail with ?t=<code> on every link to this site that has none yet,
  * so a visit from the mail is counted as the campaign's. A link to another
  * site, a mailto: link and one whose address is a mail-merge field (its
@@ -1061,7 +1075,7 @@ function pg_mail_page_tracking_codes($body, $code, $hostname)
             ($parts == false)
             || (!empty($parts['scheme']) && !in_array(mb_strtolower($parts['scheme']), array('http', 'https'), true))
             || (!empty($parts['host']) && (mb_strtolower(str_replace('www.', '', $parts['host'])) != $host))
-            || (!empty($parts['query']) && (mb_strpos($parts['query'], 't=') !== false))
+            || (!empty($parts['query']) && pg_mail_query_has_tracking_code($parts['query']))
         ) {
             continue;
         }
