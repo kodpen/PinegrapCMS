@@ -1,14 +1,15 @@
 ---
 name: workspace-board-ease-drawing
-description: The drawing of plan workspace-board-card-ease (BE1 to BE3): six boards with numbered lists; the card's "⋯" and menu, the cover box, a file dropped on a card, the first labels, phone
+description: The drawing (removed, built by BE1 to BE3) of a card's "⋯" and menu, the cover box, a file dropped on a card, the first labels, phone; six boards with numbered lists
 ---
 
 ## Where is the drawing?
-- `workspace/workspace-board-ease-drawing/`: `board-ease.html` with `board-ease-dark.jpg` and `board-ease-light.jpg`. The sheet draws itself with a script from sample tasks; it carries the style block and helpers of the board-depth sheet (`workspace-board-depth-drawing.md`).
+- `workspace/workspace-board-ease-drawing/` (removed once built; in git at `8d232ea79e`): `board-ease.html` with `board-ease-dark.jpg` and `board-ease-light.jpg`. The sheet draws itself with a script from sample tasks; it carries the style block and helpers of the board-depth sheet (`workspace-board-depth-drawing.md`).
 - `?theme=dark` gives the dark look, `?f=B` one board (`?f=BCD` several), `?lang=tr` Turkish labels, `?notes=0` the boards without their lists. The owner saw it dark, in Turkish (agent channel message 1675); the steps write the English labels.
 
 ## How does a worker read it?
 - Under each board stands a list: number, part, today, new, step. A red pin on the board names the line. A step builds every line that names it and ticks each number in its PR's "Screen check" (`workflow/architect-draws-new-part.md`).
+- What was built is in `workspace-board-card-menu.md`, `workspace-board-file-drop.md` and `workspace-task-labels-starter.md`; where they and the sheet differ the code decides.
 - Menu rows drawn gray ("Start work" to "Copy the link") are today's rows and stay as they are. Sample tasks, names and counts are examples.
 
 ## Which board belongs to which step?
@@ -26,4 +27,4 @@ description: The drawing of plan workspace-board-card-ease (BE1 to BE3): six boa
 - A starter chip makes the label in the channel and ticks it on the task; "Add all six" ticks none.
 - BE1 does not change how the task menu is shown on a phone; the sheet draws it as a bottom sheet.
 
-Related: docs/memory/plans/workspace-board-card-ease.md, docs/memory/workflow/decisions-made-workspace-68.md, docs/memory/workspace/workspace-board-depth-drawing.md, docs/memory/workflow/architect-draws-new-part.md
+Related: docs/memory/workspace/workspace-board-card-menu.md, docs/memory/workflow/decisions-made-workspace-68.md, docs/memory/workspace/workspace-board-depth-drawing.md, docs/memory/workflow/architect-draws-new-part.md

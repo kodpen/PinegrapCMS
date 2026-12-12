@@ -1,6 +1,6 @@
 ---
 name: workspace-board-card-menu
-description: A task's cover and labels from the card (BE1): the Board card's "⋯", the task menu's "Add a cover…" and "Labels…", the cover box, the floating label picker, the toast
+description: A task's cover and labels from the card (BE1, #15126): the Board card's "⋯", the task menu's "Add a cover…" and "Labels…", the cover box, the floating label picker, the toast
 ---
 
 ## What does a Board card offer?
@@ -22,6 +22,10 @@ description: A task's cover and labels from the card (BE1): the Board card's "�
 
 ## How do the floating boxes behave?
 - `PGWsTaskCover.floatBox()`: fixed, by the card the menu was opened on (`ctxSource`, set by `onContext()` and the "⋯" through `k.menuSource()`), found again by `data-ws-cb-card` after a redraw. Esc closes and gives the focus back; a press outside closes. Under 768 px a sheet from the bottom edge over a scrim.
+
+## What does reaching them from the card never do?
+- Owner (2026-12-11, `workflow/decisions-made-workspace-68.md`): add a table, a column or an API route. The cover is `ws_tasks.cover_file_id` chosen by `ws_task_cover`, a file is added as the drawer's "Add a file", labels are written by `ws_task_labels` and `ws_label_save`. No board background.
+- Change what the task drawer offers, the card's parts of `workspace-board-depth-drawing.md`, "Show covers", or the task menu's other rows.
 
 ## Where is it tested?
 - `tests/workspace_task_cover_menu_test.php`: the rows, the tiles, the toast's words, picture names, the strings and the places, in Node.

@@ -1,6 +1,6 @@
 ---
 name: workspace-board-file-drop
-description: A file dropped on a channel Board card (BE2): which drags and cards take it, the ring and the cover place, the upload as "Add a file", the cover, the toast with "Undo"
+description: A file dropped on a channel Board card (BE2, #15180): which drags and cards take it, the ring and the cover place, the upload as "Add a file", the cover, the toast with "Undo"
 ---
 
 ## Which drags does a card take?
@@ -25,4 +25,4 @@ description: A file dropped on a channel Board card (BE2): which drags and cards
 ## Where is it tested?
 - `tests/workspace_task_cover_menu_test.php`: the drags taken, the cards, the plan of a drop, what Undo stores, the toast's words and the places.
 
-Related: docs/memory/workspace/workspace-board-card-menu.md, docs/memory/workspace/workspace-task-files-cover.md, docs/memory/plans/workspace-board-card-ease.md
+Related: docs/memory/workspace/workspace-board-card-menu.md, docs/memory/workspace/workspace-task-files-cover.md, docs/memory/workspace/workspace-board-overview.md

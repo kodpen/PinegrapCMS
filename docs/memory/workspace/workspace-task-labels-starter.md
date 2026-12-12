@@ -1,6 +1,6 @@
 ---
 name: workspace-task-labels-starter
-description: The first six labels offered while a channel and the team have none: when, to whom, the picker's chips, "Add all six", "Make labels" on the Board
+description: The first six labels (BE3, #15203) offered while a channel and the team have none: when, to whom, the picker's chips, "Add all six", "Make labels" on the Board
 ---
 
 ## When is the first set offered?
