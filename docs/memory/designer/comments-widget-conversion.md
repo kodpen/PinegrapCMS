@@ -4,7 +4,7 @@ description: Fixed comments block to the Comments widget and back (which widget 
 ---
 
 ## What do Make designable and Back to the fixed block do?
-- Make designable (region panel of a `comments_block`, `#sd-cmt-make-designable`): `_sdCommentsMakeDesignable()` puts a placement of the design's Comments widget where the region was (`_sdCommentsRefNode()`, children `[]`), selects it, one undo step. Comments, watchers and settings are keyed by the page: same thread.
+- Make designable (region panel of a `comments_block`, `#sd-cmt-make-designable`): `_sdCommentsMakeDesignable()` puts a placement of the design's Comments widget where the region was (`_sdCommentsRefNode()`, children `[]`), selects it, one undo step. Comments, watchers and settings are keyed by the page: same thread. A page with comments off has them turned on, with a toast ([[comments-widget-turns-on]]).
 - Back to the fixed block (widget panel, `#sd-cmt-back-to-block`): `_sdCommentsBackToBlock()` puts `_sdCommentsBlockNode()` (`comments_block`, `regionName ''`) there; the row stays.
 - Offered to a designer (`!_sdIsContentLevel()`) on the page's own tree only (`_sdCommentsSwapOffered()`), not inside a component or widget (a product page's Reviews tab keeps its block). A page placing a comments widget already refuses Make designable (toast); a page a colleague holds (`_collab.mayEdit` false) refuses both (read-only nudge), before any row is made.
 - The save's warnings about comments not drawn: [[comments-widget-save-warnings]].

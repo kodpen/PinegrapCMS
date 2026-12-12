@@ -1561,6 +1561,8 @@ function findParent(node, root) {
     })(root);
     return hit;
 }
+// Turning the page's comments on is tested on its own (place_sets_the_switch).
+function _sdCommentsOnForPlaced() {}
 var log = [];
 var _collab = { mayEdit: true };
 var _access = 'full';
@@ -2526,4 +2528,143 @@ JS;
 	pg_assert_same(array(false, false, false), $res['standard']['verified'], 'a page\'s samples are not verified');
 	pg_assert_same(array(true, true, true), $res['standard']['review_verified'], 'a review thread\'s samples are verified purchases');
 	pg_assert_same(array(true, true, true), $res['catalog detail']['verified'], 'and on a product page');
+}
+
+// -- placing the widget turns the page's comments on ---------------------------
+
+// Only a thread placed on the page's own tree while comments are off turns
+// them on: never a list of recent comments, never a placement inside a
+// shared component, never a page already on.
+function test_comments_widget_designer_place_turns_on()
+{
+	$script = <<<'JS'
+var thread = { regionType: 'comments' };
+var recent = { regionType: 'comments', mode: 'recent' };
+var form = { regionType: 'custom_form' };
+process.stdout.write(JSON.stringify({
+    off: _sdCommentsPlaceTurnsOn(thread, true, '0'),
+    empty: _sdCommentsPlaceTurnsOn(thread, true, ''),
+    on: _sdCommentsPlaceTurnsOn(thread, true, '1'),
+    recent: _sdCommentsPlaceTurnsOn(recent, true, '0'),
+    form: _sdCommentsPlaceTurnsOn(form, true, '0'),
+    inside: _sdCommentsPlaceTurnsOn(thread, false, '0'),
+    unknown: _sdCommentsPlaceTurnsOn(null, true, '0')
+}));
+JS;
+
+	$res = comments_widget_designer_test_node(array('_swKindOf', '_sdCommentsPlaceTurnsOn'), $script);
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_true($res['off'] && $res['empty'], 'a thread on the page turns comments on while they are off');
+	pg_assert_false($res['on'], 'a page already on is left as it is');
+	pg_assert_false($res['recent'], 'a list of recent comments never does');
+	pg_assert_false($res['form'] || $res['unknown'], 'nor another widget, nor one whose settings are unknown');
+	pg_assert_false($res['inside'], 'nor a thread inside a shared component');
+}
+
+// The placement sets the "Comments" switch as the panel does, redraws and
+// says so; a placement inside a shared component, on the screen of a
+// component opened alone, or on a page already on changes nothing.
+function test_comments_widget_designer_place_sets_the_switch()
+{
+	$script = <<<'JS'
+function _sdT(s) { return s; }
+function esc(s) { return String(s); }
+var _cmt, _calls, _only = false;
+function _getCmtVal(k) { return _cmt[k] || ''; }
+function _setCmtVal(k, v) { _cmt[k] = v; _calls.push('set:' + k + '=' + v); }
+function _sdCommentSettingsChanged(f) { _calls.push('changed:' + f); }
+function sdToast(m) { _calls.push('toast'); }
+function _sdComponentOnly() { return _only; }
+var _cfgs = { 7: { regionType: 'comments' }, 8: { regionType: 'comments', mode: 'recent' } };
+function _cfCfgOf(sid) { return _cfgs[sid] || null; }
+function prefetchShared(ids, cb) { _calls.push('fetch:' + ids.join(',')); _cfgs[ids[0]] = { regionType: 'comments' }; cb(); }
+function findParent(node, root) {
+    var hit = null;
+    (function walk(n) { (n.children || []).forEach(function (c) { if (c === node) hit = n; else if (!hit) walk(c); }); })(root);
+    return hit;
+}
+var ref = function (sid) { return { type: 'shared_ref', props: { sharedId: sid }, children: [] }; };
+var run = function (node, cmtOn, only, inTree) {
+    _cmt = { pg_comments: cmtOn }; _calls = []; _only = !!only;
+    tree = { type: 'root', children: inTree === false ? [] : [node] };
+    _sdCommentsOnForPlaced(node);
+    return { value: _cmt.pg_comments, calls: _calls };
+};
+var tree;
+process.stdout.write(JSON.stringify({
+    placed: run(ref(7), '0'),
+    on: run(ref(7), '1'),
+    recent: run(ref(8), '0'),
+    inside: run(ref(7), '0', false, false),
+    alone: run(ref(7), '0', true),
+    unloaded: run(ref(9), '0'),
+    region: run({ type: 'region', props: { regionType: 'comments_block' }, children: [] }, '0')
+}));
+JS;
+
+	$res = comments_widget_designer_test_node(array('_swKindOf', '_sdCommentsPlaceTurnsOn', '_sdCommentsOnForPlaced'), $script);
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same('1', $res['placed']['value'], 'a thread placed on a page with comments off turns them on');
+	pg_assert_same(array('set:pg_comments=1', 'changed:true', 'toast'), $res['placed']['calls'], 'as the switch does, with a redraw and a toast');
+	pg_assert_same(array(), $res['on']['calls'], 'a page already on: nothing, no toast');
+	pg_assert_same('0', $res['recent']['value'], 'a list of recent comments leaves the page off');
+	pg_assert_same('0', $res['inside']['value'], 'a placement not on the page\'s own tree changes no page');
+	pg_assert_same('0', $res['alone']['value'], 'nor on a component opened alone');
+	pg_assert_same(array('fetch:9', 'set:pg_comments=1', 'changed:true', 'toast'), $res['unloaded']['calls'], 'a widget not loaded yet is fetched, then decided');
+	pg_assert_same(array(), $res['region']['calls'], 'a node that is no placement changes nothing');
+}
+
+// Every way of placing the widget asks, and the warning carries the button.
+function test_comments_widget_designer_place_wiring()
+{
+	$js = comments_widget_designer_test_source('assets/js/style_designer.src.js');
+	foreach (array('_createSystemWidgetNode', '_sdCommentsMakeDesignable', '_sdRegionToWidget', 'handleDrop') as $fn) {
+		pg_assert_contains('_sdCommentsOnForPlaced(', comments_widget_designer_test_js_function($js, $fn), $fn . '() turns the page\'s comments on');
+	}
+	pg_assert_same(2, substr_count($js, "_sdInsertAt(spot, n);\n                        selectedNode = n;") + substr_count($js, "_sdInsertAt(spot, n);\n                    selectedNode = n;"), 'both palette lists place an existing widget with a double click');
+	pg_assert_true(preg_match_all('/_sdInsertAt\(spot, n\);[\s\S]{0,500}?_sdCommentsOnForPlaced\(n\);/', $js) >= 2, 'and both ask');
+	pg_assert_contains('_sdCommentsOffWarn()', comments_widget_designer_test_js_function($js, '_sdCommentsSettingsShortcut'), 'the bar on a node inside the widget warns with the button');
+	pg_assert_contains('_sdCommentsOffWarn()', comments_widget_designer_test_js_function($js, '_sdCommentSettingsSect'), 'and so does the settings section');
+	pg_assert_contains('data-sd-cmt-on', comments_widget_designer_test_js_function($js, '_sdCommentsOffWarn'), 'the warning has the button');
+	pg_assert_true(strpos($js, "querySelectorAll('#sd-properties [data-sd-cmt-on]')") !== false, 'the button is bound');
+}
+
+// The settings section: off, the warning and "Turn comments on"; on, neither.
+// A page with no name yet is "this page", in one sentence.
+function test_comments_widget_designer_turn_on_button()
+{
+	$script = <<<'JS'
+function _sdT(s, v) { return (v === undefined) ? s : String(s).replace(/\{var(?::1)?\}/g, v); }
+function esc(s) { return s ? String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') : ''; }
+function sect(icon, title, body) { return '<section data-title="' + title + '">' + body + '</section>'; }
+function row(label, ctrl) { return '<div class="row" data-label="' + label + '">' + ctrl + '</div>'; }
+var _on = '0', _name = '';
+function _getCmtVal(k) { return k === 'pg_comments' ? _on : ''; }
+function _pgActivePage() { return { page_name: _name }; }
+function _swPageOptions() { return ''; }
+var _allPagesCache = [];
+var off = _sdCommentSettingsSect({ widget: true });
+var block = _sdCommentSettingsSect({});
+_on = '1'; _name = 'topic';
+var on = _sdCommentSettingsSect({ widget: true });
+process.stdout.write(JSON.stringify({ off: off, block: block, on: on }));
+JS;
+
+	$res = comments_widget_designer_test_node(array('_sdCommentsOffWarn', '_sdCommentSettingsSect'), $script);
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_contains('data-sd-cmt-on="1"', $res['off'], 'off: the button');
+	pg_assert_contains('Turn comments on', $res['off'], 'named "Turn comments on"');
+	pg_assert_contains('data-title="Comment settings for this page"', $res['off'], 'an unnamed page is "this page"');
+	pg_assert_false(strpos($res['on'], 'data-sd-cmt-on') !== false, 'on: no button');
+	pg_assert_contains('data-title="Comment settings for topic"', $res['on'], 'a named page is named');
+	pg_assert_false(strpos($res['block'], 'data-sd-cmt-on') !== false, 'the fixed block keeps its section as it was');
 }
