@@ -7,8 +7,8 @@ module: bundles
 ## What refreshes a bundle?
 - `pg_marketplace_product_changed()` calls `pg_bundle_refresh_for()` first: every stock and price writer ends there, `pg_product_stock_changed()` included; a static guard skips the bundle's own call.
 - `import_products.php` ends with `pg_bundle_refresh_all()`, over a stock or price the file gave a bundle.
-- A bundle's stock is never written directly: inventory API 409 `bundle` (bulk: status `bundle`); barcode screens, ERP stock count, Workspace Stock change refuse it; bulk edits (`edit_products.php`, `handle_products_bulk.php`) end with `pg_bundle_refresh()`; the quick stock cells (`pg_pb_quick_update()` code `bundle`, #2826; `handle_catalog_edit.php`) refuse it.
-- A sum-priced bundle takes no typed price: API bulk prices, Products list, Catalog Manager quick price and a Workspace product change refuse it (code `bundle`) (`pg_bundle_price_is_summed()`). `pg_bundle_refresh_for()` skips the bundle itself.
+- A bundle's stock is never written directly: inventory API 409 `bundle` (bulk: status `bundle`); barcode screens, ERP stock count, Workspace Stock change refuse it; bulk edits (`edit_products.php`, `handle_products_bulk.php`) end with `pg_bundle_refresh()`, and Change Selected writes no count to a bundle at all (`pg_products_mass_bundle_skips()`); the quick stock cells (`pg_pb_quick_update()` code `bundle`, #2826; `handle_catalog_edit.php`) refuse it.
+- A sum-priced bundle takes no typed price: API bulk prices, Products list, Change Selected (skipped, not counted), Catalog Manager quick price and a Workspace product change refuse it (code `bundle`) (`pg_bundle_price_is_summed()`). `pg_bundle_refresh_for()` skips the bundle itself.
 - Its tracking flag is a cache too: a Workspace product change refuses `track_stock` on a bundle; an API product update that sends `inventory` refreshes the bundle before the locations follow (#15079; before, `inventory: false` sold the bundle without limit until a component's next change).
 
 Related: [[product-bundles]], [[product-bundles-backorder]].

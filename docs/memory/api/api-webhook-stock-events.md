@@ -24,7 +24,7 @@ description: pg_product_stock_changed(): rules, callers, quiet writers, the out_
 - `pg_announce('product.updated', {id, name})` (as `api_products_update()`, Workspace), plus `inventory.changed` on a stock change: product screen save (`pg_pb_update_product()`, every write), list quick edit (`pg_pb_quick_update()`, changed cell only), file manager quick edit (price, count or short description differs). Bulk edits: quiet. Test: `tests/product_updated_event_test.php`.
 
 ## When is `out_of_stock` set?
-- Tracked, none left: `out_of_stock = '1'`, `out_of_stock_timestamp` only on the way in; else `'0'`. Product screen: `pg_pb_apply_stock_flag()`; file manager quick edit: `pg_product_out_of_stock_sql()` (pure, tested); bulk edits only clear it; checkout, local sale set it from the stock left, `out_stock` bell once (`commerce/order-completion-stock-and-spots.md`).
+- Tracked, none left: `out_of_stock = '1'`, `out_of_stock_timestamp` only on the way in; else `'0'`. Product screen: `pg_pb_apply_stock_flag()`; file manager quick edit: `pg_product_out_of_stock_sql()` (pure, tested); bulk edits by the same rule; checkout, local sale set it from the stock left, `out_stock` bell once (`commerce/order-completion-stock-and-spots.md`).
 
 ## What was wrong before?
 - #871, PR #1141: checkout, local sale only queued the marketplace (syncs sold old stock); product screen only stamped; bulk edit, barcode silent.
