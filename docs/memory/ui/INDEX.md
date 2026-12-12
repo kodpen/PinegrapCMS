@@ -334,6 +334,7 @@
 - explorer-tree-keyboard.md: The File and Catalog Manager tree on the explorer's own screen (in the main menu panel) from the keyboard: focusable link rows with aria-current, arrows with aria-expanded, Enter/Space
 - explorer-upload-browser-ceiling.md: File Manager upload window limit capped at what a browser can send as one data URL (about 383 MB, pg_explorer_upload_max_bytes()); a file FileReader reads as nothing is named and not sent
 - featured-new-items-ease-round.md: Edit Featured & New Items ease round (ER10): search over the item rows, the All / Featured / New view, rows hidden but still posted, what was left for a second round
+- featured-new-items-paged.md: Edit Featured & New Items draws one page of 100 rows from the server (view, search, page in the address), so a save never passes max_input_vars; the empty state on All (#15118)
 - features-modules-hunt.md: Hunt of Site Settings › Features, the Modules board (2026-12-08): the Tickets row said On while no ticket could be given; what read clean
 - field-caption-links.md: Captions tied to their fields on the code-field screens, Generate Layout, Create File and the order tracking numbers; why chips need a label, not an aria-label
 - field-form-checks.md: What the form field screens refuse on save (type, number boxes, blank choices) and which pages the form view and field screens open for
@@ -694,7 +695,7 @@
 - maintenance-cron-list-hunt.md: Bug hunt of Site Settings › Updates and maintenance, the Scheduled jobs row (2026-12-06): the job rows, the steps drawers, the command; four faults fixed, what read clean
 - maintenance-tools-hunt.md: Bug hunt of the maintenance tools home (2026-12-01): Site Settings' Tools row, its jobs, confirmations and answers, on a sandbox at 1440 and 390 px; two faults fixed, a third in a PR of its own
 - marketplace-products-names.md: Marketplace products screen: named row boxes, focus kept on redrawn rows and when the bulk bar hides, pager spans, emphasis inks, formatted counts, announced progress and selected count
-- marketplace-settings-ease-round.md: Ease round ER9 of the Marketplaces screen (#15039): what stopped switching a new marketplace's orders on, the Settings drawer now, the one-line help, what is left
+- marketplace-settings-ease-round.md: Ease round ER9 of the Marketplaces screen (#15039): what stopped switching a new marketplace's orders on, the Settings drawer now, the one-line help, Connect's switch-on step, what is left [decision: here]
 - marketplace-settings-layout.md: Marketplaces screen (marketplace_settings.php) on the wide layout: account tiles, work cards in the form column, the account card in the status column, the Settings drawer sections and form-field rows
 - marketplace-settings-screen-a11y.md: Marketplaces account screen: phone-width rows, inks, named dialogs, current account, counts, a refused Connect or Save with its messages inside, long names, toolbar
 - mass-edit-find-replace.md: The Find & Replace card of mass_edit.php: its liveform fields, what a refused apply comes back with, the first-draw defaults; the Get Edit Form address
@@ -1050,6 +1051,7 @@
 - toggle-and-mark-names.md: Toggle aria-labels follow state, icon marks carry visually-hidden text, radio groups get a legend or radiogroup name, reasons are printed not hovered (offers, key codes, ERP)
 - toolbar-phone-fit.md: Toolbar filter forms capped to the bar (.pg-toolbar-filter), Edit Comment / Edit Theme File facts in the grow slot, Subscriptions date range wrapping at 375 px (#4264)
 - tour-auto-start-first-click.md: A guided tour opens on its own only while nobody has clicked or typed on the page: the touched flag in pg_tour.js, why (#12594), and the explorer tour's start without a pause
+- tour-keys.md: Which keys the guided tour engine (pg_tour.js onKey) takes: Escape from anywhere, Enter and the arrows only from its bubble or with nothing focused; a page field or button keeps its keys (#15119) [decision: here]
 - translations-screen-activity.md: Translations screen "Activity" tab (TS4): the table of a language's updates, the filter, the drawer with failed texts and reasons, "Try again with the failed ones" with the fallback, "Stop"
 - translations-screen-automation.md: Translations screen automation (TS4): the automation line under the head, the dialog "Automation for <language>" that saves the engine, fallback and Translate on save, and the progress card
 - translations-screen-csv-import.md: Translations screen's Import CSV: which rows of a file are written, which are left as they are (unchanged), and what the import notice counts

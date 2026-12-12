@@ -5,6 +5,7 @@
 - acks-everyone-hint-hunt.md: Bug hunt of read receipts and the @herkes hint of a discussion (2026-12-08): a take back reads its reminders; the hint leaves out agents woken by name
 - agent-activity.md: The Agents card's activity per app and model agent: counts of 7 and 30 days, next wake, door failures, waiting and failed requests with Cancel, Ask again, Knock now; token counts [decision: decisions-made-schema-14.md, decisions-made-workspace-10.md]
 - agent-brief-who-wakes.md: The "Who wakes here" block of an app agent's brief and the instructions' naming, claim-first and progress lines (WW1, #11638) [decision: decisions-made-product-180.md]
+- agent-browser-wait.md: held_until's third use: a Pinegrap AI request waiting for the person's browser (a Studio Console line) is held, the loop goes on with the others; start, step, answer, watchdog, edit hold [decision: here]
 - agent-canvas-assistants.md: Pinegrap AI and model assistants draw, read and edit Workspace canvases as ws_ai_step() tools (canvas_ai.php): when offered, who the version names, what the model reads
 - agent-canvas-attach.md: An agent's Attach to, Follow and Detach sound on a canvas (GO11): attach, detach, follow, detach_sound, the carry after every edit, attached, clip and sounds in the read
 - agent-canvas-chart-numbers.md: How the chart canvas operation and the data layer write numbers: the K / M / B / T steps (tr B / Mn / Mr / Tn), the carry, the limit, axis decimals, the PHP and JavaScript twins [decision: here]
@@ -443,6 +444,7 @@
 - workspace-assistant-reach.md: Claude and Pinegrap AI read and answer a discussion or allowed private channel their app owner is not in through the person who asked (PR #1085)
 - workspace-assistant-settings.md: Claude, Pinegrap AI and Bulk changes in Site Settings (Assistants and agents) and on Workspace Settings: names, shared saves, an unchanged pane Save, the secret drawer
 - workspace-attachment-uploads.md: How the Workspace screen sends channel and note attachments: a form part over XMLHttpRequest with a progress card and Cancel (#3745), the shared server check, base64 still taken, limits [decision: decisions-made-product-10.md, decisions-made-workspace-44.md]
+- workspace-board-card-menu.md: A task's cover and labels from the card (BE1): the Board card's "⋯", the task menu's "Add a cover…" and "Labels…", the cover box, the floating label picker, the toast
 - workspace-board-columns-api.md: A channel's own board columns in the API and MCP (routes, stage on WorkspaceTask, dry runs) and in channel templates (columns in body, a task's "To do" column); BD3's second PR
 - workspace-board-columns-flows.md: Board columns in Flows (start filter "A task comes to a column", the Task boxes' column field), the rule line under an own column, the template screen's "Board columns" card (BD3)
 - workspace-board-columns-places.md: Where a task shows its channel's own board column outside the board (BD3): drawer status control and menu, task rows, My Tasks, cards outside their column, the task card message

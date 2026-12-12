@@ -11,6 +11,7 @@
 - erp-account-prices.md: ERP account prices (4.94) in the line editor and, with erp_storefront_account_prices (10.59), in the store: the two layers, the campaign rule (erp_storefront_price), where the shop applies them.
 - erp-account-save-partial-writes.md: Which columns erp_account_save() writes only when given and which it always writes, the full-row rule for every partial update (API PATCH, account sync), the CSV optional-column rule.
 - erp-account-vat-check.md: The ERP account card's tax number checked against VIES on save: when it runs, what each answer does, why an unknown id only warns [decision: decisions-made-product-26.md]
+- erp-accountant-access-row.md: Accounting › Accountant, Settings, "The accountant" row: who is listed, the invitation (a role 3 user with the ERP read-only right), Send the invitation again, Remove access, the Site Log lines
 - erp-accountant-pack.md: ERP accountant pack (4.78): the shared xlsx writer, where the ZIP is kept, the link token, the monthly job, and what a new record type must add to the pack. [decision: decisions-made-product-14.md, decisions-made-product-208.md]
 - erp-accountant-tabs.md: Accounting › Accountant (erp_accountant.php): period and Build the pack in the head; tabs Summary, Sales, Purchases, Packs, Settings, from erp_accountant_screen_summary() and _documents()
 - erp-accounting-rules.md: ERP accounting rules (4.103): withholding in the VAT difference, the exemption code of zero-rated lines, the expense category VAT default, and the accountant questions file.
