@@ -383,3 +383,27 @@ function test_product_question_count()
 	$widget = product_questions_test_source('includes/fn/widgets_comments.php');
 	pg_assert_true(strpos($widget, "\$read['count'] = pg_product_question_count(\$kept);") !== false, 'the widget counts the questions');
 }
+
+// The questions widget pages apart from the reviews widget beside it: both
+// read ?comments_page= and aimed at #software_comments, so paging the
+// reviews moved the questions to their last page, and the other way round.
+function test_product_question_list_names()
+{
+	pg_assert_same(array('page' => 'questions_page', 'anchor' => 'software_questions'), pg_product_question_list_names(true), 'questions');
+	pg_assert_same(array('page' => 'comments_page', 'anchor' => 'software_comments'), pg_product_question_list_names(false), 'comments');
+
+	$paging = pg_comments_widget_paging(1, 2, 'questions_page', 'software_questions');
+	pg_assert_true(strpos(implode(' ', $paging['tokens']), 'questions_page=2#software_questions') !== false, 'the questions links');
+	$paging = pg_comments_widget_paging(1, 2);
+	pg_assert_true(strpos(implode(' ', $paging['tokens']), 'comments_page=2#software_comments') !== false, 'the comments links as before');
+
+	$urls = pg_comments_widget_view_urls('/p', array('questions_page' => '2', 'comments_page' => '3', 'q' => 'x'));
+	pg_assert_same('/p?q=x#software_comments', $urls['featured'], 'a view address leaves both pages');
+
+	$widget = product_questions_test_source('includes/fn/widgets_comments.php');
+	pg_assert_true(strpos($widget, "\$list_names = pg_product_question_list_names(\$questions);") !== false, 'the widget picks its names');
+	pg_assert_true(strpos($widget, "pg_comments_widget_page_param(isset(\$_GET[\$list_names['page']]) ? \$_GET[\$list_names['page']] : null)") !== false, 'reads its own page');
+	pg_assert_true(strpos($widget, "pg_sw_pagination_html(\$list_names['page'], \$paged['page'], \$paged['pages'], \$list_names['anchor'])") !== false, 'its own page links');
+	pg_assert_true(strpos($widget, "'<a id=\"' . h(\$list_anchor) . '\"></a>'") !== false, 'its own anchor');
+}
+

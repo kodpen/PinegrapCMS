@@ -133,6 +133,28 @@ function pg_product_question_form_names($kind)
 }
 
 /**
+ * The page parameter and the anchor of a comments widget's list, by what
+ * it shows. Pure.
+ *
+ * A product page places a reviews widget and a questions widget: the
+ * questions widget pages at ?questions_page= and its links land on
+ * #software_questions, so paging one list never moves the other and each
+ * page link comes back to the list it pages. Every other widget keeps
+ * ?comments_page= and #software_comments.
+ *
+ * @param bool $questions the widget shows questions
+ * @return array 'page' (the query parameter) and 'anchor' (the list's id)
+ */
+function pg_product_question_list_names($questions)
+{
+    if ($questions === true) {
+        return array('page' => 'questions_page', 'anchor' => 'software_questions');
+    }
+
+    return array('page' => 'comments_page', 'anchor' => 'software_comments');
+}
+
+/**
  * Whether a widget's form may answer a comment of this kind. Pure.
  *
  * The questions widget answers only a question (its form posts kind
