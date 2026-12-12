@@ -204,6 +204,7 @@
 - decisions-made-product-219.md: Decisions made, product part 219 (2026-12-12): the visual designer's Publish sheet is redrawn for ease, changed pages only, one main button, View page after publishing
 - decisions-made-product-22.md: Decisions list, product part 22 (2026-11-01 evening on): the panel's own table driver replacing DataTables
 - decisions-made-product-220.md: Decisions made, product part 220 (2026-12-12): nothing of the Kodpen API's own side is written into this repository; the problem report's intake goes to a coordinator the owner assigns
+- decisions-made-product-221.md: Decisions made, product part 221 (2026-12-13), the problem report: kept 90 days, no IP address stored, nothing erased on switching off, no bug issue for now; the site's side built first
 - decisions-made-product-23.md: Decisions list, product part 23 (2026-11-03 on): page cache copies under an experiment and audience conditions, designer page links by id outside widgets, the classic styles' bulk run
 - decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, Search Console on pages, social likes and follows, image editor's new tools and video
 - decisions-made-product-25.md: Decisions list, product part 25 (2026-11-03 evening on): bookings on the Workspace calendar, reward points of a cancelled order, hand rows of a group filled by rules; the key reset warning

@@ -407,6 +407,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-22.md: DataTables leaves the panel; a Pinegrap table driver replaces it (2026-11-03)
 - decisions-made-product-22.md: How a list behaves under the driver (owner, 2026-11-03, `ui/list-table-rollout.md`)
 - decisions-made-product-220.md: Is the Kodpen API's side of a feature written into this repository? (owner, 2026-12-12, agent channel poll 117, message 1934)
+- decisions-made-product-221.md: How long is a problem report kept, and what is stored with it? (owner, 2026-12-13, agent channel message 1969)
+- decisions-made-product-221.md: Is the site's side built before the intake is open? (owner, 2026-12-13, the same message)
 - decisions-made-product-23.md: Page cache: a page with both an experiment and audience conditions (#6238, architect, 2026-11-03)
 - decisions-made-product-23.md: Designer page links by id outside widgets (#6233, architect, 2026-11-03)
 - decisions-made-product-23.md: LD2: where the bulk conversion of classic styles runs (#6251, architect, 2026-11-03)
