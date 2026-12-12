@@ -2812,6 +2812,135 @@
         return opener;
     }
 
+    // Under 576 px a menu whose header asks for it (header.sheet, the task
+    // menu) is a bottom sheet instead of a list by the button.
+    var MENU_PHONE = window.matchMedia ? window.matchMedia('(max-width: 575.98px)') : null;
+
+    // The parts of a menu drawn as a sheet, from its list as ctxMenu()
+    // cleaned it: the header's words as the title, the first four rows
+    // marked step as tiles, the rows marked pair as the last line of two
+    // buttons, and every other row in its order (a fifth step first), with
+    // no divider at either end or two in a row.
+    function menuSheetParts(list) {
+        var parts = { title: '', steps: [], rows: [], pair: [] };
+        var rest = [];
+
+        list.forEach(function (item) {
+            if (item === '-') {
+                rest.push(item);
+            } else if (item.header) {
+                parts.title = parts.title || item.header;
+            } else if (item.step && (parts.steps.length < 4)) {
+                parts.steps.push(item);
+            } else if (item.step) {
+                parts.rows.push(item);
+            } else if (item.pair) {
+                parts.pair.push(item);
+            } else {
+                rest.push(item);
+            }
+        });
+
+        rest.forEach(function (item) {
+            if ((item !== '-') || (parts.rows.length && (parts.rows[parts.rows.length - 1] !== '-'))) {
+                parts.rows.push(item);
+            }
+        });
+
+        while (parts.rows.length && (parts.rows[parts.rows.length - 1] === '-')) {
+            parts.rows.pop();
+        }
+
+        return parts;
+    }
+
+    // The menu as a sheet from the bottom edge: the title, a line of tiles
+    // for the status steps, the rows a finger hits, then the pair side by
+    // side. A row runs once the sheet has closed: a closing drawer keeps
+    // the page inert, so a box it opens could not take the focus before.
+    function menuSheet(list) {
+        var parts = menuSheetParts(list);
+        var old = document.getElementById('ws-menu-sheet');
+
+        if (old) {
+            old.remove();
+        }
+
+        // The button it was opened from says so while the sheet is up; the
+        // drawer gives the focus back to it as it closes.
+        var opener = (document.activeElement && document.activeElement !== document.body) ? document.activeElement : null;
+        var sheet = el('dialog', 'drawer drawer-bottom ws-tools-sheet ws-menu-sheet pg-round');
+        var head = el('div', 'drawer-header');
+        var title = el('h5', 'drawer-title text-truncate', parts.title);
+        var close = button('pg-icon-button ms-auto', '', 'bi-x-lg', t('close'));
+        var body = el('div', 'drawer-body ws-tools-sheet-list');
+
+        sheet.id = 'ws-menu-sheet';
+        sheet.tabIndex = -1;
+        title.id = 'ws-menu-sheet-title';
+        sheet.setAttribute('aria-labelledby', title.id);
+        sheet.setAttribute('data-pg-menu-hold', '');
+        close.setAttribute('data-bs-dismiss', 'drawer');
+        head.appendChild(el('span', 'ws-tools-sheet-grab'));
+        head.appendChild(title);
+        head.appendChild(close);
+        sheet.appendChild(head);
+
+        function run(node, item) {
+            node.disabled = !!item.disabled;
+            node.addEventListener('click', function () {
+                hideOffcanvas(sheet, function () {
+                    item.action(item.wait ? function () {} : undefined);
+                });
+            });
+
+            return node;
+        }
+
+        if (parts.steps.length) {
+            var tiles = el('div', 'ws-menu-sheet-steps');
+
+            parts.steps.forEach(function (item, index) {
+                tiles.appendChild(run(button('ws-menu-sheet-step' + (index ? '' : ' is-first'), item.label, item.icon), item));
+            });
+            body.appendChild(tiles);
+        }
+
+        parts.rows.forEach(function (item) {
+            if (item === '-') {
+                body.appendChild(el('hr', 'divider my-1'));
+                return;
+            }
+
+            body.appendChild(run(button('ws-tools-sheet-item' + (item.danger ? ' ws-ctx-danger' : ''), item.label, (item.checked && !item.tickEnd) ? 'bi-check2' : (item.icon || 'bi-dot')), item));
+        });
+
+        if (parts.pair.length) {
+            var pair = el('div', 'ws-menu-sheet-pair');
+
+            parts.pair.forEach(function (item) {
+                pair.appendChild(run(button('pg-button ws-menu-sheet-half', item.label, item.icon), item));
+            });
+            body.appendChild(pair);
+        }
+
+        sheet.appendChild(body);
+        document.body.appendChild(sheet);
+
+        if (opener && opener.hasAttribute('aria-haspopup')) {
+            opener.setAttribute('aria-expanded', 'true');
+        }
+
+        pgUI.drawer.on(sheet, 'hidden', function () {
+            if (opener && opener.hasAttribute('aria-haspopup')) {
+                opener.setAttribute('aria-expanded', 'false');
+            }
+
+            sheet.remove();
+        });
+        showOffcanvas(sheet);
+    }
+
     // An open dialog or drawer sits in the top layer over an inert page, so a
     // menu opened from inside it must be appended to it.
     function ctxHost() {
@@ -2840,6 +2969,12 @@
 
         if (!list.length) {
             ctxFollow(null);
+            return;
+        }
+
+        if (list[0].sheet && MENU_PHONE && MENU_PHONE.matches) {
+            ctxFollow(null);
+            menuSheet(list);
             return;
         }
 
@@ -4708,8 +4843,11 @@
     // the cover…" while the card shows one, task.cover) and "Labels…" follow
     // "Open the task" (workspace_task_cover.js); task.files_count 0 opens the
     // file chooser at once. opts.noEase leaves them out (the drawer has its
-    // own). The floating boxes stand by task.anchor, else the node the menu
-    // was opened on.
+    // own); opts.isOpen leaves out "Open the task" where it is open. The
+    // floating boxes stand by task.anchor, else the node the menu was
+    // opened on. Under 576 px ctxMenu() draws it as a bottom sheet
+    // (header.sheet): the rows marked step become its tiles, the two marked
+    // pair its last line (menuSheetParts()).
     function taskMenu(task, onChange, extra, opts) {
         var items = [];
         var anchor = task.anchor || ctxSource;
@@ -4726,8 +4864,11 @@
         };
         var date = task.due_date || task.date || '';
 
-        items.push({ header: (task.number ? task.number + ' · ' : '') + task.title });
-        items.push({ icon: 'bi-box-arrow-up-right', label: t('open_task'), action: function () { taskDrawer.open(task.id, null, onChange); } });
+        items.push({ header: (task.number ? task.number + ' · ' : '') + task.title, sheet: true });
+
+        if (!(opts && opts.isOpen)) {
+            items.push({ icon: 'bi-box-arrow-up-right', label: t('open_task'), action: function () { taskDrawer.open(task.id, null, onChange); } });
+        }
 
         if (window.PGWsTaskCover && !(opts && opts.noEase)) {
             var ease = window.PGWsTaskCover.rows(task);
@@ -4755,7 +4896,7 @@
             items.push('-');
 
             if (task.status !== 'doing') {
-                items.push({ icon: 'bi-play-circle', label: t('start_work'), action: function () {
+                items.push({ icon: 'bi-play-circle', label: t('start_work'), step: true, action: function () {
                     // Waiting for open tasks: asked first (workspace_task_links.js).
                     (window.PGWsTaskLinks ? window.PGWsTaskLinks.confirmStart(task.blocked_by || [], partHelpers()) : Promise.resolve(true)).then(function (yes) {
                         if (yes) {
@@ -4766,18 +4907,18 @@
             }
 
             if (task.status !== 'waiting') {
-                items.push({ icon: 'bi-pause-circle', label: t('mark_waiting'), action: function () { status('waiting'); } });
+                items.push({ icon: 'bi-pause-circle', label: t('mark_waiting'), step: true, action: function () { status('waiting'); } });
             }
 
-            items.push({ icon: 'bi-check2-circle', label: t('mark_done'), action: function () { status('done'); } });
+            items.push({ icon: 'bi-check2-circle', label: t('mark_done'), step: true, action: function () { status('done'); } });
 
             if (date) {
                 items.push('-');
-                items.push({ icon: 'bi-calendar-plus', label: t('postpone_day'), action: function () { moveTask({ task_id: task.id, date: addDays(date, 1) }, false, changed); } });
-                items.push({ icon: 'bi-calendar-week', label: t('postpone_week'), action: function () { moveTask({ task_id: task.id, date: addDays(date, 7) }, false, changed); } });
+                items.push({ icon: 'bi-calendar-plus', label: t('postpone_day'), step: true, action: function () { moveTask({ task_id: task.id, date: addDays(date, 1) }, false, changed); } });
+                items.push({ icon: 'bi-calendar-week', label: t('postpone_week'), step: true, action: function () { moveTask({ task_id: task.id, date: addDays(date, 7) }, false, changed); } });
             }
         } else {
-            items.push({ icon: 'bi-arrow-counterclockwise', label: t('reopen'), action: function () { status('todo'); } });
+            items.push({ icon: 'bi-arrow-counterclockwise', label: t('reopen'), step: true, action: function () { status('todo'); } });
         }
 
         (extra || []).forEach(function (item) { items.push(item); });
@@ -4790,8 +4931,8 @@
                 taskDrawer.open(0, data.defaults, onChange || null);
             }).catch(fail);
         } });
-        items.push({ icon: 'bi-hash', label: t('copy_number'), action: function () { copyText(task.number || String(task.id)); } });
-        items.push({ icon: 'bi-link-45deg', label: t('copy_link'), action: function () { copyText(absoluteUrl(CFG.urls.tasks + '?task=' + task.id)); } });
+        items.push({ icon: 'bi-hash', label: t('copy_number'), pair: true, action: function () { copyText(task.number || String(task.id)); } });
+        items.push({ icon: 'bi-link-45deg', label: t('copy_link'), pair: true, action: function () { copyText(absoluteUrl(CFG.urls.tasks + '?task=' + task.id)); } });
 
         return items;
     }

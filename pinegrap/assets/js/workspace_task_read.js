@@ -65,6 +65,20 @@
         return isoDay(new Date(Date.UTC(+part[0], +part[1] - 1, +part[2] + days)));
     }
 
+    // The quick dates over the month of "Starts" and "Due": today, tomorrow,
+    // the Monday of next week (tomorrow's on a Sunday) and no date ('').
+    function quickDays(today) {
+        var part = String(today).split('-');
+        var weekday = (new Date(Date.UTC(+part[0], +part[1] - 1, +part[2])).getUTCDay() + 6) % 7;
+
+        return [
+            { key: 'today', iso: today },
+            { key: 'tomorrow', iso: shiftDay(today, 1) },
+            { key: 'next_week', iso: shiftDay(today, 7 - weekday) },
+            { key: 'none', iso: '' }
+        ];
+    }
+
     // The 42 days of a month's sheet, Monday first; month counts from 0.
     function monthDays(year, month) {
         var lead = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
@@ -585,11 +599,12 @@
             var box = more.getBoundingClientRect();
 
             event.stopPropagation();
-            // The cover and labels rows are left out: the page has its own.
+            // The cover and labels rows are left out: the page has its own;
+            // so is "Open the task", the one open.
             h.ctxMenu(Math.max(8, box.right - 220), box.bottom + 4, h.taskMenu(task, function () {
                 ctx.drawer.open(task.id, null, ctx.drawer.onSaved);
                 ctx.drawer.changed();
-            }, extra, { noEase: true }));
+            }, extra, { noEase: true, isOpen: true }));
         });
         end.appendChild(more);
         header.insertBefore(end, close);
@@ -890,6 +905,27 @@
                 move(shiftDay(day, steps[event.key]));
             }
         });
+
+        // Over the month: a press saves and closes, as a day does. The chip
+        // of the day the field holds is marked; "No date" on an empty one.
+        var quick = h.el('div', 'ws-tr-quick');
+        var words = { today: 'today', tomorrow: 'tr_tomorrow', next_week: 'tr_next_week', none: 'mt_no_date' };
+
+        quick.setAttribute('role', 'group');
+        quick.setAttribute('aria-label', h.t('tr_quick_dates'));
+        quickDays(today).forEach(function (day) {
+            var chip = h.button('ws-tr-quick-chip' + (day.iso === input.value ? ' is-on' : ''), h.t(words[day.key]));
+
+            chip.setAttribute('aria-pressed', (day.iso === input.value) ? 'true' : 'false');
+
+            if (day.iso) {
+                chip.title = dateName(day.iso, { dateStyle: 'full' });
+            }
+
+            chip.addEventListener('click', function () { choose(day.iso); });
+            quick.appendChild(chip);
+        });
+        box.appendChild(quick);
 
         draw();
         box.appendChild(sheet);

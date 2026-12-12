@@ -221,7 +221,7 @@ function test_workspace_task_read_due_time_waits_for_a_day()
 {
 	$parts = '';
 
-	foreach (array('isoDay', 'shiftDay', 'monthDays', 'localToday', 'dateName', 'dayText', 'pickDate') as $name) {
+	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'pickDate') as $name) {
 		$part = workspace_task_read_test_function($name);
 		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
 		$parts .= $part;
@@ -555,4 +555,85 @@ console.log(JSON.stringify({ two: ids(notesShown(notes, false)), all: ids(notesS
 	pg_assert_same(array(1, 2, 3, 4), $result['all']);
 	pg_assert_same(array(9), $result['few']);
 	pg_assert_same(array(), $result['none']);
+}
+
+// The four quick dates over the month of "Starts" and "Due": today,
+// tomorrow, the Monday of next week, and no date.
+function test_workspace_task_read_quick_days()
+{
+	$iso = workspace_task_read_test_function('isoDay');
+	$shift = workspace_task_read_test_function('shiftDay');
+	$quick = workspace_task_read_test_function('quickDays');
+
+	pg_assert_true($quick !== '', 'quickDays() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node($iso . $shift . $quick . '
+console.log(JSON.stringify({
+	sat: quickDays("2026-12-12"),
+	sun: quickDays("2026-12-13"),
+	mon: quickDays("2026-12-14"),
+	year: quickDays("2026-12-30"),
+	leap: quickDays("2028-02-28")
+}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('today', 'tomorrow', 'next_week', 'none'), array_column($result['sat'], 'key'), 'four chips in the drawn order');
+	pg_assert_same(array('2026-12-12', '2026-12-13', '2026-12-14', ''), array_column($result['sat'], 'iso'), 'a Saturday: next week starts on Monday the 14th');
+	pg_assert_same('2026-12-14', $result['sun'][2]['iso'], 'a Sunday: next week is tomorrow\'s Monday');
+	pg_assert_same('2026-12-21', $result['mon'][2]['iso'], 'a Monday: next week is seven days on');
+	pg_assert_same(array('2026-12-30', '2026-12-31', '2027-01-04', ''), array_column($result['year'], 'iso'), 'crosses the year');
+	pg_assert_same(array('2028-02-28', '2028-02-29', '2028-03-06', ''), array_column($result['leap'], 'iso'), 'counts a leap day');
+}
+
+// The quick dates stand over the month of "Starts" and "Due" alike: a
+// press writes the day and saves once, as a day of the month does; "No
+// date" empties the field.
+function test_workspace_task_read_quick_days_save()
+{
+	$parts = '';
+
+	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'pickDate') as $name) {
+		$parts .= workspace_task_read_test_function($name);
+	}
+
+	pg_assert_true(strpos($parts, "'ws-tr-quick'") !== false, 'pickDate() draws the quick dates in their own row');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var saved = [];
+function closePicker() {}
+function saveValue(ctx, key, shown) { saved.push([key, shown]); }
+function chips(box) { return all(box, function (node) { return /\bws-tr-quick-chip\b/.test(node.className); }); }
+var start = new El("input"); var due = new El("input"); var remindTime = new El("input");
+due.value = "2026-01-05";
+var ctx = { h: h, drawer: { fields: { start: start, due: due, remind: { time: remindTime } } } };
+var one = new El("div");
+pickDate(ctx, one, "start");
+var first = chips(one);
+first[1].dispatchEvent(new Event("click"));
+var two = new El("div");
+pickDate(ctx, two, "due");
+var second = chips(two);
+second[3].dispatchEvent(new Event("click"));
+console.log(JSON.stringify({
+	words: first.map(function (node) { return node.textContent; }),
+	start: start.value,
+	tomorrow: shiftDay(localToday(), 1),
+	due: due.value,
+	saved: saved.map(function (item) { return item[0]; }),
+	pressedBefore: second[3].getAttribute("aria-pressed")
+}));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array('today', 'tr_tomorrow', 'tr_next_week', 'mt_no_date'), $result['words'], 'the four chips, in the drawn order');
+	pg_assert_same($result['tomorrow'], $result['start'], '"Tomorrow" writes tomorrow into Starts');
+	pg_assert_same('', $result['due'], '"No date" empties Due');
+	pg_assert_same(array('start', 'due'), $result['saved'], 'each press saves once');
+	pg_assert_same('false', $result['pressedBefore'], '"No date" is not marked while the field holds a day');
 }
