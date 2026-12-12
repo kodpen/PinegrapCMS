@@ -18,5 +18,13 @@
 
 include('init.php');
 
+// The screen tells the visitor they are now signed in and may print a page of
+// a membership folder: a visitor who is not signed in (an old bookmark, a
+// session that ended) signs in or activates a membership first.
+if (!pg_session_signed_in()) {
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_membership_confirmation_entrance_path(PATH . SOFTWARE_DIRECTORY, ($_GET['send_to'] ?? '')));
+    exit();
+}
+
 print get_membership_confirmation_screen();
 ?>
