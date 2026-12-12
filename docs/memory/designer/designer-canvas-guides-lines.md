@@ -21,5 +21,8 @@ description: Layout lines (Shift+G) and the View menu's "Canvas guides" switch (
 - Part `guides` (`style_designer_guides.js`): `lines(host)` / `linesOff()`, layer `.sd-gl-layer` in `.sd-canvas-wrapper` (z-index 20, under Measure's), never in the canvas page. Listeners (Escape, both windows' resize, the canvas scroll, a size observer on the canvas area for a docked panel, PR #12003) only while the lines show.
 - Core section `// ── Canvas guides: the switch and the layout lines` in `style_designer.src.js`; the key through `_sdLinesKey(e)` in the canvas and editor key handlers. Tests: `tests/designer_guides_part_test.php`, `tests/designer_canvas_bar_test.php`.
 
+## What was left unchecked?
+- CD3 (#15206): a moved classic style (`legacy`) not opened; a content box wider than the 854 px canvas area seen in the unit tests only (zoom 0.5), not on screen.
+
 ## What was measured?
 - See the PR #11623 body for bundle sizes. No browser run: nothing is drawn while the pointer moves; while the lines are off no listener or timer is added (one `localStorage` read per bands draw and per Alt check).

@@ -13,4 +13,4 @@ description: Decisions made, product part 216 (2026-12-12): in a design without 
 - Decided: a design without Bootstrap gets the bands, the handles, the Spacing box and the guides. What a Bootstrap design writes as a class is written there as CSS.
 - Architect's settlement (2026-12-12), his to change: the CSS is the element's own style rule (the `pgs-` class in User Styles, a rule a screen size as Width and Height are kept, `designer/designer-size-per-screen.md`), not the style attribute. A Bootstrap design keeps writing classes, byte for byte. No table and no column.
 - Left out, said to him: the column handle (it writes a Bootstrap column's span; a design without Bootstrap has no column grid, a child's width is the Width row).
-- Steps: plan `plans/designer-custom-spacing.md`, CD1 to CD4 (`designer-custom-spacing-steps.md`).
+- Built in CD1 #15207, CD3 #15206, CD2 #15237: `designer/designer-spacing-css.md`, `designer/designer-canvas-bands-custom.md`, `designer/designer-canvas-guides-lines.md`.

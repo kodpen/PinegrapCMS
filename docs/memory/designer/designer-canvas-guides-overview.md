@@ -1,10 +1,11 @@
 ---
 name: designer-canvas-guides-overview
-description: Canvas guides on the designer canvas (CG1 #11517 to CG5 #11623): what is built, the rules every guide keeps, the two parts, which file holds what
+description: Canvas guides on the designer canvas (CG1 #11517 to CG5 #11623, a design without Bootstrap CD1-CD3): what is built, the rules every guide keeps, the two parts, which file holds what
 ---
 
 ## Why are there canvas guides?
 - Owner (2026-11-24): one of seven designer additions before the launch (`workflow/decisions-made-product-106.md`): spacing and alignment set where the eye is, on the canvas, not read off a panel. Client only; no table or column.
+- Owner (2026-12-12): the guides and the spacing handles work in a design without Bootstrap too (`!_sdUsesBootstrap()`: Custom and a moved classic style); what a Bootstrap design writes as a class is written there as CSS (`workflow/decisions-made-product-216.md`).
 
 ## What is built, and where is each written up?
 - Pure geometry `PGCanvasGuides` (#11517): `designer-canvas-guides-geometry.md`.
@@ -13,9 +14,10 @@ description: Canvas guides on the designer canvas (CG1 #11517 to CG5 #11623): wh
 - Column handles over the twelve-column grid, equal gaps (#11603): `designer-canvas-guides-columns.md`.
 - Layout lines (Shift+G) and the "Canvas guides" switch in the View menu (#11623): `designer-canvas-guides-lines.md`.
 - The drawing, boards G1 to G5: `designer-canvas-guides-drawing.md`.
+- A design without Bootstrap: the Spacing box writing CSS (CD1 #15207) `designer-spacing-css.md`; bands and handles (CD2 #15237) `designer-canvas-bands-custom.md`; layout lines as the page's own content box and grid, Measure (CD3 #15206) `designer-canvas-guides-lines.md`. No column handle there.
 
 ## Which rules does every guide keep?
-- A handle writes what the Spacing box and the Column options write: the same classes (`PGSpacingBox.write()`, `node.props[size]`), for the screen size the canvas width stands for, one undo step per drag or key change. It writes classes only, not a design variable; the variables are offered in the Spacing box itself (`design-variables-spacing.md`).
+- A handle writes what the Spacing box and the Column options write, for the screen size the canvas width stands for, one undo step per drag or key change: in a Bootstrap design the same classes (`PGSpacingBox.write()`, `node.props[size]`), byte for byte; without Bootstrap a CSS length on the element's `pgs-` rule (`PGSpacingCss.change()`). Never a design variable; the variables are offered in a Bootstrap design's Spacing box itself (`design-variables-spacing.md`).
 - No handle on a node the operator may not edit (`_sdPanelLockReason()`: a content editor's closed parts, a closed shared component).
 - Nothing enters the page's tree or its saved markup: the layers sit in `.sd-canvas-wrapper`, never in the canvas document, and never show in the Preview. A drag's live value is an inline `!important` style taken off before the commit.
 - Keyboard too: a handle takes focus, arrows step it, Enter or blur writes, Escape puts the value back.
