@@ -4,7 +4,7 @@ description: Steps SA1-SA14 of the plan studio-assistant (claim as [plan:studio-
 ---
 
 ## Which steps?
-Each waits for the one before it: they share `assets/js/designer_ai.js` and `includes/designer_ai.php`. SA7b: `studio-assistant-steps-3.md`; SA8 to SA13: `studio-assistant-steps-2.md`. A screen step is built from its board of `designer/studio-assistant-drawing.md`.
+Each waits for the one before it: they share `assets/js/designer_ai.js` and `includes/designer_ai.php`. SA7b: `studio-assistant-steps-3.md`; SA8 to SA13: `studio-assistant-steps-2.md`; SA9b, SA9c: `studio-assistant-steps-4.md`. A screen step is built from its board of `designer/studio-assistant-drawing.md`.
 
 - SA1 (M) The tab: the Assistant in the right column, the scope, the start. Screen step, boards A, D3, D4.
 
@@ -26,6 +26,10 @@ Each waits for the one before it: they share `assets/js/designer_ai.js` and `inc
 
 - SA9 (M) The Console: read without asking, a line by permission. Screen step, boards C2, C3.
 
+- SA9b (M) The conversation remembered, "New conversation". Screen step.
+
+- SA9c (S) "Show earlier" in the tab's list. Screen step.
+
 - SA10 (M) A picture drawn in the Artifact Canvas and placed. Screen step, board B4.
 
 - SA11 (S) "Build the site from a description" from the tab.
@@ -43,7 +47,6 @@ Each waits for the one before it: they share `assets/js/designer_ai.js` and `inc
 
 ## What do SA2 and SA3 change?
 - SA2: every tool call of a request adds a line (what, where, the result) to its list, shown as it happens and kept after it. A stopped or refused request keeps its list and transcript; "Go on" reads the page again and gives both back. A new request gets the page's last lists.
-- SA2 keeps them in a private file a request under `data/`, deleted with the request's close but the list; it asks the architect before any column.
 - SA3: Context is the request's tokens over the model's window, by the four kinds of board D1; amber from 80 %; at 90 %, or on "Compress", older rounds become list lines and "Older steps were summarised" is shown.
 - SA3, the ring: "Today" from `pg_ai_quota()`; "This month" is the daily allowance times the month's days, used counted from this site's own tokens; with no daily limit figures without a percentage; with Claude the Context row alone.
 
