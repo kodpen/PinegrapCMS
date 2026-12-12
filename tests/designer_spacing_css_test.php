@@ -282,6 +282,22 @@ function test_spacing_css_steps()
 	pg_assert_same(array('0px', '24px', '12px', '4px', '', '', ''), $r['px']);
 }
 
+// A drag that comes back to where it began (no step of travel) keeps the
+// value as typed: before, a length off the scale, a %, a var() or none
+// went to a scale step and was written on release.
+function test_spacing_css_step_without_travel_keeps_the_value()
+{
+	$r = spacing_css_test_run(
+		'console.log(JSON.stringify(["", "10px", "50%", "var(--gap)", "2rem", "auto", "1rem"].map(function (v) { return S.step(v, 0, "m"); })));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('', '10px', '50%', 'var(--gap)', '2rem', 'auto', '1rem'), $r);
+}
+
 // One change over the selected elements, as the box and the canvas bands
 // write it: a class made at the first value, a side the style attribute
 // holds moved into the base rule first, the style attribute where a custom
