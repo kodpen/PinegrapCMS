@@ -5,7 +5,7 @@ module: stock_notify
 ---
 
 ## What happens to a row whose mail failed?
-- Both senders (`pg_stock_notify_send()`, `pg_stock_notify_event_send()`) claim a row, then mail. When `email()` sent in the request (no mail job) and failed, the row goes back to waiting (`pg_stock_notify_unclaim()`): the next announcement or freed place tries it again.
+- Both senders (`pg_stock_notify_send_rows()`, `pg_stock_notify_event_send()`) claim a row, then mail. When `email()` sent in the request (no mail job) and failed, the row goes back to waiting (`pg_stock_notify_unclaim()`): for a product, the general job's pass or the next announcement tries it again ([[back-in-stock-leftover-pass]]); for an event, the next freed place.
 - Not when the failure is for good (`pg_mail_last_error_permanent()`, e.g. no way to send at all), and, for a product, not when a device notification or a WhatsApp message already told the visitor (`pg_stock_notify_mail_unsent()`).
 - Symptom fixed (#10712): the row stayed claimed, so the visitor was never told.
 

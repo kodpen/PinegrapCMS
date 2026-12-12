@@ -130,9 +130,100 @@ function test_stock_notify_heard_product()
 	pg_assert_same(0, pg_stock_notify_heard_product('inventory.changed', array('quantity' => 3, 'out_of_stock' => false)), 'no product');
 	pg_assert_same(0, pg_stock_notify_heard_product('inventory.changed', array('product_id' => array(12), 'out_of_stock' => false)), 'not an id');
 	pg_assert_same(0, pg_stock_notify_heard_product('inventory.changed', 'nope'), 'not a payload');
-	pg_assert_same(0, pg_stock_notify_heard_product('inventory.changed', array('product_id' => 12, 'quantity' => 4, 'out_of_stock' => false, 'source' => 'checkout')), 'a sale takes stock away');
-	pg_assert_same(0, pg_stock_notify_heard_product('inventory.changed', array('product_id' => 12, 'quantity' => 4, 'out_of_stock' => false, 'source' => 'local_sale')), 'a local sale too');
+	pg_assert_same(12, pg_stock_notify_heard_product('inventory.changed', array('product_id' => 12, 'quantity' => 4, 'out_of_stock' => false, 'source' => 'checkout')), 'a sale may send the leftovers, by the queue');
+	pg_assert_same(12, pg_stock_notify_heard_product('inventory.changed', array('product_id' => 12, 'quantity' => 4, 'out_of_stock' => false, 'source' => 'local_sale')), 'a local sale too');
 	pg_assert_same(12, pg_stock_notify_heard_product('inventory.changed', array('product_id' => 12, 'quantity' => 4, 'out_of_stock' => false, 'source' => 'panel')), 'a product screen save');
+}
+
+// A sale (checkout, local sale) is told apart from a stock change.
+function test_stock_notify_heard_sale()
+{
+	pg_assert_true(pg_stock_notify_heard_sale(array('source' => 'checkout')), 'checkout');
+	pg_assert_true(pg_stock_notify_heard_sale(array('source' => 'local_sale')), 'local sale');
+	pg_assert_false(pg_stock_notify_heard_sale(array('source' => 'panel')), 'a product screen save');
+	pg_assert_false(pg_stock_notify_heard_sale(array()), 'no source');
+	pg_assert_false(pg_stock_notify_heard_sale('nope'), 'not a payload');
+}
+
+// How the notices of one pass go out: a sale only writes to the queue and
+// sends nothing in the request, so a checkout never waits on mail; a stock
+// change sends PG_STOCK_NOTIFY_SEND_INLINE in the request when the job is
+// not running; the general job's pass always queues.
+function test_stock_notify_send_plan()
+{
+	pg_assert_same(array('queue' => true, 'limit' => PG_STOCK_NOTIFY_SEND_QUEUED), pg_stock_notify_send_plan('change', true), 'a change, the job runs');
+	pg_assert_same(array('queue' => false, 'limit' => PG_STOCK_NOTIFY_SEND_INLINE), pg_stock_notify_send_plan('change', false), 'a change, no job: inline');
+	pg_assert_same(array('queue' => true, 'limit' => PG_STOCK_NOTIFY_SEND_QUEUED), pg_stock_notify_send_plan('sale', true), 'a sale, the job runs: queued');
+	pg_assert_same(array('queue' => true, 'limit' => 0), pg_stock_notify_send_plan('sale', false), 'a sale, no job: nothing, never inline');
+	pg_assert_same(array('queue' => true, 'limit' => PG_STOCK_NOTIFY_SEND_QUEUED), pg_stock_notify_send_plan('job', false), 'the job pass queues');
+	pg_assert_same(array('queue' => true, 'limit' => PG_STOCK_NOTIFY_SEND_QUEUED), pg_stock_notify_send_plan('job', true), 'the job pass queues');
+	pg_assert_same(10, PG_STOCK_NOTIFY_SEND_INLINE, 'the inline cap stays 10');
+
+	// The listener asks the plan before it reads anything: a sale on a site
+	// whose job does not run costs no query.
+	$heard = pg_test_function_source('pg_stock_notify_heard');
+	$plan = strpos($heard, 'pg_stock_notify_send_plan(');
+	$read = strpos($heard, 'db_value(');
+	pg_assert_true(($plan !== false) && ($read !== false) && ($plan < $read), 'the plan comes before the read');
+	pg_assert_contains('pg_stock_notify_heard_sale(', $heard, 'a sale is told apart');
+
+	// The mail of a pass follows the plan's queue flag.
+	pg_assert_contains("'queue'              => \$queued", pg_test_function_source('pg_stock_notify_send_rows'), 'the mail follows the plan');
+}
+
+// The general job's pass picks the waiting rows of products that are in
+// stock now, oldest request first.
+function test_stock_notify_pass_products_sql()
+{
+	$sql = pg_stock_notify_pass_products_sql(500);
+
+	pg_assert_contains('(stock_notify.sent_at = 0)', $sql, 'waiting rows only');
+	pg_assert_contains('(stock_notify.product_id > 0)', $sql, 'never an event\'s waiting list');
+	pg_assert_contains('INNER JOIN products ON products.id = stock_notify.product_id', $sql, 'a product that still exists');
+	pg_assert_contains("(products.enabled = '1')", $sql, 'shown in the catalog');
+	pg_assert_contains("((products.inventory <> '1') OR (products.inventory_quantity > 0))", $sql, 'in stock, or untracked');
+	pg_assert_contains('GROUP BY stock_notify.product_id', $sql, 'each product once');
+	pg_assert_contains('ORDER BY MIN(stock_notify.id)', $sql, 'the oldest request first');
+	pg_assert_contains('LIMIT 500', $sql, 'capped');
+	pg_assert_contains('LIMIT 1', pg_stock_notify_pass_products_sql(0), 'never unlimited');
+}
+
+// The pass: at most its budget of rows a run, a product sold out again
+// since the list was read is skipped.
+function test_stock_notify_pass_run()
+{
+	$products = array(
+		1 => stock_notify_test_row(1, 1, 5),
+		2 => stock_notify_test_row(1, 1, 0),
+		3 => stock_notify_test_row(1, 0, 0),
+		4 => stock_notify_test_row(1, 1, 2),
+	);
+	$waiting = array(1 => 300, 2 => 50, 3 => 150, 4 => 400);
+	$calls = array();
+
+	$read = function ($id) use ($products) {
+		return isset($products[$id]) ? $products[$id] : null;
+	};
+	$send = function ($id, $product, $limit) use ($waiting, &$calls) {
+		$calls[] = array($id, $limit);
+		$rows = min($limit, $waiting[$id]);
+
+		return array('rows' => $rows, 'sent' => $rows);
+	};
+
+	$result = pg_stock_notify_pass_run(array(1, 2, 3, 4, 9), 500, $read, $send);
+
+	pg_assert_same(array(array(1, 500), array(3, 200), array(4, 50)), $calls, 'product 2 sold out again, the cap spread over the rest');
+	pg_assert_same(array('rows' => 500, 'sent' => 500), $result, 'the run took its cap');
+
+	$calls = array();
+	$result = pg_stock_notify_pass_run(array(1), 0, $read, $send);
+	pg_assert_same(array(), $calls, 'no budget, no send');
+	pg_assert_same(array('rows' => 0, 'sent' => 0), $result, 'nothing taken');
+
+	$calls = array();
+	pg_stock_notify_pass_run(array(9, 2), 500, $read, $send);
+	pg_assert_same(array(), $calls, 'a deleted product and a sold-out one are skipped');
 }
 
 // The product's address on the site, as a mail carries it.
@@ -196,7 +287,7 @@ function test_stock_notify_forget_sql()
 // and hands the mail to the queue.
 function test_stock_notify_send_claims_before_mailing()
 {
-	$source = pg_test_function_source('pg_stock_notify_send');
+	$source = pg_test_function_source('pg_stock_notify_send_rows');
 
 	$claim = strpos($source, 'AND (sent_at = 0)');
 	$mail = strpos($source, 'email(');
@@ -205,7 +296,7 @@ function test_stock_notify_send_claims_before_mailing()
 	pg_assert_true(($mail !== false) && ($claim < $mail), 'claims before mailing');
 	pg_assert_contains('mysqli_affected_rows', $source, 'mails only the row it claimed');
 	pg_assert_contains("'queue'", $source, 'queued when the job runs');
-	pg_assert_contains('pg_stock_notify_product_back(', $source, 'reads the stock again first');
+	pg_assert_contains('pg_stock_notify_product_back(', pg_test_function_source('pg_stock_notify_send'), 'reads the stock again first');
 }
 
 // A failure while listening must not break the write that announced.
@@ -234,6 +325,7 @@ function test_stock_notify_heard_from_every_announcer()
 function test_stock_notify_outside_the_module()
 {
 	pg_assert_contains('pg_stock_notify_trim_daily();', (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php'), 'the general job trims daily');
+	pg_assert_contains('pg_stock_notify_send_waiting();', (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php'), 'the general job sends the leftovers');
 	pg_assert_contains('pg_stock_notify_forget_user(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php'), 'deleting accounts (pg_user_delete())');
 	pg_assert_contains('pg_stock_notify_forget_product(', pg_test_function_source('pg_pb_delete_product'), 'deleting a product for good');
 
@@ -320,7 +412,7 @@ function test_stock_notify_sms_event()
 // request keeps a number only while texts go, held like the address.
 function test_stock_notify_sms_wiring()
 {
-	$send = pg_test_function_source('pg_stock_notify_send');
+	$send = pg_test_function_source('pg_stock_notify_send_rows');
 
 	pg_assert_contains('stock_notify.phone', $send, 'the number is read');
 	pg_assert_contains('pg_stock_notify_phone(pg_sms_dial(', $send, 'read back with the plus');
@@ -396,7 +488,7 @@ function test_stock_notify_push_wiring()
 	pg_assert_contains('pg_site_push_watch_take(PG_SITE_PUSH_KIND_STOCK, $row_id, (int) $watcher[\'subscription_id\'], 0, true)', $push, 'the one moment, taken once');
 	pg_assert_contains('pg_site_push_message_to_one(', $push, 'one message for that device');
 
-	$send = pg_test_function_source('pg_stock_notify_send');
+	$send = pg_test_function_source('pg_stock_notify_send_rows');
 	pg_assert_true(strpos($send, 'pg_stock_notify_push_send(') < strpos($send, 'pg_sms_message_queue('), 'beside the text and the mail, after the claim');
 
 	pg_assert_contains('pg_stock_notify_forget_watch_sql(', pg_test_function_source('pg_stock_notify_forget_user'), 'an account');
@@ -417,7 +509,7 @@ function test_stock_notify_unsent_mail_waits_again()
 
 	pg_assert_contains('AND (sent_at > 0)', pg_test_function_source('pg_stock_notify_unclaim'), 'only a claimed row');
 
-	foreach (array('pg_stock_notify_send', 'pg_stock_notify_event_send') as $function) {
+	foreach (array('pg_stock_notify_send_rows', 'pg_stock_notify_event_send') as $function) {
 		$source = pg_test_function_source($function);
 		$mail = strpos($source, 'email(');
 		$unclaim = strpos($source, 'pg_stock_notify_unclaim(');
@@ -429,7 +521,7 @@ function test_stock_notify_unsent_mail_waits_again()
 	// A row put back told nobody: its number no longer counts as texted in
 	// this pass, or a later row with the same number and another address was
 	// closed with no message at all.
-	$send = pg_test_function_source('pg_stock_notify_send');
+	$send = pg_test_function_source('pg_stock_notify_send_rows');
 	$unclaim = strpos($send, 'pg_stock_notify_unclaim(');
 	$forget = strpos($send, 'unset($mailed[$phone])');
 	pg_assert_true(($forget !== false) && ($unclaim !== false) && ($unclaim < $forget), 'a row put back frees its number in the pass');
