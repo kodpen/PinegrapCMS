@@ -24008,6 +24008,53 @@ a.ws-tr-file-face:focus-visible {
 .ws-lb-archive {
   color: var(--pg-tone-rose-text);
 }
+/* The first labels, offered while the channel and the team have none: a
+   line in the second ink, the chips with a plus wrapping, then "Add all
+   six" under a hairline. */
+.ws-lb-start-line {
+  padding: 8px 10px 6px;
+  color: var(--pg-fg-2);
+  font-size: 12.5px;
+}
+.ws-lb-start-set {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 10px 8px;
+}
+.ws-lb-start-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ws-lb-tone, var(--pg-tone-gray)) 16%, transparent);
+  color: color-mix(in srgb, var(--ws-lb-tone, var(--pg-tone-gray)) 70%, var(--pg-fg-emphasis));
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+}
+.ws-lb-start-chip:hover,
+.ws-lb-start-chip:focus-visible {
+  background: color-mix(in srgb, var(--ws-lb-tone, var(--pg-tone-gray)) 26%, transparent);
+}
+.ws-lb-start-chip:focus-visible {
+  outline: 2px solid var(--pg-primary);
+  outline-offset: 1px;
+}
+.ws-lb-start-chip:disabled,
+.ws-lb-add-all:disabled {
+  opacity: .55;
+}
+.ws-lb-start-why {
+  padding: 0 10px 6px;
+}
+.ws-lb-start-rule {
+  margin: 0 4px 4px;
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
 @media (hover: none) {
   .ws-lb-pen {
     opacity: 1;
@@ -24029,6 +24076,9 @@ a.ws-tr-file-face:focus-visible {
   .ws-lb-tone {
     width: 30px;
     height: 30px;
+  }
+  .ws-lb-start-chip {
+    height: 32px;
   }
 }
 

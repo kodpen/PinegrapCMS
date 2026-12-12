@@ -846,6 +846,12 @@
             }
         });
 
+        // "By label" with only "No label": "Make labels" beside it, shown
+        // when the store offers the first labels to this reader.
+        if ((self.data.group_by === 'label') && (columns.length === 1) && self.channel && self.channel.id && window.PGWsTaskLabels && window.PGWsTaskLabels.makeButton) {
+            cols.appendChild(window.PGWsTaskLabels.makeButton(k, self.channel.id, function () { load(self); }));
+        }
+
         pane.appendChild(cols);
 
         self.live = k.el('div', 'visually-hidden');

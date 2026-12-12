@@ -122,6 +122,39 @@ function ws_label_tone_label($tone)
 }
 
 /**
+ * The first labels offered while the channel and the team have none: six
+ * names in the panel's language at that moment, each with its tone. A chip
+ * pressed makes an ordinary channel label of it.
+ *
+ * @return array[] name, tone
+ */
+function ws_label_starter_set()
+{
+    return array(
+        array('name' => lang('Design'), 'tone' => 'blue'),
+        array('name' => lang('Content'), 'tone' => 'violet'),
+        array('name' => lang('Store'), 'tone' => 'green'),
+        array('name' => lang('Customer'), 'tone' => 'amber'),
+        array('name' => lang('Idea'), 'tone' => 'teal'),
+        array('name' => lang('Problem'), 'tone' => 'rose'),
+    );
+}
+
+/**
+ * Whether the first labels are offered: the team and the channel hold no
+ * label at all, archived ones counted, and the reader may make one in the
+ * channel. Pure.
+ *
+ * @param int  $labels   the team's and the channel's labels, archived ones too
+ * @param bool $can_make whether the reader may make a label in the channel
+ * @return bool
+ */
+function ws_label_starter_offered($labels, $can_make)
+{
+    return ((int) $labels === 0) && (bool) $can_make;
+}
+
+/**
  * A label's name as it is kept: no control characters, spaces run together,
  * trimmed. Pure.
  *
@@ -1138,7 +1171,9 @@ function ws_channel_board_label_columns($labels, $cards)
  *
  * @param array $viewer
  * @param int   $channel_id 0: the team's alone (My Tasks)
- * @return array team, channel (array[]), can_team, can_channel, tone, max, task_max
+ * @return array team, channel (array[]), can_team, can_channel, tone, max,
+ *               task_max, empty (no label at all), starter (the first labels
+ *               offered, ws_label_starter_set(), or none)
  */
 function ws_labels_panel_list($viewer, $channel_id)
 {
@@ -1146,29 +1181,44 @@ function ws_labels_panel_list($viewer, $channel_id)
     $team = array();
     $own = array();
     $tones = array();
+    $ever = 0;
 
-    foreach (ws_labels_rows(0) as $row) {
-        $team[] = ws_label_present($row, $viewer);
-        $tones[] = (string) $row['tone'];
-    }
+    // Archived labels are read too: they count against "no label at all"
+    // and a starter name could clash with one.
+    foreach (ws_labels_rows(0, true) as $row) {
+        $ever++;
 
-    if ($channel_id > 0) {
-        foreach (ws_labels_rows($channel_id) as $row) {
-            $own[] = ws_label_present($row, $viewer);
+        if ((int) $row['archived_at'] === 0) {
+            $team[] = ws_label_present($row, $viewer);
             $tones[] = (string) $row['tone'];
         }
     }
+
+    if ($channel_id > 0) {
+        foreach (ws_labels_rows($channel_id, true) as $row) {
+            $ever++;
+
+            if ((int) $row['archived_at'] === 0) {
+                $own[] = ws_label_present($row, $viewer);
+                $tones[] = (string) $row['tone'];
+            }
+        }
+    }
+
+    $can_channel = ws_labels_ready() && ($channel_id > 0) && ws_label_can_manage($viewer, $channel_id);
 
     return array(
         'ready'       => ws_labels_ready(),
         'team'        => $team,
         'channel'     => $own,
         'can_team'    => ws_labels_ready() && ws_label_can_manage($viewer, 0),
-        'can_channel' => ws_labels_ready() && ($channel_id > 0) && ws_label_can_manage($viewer, $channel_id),
+        'can_channel' => $can_channel,
         'tone'        => ws_label_next_tone($tones),
         'tones'       => ws_label_tones(),
         'task_max'    => WS_TASK_LABELS_MAX,
         'name_max'    => WS_LABEL_NAME_MAX,
+        'empty'       => ($ever === 0),
+        'starter'     => ws_label_starter_offered($ever, $can_channel) ? ws_label_starter_set() : array(),
     );
 }
 
@@ -1200,6 +1250,11 @@ function ws_labels_js_strings()
         'lb_nothing'      => lang('No label matches.'),
         'lb_drop'         => ws_js_template('Drop here: gets the label “{var:1}”', 1),
         'lb_drop_none'    => lang('Drop here: no label'),
+        'lb_start'        => lang('No labels yet. Start with these:'),
+        'lb_none_yet'     => lang('No labels yet.'),
+        'lb_add_all'      => lang('Add all six'),
+        'lb_add_one'      => ws_js_template('Make the label “{var:1}”', 1),
+        'lb_make_labels'  => lang('Make labels'),
     );
 
     foreach (ws_label_tones() as $tone) {
