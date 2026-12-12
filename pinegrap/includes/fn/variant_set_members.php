@@ -270,3 +270,114 @@ function pg_variant_set_fit_sentence($fit, $value = 'db_value')
 
     return lang('This product is a variant in a variant set: choose one option of each of its attributes.');
 }
+
+/**
+ * Whether a group save holds its members against each other: the group is
+ * a variant set after the save and either it turned into one in this save or
+ * its members changed. A set whose members did not change is not checked,
+ * so an old clash does not stop saving the other fields (as Edit Product
+ * and PATCH /products do).
+ *
+ * @param string $type_before  display_type stored before the save ('' for a new group)
+ * @param string $type_after   display_type after the save
+ * @param array  $ids_before   Member product ids before the save
+ * @param array  $ids_after    Member product ids after the save
+ * @return bool
+ */
+function pg_variant_set_switch_checked($type_before, $type_after, $ids_before, $ids_after)
+{
+    if ((string) $type_after !== 'select') {
+        return false;
+    }
+
+    if ((string) $type_before !== 'select') {
+        return true;
+    }
+
+    $before = array_values(array_unique(array_map('intval', (array) $ids_before)));
+    $after = array_values(array_unique(array_map('intval', (array) $ids_after)));
+    sort($before);
+    sort($after);
+
+    return $before !== $after;
+}
+
+/**
+ * Every member of a group that is (after a save) a variant set and does not
+ * fit the others. Members are taken in product id order, each held against
+ * the set's attributes and the members before it that fit, so of two
+ * members with one combination the later one is named, pointing at the
+ * earlier. A member with no option at all is named when the set varies on
+ * anything, whatever its place.
+ *
+ * @param array $set_attributes  The set's attribute ids after the save
+ * @param array $members         product id => options (attribute id => option id); array() for none
+ * @return array  list of array('product_id' => , 'fit' => pg_variant_set_member_fit() answer)
+ */
+function pg_variant_set_switch_problems($set_attributes, $members)
+{
+    $set_attributes = array_values(array_map('intval', (array) $set_attributes));
+    $varies = (bool) $set_attributes;
+
+    foreach ($members as $options) {
+        if ($options) {
+            $varies = true;
+            break;
+        }
+    }
+
+    ksort($members);
+    $fitting = array();
+    $problems = array();
+
+    foreach ($members as $product_id => $options) {
+        $product_id = (int) $product_id;
+
+        if (!$options) {
+            if ($varies) {
+                $problems[] = array('product_id' => $product_id, 'fit' => array('missing' => $set_attributes ? $set_attributes[0] : 0));
+            }
+
+            continue;
+        }
+
+        $fit = pg_variant_set_member_check($product_id, $options, array('attributes' => $set_attributes, 'members' => $fitting));
+
+        if ($fit) {
+            $problems[] = array('product_id' => $product_id, 'fit' => $fit);
+            continue;
+        }
+
+        $fitting[$product_id] = $options;
+    }
+
+    return $problems;
+}
+
+/**
+ * The screen's sentence for a group refused as a variant set: each product
+ * that does not fit, by name, with the product screen's sentence; past five,
+ * "and N more". Plain text: escape it before it goes into markup.
+ *
+ * @param array    $problems  pg_variant_set_switch_problems(), not empty
+ * @param callable $value     db_value, or api_value inside the API
+ * @return string
+ */
+function pg_variant_set_switch_sentence($problems, $value = 'db_value')
+{
+    $lines = array();
+
+    foreach (array_slice($problems, 0, 5) as $problem) {
+        $name = call_user_func($value, "SELECT name FROM products WHERE id = '" . (int) $problem['product_id'] . "'");
+
+        $lines[] = lang(array('string' => '{var:1}: {var:2}', 'vars' => array((string) $name, pg_variant_set_fit_sentence($problem['fit'], $value))));
+    }
+
+    $sentence = lang('This product group cannot be a variant set while its products do not fit together.') . ' ' . implode(' ', $lines);
+
+    if (count($problems) > 5) {
+        $sentence .= ' ' . lang(array('string' => 'and {var:1} more.', 'vars' => array(count($problems) - 5)));
+    }
+
+    return $sentence;
+}

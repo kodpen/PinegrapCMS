@@ -9,6 +9,7 @@ module: variant_set_members
 - `POST /product-groups/{id}/products` into a variant set: each product in `add` is held against the members and the products before it in the list; a product in `remove` of the same call no longer counts. 422 on `add` (the route has no `product_ids` field), nothing written.
 - `POST /products` with `group_ids` naming a variant set: the new product's `attributes` are held against each set's members (#15184). 422 on `attributes` when they were sent, else on `group_ids`; nothing written, the check runs before the dry-run stop.
 - A product with no options at all is refused into a set that varies on anything.
+- The group screens refuse a group switched to `select` with clashing members: `variant-set-group-switch.md`.
 - The sentences are the product screen's (`pg_variant_set_fit_sentence()`); the add route's sentence does not name which product of the list failed.
 
 ## Where is the check?
@@ -22,9 +23,9 @@ module: variant_set_members
 ## What remains?
 - Edit Product still uses its own `pg_pb_variant_set_problem()` / `pg_pb_variant_set_clash()` in `product_builder.php`; the next PR that shows that screen to the owner moves it onto this module. Until then `tests/variant_set_members_test.php` holds both to the same answers.
 - `POST /product-groups` with `product_ids` cannot make a set: the route has no `display_type` field and `pg_catalog_group_insert_sql()` always writes `browse` (`tests/catalog_group_writer_test.php` holds it). Such a group becomes a set only by the switch below.
-- Left: a group switched to `display_type = 'select'` on Edit Product Group (`PATCH /product-groups/{id}` has no `display_type` field) while its products already clash or lack an attribute is not checked. Whether the switch is refused or saved with the clashing members reported waits for the architect (#15184).
+- `PATCH /product-groups/{id}` has no `display_type` field, so the API cannot switch a group; the screens are the only switch.
 
 ## Test?
 - `tests/variant_set_members_test.php`.
 
-Related: docs/memory/commerce/variant-set-api-rows.md, docs/memory/commerce/product-screen-save-checks.md
+Related: docs/memory/commerce/variant-set-group-switch.md, docs/memory/commerce/variant-set-api-rows.md, docs/memory/commerce/product-screen-save-checks.md
