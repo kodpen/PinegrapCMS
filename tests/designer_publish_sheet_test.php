@@ -526,3 +526,32 @@ function test_designer_publish_sheet_suggestions_while_checked()
 	pg_assert_false($got[3], 'no page open, no view');
 	pg_assert_same(array('text' => 'checking', 'n' => 0, 'b' => 0), $got[4], 'the counting line says Checking…');
 }
+
+// The head's counting line: one ticked page of several going on the site
+// reads "1 page to publish", never "1 pages to publish".
+function test_designer_publish_sheet_count_line()
+{
+	$got = designer_publish_sheet_test_eval('['
+		. 'PgDesignerPublish.countLine(0, 0, 0),'
+		. 'PgDesignerPublish.countLine(1, 1, 0),'
+		. 'PgDesignerPublish.countLine(3, 3, 0),'
+		. 'PgDesignerPublish.countLine(3, 1, 0),'
+		. 'PgDesignerPublish.countLine(3, 2, 1),'
+		. 'PgDesignerPublish.countLine(3, 1, 2)'
+		. ']');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('text' => 'count-none', 'n' => 0, 'b' => 0), $got[0]);
+	pg_assert_same(array('text' => 'count-1', 'n' => 1, 'b' => 0), $got[1]);
+	pg_assert_same(array('text' => 'count-n', 'n' => 3, 'b' => 0), $got[2]);
+	pg_assert_same(array('text' => 'count-one', 'n' => 1, 'b' => 0), $got[3], 'one ticked of three');
+	pg_assert_same(array('text' => 'count-held', 'n' => 2, 'b' => 1), $got[4]);
+	pg_assert_same(array('text' => 'count-held-1', 'n' => 1, 'b' => 2), $got[5], 'one ticked, two held back');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_contains("'count-one'", $screen);
+	pg_assert_contains("'count-held-1'", $screen);
+}

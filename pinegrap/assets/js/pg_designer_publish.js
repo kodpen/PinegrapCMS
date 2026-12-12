@@ -292,6 +292,16 @@ var PgDesignerPublish = (function () {
         return { text: 'sug-none', n: 0, b: 0 };
     }
 
+    // The head's counting line: its data-sdp-text key and the counts it
+    // names, from the rows going on the site (`go`), the ticked ones (`n`)
+    // and those a blocking finding holds back (`held`).
+    function countLine(go, n, held) {
+        if (!go) return { text: 'count-none', n: 0, b: 0 };
+        if (held) return { text: n === 1 ? 'count-held-1' : 'count-held', n: n, b: held };
+        if (go === 1) return { text: 'count-1', n: 1, b: 0 };
+        return { text: n === 1 ? 'count-one' : 'count-n', n: n, b: 0 };
+    }
+
     // Whether the page `key` has its suggestions view: it was checked, or
     // it is being checked again ("Back to Publish", "Try again"), when the
     // view says "Checking…" instead of giving the pick view back.
@@ -719,9 +729,8 @@ var PgDesignerPublish = (function () {
         } else if (cnt) {
             var goN = rows.filter(going).length;
             var heldN = rows.filter(function (r) { return going(r) && has(checkState().blocked, r.key) && !has(anyway, r.key); }).length;
-            cnt.textContent = !goN ? text('count-none')
-                : (heldN ? text('count-held').replace('{n}', String(n)).replace('{b}', String(heldN))
-                    : (goN === 1 ? text('count-1') : text('count-n').replace('{n}', String(n))));
+            var cl = countLine(goN, n, heldN);
+            cnt.textContent = text(cl.text).replace('{n}', String(cl.n)).replace('{b}', String(cl.b));
         }
         var busyN = Object.keys(pending).length;
         var wait = root.querySelector('[data-sdp-checking]');
@@ -1379,5 +1388,5 @@ var PgDesignerPublish = (function () {
     }
 
     return { defaults: defaults, plan: plan, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits, going: going,
-             sugCount: sugCount, sugShows: sugShows, open: open, close: close, update: update };
+             sugCount: sugCount, sugShows: sugShows, countLine: countLine, open: open, close: close, update: update };
 })();
