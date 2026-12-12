@@ -474,3 +474,17 @@ function test_supplier_feed_screen_pull_button_and_product_card()
 	));
 	pg_assert_false(strpos($off, ' checked') !== false, 'Price from the feed off');
 }
+
+// A feed set to be pulled more often is pulled by the new interval from its
+// last pull, not at the time the old interval had planned.
+function test_supplier_feed_next_run_after_interval_change()
+{
+	$now = 1700000000;
+	$feed = array('interval_hours' => 24, 'last_run_at' => $now - 7200, 'next_run_at' => $now + 79200);
+
+	pg_assert_same($now - 3600, pg_supplier_feed_next_run($feed, 1, $now), 'every hour: due at once');
+	pg_assert_same($now + 3600, pg_supplier_feed_next_run($feed, 3, $now), 'every three hours from the last pull');
+	pg_assert_same(null, pg_supplier_feed_next_run($feed, 24, $now), 'the same interval keeps the plan');
+	pg_assert_same(null, pg_supplier_feed_next_run(array('interval_hours' => 3) + $feed, 24, $now), 'a longer interval waits for the planned pull');
+	pg_assert_same(null, pg_supplier_feed_next_run(array('last_run_at' => 0) + $feed, 1, $now), 'never pulled: the plan stays');
+}
