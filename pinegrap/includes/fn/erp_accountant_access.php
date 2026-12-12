@@ -221,3 +221,46 @@ function erp_accountant_access_lands_on_screen($user, $other_access, $erp_enable
 
     return true;
 }
+
+/**
+ * The Accountant screen's query for a period: the month when the period is
+ * one whole month, else the two dates; the tab is Summary.
+ *
+ * @param string $from  Y-m-d
+ * @param string $to    Y-m-d
+ * @return string  without the leading '?'
+ */
+function erp_accountant_access_screen_query($from, $to)
+{
+    $from = (string) $from;
+    $to = (string) $to;
+    $start = strtotime($from);
+    $whole_month = ($start !== false) && (substr($from, 8, 2) === '01') && ($to === date('Y-m-t', $start));
+
+    return http_build_query($whole_month ? array('month' => substr($from, 0, 7)) : array('range' => 'dates', 'from' => $from, 'to' => $to));
+}
+
+/**
+ * Whether a pack's e-mail goes to one of the row's accountants, who can open
+ * the Accountant screen; anyone else has only the pack's link.
+ *
+ * @param string $to      the address the pack is sent to
+ * @param array  $people  erp_accountant_access_people()
+ * @return bool
+ */
+function erp_accountant_access_address_is_accountant($to, $people)
+{
+    $to = mb_strtolower(trim((string) $to));
+
+    if ($to === '') {
+        return false;
+    }
+
+    foreach ((array) $people as $person) {
+        if (mb_strtolower(trim((string) ($person['email'] ?? ''))) === $to) {
+            return true;
+        }
+    }
+
+    return false;
+}

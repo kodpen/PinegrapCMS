@@ -1699,12 +1699,24 @@ function erp_accountant_send($id, $to, $user_id = 0)
     $expires = prepare_form_data_for_output(date('Y-m-d', time() + ERP_ACCOUNTANT_LINK_DAYS * 86400), 'date', false);
     $size = erp_accountant_size_text((int) $package['file_size']);
 
+    // An invited accountant also reads the period on the Accountant screen;
+    // signed out, the link asks for the sign-in and opens the screen after it.
+    $screen_paragraph = '';
+
+    if (erp_accountant_access_address_is_accountant($to, erp_accountant_access_people())) {
+        $screen_link = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/erp_accountant.php?'
+            . erp_accountant_access_screen_query((string) $package['period_from'], (string) $package['period_to']);
+        $screen_paragraph = '<p style="font-size: 15px; line-height: 1.5;">' . h(lang('The figures and documents of the period are on your Accountant screen as well.'))
+            . ' <a href="' . h($screen_link) . '" style="color: #0d6efd;">' . h(lang('Open the Accountant screen')) . '</a></p>';
+    }
+
     $body = '<!DOCTYPE html><html><body style="font-family: Arial, Helvetica, sans-serif; color: #222222; margin: 0; padding: 20px;">'
         . '<div style="max-width: 620px; margin: 0 auto;">'
         . '<p style="font-size: 15px; line-height: 1.5;">' . h(lang(array('string' => 'The accounting records of {var:1} for {var:2} are ready.', 'vars' => array($business, $period)))) . '</p>'
         . '<p style="font-size: 15px; line-height: 1.5;">' . h(lang('The pack holds a workbook (sales and purchase invoices, returns, VAT by rate, receipts and payments, tills, account balances, stock value) and the documents as they were issued.')) . '</p>'
         . '<p style="margin: 24px 0;"><a href="' . h($link) . '" style="background: #0d6efd; color: #ffffff; padding: 12px 20px; border-radius: 6px; text-decoration: none; font-weight: bold;">' . h(lang('Download the pack')) . '</a></p>'
         . '<p style="font-size: 13px; color: #555555; line-height: 1.5;">' . h(lang(array('string' => 'ZIP, {var:1}. The link works until {var:2}; ask for a new one after that.', 'vars' => array($size, $expires)))) . '</p>'
+        . $screen_paragraph
         . '</div></body></html>';
 
     $sent = email(array(

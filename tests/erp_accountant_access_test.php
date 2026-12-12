@@ -116,3 +116,23 @@ function test_erp_accountant_access_lands_on_screen()
 	pg_assert_false(erp_accountant_access_lands_on_screen($accountant + array('manage_workspace' => '1'), false, true), 'accountant with the Workspace');
 	pg_assert_false(erp_accountant_access_lands_on_screen(null, false, true), 'no user');
 }
+
+// The pack's e-mail opens the screen on the pack's period.
+function test_erp_accountant_access_screen_query()
+{
+	pg_assert_same('month=2026-11', erp_accountant_access_screen_query('2026-11-01', '2026-11-30'));
+	pg_assert_same('month=2024-02', erp_accountant_access_screen_query('2024-02-01', '2024-02-29'));
+	pg_assert_same('range=dates&from=2026-11-01&to=2026-11-15', erp_accountant_access_screen_query('2026-11-01', '2026-11-15'));
+	pg_assert_same('range=dates&from=2026-10-15&to=2026-11-14', erp_accountant_access_screen_query('2026-10-15', '2026-11-14'));
+}
+
+// Only an address one of the row's accountants has gets the screen's link.
+function test_erp_accountant_access_address_is_accountant()
+{
+	$people = array(array('id' => 4, 'username' => 'ayse', 'email' => 'Ayse@Example.com', 'state' => 'access'));
+
+	pg_assert_true(erp_accountant_access_address_is_accountant(' ayse@example.com ', $people), 'case and spaces');
+	pg_assert_false(erp_accountant_access_address_is_accountant('office@example.com', $people), 'an address of no accountant');
+	pg_assert_false(erp_accountant_access_address_is_accountant('', $people), 'blank');
+	pg_assert_false(erp_accountant_access_address_is_accountant('ayse@example.com', array()), 'nobody invited');
+}
