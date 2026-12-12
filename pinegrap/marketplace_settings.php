@@ -2167,9 +2167,10 @@ $selected = $selected_id ? mp_account($selected_id) : null;
 
 // Right after Connect, the Connect window opens again on its last step: the
 // account was created paused, and where its marketplace brings orders in the
-// step offers to switch it on. Elsewhere the notice says what to do next.
+// step offers to switch it on, which starts its orders and its stock and
+// price sending. Elsewhere the notice says what to do next.
 $mp_connected = ($mp_refused === '') && $selected && !empty($_GET['connected'])
-	&& pg_marketplace_offers_start_orders($selected, mp_can($selected['provider'], 'pull_orders'));
+	&& pg_marketplace_offers_switch_on($selected, mp_can($selected['provider'], 'pull_orders'));
 
 $map_counts = array('all' => 0, 'errors' => 0, 'stale' => 0);
 
@@ -3154,11 +3155,11 @@ echo '
 				<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
 			</div>
 			<div class="dialog-body">
-				<p class="mb-0">' . h(lang('Orders are not brought in yet.')) . '</p>
+				<p class="mb-0">' . h(lang('While it is off, nothing is sent to it and no orders come in from it.')) . '</p>
 			</div>
 			<div class="dialog-footer">
 				<button type="button" class="pg-button pg-button-ghost" data-bs-dismiss="dialog">' . h(lang('Later')) . '</button>
-				<button type="button" class="pg-button pg-button-fill" data-mp-start-orders>' . h(lang('Start bringing orders in')) . '</button>
+				<button type="button" class="pg-button pg-button-fill" data-mp-switch-on>' . h(lang('Switch this marketplace on')) . '</button>
 			</div>
 		</div>' : '') . '
 		<form method="post" action="marketplace_settings.php" autocomplete="off" class="' . ($mp_connected ? 'd-none' : 'd-contents') . ' disable_shortcut" data-mp-connect>
@@ -3706,9 +3707,10 @@ echo '
 
 	}
 
-	// The Connect window\'s last step, drawn right after Connect. Start
-	// bringing orders in turns on the drawer\'s own switch and saves the
-	// drawer, the one path that switches an account on. Later writes
+	// The Connect window\'s last step, drawn right after Connect. Switch
+	// this marketplace on turns on the drawer\'s own switch and saves the
+	// drawer, the one path that switches an account on: orders then come in
+	// and the stock and prices switched on for it are sent. Later writes
 	// nothing; once the window has closed it shows the Connect form again.
 	var done = document.querySelector("[data-mp-done]");
 
@@ -3744,7 +3746,7 @@ echo '
 
 		});
 
-		done.querySelector("[data-mp-start-orders]").addEventListener("click", function () {
+		done.querySelector("[data-mp-switch-on]").addEventListener("click", function () {
 
 			var on = document.getElementById("edit_status");
 

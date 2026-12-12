@@ -1,6 +1,6 @@
 ---
 name: marketplace-settings-ease-round
-description: Ease round ER9 of the Marketplaces screen (#15039): what stopped switching a new marketplace's orders on, the Settings drawer now, the one-line help, Connect's start-orders step, what is left
+description: Ease round ER9 of the Marketplaces screen (#15039): what stopped switching a new marketplace's orders on, the Settings drawer now, the one-line help, Connect's switch-on step, what is left
 ---
 
 ## What stopped the job?
@@ -21,12 +21,13 @@ description: Ease round ER9 of the Marketplaces screen (#15039): what stopped sw
 ## What stays the same?
 - Every posted name and value: `tests/marketplace_settings_ease_round_test.php` pins the Connect dialog's and the drawer's names.
 
-## How does Connect offer to start orders?
-- A new account is still created paused; the default did not change. Connect redirects to `?account=<id>&connected=1`, and the Connect window opens again on its last step.
-- Where `pg_marketplace_offers_start_orders()` (`includes/fn/marketplace_status.php`: paused, `pull_orders` on, the connector has `pull_orders`) is true, the step says "Orders are not brought in yet." with "Start bringing orders in" (primary) and "Later".
-- "Start bringing orders in" ticks the drawer's "Switch this marketplace on" (`edit_status`) and submits the drawer's form: the account screen's own save, no second path. "Later" writes nothing; the paused account shows as before.
+## How does Connect offer to switch the account on?
+- A new account is still created paused. Connect redirects to `?account=<id>&connected=1`, and the Connect window opens again on its last step.
+- Where `pg_marketplace_offers_switch_on()` (`includes/fn/marketplace_status.php`: paused, `pull_orders` on, the connector has `pull_orders`) is true, the step repeats the drawer's line "While it is off, nothing is sent to it and no orders come in from it." with "Switch this marketplace on" (primary) and "Later".
+- Switching on starts both the orders and the stock and price sending switched on for the account: a new one sends stock always and prices unless "Send prices as well as stock" was cleared in Connect.
+- The primary button ticks the drawer's "Switch this marketplace on" (`edit_status`) and submits the drawer's form: the account screen's own save, no second path. "Later" writes nothing; the paused account shows as before.
 - A marketplace without `pull_orders` gets no step: the drawer's "Orders are not brought in from … yet." line and the notice stay. The `connected` flag is dropped from the address once shown.
-- Owner and architect (2026-12-11): decision in channel poll 110, message 1731, "Duraklatılmış açılsın, pencere sorsun"; replaced the earlier "product question" line.
+- Owner and architect (2026-12-11): channel poll 110, message 1731, "Duraklatılmış açılsın, pencere sorsun", in the decisions list by #15125; the architect named the button after the one switch.
 
 ## What is left?
 - The Matched products card's header actions wrap onto three lines on a phone (`look-marketplace-ranks.md`).
