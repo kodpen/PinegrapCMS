@@ -20,8 +20,11 @@ module: ecommerce
 ## What did running sites get?
 - Step `upgrade_2026_11_0_card_security_codes()` (11.0.56): one `UPDATE orders SET card_verification_number = ''` on every stored code; data only, rerunnable. Numbers of already processed orders are masked by the job's first sweep.
 
+## Who sees the number in the panel?
+- A role-3 user without `view_card_data` sees it masked; `pg_card_number_for_user($number, $user)` holds the rule (already masked or empty passes through). View Order uses it for a decrypted and for a plain stored number (#15107: an old plain number showed in full). Print Order still has its own copy of the branch and can adopt the helper.
+
 ## What is not covered?
 - The checkout's liveform session still holds the posted code until the form is cleared (session only, never a table).
 - The six legacy gateways are frozen; their requests still send the code to the gateway, which is the payment itself.
 
-Tests: `tests/card_data_test.php` (helpers, the sweep condition, a source check that no file writes the code from a value).
+Tests: `tests/card_data_test.php` (helpers, the panel masking rule and View Order's two calls, the sweep condition, a source check that no file writes the code from a value).
