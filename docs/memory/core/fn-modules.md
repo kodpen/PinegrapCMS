@@ -143,7 +143,7 @@ description: Generated from the module field of the memory files: each includes/
 - `course_certificate`: [[course-certificate]]
 - `courses`: [[course-enrolment-day]], [[course-gate]], [[course-progress]], [[course-student-hunt]], [[course-tables]]
 - `courses_admin`: [[course-learners]], [[course-screen]]
-- `cron`: [[job-abandoned-orders-lock]], [[job-script-claims]], [[job-scripts-hunt]], [[scheduled-job-light-budgets]], [[scheduled-job-resume]]
+- `cron`: [[job-abandoned-orders-lock]], [[job-script-claims]], [[job-scripts-hunt]], [[maintenance-mode-jobs-wait]], [[scheduled-job-light-budgets]], [[scheduled-job-resume]]
 - `currency_list_edit`: [[list-table-quick-edit-currencies]]
 - `currency_rates`: [[exchange-rates-update]], [[visitor-currency-zero-rate]]
 - `custom_form`: [[collection-template-refs]], [[custom-form-awaits-reply]], [[custom-form-condition-rows]], [[custom-form-field-rules]], [[custom-form-group-rule]], [[custom-form-max-length]], [[custom-form-page-copy]], [[custom-form-private-access-expiry]], [[custom-form-rule-conditions]], [[custom-form-shown-when]], [[custom-form-upload-placement]], [[form-field-errors]], [[form-field-errors-before-sending]], [[newsletter-hunt]], [[registration-gate-form-submitter]], [[sms-consent-custom-form]]
