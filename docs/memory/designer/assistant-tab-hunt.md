@@ -1,6 +1,6 @@
 ---
 name: assistant-tab-hunt
-description: Bug hunt of the Studio's Assistant tab (2026-12-12): the list keeps the reader's place, every waiting request is carried on, the saved assistant, a page switch; what read clean and what was left
+description: Bug hunt of the Studio's Assistant tab (2026-12-12): reader's place, every waiting request carried on, the saved assistant, page switch, Apply all; what read clean and was left
 ---
 
 ## How does the list keep the reader's place?
@@ -17,6 +17,9 @@ description: Bug hunt of the Studio's Assistant tab (2026-12-12): the list keeps
 
 ## What does a status answer for a card not listed do?
 - Nothing: `PgDesignerAIList.replace()` only replaces a listed card. A call under way when the Studio went to another page answered for the page left; its card joined the new page's list, the Context row read it and the tab carried it on.
+
+## What does Apply all do for the page on the canvas?
+- Every pending proposal of the set for that page goes on the canvas, oldest first, each by Apply in turn (`PgDesignerAIList.here()`); before, only the last one did (#15289). A card's button row wraps in a narrow column (`.sd-ai-prop-btns`, #15297).
 
 ## What read clean?
 - The start (rows, More under 300 px, the recipes link and its six rows, "Build the site from a description" and its question), the unsaved page's note, Show earlier (the reader's place, the row going), New conversation and its divider, the Context row and the ring, Stop and the stopped card's Go on / Start again, at 1,440 and 390 px, light and dark.
