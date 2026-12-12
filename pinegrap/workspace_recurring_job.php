@@ -33,6 +33,13 @@ if (!pg_cron_is_background_run()) {
     }
 }
 
+// Read by the render path (a custom form's send_to) of a page a scheduled
+// e-mail action sends; a run from cron has no request, so init.php defined
+// none and such a page stopped the job.
+if (!defined('REQUEST_URL')) {
+    define('REQUEST_URL', defined('PATH') ? PATH : '/');
+}
+
 $result = array('made' => 0, 'ended' => 0, 'failed' => 0);
 
 // The module switched off is not a failure: the run is recorded so the

@@ -63,6 +63,12 @@ if (!pg_cron_is_background_run()) {
     $_SESSION = array();
 }
 
+// Read by the render path (a custom form's send_to) of the pages the passes
+// below mail; a run from cron has no request, so init.php defined none.
+if (!defined('REQUEST_URL')) {
+    define('REQUEST_URL', defined('PATH') ? PATH : '/');
+}
+
 // Get all scheduled comments that need to be published.
 $comments = db_items(
     "SELECT
