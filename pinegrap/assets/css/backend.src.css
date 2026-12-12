@@ -22927,6 +22927,14 @@ button.ws-tr-chip:focus-visible,
 .ws-tr-anchor > .ws-tr-pick {
   max-width: none;
 }
+/* The date picker (the quick dates, the month, then "Due time" and "Clear")
+   grows to its content: at 360 px its foot sat below its own scroll with
+   nothing to show the box scrolls. A phone's sheet keeps its 80vh. */
+@media (min-width: 576px) {
+  .ws-tr-pick:has(> .ws-tr-month) {
+    max-height: none;
+  }
+}
 .ws-tr-scrim {
   display: none;
 }
