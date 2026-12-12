@@ -460,6 +460,27 @@ function pg_booking_link_zone_note($zone)
 }
 
 /**
+ * The "Meeting address" row of a booking's facts list, as a link that hands
+ * the meeting site neither the page as opener nor its address (with the
+ * manage token) as referrer; empty when the booking has no meeting address.
+ * Drawn on the link's done card and on the customer's manage page.
+ *
+ * @param string $url pg_booking_message_context() meeting_url
+ * @return string <dt><dd> HTML
+ */
+function pg_booking_link_meeting_url_row($url)
+{
+    $url = (string) $url;
+
+    if ($url === '') {
+        return '';
+    }
+
+    return '<dt class="small fg-secondary">' . h(lang('Meeting address')) . '</dt><dd class="mb-5 text-break">'
+        . '<a href="' . h($url) . '" rel="noopener noreferrer" target="_blank">' . h($url) . '</a></dd>';
+}
+
+/**
  * The days of a month with a free time for the member alone, as the engine
  * works them out. Pure.
  *

@@ -197,12 +197,7 @@ if (is_array($bw_made_row) && ((int) $bw_made_row['staff_id'] === (int) $bw_memb
         }
     }
 
-    if ($bw_made_context['meeting_url'] !== '') {
-        $bw_content .= '<dt class="small fg-secondary">' . h(lang('Meeting address')) . '</dt><dd class="mb-5 text-break">'
-            . '<a href="' . h($bw_made_context['meeting_url']) . '" rel="noopener noreferrer" target="_blank">' . h($bw_made_context['meeting_url']) . '</a></dd>';
-    }
-
-    $bw_content .= '</dl><p class="small fg-secondary">' . h(pg_booking_link_zone_note($bw_made_context['zone'])) . '</p>';
+    $bw_content .= pg_booking_link_meeting_url_row($bw_made_context['meeting_url']) . '</dl><p class="small fg-secondary">' . h(pg_booking_link_zone_note($bw_made_context['zone'])) . '</p>';
 
     if ((string) $bw_made[1] !== '') {
         $bw_content .= '<p class="mb-0"><a class="pg-button pg-button-quiet" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/booking_manage.php?b=' . (int) $bw_made[0] . '&t=' . $bw_made[1] . '&ics=1') . '">'

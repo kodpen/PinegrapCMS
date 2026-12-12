@@ -137,7 +137,7 @@ foreach ($bm_facts as $bm_label => $bm_value) {
     }
 }
 
-$bm_content .= '</dl>';
+$bm_content .= pg_booking_link_meeting_url_row($bm_context['meeting_url']) . '</dl>';
 
 if ($bm_status !== 'cancelled') {
     $bm_content .= '<p class="mb-12"><a class="btn btn-outline theme-secondary" href="' . h($bm_link . '&ics=1') . '">'
