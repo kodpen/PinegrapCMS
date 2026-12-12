@@ -14,13 +14,13 @@ description: The Publish check's "Fix", "Show me" and "Ignore on this page" (PC5
 
 ## Where is "Ignore on this page" kept?
 - On the page tree's root, `props._pcIgnored` = { finding id: reason } (`PgPublishFindings.ignore()` / `ignored()`); the root draws nothing on the site or canvas, and the draft's tree is the draft's storage, so Publish or saving the page as a draft keeps it. No table or column.
-- Only a finding to look at may be ignored (`canIgnore()`): a blocking one goes only with "Publish anyway". The reason is required, trimmed, at most 500 characters; an empty one ignores nothing. The finding id (`source:code:node:index`) is stable for the same element.
+- Only a finding to look at may be ignored (`canIgnore()`): a blocking one goes only with "Publish anyway". The reason is required, trimmed, at most 500 characters with a counter; an empty one ignores nothing; in the field Enter ignores, Escape closes only the field. The finding id (`source:code:node:index`) is stable for the same element.
 - An ignored finding is not counted (`split(found, ignored, fixed)`, then `summary(shown)`). It sits in a fold "Ignored on this page (n)" at the end of its group: dimmed, eye-slash, the path, "Ignored: “reason”", "Stop ignoring".
 - `_pcIgnored` is left out of the page's check signature (`_pcSig()`), so an Ignore never runs the check again.
 
 ## How does the Weight group draw?
 - `seo_check` with `weight: 1` (only the Publish check sends it) answers `weight` from `pg_designer_publish_weight()` (`designer-publish-weight.md`); null for a page not saved (the group says the check runs once saved), false when the draft did not render (one failed finding).
 - Head: the count and "{n} in all". A card of four bars (Markup, Styles, Scripts, Pictures of the first screen): "262 KB of 200 KB", the budget's mark at two thirds, the grade's colour (green, amber up to twice, red), read as text by screen readers. Over-budget measures and the unused rules count as findings but have no card. Pictures and scripts are cards.
-- "Rules no page of the design uses": a fold with each selector (and its media), "Listed for you to look at; nothing is removed by itself.", no button. Without bytes per rule, the head gives the count only.
+- "Rules no page of the design uses": a fold with each selector (and its media), "Listed for you to look at; nothing is removed by itself." and a quiet "Clean up" when that part exists, which opens its window over the sheet (`designer-cleanup-window.md`). Without bytes per rule, the head gives the count only.
 
 Tests: `tests/designer_publish_findings_test.php`, `tests/designer_publish_check_test.php`, `tests/publish_weight_test.php`.

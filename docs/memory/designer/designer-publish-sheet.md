@@ -12,7 +12,7 @@ description: The visual designer's Publish sheet: which pages it lists and check
 - Checked at opening (`PgDesignerPublish.defaults()`): drafts and changed live pages. Not checked: scheduled pages (checking one publishes it now and drops its time), held and locked rows (their box is disabled).
 
 ## What does Publish do?
-- `PgDesignerPublish.plan()`: `publish` = checked drafts and scheduled pages, `hold` = unchecked changed live pages. The bridge calls `_pgSetDraft(publish, false, hold)` (confirm, marks, rollback, message) or, with no draft checked, `saveAjax({ hold })`: one save.
+- `PgDesignerPublish.plan()`: `publish` = checked drafts and scheduled pages, `hold` = unchecked changed live pages. The bridge calls `_pgSetDraft(publish, false, hold)` or, with no draft checked, `saveAjax({ hold })`: one save.
 - A held page is sent as `unchanged` (`_pgTabsSerialize()`, the hold read from `opts.hold` into `_pgSaveHold` by `_saveAjaxImpl()`): the server keeps its stored row and writes nothing for it. After the save its baseline, saved name and rename follow-up are left alone (`_pgTabsAfterSave()`), so it stays dirty in the editor. A shared component it shows is still flushed: a component is its own row, written for every page that shows it.
 - An unchecked draft is saved as it is, off the site: the save is the whole design; only changes going live can be held back.
 
@@ -23,8 +23,8 @@ description: The visual designer's Publish sheet: which pages it lists and check
 ## What does the sheet show during and after the save?
 - Publish keeps the sheet open: the button shows a spinner and "Publishing…", the rows and other actions are disabled (`busy()`). The bridge call is `publish(keys, hold, report)`.
 - The editor hands the reply to `report` through `opts.reportSaved` of `saveAjax()` (from `_pgSetDraft(keys, false, hold, report)` or the plain save), after `_pgTabsAfterSave()`. It returns whether the sheet was open to show it; only when it was not does the success toast appear. Warnings and notes stay toasts.
-- `PgDesignerPublish.outcome(rows, reply.pages, hold)` groups the pages: on the site now, stayed drafts, not saved (held by the sheet, or another user's page, which comes back without `draft`). The result view (`data-sdp-result`) lists them (`designer-publish-sheet-view-page.md`); Done closes it, the next opening starts at the pick view.
-- A save that did not run (components loading, view mode, nothing to publish, a server or network error) calls `report(null)`: the pick comes back.
+- `PgDesignerPublish.outcome(rows, reply.pages, hold)` groups the pages: on the site now, stayed drafts, not saved (held by the sheet, or another user's page, which comes back without `draft`). The result view lists them (`designer-publish-sheet-view-page.md`); Done closes it.
+- A save that did not run (components loading, view mode, nothing to publish, a server or network error) calls `report(null)`: the pick view comes back.
 - Take off the site closes the sheet first, so its confirm is not under it.
 
-Built in #8009 and #8073; the pick view: `designer-publish-sheet-pick-view.md`.
+Built in #8009 and #8073; redrawn in #15266 to #15277: the pick view `designer-publish-sheet-pick-view.md`, the rest `designer-publish-overview.md`.

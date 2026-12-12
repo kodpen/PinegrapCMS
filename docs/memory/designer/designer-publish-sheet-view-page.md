@@ -23,4 +23,4 @@ description: The Publish sheet after publishing: one page's green tile with its 
 ## Why does the editor report the save after the tabs took the reply in?
 - `saveAjax()` calls `opts.reportSaved` and the toast after `_pgTabsAfterSave()`: before it a new page has no id and a renamed page's `savedName` is still the old name, so the address would be missing or wrong.
 
-Built in plan `designer-publish-ease` step PE2, board D; what did not change: `designer-publish-sheet.md`.
+Built in #15269 (plan `designer-publish-ease` step PE2, board D); what did not change: `designer-publish-sheet.md`.

@@ -1,6 +1,6 @@
 ---
 name: designer-publish-check-results
-description: The Publish check in the Publish sheet (PC4): pages checked, a row's result, the five groups, a path that selects the element, a blocking page, its part
+description: The Publish check in the Publish sheet (PC4, PE1, PE3): pages checked, a card's result line (Ready to publish, suggestions, blocking), the five groups, a path that selects the element, a blocking page
 ---
 
 ## Where does it run?
@@ -13,19 +13,19 @@ description: The Publish check in the Publish sheet (PC4): pages checked, a row'
 - The answer is kept per page until its tree, name, title, description, keywords or search settings change (`_pcSig()`); reopening the sheet gives it at once.
 
 ## What does a row show?
-- `PgDesignerPublish.result()`, on the row's second line: "Checking…", then green "Ready to publish" and a quiet "{n} suggestions" for level `look`; red "{n} blocking:" with the first blocking finding's sentence and its button (the listing's own "Fix" or "Show me"); "Not checked" when the part could not run. The foot says "Checking {n} pages…"; Publish stays off while a ticked page is checked (`plan().waiting`).
+- `PgDesignerPublish.result()`, on the card's second line: "Checking…", then green "Ready to publish" and a quiet "{n} suggestions" for level `look`; red "{n} blocking" with, for one, its sentence and its button (the listing's own "Fix" or "Show me"), for more, "See them"; "Not checked" when the part could not run. The foot says "Checking {n} pages…"; Publish stays off while a ticked page is checked (`plan().waiting`).
 - "{n} suggestions", "See them" and "Not checked" open the page's findings as the sheet's second view (`designer-publish-sheet-suggestions.md`).
 
 ## How are the findings shown?
-- A segmented row of "All" and the five groups in `PgPublishFindings.groups()` order with their counts; a group with nothing is dimmed (`designer-publish-sheet-suggestions.md`). A failed check: a note naming its group, "This check could not run. It blocks nothing." and "Try again" (forgets the kept answer, checks again).
+- In the suggestions view, "All" and the five groups in `PgPublishFindings.groups()` order. A failed check: a note naming its group, "This check could not run. It blocks nothing." and "Try again" (forgets the kept answer, checks again).
 - A page not saved yet: Accessibility and Search engines say "The rest of this check runs once the page is saved."
 - A card (`designer-publish-sheet-suggestions.md`) names the element by its path from the page's top ("Main › Hero › Button", a shared component's name first). Its buttons: `designer-publish-check-fix-ignore.md`.
 
 ## What does a press on a path do?
-- The sheet closes (`PgDesignerPublish.close()`), `_sdSelectFound(key, node, shared)` opens the page's tab and selects the element; a card at the canvas's bottom right walks through the page's findings, with "Back to Publish", which reopens the sheet with that row open (`bridge.reopen`): `designer-publish-show-me-card.md`.
+- The sheet closes (`PgDesignerPublish.close()`), `_sdSelectFound(key, node, shared)` opens the page's tab and selects the element; a card at the canvas's bottom right walks through the page's findings, with "Back to Publish", which reopens the sheet on that page's suggestions (`bridge.reopen`): `designer-publish-show-me-card.md`.
 
 ## How is a blocking page published?
-- Its box is off and empty, the name dimmed; "Publish anyway" ticks it and asks "Why is it published with a blocking finding? The reason goes to the Site Log." (500 characters). Left out, a changed live page is held out of the save, a draft stays a draft.
+- Its box is off and dashed, the name dimmed; "Publish anyway" ticks it and asks "Why is it published with a blocking finding? The reason goes to the Site Log." (500 characters). Left out, a changed live page is held out of the save, a draft stays a draft.
 - `plan()` gives the reasons as `checks` (apart from the approval `reasons`); the editor sends `publish_check_reason` with the page; the save writes it to the Site Log when the page ends on the site (`pg_designer_publish_check_reason()`). Anyone who may publish may do it.
 
 ## What is not wired yet?
