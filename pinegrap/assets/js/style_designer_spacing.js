@@ -537,16 +537,10 @@ StyleDesigner.definePart('spacing', function (K) {
 
     // ── The box in a design without Bootstrap: CSS lengths
 
-    // A side of `kind` on one element: from the style attribute where a
-    // custom style is off, else from the class's rules at the host's size,
-    // a side the attribute holds over them (it beats every rule).
+    // A side of `kind` on one element (PGSpacingCss.readEl()).
     function _spcReadOne(host, n, kind) {
         var css = host.css;
-        var inl = P.styleRead(css.style(n), kind);
-        if (css.off) return inl;
-        var r = P.read(css.text(), css.classOf(n), kind, host.size);
-        P.SIDES.forEach(function (s) { if (inl[s].value) r[s] = { value: inl[s].value, here: true, size: host.size }; });
-        return r;
+        return P.readEl(css.text(), css.classOf(n), css.style(n), kind, host.size, !!css.off);
     }
 
     // Each side over every element: { value, here, size, mixed }.
@@ -613,35 +607,14 @@ StyleDesigner.definePart('spacing', function (K) {
     }
 
     // Writes `val` on the side with the sides Shift and Alt add, on every
-    // element, as one change: the class made at the first value, a side
-    // the style attribute holds moved into the base rule first; where a
-    // custom style is off, the style attribute.
+    // element, as one change (PGSpacingCss.change()).
     function _spcCommit(host, kind, side, val, shift, alt) {
         var css = host.css, to = B.sides(side, shift, alt);
-        var text = css.text();
-        var changes = css.nodes.map(function (n) {
-            if (!n || !n.props) return null;
-            var style = css.style(n);
-            var cls = css.classOf(n);
-            if (css.off || (!cls && !val)) {
-                var ns = P.styleWrite(style, kind, to.sides, val, to.all);
-                return ns === style ? null : { style: ns };
-            }
-            var ch = {};
-            if (!cls) {
-                cls = css.newClass(text);
-                if (!cls) return null;
-                ch.cssClass = String(n.props.cssClass || '').split(/\s+/).filter(Boolean).concat([cls]).join(' ');
-            }
-            if (P.inline(style)) {
-                var mv = P.moveInline(text, cls, style);
-                text = mv.text;
-                ch.style = mv.style;
-            }
-            text = P.write(text, cls, kind, host.size, to.sides, val, to.all);
-            return ch.cssClass != null || ch.style != null ? ch : null;
+        var els = css.nodes.map(function (n) {
+            return n && n.props ? { cls: css.classOf(n), cssClass: n.props.cssClass || '', style: css.style(n) } : null;
         });
-        css.commit(text, changes);
+        var r = P.change(css.text(), els, { kind: kind, size: host.size, sides: to.sides, val: val, all: to.all, off: css.off, newClass: css.newClass });
+        css.commit(r.text, r.changes);
     }
 
     // The chooser: a size whose rule holds a margin or padding has the dot.

@@ -282,6 +282,80 @@ function test_spacing_css_steps()
 	pg_assert_same(array('0px', '24px', '12px', '4px', '', '', ''), $r['px']);
 }
 
+// One change over the selected elements, as the box and the canvas bands
+// write it: a class made at the first value, a side the style attribute
+// holds moved into the base rule first, the style attribute where a custom
+// style is off; { text, changes } with null for an element left alone.
+function test_spacing_css_change_over_elements()
+{
+	$r = spacing_css_test_run(
+		'var t = ".pgs-abc123 {\n  color: red;\n}\n";'
+		. 'var made = 0; var mk = function () { made++; return "pgs-new00" + made; };'
+		. 'var o = function (x) { x.newClass = mk; return x; };'
+		. 'var a = S.change(t, [{ cls: "pgs-abc123", cssClass: "card pgs-abc123", style: "" }], o({ kind: "p", size: "md", sides: ["t"], val: "1.5rem" }));'
+		. 'var b = S.change("", [{ cls: "", cssClass: "card", style: "" }], o({ kind: "m", size: "xs", sides: ["t", "b"], val: "1rem" }));'
+		. 'var c = S.change(t, [{ cls: "pgs-abc123", cssClass: "pgs-abc123", style: "color: blue; margin-top: 5px" }], o({ kind: "m", size: "lg", sides: ["b"], val: "0" }));'
+		. 'var d = S.change(t, [{ cls: "", cssClass: "x", style: "color: blue" }], o({ kind: "m", size: "lg", sides: S.SIDES, val: "auto", all: true, off: "widget" }));'
+		. 'var e = S.change(t, [{ cls: "", cssClass: "x", style: "" }, null], o({ kind: "p", size: "xs", sides: ["t"], val: "" }));'
+		. 'var f = S.change(t, [{ cls: "pgs-abc123", cssClass: "pgs-abc123", style: "" }], o({ kind: "p", size: "xs", sides: ["t"], val: "1px;x" }));'
+		. 'console.log(JSON.stringify({ a: a, b: b, c: c, d: d, e: e, f: f, made: made }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(".pgs-abc123 {\n  color: red;\n}\n\n@media (min-width: 768px) {\n  .pgs-abc123 {\n    padding-top: 1.5rem;\n  }\n}\n", $r['a']['text'], 'the rule at the size');
+	pg_assert_same(array(null), $r['a']['changes'], 'the element itself unchanged');
+	pg_assert_same(array(array('cssClass' => 'card pgs-new001')), $r['b']['changes'], 'a class made at the first value');
+	pg_assert_same(".pgs-new001 {\n  margin-top: 1rem;\n  margin-bottom: 1rem;\n}\n", $r['b']['text']);
+	pg_assert_same(array(array('style' => 'color: blue')), $r['c']['changes'], 'the inline side left the attribute');
+	pg_assert_same(".pgs-abc123 {\n  color: red;\n  margin-top: 5px;\n}\n\n@media (min-width: 992px) {\n  .pgs-abc123 {\n    margin-bottom: 0;\n  }\n}\n", $r['c']['text'], 'moved into the base rule, then written at the size');
+	pg_assert_same(array(array('style' => 'color: blue; margin: auto')), $r['d']['changes'], 'off: the style attribute');
+	pg_assert_same(".pgs-abc123 {\n  color: red;\n}\n", $r['d']['text'], 'off: the text untouched');
+	pg_assert_same(array(null, null), $r['e']['changes'], 'clearing nothing changes nothing');
+	pg_assert_same(".pgs-abc123 {\n  color: red;\n}\n", $r['f']['text'], 'a refused value writes nothing');
+	pg_assert_same(1, $r['made'], 'one class made');
+}
+
+// A side of one element as the browser applies it: the style attribute
+// over the class's rules, the attribute alone where a custom style is off.
+function test_spacing_css_read_element()
+{
+	$r = spacing_css_test_run(
+		'var t = ".pgs-abc123 {\n  margin: 0 auto;\n}\n@media (min-width: 992px) {\n  .pgs-abc123 {\n    margin-left: 2rem;\n  }\n}\n";'
+		. 'console.log(JSON.stringify({'
+		. ' md: S.readEl(t, "pgs-abc123", "", "m", "md").s,'
+		. ' lg: S.readEl(t, "pgs-abc123", "", "m", "lg").s,'
+		. ' inl: S.readEl(t, "pgs-abc123", "margin-left: 3px", "m", "lg").s,'
+		. ' off: S.readEl(t, "", "margin: 4px", "m", "lg", true).e,'
+		. ' none: S.readEl(t, "", "", "m", "lg", true).e'
+		. '}));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('value' => 'auto', 'here' => false, 'size' => 'xs'), $r['md']);
+	pg_assert_same(array('value' => '2rem', 'here' => true, 'size' => 'lg'), $r['lg']);
+	pg_assert_same(array('value' => '3px', 'here' => true, 'size' => 'lg'), $r['inl'], 'the attribute beats every rule');
+	pg_assert_same(array('value' => '4px', 'here' => true, 'size' => 'xs'), $r['off']);
+	pg_assert_same(array('value' => '', 'here' => false, 'size' => ''), $r['none']);
+}
+
+// A step of the canvas bands ('0' to '5', 'auto') as the length written.
+function test_spacing_css_step_value()
+{
+	$r = spacing_css_test_run('console.log(JSON.stringify(["0", "1", "2", "3", "4", "5", "auto", "", "6", 3].map(S.stepValue)));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('0', '0.25rem', '0.5rem', '1rem', '1.5rem', '3rem', 'auto', null, null, '1rem'), $r);
+}
+
 // The host chooses the writer: a design without Bootstrap hands the part
 // the CSS host, keeps the box and still removes the ten class rows; a
 // Bootstrap design's host is today's.

@@ -73,7 +73,7 @@ function test_designer_guides_switch_in_the_view_menu()
 	pg_assert_true(strpos($sec, "if (!on) _sdLinesShow(false);") !== false, 'off ends the layout lines');
 	pg_assert_true(strpos($sec, "_sdPartCall('guides', 'lines'") !== false, 'the part draws the lines');
 
-	pg_assert_true(strpos($core, '!dragData && !_sdGuidesOff() && _sdUsesBootstrap()') !== false, 'off: no bands');
+	pg_assert_true(strpos($core, '!dragData && !_sdGuidesOff() &&') !== false, 'off: no bands');
 	pg_assert_true(strpos($core, "!(_sdProto && _sdProto.open) && !_sdGuidesOff() && _sdPartUrls('guides')") !== false, 'off: no Measure');
 	pg_assert_same(2, substr_count($core, '_sdLinesKey(e)) { e.preventDefault(); return; }'), 'Shift+G from the editor and from the canvas');
 	pg_assert_true(strpos($core, "['Shift+G',             _sdT('Layout lines')]") !== false, 'the shortcuts window lists it');

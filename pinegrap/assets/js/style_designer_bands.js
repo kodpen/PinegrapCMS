@@ -9,8 +9,11 @@
  * the opposite side with it, Alt all four, as the Spacing box does. A
  * handle takes the focus with Tab: the arrow keys step it, Enter or leaving
  * it writes, Escape puts the value back. What a change writes is the
- * Spacing box's (window.PGSpacingBox) for the screen size the canvas shows,
- * one undo step per drag. A selected column of a row has one more handle
+ * Spacing box's for the screen size the canvas shows, one undo step per
+ * drag: the classes of a Bootstrap design (window.PGSpacingBox), the step
+ * as a CSS length on the element's custom style class in a design without
+ * Bootstrap (window.PGSpacingCss, the host's `css`), its label then the
+ * pixels without a step number. A selected column of a row has one more handle
  * on its end edge: dragging it steps the column's width over the row's
  * twelve columns, drawn over the row while it is held, and writes the
  * Column options' width for that screen size. While a margin handle moves,
@@ -42,6 +45,8 @@ StyleDesigner.definePart('bands', function (K) {
     // run before that one (the Side by side mirrors ask for it at start), and
     // a value taken then stays undefined for the session.
     function _bdSpacing() { return window.PGSpacingBox; }
+    // What a design without Bootstrap writes, from the same part.
+    function _bdCss() { return window.PGSpacingCss; }
     var TIP = 'canvas-guides';
     var SIDES = ['t', 'e', 'b', 's'];
     var PROPS = { m: 'margin', p: 'padding' };
@@ -226,11 +231,12 @@ StyleDesigner.definePart('bands', function (K) {
     }
 
     // The value beside the pointer: the step in bold, its pixels, and the
-    // sides Shift or Alt add.
+    // sides Shift or Alt add. A design without Bootstrap writes a length,
+    // not a step: its pixels alone (auto still says so).
     function _bdLabel(step, px, reach, x, y, match) {
         var said = { tb: _sdT('top and bottom'), se: _sdT('start and end'), all: _sdT('all four sides') }[reach] || '';
         var same = match ? { above: _sdT('the gap above'), below: _sdT('the gap below'), left: _sdT('the gap on the left'), right: _sdT('the gap on the right') }[match.where] : '';
-        var name = step === 'auto' ? _sdT('auto') : step;
+        var name = S.host && S.host.css && step !== 'auto' ? '' : (step === 'auto' ? _sdT('auto') : step);
         S.label.innerHTML = (name ? '<b>' + esc(name) + '</b> ' : '') + esc(_sdT('{var} px', Math.round(px))) + (said ? ' · ' + esc(said) : '') +
             (same ? ' <i>= ' + esc(same) + '</i>' : '');
         _bdLabelAt(x, y);
@@ -245,11 +251,20 @@ StyleDesigner.definePart('bands', function (K) {
         S.label.style.top = at.y + 'px';
     }
 
-    // Whether the element's classes set `side`'s margin to auto for the
-    // screen size the canvas shows (mx-auto, ms-lg-auto…): the browser
-    // reports its width in pixels, which is no step of the scale.
+    // Whether the element's classes, or in a design without Bootstrap its
+    // CSS, set `side`'s margin to auto for the screen size the canvas shows
+    // (mx-auto, ms-lg-auto, margin: 0 auto…): the browser reports its width
+    // in pixels, which is no step of the scale.
     function _bdAuto(kind, side) {
-        if (kind !== 'm' || !S.host.classes || S.host.classes.length !== 1) return false;
+        if (kind !== 'm') return false;
+        var css = S.host.css;
+        if (css) {
+            var n = css.nodes && css.nodes.length === 1 ? css.nodes[0] : null;
+            if (!n) return false;
+            var v = _bdCss().readEl(css.text(), css.classOf(n), css.style(n), 'm', C.sizeFor(S.host.width), !!css.off)[side];
+            return !!(v && v.value === 'auto');
+        }
+        if (!S.host.classes || S.host.classes.length !== 1) return false;
         var r = _bdSpacing().read(S.host.classes[0], 'm', C.sizeFor(S.host.width));
         return !!(r[side] && r[side].value === 'auto');
     }
@@ -257,7 +272,9 @@ StyleDesigner.definePart('bands', function (K) {
     // A change under way on handle `h`: the side, its value when it began
     // (as the band shows it: an automatic margin or a value off the scale
     // stays itself until a scale step is nearer), and the element's inline
-    // values to give back.
+    // values to give back. Escape is the change's first, a drag's or a
+    // key's alike: on the window, before the tour card's (document) takes
+    // it and the preview stayed on the canvas.
     function _bdBegin(h, how) {
         var el = S.host.el;
         var kind = h.getAttribute('data-k'), side = h.getAttribute('data-s');
@@ -271,6 +288,7 @@ StyleDesigner.definePart('bands', function (K) {
         S.live = { how: how, h: h, el: el, at: el, id: S.host.id, held: null, sibs: null, kind: kind, side: side, edge: h.getAttribute('data-e'), from: from, step: from, reach: 'one', keep: keep, scale: _bdScale(el), rtl: _bdRtl(el) };
         S.layer.classList.add('is-live');
         h.classList.add('is-on');
+        window.addEventListener('keydown', _bdEsc, true);
         return S.live;
     }
 
@@ -313,7 +331,21 @@ StyleDesigner.definePart('bands', function (K) {
         }
         var host = S.host, size = C.sizeFor(host.width);
         var to = _bdSpacing().sides(live.side, live.reach === 'tb' || live.reach === 'se', live.reach === 'all');
+        if (host.css) { _bdCssWrite(host, live, size, to); return; }
         host.commit(function (list) { return _bdSpacing().write(list, live.kind, size, to.sides, live.step.step, to.all); });
+    }
+
+    // A design without Bootstrap: the step as a length on the element's
+    // custom style rule for `size` (one value for every size where a custom
+    // style is off), as the Spacing box writes it.
+    function _bdCssWrite(host, live, size, to) {
+        var css = host.css, val = _bdCss().stepValue(live.step.step);
+        if (val === null) return;
+        var els = css.nodes.map(function (n) {
+            return n && n.props ? { cls: css.classOf(n), cssClass: n.props.cssClass || '', style: css.style(n) } : null;
+        });
+        var r = _bdCss().change(css.text(), els, { kind: live.kind, size: size, sides: to.sides, val: val, all: to.all, off: css.off, newClass: css.newClass });
+        host.css.commit(r.text, r.changes);
     }
 
     function _bdEsc(e) {
@@ -369,7 +401,6 @@ StyleDesigner.definePart('bands', function (K) {
         h.addEventListener('pointerup', up);
         h.addEventListener('pointercancel', up);
         h.addEventListener('lostpointercapture', up);
-        window.addEventListener('keydown', _bdEsc, true);
         _bdLabel(live.from.step, live.from.px, 'one', e.clientX - lr.left, e.clientY - lr.top);
     }
 
@@ -456,6 +487,7 @@ StyleDesigner.definePart('bands', function (K) {
         };
         S.layer.classList.add('is-live');
         S.col.classList.add('is-on');
+        window.addEventListener('keydown', _bdEsc, true);
         return S.live;
     }
 
@@ -524,7 +556,6 @@ StyleDesigner.definePart('bands', function (K) {
         h.addEventListener('pointerup', up);
         h.addEventListener('pointercancel', up);
         h.addEventListener('lostpointercapture', up);
-        window.addEventListener('keydown', _bdEsc, true);
         _bdPlace();
         _bdColLabel(live.from, e.clientX - lr.left, e.clientY - lr.top);
     }
