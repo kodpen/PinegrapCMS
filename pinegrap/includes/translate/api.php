@@ -252,7 +252,8 @@ function translate_api_routes()
             'dry_run'     => true,
             'returns'     => 'TranslationGlossaryTerm',
             'summary'     => 'Add or change a glossary term',
-            'description' => 'With id, changes that term. Without it, the term with the same wording in the same language is changed when there is one and a new term is added otherwise, so a repeated call does not leave two behind. 409 duplicate_term: the term is already in the glossary in another capitalisation, or for every language beside one language (the message names its id). A kept term (keep true) stays as written in every translation and may hold for every language; a translated term needs translation and belongs to one language. It applies to the texts sent to an engine from then on. A dry run makes every check and says whether a term would be added or changed.',
+            'description' => 'With id, changes that term. Without it, the term with the same wording in the same language is changed when there is one and a new term is added otherwise, so a repeated call does not leave two behind. A kept term (keep true) stays as written in every translation and may hold for every language; a translated term needs translation and belongs to one language. It applies to the texts sent to an engine from then on. A dry run makes every check and says whether a term would be added or changed.',
+            'details'     => '409 duplicate_term: the term is already in the glossary in another capitalisation, or for every language beside one language; the message names its id.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The term to change.'),
                 array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'description' => 'A target language code. Not needed with all_languages.'),
