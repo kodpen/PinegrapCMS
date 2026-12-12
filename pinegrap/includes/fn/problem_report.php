@@ -922,7 +922,7 @@ function pg_problem_report_rows(array $report)
  * @param array  $report pg_problem_report_build()
  * @param int    $now
  * @param string $send   the choice and Send now (pg_problem_report_send_html()), '' for none
- * @param int    $mode   config.problem_report: 0 off, 1 anonymous, 2 with the Hostname
+ * @param int    $mode   the choice (pg_problem_report_mode()): 0 off, 1 anonymous, 2 with the Hostname
  * @return string HTML
  */
 function pg_problem_report_card_html(array $report, $now, $send = '', $mode = 0)

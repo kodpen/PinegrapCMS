@@ -502,7 +502,7 @@ function pg_maintenance_fold_chat($targets, $kinds)
  * what other rows already watch.
  *
  * @param array $report pg_problem_report_build()
- * @param int   $mode   config.problem_report: 0 off, 1 anonymous, 2 with the Hostname
+ * @param int   $mode   the choice (pg_problem_report_mode()): 0 off, 1 anonymous, 2 with the Hostname
  * @return array line, pill, attention
  */
 function pg_maintenance_fold_problem_report($report, $mode = 0)

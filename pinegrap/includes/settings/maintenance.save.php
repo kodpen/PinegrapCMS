@@ -384,18 +384,16 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     }
 
     // ── Problem report ───────────────────────────────────────────────────
-    // The 2026.11.0 column (11.0.323); before the upgrade, and in hosted and
-    // demo mode where the choice is not drawn, nothing is written. A change
-    // makes the installation id the choice needs (data/problem_report.json).
+    // The settings text problem_report (includes/fn/problem_report_send.php);
+    // in hosted and demo mode, where the choice is not drawn, nothing is
+    // written. Written after the config row, with the installation id a
+    // change needs (data/problem_report.json).
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report_send.php');
 
     $problem_report_saved = null;
-    $sql_problem_report = '';
 
-    if (array_key_exists('problem_report', $row) && (post_value('problem_report') !== null)
-        && pg_problem_report_allowed()) {
+    if ((post_value('problem_report') !== null) && pg_problem_report_allowed() && pg_problem_report_store_ready()) {
         $problem_report_saved = pg_problem_report_mode_value(post_value('problem_report'));
-        $sql_problem_report = "problem_report = '" . $problem_report_saved . "',";
     }
 
     // ── Backup before updating ───────────────────────────────────────────
@@ -413,12 +411,12 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             " . $sql_backup_settings . "
             " . $sql_ops_alert_settings . "
             " . $sql_update_backup . "
-            " . $sql_problem_report . "
             " . $sql_maintenance_settings . "
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
-    if (($problem_report_saved !== null) && ($problem_report_saved !== pg_problem_report_mode_value($row['problem_report']))) {
+    if (($problem_report_saved !== null) && ($problem_report_saved !== pg_problem_report_mode())) {
+        pg_problem_report_mode_save($problem_report_saved);
         pg_problem_report_choice_saved($problem_report_saved);
 
         log_activity(lang(array('string' => 'The problem report was set to {var:1}.', 'vars' => array(

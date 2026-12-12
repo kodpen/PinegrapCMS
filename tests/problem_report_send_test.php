@@ -277,8 +277,9 @@ function test_problem_report_send_off_hosted_send_nothing()
 	pg_assert_false(pg_problem_report_allowed(true));
 	pg_assert_true(pg_problem_report_allowed(false));
 
-	// The test run is neither hosted nor demo: without the column the site's
+	// The test run is neither hosted nor demo: without the settings table the site's
 	// choice reads as off.
+	pg_assert_same(0, pg_problem_report_mode());
 	pg_assert_same(0, pg_problem_report_mode_value('7'));
 	pg_assert_same(0, pg_problem_report_mode_value(null));
 	pg_assert_same(2, pg_problem_report_mode_value('2'));

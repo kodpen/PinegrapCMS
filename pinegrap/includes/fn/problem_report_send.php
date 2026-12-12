@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The problem report's send: the site's choice (config.problem_report: 0 off,
- * 1 anonymous, 2 with the Hostname), the installation id and the send state
- * kept in data/problem_report.json, the request to the Kodpen API, and what
+ * The problem report's send: the site's choice (the settings text
+ * problem_report: 0 or none off, 1 anonymous, 2 with the Hostname), the
+ * installation id and the send state kept in data/problem_report.json, the request to the Kodpen API, and what
  * each answer does to the state.
  *
  * A report goes out only from the general job's daily pass
@@ -67,13 +67,13 @@ function pg_problem_report_allowed($hosted = null)
 }
 
 /**
- * The column is there (the 2026.11.0 step has run).
+ * The settings text is there (config_text, 2026.11.0 step 11.0.48).
  *
  * @return bool
  */
-function pg_problem_report_column_ready()
+function pg_problem_report_store_ready()
 {
-    return function_exists('pg_schema_has') && pg_schema_has('config', 'problem_report');
+    return function_exists('pg_schema_has') && pg_schema_has('config_text');
 }
 
 /**
@@ -84,14 +84,24 @@ function pg_problem_report_column_ready()
  */
 function pg_problem_report_mode()
 {
-    if (!pg_problem_report_allowed() || !pg_problem_report_column_ready()) {
+    if (!pg_problem_report_allowed() || !pg_problem_report_store_ready()) {
         return 0;
     }
 
-    $result = @mysqli_query(db::$con, "SELECT problem_report FROM config LIMIT 1");
-    $row = $result ? mysqli_fetch_assoc($result) : null;
+    return pg_problem_report_mode_value(pg_config_text('problem_report'));
+}
 
-    return is_array($row) ? pg_problem_report_mode_value($row['problem_report']) : 0;
+/**
+ * Store the choice: the settings text problem_report, removed for Off.
+ *
+ * @param int $mode
+ * @return bool
+ */
+function pg_problem_report_mode_save($mode)
+{
+    $mode = pg_problem_report_mode_value($mode);
+
+    return pg_config_text_save('problem_report', ($mode === 0) ? '' : (string) $mode);
 }
 
 // ── The state file ───────────────────────────────────────────────────────────
@@ -447,7 +457,7 @@ function pg_problem_report_send($daily, array $context = array())
     $path = isset($context['path']) ? (string) $context['path'] : pg_problem_report_state_path();
     $state = pg_problem_report_state_read($path);
 
-    // A site switched on without the card (a hand-edited column) has no id
+    // A site switched on without the card (a hand-written settings text) has no id
     // for its choice yet.
     if (($mode !== 0) && (($state['install_id'] === '') || ($state['id_mode'] !== $mode))) {
         $state = pg_problem_report_state_for_mode($state, $mode, bin2hex(random_bytes(16)));
@@ -576,7 +586,7 @@ function pg_problem_report_send_message($result)
  * @param array $state   pg_problem_report_state_normalize()
  * @param int   $now
  * @param bool  $allowed pg_problem_report_allowed()
- * @param bool  $ready   pg_problem_report_column_ready()
+ * @param bool  $ready   pg_problem_report_store_ready()
  * @return string HTML, columns of the card's row
  */
 function pg_problem_report_send_html($mode, array $state, $now, $allowed, $ready)

@@ -895,7 +895,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report_send.php');
 $problem_report = pg_problem_report_build($maintenance_now);
 $problem_report_mode = pg_problem_report_mode();
 $problem_report_send = pg_problem_report_send_html($problem_report_mode, pg_problem_report_state_read(), $maintenance_now,
-    pg_problem_report_allowed(), pg_problem_report_column_ready());
+    pg_problem_report_allowed(), pg_problem_report_store_ready());
 
 $maintenance_parts['problem-report'] = array('html' => '
     <div id="pgset-problem-report" class="pg-set-card">

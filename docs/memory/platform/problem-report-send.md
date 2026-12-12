@@ -1,20 +1,21 @@
 ---
 name: problem-report-send
-description: Problem report send (SR3a, step 11.0.323): config.problem_report 0/1/2, data/problem_report.json, daily pass, Send now, headers by choice, 256 KB cut, each answer
+description: Problem report send (SR3a): the choice in config_text problem_report (not a config column), data/problem_report.json, daily pass, Send now, headers by choice, 256 KB cut, each answer
 module: problem_report_send
 ---
 
 ## Where is the choice?
-- `config.problem_report` TINYINT (step 11.0.323): 0 Off (default, every upgraded site starts off), 1 Anonymous, 2 With domain. Column approved by the owner (`workflow/decisions-made-product-155.md`).
+- The `config_text` row `problem_report` (`pg_problem_report_mode()`, `pg_problem_report_mode_save()`): none or 0 Off (the default), 1 Anonymous, 2 With domain. No schema step.
+- Why not the `config.problem_report` column the owner approved (`workflow/decisions-made-product-155.md`)? Adding it took `config` 1 byte past the room `tests/innodb_test.php` keeps (`data/config-table-no-varchar.md`). Put to the architect in the SR3a PR; until answered the choice is the settings text, with the same values.
 - Site Settings › Updates and maintenance › Problem report: a pg-seg Off / Anonymous / With domain, saved with the pane's Save (`maintenance.save.php`, the screen's token), roles 0-2 as the screen. A change is logged and, through `pg_problem_report_choice_saved()`, makes the id below.
-- Hosted and demo mode (`pg_hosted()`): no choice drawn, nothing saved, nothing sent (`pg_problem_report_allowed()`). Before the upgrade the choice is not drawn.
+- Hosted and demo mode (`pg_hosted()`): no choice drawn, nothing saved, nothing sent (`pg_problem_report_allowed()`).
 
 ## What is in data/problem_report.json?
-- The only state besides the column (`includes/fn/problem_report_send.php`): `install_id` (32 hex, `random_bytes(16)`), `id_mode`, `last_sent`, `last_try`, `last_result` (sent, refused, waiting, failed), `last_status`, `next_try`, `hold_until`. Written to a temporary file and renamed.
+- The only state besides the choice (`includes/fn/problem_report_send.php`): `install_id` (32 hex, `random_bytes(16)`), `id_mode`, `last_sent`, `last_try`, `last_result` (sent, refused, waiting, failed), `last_status`, `next_try`, `hold_until`. Written to a temporary file and renamed.
 - A new id when first switched on and whenever the choice moves between Anonymous and With domain; Off keeps it (`pg_problem_report_state_for_mode()`).
 
 ## When is it sent?
-- `pg_problem_report_daily()` in `job.php`, after the CA store probe: a tick reads the file and goes on only when `next_try` and `hold_until` are past, then reads the column. `next_try` is written before the call, so two runs in one minute send once.
+- `pg_problem_report_daily()` in `job.php`, after the CA store probe: a tick reads the file and goes on only when `next_try` and `hold_until` are past, then reads the choice. `next_try` is written before the call, so two runs in one minute send once.
 - Send now (`data-pg-tool="problem_report_send"`, panel action in `includes/panel/system.php`, roles 0-2, token) sends at once unless a 429 wait holds; the pane is redrawn with its Last sent line, as the Tools buttons do.
 - Never in a visitor's request; an error never reaches a page.
 
