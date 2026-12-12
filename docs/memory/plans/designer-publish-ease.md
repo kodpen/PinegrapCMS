@@ -13,7 +13,7 @@ priority: 6
 - Add a table, a column, an endpoint or a button on a bar. The check still runs only in the sheet (`designer/designer-light-and-simple.md`).
 
 ## Which steps? (claim as `[plan:designer-publish-ease] <step>`)
-One after another: they share `assets/js/pg_designer_publish.js` and the sheet's markup in `includes/designer_screen.php`. What each builds: `designer-publish-ease-steps.md`.
+One after another: they share `assets/js/pg_designer_publish.js` and the sheet's markup in `includes/designer_screen.php`. What each builds: `designer-publish-ease-steps.md`; how it looks: the drawing, `designer/designer-publish-ease-drawing.md`.
 
 - PE1 (M) The pick view: pages going on the site first, unchanged pages folded, one main button and a "More" menu. Screen step.
 - PE2 (S) After publishing: "View page" and "Copy link". Screen step, after PE1.
@@ -32,4 +32,4 @@ One after another: they share `assets/js/pg_designer_publish.js` and the sheet's
 - "View page" for a page that shows a record: it has no address of its own.
 - Component field leftovers and `unreached`, still not asked by the sheet (`designer/designer-publish-check-results.md`).
 
-Related: docs/memory/workflow/decisions-made-product-219.md, docs/memory/plans/designer-publish-ease-steps.md, docs/memory/designer/designer-publish-sheet.md
+Related: docs/memory/designer/designer-publish-ease-drawing.md, docs/memory/workflow/decisions-made-product-219.md, docs/memory/plans/designer-publish-ease-steps.md, docs/memory/designer/designer-publish-sheet.md
