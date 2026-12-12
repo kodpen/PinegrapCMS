@@ -30,7 +30,8 @@ $liveform = new liveform('pick_wave');
 // One id; one sent as an array finds no wave.
 $pw_id = $_POST['id'] ?? $_GET['id'] ?? 0;
 $pw_id = is_scalar($pw_id) ? (int) $pw_id : 0;
-$pw_wave = pg_pick_wave($pw_id);
+// Orders cancelled since leave the wave before its list is read.
+$pw_wave = pg_pick_wave_fresh($pw_id);
 $pw_view = (($_GET['view'] ?? '') === 'addresses') ? 'addresses' : 'list';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax'] ?? '') === '1') {
@@ -97,7 +98,7 @@ foreach ($pw_list['lines'] as $index => $line) {
     $details = array_filter(array_merge(array((string) $line['location'], (string) $line['code']), (array) $line['options']), 'strlen');
 
     $pw_rows .= '
-        <li class="pg-list-row pg-pick-row' . ($line['picked'] ? ' is-read' : '') . '" data-pg-pick-row data-pg-pick-key="' . h($line['key']) . '" data-pg-pick-place="' . $index . '">
+        <li class="pg-list-row pg-pick-row' . ($line['picked'] ? ' is-read' : '') . '" data-pg-pick-row data-pg-pick-key="' . h($line['key']) . '" data-pg-pick-place="' . (int) $line['place'] . '">
             <input type="checkbox" class="pg-checkbox" id="' . $field . '" data-pg-pick-tick' . ($line['picked'] ? ' checked' : '') . ($pw_closed ? ' disabled' : '') . '>
             <label class="pg-pick-label" for="' . $field . '">
                 <span class="pg-figure-value pg-pick-bin">' . (($line['bin'] !== '') ? h($line['bin']) : '<span class="pg-text-meta">' . h(lang('No shelf')) . '</span>') . '</span>

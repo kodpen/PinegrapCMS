@@ -405,6 +405,25 @@ function pg_pick_wave($wave_id)
 }
 
 /**
+ * One wave as its pick list stands now: the addresses whose order was
+ * cancelled since leave it first, so its lines, counts and status never
+ * hold a cancelled order's units. Null when there is no such wave.
+ *
+ * @param int $wave_id
+ * @return array|null as pg_pick_wave()
+ */
+function pg_pick_wave_fresh($wave_id)
+{
+    if ((int) $wave_id <= 0) {
+        return null;
+    }
+
+    pg_pick_waves_sync_leavers((int) $wave_id);
+
+    return pg_pick_wave($wave_id);
+}
+
+/**
  * A wave's name as the screens show it: its own, else its number.
  *
  * @param array $wave
@@ -600,8 +619,15 @@ function pg_pick_wave_tick($wave_id, $key, $on)
     $list = pg_pick_list_ticked(pg_pick_wave_lines($wave_id), $picked);
     $status = pg_pick_wave_status_after($wave['status'], $list['done'], $list['total']);
 
-    db("UPDATE pick_waves SET picked = '" . e(json_encode($picked)) . "', status = '" . (int) $status . "' WHERE id = '" . (int) $wave_id . "'");
+    // Close takes no lock: a wave closed since it was read stays closed.
+    db("UPDATE pick_waves SET picked = '" . e(json_encode($picked)) . "', status = '" . (int) $status . "'
+        WHERE id = '" . (int) $wave_id . "' AND status <> '" . PG_WAVE_CLOSED . "'");
+    $written = mysqli_affected_rows(db::$con) > 0;
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+    if (!$written && ((int) db_value("SELECT status FROM pick_waves WHERE id = '" . (int) $wave_id . "'") === PG_WAVE_CLOSED)) {
+        return null;
+    }
 
     return array('done' => $list['done'], 'total' => $list['total'], 'status' => $status);
 }

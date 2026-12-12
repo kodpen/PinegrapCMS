@@ -171,3 +171,43 @@ function test_pick_waves_status_after_an_order_left()
 	pg_assert_same(PG_WAVE_OPEN, pg_pick_wave_status_now(PG_WAVE_PICKED, array(), array('4:0')), 'nothing left to pick');
 	pg_assert_same(PG_WAVE_CLOSED, pg_pick_wave_status_now(PG_WAVE_CLOSED, $left, array()), 'a closed wave stays closed');
 }
+
+// Each line keeps its place in shelf order, so a line unticked on the phone
+// goes back between its shelf neighbours, not after every line to pick.
+function test_pick_waves_ticked_lines_keep_their_shelf_place()
+{
+	$lines = array(
+		array('product_id' => 1, 'location_id' => 0, 'bin' => 'A-1'),
+		array('product_id' => 2, 'location_id' => 0, 'bin' => 'A-2'),
+		array('product_id' => 3, 'location_id' => 0, 'bin' => 'A-3'),
+	);
+	$ticked = pg_pick_list_ticked($lines, array('1:0'));
+
+	pg_assert_same(array(1, 2, 0), array_column($ticked['lines'], 'place'), 'the ticked first shelf keeps place 0 at the end of the list');
+}
+
+// The screens that show a wave's pick list take out the orders cancelled
+// since before they read its lines, or a picker picks a cancelled order's
+// units on the first open after the cancel.
+function test_pick_waves_screens_drop_leavers_before_the_lines()
+{
+	$files = array('pick_wave.php', 'print_pick_list.php', 'includes/api/resources/pick_waves.php');
+
+	foreach ($files as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$fresh = strpos($source, 'pg_pick_wave_fresh(');
+		$lines = strpos($source, 'pg_pick_wave_lines(');
+
+		pg_assert_true($fresh !== false && $lines !== false && $fresh < $lines, $file . ' reads the wave after its leavers left');
+	}
+}
+
+// A tick never writes over a wave closed while it was being counted.
+function test_pick_waves_tick_keeps_a_closed_wave_closed()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
+	$start = strpos($source, 'function pg_pick_wave_tick(');
+	$body = substr($source, $start, strpos($source, 'function pg_pick_wave_close(') - $start);
+
+	pg_assert_true(strpos($body, "AND status <> '\" . PG_WAVE_CLOSED") !== false, 'the tick\'s UPDATE leaves a closed wave alone');
+}

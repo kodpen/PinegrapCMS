@@ -510,8 +510,9 @@ function pg_pick_picked_toggle(array $picked, $key, $on)
 
 /**
  * The pick list as the picker sees it: each line with its key and whether
- * it is ticked, the lines still to pick in shelf order and the ticked ones
- * after them, and how many of all are ticked.
+ * it is ticked and its place in shelf order ('place', where an unticked
+ * line goes back to), the lines still to pick in shelf order and the ticked
+ * ones after them, and how many of all are ticked.
  *
  * @param array $lines  pg_pick_list_totals() lines, in shelf order
  * @param array $picked the wave's ticked line keys
@@ -523,7 +524,8 @@ function pg_pick_list_ticked(array $lines, array $picked)
     $open = array();
     $done = array();
 
-    foreach ($lines as $line) {
+    foreach (array_values($lines) as $place => $line) {
+        $line['place'] = $place;
         $line['key'] = pg_pick_line_key($line['product_id'], isset($line['location_id']) ? $line['location_id'] : 0);
         $line['picked'] = isset($picked[$line['key']]);
 

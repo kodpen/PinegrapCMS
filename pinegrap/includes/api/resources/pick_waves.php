@@ -102,7 +102,9 @@ function api_pick_waves_list($params) {
 // GET /pick-waves/{id}
 function api_pick_waves_get($params) {
 
-	$wave = pg_pick_waves_ready() ? pg_pick_wave((int)$params['id']) : null;
+	// Orders cancelled since leave the wave first, so its status, lines and
+	// counts read what the screen reads.
+	$wave = pg_pick_waves_ready() ? pg_pick_wave_fresh((int)$params['id']) : null;
 
 	if ($wave === null) {
 
@@ -110,7 +112,6 @@ function api_pick_waves_get($params) {
 
 	}
 
-	// The leavers are synced first, so the counts read what the screen reads.
 	$addresses = pg_pick_wave_addresses($wave['id']);
 
 	$ticked = pg_pick_list_ticked(pg_pick_wave_lines($wave['id']), $wave['picked']);

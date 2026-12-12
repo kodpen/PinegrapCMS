@@ -21,8 +21,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 $user = validate_user();
 pg_pick_validate_access($user);
 
-// One id; one sent as an array (?id[]=1) finds no wave.
-$wave = pg_pick_wave(is_scalar($_GET['id'] ?? null) ? (int) $_GET['id'] : 0);
+// One id; one sent as an array (?id[]=1) finds no wave. Orders cancelled
+// since leave the wave before its list is printed.
+$wave = pg_pick_wave_fresh(is_scalar($_GET['id'] ?? null) ? (int) $_GET['id'] : 0);
 
 if (!$wave) {
     output_error(lang('The wave could not be found.'), 404);
