@@ -6,7 +6,8 @@
  * message is folded, how a file and a function are named, how log lines
  * become counted signatures, how panel screens and a failed upgrade step are
  * read, and the gate: a log seeded with an e-mail address, an IP address and
- * a full path gives a report that carries none of them.
+ * a full path gives a report that carries none of them, and so does a panel
+ * JavaScript error seeded with a URL, a query string and an e-mail address.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/js_errors.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report.php');
 
 // A log line as pg_error_write() writes it.
@@ -390,4 +392,116 @@ function test_problem_report_card_upgrade_without_mysql_error()
 	}
 
 	pg_assert_same('2026.11.0 stopped with MySQL error 1062', $lines['Database upgrade']);
+}
+
+// A counted panel JavaScript error as js_errors.json holds it.
+function problem_report_test_js_entry($message, $count, $last, array $extra = array())
+{
+	return $extra + array(
+		'k' => 'error',
+		'm' => $message,
+		's' => 'assets/js/backend.min.js',
+		'fn' => 'pgSave',
+		'ln' => '12:5',
+		'sc' => 'edit_page.php',
+		'n' => $count,
+		'f' => $last - 3600,
+		'l' => $last,
+	);
+}
+
+// Panel JavaScript errors: only those seen in the period, the most seen first
+// (the newest first among equals), a cap, and the rest counted under "more".
+function test_problem_report_js_signatures_order_cap_more()
+{
+	$roots = array('/var/www/site/pinegrap');
+	$now = mktime(12, 0, 0, 12, 4, 2026);
+	$since = $now - 86400;
+
+	$entries = array(
+		problem_report_test_js_entry('a is not defined', 2, $now - 60),
+		problem_report_test_js_entry('b is not defined', 9, $now - 600),
+		problem_report_test_js_entry('c is not defined', 2, $now - 30),
+		problem_report_test_js_entry('d is not defined', 40, $now - (2 * 86400)),
+		problem_report_test_js_entry('e is not defined', 1, $now - 120),
+	);
+
+	$section = pg_problem_report_js_signatures($entries, $since, $roots, 3);
+
+	pg_assert_same(14, $section['reports'], 'the old signature is not counted');
+	pg_assert_same(array('b is not defined', 'c is not defined', 'a is not defined'), array_map(function ($signature) {
+		return $signature['message'];
+	}, $section['signatures']));
+	pg_assert_same(1, $section['more']);
+
+	$top = $section['signatures'][0];
+
+	pg_assert_same(12, strlen($top['id']));
+	pg_assert_same('error', $top['kind']);
+	pg_assert_same('assets/js/backend.min.js', $top['script']);
+	pg_assert_same('pgSave', $top['function']);
+	pg_assert_same('12:5', $top['line']);
+	pg_assert_same('edit_page.php', $top['screen']);
+	pg_assert_same(9, $top['count']);
+	pg_assert_same(gmdate('Y-m-d\TH:i:s\Z', $now - 600), $top['last']);
+
+	$all = pg_problem_report_js_signatures($entries, $since, $roots);
+
+	pg_assert_same(4, count($all['signatures']));
+	pg_assert_same(0, $all['more']);
+	pg_assert_same(array('reports' => 0, 'signatures' => array(), 'more' => 0), pg_problem_report_js_signatures(array(), $since, $roots));
+}
+
+// The gate for JavaScript errors: a message, script and screen holding a URL,
+// a query string and an e-mail address give a report that carries none.
+function test_problem_report_seeded_js_error_is_clean()
+{
+	$roots = array('/var/www/site/pinegrap');
+	$now = mktime(12, 0, 0, 12, 4, 2026);
+
+	$entries = array(
+		problem_report_test_js_entry('Failed to fetch https://shop.example.com/api/cart?token=s3cr3t&email=ada@example.com for ada.lovelace@example.com', 3, $now - 60, array(
+			's' => 'https://cdn.example.com/lib.js?user=ada@example.com',
+			'fn' => 'ada@example.com',
+			'sc' => '/pinegrap/edit_user.php?id=7&email=ada@example.com',
+			'ln' => '1:2 ada@example.com',
+		)),
+		problem_report_test_js_entry('Cannot read /var/www/site/pinegrap/data/x.json from 192.0.2.17', 1, $now - 50, array(
+			's' => 'mailto:ada@example.com',
+			'sc' => 'https://shop.example.com/?q=ada',
+		)),
+	);
+
+	$report = array('js_errors' => pg_problem_report_js_signatures($entries, $now - 86400, $roots));
+	$json = pg_problem_report_json(pg_problem_report_scrub($report, $roots));
+
+	pg_assert_same(array(), pg_problem_report_leaks($json, $roots), 'no leak kind found');
+
+	foreach (array('ada', 'Lovelace', 'example.com', 'token', 's3cr3t', 'https:', '192.0.2.17', '/var/www', '?q=', 'email=', 'id=7') as $needle) {
+		pg_assert_false(stripos($json, $needle) !== false, 'the report carries ' . $needle);
+	}
+
+	pg_assert_same(4, $report['js_errors']['reports']);
+	pg_assert_same(2, count($report['js_errors']['signatures']));
+	pg_assert_same('edit_user.php', $report['js_errors']['signatures'][0]['screen'], 'the screen keeps its script name only');
+	pg_assert_same('', $report['js_errors']['signatures'][0]['function']);
+	pg_assert_same('', $report['js_errors']['signatures'][0]['line']);
+}
+
+// The card has a row for panel JavaScript errors.
+function test_problem_report_card_js_row()
+{
+	$find = function (array $report) {
+		foreach (pg_problem_report_rows($report) as $row) {
+			if ($row['name'] === 'Panel JavaScript errors') {
+				return $row['line'];
+			}
+		}
+
+		return null;
+	};
+
+	pg_assert_same('No panel JavaScript error recorded', $find(array('js_errors' => array('reports' => 0, 'signatures' => array(), 'more' => 0))));
+	pg_assert_same('5 errors of 3 kinds', $find(array('js_errors' => array('reports' => 5, 'signatures' => array(array(), array()), 'more' => 1))));
+	pg_assert_same('Could not be read', $find(array('js_errors' => array('unreadable' => true))));
 }

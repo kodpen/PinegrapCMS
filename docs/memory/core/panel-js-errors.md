@@ -1,6 +1,6 @@
 ---
 name: panel-js-errors
-description: Panel JavaScript errors: backend.src.js listeners, js_error_report.php (refusals, ten a session), folded signatures in data/temp/js_errors.json, the Site Log card
+description: Panel JavaScript errors: backend.src.js listeners, js_error_report.php (refusals, ten a session), folded signatures in data/temp/js_errors.json, the Site Log card, the problem report section
 module: js_errors
 ---
 
@@ -26,6 +26,6 @@ module: js_errors
 ## Where is it shown?
 - Site Log (`view_log.php`), administrators only (role 0), under the list whatever the range: card "Panel JavaScript Errors" with Message, Script (function below), Screen, Count, Last seen; the first 50. Its Clear button deletes the file and writes a Site Log line; it leaves the "Show Error Logs" switch as it is.
 
-## What is still to come?
-- The site problem report (`plans/site-problem-report.md`) carries these signatures: its summary (SR1) reads `pg_js_error_read()`; added by the step after both have landed.
-- Tests: `tests/js_errors_test.php`.
+## Does the problem report carry them?
+- Yes: the `js_errors` section of the site problem report (`platform/problem-report-js-errors.md`) reads `pg_js_error_read()`, keeps the signatures last seen in its period and folds every field again.
+- Tests: `tests/js_errors_test.php`; the report's side in `tests/problem_report_test.php`.

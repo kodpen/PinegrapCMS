@@ -38,6 +38,7 @@ function pg_problem_report_sources()
     return array(
         'environment'  => 'pg_problem_report_source_environment',
         'php_errors'   => 'pg_problem_report_source_php_errors',
+        'js_errors'    => 'pg_problem_report_source_js_errors',
         'slow_screens' => 'pg_problem_report_source_slow_screens',
         'stopped_jobs' => 'pg_problem_report_source_stopped_jobs',
         'upgrade'      => 'pg_problem_report_source_upgrade',
@@ -406,6 +407,84 @@ function pg_problem_report_source_php_errors($since, $now)
     return pg_problem_report_php_signatures(preg_split('/\r?\n/', $text), $since, pg_problem_report_roots());
 }
 
+// ── Panel JavaScript errors ──────────────────────────────────────────────────
+
+/**
+ * The panel JavaScript error signatures seen since $since, from the counted
+ * entries of data/temp/js_errors.json (pg_js_error_read()). Pure.
+ *
+ * The collector folds what it keeps; it is folded again here, so a file
+ * written by an older build or by hand cannot carry an address into the
+ * report: the message is folded, a script that is not a plain relative name
+ * or a host is folded, the screen is kept only as a script name.
+ *
+ * A count is the signature's count since it was first seen (the file keeps
+ * thirty days), not only within the period.
+ *
+ * @param array[]  $entries
+ * @param int      $since
+ * @param string[] $roots
+ * @param int      $limit signatures kept, the most seen first
+ * @return array reports (counts summed), signatures, more (signatures left out)
+ */
+function pg_problem_report_js_signatures(array $entries, $since, array $roots, $limit = 50)
+{
+    $seen = array();
+
+    foreach ($entries as $entry) {
+        if (is_array($entry) && isset($entry['m'], $entry['n'], $entry['l']) && ((int) $entry['l'] >= (int) $since)) {
+            $seen[] = $entry;
+        }
+    }
+
+    usort($seen, 'pg_js_error_compare');
+
+    $reports = 0;
+
+    foreach ($seen as $entry) {
+        $reports += max(0, (int) $entry['n']);
+    }
+
+    $kept = array();
+
+    foreach (array_slice($seen, 0, max(0, (int) $limit)) as $entry) {
+        $script = isset($entry['s']) ? (string) $entry['s'] : '';
+
+        if (($script !== '(site)') && !preg_match('#^[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]+)*(?:/[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]+)*)*$#', $script)) {
+            $script = pg_problem_report_fold_message($script, $roots);
+        }
+
+        $signature = array(
+            'kind' => (isset($entry['k']) && ($entry['k'] === 'rejection')) ? 'rejection' : 'error',
+            'message' => pg_problem_report_fold_message((string) $entry['m'], $roots),
+            'script' => $script,
+            'function' => (isset($entry['fn']) && preg_match('/^[A-Za-z0-9_$.<>\/\[\]]{1,80}$/', (string) $entry['fn'])) ? (string) $entry['fn'] : '',
+        );
+
+        $kept[] = array('id' => substr(sha1(implode('|', $signature)), 0, 12)) + $signature + array(
+            'line' => (isset($entry['ln']) && preg_match('/^\d{1,7}(?::\d{1,7})?$/', (string) $entry['ln'])) ? (string) $entry['ln'] : '',
+            'screen' => pg_js_error_screen(isset($entry['sc']) ? $entry['sc'] : ''),
+            'count' => max(0, (int) $entry['n']),
+            'first' => gmdate('Y-m-d\TH:i:s\Z', isset($entry['f']) ? (int) $entry['f'] : (int) $entry['l']),
+            'last' => gmdate('Y-m-d\TH:i:s\Z', (int) $entry['l']),
+        );
+    }
+
+    return array('reports' => $reports, 'signatures' => $kept, 'more' => count($seen) - count($kept));
+}
+
+/**
+ * Source: the panel JavaScript errors counted in data/temp/js_errors.json.
+ *
+ * @param int $since
+ * @param int $now
+ * @return array
+ */
+function pg_problem_report_source_js_errors($since, $now)
+{
+    return pg_problem_report_js_signatures(pg_js_error_read(), $since, pg_problem_report_roots());
+}
+
 // ── Slow panel screens ───────────────────────────────────────────────────────
 
 /**
@@ -730,6 +809,18 @@ function pg_problem_report_rows(array $report)
     }
 
     $rows[] = array('tone' => 'rose', 'icon' => 'bi-bug', 'name' => lang('PHP errors'), 'line' => $line);
+
+    $js = $section('js_errors');
+
+    if (!empty($js['unreadable'])) {
+        $line = $unreadable;
+    } elseif (empty($js['reports'])) {
+        $line = lang('No panel JavaScript error recorded');
+    } else {
+        $line = lang(array('string' => '{var:1} errors of {var:2} kinds', 'vars' => array((int) $js['reports'], count($js['signatures']) + (int) $js['more'])));
+    }
+
+    $rows[] = array('tone' => 'blue', 'icon' => 'bi-filetype-js', 'name' => lang('Panel JavaScript errors'), 'line' => $line);
 
     $slow = $section('slow_screens');
 
