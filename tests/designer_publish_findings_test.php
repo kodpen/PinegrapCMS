@@ -375,3 +375,39 @@ function test_designer_publish_findings_headings_offered()
 	pg_assert_same(3, $got[3]);
 	pg_assert_same(0, $got[4]);
 }
+
+// "Show me" walks through the counted findings that name an element; the
+// pressed finding of the page itself keeps its place; a step stops at the
+// ends; a finding put right since gives its place to the next one.
+function test_designer_publish_findings_show_me_walk()
+{
+	$got = designer_publish_findings_test_eval('(function () {'
+		. ' var F = PgPublishFindings;'
+		. ' var shown = [{ id: "a", node: "n1", level: "look" }, { id: "t", node: "", level: "block" }, { id: "x", node: "n9", level: "failed" },'
+		. '  { id: "b", node: "n2", level: "look" }, { id: "c", node: "n3", level: "block" }];'
+		. ' var w = F.walkList(shown); var wt = F.walkList(shown, "t");'
+		. ' var at = function (r) { return r ? [r.index, r.total, r.finding.id] : null; };'
+		. ' var left = F.walkList([shown[0], shown[4]]);'
+		. ' return [w.map(function (f) { return f.id; }), wt.map(function (f) { return f.id; }),'
+		. '  at(F.walkAt(w, "a", 0)), at(F.walkAt(w, "a", 1)), at(F.walkAt(w, "a", -1)), at(F.walkAt(w, "c", 1)),'
+		. '  at(F.walkAt(left, "b", 1, 1)), at(F.walkAt(left, "b", -1, 1)), at(F.walkAt(left, "c", 1, 9)),'
+		. '  F.walkAt([], "a", 1), at(F.walkAt(wt, "t", 1)), F.walkList(null).length];'
+		. '})()');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('a', 'b', 'c'), $got[0], 'findings that name an element; a failed check is not walked');
+	pg_assert_same(array('a', 't', 'b', 'c'), $got[1], 'the pressed finding of the page keeps its place');
+	pg_assert_same(array(0, 3, 'a'), $got[2]);
+	pg_assert_same(array(1, 3, 'b'), $got[3], 'next');
+	pg_assert_same(array(0, 3, 'a'), $got[4], 'previous stops at the first');
+	pg_assert_same(array(2, 3, 'c'), $got[5], 'next stops at the last');
+	pg_assert_same(array(1, 2, 'c'), $got[6], 'b put right: next lands on the one after it');
+	pg_assert_same(array(0, 2, 'a'), $got[7], 'b put right: previous lands on the one before it');
+	pg_assert_same(array(1, 2, 'c'), $got[8], 'an old index past the end is kept at the last');
+	pg_assert_same(null, $got[9], 'nothing left');
+	pg_assert_same(array(2, 4, 'b'), $got[10]);
+	pg_assert_same(0, $got[11]);
+}
