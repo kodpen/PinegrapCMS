@@ -14,6 +14,7 @@ description: The Spacing box in a design without Bootstrap: margin and padding a
 - A side of a shorthand writes the four sides in its place (only that side changes); Alt writes the shorthand (`margin: 1rem`) in place of every side.
 - A side the style attribute holds (an inline value beats every rule) moves into the base rule, after its own declarations, in the same undo step (`moveInline()`).
 - Where a custom style is off (`_sdCustomStyleOff()`: a system widget, a shared component, a placement): the style attribute holds one value for every size; no size chooser.
+- One change over the selection is `PGSpacingCss.change()`, a side of one element `readEl()`: the box and the canvas bands (`designer-canvas-bands-custom.md`) share them.
 
 ## Which values?
 - Any CSS length, `auto` on margins ("oto" read too), `var(--…)`, `calc()`, `min()`, `max()`, `clamp()`; a bare number is px (`0` stays `0`). Refused: `;`, `{`, `}`, a word, several values, auto or a negative value on padding.
@@ -23,4 +24,4 @@ description: The Spacing box in a design without Bootstrap: margin and padding a
 - Its length as written ("24px", "1.5rem"), accent when set at the chosen size, grey when inherited. With one element, the canvas at the chosen size and a px or rem value, a side whose drawn length differs (a rule of the design's stylesheet wins) is grey with "Set by the design's stylesheet".
 
 ## Where is it tested?
-- `tests/designer_spacing_css_test.php`: every side at every size written and read back, the cascade, shorthands, values and refusals, the moved inline value, the style attribute, the steps, the wiring. Not unit-tested: the drawing, drag and the stylesheet check in a browser.
+- `tests/designer_spacing_css_test.php`: every side at every size written and read back, the cascade, shorthands, values and refusals, the moved inline value, the style attribute, the steps, a change over elements, the wiring. Not unit-tested: the drawing, drag and the stylesheet check in a browser.
