@@ -1951,7 +1951,45 @@
             html += '<button type="button" class="sd-ai-qa sd-ai-qa-wide" data-act="site-build"><span class="bi bi-stars" aria-hidden="true"></span><span class="sd-ai-qa-txt">' + esc(t('start_site')) + '</span><small>' + esc(t('start_site_small')) + '</small></button>';
         }
 
-        return html + '</div>';
+        return html + '</div>' + drawRecipes();
+    }
+
+    // The start's link "Recipes: how a good page is made" and, opened, the
+    // recipes of the guide (pg_design_ai_recipes()); a row writes into the
+    // box a sentence naming its recipe, which the assistant reads with
+    // read_recipe.
+    function drawRecipes() {
+        var list = ((cfg && cfg.recipes) || []);
+
+        if (!list.length) {
+            return '';
+        }
+
+        var html = '<button type="button" class="sd-ai-recipes-link" data-act="recipes" aria-expanded="' + (state.recipesOpen ? 'true' : 'false') + '" aria-controls="sd-ai-recipes">' +
+            '<span class="bi bi-journal-text" aria-hidden="true"></span>' + esc(t('recipes_link')) + '</button>';
+
+        if (state.recipesOpen) {
+            html += '<div class="sd-ai-qas sd-ai-qas-all" id="sd-ai-recipes">';
+
+            list.forEach(function (r) {
+                html += '<button type="button" class="sd-ai-qa" data-recipe="' + esc(r.name) + '"><span class="bi bi-journal-text" aria-hidden="true"></span><span class="sd-ai-qa-txt">' + esc(r.title) + '</span></button>';
+            });
+
+            html += '</div>';
+        }
+
+        return html;
+    }
+
+    function useRecipe(name) {
+        ((cfg && cfg.recipes) || []).forEach(function (r) {
+            if (r.name === name) {
+                el.input.value = t('recipe_use', { title: r.title }) + ' ';
+                el.form.classList.add('sd-ai-typed');
+                el.input.focus();
+                el.input.setSelectionRange(el.input.value.length, el.input.value.length);
+            }
+        });
     }
 
     function drawList() {
@@ -2483,6 +2521,13 @@
             return;
         }
 
+        var recipe = e.target.closest ? e.target.closest('[data-recipe]') : null;
+
+        if (recipe) {
+            useRecipe(recipe.getAttribute('data-recipe'));
+            return;
+        }
+
         var btn = e.target.closest ? e.target.closest('[data-act]') : null;
 
         if (!btn) {
@@ -2494,6 +2539,12 @@
 
         if (act === 'more-starts') {
             state.allStarts = true;
+            drawList();
+            return;
+        }
+
+        if (act === 'recipes') {
+            state.recipesOpen = !state.recipesOpen;
             drawList();
             return;
         }

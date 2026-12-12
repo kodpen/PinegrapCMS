@@ -201,6 +201,12 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
 
             break;
 
+        case 'read_recipe':
+            $line['kind'] = 'recipe';
+            $line['where'] = '';
+            $line['q'] = isset($result['recipe']) ? (string) $result['recipe'] : mb_substr(trim((string) ($args['name'] ?? '')), 0, 60);
+            break;
+
         case 'draw_picture':
             $line['kind'] = 'picture';
             $line['q'] = isset($result['picture']['width']) ? (int) $result['picture']['width'] . ' × ' . (int) $result['picture']['height'] : '';
@@ -483,6 +489,7 @@ function pg_design_ai_work_line_text($line)
         'find'     => 'searched for "' . (string) ($line['q'] ?? '') . '"',
         'proposed' => 'proposed ' . (int) ($line['n'] ?? 0) . ' changes',
         'console'  => 'read the Console (' . (int) ($line['n'] ?? 0) . ' errors)',
+        'recipe'   => 'read the recipe ' . (string) ($line['q'] ?? ''),
         'console_run' => 'ran "' . (string) ($line['q'] ?? '') . '" in the Console (' . (int) ($line['n'] ?? 0) . ' errors)',
     );
     $kind = (string) ($line['kind'] ?? '');
@@ -931,6 +938,10 @@ function pg_design_ai_work_present($lines)
                     $refused = ($how === 'no') ? lang('Not allowed') : (($how === 'timeout') ? lang('No answer') : $refused);
                 }
 
+                break;
+
+            case 'recipe':
+                $what = lang(array('string' => 'Read the recipe “{var:1}”', 'vars' => function_exists('pg_design_ai_recipe_title') ? pg_design_ai_recipe_title((string) ($line['q'] ?? '')) : (string) ($line['q'] ?? '')));
                 break;
 
             case 'picture':

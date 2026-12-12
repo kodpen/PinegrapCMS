@@ -102,7 +102,7 @@ function pg_mcp_resource_kinds() {
 			'route'        => 'guide.read',
 			'name'         => 'guide_topic',
 			'title'        => 'Guide topic',
-			'description'  => 'One topic of the guide for AI agents, in Markdown. topic is an id from pinegrap://guide, such as start.'
+			'description'  => 'One topic of the guide for AI agents, in Markdown. topic is an id from pinegrap://guide, such as start, or a recipe such as designer/hero.'
 		)
 
 	);
@@ -110,12 +110,19 @@ function pg_mcp_resource_kinds() {
 }
 
 // What a template variable takes: an id is a positive whole number written
-// without leading zeros, a type or a topic a lowercase word. A value must be written
-// out exactly so: nothing is percent-decoded, so %35 is not 5 and %2F is no
-// slash, and one uri always names one record.
+// without leading zeros, a type a lowercase word, a topic a lowercase word or
+// a sub-topic (designer/hero). A value must be written out exactly so:
+// nothing is percent-decoded, so %35 is not 5 and %2F is no slash, and one
+// uri always names one record.
 function pg_mcp_resource_variable_pattern($name) {
 
-	return (($name === 'type') || ($name === 'topic')) ? '[a-z][a-z_]{0,31}' : '[1-9][0-9]{0,17}';
+	if ($name === 'topic') {
+
+		return '[a-z][a-z_]{0,31}(?:/[a-z][a-z-]{0,31})?';
+
+	}
+
+	return ($name === 'type') ? '[a-z][a-z_]{0,31}' : '[1-9][0-9]{0,17}';
 
 }
 

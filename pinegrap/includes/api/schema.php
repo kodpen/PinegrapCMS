@@ -96,7 +96,7 @@ function api_schema() {
 			'summary' => 'Read the guide for AI agents',
 			'description' => 'How to work on this site, in Markdown: without topic the list of topics, with topic one topic, with section one of its sections. start is the opening topic; each area\'s topic covers the work in that area. topics lists the ids open to this caller; digest changes whenever text does.',
 			'params'  => array(
-				array('name' => 'topic',   'in' => 'query', 'type' => 'string', 'max_length' => 32, 'description' => 'A topic id from topics, such as start.'),
+				array('name' => 'topic',   'in' => 'query', 'type' => 'string', 'max_length' => 32, 'description' => 'A topic id from topics, such as start, or a recipe of the topic list, such as designer/hero.'),
 				array('name' => 'section', 'in' => 'query', 'type' => 'string', 'max_length' => 32, 'description' => 'A section id of that topic, the part after # in its headings.')
 			)
 		),

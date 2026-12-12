@@ -46,7 +46,7 @@ $agent_guide_param = function ($name) {
 $agent_guide_topic = defined('PG_AGENT_GUIDE_LIST') ? '' : $agent_guide_param('topic');
 $agent_guide_section = defined('PG_AGENT_GUIDE_LIST') ? '' : $agent_guide_param('section');
 
-if ((($agent_guide_topic !== '') && !preg_match('/^[a-z][a-z_]{0,31}$/', $agent_guide_topic))
+if ((($agent_guide_topic !== '') && !pg_agent_guide_id_valid($agent_guide_topic))
 	|| (($agent_guide_section !== '') && !preg_match('/^[a-z_]{1,64}$/', $agent_guide_section))
 ) {
 	$agent_guide_refuse(400, lang('The topic or section name is not valid.'));

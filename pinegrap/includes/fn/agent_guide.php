@@ -49,6 +49,8 @@ function pg_agent_guide_sizes() {
 //            [a-z_], 'heading' => text, 'lines' => list). A line is text, or
 //            array('text' => ..., 'module' => ...) for a line kept only while
 //            that module is on. A topic whose file is not there is not listed.
+//            The file may also declare pg_agent_guide_<id>_subtopics(): its
+//            sub-topics, read as <id>/<name> (pg_agent_guide_subtopics()).
 function pg_agent_guide_registry() {
 
 	$topics = array(
@@ -249,9 +251,96 @@ function pg_agent_guide_topic_of_route($registry, $listed, $route_id) {
 
 }
 
-// A topic's sections as its builder declares them, or null when its file is
-// not there. Each builder is loaded once, on first use.
+// A topic id split into the topic and its sub-topic's name: designer/hero
+// is array('designer', 'hero'), start is array('start', '').
+function pg_agent_guide_split($id) {
+
+	$parts = explode('/', (string)$id, 2);
+
+	return array($parts[0], isset($parts[1]) ? $parts[1] : '');
+
+}
+
+// Whether $id is written as a topic or a sub-topic id: a lowercase word, or
+// one, a slash and a name of lowercase letters and hyphens.
+function pg_agent_guide_id_valid($id) {
+
+	return preg_match('#^[a-z][a-z_]{0,31}(?:/[a-z][a-z-]{0,31})?\z#', (string)$id) === 1;
+
+}
+
+// A topic's sub-topics, as its builder file declares them in
+// pg_agent_guide_<id>_subtopics() (name => title, when, builder): keyed by
+// their full id <id>/<name>, in the declared order. Each builder function
+// returns the sub-topic's sections as a topic's builder does. array() for a
+// topic with none.
+function pg_agent_guide_subtopics($registry, $id) {
+
+	if (!isset($registry[$id]) || !is_file($registry[$id]['file'])) {
+
+		return array();
+
+	}
+
+	require_once($registry[$id]['file']);
+
+	$declare = 'pg_agent_guide_' . $id . '_subtopics';
+
+	if (!function_exists($declare)) {
+
+		return array();
+
+	}
+
+	$subtopics = array();
+
+	foreach ((array)call_user_func($declare) as $name => $subtopic) {
+
+		$subtopics[$id . '/' . $name] = $subtopic;
+
+	}
+
+	return $subtopics;
+
+}
+
+// The title and when of a topic or a sub-topic, or null when there is none.
+function pg_agent_guide_about($registry, $id) {
+
+	list($topic, $name) = pg_agent_guide_split($id);
+
+	if ($name === '') {
+
+		return isset($registry[$topic]) ? array('title' => $registry[$topic]['title'], 'when' => $registry[$topic]['when']) : null;
+
+	}
+
+	$subtopics = pg_agent_guide_subtopics($registry, $topic);
+
+	return isset($subtopics[$id]) ? array('title' => $subtopics[$id]['title'], 'when' => $subtopics[$id]['when']) : null;
+
+}
+
+// A topic's or a sub-topic's sections as its builder declares them, or null
+// when its file or its builder is not there. Each builder file is loaded
+// once, on first use.
 function pg_agent_guide_sections($registry, $id) {
+
+	list($topic, $name) = pg_agent_guide_split($id);
+
+	if ($name !== '') {
+
+		$subtopics = pg_agent_guide_subtopics($registry, $topic);
+
+		if (!isset($subtopics[$id]) || !function_exists($subtopics[$id]['builder'])) {
+
+			return null;
+
+		}
+
+		return call_user_func($subtopics[$id]['builder']);
+
+	}
 
 	if (!isset($registry[$id]) || !is_file($registry[$id]['file'])) {
 
@@ -437,14 +526,17 @@ function pg_agent_guide_topic_text($registry, $id, $modules, $section_id = '', $
 
 	}
 
-	$head = ($section_id === '') ? '# ' . $registry[$id]['title'] . "\n" . $registry[$id]['when'] . "\n\n" : '';
+	$about = pg_agent_guide_about($registry, $id);
+
+	$head = ($section_id === '') ? '# ' . $about['title'] . "\n" . $about['when'] . "\n\n" : '';
 
 	return $head . implode("\n", $parts);
 
 }
 
 // The topic list as Markdown: a line each with the id to ask for, the title
-// and when to read it.
+// and when to read it, and under a topic a line for each of its sub-topics
+// with its id and title.
 function pg_agent_guide_list_text($registry, $listed) {
 
 	$text = "# Guide topics\nRead start first, then an area's topic before the first work in it.\n\n";
@@ -452,6 +544,12 @@ function pg_agent_guide_list_text($registry, $listed) {
 	foreach ($listed as $id) {
 
 		$text .= '- ' . $id . ': ' . $registry[$id]['title'] . '. ' . $registry[$id]['when'] . "\n";
+
+		foreach (pg_agent_guide_subtopics($registry, $id) as $sub_id => $subtopic) {
+
+			$text .= '  - ' . $sub_id . ': ' . $subtopic['title'] . ".\n";
+
+		}
 
 	}
 
@@ -470,7 +568,8 @@ function pg_agent_guide_digest($text) {
 // What a door answers: the list without $topic, a topic, or one section.
 // array('status' => 200, 'body' => ...) or array('status' => 404, 'what' =>
 // 'topic' or 'section') for a topic that is not listed or a section it does
-// not have. A topic's text is the one a caller holding $route_ids reads
+// not have. A sub-topic (designer/hero) is open to whoever its topic is
+// listed to. A topic's text is the one a caller holding $route_ids reads
 // (null: every tool, as the panel's page gives it).
 function pg_agent_guide_answer($registry, $listed, $modules, $topic = '', $section = '', $route_ids = null) {
 
@@ -480,11 +579,13 @@ function pg_agent_guide_answer($registry, $listed, $modules, $topic = '', $secti
 
 	} else {
 
-		$text = in_array($topic, $listed, true) ? pg_agent_guide_topic_text($registry, $topic, $modules, $section, $route_ids) : null;
+		$open = in_array(pg_agent_guide_split($topic)[0], $listed, true) && (pg_agent_guide_about($registry, $topic) !== null);
+
+		$text = $open ? pg_agent_guide_topic_text($registry, $topic, $modules, $section, $route_ids) : null;
 
 		if ($text === null) {
 
-			return array('status' => 404, 'what' => (($section !== '') && in_array($topic, $listed, true)) ? 'section' : 'topic');
+			return array('status' => 404, 'what' => (($section !== '') && $open) ? 'section' : 'topic');
 
 		}
 
