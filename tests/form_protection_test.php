@@ -337,6 +337,8 @@ function test_form_protection_captcha_section_added()
 	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$ensure = strpos($widgets, "pg_cf_ensure_section(\$tree_decoded, 'captcha');");
 	pg_assert_true(($ensure !== false) && ($ensure < strpos($widgets, 'pg_cf_apply_section_bindings($tree_decoded, $cf_sections);')), 'the form widget adds the section before filling it');
+	$register = strpos($widgets, "if (\$captcha !== '') pg_cf_ensure_section(\$tree, 'captcha');");
+	pg_assert_true(($register !== false) && ($register < strpos($widgets, "pg_cf_apply_section_bindings(\$tree, array(\n        'captcha'        => \$captcha,")), 'the sign-up widget adds it too');
 }
 
 // Only a visitor sent back for another fault gets the next form signed the
