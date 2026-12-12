@@ -930,6 +930,13 @@
                 remind.time.dispatchEvent(new Event('change'));
             }
 
+            // No due day, no time on it: left in the form, the time would be
+            // stored with no date and come back with the next day chosen.
+            if (!iso && (key === 'due') && remind && remind.time && remind.time.value) {
+                remind.time.value = '';
+                remind.time.dispatchEvent(new Event('change'));
+            }
+
             closePicker(true);
             saveValue(ctx, key, iso ? dayText(iso) : '');
         }

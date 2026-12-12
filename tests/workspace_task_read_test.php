@@ -742,3 +742,42 @@ console.log(JSON.stringify({ same: same, changed: changed }));');
 	pg_assert_true($result['changed']['stopped'], 'Esc on a title being changed stays in the page');
 	pg_assert_same('Stored', $result['changed']['value'], 'and puts the stored title back');
 }
+
+// The due date emptied ("Clear", "No date"): its time is emptied with it, so
+// the store keeps no due time without a date and a day chosen later does
+// not bring the old time back.
+function test_workspace_task_read_no_due_date_no_due_time()
+{
+	$parts = '';
+
+	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'pickDate') as $name) {
+		$parts .= workspace_task_read_test_function($name);
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var saved = [];
+function closePicker() {}
+function saveValue(ctx, key) { saved.push(key); }
+var due = new El("input"); var start = new El("input"); var remindTime = new El("input");
+due.value = "2026-01-05"; start.value = "2026-01-02"; remindTime.value = "14:00";
+var ctx = { h: h, drawer: { fields: { due: due, start: start, remind: { time: remindTime } } } };
+var box = new El("div");
+pickDate(ctx, box, "start");
+all(box, function (node) { return /\bws-tr-quick-chip\b/.test(node.className); })[3].dispatchEvent(new Event("click"));
+var afterStart = remindTime.value;
+box = new El("div");
+pickDate(ctx, box, "due");
+all(box, function (node) { return /\bws-tr-quick-chip\b/.test(node.className); })[3].dispatchEvent(new Event("click"));
+console.log(JSON.stringify({ afterStart: afterStart, due: due.value, time: remindTime.value, saved: saved }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same('14:00', $result['afterStart'], 'Starts emptied leaves the due time alone');
+	pg_assert_same('', $result['due'], '"No date" empties Due');
+	pg_assert_same('', $result['time'], 'and the due time with it');
+	pg_assert_same(array('start', 'due'), $result['saved'], 'each press saves once');
+}
+
