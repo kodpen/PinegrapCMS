@@ -28,12 +28,13 @@ module: importers
 
 ## What does the report keep?
 - Counts per writer kind; skipped and failed lines with reason up to 2000 (`PG_IMPORT_REPORT_LINES`), the rest as `more`. Made rows are not listed unless the writer gave a note.
+- A run's lines live in its cursor file until it finishes; a run stopped by Undo or ended by a lost upload saves them to the row (`pg_import_stopped_report()`). Before #15156 they were lost.
 
 ## How does undo work?
 - Open for 30 days after `finished_at` (`pg_import_undo_open()`), at once for a stopped run; a running one is stopped first. Rows are removed newest first, 8 s per request. An unwrite answering `array('kept' => name)` keeps its row; its `import_items` row goes, the report gets a Kept line. A kind without an unwrite keeps its rows and the run its status, so Undo can finish later.
 - The job sweeps `import_items` of imports finished over 30 days ago (5000 a tick) and their source file; the `imports` row stays. Never-started uploads: `import-screen.md`.
 
 ## How is the kind told?
-- `pg_import_detect_kind()` (pure), first 8 KB: RSS with `wordpress.org/export/`; CSV header `handle` + `body (html)`, or name columns + `accepts (email) marketing` → shopify; `id`, `type`, `sku`, `regular price` → woocommerce; the others and the order: `import-sources.md`. A kind with no reader file is refused on upload.
+- `pg_import_detect_kind()` (pure) on the first 8 KB, in the order `import-sources.md` gives; a kind with no reader file is refused on upload.
 
 Tests: `tests/import_framework_test.php`.

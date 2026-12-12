@@ -307,6 +307,8 @@ function pg_import_wp_site($file)
     $site = array('key' => 'wp', 'ns' => PG_IMPORT_WP_NS . '1.2/', 'authors' => array(), 'zone' => '');
     $reader = pg_import_wp_reader($file);
     $channel_host = '';
+    $site_url = '';
+    $blog_url = '';
 
     if ($reader === null) {
         return $site;
@@ -339,11 +341,9 @@ function pg_import_wp_site($file)
         }
 
         if ($reader->localName === 'base_site_url') {
-            $host = strtolower((string) parse_url(trim($reader->readString()), PHP_URL_HOST));
-
-            if ($host !== '') {
-                $site['key'] = preg_replace('/^www\./', '', $host);
-            }
+            $site_url = trim($reader->readString());
+        } elseif ($reader->localName === 'base_blog_url') {
+            $blog_url = trim($reader->readString());
         } elseif ($reader->localName === 'author') {
             $node = @simplexml_load_string($reader->readOuterXml(), 'SimpleXMLElement', LIBXML_NONET | LIBXML_NOCDATA);
 
@@ -366,11 +366,53 @@ function pg_import_wp_site($file)
 
     $reader->close();
 
+    $key = pg_import_wp_site_key($site_url, $blog_url);
+
+    if ($key !== '') {
+        $site['key'] = $key;
+    }
+
     if (($site['key'] === 'wp') && ($channel_host !== '')) {
         $site['key'] = $channel_host;
     }
 
     return $site;
+}
+
+/**
+ * The source key prefix of an export: the host of base_site_url, www.
+ * dropped. A subsite of a multisite network exports the network's address
+ * there and its own in base_blog_url; its posts are numbered from 1 as every
+ * subsite's are, so it is keyed by its own host and path, or two subsites'
+ * posts would share keys and the second import would skip them as imported
+ * already. '' without a base_site_url address. Pure.
+ *
+ * @param string $site_url base_site_url
+ * @param string $blog_url base_blog_url
+ * @return string
+ */
+function pg_import_wp_site_key($site_url, $blog_url)
+{
+    $place = function ($url) {
+        $parts = parse_url(trim((string) $url));
+        $host = is_array($parts) ? preg_replace('/^www\./', '', strtolower((string) ($parts['host'] ?? ''))) : '';
+
+        return ($host === '') ? array('', '') : array($host, trim((string) ($parts['path'] ?? ''), '/'));
+    };
+
+    list($site_host, $site_path) = $place($site_url);
+    list($blog_host, $blog_path) = $place($blog_url);
+
+    // Without base_site_url (Squarespace) the channel's link keys it.
+    if ($site_host === '') {
+        return '';
+    }
+
+    if (($blog_host !== '') && (($blog_host !== $site_host) || ($blog_path !== $site_path))) {
+        return mb_substr($blog_host . (($blog_path !== '') ? '/' . $blog_path : ''), 0, 120);
+    }
+
+    return $site_host;
 }
 
 /**

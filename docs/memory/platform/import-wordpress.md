@@ -5,7 +5,7 @@ description: WordPress WXR reader of the import framework: streaming walk, what 
 
 ## How is a WXR file read?
 - `includes/import/wordpress.php`, the reader contract of `import-framework.md`. `XMLReader` walks `<item>` elements one at a time; each item's outer XML is read inside a wrapper that declares the namespaces again and parsed with SimpleXML. The whole file is never in memory.
-- The head before the first item gives the old site's host (`base_site_url`, else the channel `<link>` as Squarespace has no other, `www.` dropped) as the source key prefix, the export namespace (WXR 1.0, 1.1 and 1.2 are in use) and the authors by login (`pg_import_wp_site()`).
+- The head before the first item gives the old site's host (`base_site_url`, else the channel `<link>` as Squarespace has no other, `www.` dropped) as the source key prefix (`pg_import_wp_site_key()`); a multisite subsite (`base_blog_url` differs) by its own host and path, as every subsite numbers posts from 1 (#15156), the export namespace (WXR 1.0, 1.1 and 1.2 are in use) and the authors by login (`pg_import_wp_site()`).
 - `pg_import_wp_reader()` opens the file with `LIBXML_NONET`, never `LIBXML_NOENT`; it leaves libxml's entity loader alone (#10528).
 
 ## What does each item become?
@@ -23,13 +23,13 @@ description: WordPress WXR reader of the import framework: streaming walk, what 
 
 ## How are dates, shortcodes and paragraphs read?
 - `pg_import_wp_time()`: the GMT date when it is a date (drafts carry 0000-00-00), else the local date in the given zone, unknown zone as UTC.
-- `pg_import_wp_shortcodes()`, a fixed list: caption keeps what it wraps, embed becomes a link to its address (only http and https), gallery is removed (its pictures are the attachments); every other shortcode stays as text.
+- `pg_import_wp_shortcodes()`: caption keeps what it wraps, embed becomes a link (http/https only), gallery goes (its pictures are attachments); others stay as text.
 - `pg_import_wp_autop()`: classic editor text (no `<p>` and no `<!-- wp:` block mark) gets paragraphs and line breaks as WordPress shows it; block editor HTML stays as it is, also with no paragraph block (#13340). The writer still passes the body through `pg_sanitize_rich_text()`.
 
 ## How does the cursor resume?
-- The cursor is the number of items read plus the comments of the last item not yet handed out. Within one request the reader stays open; a later request opens the file again and skips that many items.
+- The cursor: items read plus the last item's comments not yet handed out. The reader stays open within a request; a later one reopens the file and skips that many items.
 
 ## Which mapping rows does it ask for?
-- The form posts become records of (required), its fields for title (required), body, summary, date, featured image, categories and tags, the folders for pages and files, and how authors come in.
+- The form (required), its fields for title (required), body, summary, date, featured image, categories and tags, the page and file folders, and authors.
 
 Tests: `tests/import_wordpress_test.php` on `tests/fixtures/import/wordpress.xml`, `tests/import_user_test.php`.
