@@ -8705,8 +8705,6 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-site { margin: 8px 4px 0; }
 .sd-ai-site > .sd-ai-ask { margin-top: 0; }
 .sd-ai-site-wait { display: flex; align-items: center; gap: 8px; padding: 9px 11px; font-size: 12px; color: var(--sd-label); }
-.sd-sr.sd-sr-in { position: static; transform: none; width: auto; box-shadow: none; flex-wrap: wrap; }
-.sd-sr.sd-sr-in .sd-sr-acts { flex-basis: 100%; justify-content: flex-end; }
 
 /* A refusal in the conversation. */
 .sd-ai-note {
@@ -10800,6 +10798,9 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
     .sd-sr-acts { flex-basis: 100%; justify-content: flex-end; }
 }
 @media (prefers-reduced-motion: reduce) { .sd-sr-bar > span { transition: none; } }
+/* The Assistant tab's run: the line in the tab's flow (.sd-ai-site). */
+.sd-sr.sd-sr-in { position: static; transform: none; width: auto; box-shadow: none; flex-wrap: wrap; }
+.sd-sr.sd-sr-in .sd-sr-acts { flex-basis: 100%; justify-content: flex-end; }
 
 /* The Options panel's secondary buttons ("Add layer", "Play on the canvas",
    "Edit the curve") and its help lines on the chrome's tokens: the chrome is

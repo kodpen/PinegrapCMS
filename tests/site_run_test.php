@@ -170,7 +170,8 @@ JS
 
 /**
  * The Assistant tab's run: the plan is handed over (one waiting in the
- * browser stays), the line stands in the tab's place, a second start while
+ * browser stays), the line stands in the tab's place while the host gives
+ * one and moves on place(), a second start while
  * one runs is refused, and a start after the end takes the old line away.
  */
 function test_site_run_from_the_tab()
@@ -198,14 +199,22 @@ var host = {
 	zoom: function () {},
 	el: function (tag, cls, text) { var e = new El(tag, cls); if (text) e.textContent = text; return e; },
 	announce: function () {},
-	where: function () { return slot; }
+	where: function () { return inTab ? slot : null; }
 };
+var inTab = true;
 store.pg_site_plan = '{"pages":[{"name":"Other"}]}';
 var plan = { brief: { name: 'Fish' }, pages: [{ name: 'Home', address: 'home', purpose: 'Welcome.', sections: ['Hero'], menu: 'main' }] };
 var first = part.start(host, plan);
 var second = part.start(host, plan);
 setTimeout(function () {
 	var running = { inSlot: slot.children.length === 1 && slot.children[0].className === 'sd-sr sd-sr-in', body: document.body.children.length };
+	var line = slot.children[0];
+	inTab = false;
+	part.place();
+	running.moved = line.parentNode === document.body && line.className === 'sd-sr';
+	inTab = true;
+	part.place();
+	running.back = line.parentNode === slot && line.className === 'sd-sr sd-sr-in';
 	gate({ ok: true, boxes: 1 });
 	setTimeout(function () {
 		var ended = slot.children[0];
@@ -224,7 +233,7 @@ JS
 	}
 
 	pg_assert_true($out['first'] && !$out['second'], 'started once; a second start while it runs is refused');
-	pg_assert_same(array('inSlot' => true, 'body' => 0), $out['running'], 'the line stands in the tab, not at the foot of the screen');
+	pg_assert_same(array('inSlot' => true, 'body' => 0, 'moved' => true, 'back' => true), $out['running'], 'the line stands in the tab while it is in sight, else at the foot of the screen');
 	pg_assert_true($out['endedIn'], 'the end line stays in the tab');
 	pg_assert_true($out['third'] && $out['oldGone'], 'a new start after the end takes the old line away');
 	pg_assert_same('{"pages":[{"name":"Other"}]}', $out['kept'], 'a plan waiting in the browser is not taken');

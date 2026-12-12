@@ -59,6 +59,9 @@ function test_designer_ai_site_build_editor()
 	pg_assert_contains("host.pages = function () { return _sdSketchData().pages.filter(function (p) { return ids[p.id]; }); };", $core, 'the run makes the new frames only');
 	pg_assert_contains("_sdPartCall('siterun', 'start', [host, plan])", $core, 'the plan handed over');
 
+	pg_assert_contains("host.where = function () { return (where && !_sdProto.open && _sdAiTabShown()) ? where : null; };", $core, 'in the tab while it is in sight');
+	pg_assert_same(3, substr_count($core, "\n        _sdSiteRunPlace();\n"), 'the line moves when the Prototype view opens or closes and when the column\'s tab changes');
+
 	$run = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_siterun.js');
 	pg_assert_contains("var where = (typeof host.where === 'function') ? host.where() : null;", $run, 'the line where the host says');
 }

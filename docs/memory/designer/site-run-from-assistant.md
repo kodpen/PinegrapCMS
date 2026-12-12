@@ -19,11 +19,12 @@ module: site_plan
 - The theme is not changed: the design keeps its own. Nothing is saved, as after the New design window's run.
 
 ## Where are the line and Stop?
-- In the tab's `.sd-ai-site`, between the scope's line and the conversation: the run's card with class `sd-sr-in` (in the flow, not fixed). Its words and buttons are the run's (`site-run.md`): Stop, "Go on", "Try again", "Got it", "Close".
+- In the tab's `.sd-ai-site`, between the scope's line and the conversation, while the tab is in sight: the run's card with class `sd-sr-in` (in the flow, not fixed). Its words and buttons are the run's (`site-run.md`): Stop, "Go on", "Try again", "Got it", "Close".
+- The run draws in the Prototype view, which covers both side columns: there, or with another tab or a closed column drawer (390 px), the line stands at the foot of the screen as the New design window's does. `host.where()` decides at each draw; `_sdProtoOpen()`, `_sdProtoClose()` and `_sdRcolShow()` call `siterun.place()` to move it at once.
 - While a run goes the row does nothing more; a new start after the end takes the old line away. The box is emptied once the run starts.
 
 ## Tests and what was not checked?
 - `tests/site_plan_test.php` (`test_site_plan_input_from_text`), `tests/site_run_test.php` (`test_site_run_from_the_tab`), `tests/designer_ai_site_build_test.php` (the wiring).
-- Not run against a live Pinegrap AI.
+- Sandbox (#15251) at 1440 and 390 px with the browser answering `site_plan` and `sketch_ai`: the row, the empty box's note, the question, planning, the line at the foot in the Prototype view and in the tab after "Design", the refusal with "Try again" / "Close". Not run against a live Pinegrap AI.
 
 Related: docs/memory/designer/site-run.md, docs/memory/designer/site-plan-request.md, docs/memory/plans/studio-assistant.md

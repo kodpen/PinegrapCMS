@@ -29803,6 +29803,7 @@ const StyleDesigner = (function () {
         _sdRailSyncRight();
         if (key === 'assistant' && !aiWas) _sdAiRun(function (ai) { ai.shown(); });
         else if (key !== 'assistant' && aiWas && _sdPartLoaded('ai') && window.PgDesignerAI) window.PgDesignerAI.hidden();
+        _sdSiteRunPlace();
     }
 
     // The line under the Options search box that says nothing matched; made
@@ -84748,6 +84749,7 @@ const StyleDesigner = (function () {
         _sdProtoCommentsTell();
         _sdProtoLoad();
         _sdProto.ui.viewport.focus({ preventScroll: true });
+        _sdSiteRunPlace();
     }
 
     function _sdProtoClose() {
@@ -84777,6 +84779,7 @@ const StyleDesigner = (function () {
         _sdCanvasBarMode(false);
         var btn = document.getElementById('sd-vb-design');
         if (btn) btn.focus();
+        _sdSiteRunPlace();
     }
 
     // What the view lies over (the page's frame, the empty page's starts)
@@ -86259,7 +86262,10 @@ const StyleDesigner = (function () {
                 _sdSketchChanged(false);
                 var host = _sdSiteRunHost();
                 host.pages = function () { return _sdSketchData().pages.filter(function (p) { return ids[p.id]; }); };
-                host.where = function () { return where || null; };
+                // In the tab while it is in sight; at the foot of the
+                // screen while the Prototype view (which the run draws in)
+                // or another tab covers it.
+                host.where = function () { return (where && !_sdProto.open && _sdAiTabShown()) ? where : null; };
                 _sdPartCall('siterun', 'start', [host, plan]).then(function (started) {
                     resolve(started ? { ok: true } : { ok: false, message: '' });
                 }, function (e) {
@@ -86273,6 +86279,12 @@ const StyleDesigner = (function () {
             // The map is read first: the new frames go right of its frames.
             _sdProto.afterDraw = { seq: _sdProto.seq, run: go };
         });
+    }
+
+    // The run's line moves where its host says, once the view or the
+    // right column's tab changed.
+    function _sdSiteRunPlace() {
+        if (_sdPartApis.siterun && typeof _sdPartApis.siterun.place === 'function') _sdPartApis.siterun.place();
     }
 
     // What the part 'siterun' drives: the sketch pages, the hosts of

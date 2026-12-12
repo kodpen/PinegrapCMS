@@ -320,9 +320,17 @@ StyleDesigner.definePart('siterun', function (K) {
         card.appendChild(acts);
     }
 
+    // The line moved where the host now says (the core calls it when the
+    // view or the right column's tab changed); its words stay.
+    function place() {
+        if (!run || !card || !card.parentNode || typeof host.where !== 'function') return;
+        draw();
+    }
+
     return {
         start: start,
         stop: stop,
+        place: place,
         running: function () { return !!(run && !run.end); },
         pure: { words: words, menus: menus, pair: pair, stepOf: stepOf, percent: percent }
     };
