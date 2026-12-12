@@ -184,3 +184,40 @@ function erp_accountant_access_problem_html($problem, $holder)
 
     return h(lang('Enter a valid e-mail address.'));
 }
+
+/**
+ * Whether a user's first screen after the sign-in is the Accountant screen
+ * instead of the dashboard: a user (role 3) whose only panel right is the
+ * ERP's read-only one, the account an invitation creates. A right that is
+ * switched off may be stored as false, 0, '' or 'no'.
+ *
+ * @param array|null $user          role and the rights, as validate_user() gives them
+ * @param bool       $other_access  edit rights on folders, a walk-in desk or ad regions
+ * @param bool       $erp_enabled   the ERP module is switched on
+ * @return bool
+ */
+function erp_accountant_access_lands_on_screen($user, $other_access, $erp_enabled)
+{
+    if (!is_array($user) || !$erp_enabled || $other_access || !is_numeric($user['role'] ?? null) || ((int) $user['role'] !== 3)) {
+        return false;
+    }
+
+    $on = function ($value) {
+        return ($value === true) || ($value === 1) || ($value === '1') || ($value === 'yes');
+    };
+
+    if (!$on($user['manage_erp'] ?? 0) || !$on($user['manage_erp_readonly'] ?? 0)) {
+        return false;
+    }
+
+    $other_rights = array('manage_calendars', 'manage_forms', 'manage_visitors', 'manage_contacts', 'manage_emails',
+        'manage_ecommerce', 'manage_ecommerce_reports', 'manage_workspace', 'manage_packing');
+
+    foreach ($other_rights as $right) {
+        if ($on($user[$right] ?? 0)) {
+            return false;
+        }
+    }
+
+    return true;
+}

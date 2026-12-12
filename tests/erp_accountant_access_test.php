@@ -96,3 +96,23 @@ function test_erp_accountant_access_problem_html()
 	pg_assert_contains('a&lt;b', $html);
 	pg_assert_false(strpos(erp_accountant_access_problem_html('email_invalid', null), '<a') !== false, 'no link');
 }
+
+// The first screen after the sign-in: a user (role 3) whose only panel right
+// is the ERP's read-only one lands on the Accountant screen; everybody else
+// keeps the dashboard.
+function test_erp_accountant_access_lands_on_screen()
+{
+	$accountant = array('role' => 3, 'manage_erp' => 1, 'manage_erp_readonly' => 1);
+
+	pg_assert_true(erp_accountant_access_lands_on_screen($accountant, false, true), 'read-only accountant');
+	pg_assert_true(erp_accountant_access_lands_on_screen($accountant + array('manage_calendars' => false, 'manage_forms' => 'no', 'manage_workspace' => 0), false, true), 'other rights switched off');
+	pg_assert_false(erp_accountant_access_lands_on_screen($accountant, false, false), 'ERP switched off');
+	pg_assert_false(erp_accountant_access_lands_on_screen($accountant, true, true), 'edit rights on folders, a desk or ad regions');
+	pg_assert_false(erp_accountant_access_lands_on_screen(array('role' => 0, 'manage_erp' => 1, 'manage_erp_readonly' => 1), false, true), 'owner');
+	pg_assert_false(erp_accountant_access_lands_on_screen(array('role' => '2', 'manage_erp' => 1, 'manage_erp_settings' => 1), false, true), 'manager with ERP rights');
+	pg_assert_false(erp_accountant_access_lands_on_screen(array('role' => 3, 'manage_erp' => 1), false, true), 'ERP user who may write');
+	pg_assert_false(erp_accountant_access_lands_on_screen(array('role' => 3, 'manage_contacts' => true, 'manage_ecommerce' => 'yes'), false, true), 'role 3 user with other rights');
+	pg_assert_false(erp_accountant_access_lands_on_screen($accountant + array('manage_ecommerce' => 'yes'), false, true), 'accountant who also runs the store');
+	pg_assert_false(erp_accountant_access_lands_on_screen($accountant + array('manage_workspace' => '1'), false, true), 'accountant with the Workspace');
+	pg_assert_false(erp_accountant_access_lands_on_screen(null, false, true), 'no user');
+}
