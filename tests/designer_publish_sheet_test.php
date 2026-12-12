@@ -228,7 +228,7 @@ function test_designer_publish_sheet_save_feedback_wiring()
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('if (keys.length) _pgSetDraft(keys, false, hold, report);', $js, 'the drafts go on the site with the report');
 	pg_assert_contains('else saveAjax({ hold: hold, reportSaved: report, onError: function () { report(null); } });', $js, 'a plain save reports too');
-	pg_assert_contains("if (!(typeof opts.reportSaved === 'function' && opts.reportSaved(res.data)))", $js, 'the toast only when the sheet did not show the result');
+	pg_assert_contains("if (_redir || !(typeof opts.reportSaved === 'function' && opts.reportSaved(res.data)))", $js, 'the toast only when the sheet did not show the result');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains('data-sdp-act="done"', $screen, 'the Done button');
