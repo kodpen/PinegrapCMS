@@ -198,3 +198,19 @@ function test_experiment_sheet_move_runs_the_check()
 	pg_assert_contains('pg_page_is_draft(', $check, 'variants still drafts');
 	pg_assert_contains("status = 'running'", $check, 'one running experiment per page');
 }
+
+// A page in the Recycle Bin is parked as "pgbin_<id>_<name>": the live page
+// and a variant draft binned after the experiment ended are named without
+// that internal prefix.
+function test_api_experiment_present_binned_pages_named_without_prefix()
+{
+	$row = _test_api_experiment_row();
+	$row['page_name'] = 'pgbin_10_home';
+	$variants = _test_api_experiment_variants();
+	$variants['b']['page_name'] = 'pgbin_91_home-b';
+
+	$out = api_experiment_present($row, $variants);
+
+	pg_assert_same('home', $out['page_name'], 'the live page in the bin');
+	pg_assert_same('home-b', $out['variants'][1]['page_name'], 'the variant draft in the bin');
+}

@@ -9375,6 +9375,7 @@
     "The variables were not saved: the file manager holds another file named {var:1}.": "Değişkenler kaydedilmedi: dosya yöneticisinde {var:1} adında başka bir dosya var.",
     "The variant draft could not be made.": "Varyant taslağı oluşturulamadı.",
     "The variant draft has no design to publish.": "Varyant taslağında yayımlanacak bir tasarım yok.",
+    "The variant draft is in the Recycle Bin.": "Varyant taslağı Geri Dönüşüm Kutusu'nda.",
     "The variant draft was deleted.": "Varyant taslağı silinmiş.",
     "The variant is published on the live page and the experiment ended. The draft stays in Drafts.": "Varyant canlı sayfada yayımlandı ve deney bitti. Taslak, Taslaklar'da kalıyor.",
     "The variant {var:1} in this variant set already has these attribute options.": "Bu varyant setindeki {var:1} varyantı bu özellik seçeneklerine zaten sahip.",

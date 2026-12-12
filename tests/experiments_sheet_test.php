@@ -166,3 +166,13 @@ function test_experiment_live_page_label()
 	pg_assert_same('pgbin_12_about-us', pg_experiment_live_page_label('pgbin_12_about-us', 886), 'another row\'s prefix stays');
 	pg_assert_same('', pg_experiment_live_page_label(null, 886), 'a deleted page');
 }
+
+// A variant draft binned after its experiment ended: the sheet and the
+// results screen say so instead of printing its parked name.
+function test_experiment_page_binned()
+{
+	pg_assert_true(pg_experiment_page_binned('pgbin_91_home-b', 91), 'parked under its own id');
+	pg_assert_false(pg_experiment_page_binned('home-b', 91), 'a draft in Drafts');
+	pg_assert_false(pg_experiment_page_binned('pgbin_12_home-b', 91), 'another row\'s prefix');
+	pg_assert_false(pg_experiment_page_binned(null, 91), 'a deleted draft');
+}

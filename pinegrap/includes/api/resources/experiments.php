@@ -30,6 +30,16 @@ function api_experiment_time($unix) {
 
 }
 
+// A page's name as the panel tells it: a page in the Recycle Bin without the
+// "pgbin_<id>_" prefix it is parked under; null for a deleted page. Pure.
+function api_experiment_page_name($name, $page_id) {
+
+	$name = pg_experiment_live_page_label($name, (int)$page_id);
+
+	return ($name !== '') ? $name : null;
+
+}
+
 // An experiment row (with page_name) and its variants (key => id,
 // draft_page_id, variant_key, weight, page_name, views, goals). Pure.
 function api_experiment_present($row, $variants) {
@@ -55,7 +65,7 @@ function api_experiment_present($row, $variants) {
 			'key'           => (string)$key,
 			'control'       => (bool)$variant['control'],
 			'draft_page_id' => ((int)$variant['draft_page_id'] > 0) ? (int)$variant['draft_page_id'] : null,
-			'page_name'     => (isset($variant['page_name']) && ((string)$variant['page_name'] !== '')) ? (string)$variant['page_name'] : null,
+			'page_name'     => api_experiment_page_name($variant['page_name'] ?? null, $variant['draft_page_id']),
 			'weight'        => (int)$variant['weight'],
 			'views'         => (int)$variant['views'],
 			'goals'         => (int)$variant['goals'],
@@ -72,7 +82,7 @@ function api_experiment_present($row, $variants) {
 	return array(
 		'id'                => (int)$row['id'],
 		'page_id'           => (int)$row['page_id'],
-		'page_name'         => (isset($row['page_name']) && ((string)$row['page_name'] !== '')) ? (string)$row['page_name'] : null,
+		'page_name'         => api_experiment_page_name($row['page_name'] ?? null, $row['page_id']),
 		'name'              => (string)$row['name'],
 		'status'            => (string)$row['status'],
 		'goal_kind'         => (string)$row['goal_kind'],

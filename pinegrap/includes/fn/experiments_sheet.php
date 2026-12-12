@@ -294,6 +294,20 @@ function pg_experiment_live_page_label($name, $page_id)
 }
 
 /**
+ * Whether a page's name is the one the Recycle Bin parks it under
+ * ("pgbin_<id>_<name>"): a variant draft binned after its experiment ended
+ * is told as binned, not by that name. Pure.
+ *
+ * @param string|null $name
+ * @param int         $page_id
+ * @return bool
+ */
+function pg_experiment_page_binned($name, $page_id)
+{
+    return ((string) $name !== '') && (pg_experiment_live_page_label($name, $page_id) !== (string) $name);
+}
+
+/**
  * The open experiment (set up, running or paused) a draft page is a variant
  * of, with its live page; null when it is not held. Such a draft is neither
  * published nor binned until the experiment ends.

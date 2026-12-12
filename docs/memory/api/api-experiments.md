@@ -10,6 +10,7 @@ description: The experiments API resource (PX7, #6295; dry_run #8099): list, get
 ## What does an experiment carry?
 - `api_experiment_present()` (pure): the row, its page, goal (`goal_target` null when empty), ISO times, `winner_variant_id` (null for none), summed views/goals, and `variants[]` (`ExperimentVariant`): key, control, draft_page_id (null for the live page), weight, views, goals, rate, lift, p_value, significant, verdict (ahead/behind/more/even/none, null for the control; more with needed_views null while a version has no views or nothing converted), needed_views. Figures from `pg_experiment_results_rows()`, the same as `experiments.php`.
 - Variants and sums of a page of rows: two queries (`api_experiment_variants_for()`).
+- `page_name` of the live page and of a variant is the name without the Recycle Bin's `pgbin_<id>_` prefix (`api_experiment_page_name()`, #15110), null for a deleted page.
 
 ## How is a move made?
 - Each move route: `api_experiments_move_prepare()` (503 `service_unavailable` before the upgrade, 404, `pg_experiment_may_move()`, then `pg_experiment_sheet_move_check()`, the panel's own start checks: page on the site, variants still drafts, no other running; a refusal is 409 `experiment_state`, named in the route descriptions), then `api_dry_run_stop()`, then `api_experiments_move_commit()` through `pg_experiment_sheet_move()`, which runs the same check first. A rehearsal meets every refusal but one: a move another caller makes meanwhile (the status in the UPDATE's WHERE).

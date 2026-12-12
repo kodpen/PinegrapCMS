@@ -12,6 +12,7 @@ module: experiments_results
 - Per variant (`pg_experiment_results_rows()`, pure): views, conversions (held inside the views), rate, change against the live page (the variant without a draft is the control) and "Publish the winner". Above the table one sentence per variant (`pg_experiment_verdict_sentence()`).
 - The tables' heads (here and on the sheet) are `text-nowrap`: on a phone the `.pg-card-table` scrolls sideways at 40rem, and "Change against the live page" wrapped word by word into a four-line head row (#12745).
 - Start, pause, resume, end and publish post to `page_experiments.php` with `return=results`; the sheet does the change (all its checks) and goes back to `experiments.php?id=`.
+- A variant draft binned after the experiment ended reads "The variant draft is in the Recycle Bin." here and on the sheet, without its parked name or the sheet's Edit link (`pg_experiment_page_binned()`, #15110).
 - When the page left the site (Recycle Bin, deleted), the screen drops Start, publishing a variant and the sheet link and says "The page is in the Recycle Bin." instead of the `pgbin_` name; pause, end and keeping A still post to the sheet, which accepts them without a live page.
 
 ## How is a variant judged?

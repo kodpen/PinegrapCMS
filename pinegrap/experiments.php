@@ -168,9 +168,15 @@ if (!pg_experiment_sheet_ready()) {
             $colors[(int) $variant['id']] = $palette[$i % count($palette)];
             $i++;
 
-            $name = $variant['control']
-                ? h(lang('The live page'))
-                : (((string) ($variant['page_name'] ?? '') !== '') ? h($variant['page_name']) : '<span class="fg-danger">' . h(lang('The variant draft was deleted.')) . '</span>');
+            if ($variant['control']) {
+                $name = h(lang('The live page'));
+            } elseif ((string) ($variant['page_name'] ?? '') === '') {
+                $name = '<span class="fg-danger">' . h(lang('The variant draft was deleted.')) . '</span>';
+            } elseif (pg_experiment_page_binned($variant['page_name'], $variant['draft_page_id'])) {
+                $name = '<span class="fg-secondary">' . h(lang('The variant draft is in the Recycle Bin.')) . '</span>';
+            } else {
+                $name = h($variant['page_name']);
+            }
 
             $winner = ((int) $experiment['winner_variant_id'] === (int) $variant['id'])
                 ? ' <span class="badge theme-success">' . h(lang('Winner')) . '</span>' : '';
