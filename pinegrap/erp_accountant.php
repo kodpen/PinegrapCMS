@@ -41,6 +41,10 @@ $can_cash = defined('USER_MANAGE_ERP_CASH') && USER_MANAGE_ERP_CASH;
 // as well as the ERP settings right.
 $may_invite = erp_accountant_access_may_invite($user['role'], $can_settings, pg_user_has_erp_readonly_column());
 $cash_refusal = lang('This pack carries the till sheets: downloading or sending it needs the right to see the tills.');
+// The "Monthly, by itself" address: the person the monthly pack's link is
+// mailed to may download that pack here without the till right.
+$monthly_email = (string) (erp_accountant_settings()['email'] ?? '');
+$user_email = (string) ($user['email_address'] ?? '');
 
 // The tab and the period stay in the address, so a reload, a link and the
 // way back after an action open the same view. A value sent as an array
@@ -88,7 +92,7 @@ if ($download_id !== null) {
 
     // Any pack can be asked for by its number: one built by someone who sees
     // the tills (or by the monthly job) is not handed to someone who does not.
-    if (is_array($package) && !$can_cash && erp_accountant_package_has_cash($package)) {
+    if (is_array($package) && !erp_accountant_package_may_download($package, $can_cash, $user_email, $monthly_email)) {
         $liveform->mark_error('_error', $cash_refusal);
         go($screen_url('packs'));
     }
@@ -752,7 +756,9 @@ if ($tab === 'packs') {
         $row_dates = prepare_form_data_for_output((string) $package['period_from'], 'date', false) . ' – ' . prepare_form_data_for_output((string) $package['period_to'], 'date', false);
         $row_title = erp_profit_period_title((string) $package['period_from'], (string) $package['period_to']);
         $file_exists = is_file(erp_accountant_directory() . '/' . basename((string) $package['file_name']));
-        $cash_locked = !$can_cash && erp_accountant_package_has_cash($package);
+        $cash_locked = !erp_accountant_package_may_download($package, $can_cash, $user_email, $monthly_email);
+        // Sending stays with whoever sees the tills, the monthly address too.
+        $send_locked = !$can_cash && erp_accountant_package_has_cash($package);
         $sent = ((int) $package['sent_at'] > 0)
             ? '<span class="text-break">' . h((string) $package['sent_to']) . '</span><div class="pg-text-meta">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $package['sent_at']), 'date and time')) . '</div>'
             : '<span class="fg-secondary">—</span>';
@@ -766,7 +772,7 @@ if ($tab === 'packs') {
         } else {
             $output_actions = '<div class="d-flex flex-wrap gap-1 justify-content-end">'
                 . '<a class="pg-button pg-button-quiet pg-button-sm text-nowrap" href="' . h($self_url . '?download=' . (int) $package['id']) . '"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Download')) . ' <span class="pg-text-meta">' . h(erp_accountant_size_text((int) $package['file_size'])) . '</span></a>'
-                . (!$readonly
+                . ((!$readonly && !$send_locked)
                     ? '<button type="button" class="pg-button pg-button-ghost pg-button-sm text-nowrap" data-erp-pack-send="' . (int) $package['id'] . '" data-erp-pack-period="' . h($row_title) . '"><i class="bi bi-send" aria-hidden="true"></i>' . h(lang('Send link')) . '</button>'
                     : '')
                 . '</div>';

@@ -1373,6 +1373,11 @@ function erp_accountant_build($from, $to, $options = array())
     // Whether the till sheets went in: a user without the cash right may not
     // download, link or send a pack that carries them.
     $collected['summary']['with_cash'] = $with_cash;
+    // The monthly job's pack: the person its link is mailed to may download
+    // it on the Packs tab without the till right.
+    if (($options['source'] ?? 'manual') === 'monthly') {
+        $collected['summary']['monthly'] = true;
+    }
     $label = erp_accountant_period_label($from, $to);
     $token = bin2hex(random_bytes(8));
     $workbook_path = $directory . '/book_' . $token . '.xlsx';
@@ -1539,6 +1544,44 @@ function erp_accountant_package_has_cash($package)
     }
 
     return !empty($summary['with_cash']);
+}
+
+/**
+ * Whether a pack is the monthly job's, by the mark the build writes into the
+ * summary. A row from before the mark does not count: it has its link.
+ *
+ * @param array $package  an erp_accountant_packages row
+ * @return bool
+ */
+function erp_accountant_package_is_monthly($package)
+{
+    $summary = json_decode((string) ($package['summary'] ?? ''), true);
+
+    return is_array($summary) && !empty($summary['monthly']);
+}
+
+/**
+ * Whether a user may download a pack on the Packs tab: a pack without the
+ * till sheets, or a user who sees the tills; without the till right only the
+ * monthly pack, for the person its link is mailed to (the "Monthly, by
+ * itself" address), the file that link already opens.
+ *
+ * @param array  $package        an erp_accountant_packages row
+ * @param bool   $can_cash       the user sees the tills
+ * @param string $user_email     the signed-in user's address
+ * @param string $monthly_email  the "Monthly, by itself" address
+ * @return bool
+ */
+function erp_accountant_package_may_download($package, $can_cash, $user_email, $monthly_email)
+{
+    if ($can_cash || !erp_accountant_package_has_cash($package)) {
+        return true;
+    }
+
+    $user_email = mb_strtolower(trim((string) $user_email));
+
+    return ($user_email !== '') && erp_accountant_package_is_monthly($package)
+        && ($user_email === mb_strtolower(trim((string) $monthly_email)));
 }
 
 /**

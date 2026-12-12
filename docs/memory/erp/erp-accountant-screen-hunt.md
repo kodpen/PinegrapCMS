@@ -1,6 +1,6 @@
 ---
 name: erp-accountant-screen-hunt
-description: The bug hunt of Accounting › Accountant (2026-12-12): four faults fixed (Packs at phone width, the name limit, the invitation sent again, a refused lock date), what read clean, issue #15290 left
+description: The bug hunt of Accounting › Accountant (2026-12-12): four faults fixed (Packs at phone width, the name limit, the invitation sent again, a refused lock date) and #15290, what read clean
 ---
 
 ## What was fixed?
@@ -10,7 +10,7 @@ description: The bug hunt of Accounting › Accountant (2026-12-12): four faults
 - A refused Lock keeps the typed date in the box (`add_fields_to_session()`, `erp_accountant_lock_field_value()`); it showed the stored lock, so the reason read against another date.
 
 ## What was left?
-- #15290 (needs a decision): the monthly pack always carries the till sheets and the invitation gives no cash right, so the invited accountant cannot download it on Packs; only the e-mailed link opens it.
+- #15290 was decided in the hunt's PR: the monthly pack downloads for the "Monthly, by itself" address (`erp-accountant-pack.md`).
 - The Packs table lists the latest 36 packs with no word about older ones.
 
 ## What read clean?
