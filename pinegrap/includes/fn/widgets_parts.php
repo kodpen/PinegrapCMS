@@ -1132,7 +1132,8 @@ function pg_sw_part_catalog_filter_chips($cfg = array())
 // heading and a row of up to four cards (product.related), each a link
 // around the picture (or a grey box without one), the short description
 // (else the name) and the price, struck through beside the sale price when
-// a discount applies. The pictures' shape is in pg_carousel_layout.css.
+// a discount applies, with the price before the discount under it when the
+// reference price rule gives one. The pictures' shape is in pg_carousel_layout.css.
 function pg_sw_part_catalog_cross_sell($cfg = array())
 {
     $value = function ($tag, $class, $name, $token, $op = '', $test = '') {
@@ -1162,6 +1163,10 @@ function pg_sw_part_catalog_cross_sell($cfg = array())
                 )),
                 pg_sw_part_el('span', 'pg-price-block', 'Price', pg_sw_part_when('__related_original_price', 'empty'), array(
                     $value('span', 'pg-price', 'Price', '__related_price'),
+                )),
+                pg_sw_part_el('div', 'pg-price-reference text-body-secondary', 'Reference price', pg_sw_part_when('__related_reference_price', 'not_empty'), array(
+                    $value('span', 'pg-price-reference-label me-1', 'Reference price label', '__related_reference_label'),
+                    $value('span', 'pg-price-reference-amount', 'Price before the discount', '__related_reference_price'),
                 )),
             )),
         )),

@@ -656,3 +656,22 @@ function test_price_reference_label()
 	pg_assert_same(array('__reference_price' => '', '__reference_label' => ''), pg_price_reference_tokens(null, '$'));
 	pg_assert_same('', pg_price_reference_html(array('price' => null, 'kind' => 'none', 'days' => 0)));
 }
+
+// The page items of a list of product rows: the price shown, rounded, and
+// whether an offer lowers it; a row with no type is a product (an order
+// form's), a group and a donation get none.
+function test_price_reference_page_items()
+{
+	$items = pg_price_reference_page_items(array(
+		array('id' => '4', 'price' => '2000'),
+		array('id' => 5, 'price' => 3000, 'type' => 'product', 'selection_type' => 'quantity'),
+		array('id' => 6, 'price' => 500, 'type' => 'product group'),
+		array('id' => 7, 'price' => 0, 'selection_type' => 'donation'),
+		array('id' => 8),
+	), array(4 => 1799.5));
+	pg_assert_same(array(
+		4 => array('price' => 1800, 'reduced' => true),
+		5 => array('price' => 3000, 'reduced' => false),
+	), $items);
+	pg_assert_same(array(), pg_price_reference_page_items(null, array()), 'no rows');
+}

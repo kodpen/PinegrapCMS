@@ -200,3 +200,34 @@ function test_cross_sell_leaves_out_cart_products()
 	pg_assert_contains("p.id NOT IN (4,8)", _civ_xsell_sibling_sql(9, 4, array(4 => true, 8 => true)), 'the fallback leaves the cart out');
 	pg_assert_false(strpos(_civ_xsell_sibling_sql(9, 4), 'NOT IN') !== false, 'no clause without a cart');
 }
+
+// The cards' reference read takes each product's price shown and whether an
+// offer lowers it; a group's card is left out.
+function test_cross_sell_reference_items()
+{
+	$items = array(
+		_civ_normalize_xsell_item(array('id' => 7, 'price_cents' => 2000, 'address_name' => 'mug'), '/shop/', array(7 => 1500)),
+		_civ_normalize_xsell_item(array('id' => 8, 'price_cents' => 900, 'address_name' => 'pen'), '/shop/', array()),
+		_civ_normalize_xsell_item(array('id' => 12, 'type' => 'product group', 'address_name' => 'chair', 'price_range' => array('smallest_price' => 10)), '/shop/', array()),
+	);
+	pg_assert_same(array(7 => array('price' => 1500, 'reduced' => true), 8 => array('price' => 900, 'reduced' => false)), _civ_xsell_reference_items($items));
+}
+
+// A card with a reference gets its amount, its words and the line after the
+// price block; one without keeps its block as it was.
+function test_cross_sell_with_references()
+{
+	$items = array(
+		_civ_normalize_xsell_item(array('id' => 7, 'price_cents' => 2000, 'address_name' => 'mug'), '/shop/', array(7 => 1500)),
+		_civ_normalize_xsell_item(array('id' => 8, 'price_cents' => 900, 'address_name' => 'pen'), '/shop/', array()),
+	);
+	$block = $items[1]['price_block_html'];
+	$out = _civ_xsell_with_references($items, array(7 => array('price' => 1800, 'kind' => 'manual', 'days' => 0)), '$');
+	pg_assert_same(lang('Regular price'), $out[0]['reference_label']);
+	pg_assert_true($out[0]['reference_price'] !== '', 'the amount');
+	pg_assert_contains('<span class="pg-price-reference">', $out[0]['price_block_html'], 'the block carries the line');
+	pg_assert_contains(h($out[0]['reference_price']), $out[0]['price_block_html'], 'the amount in the line');
+	pg_assert_same('', $out[1]['reference_label'], 'none');
+	pg_assert_same('', $out[1]['reference_price']);
+	pg_assert_same($block, $out[1]['price_block_html'], 'the block as it was');
+}

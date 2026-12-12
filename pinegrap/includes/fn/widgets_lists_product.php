@@ -72,6 +72,8 @@ function pg_sw_list_product_sources()
                 array('__related_image_url', lang('Image address')),
                 array('__related_price', lang('Price')),
                 array('__related_original_price', lang('Price before the discount')),
+                array('__related_reference_price', lang('Price before the discount (the reference price rule, with symbol)')),
+                array('__related_reference_label', lang('Reference price label (e.g. lowest price of the last 30 days)')),
             ),
         ),
         'product.bundle_items' => array(
@@ -154,8 +156,9 @@ function pg_sw_list_product_attr_rows($rows)
 
 // The rows of a related products list from the cross-sell items
 // (_civ_get_cross_sell_items(): the products ordered with this one, else
-// those of its groups). The prices are plain text: the price paid, and
-// the sticker price only when a discount applies. pg_visitor_money()
+// those of its groups). The prices are plain text: the price paid, the
+// sticker price only when a discount applies, and the price before the
+// discount with its words (_civ_xsell_with_references(), '' for none). pg_visitor_money()
 // writes them with the currency sign as stored, an entity for some
 // (&#8378;, &euro;); the sign itself is kept, since the list pass escapes
 // every row value once and an entity would show as its text.
@@ -173,6 +176,8 @@ function pg_sw_list_product_related_rows($items)
                 ? html_entity_decode((string)$it['price_formatted'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '',
             '__related_original_price'    => (!empty($it['has_discount']) && isset($it['original_price_formatted']))
                 ? html_entity_decode((string)$it['original_price_formatted'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '',
+            '__related_reference_price'   => isset($it['reference_price']) ? (string)$it['reference_price'] : '',
+            '__related_reference_label'   => isset($it['reference_label']) ? (string)$it['reference_label'] : '',
         );
     }
     return $out;
@@ -276,9 +281,19 @@ function pg_sw_list_product_read($products, $sources, $detail_page_id = 0, $bund
             $out['product.attributes'][$pid] = array_slice(pg_sw_list_product_attr_rows(isset($by[$pid]) ? $by[$pid] : array()), 0, 100);
         }
     }
+    // The price before the discount of every related card is read once,
+    // for all the products' cards together (pg_price_reference_page()).
     if (isset($sources['product.related'])) {
+        $related = array();
+        $ref_items = array();
         foreach (array_keys($main) as $pid) {
-            $out['product.related'][$pid] = pg_sw_list_product_related_rows(_civ_get_cross_sell_items($pid, (int)$detail_page_id, 12));
+            $related[$pid] = _civ_get_cross_sell_items($pid, (int)$detail_page_id, 12, false);
+            $ref_items += _civ_xsell_reference_items($related[$pid]);
+        }
+        $references = $ref_items ? pg_price_reference_page($ref_items) : array();
+        $currency = defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '$';
+        foreach ($related as $pid => $items) {
+            $out['product.related'][$pid] = pg_sw_list_product_related_rows(_civ_xsell_with_references($items, $references, $currency));
         }
     }
     if (isset($sources['product.bundle_items'])) {

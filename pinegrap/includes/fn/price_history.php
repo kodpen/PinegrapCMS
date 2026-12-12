@@ -1835,10 +1835,26 @@ function pg_price_reference_html($reference)
  */
 function pg_price_reference_catalog_items($items, $discounted_product_prices)
 {
+    return pg_price_reference_page(pg_price_reference_page_items($items, $discounted_product_prices));
+}
+
+/**
+ * The pg_price_reference_page() items of a list of product rows: id =>
+ * array('price' => minor units shown, 'reduced' => bool). A row of another
+ * type (a product group) and a donation are left out; a row with no type
+ * is a product (an order form's products).
+ *
+ * @param array $items                     rows with id, price (minor units), optional type and selection_type
+ * @param array $discounted_product_prices get_discounted_product_prices()
+ * @return array
+ */
+function pg_price_reference_page_items($items, $discounted_product_prices)
+{
     $page = array();
 
     foreach ((array) $items as $item) {
-        if (!is_array($item) || !isset($item['type'], $item['id'], $item['price']) || ($item['type'] !== 'product')
+        if (!is_array($item) || !isset($item['id'], $item['price'])
+            || (isset($item['type']) && ($item['type'] !== 'product'))
             || (isset($item['selection_type']) && ($item['selection_type'] === 'donation'))) {
             continue;
         }
@@ -1849,5 +1865,5 @@ function pg_price_reference_catalog_items($items, $discounted_product_prices)
         $page[$id] = array('price' => $shown, 'reduced' => $shown < $price);
     }
 
-    return pg_price_reference_page($page);
+    return $page;
 }

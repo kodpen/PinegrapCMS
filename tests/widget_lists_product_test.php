@@ -171,6 +171,14 @@ function test_widget_lists_product_rows()
 	pg_assert_same('₺100.00', $related[0]['__related_original_price'], 'the sticker price with a discount');
 	pg_assert_same('', $related[1]['__related_original_price'], 'none without');
 	pg_assert_same('#', $related[1]['__related_url'], 'no address');
+	pg_assert_same('', $related[1]['__related_reference_price'], 'no reference');
+	pg_assert_same('', $related[1]['__related_reference_label']);
+
+	$referenced = pg_sw_list_product_related_rows(array(
+		array('id' => 3, 'price_formatted' => '₺90.00', 'has_discount' => '1', 'reference_price' => '₺95.00', 'reference_label' => 'Lowest price of the last 30 days'),
+	));
+	pg_assert_same('₺95.00', $referenced[0]['__related_reference_price'], 'the price before the discount');
+	pg_assert_same('Lowest price of the last 30 days', $referenced[0]['__related_reference_label'], 'its words');
 }
 
 // The detail view draws each list from the product's published rows, the
