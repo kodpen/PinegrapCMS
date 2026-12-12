@@ -3748,7 +3748,10 @@ function get_column_heading($column, $sort, $order, $extras = '', $key = null)
 // folder, as in select_folder()), and the indentation
 // counts only the folders printed above it, as many sites hold several
 // folders named 'private' under different parents.
-function get_acl_folder_tree($type, $parent_folder_id = 0, $level = 0, $folders = array(), $folders_that_user_has_access_to = array(), $user_id = '', $left_out_parents = array())
+// $expiration_dates (folder id => date as typed) refills the view tree's
+// expiry fields of a form sent back unsaved; a folder without one reads the
+// user's stored date.
+function get_acl_folder_tree($type, $parent_folder_id = 0, $level = 0, $folders = array(), $folders_that_user_has_access_to = array(), $user_id = '', $left_out_parents = array(), $expiration_dates = array())
 {
     // The view tree's expiry fields are drawn by pgDatePicker
     // (pg_fields.js), bound by backend.src.js when a box opens.
@@ -3822,7 +3825,10 @@ function get_acl_folder_tree($type, $parent_folder_id = 0, $level = 0, $folders 
                 $output_expiration_date = '';
                 $output_expiration_date_style = '';
                 // If the check box is checked, then show expiration date field and get expiration date if one exists.
-                if ($checked != '') {
+                if (($checked != '') && isset($expiration_dates[$folder['id']])) {
+                    $output_expiration_date_container_style = '';
+                    $output_expiration_date = h((string) $expiration_dates[$folder['id']]);
+                } elseif ($checked != '') {
                     $output_expiration_date_container_style = '';
                     // Get expiration date if one exists.
                     $expiration_date = db_value("SELECT expiration_date
@@ -3870,7 +3876,7 @@ function get_acl_folder_tree($type, $parent_folder_id = 0, $level = 0, $folders 
             $output .= '<div class="form-field"><input type="checkbox" name="' . $type . '_' . $folder['id'] . '" id="' . $type . '_' . $folder['id'] . '" value="1" class="check  multiselect-checkbox"' . $checked . $output_onclick . ' /><label class="" for="' . $type . '_' . $folder['id'] . '">' . $indentation . h(pg_folder_option_label($folder['name'], $left_out_parents)) . '</label>' . $output_expiration_date_container . '</div>';
         }
         // get lines for child folders
-        $output .= get_acl_folder_tree($type, $folder['id'], $next_level, $folders, $folders_that_user_has_access_to, $user_id, $child_left_out_parents);
+        $output .= get_acl_folder_tree($type, $folder['id'], $next_level, $folders, $folders_that_user_has_access_to, $user_id, $child_left_out_parents, $expiration_dates);
     }
     return $output;
 }

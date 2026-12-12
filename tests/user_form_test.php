@@ -337,3 +337,82 @@ function test_user_form_role_hint()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
 	pg_assert_contains('pg_user_form_role_hint($role_cards_disabled, $user[\'role\'])', $source, 'Edit User draws the hint');
 }
+
+function test_user_import_choices_fresh_screen()
+{
+	$choices = pg_user_import_choices(array());
+
+	pg_assert_same(false, $choices['refill'], 'nothing in the session');
+	pg_assert_same('3', $choices['role'], 'User is picked');
+	pg_assert_same(array('create_pages' => '1', 'delete_pages' => '1', 'publish_calendar_events' => 'yes'), $choices['values'], 'the default switches');
+	pg_assert_same(array(), $choices['page_types'], 'page types keep their defaults');
+	pg_assert_same(array(), $choices['selected']['edit'], 'no folder');
+	pg_assert_same(false, $choices['notify_user'], 'Notify User off');
+}
+
+function test_user_import_choices_refill_after_refusal()
+{
+	$choices = pg_user_import_choices(array(
+		'role' => '2',
+		'send_to' => '/x',
+		'edit_4' => '1',
+		'edit_9' => '1',
+		'view_6' => '1',
+		'view_6_expiration_date' => ' 17.05.2030 ',
+		'view_8_expiration_date' => '',
+		'common_region_3' => '1',
+		'shared_component_2' => '1',
+		'menu_5' => '1',
+		'ad_region_1' => '1',
+		'calendar_7' => '1',
+		'contact_group_11' => '1',
+		'contact_group_for_contact_11' => '1',
+		'contact_group_for_contact_12' => '1',
+		'manage_contacts' => 'yes',
+		'delete_pages' => '1',
+		'set_page_type_catalog' => '1',
+		'home_page' => '42',
+		'reward_points' => '15',
+		'badge' => '1',
+		'badge_label' => 'VIP',
+		'notify_user' => '1',
+	));
+
+	pg_assert_same(true, $choices['refill'], 'a refused form');
+	pg_assert_same('2', $choices['role'], 'the picked role');
+	pg_assert_same('yes', $choices['values']['manage_contacts'], 'a posted switch');
+	pg_assert_same(false, isset($choices['values']['create_pages']), 'a switch turned off stays off');
+	pg_assert_same(array('4', '9'), $choices['selected']['edit'], 'edit folders');
+	pg_assert_same(array('6'), $choices['selected']['view'], 'view folders');
+	pg_assert_same(array('6' => '17.05.2030'), $choices['expiry'], 'only a written date');
+	pg_assert_same(array('3'), $choices['selected']['common_region'], 'common regions');
+	pg_assert_same(array('2'), $choices['selected']['shared_component'], 'shared components');
+	pg_assert_same(array('5'), $choices['selected']['menu'], 'menus');
+	pg_assert_same(array('1'), $choices['selected']['ad_region'], 'ad regions');
+	pg_assert_same(array('7'), $choices['selected']['calendar'], 'calendars');
+	pg_assert_same(array('11'), $choices['selected']['contact_group'], 'groups the users may manage');
+	pg_assert_same(array('11', '12'), $choices['selected']['contact_group_for_contact'], 'groups to import into');
+	pg_assert_same('1', $choices['page_types']['set_page_type_catalog'], 'a ticked page type');
+	pg_assert_same('0', $choices['page_types']['set_page_type_folder_view'], 'an unticked page type is not the default tick');
+	pg_assert_same(2, $choices['counts']['edit_folders'], 'edit folder count opens the gate');
+	pg_assert_same(1, $choices['counts']['view_folders'], 'view folder count');
+	pg_assert_same(1, $choices['counts']['menus'], 'menu count');
+	pg_assert_same('42', $choices['home_page'], 'start page');
+	pg_assert_same('15', $choices['reward_points'], 'reward points');
+	pg_assert_same(true, $choices['badge'], 'badge');
+	pg_assert_same('VIP', $choices['badge_label'], 'badge label');
+	pg_assert_same(true, $choices['notify_user'], 'Notify User');
+}
+
+function test_import_users_keeps_the_choices_on_every_refusal()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
+
+	$refusals = preg_match_all('/add_fields_to_session\(\);\s*\n\s*header\(\'Location: [^\n]*\/import_users\.php/', $source);
+	$redirects = substr_count($source, "'/import_users.php?send_to='");
+
+	pg_assert_true($redirects > 0, 'the screen sends a refused file back');
+	pg_assert_same($redirects, $refusals, 'each way back keeps the posted fields');
+	pg_assert_contains('pg_user_import_choices(', $source, 'the screen draws from the kept fields');
+	pg_assert_contains("'counts' => \$choices['counts']", $source, 'the rows open on the kept rights');
+}

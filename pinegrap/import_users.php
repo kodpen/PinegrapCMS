@@ -32,20 +32,38 @@ $user = validate_user();
 validate_area_access($user, 'manager');
 
 if (!$_POST) {
+    // What is drawn as chosen: the defaults, or what was posted when a file
+    // was refused (the liveform keeps the fields), so the operator only picks
+    // the corrected file again.
+    $posted_fields = array();
+
+    foreach (($_SESSION['software']['liveforms']['import_users'][0] ?? array()) as $field => $entry) {
+        if (is_array($entry) && isset($entry['value'])) {
+            $posted_fields[$field] = $entry['value'];
+        }
+    }
+
+    $choices = pg_user_import_choices($posted_fields);
+    $chosen = $choices['selected'];
+
+    $on = function ($field, $value) use ($choices) {
+        return isset($choices['values'][$field]) && ($choices['values'][$field] === $value);
+    };
+
     // Selection markup for the permission panels. Imported users all get the
-    // same rights, so nothing here is per-user and every panel starts empty.
+    // same rights, so nothing here is per-user.
     $permission_panels = array(
-        'edit_tree'      => get_acl_folder_tree('edit'),
-        'page_types'     => get_page_type_checkboxes_and_labels(),
-        'common_regions' => get_checkboxes_for_items_user_can_edit('common_regions'),
-        'shared_components' => get_checkboxes_for_items_user_can_edit('shared_components'),
-        'menus'          => get_checkboxes_for_items_user_can_edit('menus'),
-        'view_tree'      => get_date_picker_format() . get_acl_folder_tree('view'),
+        'edit_tree'      => get_acl_folder_tree('edit', 0, 0, array(), $chosen['edit']),
+        'page_types'     => get_page_type_checkboxes_and_labels($choices['page_types']),
+        'common_regions' => get_checkboxes_for_items_user_can_edit('common_regions', $chosen['common_region']),
+        'shared_components' => get_checkboxes_for_items_user_can_edit('shared_components', $chosen['shared_component']),
+        'menus'          => get_checkboxes_for_items_user_can_edit('menus', $chosen['menu']),
+        'view_tree'      => get_date_picker_format() . get_acl_folder_tree('view', 0, 0, array(), $chosen['view'], '', array(), $choices['expiry']),
     );
 
     if (FORMS === true) {
         $permission_panels['manage_forms_switch'] = pg_user_permission_switch(
-            'manage_forms', 'yes', false, lang('Reach the data submitted through forms'));
+            'manage_forms', 'yes', $on('manage_forms', 'yes'), lang('Reach the data submitted through forms'));
     }
 
     if (CALENDARS === true) {
@@ -55,7 +73,7 @@ if (!$_POST) {
         $result = mysqli_query(db::$con, "SELECT id, name FROM calendars ORDER BY name") or output_error('Query failed.');
 
         while ($row = mysqli_fetch_assoc($result)) {
-            $output_calendars .= '<div class="form-field"><input type="checkbox" name="calendar_' . $row['id'] . '" id="calendar_' . $row['id'] . '" value="1" class="check multiselect-checkbox" /><label class="" for="calendar_' . $row['id'] . '"> ' . h($row['name']) . '</label></div>';
+            $output_calendars .= '<div class="form-field"><input type="checkbox" name="calendar_' . $row['id'] . '" id="calendar_' . $row['id'] . '" value="1" class="check multiselect-checkbox"' . (in_array((string) $row['id'], $chosen['calendar'], true) ? ' checked="checked"' : '') . ' /><label class="" for="calendar_' . $row['id'] . '"> ' . h($row['name']) . '</label></div>';
         }
 
         $permission_panels['calendars'] = $output_calendars;
@@ -64,11 +82,11 @@ if (!$_POST) {
     if (ECOMMERCE === true) {
 
         $output_commerce_switches =
-            pg_user_permission_switch('view_card_data', '1', false, lang('View card data'))
-            . pg_user_permission_switch('manage_ecommerce_reports', '1', false, lang('Manage commerce reports'), lang('Order reports and the shipping report.'));
+            pg_user_permission_switch('view_card_data', '1', $on('view_card_data', '1'), lang('View card data'))
+            . pg_user_permission_switch('manage_ecommerce_reports', '1', $on('manage_ecommerce_reports', '1'), lang('Manage commerce reports'), lang('Order reports and the shipping report.'));
 
         if (ECOMMERCE_OFFLINE_PAYMENT == TRUE) {
-            $output_commerce_switches .= pg_user_permission_switch('set_offline_payment', '1', false, lang('Set the offline payment option on orders'));
+            $output_commerce_switches .= pg_user_permission_switch('set_offline_payment', '1', $on('set_offline_payment', '1'), lang('Set the offline payment option on orders'));
         }
 
         $permission_panels['commerce_switches'] = $output_commerce_switches;
@@ -79,17 +97,17 @@ if (!$_POST) {
         // manage_erp is the gate and is rendered by the row itself; only the two
         // rights that sit behind it belong in the panel.
         $permission_panels['erp_switches'] =
-            pg_user_permission_switch('manage_erp_cash', '1', false, lang('See cash and bank'), lang('Balances, receipts and payments.'))
-            . pg_user_permission_switch('manage_erp_settings', '1', false, lang('Change ERP settings'), lang('Numbering, default accounts and the Parasut connection.'))
-            . (pg_user_has_erp_readonly_column() ? pg_user_permission_switch('manage_erp_readonly', '1', false, lang('Read only (accountant)'), lang('Every ERP screen to read and the accountant\'s pack to download; nothing can be issued, paid or changed.')) : '');
+            pg_user_permission_switch('manage_erp_cash', '1', $on('manage_erp_cash', '1'), lang('See cash and bank'), lang('Balances, receipts and payments.'))
+            . pg_user_permission_switch('manage_erp_settings', '1', $on('manage_erp_settings', '1'), lang('Change ERP settings'), lang('Numbering, default accounts and the Parasut connection.'))
+            . (pg_user_has_erp_readonly_column() ? pg_user_permission_switch('manage_erp_readonly', '1', $on('manage_erp_readonly', '1'), lang('Read only (accountant)'), lang('Every ERP screen to read and the accountant\'s pack to download; nothing can be issued, paid or changed.')) : '');
     }
 
     if (pg_user_permission_ws_available()) {
-        $permission_panels['workspace_switches'] = pg_user_permission_ws_switches();
+        $permission_panels['workspace_switches'] = pg_user_permission_ws_switches($choices['values']);
     }
 
     if (ADS === true) {
-        $permission_panels['ad_regions'] = get_checkboxes_for_items_user_can_edit('ad_regions');
+        $permission_panels['ad_regions'] = get_checkboxes_for_items_user_can_edit('ad_regions', $chosen['ad_region']);
     }
 
     // Contact groups, used twice on this screen: the groups the imported users
@@ -108,7 +126,7 @@ if (!$_POST) {
 
         foreach ($contact_groups as $contact_group) {
 
-            $output_contact_groups .= '<div class="form-field"><input type="checkbox" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1" class="check multiselect-checkbox" /><label class="" for="contact_group_' . $contact_group['id'] . '">' . h($contact_group['name']) . '</label></div>';
+            $output_contact_groups .= '<div class="form-field"><input type="checkbox" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1" class="check multiselect-checkbox"' . (in_array((string) $contact_group['id'], $chosen['contact_group'], true) ? ' checked="checked"' : '') . ' /><label class="" for="contact_group_' . $contact_group['id'] . '">' . h($contact_group['name']) . '</label></div>';
 
             if (in_array((int) $contact_group['id'], $dynamic_contact_groups, true)) {
                 continue;
@@ -117,7 +135,7 @@ if (!$_POST) {
             $output_contact_groups_for_contact .= '
             <div class="col-12 md:col-6 xl:col-4 my-1">
                 <div class="form-field">
-                    <div class="switch"><input type="checkbox" name="contact_group_for_contact_' . $contact_group['id'] . '" id="contact_group_for_contact_' . $contact_group['id'] . '" value="1" class=""/></div>
+                    <div class="switch"><input type="checkbox" name="contact_group_for_contact_' . $contact_group['id'] . '" id="contact_group_for_contact_' . $contact_group['id'] . '" value="1" class=""' . (in_array((string) $contact_group['id'], $chosen['contact_group_for_contact'], true) ? ' checked="checked"' : '') . '/></div>
                     <label class="" for="contact_group_for_contact_' . $contact_group['id'] . '"> ' . h($contact_group['name']) . '</label>
                 </div>
             </div>';
@@ -145,9 +163,9 @@ if (!$_POST) {
     }
 
     $permission_ui = pg_user_permission_ui(array(
-        'values' => array('create_pages' => '1', 'delete_pages' => '1', 'publish_calendar_events' => 'yes'),
+        'values' => $choices['values'],
         'panels' => $permission_panels,
-        'counts' => array(),
+        'counts' => $choices['counts'],
     ));
 
     $output_hidden_role  = '';
@@ -213,7 +231,7 @@ if (!$_POST) {
                             <span class="small fw-normal fg-secondary">' . lang('Every imported user gets this role and these rights.') . '</span>
                         </div>
                         <div class="card-body">
-                            ' . pg_user_role_cards(3, $user['role'], $role_cards_disabled) . pg_user_rights_summary() . '
+                            ' . pg_user_role_cards($choices['role'], $user['role'], $role_cards_disabled) . pg_user_rights_summary() . '
                         </div>
                     </div>
 
@@ -225,20 +243,20 @@ if (!$_POST) {
                             <div class="row g-5">
                                 <div class="col-12 md:col-6">
                                     <label for="home_page" class="form-label">' . lang('User Start Page') . '</label>
-                                    ' . pg_picker_field('page', 'home_page', '') . pg_picker_script() . '
+                                    ' . pg_picker_field('page', 'home_page', $choices['home_page']) . pg_picker_script() . '
                                     <div class="form-text">' . lang('Opened after signing in.') . '</div>
                                 </div>
                                 <div class="col-12 md:col-3">
                                     <label class="form-label" for="reward_points">' . lang('Reward Program, Reward Points') . '</label>
-                                    <input type="number" min="0" max="4294967295" step="1" class="form-control" id="reward_points" name="reward_points"/>
+                                    <input type="number" min="0" max="4294967295" step="1" class="form-control" id="reward_points" name="reward_points" value="' . h($choices['reward_points']) . '"/>
                                 </div>
                                 <div class="col-12">
                                     <div class="form-field">
-                                        <div class="switch"><input type="checkbox" id="badge" name="badge" value="1" class="collapse-switcher" data-bs-target="#badge_row"/></div>
+                                        <div class="switch"><input type="checkbox" id="badge" name="badge" value="1" class="collapse-switcher" data-bs-target="#badge_row"' . ($choices['badge'] ? ' checked="checked"' : '') . '/></div>
                                         <label class="" for="badge">' . lang('Show badge next to username') . '</label>
                                     </div>
-                                    <div class="collapse ms-7 mt-1" id="badge_row" style="max-width:22rem">
-                                        <input type="text" name="badge_label" placeholder="' . $output_badge_label_placeholder . '" id="badge_label" aria-label="' . h(lang('Badge Label')) . '" class="form-control form-control-sm" value="" size="20" maxlength="100" />
+                                    <div class="collapse ms-7 mt-1' . ($choices['badge'] ? ' show' : '') . '" id="badge_row" style="max-width:22rem">
+                                        <input type="text" name="badge_label" placeholder="' . $output_badge_label_placeholder . '" id="badge_label" aria-label="' . h(lang('Badge Label')) . '" class="form-control form-control-sm" value="' . h($choices['badge_label']) . '" size="20" maxlength="100" />
                                         ' . $output_badge_label_info . '
                                     </div>
                                 </div>
@@ -254,7 +272,7 @@ if (!$_POST) {
                         </div>
                         <div class="card-body">
                             <div class="form-field">
-                                <div class="switch"><input type="checkbox" id="notify_user" name="notify_user" value="1" class=""/></div>
+                                <div class="switch"><input type="checkbox" id="notify_user" name="notify_user" value="1" class=""' . ($choices['notify_user'] ? ' checked="checked"' : '') . '/></div>
                                 <label class="" for="notify_user">' . lang('Notify User: e-mail a link to set a password') . '</label>
                             </div>
                         </div>
@@ -306,6 +324,7 @@ if (!$_POST) {
     }
 
     if ($liveform->check_form_errors()) {
+        $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
         exit();
     }
@@ -316,6 +335,7 @@ if (!$_POST) {
     if ($sheet_refusal !== '') {
         $liveform->mark_error('file', h($sheet_refusal));
 
+        $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
         exit();
     }
@@ -324,6 +344,7 @@ if (!$_POST) {
     if (empty($_FILES['file']['name'])) {
         $liveform->mark_error('file', lang('Please select a file.'));
         
+        $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
         exit();
     }
@@ -334,6 +355,7 @@ if (!$_POST) {
     if ($upload_refusal !== '') {
         $liveform->mark_error('file', h($upload_refusal));
 
+        $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
         exit();
     }
@@ -352,6 +374,7 @@ if (!$_POST) {
         fclose($handle);
         
         // Redirect user back to the import_users page
+        $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
         exit();
     }
@@ -406,6 +429,7 @@ if (!$_POST) {
         $liveform->mark_error('file', h(lang(array('string' => 'The file has no e-mail address column (email_address), so no user could be imported. Headings found: {var:1}', 'vars' => array(pg_csv_headings_text($columns))))));
         fclose($handle);
 
+        $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
         exit();
     }
@@ -548,6 +572,7 @@ if (!$_POST) {
         $liveform->mark_error('general_error', '<h4 class="alert-heading">' . lang('The file you selected could not be imported because of the following error(s)') . ':</h4>' . $combined_errors);
         
         // Forward them back to the import users screen.
+        $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
         exit();
     }
@@ -558,6 +583,7 @@ if (!$_POST) {
     if (!$users_to_be_imported) {
         $liveform->mark_error('file', h(lang('The file has no rows under its headings, so no user was imported.')));
 
+        $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
         exit();
     }
