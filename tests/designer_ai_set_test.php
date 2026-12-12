@@ -193,7 +193,7 @@ function test_designer_ai_set_pinegrap_ai_loop_reaches_the_site_tools()
 	$ai = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
 	pg_assert_contains('return array_merge($tools, pg_design_ai_tools($row));', $ai, 'the editor request\'s tools are chosen by its row');
-	pg_assert_contains("|| (ws_design_ai() && in_array(\$name, array_merge(pg_design_ai_tool_names(), pg_design_ai_site_tool_names(), pg_design_ai_console_tool_names()), true))) {\n        if (!ws_design_ai()) {", $ai, 'the site tools run through the designer');
+	pg_assert_contains("|| (ws_design_ai() && in_array(\$name, array_merge(pg_design_ai_tool_names(), pg_design_ai_site_tool_names(), pg_design_ai_console_tool_names(), array('draw_picture')), true))) {\n        if (!ws_design_ai()) {", $ai, 'the site tools run through the designer');
 	pg_assert_contains('$result = pg_design_ai_tool_run($row, $state, $name, $args, $asker);', $ai, 'the designer runs them');
 
 	$site = array('page_id' => 4, 'message_id' => 0, 'note_id' => 0, 'node_id' => PG_DESIGN_AI_SITE);

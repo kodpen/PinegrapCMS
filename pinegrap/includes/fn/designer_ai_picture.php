@@ -150,7 +150,7 @@ function pg_design_ai_picture_layer_error($index, $code)
     $why = array(
         'type'   => 'type is text or shape',
         'text'   => 'a text layer takes text, 1-2000 letters',
-        'box'    => 'x and y are numbers',
+        'box'    => 'x, y, w and h are numbers, w and h above 0',
         'shape'  => 'shape is rectangle, ellipse or line',
         'line'   => 'a line takes x1, y1, x2 and y2',
         'color'  => 'a colour is #rrggbb',
@@ -506,6 +506,8 @@ function pg_design_ai_picture_present($ops)
             'node'    => (string) ($op['node'] ?? ''),
             'folder'  => (string) $file['folder_name'],
             'version' => (int) $newest['version_no'],
+            // What the person's browser draws while the file is blank.
+            'doc'     => $out['pending'] ? json_decode((string) $newest['doc_json']) : null,
         );
     }
 

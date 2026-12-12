@@ -201,6 +201,11 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
 
             break;
 
+        case 'draw_picture':
+            $line['kind'] = 'picture';
+            $line['q'] = isset($result['picture']['width']) ? (int) $result['picture']['width'] . ' × ' . (int) $result['picture']['height'] : '';
+            break;
+
         // A line's own line is written when the person answers
         // (pg_design_ai_work_console()).
         case 'console_run':
@@ -926,6 +931,11 @@ function pg_design_ai_work_present($lines)
                     $refused = ($how === 'no') ? lang('Not allowed') : (($how === 'timeout') ? lang('No answer') : $refused);
                 }
 
+                break;
+
+            case 'picture':
+                $what = lang('Drew a picture');
+                $result = (string) ($line['q'] ?? '');
                 break;
 
             case 'proposed':

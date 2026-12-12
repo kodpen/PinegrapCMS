@@ -71,10 +71,10 @@ function test_designer_ai_site_tools_only_for_a_site_request()
 	$site = $names(pg_design_ai_tools(array('page_id' => 4, 'message_id' => 0, 'note_id' => 0, 'node_id' => PG_DESIGN_AI_SITE)));
 
 	pg_assert_same(pg_design_ai_tool_names(), $page, 'a page request keeps its tools');
-	// A request asked in the Studio also reads its Console.
+	// A request asked in the Studio also reads its Console and draws a picture.
 	$console = pg_design_ai_console_tool_names();
-	pg_assert_same(array_merge($page, $console), $names(pg_design_ai_tools(array('page_id' => 4, 'message_id' => 0, 'note_id' => 0, 'node_id' => ''))), 'the whole page too');
-	pg_assert_same(array_merge(pg_design_ai_site_tool_names(), $page, $console), $site, 'the site tools beside the page tools');
+	pg_assert_same(array_merge($page, $console, array('draw_picture')), $names(pg_design_ai_tools(array('page_id' => 4, 'message_id' => 0, 'note_id' => 0, 'node_id' => ''))), 'the whole page too');
+	pg_assert_same(array_merge(pg_design_ai_site_tool_names(), $page, $console, array('draw_picture')), $site, 'the site tools beside the page tools');
 
 	$find = pg_design_ai_site_tools()[1]['function'];
 	pg_assert_same(array('words'), $find['parameters']['required'], 'find_text takes the words alone');

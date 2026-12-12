@@ -124,7 +124,7 @@ function test_designer_ai_console_every_page_tool_reaches_the_editor()
 	// runner, also the names without page_ in front.
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
-	pg_assert_true(strpos($source, 'array_merge(pg_design_ai_tool_names(), pg_design_ai_site_tool_names(), pg_design_ai_console_tool_names())') !== false, 'the router lists every page tool');
+	pg_assert_true(strpos($source, 'array_merge(pg_design_ai_tool_names(), pg_design_ai_site_tool_names(), pg_design_ai_console_tool_names(), array(\'draw_picture\'))') !== false, 'the router lists every page tool');
 
 	foreach (array('design_details', 'replace_text_many', 'find_components', 'place_component') as $name) {
 		pg_assert_true(in_array($name, pg_design_ai_tool_names(), true), $name . ' is a page tool');
