@@ -267,6 +267,7 @@
 - quickbooks-service-facts.md: What QuickBooks Online asks of the accounting sync (2026-11): sign-in, realmId, tokens, App Assessment, partner fees, limits, sale records, tax, requestid
 - quickbooks-sync-driver.md: QuickBooks Online's accounting sync driver: SalesReceipt, Invoice, Payment, RefundReceipt, CreditMemo, void, customers and items, requestid and SyncToken, its call spacing
 - removed-rest-api-apps.md: History note: apps.php, apps_settings.php and the custom_apps table were removed in 2026.4.4 and replaced by the external API (integration.php, includes/api/). [decision: decisions-made-data.md, decisions-made.md]
+- sign-in-closed-tools-hunt.md: Bug hunt of what a sign-in connection reaches over MCP after KS1-KS5b (2026-12-12): money and media gate, skills, voice tool, connection guide; nothing to fix, what read clean
 - store-lookups-offers-api-hunt.md: Bug hunt of the store lookup endpoints and the offer create API (2026-12-05): what was fixed, what read clean, what was left
 - task-api-events-hunt.md: Bug hunt of a task's checklist, files, cover and Duplicate in the API/MCP and of workspace.task.updated / workspace.board.changed (2026-12-08): two faults fixed, what was read clean
 - tiktok-events-facts.md: TikTok Events API 2.0 as TikTok's own documents say it (read 2026-11-20): address, Access-Token header, body, hashing (phone in E.164 with +), test code, answers, what could not be checked

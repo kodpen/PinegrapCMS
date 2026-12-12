@@ -113,6 +113,19 @@ function test_workspace_ai_site_records_row_rules()
 	pg_assert_contains('pg_form_reply_out_sql()', workspace_ai_site_records_source('includes/workspace/record_ai_site.php', 'ws_record_site_comment_where'), 'a form reply is never a comment');
 }
 
+// The newest subscriptions of a manager, who has no row rule, are read
+// with no WHERE at all: an empty one is a syntax error that ended the
+// whole answer with the API's server error.
+function test_workspace_ai_site_records_empty_where()
+{
+	pg_assert_same('', ws_record_site_where_sql(array()), 'no condition, no WHERE');
+	pg_assert_same(' WHERE a = 1 AND b = 2', ws_record_site_where_sql(array('a = 1', 'b = 2')));
+
+	$subs = workspace_ai_site_records_source('includes/workspace/record_ai_site.php', 'ws_record_site_subscription_rows');
+	pg_assert_contains('ws_record_site_where_sql($where)', $subs);
+	pg_assert_same(false, strpos($subs, "' WHERE ' . implode"), 'never a bare WHERE');
+}
+
 // A status word picks the kind's own statuses only.
 function test_workspace_ai_site_records_status_word()
 {
