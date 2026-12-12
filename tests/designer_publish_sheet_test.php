@@ -501,3 +501,28 @@ function test_designer_publish_sheet_suggestions_view()
 	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('api.findings(key, retry, opts)', $core, 'the bridge hands the view\'s options to the part');
 }
+
+// A page's suggestions stay the second view while the page is checked
+// again ("Back to Publish" after a change in Options, "Try again"): the
+// view says "Checking…" in its place instead of falling back to the pick
+// view and jumping back to the suggestions when the answer comes.
+function test_designer_publish_sheet_suggestions_while_checked()
+{
+	$got = designer_publish_sheet_test_eval('['
+		. 'PgDesignerPublish.sugShows("a", {}, { a: true }),'
+		. 'PgDesignerPublish.sugShows("a", { a: { state: "look" } }, {}),'
+		. 'PgDesignerPublish.sugShows("a", {}, {}),'
+		. 'PgDesignerPublish.sugShows("", {}, { a: true }),'
+		. 'PgDesignerPublish.sugCount(undefined, true)'
+		. ']');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_true($got[0], 'a page being checked keeps its suggestions view');
+	pg_assert_true($got[1], 'a checked page shows it');
+	pg_assert_false($got[2], 'a page neither checked nor being checked has none');
+	pg_assert_false($got[3], 'no page open, no view');
+	pg_assert_same(array('text' => 'checking', 'n' => 0, 'b' => 0), $got[4], 'the counting line says Checking…');
+}

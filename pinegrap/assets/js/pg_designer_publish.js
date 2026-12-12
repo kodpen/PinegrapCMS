@@ -281,14 +281,22 @@ var PgDesignerPublish = (function () {
 
     // The suggestions view's counting line from a page's summary: its
     // data-sdp-text key and the counts it names (`n` to look at, `b`
-    // blocking).
-    function sugCount(sum) {
+    // blocking); "Checking…" while the page is checked (`busy`).
+    function sugCount(sum, busy) {
+        if (busy) return { text: 'checking', n: 0, b: 0 };
         if (!sum || sum.state === 'failed') return { text: 'result-failed', n: 0, b: 0 };
         var b = sum.block || 0;
         var n = sum.look || 0;
         if (b) return { text: n ? 'sug-block' : 'result-block', n: n ? n : b, b: b };
         if (n) return { text: n === 1 ? 'sug-1' : 'sug-n', n: n, b: 0 };
         return { text: 'sug-none', n: 0, b: 0 };
+    }
+
+    // Whether the page `key` has its suggestions view: it was checked, or
+    // it is being checked again ("Back to Publish", "Try again"), when the
+    // view says "Checking…" instead of giving the pick view back.
+    function sugShows(key, results, pending) {
+        return !!key && (has(results, key) || has(pending, key));
     }
 
     var bridge = null;
@@ -536,17 +544,29 @@ var PgDesignerPublish = (function () {
 
     // Whether the sheet shows a page's suggestions (its second view).
     function sugOpen() {
-        return !!openKey && has(results, openKey) && !vrun
+        return sugShows(openKey, results, pending) && !vrun
             && !!bridge && typeof bridge.findings === 'function'
             && current.some(function (r) { return r.key === openKey; });
     }
 
-    // The second view's body: the check's findings of the open page.
+    // The second view's body: the check's findings of the open page, or
+    // "Checking…" while it is checked.
     function drawSug(list) {
+        if (has(pending, openKey)) {
+            var run = node('div', 'sd-publish-findings sd-publish-busy');
+            run.appendChild(node('span', 'spinner-border spinner-border-sm'));
+            run.firstChild.setAttribute('aria-hidden', 'true');
+            run.appendChild(document.createTextNode(text('checking')));
+            list.appendChild(run);
+            return true;
+        }
         var box = bridge.findings(openKey, function () {
             delete results[openKey];
             ask([openKey]);
             draw();
+            // "Try again" is drawn away: the focus stays in the view.
+            var back = el() && el().querySelector('.sd-publish-head [data-sdp-act="back"]');
+            if (back) back.focus();
         });
         if (!box) return false;
         var wrap = node('div', 'sd-publish-findings');
@@ -694,7 +714,7 @@ var PgDesignerPublish = (function () {
         var cnt = root.querySelector('[data-sdp-count]');
         var sug = sugOpen();
         if (cnt && sug) {
-            var sc = sugCount(results[openKey]);
+            var sc = sugCount(results[openKey], has(pending, openKey));
             cnt.textContent = text(sc.text).replace('{n}', String(sc.n)).replace('{b}', String(sc.b));
         } else if (cnt) {
             var goN = rows.filter(going).length;
@@ -1359,5 +1379,5 @@ var PgDesignerPublish = (function () {
     }
 
     return { defaults: defaults, plan: plan, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits, going: going,
-             sugCount: sugCount, open: open, close: close, update: update };
+             sugCount: sugCount, sugShows: sugShows, open: open, close: close, update: update };
 })();
