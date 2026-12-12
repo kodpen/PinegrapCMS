@@ -23,7 +23,7 @@ description: The task drawer's read page (TM3, TL1 to TL4): value chips that sav
 - Status changes go through `taskDrawer.setStatus()`, which asks a survey follow-up's outcome and confirms starting a task that waits for others.
 
 ## Keys and phone?
-- Esc closes an open picker first, then the drawer; arrows move in a menu and by a day and a week in the month. A part shown from "Add to the task" stays shown while the same task is drawn again.
+- Esc closes an open picker first, then the drawer; in the title it gives up a typed change, else closes the drawer (#15288); arrows move in a menu and by a day and a week in the month. A part shown from "Add to the task" stays shown while the same task is drawn again.
 - At 575.98 px and under, pickers and "Add to the task" are bottom sheets with 44 px days and rows; chips are 36 px.
 
 ## Where are the styles and texts?
