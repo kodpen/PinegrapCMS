@@ -191,11 +191,25 @@
     }
 
     // What "Undo" stores: the choice the task held before the drop, a
-    // chosen picture, 0 (the first picture shows) or -1 (none).
+    // chosen picture, 0 (the first picture shows) or -1 (none). The task
+    // read before the drop (ws_task_get) also says what its card showed:
+    // with no cover shown, 0 would show the dropped picture as the first
+    // one, so -1 hides it; a stored picture that no longer showed (untagged)
+    // gives 0, since the check refuses a picture the task does not tag.
     function undoValue(before) {
         var value = parseInt(before && before.cover_file_id, 10);
 
-        return isNaN(value) ? 0 : value;
+        value = isNaN(value) ? 0 : value;
+
+        if (!before || (before.cover === undefined) || (value < 0)) {
+            return value;
+        }
+
+        if (!before.cover) {
+            return -1;
+        }
+
+        return ((value > 0) && (parseInt(before.cover.file_id, 10) !== value)) ? 0 : value;
     }
 
     // ── The floating box ─────────────────────────────────────────────────

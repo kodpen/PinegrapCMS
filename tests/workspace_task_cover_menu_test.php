@@ -293,6 +293,20 @@ function test_workspace_task_cover_drop_undo()
 	pg_assert_same(array(12, 0, -1, 0, 0, 7), $out, 'the stored choice comes back as it was; unknown reads as 0');
 }
 
+// The task read before the drop says what its card showed: with no cover
+// shown, 0 would show the dropped picture as the first one, so Undo hides
+// it; a stored picture no longer tagged comes back as the first picture.
+function test_workspace_task_cover_drop_undo_shown()
+{
+	$out = workspace_task_cover_node("out = [C.undoValue({ cover_file_id: 0, cover: null }), C.undoValue({ cover_file_id: 0, cover: { file_id: 5, chosen: false } }), C.undoValue({ cover_file_id: 9, cover: { file_id: 9, chosen: true } }), C.undoValue({ cover_file_id: 9, cover: { file_id: 5, chosen: false } }), C.undoValue({ cover_file_id: 9, cover: null }), C.undoValue({ cover_file_id: -1, cover: null })];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(-1, 0, 9, 0, -1, -1), $out, 'Undo puts back what the card showed before the drop');
+}
+
 function test_workspace_task_cover_drop_toast_words()
 {
 	$out = workspace_task_cover_node("out = [C.toastText(t, 'file', 'T-139', false), C.toastText(t, 'files', 'T-139', false), C.toastText(t, 'file', 'T-139', true), C.toastText(t, 'added', 'T-139', false)];");
