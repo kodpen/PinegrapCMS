@@ -98,3 +98,21 @@ function test_checkout_refuses_card_without_encryption()
 	pg_assert_true(strpos($submit, '$processed_card_number = $card_number;') === false, 'no plain number stored');
 	pg_assert_true(preg_match("/ECOMMERCE_PAYMENT_GATEWAY == ''\)\s*&&\s*!credit_card_encryption_is_available\(\)/", $submit) === 1, 'refusal at validation');
 }
+
+// A panel user sees the number masked when role 3 lacks view_card_data; other users and masked numbers pass through.
+function test_card_number_for_user()
+{
+	$no_right = array('role' => 3, 'view_card_data' => 0);
+	pg_assert_same('************1111', pg_card_number_for_user('4111111111111111', $no_right), 'role 3 without the right');
+	pg_assert_same('************1111', pg_card_number_for_user('************1111', $no_right), 'already masked stays');
+	pg_assert_same('', pg_card_number_for_user('', $no_right), 'empty');
+	pg_assert_same('4111111111111111', pg_card_number_for_user('4111111111111111', array('role' => 3, 'view_card_data' => 1)), 'role 3 with the right');
+	pg_assert_same('4111111111111111', pg_card_number_for_user('4111111111111111', array('role' => 2, 'view_card_data' => 0)), 'manager');
+}
+
+// View Order masks both the decrypted and the plain stored number through the helper (#15107).
+function test_view_order_masks_plain_card_number()
+{
+	$src = file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	pg_assert_same(2, substr_count($src, 'pg_card_number_for_user($card_number, $user)'), 'decrypted and plain branches');
+}

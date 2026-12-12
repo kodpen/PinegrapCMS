@@ -1205,6 +1205,26 @@ function protect_credit_card_number($card_number)
     return $credit_card_number;
 }
 /**
+ * The card number as a panel user may see it: masked (last four digits) for a
+ * role-3 user without the view_card_data right, unless it is already masked.
+ * Takes a plain or decrypted number, never a stored cipher.
+ *
+ * @param string $card_number Plain card number
+ * @param array  $user        Row with 'role' and 'view_card_data'
+ * @return string
+ */
+function pg_card_number_for_user($card_number, $user)
+{
+    $card_number = (string) $card_number;
+    if (($card_number === '') || (mb_substr($card_number, 0, 1) == '*')) {
+        return $card_number;
+    }
+    if (((int) ($user['role'] ?? 0) == 3) && empty($user['view_card_data'])) {
+        return protect_credit_card_number($card_number);
+    }
+    return $card_number;
+}
+/**
  * Classify a raw `orders.status` value into a lifecycle stage key.
  *
  * The status column is a free-ish enum that has picked up Turkish values over
