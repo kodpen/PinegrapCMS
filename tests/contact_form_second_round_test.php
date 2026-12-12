@@ -88,6 +88,9 @@ function test_contact_form_second_round_look_a_cards_and_fields()
 	pg_assert_true((bool) preg_match('/id="first_name" class="pg-input"/', $html), 'the fields take pg-input');
 	pg_assert_true((bool) preg_match('/id="business_zip_code" class="pg-input" maxlength="10"/', $html), 'the zip keeps its limit');
 
+	pg_assert_true((bool) preg_match('/<span class="pg-input">\s*<input value="" type="text" name="affiliate_commission_rate" id="affiliate_commission_rate"[^>]*>\s*<span class="pg-input-end" aria-hidden="true">%<\/span>\s*<\/span>/', $html), 'the rate with its unit in the look\'s wrapper');
+	pg_assert_contains('<input type="checkbox" class="pg-switch" id="affiliate_approved"', $html, 'the approved switch');
+
 	$card = pg_contact_form_groups_card('');
 	pg_assert_contains('<section class="card pg-card mb-7" id="contact_groups_card"', $card, 'the groups card too');
 }

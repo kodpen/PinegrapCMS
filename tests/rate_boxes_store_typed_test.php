@@ -72,7 +72,7 @@ function test_rate_boxes_tax_zone_saves_read_the_rate()
 function test_rate_boxes_commission_rate_holds_decimal_5_2()
 {
 	$source = rate_boxes_store_typed_test_source('includes/forms/contact_form.php');
-	pg_assert_contains('name="affiliate_commission_rate" id="affiliate_commission_rate" class="form-ghost" size="6" maxlength="6" inputmode="decimal"', $source, 'the box holds 999.99');
+	pg_assert_contains('name="affiliate_commission_rate" id="affiliate_commission_rate" size="6" maxlength="6" inputmode="decimal"', $source, 'the box holds 999.99');
 	rate_boxes_store_typed_test_lacks('maxlength="3"', $source, 'the old three characters are gone');
 	pg_assert_same('12.50', pg_contact_form_commission_rate_value('12.50'), 'a stored 12.50 is shown whole');
 }

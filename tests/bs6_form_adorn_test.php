@@ -65,7 +65,8 @@ function pg_test_form_adorn_cases()
 		array($root . 'erp_quotes.php', 'name="search"', '', 'form-control-sm', 'bi bi-search'),
 		array($root . 'erp_purchase_orders.php', 'name="search"', '', 'form-control-sm', 'bi bi-search'),
 		array($root . 'erp_stock_minimums.php', 'name="search"', '', 'form-control-sm', 'bi bi-search'),
-		array($root . 'includes/forms/contact_form.php', 'id="affiliate_commission_rate" class', '<label for="affiliate_commission_rate" class="form-label"', 'form-adorn-end', '>%</span>'),
+		// The contact's commission rate is the look's pg-input wrapper,
+		// checked in contact_form_second_round_test.php.
 		array($root . 'includes/settings/screen.php', 'id="pg_settings_filter"', '', 'form-control-sm', 'bi bi-search'),
 		array($root . 'view_orders.php', 'id="tax_rate_for_parasut"', '<label class="form-label" for="tax_rate_for_parasut"', 'form-adorn-end', '>%</span>'),
 		array($root . 'includes/local_sale.php', 'id="pg_sale_received"', 'for="pg_sale_received"', 'form-control-lg', 'BASE_CURRENCY_SYMBOL'),
