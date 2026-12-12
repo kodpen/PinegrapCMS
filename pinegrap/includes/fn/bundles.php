@@ -305,18 +305,36 @@ function pg_bundle_items($bundle_id)
 }
 
 /**
- * Why a bundle cannot hold these contents, '' when it can: every component
- * must exist and may go into a bundle, and a product that is itself in a
- * bundle cannot be one.
+ * How the product screen names a component: its short description with the
+ * product code in brackets, or the code alone.
+ *
+ * @param array $product row with name and short_description
+ * @return string plain text, not escaped
+ */
+function pg_bundle_item_label($product)
+{
+    $code = isset($product['name']) ? (string) $product['name'] : '';
+    $description = isset($product['short_description']) ? trim((string) $product['short_description']) : '';
+
+    return ($description !== '') ? $description . ' (' . $code . ')' : $code;
+}
+
+/**
+ * Why a bundle cannot hold these contents, and the component the reason is
+ * about: every component must exist and may go into a bundle, and a product
+ * that is itself in a bundle cannot be one.
  *
  * @param int   $bundle_id
  * @param array $items cleaned contents (pg_bundle_items_normalize())
- * @return string the reason, in English for lang()
+ * @return array problem ('' when the contents can be held, otherwise the
+ *               reason in English for lang()) and product (the refused
+ *               component's row with name and short_description, or an
+ *               empty array when the reason names no one component)
  */
-function pg_bundle_items_problem($bundle_id, $items)
+function pg_bundle_items_refusal($bundle_id, $items)
 {
     if ($items && pg_bundle_is_component($bundle_id)) {
-        return 'A product that is part of a bundle cannot be a bundle itself.';
+        return array('problem' => 'A product that is part of a bundle cannot be a bundle itself.', 'product' => array());
     }
 
     $ids = array();
@@ -326,28 +344,43 @@ function pg_bundle_items_problem($bundle_id, $items)
     }
 
     if (!$ids) {
-        return '';
+        return array('problem' => '', 'product' => array());
     }
 
     $found = db_items(
-        "SELECT id, bundle, selection_type, gift_card, recurring, grant_private_access"
+        "SELECT id, name, short_description, bundle, selection_type, gift_card, recurring, grant_private_access"
             . (pg_schema_has('products', 'recycled') ? ', recycled' : '') . "
         FROM products
         WHERE id IN (" . implode(',', $ids) . ")");
 
     if (count($found) !== count($ids)) {
-        return 'A product in the bundle could not be found.';
+        return array('problem' => 'A product in the bundle could not be found.', 'product' => array());
     }
 
     foreach ($found as $product) {
         $problem = pg_bundle_component_problem($product);
 
         if ($problem !== '') {
-            return $problem;
+            return array('problem' => $problem, 'product' => $product);
         }
     }
 
-    return '';
+    return array('problem' => '', 'product' => array());
+}
+
+/**
+ * Why a bundle cannot hold these contents, '' when it can
+ * (pg_bundle_items_refusal() without the product).
+ *
+ * @param int   $bundle_id
+ * @param array $items cleaned contents (pg_bundle_items_normalize())
+ * @return string the reason, in English for lang()
+ */
+function pg_bundle_items_problem($bundle_id, $items)
+{
+    $refusal = pg_bundle_items_refusal($bundle_id, $items);
+
+    return $refusal['problem'];
 }
 
 /**

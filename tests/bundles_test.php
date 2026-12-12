@@ -400,3 +400,39 @@ function test_bundle_card_search_says_why_a_product_is_refused()
 	pg_assert_contains('product.component_refusal', $script, 'the card reads it');
 	pg_assert_contains("refused.setAttribute('aria-disabled', 'true');", $script, 'and offers the product as not addable');
 }
+
+// The product screen names a component by its short description with the
+// code in brackets, or by the code alone; the refused-save message uses the
+// same name the card's rows show.
+function test_bundle_item_label()
+{
+	pg_assert_same('Premium Gift Basket (CGB-077)', pg_bundle_item_label(array('name' => 'CGB-077', 'short_description' => ' Premium Gift Basket ')));
+	pg_assert_same('CGB-077', pg_bundle_item_label(array('name' => 'CGB-077', 'short_description' => '  ')), 'a blank description');
+	pg_assert_same('CGB-077', pg_bundle_item_label(array('name' => 'CGB-077')), 'no description column');
+}
+
+// The Bundle card says an empty bundle cannot be sold (pg_bundle_stock()
+// gives it no stock) instead of a table with no rows, shows the discount only
+// under the summed price, and a refused save names the refused product on
+// its error page.
+function test_bundle_card_empty_discount_and_refused_save()
+{
+	$builder = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$start = strpos($builder, 'function pg_pb_render_bundle_card(');
+	$card = substr($builder, $start, strpos($builder, '<script src=', $start) - $start);
+
+	pg_assert_contains("id=\"pg_pb_bundle_empty\"' . ((\$rows === '') ? '' : ' hidden')", $card, 'the empty notice shows with no rows');
+	pg_assert_contains("id=\"pg_pb_bundle_table\"' . ((\$rows === '') ? ' hidden' : '')", $card, 'and the table hides');
+	pg_assert_contains("id=\"pg_pb_bundle_discount_col\"' . ((\$pricing === 'sum') ? '' : ' hidden')", $card, 'the discount follows the pricing');
+
+	$start = strpos($builder, 'function pg_pb_validate_product_post(');
+	$validate = substr($builder, $start, strpos($builder, 'pg_pb_barcodes_problem(', $start) - $start);
+
+	pg_assert_contains("output_error(\$problem . ' <a href=\"javascript:history.go(-1);\">'", $validate, 'the error page keeps Go back, so typed values stay');
+	pg_assert_contains('h(pg_bundle_item_label($refusal[\'product\']))', $builder, 'the refused product is named');
+
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_bundle.js');
+
+	pg_assert_contains('function syncEmpty()', $script, 'the card follows added and removed rows');
+	pg_assert_contains("pricing.addEventListener('change', syncDiscount);", $script, 'and the pricing');
+}

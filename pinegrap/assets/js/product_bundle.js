@@ -26,6 +26,10 @@
     }
 
     var self = parseInt(search.getAttribute('data-self'), 10) || 0;
+    var table = document.getElementById('pg_pb_bundle_table');
+    var empty = document.getElementById('pg_pb_bundle_empty');
+    var pricing = document.getElementById('bundle_pricing');
+    var discount = document.getElementById('pg_pb_bundle_discount_col');
     var timer = null;
     var asked = 0;
     var announceTimer = null;
@@ -44,6 +48,31 @@
     search.setAttribute('aria-autocomplete', 'list');
     search.setAttribute('aria-controls', results.id);
     search.setAttribute('aria-expanded', 'false');
+
+    // A bundle with no contents cannot be sold (pg_bundle_stock() gives it
+    // no stock): the card says so in place of a table with no rows.
+    function syncEmpty() {
+        var none = !rows.querySelector('tr');
+
+        if (table) {
+            table.hidden = none;
+        }
+
+        if (empty) {
+            empty.hidden = !none;
+        }
+    }
+
+    // The discount applies only to the summed price (pg_bundle_price()).
+    function syncDiscount() {
+        if (pricing && discount) {
+            discount.hidden = pricing.value !== 'sum';
+        }
+    }
+
+    if (pricing) {
+        pricing.addEventListener('change', syncDiscount);
+    }
 
     // Emptied first and filled a moment later, so the same sentence twice in
     // a row is read again.
@@ -110,6 +139,7 @@
         row.querySelector('input[name="bundle_item_product_id[]"]').value = product.id;
         row.firstElementChild.insertBefore(document.createTextNode(productLabel(product)), row.firstElementChild.firstChild);
         rows.appendChild(row);
+        syncEmpty();
         announce(productLabel(product) + ', ' + quantityWord() + ': ' + row.querySelector('input[name="bundle_item_quantity[]"]').value);
     }
 
@@ -265,6 +295,7 @@
             var row = button.closest('tr');
             var next = row.nextElementSibling ? row.nextElementSibling.querySelector('input[name="bundle_item_quantity[]"]') : null;
             row.remove();
+            syncEmpty();
             (next || search).focus();
         }
     });

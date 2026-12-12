@@ -4663,10 +4663,12 @@ function pg_pb_bundle_items_posted()
  * Why the bundle card posted with this save is refused, '' when it is not
  * (or the card was not posted, or the switch is off): a product inside
  * another bundle switched on, even with no contents yet, would make a
- * bundle in a bundle; otherwise the contents are checked.
+ * bundle in a bundle; otherwise the contents are checked, and a refused
+ * component is named, so a bundle of several products says which one to
+ * take out.
  *
  * @param int $product_id
- * @return string the reason, in English for lang()
+ * @return string the translated message, HTML
  */
 function pg_pb_bundle_post_problem($product_id)
 {
@@ -4679,10 +4681,20 @@ function pg_pb_bundle_post_problem($product_id)
         pg_bundle_is_component($product_id));
 
     if ($problem !== '') {
-        return $problem;
+        return lang($problem);
     }
 
-    return pg_bundle_items_problem($product_id, pg_bundle_items_normalize(pg_pb_bundle_items_posted(), $product_id));
+    $refusal = pg_bundle_items_refusal($product_id, pg_bundle_items_normalize(pg_pb_bundle_items_posted(), $product_id));
+
+    if ($refusal['problem'] === '') {
+        return '';
+    }
+
+    if (!$refusal['product']) {
+        return lang($refusal['problem']);
+    }
+
+    return h(pg_bundle_item_label($refusal['product'])) . ': ' . lang($refusal['problem']) . ' ' . lang('Take it out of the bundle before saving.');
 }
 
 
@@ -4724,8 +4736,7 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
     $refused = '';
 
     foreach (pg_bundle_items($product_id) as $item) {
-        $label = trim((string) $item['short_description']);
-        $label = ($label !== '') ? $label . ' (' . $item['name'] . ')' : (string) $item['name'];
+        $label = pg_bundle_item_label($item);
         $rows .= pg_pb_render_bundle_row($item['product_id'], $label, $item['quantity']);
 
         // A component the rules refuse now (a product that grants private
@@ -4769,13 +4780,14 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
                                                             <option value="sum"' . (($pricing === 'sum') ? ' selected="selected"' : '') . '>' . lang('The sum of the products in it') . '</option>
                                                         </select>
                                                     </div>
-                                                    <div class="col-12 md:col-3 my-1">
+                                                    <div class="col-12 md:col-3 my-1" id="pg_pb_bundle_discount_col"' . (($pricing === 'sum') ? '' : ' hidden') . '>
                                                         <label for="bundle_discount" class="form-label">' . lang('Discount on the Sum (%)') . '</label>
                                                         <input type="text" inputmode="decimal" name="bundle_discount" id="bundle_discount" class="form-control" value="' . h($discount) . '" />
                                                     </div>
                                                     <div class="col-12 my-3">
                                                         ' . $refused . '
-                                                        <table class="table table-sm align-middle mb-3">
+                                                        <div class="alert theme-warning" role="status" id="pg_pb_bundle_empty"' . (($rows === '') ? '' : ' hidden') . '>' . lang('This bundle cannot be sold until a product is added to it.') . '</div>
+                                                        <table class="table table-sm align-middle mb-3" id="pg_pb_bundle_table"' . (($rows === '') ? ' hidden' : '') . '>
                                                             <thead><tr><th>' . lang('Product') . '</th><th>' . lang('Quantity') . '</th><th></th></tr></thead>
                                                             <tbody id="pg_pb_bundle_rows">' . $rows . '</tbody>
                                                         </table>
@@ -7757,11 +7769,12 @@ function pg_pb_validate_product_post($user, $product_id = 0)
     }
 
     // A bundle's contents are checked before anything is written: a refused
-    // component would otherwise leave the bundle switched on and empty.
+    // component would otherwise leave the bundle switched on and empty. The
+    // message names the refused component; "Go back" keeps what was typed.
     $problem = pg_pb_bundle_post_problem($product_id);
 
     if ($problem !== '') {
-        output_error(lang($problem) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+        output_error($problem . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
     // A typed barcode the save would drop (wrong format, another product's,

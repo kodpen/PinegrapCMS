@@ -17,5 +17,5 @@ module: bundles
 - `pg_bundle_take_stock()` / `pg_bundle_return_stock()` and the counter, checkout and marketplace callers, stock holds and pickup needs, the catalog saving tokens, `edit_products.php` / `handle_products_bulk.php` refreshes, API bundle writes and price refusals, delete and bin refusals, copies.
 
 ## What was left?
-- Issue #15086 (in `product_builder.php`, held by #15022 then): the card says nothing when a bundle has no contents (it cannot be sold), a refused save names no product and leaves the screen, and the discount field shows under a fixed price.
+- Issue #15086 (in `product_builder.php`, held by #15022 then): the empty bundle, the refused save and the discount field; fixed as [[product-bundle-card-states]].
 - A bundle in the Recycle Bin keeps its contents, so its components still cannot be deleted; the bundle can be restored, so that was not changed.
