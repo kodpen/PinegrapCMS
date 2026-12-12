@@ -7,7 +7,7 @@ description: Bug hunt of the 404 log and redirect patterns (2026-12-11, #15088):
 - `GET /short-links` and `/short-links/{id}`: a page, product group or product link whose page was deleted had `target` = the site's home page (the empty page name joined to the base), though the router answers its address 404. Now `target` is null, as for a deleted file (`api_short_link_target()`, `pg_short_link_destination_gone()`; `tests/api_short_link_target_test.php`).
 
 ## What was left open?
-- #15094 (architect): `/blog/post/` under a live page `blog` is never logged (`reshaped` + `live_page` in `pg_not_found_log_decide()`), though `/blog/post` answers 404 too; WordPress permalinks end in `/`. Telling it from the slash variant of a live item needs a decision.
+- #15094: `/blog/post/` under a live page `blog` was never logged; the architect's answer and the fix: `not-found-log-slash-variants.md`.
 - The dashboard's 404 card shows no state for a row a binned short link holds (no Redirect either); the language-directory row is empty by its test, so it was taken as meant.
 
 ## What read clean (sandbox and code)?

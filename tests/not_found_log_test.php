@@ -153,6 +153,52 @@ function test_not_found_log_leaves_out_a_slash_variant_of_a_live_address()
 	pg_assert_same('visitor', pg_not_found_log_decide(not_found_log_test_request(array('page_answers' => true))), 'page_answers counts only for a reshaped name');
 }
 
+// /blog/post/ under a live page blog: recorded only when the lookup that
+// decides whether /blog/post answers finds no item of that name (#15094); a
+// page type with no such lookup keeps it out, as before.
+function test_not_found_log_slash_variant_under_a_live_page_asks_the_item_lookup()
+{
+	$request = array('name' => 'blog/eski-yazi', 'reshaped' => true, 'live_page' => true);
+
+	pg_assert_same('', pg_not_found_log_decide(not_found_log_test_request($request + array('item_named' => true))), 'an item has the name: the slash variant of a live address');
+	pg_assert_same('visitor', pg_not_found_log_decide(not_found_log_test_request($request + array('item_named' => false))), 'no item has the name: an old address');
+	pg_assert_same('', pg_not_found_log_decide(not_found_log_test_request($request + array('item_named' => null))), 'a page type with no lookup: left out');
+	pg_assert_same('', pg_not_found_log_decide(not_found_log_test_request($request)), 'no lookup asked: left out');
+	pg_assert_same('', pg_not_found_log_decide(not_found_log_test_request($request + array('item_named' => false, 'page_answers' => true))), 'a page has the name all the same');
+	pg_assert_same('visitor', pg_not_found_log_decide(not_found_log_test_request(array('name' => 'blog/eski-yazi', 'live_page' => true, 'item_named' => true))), 'not reshaped: the item answer plays no part');
+	pg_assert_same('', pg_not_found_log_decide(not_found_log_test_request($request + array('item_named' => false, 'method' => 'POST'))), 'the other rules still apply');
+
+	pg_assert_true(pg_not_found_log_asks_item('blog/eski-yazi', true, true), 'reshaped under a live page: ask the lookup');
+	pg_assert_true(!pg_not_found_log_asks_item('blog/eski-yazi', false, true), 'not reshaped: no query');
+	pg_assert_true(!pg_not_found_log_asks_item('eski-sayfa', true, false), 'no live page: no query');
+	pg_assert_true(!pg_not_found_log_asks_item('blog', true, true), 'no item part: no query');
+	pg_assert_true(!pg_not_found_log_asks_item('', true, true), 'no name: no query');
+
+	pg_assert_same('form_record', pg_not_found_log_item_lookup('form list view'), 'a classic form list view looks its records up by address name');
+	pg_assert_same('', pg_not_found_log_item_lookup('standard'), 'a page built in the visual editor has no shared lookup');
+	pg_assert_same('', pg_not_found_log_item_lookup('catalog detail'), 'a catalog page answers an unknown item itself');
+}
+
+// The lookup reads what get_page.php's form list view case reads, with db_q()
+// (it runs inside output_error()), and the mark asks it only after the
+// decision without it would record the request.
+function test_not_found_log_item_lookup_follows_the_form_list_address()
+{
+	$source = not_found_log_test_source('includes/fn/not_found_log.php');
+	$start = strpos($source, 'function pg_not_found_log_item_named(');
+	pg_assert_true($start !== false, 'the lookup is there');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_true(strpos($body, "form_list_view_pages.collection = 'a'") !== false, 'the list of collection a, as get_page.php');
+	pg_assert_true(strpos($body, 'FROM forms') !== false && strpos($body, 'address_name = ?') !== false, 'a record by address name');
+	pg_assert_true(strpos($body, 'FROM form_old_address') !== false, 'a name a record had before is sent on, so it answers');
+	pg_assert_true(strpos($body, 'db_item(') === false && strpos($body, 'db_value(') === false, 'no helper that ends in output_error()');
+
+	$start = strpos($source, 'function pg_not_found_log_mark(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	pg_assert_true(preg_match('/\(\$class !== \'\'\) && pg_not_found_log_asks_item\(/', $body) === 1, 'the lookup waits for a request that would be recorded');
+}
+
 // A form item view or calendar event view page may have a / in its own name
 // (docs/form-view): /docs/form-view?r=bad is a record named in the query
 // string of a page that is there, as /blog?r=bad is.

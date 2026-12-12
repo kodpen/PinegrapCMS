@@ -9,8 +9,7 @@ description: The 404 log (2026.11.0, 11.0.30, not_found_log): which 404s are rec
 - The key is a short link name's stored form (`pg_not_found_log_name()`): no language prefix, no query string, at most 191 characters, only what `pg_short_link_name_fault()` accepts, no `*`, nothing under the software directory or a language directory in any case (`pg_not_found_log_reserved()`: the router knows a prefix only in lower case, so `/EN/menu` answers 404, and the short link save refused the name as taken, #5793). Every row can become a short link; a scanner's `%`, `<`, quotes or long paths are not stored.
 - Not recorded (`pg_not_found_log_decide()`): POST, the SEO pass, the indexer, e-mail renders, a prefetch, a request the firewall logged (`waf_last_rule()`).
 - Not recorded either: a 404 at a live page whose name has no `/` or is that page's own name (a bad `?r=`/`?id=`; a form item view or calendar event view page may have a `/` in its name, `docs/form-view?r=bad`).
-- Nor a slash variant of a live address (`/blog/post/` while `/blog/post` answers; `/cart/`; `/handbook.pdf/` of a file): the stored form drops the `/`, and a short link under it would take the live address over or could not be saved.
-- So when the name differs from the address as asked, a page that took part of it, or a page or file that has the name, skips it (`pg_not_found_log_asks_named()` says when `pg_not_found_log_page_named()` runs).
+- Nor a slash variant of a live address (`/blog/post/` while `/blog/post` answers); an old address with a slash under a live page is recorded when no item has its name: `not-found-log-slash-variants.md`.
 
 ## Who is counted?
 - Bots are not (`pg_request_is_automated()`). Search engine crawlers the firewall verified (`waf_bot_verified()`) are: `hit_count` counts every recorded request, `crawler_hits` those from such crawlers; never on the user agent alone, and not AI fetchers acting for a person (ChatGPT-User, Claude-User: `pg_not_found_log_ai_fetcher()`).
@@ -24,4 +23,4 @@ description: The 404 log (2026.11.0, 11.0.30, not_found_log): which 404s are rec
 
 The screen: `not-found-log-screen.md`.
 
-Tests: `tests/not_found_log_test.php`, `tests/short_link_redirects_test.php` (`name_fault_codes`). PR: #1420; the API read: `api/api-seo-not-found.md`.
+Tests: `tests/not_found_log_test.php`, `tests/short_link_redirects_test.php` (`name_fault_codes`). PRs: #1420, #15094 (slash variants); the API read: `api/api-seo-not-found.md`.
