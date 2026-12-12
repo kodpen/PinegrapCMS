@@ -84,7 +84,20 @@
         return (shown || []).reduce(function (n, r) { return (!n || r.id < n) ? r.id : n; }, 0);
     }
 
-    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest };
+    // Where the list stands once it is drawn again (a status call, an
+    // Apply): a reader at its end, or `toEnd` (a new request, a fresh
+    // list), goes to the new end; one reading an older card stays there.
+    // `before` is the list as it stood ({ top, height, client }), null when
+    // nothing was drawn yet.
+    function listScrollAfter(before, height, toEnd) {
+        if (toEnd || !before || before.height - before.top - before.client <= 24) {
+            return height;
+        }
+
+        return before.top;
+    }
+
+    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest, scrollAfter: listScrollAfter };
 
     var cfg = (window.sdDesign && window.sdDesign.ai) ? window.sdDesign.ai : null;
 
@@ -141,6 +154,9 @@
         marks: [],
         // Older requests than the list's oldest are left ("Show earlier").
         more: false,
+        // The next draw of the list goes to its end (a new request, a
+        // fresh list); otherwise a reader keeps their place.
+        toEnd: true,
         // "Show earlier" is being asked.
         earlier: false
     };
@@ -918,6 +934,7 @@
 
         state.pageId = page ? page.page_id : 0;
         state.loading = true;
+        state.toEnd = true;
         draw();
 
         post('ai_state', { page_id: state.pageId }).then(function (resp) {
@@ -929,6 +946,7 @@
             state.usage = resp.usage || null;
             state.marks = resp.marks || [];
             state.more = !!resp.more;
+            state.toEnd = true;
 
             if (retireIfUnset()) {
                 return;
@@ -1094,6 +1112,7 @@
                 }
             });
             state.requests.unshift(resp.request);
+            state.toEnd = true;
             draw();
             poll(true);
         }).catch(function (err) {
@@ -1104,6 +1123,7 @@
             var lost = (err && (err.pgKind === 'unreached' || err.pgKind === 'unreadable'));
 
             state.refusal = { text: lost ? t('no_answer') : problem(err), retry: lost && fromBox };
+            state.toEnd = true;
             drawSending();
             drawList();
         });
@@ -2098,8 +2118,11 @@
             }
         }
 
+        var before = el.list.innerHTML === '' ? null : { top: el.list.scrollTop, height: el.list.scrollHeight, client: el.list.clientHeight };
+
         el.list.innerHTML = html;
-        el.list.scrollTop = el.list.scrollHeight;
+        el.list.scrollTop = listScrollAfter(before, el.list.scrollHeight, state.toEnd);
+        state.toEnd = false;
     }
 
     function drawRequest(req) {
