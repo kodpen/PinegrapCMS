@@ -32,3 +32,16 @@ function test_backup_manager_bucket_table_scrolls_in_its_card()
 	$before = substr($source, max(0, $table - 200), 200);
 	pg_assert_contains('<div class="table-responsive">', $before, 'inside a scrolling wrapper');
 }
+
+function test_backup_manager_export_writes_the_bare_name()
+{
+	$source = backup_manager_screen_test_source();
+
+	// The Name cell draws the Archive/Folder and Incomplete badges before the
+	// name; the Excel file took the cell's text and wrote
+	// "Folder Incomplete dump_yok" as the backup's name.
+	$start = strpos($source, "'name' => pg_list_cell_export(pg_list_cell(");
+	pg_assert_true($start !== false, 'the name cell has an export value');
+	$end = strpos($source, "'last_modified' =>", $start);
+	pg_assert_contains("'text', \$backup_folder)", substr($source, $start, $end - $start), 'the bare name is written');
+}
