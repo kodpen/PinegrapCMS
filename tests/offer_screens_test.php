@@ -80,3 +80,11 @@ function test_offer_new_customer_days_read_as_the_last_days()
 	pg_assert_true((bool) preg_match('/data-days-label>\' \+ esc\(L\.inTheLast\)/', $js), 'the days box is labelled "in the last"');
 	pg_assert_contains("'inTheLast'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer.php'), 'the label is handed to the script');
 }
+
+// The tier button draws a plus icon before its label; a label that starts
+// with "+" as well read "+ + tier".
+function test_offer_tier_button_shows_one_plus()
+{
+	pg_assert_contains("icon('bi-plus-lg') + ' ' + esc(L.addTier)", _offer_screens_editor_js(), 'the button keeps its icon');
+	pg_assert_true((bool) preg_match("/'addTier'\s*=> lang\('Add tier'\)/", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer.php')), 'the label has no plus of its own');
+}
