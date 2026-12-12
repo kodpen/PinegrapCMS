@@ -4,13 +4,13 @@ description: The Studio Assistant tab's Context row (four kinds, Compress, the f
 ---
 
 ## What does the Context row show?
-- The tab's first row: "Context", a 4 px bar, the percentage, a chevron; amber from 80 %. Opened: Conversation, Pages read, Recipes, Tools, "Compressed by itself at 90%" and "Compress" (`drawContext()`, `designer_ai.js`). Board D1 of `studio-assistant-drawing.md`.
+- The tab's first row: "Context", a 4 px bar, the percentage, a chevron; amber from 80 %. Opened: Conversation, Pages read, Recipes, Tools, "Compressed by itself at 90%", "Compress" and "New conversation" (`drawContext()`, `designer_ai.js`). Board D1 of `studio-assistant-drawing.md`.
 - It shows the page's newest request (`state.requests[0]`); with none, 0 %.
 
 ## Where do the figures come from?
 - `pg_design_ai_context_step()` (`includes/designer_ai_context.php`) runs in `ws_ai_save()` each time Pinegrap AI's conversation is kept: it measures `ai_state.messages` by kind and writes `context` (kinds in tokens, window, summarised) into the request's work file (`designer-assistant-work-list.md`). No table or column.
-- Tokens are estimated at four characters a token. Kinds (`pg_design_ai_context_measure()`): the first person message (the brief with the page) and read tools' answers are Pages read; guide or recipe tools' answers are Recipes; tool definitions (counted once a request, `tools_tokens` in the state) and calls' arguments are Tools; the rest is Conversation.
-- Windows: Pinegrap AI 131,072, Claude 200,000 tokens. Claude's Context is its brief and the person's words, written when it takes the brief (`pg_design_ai_context_brief()` in `ws_ai_briefing()`).
+- Tokens are estimated at four characters a token. Kinds (`pg_design_ai_context_measure()`): the first person message (the brief with the page) and read tools' answers are Pages read, but for the brief's `conversation` block, which is Conversation (`assistant-page-conversation.md`); guide or recipe tools' answers are Recipes; tool definitions (counted once a request, `tools_tokens` in the state) and calls' arguments are Tools; the rest is Conversation.
+- Windows: Pinegrap AI 131,072, Claude 200,000 tokens. Claude's Context is its brief and the person's words, written when it takes the brief (`pg_design_ai_context_brief()` in `ws_ai_briefing()`); its conversation block counts as Conversation too.
 - The request card carries `context` (`pg_design_ai_context_view()`: percent, tone, kinds, summarised) and `compressible`.
 
 ## How does the fold work?
