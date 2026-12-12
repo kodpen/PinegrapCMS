@@ -7,7 +7,7 @@ description: Generated from the module field of the memory files: each includes/
 
 ## Which memory file describes an `includes/fn/` module?
 - `a11y`: [[accessibility-report]], [[accessibility-report-check-rules]], [[editor-a11y-measurements]]
-- `accounting_settings_fold`: [[accounting-settings-rows-hunt]], [[settings-accounting]], [[settings-accounting-ease-round]], [[settings-accounting-open-rows]]
+- `accounting_settings_fold`: [[accounting-settings-rows-hunt]], [[erp-settings-intros-ease-round]], [[settings-accounting]], [[settings-accounting-ease-round]], [[settings-accounting-open-rows]]
 - `accounting_sync`: [[accounting-sync-queue]], [[accounting-sync-rules]], [[xero-tax-rates]]
 - `accounting_sync_log`: [[accounting-sync-log]]
 - `accounting_sync_quickbooks`: [[quickbooks-sync-driver]]
@@ -668,7 +668,7 @@ description: Generated from the module field of the memory files: each includes/
 - `widgets_booking`: [[booking-widget]], [[booking-widget-confirm]], [[booking-widget-open-parts]]
 - `widgets_calendar`: [[calendar-widgets-open-slots]]
 - `widgets_cart`: [[cart-open-blocks]], [[cart-tax-estimate]], [[express-order-tax-address]], [[gift-card-line-credit-cap]]
-- `widgets_catalog`: [[catalog-item-checkout-options-tab]], [[catalog-listing-open-blocks]], [[catalog-listing-subtree-sort]], [[comments-block-product-page]], [[cross-sell-hunt]], [[list-add-to-cart-open-amount-donation]], [[product-attribute-no-thanks]], [[product-variants-hunt]], [[variant-switch-page-parity]], [[variant-switch-text-values]], [[widget-currency-symbol-once]]
+- `widgets_catalog`: [[catalog-item-checkout-options-tab]], [[catalog-listing-open-blocks]], [[catalog-listing-subtree-sort]], [[comments-block-product-page]], [[cross-sell-hunt]], [[feature-off-widget-badge]], [[list-add-to-cart-open-amount-donation]], [[product-attribute-no-thanks]], [[product-variants-hunt]], [[variant-switch-page-parity]], [[variant-switch-text-values]], [[widget-currency-symbol-once]]
 - `widgets_comments`: [[comments-widget]], [[comments-widget-decisions]], [[comments-widget-email-items]], [[comments-widget-form]], [[comments-widget-open-slots]], [[comments-widget-pages]], [[comments-widget-replies]], [[comments-widget-watch-staff]]
 - `widgets_comments_recent`: [[comments-widget-recent]], [[comments-widget-recent-reads]]
 - `widgets_conditions`: [[widget-conditions]]
