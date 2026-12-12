@@ -75,6 +75,11 @@ function test_email_campaign_form_schedule_card_gate()
 	pg_assert_contains(lang('When to send'), $html, 'card title');
 	pg_assert_contains('<input value="" type="text" maxlength="19" class="pg-input" id="start_time" name="start_time" data-pg-datetime aria-describedby="start_time_help" />', $html, 'zero start time is blank');
 	pg_assert_contains('datetimepicker_options', $html, 'picker options printed');
+
+	// The column's default and the API's and flows' "no time" marker.
+	$html = pg_email_campaign_schedule_card('1000-01-01 00:00:00', false, true);
+	pg_assert_contains('<input value="" type="text" maxlength="19" class="pg-input" id="start_time"', $html, 'the no-time marker is blank');
+	pg_assert_contains('<p>' . lang('Immediately') . '</p>', pg_email_campaign_schedule_card('1000-01-01 00:00:00', true, true), 'read-only, the no-time marker reads Immediately');
 }
 
 function test_email_campaign_form_used_by_both_screens()

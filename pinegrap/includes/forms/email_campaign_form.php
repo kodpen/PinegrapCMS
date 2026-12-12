@@ -250,7 +250,10 @@ function pg_email_campaign_schedule_card($start_time, $readonly = false, $enable
         return '';
     }
 
-    if ($start_time == '0000-00-00 00:00:00') {
+    // No send time: the zero date, or 1000-01-01, the column's default and
+    // the "no time" the API and the flows store (as the campaigns list reads
+    // it, pg_messages_campaign_start_time()).
+    if ((strpos((string) $start_time, '0000-00-00') === 0) || (strpos((string) $start_time, '1000-01-01') === 0)) {
         $start_time = '';
     }
 
