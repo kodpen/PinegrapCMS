@@ -177,6 +177,7 @@ if (!$_POST) {
                     $number_of_too_large_price_products = 0;
                     $number_of_too_large_quantity_products = 0;
                     $number_of_price_changed_products = 0;
+                    $number_of_quantity_changed_products = 0;
                     $number_of_binned_products = 0;
                     $change_besides_price = pg_products_mass_change_besides_price($_POST, $quantity_value);
 
@@ -202,6 +203,15 @@ if (!$_POST) {
                         }
 
                         $sql_enabled = '';
+
+                        // A bundle's stock follows its contents and a summed
+                        // price is theirs: the refresh below would put either
+                        // back, so neither is written, counted or reported.
+                        $bundle_skips = pg_products_mass_bundle_skips(
+                            pg_bundles_ready() ? db_item("SELECT bundle, bundle_pricing FROM products WHERE id = '" . e($product_id) . "'") : null,
+                            $edit_change_price_method !== '',
+                            $quantity_value !== null);
+                        $location_refused_only = false;
 
                         $audit_before = pg_audit_fetch('products', $product_id);
 					
@@ -266,7 +276,13 @@ if (!$_POST) {
 						$sql_new_prices ='';
 						// A change that would lower a price to zero or below keeps
 						// the old price, whichever method (pg_bulk_price_change()).
-						if(in_array((string) $edit_change_price_method, array('1', '2', '3', '4'), true)){
+						if(in_array((string) $edit_change_price_method, array('1', '2', '3', '4'), true) && $bundle_skips['price']){
+							$liveform->mark_error('bundle_price', lang('A bundle priced as the sum of its products takes no price of its own.'));
+
+							if (!$change_besides_price) {
+								continue;
+							}
+						} elseif(in_array((string) $edit_change_price_method, array('1', '2', '3', '4'), true)){
 							$change = pg_bulk_price_change($row['price'], $edit_change_price_method, $price_value);
 							$price = $change['price'];
 							if($change['refused']){
@@ -302,7 +318,15 @@ if (!$_POST) {
                         }
                         // The new count, worked out from the stored one by the
                         // Catalog Manager's rule: never below zero.
-                        if (($quantity_value !== null) && !$quantity_by_location) {
+                        if (($quantity_value !== null) && $bundle_skips['quantity']) {
+                            $liveform->mark_error('bundle_stock', lang('This product is a bundle: its stock follows the products in it. Change their stock instead.'));
+
+                            // Nothing else was asked for this product: it
+                            // is neither written nor counted as updated.
+                            if (($sql_new_prices === '') && !pg_products_mass_change_besides_price($_POST, null)) {
+                                continue;
+                            }
+                        } elseif (($quantity_value !== null) && !$quantity_by_location) {
                             $inventory_quantity = (int) ($stock_stored['inventory_quantity'] ?? 0);
                             $new_inventory_quantity = pg_explorer_bulk_product_new_quantity($inventory_quantity, $quantity_process, $quantity_value);
 
@@ -320,6 +344,7 @@ if (!$_POST) {
                             } else {
                                 $new_inventory_quantity = (int) $new_inventory_quantity;
                                 $sql_inventory_quantity = pg_explorer_bulk_quantity_sql($quantity_process, $quantity_value) . ',';
+                                $number_of_quantity_changed_products++;
                             }
                         }
 
@@ -442,11 +467,16 @@ if (!$_POST) {
                         // no rows and is left alone, a bundle follows its
                         // components; one the change would take past the top
                         // is counted.
-                        if ($quantity_by_location && !pg_bundle_ids_among(array((int) $product_id))) {
+                        if ($quantity_by_location && !$bundle_skips['quantity']) {
                             $location_result = pg_stock_bulk_write($product_id, $quantity_location, $quantity_process, $quantity_value, 'bulk_edit');
 
+                            // Counted as kept; when the count was all that was
+                            // asked, the product is not counted as updated.
                             if ($location_result['error'] === 'too_many') {
                                 $number_of_too_large_quantity_products++;
+                                $location_refused_only = ($sql_new_prices === '') && !pg_products_mass_change_besides_price($_POST, null);
+                            } elseif (!empty($location_result['ok'])) {
+                                $number_of_quantity_changed_products++;
                             }
 
                             pg_stock_refresh_out_of_stock($product_id);
@@ -487,8 +517,9 @@ if (!$_POST) {
                             }
                         }
 
-                        $number_of_products++;
-						
+                        if (!$location_refused_only) {
+                            $number_of_products++;
+                        }
                     }
                     
                     // A history row for each product whose price moved, none
@@ -519,7 +550,9 @@ if (!$_POST) {
                             $changes[] = ($_POST['edit_inventory'] == '1') ? lang('stock tracking on') : lang('stock tracking off');
                         }
 
-                        if ($quantity_value !== null) {
+                        // Only when a count was written: a bundle's, or one
+                        // past the top, is kept and has its own error.
+                        if ($number_of_quantity_changed_products > 0) {
                             $changes[] = lang('stock quantity changed');
                         }
 

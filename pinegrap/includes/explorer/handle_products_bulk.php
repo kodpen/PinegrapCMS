@@ -262,6 +262,20 @@ function pg_products_mass_change_besides_price($post, $quantity_value)
         || (pg_products_mass_shelf_value($post) !== null);
 }
 
+// What Change Selected leaves alone on one product because a bundle refresh
+// would put it back: a bundle's stock always follows its contents, and a
+// bundle priced as their sum takes no price of its own. $row holds bundle
+// and bundle_pricing (null before the upgrade adds them). Pure.
+function pg_products_mass_bundle_skips($row, $price_asked, $quantity_asked)
+{
+    $bundle = is_array($row) && !empty($row['bundle']);
+
+    return array(
+        'price' => $price_asked && $bundle && ((string) ($row['bundle_pricing'] ?? '') === 'sum'),
+        'quantity' => $quantity_asked && $bundle,
+    );
+}
+
 // The HS code and the country of origin Modify Selected asks for: null for
 // no change, '' to clear (the shop default), the parsed value to set, or
 // false when "Set to" holds a value the product screen would refuse or none.

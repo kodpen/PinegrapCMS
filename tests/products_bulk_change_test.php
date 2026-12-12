@@ -125,4 +125,5 @@ function test_products_mass_change_bundle_and_location_refusals()
 	pg_assert_contains("lang('This product is a bundle: its stock follows the products in it. Change their stock instead.')", $screen, 'says why the stock stayed');
 	pg_assert_contains("\$location_result['error'] === 'too_many'", $screen, 'the location refusal');
 	pg_assert_contains('$location_refused_only', $screen, 'not counted when it was the only change');
+	pg_assert_contains('$number_of_quantity_changed_products > 0', $screen, 'stock quantity changed only when a count was written');
 }
