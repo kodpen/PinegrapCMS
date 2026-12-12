@@ -265,6 +265,7 @@
     "Pages are slower than yesterday, and {var:1} will say which ones.": "Sayfalar dünden yavaş; hangileri olduğunu {var:1} söyler.",
     "Pages cannot be moved to the folder that you selected.": "Sayfalar seçtiğiniz klasöre taşınamaz.",
     "Pages could not be retrieved from the source site, so the migration was aborted.": "Sayfalar kaynak siteden alınamadı, bu nedenle taşıma iptal edildi.",
+    "Pages could not find a login region by this name, because part of it reads as a tag. Remove the angle bracket or put a space after it.": "Sayfalar bu adla giriş bölgesini bulamaz, çünkü adın bir kısmı etiket olarak okunuyor. Köşeli ayracı kaldırın ya da ardından bir boşluk bırakın.",
     "Pages designed around what your visitors come for, tested on a phone before anything else.": "Ziyaretçilerinizin aradığına göre tasarlanan, her şeyden önce telefonda denenen sayfalar.",
     "Pages edited": "Düzenlenen sayfalar",
     "Pages edited lately, drafts, scheduled ones": "Son düzenlenen sayfalar, taslaklar, zamanlananlar",

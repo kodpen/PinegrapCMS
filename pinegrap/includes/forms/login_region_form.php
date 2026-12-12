@@ -184,7 +184,8 @@ function pg_login_region_form_layout($columns, $buttons)
 }
 
 /**
- * The name check a save runs: required, at most 100 characters, and not used by another login
+ * The name check a save runs: required, at most 100 characters, findable by
+ * a page (pg_login_region_name_drawable()) and not used by another login
  * region. The uniqueness query runs only when a name was given.
  *
  * @param liveform $liveform
@@ -202,6 +203,10 @@ function pg_login_region_form_validate_name($liveform, $id)
         $liveform->mark_error('name', lang(array('string' => 'The name can be at most {var:1} characters long.', 'vars' => array(pg_name_max_length()))));
     }
 
+    if (($liveform->check_field_error('name') == false) && !pg_login_region_name_drawable($liveform->get_field_value('name'))) {
+        $liveform->mark_error('name', pg_login_region_name_refusal());
+    }
+
     if ($liveform->check_field_error('name') == false) {
         $query = "SELECT id FROM login_regions WHERE (name = ?)";
         $values = array((string) $liveform->get_field_value('name'));
@@ -217,6 +222,32 @@ function pg_login_region_form_validate_name($liveform, $id)
             $liveform->mark_error('name', lang('The name that you entered is already in use, so please enter a different name.'));
         }
     }
+}
+
+/**
+ * Whether a page can find a login region by this name: get_page_content()
+ * reads the name between <login> and </login> through strip_tags(), so a
+ * name holding a tag ("Members <b>") never matches and the region is never
+ * drawn. Pure.
+ *
+ * @param string $name
+ * @return bool
+ */
+function pg_login_region_name_drawable($name)
+{
+    $name = (string) $name;
+
+    return strip_tags('<login>' . $name . '</login>') === $name;
+}
+
+/**
+ * The message for a name pg_login_region_name_drawable() refuses.
+ *
+ * @return string
+ */
+function pg_login_region_name_refusal()
+{
+    return lang('Pages could not find a login region by this name, because part of it reads as a tag. Remove the angle bracket or put a space after it.');
 }
 
 /**

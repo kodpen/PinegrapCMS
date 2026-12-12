@@ -619,3 +619,17 @@ function test_signin_password_reset_email_is_one_address()
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/forgot_password.php');
 	pg_assert_true(strpos($src, "pg_password_reset_email(\$form->get_field_value('email'))") !== false, 'forgot_password.php reads through it');
 }
+
+// A provider sign-in keeps the device only while the site's Remember Me is
+// on, as the password and the passkey sign-ins do: it minted a 30-day token
+// and a persistent cookie whatever the setting said.
+function test_signin_remembers_only_with_remember_me_on()
+{
+	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	pg_assert_true(strpos($cb, '$remember = (REMEMBER_ME == TRUE);') !== false, 'the flag follows the setting');
+	pg_assert_true(strpos($cb, 'pg_login_set_device_cookie($user_id, true)') === false, 'no token is kept regardless');
+	pg_assert_true(strpos($cb, 'pg_login_set_device_cookie($user_id, $remember)') !== false, 'the token follows the flag');
+	pg_assert_true(strpos($cb, "pg_mfa_gate(\$user_id, \$username, \$send_to, \$remember, 'registration_entrance.php')") !== false, 'the second step carries the flag');
+	pg_assert_true(strpos($cb, 'pg_device_limit_gate($user_id, $username, $send_to, $remember)') !== false, 'the device limit carries the flag');
+	pg_assert_true(preg_match('/if \(REMEMBER_ME == TRUE\) \{\s*setcookie\(\'software\[remember_me\]\', \'true\'/', $cb) === 1, 'the remember-me box cookie only while the setting is on');
+}

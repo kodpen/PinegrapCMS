@@ -258,10 +258,15 @@ if (!$user_id) {
 
 $username = db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $user_id . "'");
 
+// The button has no remember-me box: the device is kept while the site's
+// Remember Me is on, and only for the browser session when it is off, as
+// for the password and the passkey.
+$remember = (REMEMBER_ME == TRUE);
+
 // A provider is not a second factor: an account that has one (or whose
 // role requires one) is asked for it here exactly as after a password.
-pg_mfa_gate($user_id, $username, $send_to, true, 'registration_entrance.php');
-pg_device_limit_gate($user_id, $username, $send_to, true);
+pg_mfa_gate($user_id, $username, $send_to, $remember, 'registration_entrance.php');
+pg_device_limit_gate($user_id, $username, $send_to, $remember);
 
 pg_session_sign_in($user_id, $username);
 
@@ -270,8 +275,11 @@ if ($opened) {
     pg_member_registration_notice();
 }
 
-pg_login_set_device_cookie($user_id, true);
-setcookie('software[remember_me]', 'true', time() + 315360000, '/');
+pg_login_set_device_cookie($user_id, $remember);
+
+if (REMEMBER_ME == TRUE) {
+    setcookie('software[remember_me]', 'true', time() + 315360000, '/');
+}
 
 log_activity(pg_log_lang(array('string' => 'user signed in with {var:1}', 'vars' => $label)), $username);
 

@@ -484,6 +484,10 @@ function pg_login_region_quick_update($id, $field, $value, $user_id)
 
     $value = (string) $value;
 
+    if (($field === 'name') && !pg_login_region_name_drawable($value)) {
+        return pg_region_list_refusal(pg_login_region_name_refusal());
+    }
+
     if (($field === 'name') && ((int) db_value("SELECT COUNT(*) FROM login_regions WHERE name = '" . e($value) . "' AND id != '" . (int) $id . "'") > 0)) {
         return pg_region_list_refusal(lang('The name that you entered is already in use, so please enter a different name.'));
     }
