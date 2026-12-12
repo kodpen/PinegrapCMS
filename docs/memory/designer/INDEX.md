@@ -1222,6 +1222,7 @@
 - site-from-brief.md: A whole site from one brief, the "Describe it" start: what it may and may not make, where it starts, what it costs, where nothing is stored, and which file holds each part [decision: here]
 - site-plan-request.md: The plan of pages of the "Describe it" start (SB3): the designer/site_plan action, what it sends, the answer's pages and theme and their checks, the drafts it reports, the limits
 - site-plan-screen.md: The plan screen of "Describe it" (SB4): the page rows, the theme's five answers, the drafts line that stops "Make my site", what "Make my site" keeps and opens
+- site-run-from-assistant.md: The Assistant tab's "Build the site from a description" (SA11): the box's text as the brief, the question on a design with pages, new sketch frames only, the run's line in the tab
 - site-run.md: The run of "Describe it" (SB5): the part siterun makes the plan page by page as draft tabs, header and footer once, the line with Stop, a refusal, "Go on", the sketch parts' hooks
 - site-search-hunt.md: Bug hunt of the site's own search for visitors (2026-12-11): promoted and section results listed twice, the legacy page's untranslated prompt; what read clean and what was left
 - site-search-index-text.md: What text the site search index stores for a drawn page: main content only, no cookie window, shared header/menu/footer or link addresses (#4096)

@@ -535,7 +535,7 @@ description: Generated from the module field of the memory files: each includes/
 - `site_icon`: [[app-manifest-name-icon]], [[site-icon]], [[site-icon-hunt]]
 - `site_log_list`: [[site-log-list-hunt]], [[site-log-paging]]
 - `site_migration`: [[migration-carries-designs]], [[migration-design-files]], [[migration-page-type-properties]]
-- `site_plan`: [[ai-answer-cut]], [[site-plan-request]], [[site-plan-screen]]
+- `site_plan`: [[ai-answer-cut]], [[site-plan-request]], [[site-plan-screen]], [[site-run-from-assistant]]
 - `site_push`: [[visitor-push]], [[visitor-push-app-mode]], [[visitor-push-hunt]], [[visitor-push-read-limit]], [[visitor-push-renew]], [[visitor-push-rules]], [[visitor-push-sender]], [[visitor-push-wake]], [[visitor-push-watch]]
 - `site_push_block`: [[visitor-push-block]]
 - `site_push_order`: [[visitor-push-order]]
