@@ -309,6 +309,26 @@ function pg_product_question_rows_with_question($rows)
 }
 
 /**
+ * How many questions the rows hold: the count a questions widget shows,
+ * which names questions, so an answer is not one of them. Pure.
+ *
+ * @param mixed $rows comment rows with kind
+ * @return int
+ */
+function pg_product_question_count($rows)
+{
+    $count = 0;
+
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        if (is_array($row) && isset($row['kind']) && ($row['kind'] === 'question')) {
+            $count++;
+        }
+    }
+
+    return $count;
+}
+
+/**
  * The questions that have an answer among the rows: their ids as keys.
  * Pure.
  *

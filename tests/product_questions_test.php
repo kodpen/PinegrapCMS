@@ -361,3 +361,25 @@ function test_product_question_rows_with_question()
 	$widget = product_questions_test_source('includes/fn/widgets_comments.php');
 	pg_assert_true(strpos($widget, '$kept = pg_product_question_rows_with_question($read[\'rows\']);') !== false, 'the widget asks it');
 }
+
+// The questions widget's title and count name the questions: with two
+// questions answered it read "4 Questions", counting each answer as one.
+function test_product_question_count()
+{
+	$rows = array(
+		array('id' => 1, 'kind' => 'question'),
+		array('id' => 2, 'kind' => 'answer', 'answer_of' => 1),
+		array('id' => 3, 'kind' => 'question'),
+		array('id' => 4, 'kind' => 'answer', 'answer_of' => 3),
+		array('id' => 5, 'kind' => 'question'),
+		array('id' => 6, 'kind' => 'comment'),
+		'not a row',
+	);
+
+	pg_assert_same(3, pg_product_question_count($rows), 'the questions only');
+	pg_assert_same(0, pg_product_question_count(array()), 'none');
+	pg_assert_same(0, pg_product_question_count(null), 'no rows');
+
+	$widget = product_questions_test_source('includes/fn/widgets_comments.php');
+	pg_assert_true(strpos($widget, "\$read['count'] = pg_product_question_count(\$kept);") !== false, 'the widget counts the questions');
+}

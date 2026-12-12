@@ -4803,10 +4803,11 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     if (pg_preview_as_flag('empty')) $read = array('rows' => array(), 'count' => 0) + $read;
 
     // An answer is drawn only under its question: one whose question the
-    // reader may not see would stand alone at the top of the list.
+    // reader may not see would stand alone at the top of the list. The count
+    // is the questions', since the widget's label names questions.
     if ($questions) {
         $kept = pg_product_question_rows_with_question($read['rows']);
-        $read['count'] = max(0, (int) $read['count'] - (count($read['rows']) - count($kept)));
+        $read['count'] = pg_product_question_count($kept);
         $read['rows'] = $kept;
     }
 
