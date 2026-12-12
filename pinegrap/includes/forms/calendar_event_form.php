@@ -1109,7 +1109,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Main Informations') . '
+                                    ' . lang('Name and description') . '
                                 </h2>
                                 <div class="card-body">
                                     <div class="row">

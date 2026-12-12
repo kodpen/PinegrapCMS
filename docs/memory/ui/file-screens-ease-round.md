@@ -12,7 +12,7 @@ description: Ease rounds ER11 and ES7 on Create File, Edit File, Edit Design Fil
 - Edit Design File: "Name and description"; status column unchanged.
 - The joined card is the shared `pg_design_file_form_description_card()` given the name (`design-file-shared-form.md`); Add File and Add Design File pass none and keep their Description card.
 - Edit Theme: "Name and description" (name, description); Summary, "Activate Theme to Make it Live", File Access Control.
-- The keys are the existing ones (`Name and description` "Ad ve açıklama"), used in the same sense; `Main Informations` stays for the screens that still use it (`plans/panel-ease-second-round.md`).
+- The keys are the existing ones (`Name and description` "Ad ve açıklama"), used in the same sense. The six other forms that still used `Main Informations` were renamed by ES1 (`main-informations-cards-ease-round.md`).
 
 ## What pins it?
 - `tests/file_screens_field_names_test.php`: the set of field names each of the four forms and `includes/forms/design_file_form.php` posts, the names the joined card renders (`name`, `description`), and the card names. Edit File's rotate form keeps its own hidden `name`.
