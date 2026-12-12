@@ -374,7 +374,7 @@ function test_catalog_bin_group_pickers_leave_the_bin_out()
 
 	$group = catalog_bin_test_source('edit_product_group.php');
 
-	pg_assert_contains("get_product_group_options(\$parent_id, 0, \$_GET['id'], 0, array(), FALSE, 'text', false, true, false)", $group, 'group screen: parent');
+	pg_assert_contains("get_product_group_options((\$posted && (\$group_values['parent_id'] !== '')) ? \$group_values['parent_id'] : \$parent_id, 0, \$_GET['id'], 0, array(), FALSE, 'text', false, true, false)", $group, 'group screen: parent (the one posted after a refused save)');
 	pg_assert_contains("get_product_group_options(0, 0, \$_POST['id'], 0, array(), FALSE, 'text', false, true, false)", $group, 'group screen: whether a parent is required');
 }
 

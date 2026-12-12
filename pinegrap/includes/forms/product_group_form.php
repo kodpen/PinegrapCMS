@@ -1234,3 +1234,112 @@ function pg_product_group_form_link_products($product_group_id, $post, $kept_pro
         db_q($query, array((string) $product_id, (string) $product_group_id, (string) (int) pg_product_group_form_sort_order($post['sort_order_product_' . $product_id] ?? ''))) or output_error('Query failed');
     }
 }
+
+/**
+ * The post a refused save stored (add_fields_to_session()), field => value;
+ * empty when the form is drawn fresh, and on Edit when the copy belongs to
+ * another group.
+ *
+ * @param liveform $liveform
+ * @param int|null $group_id  Edit: the group drawn; null on Create
+ * @return array
+ */
+function pg_product_group_form_posted($liveform, $group_id = null)
+{
+    if ($liveform->prefill()) {
+        return array();
+    }
+
+    $posted = array();
+
+    foreach (($_SESSION['software']['liveforms'][$liveform->form][$liveform->index] ?? array()) as $field => $entry) {
+        if (is_array($entry) && array_key_exists('value', $entry)) {
+            $posted[$field] = $entry['value'];
+        }
+    }
+
+    if (($group_id !== null) && ((string) ($posted['id'] ?? '') !== (string) $group_id)) {
+        return array();
+    }
+
+    return $posted;
+}
+
+/**
+ * The values the cards and the status card draw after a refused save: each
+ * field the form posts as typed. A field missing from the post was sent
+ * empty (the Enabled switch: off). Pure.
+ *
+ * @param array $values  The stored values
+ * @param array $posted  pg_product_group_form_posted()
+ * @return array
+ */
+function pg_product_group_form_redraw_values($values, $posted)
+{
+    if (!$posted) {
+        return $values;
+    }
+
+    $fields = array('name', 'short_description', 'full_description', 'details', 'code', 'keywords', 'display_type',
+        'address_name', 'title', 'meta_description', 'meta_keywords', 'parent_id');
+
+    foreach ($fields as $field) {
+        // A group at the top posts no display type (its fieldset is
+        // disabled): the stored one stays.
+        if (($field === 'display_type') && empty($posted[$field])) {
+            continue;
+        }
+        $values[$field] = (isset($posted[$field]) && is_scalar($posted[$field])) ? (string) $posted[$field] : '';
+    }
+
+    $values['enabled'] = (isset($posted['enabled']) && ((string) $posted['enabled'] === '1')) ? '1' : '0';
+
+    return $values;
+}
+
+/**
+ * What the products card draws after a refused save: the ticked product ids
+ * and the order box of each row as posted; null when nothing was stored.
+ * Pure.
+ *
+ * @param array $posted  pg_product_group_form_posted()
+ * @return array|null  'ticked' => int[], 'orders' => array('product_7' => '2', ...)
+ */
+function pg_product_group_form_redraw_members($posted)
+{
+    if (!$posted) {
+        return null;
+    }
+
+    $orders = array();
+
+    foreach ($posted as $field => $value) {
+        if (is_scalar($value) && preg_match('/^sort_order_(product(?:_group)?_[0-9]+)$/', (string) $field, $match)) {
+            $orders[$match[1]] = (string) $value;
+        }
+    }
+
+    return array(
+        'ticked' => pg_product_group_form_link_ids(isset($posted['products']) && is_array($posted['products']) ? $posted['products'] : array()),
+        'orders' => $orders,
+    );
+}
+
+/**
+ * A row of the products card with the order it was posted with
+ * (pg_product_group_form_redraw_members()). Pure.
+ *
+ * @param array $item     'id', 'type', 'sort_order'
+ * @param array $members  pg_product_group_form_redraw_members()
+ * @return array
+ */
+function pg_product_group_form_redraw_item($item, $members)
+{
+    $key = $item['type'] . '_' . (int) $item['id'];
+
+    if (isset($members['orders'][$key])) {
+        $item['sort_order'] = $members['orders'][$key];
+    }
+
+    return $item;
+}
