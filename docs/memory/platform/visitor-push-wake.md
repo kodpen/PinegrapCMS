@@ -7,6 +7,7 @@ module: site_push
 ## Which rows does a wake read besides pushed ones?
 - Before a group of pushes goes, the sender stamps its rows' `sent_at` (`pg_site_push_flight_query()`, status stays 0, waiting). `pg_site_push_waiting_query()` takes a waiting row stamped within `PG_SITE_PUSH_FLIGHT` (60 s) as unread.
 - An accepted answer keeps a row the worker already read (`pg_site_push_sent_query()`); a failed one leaves it read and counts it as sent (`pg_site_push_retry_query()` changes only a waiting row).
+- A failed push (`pg_site_push_retry_query()`) and a 429 (`pg_site_push_grounded_query()`) clear the stamp of a row still waiting: no push of it is on its way, so a wake brought by another message never shows it in that message's place (bug hunt 2026-12-12, `visitor-push-hunt.md`).
 - Why (#13752): the push service may deliver the push, and the worker ask, before the sender has written the answer (it waits for the whole group, then marks the rows one by one). The read found no pushed row and the visitor got the fixed notice instead of the news.
 
 ## How do two wakes at once each get their own message?
