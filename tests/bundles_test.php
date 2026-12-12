@@ -413,8 +413,8 @@ function test_bundle_item_label()
 
 // The Bundle card says an empty bundle cannot be sold (pg_bundle_stock()
 // gives it no stock) instead of a table with no rows, shows the discount only
-// under the summed price, and a refused save opens the screen again with the
-// refused product named rather than an error page.
+// under the summed price, and a refused save names the refused product on
+// its error page.
 function test_bundle_card_empty_discount_and_refused_save()
 {
 	$builder = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
@@ -428,13 +428,7 @@ function test_bundle_card_empty_discount_and_refused_save()
 	$start = strpos($builder, 'function pg_pb_validate_product_post(');
 	$validate = substr($builder, $start, strpos($builder, 'pg_pb_barcodes_problem(', $start) - $start);
 
-	pg_assert_contains('pg_pb_refuse_bundle_post($product_id);', $validate, 'checked with the other refusals');
-
-	$start = strpos($builder, 'function pg_pb_refuse_bundle_post(');
-	$refuse = substr($builder, $start, strpos($builder, "\n}\n", $start) - $start);
-
-	pg_assert_contains("\$liveform->mark_error('bundle', \$problem);", $refuse, 'a form error');
-	pg_assert_contains("/edit_product.php?id=", $refuse, 'on the screen');
+	pg_assert_contains("output_error(\$problem . ' <a href=\"javascript:history.go(-1);\">'", $validate, 'the error page keeps Go back, so typed values stay');
 	pg_assert_contains('h(pg_bundle_item_label($refusal[\'product\']))', $builder, 'the refused product is named');
 
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_bundle.js');

@@ -4699,29 +4699,6 @@ function pg_pb_bundle_post_problem($product_id)
 
 
 /**
- * Stops a save whose bundle card is refused (pg_pb_bundle_post_problem()):
- * the edit screen opens again with the reason above the form and the refused
- * component named, rather than an error page that names none. Returns when
- * the card is not refused.
- *
- * @param int $product_id
- */
-function pg_pb_refuse_bundle_post($product_id)
-{
-    global $liveform;
-
-    $problem = pg_pb_bundle_post_problem($product_id);
-
-    if ($problem === '') {
-        return;
-    }
-
-    $liveform->mark_error('bundle', $problem);
-    go(PATH . SOFTWARE_DIRECTORY . '/edit_product.php?id=' . (int) $product_id . '&send_to=' . urlencode(pg_send_to_url(PATH . SOFTWARE_DIRECTORY . '/view_products.php')));
-}
-
-
-/**
  * One row of the bundle contents table.
  *
  * @param int    $product_id
@@ -7792,8 +7769,13 @@ function pg_pb_validate_product_post($user, $product_id = 0)
     }
 
     // A bundle's contents are checked before anything is written: a refused
-    // component would otherwise leave the bundle switched on and empty.
-    pg_pb_refuse_bundle_post($product_id);
+    // component would otherwise leave the bundle switched on and empty. The
+    // message names the refused component; "Go back" keeps what was typed.
+    $problem = pg_pb_bundle_post_problem($product_id);
+
+    if ($problem !== '') {
+        output_error($problem . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+    }
 
     // A typed barcode the save would drop (wrong format, another product's,
     // or two rows of one code) is refused here: the product would otherwise
