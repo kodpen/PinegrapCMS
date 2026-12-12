@@ -43525,12 +43525,15 @@ const StyleDesigner = (function () {
                     _sourceRowsHtml +
                     (_typeUnset ? '' : (_sdWidgetFeatureOffLine(_regionType) || _sdWidgetSetupLine(_regionType, _cfg))) +
                     _sourceWarningHtml +
+                    // A kind without an explanation (Google Reviews) draws
+                    // no empty info row.
+                    (_sourceInfoHtml ?
                     '<div class="sd-prop-row" style="margin-top:4px">' +
                         '<div style="font-size:.72rem;color:#888;line-height:1.4;padding:4px 0">' +
                             '<span class="bi bi-info-circle me-1"></span>' +
                             _sourceInfoHtml +
                         '</div>' +
-                    '</div>'
+                    '</div>' : '')
                 );
 
             // ── Layout gallery: the default layout and the other widgets'
@@ -44667,7 +44670,7 @@ const StyleDesigner = (function () {
                 };
                 systemSection += sect('bi-cart-plus', _sdT('Order Form Settings'),
                     row(_sdT('Product group'),
-                        '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="product_group_id" data-sw-cfg-kind="int" min="0">' + _ofGroupOpts + '</select>' +
+                        '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="product_group_id" data-sw-cfg-kind="int" min="0" data-sw-cfg-repaint="canvas">' + _ofGroupOpts + '</select>' +
                         _ofHint(esc(_sdT('The enabled products of this group are offered, in the group\'s order.')))) +
                     row(_sdT('Product layout'),
                         '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="product_layout" data-sw-cfg-kind="choice" data-sw-cfg-choices="list,drop-down selection">' +
@@ -47452,7 +47455,8 @@ const StyleDesigner = (function () {
         //                         choice (one of data-sw-cfg-choices) | page
         //   data-sw-cfg-list="key" checkboxes that together write an id list
         //   data-sw-cfg-repaint   the panel is redrawn once saved (a hint
-        //                         under the control depends on the value)
+        //                         under the control depends on the value);
+        //                         "canvas": the canvas too (its badge does)
         //   data-sw-cfg-max       a text's length (255 when not given)
         document.querySelectorAll('#sd-properties [data-sw-cfg]').forEach(function (el) {
             el.addEventListener('change', function () {
@@ -47489,7 +47493,8 @@ const StyleDesigner = (function () {
                 _patchSysCfg(sid, function (cfg) { cfg[key] = v; },
                     (kind === 'choice') ? { afterSave: function () { renderProperties(); render(); } }
                         : ((kind === 'bool') ? { afterSave: function () { render(); } }
-                            : (this.dataset.swCfgRepaint ? { afterSave: function () { renderProperties(); } } : undefined)));
+                            : ((this.dataset.swCfgRepaint === 'canvas') ? { afterSave: function () { renderProperties(); render(); } }
+                                : (this.dataset.swCfgRepaint ? { afterSave: function () { renderProperties(); } } : undefined))));
             });
         });
         document.querySelectorAll('#sd-properties [data-sw-cfg-list]').forEach(function (el) {

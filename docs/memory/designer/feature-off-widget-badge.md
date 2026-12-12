@@ -20,6 +20,6 @@ module: widgets_catalog
 - Placing a widget never switches a feature on: a site-wide switch is not the page's.
 
 ## Why?
-- #15190: Ad Region, My Invoices and the shop's checkout widgets drew nothing on the site with nothing said in the designer, or with an info sentence that read the same in every state. Same class as the Comments widget (#15185). The Language Switcher, Booking, Google Reviews and Order Form follow in #15191.
+- #15190: Ad Region, My Invoices and the shop's checkout widgets drew nothing on the site with nothing said in the designer, or with an info sentence that read the same in every state. Same class as the Comments widget (#15185). The Language Switcher, Booking, Google Reviews and Order Form, which need something set up rather than switched on, are badged the same way (#15191, `setup-missing-widget-badge.md`).
 
-Related: docs/memory/designer/catalog-binding-disabled-no-output.md
+Related: docs/memory/designer/catalog-binding-disabled-no-output.md, docs/memory/designer/setup-missing-widget-badge.md
