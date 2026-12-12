@@ -2104,7 +2104,8 @@ function pg_payment_refund_driver($method, $gateway = null)
 }
 
 /**
- * The name of the lock the order screen's refund runs under, so a second
+ * The name of the lock every refund that adds to orders.refunded_amount runs
+ * under (the order screen's, a return's, a store credit refund), so a second
  * request for one order cannot read the refunded total before the first one
  * has written it. GET_LOCK names belong to the whole database server, so the
  * name carries the database.
@@ -2120,6 +2121,59 @@ function pg_payment_refund_lock_name($order_id, $database = null)
     }
 
     return 'pg_refund_' . md5((string) $database) . '_' . (int) $order_id;
+}
+
+/**
+ * Seconds a return's refund or a store credit refund waits for the order's
+ * payment refund lock (pg_payment_refund_lock_name()): long enough for the
+ * order screen's call to the payment service and the write that follows.
+ *
+ * @return int
+ */
+function pg_payment_refund_lock_wait()
+{
+    return 30;
+}
+
+/**
+ * Takes named locks in the order given, each waiting up to $wait seconds.
+ * When one cannot be had, the ones already taken are let go, so a refusal
+ * holds nothing. Every caller lists the return lock before the payment
+ * refund lock (pg_return_refund_lock_names()); taking them the other way
+ * round could leave two requests each waiting for the other's lock.
+ *
+ * @param array $names lock names, in the order they are taken
+ * @param int   $wait  seconds each GET_LOCK waits
+ * @return bool true when every lock is held
+ */
+function pg_payment_refund_locks_take(array $names, $wait)
+{
+    $taken = array();
+
+    foreach ($names as $name) {
+        if ((int) db_value("SELECT GET_LOCK('" . e((string) $name) . "', " . max(0, (int) $wait) . ")") !== 1) {
+            pg_payment_refund_locks_release($taken);
+
+            return false;
+        }
+
+        $taken[] = (string) $name;
+    }
+
+    return true;
+}
+
+/**
+ * Lets go of locks pg_payment_refund_locks_take() took, the last one first.
+ *
+ * @param array $names lock names, in the order they were taken
+ * @return void
+ */
+function pg_payment_refund_locks_release(array $names)
+{
+    foreach (array_reverse($names) as $name) {
+        db_value("SELECT RELEASE_LOCK('" . e((string) $name) . "')");
+    }
 }
 
 /**
